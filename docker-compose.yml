@@ -146,7 +146,7 @@ services:
     # JIM_DB_IMAGE is for air-gapped installations only. Docker's classic image store drops the registry digest when
     # it loads the release bundle's image, so the pinned reference never resolves; the installer then checks the
     # loaded image's ID against the one the bundle recorded and sets JIM_DB_IMAGE to that ID. Leave it unset otherwise.
-    image: ${JIM_DB_IMAGE:-docker.io/library/postgres:18.7@sha256:eb63372c1e05c755f55fa30cbd07aecc443676fc6c0fa90b9002d01537841e1a}
+    image: ${JIM_DB_IMAGE:-docker.io/library/postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328}
     profiles:
       - with-db
     # PostgreSQL tuning. The memory settings come from .env, where setup.sh sizes them to the host's memory
