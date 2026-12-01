@@ -1,11 +1,11 @@
 # Copyright (c) Tetron Limited. All rights reserved.
 # Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
-"""Unit tests for docs/hooks/diagrams.py, the jim-diagram renderer.
+"""Unit tests for docs/extensions/jim_diagrams.py, the jim-diagram renderer.
 
 Run from the repository root:
 
-    python3 -m unittest discover -s docs/hooks/tests
+    python3 -m unittest discover -s docs/extensions/tests
 
 Standard library only, so the tests need nothing installed beyond Python. The one
 test that exercises the Markdown hook's YAML parsing is skipped when PyYAML is
@@ -21,7 +21,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import diagrams  # noqa: E402
+import jim_diagrams as diagrams  # noqa: E402
 
 try:
     import yaml  # noqa: F401

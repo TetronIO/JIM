@@ -50,6 +50,8 @@ jobs:
 
       - name: Build site
         # --strict: see the comment on the equivalent step in docs.yml.
+        env:
+          PYTHONPATH: docs/extensions  # the site's Markdown extensions, imported by name (#2415)
         run: mkdocs build --strict
 
       - name: Upload Pages artifact

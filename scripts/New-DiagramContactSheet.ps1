@@ -11,7 +11,7 @@
     them all, rather than by opening every page in two themes and on a phone. For each page this
     finds every diagram, in page order:
 
-      - each ```jim-diagram spec, rendered with docs/hooks/diagrams.py, as the build renders it;
+      - each ```jim-diagram spec, rendered with docs/extensions/jim_diagrams.py, as the build renders it;
       - each concept diagram included from docs/assets/diagrams/ (--8<-- "assets/diagrams/x.svg");
       - each Mermaid diagram and inline SVG, which are listed but not drawn (preview the page).
 
@@ -104,13 +104,13 @@ from pathlib import Path
 
 repo, page_list, out_path = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
 docs = repo / "docs"
-sys.path.insert(0, str(docs / "hooks"))
+sys.path.insert(0, str(docs / "extensions"))
 try:
     import yaml
 except ImportError:
     sys.stderr.write("PyYAML is needed to read the diagram specs: pip install -r docs/requirements.txt\n")
     sys.exit(2)
-import diagrams
+import jim_diagrams as diagrams
 
 FENCE = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")
 SNIPPET = re.compile(r'^\s*--8<--\s*"(?:docs/)?(assets/diagrams/[^"]+\.svg)"')

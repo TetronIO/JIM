@@ -759,9 +759,10 @@ _jim_reset() {
   fi
 }
 
-# Documentation preview (MkDocs Material)
-alias jim-docs='mkdocs serve --dev-addr 0.0.0.0:8000'
-alias jim-docs-build='mkdocs build'
+# Documentation preview (MkDocs Material). The site's Markdown extensions live in docs/extensions and are
+# imported by name, so it goes on PYTHONPATH (#2415); run from the repository root.
+alias jim-docs='PYTHONPATH="$PWD/docs/extensions${PYTHONPATH:+:$PYTHONPATH}" mkdocs serve --dev-addr 0.0.0.0:8000'
+alias jim-docs-build='PYTHONPATH="$PWD/docs/extensions${PYTHONPATH:+:$PYTHONPATH}" mkdocs build'
 
 # bat (syntax-highlighting cat). Debian and Ubuntu package the binary as `batcat`
 # because bacula-console already owns the `bat` name, so restore the upstream

@@ -31,12 +31,22 @@ webfont itself. A label that cannot fit fails the build rather than
 overflowing: the fix is a shorter label, never a cleverer layout. Edge labels
 sit beside their edges, never on them, so no label cut is needed.
 
-The renderer is standard library only. PyYAML, which MkDocs depends on, is
-imported only by the hook, so the unit tests (docs/hooks/tests/) and the
-browser check (scripts/Test-Diagrams.ps1, through the command line below)
-need nothing installed.
+It runs as a Python-Markdown extension (markdown_extensions in mkdocs.yml), not
+as a MkDocs hook, so any generator that runs Python-Markdown extensions renders
+diagrams the same way (#2415). A generator imports it by name, so
+docs/extensions must be on PYTHONPATH wherever the site is built. A generator
+does not say which page an extension is converting: under MkDocs,
+mkdocs_page_context.py passes it in, so errors name the page and a map's page
+links are resolved to the URLs the site serves; without it, a map's links are
+left as written for a generator that rewrites links in raw HTML (Zensical does).
 
-    python3 docs/hooks/diagrams.py specs.json > fragments.html
+The renderer is standard library only. PyYAML and Python-Markdown, which the
+docs toolchain installs, are imported only when a page is converted, so the
+unit tests (docs/extensions/tests/) and the browser check
+(scripts/Test-Diagrams.ps1, through the command line below) need nothing
+installed.
+
+    python3 docs/extensions/jim_diagrams.py specs.json > fragments.html
 """
 
 import html
@@ -1514,12 +1524,17 @@ def replace_fences(markdown, src_path, parse=None, resolve=None):
 
     resolve turns a map node's page link ("connected-systems.md#schema") into the
     URL the built site serves it at. MkDocs rewrites Markdown links, but not links
-    inside raw HTML, so the hook has to; an anchor on the same page needs nothing.
+    inside raw HTML, so it has to be done here; an anchor on the same page needs
+    nothing. src_path is None when the generator has not said which page this is:
+    the diagrams' ids then share a generic prefix, which is enough, since an id
+    need only be unique within its page.
     """
     if parse is None:
         import yaml
         parse = yaml.safe_load
     count = 0
+    where = f"{src_path}:" if src_path else "line "
+    slug = page_slug(src_path) if src_path else "page"
 
     def substitute(match):
         nonlocal count
@@ -1531,33 +1546,62 @@ def replace_fences(markdown, src_path, parse=None, resolve=None):
                 for node in spec.get("nodes") or []:
                     if isinstance(node, dict) and node.get("link") and not str(node["link"]).startswith("#"):
                         node["link"] = resolve(str(node["link"]))
-            return render(spec, f"{page_slug(src_path)}-{count}")
+            return render(spec, f"{slug}-{count}")
         except DiagramError as err:
-            raise DiagramError(f"{src_path}:{line}: {err}") from None
+            raise DiagramError(f"{where}{line}: {err}") from None
         except Exception as err:  # a YAML syntax error, say
-            raise DiagramError(f"{src_path}:{line}: the diagram spec could not be read: {err}") from None
+            raise DiagramError(f"{where}{line}: the diagram spec could not be read: {err}") from None
 
     return FENCE.sub(substitute, markdown)
 
 
-def on_page_markdown(markdown, page, config, files, **kwargs):
-    from mkdocs.exceptions import PluginError
+# ── The Markdown extension ───────────────────────────────────────────────────
 
-    import posixpath
+# The page being converted, when the generator says (see mkdocs_page_context.py).
+_page = {"src_path": None, "resolve": None}
 
-    def resolve(link):
-        path, _, anchor = link.partition("#")
-        if not path.endswith(".md"):
-            return link  # a folder or file outside the Markdown pages, served as it is written
-        target = files.get_file_from_path(posixpath.normpath(posixpath.join(posixpath.dirname(page.file.src_uri), path)))
-        if target is None:
-            raise DiagramError(f'the link "{link}" names a page that does not exist')
-        return target.url_relative_to(page.file) + (f"#{anchor}" if anchor else "")
 
+def set_page(src_path, resolve=None):
+    """Name the page about to be converted, and how to resolve its map links."""
+    _page["src_path"], _page["resolve"] = src_path, resolve
+
+
+def clear_page():
+    set_page(None)
+
+
+def makeExtension(**kwargs):  # noqa: N802 - the name Python-Markdown looks for
+    """The Python-Markdown extension. Imported here so the renderer stays standard library only."""
+    from markdown.extensions import Extension
+    from markdown.preprocessors import Preprocessor
+
+    class DiagramPreprocessor(Preprocessor):
+        def run(self, lines):
+            text = "\n".join(lines)
+            if not FENCE.search(text):
+                return lines
+            try:
+                text = replace_fences(text, _page["src_path"], resolve=_page["resolve"])
+            except DiagramError as err:
+                raise build_error(f"jim-diagram: {err}") from None
+            return text.split("\n")
+
+    class DiagramExtension(Extension):
+        def extendMarkdown(self, md):  # noqa: N802
+            # Ahead of every built-in preprocessor and pymdownx.snippets (32), as the MkDocs hook ran on
+            # the page's own Markdown: a fence the superfences extension reached first would be a code block.
+            md.preprocessors.register(DiagramPreprocessor(md), "jim_diagrams", 40)
+
+    return DiagramExtension(**kwargs)
+
+
+def build_error(message):
+    """MkDocs' own error where MkDocs is running, so it reports the message without a traceback."""
     try:
-        return replace_fences(markdown, page.file.src_uri, resolve=resolve)
-    except DiagramError as err:
-        raise PluginError(f"jim-diagram: {err}") from None
+        from mkdocs.exceptions import PluginError
+    except ImportError:
+        return DiagramError(message)
+    return PluginError(message)
 
 
 if __name__ == "__main__":

@@ -120,12 +120,12 @@ jobs:
           # script itself. Both need a browser download, so the cost is paid on
           # those PRs alone. The reader layout controls (width toggle, resizable
           # table columns) share the browser and depend on the same stylesheet.
-          # Generated diagrams (docs/hooks/diagrams.py) are checked in the same
+          # Generated diagrams (docs/extensions/jim_diagrams.py) are checked in the same
           # browser, since their boxes are sized from committed font metrics.
           # The step still runs (and passes) on every PR, so the
           # job keeps reporting and stays safe as a required check.
           CHANGED_FILES="$(git diff --name-only "$BASE_SHA...$HEAD_SHA")"
-          if ! printf '%s\n' "$CHANGED_FILES" | grep -qE '^docs/assets/(diagrams/.+\.svg|stylesheets/custom\.css|javascripts/(diagram-zoom|docs-layout)\.js)$|^docs/overrides/main\.html$|^docs/hooks/(diagrams\.py|diagram_metrics\.json|tests/fixtures/.+)$|^scripts/Test-Diagrams\.ps1$'; then
+          if ! printf '%s\n' "$CHANGED_FILES" | grep -qE '^docs/assets/(diagrams/.+\.svg|stylesheets/custom\.css|javascripts/(diagram-zoom|docs-layout)\.js)$|^docs/overrides/main\.html$|^docs/extensions/(jim_diagrams\.py|diagram_metrics\.json|tests/fixtures/.+)$|^scripts/Test-Diagrams\.ps1$'; then
             echo "No diagram sources, renderer, stylesheet, overlay or layout script changed; skipping the browser checks."
             exit 0
           fi
@@ -151,7 +151,7 @@ jobs:
           # The site includes CHANGELOG.md and files under test/integration/docker/
           # by snippet, so a change to either can break the docs build too.
           CHANGED_FILES="$(git diff --name-only "$BASE_SHA...$HEAD_SHA")"
-          if printf '%s\n' "$CHANGED_FILES" | grep -qE '^(docs/|mkdocs\.yml$|CHANGELOG\.md$|test/integration/docker/|scripts/Test-DocsSite\.ps1$|\.github/workflows/changelog-lint\.yml$)'; then
+          if printf '%s\n' "$CHANGED_FILES" | grep -qE '^(docs/|mkdocs\.yml$|CHANGELOG\.md$|test/integration/docker/|scripts/Test-(Built)?DocsSite\.ps1$|\.github/workflows/changelog-lint\.yml$)'; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
           else
             echo "No docs source changed; skipping the docs site build and link check."
@@ -171,6 +171,6 @@ jobs:
           # The same pinned versions as docs.yml, so the site checked here is the
           # site that deploys.
           pip install -r docs/requirements.txt
-          # The diagram renderer's unit tests; the YAML ones need the toolchain above.
-          python -m unittest discover -s docs/hooks/tests
+          # The diagram renderer's and the Markdown extensions' unit tests; most need the toolchain above.
+          python -m unittest discover -s docs/extensions/tests
           pwsh -File ./scripts/Test-DocsSite.ps1
