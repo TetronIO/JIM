@@ -1,6 +1,6 @@
 ---
 title: Deprovisioning
-description: "What an export rule's Deprovisioning Action does when an object leaves its scope, when a change takes effect, and how to preview it."
+description: "What an export rule's Deprovisioning Action and Out-of-Scope Action do when an object leaves its scope, when a change takes effect, and how to preview it."
 type: object
 audience: administrator
 ---
@@ -59,6 +59,33 @@ A Run Profile's **Max Deletes** limit counts disables as well as deletes.
 One case sits outside the action altogether: provisioning that was **never exported**. If JIM has staged a new object for the Connected System (a Connected System Object in **Pending Provisioning** status, carrying a Create Pending Export) and the Metaverse Object leaves scope or is deleted before any export has run, there is nothing in the Connected System for either action to apply to. JIM cancels the provisioning instead: the unsent Create Pending Export and the Connected System Object are removed together, and nothing is exported. Once a Create has been sent, confirmed or not, the object may exist in the Connected System and the Deprovisioning Action applies as described above. The cancellation is reported on the Activity as a [**Provisioning cancelled**](activity-execution-items.md) outcome, so it is visible in the causality tree and Table view rather than only in logs.
 
 Configure the action in the export section of the Synchronisation Rule editor. To review the deprovisioning behaviour of every export rule for an object type in one place, use the **Downstream Deprovisioning** panel on the Metaverse Object Type page (Admin, Schema, then the object type), where the action can also be changed inline.
+
+## :material-backup-restore: What a rule wrote, when the account stays
+
+An export rule also has an **Out-of-Scope Action** (**When objects fall out of scope** on its Scope tab). It applies when the rule stops covering an account that stays: another export rule manages the account or takes it over, or the account was joined on import and another rule still covers it. Where no rule keeps the account, the Deprovisioning Action applies instead, and the Out-of-Scope Action does nothing.
+
+- **Recall this rule's values** (the default): the same synchronisation clears each attribute the rule wrote, on the account's Pending Export. The object's execution item records **Values recalled**, naming the rule and the attributes.
+- **Leave the values in place**: nothing is staged. The values stay as they are, and JIM no longer manages them.
+
+Recall never clears:
+
+- an attribute another rule covering the account still writes; that rule's value stands
+- the account's anchor or naming attribute, an attribute the Connected System accepts only when an account is created, or one written by an **Initial Export Only** mapping; saving a rule set to Recall that does not provision warns you, naming any such attribute it writes
+- a [Connector-defined attribute](connected-system-schema.md#connector-defined-attributes), where no value means "let the Connected System decide"
+- an attribute the account holds no value for
+
+Recall acts only on accounts the rule wrote to. JIM records which export rules cover each account, and a rule that does not manage an account recalls only from accounts in that record, never from one it never covered, whatever that account holds. A rule that existed before the record began recalls nothing until JIM has recorded the accounts it already covers, which happens in the background after an upgrade. A rule that manages an account recalls when another provisioning rule takes the account over. Disabling a rule is a pause: nothing is recalled, and the values stay for when it is switched back on.
+
+Changing the setting applies the next time an object leaves the rule's scope; no synchronisation is needed, and accounts that have already left keep what they have. The [Configuration Change Preview](configuration-changes.md) of a scope change shows the accounts whose values would be recalled.
+
+### Deleting an export rule, or one of its Attribute Flows
+
+Deleting an export rule whose values are on accounts another rule keeps shows how many accounts hold each attribute it wrote, and offers the same choice as [deleting an import rule](synchronisation-rules.md#deleting-a-synchronisation-rule):
+
+- **Recall the attribute values** (the default): the rule is disabled at once, and a background operation clears those attributes on each account, except any another rule covering the account still writes, stages the changes as Pending Exports, and deletes the rule as its last step. Each account is recorded as **Values recalled** on the operation's Activity.
+- **Keep the attribute values**: the rule is deleted at once and the values stay, and JIM no longer manages them. The choice is recorded on the deletion's Activity.
+
+Removing an export Attribute Flow offers the same choice for its attribute; with **Recall**, saving the rule queues the operation that clears it. On the other surfaces, `Remove-JIMSyncRule` and `Remove-JIMSyncRuleMapping` take `-KeepContributedValues`, and the REST delete endpoints a `keepContributedValues` query parameter. The contributed-values summaries count accounts for an export rule or Attribute Flow, with `holder` set to `ConnectedSystemObjects`, and removing an export Attribute Flow with Recall answers with the operation's `recallActivityId`.
 
 ## :material-clock-outline: When a change to an export rule takes effect
 

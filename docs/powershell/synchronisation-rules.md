@@ -349,7 +349,7 @@ Set-JIMSyncRule -Id 12 -Disable -ChangeReason "Pausing during HR cutover (CHG009
 
 Deletes a Synchronisation Rule, with its Attribute Flows, scoping criteria and Object Matching Rules.
 
-When the rule still contributes Metaverse attribute values, the deletion recalls them by default: the rule is disabled at once, a queued task withdraws its values and re-elects the other contributors, and the rule is deleted as the task's last step. The command then returns the Activity doing it. `-KeepContributedValues` deletes the rule at once and leaves the values in place instead. A rule that contributes nothing is deleted at once either way. The confirmation states how many values the rule contributes, so you can choose before anything changes.
+When the rule's values are still in place, the deletion recalls them by default: the rule is disabled at once, and a queued task withdraws them and deletes the rule last; the command returns its Activity. An import rule's values are in the Metaverse, and other contributors are re-elected; an export rule's are on accounts other rules keep, and are cleared. `-KeepContributedValues` deletes the rule at once and leaves the values. A rule with nothing in place is deleted at once either way. The confirmation states the impact first.
 
 <!-- BEGIN GENERATED: Remove-JIMSyncRule -->
 ### Syntax
