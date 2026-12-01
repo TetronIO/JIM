@@ -1556,9 +1556,6 @@ connector:jim.ldap/Messages.Import_QueryingRootDse
 connector:jim.ldap/Messages.Joined
 connector:jim.ldap/Messages.Partitions_Empty
 connector:jim.ldap/Messages.Partitions_List
-connector:jim.ldap/Messages.Partitions_Many
-connector:jim.ldap/Messages.Partitions_None
-connector:jim.ldap/Messages.Partitions_One
 connector:jim.ldap/Messages.Partitions_Single
 connector:jim.ldap/Messages.Verbatim
 connector:jim.scim.client/Messages.Bulk_CreateReturnedNoId
