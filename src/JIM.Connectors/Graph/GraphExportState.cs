@@ -3,6 +3,7 @@
 
 using System.Globalization;
 using System.Text.Json.Nodes;
+using JIM.Connectors.Resources;
 using JIM.Models.Core;
 using JIM.Models.Exceptions;
 using JIM.Models.Staging;
@@ -74,8 +75,8 @@ internal sealed class GraphExportState
         if (!string.Equals(objectTypeName, GraphSchemaCatalogue.UserObjectType, StringComparison.OrdinalIgnoreCase)
             && !string.Equals(objectTypeName, GraphSchemaCatalogue.GroupObjectType, StringComparison.OrdinalIgnoreCase))
         {
-            state.Failure = ConnectedSystemExportResult.Failed(
-                $"The Microsoft Entra ID Connector writes users and groups; this change is for '{objectTypeName ?? "an unknown Object Type"}'.");
+            state.Failure = ConnectedSystemExportResult.Failed(GraphText.Of(nameof(GraphConnectorMessages.Export_NotUserOrGroup),
+                objectTypeName != null ? objectTypeName : GraphText.Of(nameof(GraphConnectorMessages.Export_UnknownObjectType))));
             return state;
         }
 
@@ -91,8 +92,7 @@ internal sealed class GraphExportState
             state.Id = pendingExport.ConnectedSystemObject?.ExternalIdAttributeValue?.StringValue;
             if (string.IsNullOrWhiteSpace(state.Id))
             {
-                state.Failure = ConnectedSystemExportResult.Failed(
-                    "The Connected System Object has no External ID, so the Microsoft Entra ID object it stands for cannot be found. Import it before exporting changes to it.");
+                state.Failure = ConnectedSystemExportResult.Failed(GraphText.Of(nameof(GraphConnectorMessages.Export_NoExternalId)));
                 return state;
             }
         }
@@ -107,8 +107,7 @@ internal sealed class GraphExportState
         }
         catch (PartiallyLoadedObjectException ex)
         {
-            state.Failure = ConnectedSystemExportResult.Failed(
-                $"A multi-valued attribute could not be written: Microsoft Graph replaces such a value whole, and JIM did not load every value the object holds. {ex.Message}");
+            state.Failure = ConnectedSystemExportResult.Failed(GraphText.Of(nameof(GraphConnectorMessages.Export_PartiallyLoaded), ex.Message));
         }
 
         return state;

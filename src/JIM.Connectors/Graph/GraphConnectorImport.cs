@@ -6,9 +6,11 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using JIM.Connectors.Resources;
 using JIM.Models.Activities;
 using JIM.Models.Enums;
 using JIM.Models.Interfaces;
+using JIM.Models.Localisation;
 using JIM.Models.Staging;
 using JIM.Utilities;
 using Serilog;
@@ -48,9 +50,6 @@ internal sealed class GraphConnectorImport
     private const string UserType = "#microsoft.graph.user";
     private const string GroupType = "#microsoft.graph.group";
 
-    private const string ReadEverythingInstead =
-        "Every object was read instead, and an object JIM holds that Microsoft Entra ID no longer has is marked as deleted, within this Run Profile's deletion limits.";
-
     private readonly GraphHttpClient _client;
     private readonly ILogger _logger;
     private readonly Dictionary<string, string> _deltaLinks = new(StringComparer.OrdinalIgnoreCase);
@@ -88,7 +87,7 @@ internal sealed class GraphConnectorImport
         // JIM keeps the first warning a run produces, so everything the run has to say is said on its first page.
         if (firstPage && _plan.Warnings.Count > 0)
         {
-            result.WarningMessage = string.Join(" ", _plan.Warnings);
+            result.WarningMessageDetail = _plan.Warnings.Aggregate(GraphText.Joined);
             result.WarningErrorType = _plan.FellBack ? ActivityRunProfileExecutionItemErrorType.DeltaImportFallbackToFullImport : null;
         }
 
@@ -103,13 +102,13 @@ internal sealed class GraphConnectorImport
     private async Task<GraphImportPlan> PlanAsync(ConnectedSystem connectedSystem, ConnectedSystemRunProfile runProfile, string? persistedConnectorData,
         IConnectorProgress progress, CancellationToken cancellationToken)
     {
-        await progress.EnterPhaseAsync(GraphConnectorPhases.Prepare, "Preparing to read from Microsoft Entra ID...");
+        await progress.EnterPhaseAsync(GraphConnectorPhases.Prepare, GraphText.Of(nameof(GraphConnectorMessages.Import_Preparing)));
         var roles = GraphAccessToken.ReadRoles(await _client.GetAccessTokenAsync(cancellationToken));
         var targets = GraphImportTarget.For(connectedSystem, GraphPermissions.CanReadHiddenMembership(roles));
 
         // Which synchronised objects have had their Source of Authority switched is read only when tracking is on: the
         // only permission that reads it also allows changing it. Off, the set is empty and no warning is given.
-        var warnings = new List<string>();
+        var warnings = new List<JimMessage>();
         var tracksSourceOfAuthority = GraphConnector.TracksSourceOfAuthority(connectedSystem.SettingValues);
         foreach (var target in targets)
         {
@@ -131,10 +130,10 @@ internal sealed class GraphConnectorImport
         if (fallback == null)
             return new GraphImportPlan(targets, ReadsEverything: false, FellBack: false, warnings);
 
-        _logger.Warning("Microsoft Graph Delta Import: {Reason} Reading every object instead.", fallback);
+        _logger.Warning("Microsoft Graph Delta Import: {Reason} Reading every object instead.", fallback.ToEnglish());
         _deltaLinks.Clear();
         _changes.Clear();
-        warnings.Insert(0, $"{fallback} {ReadEverythingInstead}");
+        warnings.Insert(0, GraphText.Of(nameof(GraphConnectorMessages.Import_FellBack), fallback));
         return new GraphImportPlan(targets, ReadsEverything: true, FellBack: true, warnings);
     }
 
@@ -150,11 +149,11 @@ internal sealed class GraphConnectorImport
         var target = plan.Targets[position.TargetIndex];
         if (position.NextLink == null)
         {
-            await progress.EnterPhaseAsync(GraphConnectorPhases.Prepare, $"Preparing to read {target.Collection}...");
+            await progress.EnterPhaseAsync(GraphConnectorPhases.Prepare, GraphText.Of(nameof(GraphConnectorMessages.Import_PreparingCollection), GraphText.Collection(target.IsUser)));
             _deltaLinks[target.Name] = await TakeDeltaBaselineAsync(target, cancellationToken);
         }
 
-        await progress.EnterPhaseAsync(GraphConnectorPhases.Fetch, $"Fetching {target.Collection}...");
+        await progress.EnterPhaseAsync(GraphConnectorPhases.Fetch, GraphText.Of(nameof(GraphConnectorMessages.Import_FetchingCollection), GraphText.Collection(target.IsUser)));
         var url = position.NextLink ?? FirstPageUrl(target, runProfile.PageSize);
         var page = await _client.SendJsonAsync<GraphCollectionPage<JsonElement>>(HttpMethod.Get, url, null, null, cancellationToken)
                    ?? new GraphCollectionPage<JsonElement>();
@@ -207,22 +206,20 @@ internal sealed class GraphConnectorImport
     /// next Delta Import starts from.
     /// </summary>
     /// <returns>Why the changes cannot be read, so the run must read every object instead; null when they were read.</returns>
-    private async Task<string?> ReadAllChangesAsync(List<GraphImportTarget> targets, GraphImportState? state, IConnectorProgress progress, CancellationToken cancellationToken)
+    private async Task<JimMessage?> ReadAllChangesAsync(List<GraphImportTarget> targets, GraphImportState? state, IConnectorProgress progress, CancellationToken cancellationToken)
     {
         // Everything that can be checked without reading a round is checked first, so a run that must read everything
         // does not read a round it then discards.
         foreach (var target in targets)
         {
             if (state == null || !state.DeltaLinks.ContainsKey(target.Name))
-                return $"Delta Import was requested, but there is no delta link for {target.Collection} to read their changes from: no Full Import has read them since they were selected.";
+                return GraphText.Of(nameof(GraphConnectorMessages.Import_NoDeltaLink), GraphText.Collection(target.IsUser));
 
             if (!state.Signatures.TryGetValue(target.Name, out var signature) || signature != target.Signature)
-                return $"The selected attributes of {target.Collection}, or the Connector's permission to read hidden group membership, have changed since the last Full Import, " +
-                       "and Microsoft Graph reports changes only to what was read then.";
+                return GraphText.Of(nameof(GraphConnectorMessages.Import_SelectionChanged), GraphText.Collection(target.IsUser));
 
             if (!state.CloudManagedHashes.TryGetValue(target.Name, out var hash) || hash != _cloudManagedHashes.GetValueOrDefault(target.Name))
-                return $"The Source of Authority of some {target.Collection} has been switched between Active Directory and Entra ID since the last import, or tracking it was turned on or off, " +
-                       "which Microsoft Graph's changes do not report, so every one is read to bring its sourceOfAuthority up to date.";
+                return GraphText.Of(nameof(GraphConnectorMessages.Import_SourceOfAuthoritySwitched), GraphText.Collection(target.IsUser));
         }
 
         foreach (var target in targets)
@@ -239,9 +236,9 @@ internal sealed class GraphConnectorImport
     /// was removed: one removed and restored within the round is read as it now stands.
     /// </summary>
     /// <returns>Why the round cannot be read; null when it was.</returns>
-    private async Task<string?> ReadChangesAsync(GraphImportTarget target, string deltaLink, IConnectorProgress progress, CancellationToken cancellationToken)
+    private async Task<JimMessage?> ReadChangesAsync(GraphImportTarget target, string deltaLink, IConnectorProgress progress, CancellationToken cancellationToken)
     {
-        await progress.EnterPhaseAsync(GraphConnectorPhases.Prepare, $"Reading changes to {target.Collection}...");
+        await progress.EnterPhaseAsync(GraphConnectorPhases.Prepare, GraphText.Of(nameof(GraphConnectorMessages.Import_ReadingChanges), GraphText.Collection(target.IsUser)));
         var removedById = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
         var url = deltaLink;
         var pageNumber = 0;
@@ -251,7 +248,7 @@ internal sealed class GraphConnectorImport
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (++pageNumber > 1)
-                    await progress.ReportAsync($"Reading changes to {target.Collection} (page {pageNumber:N0})...");
+                    await progress.ReportAsync(GraphText.Of(nameof(GraphConnectorMessages.Import_ReadingChangesPage), GraphText.Collection(target.IsUser), pageNumber));
 
                 var page = await _client.SendJsonAsync<GraphCollectionPage<JsonElement>>(HttpMethod.Get, url, null, null, cancellationToken)
                            ?? throw new GraphRequestException($"Microsoft Graph returned nothing for a page of changes to {target.Collection}.", HttpStatusCode.BadGateway);
@@ -277,9 +274,7 @@ internal sealed class GraphConnectorImport
         catch (GraphRequestException ex) when (IsDeltaLinkRefused(ex))
         {
             _logger.Warning(ex, "Microsoft Graph refused the delta link for {Collection}.", target.Collection);
-            return $"Microsoft Graph no longer honours the delta link for {target.Collection} ({ex.ErrorCode ?? $"HTTP {(int)ex.StatusCode}"}). " +
-                   "A link expires after seven days without use, and Graph can also ask for every object to be read again after maintenance on the tenant; " +
-                   "run a Delta Import at least weekly to keep the link alive.";
+            return GraphText.Of(nameof(GraphConnectorMessages.Import_DeltaLinkRefused), GraphText.Collection(target.IsUser), ex.ErrorCode ?? $"HTTP {(int)ex.StatusCode}");
         }
 
         _changes[target.Name] = removedById.Select(c => new GraphChange(c.Key, c.Value)).ToList();
@@ -309,7 +304,7 @@ internal sealed class GraphConnectorImport
         var target = plan.Targets[targetIndex];
         var changes = _changes[target.Name];
         var page = changes.Skip(staged).Take(Math.Clamp(runProfile.PageSize, 1, MaximumPageSize)).ToList();
-        await progress.EnterPhaseAsync(GraphConnectorPhases.Fetch, $"Fetching changed {target.Collection}...");
+        await progress.EnterPhaseAsync(GraphConnectorPhases.Fetch, GraphText.Of(nameof(GraphConnectorMessages.Import_FetchingChanged), GraphText.Collection(target.IsUser)));
 
         result.ImportObjects.AddRange(page.Where(c => c.Removed).Select(c => Deletion(target, c.Id)));
         var read = await ReadCurrentStateAsync(target, page.Where(c => !c.Removed).Select(c => c.Id).ToList(), cancellationToken);
@@ -423,7 +418,7 @@ internal sealed class GraphConnectorImport
     /// on deriving from synchronisation alone, and says so.
     /// </summary>
     /// <returns>A warning for the run, or null.</returns>
-    private async Task<string?> LoadCloudManagedAsync(GraphImportTarget target, CancellationToken cancellationToken)
+    private async Task<JimMessage?> LoadCloudManagedAsync(GraphImportTarget target, CancellationToken cancellationToken)
     {
         var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         _cloudManaged[target.Name] = ids;
@@ -448,8 +443,8 @@ internal sealed class GraphConnectorImport
         {
             _logger.Warning(ex, "Microsoft Graph refused the query for cloud-managed {Collection}.", target.Collection);
             var permission = target.IsUser ? GraphPermissions.UserSourceOfAuthority : GraphPermissions.GroupSourceOfAuthority;
-            return $"Track Source of Authority Changes is on, but Microsoft Graph would not say which synchronised {target.Collection} have had their Source of Authority switched to Entra ID ({ex.ErrorCode ?? $"HTTP {(int)ex.StatusCode}"}), " +
-                   $"so a switched one reads as onPremisesDirectory. Grant the {permission} application permission, or turn the setting off.";
+            return GraphText.Of(nameof(GraphConnectorMessages.Import_SourceOfAuthorityUnreadable), GraphText.Of(nameof(GraphConnectorMessages.Setting_Track_Source_of_Authority_Changes_Label)),
+                GraphText.Collection(target.IsUser), ex.ErrorCode ?? $"HTTP {(int)ex.StatusCode}", permission);
         }
     }
 
@@ -579,5 +574,5 @@ internal sealed class GraphConnectorImport
 
     /// <summary>How the run reads, settled before its first page.</summary>
     /// <param name="FellBack">A Delta Import reading every object because it could not read the changes.</param>
-    private sealed record GraphImportPlan(List<GraphImportTarget> Targets, bool ReadsEverything, bool FellBack, List<string> Warnings);
+    private sealed record GraphImportPlan(List<GraphImportTarget> Targets, bool ReadsEverything, bool FellBack, List<JimMessage> Warnings);
 }
