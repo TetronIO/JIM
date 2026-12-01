@@ -1,6 +1,7 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using JIM.Models.Localisation;
 using System.Net;
 using System.Text;
 using JIM.Connectors.SCIM;
@@ -82,7 +83,7 @@ public class ScimDeltaImportTests
         {
             Assert.That(plan.Strategy, Is.EqualTo(ScimDeltaStrategy.FullScan));
             Assert.That(plan.Filter, Is.Null);
-            Assert.That(plan.WarningMessage, Does.Contain("marked as deleted"));
+            Assert.That(plan.WarningMessage?.ToEnglish(), Does.Contain("marked as deleted"));
             Assert.That(plan.WarningErrorType, Is.EqualTo(ActivityRunProfileExecutionItemErrorType.DeltaImportFallbackToFullImport));
             Assert.That(plan.ReadsEveryResource, Is.True);
         }
@@ -130,7 +131,7 @@ public class ScimDeltaImportTests
         {
             Assert.That(plan.Strategy, Is.EqualTo(ScimDeltaStrategy.FullScan));
             Assert.That(plan.Filter, Is.Null);
-            Assert.That(plan.WarningMessage, Does.Contain("Keycloak"));
+            Assert.That(plan.WarningMessage?.ToEnglish(), Does.Contain("Keycloak"));
             Assert.That(plan.WarningErrorType, Is.EqualTo(ActivityRunProfileExecutionItemErrorType.DeltaImportFallbackToFullImport));
         }
     }

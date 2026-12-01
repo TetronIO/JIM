@@ -209,4 +209,88 @@
   <data name="Phase_fetch" xml:space="preserve">
     <value>Ressourcen werden abgerufen</value>
   </data>
+  <data name="Verbatim" xml:space="preserve">
+    <value>{0}</value>
+  </data>
+  <data name="Joined" xml:space="preserve">
+    <value>{0} {1}</value>
+  </data>
+  <data name="Import_FetchingResources" xml:space="preserve">
+    <value>Ressourcen vom Typ {0} werden abgerufen (Seite {1})…</value>
+  </data>
+  <data name="Import_AskingWhatItSupports" xml:space="preserve">
+    <value>Der Dienstanbieter wird nach seinen Fähigkeiten gefragt…</value>
+  </data>
+  <data name="Import_SlotOverflows" xml:space="preserve">
+    <value>{0} Attributwerte konnten nicht importiert werden, weil der Dienstanbieter mehr Einträge zurückgegeben hat, als das entsprechende abgeflachte Attribut aufnehmen kann. Erstes Vorkommen: {1}</value>
+  </data>
+  <data name="Plan_KeycloakFullScan" xml:space="preserve">
+    <value>Es wurde ein Deltaimport angefordert, aber der Dienstanbieter ist Keycloak, das das Datum der letzten Änderung einer Ressource bei den meisten Änderungen nicht aktualisiert (Gruppenmitgliedschaften und Umbenennungen über SCIM sowie alles, was in der Admin-Konsole, über die Admin-REST-API, die LDAP-Föderation oder vom Benutzer geändert wird). Ein Filter darauf würde diese Änderungen übersehen, daher wurden stattdessen alle Ressourcen gelesen, und ein Objekt, das JIM hält, Keycloak aber nicht mehr hat, wird innerhalb der Löschgrenzen dieses Ausführungsprofils als gelöscht markiert. Stellen Sie die Änderungserkennung im verbundenen System auf „Vollständiger Scan“, damit diese Warnung nicht mehr erscheint.</value>
+  </data>
+  <data name="Plan_NoFilterAdvertised" xml:space="preserve">
+    <value>Es wurde ein Deltaimport angefordert, aber der Dienstanbieter kündigt keine Filterung an, daher kann JIM ihn nicht nur nach den Änderungen fragen. Stattdessen wurden alle Ressourcen gelesen, und ein Objekt, das JIM hält, der Anbieter aber nicht mehr hat, wird innerhalb der Löschgrenzen dieses Ausführungsprofils als gelöscht markiert. Wenn der Anbieter die Filterung doch unterstützt, stellen Sie die Änderungserkennung im verbundenen System auf „Filter nach letzter Änderung“.</value>
+  </data>
+  <data name="Plan_NoWatermark" xml:space="preserve">
+    <value>Es wurde ein Deltaimport angefordert, aber es lag kein Wasserzeichen eines vorherigen Imports vor, daher hatte JIM keinen Ausgangspunkt, um nach Änderungen zu fragen. Stattdessen wurden alle Ressourcen gelesen, und ein Objekt, das JIM hält, der Anbieter aber nicht mehr hat, wird innerhalb der Löschgrenzen dieses Ausführungsprofils als gelöscht markiert. Sobald ein solcher Lauf diese Prüfung abgeschlossen hat, zeichnet er ein Wasserzeichen auf, und spätere Deltaimporte lesen nur noch die Änderungen.</value>
+  </data>
+  <data name="Plan_FilterRejected" xml:space="preserve">
+    <value>Es wurde ein Deltaimport angefordert, und der Dienstanbieter kündigt Filterung an, hat den von JIM gesendeten Filter aber abgelehnt. Stattdessen wurden alle Ressourcen gelesen, und ein Objekt, das JIM hält, der Anbieter aber nicht mehr hat, wird innerhalb der Löschgrenzen dieses Ausführungsprofils als gelöscht markiert. Stellen Sie die Änderungserkennung im verbundenen System auf „Vollständiger Scan“, damit JIM den Filter nicht bei jedem Lauf erneut versucht.</value>
+  </data>
+  <data name="Export_NoOutcome" xml:space="preserve">
+    <value>JIM hat vom Dienstanbieter kein Ergebnis für diese Änderung erhalten.</value>
+  </data>
+  <data name="Export_Abandoned" xml:space="preserve">
+    <value>Der Exportlauf wurde abgebrochen, und die Anfrage für diese Änderung lief {0} Sekunden später noch, daher hat JIM nicht länger darauf gewartet. Ob der Dienstanbieter sie angewendet hat, ist nicht bekannt; der nächste Import zeigt, was er enthält.</value>
+  </data>
+  <data name="Export_FailedBeforeAnswer" xml:space="preserve">
+    <value>Die Anfrage für diese Änderung ist fehlgeschlagen, bevor der Dienstanbieter sie beantwortet hat: {0} Ob der Dienstanbieter sie angewendet hat, ist nicht bekannt; der nächste Import zeigt, was er enthält.</value>
+  </data>
+  <data name="Export_CreateReturnedNoId" xml:space="preserve">
+    <value>Der Dienstanbieter hat die Erstellung angenommen, aber keine ID zurückgegeben, daher hat JIM nichts, woran es die neue Ressource erkennen kann.</value>
+  </data>
+  <data name="Export_NoObjectType" xml:space="preserve">
+    <value>Der ausstehende Export gibt nicht an, für welchen Objekttyp des verbundenen Systems er gilt, daher kann JIM dem Dienstanbieter nicht mitteilen, wohin er gesendet werden soll.</value>
+  </data>
+  <data name="Export_NoSuchResourceType" xml:space="preserve">
+    <value>Der Dienstanbieter veröffentlicht keinen Ressourcentyp namens „{0}“, daher gibt es kein Ziel für diese Änderung. Importieren Sie das Schema erneut, um zu übernehmen, was er veröffentlicht.</value>
+  </data>
+  <data name="Export_ResourceNotReturned" xml:space="preserve">
+    <value>Der Dienstanbieter hat die zu aktualisierende Ressource nicht zurückgegeben, daher kann JIM die Änderung nicht anwenden, ohne zu riskieren, Attribute zu leeren, die es nicht verwaltet.</value>
+  </data>
+  <data name="Export_NoWritableAttribute" xml:space="preserve">
+    <value>Das Schema des Dienstanbieters hat kein beschreibbares Attribut namens {0}. Die Änderung wurde nicht gesendet, weil der Export des Rests sie als angewendet erfassen würde, obwohl sie es nicht ist. Importieren Sie das Schema erneut und prüfen Sie die Attributflüsse, die darauf zielen.</value>
+  </data>
+  <data name="Export_WriteOnlyAttributes" xml:space="preserve">
+    <value>{0} ist beim Dienstanbieter nur beschreibbar, daher exportiert JIM es nie über einen Attributfluss. Es wurde nichts gesendet. Entfernen Sie den Attributfluss, der darauf zielt. JIM übermittelt Kennwörter nur über die Kennwortsynchronisierung, die der SCIM-Connector noch nicht unterstützt.</value>
+  </data>
+  <data name="Export_NoExternalId" xml:space="preserve">
+    <value>Das Objekt im verbundenen System hat keine externe ID, daher weiß JIM nicht, welche Ressource beim Dienstanbieter geändert werden soll. Ein vollständiger Import stellt sie wieder her.</value>
+  </data>
+  <data name="Export_Unauthorized" xml:space="preserve">
+    <value>Der Dienstanbieter hat die Anmeldeinformationen von JIM nicht akzeptiert (401). Prüfen Sie die Authentifizierungseinstellungen des verbundenen Systems und ob das Token oder der geheime Clientschlüssel abgelaufen ist oder widerrufen wurde. Der Anbieter meldete: {0}</value>
+  </data>
+  <data name="Export_Forbidden" xml:space="preserve">
+    <value>Der Dienstanbieter hat die Änderung abgelehnt, weil die von JIM verwendeten Anmeldeinformationen nicht berechtigt sind, sie vorzunehmen (403). Wenn er jede Änderung ablehnt, erteilen Sie ihnen beim Dienstanbieter die Berechtigungen oder Bereiche, die die Änderungen benötigen. Wenn er nur einige Objekte ablehnt, schützt er diese (Keycloak schützt jedes Konto und jede Gruppe mit einer Administratorrolle); nehmen Sie diese Objekte dann aus dem Geltungsbereich der Synchronisierungsregel. Der Anbieter meldete: {0}</value>
+  </data>
+  <data name="Bulk_CreateReturnedNoId" xml:space="preserve">
+    <value>Der Dienstanbieter hat die Erstellung innerhalb einer Sammelanfrage angenommen, aber keinen Ort und keine ID dafür gemeldet, daher hat JIM nichts, woran es die neue Ressource erkennen kann.</value>
+  </data>
+  <data name="Bulk_Rejected" xml:space="preserve">
+    <value>Der Dienstanbieter hat die {0}-Anfrage für {1} innerhalb einer Sammelanfrage abgelehnt und HTTP {2} gemeldet.</value>
+  </data>
+  <data name="Bulk_RejectedWithType" xml:space="preserve">
+    <value>Der Dienstanbieter hat die {0}-Anfrage für {1} innerhalb einer Sammelanfrage abgelehnt und HTTP {2} gemeldet. SCIM-Fehlertyp: {3}.</value>
+  </data>
+  <data name="Bulk_RejectedWithDetail" xml:space="preserve">
+    <value>Der Dienstanbieter hat die {0}-Anfrage für {1} innerhalb einer Sammelanfrage abgelehnt und HTTP {2} gemeldet. Detail des Anbieters: {3}</value>
+  </data>
+  <data name="Bulk_RejectedWithTypeAndDetail" xml:space="preserve">
+    <value>Der Dienstanbieter hat die {0}-Anfrage für {1} innerhalb einer Sammelanfrage abgelehnt und HTTP {2} gemeldet. SCIM-Fehlertyp: {3}. Detail des Anbieters: {4}</value>
+  </data>
+  <data name="Bulk_UnknownOutcome" xml:space="preserve">
+    <value>Die Sammelanfrage mit dieser Änderung ist nach dem Senden fehlgeschlagen, daher kann JIM nicht feststellen, ob der Dienstanbieter sie angewendet hat. Sie wird als fehlgeschlagen gemeldet und beibehalten, statt erneut gesendet zu werden, weil das erneute Senden einer bereits angewendeten Änderung sie verdoppeln würde. Der nächste Import zeigt, was tatsächlich angekommen ist. Die Sammelanfrage schlug fehl mit: {0}</value>
+  </data>
+  <data name="Bulk_NoOutcome" xml:space="preserve">
+    <value>Der Dienstanbieter hat in seiner Sammelantwort kein Ergebnis für diese Änderung gemeldet, daher kann JIM nicht bestätigen, dass sie angewendet wurde. Sie wird als fehlgeschlagen gemeldet, statt als erfolgreich angenommen zu werden; der nächste Import zeigt, ob sie beim Dienstanbieter angekommen ist.</value>
+  </data>
 </root>

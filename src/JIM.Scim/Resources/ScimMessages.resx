@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) Tetron Limited. All rights reserved. -->
+<!-- Licensed under the Tetron Commercial License. See LICENSE file in the project root. -->
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="ResourceNotAnObject" xml:space="preserve">
+    <value>The service provider returned a resource that is not a JSON object.</value>
+    <comment>Import: the service provider returned something that is not a resource.</comment>
+  </data>
+  <data name="SlotOverflowPrimary" xml:space="preserve">
+    <value>The service provider returned {0} '{1}' entries marked primary, but '{2}' holds one value. The first was imported and the rest were not.</value>
+    <comment>Import warning. {0} = how many entries, {1} = the SCIM attribute, {2} = the single-valued attribute JIM flattens it into.</comment>
+  </data>
+  <data name="SlotOverflowOfType" xml:space="preserve">
+    <value>The service provider returned {0} '{1}' entries of type '{2}', but '{3}' holds one value. The first was imported and the rest were not.</value>
+    <comment>Import warning. {0} = how many entries, {1} = the SCIM attribute, {2} = the entry type, {3} = the single-valued attribute JIM flattens it into.</comment>
+  </data>
+</root>

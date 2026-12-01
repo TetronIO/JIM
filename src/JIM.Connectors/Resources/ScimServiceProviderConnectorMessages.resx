@@ -18,4 +18,16 @@
     <value>Lets SCIM 2.0 clients provision into JIM. JIM acts as the SCIM service provider: clients write Users and Groups to JIM's own SCIM endpoint, and this Connector imports what they wrote.</value>
     <comment>The description of the SCIM 2.0 Service Provider Connector, on the Connectors page. Users and Groups are SCIM resource types.</comment>
   </data>
+  <data name="Joined" xml:space="preserve">
+    <value>{0} {1}</value>
+    <comment>Two warnings reported together, the first then the second.</comment>
+  </data>
+  <data name="Import_NoPreviousImport" xml:space="preserve">
+    <value>A Delta Import was requested, but no previous import has recorded how far it read. Every resource was read instead, as a Full Import does, and an object JIM holds that the store no longer has is marked as deleted, within this Run Profile's deletion limits. Once a run like this has finished that check, it records how far it read and the next Delta Import reads only the changes after it.</value>
+    <comment>Import warning when a Delta Import reads everything because no earlier import recorded how far it read.</comment>
+  </data>
+  <data name="Import_SlotOverflows" xml:space="preserve">
+    <value>{0} attribute values could not be imported because a resource held more entries than the corresponding flattened attribute holds. First occurrence: {1}</value>
+    <comment>Import warning. {0} = how many values (always more than one), {1} = the first such warning.</comment>
+  </data>
 </root>

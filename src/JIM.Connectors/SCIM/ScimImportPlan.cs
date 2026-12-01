@@ -2,7 +2,9 @@
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
 using System.Globalization;
+using JIM.Connectors.Resources;
 using JIM.Models.Activities;
+using JIM.Models.Localisation;
 using JIM.Models.Staging;
 using JIM.Scim.Discovery;
 using JIM.Scim.Filtering;
@@ -21,7 +23,7 @@ namespace JIM.Connectors.SCIM;
 internal sealed record ScimImportPlan(
     ScimDeltaStrategy Strategy,
     string? Filter,
-    string? WarningMessage,
+    JimMessage? WarningMessage,
     ActivityRunProfileExecutionItemErrorType? WarningErrorType)
 {
     /// <summary>
@@ -64,10 +66,7 @@ internal sealed record ScimImportPlan(
         if (provider == ScimKnownProvider.Keycloak)
         {
             return FullScan(
-                "Delta Import was requested, but the service provider is Keycloak, which does not update a resource's last-modified date for most changes " +
-                "(group membership and renames made through SCIM, and anything changed in the Admin Console, the Admin REST API, LDAP federation or by the user). " +
-                "Filtering on it would miss those changes, so every resource was read instead, and an object JIM holds that Keycloak no longer has is marked as deleted, " +
-                "within this Run Profile's deletion limits. Set Change Detection to 'Full Scan' on the Connected System to stop this warning.");
+                ScimText(nameof(ScimClientConnectorMessages.Plan_KeycloakFullScan)));
         }
 
         // Auto follows what the provider advertises. The explicit Last Modified Filter choice overrides
@@ -75,9 +74,7 @@ internal sealed record ScimImportPlan(
         if (configured == ScimDeltaStrategy.Auto && !capabilities.SupportsFilter)
         {
             return FullScan(
-                "Delta Import was requested, but the service provider does not advertise filtering, so JIM cannot ask it for only what changed. " +
-                "Every resource was read instead, and an object JIM holds that the provider no longer has is marked as deleted, within this Run Profile's deletion limits. " +
-                "If the provider does support filtering, set Change Detection to 'Last Modified Filter' on the Connected System.");
+                ScimText(nameof(ScimClientConnectorMessages.Plan_NoFilterAdvertised)));
         }
 
         // The first Delta Import after a Connected System is configured has nothing to filter against.
@@ -86,9 +83,7 @@ internal sealed record ScimImportPlan(
         if (!watermark.HasValue)
         {
             return FullScan(
-                "Delta Import was requested, but no watermark from a previous import was available, so JIM had nothing to ask for changes since. " +
-                "Every resource was read instead, and an object JIM holds that the provider no longer has is marked as deleted, within this Run Profile's deletion limits. " +
-                "Once a run like this has finished that check, it records a watermark and later Delta Imports read only what changed.");
+                ScimText(nameof(ScimClientConnectorMessages.Plan_NoWatermark)));
         }
 
         return new ScimImportPlan(ScimDeltaStrategy.LastModifiedFilter, BuildFilter(watermark.Value), null, null);
@@ -103,12 +98,10 @@ internal sealed record ScimImportPlan(
     public static ScimImportPlan FilterRejected()
     {
         return FullScan(
-            "Delta Import was requested and the service provider advertises filtering, but it rejected the filter JIM sent. " +
-            "Every resource was read instead, and an object JIM holds that the provider no longer has is marked as deleted, within this Run Profile's deletion limits. " +
-            "Set Change Detection to 'Full Scan' on the Connected System to stop JIM attempting the filter each run.");
+            ScimText(nameof(ScimClientConnectorMessages.Plan_FilterRejected)));
     }
 
-    private static ScimImportPlan FullScan(string? warningMessage = null)
+    private static ScimImportPlan FullScan(JimMessage? warningMessage = null)
     {
         return new ScimImportPlan(
             ScimDeltaStrategy.FullScan,
@@ -130,4 +123,6 @@ internal sealed record ScimImportPlan(
         var instant = watermark.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
         return ScimFilterWriter.Write(new ScimComparisonFilter(LastModified, ScimComparisonOperator.Gt, ScimFilterValue.String(instant)));
     }
+
+    private static JimMessage ScimText(string key) => JimMessage.Create(BuiltInConnectorCatalogues.ScimClient, key);
 }

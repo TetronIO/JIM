@@ -20,4 +20,13 @@
   <data name="Setting_Retry_Delay_ms_Description" xml:space="preserve">
     <value>Initial delay between retries in milliseconds. Uses exponential backoff with jitter, and honors Retry-After response headers. Default is 1000ms.</value>
   </data>
+  <data name="Export_Abandoned" xml:space="preserve">
+    <value>The export run was canceled, and the request for this change was still under way {0} seconds later, so JIM stopped waiting for it. Whether the service provider applied it is not known; the next import will show what it holds.</value>
+  </data>
+  <data name="Export_WriteOnlyAttributes" xml:space="preserve">
+    <value>{0} is write-only on the service provider, so JIM never exports it through an Attribute Flow. Nothing was sent. Remove the Attribute Flow targeting it. JIM delivers passwords only through Password Synchronization, which the SCIM Connector does not support yet.</value>
+  </data>
+  <data name="Export_Forbidden" xml:space="preserve">
+    <value>The service provider refused the change because the credentials JIM uses do not have permission to make it (403). If it refuses every change, grant them the permissions or scopes the changes need at the service provider. If it refuses only some objects, it is protecting them (Keycloak protects any account or group holding an administrative role), so scope those objects out of the Synchronization Rule. The provider said: {0}</value>
+  </data>
 </root>

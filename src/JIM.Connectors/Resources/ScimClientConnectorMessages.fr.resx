@@ -209,4 +209,88 @@
   <data name="Phase_fetch" xml:space="preserve">
     <value>Récupération des ressources</value>
   </data>
+  <data name="Verbatim" xml:space="preserve">
+    <value>{0}</value>
+  </data>
+  <data name="Joined" xml:space="preserve">
+    <value>{0} {1}</value>
+  </data>
+  <data name="Import_FetchingResources" xml:space="preserve">
+    <value>Récupération des ressources {0} (page {1})…</value>
+  </data>
+  <data name="Import_AskingWhatItSupports" xml:space="preserve">
+    <value>Interrogation du fournisseur de services sur ce qu’il prend en charge…</value>
+  </data>
+  <data name="Import_SlotOverflows" xml:space="preserve">
+    <value>{0} valeurs d’attribut n’ont pas pu être importées, car le fournisseur de services a renvoyé plus d’entrées que l’attribut aplati correspondant ne peut en contenir. Première occurrence : {1}</value>
+  </data>
+  <data name="Plan_KeycloakFullScan" xml:space="preserve">
+    <value>Une importation delta a été demandée, mais le fournisseur de services est Keycloak, qui ne met pas à jour la date de dernière modification d’une ressource pour la plupart des changements (l’appartenance aux groupes et les renommages effectués via SCIM, ainsi que tout ce qui est modifié dans la console d’administration, l’API REST d’administration, la fédération LDAP ou par l’utilisateur). Un filtre sur cette date manquerait ces changements : toutes les ressources ont donc été lues à la place, et un objet que JIM détient mais que Keycloak n’a plus est marqué comme supprimé, dans les limites de suppression de ce profil d’exécution. Définissez la détection des changements sur « Analyse complète » dans le système connecté pour ne plus voir cet avertissement.</value>
+  </data>
+  <data name="Plan_NoFilterAdvertised" xml:space="preserve">
+    <value>Une importation delta a été demandée, mais le fournisseur de services n’annonce pas de filtrage : JIM ne peut donc pas lui demander uniquement ce qui a changé. Toutes les ressources ont été lues à la place, et un objet que JIM détient mais que le fournisseur n’a plus est marqué comme supprimé, dans les limites de suppression de ce profil d’exécution. Si le fournisseur prend bien en charge le filtrage, définissez la détection des changements sur « Filtre de dernière modification » dans le système connecté.</value>
+  </data>
+  <data name="Plan_NoWatermark" xml:space="preserve">
+    <value>Une importation delta a été demandée, mais aucun repère d’une importation précédente n’était disponible : JIM n’avait donc aucun point à partir duquel demander les changements. Toutes les ressources ont été lues à la place, et un objet que JIM détient mais que le fournisseur n’a plus est marqué comme supprimé, dans les limites de suppression de ce profil d’exécution. Une fois qu’une exécution de ce type a terminé cette vérification, elle enregistre un repère, et les importations delta suivantes ne lisent que ce qui a changé.</value>
+  </data>
+  <data name="Plan_FilterRejected" xml:space="preserve">
+    <value>Une importation delta a été demandée et le fournisseur de services annonce le filtrage, mais il a refusé le filtre envoyé par JIM. Toutes les ressources ont été lues à la place, et un objet que JIM détient mais que le fournisseur n’a plus est marqué comme supprimé, dans les limites de suppression de ce profil d’exécution. Définissez la détection des changements sur « Analyse complète » dans le système connecté pour que JIM cesse de tenter le filtre à chaque exécution.</value>
+  </data>
+  <data name="Export_NoOutcome" xml:space="preserve">
+    <value>JIM n’a reçu aucun résultat du fournisseur de services pour ce changement.</value>
+  </data>
+  <data name="Export_Abandoned" xml:space="preserve">
+    <value>L’exportation a été annulée, et la requête de ce changement était toujours en cours {0} secondes plus tard : JIM a donc cessé de l’attendre. On ne sait pas si le fournisseur de services l’a appliquée ; la prochaine importation montrera ce qu’il détient.</value>
+  </data>
+  <data name="Export_FailedBeforeAnswer" xml:space="preserve">
+    <value>La requête de ce changement a échoué avant que le fournisseur de services n’y réponde : {0} On ne sait pas si le fournisseur de services l’a appliquée ; la prochaine importation montrera ce qu’il détient.</value>
+  </data>
+  <data name="Export_CreateReturnedNoId" xml:space="preserve">
+    <value>Le fournisseur de services a accepté la création mais n’a renvoyé aucun identifiant : JIM n’a donc rien pour identifier la nouvelle ressource.</value>
+  </data>
+  <data name="Export_NoObjectType" xml:space="preserve">
+    <value>L’exportation en attente n’indique pas à quel type d’objet de système connecté elle s’applique : JIM ne peut donc pas indiquer au fournisseur de services où l’envoyer.</value>
+  </data>
+  <data name="Export_NoSuchResourceType" xml:space="preserve">
+    <value>Le fournisseur de services ne publie aucun type de ressource nommé « {0} » : ce changement n’a donc aucune destination. Réimportez le schéma pour récupérer ce qu’il publie.</value>
+  </data>
+  <data name="Export_ResourceNotReturned" xml:space="preserve">
+    <value>Le fournisseur de services n’a pas renvoyé la ressource à mettre à jour : JIM ne peut donc pas appliquer le changement sans risquer d’effacer des attributs qu’il ne gère pas.</value>
+  </data>
+  <data name="Export_NoWritableAttribute" xml:space="preserve">
+    <value>Le schéma du fournisseur de services n’a aucun attribut accessible en écriture nommé {0}. Le changement n’a pas été envoyé, car exporter le reste l’enregistrerait comme appliqué alors qu’il ne l’a pas été. Réimportez le schéma et vérifiez les flux d’attributs qui le ciblent.</value>
+  </data>
+  <data name="Export_WriteOnlyAttributes" xml:space="preserve">
+    <value>{0} est en écriture seule chez le fournisseur de services : JIM ne l’exporte donc jamais par un flux d’attributs. Rien n’a été envoyé. Supprimez le flux d’attributs qui le cible. JIM ne transmet les mots de passe que par la synchronisation des mots de passe, que le connecteur SCIM ne prend pas encore en charge.</value>
+  </data>
+  <data name="Export_NoExternalId" xml:space="preserve">
+    <value>L’objet de système connecté n’a pas d’ID externe : JIM ne sait donc pas quelle ressource modifier chez le fournisseur de services. Une importation complète le rétablira.</value>
+  </data>
+  <data name="Export_Unauthorized" xml:space="preserve">
+    <value>Le fournisseur de services n’a pas accepté les identifiants de JIM (401). Vérifiez les paramètres d’authentification du système connecté, et que le jeton ou le secret client n’a pas expiré ni été révoqué. Le fournisseur a répondu : {0}</value>
+  </data>
+  <data name="Export_Forbidden" xml:space="preserve">
+    <value>Le fournisseur de services a refusé le changement, car les identifiants utilisés par JIM n’ont pas l’autorisation de l’effectuer (403). S’il refuse tous les changements, accordez-leur chez le fournisseur de services les autorisations ou les portées dont les changements ont besoin. S’il ne refuse que certains objets, il les protège (Keycloak protège tout compte ou groupe détenant un rôle d’administration) : excluez alors ces objets du périmètre de la règle de synchronisation. Le fournisseur a répondu : {0}</value>
+  </data>
+  <data name="Bulk_CreateReturnedNoId" xml:space="preserve">
+    <value>Le fournisseur de services a accepté la création dans une requête groupée mais n’a indiqué ni emplacement ni identifiant : JIM n’a donc rien pour identifier la nouvelle ressource.</value>
+  </data>
+  <data name="Bulk_Rejected" xml:space="preserve">
+    <value>Le fournisseur de services a rejeté la requête {0} sur {1} dans une requête groupée, avec le statut HTTP {2}.</value>
+  </data>
+  <data name="Bulk_RejectedWithType" xml:space="preserve">
+    <value>Le fournisseur de services a rejeté la requête {0} sur {1} dans une requête groupée, avec le statut HTTP {2}. Type d’erreur SCIM : {3}.</value>
+  </data>
+  <data name="Bulk_RejectedWithDetail" xml:space="preserve">
+    <value>Le fournisseur de services a rejeté la requête {0} sur {1} dans une requête groupée, avec le statut HTTP {2}. Détail du fournisseur : {3}</value>
+  </data>
+  <data name="Bulk_RejectedWithTypeAndDetail" xml:space="preserve">
+    <value>Le fournisseur de services a rejeté la requête {0} sur {1} dans une requête groupée, avec le statut HTTP {2}. Type d’erreur SCIM : {3}. Détail du fournisseur : {4}</value>
+  </data>
+  <data name="Bulk_UnknownOutcome" xml:space="preserve">
+    <value>La requête groupée contenant ce changement a échoué après son envoi : JIM ne peut donc pas savoir si le fournisseur de services l’a appliqué. Il est signalé comme ayant échoué et laissé en place plutôt que renvoyé, car renvoyer un changement déjà appliqué le dupliquerait. La prochaine importation montrera ce qui a réellement été appliqué. La requête groupée a échoué avec : {0}</value>
+  </data>
+  <data name="Bulk_NoOutcome" xml:space="preserve">
+    <value>Le fournisseur de services n’a indiqué aucun résultat pour ce changement dans sa réponse groupée : JIM ne peut donc pas confirmer qu’il a été appliqué. Il est signalé comme ayant échoué plutôt que supposé réussi ; la prochaine importation montrera s’il est parvenu au fournisseur de services.</value>
+  </data>
 </root>

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) Tetron Limited. All rights reserved. -->
+<!-- Licensed under the Tetron Commercial License. See LICENSE file in the project root. -->
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="ResourceNotAnObject" xml:space="preserve">
+    <value>Der Dienstanbieter hat eine Ressource zurückgegeben, die kein JSON-Objekt ist.</value>
+  </data>
+  <data name="SlotOverflowPrimary" xml:space="preserve">
+    <value>Der Dienstanbieter hat {0} als primär markierte Einträge „{1}“ zurückgegeben, aber „{2}“ enthält nur einen Wert. Der erste wurde importiert, die übrigen nicht.</value>
+  </data>
+  <data name="SlotOverflowOfType" xml:space="preserve">
+    <value>Der Dienstanbieter hat {0} Einträge „{1}“ vom Typ „{2}“ zurückgegeben, aber „{3}“ enthält nur einen Wert. Der erste wurde importiert, die übrigen nicht.</value>
+  </data>
+</root>
