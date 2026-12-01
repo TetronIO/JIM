@@ -178,7 +178,11 @@ if ($isRfcDirectory) {
         @{ LdapAttr = "cn"; MvAttr = "Display Name" }
         @{ LdapAttr = "description"; MvAttr = "Description" }
         @{ LdapAttr = "mail"; MvAttr = "Email" }
-        @{ LdapAttr = "jimGroupType"; MvAttr = "Group Type" }
+        # jimGroupType holds a management classification ("Managed", "Self-Service"), not a group type,
+        # so it flows to the custom "Management Type" attribute. The built-in "Group Type" is reserved
+        # for "Security" / "Distribution" (what the built-in Predefined Searches filter on) and is set
+        # by an expression mapping in Step 10.
+        @{ LdapAttr = "jimGroupType"; MvAttr = "Management Type" }
         @{ LdapAttr = "jimGroupStatus"; MvAttr = "Status" }
         @{ LdapAttr = "member"; MvAttr = "Static Members" }
     )
@@ -186,7 +190,7 @@ if ($isRfcDirectory) {
         @{ MvAttr = "Account Name"; LdapAttr = "cn" }
         @{ MvAttr = "Description"; LdapAttr = "description" }
         @{ MvAttr = "Email"; LdapAttr = "mail" }
-        @{ MvAttr = "Group Type"; LdapAttr = "jimGroupType" }
+        @{ MvAttr = "Management Type"; LdapAttr = "jimGroupType" }
         @{ MvAttr = "Status"; LdapAttr = "jimGroupStatus" }
         @{ MvAttr = "Static Members"; LdapAttr = "member" }
     )
@@ -843,6 +847,22 @@ else {
 # ============================================================================
 Write-TestStep "Step 10" "Configuring Attribute Flow Mappings"
 
+# OpenLDAP groups carry a management classification (jimGroupType: "Managed" / "Self-Service") that
+# has no built-in home in the Metaverse. Give it a custom attribute so the built-in "Group Type" keeps
+# its intended "Security" / "Distribution" values (#2576).
+$managementTypeAttrName = "Management Type"
+if ($isRfcDirectory) {
+    $existingManagementTypeAttr = @(Get-JIMMetaverseAttribute) | Where-Object { $_.name -eq $managementTypeAttrName }
+    if ($existingManagementTypeAttr) {
+        Write-Host "  '$managementTypeAttrName' Metaverse attribute already exists (ID: $($existingManagementTypeAttr.id))" -ForegroundColor Gray
+    }
+    else {
+        New-JIMMetaverseAttribute -Name $managementTypeAttrName -Type Text -AttributePlurality SingleValued `
+            -ObjectTypeIds @($mvGroupType.id) -ChangeReason "Scenario 008 group management classification (#2576)" -Confirm:$false | Out-Null
+        Write-Host "  ✓ Created '$managementTypeAttrName' Metaverse attribute on 'Group'" -ForegroundColor Green
+    }
+}
+
 $mvAttributes = Get-JIMMetaverseAttribute
 
 # --- User Mappings ---
@@ -981,9 +1001,36 @@ foreach ($mapping in $groupImportMappings) {
 }
 Write-Host "    ✓ Source group import mappings ($groupImportMappingsCreated new)" -ForegroundColor Green
 
-# Create expression-based import mappings for Group Type and Group Scope (AD only — derived from groupType flags).
-# OpenLDAP jimGroup flows Group Type directly via jimGroupType (not derived from flags).
-if (-not $isRfcDirectory) {
+# Create expression-based import mappings for Group Type and Group Scope (AD only, derived from groupType flags).
+# OpenLDAP derives Group Type from jimGroupType instead (below).
+if ($isRfcDirectory) {
+    # jimGroup has no security/distribution flag, so derive the built-in Group Type from the management
+    # classification: Self-Service groups are collaboration lists (Distribution), Managed groups grant
+    # access (Security). Both values match the built-in "Security Groups" / "Distribution Groups"
+    # Predefined Searches, so both are populated (#2576).
+    Write-Host "  Configuring group type expression mapping..." -ForegroundColor Gray
+    $groupTypeAttr = $mvAttributes | Where-Object { $_.name -eq "Group Type" }
+    $jimGroupTypeAttr = $sourceGroupType.attributes | Where-Object { $_.name -eq "jimGroupType" }
+
+    if ($groupTypeAttr -and $jimGroupTypeAttr) {
+        $groupTypeMapping = $existingSourceGroupImportMappings | Where-Object {
+            $_.targetMetaverseAttributeId -eq $groupTypeAttr.id
+        }
+        if (-not $groupTypeMapping) {
+            try {
+                $expression = 'Eq(cs["jimGroupType"], "Self-Service") ? "Distribution" : "Security"'
+                New-JIMSyncRuleMapping -SyncRuleId $sourceGroupImportRule.id `
+                    -TargetMetaverseAttributeId $groupTypeAttr.id `
+                    -Expression $expression | Out-Null
+                Write-Host "    Created Group Type mapping with expression" -ForegroundColor Green
+            }
+            catch {
+                Write-Host "    Failed to create Group Type expression mapping: $_" -ForegroundColor Yellow
+            }
+        }
+    }
+}
+else {
     Write-Host "  Configuring group type/scope expression mappings..." -ForegroundColor Gray
     $groupTypeAttr = $mvAttributes | Where-Object { $_.name -eq "Group Type" }
     $groupScopeAttr = $mvAttributes | Where-Object { $_.name -eq "Group Scope" }
