@@ -4018,6 +4018,12 @@ public class SynchronisationController(
         if (mvObjectType == null)
             return BadRequest(ApiErrorResponse.BadRequest($"Metaverse Object Type with ID {request.MetaverseObjectTypeId} not found."));
 
+        // Each Out-of-Scope Action belongs to one direction; one sent for the other is refused rather than stored unused.
+        if (request.OutboundOutOfScopeAction.HasValue && request.Direction != SyncRuleDirection.Export)
+            return BadRequest(ApiErrorResponse.BadRequest("OutboundOutOfScopeAction applies only to an export Synchronisation Rule."));
+        if (request.InboundOutOfScopeAction.HasValue && request.Direction != SyncRuleDirection.Import)
+            return BadRequest(ApiErrorResponse.BadRequest("InboundOutOfScopeAction applies only to an import Synchronisation Rule."));
+
         // Create the Synchronisation Rule
         var syncRule = new SyncRule
         {
@@ -4034,7 +4040,9 @@ public class SynchronisationController(
             ProvisionToConnectedSystem = request.ProvisionToConnectedSystem,
             Enabled = request.Enabled,
             EnforceState = request.EnforceState,
-            OutboundDeprovisionAction = request.OutboundDeprovisionAction ?? OutboundDeprovisionAction.Disconnect
+            OutboundDeprovisionAction = request.OutboundDeprovisionAction ?? OutboundDeprovisionAction.Disconnect,
+            InboundOutOfScopeAction = request.InboundOutOfScopeAction ?? InboundOutOfScopeAction.Disconnect,
+            OutboundOutOfScopeAction = request.OutboundOutOfScopeAction ?? OutboundOutOfScopeAction.RecallValues
         };
 
         var apiKey = await GetCurrentApiKeyAsync();
@@ -4141,6 +4149,13 @@ public class SynchronisationController(
 
         if (request.OutboundDeprovisionAction.HasValue)
             syncRule.OutboundDeprovisionAction = request.OutboundDeprovisionAction.Value;
+
+        if (request.OutboundOutOfScopeAction.HasValue)
+        {
+            if (syncRule.Direction != SyncRuleDirection.Export)
+                return BadRequest(ApiErrorResponse.BadRequest("OutboundOutOfScopeAction applies only to an export Synchronisation Rule."));
+            syncRule.OutboundOutOfScopeAction = request.OutboundOutOfScopeAction.Value;
+        }
 
         var apiKey = await GetCurrentApiKeyAsync();
         bool success;

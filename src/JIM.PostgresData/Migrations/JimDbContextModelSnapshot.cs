@@ -1961,6 +1961,9 @@ namespace JIM.PostgresData.Migrations
                     b.Property<int>("OutboundDeprovisionAction")
                         .HasColumnType("integer");
 
+                    b.Property<int>("OutboundOutOfScopeAction")
+                        .HasColumnType("integer");
+
                     b.Property<bool?>("ProjectToMetaverse")
                         .HasColumnType("boolean");
 

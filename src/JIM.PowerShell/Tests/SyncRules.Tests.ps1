@@ -365,6 +365,16 @@ Describe 'New-JIMSyncRule' {
             $command.Parameters['WhatIf'] | Should -Not -BeNullOrEmpty
         }
 
+        It 'Should have OutboundOutOfScopeAction parameter with ValidateSet' {
+            $validateSet = $command.Parameters['OutboundOutOfScopeAction'].Attributes | Where-Object { $_ -is [System.Management.Automation.ValidateSetAttribute] }
+            $validateSet.ValidValues | Should -Be @('RecallValues', 'LeaveValues')
+        }
+
+        It 'Should have InboundOutOfScopeAction parameter with ValidateSet' {
+            $validateSet = $command.Parameters['InboundOutOfScopeAction'].Attributes | Where-Object { $_ -is [System.Management.Automation.ValidateSetAttribute] }
+            $validateSet.ValidValues | Should -Be @('Disconnect', 'RemainJoined')
+        }
+
         It 'Should have OutboundDeprovisionAction parameter with ValidateSet' {
             $param = $command.Parameters['OutboundDeprovisionAction']
             $param | Should -Not -BeNullOrEmpty
@@ -387,6 +397,45 @@ Describe 'New-JIMSyncRule' {
 
                 Should -Invoke Invoke-JIMApi -Times 1 -Exactly -ParameterFilter {
                     $Body.outboundDeprovisionAction -eq 'Delete'
+                }
+            }
+        }
+
+        It 'Sends outboundOutOfScopeAction in the POST body when -OutboundOutOfScopeAction is specified' {
+            InModuleScope JIM {
+                $script:JIMConnection = [PSCustomObject]@{ Url = 'https://jim.example.com'; AuthMethod = 'ApiKey' }
+                Mock Invoke-JIMApi { [PSCustomObject]@{ id = 1; name = 'Test' } }
+
+                New-JIMSyncRule -Name 'Test' -ConnectedSystemId 1 -ConnectedSystemObjectTypeId 1 -MetaverseObjectTypeId 1 -Direction Export -OutboundOutOfScopeAction LeaveValues -Confirm:$false | Out-Null
+
+                Should -Invoke Invoke-JIMApi -Times 1 -Exactly -ParameterFilter {
+                    $Body.outboundOutOfScopeAction -eq 'LeaveValues'
+                }
+            }
+        }
+
+        It 'Sends inboundOutOfScopeAction in the POST body when -InboundOutOfScopeAction is specified' {
+            InModuleScope JIM {
+                $script:JIMConnection = [PSCustomObject]@{ Url = 'https://jim.example.com'; AuthMethod = 'ApiKey' }
+                Mock Invoke-JIMApi { [PSCustomObject]@{ id = 1; name = 'Test' } }
+
+                New-JIMSyncRule -Name 'Test' -ConnectedSystemId 1 -ConnectedSystemObjectTypeId 1 -MetaverseObjectTypeId 1 -Direction Import -InboundOutOfScopeAction RemainJoined -Confirm:$false | Out-Null
+
+                Should -Invoke Invoke-JIMApi -Times 1 -Exactly -ParameterFilter {
+                    $Body.inboundOutOfScopeAction -eq 'RemainJoined'
+                }
+            }
+        }
+
+        It 'Omits both Out-of-Scope Actions from the POST body when neither is specified' {
+            InModuleScope JIM {
+                $script:JIMConnection = [PSCustomObject]@{ Url = 'https://jim.example.com'; AuthMethod = 'ApiKey' }
+                Mock Invoke-JIMApi { [PSCustomObject]@{ id = 1; name = 'Test' } }
+
+                New-JIMSyncRule -Name 'Test' -ConnectedSystemId 1 -ConnectedSystemObjectTypeId 1 -MetaverseObjectTypeId 1 -Direction Export -Confirm:$false | Out-Null
+
+                Should -Invoke Invoke-JIMApi -Times 1 -Exactly -ParameterFilter {
+                    -not $Body.ContainsKey('outboundOutOfScopeAction') -and -not $Body.ContainsKey('inboundOutOfScopeAction')
                 }
             }
         }
@@ -540,6 +589,19 @@ Describe 'Set-JIMSyncRule' {
     }
 
     Context 'Request body composition' {
+
+        It 'Sends outboundOutOfScopeAction in the PUT body when -OutboundOutOfScopeAction is specified' {
+            InModuleScope JIM {
+                $script:JIMConnection = [PSCustomObject]@{ Url = 'https://jim.example.com'; AuthMethod = 'ApiKey' }
+                Mock Invoke-JIMApi { [PSCustomObject]@{ id = 1; name = 'Test' } }
+
+                Set-JIMSyncRule -Id 1 -OutboundOutOfScopeAction RecallValues -Confirm:$false | Out-Null
+
+                Should -Invoke Invoke-JIMApi -Times 1 -Exactly -ParameterFilter {
+                    $Body.outboundOutOfScopeAction -eq 'RecallValues'
+                }
+            }
+        }
 
         It 'Sends description in the PUT body when -Description is specified' {
             InModuleScope JIM {

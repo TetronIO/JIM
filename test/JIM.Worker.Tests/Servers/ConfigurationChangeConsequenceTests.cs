@@ -1,6 +1,7 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using JIM.Models.Core;
 using JIM.Application.Services;
 using NUnit.Framework;
 
@@ -71,6 +72,20 @@ public class ConfigurationChangeConsequenceTests
             Assert.That(ConfigurationChangeConsequences.For(
                     ConfigurationSnapshotService.ConnectedSystemObjectType, PartitionNode, SelectedKey, False, True),
                 Does.Contain("import"));
+        }
+    }
+
+    [Test]
+    public void For_OutboundOutOfScopeAction_SaysWhatHappensToTheValuesOnAccountsThatStay()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ConfigurationChangeConsequences.For(ConfigurationSnapshotService.SyncRuleObjectType, null,
+                    "outboundOutOfScopeAction", nameof(OutboundOutOfScopeAction.LeaveValues), nameof(OutboundOutOfScopeAction.RecallValues)),
+                Does.Contain("cleared"));
+            Assert.That(ConfigurationChangeConsequences.For(ConfigurationSnapshotService.SyncRuleObjectType, null,
+                    "outboundOutOfScopeAction", nameof(OutboundOutOfScopeAction.RecallValues), nameof(OutboundOutOfScopeAction.LeaveValues)),
+                Does.Contain("left in place"));
         }
     }
 

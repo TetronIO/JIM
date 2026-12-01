@@ -91,6 +91,7 @@ The matching rules, or with `-Id`, the one rule. Each carries what it is waiting
 | `OutboundDeprovisionAction` | `string` | For an export rule, what happens to a Connected System Object when its Metaverse Object leaves the rule's scope or is deleted: Disconnect breaks the join and leaves the object in the Connected System, Disable disables it there and then breaks the join, and Delete removes it from there. Only meaningful on an export rule. One of `Disconnect`, `Delete` or `Disable`. |
 | `ConnectorSupportsDisable` | `bool` | Whether the Connector of the rule's Connected System can disable an account, so the rule may deprovision with Disable. |
 | `InboundOutOfScopeAction` | `string` | For an import rule, what happens when a Connected System Object leaves the rule's scope: Disconnect breaks the join, and RemainJoined keeps the join and stops the values flowing. Only meaningful on an import rule. One of `RemainJoined` or `Disconnect`. |
+| `OutboundOutOfScopeAction` | `string` | For an export rule, what happens to the values it wrote to an account when a Metaverse Object leaves its scope and the account stays: RecallValues clears them, and LeaveValues leaves them in place. Only meaningful on an export rule. One of `RecallValues` or `LeaveValues`. |
 | `AwaitingSynchronisationChangeCount` | `int` | For an import rule, how many saved changes (to this rule or to others on the same Connected System Object Type) are waiting for the Connected System's next synchronisation, which will then process every object of the rule's Connected System Object Type. Zero when none are, and for an export rule. |
 | `ExportReviewPendingCount` | `int` | For an export rule, how many Metaverse Objects of the rule's Metaverse Object Type are flagged for review against every export rule at the next synchronisation of any Connected System. Zero when none are, and for an import rule. |
 <!-- END GENERATED: Get-JIMSyncRule -->
@@ -151,10 +152,10 @@ Creates a Synchronisation Rule between a Connected System Object Type and a Meta
 
 ```powershell
 # ById (default)
-New-JIMSyncRule [-Name] <string> -ConnectedSystemId <int> -ConnectedSystemObjectTypeId <int> -MetaverseObjectTypeId <int> -Direction <string> [-Description <string>] [-ProjectToMetaverse] [-ProvisionToConnectedSystem] [-Enabled <bool>] [-OutboundDeprovisionAction <string>] [-ChangeReason <string>] [-PassThru] [-WhatIf] [-Confirm]
+New-JIMSyncRule [-Name] <string> -ConnectedSystemId <int> -ConnectedSystemObjectTypeId <int> -MetaverseObjectTypeId <int> -Direction <string> [-Description <string>] [-ProjectToMetaverse] [-ProvisionToConnectedSystem] [-Enabled <bool>] [-OutboundDeprovisionAction <string>] [-InboundOutOfScopeAction <string>] [-OutboundOutOfScopeAction <string>] [-ChangeReason <string>] [-PassThru] [-WhatIf] [-Confirm]
 
 # ByName
-New-JIMSyncRule [-Name] <string> -ConnectedSystemName <string> -ConnectedSystemObjectTypeId <int> -MetaverseObjectTypeId <int> -Direction <string> [-Description <string>] [-ProjectToMetaverse] [-ProvisionToConnectedSystem] [-Enabled <bool>] [-OutboundDeprovisionAction <string>] [-ChangeReason <string>] [-PassThru] [-WhatIf] [-Confirm]
+New-JIMSyncRule [-Name] <string> -ConnectedSystemName <string> -ConnectedSystemObjectTypeId <int> -MetaverseObjectTypeId <int> -Direction <string> [-Description <string>] [-ProjectToMetaverse] [-ProvisionToConnectedSystem] [-Enabled <bool>] [-OutboundDeprovisionAction <string>] [-InboundOutOfScopeAction <string>] [-OutboundOutOfScopeAction <string>] [-ChangeReason <string>] [-PassThru] [-WhatIf] [-Confirm]
 ```
 
 ### Parameters
@@ -172,6 +173,8 @@ New-JIMSyncRule [-Name] <string> -ConnectedSystemName <string> -ConnectedSystemO
 | `ProvisionToConnectedSystem` | `switch` | No |  | On an export rule, creates a Connected System Object for each Metaverse Object in scope that has none. |
 | `Enabled` | `bool` | No | `$true` | Whether the rule takes part in synchronisation. |
 | `OutboundDeprovisionAction` | `string` | No |  | On an export rule, what happens to a Connected System Object when its Metaverse Object leaves the rule's scope or is deleted: Disconnect breaks the join and leaves the object in the Connected System, Disable disables it there and then breaks the join, and Delete removes it from there. Disable needs a Connector that can disable an account (SupportsDisable on `Get-JIMConnectorDefinition`). Disconnect when omitted. One of `Disconnect`, `Disable` or `Delete`. |
+| `InboundOutOfScopeAction` | `string` | No |  | On an import rule, what happens when a Connected System Object leaves the rule's scope. Disconnect breaks the join; RemainJoined keeps the join and stops the values flowing. Disconnect when omitted. Refused on an export rule. One of `Disconnect` or `RemainJoined`. |
+| `OutboundOutOfScopeAction` | `string` | No |  | On an export rule, what happens to the values the rule wrote to an account when a Metaverse Object leaves its scope and the account stays, because another rule manages it or takes it over, or it was joined on import. RecallValues clears them, except any another rule still writes; LeaveValues leaves them in place. RecallValues when omitted. Refused on an import rule. One of `RecallValues` or `LeaveValues`. |
 | `ChangeReason` | `string` | No |  | An optional reason for the change, recorded against this Synchronisation Rule's change history. |
 | `PassThru` | `switch` | No |  | Returns the rule created. |
 
@@ -203,6 +206,7 @@ With `-PassThru`, the rule created; otherwise nothing. Either way, any warning t
 | `OutboundDeprovisionAction` | `string` | For an export rule, what happens to a Connected System Object when its Metaverse Object leaves the rule's scope or is deleted: Disconnect breaks the join and leaves the object in the Connected System, Disable disables it there and then breaks the join, and Delete removes it from there. Only meaningful on an export rule. One of `Disconnect`, `Delete` or `Disable`. |
 | `ConnectorSupportsDisable` | `bool` | Whether the Connector of the rule's Connected System can disable an account, so the rule may deprovision with Disable. |
 | `InboundOutOfScopeAction` | `string` | For an import rule, what happens when a Connected System Object leaves the rule's scope: Disconnect breaks the join, and RemainJoined keeps the join and stops the values flowing. Only meaningful on an import rule. One of `RemainJoined` or `Disconnect`. |
+| `OutboundOutOfScopeAction` | `string` | For an export rule, what happens to the values it wrote to an account when a Metaverse Object leaves its scope and the account stays: RecallValues clears them, and LeaveValues leaves them in place. Only meaningful on an export rule. One of `RecallValues` or `LeaveValues`. |
 | `AwaitingSynchronisationChangeCount` | `int` | For an import rule, how many saved changes (to this rule or to others on the same Connected System Object Type) are waiting for the Connected System's next synchronisation, which will then process every object of the rule's Connected System Object Type. Zero when none are, and for an export rule. |
 | `ExportReviewPendingCount` | `int` | For an export rule, how many Metaverse Objects of the rule's Metaverse Object Type are flagged for review against every export rule at the next synchronisation of any Connected System. Zero when none are, and for an import rule. |
 <!-- END GENERATED: New-JIMSyncRule -->
@@ -259,16 +263,16 @@ Changes a Synchronisation Rule: its name and description, whether it is enabled,
 
 ```powershell
 # ById (default)
-Set-JIMSyncRule -Id <int> [-Name <string>] [-Description <string>] [-ProjectToMetaverse <bool>] [-ProvisionToConnectedSystem <bool>] [-InboundOutOfScopeAction <string>] [-OutboundDeprovisionAction <string>] [-EnforceState <bool>] [-ChangeReason <string>] [-PreviewActivityId <guid>] [-SaveAnyway] [-AcceptNewResult] [-PassThru] [-WhatIf] [-Confirm]
+Set-JIMSyncRule -Id <int> [-Name <string>] [-Description <string>] [-ProjectToMetaverse <bool>] [-ProvisionToConnectedSystem <bool>] [-InboundOutOfScopeAction <string>] [-OutboundDeprovisionAction <string>] [-OutboundOutOfScopeAction <string>] [-EnforceState <bool>] [-ChangeReason <string>] [-PreviewActivityId <guid>] [-SaveAnyway] [-AcceptNewResult] [-PassThru] [-WhatIf] [-Confirm]
 
 # Disable
-Set-JIMSyncRule -Id <int> -Disable [-Name <string>] [-Description <string>] [-ProjectToMetaverse <bool>] [-ProvisionToConnectedSystem <bool>] [-InboundOutOfScopeAction <string>] [-OutboundDeprovisionAction <string>] [-EnforceState <bool>] [-ChangeReason <string>] [-PreviewActivityId <guid>] [-SaveAnyway] [-AcceptNewResult] [-PassThru] [-WhatIf] [-Confirm]
+Set-JIMSyncRule -Id <int> -Disable [-Name <string>] [-Description <string>] [-ProjectToMetaverse <bool>] [-ProvisionToConnectedSystem <bool>] [-InboundOutOfScopeAction <string>] [-OutboundDeprovisionAction <string>] [-OutboundOutOfScopeAction <string>] [-EnforceState <bool>] [-ChangeReason <string>] [-PreviewActivityId <guid>] [-SaveAnyway] [-AcceptNewResult] [-PassThru] [-WhatIf] [-Confirm]
 
 # Enable
-Set-JIMSyncRule -Id <int> -Enable [-Name <string>] [-Description <string>] [-ProjectToMetaverse <bool>] [-ProvisionToConnectedSystem <bool>] [-InboundOutOfScopeAction <string>] [-OutboundDeprovisionAction <string>] [-EnforceState <bool>] [-ChangeReason <string>] [-PreviewActivityId <guid>] [-SaveAnyway] [-AcceptNewResult] [-PassThru] [-WhatIf] [-Confirm]
+Set-JIMSyncRule -Id <int> -Enable [-Name <string>] [-Description <string>] [-ProjectToMetaverse <bool>] [-ProvisionToConnectedSystem <bool>] [-InboundOutOfScopeAction <string>] [-OutboundDeprovisionAction <string>] [-OutboundOutOfScopeAction <string>] [-EnforceState <bool>] [-ChangeReason <string>] [-PreviewActivityId <guid>] [-SaveAnyway] [-AcceptNewResult] [-PassThru] [-WhatIf] [-Confirm]
 
 # ByInputObject
-Set-JIMSyncRule -InputObject <PSCustomObject> [-Name <string>] [-Description <string>] [-ProjectToMetaverse <bool>] [-ProvisionToConnectedSystem <bool>] [-InboundOutOfScopeAction <string>] [-OutboundDeprovisionAction <string>] [-EnforceState <bool>] [-ChangeReason <string>] [-PreviewActivityId <guid>] [-SaveAnyway] [-AcceptNewResult] [-PassThru] [-WhatIf] [-Confirm]
+Set-JIMSyncRule -InputObject <PSCustomObject> [-Name <string>] [-Description <string>] [-ProjectToMetaverse <bool>] [-ProvisionToConnectedSystem <bool>] [-InboundOutOfScopeAction <string>] [-OutboundDeprovisionAction <string>] [-OutboundOutOfScopeAction <string>] [-EnforceState <bool>] [-ChangeReason <string>] [-PreviewActivityId <guid>] [-SaveAnyway] [-AcceptNewResult] [-PassThru] [-WhatIf] [-Confirm]
 ```
 
 ### Parameters
@@ -285,6 +289,7 @@ Set-JIMSyncRule -InputObject <PSCustomObject> [-Name <string>] [-Description <st
 | `ProvisionToConnectedSystem` | `bool` | No |  | On an export rule, whether it creates a Connected System Object for each Metaverse Object in scope that has none. |
 | `InboundOutOfScopeAction` | `string` | No |  | On an import rule, what happens when a Connected System Object leaves the rule's scope. Disconnect breaks the join; whether the values it contributed are recalled as well depends on the Connected System Object Type's settings and the Metaverse Object Type's deletion settings. RemainJoined keeps the join and stops the values flowing. One of `Disconnect` or `RemainJoined`. |
 | `OutboundDeprovisionAction` | `string` | No |  | On an export rule, what happens to a Connected System Object when its Metaverse Object leaves the rule's scope or is deleted: Disconnect breaks the join and leaves the object in the Connected System, Disable disables it there and then breaks the join, and Delete removes it from there. Disable needs a Connector that can disable an account (SupportsDisable on `Get-JIMConnectorDefinition`). One of `Disconnect`, `Disable` or `Delete`. |
+| `OutboundOutOfScopeAction` | `string` | No |  | On an export rule, what happens to the values the rule wrote to an account when a Metaverse Object leaves its scope and the account stays, because another rule manages it or takes it over, or it was joined on import. RecallValues clears them, except any another rule still writes; LeaveValues leaves them in place. Refused on an import rule. One of `RecallValues` or `LeaveValues`. |
 | `EnforceState` | `bool` | No |  | On an export rule, whether a change imported from the Connected System re-evaluates the rule, so the value JIM exported is put back when the target drifts from it. |
 | `ChangeReason` | `string` | No |  | An optional reason for the change, recorded against this Synchronisation Rule's change history. |
 | `PreviewActivityId` | `guid` | No |  | The Configuration Change Preview this change was made after reading, as returned by `New-JIMConfigurationChangePreview -SyncRuleId`. Recorded on the change's Activity so "previewed, then applied" is auditable rather than a claim. |

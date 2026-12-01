@@ -70,6 +70,13 @@ public static class ConfigurationChangeConsequences
                     : "Objects that fall out of this rule's scope will stay joined to their Metaverse Objects instead of " +
                       "being disconnected.",
 
+            (ConfigurationSnapshotService.SyncRuleObjectType, _, "outboundOutOfScopeAction") =>
+                newValue == nameof(OutboundOutOfScopeAction.LeaveValues)
+                    ? "When a Metaverse Object leaves this rule's scope and its account stays, the values this rule wrote " +
+                      "will be left in place, and JIM will no longer manage them."
+                    : "When a Metaverse Object leaves this rule's scope and its account stays, the values this rule wrote " +
+                      "will be cleared at the next synchronisation, except any another rule still writes.",
+
             // Deselecting an Object Type takes it out of management (#1474). The Connector stops returning its objects,
             // so deletion detection on the next Full Import finds every one of them missing and obsoletes it, exactly
             // as for a deselected Partition. Its own arm because the Partition copy below says nothing of when, and for

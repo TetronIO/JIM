@@ -32,6 +32,9 @@
   <data name="InboundOutOfScopeAction" xml:space="preserve">
     <value>Action hors périmètre entrante</value>
   </data>
+  <data name="OutboundOutOfScopeAction" xml:space="preserve">
+    <value>Action hors périmètre sortante</value>
+  </data>
   <data name="Direction" xml:space="preserve">
     <value>Direction</value>
   </data>
