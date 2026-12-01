@@ -1,6 +1,7 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using JIM.Models.Localisation;
 using JIM.Connectors.LDAP;
 using Moq;
 using NUnit.Framework;
@@ -297,7 +298,7 @@ public class LdapConnectorDeletedObjectsAccessTests
     {
         var text = LdapConnectorDeletedObjectsAccess.DescribeForDeltaImport(Finding(DeletedObjectsAccessOutcome.Denied));
 
-        Assert.That(text, Is.EqualTo(
+        Assert.That(text.ToEnglish(), Is.EqualTo(
             $"Deletions cannot be detected: the account JIM connects as is not allowed to list the Deleted Objects container ({DeletedObjectsDn}), so objects deleted in the directory would stay in JIM. Grant the account List Contents, Read Property and Read Permissions on that container (see the LDAP Connector documentation, Service Account Permissions), or run a Full Import, which detects deletions by absence."));
     }
 
@@ -315,7 +316,7 @@ public class LdapConnectorDeletedObjectsAccessTests
     {
         var text = LdapConnectorDeletedObjectsAccess.DescribeForDeltaImport(Finding(DeletedObjectsAccessOutcome.CouldNotDetermine, "the directory did not return the container's entry"));
 
-        Assert.That(text, Is.EqualTo(
+        Assert.That(text.ToEnglish(), Is.EqualTo(
             $"JIM could not confirm that the account it connects as can list the Deleted Objects container ({DeletedObjectsDn}): the directory did not return the container's entry. If it cannot, Delta Imports from this domain import no deletions. Granting Read Permissions on that container alongside List Contents and Read Property lets JIM give a definite answer."));
     }
 
@@ -326,7 +327,7 @@ public class LdapConnectorDeletedObjectsAccessTests
 
         var text = LdapConnectorDeletedObjectsAccess.DescribeForSchemaDiscovery(finding);
 
-        Assert.That(text, Is.EqualTo(LdapConnectorDeletedObjectsAccess.DescribeForDeltaImport(finding)));
+        Assert.That(text, Is.EqualTo(LdapConnectorDeletedObjectsAccess.DescribeForDeltaImport(finding).ToEnglish()));
         Assert.That(text, Does.Contain(DeletedObjectsDn).And.Contain(finding.Detail)
             .And.Contain("List Contents").And.Contain("Read Property").And.Contain("Read Permissions"));
     }
@@ -351,12 +352,12 @@ public class LdapConnectorDeletedObjectsAccessTests
 
     [Test]
     public void DescribeRefusedSearch_NamesTheContainerTheReasonAndTheConsequence() =>
-        Assert.That(LdapConnectorDeletedObjectsAccess.DescribeRefusedSearch(DeletedObjectsDn, "Unavailable critical extension"), Is.EqualTo(
+        Assert.That(LdapConnectorDeletedObjectsAccess.DescribeRefusedSearch(DeletedObjectsDn, "Unavailable critical extension").ToEnglish(), Is.EqualTo(
             $"Deletions were not detected in {DeletedObjectsDn}: the directory refused the search (Unavailable critical extension). Objects deleted since the last import may still be present in JIM."));
 
     [Test]
     public void DescribeMissingContainer_NamesTheContainerAndTheConsequence() =>
-        Assert.That(LdapConnectorDeletedObjectsAccess.DescribeMissingContainer(DeletedObjectsDn), Is.EqualTo(
+        Assert.That(LdapConnectorDeletedObjectsAccess.DescribeMissingContainer(DeletedObjectsDn).ToEnglish(), Is.EqualTo(
             $"Deletions were not detected in {DeletedObjectsDn}: the container was not found. Objects deleted since the last import may still be present in JIM."));
 
     #endregion

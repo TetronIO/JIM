@@ -1,6 +1,7 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using JIM.Models.Localisation;
 using JIM.Connectors.LDAP;
 using JIM.Models.Core;
 using JIM.Models.Enums;
@@ -85,7 +86,7 @@ public class LdapChangelogDeltaSourceTests
             Assert.That(finding.Subject, Is.EqualTo(DefaultChangelogDn));
             Assert.That(finding.Outcome, Is.EqualTo(LdapDeltaSourceOutcome.Available));
             Assert.That(finding.Detail, Is.EqualTo($"the changelog at {DefaultChangelogDn} can be read"));
-            Assert.That(finding.DeltaImportText, Is.Null);
+            Assert.That(finding.DeltaImportText?.ToEnglish(), Is.Null);
             Assert.That(finding.SchemaDiscoveryText, Is.Null);
             Assert.That(probe.Request.DistinguishedName, Is.EqualTo(DefaultChangelogDn));
             Assert.That(probe.Request.Scope, Is.EqualTo(SearchScope.Base));
@@ -118,7 +119,7 @@ public class LdapChangelogDeltaSourceTests
             Assert.That(finding.Outcome, Is.EqualTo(LdapDeltaSourceOutcome.Unavailable));
             Assert.That(finding.Detail, Is.EqualTo($"no changelog at {DefaultChangelogDn}, or none the account JIM connects as may read"),
                 "389 Directory Server answers noSuchObject for a base the account may not read, so code 32 never proves absence");
-            Assert.That(finding.DeltaImportText, Does.Contain("provides no changelog at cn=changelog, or none the account JIM connects as may read"));
+            Assert.That(finding.DeltaImportText?.ToEnglish(), Does.Contain("provides no changelog at cn=changelog, or none the account JIM connects as may read"));
             Assert.That(finding.SchemaDiscoveryText, Does.Contain("publishes no changelog at cn=changelog that the account JIM connects as may read"));
         }
     }
@@ -133,7 +134,7 @@ public class LdapChangelogDeltaSourceTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(finding.Outcome, Is.EqualTo(LdapDeltaSourceOutcome.Unavailable));
-            Assert.That(finding.DeltaImportText, Does.StartWith("Changes cannot be detected: the directory provides no changelog at cn=changelog"));
+            Assert.That(finding.DeltaImportText?.ToEnglish(), Does.StartWith("Changes cannot be detected: the directory provides no changelog at cn=changelog"));
         }
     }
 
@@ -147,7 +148,7 @@ public class LdapChangelogDeltaSourceTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(finding.Outcome, Is.EqualTo(LdapDeltaSourceOutcome.Unavailable));
-            Assert.That(finding.DeltaImportText, Does.StartWith("Changes cannot be detected: the directory provides no changelog at cn=changelog"));
+            Assert.That(finding.DeltaImportText?.ToEnglish(), Does.StartWith("Changes cannot be detected: the directory provides no changelog at cn=changelog"));
         }
     }
 
@@ -162,7 +163,7 @@ public class LdapChangelogDeltaSourceTests
         {
             Assert.That(finding.Outcome, Is.EqualTo(LdapDeltaSourceOutcome.Unavailable));
             Assert.That(finding.Detail, Is.EqualTo("the directory refused to read the changelog at cn=changelog (insufficient access rights)"));
-            Assert.That(finding.DeltaImportText, Does.StartWith("Changes cannot be detected: the directory refused to read the changelog at cn=changelog (insufficient access rights), so additions, updates and deletions since the last import would go unnoticed."));
+            Assert.That(finding.DeltaImportText?.ToEnglish(), Does.StartWith("Changes cannot be detected: the directory refused to read the changelog at cn=changelog (insufficient access rights), so additions, updates and deletions since the last import would go unnoticed."));
             Assert.That(finding.SchemaDiscoveryText, Does.StartWith("The directory refused to read the changelog at cn=changelog (insufficient access rights), so Delta Import is not available; Full Import works as normal and also detects deletions by absence."));
         }
     }
@@ -178,10 +179,10 @@ public class LdapChangelogDeltaSourceTests
         {
             Assert.That(finding.Outcome, Is.EqualTo(LdapDeltaSourceOutcome.CouldNotDetermine), "a connection fault is an unknown, never a denial");
             Assert.That(finding.Detail, Does.Contain("The LDAP server is unavailable."));
-            Assert.That(finding.DeltaImportText, Is.EqualTo(
+            Assert.That(finding.DeltaImportText?.ToEnglish(), Is.EqualTo(
                 "JIM could not confirm that the account it connects as can read the changelog at cn=changelog: the directory answered: The LDAP server is unavailable.. " +
                 "If it cannot, Delta Imports from this directory detect no changes."));
-            Assert.That(finding.SchemaDiscoveryText, Is.EqualTo(finding.DeltaImportText));
+            Assert.That(finding.SchemaDiscoveryText, Is.EqualTo(finding.DeltaImportText?.ToEnglish()));
         }
     }
 
@@ -192,7 +193,7 @@ public class LdapChangelogDeltaSourceTests
 
         var finding = (await Source().VerifyReadinessAsync(new LdapConnectorRootDse(), [], CancellationToken.None)).Single();
 
-        Assert.That(finding.DeltaImportText, Is.EqualTo(
+        Assert.That(finding.DeltaImportText?.ToEnglish(), Is.EqualTo(
             "Changes cannot be detected: the directory provides no changelog at cn=changelog, or none the account JIM connects as may read, " +
             "so additions, updates and deletions since the last import would go unnoticed. " +
             "Run a Full Import, which also detects deletions by absence, or enable the directory's changelog (389 Directory Server: the Retro Changelog plug-in) " +
@@ -230,7 +231,7 @@ public class LdapChangelogDeltaSourceTests
             Assert.That(finding.Subject, Is.EqualTo(PluginDn));
             Assert.That(finding.Outcome, Is.EqualTo(LdapDeltaSourceOutcome.Available));
             Assert.That(finding.Detail, Is.EqualTo($"the Retro Changelog plug-in ({PluginDn}) records deleted entries ({LogDeletedAttribute} is on)"));
-            Assert.That(finding.DeltaImportText, Is.Null);
+            Assert.That(finding.DeltaImportText?.ToEnglish(), Is.Null);
             Assert.That(finding.SchemaDiscoveryText, Is.Null);
             Assert.That(probe.Request.DistinguishedName, Is.EqualTo(PluginDn));
             Assert.That(probe.Request.Scope, Is.EqualTo(SearchScope.Base));
@@ -263,7 +264,7 @@ public class LdapChangelogDeltaSourceTests
             Assert.That(finding.Subject, Is.EqualTo(PluginDn));
             Assert.That(finding.Outcome, Is.EqualTo(LdapDeltaSourceOutcome.Unavailable), "read in full: the plug-in provably does not record deleted entries");
             Assert.That(finding.Detail, Is.EqualTo($"the Retro Changelog plug-in ({PluginDn}) is not recording deleted entries ({LogDeletedAttribute} is off)"));
-            Assert.That(finding.DeltaImportText, Is.EqualTo(
+            Assert.That(finding.DeltaImportText?.ToEnglish(), Is.EqualTo(
                 $"Deletions cannot be detected: the Retro Changelog plug-in ({PluginDn}) is not recording deleted entries ({LogDeletedAttribute} is off), " +
                 "so objects deleted in the directory would stay in JIM. " +
                 $"Set {LogDeletedAttribute} to on on that entry and restart the directory, or run a Full Import, which detects deletions by absence; " +
@@ -288,7 +289,7 @@ public class LdapChangelogDeltaSourceTests
         {
             Assert.That(finding.Outcome, Is.EqualTo(LdapDeltaSourceOutcome.Unavailable), "the entry was read in full and says nothing about recording deleted entries, which is off");
             Assert.That(finding.Detail, Is.EqualTo($"the Retro Changelog plug-in ({PluginDn}) is not recording deleted entries ({LogDeletedAttribute} is not set)"));
-            Assert.That(finding.DeltaImportText, Does.StartWith("Deletions cannot be detected:"));
+            Assert.That(finding.DeltaImportText?.ToEnglish(), Does.StartWith("Deletions cannot be detected:"));
         }
     }
 
@@ -304,11 +305,11 @@ public class LdapChangelogDeltaSourceTests
         {
             Assert.That(finding.Outcome, Is.EqualTo(LdapDeltaSourceOutcome.CouldNotDetermine), "389 Directory Server answers noSuchObject for an entry the account may not read, so absence is not proven");
             Assert.That(finding.Detail, Is.EqualTo("the entry was not found, or the account JIM connects as may not read it"));
-            Assert.That(finding.DeltaImportText, Is.EqualTo(
+            Assert.That(finding.DeltaImportText?.ToEnglish(), Is.EqualTo(
                 $"JIM could not confirm that the Retro Changelog plug-in ({PluginDn}) records deleted entries: the entry was not found, or the account JIM connects as may not read it. " +
                 "Grant the account it connects as read access to that entry (the LDAP Connector documentation, under Service Account Permissions, asks for read on cn=config for 389 Directory Server); " +
                 "if the plug-in is not recording deleted entries, Delta Imports would miss deletions."));
-            Assert.That(finding.SchemaDiscoveryText, Is.EqualTo(finding.DeltaImportText));
+            Assert.That(finding.SchemaDiscoveryText, Is.EqualTo(finding.DeltaImportText?.ToEnglish()));
         }
     }
 
@@ -348,7 +349,7 @@ public class LdapChangelogDeltaSourceTests
         {
             Assert.That(finding.Outcome, Is.EqualTo(LdapDeltaSourceOutcome.CouldNotDetermine), "a refusal to read the plug-in's entry says nothing about what the entry holds");
             Assert.That(finding.Detail, Is.EqualTo("the directory refused to read it (insufficient access rights)"));
-            Assert.That(finding.DeltaImportText, Does.StartWith($"JIM could not confirm that the Retro Changelog plug-in ({PluginDn}) records deleted entries: the directory refused to read it (insufficient access rights)."));
+            Assert.That(finding.DeltaImportText?.ToEnglish(), Does.StartWith($"JIM could not confirm that the Retro Changelog plug-in ({PluginDn}) records deleted entries: the directory refused to read it (insufficient access rights)."));
         }
     }
 
@@ -882,7 +883,7 @@ public class LdapChangelogDeltaSourceTests
 
         await Source().ReadChangesAsync(Context(host), new ConnectedSystemImportResult(), CancellationToken.None);
 
-        host.Verify(h => h.EnterPhaseAsync(LdapConnectorPhases.QueryChanges, $"Querying changelog since change number {PreviousChangeNumber:N0}..."), Times.Once);
+        host.Verify(h => h.EnterPhaseAsync(LdapConnectorPhases.QueryChanges, It.Is<JimMessage>(m => m.ToEnglish() == $"Querying changelog since change number {PreviousChangeNumber:N0}...")), Times.Once);
     }
 
     [Test]
@@ -966,7 +967,7 @@ public class LdapChangelogDeltaSourceTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(_sent.Single().Request.Filter, Is.EqualTo("(changeNumber>=1201)"));
-            host.Verify(h => h.EnterPhaseAsync(LdapConnectorPhases.QueryChanges, "Querying changelog since change number 1,200..."), Times.Once);
+            host.Verify(h => h.EnterPhaseAsync(LdapConnectorPhases.QueryChanges, It.Is<JimMessage>(m => m.ToEnglish() == "Querying changelog since change number 1,200...")), Times.Once);
         }
     }
 
@@ -1018,7 +1019,7 @@ public class LdapChangelogDeltaSourceTests
                 "another suffix, a partition the run does not target, and a name ending in the partition's text but not on an RDN boundary are all outside it");
             Assert.That(result.ImportObjects, Has.Count.EqualTo(1));
             Assert.That(_sent.Where(s => s.Request.Scope == SearchScope.Base), Is.Empty, "a deletion outside the run's partitions is not read for its deleted entry");
-            Assert.That(notes.Warning, Is.Null);
+            Assert.That(notes.Warning?.ToEnglish(), Is.Null);
         }
     }
 
@@ -1174,8 +1175,8 @@ public class LdapChangelogDeltaSourceTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(result.ImportObjects, Is.Empty, "a delete with no identity would be discarded by the import anyway; better to say so than to stage it");
-            Assert.That(notes.Warning, Is.EqualTo(LdapChangelogDeltaSource.DescribeUnidentifiedDeletion(InScopeDn)));
-            Assert.That(notes.Warning, Does.Contain(InScopeDn).And.Contain("carries no deleted entry").And.Contain("nsslapd-log-deleted").And.Contain("restart"));
+            Assert.That(notes.Warning?.ToEnglish(), Is.EqualTo(LdapChangelogDeltaSource.DescribeUnidentifiedDeletion(InScopeDn).ToEnglish()));
+            Assert.That(notes.Warning?.ToEnglish(), Does.Contain(InScopeDn).And.Contain("carries no deleted entry").And.Contain("nsslapd-log-deleted").And.Contain("restart"));
             Assert.That(log.Events.Any(e => e.Level == LogEventLevel.Warning && e.RenderMessage().Contains(InScopeDn)), Is.True);
         }
     }
@@ -1192,7 +1193,7 @@ public class LdapChangelogDeltaSourceTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(result.ImportObjects, Is.Empty);
-            Assert.That(notes.Warning, Is.EqualTo(LdapChangelogDeltaSource.DescribeUnidentifiedDeletion(InScopeDn)), "no objectClass and no entryUUID is a record without the deleted entry");
+            Assert.That(notes.Warning?.ToEnglish(), Is.EqualTo(LdapChangelogDeltaSource.DescribeUnidentifiedDeletion(InScopeDn).ToEnglish()), "no objectClass and no entryUUID is a record without the deleted entry");
         }
     }
 
@@ -1208,7 +1209,7 @@ public class LdapChangelogDeltaSourceTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(result.ImportObjects, Is.Empty);
-            Assert.That(notes.Warning, Is.Null, "the record did carry the deleted entry; it is one this Connected System does not import, which is not a fault");
+            Assert.That(notes.Warning?.ToEnglish(), Is.Null, "the record did carry the deleted entry; it is one this Connected System does not import, which is not a fault");
         }
     }
 
@@ -1225,7 +1226,7 @@ public class LdapChangelogDeltaSourceTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(result.ImportObjects, Is.Empty);
-            Assert.That(notes.Warning, Is.Null, "an out-of-scope deletion, with or without changes, is nothing to warn about");
+            Assert.That(notes.Warning?.ToEnglish(), Is.Null, "an out-of-scope deletion, with or without changes, is nothing to warn about");
             Assert.That(log.Events.Any(e => e.Level == LogEventLevel.Warning), Is.False);
         }
     }
@@ -1532,7 +1533,7 @@ public class LdapChangelogDeltaSourceTests
         var result = new ConnectedSystemImportResult();
 
         Assert.That(() => Source().ReadChangesAsync(Context(host), result, CancellationToken.None),
-            Throws.TypeOf<CannotPerformDeltaImportException>().With.Message.EqualTo(LdapChangelogDeltaSource.DescribeForDeltaImport(DefaultChangelogDn, "insufficient access rights")));
+            Throws.TypeOf<CannotPerformDeltaImportException>().With.Message.EqualTo(LdapChangelogDeltaSource.DescribeForDeltaImport(DefaultChangelogDn, "insufficient access rights").ToEnglish()));
         Assert.That(result.ImportObjects, Is.Empty);
     }
 
@@ -1543,7 +1544,7 @@ public class LdapChangelogDeltaSourceTests
         var host = new Mock<ILdapDeltaImportHost>();
 
         Assert.That(() => Source().ReadChangesAsync(Context(host), new ConnectedSystemImportResult(), CancellationToken.None),
-            Throws.TypeOf<CannotPerformDeltaImportException>().With.Message.EqualTo(LdapChangelogDeltaSource.DescribeForDeltaImport(DefaultChangelogDn, null)));
+            Throws.TypeOf<CannotPerformDeltaImportException>().With.Message.EqualTo(LdapChangelogDeltaSource.DescribeForDeltaImport(DefaultChangelogDn, null).ToEnglish()));
     }
 
     [Test]

@@ -1,6 +1,7 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using JIM.Connectors.Resources;
 using System.DirectoryServices.Protocols;
 using System.Globalization;
 using JIM.Models.Core;
@@ -249,10 +250,13 @@ internal class LdapConnectorExport
             return null;
 
         _logger.Warning("LdapConnectorExport: Refused to create a {RecipientType} on an enabled account", recipientType);
-        return ConnectedSystemExportResult.Failed(
-            $"A {recipientType} must be created on a disabled account, but the Synchronisation Rule flows an enabled " +
-            $"userAccountControl ({flags}). Flow a disabled value, or leave userAccountControl unset so Active Directory " +
-            "creates the account disabled.");
+        var userAccountControlText = flags.ToString(CultureInfo.InvariantCulture);
+        return ConnectedSystemExportResult.Failed(recipientType switch
+        {
+            ExchangeRecipientTypes.SharedMailbox => LdapText.Of(nameof(LdapConnectorMessages.Export_SharedMailboxNeedsDisabledAccount), userAccountControlText),
+            ExchangeRecipientTypes.RoomMailbox => LdapText.Of(nameof(LdapConnectorMessages.Export_RoomMailboxNeedsDisabledAccount), userAccountControlText),
+            _ => LdapText.Of(nameof(LdapConnectorMessages.Export_EquipmentMailboxNeedsDisabledAccount), userAccountControlText)
+        });
     }
 
     private bool IsWithinManagedScope(string targetDn)
@@ -336,7 +340,7 @@ internal class LdapConnectorExport
         // Validate that the DN doesn't contain empty RDN components (e.g., "OU=,OU=Users,...").
         if (!LdapConnectorUtilities.HasValidRdnValues(dn))
             return ConnectedSystemExportResult.Failed(
-                $"Cannot create object: Distinguished Name '{dn}' contains empty RDN components.",
+                LdapText.Of(nameof(LdapConnectorMessages.Export_CreateEmptyRdn), dn),
                 ConnectedSystemExportErrorType.InvalidGeneratedExternalId);
 
         _logger.Debug("LdapConnectorExport.ProcessCreate: Creating object at DN '{Dn}'", LogSanitiser.Sanitise(dn));
@@ -430,7 +434,7 @@ internal class LdapConnectorExport
             if (!LdapConnectorUtilities.HasValidRdnValues(newDn))
             {
                 return ConnectedSystemExportResult.Failed(
-                    $"Cannot rename object: new Distinguished Name '{newDn}' contains empty RDN components.",
+                    LdapText.Of(nameof(LdapConnectorMessages.Export_RenameEmptyRdn), newDn),
                     ConnectedSystemExportErrorType.InvalidGeneratedExternalId);
             }
 
@@ -518,7 +522,7 @@ internal class LdapConnectorExport
         // Validate that the DN doesn't contain empty RDN components before attempting delete/disable.
         if (!LdapConnectorUtilities.HasValidRdnValues(dn))
             return ConnectedSystemExportResult.Failed(
-                $"Cannot delete object: Distinguished Name '{dn}' contains empty RDN components.",
+                LdapText.Of(nameof(LdapConnectorMessages.Export_DeleteEmptyRdn), dn),
                 ConnectedSystemExportErrorType.InvalidGeneratedExternalId);
 
         ProcessHardDelete(dn);
@@ -608,13 +612,12 @@ internal class LdapConnectorExport
 
         if (!LdapConnectorUtilities.HasValidRdnValues(dn))
             return (dn, ConnectedSystemExportResult.Failed(
-                $"Cannot disable object: Distinguished Name '{dn}' contains empty RDN components.",
+                LdapText.Of(nameof(LdapConnectorMessages.Export_DisableEmptyRdn), dn),
                 ConnectedSystemExportErrorType.InvalidGeneratedExternalId));
 
         if (DisableMechanism() == null)
             return (dn, ConnectedSystemExportResult.Failed(
-                "JIM does not know how this directory disables an account, so it was not disabled. Change the export Synchronisation " +
-                "Rule's Deprovisioning Action to Delete or Disconnect.",
+                LdapText.Of(nameof(LdapConnectorMessages.Export_NoDisableMechanism)),
                 ConnectedSystemExportErrorType.RejectedByConnectedSystem));
 
         return (dn, null);
@@ -876,7 +879,7 @@ internal class LdapConnectorExport
         // Validate that the DN doesn't contain empty RDN components (e.g., "OU=,OU=Users,...").
         if (!LdapConnectorUtilities.HasValidRdnValues(dn))
             return ConnectedSystemExportResult.Failed(
-                $"Cannot create object: Distinguished Name '{dn}' contains empty RDN components.",
+                LdapText.Of(nameof(LdapConnectorMessages.Export_CreateEmptyRdn), dn),
                 ConnectedSystemExportErrorType.InvalidGeneratedExternalId);
 
         _logger.Debug("LdapConnectorExport.ProcessCreateAsync: Creating object at DN '{Dn}'", LogSanitiser.Sanitise(dn));
@@ -953,7 +956,7 @@ internal class LdapConnectorExport
             if (!LdapConnectorUtilities.HasValidRdnValues(newDn))
             {
                 return ConnectedSystemExportResult.Failed(
-                    $"Cannot rename object: new Distinguished Name '{newDn}' contains empty RDN components.",
+                    LdapText.Of(nameof(LdapConnectorMessages.Export_RenameEmptyRdn), newDn),
                     ConnectedSystemExportErrorType.InvalidGeneratedExternalId);
             }
 
@@ -1030,7 +1033,7 @@ internal class LdapConnectorExport
         // Validate that the DN doesn't contain empty RDN components before attempting delete/disable.
         if (!LdapConnectorUtilities.HasValidRdnValues(dn))
             return ConnectedSystemExportResult.Failed(
-                $"Cannot delete object: Distinguished Name '{dn}' contains empty RDN components.",
+                LdapText.Of(nameof(LdapConnectorMessages.Export_DeleteEmptyRdn), dn),
                 ConnectedSystemExportErrorType.InvalidGeneratedExternalId);
 
         await ProcessHardDeleteAsync(dn);
@@ -2762,9 +2765,8 @@ internal class LdapConnectorExport
             LogSanitiser.Sanitise(_placeholderMemberDn), LogSanitiser.Sanitise(dn), LdapConnectorConstants.SETTING_GROUP_PLACEHOLDER_MEMBER_DN);
 
         return ConnectedSystemExportResult.Failed(
-            $"Failed to add placeholder member '{_placeholderMemberDn}' to group '{dn}'; " +
-            $"the directory may have referential integrity enabled. " +
-            $"Update the '{LdapConnectorConstants.SETTING_GROUP_PLACEHOLDER_MEMBER_DN}' connector setting to point to an existing entry in the directory.",
+            LdapText.Of(nameof(LdapConnectorMessages.Export_PlaceholderMemberRejected), _placeholderMemberDn, dn,
+                LdapText.Of(nameof(LdapConnectorMessages.Setting_Group_Placeholder_Member_DN_Label))),
             ConnectedSystemExportErrorType.PlaceholderMemberConstraintViolation);
     }
 

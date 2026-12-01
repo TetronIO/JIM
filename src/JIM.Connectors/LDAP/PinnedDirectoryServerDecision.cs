@@ -1,6 +1,8 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using JIM.Models.Localisation;
+
 namespace JIM.Connectors.LDAP;
 
 /// <summary>
@@ -17,4 +19,4 @@ namespace JIM.Connectors.LDAP;
 /// be invisible: nothing fails, delta imports simply never get the consistency a pin buys them. Surfaced on
 /// the Activity; null on every ordinary outcome, including "this directory does not pin at all".
 /// </param>
-internal readonly record struct PinnedDirectoryServerDecision(string? PinnedServer, string? WarningMessage);
+internal readonly record struct PinnedDirectoryServerDecision(string? PinnedServer, JimMessage? WarningMessage);

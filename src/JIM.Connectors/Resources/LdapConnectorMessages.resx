@@ -258,4 +258,200 @@
     <value>Querying deleted objects</value>
     <comment>The name of the "Querying deleted objects" step the Connector declares, shown in a run's stepper.</comment>
   </data>
+  <data name="Verbatim" xml:space="preserve">
+    <value>{0}</value>
+    <comment>The directory's own words, shown as they are.</comment>
+  </data>
+  <data name="Joined" xml:space="preserve">
+    <value>{0} {1}</value>
+    <comment>Two warnings reported together, the first then the second.</comment>
+  </data>
+  <data name="Import_QueryingRootDse" xml:space="preserve">
+    <value>Querying root DSE...</value>
+    <comment>Progress narration.</comment>
+  </data>
+  <data name="Import_FetchingObjects" xml:space="preserve">
+    <value>Fetching {0} objects from {1}...</value>
+    <comment>Progress narration. {0} = an Object Type, {1} = a container.</comment>
+  </data>
+  <data name="Import_FetchingChangedObjects" xml:space="preserve">
+    <value>Fetching changed {0} objects from {1}...</value>
+    <comment>Progress narration. {0} = an Object Type, {1} = a container.</comment>
+  </data>
+  <data name="Import_QueryingChangesSinceUsn" xml:space="preserve">
+    <value>Querying changes since USN {0}...</value>
+    <comment>Progress narration. {0} = an update sequence number.</comment>
+  </data>
+  <data name="Import_QueryingChangesPerPartitionUsn" xml:space="preserve">
+    <value>Querying changes in {0} partitions, each since its own USN...</value>
+    <comment>Progress narration. {0} = how many partitions (always more than one).</comment>
+  </data>
+  <data name="Import_QueryingDeletedObjects" xml:space="preserve">
+    <value>Querying deleted objects in {0}...</value>
+    <comment>Progress narration. {0} = a partition.</comment>
+  </data>
+  <data name="Import_QueryingChangelog" xml:space="preserve">
+    <value>Querying changelog since change number {0}...</value>
+    <comment>Progress narration. {0} = a changelog change number.</comment>
+  </data>
+  <data name="Import_QueryingChangesSince" xml:space="preserve">
+    <value>Querying changes since {0}...</value>
+    <comment>Progress narration. {0} = a watermark.</comment>
+  </data>
+  <data name="Import_QueryingChangesPerPartitionWatermark" xml:space="preserve">
+    <value>Querying changes in {0} partitions, each since its own watermark...</value>
+    <comment>Progress narration. {0} = how many partitions (always more than one).</comment>
+  </data>
+  <data name="Discovery_SamplingObjects" xml:space="preserve">
+    <value>Sampling {0} objects in {1}...</value>
+    <comment>Progress narration. {0} = an Object Type, {1} = a container.</comment>
+  </data>
+  <data name="Partitions_Empty" xml:space="preserve">
+    <value>no partition</value>
+    <comment>Fills a slot in a sentence: no partition at all.</comment>
+  </data>
+  <data name="Partitions_Single" xml:space="preserve">
+    <value>the partition {0}</value>
+    <comment>Fills a slot in a sentence. {0} = a partition's name.</comment>
+  </data>
+  <data name="Partitions_List" xml:space="preserve">
+    <value>the partitions {0} and {1}</value>
+    <comment>Fills a slot in a sentence. {0} = all but the last partition, separated by commas, {1} = the last.</comment>
+  </data>
+  <data name="Import_NoWatermarkFallback" xml:space="preserve">
+    <value>A Delta Import was requested, but JIM holds no Delta Import watermark for {0} to read changes from. Every object in this Run Profile's partitions was read instead, as a Full Import does, and an object JIM holds that the directory no longer has is marked as deleted, within this Run Profile's deletion limits. Once a run like this has finished that check, it records a watermark for each partition it read, and the next Delta Import reads only the changes after it.</value>
+    <comment>Import warning. {0} = the partitions, as a phrase such as "the partition corp.local".</comment>
+  </data>
+  <data name="Import_NoPartitionSelected" xml:space="preserve">
+    <value>This Delta Import read nothing: its Run Profile targets no selected partition, so there is nowhere to read changes from. Select the partitions JIM manages on the Connected System's Scope tab.</value>
+    <comment>Import warning: the Run Profile targets no selected partition.</comment>
+  </data>
+  <data name="Import_PinRejected" xml:space="preserve">
+    <value>The directory advertises its domain controller as '{0}', but JIM could not open a connection to that name, so it has not been pinned; this run and subsequent runs continue via '{1}'. This usually means DNS on the JIM host does not resolve the domain controller's own name (split-horizon DNS, or a directory reached through an alias or address). Resolve the name from the JIM host, or set the Preferred Domain Controller setting on this Connected System to a name that resolves, to pin a domain controller and get consistent delta imports.</value>
+    <comment>Import warning. {0} = the domain controller name the directory advertises, {1} = the server JIM continues through.</comment>
+  </data>
+  <data name="Import_ObjectTypeNotMatched" xml:space="preserve">
+    <value>ConvertLdapResults: Couldn't match object type to object classes received: {0}</value>
+    <comment>Import error on one object. {0} = the object classes the directory returned, separated by commas.</comment>
+  </data>
+  <data name="Import_AttributeNotInSchema" xml:space="preserve">
+    <value>Search result attribute '{0}' not found in schema!</value>
+    <comment>Import error on one object. {0} = an attribute the directory returned.</comment>
+  </data>
+  <data name="DeletedObjects_DeniedForDeltaImport" xml:space="preserve">
+    <value>Deletions cannot be detected: the account JIM connects as is not allowed to list the Deleted Objects container ({0}), so objects deleted in the directory would stay in JIM. Grant the account List Contents, Read Property and Read Permissions on that container (see the LDAP Connector documentation, Service Account Permissions), or run a Full Import, which detects deletions by absence.</value>
+    <comment>Stops a Delta Import. {0} = the Deleted Objects container.</comment>
+  </data>
+  <data name="DeletedObjects_Undetermined" xml:space="preserve">
+    <value>JIM could not confirm that the account it connects as can list the Deleted Objects container ({0}): {1}. If it cannot, Delta Imports from this domain import no deletions. Granting Read Permissions on that container alongside List Contents and Read Property lets JIM give a definite answer.</value>
+    <comment>Delta Import warning. {0} = the Deleted Objects container, {1} = why JIM could not tell.</comment>
+  </data>
+  <data name="DeletedObjects_SearchRefused" xml:space="preserve">
+    <value>Deletions were not detected in {0}: the directory refused the search ({1}). Objects deleted since the last import may still be present in JIM.</value>
+    <comment>Delta Import warning. {0} = the Deleted Objects container, {1} = the directory's reason.</comment>
+  </data>
+  <data name="DeletedObjects_LimitExceeded" xml:space="preserve">
+    <value>Deletions were not detected in {0}: the directory returned more deleted objects than it answers in one search, and none of them were imported. Objects deleted since the last import are still present in JIM; a Full Import detects them by absence.</value>
+    <comment>Delta Import warning. {0} = the Deleted Objects container.</comment>
+  </data>
+  <data name="DeletedObjects_ContainerMissing" xml:space="preserve">
+    <value>Deletions were not detected in {0}: the container was not found. Objects deleted since the last import may still be present in JIM.</value>
+    <comment>Delta Import warning. {0} = the Deleted Objects container.</comment>
+  </data>
+  <data name="Changelog_NotFoundForDeltaImport" xml:space="preserve">
+    <value>Changes cannot be detected: the directory provides no changelog at {0}, or none the account JIM connects as may read, so additions, updates and deletions since the last import would go unnoticed. Run a Full Import, which also detects deletions by absence, or enable the directory's changelog (389 Directory Server: the Retro Changelog plug-in) and grant the account read access to it; the LDAP Connector documentation, under Service Account Permissions, gives the detail.</value>
+    <comment>Stops a Delta Import. {0} = where the changelog should be.</comment>
+  </data>
+  <data name="Changelog_RefusedForDeltaImport" xml:space="preserve">
+    <value>Changes cannot be detected: the directory refused to read the changelog at {0} ({1}), so additions, updates and deletions since the last import would go unnoticed. Run a Full Import, which also detects deletions by absence, or enable the directory's changelog (389 Directory Server: the Retro Changelog plug-in) and grant the account read access to it; the LDAP Connector documentation, under Service Account Permissions, gives the detail.</value>
+    <comment>Stops a Delta Import. {0} = where the changelog is, {1} = the directory's reason.</comment>
+  </data>
+  <data name="Changelog_Undetermined" xml:space="preserve">
+    <value>JIM could not confirm that the account it connects as can read the changelog at {0}: {1}. If it cannot, Delta Imports from this directory detect no changes.</value>
+    <comment>Delta Import warning. {0} = where the changelog is, {1} = why JIM could not tell.</comment>
+  </data>
+  <data name="Changelog_LogDeletedNotSet" xml:space="preserve">
+    <value>{0} is not set</value>
+    <comment>Fills a slot. {0} = the plug-in's switch attribute.</comment>
+  </data>
+  <data name="Changelog_LogDeletedIs" xml:space="preserve">
+    <value>{0} is {1}</value>
+    <comment>Fills a slot. {0} = the plug-in's switch attribute, {1} = its value.</comment>
+  </data>
+  <data name="Changelog_DeletedEntriesNotRecordedForDeltaImport" xml:space="preserve">
+    <value>Deletions cannot be detected: the Retro Changelog plug-in ({0}) is not recording deleted entries ({1}), so objects deleted in the directory would stay in JIM. Set {2} to on on that entry and restart the directory, or run a Full Import, which detects deletions by absence; the LDAP Connector documentation, under Service Account Permissions, gives the detail.</value>
+    <comment>Stops a Delta Import. {0} = the plug-in entry, {1} = how its switch stands, {2} = the switch attribute.</comment>
+  </data>
+  <data name="Changelog_DeletedEntryRecordingUndetermined" xml:space="preserve">
+    <value>JIM could not confirm that the Retro Changelog plug-in ({0}) records deleted entries: {1}. Grant the account it connects as read access to that entry (the LDAP Connector documentation, under Service Account Permissions, asks for read on cn=config for 389 Directory Server); if the plug-in is not recording deleted entries, Delta Imports would miss deletions.</value>
+    <comment>Delta Import warning. {0} = the plug-in entry, {1} = why JIM could not tell.</comment>
+  </data>
+  <data name="Changelog_UnidentifiedDeletion" xml:space="preserve">
+    <value>The deletion of {0} could not be identified: the changelog record carries no deleted entry, so the object stays in JIM. On 389 Directory Server, set {1} to on on the Retro Changelog plug-in ({2}) and restart the directory, so that delete records carry the deleted entry; or run a Full Import, which detects deletions by absence.</value>
+    <comment>Delta Import warning. {0} = the deleted entry, {1} = the plug-in's switch attribute, {2} = the plug-in entry.</comment>
+  </data>
+  <data name="Accesslog_NotFoundForDeltaImport" xml:space="preserve">
+    <value>Changes cannot be detected: the directory provides no accesslog at {0}, or none the account JIM connects as may read, so additions, updates and deletions since the last import would go unnoticed. Run a Full Import, which also detects deletions by absence, or enable the accesslog overlay and grant the account read access to {0}; the LDAP Connector documentation, under Service Account Permissions, gives the access-control rule.</value>
+    <comment>Stops a Delta Import. {0} = where the accesslog should be.</comment>
+  </data>
+  <data name="Accesslog_RefusedForDeltaImport" xml:space="preserve">
+    <value>Changes cannot be detected: the directory refused to read {0} ({1}), so additions, updates and deletions since the last import would go unnoticed. Run a Full Import, which also detects deletions by absence, or enable the accesslog overlay and grant the account read access to {0}; the LDAP Connector documentation, under Service Account Permissions, gives the access-control rule.</value>
+    <comment>Stops a Delta Import. {0} = where the accesslog is, {1} = the directory's reason.</comment>
+  </data>
+  <data name="Accesslog_Undetermined" xml:space="preserve">
+    <value>JIM could not confirm that the account it connects as can read {0}: {1}. If it cannot, Delta Imports from this directory detect no changes.</value>
+    <comment>Delta Import warning. {0} = where the accesslog is, {1} = why JIM could not tell.</comment>
+  </data>
+  <data name="Accesslog_UnidentifiedDeletion" xml:space="preserve">
+    <value>The deletion of {0} could not be identified: the accesslog's record of it carries no reqEntryUUID, so the object stays in JIM. Run a Full Import, which detects deletions by absence.</value>
+    <comment>Delta Import warning. {0} = the deleted entry.</comment>
+  </data>
+  <data name="Export_SharedMailboxNeedsDisabledAccount" xml:space="preserve">
+    <value>A SharedMailbox must be created on a disabled account, but the Synchronisation Rule flows an enabled userAccountControl ({0}). Flow a disabled value, or leave userAccountControl unset so Active Directory creates the account disabled.</value>
+    <comment>Export failure. {0} = the userAccountControl value flowed.</comment>
+  </data>
+  <data name="Export_RoomMailboxNeedsDisabledAccount" xml:space="preserve">
+    <value>A RoomMailbox must be created on a disabled account, but the Synchronisation Rule flows an enabled userAccountControl ({0}). Flow a disabled value, or leave userAccountControl unset so Active Directory creates the account disabled.</value>
+    <comment>Export failure. {0} = the userAccountControl value flowed.</comment>
+  </data>
+  <data name="Export_EquipmentMailboxNeedsDisabledAccount" xml:space="preserve">
+    <value>A EquipmentMailbox must be created on a disabled account, but the Synchronisation Rule flows an enabled userAccountControl ({0}). Flow a disabled value, or leave userAccountControl unset so Active Directory creates the account disabled.</value>
+    <comment>Export failure. {0} = the userAccountControl value flowed.</comment>
+  </data>
+  <data name="Export_CreateEmptyRdn" xml:space="preserve">
+    <value>Cannot create object: Distinguished Name '{0}' contains empty RDN components.</value>
+    <comment>Export failure. {0} = the distinguished name.</comment>
+  </data>
+  <data name="Export_DeleteEmptyRdn" xml:space="preserve">
+    <value>Cannot delete object: Distinguished Name '{0}' contains empty RDN components.</value>
+    <comment>Export failure. {0} = the distinguished name.</comment>
+  </data>
+  <data name="Export_DisableEmptyRdn" xml:space="preserve">
+    <value>Cannot disable object: Distinguished Name '{0}' contains empty RDN components.</value>
+    <comment>Export failure. {0} = the distinguished name.</comment>
+  </data>
+  <data name="Export_RenameEmptyRdn" xml:space="preserve">
+    <value>Cannot rename object: new Distinguished Name '{0}' contains empty RDN components.</value>
+    <comment>Export failure. {0} = the new distinguished name.</comment>
+  </data>
+  <data name="Export_NoDisableMechanism" xml:space="preserve">
+    <value>JIM does not know how this directory disables an account, so it was not disabled. Change the export Synchronisation Rule's Deprovisioning Action to Delete or Disconnect.</value>
+    <comment>Export failure: the directory has no known way to disable an account.</comment>
+  </data>
+  <data name="Export_PlaceholderMemberRejected" xml:space="preserve">
+    <value>Failed to add placeholder member '{0}' to group '{1}'; the directory may have referential integrity enabled. Update the '{2}' connector setting to point to an existing entry in the directory.</value>
+    <comment>Export failure. {0} = the placeholder member, {1} = the group, {2} = the setting's name.</comment>
+  </data>
+  <data name="Export_AccessDenied" xml:space="preserve">
+    <value>The directory refused the change because the account JIM connects as does not have permission to make it (insufficientAccessRights). Grant the Connected System's bind account the rights to create, modify, move or delete this object and write its attributes, or narrow the Attribute Flows to what it may write. The directory said: {0}</value>
+    <comment>Export failure on insufficientAccessRights. {0} = what the directory said.</comment>
+  </data>
+  <data name="Export_Refused" xml:space="preserve">
+    <value>The directory refused the change ({0}): {1}</value>
+    <comment>Export failure. {0} = the LDAP result code, {1} = what the directory said.</comment>
+  </data>
+  <data name="Export_PasswordRequiredToEnable" xml:space="preserve">
+    <value>Active Directory will not enable an account that has no password (0000052D). Give the provisioning Synchronisation Rule an Initial Password, so that JIM holds the account disabled until the password is set and then enables it, or create the account disabled (userAccountControl with ACCOUNTDISABLE, 0x2, set). For an account that already exists, set a password on it with the set-password action, enabling it there. If the Synchronisation Rule already has an Initial Password, look under Operations &gt; Passwords for one that expired or was cancelled before it was set. The directory said: {0}</value>
+    <comment>Export failure. {0} = what the directory said.</comment>
+  </data>
 </root>

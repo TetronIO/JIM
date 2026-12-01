@@ -1,6 +1,7 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using JIM.Models.Localisation;
 using JIM.Models.Core;
 using JIM.Models.Enums;
 using JIM.Models.Staging;
@@ -27,8 +28,11 @@ internal interface ILdapDeltaImportHost
     /// </summary>
     ConnectedSystemImportObject? GetObjectByDn(string dn, ObjectChangeType changeType);
 
-    /// <summary>Moves the run's live progress to a named phase (see <c>LdapConnectorPhases</c>).</summary>
-    Task EnterPhaseAsync(string phase, string message);
+    /// <summary>
+    /// Moves the run's live progress to a named phase (see <c>LdapConnectorPhases</c>), narrated with a message from the
+    /// LDAP Connector's catalogue so it reads in the administrator's language (#3103).
+    /// </summary>
+    Task EnterPhaseAsync(string phase, JimMessage message);
 
     /// <summary>Adds to the run's count of objects read so far, so the Activity's counters move as the read proceeds.</summary>
     Task ReportObjectsReadAsync(int objectsJustRead);

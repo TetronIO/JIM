@@ -1,6 +1,7 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using JIM.Connectors.Resources;
 using JIM.Models.Interfaces;
 using JIM.Models.Staging;
 using JIM.Utilities;
@@ -59,7 +60,7 @@ internal class LdapConnectorObjectClassUsage
             if (Finished(request, result, cancellationToken))
                 break;
 
-            await progress.ReportAsync($"Sampling {request.ObjectTypeName} objects in {container.Name}...");
+            await progress.ReportAsync(LdapText.Of(nameof(LdapConnectorMessages.Discovery_SamplingObjects), request.ObjectTypeName, container.Name));
             await ReadContainerAsync(container, filter, request, result, cancellationToken, progress);
         }
 

@@ -1,6 +1,8 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using JIM.Models.Localisation;
+using JIM.Connectors.Resources;
 using JIM.Models.Enums;
 using JIM.Models.Exceptions;
 using JIM.Models.Staging;
@@ -434,7 +436,7 @@ internal sealed class LdapChangelogDeltaSource : ILdapDeltaSource
                 Outcome = LdapDeltaSourceOutcome.CouldNotDetermine,
                 Detail = probe.Detail!,
                 DeltaImportText = DescribeUndetermined(changelogDn, probe.Detail!),
-                SchemaDiscoveryText = DescribeUndetermined(changelogDn, probe.Detail!)
+                SchemaDiscoveryText = DescribeUndetermined(changelogDn, probe.Detail!).ToEnglish()
             }
         };
 
@@ -508,7 +510,7 @@ internal sealed class LdapChangelogDeltaSource : ILdapDeltaSource
             Outcome = LdapDeltaSourceOutcome.CouldNotDetermine,
             Detail = detail,
             DeltaImportText = text,
-            SchemaDiscoveryText = text
+            SchemaDiscoveryText = text.ToEnglish()
         };
     }
 
@@ -590,16 +592,10 @@ internal sealed class LdapChangelogDeltaSource : ILdapDeltaSource
     /// What stops a Delta Import when the changelog cannot be read: why, what it would cost, and both ways out.
     /// </summary>
     /// <param name="refusal">The directory's own reason when it refused the read; null when it answered that there was nothing there to read.</param>
-    internal static string DescribeForDeltaImport(string changelogDn, string? refusal)
-    {
-        var cause = refusal == null
-            ? $"the directory provides no changelog at {changelogDn}, or none the account JIM connects as may read"
-            : $"the directory refused to read the changelog at {changelogDn} ({refusal})";
-
-        return $"Changes cannot be detected: {cause}, so additions, updates and deletions since the last import would go unnoticed. " +
-            "Run a Full Import, which also detects deletions by absence, or enable the directory's changelog (389 Directory Server: the Retro Changelog plug-in) " +
-            "and grant the account read access to it; the LDAP Connector documentation, under Service Account Permissions, gives the detail.";
-    }
+    internal static JimMessage DescribeForDeltaImport(string changelogDn, string? refusal) =>
+        refusal == null
+            ? LdapText.Of(nameof(LdapConnectorMessages.Changelog_NotFoundForDeltaImport), changelogDn)
+            : LdapText.Of(nameof(LdapConnectorMessages.Changelog_RefusedForDeltaImport), changelogDn, refusal);
 
     /// <summary>
     /// What Schema Discovery warns when the changelog cannot be read, so an administrator learns that Delta Import
@@ -620,9 +616,8 @@ internal sealed class LdapChangelogDeltaSource : ILdapDeltaSource
     /// <summary>
     /// The one text for an unknown, in both places: what could not be confirmed, why, and what it would mean.
     /// </summary>
-    internal static string DescribeUndetermined(string changelogDn, string detail) =>
-        $"JIM could not confirm that the account it connects as can read the changelog at {changelogDn}: {detail}. " +
-        "If it cannot, Delta Imports from this directory detect no changes.";
+    internal static JimMessage DescribeUndetermined(string changelogDn, string detail) =>
+        LdapText.Of(nameof(LdapConnectorMessages.Changelog_Undetermined), changelogDn, detail);
 
     /// <summary>The plug-in as every text about deleted-entry recording names it.</summary>
     private const string RetroChangelogPlugin = "the Retro Changelog plug-in (" + LdapConnectorConstants.RETRO_CHANGELOG_PLUGIN_DN + ")";
@@ -637,11 +632,15 @@ internal sealed class LdapChangelogDeltaSource : ILdapDeltaSource
     /// What stops a Delta Import when the plug-in is provably not recording deleted entries: what it would cost, and
     /// both ways out (turn the switch on and restart, or a Full Import).
     /// </summary>
-    internal static string DescribeDeletedEntriesNotRecordedForDeltaImport(string? logDeleted) =>
-        $"Deletions cannot be detected: {RetroChangelogPlugin} is not recording deleted entries ({LogDeletedState(logDeleted)}), " +
-        "so objects deleted in the directory would stay in JIM. " +
-        $"Set {LdapConnectorConstants.RETRO_CHANGELOG_LOG_DELETED_ATTRIBUTE} to on on that entry and restart the directory, or run a Full Import, which detects deletions by absence; " +
-        "the LDAP Connector documentation, under Service Account Permissions, gives the detail.";
+    internal static JimMessage DescribeDeletedEntriesNotRecordedForDeltaImport(string? logDeleted) =>
+        LdapText.Of(nameof(LdapConnectorMessages.Changelog_DeletedEntriesNotRecordedForDeltaImport), LdapConnectorConstants.RETRO_CHANGELOG_PLUGIN_DN,
+            LogDeletedStateMessage(logDeleted), LdapConnectorConstants.RETRO_CHANGELOG_LOG_DELETED_ATTRIBUTE);
+
+    /// <summary><see cref="LogDeletedState"/> as a message, to fill a slot in a sentence.</summary>
+    private static JimMessage LogDeletedStateMessage(string? value) =>
+        value == null
+            ? LdapText.Of(nameof(LdapConnectorMessages.Changelog_LogDeletedNotSet), LdapConnectorConstants.RETRO_CHANGELOG_LOG_DELETED_ATTRIBUTE)
+            : LdapText.Of(nameof(LdapConnectorMessages.Changelog_LogDeletedIs), LdapConnectorConstants.RETRO_CHANGELOG_LOG_DELETED_ATTRIBUTE, value);
 
     /// <summary>
     /// What Schema Discovery warns when the plug-in is not recording deleted entries, so an administrator learns
@@ -657,19 +656,16 @@ internal sealed class LdapChangelogDeltaSource : ILdapDeltaSource
     /// The one text for not knowing whether the plug-in records deleted entries, in both places: what could not be
     /// confirmed, why, what to grant, and what it would mean.
     /// </summary>
-    internal static string DescribeDeletedEntryRecordingUndetermined(string detail) =>
-        $"JIM could not confirm that {RetroChangelogPlugin} records deleted entries: {detail}. " +
-        "Grant the account it connects as read access to that entry (the LDAP Connector documentation, under Service Account Permissions, asks for read on cn=config for 389 Directory Server); " +
-        "if the plug-in is not recording deleted entries, Delta Imports would miss deletions.";
+    internal static JimMessage DescribeDeletedEntryRecordingUndetermined(string detail) =>
+        LdapText.Of(nameof(LdapConnectorMessages.Changelog_DeletedEntryRecordingUndetermined), LdapConnectorConstants.RETRO_CHANGELOG_PLUGIN_DN, detail);
 
     /// <summary>
     /// The warning a Delta Import carries for a deletion it read but could not stage, because the changelog record
     /// carried no deleted entry to identify it by: what happened, what it costs, and both ways out.
     /// </summary>
-    internal static string DescribeUnidentifiedDeletion(string deletedDn) =>
-        $"The deletion of {deletedDn} could not be identified: the changelog record carries no deleted entry, so the object stays in JIM. " +
-        $"On 389 Directory Server, set {LdapConnectorConstants.RETRO_CHANGELOG_LOG_DELETED_ATTRIBUTE} to on on {RetroChangelogPlugin} and restart the directory, " +
-        "so that delete records carry the deleted entry; or run a Full Import, which detects deletions by absence.";
+    internal static JimMessage DescribeUnidentifiedDeletion(string deletedDn) =>
+        LdapText.Of(nameof(LdapConnectorMessages.Changelog_UnidentifiedDeletion), deletedDn, LdapConnectorConstants.RETRO_CHANGELOG_LOG_DELETED_ATTRIBUTE,
+            LdapConnectorConstants.RETRO_CHANGELOG_PLUGIN_DN);
 
     #endregion
 
@@ -703,7 +699,7 @@ internal sealed class LdapChangelogDeltaSource : ILdapDeltaSource
         var previousChangeNumber = context.OldestWatermark(watermark => watermark.ChangeNumber!.Value, Comparer<long>.Default);
         var changelogDn = ChangelogDnFor(context.CurrentRootDse ?? context.PreviousRootDse);
 
-        await context.Host.EnterPhaseAsync(LdapConnectorPhases.QueryChanges, $"Querying changelog since change number {previousChangeNumber:N0}...");
+        await context.Host.EnterPhaseAsync(LdapConnectorPhases.QueryChanges, LdapText.Of(nameof(LdapConnectorMessages.Import_QueryingChangelog), previousChangeNumber));
         _logger.Debug("LdapChangelogDeltaSource: Querying {ChangelogDn} for changes since changeNumber {PreviousChange}", LogSanitiser.Sanitise(changelogDn), previousChangeNumber);
 
         // A token is only ever one this source wrote; one it cannot read is a fault, not a reason to start over.
@@ -804,7 +800,7 @@ internal sealed class LdapChangelogDeltaSource : ILdapDeltaSource
         {
             var detail = LogSanitiser.Sanitise(ex.Message);
             _logger.Warning("LdapChangelogDeltaSource: The directory refused to read the changelog at {ChangelogDn}: {Message}", LogSanitiser.Sanitise(changelogDn), detail);
-            throw new CannotPerformDeltaImportException(DescribeForDeltaImport(changelogDn, detail));
+            throw new CannotPerformDeltaImportException(DescribeForDeltaImport(changelogDn, detail).ToEnglish());
         }
         catch (LdapException ex) when (ex.ErrorCode == 32) // noSuchObject
         {
@@ -817,7 +813,7 @@ internal sealed class LdapChangelogDeltaSource : ILdapDeltaSource
     private CannotPerformDeltaImportException NotFound(string changelogDn)
     {
         _logger.Warning("LdapChangelogDeltaSource: No changelog was found at {ChangelogDn}, or none the account JIM connects as may read", LogSanitiser.Sanitise(changelogDn));
-        return new CannotPerformDeltaImportException(DescribeForDeltaImport(changelogDn, refusal: null));
+        return new CannotPerformDeltaImportException(DescribeForDeltaImport(changelogDn, refusal: null).ToEnglish());
     }
 
     /// <summary>
