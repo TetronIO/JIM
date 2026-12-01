@@ -379,7 +379,7 @@ Diagrams use the **brand colours**, not the portal `--mud-palette-*` tokens, con
 
 ### Generated diagrams
 
-Most docs pages carry a **generated diagram**: a short `jim-diagram` spec in the page, rendered at build time by `docs/hooks/diagrams.py` in the same token language as the hand-drawn concept diagrams (authoring: `docs/CLAUDE.md` > Generated diagrams). The renderer owns layout, so every page's diagram is unique in content but consistent in form. Six archetypes cover what docs pages explain:
+Most docs pages carry a **generated diagram**: a short `jim-diagram` spec in the page, rendered at build time by `docs/extensions/jim_diagrams.py` in the same token language as the hand-drawn concept diagrams (authoring: `docs/CLAUDE.md` > Generated diagrams). The renderer owns layout, so every page's diagram is unique in content but consistent in form. Six archetypes cover what docs pages explain:
 
 | Archetype | Shape | Use it for |
 |-----------|-------|------------|

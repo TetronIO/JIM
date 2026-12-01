@@ -1,7 +1,7 @@
 <!-- Copyright (c) Tetron Limited. All rights reserved. -->
 <!-- Licensed under the Tetron Commercial License. See LICENSE file in the project root. -->
 <!-- What re-checks an object (Configuration > Scoping Criteria): each trigger, grouped by the synchronisation that picks it up. -->
-<!-- One layout in the generated-diagram language (docs/hooks/diagrams.py classes), inside the .jim-dg -->
+<!-- One layout in the generated-diagram language (docs/extensions/jim_diagrams.py classes), inside the .jim-dg -->
 <!-- wrapper; a phone opens it whole in the lightbox, as it does the other concept diagrams. Themed by the -->
 <!-- .jimdg-* classes in docs/assets/stylesheets/custom.css (single source, light + dark). -->
 <!-- Visual language: engineering/DESIGN.md > Diagrams. -->

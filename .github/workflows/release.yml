@@ -504,6 +504,8 @@ jobs:
         # --strict: see the comment on the equivalent step in docs.yml. Safe to fail a release on,
         # because nothing in the release depends on publish-docs; a broken-link failure here loses the
         # docs publish for that release and leaves the containers, module and GitHub Release intact.
+        env:
+          PYTHONPATH: docs/extensions  # the site's Markdown extensions, imported by name (#2415)
         run: mkdocs build --strict
 
       - name: Upload Pages artifact

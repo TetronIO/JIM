@@ -23,11 +23,15 @@
          the live site.
       3. No emoji in the built site (STY-1), outside code. Test-DocsConformance.ps1
          checks each page's Markdown; this catches what reaches a page any other
-         way, such as the changelog the build hook inserts or text inside an
+         way, such as the changelog a build extension inserts or text inside an
          inlined diagram.
+      4. Test-BuiltDocsSite.ps1: every generated diagram rendered, every
+         release on the changelog page, and no absolute links, pages missing
+         from the nav or images without the lightbox. A generator can skip a
+         build extension, or an mkdocs.yml setting, without a warning (#2415).
 
-    Both read the docs as Markdown sources and built HTML only, so they keep
-    working whichever generator builds the site (#2058).
+    The checks after the build read the docs as Markdown sources and built HTML
+    only, so they keep working whichever generator builds the site (#2058).
 
     lychee runs from its official container image, pinned by digest (an
     approved dependency; see engineering/DEPENDENCY_PINNING.md). It needs only
@@ -35,7 +39,8 @@
     checks local files and skips every external URL.
 
     Requires `mkdocs` (with mkdocs-material and mkdocs-glightbox) on PATH and a
-    running Docker daemon. Run from the repository root.
+    running Docker daemon. Run from the repository root. The site's Markdown
+    extensions (docs/extensions) are put on PYTHONPATH here.
 
 .PARAMETER SiteDir
     Where to build the site. Defaults to a new directory under the system temp
@@ -68,6 +73,10 @@ foreach ($tool in 'mkdocs', 'docker') {
     }
 }
 
+# The site's Markdown extensions are imported by name (docs/CLAUDE.md, Build extensions).
+$extensions = (Resolve-Path -LiteralPath 'docs/extensions').Path
+$env:PYTHONPATH = if ($env:PYTHONPATH) { "$extensions$([System.IO.Path]::PathSeparator)$env:PYTHONPATH" } else { $extensions }
+
 Write-Host "Building the docs site strictly into '$SiteDir'..."
 & mkdocs build --strict --site-dir $SiteDir
 if ($LASTEXITCODE -ne 0) {
@@ -96,6 +105,12 @@ if ($emojiPages) {
     exit 1
 }
 Write-Host 'No emoji in the built site.'
+
+Write-Host "`nChecking the built site's diagrams, changelog, links, nav and lightbox..."
+& pwsh -NoProfile -File (Join-Path $PSScriptRoot 'Test-BuiltDocsSite.ps1') -SiteDir $siteFullPath
+if ($LASTEXITCODE -ne 0) {
+    exit 1
+}
 Write-Host "`nChecking every link in the built site with lychee (offline)..."
 & docker run --rm --init -v "${siteFullPath}:/site:ro" $LycheeImage --offline --no-progress --root-dir /site '/site/**/*.html'
 if ($LASTEXITCODE -ne 0) {

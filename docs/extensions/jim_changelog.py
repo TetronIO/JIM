@@ -6,15 +6,21 @@
 CHANGELOG.md opens with contributor-facing preamble (the Keep a Changelog and
 Semantic Versioning notes) and an [Unreleased] section of work not yet shipped.
 Neither belongs in customer documentation, so docs/reference/changelog.md
-carries its own introduction and this hook replaces the placeholder there with
+carries its own introduction and this extension replaces the placeholder there with
 the changelog from the first released version onwards. The link definitions at
 the foot of the file come along with it.
 
 Each changelog entry leads with an emoji naming its kind (a convention for the
 changelog itself, see engineering/CLAUDE.md, which the GitHub release notes
 keep). The docs site uses no emoji (STY-1 in engineering/DOCUMENTATION_STANDARD.md),
-so the hook strips each entry's leading emoji; the section headings (Added,
+so each entry's leading emoji is stripped; the section headings (Added,
 Fixed and so on) already say what kind each entry is.
+
+It runs as a Python-Markdown extension (markdown_extensions in mkdocs.yml), not
+as a MkDocs hook, so any generator that runs Python-Markdown extensions builds
+the page the same way (#2415). A generator does not say which page an extension
+is converting, so the placeholder alone marks where the changelog goes.
+scripts/Test-BuiltDocsSite.ps1 checks the built page lists every release.
 """
 
 import re
@@ -40,16 +46,30 @@ LEADING_EMOJI = re.compile(
 )
 
 
-def on_page_markdown(markdown, page, **kwargs):
-    if page.file.src_uri != "reference/changelog.md":
-        return markdown
-    if PLACEHOLDER not in markdown:
-        raise ValueError(f"reference/changelog.md has no {PLACEHOLDER} placeholder")
-    text = CHANGELOG.read_text(encoding="utf-8")
+def released(text):
+    """The released versions of a changelog's text, ready to insert into the page."""
     match = FIRST_RELEASE.search(text)
     if match is None:
         raise ValueError("CHANGELOG.md has no released version heading")
-    released = LEADING_EMOJI.sub(r"\1", text[match.start():])
-    # Every H2 on the site opens with an icon (STY-3); each release heading gets a tag.
-    released = RELEASE_HEADING.sub("## :material-tag-outline: [", released)
-    return markdown.replace(PLACEHOLDER, released)
+    published = LEADING_EMOJI.sub(r"\1", text[match.start():])
+    return RELEASE_HEADING.sub("## :material-tag-outline: [", published)
+
+
+def makeExtension(**kwargs):  # noqa: N802 - the name Python-Markdown looks for
+    from markdown.extensions import Extension
+    from markdown.preprocessors import Preprocessor
+
+    class ChangelogPreprocessor(Preprocessor):
+        def run(self, lines):
+            if not any(line.strip() == PLACEHOLDER for line in lines):
+                return lines
+            changelog = released(CHANGELOG.read_text(encoding="utf-8"))
+            return "\n".join(changelog if line.strip() == PLACEHOLDER else line for line in lines).split("\n")
+
+    class ChangelogExtension(Extension):
+        def extendMarkdown(self, md):  # noqa: N802
+            # Ahead of every built-in preprocessor, as the MkDocs hook ran: the placeholder is an HTML
+            # comment, which the html_block preprocessor would otherwise set aside as raw HTML.
+            md.preprocessors.register(ChangelogPreprocessor(md), "jim_changelog", 41)
+
+    return ChangelogExtension(**kwargs)
