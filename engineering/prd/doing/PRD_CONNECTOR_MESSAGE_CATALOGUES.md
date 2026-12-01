@@ -1,6 +1,6 @@
 # Connector Message Catalogues
 
-- **Status:** Doing (Phases 1-4 complete; Phase 5 under way: convention test, SCIM, LDAP, SQL and Entra ID done)
+- **Status:** Doing (Phases 1-5 complete; Phase 6, documentation, outstanding)
 - **Created:** 2026-11-25
 - **Author:** Jay Van der Zant (drafted with Claude)
 - **Issue:** #3103

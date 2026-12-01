@@ -16,21 +16,13 @@ namespace JIM.Worker.Tests.Connectors;
 /// message's argument instead, so the reason should be rare).
 /// </para>
 /// <para>
-/// <see cref="KnownOffences"/> is the text not yet converted, counted per file, and it may only shrink: a file with
-/// more offences than its count fails (new plain English), and so does one with fewer (lower the count, so the list
-/// stays true). It empties Connector by Connector (SCIM, LDAP, SQL, Microsoft Entra ID, File), and is then deleted.
+/// Every built-in Connector was converted Connector by Connector (SCIM, LDAP, SQL, Microsoft Entra ID, File), under a list
+/// of known offences that could only shrink; with the last one converted the list was deleted, so any finding now fails.
 /// </para>
 /// </remarks>
 [TestFixture]
 public class ConnectorTextConventionTests
 {
-    /// <summary>Plain English not yet converted to messages, per file; may only lose entries.</summary>
-    private static readonly Dictionary<string, int> KnownOffences = new(StringComparer.Ordinal)
-    {
-        ["src/JIM.Connectors/File/FileConnectorExport.cs"] = 9,
-        ["src/JIM.Connectors/File/FileConnectorImport.cs"] = 1,
-    };
-
     [Test]
     public void Connectors_WriteTheirTextAsMessages()
     {
@@ -47,15 +39,12 @@ public class ConnectorTextConventionTests
             .ToDictionary(file => file.Path, file => file.Findings);
 
         var problems = new List<string>();
-        foreach (var (path, findings) in counts.Where(entry => entry.Value.Count > KnownOffences.GetValueOrDefault(entry.Key)))
+        foreach (var (path, findings) in counts)
         {
             problems.Add($"{path}: plain English where a message belongs (write it in the Connector's catalogue, or say why it " +
                          $"stays English with a '// {ConnectorTextScanner.Marker} <reason>' comment):" + Environment.NewLine +
                          string.Join(Environment.NewLine, findings.Select(f => $"  line {f.Line}: {f.Where}")));
         }
-
-        foreach (var (path, allowed) in KnownOffences.Where(entry => counts.GetValueOrDefault(entry.Key)?.Count is not { } found || found < entry.Value))
-            problems.Add($"{path}: now has {counts.GetValueOrDefault(path)?.Count ?? 0} of its {allowed} known offences; lower its count in KnownOffences (or remove it at zero).");
 
         Assert.That(problems, Is.Empty, string.Join(Environment.NewLine, problems));
     }

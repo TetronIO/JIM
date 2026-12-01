@@ -89,4 +89,52 @@
   <data name="Phase_write" xml:space="preserve">
     <value>Écriture du fichier de sortie</value>
   </data>
+  <data name="Export_Merging" xml:space="preserve">
+    <value>Fusion de {0} changements dans le fichier…</value>
+  </data>
+  <data name="Export_Writing" xml:space="preserve">
+    <value>Écriture de {0} lignes dans le fichier de sortie…</value>
+  </data>
+  <data name="Export_NoExternalIdAttribute" xml:space="preserve">
+    <value>Aucun attribut d’ID externe n’est configuré pour ce système connecté.</value>
+  </data>
+  <data name="Export_NoAttributes" xml:space="preserve">
+    <value>Aucun attribut trouvé dans les exportations en attente.</value>
+  </data>
+  <data name="Export_ProcessingError" xml:space="preserve">
+    <value>Erreur lors du traitement de l’exportation : {0}</value>
+  </data>
+  <data name="Export_CreateWithoutExternalIdValue" xml:space="preserve">
+    <value>L’exportation de création n’a aucune valeur pour l’attribut d’ID externe « {0} ».</value>
+  </data>
+  <data name="Export_UpdateWithoutExternalId" xml:space="preserve">
+    <value>L’exportation de mise à jour n’a aucune valeur d’ID externe.</value>
+  </data>
+  <data name="Export_DeleteWithoutExternalId" xml:space="preserve">
+    <value>L’exportation de suppression n’a aucune valeur d’ID externe.</value>
+  </data>
+  <data name="Export_UnsupportedChangeType" xml:space="preserve">
+    <value>Type de changement non pris en charge : {0}</value>
+  </data>
+  <data name="File_NoExternalIdColumn" xml:space="preserve">
+    <value>Le fichier « {0} » contient des lignes mais aucune colonne « {1} » : JIM ne peut donc pas savoir quelle ligne appartient à quel objet, et le réécrire les ferait perdre. Ajoutez la colonne, ou déplacez le fichier pour que JIM en commence un nouveau, puis relancez l’exportation.</value>
+  </data>
+  <data name="File_DuplicateExternalId" xml:space="preserve">
+    <value>Le fichier « {0} » contient plusieurs lignes pour l’ID externe « {1} » (lignes {2} et {3}) : JIM ne peut donc pas savoir laquelle mettre à jour. Supprimez la ligne en double, puis relancez l’exportation.</value>
+  </data>
+  <data name="File_Unreadable" xml:space="preserve">
+    <value>Le fichier « {0} » n’a pas pu être lu ({1}) : JIM ne peut donc pas le réécrire sans perdre les lignes qu’il contient. Corrigez ou déplacez le fichier, puis relancez l’exportation.</value>
+  </data>
+  <data name="Value_ContainsDelimiter" xml:space="preserve">
+    <value>Une valeur de l’attribut multivalué « {0} » contient le « {1} » ({2}) : le fichier la relirait donc comme plusieurs valeurs. Choisissez un « {1} » qu’aucune valeur ne contient.</value>
+  </data>
+  <data name="Header_RepeatedColumn" xml:space="preserve">
+    <value>Le fichier « {0} » répète la colonne {1}. Chaque attribut a une seule colonne : placez-y plusieurs valeurs, séparées par le « {2} » ({3}), et marquez l’attribut comme multivalué dans l’onglet Schéma du système connecté.</value>
+  </data>
+  <data name="Header_CaseOnlyColumns" xml:space="preserve">
+    <value>Le fichier « {0} » contient des colonnes dont les noms ne diffèrent que par la casse ({1}). Les colonnes sont associées aux attributs sans tenir compte de la casse : JIM ne peut donc pas savoir laquelle lire. Renommez ou supprimez l’une de chaque.</value>
+  </data>
+  <data name="Import_ObjectTypeNotMatched" xml:space="preserve">
+    <value>Le type d’objet « {0} » ne correspond à aucun de ceux sélectionnés dans le schéma.</value>
+  </data>
 </root>
