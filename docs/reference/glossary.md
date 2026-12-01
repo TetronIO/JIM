@@ -151,7 +151,7 @@ Schedule { #schedule }
 :   An automated sequence of ordered steps, such as Run Profile executions, that JIM runs on a cron trigger or on demand. Steps run sequentially or in parallel, and each run is recorded as a Schedule Execution. See [Schedules](../configuration/schedules.md).
 
 Scoping { #scoping }
-:   The Scoping Criteria that decide which objects a Synchronisation Rule applies to. While an object is outside them, the rule flows nothing for it; when a joined object leaves them, the rule's Out-of-Scope Action (import rules) or Deprovisioning Action (export rules) decides what happens next; an export rule's Out-of-Scope Action decides what happens to the values it wrote to an account another rule keeps. Configured per Synchronisation Rule as a filter over the object's attributes.
+:   The Scoping Criteria that decide which objects a Synchronisation Rule applies to. While an object is outside them, the rule flows nothing for it; when a joined object leaves them, the rule's Out-of-Scope Action (import rules) or Deprovisioning Action (export rules) decides what happens next. Configured per Synchronisation Rule as a filter over the object's attributes.
 
 SCIM endpoint { #scim-endpoint }
 :   The address an identity provider pushes Users and Groups to, over SCIM 2.0, with a key JIM gives it. Each Connected System that uses the JIM SCIM 2.0 Service Provider Connector has its own, shown on its **SCIM** tab; JIM keeps what arrives and imports it on the Connected System's Schedule. See [JIM SCIM 2.0 Service Provider Connector](../connectors/jim-scim-service-provider-connector.md).
