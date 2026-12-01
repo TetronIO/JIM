@@ -652,6 +652,9 @@ public class ExportEvaluationServer
             ? null
             : RecordExportRuleCoverage(mvo, cache, exportRules, groups, result);
 
+        // The Pending Export each account's group staged in this evaluation, so a recall's clears merge into it (#2826).
+        var stagedForAccount = new Dictionary<Guid, PendingExport>();
+
         foreach (var group in groups)
         {
             // The Pending Export this group has staged so far in this evaluation, so the next rule's changes merge into it.
@@ -717,7 +720,15 @@ public class ExportEvaluationServer
                     }
                 }
             }
+
+            if (groupPendingExport?.ConnectedSystemObjectId is { } stagedAccountId)
+                stagedForAccount[stagedAccountId] = groupPendingExport;
         }
+
+        // The values a rule set to Recall its values wrote to an account it no longer covers, while the account stays, are
+        // cleared (#2826). Only where the coverage record was read, as for a full send.
+        if (fullSends != null)
+            await StageExportRuleRecallsAsync(mvo, cache, exportRules, groups, stagedForAccount, deferSave, existingPendingExports, result);
 
         // An account created in this evaluation is covered by every rule of its group except the one creating it, whose
         // changes all join the Create, so nothing needs sending later.
@@ -790,6 +801,85 @@ public class ExportEvaluationServer
         }
 
         return fullSends;
+    }
+
+    /// <summary>
+    /// Clears, from each account the Metaverse Object holds that stays, what a rule set to Recall its values wrote there
+    /// before it stopped covering the account (#2826; see <see cref="PlanExportRuleRecalls"/>). The clears are merged into
+    /// the account's one Pending Export and recorded on <paramref name="result"/> for the worker to report.
+    /// </summary>
+    private async Task StageExportRuleRecallsAsync(MetaverseObject mvo, ExportEvaluationCache cache, IReadOnlyList<SyncRule> exportRules,
+        IReadOnlyList<ExportGroupPlan> groups, Dictionary<Guid, PendingExport> stagedForAccount, bool deferSave,
+        List<PendingExport>? existingPendingExports, ExportEvaluationResult result)
+    {
+        foreach (var planned in PlanExportRuleRecalls(mvo, cache, exportRules, groups, result.HandOvers))
+        {
+            var (pendingExport, mergedExistingPendingExport, _, _) = await CreateOrUpdatePendingExportWithNoNetChangeAsync(
+                mvo, planned.Rule, changedAttributes: [], cache, deferSave, existingPendingExports: existingPendingExports,
+                groupPendingExport: stagedForAccount.GetValueOrDefault(planned.Account.Id), recallChanges: planned.Changes);
+
+            if (pendingExport != null)
+            {
+                result.PendingExports.Add(pendingExport);
+                stagedForAccount[planned.Account.Id] = pendingExport;
+            }
+
+            if (mergedExistingPendingExport != null && !result.PendingExports.Contains(mergedExistingPendingExport) &&
+                !result.MergedExistingPendingExports.Contains(mergedExistingPendingExport))
+                result.MergedExistingPendingExports.Add(mergedExistingPendingExport);
+
+            result.Recalls.Add(planned.Describe(mvo.Id));
+            Log.Information("Export evaluation: Recalled {Count} attribute value(s) export rule {RuleName} wrote to Connected System Object {CsoId} " +
+                "for Metaverse Object {MvoId}; it no longer covers the object, and the account stays.",
+                planned.Changes.Count, LogSanitiser.Sanitise(planned.Rule.Name), planned.Account.Id, mvo.Id);
+        }
+    }
+
+    /// <summary>
+    /// What each rule set to Recall its values would clear from an account the Metaverse Object holds that stays, having
+    /// stopped covering it (#2826): an add-on rule the account's coverage record lists that no longer covers it, or the
+    /// managing rule an account is handed over from. The run stages these; the preview proposes them.
+    /// </summary>
+    /// <remarks>
+    /// Ownership decides, never the account's values: an add-on rule recalls only from an account its coverage record lists,
+    /// and only once that record is complete (its baseline has run), since coverage recorded before then may include accounts
+    /// it never wrote to. A managing rule's ownership is its join, so a hand-over recalls whenever the rule is set to. An
+    /// account being deprovisioned has no group left, so nothing is recalled from it: its Deprovisioning Action applies. A
+    /// disabled rule is not among <paramref name="exportRules"/>, so it recalls nothing. Needs the coverage record loaded.
+    /// </remarks>
+    internal static List<PlannedExportRuleRecall> PlanExportRuleRecalls(MetaverseObject mvo, ExportEvaluationCache cache,
+        IReadOnlyList<SyncRule> exportRules, IReadOnlyList<ExportGroupPlan> groups, IEnumerable<ExportRuleHandOver> handOvers)
+    {
+        if (cache.Coverage == null)
+            return [];
+
+        var accountsThatStay = groups
+            .Select(group => (Group: group, Account: cache.CsoLookup.TryGetValue((mvo.Id, group.ConnectedSystemId), out var account) ? account : null))
+            .Where(pair => pair.Account is { Status: ConnectedSystemObjectStatus.Normal } && pair.Account.TypeId == pair.Group.ConnectedSystemObjectTypeId)
+            .Select(pair => (pair.Group, Account: pair.Account!));
+
+        var planned = new List<PlannedExportRuleRecall>();
+        foreach (var (group, account) in accountsThatStay)
+        {
+            var recorded = cache.Coverage.TryGetValue(account.Id, out var held) ? held : [];
+            var departedAddOns = exportRules.Where(rule => recorded.Contains(rule.Id) && rule.CoverageRecordedAt != null);
+            var handedOverFrom = handOvers
+                .Where(handOver => handOver.MetaverseObjectId == mvo.Id && handOver.ConnectedSystemObjectId == account.Id)
+                .Select(handOver => exportRules.FirstOrDefault(rule => rule.Id == handOver.DepartedSyncRuleId))
+                .OfType<SyncRule>();
+
+            planned.AddRange(departedAddOns.Concat(handedOverFrom)
+                .DistinctBy(rule => rule.Id)
+                .Where(rule => rule.OutboundOutOfScopeAction == OutboundOutOfScopeAction.RecallValues &&
+                               rule.ConnectedSystemId == account.ConnectedSystemId && rule.ConnectedSystemObjectTypeId == account.TypeId &&
+                               group.OrderedRules.All(covering => covering.Id != rule.Id))
+                .Select(rule => new PlannedExportRuleRecall(account, rule, SyncEngine.PlanExportRuleRecall(rule, group.OrderedRules, attributeId =>
+                    cache.CsoAttributeValues[(account.Id, attributeId)].Any() ||
+                    cache.PartiallyLoadedCsoAttributeValues.ContainsKey((account.Id, attributeId)))))
+                .Where(recall => recall.Changes.Count > 0));
+        }
+
+        return planned;
     }
 
     /// <summary>
@@ -3013,7 +3103,8 @@ public class ExportEvaluationServer
         List<ProvisioningMatchError>? provisioningMatchErrors = null,
         PendingExport? groupPendingExport = null,
         IReadOnlySet<int>? clashedAttributeIds = null,
-        bool stageEveryMapping = false)
+        bool stageEveryMapping = false,
+        List<PendingExportAttributeValueChange>? recallChanges = null)
     {
         // Find existing CSO using cached lookup instead of database query
         var lookupKey = (mvo.Id, exportRule.ConnectedSystemId);
@@ -3202,11 +3293,21 @@ public class ExportEvaluationServer
             attrSpan.SetTag("mappingCount", exportRule.AttributeFlowRules.Count);
             attrSpan.SetTag("changeType", changeType.ToString());
 
-            attributeChanges = CreateAttributeValueChanges(mvo, exportRule, changedAttributes, changeType,
-                existingCso: existingCso, csoAttributeCache: cache.CsoAttributeValues, out csoAlreadyCurrentCount,
-                removedAttributes: removedAttributes, mvAttributeDictionary: mvAttributeDictionary,
-                preResolvedReferenceValues: preResolvedReferenceValues, flowErrors: flowErrors,
-                noNetChangeSkipped: alreadyCurrentChanges, stageEveryMapping: stageEveryMapping);
+            // A recall (#2826) stages the clearing changes it was given, already judged against what the account holds; the
+            // rule's Attribute Flows are not evaluated, since it no longer covers the object.
+            if (recallChanges != null)
+            {
+                attributeChanges = recallChanges;
+                csoAlreadyCurrentCount = 0;
+            }
+            else
+            {
+                attributeChanges = CreateAttributeValueChanges(mvo, exportRule, changedAttributes, changeType,
+                    existingCso: existingCso, csoAttributeCache: cache.CsoAttributeValues, out csoAlreadyCurrentCount,
+                    removedAttributes: removedAttributes, mvAttributeDictionary: mvAttributeDictionary,
+                    preResolvedReferenceValues: preResolvedReferenceValues, flowErrors: flowErrors,
+                    noNetChangeSkipped: alreadyCurrentChanges, stageEveryMapping: stageEveryMapping);
+            }
 
             // An attribute another rule covering the account also writes is staged by neither (#2826), and so withdraws
             // nothing queued for it either: which value is right is not this rule's to decide.
@@ -3222,7 +3323,8 @@ public class ExportEvaluationServer
         }
 
         // Every change no-net-change detection judged must be one the cache's values could answer (#2832).
-        if (changeType != PendingExportChangeType.Create && existingCso != null)
+        // A recall's clears replace the whole attribute, so they are not judged value by value.
+        if (changeType != PendingExportChangeType.Create && existingCso != null && recallChanges == null)
             EnsureJudgedByLoadedValues(cache, existingCso.Id, attributeChanges.Concat(alreadyCurrentChanges));
 
         if (attributeChanges.Count == 0 && changeType == PendingExportChangeType.Update)
@@ -3253,7 +3355,9 @@ public class ExportEvaluationServer
         // existing Pending Export gaining its first merged-class attribute gains the class with it. This is
         // the overload the synchronisation engine's per-page path stages through; without this call, exports
         // went out carrying a merged class's attributes with no class add, and the directory refused them.
-        AddClassMembershipChanges(exportRule, csoForExport, changeType, attributeChanges);
+        // A recall only clears, so it obliges no class membership.
+        if (recallChanges == null)
+            AddClassMembershipChanges(exportRule, csoForExport, changeType, attributeChanges);
 
         var csoId = csoForExport?.Id;
 
@@ -4068,6 +4172,28 @@ public class ExportEvaluationServer
                         recallSemantics: recall != null, groupCreate, group.ClashedAttributeIds);
                     result.Entries.Add(entry);
                     groupCreate |= entry.EffectiveChangeType == PendingExportChangeType.Create;
+                }
+            }
+
+            // What a rule set to Recall its values would clear from an account it no longer covers (#2826), as the run
+            // stages it: its clears join the account's proposed Update. Not on a recall, as in the run.
+            if (recall == null)
+            {
+                foreach (var planned in PlanExportRuleRecalls(mvo, cache, exportRules, groups, result.HandOvers))
+                {
+                    result.Entries.Add(new OutboundPreviewEntry
+                    {
+                        Kind = OutboundPreviewEntryKind.Staging,
+                        MetaverseObjectId = mvo.Id,
+                        SyncRuleId = planned.Rule.Id,
+                        SyncRuleName = planned.Rule.Name,
+                        ConnectedSystemId = planned.Rule.ConnectedSystemId,
+                        StagingOutcome = OutboundStagingOutcome.UpdateExistingCso,
+                        EffectiveChangeType = PendingExportChangeType.Update,
+                        ExistingTargetCsoId = planned.Account.Id,
+                        AttributeChanges = planned.Changes
+                    });
+                    result.Recalls.Add(planned.Describe(mvo.Id));
                 }
             }
 

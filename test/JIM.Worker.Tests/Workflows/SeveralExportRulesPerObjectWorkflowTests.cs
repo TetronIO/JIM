@@ -270,6 +270,258 @@ public class SeveralExportRulesPerObjectWorkflowTests : WorkflowTestBase
         Assert.That(CoverageOf(AdAccount(arrangement)), Is.EquivalentTo(new[] { arrangement.AddOnRule.Id }));
     }
 
+    // -- Recall on coverage end (#2826, PRD Scenarios 4 and 8) ---------------------------------------------------------
+
+    [Test]
+    public async Task FullSync_AnAddOnRuleSetToRecallStopsCoveringAnAccount_ClearsWhatItWroteAsync()
+    {
+        var arrangement = await ArrangeAsync(addOnScope: "EMP001");
+        await ProvisionAndConfirmAsync(arrangement);
+        HoldAdValue(arrangement, "EmployeeId", "EMP001");
+
+        SetHrValue(arrangement, "EmployeeId", "EMP009");
+        await ModifyCsoAsync(arrangement.JaneHrObject);
+        var activity = await RunHrFullSyncAsync(arrangement, "Out of the add-on's scope");
+
+        var export = AdPendingExports(arrangement).Single();
+        var clear = export.AttributeValueChanges.Single(c => c.Attribute?.Name == "EmployeeId");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(export.ChangeType, Is.EqualTo(PendingExportChangeType.Update));
+            Assert.That(ChangedAttributeNames(export), Is.EquivalentTo(new[] { "EmployeeId" }));
+            Assert.That(clear.StringValue, Is.Null, "the value is cleared");
+            Assert.That(clear.SyncRuleId, Is.EqualTo(arrangement.AddOnRule.Id), "the clear is the departing rule's");
+            Assert.That(RecallOutcomesIn(activity).Select(o => o.SyncRuleId), Is.EqualTo(new int?[] { arrangement.AddOnRule.Id }),
+                "the recall is reported on the object's item, naming the rule");
+        }
+    }
+
+    [Test]
+    public async Task FullSync_AnAddOnRuleSetToLeaveStopsCoveringAnAccount_StagesNothingAsync()
+    {
+        var arrangement = await ArrangeAsync(addOnScope: "EMP001", addOnOutOfScopeAction: OutboundOutOfScopeAction.LeaveValues);
+        await ProvisionAndConfirmAsync(arrangement);
+        HoldAdValue(arrangement, "EmployeeId", "EMP001");
+
+        SetHrValue(arrangement, "EmployeeId", "EMP009");
+        await ModifyCsoAsync(arrangement.JaneHrObject);
+        var activity = await RunHrFullSyncAsync(arrangement, "Out of the add-on's scope");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(AdPendingExports(arrangement), Is.Empty);
+            Assert.That(RecallOutcomesIn(activity), Is.Empty);
+        }
+    }
+
+    [Test]
+    public async Task FullSync_AnAccountTheRuleNeverCovered_IsNeverTouchedAsync()
+    {
+        // Bob: the add-on rule is not recorded as covering his account, so whatever it holds is not the rule's to recall.
+        var arrangement = await ArrangeAsync(addOnScope: "EMP001");
+        await ProvisionAndConfirmAsync(arrangement);
+        HoldAdValue(arrangement, "EmployeeId", "EMP001");
+        await ForgetCoverageAsync();
+
+        SetHrValue(arrangement, "EmployeeId", "EMP009");
+        await ModifyCsoAsync(arrangement.JaneHrObject);
+        await RunHrFullSyncAsync(arrangement, "Out of the add-on's scope");
+
+        Assert.That(AdPendingExports(arrangement), Is.Empty);
+    }
+
+    [Test]
+    public async Task FullSync_ARuleWhoseCoverageWasNeverBaselined_RecallsNothingAsync()
+    {
+        // Coverage recorded silently before the rule's baseline finished may include accounts it never wrote to.
+        var arrangement = await ArrangeAsync(addOnScope: "EMP001", addOnCoverageRecorded: false);
+        await ProvisionAndConfirmAsync(arrangement);
+        HoldAdValue(arrangement, "EmployeeId", "EMP001");
+        Assert.That(CoverageOf(AdAccount(arrangement)), Is.EquivalentTo(new[] { arrangement.AddOnRule.Id }), "precondition: the coverage was recorded");
+
+        SetHrValue(arrangement, "EmployeeId", "EMP009");
+        await ModifyCsoAsync(arrangement.JaneHrObject);
+        await RunHrFullSyncAsync(arrangement, "Out of the add-on's scope");
+
+        Assert.That(AdPendingExports(arrangement), Is.Empty);
+    }
+
+    [Test]
+    public async Task FullSync_AnAttributeTheManagingRuleStillWrites_IsNotRecalledAsync()
+    {
+        var arrangement = await ArrangeAsync(addOnScope: "EMP001", addOnAlsoWritesDisplayName: true);
+        await ProvisionAndConfirmAsync(arrangement);
+        HoldAdValue(arrangement, "EmployeeId", "EMP001");
+        HoldAdValue(arrangement, "DisplayName", "Jane Smith");
+
+        SetHrValue(arrangement, "EmployeeId", "EMP009");
+        await ModifyCsoAsync(arrangement.JaneHrObject);
+        await RunHrFullSyncAsync(arrangement, "Out of the add-on's scope");
+
+        var export = AdPendingExports(arrangement).Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ChangedAttributeNames(export), Is.EquivalentTo(new[] { "EmployeeId" }), "the base rule's DisplayName stands");
+            Assert.That(export.AttributeValueChanges.Single(c => c.Attribute?.Name == "EmployeeId").StringValue, Is.Null);
+        }
+    }
+
+    [Test]
+    public async Task FullSync_AnInitialExportOnlyMapping_IsNotRecalledAsync()
+    {
+        var arrangement = await ArrangeAsync(addOnScope: "EMP001", addOnInitialExportOnly: true);
+        await ProvisionAndConfirmAsync(arrangement);
+        HoldAdValue(arrangement, "EmployeeId", "EMP001");
+
+        SetHrValue(arrangement, "EmployeeId", "EMP009");
+        await ModifyCsoAsync(arrangement.JaneHrObject);
+        await RunHrFullSyncAsync(arrangement, "Out of the add-on's scope");
+
+        Assert.That(AdPendingExports(arrangement), Is.Empty, "a value written only on create is never cleared by an Update");
+    }
+
+    [Test]
+    public async Task FullSync_ADisabledAddOnRule_RecallsNothingAsync()
+    {
+        // Switching a rule off is a pause, not a departure: its values stay ready for it to be switched back on.
+        var arrangement = await ArrangeAsync(addOnScope: "EMP001");
+        await ProvisionAndConfirmAsync(arrangement);
+        HoldAdValue(arrangement, "EmployeeId", "EMP001");
+        arrangement.AddOnRule.Enabled = false;
+
+        SetHrValue(arrangement, "EmployeeId", "EMP009");
+        await ModifyCsoAsync(arrangement.JaneHrObject);
+        await RunHrFullSyncAsync(arrangement, "Out of the add-on's scope");
+
+        Assert.That(AdPendingExports(arrangement), Is.Empty);
+    }
+
+    [Test]
+    public async Task FullSync_AnAccountHandedOverFromARuleSetToRecall_ClearsWhatOnlyThatRuleWroteAsync()
+    {
+        // Scenario 8: Contractor to Staff. The base rule managed the account and wrote DisplayName; the rule taking it over
+        // does not write DisplayName, so the departing rule's value is recalled, beside the new rule's own first send.
+        var arrangement = await ArrangeAsync(addOnProvisions: true, baseDisplayNameScope: "Jane Smith", addOnDisplayNameScope: "Jane Doe");
+        await ProvisionAndConfirmAsync(arrangement);
+        HoldAdValue(arrangement, "DisplayName", "Jane Smith");
+
+        SetHrValue(arrangement, "DisplayName", "Jane Doe");
+        await ModifyCsoAsync(arrangement.JaneHrObject);
+        var activity = await RunHrFullSyncAsync(arrangement, "Rename");
+
+        var export = AdPendingExports(arrangement).Single();
+        var clear = export.AttributeValueChanges.SingleOrDefault(c => c.Attribute?.Name == "DisplayName");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(AdAccount(arrangement).JoinSyncRuleId, Is.EqualTo(arrangement.AddOnRule.Id), "precondition: the account was handed over");
+            Assert.That(ChangedAttributeNames(export), Is.EquivalentTo(new[] { "DisplayName", "EmployeeId" }));
+            Assert.That(clear?.StringValue, Is.Null);
+            Assert.That(clear?.SyncRuleId, Is.EqualTo(arrangement.BaseRule.Id));
+            Assert.That(RecallOutcomesIn(activity).Select(o => o.SyncRuleId), Is.EqualTo(new int?[] { arrangement.BaseRule.Id }));
+        }
+    }
+
+    [Test]
+    public async Task FullSync_AnAccountHandedOverFromARuleSetToLeave_SendsOnlyTheNewRulesAttributesAsync()
+    {
+        var arrangement = await ArrangeAsync(addOnProvisions: true, baseDisplayNameScope: "Jane Smith", addOnDisplayNameScope: "Jane Doe",
+            baseOutOfScopeAction: OutboundOutOfScopeAction.LeaveValues);
+        await ProvisionAndConfirmAsync(arrangement);
+        HoldAdValue(arrangement, "DisplayName", "Jane Smith");
+
+        SetHrValue(arrangement, "DisplayName", "Jane Doe");
+        await ModifyCsoAsync(arrangement.JaneHrObject);
+        await RunHrFullSyncAsync(arrangement, "Rename");
+
+        Assert.That(ChangedAttributeNames(AdPendingExports(arrangement).Single()), Is.EquivalentTo(new[] { "EmployeeId" }));
+    }
+
+    [Test]
+    public async Task PreviewSyncForCsoAsync_OfAnObjectLeavingAnAddOnRuleSetToRecall_ProposesTheClearTheRunWouldStageAsync()
+    {
+        var arrangement = await ArrangeAsync(addOnScope: "EMP001");
+        await ProvisionAndConfirmAsync(arrangement);
+        HoldAdValue(arrangement, "EmployeeId", "EMP001");
+        SetHrValue(arrangement, "EmployeeId", "EMP009");
+        await ModifyCsoAsync(arrangement.JaneHrObject);
+
+        var preview = await Jim.SyncPreview.PreviewSyncForCsoAsync(arrangement.Hr.Id, arrangement.JaneHrObject.Id);
+
+        var proposed = preview.Outbound.ProposedExports.Where(pe => pe.ConnectedSystemId == arrangement.Ad.Id).ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(proposed.Select(pe => pe.ChangeType), Is.EqualTo(new[] { PendingExportChangeType.Update }));
+            Assert.That(proposed.Single().AttributeValueChanges.Single(c => c.Attribute?.Name == "EmployeeId").StringValue, Is.Null);
+            Assert.That(preview.OutboundDecisions?.Recalls.Select(r => r.SyncRuleId), Is.EqualTo(new[] { arrangement.AddOnRule.Id }));
+            Assert.That(Flatten(preview.OutcomeTree).Where(n => n.OutcomeType == ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled)
+                .Select(n => n.SyncRuleId), Is.EqualTo(new int?[] { arrangement.AddOnRule.Id }), "the preview reports the recall as the run does");
+        }
+    }
+
+    [Test]
+    public async Task CreateOrUpdateSyncRuleAsync_AnAddOnRuleSetToRecallWithAnInitialExportOnlyMapping_WarnsNamingTheAttributeAsync()
+    {
+        var arrangement = await ArrangeAsync(addOnInitialExportOnly: true);
+
+        var rule = await SavedRuleAsync(arrangement.AddOnRule.Id);
+
+        Assert.That(RecallWarningsOf(rule), Has.One.Contains("'EmployeeId'"), "Recall leaves a value written only on create behind");
+    }
+
+    [Test]
+    public async Task CreateOrUpdateSyncRuleAsync_AnAddOnRuleSetToLeaveWithAnInitialExportOnlyMapping_DoesNotWarnAsync()
+    {
+        var arrangement = await ArrangeAsync(addOnInitialExportOnly: true, addOnOutOfScopeAction: OutboundOutOfScopeAction.LeaveValues);
+
+        var rule = await SavedRuleAsync(arrangement.AddOnRule.Id);
+
+        Assert.That(RecallWarningsOf(rule), Is.Empty);
+    }
+
+    [Test]
+    public async Task CreateOrUpdateSyncRuleAsync_AProvisioningRuleWithAnInitialExportOnlyMapping_DoesNotWarnAsync()
+    {
+        // A provisioning rule writes such values to the accounts it creates, by design; it recalls only on a hand-over.
+        var arrangement = await ArrangeAsync(addOnProvisions: true, addOnInitialExportOnly: true);
+
+        var rule = await SavedRuleAsync(arrangement.AddOnRule.Id);
+
+        Assert.That(RecallWarningsOf(rule), Is.Empty);
+    }
+
+    [Test]
+    public async Task CreateSyncRuleMappingAsync_AnInitialExportOnlyMappingOnAnAddOnRuleSetToRecall_WarnsNamingTheAttributeAsync()
+    {
+        // The REST API and PowerShell add a mapping on its own, not through the whole-rule save.
+        var arrangement = await ArrangeAsync();
+        var addOn = DbContext.SyncRules.Single(r => r.Id == arrangement.AddOnRule.Id);
+        var displayName = addOn.ConnectedSystemObjectType!.Attributes.Single(a => a.Name == "DisplayName");
+        var source = DbContext.MetaverseObjectTypes.Single(t => t.Name == "Person").Attributes.First(a => a.Name == "DisplayName");
+        var mapping = new SyncRuleMapping
+        {
+            SyncRule = addOn,
+            SyncRuleId = addOn.Id,
+            TargetConnectedSystemAttribute = displayName,
+            TargetConnectedSystemAttributeId = displayName.Id,
+            InitialExportOnly = true,
+            Sources = { new SyncRuleMappingSource { Order = 0, MetaverseAttribute = source, MetaverseAttributeId = source.Id } }
+        };
+
+        await Jim.ConnectedSystems.CreateSyncRuleMappingAsync(mapping, await AdministratorAsync());
+
+        Assert.That(mapping.SaveWarnings.Where(w => w.Contains("recall", StringComparison.OrdinalIgnoreCase)), Has.One.Contains("'DisplayName'"));
+    }
+
+    private async Task<SyncRule> SavedRuleAsync(int ruleId)
+    {
+        var rule = await Jim.ConnectedSystems.GetSyncRuleAsync(ruleId) ?? throw new InvalidOperationException("arrange: the rule loads");
+        Assert.That(await Jim.ConnectedSystems.CreateOrUpdateSyncRuleAsync(rule, await AdministratorAsync()), Is.True, "a warning, not a refusal");
+        return rule;
+    }
+
+    private static List<string> RecallWarningsOf(SyncRule rule) =>
+        rule.SaveWarnings.Where(warning => warning.Contains("recall", StringComparison.OrdinalIgnoreCase)).ToList();
+
     [Test]
     public async Task CreateOrUpdateSyncRuleAsync_ANewExportRule_RecordsWhenItsCoverageRecordBeganAsync()
     {
@@ -391,7 +643,8 @@ public class SeveralExportRulesPerObjectWorkflowTests : WorkflowTestBase
     /// </summary>
     private async Task<Arrangement> ArrangeAsync(bool addOnAlsoWritesDisplayName = false, bool addOnProvisions = false,
         bool addOnEnabled = true, bool addOnCoverageRecorded = true, string? addOnScope = null, string? addOnDisplayNameScope = null,
-        string? baseDisplayNameScope = null)
+        string? baseDisplayNameScope = null, OutboundOutOfScopeAction addOnOutOfScopeAction = OutboundOutOfScopeAction.RecallValues,
+        OutboundOutOfScopeAction baseOutOfScopeAction = OutboundOutOfScopeAction.RecallValues, bool addOnInitialExportOnly = false)
     {
         var mvType = await CreateMvObjectTypeAsync("Person");
         var mvDisplayName = mvType.Attributes.First(a => a.Name == "DisplayName");
@@ -415,6 +668,9 @@ public class SeveralExportRulesPerObjectWorkflowTests : WorkflowTestBase
         AddExportFlow(baseRule, adType, "DisplayName", mvDisplayName);
         var addOnRule = await CreateExportSyncRuleAsync(ad.Id, adType, mvType, "AD Manager Attributes", enableProvisioning: addOnProvisions);
         AddExportFlow(addOnRule, adType, "EmployeeId", mvEmployeeId);
+        addOnRule.AttributeFlowRules[^1].InitialExportOnly = addOnInitialExportOnly;
+        addOnRule.OutboundOutOfScopeAction = addOnOutOfScopeAction;
+        baseRule.OutboundOutOfScopeAction = baseOutOfScopeAction;
         if (addOnAlsoWritesDisplayName)
             AddExportFlow(addOnRule, adType, "DisplayName", mvEmployeeId);
         if (addOnScope != null)
@@ -489,6 +745,15 @@ public class SeveralExportRulesPerObjectWorkflowTests : WorkflowTestBase
 
     private static List<string?> ChangedAttributeNames(PendingExport pendingExport) =>
         pendingExport.AttributeValueChanges.Select(c => c.Attribute?.Name).Where(name => name is "DisplayName" or "EmployeeId").Distinct().ToList();
+
+    private static IEnumerable<SyncOutcomeNode> Flatten(IEnumerable<SyncOutcomeNode> nodes) =>
+        nodes.SelectMany(node => new[] { node }.Concat(Flatten(node.Children)));
+
+    private static List<ActivityRunProfileExecutionItemSyncOutcome> RecallOutcomesIn(Activity activity) =>
+        activity.RunProfileExecutionItems
+            .SelectMany(item => item.SyncOutcomes)
+            .Where(outcome => outcome.OutcomeType == ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled)
+            .ToList();
 
     private static List<ActivityRunProfileExecutionItem> OverlapItemsIn(Activity activity) =>
         activity.RunProfileExecutionItems.Where(item => item.ErrorType == ActivityRunProfileExecutionItemErrorType.ExportRuleOverlap).ToList();

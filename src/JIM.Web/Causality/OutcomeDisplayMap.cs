@@ -123,6 +123,12 @@ public static class OutcomeDisplayMap
             () => new OutcomeDisplay(CausalityText.OutcomeHandedToAnotherExportRuleLabel, CausalityTone.Info, Icons.Material.Filled.SwapHoriz,
                 CausalityText.OutcomeHandedToAnotherExportRuleClause,
                 SpeculativeLabel: CausalityText.OutcomeHandedToAnotherExportRuleSpeculative),
+        // An export rule set to Recall its values stopped covering an account that stays (#2826): what it wrote is cleared.
+        // Info: the administrator chose this, and the clears travel on the account's Pending Export like any other change.
+        [ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled] =
+            () => new OutcomeDisplay(CausalityText.OutcomeExportRuleValuesRecalledLabel, CausalityTone.Info, Icons.Material.Filled.SettingsBackupRestore,
+                CausalityText.OutcomeExportRuleValuesRecalledClause,
+                SpeculativeLabel: CausalityText.OutcomeExportRuleValuesRecalledSpeculative),
         [ActivityRunProfileExecutionItemSyncOutcomeType.PendingExportChangesWithdrawn] =
             () => new OutcomeDisplay(CausalityText.OutcomePendingExportChangesWithdrawnLabel, CausalityTone.Info, Icons.Material.Filled.PlaylistRemove,
                 CausalityText.OutcomePendingExportChangesWithdrawnClause,

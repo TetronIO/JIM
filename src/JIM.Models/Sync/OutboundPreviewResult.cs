@@ -28,6 +28,12 @@ public class OutboundPreviewResult
     public List<ExportRuleHandOver> HandOvers { get; init; } = [];
 
     /// <summary>
+    /// The values export rules set to Recall its values would clear from accounts they would stop covering while the
+    /// accounts stay (#2826). Their clears are among <see cref="Entries"/>, as Updates.
+    /// </summary>
+    public List<ExportRuleRecall> Recalls { get; init; } = [];
+
+    /// <summary>
     /// How many of the requested Metaverse Objects were evaluated.
     /// </summary>
     public int EvaluatedMetaverseObjectCount { get; set; }

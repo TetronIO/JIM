@@ -10643,6 +10643,8 @@ public partial class ConnectedSystemServer
         if (syncRule.Direction != SyncRuleDirection.Export || !syncRule.Enabled)
             return;
 
+        StampRecallNeverClearsWarning(syncRule);
+
         var exportRules = await Application.Repository.ConnectedSystems.GetSyncRuleHeadersAsync(
             syncRule.ResolveMetaverseObjectTypeId(), SyncRuleDirection.Export);
         var objectTypeId = syncRule.ConnectedSystemObjectType?.Id ?? syncRule.ConnectedSystemObjectTypeId;
@@ -10671,6 +10673,42 @@ public partial class ConnectedSystemServer
             syncRule.AddRuleSaveWarning(Msg.Create(nameof(CsText.SaveWarningExportObjectTypesDiffer),
                 other.Name, other.MetaverseObjectTypeName, other.ConnectedSystemName, other.ConnectedSystemObjectTypeName, thisRuleProvisionsThemAs));
         }
+    }
+
+    /// <summary>
+    /// Warns, for an export rule that does not provision and is set to Recall its values (#2826), which of the attributes it
+    /// writes Recall leaves behind when it stops covering an account (<see cref="AttributesRecallLeavesBehind"/>).
+    /// </summary>
+    private static void StampRecallNeverClearsWarning(SyncRule syncRule)
+    {
+        var leftBehind = AttributesRecallLeavesBehind(syncRule, syncRule.AttributeFlowRules);
+        if (leftBehind.Count > 0)
+            syncRule.AddRuleSaveWarning(Msg.Create(nameof(CsText.SaveWarningRecallNeverClears), string.Join(", ", leftBehind)));
+    }
+
+    /// <summary>
+    /// The quoted names of the attributes, among those <paramref name="mappings"/> write, that Recall leaves behind when
+    /// <paramref name="syncRule"/> stops covering an account (#2826): those written only when an account is created (Initial
+    /// Export Only, or accepted by the target only on create). Empty unless the rule is set to Recall its values and does not
+    /// provision. An anchor or naming attribute identifies the account, so nobody expects it cleared and it is not named. A
+    /// provisioning rule writes create-only values to the accounts it creates by design, and recalls only on a hand-over.
+    /// </summary>
+    private static List<string> AttributesRecallLeavesBehind(SyncRule syncRule, IEnumerable<SyncRuleMapping> mappings)
+    {
+        if (syncRule.OutboundOutOfScopeAction != OutboundOutOfScopeAction.RecallValues || syncRule.ProvisionToConnectedSystem == true)
+            return [];
+
+        var attributesById = syncRule.ConnectedSystemObjectType?.Attributes.ToDictionary(attribute => attribute.Id) ?? [];
+        return mappings
+            .Where(mapping => mapping.Enabled)
+            .Select(mapping => (Mapping: mapping, Attribute: mapping.TargetConnectedSystemAttribute ??
+                (mapping.TargetConnectedSystemAttributeId is { } id ? attributesById.GetValueOrDefault(id) : null)))
+            .Where(target => target.Attribute is { IsExternalId: false, IsSecondaryExternalId: false, IsConnectorDefined: false } &&
+                             (target.Mapping.InitialExportOnly || target.Attribute.Writability == AttributeWritability.WritableOnCreate))
+            .Select(target => $"'{target.Attribute!.Name}'")
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal)
+            .ToList();
     }
 
     /// <summary>
@@ -10730,6 +10768,10 @@ public partial class ConnectedSystemServer
             .ToList();
         foreach (var warning in await FindExportAttributesSharedWithOtherRulesAsync(sameObjectTypeRules, new HashSet<int> { targetId }))
             mapping.AddSaveWarning(warning);
+
+        var leftBehind = AttributesRecallLeavesBehind(syncRule, [mapping]);
+        if (leftBehind.Count > 0)
+            mapping.AddSaveWarning(Msg.Create(nameof(CsText.SaveWarningRecallNeverClears), string.Join(", ", leftBehind)));
     }
 
     /// <param name="previewActivityId">

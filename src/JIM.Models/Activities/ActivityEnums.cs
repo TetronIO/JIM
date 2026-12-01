@@ -468,7 +468,16 @@ public enum ActivityRunProfileExecutionItemSyncOutcomeType
     /// disabling it in its target Connected System and then disconnecting it. The Disable sibling of
     /// <see cref="WouldStageDeleteExport"/>, for an Outbound Deprovision Action of Disable.
     /// </summary>
-    WouldStageDisableExport
+    WouldStageDisableExport,
+
+    /// <summary>
+    /// The Metaverse Object left the scope of an export Synchronisation Rule set to Recall its values while another export
+    /// rule still covers it, or took it over, so the account stayed (#2826): the attributes the departing rule wrote were
+    /// cleared, except any another covering rule still writes and any the target cannot have cleared. The detail message
+    /// names the rule and the attributes; the clearing changes travel on the object's Pending Export. Recorded beside it,
+    /// and in a preview for what the next synchronisation would recall.
+    /// </summary>
+    ExportRuleValuesRecalled
 }
 
 /// <summary>

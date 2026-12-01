@@ -86,6 +86,12 @@ public class ExportEvaluationResult
     public List<ExportRuleHandOver> HandOvers { get; set; } = [];
 
     /// <summary>
+    /// The values export rules set to Recall its values cleared from accounts they stopped covering while the accounts
+    /// stayed (#2826), for the worker to report on the object's execution item.
+    /// </summary>
+    public List<ExportRuleRecall> Recalls { get; set; } = [];
+
+    /// <summary>
     /// Outbound Synchronisation Rules that could not provision the Metaverse Object because export matching could not
     /// settle on an existing Connected System Object to join instead (#2052): a rule's values found more than one, or
     /// a rule could not be worked out. Nothing was joined, provisioned or staged for those Rules; the worker surfaces
