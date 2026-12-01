@@ -1,7 +1,10 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using JIM.Connectors.Resources;
+using JIM.Models.Localisation;
 using JIM.Utilities;
+
 namespace JIM.Connectors.File;
 
 /// <summary>
@@ -16,7 +19,13 @@ internal static class FileConnectorHeader
     /// Why the header row cannot be read, naming each offending column, or null when every column names a different
     /// attribute.
     /// </summary>
-    internal static string? FindProblem(IEnumerable<string> header, string fileName, string multiValueDelimiter)
+    internal static string? FindProblem(IEnumerable<string> header, string fileName, string multiValueDelimiter) =>
+        FindProblemMessage(header, fileName, multiValueDelimiter)?.ToEnglish();
+
+    /// <summary>
+    /// <see cref="FindProblem"/> as a message, for a failure an administrator reads in their own language (#3103).
+    /// </summary>
+    internal static JimMessage? FindProblemMessage(IEnumerable<string> header, string fileName, string multiValueDelimiter)
     {
         var clashes = header
             .GroupBy(column => IdentifierKey.For(column, caseExact: false), StringComparer.Ordinal)
@@ -28,12 +37,9 @@ internal static class FileConnectorHeader
 
         var repeated = clashes.Where(names => names.Count == 1).Select(names => $"'{names[0]}'").ToList();
         if (repeated.Count > 0)
-            return $"The file '{fileName}' repeats the column {string.Join(", ", repeated)}. Each attribute has one column: hold " +
-                   $"several values in it, separated by the Multi-Value Delimiter ({multiValueDelimiter}), and mark the attribute " +
-                   "multi-valued on the Connected System's Schema tab.";
+            return FileText.Of(nameof(FileConnectorMessages.Header_RepeatedColumn), fileName, string.Join(", ", repeated), FileText.MultiValueDelimiterSetting(), multiValueDelimiter);
 
         var caseOnly = clashes.Select(names => string.Join(", ", names.Select(name => $"'{name}'")));
-        return $"The file '{fileName}' has columns whose names differ only in case ({string.Join("; ", caseOnly)}). " +
-               "Columns are matched to attributes ignoring case, so JIM cannot tell which to read. Rename or remove one of each.";
+        return FileText.Of(nameof(FileConnectorMessages.Header_CaseOnlyColumns), fileName, string.Join("; ", caseOnly));
     }
 }

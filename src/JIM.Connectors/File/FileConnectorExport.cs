@@ -3,9 +3,11 @@
 
 using CsvHelper;
 using CsvHelper.Configuration;
+using JIM.Connectors.Resources;
 using JIM.Models.Core;
 using JIM.Models.Exceptions;
 using JIM.Models.Interfaces;
+using JIM.Models.Localisation;
 using JIM.Models.Staging;
 using JIM.Models.Transactional;
 using JIM.Utilities;
@@ -65,7 +67,7 @@ internal class FileConnectorExport
         if (string.IsNullOrEmpty(externalIdAttributeName))
         {
             _logger.Error("FileConnectorExport.Execute: Could not determine External ID attribute from Pending Exports. Cannot proceed with full-state export.");
-            return _pendingExports.Select(_ => ConnectedSystemExportResult.Failed("No External ID attribute configured for this Connected System.")).ToList();
+            return _pendingExports.Select(_ => ConnectedSystemExportResult.Failed(FileText.Of(nameof(FileConnectorMessages.Export_NoExternalIdAttribute)))).ToList();
         }
 
         _logger.Debug("FileConnectorExport.Execute: Using External ID attribute '{ExternalIdAttribute}'", externalIdAttributeName);
@@ -83,7 +85,7 @@ internal class FileConnectorExport
         // this run touched.
         if (LoadExistingFileContent(exportFilePath, delimiter, multiValueDelimiter, externalIdAttributeName, existingFileHeaders, existingRows, unkeyedRows) is { } fileProblem)
         {
-            _logger.Error("FileConnectorExport.Execute: {FileProblem}", LogSanitiser.Sanitise(fileProblem));
+            _logger.Error("FileConnectorExport.Execute: {FileProblem}", LogSanitiser.Sanitise(fileProblem.ToEnglish()));
             return _pendingExports.Select(_ => ConnectedSystemExportResult.Failed(fileProblem)).ToList();
         }
 
@@ -92,11 +94,11 @@ internal class FileConnectorExport
         if (attributeColumns.Count == 0)
         {
             _logger.Warning("FileConnectorExport.Execute: No attribute columns found in Pending Exports or existing file");
-            return _pendingExports.Select(_ => ConnectedSystemExportResult.Failed("No attributes found in Pending Exports.")).ToList();
+            return _pendingExports.Select(_ => ConnectedSystemExportResult.Failed(FileText.Of(nameof(FileConnectorMessages.Export_NoAttributes)))).ToList();
         }
 
         // Process each Pending Export and build results
-        await _progress.EnterPhaseAsync(FileConnectorPhases.Merge, $"Merging {_pendingExports.Count:N0} changes into file...");
+        await _progress.EnterPhaseAsync(FileConnectorPhases.Merge, FileText.Of(nameof(FileConnectorMessages.Export_Merging), _pendingExports.Count));
         var results = new List<ConnectedSystemExportResult>();
         var createdCount = 0;
         var updatedCount = 0;
@@ -128,12 +130,12 @@ internal class FileConnectorExport
             catch (Exception ex)
             {
                 _logger.Error(ex, "FileConnectorExport.Execute: Error processing Pending Export {PendingExportId}", pendingExport.Id);
-                results.Add(ConnectedSystemExportResult.Failed($"Error processing export: {ex.Message}"));
+                results.Add(ConnectedSystemExportResult.Failed(FileText.Of(nameof(FileConnectorMessages.Export_ProcessingError), ex.Message)));
             }
         }
 
         // Write the full-state file
-        await _progress.EnterPhaseAsync(FileConnectorPhases.Write, $"Writing {existingRows.Count:N0} rows to output file...");
+        await _progress.EnterPhaseAsync(FileConnectorPhases.Write, FileText.Of(nameof(FileConnectorMessages.Export_Writing), existingRows.Count));
         WriteFullStateFile(exportFilePath, delimiter, attributeColumns, existingRows, unkeyedRows);
 
         _logger.Information(
@@ -215,7 +217,7 @@ internal class FileConnectorExport
     /// cannot be read, its header names a column twice (#2186), it has rows but no External ID column, or two rows claim
     /// the same External ID.
     /// </returns>
-    private string? LoadExistingFileContent(
+    private JimMessage? LoadExistingFileContent(
         string filePath,
         string delimiter,
         string multiValueDelimiter,
@@ -251,7 +253,7 @@ internal class FileConnectorExport
 
             // A file whose header repeats a column cannot be rewritten without losing every column after the first of
             // that name, for every row (#2186).
-            if (FileConnectorHeader.FindProblem(headers, fileName, multiValueDelimiter) is { } headerProblem)
+            if (FileConnectorHeader.FindProblemMessage(headers, fileName, multiValueDelimiter) is { } headerProblem)
                 return headerProblem;
 
             // Capture headers so the caller can merge them into the attribute columns
@@ -263,9 +265,7 @@ internal class FileConnectorExport
             {
                 // Without the External ID column no row can be matched to its object, and rewriting would lose them all.
                 if (!hasExternalIdColumn)
-                    return $"The file '{fileName}' has rows but no '{externalIdAttributeName}' column, so JIM cannot tell which row " +
-                           "belongs to which object, and rewriting it would lose them. Add the column, or move the file aside so JIM " +
-                           "starts a new one, then run the export again.";
+                    return FileText.Of(nameof(FileConnectorMessages.File_NoExternalIdColumn), fileName, externalIdAttributeName);
 
                 var row = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                 foreach (var header in headers)
@@ -286,8 +286,7 @@ internal class FileConnectorExport
                 }
 
                 if (rowNumbers.TryGetValue(externalId, out var firstRow))
-                    return $"The file '{fileName}' has more than one row for External ID '{externalId}' (rows {firstRow:N0} and " +
-                           $"{rowNumber:N0}), so JIM cannot tell which one to update. Remove the duplicate row, then run the export again.";
+                    return FileText.Of(nameof(FileConnectorMessages.File_DuplicateExternalId), fileName, externalId, firstRow, rowNumber);
 
                 rowNumbers[externalId] = rowNumber;
                 rows[externalId] = row;
@@ -299,8 +298,7 @@ internal class FileConnectorExport
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CsvHelperException)
         {
             _logger.Warning(ex, "FileConnectorExport.LoadExistingFileContent: Could not read the existing file");
-            return $"The file '{fileName}' could not be read ({ex.Message.Split('\n')[0].Trim()}), so JIM cannot rewrite it without losing " +
-                   "the rows it holds. Correct or move the file, then run the export again.";
+            return FileText.Of(nameof(FileConnectorMessages.File_Unreadable), fileName, ex.Message.Split('\n')[0].Trim());
         }
     }
 
@@ -325,7 +323,7 @@ internal class FileConnectorExport
                 {
                     _logger.Warning("FileConnectorExport.ProcessPendingExport: Create export has no External ID value for attribute '{ExternalIdAttribute}'",
                         externalIdAttributeName);
-                    return ConnectedSystemExportResult.Failed($"Create export has no value for External ID attribute '{externalIdAttributeName}'.");
+                    return ConnectedSystemExportResult.Failed(FileText.Of(nameof(FileConnectorMessages.Export_CreateWithoutExternalIdValue), externalIdAttributeName));
                 }
 
                 if (existingRows.ContainsKey(externalId))
@@ -350,7 +348,7 @@ internal class FileConnectorExport
                 if (string.IsNullOrEmpty(externalId))
                 {
                     _logger.Warning("FileConnectorExport.ProcessPendingExport: Update export has no External ID value");
-                    return ConnectedSystemExportResult.Failed("Update export has no External ID value.");
+                    return ConnectedSystemExportResult.Failed(FileText.Of(nameof(FileConnectorMessages.Export_UpdateWithoutExternalId)));
                 }
 
                 if (!existingRows.TryGetValue(externalId, out var existingRow))
@@ -376,7 +374,7 @@ internal class FileConnectorExport
                 if (string.IsNullOrEmpty(externalId))
                 {
                     _logger.Warning("FileConnectorExport.ProcessPendingExport: Delete export has no External ID value");
-                    return ConnectedSystemExportResult.Failed("Delete export has no External ID value.");
+                    return ConnectedSystemExportResult.Failed(FileText.Of(nameof(FileConnectorMessages.Export_DeleteWithoutExternalId)));
                 }
 
                 if (existingRows.Remove(externalId))
@@ -393,7 +391,7 @@ internal class FileConnectorExport
             }
 
             default:
-                return ConnectedSystemExportResult.Failed($"Unsupported change type: {pendingExport.ChangeType}");
+                return ConnectedSystemExportResult.Failed(FileText.Of(nameof(FileConnectorMessages.Export_UnsupportedChangeType), pendingExport.ChangeType.ToString()));
         }
     }
 
@@ -433,7 +431,7 @@ internal class FileConnectorExport
     /// the cell as the file holds it (or, where the file has no row, the Connected System Object's values), less what
     /// is removed, plus what is added (#2186).
     /// </remarks>
-    private static string? ApplyAttributeChanges(
+    private static JimMessage? ApplyAttributeChanges(
         Dictionary<string, string> row,
         PendingExport pendingExport,
         string multiValueDelimiter)
@@ -493,7 +491,7 @@ internal class FileConnectorExport
     /// This ensures the file has complete attribute data for each row. Returns why the export cannot be written, or
     /// null once it is applied.
     /// </summary>
-    private static string? ApplyCsoFullState(
+    private static JimMessage? ApplyCsoFullState(
         Dictionary<string, string> row,
         PendingExport pendingExport,
         string multiValueDelimiter)
@@ -576,9 +574,8 @@ internal class FileConnectorExport
             ? StringComparer.OrdinalIgnoreCase
             : StringComparer.Ordinal;
 
-    private static string DelimiterInValue(string attributeName, string multiValueDelimiter) =>
-        $"A value of the multi-valued attribute '{attributeName}' contains the Multi-Value Delimiter ({multiValueDelimiter}), " +
-        "so the file would read it back as more than one value. Choose a Multi-Value Delimiter that no value contains.";
+    private static JimMessage DelimiterInValue(string attributeName, string multiValueDelimiter) =>
+        FileText.Of(nameof(FileConnectorMessages.Value_ContainsDelimiter), attributeName, FileText.MultiValueDelimiterSetting(), multiValueDelimiter);
 
     /// <summary>
     /// Writes the full-state file from the merged rows dictionary, then the rows with no External ID as they were. The

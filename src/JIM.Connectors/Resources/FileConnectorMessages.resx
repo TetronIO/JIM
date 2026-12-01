@@ -114,4 +114,68 @@
     <value>Writing the output file</value>
     <comment>The name of the "Writing the output file" step the Connector declares, shown in a run's stepper.</comment>
   </data>
+  <data name="Export_Merging" xml:space="preserve">
+    <value>Merging {0} changes into file...</value>
+    <comment>Progress narration. {0} = how many changes.</comment>
+  </data>
+  <data name="Export_Writing" xml:space="preserve">
+    <value>Writing {0} rows to output file...</value>
+    <comment>Progress narration. {0} = how many rows.</comment>
+  </data>
+  <data name="Export_NoExternalIdAttribute" xml:space="preserve">
+    <value>No External ID attribute configured for this Connected System.</value>
+    <comment>Export failure.</comment>
+  </data>
+  <data name="Export_NoAttributes" xml:space="preserve">
+    <value>No attributes found in Pending Exports.</value>
+    <comment>Export failure.</comment>
+  </data>
+  <data name="Export_ProcessingError" xml:space="preserve">
+    <value>Error processing export: {0}</value>
+    <comment>Export failure. {0} = what went wrong.</comment>
+  </data>
+  <data name="Export_CreateWithoutExternalIdValue" xml:space="preserve">
+    <value>Create export has no value for External ID attribute '{0}'.</value>
+    <comment>Export failure. {0} = the External ID attribute.</comment>
+  </data>
+  <data name="Export_UpdateWithoutExternalId" xml:space="preserve">
+    <value>Update export has no External ID value.</value>
+    <comment>Export failure.</comment>
+  </data>
+  <data name="Export_DeleteWithoutExternalId" xml:space="preserve">
+    <value>Delete export has no External ID value.</value>
+    <comment>Export failure.</comment>
+  </data>
+  <data name="Export_UnsupportedChangeType" xml:space="preserve">
+    <value>Unsupported change type: {0}</value>
+    <comment>Export failure. {0} = the change type.</comment>
+  </data>
+  <data name="File_NoExternalIdColumn" xml:space="preserve">
+    <value>The file '{0}' has rows but no '{1}' column, so JIM cannot tell which row belongs to which object, and rewriting it would lose them. Add the column, or move the file aside so JIM starts a new one, then run the export again.</value>
+    <comment>Export failure. {0} = the file name, {1} = the External ID attribute.</comment>
+  </data>
+  <data name="File_DuplicateExternalId" xml:space="preserve">
+    <value>The file '{0}' has more than one row for External ID '{1}' (rows {2} and {3}), so JIM cannot tell which one to update. Remove the duplicate row, then run the export again.</value>
+    <comment>Export failure. {0} = the file name, {1} = the External ID, {2} and {3} = the two row numbers.</comment>
+  </data>
+  <data name="File_Unreadable" xml:space="preserve">
+    <value>The file '{0}' could not be read ({1}), so JIM cannot rewrite it without losing the rows it holds. Correct or move the file, then run the export again.</value>
+    <comment>Export failure. {0} = the file name, {1} = why it could not be read.</comment>
+  </data>
+  <data name="Value_ContainsDelimiter" xml:space="preserve">
+    <value>A value of the multi-valued attribute '{0}' contains the {1} ({2}), so the file would read it back as more than one value. Choose a {1} that no value contains.</value>
+    <comment>Export failure. {0} = the attribute, {1} = the Multi-Value Delimiter setting's name, {2} = the delimiter.</comment>
+  </data>
+  <data name="Header_RepeatedColumn" xml:space="preserve">
+    <value>The file '{0}' repeats the column {1}. Each attribute has one column: hold several values in it, separated by the {2} ({3}), and mark the attribute multi-valued on the Connected System's Schema tab.</value>
+    <comment>A header problem. {0} = the file name, {1} = the repeated columns, quoted and separated by commas, {2} = the Multi-Value Delimiter setting's name, {3} = the delimiter.</comment>
+  </data>
+  <data name="Header_CaseOnlyColumns" xml:space="preserve">
+    <value>The file '{0}' has columns whose names differ only in case ({1}). Columns are matched to attributes ignoring case, so JIM cannot tell which to read. Rename or remove one of each.</value>
+    <comment>A header problem. {0} = the file name, {1} = the clashing columns, quoted, each group separated by a semicolon.</comment>
+  </data>
+  <data name="Import_ObjectTypeNotMatched" xml:space="preserve">
+    <value>GetFullImportObjects: Couldn't match object type '{0}' to the one(s) selected in the schema.</value>
+    <comment>Import error on one object. {0} = the object type the row names.</comment>
+  </data>
 </root>

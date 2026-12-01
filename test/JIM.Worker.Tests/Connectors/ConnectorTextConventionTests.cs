@@ -27,8 +27,6 @@ public class ConnectorTextConventionTests
     /// <summary>Plain English not yet converted to messages, per file; may only lose entries.</summary>
     private static readonly Dictionary<string, int> KnownOffences = new(StringComparer.Ordinal)
     {
-        ["src/JIM.Connectors/File/FileConnectorExport.cs"] = 9,
-        ["src/JIM.Connectors/File/FileConnectorImport.cs"] = 1,
         ["src/JIM.Connectors/Graph/GraphConnectorExport.cs"] = 4,
         ["src/JIM.Connectors/Graph/GraphConnectorImport.cs"] = 7,
         ["src/JIM.Connectors/Graph/GraphExportErrorClassifier.cs"] = 3,
