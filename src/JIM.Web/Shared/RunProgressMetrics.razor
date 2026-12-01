@@ -32,7 +32,7 @@
             {
                 <div class="jim-run-substep jim-run-substep--@RunPhaseVisuals.StatusModifier(subStep.Status)">
                     <MudIcon Icon="@RunPhaseVisuals.StatusIcon(subStep)" Size="Size.Small" Class="jim-run-substep-icon" />
-                    <MudText Typo="Typo.body2">@RunPhaseDisplay.Name(subStep.Key, subStep.Name)</MudText>
+                    <MudText Typo="Typo.body2">@RunPhaseDisplay.Name(subStep.Key, subStep.Name, ConnectorIdentifier)</MudText>
                     @* Separated rather than left to the colour alone: at the same weight and size as
                        the step's name, "Fetching objects 20 sec, 990 ms" read as one phrase. The
                        separator is markup rather than generated content so it is not lost to a
@@ -156,6 +156,13 @@
     public string? Message { get; set; }
 
     /// <summary>
+    /// The identifier of the Connector the run used, whose catalogue names the steps it declared (#3103); null leaves
+    /// those steps with the English they were recorded with.
+    /// </summary>
+    [Parameter]
+    public string? ConnectorIdentifier { get; set; }
+
+    /// <summary>
     /// The message, unless it only repeats a step name the run is already showing. It earns its
     /// line by saying something the rail and the scope line do not.
     /// </summary>
@@ -192,8 +199,8 @@
             var total = RunPhaseReading.TopLevel(Phases).Count;
 
             return position.HasValue && total > 0
-                ? string.Format(System.Globalization.CultureInfo.CurrentCulture, ActivityText.ActivityStepScope, position, total, RunPhaseDisplay.Name(step.Key, step.Name))
-                : RunPhaseDisplay.Name(step.Key, step.Name);
+                ? string.Format(System.Globalization.CultureInfo.CurrentCulture, ActivityText.ActivityStepScope, position, total, RunPhaseDisplay.Name(step.Key, step.Name, ConnectorIdentifier))
+                : RunPhaseDisplay.Name(step.Key, step.Name, ConnectorIdentifier);
         }
     }
 

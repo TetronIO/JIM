@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) Tetron Limited. All rights reserved. -->
+<!-- Licensed under the Tetron Commercial License. See LICENSE file in the project root. -->
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Connector_Description" xml:space="preserve">
+    <value>Ermöglicht die bidirektionale Synchronisierung mit Dateien, z. B. CSV.</value>
+  </data>
+  <data name="Setting_File_Path_Label" xml:space="preserve">
+    <value>Dateipfad</value>
+  </data>
+  <data name="Setting_File_Path_Description" xml:space="preserve">
+    <value>Pfad zur CSV-Datei. Wird je nach Modus für Import, Export oder beides verwendet. Beispiel: /connector-files/Users.csv</value>
+  </data>
+  <data name="Setting_Mode_Label" xml:space="preserve">
+    <value>Modus</value>
+  </data>
+  <data name="Setting_Mode_Description" xml:space="preserve">
+    <value>Nur Import: Aus der Datei lesen. Nur Export: In die Datei schreiben (automatisch bestätigt). Bidirektional: Export, danach bestätigender Import aus derselben Datei.</value>
+  </data>
+  <data name="Setting_Mode_Option_Import_Only" xml:space="preserve">
+    <value>Nur Import</value>
+  </data>
+  <data name="Setting_Mode_Option_Export_Only" xml:space="preserve">
+    <value>Nur Export</value>
+  </data>
+  <data name="Setting_Mode_Option_Bidirectional" xml:space="preserve">
+    <value>Bidirektional</value>
+  </data>
+  <data name="Setting_Object_Type_Column_Label" xml:space="preserve">
+    <value>Objekttypspalte</value>
+  </data>
+  <data name="Setting_Object_Type_Column_Description" xml:space="preserve">
+    <value>Die Spalte, die den Objekttyp enthält. Verwenden Sie sie, wenn die Datei mehr als einen Objekttyp enthält.</value>
+  </data>
+  <data name="Setting_Object_Type_Label" xml:space="preserve">
+    <value>Objekttyp</value>
+  </data>
+  <data name="Setting_Object_Type_Description" xml:space="preserve">
+    <value>Ein fester Objekttyp für den Fall, dass die Datei nur einen Objekttyp enthält, z. B. user.</value>
+  </data>
+  <data name="Setting_Stop_On_First_Error_Label" xml:space="preserve">
+    <value>Beim ersten Fehler anhalten</value>
+  </data>
+  <data name="Setting_Stop_On_First_Error_Description" xml:space="preserve">
+    <value>Beendet die Verarbeitung der Datei, sobald der erste Fehler auftritt. Nützlich zum Debuggen von Datenqualitätsproblemen, ohne viele Fehler zu erzeugen.</value>
+  </data>
+  <data name="Setting_Delimiter_Label" xml:space="preserve">
+    <value>Trennzeichen</value>
+  </data>
+  <data name="Setting_Delimiter_Description" xml:space="preserve">
+    <value>Welches Zeichen soll als Trennzeichen verwendet werden?</value>
+  </data>
+  <data name="Setting_Culture_Label" xml:space="preserve">
+    <value>Kultur</value>
+  </data>
+  <data name="Setting_Culture_Description" xml:space="preserve">
+    <value>Geben Sie optional eine Kultur (z. B. en-gb) für den Dateiinhalt an. Verwenden Sie dies, wenn mit der Standardeinstellung (invariante Kultur) Probleme auftreten.</value>
+  </data>
+  <data name="Setting_Multi_Value_Delimiter_Label" xml:space="preserve">
+    <value>Trennzeichen für mehrere Werte</value>
+  </data>
+  <data name="Setting_Multi_Value_Delimiter_Description" xml:space="preserve">
+    <value>Zeichen, das mehrere Werte innerhalb eines einzelnen Felds voneinander trennt. Standardmäßig der senkrechte Strich (|).</value>
+  </data>
+  <data name="SettingGroup_Object_Type" xml:space="preserve">
+    <value>Objekttyp</value>
+  </data>
+  <data name="Phase_read" xml:space="preserve">
+    <value>Datei wird gelesen</value>
+  </data>
+  <data name="Phase_load_existing_file" xml:space="preserve">
+    <value>Vorhandene Exportdatei wird geladen</value>
+  </data>
+  <data name="Phase_merge" xml:space="preserve">
+    <value>Änderungen werden in die Datei übernommen</value>
+  </data>
+  <data name="Phase_write" xml:space="preserve">
+    <value>Ausgabedatei wird geschrieben</value>
+  </data>
+</root>

@@ -181,6 +181,10 @@ public class SeedingIdempotencyDatabaseTests
             var expected = JIM.Application.Servers.SeedingServer.BuiltInConnectors().ToDictionary(c => c.Name, c => (string?)c.Identifier);
 
             Assert.That(stored, Is.EquivalentTo(expected), "every built-in definition must gain its Connector's identifier");
+
+            // the portal's Connector list reads it from the header, to show each Connector's text in the viewer's language
+            var headers = await NewApplication(ctx).ConnectedSystems.GetConnectorDefinitionHeadersAsync();
+            Assert.That(headers.ToDictionary(h => h.Name, h => h.Identifier), Is.EquivalentTo(expected));
         }
 
         // and two definitions may not claim one identifier, which is what lets a catalogue name a Connector

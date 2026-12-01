@@ -18,7 +18,7 @@ namespace JIM.Web.Tests.Localisation;
 [TestFixture]
 public class ConnectorMessageDisplayTests
 {
-    private const string LdapDefinition = "JIM LDAP Connector";
+    private const string LdapDefinition = JIM.Connectors.ConnectorConstants.LdapConnectorIdentifier;
 
     private static ConnectedSystemSettingValue Value(string name, bool required) => new()
     {
@@ -119,7 +119,7 @@ public class ConnectorMessageDisplayTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(result.ErrorMessage, Does.StartWith("The Client ID must be the app registration"));
-            Assert.That(result.Describe("JIM Microsoft Entra ID Connector"), Does.StartWith("Le paramètre ID client doit être l’ID d’application"));
+            Assert.That(result.Describe(JIM.Connectors.ConnectorConstants.GraphConnectorIdentifier), Does.StartWith("Le paramètre ID client doit être l’ID d’application"));
         }
     }
 }

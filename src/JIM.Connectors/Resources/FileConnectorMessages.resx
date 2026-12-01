@@ -14,4 +14,104 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
+  <data name="Connector_Description" xml:space="preserve">
+    <value>Enables bi-directional synchronisation with files, i.e. CSV.</value>
+    <comment>The description of the JIM File Connector, shown in the Connector pickers.</comment>
+  </data>
+  <data name="Setting_File_Path_Label" xml:space="preserve">
+    <value>File Path</value>
+    <comment>The label of the "File Path" setting of the JIM File Connector.</comment>
+  </data>
+  <data name="Setting_File_Path_Description" xml:space="preserve">
+    <value>Path to the CSV file. Used for import, export, or both depending on mode. e.g. /connector-files/Users.csv</value>
+    <comment>The description of the "File Path" setting of the JIM File Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Mode_Label" xml:space="preserve">
+    <value>Mode</value>
+    <comment>The label of the "Mode" setting of the JIM File Connector.</comment>
+  </data>
+  <data name="Setting_Mode_Description" xml:space="preserve">
+    <value>Import Only: Read from file. Export Only: Write to file (auto-confirmed). Bidirectional: Export then confirming import from same file.</value>
+    <comment>The description of the "Mode" setting of the JIM File Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Mode_Option_Import_Only" xml:space="preserve">
+    <value>Import Only</value>
+    <comment>A choice of the "Mode" setting of the JIM File Connector. The English text is what is stored; this is only how it reads.</comment>
+  </data>
+  <data name="Setting_Mode_Option_Export_Only" xml:space="preserve">
+    <value>Export Only</value>
+    <comment>A choice of the "Mode" setting of the JIM File Connector. The English text is what is stored; this is only how it reads.</comment>
+  </data>
+  <data name="Setting_Mode_Option_Bidirectional" xml:space="preserve">
+    <value>Bidirectional</value>
+    <comment>A choice of the "Mode" setting of the JIM File Connector. The English text is what is stored; this is only how it reads.</comment>
+  </data>
+  <data name="Setting_Object_Type_Column_Label" xml:space="preserve">
+    <value>Object Type Column</value>
+    <comment>The label of the "Object Type Column" setting of the JIM File Connector.</comment>
+  </data>
+  <data name="Setting_Object_Type_Column_Description" xml:space="preserve">
+    <value>The column that contains the object type. Use when the file contains more than one type of object.</value>
+    <comment>The description of the "Object Type Column" setting of the JIM File Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Object_Type_Label" xml:space="preserve">
+    <value>Object Type</value>
+    <comment>The label of the "Object Type" setting of the JIM File Connector.</comment>
+  </data>
+  <data name="Setting_Object_Type_Description" xml:space="preserve">
+    <value>A fixed object type for when the file only contains one type of object, e.g. user.</value>
+    <comment>The description of the "Object Type" setting of the JIM File Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Stop_On_First_Error_Label" xml:space="preserve">
+    <value>Stop On First Error</value>
+    <comment>The label of the "Stop On First Error" setting of the JIM File Connector.</comment>
+  </data>
+  <data name="Setting_Stop_On_First_Error_Description" xml:space="preserve">
+    <value>Stop processing the file when the first error is encountered. Useful for debugging data quality issues without generating large numbers of errors.</value>
+    <comment>The description of the "Stop On First Error" setting of the JIM File Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Delimiter_Label" xml:space="preserve">
+    <value>Delimiter</value>
+    <comment>The label of the "Delimiter" setting of the JIM File Connector.</comment>
+  </data>
+  <data name="Setting_Delimiter_Description" xml:space="preserve">
+    <value>What character to use as the delimiter?</value>
+    <comment>The description of the "Delimiter" setting of the JIM File Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Culture_Label" xml:space="preserve">
+    <value>Culture</value>
+    <comment>The label of the "Culture" setting of the JIM File Connector.</comment>
+  </data>
+  <data name="Setting_Culture_Description" xml:space="preserve">
+    <value>Optionally specify a culture (i.e. en-gb) for the file contents. Use if you experience problems with the default (invariant culture).</value>
+    <comment>The description of the "Culture" setting of the JIM File Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Multi_Value_Delimiter_Label" xml:space="preserve">
+    <value>Multi-Value Delimiter</value>
+    <comment>The label of the "Multi-Value Delimiter" setting of the JIM File Connector.</comment>
+  </data>
+  <data name="Setting_Multi_Value_Delimiter_Description" xml:space="preserve">
+    <value>Character used to separate multiple values within a single field. Defaults to pipe (|).</value>
+    <comment>The description of the "Multi-Value Delimiter" setting of the JIM File Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="SettingGroup_Object_Type" xml:space="preserve">
+    <value>Object Type</value>
+    <comment>The heading above settings of which exactly one must be filled in (the File Connector's Object Type group). The English text is the group's name in the Connector.</comment>
+  </data>
+  <data name="Phase_read" xml:space="preserve">
+    <value>Reading the file</value>
+    <comment>The name of the "Reading the file" step the Connector declares, shown in a run's stepper.</comment>
+  </data>
+  <data name="Phase_load_existing_file" xml:space="preserve">
+    <value>Loading existing export file</value>
+    <comment>The name of the "Loading existing export file" step the Connector declares, shown in a run's stepper.</comment>
+  </data>
+  <data name="Phase_merge" xml:space="preserve">
+    <value>Merging changes into file</value>
+    <comment>The name of the "Merging changes into file" step the Connector declares, shown in a run's stepper.</comment>
+  </data>
+  <data name="Phase_write" xml:space="preserve">
+    <value>Writing the output file</value>
+    <comment>The name of the "Writing the output file" step the Connector declares, shown in a run's stepper.</comment>
+  </data>
 </root>

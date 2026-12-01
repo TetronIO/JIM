@@ -14,4 +14,8 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
+  <data name="Connector_Description" xml:space="preserve">
+    <value>Lets SCIM 2.0 clients provision into JIM. JIM acts as the SCIM service provider: clients write Users and Groups to JIM's own SCIM endpoint, and this Connector imports what they wrote.</value>
+    <comment>The description of the SCIM 2.0 Service Provider Connector, on the Connectors page. Users and Groups are SCIM resource types.</comment>
+  </data>
 </root>

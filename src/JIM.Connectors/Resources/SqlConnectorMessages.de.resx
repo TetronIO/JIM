@@ -1,0 +1,185 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) Tetron Limited. All rights reserved. -->
+<!-- Licensed under the Tetron Commercial License. See LICENSE file in the project root. -->
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Connector_Description" xml:space="preserve">
+    <value>Ermöglicht die bidirektionale Synchronisierung mit relationalen Datenbanken, darunter Microsoft SQL Server und Oracle Database.</value>
+  </data>
+  <data name="Setting_Database_Server_Label" xml:space="preserve">
+    <value>Datenbankserver</value>
+  </data>
+  <data name="Setting_Database_Server_Info_Label" xml:space="preserve">
+    <value>Datenbankserver-Informationen</value>
+  </data>
+  <data name="Setting_Database_Server_Info_Description" xml:space="preserve">
+    <value>Geben Sie die Angaben zum Datenbankserver ein, mit dem die Verbindung hergestellt werden soll. JIM erstellt die Verbindungszeichenfolge anhand dieser Werte selbst.</value>
+  </data>
+  <data name="Setting_Database_Type_Label" xml:space="preserve">
+    <value>Datenbanktyp</value>
+  </data>
+  <data name="Setting_Database_Type_Description" xml:space="preserve">
+    <value>Auf welchem Datenbankserver dieses verbundene System läuft. Davon hängt ab, welche Angaben unten abgefragt werden und welchen Dialekt JIM spricht.</value>
+  </data>
+  <data name="Setting_Database_Type_Option_Microsoft_SQL_Server" xml:space="preserve">
+    <value>Microsoft SQL Server</value>
+  </data>
+  <data name="Setting_Database_Type_Option_Oracle_Database" xml:space="preserve">
+    <value>Oracle Database</value>
+  </data>
+  <data name="Setting_Host_Label" xml:space="preserve">
+    <value>Host</value>
+  </data>
+  <data name="Setting_Host_Description" xml:space="preserve">
+    <value>Der Hostname oder die IP-Adresse des Datenbankservers. Verwenden Sie für eine benannte Microsoft-SQL-Server-Instanz die Form SERVER\INSTANCE.</value>
+  </data>
+  <data name="Setting_Port_Label" xml:space="preserve">
+    <value>Port</value>
+  </data>
+  <data name="Setting_Port_Description" xml:space="preserve">
+    <value>Der Port, auf dem der Datenbankserver lauscht. Lassen Sie das Feld leer, um den Standard für den Datenbanktyp zu verwenden: 1433 für Microsoft SQL Server, 1521 für Oracle Database oder 2484 für Oracle Database mit aktivierter Verschlüsselung.</value>
+  </data>
+  <data name="Setting_Database_Name_Label" xml:space="preserve">
+    <value>Datenbankname</value>
+  </data>
+  <data name="Setting_Database_Name_Description" xml:space="preserve">
+    <value>Die Datenbank, mit der auf diesem Server eine Verbindung hergestellt wird.</value>
+  </data>
+  <data name="Setting_Oracle_Database_Identified_By_Label" xml:space="preserve">
+    <value>Oracle Database identifiziert durch</value>
+  </data>
+  <data name="Setting_Oracle_Database_Identified_By_Description" xml:space="preserve">
+    <value>Wie diese Oracle Database adressiert wird. Dienstname ist die moderne Form und sollte verwendet werden, sofern die Umgebung die Datenbank nicht noch über ihren System Identifier (SID) adressiert.</value>
+  </data>
+  <data name="Setting_Oracle_Database_Identified_By_Option_Service_Name" xml:space="preserve">
+    <value>Dienstname</value>
+  </data>
+  <data name="Setting_Oracle_Database_Identified_By_Option_SID" xml:space="preserve">
+    <value>SID</value>
+  </data>
+  <data name="Setting_Oracle_Service_Name_Label" xml:space="preserve">
+    <value>Oracle-Dienstname</value>
+  </data>
+  <data name="Setting_Oracle_Service_Name_Description" xml:space="preserve">
+    <value>Der Oracle-Dienstname, z. B. HRPROD.example.com.</value>
+  </data>
+  <data name="Setting_Oracle_SID_Label" xml:space="preserve">
+    <value>Oracle-SID</value>
+  </data>
+  <data name="Setting_Oracle_SID_Description" xml:space="preserve">
+    <value>Der Oracle System Identifier (SID), z. B. HRPROD.</value>
+  </data>
+  <data name="Setting_Credentials_Label" xml:space="preserve">
+    <value>Anmeldeinformationen</value>
+  </data>
+  <data name="Setting_Username_Label" xml:space="preserve">
+    <value>Benutzername</value>
+  </data>
+  <data name="Setting_Username_Description" xml:space="preserve">
+    <value>Das Datenbankkonto, unter dem JIM die Verbindung herstellt. Vergeben Sie nur die geringsten Berechtigungen, die die Ausführungsprofile benötigen: schreibgeschützt bei einem verbundenen System, das nur importiert.</value>
+  </data>
+  <data name="Setting_Password_Label" xml:space="preserve">
+    <value>Kennwort</value>
+  </data>
+  <data name="Setting_Password_Description" xml:space="preserve">
+    <value>Das Kennwort für dieses Datenbankkonto. Es wird verschlüsselt gespeichert und niemals in ein Protokoll oder einen Konfigurations-Snapshot geschrieben.</value>
+  </data>
+  <data name="Setting_Transport_Security_Label" xml:space="preserve">
+    <value>Transportsicherheit</value>
+  </data>
+  <data name="Setting_Encrypt_Connection_Label" xml:space="preserve">
+    <value>Verbindung verschlüsseln</value>
+  </data>
+  <data name="Setting_Encrypt_Connection_Description" xml:space="preserve">
+    <value>Verschlüsselt die Verbindung zum Datenbankserver. Standardmäßig aktiviert, was in einer aktuellen SQL-Server-Umgebung ohnehin der Fall ist. Das Zertifikat des Servers wird immer validiert: anhand des Zertifikatpakets des Betriebssystems und anhand aller unter Admin &gt; Zertifikate hinzugefügten Zertifikate. Schlägt ein Verbindungstest wegen fehlenden Vertrauens fehl, zeigt JIM das vom Server vorgelegte Zertifikat an, damit Sie es dort hinzufügen können.</value>
+  </data>
+  <data name="Setting_Oracle_Encryption_Label" xml:space="preserve">
+    <value>Oracle-Verschlüsselung</value>
+  </data>
+  <data name="Setting_Oracle_Encryption_Description" xml:space="preserve">
+    <value>Wie die Verbindung zu Oracle Database geschützt wird. Native Network Encryption verschlüsselt die Sitzung auf dem gewöhnlichen Listener ohne Zertifikat auf beiden Seiten und ist der übliche Weg, Clientdatenverkehr in Oracle-Umgebungen zu verschlüsseln. TCPS ist TLS und erfordert einen gesondert konfigurierten Listener (meist Port 2484) sowie ein Serverzertifikat. Ein Zertifikat Ihrer eigenen Zertifizierungsstelle funktioniert, sobald das Stammzertifikat seiner Kette unter Admin &gt; Zertifikate als vertrauenswürdig eingetragen ist: Der Oracle-Treiber akzeptiert nur das Stammzertifikat, weder ein Zwischenzertifikat noch das Zertifikat des Servers selbst.</value>
+  </data>
+  <data name="Setting_Oracle_Encryption_Option_Native_Network_Encryption" xml:space="preserve">
+    <value>Native Network Encryption</value>
+  </data>
+  <data name="Setting_Oracle_Encryption_Option_TCPS_TLS" xml:space="preserve">
+    <value>TCPS (TLS)</value>
+  </data>
+  <data name="Setting_Oracle_Encryption_Option_None" xml:space="preserve">
+    <value>Keine</value>
+  </data>
+  <data name="Setting_Connection_Timeout_Label" xml:space="preserve">
+    <value>Verbindungszeitüberschreitung</value>
+  </data>
+  <data name="Setting_Connection_Timeout_Description" xml:space="preserve">
+    <value>Wie lange (in Sekunden) auf den Verbindungsaufbau gewartet wird, bevor der Versuch abgebrochen wird.</value>
+  </data>
+  <data name="Setting_Date_and_Time_Label" xml:space="preserve">
+    <value>Datum und Uhrzeit</value>
+  </data>
+  <data name="Setting_Database_Time_Zone_Label" xml:space="preserve">
+    <value>Zeitzone der Datenbank</value>
+  </data>
+  <data name="Setting_Database_Time_Zone_Description" xml:space="preserve">
+    <value>Die Zeitzone, in der Datums- und Uhrzeitspalten ohne Offset erfasst sind. JIM speichert jedes Datum mit Uhrzeit in UTC; mit dieser Zeitzone interpretiert es diese Spalten beim Import und rechnet sie beim Export zurück. Spalten mit Offset sind nicht betroffen. Geben Sie UTC oder einen IANA-Zeitzonennamen wie Europe/London ein.</value>
+  </data>
+  <data name="Setting_Type_Mapping_Label" xml:space="preserve">
+    <value>Typzuordnung</value>
+  </data>
+  <data name="Setting_Treat_NUMBER_1_Columns_as_Boolean_Label" xml:space="preserve">
+    <value>NUMBER(1)-Spalten als Boolean behandeln</value>
+  </data>
+  <data name="Setting_Treat_NUMBER_1_Columns_as_Boolean_Description" xml:space="preserve">
+    <value>Oracle Database kennt keinen booleschen Spaltentyp, daher werden Kennzeichen meist als NUMBER(1) gespeichert. Aktivieren Sie die Option, wenn NUMBER(1)-Spalten in dieser Datenbank dies bedeuten; bleibt sie deaktiviert, werden sie als Zahlen importiert. Sie gilt für jede NUMBER(1)-Spalte im Schema, aktivieren Sie sie also nur, wenn das auf alle zutrifft.</value>
+  </data>
+  <data name="Setting_Treat_RAW_16_Columns_as_Guid_Label" xml:space="preserve">
+    <value>RAW(16)-Spalten als Guid behandeln</value>
+  </data>
+  <data name="Setting_Treat_RAW_16_Columns_as_Guid_Description" xml:space="preserve">
+    <value>Oracle Database speichert GUIDs in RAW(16)-Spalten, doch dort liegen auch Hashwerte und andere Binärwerte, und der Katalog kann sie nicht unterscheiden. Aktivieren Sie die Option, wenn RAW(16)-Spalten in dieser Datenbank GUIDs enthalten; bleibt sie deaktiviert, werden sie als Binärwerte importiert.</value>
+  </data>
+  <data name="Setting_Object_Type_Configuration_Label" xml:space="preserve">
+    <value>Objekttypkonfiguration</value>
+  </data>
+  <data name="Setting_Object_Types_Label" xml:space="preserve">
+    <value>Objekttypen</value>
+  </data>
+  <data name="Setting_Object_Types_Description" xml:space="preserve">
+    <value>Welche Objekttypen des verbundenen Systems diese Datenbank enthält und woher die Objekte der einzelnen Typen stammen, als JSON-Dokument. Jeder Objekttyp benötigt einen 'name' und 'anchorColumns' (die Spalte oder Spalten, deren Werte eine Zeile identifizieren) sowie genau eine Quelle: eine 'table' (eine Tabelle oder eine Sicht, optional mit einem 'schema' qualifiziert) oder eine 'select'-Anweisung, wenn keine Sicht erstellt werden kann. 'columns' deklariert, was der Typ einer Spalte nicht aussagen kann; derzeit heißt das, den Objekttyp zu benennen, auf den die Werte einer Spalte verweisen ('referencesObjectType'); JIM errät das nie aus einem Fremdschlüssel, schlägt aber einen vor, wo die Datenbank ihn deklariert. 'relatedTables' macht aus einer Tabelle mit einer Zeile pro Wert ein mehrwertiges Attribut: Benennen Sie das Attribut, seine 'valueColumn' und die 'joinColumns', die eine Zeile mit ihrem übergeordneten Objekt verknüpfen (eine pro Ankerspalte, in derselben Reihenfolge), sowie 'referencesObjectType', wenn diese Werte Referenzen sind, wie bei der Gruppenmitgliedschaft. Jede andere Spalte wird automatisch erkannt und typisiert. Das folgende Beispiel ist ein vollständiges Dokument als Ausgangspunkt.</value>
+  </data>
+  <data name="Setting_Delta_Import_Label" xml:space="preserve">
+    <value>Deltaimport</value>
+  </data>
+  <data name="Setting_Delta_Import_Mode_Label" xml:space="preserve">
+    <value>Deltaimport-Modus</value>
+  </data>
+  <data name="Setting_Delta_Import_Mode_Description" xml:space="preserve">
+    <value>Wie ein Deltaimport ermittelt, was sich geändert hat. Lassen Sie die Option leer, wenn dieses verbundene System nur vollständige Importe ausführt. 'Änderungsprotokolltabelle' liest eine von Ihrer Datenbank geführte Tabelle oder Sicht mit einer Zeile pro Änderung. Das ist der empfohlene Modus und der einzige, der eine Löschung erkennt. 'Wasserzeichenspalte' liest eine Spalte für die letzte Änderung oder die Version in jeder Tabelle. Dafür muss der Datenbank nichts hinzugefügt werden, doch es werden nur Erstellungen und Aktualisierungen erkannt, Löschungen also durch einen vollständigen Import. Jeder Objekttyp benennt dann auf seiner Karte oben seine Änderungsprotokolltabelle oder seine Wasserzeichenspalten (im Dokument „Objekttypen“ 'changeLog' oder 'watermarkColumn').</value>
+  </data>
+  <data name="Setting_Delta_Import_Mode_Option_Change_Log_Table" xml:space="preserve">
+    <value>Änderungsprotokolltabelle</value>
+  </data>
+  <data name="Setting_Delta_Import_Mode_Option_Watermark_Column" xml:space="preserve">
+    <value>Wasserzeichenspalte</value>
+  </data>
+  <data name="Phase_count" xml:space="preserve">
+    <value>Zeilen werden gezählt</value>
+  </data>
+  <data name="Phase_query_changes" xml:space="preserve">
+    <value>Änderungen werden abgefragt</value>
+  </data>
+  <data name="Phase_fetch" xml:space="preserve">
+    <value>Zeilen werden abgerufen</value>
+  </data>
+</root>

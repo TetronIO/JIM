@@ -51,6 +51,7 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
         {
             Id = cd.Id,
             Name = cd.Name,
+            Identifier = cd.Identifier,
             Created = cd.Created,
             LastUpdated = cd.LastUpdated,
             Description = cd.Description,
@@ -197,6 +198,7 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
             Created = cs.Created,
             ConnectorName = cs.ConnectorDefinition.Name,
             ConnectorId = cs.ConnectorDefinition.Id,
+            ConnectorIdentifier = cs.ConnectorDefinition.Identifier,
             ImportIncompleteSince = cs.ImportIncompleteSince
         });
 
