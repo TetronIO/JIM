@@ -29,7 +29,8 @@ public class PublishedMessageKeyTests
     [
         "src/JIM.Application/Resources",
         "src/JIM.Models/Resources",
-        "src/JIM.Connectors/Resources"
+        "src/JIM.Connectors/Resources",
+        "src/JIM.Scim/Resources"
     ];
 
     [Test]
@@ -97,7 +98,10 @@ public class PublishedMessageKeyTests
                     .Select(d => (string)d.Attribute("name")!)
                     .ToHashSet(StringComparer.Ordinal);
 
-                foreach (var name in names)
+                // A Connector's declared text (its settings' labels, its steps' names) is shown in place of stored English
+                // and never named by the API, so only its messages are published.
+                var isConnectorCatalogue = catalogue.StartsWith("connector:", StringComparison.Ordinal);
+                foreach (var name in names.Where(name => !isConnectorCatalogue || !JIM.Models.Localisation.ConnectorCatalogueNames.IsDeclaredText(name)))
                 {
                     var stem = CountedStem(name, names);
                     keys.Add(catalogue + "." + (stem ?? name));

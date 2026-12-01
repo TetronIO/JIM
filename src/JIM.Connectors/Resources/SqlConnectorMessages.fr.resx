@@ -1,0 +1,185 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) Tetron Limited. All rights reserved. -->
+<!-- Licensed under the Tetron Commercial License. See LICENSE file in the project root. -->
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Connector_Description" xml:space="preserve">
+    <value>Permet la synchronisation bidirectionnelle avec des bases de données relationnelles, y compris Microsoft SQL Server et Oracle Database.</value>
+  </data>
+  <data name="Setting_Database_Server_Label" xml:space="preserve">
+    <value>Serveur de base de données</value>
+  </data>
+  <data name="Setting_Database_Server_Info_Label" xml:space="preserve">
+    <value>Informations sur le serveur de base de données</value>
+  </data>
+  <data name="Setting_Database_Server_Info_Description" xml:space="preserve">
+    <value>Saisissez les informations du serveur de base de données auquel se connecter. JIM construit lui-même la chaîne de connexion à partir de ces valeurs.</value>
+  </data>
+  <data name="Setting_Database_Type_Label" xml:space="preserve">
+    <value>Type de base de données</value>
+  </data>
+  <data name="Setting_Database_Type_Description" xml:space="preserve">
+    <value>Le serveur de base de données sur lequel ce système connecté s’exécute. Il détermine les informations demandées ci-dessous et le dialecte que parle JIM.</value>
+  </data>
+  <data name="Setting_Database_Type_Option_Microsoft_SQL_Server" xml:space="preserve">
+    <value>Microsoft SQL Server</value>
+  </data>
+  <data name="Setting_Database_Type_Option_Oracle_Database" xml:space="preserve">
+    <value>Oracle Database</value>
+  </data>
+  <data name="Setting_Host_Label" xml:space="preserve">
+    <value>Hôte</value>
+  </data>
+  <data name="Setting_Host_Description" xml:space="preserve">
+    <value>Le nom d’hôte ou l’adresse IP du serveur de base de données. Pour une instance nommée de Microsoft SQL Server, utilisez la forme SERVER\INSTANCE.</value>
+  </data>
+  <data name="Setting_Port_Label" xml:space="preserve">
+    <value>Port</value>
+  </data>
+  <data name="Setting_Port_Description" xml:space="preserve">
+    <value>Le port sur lequel le serveur de base de données écoute. Laissez vide pour utiliser la valeur par défaut du type de base de données : 1433 pour Microsoft SQL Server, 1521 pour Oracle Database, ou 2484 pour Oracle Database avec chiffrement activé.</value>
+  </data>
+  <data name="Setting_Database_Name_Label" xml:space="preserve">
+    <value>Nom de la base de données</value>
+  </data>
+  <data name="Setting_Database_Name_Description" xml:space="preserve">
+    <value>La base de données à laquelle se connecter sur ce serveur.</value>
+  </data>
+  <data name="Setting_Oracle_Database_Identified_By_Label" xml:space="preserve">
+    <value>Base de données Oracle identifiée par</value>
+  </data>
+  <data name="Setting_Oracle_Database_Identified_By_Description" xml:space="preserve">
+    <value>Comment cette base de données Oracle est adressée. Service Name est la forme moderne, à utiliser sauf si votre parc adresse encore la base par son identifiant système (SID).</value>
+  </data>
+  <data name="Setting_Oracle_Database_Identified_By_Option_Service_Name" xml:space="preserve">
+    <value>Nom de service</value>
+  </data>
+  <data name="Setting_Oracle_Database_Identified_By_Option_SID" xml:space="preserve">
+    <value>SID</value>
+  </data>
+  <data name="Setting_Oracle_Service_Name_Label" xml:space="preserve">
+    <value>Nom de service Oracle</value>
+  </data>
+  <data name="Setting_Oracle_Service_Name_Description" xml:space="preserve">
+    <value>Le nom de service Oracle, par exemple HRPROD.example.com.</value>
+  </data>
+  <data name="Setting_Oracle_SID_Label" xml:space="preserve">
+    <value>SID Oracle</value>
+  </data>
+  <data name="Setting_Oracle_SID_Description" xml:space="preserve">
+    <value>L’identifiant système Oracle (SID), par exemple HRPROD.</value>
+  </data>
+  <data name="Setting_Credentials_Label" xml:space="preserve">
+    <value>Identifiants</value>
+  </data>
+  <data name="Setting_Username_Label" xml:space="preserve">
+    <value>Nom d’utilisateur</value>
+  </data>
+  <data name="Setting_Username_Description" xml:space="preserve">
+    <value>Le compte de base de données sous lequel JIM se connecte. Donnez-lui le moindre privilège dont les profils d’exécution ont besoin : lecture seule sur un système connecté en importation uniquement.</value>
+  </data>
+  <data name="Setting_Password_Label" xml:space="preserve">
+    <value>Mot de passe</value>
+  </data>
+  <data name="Setting_Password_Description" xml:space="preserve">
+    <value>Le mot de passe de ce compte de base de données. Stocké chiffré, et jamais écrit dans un journal ni dans un instantané de configuration.</value>
+  </data>
+  <data name="Setting_Transport_Security_Label" xml:space="preserve">
+    <value>Sécurité du transport</value>
+  </data>
+  <data name="Setting_Encrypt_Connection_Label" xml:space="preserve">
+    <value>Chiffrer la connexion</value>
+  </data>
+  <data name="Setting_Encrypt_Connection_Description" xml:space="preserve">
+    <value>Chiffre la connexion au serveur de base de données. Activé par défaut, ce que fait déjà un parc SQL Server actuel. Le certificat du serveur est toujours validé : par rapport au lot de certificats du système d’exploitation, et à tout certificat ajouté dans Admin &gt; Certificats. Lorsqu’un test de connexion échoue sur la confiance, JIM vous montre le certificat présenté par le serveur afin que vous puissiez l’ajouter à cet endroit.</value>
+  </data>
+  <data name="Setting_Oracle_Encryption_Label" xml:space="preserve">
+    <value>Chiffrement Oracle</value>
+  </data>
+  <data name="Setting_Oracle_Encryption_Description" xml:space="preserve">
+    <value>Comment la connexion à Oracle Database est protégée. Native Network Encryption chiffre la session sur l’écouteur ordinaire sans certificat à aucune extrémité, et c’est ainsi que les parcs Oracle chiffrent habituellement le trafic client. TCPS est du TLS : il exige un écouteur configuré séparément (généralement le port 2484) et un certificat de serveur. Un certificat de votre propre autorité de certification fonctionne dès lors que la racine de sa chaîne est approuvée dans Admin &gt; Certificats : le pilote Oracle n’accepte que la racine, pas un certificat intermédiaire ni celui du serveur.</value>
+  </data>
+  <data name="Setting_Oracle_Encryption_Option_Native_Network_Encryption" xml:space="preserve">
+    <value>Chiffrement réseau natif</value>
+  </data>
+  <data name="Setting_Oracle_Encryption_Option_TCPS_TLS" xml:space="preserve">
+    <value>TCPS (TLS)</value>
+  </data>
+  <data name="Setting_Oracle_Encryption_Option_None" xml:space="preserve">
+    <value>Aucun</value>
+  </data>
+  <data name="Setting_Connection_Timeout_Label" xml:space="preserve">
+    <value>Délai de connexion</value>
+  </data>
+  <data name="Setting_Connection_Timeout_Description" xml:space="preserve">
+    <value>Combien de temps attendre, en secondes, avant de renoncer à se connecter.</value>
+  </data>
+  <data name="Setting_Date_and_Time_Label" xml:space="preserve">
+    <value>Date et heure</value>
+  </data>
+  <data name="Setting_Database_Time_Zone_Label" xml:space="preserve">
+    <value>Fuseau horaire de la base de données</value>
+  </data>
+  <data name="Setting_Database_Time_Zone_Description" xml:space="preserve">
+    <value>Le fuseau horaire dans lequel sont enregistrées les colonnes de date et d’heure sans décalage. JIM stocke toutes les dates et heures en UTC : c’est donc avec ce fuseau qu’il interprète ces colonnes à l’importation, et qu’il fait l’opération inverse à l’exportation. Les colonnes qui portent un décalage ne sont pas concernées. Saisissez UTC, ou un nom de fuseau horaire IANA tel que Europe/London.</value>
+  </data>
+  <data name="Setting_Type_Mapping_Label" xml:space="preserve">
+    <value>Mappage des types</value>
+  </data>
+  <data name="Setting_Treat_NUMBER_1_Columns_as_Boolean_Label" xml:space="preserve">
+    <value>Traiter les colonnes NUMBER(1) comme des booléens</value>
+  </data>
+  <data name="Setting_Treat_NUMBER_1_Columns_as_Boolean_Description" xml:space="preserve">
+    <value>Oracle Database n’a pas de type de colonne booléen : les indicateurs sont donc généralement stockés en NUMBER(1). Activez cette option si c’est ce que signifient les colonnes NUMBER(1) dans cette base de données ; laissée désactivée, elles sont importées comme des nombres. Elle s’applique à toutes les colonnes NUMBER(1) du schéma : ne l’activez que si c’est vrai pour chacune d’elles.</value>
+  </data>
+  <data name="Setting_Treat_RAW_16_Columns_as_Guid_Label" xml:space="preserve">
+    <value>Traiter les colonnes RAW(16) comme des GUID</value>
+  </data>
+  <data name="Setting_Treat_RAW_16_Columns_as_Guid_Description" xml:space="preserve">
+    <value>Oracle Database stocke les GUID dans des colonnes RAW(16), mais il en va de même pour les empreintes et d’autres valeurs binaires, et le catalogue ne peut pas les distinguer. Activez cette option si les colonnes RAW(16) de cette base de données contiennent des GUID ; laissée désactivée, elles sont importées comme des valeurs binaires.</value>
+  </data>
+  <data name="Setting_Object_Type_Configuration_Label" xml:space="preserve">
+    <value>Configuration des types d’objets</value>
+  </data>
+  <data name="Setting_Object_Types_Label" xml:space="preserve">
+    <value>Types d’objets</value>
+  </data>
+  <data name="Setting_Object_Types_Description" xml:space="preserve">
+    <value>Les types d’objets de systèmes connectés que contient cette base de données, et d’où provient chacun de leurs objets, sous la forme d’un document JSON. Chaque type d’objet a besoin d’un « name » et d’« anchorColumns » (la ou les colonnes dont les valeurs identifient une ligne), et d’une seule source : une « table » (une table ou une vue, éventuellement qualifiée par un « schema ») ou une instruction « select » lorsqu’une vue ne peut pas être créée. « columns » déclare ce que le type d’une colonne ne peut pas dire, ce qui signifie aujourd’hui nommer le type d’objet vers lequel pointent les valeurs d’une colonne (« referencesObjectType ») ; JIM ne le devine jamais à partir d’une clé étrangère, mais il en suggère une lorsque la base de données la déclare. « relatedTables » transforme une table à une ligne par valeur en attribut multivalué : nommez l’attribut, sa « valueColumn » et les « joinColumns » qui rattachent une ligne à son parent (une par colonne d’ancrage, dans le même ordre), plus « referencesObjectType » lorsque ces valeurs sont des références, comme l’appartenance à un groupe. Toutes les autres colonnes sont découvertes et typées automatiquement. L’exemple ci-dessous est un document complet à partir duquel démarrer.</value>
+  </data>
+  <data name="Setting_Delta_Import_Label" xml:space="preserve">
+    <value>Importation delta</value>
+  </data>
+  <data name="Setting_Delta_Import_Mode_Label" xml:space="preserve">
+    <value>Mode d’importation delta</value>
+  </data>
+  <data name="Setting_Delta_Import_Mode_Description" xml:space="preserve">
+    <value>Comment une importation delta détermine ce qui a changé. Laissez-le non défini lorsque ce système connecté n’exécute que des importations complètes. « Change-Log Table » lit une table ou une vue que tient votre base de données, avec une ligne par modification. C’est le mode recommandé, et le seul qui voit une suppression. « Watermark Column » lit une colonne de dernière modification ou de version sur chaque table. Il n’exige rien de plus dans la base de données, mais ne voit que les créations et les mises à jour : les suppressions sont donc trouvées par une importation complète. Chaque type d’objet nomme ensuite sa table de journal des modifications ou ses colonnes de filigrane, sur sa carte ci-dessus (dans le document Object Types, « changeLog » ou « watermarkColumn »).</value>
+  </data>
+  <data name="Setting_Delta_Import_Mode_Option_Change_Log_Table" xml:space="preserve">
+    <value>Table de journal des modifications</value>
+  </data>
+  <data name="Setting_Delta_Import_Mode_Option_Watermark_Column" xml:space="preserve">
+    <value>Colonne de marque de progression</value>
+  </data>
+  <data name="Phase_count" xml:space="preserve">
+    <value>Comptage des lignes</value>
+  </data>
+  <data name="Phase_query_changes" xml:space="preserve">
+    <value>Recherche des modifications</value>
+  </data>
+  <data name="Phase_fetch" xml:space="preserve">
+    <value>Récupération des lignes</value>
+  </data>
+</root>

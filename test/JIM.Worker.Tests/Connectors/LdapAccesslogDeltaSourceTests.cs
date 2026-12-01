@@ -1,6 +1,7 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using JIM.Models.Localisation;
 using JIM.Connectors.LDAP;
 using JIM.Models.Core;
 using JIM.Models.Enums;
@@ -726,7 +727,7 @@ public class LdapAccesslogDeltaSourceTests
         {
             Assert.That(finding.Subject, Is.EqualTo("cn=accesslog"));
             Assert.That(finding.Outcome, Is.EqualTo(LdapDeltaSourceOutcome.Available));
-            Assert.That(finding.DeltaImportText, Is.Null, "an availability has nothing to say");
+            Assert.That(finding.DeltaImportText?.ToEnglish(), Is.Null, "an availability has nothing to say");
             Assert.That(finding.SchemaDiscoveryText, Is.Null);
             Assert.That(sent!.DistinguishedName, Is.EqualTo("cn=accesslog"));
             Assert.That(sent.Scope, Is.EqualTo(SearchScope.Base), "the entry itself is read, not the log it heads");
@@ -747,12 +748,12 @@ public class LdapAccesslogDeltaSourceTests
         {
             Assert.That(finding.Subject, Is.EqualTo("cn=accesslog"));
             Assert.That(finding.Outcome, Is.EqualTo(LdapDeltaSourceOutcome.Unavailable));
-            Assert.That(finding.DeltaImportText, Does.StartWith("Changes cannot be detected: the directory provides no accesslog at cn=accesslog, or none the account JIM connects as may read"),
+            Assert.That(finding.DeltaImportText?.ToEnglish(), Does.StartWith("Changes cannot be detected: the directory provides no accesslog at cn=accesslog, or none the account JIM connects as may read"),
                 "some directories answer noSuchObject for a base the account may not read, so absence is never claimed outright");
-            Assert.That(finding.DeltaImportText, Does.Contain("additions, updates and deletions since the last import would go unnoticed"));
-            Assert.That(finding.DeltaImportText, Does.Contain("Run a Full Import, which also detects deletions by absence"));
-            Assert.That(finding.DeltaImportText, Does.Contain("enable the accesslog overlay and grant the account read access to cn=accesslog"));
-            Assert.That(finding.DeltaImportText, Does.Contain("Service Account Permissions"));
+            Assert.That(finding.DeltaImportText?.ToEnglish(), Does.Contain("additions, updates and deletions since the last import would go unnoticed"));
+            Assert.That(finding.DeltaImportText?.ToEnglish(), Does.Contain("Run a Full Import, which also detects deletions by absence"));
+            Assert.That(finding.DeltaImportText?.ToEnglish(), Does.Contain("enable the accesslog overlay and grant the account read access to cn=accesslog"));
+            Assert.That(finding.DeltaImportText?.ToEnglish(), Does.Contain("Service Account Permissions"));
         }
     }
 
@@ -767,7 +768,7 @@ public class LdapAccesslogDeltaSourceTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(finding.Outcome, Is.EqualTo(LdapDeltaSourceOutcome.Unavailable));
-            Assert.That(finding.DeltaImportText, Does.Contain("provides no accesslog at cn=accesslog"));
+            Assert.That(finding.DeltaImportText?.ToEnglish(), Does.Contain("provides no accesslog at cn=accesslog"));
         }
     }
 
@@ -784,7 +785,7 @@ public class LdapAccesslogDeltaSourceTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(finding.Outcome, Is.EqualTo(LdapDeltaSourceOutcome.Unavailable));
-            Assert.That(finding.DeltaImportText, Does.Contain("provides no accesslog at cn=accesslog, or none the account JIM connects as may read"));
+            Assert.That(finding.DeltaImportText?.ToEnglish(), Does.Contain("provides no accesslog at cn=accesslog, or none the account JIM connects as may read"));
         }
     }
 
@@ -799,8 +800,8 @@ public class LdapAccesslogDeltaSourceTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(finding.Outcome, Is.EqualTo(LdapDeltaSourceOutcome.Unavailable), "a refusal is read in full; it is not an unknown");
-            Assert.That(finding.DeltaImportText, Does.StartWith("Changes cannot be detected: the directory refused to read cn=accesslog (insufficient access rights)"));
-            Assert.That(finding.DeltaImportText, Does.Contain("Run a Full Import, which also detects deletions by absence"));
+            Assert.That(finding.DeltaImportText?.ToEnglish(), Does.StartWith("Changes cannot be detected: the directory refused to read cn=accesslog (insufficient access rights)"));
+            Assert.That(finding.DeltaImportText?.ToEnglish(), Does.Contain("Run a Full Import, which also detects deletions by absence"));
             Assert.That(finding.SchemaDiscoveryText, Does.Contain("refused to read cn=accesslog (insufficient access rights)"));
             Assert.That(finding.SchemaDiscoveryText, Does.Contain("Delta Import is not available"));
             Assert.That(finding.Detail, Does.Contain("insufficient access rights"));
@@ -818,10 +819,10 @@ public class LdapAccesslogDeltaSourceTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(finding.Outcome, Is.EqualTo(LdapDeltaSourceOutcome.CouldNotDetermine), "a fault on the way to the directory says nothing about the accesslog");
-            Assert.That(finding.DeltaImportText, Does.StartWith("JIM could not confirm that the account it connects as can read cn=accesslog: "));
-            Assert.That(finding.DeltaImportText, Does.Contain("server down"));
-            Assert.That(finding.DeltaImportText, Does.EndWith("If it cannot, Delta Imports from this directory detect no changes."));
-            Assert.That(finding.SchemaDiscoveryText, Is.EqualTo(finding.DeltaImportText), "one text for an unknown, in both places");
+            Assert.That(finding.DeltaImportText?.ToEnglish(), Does.StartWith("JIM could not confirm that the account it connects as can read cn=accesslog: "));
+            Assert.That(finding.DeltaImportText?.ToEnglish(), Does.Contain("server down"));
+            Assert.That(finding.DeltaImportText?.ToEnglish(), Does.EndWith("If it cannot, Delta Imports from this directory detect no changes."));
+            Assert.That(finding.SchemaDiscoveryText, Is.EqualTo(finding.DeltaImportText?.ToEnglish()), "one text for an unknown, in both places");
         }
     }
 
@@ -920,7 +921,7 @@ public class LdapAccesslogDeltaSourceTests
         await Source(executor).ReadChangesAsync(Context(host, (PartitionDn, "20260921090000.000001Z"), (SecondPartitionDn, Watermark)),
             new ConnectedSystemImportResult(), CancellationToken.None);
 
-        host.Verify(h => h.EnterPhaseAsync(LdapConnectorPhases.QueryChanges, "Querying changes in 2 partitions, each since its own watermark..."), Times.Once);
+        host.Verify(h => h.EnterPhaseAsync(LdapConnectorPhases.QueryChanges, It.Is<JimMessage>(m => m.ToEnglish() == "Querying changes in 2 partitions, each since its own watermark...")), Times.Once);
     }
 
     [Test]
@@ -953,7 +954,7 @@ public class LdapAccesslogDeltaSourceTests
 
         await Source(executor).ReadChangesAsync(Context(host), new ConnectedSystemImportResult(), CancellationToken.None);
 
-        host.Verify(h => h.EnterPhaseAsync(LdapConnectorPhases.QueryChanges, $"Querying changes since {Watermark}..."), Times.Once);
+        host.Verify(h => h.EnterPhaseAsync(LdapConnectorPhases.QueryChanges, It.Is<JimMessage>(m => m.ToEnglish() == $"Querying changes since {Watermark}...")), Times.Once);
     }
 
     #endregion
@@ -1173,7 +1174,7 @@ public class LdapAccesslogDeltaSourceTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(result.ImportObjects, Is.Empty, "a deletion that names no object would be discarded by the import anyway");
-            Assert.That(notes.Warning, Does.Contain("uid=carol," + PeopleDn).And.Contain("reqEntryUUID").And.Contain("Full Import"));
+            Assert.That(notes.Warning?.ToEnglish(), Does.Contain("uid=carol," + PeopleDn).And.Contain("reqEntryUUID").And.Contain("Full Import"));
         }
     }
 

@@ -1,0 +1,296 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) Tetron Limited. All rights reserved. -->
+<!-- Licensed under the Tetron Commercial License. See LICENSE file in the project root. -->
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Connector_Description" xml:space="preserve">
+    <value>Ermöglicht die bidirektionale Synchronisierung mit jedem System, das eine SCIM-2.0-Dienstanbieterschnittstelle bereitstellt. JIM fungiert als SCIM-Client und baut die Verbindung zum Dienstanbieter nach außen auf.</value>
+  </data>
+  <data name="Setting_SCIM_Service_Provider_Label" xml:space="preserve">
+    <value>SCIM-Dienstanbieter</value>
+  </data>
+  <data name="Setting_SCIM_Service_Provider_Info_Label" xml:space="preserve">
+    <value>Informationen zum SCIM-Dienstanbieter</value>
+  </data>
+  <data name="Setting_SCIM_Service_Provider_Info_Description" xml:space="preserve">
+    <value>Geben Sie die Angaben zum SCIM-2.0-Dienstanbieter ein, mit dem die Verbindung hergestellt werden soll.</value>
+  </data>
+  <data name="Setting_Base_URL_Label" xml:space="preserve">
+    <value>Basis-URL</value>
+  </data>
+  <data name="Setting_Base_URL_Description" xml:space="preserve">
+    <value>Die Basis-URL des SCIM-2.0-Dienstanbieters, z. B. https://example.com/scim/v2. HTTPS ist erforderlich, außer bei Loopback-Adressen beim lokalen Testen.</value>
+  </data>
+  <data name="Setting_Authentication_Label" xml:space="preserve">
+    <value>Authentifizierung</value>
+  </data>
+  <data name="Setting_Authentication_Method_Label" xml:space="preserve">
+    <value>Authentifizierungsmethode</value>
+  </data>
+  <data name="Setting_Authentication_Method_Description" xml:space="preserve">
+    <value>Wie die Authentifizierung beim SCIM-Dienstanbieter erfolgt. OAuth 2.0 Client Credentials ist bei Cloudanbietern am gebräuchlichsten; Statisches Bearer-Token eignet sich für Anbieter, die langlebige Token ausstellen; Benutzerdefinierter Header eignet sich für Anbieter mit nicht standardmäßigen Authentifizierungsheadern.</value>
+  </data>
+  <data name="Setting_Authentication_Method_Option_OAuth_2_0_Client_Credentials" xml:space="preserve">
+    <value>OAuth 2.0 Client Credentials</value>
+  </data>
+  <data name="Setting_Authentication_Method_Option_HTTP_Basic" xml:space="preserve">
+    <value>HTTP Basic</value>
+  </data>
+  <data name="Setting_Authentication_Method_Option_Static_Bearer_Token" xml:space="preserve">
+    <value>Statisches Bearer-Token</value>
+  </data>
+  <data name="Setting_Authentication_Method_Option_Custom_Header" xml:space="preserve">
+    <value>Benutzerdefinierter Header</value>
+  </data>
+  <data name="Setting_Token_Endpoint_URL_Label" xml:space="preserve">
+    <value>Token-Endpunkt-URL</value>
+  </data>
+  <data name="Setting_Token_Endpoint_URL_Description" xml:space="preserve">
+    <value>Die URL des OAuth-2.0-Token-Endpunkts, über den Zugriffstoken per Client-Credentials-Flow abgerufen werden. HTTPS ist erforderlich, außer bei Loopback-Adressen beim lokalen Testen, da das Client Secret an diese Adresse gesendet wird.</value>
+  </data>
+  <data name="Setting_Client_ID_Label" xml:space="preserve">
+    <value>Client-ID</value>
+  </data>
+  <data name="Setting_Client_ID_Description" xml:space="preserve">
+    <value>Der OAuth-2.0-Client-Bezeichner.</value>
+  </data>
+  <data name="Setting_Client_Secret_Label" xml:space="preserve">
+    <value>Clientgeheimnis</value>
+  </data>
+  <data name="Setting_Client_Secret_Description" xml:space="preserve">
+    <value>Das OAuth-2.0-Client-Geheimnis.</value>
+  </data>
+  <data name="Setting_OAuth_Scope_Label" xml:space="preserve">
+    <value>OAuth-Scope</value>
+  </data>
+  <data name="Setting_OAuth_Scope_Description" xml:space="preserve">
+    <value>Optionale OAuth-2.0-Scopes, die angefordert werden, durch Leerzeichen getrennt. Wird nur mit der Authentifizierungsmethode OAuth 2.0 Client Credentials verwendet.</value>
+  </data>
+  <data name="Setting_Username_Label" xml:space="preserve">
+    <value>Benutzername</value>
+  </data>
+  <data name="Setting_Username_Description" xml:space="preserve">
+    <value>Der Benutzername für die Authentifizierung bei Verwendung der HTTP-Basic-Authentifizierung.</value>
+  </data>
+  <data name="Setting_Password_Label" xml:space="preserve">
+    <value>Kennwort</value>
+  </data>
+  <data name="Setting_Password_Description" xml:space="preserve">
+    <value>Das Kennwort für die Authentifizierung bei Verwendung der HTTP-Basic-Authentifizierung.</value>
+  </data>
+  <data name="Setting_Bearer_Token_Label" xml:space="preserve">
+    <value>Bearer-Token</value>
+  </data>
+  <data name="Setting_Bearer_Token_Description" xml:space="preserve">
+    <value>Ein vorab erzeugtes, langlebiges Bearer-Token, das vom SCIM-Dienstanbieter ausgestellt wurde.</value>
+  </data>
+  <data name="Setting_Authentication_Header_Name_Label" xml:space="preserve">
+    <value>Name des Authentifizierungsheaders</value>
+  </data>
+  <data name="Setting_Authentication_Header_Name_Description" xml:space="preserve">
+    <value>Der Name des HTTP-Headers, den der SCIM-Dienstanbieter für die Authentifizierung verwendet, z. B. X-Api-Key.</value>
+  </data>
+  <data name="Setting_Authentication_Header_Value_Label" xml:space="preserve">
+    <value>Wert des Authentifizierungsheaders</value>
+  </data>
+  <data name="Setting_Authentication_Header_Value_Description" xml:space="preserve">
+    <value>Der Wert, der im Authentifizierungsheader gesendet wird.</value>
+  </data>
+  <data name="Setting_Transport_Security_Label" xml:space="preserve">
+    <value>Transportsicherheit</value>
+  </data>
+  <data name="Setting_Certificate_Validation_Label" xml:space="preserve">
+    <value>Zertifikatsvalidierung</value>
+  </data>
+  <data name="Setting_Certificate_Validation_Description" xml:space="preserve">
+    <value>Wie das TLS-Zertifikat des Dienstanbieters validiert wird. Vollständige Validierung verwendet den CA-Speicher des Systems sowie alle unter Admin &gt; Zertifikate hinzugefügten Zertifikate. Schlägt ein Verbindungstest wegen fehlenden Vertrauens fehl, zeigt JIM das vom Anbieter vorgelegte Zertifikat an, damit Sie es dort hinzufügen können: Damit wird genau dieses Zertifikat als vertrauenswürdig eingestuft, und das Vertrauen entfällt, sobald der Anbieter ein anderes vorlegt. Validierung überspringen vertraut allem, was vorgelegt wird, jetzt und künftig, und sollte nur der letzte Ausweg sein.</value>
+  </data>
+  <data name="Setting_Certificate_Validation_Option_Full_Validation" xml:space="preserve">
+    <value>Vollständige Validierung</value>
+  </data>
+  <data name="Setting_Certificate_Validation_Option_Skip_Validation_Insecure" xml:space="preserve">
+    <value>Validierung überspringen (unsicher)</value>
+  </data>
+  <data name="Setting_Minimum_TLS_Version_Label" xml:space="preserve">
+    <value>Minimale TLS-Version</value>
+  </data>
+  <data name="Setting_Minimum_TLS_Version_Description" xml:space="preserve">
+    <value>Die minimale TLS-Protokollversion, die beim Verbinden mit dem SCIM-Dienstanbieter akzeptiert wird.</value>
+  </data>
+  <data name="Setting_Minimum_TLS_Version_Option_TLS_1_2" xml:space="preserve">
+    <value>TLS 1.2</value>
+  </data>
+  <data name="Setting_Minimum_TLS_Version_Option_TLS_1_3" xml:space="preserve">
+    <value>TLS 1.3</value>
+  </data>
+  <data name="Setting_Connection_Timeout_Label" xml:space="preserve">
+    <value>Verbindungszeitüberschreitung</value>
+  </data>
+  <data name="Setting_Connection_Timeout_Description" xml:space="preserve">
+    <value>Wie lange (in Sekunden) auf eine Antwort des SCIM-Dienstanbieters gewartet wird, bevor der Versuch abgebrochen wird.</value>
+  </data>
+  <data name="Setting_Import_Label" xml:space="preserve">
+    <value>Import</value>
+  </data>
+  <data name="Setting_Pagination_Mode_Label" xml:space="preserve">
+    <value>Paginierungsmodus</value>
+  </data>
+  <data name="Setting_Pagination_Mode_Description" xml:space="preserve">
+    <value>Wie die Ressourcen seitenweise abgerufen werden. Automatisch erkennen beginnt mit indexbasierter Paginierung (die jeder SCIM-2.0-Dienstanbieter unterstützt) und wechselt zu Cursorn, wenn der Anbieter solche bereitstellt. Wählen Sie Cursorbasiert für große oder sich häufig ändernde Anbieter: Indexbasierte Paginierung kann Objekte auslassen oder doppelt liefern, wenn sich die Daten während eines Imports ändern.</value>
+  </data>
+  <data name="Setting_Pagination_Mode_Option_Auto_detect" xml:space="preserve">
+    <value>Automatisch erkennen</value>
+  </data>
+  <data name="Setting_Pagination_Mode_Option_Index_based" xml:space="preserve">
+    <value>Indexbasiert</value>
+  </data>
+  <data name="Setting_Pagination_Mode_Option_Cursor_based" xml:space="preserve">
+    <value>Cursorbasiert</value>
+  </data>
+  <data name="Setting_Excluded_Attributes_Label" xml:space="preserve">
+    <value>Ausgeschlossene Attribute</value>
+  </data>
+  <data name="Setting_Excluded_Attributes_Description" xml:space="preserve">
+    <value>Optionale, durch Kommas getrennte Liste von SCIM-Attributen, die der Dienstanbieter nicht zurückgeben soll, z. B. photos, x509Certificates. Nützlich bei großen Attributen, die JIM nicht benötigt. Die Attribute id und meta werden immer angefordert, da der Import ohne sie nicht funktioniert.</value>
+  </data>
+  <data name="Setting_Change_Detection_Label" xml:space="preserve">
+    <value>Änderungserkennung</value>
+  </data>
+  <data name="Setting_Change_Detection_Description" xml:space="preserve">
+    <value>Wie ein Deltaimport ermittelt, was sich geändert hat. SCIM 2.0 kennt keinen Änderungsfeed, daher fragt JIM beim Dienstanbieter die Ressourcen ab, die seit dem letzten abgeschlossenen Import geändert wurden; dafür muss der Anbieter das Filtern unterstützen. Automatisch erkennen nutzt das Filtern, wenn der Anbieter es meldet; wählen Sie Filter nach letzter Änderung, um es trotzdem zu verwenden (manche Anbieter unterstützen das Filtern, ohne es zu melden), oder Vollständiger Scan, um jedes Mal alle Ressourcen zu lesen. Löschungen werden nur durch einen vollständigen Import erkannt.</value>
+  </data>
+  <data name="Setting_Change_Detection_Option_Auto_detect" xml:space="preserve">
+    <value>Automatisch erkennen</value>
+  </data>
+  <data name="Setting_Change_Detection_Option_Last_Modified_Filter" xml:space="preserve">
+    <value>Filter nach letzter Änderung</value>
+  </data>
+  <data name="Setting_Change_Detection_Option_Full_Scan" xml:space="preserve">
+    <value>Vollständiger Scan</value>
+  </data>
+  <data name="Setting_Retry_Settings_Label" xml:space="preserve">
+    <value>Einstellungen für Wiederholungsversuche</value>
+  </data>
+  <data name="Setting_Maximum_Retries_Label" xml:space="preserve">
+    <value>Maximale Wiederholungsversuche</value>
+  </data>
+  <data name="Setting_Maximum_Retries_Description" xml:space="preserve">
+    <value>Maximale Anzahl an Wiederholungsversuchen bei vorübergehenden Fehlern (z. B. HTTP 429, 503, 504). Der Standardwert ist 3.</value>
+  </data>
+  <data name="Setting_Retry_Delay_ms_Label" xml:space="preserve">
+    <value>Wiederholungsverzögerung (ms)</value>
+  </data>
+  <data name="Setting_Retry_Delay_ms_Description" xml:space="preserve">
+    <value>Anfängliche Wartezeit zwischen Wiederholungsversuchen in Millisekunden. Es wird ein exponentielles Backoff mit Jitter verwendet, und Retry-After-Antwortheader werden beachtet. Der Standardwert ist 1000 ms.</value>
+  </data>
+  <data name="Setting_Export_Settings_Label" xml:space="preserve">
+    <value>Exporteinstellungen</value>
+  </data>
+  <data name="Setting_Use_Bulk_Operations_Label" xml:space="preserve">
+    <value>Massenvorgänge verwenden</value>
+  </data>
+  <data name="Setting_Use_Bulk_Operations_Description" xml:space="preserve">
+    <value>Sendet Exporte in Batches über den Bulk-Endpunkt des Dienstanbieters statt einer Anforderung pro Objekt, was bei hoher Latenz deutlich schneller ist. Wird nur verwendet, wenn der Dienstanbieter Bulk-Unterstützung meldet, und nur innerhalb der von ihm genannten Grenzen. Standardmäßig deaktiviert: Exporte pro Objekt sind immer korrekt, während bei einem Anbieter, dessen Bulk-Implementierung Ergebnisse ungenau meldet, JIM Änderungen als angewendet aufzeichnen würde, die es nicht waren. Aktivieren Sie die Option erst, nachdem Sie einen erfolgreichen Export gegen Ihren Anbieter gesehen haben.</value>
+  </data>
+  <data name="Phase_discover" xml:space="preserve">
+    <value>Dienstanbieter wird ermittelt</value>
+  </data>
+  <data name="Phase_fetch" xml:space="preserve">
+    <value>Ressourcen werden abgerufen</value>
+  </data>
+  <data name="Verbatim" xml:space="preserve">
+    <value>{0}</value>
+  </data>
+  <data name="Joined" xml:space="preserve">
+    <value>{0} {1}</value>
+  </data>
+  <data name="Import_FetchingResources" xml:space="preserve">
+    <value>Ressourcen vom Typ {0} werden abgerufen (Seite {1})…</value>
+  </data>
+  <data name="Import_AskingWhatItSupports" xml:space="preserve">
+    <value>Der Dienstanbieter wird nach seinen Fähigkeiten gefragt…</value>
+  </data>
+  <data name="Import_SlotOverflows" xml:space="preserve">
+    <value>{0} Attributwerte konnten nicht importiert werden, weil der Dienstanbieter mehr Einträge zurückgegeben hat, als das entsprechende abgeflachte Attribut aufnehmen kann. Erstes Vorkommen: {1}</value>
+  </data>
+  <data name="Plan_KeycloakFullScan" xml:space="preserve">
+    <value>Es wurde ein Deltaimport angefordert, aber der Dienstanbieter ist Keycloak, das das Datum der letzten Änderung einer Ressource bei den meisten Änderungen nicht aktualisiert (Gruppenmitgliedschaften und Umbenennungen über SCIM sowie alles, was in der Admin-Konsole, über die Admin-REST-API, die LDAP-Föderation oder vom Benutzer geändert wird). Ein Filter darauf würde diese Änderungen übersehen, daher wurden stattdessen alle Ressourcen gelesen, und ein Objekt, das JIM hält, Keycloak aber nicht mehr hat, wird innerhalb der Löschgrenzen dieses Ausführungsprofils als gelöscht markiert. Stellen Sie die Änderungserkennung im verbundenen System auf „Vollständiger Scan“, damit diese Warnung nicht mehr erscheint.</value>
+  </data>
+  <data name="Plan_NoFilterAdvertised" xml:space="preserve">
+    <value>Es wurde ein Deltaimport angefordert, aber der Dienstanbieter kündigt keine Filterung an, daher kann JIM ihn nicht nur nach den Änderungen fragen. Stattdessen wurden alle Ressourcen gelesen, und ein Objekt, das JIM hält, der Anbieter aber nicht mehr hat, wird innerhalb der Löschgrenzen dieses Ausführungsprofils als gelöscht markiert. Wenn der Anbieter die Filterung doch unterstützt, stellen Sie die Änderungserkennung im verbundenen System auf „Filter nach letzter Änderung“.</value>
+  </data>
+  <data name="Plan_NoWatermark" xml:space="preserve">
+    <value>Es wurde ein Deltaimport angefordert, aber es lag kein Wasserzeichen eines vorherigen Imports vor, daher hatte JIM keinen Ausgangspunkt, um nach Änderungen zu fragen. Stattdessen wurden alle Ressourcen gelesen, und ein Objekt, das JIM hält, der Anbieter aber nicht mehr hat, wird innerhalb der Löschgrenzen dieses Ausführungsprofils als gelöscht markiert. Sobald ein solcher Lauf diese Prüfung abgeschlossen hat, zeichnet er ein Wasserzeichen auf, und spätere Deltaimporte lesen nur noch die Änderungen.</value>
+  </data>
+  <data name="Plan_FilterRejected" xml:space="preserve">
+    <value>Es wurde ein Deltaimport angefordert, und der Dienstanbieter kündigt Filterung an, hat den von JIM gesendeten Filter aber abgelehnt. Stattdessen wurden alle Ressourcen gelesen, und ein Objekt, das JIM hält, der Anbieter aber nicht mehr hat, wird innerhalb der Löschgrenzen dieses Ausführungsprofils als gelöscht markiert. Stellen Sie die Änderungserkennung im verbundenen System auf „Vollständiger Scan“, damit JIM den Filter nicht bei jedem Lauf erneut versucht.</value>
+  </data>
+  <data name="Export_NoOutcome" xml:space="preserve">
+    <value>JIM hat vom Dienstanbieter kein Ergebnis für diese Änderung erhalten.</value>
+  </data>
+  <data name="Export_Abandoned" xml:space="preserve">
+    <value>Der Exportlauf wurde abgebrochen, und die Anfrage für diese Änderung lief {0} Sekunden später noch, daher hat JIM nicht länger darauf gewartet. Ob der Dienstanbieter sie angewendet hat, ist nicht bekannt; der nächste Import zeigt, was er enthält.</value>
+  </data>
+  <data name="Export_FailedBeforeAnswer" xml:space="preserve">
+    <value>Die Anfrage für diese Änderung ist fehlgeschlagen, bevor der Dienstanbieter sie beantwortet hat: {0} Ob der Dienstanbieter sie angewendet hat, ist nicht bekannt; der nächste Import zeigt, was er enthält.</value>
+  </data>
+  <data name="Export_CreateReturnedNoId" xml:space="preserve">
+    <value>Der Dienstanbieter hat die Erstellung angenommen, aber keine ID zurückgegeben, daher hat JIM nichts, woran es die neue Ressource erkennen kann.</value>
+  </data>
+  <data name="Export_NoObjectType" xml:space="preserve">
+    <value>Der ausstehende Export gibt nicht an, für welchen Objekttyp des verbundenen Systems er gilt, daher kann JIM dem Dienstanbieter nicht mitteilen, wohin er gesendet werden soll.</value>
+  </data>
+  <data name="Export_NoSuchResourceType" xml:space="preserve">
+    <value>Der Dienstanbieter veröffentlicht keinen Ressourcentyp namens „{0}“, daher gibt es kein Ziel für diese Änderung. Importieren Sie das Schema erneut, um zu übernehmen, was er veröffentlicht.</value>
+  </data>
+  <data name="Export_ResourceNotReturned" xml:space="preserve">
+    <value>Der Dienstanbieter hat die zu aktualisierende Ressource nicht zurückgegeben, daher kann JIM die Änderung nicht anwenden, ohne zu riskieren, Attribute zu leeren, die es nicht verwaltet.</value>
+  </data>
+  <data name="Export_NoWritableAttribute" xml:space="preserve">
+    <value>Das Schema des Dienstanbieters hat kein beschreibbares Attribut namens {0}. Die Änderung wurde nicht gesendet, weil der Export des Rests sie als angewendet erfassen würde, obwohl sie es nicht ist. Importieren Sie das Schema erneut und prüfen Sie die Attributflüsse, die darauf zielen.</value>
+  </data>
+  <data name="Export_WriteOnlyAttributes" xml:space="preserve">
+    <value>{0} ist beim Dienstanbieter nur beschreibbar, daher exportiert JIM es nie über einen Attributfluss. Es wurde nichts gesendet. Entfernen Sie den Attributfluss, der darauf zielt. JIM übermittelt Kennwörter nur über die Kennwortsynchronisierung, die der SCIM-Connector noch nicht unterstützt.</value>
+  </data>
+  <data name="Export_NoExternalId" xml:space="preserve">
+    <value>Das Objekt im verbundenen System hat keine externe ID, daher weiß JIM nicht, welche Ressource beim Dienstanbieter geändert werden soll. Ein vollständiger Import stellt sie wieder her.</value>
+  </data>
+  <data name="Export_Unauthorized" xml:space="preserve">
+    <value>Der Dienstanbieter hat die Anmeldeinformationen von JIM nicht akzeptiert (401). Prüfen Sie die Authentifizierungseinstellungen des verbundenen Systems und ob das Token oder der geheime Clientschlüssel abgelaufen ist oder widerrufen wurde. Der Anbieter meldete: {0}</value>
+  </data>
+  <data name="Export_Forbidden" xml:space="preserve">
+    <value>Der Dienstanbieter hat die Änderung abgelehnt, weil die von JIM verwendeten Anmeldeinformationen nicht berechtigt sind, sie vorzunehmen (403). Wenn er jede Änderung ablehnt, erteilen Sie ihnen beim Dienstanbieter die Berechtigungen oder Bereiche, die die Änderungen benötigen. Wenn er nur einige Objekte ablehnt, schützt er diese (Keycloak schützt jedes Konto und jede Gruppe mit einer Administratorrolle); nehmen Sie diese Objekte dann aus dem Geltungsbereich der Synchronisierungsregel. Der Anbieter meldete: {0}</value>
+  </data>
+  <data name="Bulk_CreateReturnedNoId" xml:space="preserve">
+    <value>Der Dienstanbieter hat die Erstellung innerhalb einer Sammelanfrage angenommen, aber keinen Ort und keine ID dafür gemeldet, daher hat JIM nichts, woran es die neue Ressource erkennen kann.</value>
+  </data>
+  <data name="Bulk_Rejected" xml:space="preserve">
+    <value>Der Dienstanbieter hat die {0}-Anfrage für {1} innerhalb einer Sammelanfrage abgelehnt und HTTP {2} gemeldet.</value>
+  </data>
+  <data name="Bulk_RejectedWithType" xml:space="preserve">
+    <value>Der Dienstanbieter hat die {0}-Anfrage für {1} innerhalb einer Sammelanfrage abgelehnt und HTTP {2} gemeldet. SCIM-Fehlertyp: {3}.</value>
+  </data>
+  <data name="Bulk_RejectedWithDetail" xml:space="preserve">
+    <value>Der Dienstanbieter hat die {0}-Anfrage für {1} innerhalb einer Sammelanfrage abgelehnt und HTTP {2} gemeldet. Detail des Anbieters: {3}</value>
+  </data>
+  <data name="Bulk_RejectedWithTypeAndDetail" xml:space="preserve">
+    <value>Der Dienstanbieter hat die {0}-Anfrage für {1} innerhalb einer Sammelanfrage abgelehnt und HTTP {2} gemeldet. SCIM-Fehlertyp: {3}. Detail des Anbieters: {4}</value>
+  </data>
+  <data name="Bulk_UnknownOutcome" xml:space="preserve">
+    <value>Die Sammelanfrage mit dieser Änderung ist nach dem Senden fehlgeschlagen, daher kann JIM nicht feststellen, ob der Dienstanbieter sie angewendet hat. Sie wird als fehlgeschlagen gemeldet und beibehalten, statt erneut gesendet zu werden, weil das erneute Senden einer bereits angewendeten Änderung sie verdoppeln würde. Der nächste Import zeigt, was tatsächlich angekommen ist. Die Sammelanfrage schlug fehl mit: {0}</value>
+  </data>
+  <data name="Bulk_NoOutcome" xml:space="preserve">
+    <value>Der Dienstanbieter hat in seiner Sammelantwort kein Ergebnis für diese Änderung gemeldet, daher kann JIM nicht bestätigen, dass sie angewendet wurde. Sie wird als fehlgeschlagen gemeldet, statt als erfolgreich angenommen zu werden; der nächste Import zeigt, ob sie beim Dienstanbieter angekommen ist.</value>
+  </data>
+</root>

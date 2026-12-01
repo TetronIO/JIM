@@ -1,6 +1,7 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using JIM.Connectors.Resources;
 using System.DirectoryServices.Protocols;
 using JIM.Models.Staging;
 
@@ -55,13 +56,10 @@ internal static class LdapDirectoryRefusalClassifier
 
         return resultCode == ResultCode.InsufficientAccessRights
             ? ConnectedSystemExportResult.Failed(
-                "The directory refused the change because the account JIM connects as does not have permission to make it " +
-                "(insufficientAccessRights). Grant the Connected System's bind account the rights to create, modify, move " +
-                "or delete this object and write its attributes, or narrow the Attribute Flows to what it may write. " +
-                $"The directory said: {DirectoryMessage(exception)}",
+                LdapText.Of(nameof(LdapConnectorMessages.Export_AccessDenied), DirectoryMessage(exception)),
                 ConnectedSystemExportErrorType.AccessDenied)
             : ConnectedSystemExportResult.Failed(
-                $"The directory refused the change ({resultCode}): {DirectoryMessage(exception)}",
+                LdapText.Of(nameof(LdapConnectorMessages.Export_Refused), resultCode.ToString(), DirectoryMessage(exception)),
                 ConnectedSystemExportErrorType.RejectedByConnectedSystem);
     }
 

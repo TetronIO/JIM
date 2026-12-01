@@ -23,4 +23,16 @@ public static class ConnectorCatalogueNames
     /// <summary>Whether <paramref name="catalogue"/> is a Connector's, rather than one of JIM's own.</summary>
     public static bool IsConnectorCatalogue(string catalogue) =>
         catalogue.StartsWith(Prefix, StringComparison.Ordinal);
+
+    // A Connector's catalogue holds two kinds of text: messages it writes, which the REST API names by key, and text it
+    // declares (a setting's label, a step's name, its own description), which the portal shows in place of the stored
+    // English and nothing names by key. These prefixes mark the second kind.
+    private static readonly string[] DeclaredTextKeyPrefixes = ["Setting_", "SettingGroup_", "Phase_", "Schema_", "Connector_"];
+
+    /// <summary>
+    /// Whether <paramref name="key"/> names text a Connector declares (<c>Setting_</c>, <c>SettingGroup_</c>,
+    /// <c>Phase_</c>, <c>Schema_</c> or <c>Connector_</c>), rather than a message it writes.
+    /// </summary>
+    public static bool IsDeclaredText(string key) =>
+        DeclaredTextKeyPrefixes.Any(prefix => key.StartsWith(prefix, StringComparison.Ordinal));
 }

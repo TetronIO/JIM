@@ -189,6 +189,22 @@ public class ConnectedSystemExportResult
         };
 
     /// <summary>
+    /// Creates a failed result for a rejection because a value is already in use, whose reason the Connector worded as a
+    /// message (#3103); <see cref="ErrorMessage"/> is its British English.
+    /// </summary>
+    /// <param name="errorMessage">The refusal, with the server's own words as an argument where it gave any.</param>
+    /// <param name="rejectedAttributeName">The attribute the server named, or null when it named none.</param>
+    public static ConnectedSystemExportResult ValueAlreadyInUse(JimMessage errorMessage, string? rejectedAttributeName) =>
+        new()
+        {
+            Success = false,
+            ErrorMessage = errorMessage.ToEnglish(),
+            ErrorMessageDetail = errorMessage,
+            ErrorType = ConnectedSystemExportErrorType.UniqueValueAlreadyInUse,
+            RejectedAttributeName = rejectedAttributeName
+        };
+
+    /// <summary>
     /// Creates the result for an export the Connector did not start because the run was cancelled (#2083). See
     /// <see cref="IsNotAttempted"/>.
     /// </summary>

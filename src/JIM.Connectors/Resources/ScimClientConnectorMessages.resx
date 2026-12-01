@@ -14,4 +14,376 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
+  <data name="Connector_Description" xml:space="preserve">
+    <value>Enables bi-directional synchronisation with any system that exposes a SCIM 2.0 service provider interface. JIM acts as the SCIM client, connecting out to the service provider.</value>
+    <comment>The description of the JIM SCIM 2.0 Client Connector, shown in the Connector pickers.</comment>
+  </data>
+  <data name="Setting_SCIM_Service_Provider_Label" xml:space="preserve">
+    <value>SCIM Service Provider</value>
+    <comment>The label of the "SCIM Service Provider" setting of the JIM SCIM 2.0 Client Connector.</comment>
+  </data>
+  <data name="Setting_SCIM_Service_Provider_Info_Label" xml:space="preserve">
+    <value>SCIM Service Provider Info</value>
+    <comment>The label of the "SCIM Service Provider Info" setting of the JIM SCIM 2.0 Client Connector.</comment>
+  </data>
+  <data name="Setting_SCIM_Service_Provider_Info_Description" xml:space="preserve">
+    <value>Enter the details of the SCIM 2.0 service provider to connect to.</value>
+    <comment>The description of the "SCIM Service Provider Info" setting of the JIM SCIM 2.0 Client Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Base_URL_Label" xml:space="preserve">
+    <value>Base URL</value>
+    <comment>The label of the "Base URL" setting of the JIM SCIM 2.0 Client Connector.</comment>
+  </data>
+  <data name="Setting_Base_URL_Description" xml:space="preserve">
+    <value>The base URL of the SCIM 2.0 service provider, i.e. https://example.com/scim/v2. HTTPS is required, except for loopback addresses when testing locally.</value>
+    <comment>The description of the "Base URL" setting of the JIM SCIM 2.0 Client Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Authentication_Label" xml:space="preserve">
+    <value>Authentication</value>
+    <comment>The label of the "Authentication" setting of the JIM SCIM 2.0 Client Connector.</comment>
+  </data>
+  <data name="Setting_Authentication_Method_Label" xml:space="preserve">
+    <value>Authentication Method</value>
+    <comment>The label of the "Authentication Method" setting of the JIM SCIM 2.0 Client Connector.</comment>
+  </data>
+  <data name="Setting_Authentication_Method_Description" xml:space="preserve">
+    <value>How to authenticate with the SCIM service provider. OAuth 2.0 Client Credentials is most common for cloud providers; Static Bearer Token suits providers that issue long-lived tokens; Custom Header suits providers with non-standard authentication headers.</value>
+    <comment>The description of the "Authentication Method" setting of the JIM SCIM 2.0 Client Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Authentication_Method_Option_OAuth_2_0_Client_Credentials" xml:space="preserve">
+    <value>OAuth 2.0 Client Credentials</value>
+    <comment>A choice of the "Authentication Method" setting of the JIM SCIM 2.0 Client Connector. The English text is what is stored; this is only how it reads.</comment>
+  </data>
+  <data name="Setting_Authentication_Method_Option_HTTP_Basic" xml:space="preserve">
+    <value>HTTP Basic</value>
+    <comment>A choice of the "Authentication Method" setting of the JIM SCIM 2.0 Client Connector. The English text is what is stored; this is only how it reads.</comment>
+  </data>
+  <data name="Setting_Authentication_Method_Option_Static_Bearer_Token" xml:space="preserve">
+    <value>Static Bearer Token</value>
+    <comment>A choice of the "Authentication Method" setting of the JIM SCIM 2.0 Client Connector. The English text is what is stored; this is only how it reads.</comment>
+  </data>
+  <data name="Setting_Authentication_Method_Option_Custom_Header" xml:space="preserve">
+    <value>Custom Header</value>
+    <comment>A choice of the "Authentication Method" setting of the JIM SCIM 2.0 Client Connector. The English text is what is stored; this is only how it reads.</comment>
+  </data>
+  <data name="Setting_Token_Endpoint_URL_Label" xml:space="preserve">
+    <value>Token Endpoint URL</value>
+    <comment>The label of the "Token Endpoint URL" setting of the JIM SCIM 2.0 Client Connector.</comment>
+  </data>
+  <data name="Setting_Token_Endpoint_URL_Description" xml:space="preserve">
+    <value>The OAuth 2.0 token endpoint URL used to acquire access tokens via the Client Credentials flow. HTTPS is required, except for loopback addresses when testing locally, because the Client Secret is sent to this address.</value>
+    <comment>The description of the "Token Endpoint URL" setting of the JIM SCIM 2.0 Client Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Client_ID_Label" xml:space="preserve">
+    <value>Client ID</value>
+    <comment>The label of the "Client ID" setting of the JIM SCIM 2.0 Client Connector.</comment>
+  </data>
+  <data name="Setting_Client_ID_Description" xml:space="preserve">
+    <value>The OAuth 2.0 client identifier.</value>
+    <comment>The description of the "Client ID" setting of the JIM SCIM 2.0 Client Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Client_Secret_Label" xml:space="preserve">
+    <value>Client Secret</value>
+    <comment>The label of the "Client Secret" setting of the JIM SCIM 2.0 Client Connector.</comment>
+  </data>
+  <data name="Setting_Client_Secret_Description" xml:space="preserve">
+    <value>The OAuth 2.0 client secret.</value>
+    <comment>The description of the "Client Secret" setting of the JIM SCIM 2.0 Client Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_OAuth_Scope_Label" xml:space="preserve">
+    <value>OAuth Scope</value>
+    <comment>The label of the "OAuth Scope" setting of the JIM SCIM 2.0 Client Connector.</comment>
+  </data>
+  <data name="Setting_OAuth_Scope_Description" xml:space="preserve">
+    <value>Optional OAuth 2.0 scope(s) to request, space-separated. Only used with the OAuth 2.0 Client Credentials authentication method.</value>
+    <comment>The description of the "OAuth Scope" setting of the JIM SCIM 2.0 Client Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Username_Label" xml:space="preserve">
+    <value>Username</value>
+    <comment>The label of the "Username" setting of the JIM SCIM 2.0 Client Connector.</comment>
+  </data>
+  <data name="Setting_Username_Description" xml:space="preserve">
+    <value>The username to authenticate with when using HTTP Basic authentication.</value>
+    <comment>The description of the "Username" setting of the JIM SCIM 2.0 Client Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Password_Label" xml:space="preserve">
+    <value>Password</value>
+    <comment>The label of the "Password" setting of the JIM SCIM 2.0 Client Connector.</comment>
+  </data>
+  <data name="Setting_Password_Description" xml:space="preserve">
+    <value>The password to authenticate with when using HTTP Basic authentication.</value>
+    <comment>The description of the "Password" setting of the JIM SCIM 2.0 Client Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Bearer_Token_Label" xml:space="preserve">
+    <value>Bearer Token</value>
+    <comment>The label of the "Bearer Token" setting of the JIM SCIM 2.0 Client Connector.</comment>
+  </data>
+  <data name="Setting_Bearer_Token_Description" xml:space="preserve">
+    <value>A pre-generated, long-lived bearer token issued by the SCIM service provider.</value>
+    <comment>The description of the "Bearer Token" setting of the JIM SCIM 2.0 Client Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Authentication_Header_Name_Label" xml:space="preserve">
+    <value>Authentication Header Name</value>
+    <comment>The label of the "Authentication Header Name" setting of the JIM SCIM 2.0 Client Connector.</comment>
+  </data>
+  <data name="Setting_Authentication_Header_Name_Description" xml:space="preserve">
+    <value>The name of the HTTP header the SCIM service provider uses for authentication, i.e. X-Api-Key.</value>
+    <comment>The description of the "Authentication Header Name" setting of the JIM SCIM 2.0 Client Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Authentication_Header_Value_Label" xml:space="preserve">
+    <value>Authentication Header Value</value>
+    <comment>The label of the "Authentication Header Value" setting of the JIM SCIM 2.0 Client Connector.</comment>
+  </data>
+  <data name="Setting_Authentication_Header_Value_Description" xml:space="preserve">
+    <value>The value to send in the authentication header.</value>
+    <comment>The description of the "Authentication Header Value" setting of the JIM SCIM 2.0 Client Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Transport_Security_Label" xml:space="preserve">
+    <value>Transport Security</value>
+    <comment>The label of the "Transport Security" setting of the JIM SCIM 2.0 Client Connector.</comment>
+  </data>
+  <data name="Setting_Certificate_Validation_Label" xml:space="preserve">
+    <value>Certificate Validation</value>
+    <comment>The label of the "Certificate Validation" setting of the JIM SCIM 2.0 Client Connector.</comment>
+  </data>
+  <data name="Setting_Certificate_Validation_Description" xml:space="preserve">
+    <value>How to validate the service provider's TLS certificate. Full Validation uses the system CA store plus any certificates added in Admin &gt; Certificates. When a connection test fails on trust, JIM shows you the certificate the provider presented so you can add it there: that trusts one specific certificate, and stops trusting it if the provider ever presents a different one. Skip Validation trusts whatever is presented, now and in future, and should be a last resort.</value>
+    <comment>The description of the "Certificate Validation" setting of the JIM SCIM 2.0 Client Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Certificate_Validation_Option_Full_Validation" xml:space="preserve">
+    <value>Full Validation</value>
+    <comment>A choice of the "Certificate Validation" setting of the JIM SCIM 2.0 Client Connector. The English text is what is stored; this is only how it reads.</comment>
+  </data>
+  <data name="Setting_Certificate_Validation_Option_Skip_Validation_Insecure" xml:space="preserve">
+    <value>Skip Validation (Insecure)</value>
+    <comment>A choice of the "Certificate Validation" setting of the JIM SCIM 2.0 Client Connector. The English text is what is stored; this is only how it reads.</comment>
+  </data>
+  <data name="Setting_Minimum_TLS_Version_Label" xml:space="preserve">
+    <value>Minimum TLS Version</value>
+    <comment>The label of the "Minimum TLS Version" setting of the JIM SCIM 2.0 Client Connector.</comment>
+  </data>
+  <data name="Setting_Minimum_TLS_Version_Description" xml:space="preserve">
+    <value>The minimum TLS protocol version to accept when connecting to the SCIM service provider.</value>
+    <comment>The description of the "Minimum TLS Version" setting of the JIM SCIM 2.0 Client Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Minimum_TLS_Version_Option_TLS_1_2" xml:space="preserve">
+    <value>TLS 1.2</value>
+    <comment>A choice of the "Minimum TLS Version" setting of the JIM SCIM 2.0 Client Connector. The English text is what is stored; this is only how it reads.</comment>
+  </data>
+  <data name="Setting_Minimum_TLS_Version_Option_TLS_1_3" xml:space="preserve">
+    <value>TLS 1.3</value>
+    <comment>A choice of the "Minimum TLS Version" setting of the JIM SCIM 2.0 Client Connector. The English text is what is stored; this is only how it reads.</comment>
+  </data>
+  <data name="Setting_Connection_Timeout_Label" xml:space="preserve">
+    <value>Connection Timeout</value>
+    <comment>The label of the "Connection Timeout" setting of the JIM SCIM 2.0 Client Connector.</comment>
+  </data>
+  <data name="Setting_Connection_Timeout_Description" xml:space="preserve">
+    <value>How long to wait, in seconds, for a response from the SCIM service provider before giving up.</value>
+    <comment>The description of the "Connection Timeout" setting of the JIM SCIM 2.0 Client Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Import_Label" xml:space="preserve">
+    <value>Import</value>
+    <comment>The label of the "Import" setting of the JIM SCIM 2.0 Client Connector.</comment>
+  </data>
+  <data name="Setting_Pagination_Mode_Label" xml:space="preserve">
+    <value>Pagination Mode</value>
+    <comment>The label of the "Pagination Mode" setting of the JIM SCIM 2.0 Client Connector.</comment>
+  </data>
+  <data name="Setting_Pagination_Mode_Description" xml:space="preserve">
+    <value>How to page through resources. Auto-detect starts with index-based paging (which every SCIM 2.0 service provider supports) and switches to cursors if the provider offers one. Choose Cursor-based for large or frequently-changing providers: index-based paging can miss or repeat objects when the data changes during an import.</value>
+    <comment>The description of the "Pagination Mode" setting of the JIM SCIM 2.0 Client Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Pagination_Mode_Option_Auto_detect" xml:space="preserve">
+    <value>Auto-detect</value>
+    <comment>A choice of the "Pagination Mode" setting of the JIM SCIM 2.0 Client Connector. The English text is what is stored; this is only how it reads.</comment>
+  </data>
+  <data name="Setting_Pagination_Mode_Option_Index_based" xml:space="preserve">
+    <value>Index-based</value>
+    <comment>A choice of the "Pagination Mode" setting of the JIM SCIM 2.0 Client Connector. The English text is what is stored; this is only how it reads.</comment>
+  </data>
+  <data name="Setting_Pagination_Mode_Option_Cursor_based" xml:space="preserve">
+    <value>Cursor-based</value>
+    <comment>A choice of the "Pagination Mode" setting of the JIM SCIM 2.0 Client Connector. The English text is what is stored; this is only how it reads.</comment>
+  </data>
+  <data name="Setting_Excluded_Attributes_Label" xml:space="preserve">
+    <value>Excluded Attributes</value>
+    <comment>The label of the "Excluded Attributes" setting of the JIM SCIM 2.0 Client Connector.</comment>
+  </data>
+  <data name="Setting_Excluded_Attributes_Description" xml:space="preserve">
+    <value>Optional comma-separated list of SCIM attributes to ask the service provider not to return, i.e. photos, x509Certificates. Useful for large attributes JIM does not need. The id and meta attributes are always requested, because import cannot work without them.</value>
+    <comment>The description of the "Excluded Attributes" setting of the JIM SCIM 2.0 Client Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Change_Detection_Label" xml:space="preserve">
+    <value>Change Detection</value>
+    <comment>The label of the "Change Detection" setting of the JIM SCIM 2.0 Client Connector.</comment>
+  </data>
+  <data name="Setting_Change_Detection_Description" xml:space="preserve">
+    <value>How a Delta Import finds what changed. SCIM 2.0 has no change feed, so JIM asks the service provider for the resources modified since the last completed import, which needs the provider to support filtering. Auto-detect uses filtering where the provider advertises it; choose Last Modified Filter to use it anyway (some providers support filtering without advertising it), or Full Scan to read every resource every time. Deletions are only detected by a Full Import.</value>
+    <comment>The description of the "Change Detection" setting of the JIM SCIM 2.0 Client Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Change_Detection_Option_Auto_detect" xml:space="preserve">
+    <value>Auto-detect</value>
+    <comment>A choice of the "Change Detection" setting of the JIM SCIM 2.0 Client Connector. The English text is what is stored; this is only how it reads.</comment>
+  </data>
+  <data name="Setting_Change_Detection_Option_Last_Modified_Filter" xml:space="preserve">
+    <value>Last Modified Filter</value>
+    <comment>A choice of the "Change Detection" setting of the JIM SCIM 2.0 Client Connector. The English text is what is stored; this is only how it reads.</comment>
+  </data>
+  <data name="Setting_Change_Detection_Option_Full_Scan" xml:space="preserve">
+    <value>Full Scan</value>
+    <comment>A choice of the "Change Detection" setting of the JIM SCIM 2.0 Client Connector. The English text is what is stored; this is only how it reads.</comment>
+  </data>
+  <data name="Setting_Retry_Settings_Label" xml:space="preserve">
+    <value>Retry Settings</value>
+    <comment>The label of the "Retry Settings" setting of the JIM SCIM 2.0 Client Connector.</comment>
+  </data>
+  <data name="Setting_Maximum_Retries_Label" xml:space="preserve">
+    <value>Maximum Retries</value>
+    <comment>The label of the "Maximum Retries" setting of the JIM SCIM 2.0 Client Connector.</comment>
+  </data>
+  <data name="Setting_Maximum_Retries_Description" xml:space="preserve">
+    <value>Maximum number of retry attempts for transient failures (i.e. HTTP 429, 503, 504). Default is 3.</value>
+    <comment>The description of the "Maximum Retries" setting of the JIM SCIM 2.0 Client Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Retry_Delay_ms_Label" xml:space="preserve">
+    <value>Retry Delay (ms)</value>
+    <comment>The label of the "Retry Delay (ms)" setting of the JIM SCIM 2.0 Client Connector.</comment>
+  </data>
+  <data name="Setting_Retry_Delay_ms_Description" xml:space="preserve">
+    <value>Initial delay between retries in milliseconds. Uses exponential backoff with jitter, and honours Retry-After response headers. Default is 1000ms.</value>
+    <comment>The description of the "Retry Delay (ms)" setting of the JIM SCIM 2.0 Client Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Export_Settings_Label" xml:space="preserve">
+    <value>Export Settings</value>
+    <comment>The label of the "Export Settings" setting of the JIM SCIM 2.0 Client Connector.</comment>
+  </data>
+  <data name="Setting_Use_Bulk_Operations_Label" xml:space="preserve">
+    <value>Use Bulk Operations</value>
+    <comment>The label of the "Use Bulk Operations" setting of the JIM SCIM 2.0 Client Connector.</comment>
+  </data>
+  <data name="Setting_Use_Bulk_Operations_Description" xml:space="preserve">
+    <value>Send exports in batches through the service provider's Bulk endpoint instead of one request per object, which is considerably faster over a high-latency connection. Only used where the service provider advertises bulk support, and only within the limits it states. Off by default: per-object exports are always correct, whereas a provider whose Bulk implementation reports outcomes inaccurately would have JIM record changes as applied that were not. Turn it on once you have seen an export succeed against your provider.</value>
+    <comment>The description of the "Use Bulk Operations" setting of the JIM SCIM 2.0 Client Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Phase_discover" xml:space="preserve">
+    <value>Discovering the service provider</value>
+    <comment>The name of the "Discovering the service provider" step the Connector declares, shown in a run's stepper.</comment>
+  </data>
+  <data name="Phase_fetch" xml:space="preserve">
+    <value>Fetching resources</value>
+    <comment>The name of the "Fetching resources" step the Connector declares, shown in a run's stepper.</comment>
+  </data>
+  <data name="Verbatim" xml:space="preserve">
+    <value>{0}</value>
+    <comment>Text from the service provider or a failed request, shown as it is.</comment>
+  </data>
+  <data name="Joined" xml:space="preserve">
+    <value>{0} {1}</value>
+    <comment>Two warnings reported together, the first then the second.</comment>
+  </data>
+  <data name="Import_FetchingResources" xml:space="preserve">
+    <value>Fetching {0} resources (page {1})...</value>
+    <comment>Progress narration. {0} = a resource type such as User, {1} = the page number.</comment>
+  </data>
+  <data name="Import_AskingWhatItSupports" xml:space="preserve">
+    <value>Asking the service provider what it supports...</value>
+    <comment>Progress narration while discovering the service provider.</comment>
+  </data>
+  <data name="Import_SlotOverflows" xml:space="preserve">
+    <value>{0} attribute values could not be imported because the service provider returned more entries than the corresponding flattened attribute holds. First occurrence: {1}</value>
+    <comment>Import warning. {0} = how many values (always more than one), {1} = the first such warning.</comment>
+  </data>
+  <data name="Plan_KeycloakFullScan" xml:space="preserve">
+    <value>Delta Import was requested, but the service provider is Keycloak, which does not update a resource's last-modified date for most changes (group membership and renames made through SCIM, and anything changed in the Admin Console, the Admin REST API, LDAP federation or by the user). Filtering on it would miss those changes, so every resource was read instead, and an object JIM holds that Keycloak no longer has is marked as deleted, within this Run Profile's deletion limits. Set Change Detection to 'Full Scan' on the Connected System to stop this warning.</value>
+    <comment>Import warning when a Delta Import reads everything because the provider is Keycloak. 'Full Scan' is a choice of the Change Detection setting.</comment>
+  </data>
+  <data name="Plan_NoFilterAdvertised" xml:space="preserve">
+    <value>Delta Import was requested, but the service provider does not advertise filtering, so JIM cannot ask it for only what changed. Every resource was read instead, and an object JIM holds that the provider no longer has is marked as deleted, within this Run Profile's deletion limits. If the provider does support filtering, set Change Detection to 'Last Modified Filter' on the Connected System.</value>
+    <comment>Import warning when a Delta Import reads everything because the provider does not advertise filtering.</comment>
+  </data>
+  <data name="Plan_NoWatermark" xml:space="preserve">
+    <value>Delta Import was requested, but no watermark from a previous import was available, so JIM had nothing to ask for changes since. Every resource was read instead, and an object JIM holds that the provider no longer has is marked as deleted, within this Run Profile's deletion limits. Once a run like this has finished that check, it records a watermark and later Delta Imports read only what changed.</value>
+    <comment>Import warning when a Delta Import reads everything because no earlier import recorded a watermark.</comment>
+  </data>
+  <data name="Plan_FilterRejected" xml:space="preserve">
+    <value>Delta Import was requested and the service provider advertises filtering, but it rejected the filter JIM sent. Every resource was read instead, and an object JIM holds that the provider no longer has is marked as deleted, within this Run Profile's deletion limits. Set Change Detection to 'Full Scan' on the Connected System to stop JIM attempting the filter each run.</value>
+    <comment>Import warning when the provider rejected the Delta Import filter, so everything was read.</comment>
+  </data>
+  <data name="Export_NoOutcome" xml:space="preserve">
+    <value>JIM did not receive an outcome for this change from the service provider.</value>
+    <comment>Export failure: the change came back with no result.</comment>
+  </data>
+  <data name="Export_Abandoned" xml:space="preserve">
+    <value>The export run was cancelled, and the request for this change was still under way {0} seconds later, so JIM stopped waiting for it. Whether the service provider applied it is not known; the next import will show what it holds.</value>
+    <comment>Export failure after the run was cancelled. {0} = seconds JIM waited.</comment>
+  </data>
+  <data name="Export_FailedBeforeAnswer" xml:space="preserve">
+    <value>The request for this change failed before the service provider answered it: {0} Whether the service provider applied it is not known; the next import will show what it holds.</value>
+    <comment>Export failure. {0} = why the request failed, as the request reported it.</comment>
+  </data>
+  <data name="Export_CreateReturnedNoId" xml:space="preserve">
+    <value>The service provider accepted the create but returned no id, so JIM has nothing to identify the new resource by.</value>
+    <comment>Export failure: a created resource came back with no id.</comment>
+  </data>
+  <data name="Export_NoObjectType" xml:space="preserve">
+    <value>The Pending Export does not say which Connected System Object Type it applies to, so JIM cannot tell the service provider where to send it.</value>
+    <comment>Export failure: the Pending Export names no Object Type.</comment>
+  </data>
+  <data name="Export_NoSuchResourceType" xml:space="preserve">
+    <value>The service provider does not publish a resource type named '{0}', so there is nowhere to send this change. Re-import the schema to pick up what it does publish.</value>
+    <comment>Export failure. {0} = the resource type the Pending Export names.</comment>
+  </data>
+  <data name="Export_ResourceNotReturned" xml:space="preserve">
+    <value>The service provider did not return the resource to update, so JIM cannot apply the change without risking clearing attributes it does not manage.</value>
+    <comment>Export failure: the resource to update was not returned.</comment>
+  </data>
+  <data name="Export_NoWritableAttribute" xml:space="preserve">
+    <value>The service provider's schema has no writable attribute named {0}. The change was not sent, because exporting the rest would record it as applied when it was not. Re-import the schema and check the Attribute Flows targeting it.</value>
+    <comment>Export failure. {0} = the attribute names, each in quotes, separated by commas.</comment>
+  </data>
+  <data name="Export_WriteOnlyAttributes" xml:space="preserve">
+    <value>{0} is write-only on the service provider, so JIM never exports it through an Attribute Flow. Nothing was sent. Remove the Attribute Flow targeting it. JIM delivers passwords only through Password Synchronisation, which the SCIM Connector does not support yet.</value>
+    <comment>Export failure. {0} = the attribute names, each in quotes, separated by commas.</comment>
+  </data>
+  <data name="Export_NoExternalId" xml:space="preserve">
+    <value>The Connected System Object has no External ID, so JIM does not know which resource on the service provider to change. A Full Import will re-establish it.</value>
+    <comment>Export failure: the object has no External ID to address it by.</comment>
+  </data>
+  <data name="Export_Unauthorized" xml:space="preserve">
+    <value>The service provider did not accept JIM's credentials (401). Check the Connected System's authentication settings, and that the token or client secret has not expired or been revoked. The provider said: {0}</value>
+    <comment>Export failure on HTTP 401. {0} = what the service provider said.</comment>
+  </data>
+  <data name="Export_Forbidden" xml:space="preserve">
+    <value>The service provider refused the change because the credentials JIM uses do not have permission to make it (403). If it refuses every change, grant them the permissions or scopes the changes need at the service provider. If it refuses only some objects, it is protecting them (Keycloak protects any account or group holding an administrative role), so scope those objects out of the Synchronisation Rule. The provider said: {0}</value>
+    <comment>Export failure on HTTP 403. {0} = what the service provider said.</comment>
+  </data>
+  <data name="Bulk_CreateReturnedNoId" xml:space="preserve">
+    <value>The service provider accepted the create inside a bulk request but reported no location or id for it, so JIM has nothing to identify the new resource by.</value>
+    <comment>Export failure: a create inside a bulk request came back with no location or id.</comment>
+  </data>
+  <data name="Bulk_Rejected" xml:space="preserve">
+    <value>The service provider rejected the {0} of {1} inside a bulk request, reporting HTTP {2}.</value>
+    <comment>Export failure inside a bulk request. {0} = the HTTP method, {1} = the path, {2} = the HTTP status.</comment>
+  </data>
+  <data name="Bulk_RejectedWithType" xml:space="preserve">
+    <value>The service provider rejected the {0} of {1} inside a bulk request, reporting HTTP {2}. SCIM error type: {3}.</value>
+    <comment>Export failure inside a bulk request. {0} = the HTTP method, {1} = the path, {2} = the HTTP status, {3} = the SCIM error type.</comment>
+  </data>
+  <data name="Bulk_RejectedWithDetail" xml:space="preserve">
+    <value>The service provider rejected the {0} of {1} inside a bulk request, reporting HTTP {2}. Provider detail: {3}</value>
+    <comment>Export failure inside a bulk request. {0} = the HTTP method, {1} = the path, {2} = the HTTP status, {3} = the provider's own words.</comment>
+  </data>
+  <data name="Bulk_RejectedWithTypeAndDetail" xml:space="preserve">
+    <value>The service provider rejected the {0} of {1} inside a bulk request, reporting HTTP {2}. SCIM error type: {3}. Provider detail: {4}</value>
+    <comment>Export failure inside a bulk request. {0} = the HTTP method, {1} = the path, {2} = the HTTP status, {3} = the SCIM error type, {4} = the provider's own words.</comment>
+  </data>
+  <data name="Bulk_UnknownOutcome" xml:space="preserve">
+    <value>The bulk request carrying this change failed after it was sent, so JIM cannot tell whether the service provider applied it. It is reported as failed and left in place rather than sent again, because resending a change that did apply would duplicate it. The next import will show what actually landed. The bulk request failed with: {0}</value>
+    <comment>Export failure. {0} = why the bulk request failed, as the request reported it.</comment>
+  </data>
+  <data name="Bulk_NoOutcome" xml:space="preserve">
+    <value>The service provider did not report an outcome for this change in its bulk response, so JIM cannot confirm it was applied. It is reported as failed rather than assumed successful; the next import will show whether it reached the service provider.</value>
+    <comment>Export failure: the bulk response said nothing about this change.</comment>
+  </data>
 </root>

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) Tetron Limited. All rights reserved. -->
+<!-- Licensed under the Tetron Commercial License. See LICENSE file in the project root. -->
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Connector_Description" xml:space="preserve">
+    <value>Permet aux clients SCIM 2.0 de provisionner dans JIM. JIM joue le rôle de fournisseur de services SCIM : les clients écrivent des utilisateurs et des groupes sur le point de terminaison SCIM de JIM, et ce connecteur importe ce qu’ils ont écrit.</value>
+  </data>
+  <data name="Joined" xml:space="preserve">
+    <value>{0} {1}</value>
+  </data>
+  <data name="Import_NoPreviousImport" xml:space="preserve">
+    <value>Une importation delta a été demandée, mais aucune importation précédente n’a enregistré jusqu’où elle avait lu. Toutes les ressources ont été lues à la place, comme le fait une importation complète, et un objet que JIM détient mais que le magasin n’a plus est marqué comme supprimé, dans les limites de suppression de ce profil d’exécution. Une fois qu’une exécution de ce type a terminé cette vérification, elle enregistre jusqu’où elle a lu, et la prochaine importation delta ne lit que les changements qui suivent.</value>
+  </data>
+  <data name="Import_SlotOverflows" xml:space="preserve">
+    <value>{0} valeurs d’attribut n’ont pas pu être importées, car une ressource contenait plus d’entrées que l’attribut aplati correspondant ne peut en contenir. Première occurrence : {1}</value>
+  </data>
+</root>

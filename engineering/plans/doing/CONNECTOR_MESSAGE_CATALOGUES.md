@@ -1,6 +1,6 @@
 # Connector Message Catalogues: Implementation Plan
 
-- **Status:** Doing (Phases 1-3 complete; declared text next)
+- **Status:** Doing (Phases 1-4 complete; Phase 5 under way: convention test, SCIM and LDAP done)
 - **Issue:** [#3103](https://github.com/TetronIO/JIM/issues/3103)
 - **PRD:** [PRD_CONNECTOR_MESSAGE_CATALOGUES.md](../../prd/doing/PRD_CONNECTOR_MESSAGE_CATALOGUES.md)
 
@@ -58,6 +58,7 @@ Connector ──JimMessage──► record: English + DetailJson ──► Messa
   | Setting choice | `Setting_<Setting>_Option_<Value>` |
   | Setting group heading | `SettingGroup_<Group>` |
   | Phase the Connector declares | `Phase_<PhaseKey>` |
+  | Schema attribute description (curated attributes) | `Schema_<ObjectType>_<Attribute>_Description` |
 
   `ConnectorSettingDisplay` and `RunPhaseDisplay` look these up through `MessageCatalogueSources` by the definition's `Identifier`, falling back to the stored English exactly as today. The 233 `ConnectorSettingText` entries move into the Connectors' catalogues. Phases JIM itself declares stay in `RunPhaseText.resx`.
 
@@ -94,16 +95,20 @@ Each phase is test-first, ships its own PR, and leaves the build green.
 - Carried through `ActivityPhaseReporter` (`CreateConnectorProgress(reportMessageDetail:)`, `EnterConnectorPhaseAsync(string, JimMessage)`), both import paths, auxiliary class discovery, and the export (`ExportExecutionServer` sets `ExportProgressInfo.MessageDetail`; `SyncExportTaskProcessor` enters the Connector's step with it).
 - Tests: `TestMessageCatalogue` (JIM.TestSupport) registers an in-memory Connector catalogue with French; each slot is asserted stored with its English and rendered in French (`ImportConnectorReportedErrorTests`, `ImportSubPhaseProgressTests`, `ExportPhaseWiringTests`, `ConnectorProgressTests`).
 
-### Phase 4: Declared text from Connector catalogues
+### Phase 4: Declared text from Connector catalogues ✅
 
-- Move `ConnectorSettingText` entries into each Connector's catalogue under the conventional keys, French and German included; delete `ConnectorSettingText.resx`.
-- `ConnectorSettingDisplay`, `RunPhaseDisplay` and the Connector description display read through `MessageCatalogueSources` by identifier.
-- `ConnectorSettingDisplayTests` keeps failing the build for a built-in setting with no label, now checking the Connector's catalogue.
+- The 233 `ConnectorSettingText` entries and the 77 `ConnectorSchemaText` entries (the Microsoft Entra ID Connector's curated attribute descriptions) moved into each Connector's catalogue under the conventional keys, with their en-US, French and German entries; both portal files are deleted. A one-off script compared all 964 moved entries with their old values: no differences.
+- Each Connector's declared steps gained `Phase_<StepKey>` entries in English, French and German (17 steps across five Connectors).
+- `ConnectorSettingDisplay` and `RunPhaseDisplay` read through `MessageCatalogueSources` by the Connector's identifier. The portal reaches it through `ConnectorDefinition.Identifier`, and through new `Identifier` and `ConnectorIdentifier` properties on `ConnectorDefinitionHeader` and `ConnectedSystemHeader`, kept out of the REST API (`[JsonIgnore]`) until the plugin work decides to publish them. Only the Activity page's sub-steps show a Connector's own steps, so only `RunProgressMetrics` takes the identifier.
+- `ConnectorSettingDisplayTests` checks each built-in setting against its Connector's catalogue; `RunPhaseDisplayTests` does the same for every step a built-in Connector declares for any run type.
+- `PublishedMessageKeyTests` leaves declared text out (`ConnectorCatalogueNames.IsDeclaredText`): the API never names it by key.
 
 ### Phase 5: Convention test and conversion, one Connector per PR
 
-- `ConnectorTextConventionTests` (JIM.Worker.Tests), modelled on `TimeOrderedIdConventionTests`: scans `src/JIM.Connectors` for a string literal or interpolated string passed to `ConnectedSystemExportResult.Failed`, `IConnectorProgress.ReportAsync` or `EnterPhaseAsync`, or assigned to an import `ErrorMessage` or `WarningMessage`. A deliberate exception carries `// connector-text: <reason>` on the line or one of the three above it. It starts with a list of known offenders per Connector that shrinks to empty; the list is the one tolerated allowlist, and it may only lose entries.
-- Convert in this order, each with French and German and its English unchanged (asserted against the old English, as #3088 did): SCIM (pilot, mostly JIM's own wording), LDAP, SQL, Graph, File. The Mock Connector is test support and exempt.
+- `ConnectorTextConventionTests` (JIM.Worker.Tests) ✅, with `ConnectorTextScanner`, a string- and comment-aware reader of C# source (no parser dependency): it finds a string literal in the text passed to `ConnectedSystemExportResult.Failed` or `ValueAlreadyInUse`, `IConnectorProgress.ReportAsync` or `EnterPhaseAsync`, or assigned to an `ErrorMessage` or `WarningMessage`, following a call's arguments across lines. A deliberate exception carries `// connector-text: <reason>` on the line or one of the three above it. `KnownOffences` counts the text not yet converted per file (82 offences in 23 files when it landed), not per line, so ordinary edits do not disturb it; a file over its count fails, and so does one under it, so the list can only shrink. The Mock Connectors are test support and exempt.
+- Convert in this order, each with French and German and its English unchanged (asserted against the old English, as #3088 did): SCIM (pilot, mostly JIM's own wording), LDAP, SQL, Graph, File.
+  - **SCIM ✅**: both SCIM Connectors and the shared reader in JIM.Scim, which gained its own catalogue (`JIM.Scim:ScimMessages`) for the warnings it words whichever SCIM Connector reads. 34 messages; `ScimConnectorMessageTests` pins each one's English to the text it replaced. `ConnectedSystemExportResult.ValueAlreadyInUse` gained a message overload. A failed request's own report (`ScimRequestException.Message`) and the provider's words travel as arguments, shown as they are in every language; converting the SCIM HTTP client's exception text is outside this phase.
+  - **LDAP ✅**: narration, import warnings and object errors, the delta-source findings (Deleted Objects, changelog, accesslog), the domain controller pinning warning and export failures. 49 messages; `LdapConnectorMessageTests` pins each one's English to the text it replaced. `ILdapDeltaImportHost.EnterPhaseAsync` and the describers now carry `JimMessage`, and the partition phrase is a nested message so it reads in the sentence's own language. The placeholder-member failure names its setting through the setting's own catalogue label, so the setting reads as the Settings tab shows it. Two things stay English by design: the text of `CannotPerformDeltaImportException` (an exception message, which reads `.ToEnglish()`), and schema discovery's warnings; the directory's own words travel as arguments, shown as they are in every language.
 - When the list is empty, the allowlist is deleted and the test runs with no exceptions but the marked ones.
 
 ### Phase 6: Documentation

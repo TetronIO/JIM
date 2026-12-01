@@ -2,9 +2,11 @@
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
 using System.Text.Json;
+using JIM.Connectors.Resources;
 using JIM.Models.Activities;
 using JIM.Models.Enums;
 using JIM.Models.Interfaces;
+using JIM.Models.Localisation;
 using JIM.Models.Staging;
 using JIM.Scim.Discovery;
 using JIM.Scim.Messages;
@@ -98,7 +100,7 @@ internal sealed class ScimConnectorImport
         // JIM's own counts cannot move while this request is in flight, so this is the only thing telling
         // an administrator a slow page apart from a stuck one.
         await _progress.EnterPhaseAsync(ScimConnectorPhases.Fetch,
-            $"Fetching {target.Name} resources (page {position.PagesRead + 1:N0})...");
+            ScimText(nameof(ScimClientConnectorMessages.Import_FetchingResources), target.Name, position.PagesRead + 1));
 
         _logger.Debug("SCIM import: reading {ObjectType} page from {Query}", LogSanitiser.Sanitise(target.Name), LogSanitiser.Sanitise(query));
 
@@ -110,7 +112,7 @@ internal sealed class ScimConnectorImport
         _watermark.ObserveProviderClock(response.ServerDate);
 
         var slotOverflows = 0;
-        string? firstSlotOverflow = null;
+        JimMessage? firstSlotOverflow = null;
 
         foreach (var resource in page.Resources)
         {
@@ -131,9 +133,9 @@ internal sealed class ScimConnectorImport
         // dropping them entirely would present partial values as complete ones.
         if (slotOverflows > 0)
         {
-            result.WarningMessage = slotOverflows == 1
+            result.WarningMessageDetail = slotOverflows == 1
                 ? firstSlotOverflow
-                : $"{slotOverflows} attribute values could not be imported because the service provider returned more entries than the corresponding flattened attribute holds. First occurrence: {firstSlotOverflow}";
+                : ScimText(nameof(ScimClientConnectorMessages.Import_SlotOverflows), slotOverflows, firstSlotOverflow!);
             result.WarningErrorType = ActivityRunProfileExecutionItemErrorType.MultiValuedToSingleValued;
         }
 
@@ -261,7 +263,7 @@ internal sealed class ScimConnectorImport
                 ObjectType = objectType,
                 ChangeType = ObjectChangeType.NotSet,
                 ErrorType = ConnectedSystemImportObjectError.AttributeValueError,
-                ErrorMessage = read.Error
+                ErrorMessageDetail = read.Error
             };
         }
 
@@ -374,4 +376,7 @@ internal sealed class ScimConnectorImport
     /// for by name, if any.
     /// </summary>
     private sealed record ScimImportTarget(string Name, string Endpoint, List<ScimFlattenedAttribute> Attributes, List<string> RequestedAttributes);
+
+    private static JimMessage ScimText(string key, params MessageArgument[] arguments) =>
+        JimMessage.Create(BuiltInConnectorCatalogues.ScimClient, key, arguments);
 }
