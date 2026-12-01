@@ -68,4 +68,10 @@
   <data name="ExportRuleValuesRecalled" xml:space="preserve">
     <value>Sorti du périmètre de « {0} », qui est configurée pour rappeler ses valeurs, alors qu’une autre règle conserve le compte. Effacé : {1}.</value>
   </data>
+  <data name="ExportRuleValuesRecalledOnDeletion" xml:space="preserve">
+    <value>« {0} » est en cours de suppression avec rappel de ses valeurs. Effacé : {1}.</value>
+  </data>
+  <data name="ExportRuleValuesRecalledOnMappingRemoval" xml:space="preserve">
+    <value>Un flux d’attributs de « {0} » a été supprimé avec rappel de ses valeurs. Effacé : {1}.</value>
+  </data>
 </root>

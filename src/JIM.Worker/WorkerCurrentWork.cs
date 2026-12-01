@@ -79,6 +79,7 @@ internal static class WorkerCurrentWork
         ExampleDataTemplateWorkerTask => "Example data generation",
         DeleteConnectedSystemWorkerTask => "Connected System deletion",
         DeleteSyncRuleWorkerTask => "Synchronisation Rule deletion",
+        RecallExportMappingValuesWorkerTask => "Attribute Flow removal recall",
         SchemaRefreshRemovalWorkerTask => "Schema refresh",
         ClearConnectedSystemObjectsWorkerTask => "Connector Space clear",
         ConfigurationChangePreviewWorkerTask => "Configuration change preview",

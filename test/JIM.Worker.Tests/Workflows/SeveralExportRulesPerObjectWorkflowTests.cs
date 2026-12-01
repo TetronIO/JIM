@@ -512,6 +512,131 @@ public class SeveralExportRulesPerObjectWorkflowTests : WorkflowTestBase
         Assert.That(mapping.SaveWarnings.Where(w => w.Contains("recall", StringComparison.OrdinalIgnoreCase)), Has.One.Contains("'DisplayName'"));
     }
 
+    // -- Recall/Keep on deleting an export rule or one of its mappings (#2826, PRD Scenario 10) --------------------------
+
+    [Test]
+    public async Task GetSyncRuleContributedValuesSummaryAsync_OfAnAddOnRule_CountsTheValuesOnTheAccountsItCoversAsync()
+    {
+        var arrangement = await ArrangeAsync();
+        await ProvisionAndConfirmAsync(arrangement);
+        HoldAdValue(arrangement, "EmployeeId", "EMP001");
+
+        var summary = await Jim.ConnectedSystems.GetSyncRuleContributedValuesSummaryAsync(arrangement.AddOnRule.Id);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(summary.Holder, Is.EqualTo(ContributedValuesHolder.ConnectedSystemObjects));
+            Assert.That(summary.Attributes.Select(a => (a.AttributeName, a.ObjectCount)), Is.EqualTo(new[] { ("EmployeeId", 1) }));
+            Assert.That(summary.TotalObjects, Is.EqualTo(1));
+        }
+    }
+
+    [Test]
+    public async Task DeleteSyncRuleAsync_AnAddOnRuleWithRecall_ClearsWhatItWroteThenDeletesTheRuleAsync()
+    {
+        var arrangement = await ArrangeAsync();
+        await ProvisionAndConfirmAsync(arrangement);
+        HoldAdValue(arrangement, "EmployeeId", "EMP001");
+        DetachEntitiesTheSynchronisationModified();
+        var rule = await Jim.ConnectedSystems.GetSyncRuleAsync(arrangement.AddOnRule.Id) ?? throw new InvalidOperationException("arrange: the rule loads");
+
+        var result = await Jim.ConnectedSystems.DeleteSyncRuleAsync(rule, await AdministratorAsync());
+        var task = DbContext.DeleteSyncRuleWorkerTasks.Single();
+        var recall = await Jim.ConnectedSystems.ExecuteSyncRuleDeletionRecallAsync(task);
+        await Jim.ExportExecution.WithdrawQueuedChangesWithoutAuthorityAsync(arrangement.Ad.Id); // as every export does first
+
+        var clear = AdPendingExports(arrangement).Single().AttributeValueChanges.Single(c => c.Attribute?.Name == "EmployeeId");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.RecallQueued, Is.True, "Recall is the default, and the account holds the rule's value");
+            Assert.That(result.AffectedObjectCount, Is.EqualTo(1));
+            Assert.That(clear.StringValue, Is.Null);
+            Assert.That(clear.SyncRuleId, Is.Null, "the rule is gone, so the clear answers the deletion, and nothing withdraws it");
+            Assert.That(clear.SyncRuleName, Is.EqualTo("AD Manager Attributes"));
+            Assert.That(recall.MetaverseObjectsProcessed, Is.EqualTo(1));
+            Assert.That(await DbContext.SyncRules.FindAsync(arrangement.AddOnRule.Id), Is.Null, "the rule is deleted as the task's last step");
+            Assert.That(DbContext.ActivityRunProfileExecutionItems.Where(i => i.ActivityId == task.Activity.Id)
+                .SelectMany(i => i.SyncOutcomes).Select(o => o.OutcomeType),
+                Is.EqualTo(new[] { ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled }), "each account is recorded");
+        }
+    }
+
+    [Test]
+    public async Task DeleteSyncRuleAsync_AnAddOnRuleWithKeep_DeletesAtOnceAndLeavesTheValuesAsync()
+    {
+        var arrangement = await ArrangeAsync();
+        await ProvisionAndConfirmAsync(arrangement);
+        HoldAdValue(arrangement, "EmployeeId", "EMP001");
+        DetachEntitiesTheSynchronisationModified();
+        var rule = await Jim.ConnectedSystems.GetSyncRuleAsync(arrangement.AddOnRule.Id) ?? throw new InvalidOperationException("arrange: the rule loads");
+
+        var result = await Jim.ConnectedSystems.DeleteSyncRuleAsync(rule, await AdministratorAsync(), recallContributedValues: false);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.RecallQueued, Is.False);
+            Assert.That(DbContext.DeleteSyncRuleWorkerTasks.Any(), Is.False);
+            Assert.That(AdPendingExports(arrangement), Is.Empty);
+            Assert.That(await DbContext.SyncRules.FindAsync(arrangement.AddOnRule.Id), Is.Null);
+        }
+    }
+
+    [Test]
+    public async Task DeleteSyncRuleMappingAsync_AnAddOnRulesMappingWithRecall_ClearsItsAttributeFromTheAccountsTheRuleCoversAsync()
+    {
+        var arrangement = await ArrangeAsync();
+        await ProvisionAndConfirmAsync(arrangement);
+        HoldAdValue(arrangement, "EmployeeId", "EMP001");
+        DetachEntitiesTheSynchronisationModified();
+        var mapping = await Jim.ConnectedSystems.GetSyncRuleMappingAsync(arrangement.AddOnRule.AttributeFlowRules.Single().Id)
+            ?? throw new InvalidOperationException("arrange: the mapping loads");
+
+        var result = await Jim.ConnectedSystems.DeleteSyncRuleMappingAsync(mapping, await AdministratorAsync());
+        var task = DbContext.RecallExportMappingValuesWorkerTasks.Single();
+        await Jim.ConnectedSystems.ExecuteExportMappingRecallAsync(task);
+        await Jim.ExportExecution.WithdrawQueuedChangesWithoutAuthorityAsync(arrangement.Ad.Id); // as every export does first
+
+        var clear = AdPendingExports(arrangement).Single().AttributeValueChanges.Single(c => c.Attribute?.Name == "EmployeeId");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.RecallActivityId, Is.EqualTo(task.Activity.Id));
+            Assert.That(result.AffectedObjectCount, Is.EqualTo(1));
+            Assert.That(clear.StringValue, Is.Null);
+            Assert.That(clear.SyncRuleId, Is.Null, "the rule no longer writes the attribute, so the clear answers the removal");
+            Assert.That(clear.SyncRuleName, Is.EqualTo("AD Manager Attributes"));
+        }
+    }
+
+    [Test]
+    public async Task DeleteSyncRuleMappingAsync_AnAddOnRulesMappingWithKeep_QueuesNothingAsync()
+    {
+        var arrangement = await ArrangeAsync();
+        await ProvisionAndConfirmAsync(arrangement);
+        HoldAdValue(arrangement, "EmployeeId", "EMP001");
+        DetachEntitiesTheSynchronisationModified();
+        var mapping = await Jim.ConnectedSystems.GetSyncRuleMappingAsync(arrangement.AddOnRule.AttributeFlowRules.Single().Id)
+            ?? throw new InvalidOperationException("arrange: the mapping loads");
+
+        var result = await Jim.ConnectedSystems.DeleteSyncRuleMappingAsync(mapping, await AdministratorAsync(), keepContributedValues: true);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.RecallActivityId, Is.Null);
+            Assert.That(DbContext.RecallExportMappingValuesWorkerTasks.Any(), Is.False);
+            Assert.That(AdPendingExports(arrangement), Is.Empty);
+        }
+    }
+
+    /// <summary>
+    /// The full synchronisations above leave tracked entities in states the in-memory store no longer recognises; the
+    /// deletion paths save through the same context, so they are detached first, as the deletion recall tests do.
+    /// </summary>
+    private void DetachEntitiesTheSynchronisationModified()
+    {
+        foreach (var entry in DbContext.ChangeTracker.Entries().Where(e => e.State == Microsoft.EntityFrameworkCore.EntityState.Modified).ToList())
+            entry.State = Microsoft.EntityFrameworkCore.EntityState.Detached;
+    }
+
     private async Task<SyncRule> SavedRuleAsync(int ruleId)
     {
         var rule = await Jim.ConnectedSystems.GetSyncRuleAsync(ruleId) ?? throw new InvalidOperationException("arrange: the rule loads");

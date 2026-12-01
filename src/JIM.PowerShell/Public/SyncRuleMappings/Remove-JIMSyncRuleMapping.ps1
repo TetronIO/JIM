@@ -13,7 +13,12 @@ function Remove-JIMSyncRuleMapping {
         default: the values are withdrawn at the next synchronisation of the contributing system, Delta or Full, with
         surviving lower-priority contributors re-elected. Use -KeepContributedValues to leave the values in
         place instead; their provenance is severed before the mapping is deleted, so nothing can ever recall
-        them. Export mappings contribute nothing to the Metaverse, so the choice does not apply to them.
+        them.
+
+        For an export mapping, the recall clears its attribute from the accounts the rule covers alongside other
+        export rules, at once, as a queued Worker task (the response's RecallActivityId names its Activity), except
+        on accounts where another covering rule still writes the attribute. With -KeepContributedValues the values
+        stay in place, and JIM no longer manages them.
 
         Before prompting for confirmation, the cmdlet quantifies the mapping's contributed values so the
         confirmation states the impact of the choice (-Force skips both the lookup and the prompt).

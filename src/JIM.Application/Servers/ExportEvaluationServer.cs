@@ -836,6 +836,19 @@ public class ExportEvaluationServer
     }
 
     /// <summary>
+    /// Stages, outside a synchronisation, the clearing changes recalling what <paramref name="exportRule"/> wrote to an account
+    /// (#2826; a rule's deletion or a mapping's removal): merged into the account's one Pending Export and saved. Returns
+    /// whether anything was staged.
+    /// </summary>
+    internal async Task<bool> StageExportRuleRecallAsync(MetaverseObject mvo, SyncRule exportRule,
+        List<PendingExportAttributeValueChange> recallChanges, ExportEvaluationCache cache)
+    {
+        var (pendingExport, mergedExistingPendingExport, _, _) = await CreateOrUpdatePendingExportWithNoNetChangeAsync(
+            mvo, exportRule, changedAttributes: [], cache, deferSave: false, recallChanges: recallChanges);
+        return pendingExport != null || mergedExistingPendingExport != null;
+    }
+
+    /// <summary>
     /// What each rule set to Recall its values would clear from an account the Metaverse Object holds that stays, having
     /// stopped covering it (#2826): an add-on rule the account's coverage record lists that no longer covers it, or the
     /// managing rule an account is handed over from. The run stages these; the preview proposes them.

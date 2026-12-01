@@ -83,4 +83,12 @@
     <value>Left the scope of '{0}', which is set to recall its values, while another rule keeps the account. Cleared: {1}.</value>
     <comment>{0} is the rule the object left, {1} the attributes cleared</comment>
   </data>
+  <data name="ExportRuleValuesRecalledOnDeletion" xml:space="preserve">
+    <value>'{0}' is being deleted with its values recalled. Cleared: {1}.</value>
+    <comment>{0} is the rule, {1} the attributes cleared</comment>
+  </data>
+  <data name="ExportRuleValuesRecalledOnMappingRemoval" xml:space="preserve">
+    <value>An Attribute Flow of '{0}' was removed with its values recalled. Cleared: {1}.</value>
+    <comment>{0} is the rule, {1} the attribute cleared</comment>
+  </data>
 </root>

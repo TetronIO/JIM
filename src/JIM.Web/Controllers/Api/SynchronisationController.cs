@@ -4644,9 +4644,11 @@ public class SynchronisationController(
     /// When the rule still contributes Metaverse attribute values, deleting it withdraws them by default: the
     /// rule is disabled immediately and a recall runs as a queued Worker task (re-electing surviving
     /// contributors and staging resulting exports), with the rule deleted as the task's final step; the
-    /// response is 202 Accepted with the recall Activity id and the affected counts. Pass
-    /// <c>keepContributedValues=true</c> to delete the rule immediately and leave the values in place with no
-    /// provenance; nothing will ever recall them. A rule contributing nothing deletes immediately with 204
+    /// response is 202 Accepted with the recall Activity id and the affected counts. An export rule's values are
+    /// the attributes it wrote to the accounts it covers alongside other rules: the recall clears them from those
+    /// accounts, except any another rule covering the account still writes, and the counts are of values and
+    /// accounts. Pass <c>keepContributedValues=true</c> to delete the rule immediately and leave the values in
+    /// place; nothing will ever recall them. A rule contributing nothing deletes immediately with 204
     /// either way. Use the contributed-values-summary endpoint first to understand the impact. Both responses name, in
     /// <c>dependentDerivedFlows</c>, any Attribute Flow deriving a Metaverse attribute on another Synchronisation Rule
     /// that the deletion leaves with a missing input; the deletion goes ahead regardless.
@@ -5425,8 +5427,10 @@ public class SynchronisationController(
     /// synchronisation of the contributing system, Delta or Full (surviving lower-priority contributors are re-elected). Set
     /// <c>keepContributedValues=true</c> to leave them in place instead: their provenance is severed before the
     /// mapping is deleted, permanently exempting them from recall. Use the mapping's
-    /// contributed-values-summary endpoint first to understand the impact. Export mappings contribute nothing,
-    /// so the choice does not apply to them.
+    /// contributed-values-summary endpoint first to understand the impact. For an export mapping, the recall
+    /// clears its attribute from the accounts the rule covers alongside other rules, as a queued Worker task whose
+    /// Activity id the response gives in <c>recallActivityId</c>; with <c>keepContributedValues=true</c> the
+    /// values stay in place, and JIM no longer manages them.
     /// </remarks>
     /// <param name="syncRuleId">The unique identifier of the Synchronisation Rule.</param>
     /// <param name="mappingId">The unique identifier of the mapping to delete.</param>
@@ -5476,6 +5480,7 @@ public class SynchronisationController(
             AffectedValueCount = result.AffectedValueCount,
             AffectedObjectCount = result.AffectedObjectCount,
             ContributedValuesKept = result.ContributedValuesKept,
+            RecallActivityId = result.RecallActivityId,
             DependentDerivedFlows = result.DependentDerivedFlows,
             // What the deletion recorded as awaiting synchronisation, with what processing it costs (#2615).
             AwaitingSynchronisation = await _application.ConnectedSystems.TakeRecordedAwaitingSynchronisationAsync()
@@ -5488,9 +5493,9 @@ public class SynchronisationController(
     /// <remarks>
     /// Quantifies the values this mapping's (Synchronisation Rule, target Metaverse Attribute) pair currently
     /// contributes. Use it before deleting the mapping to understand what a recall would withdraw at the next
-    /// Full Synchronisation, or what a keep would leave in place with no provenance. An export mapping, or one
-    /// with no target Metaverse Attribute, contributes nothing and returns an empty summary. Count queries
-    /// only; no value rows are materialised.
+    /// Full Synchronisation, or what a keep would leave in place with no provenance. For an export mapping, it counts
+    /// the values of the mapping's attribute on the accounts the rule covers alongside other rules, which a recall
+    /// would clear (<c>holder</c> is <c>ConnectedSystemObjects</c>). Count queries only; no value rows are materialised.
     /// </remarks>
     /// <param name="syncRuleId">The unique identifier of the Synchronisation Rule.</param>
     /// <param name="mappingId">The unique identifier of the mapping.</param>
@@ -5514,12 +5519,8 @@ public class SynchronisationController(
         if (mapping == null || mapping.SyncRule?.Id != syncRuleId)
             return NotFound(ApiErrorResponse.NotFound($"Mapping with ID {mappingId} not found in Synchronisation Rule {syncRuleId}."));
 
-        // Only an import mapping with a target Metaverse Attribute contributes to the Metaverse; anything else
-        // has an empty summary by definition, so no count query runs.
-        if (!mapping.TargetMetaverseAttributeId.HasValue)
-            return Ok(new ContributedValuesSummaryDto());
-
-        var summary = await _application.ConnectedSystems.GetSyncRuleContributedValuesSummaryAsync(syncRuleId, mapping.TargetMetaverseAttributeId.Value);
+        // An import mapping's values are in the Metaverse; an export mapping's are on the accounts its rule covers (#2826).
+        var summary = await _application.ConnectedSystems.GetSyncRuleMappingContributedValuesSummaryAsync(mapping);
         return Ok(ContributedValuesSummaryDto.FromModel(summary));
     }
 

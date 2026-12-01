@@ -2478,4 +2478,25 @@
   <data name="DeprovisionNotProvisioningNote" xml:space="preserve">
     <value>Diese Regel provisioniert nicht, verwaltet also nie ein Konto, das eine andere Regel erstellt hat, und deprovisioniert keines. Verlässt ein Metaverse-Objekt ihren Geltungsbereich, entscheidet ihre Aktion außerhalb des Geltungsbereichs (Registerkarte „Geltungsbereich“), was mit den von ihr geschriebenen Werten geschieht. Die folgende Aktion gilt nur für ein Konto, das keine Exportregel verwaltet, etwa eines, das beim Import verknüpft wurde, sobald keine Exportregel es mehr abdeckt.</value>
   </data>
+  <data name="ExportRuleImpact" xml:space="preserve">
+    <value>Diese Regel schreibt Attribute auf {0:N0} Konto/Konten in {1}, die ohne sie bestehen bleiben: Eine andere Synchronisierungsregel verwaltet sie, oder sie wurden beim Import verknüpft.</value>
+  </data>
+  <data name="ExportBreakdown" xml:space="preserve">
+    <value>{0}: {1:N0} Konto/Konten</value>
+  </data>
+  <data name="ExportRuleRecallHelp" xml:space="preserve">
+    <value>JIM deaktiviert die Regel und reiht einen Rücknahmevorgang ein: Er leert die Attribute, die diese Regel auf diesen Konten geschrieben hat, außer denen, die eine andere Regel noch schreibt, und stellt die Änderungen für den Export bereit. Die Regel wird gelöscht, sobald die Rücknahme abgeschlossen ist. Den Fortschritt können Sie auf der Seite „Betrieb“ verfolgen.</value>
+  </data>
+  <data name="ExportKeepHelp" xml:space="preserve">
+    <value>Die Werte bleiben im verbundenen System, und JIM verwaltet sie nicht mehr. Um sie später zu ändern, wäre eine manuelle Bearbeitung oder eine andere Regel nötig, die sie schreibt.</value>
+  </data>
+  <data name="ExportFlowImpact" xml:space="preserve">
+    <value>Dieser Attributfluss schreibt {0} auf {1:N0} Konto/Konten, die diese Regel neben anderen Regeln abdeckt.</value>
+  </data>
+  <data name="ExportFlowRecallHelp" xml:space="preserve">
+    <value>Beim Speichern reiht JIM einen Rücknahmevorgang ein, der {0} auf diesen Konten leert, außer wo eine andere Regel, die das Konto abdeckt, es noch schreibt, und die Änderungen für den Export bereitstellt.</value>
+  </data>
+  <data name="ExportRuleDeletionQueued" xml:space="preserve">
+    <value>Löschen der Synchronisierungsregel eingereiht: Ihre Werte werden auf {0:N0} Konto/Konten geleert.</value>
+  </data>
 </root>

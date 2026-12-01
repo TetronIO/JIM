@@ -386,8 +386,8 @@ When the deletion recalls the values the rule contributed, what is being recalle
 | Property | Type | Description |
 |----------|------|-------------|
 | `RecallActivityId` | `guid` | The ID of the Activity recalling the values. The Synchronisation Rule is deleted as its last step. |
-| `AffectedValueCount` | `int` | How many Metaverse attribute values the Synchronisation Rule contributed when the deletion was asked for. |
-| `AffectedObjectCount` | `int` | How many Metaverse Objects held at least one of those values. |
+| `AffectedValueCount` | `int` | How many values the Synchronisation Rule contributed when the deletion was asked for: Metaverse attribute values for an import rule, and for an export rule the values it wrote to the accounts it covers alongside other rules. |
+| `AffectedObjectCount` | `int` | How many Metaverse Objects (import rule) or accounts (export rule) held at least one of those values. |
 | `DependentDerivedFlows` | `object[]` | The Metaverse-Derived Attribute Flows on other Synchronisation Rules that the deletion leaves with a missing input, because an attribute they read lost its last enabled contributor. The rule is disabled at once, so they are affected from now. The deletion goes ahead regardless. Always present. Each has `MappingId`, `TargetMetaverseAttributeName`, `SyncRuleId`, `SyncRuleName`, `ConnectedSystemId`, `ConnectedSystemName` and `MissingInputs`. |
 
 **With `-PassThru`**: properties as under [Get-JIMSyncRule](#get-jimsyncrule).

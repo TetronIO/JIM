@@ -8765,9 +8765,13 @@ public partial class ConnectedSystemServer
 
         // Quantify the mapping's contributed values (count queries only). Tolerate a null summary from stubbed
         // repositories: it means nothing is known to be contributed, so there is nothing to keep or recall.
+        // An export mapping's values are on the accounts its rule covers (#2826).
+        var exportMappingAttributeId = targetMetaverseAttributeId.HasValue ? null : mapping.ResolveTargetConnectedSystemAttributeId();
         var contributedValuesSummary = syncRuleId > 0 && targetMetaverseAttributeId.HasValue
             ? await Application.Repository.Metaverse.GetContributedValuesSummaryAsync(syncRuleId, targetMetaverseAttributeId.Value)
-            : null;
+            : syncRuleId > 0 && exportMappingAttributeId.HasValue
+                ? await GetSyncRuleMappingContributedValuesSummaryAsync(mapping)
+                : null;
         var result = new SyncRuleMappingDeletionResult
         {
             AffectedValueCount = contributedValuesSummary?.TotalValues ?? 0,
@@ -8801,7 +8805,9 @@ public partial class ConnectedSystemServer
         // the rule-level deletion's wording.
         if (keepContributedValues && result.AffectedValueCount > 0)
         {
-            activity.MessageDetail = ActivityMessage.Create(nameof(ActivityMessages.ContributedValuesKept), result.AffectedValueCount, result.AffectedObjectCount);
+            activity.MessageDetail = exportMappingAttributeId.HasValue
+                ? ActivityMessage.Create(nameof(ActivityMessages.ExportValuesKept), result.AffectedValueCount, result.AffectedObjectCount)
+                : ActivityMessage.Create(nameof(ActivityMessages.ContributedValuesKept), result.AffectedValueCount, result.AffectedObjectCount);
         }
 
         if (initiatedByApiKey != null)
@@ -8838,8 +8844,34 @@ public partial class ConnectedSystemServer
 
         await CaptureSyncRuleConfigurationChangeAsync(activity, syncRuleId);
         await WithdrawQueuedExportChangesAsync(syncRuleId);
+
+        // Recall chosen for an export mapping whose values covered accounts hold (#2826): cleared by a queued task, once the
+        // mapping is gone, so a synchronisation that runs meanwhile no longer writes them.
+        if (!keepContributedValues && exportMappingAttributeId is { } recalledAttributeId && result.AffectedValueCount > 0)
+            result.RecallActivityId = await QueueExportMappingRecallAsync(syncRuleId, recalledAttributeId, initiatedBy, initiatedByApiKey);
+
         await Application.Activities.CompleteActivityAsync(activity);
         return result;
+    }
+
+    /// <summary>
+    /// Queues the recall of what a removed export mapping wrote to the accounts its rule covers (#2826), attributed to whoever
+    /// removed it, and returns the recall's Activity id.
+    /// </summary>
+    private async Task<Guid> QueueExportMappingRecallAsync(int syncRuleId, int connectedSystemAttributeId, MetaverseObject? initiatedBy, ApiKey? initiatedByApiKey)
+    {
+        var task = new RecallExportMappingValuesWorkerTask(syncRuleId, connectedSystemAttributeId);
+        if (initiatedByApiKey != null)
+            (task.InitiatedByType, task.InitiatedById, task.InitiatedByName) = (ActivityInitiatorType.ApiKey, initiatedByApiKey.Id, initiatedByApiKey.Name);
+        else if (initiatedBy != null)
+            (task.InitiatedByType, task.InitiatedById, task.InitiatedByName) = (ActivityInitiatorType.User, initiatedBy.Id, initiatedBy.NameOrId);
+        else
+            (task.InitiatedByType, task.InitiatedByName) = (ActivityInitiatorType.System, "System");
+
+        _ = await Application.Tasking.CreateWorkerTaskAsync(task);
+        Log.Information("QueueExportMappingRecallAsync: Queued the recall of attribute {AttributeId} for Synchronisation Rule {SyncRuleId} (task {TaskId}, Activity {ActivityId}).",
+            connectedSystemAttributeId, syncRuleId, task.Id, task.Activity.Id);
+        return task.Activity.Id;
     }
 
     /// <summary>
@@ -10970,13 +11002,17 @@ public partial class ConnectedSystemServer
             // required owner foreign key (#1550) deletes a severed mapping's row at the first SaveChanges, so
             // this must run while every named row is still readable; the keep choices are recorded on the
             // Activity once it exists.
-            var keepMessages = await ApplyStagedMappingRemovalChoicesAsync(syncRule, mappingRemovalChoices);
+            var (keepMessages, exportRecallAttributeIds) = await ApplyStagedMappingRemovalChoicesAsync(syncRule, mappingRemovalChoices);
 
             await Application.Activities.CreateActivityAsync(activity, initiatedBy);
             if (keepMessages.Count > 0)
                 activity.MessageDetail = ActivityMessage.Spaced(keepMessages);
 
             await UpdateSyncRuleAndReleaseParkedInitialPasswordsAsync(syncRule, previousInitialPassword);
+
+            // The removed export mappings' values are recalled now the save has removed the mappings (#2826).
+            foreach (var recalledAttributeId in exportRecallAttributeIds)
+                await QueueExportMappingRecallAsync(syncRule.Id, recalledAttributeId, initiatedBy, initiatedByApiKey: null);
         }
 
         // Every generated Sequence mapping's SequenceStart may have just moved the target attribute's counter
@@ -11218,13 +11254,17 @@ public partial class ConnectedSystemServer
             // required owner foreign key (#1550) deletes a severed mapping's row at the first SaveChanges, so
             // this must run while every named row is still readable; the keep choices are recorded on the
             // Activity once it exists.
-            var keepMessages = await ApplyStagedMappingRemovalChoicesAsync(syncRule, mappingRemovalChoices);
+            var (keepMessages, exportRecallAttributeIds) = await ApplyStagedMappingRemovalChoicesAsync(syncRule, mappingRemovalChoices);
 
             await Application.Activities.CreateActivityAsync(activity, initiatedByApiKey);
             if (keepMessages.Count > 0)
                 activity.MessageDetail = ActivityMessage.Spaced(keepMessages);
 
             await UpdateSyncRuleAndReleaseParkedInitialPasswordsAsync(syncRule, previousInitialPassword);
+
+            // The removed export mappings' values are recalled now the save has removed the mappings (#2826).
+            foreach (var recalledAttributeId in exportRecallAttributeIds)
+                await QueueExportMappingRecallAsync(syncRule.Id, recalledAttributeId, initiatedBy: null, initiatedByApiKey);
         }
 
         // Every generated Sequence mapping's SequenceStart may have just moved the target attribute's counter
@@ -11270,8 +11310,78 @@ public partial class ConnectedSystemServer
     /// <param name="syncRuleId">The Synchronisation Rule whose contributions are being quantified.</param>
     /// <param name="metaverseAttributeId">Optional: limit the summary to one target Metaverse Attribute
     /// (the mapping-deletion case); null summarises every attribute the rule contributes to.</param>
-    public Task<ContributedValuesSummary> GetSyncRuleContributedValuesSummaryAsync(int syncRuleId, int? metaverseAttributeId = null)
-        => Application.Repository.Metaverse.GetContributedValuesSummaryAsync(syncRuleId, metaverseAttributeId);
+    public async Task<ContributedValuesSummary> GetSyncRuleContributedValuesSummaryAsync(int syncRuleId, int? metaverseAttributeId = null)
+    {
+        // An export rule contributes nothing to the Metaverse; what it wrote is on the accounts it covers (#2826).
+        if (metaverseAttributeId == null && await Application.Repository.ConnectedSystems.GetSyncRuleAsync(syncRuleId) is { Direction: SyncRuleDirection.Export } exportRule)
+            return await GetExportRuleRecallSummaryAsync(exportRule);
+
+        return await Application.Repository.Metaverse.GetContributedValuesSummaryAsync(syncRuleId, metaverseAttributeId);
+    }
+
+    /// <summary>
+    /// What removing <paramref name="mapping"/> could recall (#1537, #2826): for an import mapping, the Metaverse attribute
+    /// values it contributed; for an export mapping, the values of its attribute on the accounts its rule covers. Count
+    /// queries only.
+    /// </summary>
+    public async Task<ContributedValuesSummary> GetSyncRuleMappingContributedValuesSummaryAsync(SyncRuleMapping mapping)
+    {
+        ArgumentNullException.ThrowIfNull(mapping);
+        var syncRuleId = mapping.SyncRule?.Id ?? mapping.SyncRuleId;
+
+        if (mapping.TargetMetaverseAttributeId is { } metaverseAttributeId)
+            return await Application.Repository.Metaverse.GetContributedValuesSummaryAsync(syncRuleId, metaverseAttributeId);
+
+        if (mapping.ResolveTargetConnectedSystemAttributeId() is { } connectedSystemAttributeId &&
+            await Application.Repository.ConnectedSystems.GetSyncRuleAsync(syncRuleId) is { Direction: SyncRuleDirection.Export } exportRule)
+            return await GetExportRuleRecallSummaryAsync(exportRule, connectedSystemAttributeId);
+
+        return new ContributedValuesSummary();
+    }
+
+    /// <summary>
+    /// What deleting an export rule, or the mapping writing <paramref name="connectedSystemAttributeId"/>, with Recall would
+    /// clear (#2826): the values of each attribute Recall can clear (<see cref="SyncEngine.RecallCanClear"/>) on the accounts
+    /// the rule's coverage record lists, and how many accounts hold any. Empty until the rule's existing coverage has been
+    /// recorded, since until then the record may list accounts it never wrote to, and Recall acts on none of them.
+    /// </summary>
+    private async Task<ContributedValuesSummary> GetExportRuleRecallSummaryAsync(SyncRule exportRule, int? connectedSystemAttributeId = null)
+    {
+        var summary = new ContributedValuesSummary { Holder = ContributedValuesHolder.ConnectedSystemObjects };
+        if (exportRule.CoverageRecordedAt == null)
+            return summary;
+
+        var attributes = RecallableAttributesOf(exportRule, connectedSystemAttributeId);
+        if (attributes.Count == 0)
+            return summary;
+
+        var counts = await Application.SyncRepo.GetExportRuleCoveredValueCountsAsync(exportRule.Id, attributes.Keys.ToList());
+        summary.Attributes = counts.Attributes
+            .Where(row => attributes.ContainsKey(row.AttributeId))
+            .Select(row => new ContributedValuesAttributeSummary
+            {
+                AttributeId = row.AttributeId,
+                AttributeName = attributes[row.AttributeId],
+                ValueCount = row.ValueCount,
+                ObjectCount = row.AccountCount
+            })
+            .OrderBy(attribute => attribute.AttributeName, StringComparer.Ordinal)
+            .ToList();
+        summary.TotalObjects = counts.AccountCount;
+        return summary;
+    }
+
+    /// <summary>
+    /// The attributes, by id and name, that Recall can clear among those <paramref name="exportRule"/>'s mappings write,
+    /// limited to <paramref name="connectedSystemAttributeId"/> when one is given.
+    /// </summary>
+    private static Dictionary<int, string> RecallableAttributesOf(SyncRule exportRule, int? connectedSystemAttributeId) =>
+        exportRule.AttributeFlowRules
+            .Where(SyncEngine.RecallCanClear)
+            .Select(mapping => mapping.TargetConnectedSystemAttribute!)
+            .Where(attribute => connectedSystemAttributeId == null || attribute.Id == connectedSystemAttributeId)
+            .DistinctBy(attribute => attribute.Id)
+            .ToDictionary(attribute => attribute.Id, attribute => attribute.Name);
 
     public Task<SyncRuleDeletionResult> DeleteSyncRuleAsync(SyncRule syncRule, MetaverseObject? initiatedBy, string? changeReason = null, Guid? parentActivityId = null, bool recallContributedValues = true)
         => DeleteSyncRuleInternalAsync(syncRule, initiatedBy, initiatedByApiKey: null, changeReason, parentActivityId, recallContributedValues);
@@ -11310,10 +11420,13 @@ public partial class ConnectedSystemServer
                 $"Deleting Synchronisation Rule {syncRule.Id}")
             : [];
 
-        // Quantify the rule's contributed values (count queries only). Tolerate a null summary from stubbed
-        // repositories: it means nothing is known to be contributed, which is the synchronous path.
+        // Quantify the rule's contributed values (count queries only): an import rule's in the Metaverse, an export rule's
+        // on the accounts it covers (#2826). Tolerate a null summary from stubbed repositories: it means nothing is known
+        // to be contributed, which is the synchronous path.
         var contributedValuesSummary = syncRule.Id > 0
-            ? await Application.Repository.Metaverse.GetContributedValuesSummaryAsync(syncRule.Id)
+            ? syncRule.Direction == SyncRuleDirection.Export
+                ? await GetExportRuleRecallSummaryAsync(syncRule)
+                : await Application.Repository.Metaverse.GetContributedValuesSummaryAsync(syncRule.Id)
             : null;
         var result = new SyncRuleDeletionResult
         {
@@ -11401,7 +11514,9 @@ public partial class ConnectedSystemServer
         // them.
         if (!recallContributedValues && result.AffectedValueCount > 0)
         {
-            activity.MessageDetail = ActivityMessage.Create(nameof(ActivityMessages.ContributedValuesKept), result.AffectedValueCount, result.AffectedObjectCount);
+            activity.MessageDetail = syncRule.Direction == SyncRuleDirection.Export
+                ? ActivityMessage.Create(nameof(ActivityMessages.ExportValuesKept), result.AffectedValueCount, result.AffectedObjectCount)
+                : ActivityMessage.Create(nameof(ActivityMessages.ContributedValuesKept), result.AffectedValueCount, result.AffectedObjectCount);
         }
 
         if (initiatedByApiKey != null)
@@ -11485,10 +11600,11 @@ public partial class ConnectedSystemServer
     /// the safe default (recall).
     /// </para>
     /// </summary>
-    private async Task<List<JimMessage>> ApplyStagedMappingRemovalChoicesAsync(SyncRule syncRule, IReadOnlyCollection<SyncRuleMappingRemovalChoice>? mappingRemovalChoices)
+    private async Task<(List<JimMessage> KeepMessages, List<int> ExportRecallAttributeIds)> ApplyStagedMappingRemovalChoicesAsync(
+        SyncRule syncRule, IReadOnlyCollection<SyncRuleMappingRemovalChoice>? mappingRemovalChoices)
     {
         if (mappingRemovalChoices == null || mappingRemovalChoices.Count == 0)
-            return [];
+            return ([], []);
 
         // Read every named mapping BEFORE acting on any of them. The mapping's Synchronisation Rule foreign key
         // is required (#1550), so on a tracking context the very first SaveChanges after the editor severed a
@@ -11515,6 +11631,24 @@ public partial class ConnectedSystemServer
         // watermark, so the #1536 orphan recall re-evaluates every object at the next synchronisation (the save records the
         // rule's Object Type as awaiting synchronisation, so a Delta processes the whole type).
         var keepMessages = new List<JimMessage>();
+        var exportRecallAttributeIds = new List<int>();
+
+        // An export mapping's values are on the accounts its rule covers (#2826): read while the mapping still exists, kept
+        // (recorded) or recalled by a task the caller queues once the save has removed the mapping.
+        foreach (var (choice, removedMapping) in removedMappings.Where(removed =>
+                     GetTargetMetaverseAttributeId(removed.Mapping) == null && removed.Mapping.ResolveTargetConnectedSystemAttributeId() != null))
+        {
+            var exportSummary = await GetSyncRuleMappingContributedValuesSummaryAsync(removedMapping);
+            if (exportSummary.TotalValues == 0)
+                continue;
+
+            if (choice.KeepContributedValues)
+                keepMessages.Add(ActivityMessage.Create(nameof(ActivityMessages.ExportValuesKeptForFlow),
+                    $"'{removedMapping.TargetConnectedSystemAttribute?.Name}'", exportSummary.TotalValues, exportSummary.TotalObjects));
+            else
+                exportRecallAttributeIds.Add(removedMapping.ResolveTargetConnectedSystemAttributeId()!.Value);
+        }
+
         foreach (var (choice, removedMapping) in removedMappings)
         {
             var targetMetaverseAttributeId = GetTargetMetaverseAttributeId(removedMapping);
@@ -11538,7 +11672,7 @@ public partial class ConnectedSystemServer
                 choice.MappingId, syncRule.Id, severedAttributeId, summary.TotalValues, summary.TotalObjects);
         }
 
-        return keepMessages;
+        return (keepMessages, exportRecallAttributeIds);
     }
 
     /// <summary>

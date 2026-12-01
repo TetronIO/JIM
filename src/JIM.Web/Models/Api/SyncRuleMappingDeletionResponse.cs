@@ -13,13 +13,14 @@ namespace JIM.Web.Models.Api;
 public class SyncRuleMappingDeletionResponse
 {
     /// <summary>
-    /// How many Metaverse attribute values the mapping had contributed at decision time. Zero for an export mapping,
-    /// which contributes nothing to the Metaverse.
+    /// How many values the mapping had contributed at decision time: Metaverse attribute values for an import mapping,
+    /// and for an export mapping the values of its attribute on the accounts the rule covers alongside other rules.
     /// </summary>
     public int AffectedValueCount { get; set; }
 
     /// <summary>
-    /// How many distinct Metaverse Objects held at least one of those values at decision time.
+    /// How many distinct Metaverse Objects (import mapping) or accounts (export mapping) held at least one of those values
+    /// at decision time.
     /// </summary>
     public int AffectedObjectCount { get; set; }
 
@@ -29,6 +30,13 @@ public class SyncRuleMappingDeletionResponse
     /// the contributing system, Delta or Full, or there was nothing to keep.
     /// </summary>
     public bool ContributedValuesKept { get; set; }
+
+    /// <summary>
+    /// The Activity clearing an export mapping's values from the accounts its rule covers, when the default recall applied
+    /// and covered accounts held them; null otherwise, including for every import mapping, whose values are recalled at
+    /// the next synchronisation instead.
+    /// </summary>
+    public Guid? RecallActivityId { get; set; }
 
     /// <summary>
     /// The Metaverse-Derived Attribute Flows the deletion left with a missing input, because an attribute they read,

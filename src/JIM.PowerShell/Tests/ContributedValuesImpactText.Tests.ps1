@@ -105,4 +105,40 @@ Describe 'Get-JIMContributedValuesImpactText' {
             $text | Should -Be '1 attribute(s) across 96 Metaverse Object(s) will be KEPT with no provenance; nothing will ever recall these values'
         }
     }
+
+    It 'Counts accounts, and says the values are cleared, for an export rule' {
+        # An export rule's values are on the accounts it covers alongside other rules (#2826).
+        InModuleScope JIM {
+            $valueSummary = [PSCustomObject]@{
+                Attributes   = @(
+                    [PSCustomObject]@{ AttributeId = 7; AttributeName = 'employeeType'; ValueCount = 312; ObjectCount = 312 },
+                    [PSCustomObject]@{ AttributeId = 8; AttributeName = 'extensionAttribute10'; ValueCount = 287; ObjectCount = 287 }
+                )
+                TotalValues  = 599
+                TotalObjects = 1312
+                Holder       = 'ConnectedSystemObjects'
+            }
+
+            $text = Get-JIMContributedValuesImpactText -Summary $valueSummary -DeferredRecall
+
+            $text | Should -Be '2 attribute(s) on 1,312 account(s) will be cleared'
+        }
+    }
+
+    It 'Says kept export values are no longer managed' {
+        InModuleScope JIM {
+            $valueSummary = [PSCustomObject]@{
+                Attributes   = @(
+                    [PSCustomObject]@{ AttributeId = 7; AttributeName = 'employeeType'; ValueCount = 312; ObjectCount = 312 }
+                )
+                TotalValues  = 312
+                TotalObjects = 312
+                Holder       = 'ConnectedSystemObjects'
+            }
+
+            $text = Get-JIMContributedValuesImpactText -Summary $valueSummary -KeepContributedValues
+
+            $text | Should -Be '1 attribute(s) on 312 account(s) will be KEPT, and JIM will no longer manage these values'
+        }
+    }
 }

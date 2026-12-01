@@ -66,6 +66,10 @@ public class TaskingRepository : ITaskingRepository
                 Repository.Database.DeleteSyncRuleWorkerTasks.Add(deleteSyncRuleTask);
                 await Repository.Database.SaveChangesAsync();
                 break;
+            case RecallExportMappingValuesWorkerTask recallExportMappingValuesTask:
+                Repository.Database.RecallExportMappingValuesWorkerTasks.Add(recallExportMappingValuesTask);
+                await Repository.Database.SaveChangesAsync();
+                break;
             case AuxiliaryClassDiscoveryWorkerTask auxiliaryClassDiscoveryTask:
                 Repository.Database.AuxiliaryClassDiscoveryWorkerTasks.Add(auxiliaryClassDiscoveryTask);
                 await Repository.Database.SaveChangesAsync();
@@ -555,6 +559,11 @@ public class TaskingRepository : ITaskingRepository
                 var ruleToDelete = await db.SyncRules.SingleOrDefaultAsync(q => q.Id == deleteSyncRuleTask.SyncRuleId);
                 return ruleToDelete?.Name ?? $"Synchronisation Rule {deleteSyncRuleTask.SyncRuleId}";
             }
+            case RecallExportMappingValuesWorkerTask recallExportMappingValuesTask:
+            {
+                var recallingRule = await db.SyncRules.SingleOrDefaultAsync(q => q.Id == recallExportMappingValuesTask.SyncRuleId);
+                return recallingRule?.Name ?? $"Synchronisation Rule {recallExportMappingValuesTask.SyncRuleId}";
+            }
             default:
                 return "Unknown WorkerTask type";
         }
@@ -577,6 +586,7 @@ public class TaskingRepository : ITaskingRepository
             // Literal rather than the split type name: "Synchronisation Rule" is always written in full in
             // user-visible text, never the SyncRule code identifier's shorthand.
             DeleteSyncRuleWorkerTask => "Delete Synchronisation Rule Worker Task",
+            RecallExportMappingValuesWorkerTask => "Recall Export Mapping Values Worker Task",
             _ => "Unknown Worker Task Type"
         };
     }

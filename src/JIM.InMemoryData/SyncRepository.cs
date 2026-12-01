@@ -2913,6 +2913,36 @@ public partial class SyncRepository : ISyncRepository
         return Task.FromResult(result);
     }
 
+    public Task<JIM.Models.Logic.DTOs.ExportRuleCoveredValueCounts> GetExportRuleCoveredValueCountsAsync(int syncRuleId, IReadOnlyCollection<int> attributeIds)
+    {
+        var wanted = attributeIds.ToHashSet();
+        var values = _exportRuleCoverages.Keys
+            .Where(key => key.SyncRuleId == syncRuleId && _csos.ContainsKey(key.ConnectedSystemObjectId))
+            .SelectMany(key => _csos[key.ConnectedSystemObjectId].AttributeValues
+                .Where(value => wanted.Contains(value.AttributeId != 0 ? value.AttributeId : value.Attribute?.Id ?? 0))
+                .Select(value => (Account: key.ConnectedSystemObjectId, AttributeId: value.AttributeId != 0 ? value.AttributeId : value.Attribute!.Id)))
+            .ToList();
+        return Task.FromResult(new JIM.Models.Logic.DTOs.ExportRuleCoveredValueCounts
+        {
+            Attributes = values.GroupBy(v => v.AttributeId)
+                .Select(group => (group.Key, group.Count(), group.Select(v => v.Account).Distinct().Count()))
+                .ToList(),
+            AccountCount = values.Select(v => v.Account).Distinct().Count()
+        });
+    }
+
+    public Task<List<(Guid ConnectedSystemObjectId, Guid MetaverseObjectId)>> GetExportRuleCoveredAccountPageAsync(int syncRuleId, Guid afterId, int take)
+    {
+        var page = _exportRuleCoverages.Keys
+            .Where(key => key.SyncRuleId == syncRuleId && key.ConnectedSystemObjectId.CompareTo(afterId) > 0 &&
+                          _csos.TryGetValue(key.ConnectedSystemObjectId, out var cso) && cso.MetaverseObjectId.HasValue)
+            .OrderBy(key => key.ConnectedSystemObjectId)
+            .Take(take)
+            .Select(key => (key.ConnectedSystemObjectId, _csos[key.ConnectedSystemObjectId].MetaverseObjectId!.Value))
+            .ToList();
+        return Task.FromResult(page);
+    }
+
     public Task AddExportRuleCoveragesAsync(IReadOnlyCollection<ExportRuleCoverage> coverages)
     {
         foreach (var coverage in coverages)
