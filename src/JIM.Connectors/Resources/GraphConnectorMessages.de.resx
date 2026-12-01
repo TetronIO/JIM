@@ -365,4 +365,157 @@
   <data name="Phase_graph_fetch" xml:space="preserve">
     <value>Abruf läuft</value>
   </data>
+  <data name="Joined" xml:space="preserve">
+    <value>{0} {1}</value>
+  </data>
+  <data name="Verbatim" xml:space="preserve">
+    <value>{0}</value>
+  </data>
+  <data name="Collection_Users" xml:space="preserve">
+    <value>Benutzer</value>
+  </data>
+  <data name="Collection_Groups" xml:space="preserve">
+    <value>Gruppen</value>
+  </data>
+  <data name="Import_Preparing" xml:space="preserve">
+    <value>Lesen aus Microsoft Entra ID wird vorbereitet…</value>
+  </data>
+  <data name="Import_PreparingCollection" xml:space="preserve">
+    <value>Lesen der {0} wird vorbereitet…</value>
+  </data>
+  <data name="Import_FetchingCollection" xml:space="preserve">
+    <value>{0} werden abgerufen…</value>
+  </data>
+  <data name="Import_ReadingChanges" xml:space="preserve">
+    <value>Änderungen der {0} werden gelesen…</value>
+  </data>
+  <data name="Import_ReadingChangesPage" xml:space="preserve">
+    <value>Änderungen der {0} werden gelesen (Seite {1})…</value>
+  </data>
+  <data name="Import_FetchingChanged" xml:space="preserve">
+    <value>Geänderte {0} werden abgerufen…</value>
+  </data>
+  <data name="Import_FellBack" xml:space="preserve">
+    <value>{0} Stattdessen wurden alle Objekte gelesen, und ein Objekt, das JIM hält, Microsoft Entra ID aber nicht mehr hat, wird innerhalb der Löschgrenzen dieses Ausführungsprofils als gelöscht markiert.</value>
+  </data>
+  <data name="Import_NoDeltaLink" xml:space="preserve">
+    <value>Es wurde ein Deltaimport angefordert, aber es gibt keinen Delta-Link für die {0}, ab dem ihre Änderungen gelesen werden könnten: Seit ihrer Auswahl hat kein vollständiger Import sie gelesen.</value>
+  </data>
+  <data name="Import_SelectionChanged" xml:space="preserve">
+    <value>Die ausgewählten Attribute der {0} oder die Berechtigung des Connectors, verborgene Gruppenmitgliedschaften zu lesen, haben sich seit dem letzten vollständigen Import geändert, und Microsoft Graph meldet Änderungen nur für das, was damals gelesen wurde.</value>
+  </data>
+  <data name="Import_SourceOfAuthoritySwitched" xml:space="preserve">
+    <value>Die maßgebliche Quelle einiger {0} wurde seit dem letzten Import zwischen Active Directory und Entra ID umgestellt, oder ihre Verfolgung wurde ein- oder ausgeschaltet, was die Änderungen von Microsoft Graph nicht melden; daher wird jedes Objekt gelesen, um sein sourceOfAuthority zu aktualisieren.</value>
+  </data>
+  <data name="Import_DeltaLinkRefused" xml:space="preserve">
+    <value>Microsoft Graph akzeptiert den Delta-Link für die {0} nicht mehr ({1}). Ein Link läuft nach sieben Tagen ohne Nutzung ab, und Graph kann nach Wartungsarbeiten am Mandanten auch verlangen, dass alle Objekte erneut gelesen werden; führen Sie mindestens wöchentlich einen Deltaimport aus, um den Link aktiv zu halten.</value>
+  </data>
+  <data name="Import_SourceOfAuthorityUnreadable" xml:space="preserve">
+    <value>Die Einstellung „{0}“ ist aktiviert, aber Microsoft Graph hat nicht angegeben, bei welchen synchronisierten {1} die maßgebliche Quelle auf Entra ID umgestellt wurde ({2}); ein umgestelltes Objekt wird daher als onPremisesDirectory gelesen. Erteilen Sie die Anwendungsberechtigung {3}, oder schalten Sie die Einstellung aus.</value>
+  </data>
+  <data name="Export_NotUserOrGroup" xml:space="preserve">
+    <value>Der Microsoft Entra ID Connector schreibt Benutzer und Gruppen; diese Änderung betrifft „{0}“.</value>
+  </data>
+  <data name="Export_UnknownObjectType" xml:space="preserve">
+    <value>einen unbekannten Objekttyp</value>
+  </data>
+  <data name="Export_NoExternalId" xml:space="preserve">
+    <value>Das Objekt des verbundenen Systems hat keine externe ID, daher kann das Microsoft Entra ID-Objekt, für das es steht, nicht gefunden werden. Importieren Sie es, bevor Sie Änderungen daran exportieren.</value>
+  </data>
+  <data name="Export_PartiallyLoaded" xml:space="preserve">
+    <value>Ein mehrwertiges Attribut konnte nicht geschrieben werden: Microsoft Graph ersetzt einen solchen Wert vollständig, und JIM hat nicht alle Werte geladen, die das Objekt enthält. {0}</value>
+  </data>
+  <data name="Export_GroupCannotBeDisabled" xml:space="preserve">
+    <value>Eine Gruppe kann in Microsoft Entra ID nicht deaktiviert werden, daher wurde sie unverändert gelassen. Ändern Sie die Export-Synchronisierungsregel für Gruppen so, dass sie mit Löschen oder Trennen deprovisioniert.</value>
+  </data>
+  <data name="Export_CreatedUserWithoutId" xml:space="preserve">
+    <value>Microsoft Graph hat den Benutzer erstellt, aber seine ID nicht zurückgegeben.</value>
+  </data>
+  <data name="Export_CreatedGroupWithoutId" xml:space="preserve">
+    <value>Microsoft Graph hat die Gruppe erstellt, aber ihre ID nicht zurückgegeben.</value>
+  </data>
+  <data name="Export_CannotListMembers" xml:space="preserve">
+    <value>Alle Mitglieder sollten entfernt werden, aber Microsoft Graph hat sie nicht aufgelistet: {0}</value>
+  </data>
+  <data name="Export_CannotListOwners" xml:space="preserve">
+    <value>Alle Besitzer sollten entfernt werden, aber Microsoft Graph hat sie nicht aufgelistet: {0}</value>
+  </data>
+  <data name="Export_MoreUserChangesFailed" xml:space="preserve">
+    <value>{0} ({1} weitere Änderung(en) an diesem Benutzer sind ebenfalls fehlgeschlagen.)</value>
+  </data>
+  <data name="Export_MoreGroupChangesFailed" xml:space="preserve">
+    <value>{0} ({1} weitere Änderung(en) an dieser Gruppe sind ebenfalls fehlgeschlagen.)</value>
+  </data>
+  <data name="Export_NoAnswer" xml:space="preserve">
+    <value>Microsoft Graph hat auf die Anfrage ({0}) nicht geantwortet: {1}</value>
+  </data>
+  <data name="Export_Refused" xml:space="preserve">
+    <value>Microsoft Graph hat {0} abgelehnt (HTTP {1}).</value>
+  </data>
+  <data name="Export_RefusedWithCode" xml:space="preserve">
+    <value>Microsoft Graph hat {0} abgelehnt (HTTP {1}, {2}).</value>
+  </data>
+  <data name="Export_RefusedWithMessage" xml:space="preserve">
+    <value>Microsoft Graph hat {0} abgelehnt (HTTP {1}): {2}</value>
+  </data>
+  <data name="Export_RefusedWithCodeAndMessage" xml:space="preserve">
+    <value>Microsoft Graph hat {0} abgelehnt (HTTP {1}, {2}): {3}</value>
+  </data>
+  <data name="Export_RefusedAccessDenied" xml:space="preserve">
+    <value>{0} Erteilen Sie der App-Registrierung die Berechtigung, die diese Änderung benötigt.</value>
+  </data>
+  <data name="Export_RefusedOnPremisesMastered" xml:space="preserve">
+    <value>{0} Das Objekt wird aus dem lokalen Active Directory synchronisiert, dem dieses Attribut gehört. Schreiben Sie es stattdessen dort, oder schränken Sie die Export-Synchronisierungsregel über das Metaverse-Attribut, das sourceOfAuthority enthält, so ein, dass sie nur in Cloud-Objekte schreibt.</value>
+  </data>
+  <data name="Action_ReadEarlierCreatedUser" xml:space="preserve">
+    <value>das Lesen des Benutzers, den eine frühere Erstellung angelegt hat, um keinen weiteren anzulegen</value>
+  </data>
+  <data name="Action_ReadEarlierCreatedGroup" xml:space="preserve">
+    <value>das Lesen der Gruppe, die eine frühere Erstellung angelegt hat, um keine weitere anzulegen</value>
+  </data>
+  <data name="Action_CreateUser" xml:space="preserve">
+    <value>die Erstellung des Benutzers</value>
+  </data>
+  <data name="Action_CreateGroup" xml:space="preserve">
+    <value>die Erstellung der Gruppe</value>
+  </data>
+  <data name="Action_UpdateUser" xml:space="preserve">
+    <value>die Aktualisierung des Benutzers</value>
+  </data>
+  <data name="Action_UpdateGroup" xml:space="preserve">
+    <value>die Aktualisierung der Gruppe</value>
+  </data>
+  <data name="Action_DeleteUser" xml:space="preserve">
+    <value>das Löschen des Benutzers</value>
+  </data>
+  <data name="Action_DeleteGroup" xml:space="preserve">
+    <value>das Löschen der Gruppe</value>
+  </data>
+  <data name="Action_DisableUser" xml:space="preserve">
+    <value>das Deaktivieren des Benutzers</value>
+  </data>
+  <data name="Action_SetManager" xml:space="preserve">
+    <value>das Festlegen von {0} als Vorgesetzten des Benutzers</value>
+  </data>
+  <data name="Action_RemoveManager" xml:space="preserve">
+    <value>das Entfernen des Vorgesetzten des Benutzers</value>
+  </data>
+  <data name="Action_AddMember" xml:space="preserve">
+    <value>das Hinzufügen von {0} zu den Mitgliedern der Gruppe</value>
+  </data>
+  <data name="Action_AddOwner" xml:space="preserve">
+    <value>das Hinzufügen von {0} zu den Besitzern der Gruppe</value>
+  </data>
+  <data name="Action_AddMembers" xml:space="preserve">
+    <value>das Hinzufügen von {0} Mitgliedern zur Gruppe</value>
+  </data>
+  <data name="Action_AddOwners" xml:space="preserve">
+    <value>das Hinzufügen von {0} Besitzern zur Gruppe</value>
+  </data>
+  <data name="Action_RemoveMember" xml:space="preserve">
+    <value>das Entfernen von {0} aus den Mitgliedern der Gruppe</value>
+  </data>
+  <data name="Action_RemoveOwner" xml:space="preserve">
+    <value>das Entfernen von {0} aus den Besitzern der Gruppe</value>
+  </data>
 </root>

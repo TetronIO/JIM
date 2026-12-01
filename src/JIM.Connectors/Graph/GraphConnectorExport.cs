@@ -5,6 +5,8 @@ using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using JIM.Connectors.Resources;
+using JIM.Models.Localisation;
 using JIM.Models.Staging;
 using JIM.Models.Transactional;
 using JIM.Utilities;
@@ -116,9 +118,7 @@ internal sealed class GraphConnectorExport
                     new GraphBatchRequest(HttpMethod.Patch, ObjectPath(state), new JsonObject { ["accountEnabled"] = false }))];
 
             case PendingExportChangeType.Disable:
-                state.Failure = ConnectedSystemExportResult.Failed(
-                    "A group cannot be disabled in Microsoft Entra ID, so it was left as it is. Change the export Synchronisation Rule for " +
-                    "groups to deprovision with Delete or Disconnect.",
+                state.Failure = ConnectedSystemExportResult.Failed(GraphText.Of(nameof(GraphConnectorMessages.Export_GroupCannotBeDisabled)),
                     ConnectedSystemExportErrorType.RejectedByConnectedSystem);
                 return [];
 
@@ -158,7 +158,8 @@ internal sealed class GraphConnectorExport
         if (response.StatusCode == HttpStatusCode.NotFound)
             return step.Attempt < MissingReferenceRetryDelays.Length ? [Again(step)] : [CreateStep(state)];
 
-        state.Failure = GraphExportErrorClassifier.Classify(response, $"read the {Singular(state)} an earlier Create made, to avoid making another");
+        state.Failure = GraphExportErrorClassifier.Classify(response,
+            GraphText.Of(state.IsUser ? nameof(GraphConnectorMessages.Action_ReadEarlierCreatedUser) : nameof(GraphConnectorMessages.Action_ReadEarlierCreatedGroup)));
         return [];
     }
 
@@ -205,7 +206,7 @@ internal sealed class GraphConnectorExport
                     if (bindsReferences && CanSendAgain(step, response))
                         return [Again(step)];
 
-                    state.Failure = GraphExportErrorClassifier.Classify(response, $"create the {Singular(state)}");
+                    state.Failure = GraphExportErrorClassifier.Classify(response, GraphText.Of(state.IsUser ? nameof(GraphConnectorMessages.Action_CreateUser) : nameof(GraphConnectorMessages.Action_CreateGroup)));
                     if (bindsReferences && GraphExportErrorClassifier.IsMissingReference(response))
                         state.Failure.ErrorType = ConnectedSystemExportErrorType.MissingDependency;
                     return [];
@@ -214,7 +215,7 @@ internal sealed class GraphConnectorExport
                 state.Id = response.Body is { ValueKind: JsonValueKind.Object } created && created.TryGetProperty("id", out var id) ? id.GetString() : null;
                 if (string.IsNullOrWhiteSpace(state.Id))
                 {
-                    state.Failure = ConnectedSystemExportResult.Failed($"Microsoft Graph created the {Singular(state)} but did not return its id.");
+                    state.Failure = ConnectedSystemExportResult.Failed(GraphText.Of(state.IsUser ? nameof(GraphConnectorMessages.Export_CreatedUserWithoutId) : nameof(GraphConnectorMessages.Export_CreatedGroupWithoutId)));
                     return [];
                 }
 
@@ -224,7 +225,7 @@ internal sealed class GraphConnectorExport
             case GraphExportStepKind.Update:
                 if (!response.IsSuccess)
                 {
-                    state.Failure = GraphExportErrorClassifier.Classify(response, $"update the {Singular(state)}");
+                    state.Failure = GraphExportErrorClassifier.Classify(response, GraphText.Of(state.IsUser ? nameof(GraphConnectorMessages.Action_UpdateUser) : nameof(GraphConnectorMessages.Action_UpdateGroup)));
                     return [];
                 }
 
@@ -237,7 +238,9 @@ internal sealed class GraphConnectorExport
                     return [];
                 }
 
-                state.Failure = GraphExportErrorClassifier.Classify(response, step.Kind == GraphExportStepKind.Delete ? $"delete the {Singular(state)}" : "disable the user");
+                state.Failure = GraphExportErrorClassifier.Classify(response, step.Kind != GraphExportStepKind.Delete
+                    ? GraphText.Of(nameof(GraphConnectorMessages.Action_DisableUser))
+                    : GraphText.Of(state.IsUser ? nameof(GraphConnectorMessages.Action_DeleteUser) : nameof(GraphConnectorMessages.Action_DeleteGroup)));
                 return [];
 
             case GraphExportStepKind.RemoveManager or GraphExportStepKind.RemoveReference:
@@ -383,7 +386,7 @@ internal sealed class GraphConnectorExport
         {
             _logger.Warning(ex, "Microsoft Graph export: could not read the {Relationship} of group {GroupId} to remove them all.", relationship, LogSanitiser.Sanitise(state.Id));
             state.FollowUpFailures.Add(ConnectedSystemExportResult.Failed(
-                $"Every {relationship[..^1]} was to be removed, but Microsoft Graph would not list them: {ex.Message}",
+                GraphText.Of(relationship == GraphSchemaCatalogue.Owners ? nameof(GraphConnectorMessages.Export_CannotListOwners) : nameof(GraphConnectorMessages.Export_CannotListMembers), ex.Message),
                 ex.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden ? ConnectedSystemExportErrorType.AccessDenied : ConnectedSystemExportErrorType.General));
             return null;
         }
@@ -412,7 +415,7 @@ internal sealed class GraphConnectorExport
             var first = state.FollowUpFailures[0];
             var more = state.FollowUpFailures.Count - 1;
             return ConnectedSystemExportResult.Failed(
-                more == 0 ? first.ErrorMessage! : $"{first.ErrorMessage} ({more:N0} more change(s) to this {Singular(state)} also failed.)",
+                more == 0 ? FirstFailure(first) : GraphText.Of(state.IsUser ? nameof(GraphConnectorMessages.Export_MoreUserChangesFailed) : nameof(GraphConnectorMessages.Export_MoreGroupChangesFailed), FirstFailure(first), more),
                 first.ErrorType ?? ConnectedSystemExportErrorType.General);
         }
 
@@ -427,14 +430,23 @@ internal sealed class GraphConnectorExport
 
     private static string Singular(GraphExportState state) => state.IsUser ? "user" : "group";
 
-    private static string Describe(GraphExportStep step) => step.Kind switch
+    /// <summary>The first follow-up that failed, as its message: its own where it has one, else its text as it is.</summary>
+    private static JimMessage FirstFailure(ConnectedSystemExportResult first) =>
+        first.ErrorMessageDetail ?? GraphText.Verbatim(first.ErrorMessage ?? string.Empty);
+
+    private static JimMessage Describe(GraphExportStep step)
     {
-        GraphExportStepKind.SetManager => $"set the user's manager to {LogSanitiser.Sanitise(step.References?[0])}",
-        GraphExportStepKind.RemoveManager => "remove the user's manager",
-        GraphExportStepKind.AddReferences => step.References!.Count == 1
-            ? $"add {LogSanitiser.Sanitise(step.References[0])} to the group's {step.Relationship}"
-            : $"add {step.References.Count} {step.Relationship} to the group",
-        GraphExportStepKind.RemoveReference => $"remove {LogSanitiser.Sanitise(step.References?[0])} from the group's {step.Relationship}",
-        _ => step.Kind.ToString()
-    };
+        var owners = step.Relationship == GraphSchemaCatalogue.Owners;
+        return step.Kind switch
+        {
+            GraphExportStepKind.SetManager => GraphText.Of(nameof(GraphConnectorMessages.Action_SetManager), LogSanitiser.Sanitise(step.References?[0]) ?? string.Empty),
+            GraphExportStepKind.RemoveManager => GraphText.Of(nameof(GraphConnectorMessages.Action_RemoveManager)),
+            GraphExportStepKind.AddReferences => step.References!.Count == 1
+                ? GraphText.Of(owners ? nameof(GraphConnectorMessages.Action_AddOwner) : nameof(GraphConnectorMessages.Action_AddMember), LogSanitiser.Sanitise(step.References[0]) ?? string.Empty)
+                : GraphText.Of(owners ? nameof(GraphConnectorMessages.Action_AddOwners) : nameof(GraphConnectorMessages.Action_AddMembers), step.References.Count.ToString(CultureInfo.InvariantCulture)),
+            GraphExportStepKind.RemoveReference => GraphText.Of(owners ? nameof(GraphConnectorMessages.Action_RemoveOwner) : nameof(GraphConnectorMessages.Action_RemoveMember),
+                LogSanitiser.Sanitise(step.References?[0]) ?? string.Empty),
+            _ => GraphText.Verbatim(step.Kind.ToString())
+        };
+    }
 }

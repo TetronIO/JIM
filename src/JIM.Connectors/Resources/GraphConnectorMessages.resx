@@ -482,4 +482,208 @@
     <value>Fetching</value>
     <comment>The name of the "Fetching" step the Connector declares, shown in a run's stepper.</comment>
   </data>
+  <data name="Joined" xml:space="preserve">
+    <value>{0} {1}</value>
+    <comment>Two warnings reported together, the first then the second.</comment>
+  </data>
+  <data name="Verbatim" xml:space="preserve">
+    <value>{0}</value>
+    <comment>Text reported as it is, such as a message Microsoft Graph wrote.</comment>
+  </data>
+  <data name="Collection_Users" xml:space="preserve">
+    <value>users</value>
+    <comment>Fills a slot naming the users of a tenant, as a plural noun.</comment>
+  </data>
+  <data name="Collection_Groups" xml:space="preserve">
+    <value>groups</value>
+    <comment>Fills a slot naming the groups of a tenant, as a plural noun.</comment>
+  </data>
+  <data name="Import_Preparing" xml:space="preserve">
+    <value>Preparing to read from Microsoft Entra ID...</value>
+    <comment>Progress narration.</comment>
+  </data>
+  <data name="Import_PreparingCollection" xml:space="preserve">
+    <value>Preparing to read {0}...</value>
+    <comment>Progress narration. {0} = users or groups (a Collection_ message).</comment>
+  </data>
+  <data name="Import_FetchingCollection" xml:space="preserve">
+    <value>Fetching {0}...</value>
+    <comment>Progress narration. {0} = users or groups (a Collection_ message).</comment>
+  </data>
+  <data name="Import_ReadingChanges" xml:space="preserve">
+    <value>Reading changes to {0}...</value>
+    <comment>Progress narration. {0} = users or groups (a Collection_ message).</comment>
+  </data>
+  <data name="Import_ReadingChangesPage" xml:space="preserve">
+    <value>Reading changes to {0} (page {1})...</value>
+    <comment>Progress narration. {0} = users or groups (a Collection_ message), {1} = the page number.</comment>
+  </data>
+  <data name="Import_FetchingChanged" xml:space="preserve">
+    <value>Fetching changed {0}...</value>
+    <comment>Progress narration. {0} = users or groups (a Collection_ message).</comment>
+  </data>
+  <data name="Import_FellBack" xml:space="preserve">
+    <value>{0} Every object was read instead, and an object JIM holds that Microsoft Entra ID no longer has is marked as deleted, within this Run Profile's deletion limits.</value>
+    <comment>Import warning. {0} = why the changes could not be read (one of the Import_ reasons).</comment>
+  </data>
+  <data name="Import_NoDeltaLink" xml:space="preserve">
+    <value>Delta Import was requested, but there is no delta link for {0} to read their changes from: no Full Import has read them since they were selected.</value>
+    <comment>Why a Delta Import read every object. {0} = users or groups (a Collection_ message).</comment>
+  </data>
+  <data name="Import_SelectionChanged" xml:space="preserve">
+    <value>The selected attributes of {0}, or the Connector's permission to read hidden group membership, have changed since the last Full Import, and Microsoft Graph reports changes only to what was read then.</value>
+    <comment>Why a Delta Import read every object. {0} = users or groups (a Collection_ message).</comment>
+  </data>
+  <data name="Import_SourceOfAuthoritySwitched" xml:space="preserve">
+    <value>The Source of Authority of some {0} has been switched between Active Directory and Entra ID since the last import, or tracking it was turned on or off, which Microsoft Graph's changes do not report, so every one is read to bring its sourceOfAuthority up to date.</value>
+    <comment>Why a Delta Import read every object. {0} = users or groups (a Collection_ message). sourceOfAuthority is an attribute name; do not translate it.</comment>
+  </data>
+  <data name="Import_DeltaLinkRefused" xml:space="preserve">
+    <value>Microsoft Graph no longer honours the delta link for {0} ({1}). A link expires after seven days without use, and Graph can also ask for every object to be read again after maintenance on the tenant; run a Delta Import at least weekly to keep the link alive.</value>
+    <comment>Why a Delta Import read every object. {0} = users or groups (a Collection_ message), {1} = Graph's error code or HTTP status.</comment>
+  </data>
+  <data name="Import_SourceOfAuthorityUnreadable" xml:space="preserve">
+    <value>{0} is on, but Microsoft Graph would not say which synchronised {1} have had their Source of Authority switched to Entra ID ({2}), so a switched one reads as onPremisesDirectory. Grant the {3} application permission, or turn the setting off.</value>
+    <comment>Import warning. {0} = the Track Source of Authority Changes setting's name, {1} = users or groups (a Collection_ message), {2} = Graph's error code or HTTP status, {3} = an application permission. onPremisesDirectory is a value; do not translate it.</comment>
+  </data>
+  <data name="Export_NotUserOrGroup" xml:space="preserve">
+    <value>The Microsoft Entra ID Connector writes users and groups; this change is for '{0}'.</value>
+    <comment>Export failure. {0} = the Object Type the change is for.</comment>
+  </data>
+  <data name="Export_UnknownObjectType" xml:space="preserve">
+    <value>an unknown Object Type</value>
+    <comment>Fills Export_NotUserOrGroup when the change names no Object Type.</comment>
+  </data>
+  <data name="Export_NoExternalId" xml:space="preserve">
+    <value>The Connected System Object has no External ID, so the Microsoft Entra ID object it stands for cannot be found. Import it before exporting changes to it.</value>
+    <comment>Export failure.</comment>
+  </data>
+  <data name="Export_PartiallyLoaded" xml:space="preserve">
+    <value>A multi-valued attribute could not be written: Microsoft Graph replaces such a value whole, and JIM did not load every value the object holds. {0}</value>
+    <comment>Export failure. {0} = which attribute and why, as JIM reported it.</comment>
+  </data>
+  <data name="Export_GroupCannotBeDisabled" xml:space="preserve">
+    <value>A group cannot be disabled in Microsoft Entra ID, so it was left as it is. Change the export Synchronisation Rule for groups to deprovision with Delete or Disconnect.</value>
+    <comment>Export failure.</comment>
+  </data>
+  <data name="Export_CreatedUserWithoutId" xml:space="preserve">
+    <value>Microsoft Graph created the user but did not return its id.</value>
+    <comment>Export failure.</comment>
+  </data>
+  <data name="Export_CreatedGroupWithoutId" xml:space="preserve">
+    <value>Microsoft Graph created the group but did not return its id.</value>
+    <comment>Export failure.</comment>
+  </data>
+  <data name="Export_CannotListMembers" xml:space="preserve">
+    <value>Every member was to be removed, but Microsoft Graph would not list them: {0}</value>
+    <comment>Export failure. {0} = why Microsoft Graph would not list them.</comment>
+  </data>
+  <data name="Export_CannotListOwners" xml:space="preserve">
+    <value>Every owner was to be removed, but Microsoft Graph would not list them: {0}</value>
+    <comment>Export failure. {0} = why Microsoft Graph would not list them.</comment>
+  </data>
+  <data name="Export_MoreUserChangesFailed" xml:space="preserve">
+    <value>{0} ({1} more change(s) to this user also failed.)</value>
+    <comment>Export failure. {0} = the first failure, {1} = how many more changes failed.</comment>
+  </data>
+  <data name="Export_MoreGroupChangesFailed" xml:space="preserve">
+    <value>{0} ({1} more change(s) to this group also failed.)</value>
+    <comment>Export failure. {0} = the first failure, {1} = how many more changes failed.</comment>
+  </data>
+  <data name="Export_NoAnswer" xml:space="preserve">
+    <value>Microsoft Graph did not answer the request to {0}: {1}</value>
+    <comment>Export failure. {0} = what was asked (an Action_ message), {1} = the error.</comment>
+  </data>
+  <data name="Export_Refused" xml:space="preserve">
+    <value>Microsoft Graph refused to {0} (HTTP {1}).</value>
+    <comment>Export failure. {0} = what was asked (an Action_ message), {1} = the HTTP status.</comment>
+  </data>
+  <data name="Export_RefusedWithCode" xml:space="preserve">
+    <value>Microsoft Graph refused to {0} (HTTP {1}, {2}).</value>
+    <comment>Export failure. {0} = what was asked (an Action_ message), {1} = the HTTP status, {2} = Graph's error code.</comment>
+  </data>
+  <data name="Export_RefusedWithMessage" xml:space="preserve">
+    <value>Microsoft Graph refused to {0} (HTTP {1}): {2}</value>
+    <comment>Export failure. {0} = what was asked (an Action_ message), {1} = the HTTP status, {2} = what Graph said.</comment>
+  </data>
+  <data name="Export_RefusedWithCodeAndMessage" xml:space="preserve">
+    <value>Microsoft Graph refused to {0} (HTTP {1}, {2}): {3}</value>
+    <comment>Export failure. {0} = what was asked (an Action_ message), {1} = the HTTP status, {2} = Graph's error code, {3} = what Graph said.</comment>
+  </data>
+  <data name="Export_RefusedAccessDenied" xml:space="preserve">
+    <value>{0} Grant the app registration the permission this change needs.</value>
+    <comment>Export failure on a permission refusal. {0} = the refusal (an Export_Refused message).</comment>
+  </data>
+  <data name="Export_RefusedOnPremisesMastered" xml:space="preserve">
+    <value>{0} The object is synchronised from on-premises Active Directory, which owns this attribute. Write it there instead, or scope the export Synchronisation Rule, on the Metaverse Attribute that holds sourceOfAuthority, so it writes only to cloud objects.</value>
+    <comment>Export failure. {0} = the refusal (an Export_Refused message). sourceOfAuthority is an attribute name; do not translate it.</comment>
+  </data>
+  <data name="Action_ReadEarlierCreatedUser" xml:space="preserve">
+    <value>read the user an earlier Create made, to avoid making another</value>
+    <comment>Fills the action in an Export_ refusal. English: an infinitive phrase following "refused to"; translations: a noun phrase.</comment>
+  </data>
+  <data name="Action_ReadEarlierCreatedGroup" xml:space="preserve">
+    <value>read the group an earlier Create made, to avoid making another</value>
+    <comment>Fills the action in an Export_ refusal. English: an infinitive phrase following "refused to"; translations: a noun phrase.</comment>
+  </data>
+  <data name="Action_CreateUser" xml:space="preserve">
+    <value>create the user</value>
+    <comment>Fills the action in an Export_ refusal. English: an infinitive phrase following "refused to"; translations: a noun phrase.</comment>
+  </data>
+  <data name="Action_CreateGroup" xml:space="preserve">
+    <value>create the group</value>
+    <comment>Fills the action in an Export_ refusal. English: an infinitive phrase following "refused to"; translations: a noun phrase.</comment>
+  </data>
+  <data name="Action_UpdateUser" xml:space="preserve">
+    <value>update the user</value>
+    <comment>Fills the action in an Export_ refusal. English: an infinitive phrase following "refused to"; translations: a noun phrase.</comment>
+  </data>
+  <data name="Action_UpdateGroup" xml:space="preserve">
+    <value>update the group</value>
+    <comment>Fills the action in an Export_ refusal. English: an infinitive phrase following "refused to"; translations: a noun phrase.</comment>
+  </data>
+  <data name="Action_DeleteUser" xml:space="preserve">
+    <value>delete the user</value>
+    <comment>Fills the action in an Export_ refusal. English: an infinitive phrase following "refused to"; translations: a noun phrase.</comment>
+  </data>
+  <data name="Action_DeleteGroup" xml:space="preserve">
+    <value>delete the group</value>
+    <comment>Fills the action in an Export_ refusal. English: an infinitive phrase following "refused to"; translations: a noun phrase.</comment>
+  </data>
+  <data name="Action_DisableUser" xml:space="preserve">
+    <value>disable the user</value>
+    <comment>Fills the action in an Export_ refusal. English: an infinitive phrase following "refused to"; translations: a noun phrase.</comment>
+  </data>
+  <data name="Action_SetManager" xml:space="preserve">
+    <value>set the user's manager to {0}</value>
+    <comment>Fills the action in an Export_ refusal. English: an infinitive phrase following "refused to"; translations: a noun phrase. {0} = the manager.</comment>
+  </data>
+  <data name="Action_RemoveManager" xml:space="preserve">
+    <value>remove the user's manager</value>
+    <comment>Fills the action in an Export_ refusal. English: an infinitive phrase following "refused to"; translations: a noun phrase.</comment>
+  </data>
+  <data name="Action_AddMember" xml:space="preserve">
+    <value>add {0} to the group's members</value>
+    <comment>Fills the action in an Export_ refusal. English: an infinitive phrase following "refused to"; translations: a noun phrase. {0} = the object added.</comment>
+  </data>
+  <data name="Action_AddOwner" xml:space="preserve">
+    <value>add {0} to the group's owners</value>
+    <comment>Fills the action in an Export_ refusal. English: an infinitive phrase following "refused to"; translations: a noun phrase. {0} = the object added.</comment>
+  </data>
+  <data name="Action_AddMembers" xml:space="preserve">
+    <value>add {0} members to the group</value>
+    <comment>Fills the action in an Export_ refusal. English: an infinitive phrase following "refused to"; translations: a noun phrase. {0} = how many.</comment>
+  </data>
+  <data name="Action_AddOwners" xml:space="preserve">
+    <value>add {0} owners to the group</value>
+    <comment>Fills the action in an Export_ refusal. English: an infinitive phrase following "refused to"; translations: a noun phrase. {0} = how many.</comment>
+  </data>
+  <data name="Action_RemoveMember" xml:space="preserve">
+    <value>remove {0} from the group's members</value>
+    <comment>Fills the action in an Export_ refusal. English: an infinitive phrase following "refused to"; translations: a noun phrase. {0} = the object removed.</comment>
+  </data>
+  <data name="Action_RemoveOwner" xml:space="preserve">
+    <value>remove {0} from the group's owners</value>
+    <comment>Fills the action in an Export_ refusal. English: an infinitive phrase following "refused to"; translations: a noun phrase. {0} = the object removed.</comment>
+  </data>
 </root>
