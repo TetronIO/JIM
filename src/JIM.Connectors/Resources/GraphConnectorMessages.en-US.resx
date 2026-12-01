@@ -95,4 +95,16 @@
   <data name="Schema_group_sourceOfAuthority_Description" xml:space="preserve">
     <value>Where the group is managed, derived by JIM: cloud (in Entra ID, so JIM can write to it through Microsoft Graph), onPremisesDirectory (synchronized from Active Directory, so most attributes are written there instead) or externalEntraDirectory (a guest from another tenant). An object whose Source of Authority was switched to Entra ID reads as cloud only with Track Source of Authority Changes on. Flow it into a Metaverse Attribute to scope export Synchronization Rules on it.</value>
   </data>
+  <data name="Import_DeltaLinkRefused" xml:space="preserve">
+    <value>Microsoft Graph no longer honors the delta link for {0} ({1}). A link expires after seven days without use, and Graph can also ask for every object to be read again after maintenance on the tenant; run a Delta Import at least weekly to keep the link alive.</value>
+  </data>
+  <data name="Import_SourceOfAuthorityUnreadable" xml:space="preserve">
+    <value>{0} is on, but Microsoft Graph would not say which synchronized {1} have had their Source of Authority switched to Entra ID ({2}), so a switched one reads as onPremisesDirectory. Grant the {3} application permission, or turn the setting off.</value>
+  </data>
+  <data name="Export_GroupCannotBeDisabled" xml:space="preserve">
+    <value>A group cannot be disabled in Microsoft Entra ID, so it was left as it is. Change the export Synchronization Rule for groups to deprovision with Delete or Disconnect.</value>
+  </data>
+  <data name="Export_RefusedOnPremisesMastered" xml:space="preserve">
+    <value>{0} The object is synchronized from on-premises Active Directory, which owns this attribute. Write it there instead, or scope the export Synchronization Rule, on the Metaverse Attribute that holds sourceOfAuthority, so it writes only to cloud objects.</value>
+  </data>
 </root>
