@@ -13,6 +13,7 @@ Every Connector declares an `Identifier` on `IConnector` beside its `Name`: lowe
 
 - **Never change an identifier once the Connector has shipped.** It names the Connector's message catalogue, `connector:<identifier>/Messages`, and every record the Connector writes stores that name; a changed identifier leaves those records readable in their stored English only. The `Name` is free to change.
 - **The catalogue is yours.** A built-in Connector's is a resource file of its own under `src/JIM.Connectors/Resources/` (`LdapConnectorMessages.resx` for `jim.ldap`), listed in `BuiltInConnectorCatalogues`; write a message in it with `JimMessage.Create(BuiltInConnectorCatalogues.Ldap, nameof(LdapConnectorMessages.SomeKey), ...)`. The design is `engineering/plans/doing/CONNECTOR_MESSAGE_CATALOGUES.md`.
+- **What you declare reads from it too.** Your description, every setting's label, description and choices, setting groups, and the steps you declare are looked up in your catalogue by conventional key (`Connector_Description`, `Setting_<Setting>_Label`, `Phase_<StepKey>` and the rest, listed in `engineering/LOCALISATION.md`), with French and German beside the English. The English must match what the Connector declares; `ConnectorSettingDisplayTests` and `RunPhaseDisplayTests` fail the build for one that is missing or differs.
 
 ## Respecting the scope an administrator manages
 

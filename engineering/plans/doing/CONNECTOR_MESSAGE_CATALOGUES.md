@@ -1,6 +1,6 @@
 # Connector Message Catalogues: Implementation Plan
 
-- **Status:** Doing (Phases 1-3 complete; declared text next)
+- **Status:** Doing (Phases 1-4 complete; Connector-by-Connector conversion next)
 - **Issue:** [#3103](https://github.com/TetronIO/JIM/issues/3103)
 - **PRD:** [PRD_CONNECTOR_MESSAGE_CATALOGUES.md](../../prd/doing/PRD_CONNECTOR_MESSAGE_CATALOGUES.md)
 
@@ -58,6 +58,7 @@ Connector ──JimMessage──► record: English + DetailJson ──► Messa
   | Setting choice | `Setting_<Setting>_Option_<Value>` |
   | Setting group heading | `SettingGroup_<Group>` |
   | Phase the Connector declares | `Phase_<PhaseKey>` |
+  | Schema attribute description (curated attributes) | `Schema_<ObjectType>_<Attribute>_Description` |
 
   `ConnectorSettingDisplay` and `RunPhaseDisplay` look these up through `MessageCatalogueSources` by the definition's `Identifier`, falling back to the stored English exactly as today. The 233 `ConnectorSettingText` entries move into the Connectors' catalogues. Phases JIM itself declares stay in `RunPhaseText.resx`.
 
@@ -94,11 +95,13 @@ Each phase is test-first, ships its own PR, and leaves the build green.
 - Carried through `ActivityPhaseReporter` (`CreateConnectorProgress(reportMessageDetail:)`, `EnterConnectorPhaseAsync(string, JimMessage)`), both import paths, auxiliary class discovery, and the export (`ExportExecutionServer` sets `ExportProgressInfo.MessageDetail`; `SyncExportTaskProcessor` enters the Connector's step with it).
 - Tests: `TestMessageCatalogue` (JIM.TestSupport) registers an in-memory Connector catalogue with French; each slot is asserted stored with its English and rendered in French (`ImportConnectorReportedErrorTests`, `ImportSubPhaseProgressTests`, `ExportPhaseWiringTests`, `ConnectorProgressTests`).
 
-### Phase 4: Declared text from Connector catalogues
+### Phase 4: Declared text from Connector catalogues ✅
 
-- Move `ConnectorSettingText` entries into each Connector's catalogue under the conventional keys, French and German included; delete `ConnectorSettingText.resx`.
-- `ConnectorSettingDisplay`, `RunPhaseDisplay` and the Connector description display read through `MessageCatalogueSources` by identifier.
-- `ConnectorSettingDisplayTests` keeps failing the build for a built-in setting with no label, now checking the Connector's catalogue.
+- The 233 `ConnectorSettingText` entries and the 77 `ConnectorSchemaText` entries (the Microsoft Entra ID Connector's curated attribute descriptions) moved into each Connector's catalogue under the conventional keys, with their en-US, French and German entries; both portal files are deleted. A one-off script compared all 964 moved entries with their old values: no differences.
+- Each Connector's declared steps gained `Phase_<StepKey>` entries in English, French and German (17 steps across five Connectors).
+- `ConnectorSettingDisplay` and `RunPhaseDisplay` read through `MessageCatalogueSources` by the Connector's identifier. The portal reaches it through `ConnectorDefinition.Identifier`, and through new `Identifier` and `ConnectorIdentifier` properties on `ConnectorDefinitionHeader` and `ConnectedSystemHeader`, kept out of the REST API (`[JsonIgnore]`) until the plugin work decides to publish them. Only the Activity page's sub-steps show a Connector's own steps, so only `RunProgressMetrics` takes the identifier.
+- `ConnectorSettingDisplayTests` checks each built-in setting against its Connector's catalogue; `RunPhaseDisplayTests` does the same for every step a built-in Connector declares for any run type.
+- `PublishedMessageKeyTests` leaves declared text out (`ConnectorCatalogueNames.IsDeclaredText`): the API never names it by key.
 
 ### Phase 5: Convention test and conversion, one Connector per PR
 

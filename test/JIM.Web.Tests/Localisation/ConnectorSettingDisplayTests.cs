@@ -2,23 +2,25 @@
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
 using System.Globalization;
+using JIM.Connectors;
 using JIM.Connectors.File;
 using JIM.Connectors.Graph;
 using JIM.Connectors.LDAP;
 using JIM.Connectors.SCIM;
 using JIM.Connectors.Sql;
 using JIM.Models.Interfaces;
+using JIM.Models.Localisation;
 using JIM.Models.Staging;
 using JIM.Web.Localisation;
-using JIM.Web.Resources;
 using NUnit.Framework;
 
 namespace JIM.Web.Tests.Localisation;
 
 /// <summary>
-/// Guards the display-time translation of the built-in Connectors' settings (#3030): every setting a built-in Connector
-/// declares has its label, description and choices in <c>ConnectorSettingText.resx</c>, and the neutral English equals what
-/// the Connector declares, so the portal reads the same in English whichever route the text takes.
+/// Guards the display-time translation of the built-in Connectors' settings (#3030, #3103): every setting a built-in
+/// Connector declares has its label, description and choices in the Connector's own catalogue
+/// (<c>connector:&lt;identifier&gt;/Messages</c>), and the neutral English equals what the Connector declares, so the portal
+/// reads the same in English whichever route the text takes.
 /// </summary>
 [TestFixture]
 public class ConnectorSettingDisplayTests
@@ -40,54 +42,58 @@ public class ConnectorSettingDisplayTests
         Assert.That(BuiltInConnectors().Select(connector => connector.GetType()),
             Is.SupersetOf(new[] { typeof(LdapConnector), typeof(FileConnector), typeof(ScimConnector), typeof(SqlConnector), typeof(GraphConnector) }));
 
-    private static string? Neutral(string key) => ConnectorSettingText.ResourceManager.GetString(key, CultureInfo.InvariantCulture);
+    private static string? Neutral(string identifier, string key)
+    {
+        BuiltInConnectorCatalogues.EnsureRegistered();
+        return MessageCatalogueSources.Template(ConnectorCatalogueNames.For(identifier), key, CultureInfo.InvariantCulture);
+    }
 
-    private static IEnumerable<(string Definition, ConnectorSetting Setting)> AllSettings() =>
-        BuiltInConnectors().OfType<IConnectorSettings>().SelectMany(settings => settings.GetSettings().Select(setting => (((IConnector)settings).Name, setting)));
+    private static IEnumerable<(IConnector Connector, ConnectorSetting Setting)> AllSettings() =>
+        BuiltInConnectors().OfType<IConnectorSettings>().SelectMany(settings => settings.GetSettings().Select(setting => ((IConnector)settings, setting)));
 
     [Test]
     public void EveryBuiltInConnectorSetting_HasALabel_AMatchingDescription_AndEveryChoice()
     {
         var problems = new List<string>();
-        foreach (var (definition, setting) in AllSettings())
+        foreach (var (connector, setting) in AllSettings())
         {
-            var label = Neutral(ConnectorSettingDisplay.KeyFor(definition, setting.Name!, "Label"));
+            var label = Neutral(connector.Identifier, ConnectorSettingDisplay.KeyFor(setting.Name!, "Label"));
             if (label != setting.Name)
-                problems.Add($"{definition} / {setting.Name}: label is \"{label}\"");
+                problems.Add($"{connector.Name} / {setting.Name}: label is \"{label}\"");
 
             if (!string.IsNullOrEmpty(setting.Description))
             {
-                var description = Neutral(ConnectorSettingDisplay.KeyFor(definition, setting.Name!, "Description"));
+                var description = Neutral(connector.Identifier, ConnectorSettingDisplay.KeyFor(setting.Name!, "Description"));
                 if (description != setting.Description)
-                    problems.Add($"{definition} / {setting.Name}: description in ConnectorSettingText.resx differs from the Connector's");
+                    problems.Add($"{connector.Name} / {setting.Name}: description in the Connector's catalogue differs from the Connector's");
             }
 
             foreach (var option in setting.DropDownValues ?? [])
             {
-                var text = Neutral(ConnectorSettingDisplay.KeyFor(definition, setting.Name!, "Option_" + ConnectorSettingDisplay.Slug(option)));
+                var text = Neutral(connector.Identifier, ConnectorSettingDisplay.KeyFor(setting.Name!, "Option_" + ConnectorSettingDisplay.Slug(option)));
                 if (text != option)
-                    problems.Add($"{definition} / {setting.Name}: choice \"{option}\" is \"{text}\" in ConnectorSettingText.resx");
+                    problems.Add($"{connector.Name} / {setting.Name}: choice \"{option}\" is \"{text}\" in the Connector's catalogue");
             }
         }
 
-        Assert.That(problems, Is.Empty, "Add the setting to ConnectorSettingText (engineering/LOCALISATION.md):" + Environment.NewLine + string.Join(Environment.NewLine, problems));
+        Assert.That(problems, Is.Empty, "Add the setting to the Connector's catalogue (engineering/LOCALISATION.md):" + Environment.NewLine + string.Join(Environment.NewLine, problems));
     }
 
     [Test]
     public void EveryBuiltInConnector_HasADescriptionMatchingWhatItDeclares()
     {
         foreach (var connector in BuiltInConnectors())
-        {
-            var neutral = Neutral(ConnectorSettingDisplay.Slug(connector.Name) + "_ConnectorDescription");
-            Assert.That(neutral, Is.EqualTo(connector.Description), connector.Name);
-        }
+            Assert.That(Neutral(connector.Identifier, ConnectorSettingDisplay.ConnectorDescriptionKey), Is.EqualTo(connector.Description), connector.Name);
     }
 
     [Test]
     public void ResourceKeys_AreUniquePerSetting()
     {
-        var keys = AllSettings().Select(entry => ConnectorSettingDisplay.KeyFor(entry.Definition, entry.Setting.Name!, "Label")).ToList();
-        Assert.That(keys, Is.Unique);
+        foreach (var settings in BuiltInConnectors().OfType<IConnectorSettings>())
+        {
+            var keys = settings.GetSettings().Select(setting => ConnectorSettingDisplay.KeyFor(setting.Name!, "Label")).ToList();
+            Assert.That(keys, Is.Unique, ((IConnector)settings).Name);
+        }
     }
 
     [Test]
@@ -96,11 +102,28 @@ public class ConnectorSettingDisplayTests
     {
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(ConnectorSettingDisplay.Label("JIM LDAP Connector", "Port"), Is.EqualTo("Port"));
-            Assert.That(ConnectorSettingDisplay.Label("JIM LDAP Connector", "Connection Timeout"), Is.EqualTo("Délai de connexion"));
-            Assert.That(ConnectorSettingDisplay.Label("Third Party Connector", "Connection Timeout"), Is.EqualTo("Connection Timeout"));
-            Assert.That(ConnectorSettingDisplay.Description("Third Party Connector", "Anything", "Stored text"), Is.EqualTo("Stored text"));
-            Assert.That(ConnectorSettingDisplay.Option("JIM File Connector", "Mode", "Bidirectional"), Is.EqualTo("Bidirectionnel"));
+            Assert.That(ConnectorSettingDisplay.Label(ConnectorConstants.LdapConnectorIdentifier, "Port"), Is.EqualTo("Port"));
+            Assert.That(ConnectorSettingDisplay.Label(ConnectorConstants.LdapConnectorIdentifier, "Connection Timeout"), Is.EqualTo("Délai de connexion"));
+            Assert.That(ConnectorSettingDisplay.Label("acme.payroll", "Connection Timeout"), Is.EqualTo("Connection Timeout"));
+            Assert.That(ConnectorSettingDisplay.Label(null, "Connection Timeout"), Is.EqualTo("Connection Timeout"),
+                "a definition no Connector has declared an identifier for shows its stored English");
+            Assert.That(ConnectorSettingDisplay.Description("acme.payroll", "Anything", "Stored text"), Is.EqualTo("Stored text"));
+            Assert.That(ConnectorSettingDisplay.Option(ConnectorConstants.FileConnectorIdentifier, "Mode", "Bidirectional"), Is.EqualTo("Bidirectionnel"));
+        }
+    }
+
+    [Test]
+    [SetUICulture("fr")]
+    public void AttributeDescription_InFrench_TranslatesACuratedAttribute_AndKeepsTheStoredTextOtherwise()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ConnectorSettingDisplay.AttributeDescription(ConnectorConstants.GraphConnectorIdentifier, "user", "displayName", "stored"),
+                Is.EqualTo("Le nom affiché dans les listes d’adresses. Requis pour créer un utilisateur."));
+            Assert.That(ConnectorSettingDisplay.AttributeDescription(ConnectorConstants.GraphConnectorIdentifier, "user", "extension_abc_costCentre", "The directory's own text"),
+                Is.EqualTo("The directory's own text"), "a directory extension carries the directory's own description");
+            Assert.That(ConnectorSettingDisplay.AttributeDescription(ConnectorConstants.LdapConnectorIdentifier, "user", "displayName", "From the schema"),
+                Is.EqualTo("From the schema"));
         }
     }
 
@@ -108,6 +131,6 @@ public class ConnectorSettingDisplayTests
     [SetUICulture("en-GB")]
     public void Label_InEnglish_IsTheStoredName()
     {
-        Assert.That(ConnectorSettingDisplay.Label("JIM LDAP Connector", "Connection Timeout"), Is.EqualTo("Connection Timeout"));
+        Assert.That(ConnectorSettingDisplay.Label(ConnectorConstants.LdapConnectorIdentifier, "Connection Timeout"), Is.EqualTo("Connection Timeout"));
     }
 }

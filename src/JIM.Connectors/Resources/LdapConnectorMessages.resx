@@ -14,4 +14,248 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
+  <data name="Connector_Description" xml:space="preserve">
+    <value>Enables bi-directional synchronisation with LDAP compliant directories, including Microsoft Active Directory, OpenLDAP, and Samba AD.</value>
+    <comment>The description of the JIM LDAP Connector, shown in the Connector pickers.</comment>
+  </data>
+  <data name="Setting_Directory_Server_Label" xml:space="preserve">
+    <value>Directory Server</value>
+    <comment>The label of the "Directory Server" setting of the JIM LDAP Connector.</comment>
+  </data>
+  <data name="Setting_Directory_Server_Info_Label" xml:space="preserve">
+    <value>Directory Server Info</value>
+    <comment>The label of the "Directory Server Info" setting of the JIM LDAP Connector.</comment>
+  </data>
+  <data name="Setting_Directory_Server_Info_Description" xml:space="preserve">
+    <value>Enter Active Directory domain controller, or LDAP server details below.</value>
+    <comment>The description of the "Directory Server Info" setting of the JIM LDAP Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Host_Label" xml:space="preserve">
+    <value>Host</value>
+    <comment>The label of the "Host" setting of the JIM LDAP Connector.</comment>
+  </data>
+  <data name="Setting_Host_Description" xml:space="preserve">
+    <value>Supply a directory server/domain controller hostname or IP address. IP address is fastest.</value>
+    <comment>The description of the "Host" setting of the JIM LDAP Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Preferred_Domain_Controller_Label" xml:space="preserve">
+    <value>Preferred Domain Controller</value>
+    <comment>The label of the "Preferred Domain Controller" setting of the JIM LDAP Connector.</comment>
+  </data>
+  <data name="Setting_Preferred_Domain_Controller_Description" xml:space="preserve">
+    <value>Applies to Active Directory and Samba AD. A specific domain controller FQDN to always connect to. When left blank, JIM automatically discovers and pins the domain controller it reaches via the Host value. For LDAPS, use a name present in the domain controller's certificate.</value>
+    <comment>The description of the "Preferred Domain Controller" setting of the JIM LDAP Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Port_Label" xml:space="preserve">
+    <value>Port</value>
+    <comment>The label of the "Port" setting of the JIM LDAP Connector.</comment>
+  </data>
+  <data name="Setting_Port_Description" xml:space="preserve">
+    <value>The port to connect to the directory service on. Use 389 for LDAP or 636 for LDAPS.</value>
+    <comment>The description of the "Port" setting of the JIM LDAP Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Use_Secure_Connection_LDAPS_Label" xml:space="preserve">
+    <value>Use Secure Connection (LDAPS)?</value>
+    <comment>The label of the "Use Secure Connection (LDAPS)?" setting of the JIM LDAP Connector.</comment>
+  </data>
+  <data name="Setting_Use_Secure_Connection_LDAPS_Description" xml:space="preserve">
+    <value>Enable LDAPS (SSL/TLS) for encrypted communication. Requires appropriate port (typically 636).</value>
+    <comment>The description of the "Use Secure Connection (LDAPS)?" setting of the JIM LDAP Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Connection_Timeout_Label" xml:space="preserve">
+    <value>Connection Timeout</value>
+    <comment>The label of the "Connection Timeout" setting of the JIM LDAP Connector.</comment>
+  </data>
+  <data name="Setting_Connection_Timeout_Description" xml:space="preserve">
+    <value>How long to wait, in seconds, before giving up on trying to connect</value>
+    <comment>The description of the "Connection Timeout" setting of the JIM LDAP Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Global_Catalog_Server_Label" xml:space="preserve">
+    <value>Global Catalog Server</value>
+    <comment>The label of the "Global Catalog Server" setting of the JIM LDAP Connector.</comment>
+  </data>
+  <data name="Setting_Global_Catalog_Server_Description" xml:space="preserve">
+    <value>Applies to Active Directory. The Global Catalog server JIM searches when it probes for a value already in use that must be unique across the whole forest (userPrincipalName, servicePrincipalName, mail and proxyAddresses), so a value held in another domain is found. JIM connects on port 3268, or 3269 with LDAPS, with the credentials below. When left blank, JIM uses the domain controller it connects to, if that is a Global Catalog and the forest has more than one domain. For LDAPS, use a name present in the server's certificate.</value>
+    <comment>The description of the "Global Catalog Server" setting of the JIM LDAP Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Credentials_Label" xml:space="preserve">
+    <value>Credentials</value>
+    <comment>The label of the "Credentials" setting of the JIM LDAP Connector.</comment>
+  </data>
+  <data name="Setting_Username_Label" xml:space="preserve">
+    <value>Username</value>
+    <comment>The label of the "Username" setting of the JIM LDAP Connector.</comment>
+  </data>
+  <data name="Setting_Username_Description" xml:space="preserve">
+    <value>What's the username for the service account you want to use to connect to the directory service using? i.e. corp\svc-jim-adc</value>
+    <comment>The description of the "Username" setting of the JIM LDAP Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Password_Label" xml:space="preserve">
+    <value>Password</value>
+    <comment>The label of the "Password" setting of the JIM LDAP Connector.</comment>
+  </data>
+  <data name="Setting_Password_Description" xml:space="preserve">
+    <value>What's the password for the service account you want to use to connect to the directory service with?</value>
+    <comment>The description of the "Password" setting of the JIM LDAP Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Authentication_Type_Label" xml:space="preserve">
+    <value>Authentication Type</value>
+    <comment>The label of the "Authentication Type" setting of the JIM LDAP Connector.</comment>
+  </data>
+  <data name="Setting_Authentication_Type_Description" xml:space="preserve">
+    <value>What type of authentication is required for this credential?</value>
+    <comment>The description of the "Authentication Type" setting of the JIM LDAP Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Authentication_Type_Option_Simple" xml:space="preserve">
+    <value>Simple</value>
+    <comment>A choice of the "Authentication Type" setting of the JIM LDAP Connector. The English text is what is stored; this is only how it reads.</comment>
+  </data>
+  <data name="Setting_Authentication_Type_Option_NTLM" xml:space="preserve">
+    <value>NTLM</value>
+    <comment>A choice of the "Authentication Type" setting of the JIM LDAP Connector. The English text is what is stored; this is only how it reads.</comment>
+  </data>
+  <data name="Setting_Import_Settings_Label" xml:space="preserve">
+    <value>Import Settings</value>
+    <comment>The label of the "Import Settings" setting of the JIM LDAP Connector.</comment>
+  </data>
+  <data name="Setting_Search_Timeout_Label" xml:space="preserve">
+    <value>Search Timeout</value>
+    <comment>The label of the "Search Timeout" setting of the JIM LDAP Connector.</comment>
+  </data>
+  <data name="Setting_Search_Timeout_Description" xml:space="preserve">
+    <value>Maximum time in seconds to wait for LDAP search results. Default is 300 (5 minutes).</value>
+    <comment>The description of the "Search Timeout" setting of the JIM LDAP Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Import_Concurrency_Label" xml:space="preserve">
+    <value>Import Concurrency</value>
+    <comment>The label of the "Import Concurrency" setting of the JIM LDAP Connector.</comment>
+  </data>
+  <data name="Setting_Import_Concurrency_Description" xml:space="preserve">
+    <value>Maximum number of parallel LDAP connections used during full imports from OpenLDAP, 389 Directory Server and Generic directories. Each connection handles one container and object type combination independently, avoiding RFC 2696 paging cookie limitations. Not used for Active Directory. Default is 4. Recommended range: 2-8.</value>
+    <comment>The description of the "Import Concurrency" setting of the JIM LDAP Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Retry_Settings_Label" xml:space="preserve">
+    <value>Retry Settings</value>
+    <comment>The label of the "Retry Settings" setting of the JIM LDAP Connector.</comment>
+  </data>
+  <data name="Setting_Maximum_Retries_Label" xml:space="preserve">
+    <value>Maximum Retries</value>
+    <comment>The label of the "Maximum Retries" setting of the JIM LDAP Connector.</comment>
+  </data>
+  <data name="Setting_Maximum_Retries_Description" xml:space="preserve">
+    <value>Maximum number of retry attempts for transient failures. Default is 3.</value>
+    <comment>The description of the "Maximum Retries" setting of the JIM LDAP Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Retry_Delay_ms_Label" xml:space="preserve">
+    <value>Retry Delay (ms)</value>
+    <comment>The label of the "Retry Delay (ms)" setting of the JIM LDAP Connector.</comment>
+  </data>
+  <data name="Setting_Retry_Delay_ms_Description" xml:space="preserve">
+    <value>Initial delay between retries in milliseconds. Uses exponential backoff. Default is 1000ms.</value>
+    <comment>The description of the "Retry Delay (ms)" setting of the JIM LDAP Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Schema_Discovery_Label" xml:space="preserve">
+    <value>Schema Discovery</value>
+    <comment>The label of the "Schema Discovery" setting of the JIM LDAP Connector.</comment>
+  </data>
+  <data name="Setting_Include_Auxiliary_Classes_Label" xml:space="preserve">
+    <value>Include Auxiliary Classes</value>
+    <comment>The label of the "Include Auxiliary Classes" setting of the JIM LDAP Connector.</comment>
+  </data>
+  <data name="Setting_Include_Auxiliary_Classes_Description" xml:space="preserve">
+    <value>Applies to Active Directory only. When enabled, auxiliary object classes are included in schema discovery alongside structural classes. Enable this if you need to import or export objects whose primary class is declared as auxiliary in the directory schema. RFC 4512 directories (OpenLDAP, 389 Directory Server) always discover auxiliary classes, because JIM merges the ones an administrator selects into the structural Object Type they extend.</value>
+    <comment>The description of the "Include Auxiliary Classes" setting of the JIM LDAP Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Container_Provisioning_Label" xml:space="preserve">
+    <value>Container Provisioning</value>
+    <comment>The label of the "Container Provisioning" setting of the JIM LDAP Connector.</comment>
+  </data>
+  <data name="Setting_Create_containers_as_needed_Label" xml:space="preserve">
+    <value>Create containers as needed?</value>
+    <comment>The label of the "Create containers as needed?" setting of the JIM LDAP Connector.</comment>
+  </data>
+  <data name="Setting_Create_containers_as_needed_Description" xml:space="preserve">
+    <value>i.e. create OUs as needed when provisioning new objects.</value>
+    <comment>The description of the "Create containers as needed?" setting of the JIM LDAP Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Hierarchy_Settings_Label" xml:space="preserve">
+    <value>Hierarchy Settings</value>
+    <comment>The label of the "Hierarchy Settings" setting of the JIM LDAP Connector.</comment>
+  </data>
+  <data name="Setting_Skip_Hidden_Partitions_Label" xml:space="preserve">
+    <value>Skip Hidden Partitions</value>
+    <comment>The label of the "Skip Hidden Partitions" setting of the JIM LDAP Connector.</comment>
+  </data>
+  <data name="Setting_Skip_Hidden_Partitions_Description" xml:space="preserve">
+    <value>Skip hidden partitions (Configuration, Schema, DNS zones) when refreshing hierarchy. Improves performance significantly.</value>
+    <comment>The description of the "Skip Hidden Partitions" setting of the JIM LDAP Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Export_Settings_Label" xml:space="preserve">
+    <value>Export Settings</value>
+    <comment>The label of the "Export Settings" setting of the JIM LDAP Connector.</comment>
+  </data>
+  <data name="Setting_Export_Concurrency_Label" xml:space="preserve">
+    <value>Export Concurrency</value>
+    <comment>The label of the "Export Concurrency" setting of the JIM LDAP Connector.</comment>
+  </data>
+  <data name="Setting_Export_Concurrency_Description" xml:space="preserve">
+    <value>Maximum number of concurrent LDAP operations during export. Higher values improve throughput but increase load on the target directory. Left at the default of 4, JIM raises it on schema import: to 16 for Active Directory and 389 Directory Server, and to 8 for OpenLDAP, which then sends 4 batches at once rather than 2. Samba AD and other directories stay at 4.</value>
+    <comment>The description of the "Export Concurrency" setting of the JIM LDAP Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Modify_Batch_Size_Label" xml:space="preserve">
+    <value>Modify Batch Size</value>
+    <comment>The label of the "Modify Batch Size" setting of the JIM LDAP Connector.</comment>
+  </data>
+  <data name="Setting_Modify_Batch_Size_Description" xml:space="preserve">
+    <value>Maximum number of values per multi-valued attribute modification in a single LDAP request. When adding or removing many values from a multi-valued attribute (e.g., group members), changes are split into batches of this size. Lower values improve compatibility with constrained LDAP servers; higher values improve throughput, especially for very large groups. Default is 1000. Recommended range: 100-2000.</value>
+    <comment>The description of the "Modify Batch Size" setting of the JIM LDAP Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Exchange_Label" xml:space="preserve">
+    <value>Exchange</value>
+    <comment>The label of the "Exchange" setting of the JIM LDAP Connector.</comment>
+  </data>
+  <data name="Setting_Manage_Exchange_recipients_Label" xml:space="preserve">
+    <value>Manage Exchange recipients</value>
+    <comment>The label of the "Manage Exchange recipients" setting of the JIM LDAP Connector.</comment>
+  </data>
+  <data name="Setting_Manage_Exchange_recipients_Description" xml:space="preserve">
+    <value>Active Directory only. Makes the objects this Connected System provisions Exchange recipients (mailboxes, mail users, mail contacts and mail-enabled groups), as declared by the Exchange attributes their Synchronisation Rules flow.</value>
+    <comment>The description of the "Manage Exchange recipients" setting of the JIM LDAP Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Exchange_server_Label" xml:space="preserve">
+    <value>Exchange server</value>
+    <comment>The label of the "Exchange server" setting of the JIM LDAP Connector.</comment>
+  </data>
+  <data name="Setting_Exchange_server_Description" xml:space="preserve">
+    <value>The Exchange server JIM signs in to, as the account above, to create and update recipients: its host name, such as ex1.panoply.local, or its full remote PowerShell address. A host name uses http, where Kerberos encrypts the session; for an https:// address, add the certificate authority that issued the server's certificate in Certificates. JIM works out the Kerberos sign-in from the directory settings.</value>
+    <comment>The description of the "Exchange server" setting of the JIM LDAP Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Group_Membership_Label" xml:space="preserve">
+    <value>Group Membership</value>
+    <comment>The label of the "Group Membership" setting of the JIM LDAP Connector.</comment>
+  </data>
+  <data name="Setting_Group_Placeholder_Member_DN_Label" xml:space="preserve">
+    <value>Group Placeholder Member DN</value>
+    <comment>The label of the "Group Placeholder Member DN" setting of the JIM LDAP Connector.</comment>
+  </data>
+  <data name="Setting_Group_Placeholder_Member_DN_Description" xml:space="preserve">
+    <value>Placeholder member DN used for group object classes that require at least one member (e.g. groupOfNames). When a group has no real members, this value is added to satisfy the schema constraint. It is automatically filtered out during import. Only applies to non-AD directories. Default: cn=placeholder. If your directory has referential integrity enabled, set this to an existing entry's DN.</value>
+    <comment>The description of the "Group Placeholder Member DN" setting of the JIM LDAP Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Phase_root_dse" xml:space="preserve">
+    <value>Querying the directory</value>
+    <comment>The name of the "Querying the directory" step the Connector declares, shown in a run's stepper.</comment>
+  </data>
+  <data name="Phase_query_changes" xml:space="preserve">
+    <value>Querying changes</value>
+    <comment>The name of the "Querying changes" step the Connector declares, shown in a run's stepper.</comment>
+  </data>
+  <data name="Phase_fetch" xml:space="preserve">
+    <value>Fetching objects</value>
+    <comment>The name of the "Fetching objects" step the Connector declares, shown in a run's stepper.</comment>
+  </data>
+  <data name="Phase_query_deletions" xml:space="preserve">
+    <value>Querying deleted objects</value>
+    <comment>The name of the "Querying deleted objects" step the Connector declares, shown in a run's stepper.</comment>
+  </data>
 </root>

@@ -144,6 +144,16 @@ public class MessageCatalogueSourceTests
         }
     }
 
+    [TestCase("Setting_Port_Label", true)]
+    [TestCase("SettingGroup_Object_Type", true)]
+    [TestCase("Phase_fetch", true)]
+    [TestCase("Schema_user_displayName_Description", true)]
+    [TestCase("Connector_Description", true)]
+    [TestCase("PermissionMissing", false)]
+    [TestCase("SettingsRejected", false)]
+    public void IsDeclaredText_TellsTextAConnectorDeclaresFromAMessageItWrites(string key, bool declared) =>
+        Assert.That(ConnectorCatalogueNames.IsDeclaredText(key), Is.EqualTo(declared));
+
     [Test]
     public void Serves_OnlyCataloguesASourceAnswersFor()
     {

@@ -301,6 +301,7 @@
                                         ObjectsPerSecond="@_etaEstimate.ObjectsPerSecond"
                                         EstimatedSecondsRemaining="@_etaEstimate.EstimatedSecondsRemaining"
                                         Phases="_phases"
+                                        ConnectorIdentifier="@_connectedSystemHeader?.ConnectorIdentifier"
                                         Message="@MessageDisplay.Show(_activity.MessageDetail, _activity.Message)" />
                 </MudStack>
             }

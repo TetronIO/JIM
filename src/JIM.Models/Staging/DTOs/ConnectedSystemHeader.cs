@@ -1,6 +1,8 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using System.Text.Json.Serialization;
+
 namespace JIM.Models.Staging.DTOs;
 
 /// <summary>
@@ -58,6 +60,16 @@ public class ConnectedSystemHeader
     /// The ID of that Connector.
     /// </summary>
     public int ConnectorId { get; set; }
+
+    /// <summary>
+    /// That Connector's stable identifier, which names its message catalogue; null where no Connector has declared one.
+    /// </summary>
+    /// <remarks>
+    /// Read by the portal to show the Connector's own text, such as the steps it declares, in the viewer's language
+    /// (#3103). Not part of the REST API's response yet: exposing it is a decision for the Connector plugin work.
+    /// </remarks>
+    [JsonIgnore]
+    public string? ConnectorIdentifier { get; set; }
 
     /// <summary>
     /// When an import that stopped part-way began saving what it read, or null. While set, Full and Delta

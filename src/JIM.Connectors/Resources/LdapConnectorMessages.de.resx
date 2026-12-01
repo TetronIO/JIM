@@ -1,0 +1,200 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) Tetron Limited. All rights reserved. -->
+<!-- Licensed under the Tetron Commercial License. See LICENSE file in the project root. -->
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Connector_Description" xml:space="preserve">
+    <value>Ermöglicht die bidirektionale Synchronisierung mit LDAP-konformen Verzeichnissen, darunter Microsoft Active Directory, OpenLDAP und Samba AD.</value>
+  </data>
+  <data name="Setting_Directory_Server_Label" xml:space="preserve">
+    <value>Verzeichnisserver</value>
+  </data>
+  <data name="Setting_Directory_Server_Info_Label" xml:space="preserve">
+    <value>Verzeichnisserver-Informationen</value>
+  </data>
+  <data name="Setting_Directory_Server_Info_Description" xml:space="preserve">
+    <value>Geben Sie unten die Angaben zum Active-Directory-Domänencontroller oder LDAP-Server ein.</value>
+  </data>
+  <data name="Setting_Host_Label" xml:space="preserve">
+    <value>Host</value>
+  </data>
+  <data name="Setting_Host_Description" xml:space="preserve">
+    <value>Geben Sie den Hostnamen oder die IP-Adresse eines Verzeichnisservers bzw. Domänencontrollers an. Die IP-Adresse ist am schnellsten.</value>
+  </data>
+  <data name="Setting_Preferred_Domain_Controller_Label" xml:space="preserve">
+    <value>Bevorzugter Domänencontroller</value>
+  </data>
+  <data name="Setting_Preferred_Domain_Controller_Description" xml:space="preserve">
+    <value>Gilt für Active Directory und Samba AD. Der FQDN eines bestimmten Domänencontrollers, mit dem stets eine Verbindung hergestellt wird. Bleibt das Feld leer, ermittelt JIM den über den Wert von Host erreichten Domänencontroller automatisch und merkt ihn sich. Verwenden Sie für LDAPS einen Namen, der im Zertifikat des Domänencontrollers enthalten ist.</value>
+  </data>
+  <data name="Setting_Port_Label" xml:space="preserve">
+    <value>Port</value>
+  </data>
+  <data name="Setting_Port_Description" xml:space="preserve">
+    <value>Der Port, über den die Verbindung zum Verzeichnisdienst hergestellt wird. Verwenden Sie 389 für LDAP oder 636 für LDAPS.</value>
+  </data>
+  <data name="Setting_Use_Secure_Connection_LDAPS_Label" xml:space="preserve">
+    <value>Sichere Verbindung (LDAPS) verwenden?</value>
+  </data>
+  <data name="Setting_Use_Secure_Connection_LDAPS_Description" xml:space="preserve">
+    <value>Aktiviert LDAPS (SSL/TLS) für die verschlüsselte Kommunikation. Erfordert den passenden Port (in der Regel 636).</value>
+  </data>
+  <data name="Setting_Connection_Timeout_Label" xml:space="preserve">
+    <value>Verbindungszeitüberschreitung</value>
+  </data>
+  <data name="Setting_Connection_Timeout_Description" xml:space="preserve">
+    <value>Wie lange (in Sekunden) auf den Verbindungsaufbau gewartet wird, bevor der Versuch abgebrochen wird</value>
+  </data>
+  <data name="Setting_Global_Catalog_Server_Label" xml:space="preserve">
+    <value>Globaler-Katalog-Server</value>
+  </data>
+  <data name="Setting_Global_Catalog_Server_Description" xml:space="preserve">
+    <value>Gilt für Active Directory. Der Globale-Katalog-Server, den JIM durchsucht, wenn es prüft, ob ein Wert, der in der gesamten Gesamtstruktur eindeutig sein muss (userPrincipalName, servicePrincipalName, mail und proxyAddresses), bereits verwendet wird. So wird auch ein Wert gefunden, der in einer anderen Domäne vergeben ist. JIM verbindet sich über Port 3268, bei LDAPS über Port 3269, mit den unten angegebenen Anmeldeinformationen. Bleibt das Feld leer, verwendet JIM den Domänencontroller, mit dem es verbunden ist, sofern dieser ein Globaler Katalog ist und die Gesamtstruktur mehr als eine Domäne umfasst. Verwenden Sie für LDAPS einen Namen, der im Zertifikat des Servers enthalten ist.</value>
+  </data>
+  <data name="Setting_Credentials_Label" xml:space="preserve">
+    <value>Anmeldeinformationen</value>
+  </data>
+  <data name="Setting_Username_Label" xml:space="preserve">
+    <value>Benutzername</value>
+  </data>
+  <data name="Setting_Username_Description" xml:space="preserve">
+    <value>Mit welchem Benutzernamen des Dienstkontos soll die Verbindung zum Verzeichnisdienst hergestellt werden? Beispiel: corp\svc-jim-adc</value>
+  </data>
+  <data name="Setting_Password_Label" xml:space="preserve">
+    <value>Kennwort</value>
+  </data>
+  <data name="Setting_Password_Description" xml:space="preserve">
+    <value>Mit welchem Kennwort des Dienstkontos soll die Verbindung zum Verzeichnisdienst hergestellt werden?</value>
+  </data>
+  <data name="Setting_Authentication_Type_Label" xml:space="preserve">
+    <value>Authentifizierungstyp</value>
+  </data>
+  <data name="Setting_Authentication_Type_Description" xml:space="preserve">
+    <value>Welche Art der Authentifizierung ist für diese Anmeldeinformationen erforderlich?</value>
+  </data>
+  <data name="Setting_Authentication_Type_Option_Simple" xml:space="preserve">
+    <value>Einfach</value>
+  </data>
+  <data name="Setting_Authentication_Type_Option_NTLM" xml:space="preserve">
+    <value>NTLM</value>
+  </data>
+  <data name="Setting_Import_Settings_Label" xml:space="preserve">
+    <value>Importeinstellungen</value>
+  </data>
+  <data name="Setting_Search_Timeout_Label" xml:space="preserve">
+    <value>Suchzeitüberschreitung</value>
+  </data>
+  <data name="Setting_Search_Timeout_Description" xml:space="preserve">
+    <value>Maximale Wartezeit in Sekunden auf LDAP-Suchergebnisse. Der Standardwert ist 300 (5 Minuten).</value>
+  </data>
+  <data name="Setting_Import_Concurrency_Label" xml:space="preserve">
+    <value>Import-Parallelität</value>
+  </data>
+  <data name="Setting_Import_Concurrency_Description" xml:space="preserve">
+    <value>Maximale Anzahl paralleler LDAP-Verbindungen bei vollständigen Importen aus OpenLDAP, 389 Directory Server und generischen Verzeichnissen. Jede Verbindung verarbeitet unabhängig eine Kombination aus Container und Objekttyp, sodass die Einschränkungen der Paging-Cookies nach RFC 2696 keine Rolle spielen. Wird für Active Directory nicht verwendet. Der Standardwert ist 4. Empfohlener Bereich: 2 bis 8.</value>
+  </data>
+  <data name="Setting_Retry_Settings_Label" xml:space="preserve">
+    <value>Einstellungen für Wiederholungsversuche</value>
+  </data>
+  <data name="Setting_Maximum_Retries_Label" xml:space="preserve">
+    <value>Maximale Wiederholungsversuche</value>
+  </data>
+  <data name="Setting_Maximum_Retries_Description" xml:space="preserve">
+    <value>Maximale Anzahl an Wiederholungsversuchen bei vorübergehenden Fehlern. Der Standardwert ist 3.</value>
+  </data>
+  <data name="Setting_Retry_Delay_ms_Label" xml:space="preserve">
+    <value>Wiederholungsverzögerung (ms)</value>
+  </data>
+  <data name="Setting_Retry_Delay_ms_Description" xml:space="preserve">
+    <value>Anfängliche Wartezeit zwischen Wiederholungsversuchen in Millisekunden. Es wird ein exponentielles Backoff verwendet. Der Standardwert ist 1000 ms.</value>
+  </data>
+  <data name="Setting_Schema_Discovery_Label" xml:space="preserve">
+    <value>Schemaermittlung</value>
+  </data>
+  <data name="Setting_Include_Auxiliary_Classes_Label" xml:space="preserve">
+    <value>Hilfsklassen einbeziehen</value>
+  </data>
+  <data name="Setting_Include_Auxiliary_Classes_Description" xml:space="preserve">
+    <value>Gilt nur für Active Directory. Wenn aktiviert, werden bei der Schemaermittlung neben den strukturellen Klassen auch Hilfsobjektklassen (Auxiliary) berücksichtigt. Aktivieren Sie dies, wenn Sie Objekte importieren oder exportieren müssen, deren primäre Klasse im Verzeichnisschema als Hilfsklasse deklariert ist. Verzeichnisse nach RFC 4512 (OpenLDAP, 389 Directory Server) ermitteln Hilfsklassen immer, da JIM die von einem Administrator ausgewählten Hilfsklassen in den strukturellen Objekttyp einfügt, den sie erweitern.</value>
+  </data>
+  <data name="Setting_Container_Provisioning_Label" xml:space="preserve">
+    <value>Container-Provisionierung</value>
+  </data>
+  <data name="Setting_Create_containers_as_needed_Label" xml:space="preserve">
+    <value>Container bei Bedarf erstellen?</value>
+  </data>
+  <data name="Setting_Create_containers_as_needed_Description" xml:space="preserve">
+    <value>Das heißt: OUs bei Bedarf erstellen, wenn neue Objekte provisioniert werden.</value>
+  </data>
+  <data name="Setting_Hierarchy_Settings_Label" xml:space="preserve">
+    <value>Hierarchieeinstellungen</value>
+  </data>
+  <data name="Setting_Skip_Hidden_Partitions_Label" xml:space="preserve">
+    <value>Ausgeblendete Partitionen überspringen</value>
+  </data>
+  <data name="Setting_Skip_Hidden_Partitions_Description" xml:space="preserve">
+    <value>Überspringt beim Aktualisieren der Hierarchie ausgeblendete Partitionen (Konfiguration, Schema, DNS-Zonen). Verbessert die Leistung erheblich.</value>
+  </data>
+  <data name="Setting_Export_Settings_Label" xml:space="preserve">
+    <value>Exporteinstellungen</value>
+  </data>
+  <data name="Setting_Export_Concurrency_Label" xml:space="preserve">
+    <value>Export-Parallelität</value>
+  </data>
+  <data name="Setting_Export_Concurrency_Description" xml:space="preserve">
+    <value>Maximale Anzahl gleichzeitiger LDAP-Vorgänge während des Exports. Höhere Werte verbessern den Durchsatz, erhöhen aber die Last auf dem Zielverzeichnis. Bleibt der Wert bei der Standardeinstellung 4, erhöht JIM ihn beim Schemaimport: auf 16 für Active Directory und 389 Directory Server sowie auf 8 für OpenLDAP, das dann 4 statt 2 Batches gleichzeitig sendet. Samba AD und andere Verzeichnisse bleiben bei 4.</value>
+  </data>
+  <data name="Setting_Modify_Batch_Size_Label" xml:space="preserve">
+    <value>Batchgröße für Änderungen</value>
+  </data>
+  <data name="Setting_Modify_Batch_Size_Description" xml:space="preserve">
+    <value>Maximale Anzahl von Werten pro Änderung eines mehrwertigen Attributs in einer einzelnen LDAP-Anforderung. Beim Hinzufügen oder Entfernen vieler Werte eines mehrwertigen Attributs (z. B. Gruppenmitglieder) werden die Änderungen in Batches dieser Größe aufgeteilt. Niedrigere Werte verbessern die Kompatibilität mit eingeschränkten LDAP-Servern; höhere Werte verbessern den Durchsatz, insbesondere bei sehr großen Gruppen. Der Standardwert ist 1000. Empfohlener Bereich: 100 bis 2000.</value>
+  </data>
+  <data name="Setting_Exchange_Label" xml:space="preserve">
+    <value>Exchange</value>
+  </data>
+  <data name="Setting_Manage_Exchange_recipients_Label" xml:space="preserve">
+    <value>Exchange-Empfänger verwalten</value>
+  </data>
+  <data name="Setting_Manage_Exchange_recipients_Description" xml:space="preserve">
+    <value>Nur für Active Directory. Macht die Objekte, die dieses verbundene System provisioniert, zu Exchange-Empfängern (Postfächer, E-Mail-Benutzer, E-Mail-Kontakte und E-Mail-aktivierte Gruppen), entsprechend den Exchange-Attributen, die ihre Synchronisierungsregeln übertragen.</value>
+  </data>
+  <data name="Setting_Exchange_server_Label" xml:space="preserve">
+    <value>Exchange-Server</value>
+  </data>
+  <data name="Setting_Exchange_server_Description" xml:space="preserve">
+    <value>Der Exchange-Server, an dem JIM sich mit dem oben angegebenen Konto anmeldet, um Empfänger zu erstellen und zu aktualisieren: sein Hostname, etwa ex1.panoply.local, oder seine vollständige Remote-PowerShell-Adresse. Ein Hostname verwendet http, wobei Kerberos die Sitzung verschlüsselt; fügen Sie bei einer https://-Adresse unter „Zertifikate“ die Zertifizierungsstelle hinzu, die das Zertifikat des Servers ausgestellt hat. JIM leitet die Kerberos-Anmeldung aus den Verzeichniseinstellungen ab.</value>
+  </data>
+  <data name="Setting_Group_Membership_Label" xml:space="preserve">
+    <value>Gruppenmitgliedschaft</value>
+  </data>
+  <data name="Setting_Group_Placeholder_Member_DN_Label" xml:space="preserve">
+    <value>DN des Platzhalter-Gruppenmitglieds</value>
+  </data>
+  <data name="Setting_Group_Placeholder_Member_DN_Description" xml:space="preserve">
+    <value>Platzhalter-DN eines Mitglieds für Gruppenobjektklassen, die mindestens ein Mitglied erfordern (z. B. groupOfNames). Hat eine Gruppe keine echten Mitglieder, wird dieser Wert hinzugefügt, um die Schemaeinschränkung zu erfüllen. Beim Import wird er automatisch herausgefiltert. Gilt nur für Verzeichnisse außer AD. Standard: cn=placeholder. Ist in Ihrem Verzeichnis die referenzielle Integrität aktiviert, legen Sie hier den DN eines vorhandenen Eintrags fest.</value>
+  </data>
+  <data name="Phase_root_dse" xml:space="preserve">
+    <value>Verzeichnis wird abgefragt</value>
+  </data>
+  <data name="Phase_query_changes" xml:space="preserve">
+    <value>Änderungen werden abgefragt</value>
+  </data>
+  <data name="Phase_fetch" xml:space="preserve">
+    <value>Objekte werden abgerufen</value>
+  </data>
+  <data name="Phase_query_deletions" xml:space="preserve">
+    <value>Gelöschte Objekte werden abgefragt</value>
+  </data>
+</root>
