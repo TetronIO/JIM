@@ -7,7 +7,7 @@ audience: administrator
 
 # Portal Language
 
-The JIM portal can be shown in more than one language, and each person sees it in their own. JIM picks a language from the browser's preferred languages the first time someone signs in, and anyone can choose another from the user menu; the choice is remembered in that browser. Only the portal's own wording changes: the data JIM synchronises, the names you give to Connected Systems, Synchronisation Rules and Schedules, and the REST API and PowerShell module are the same whichever language a person reads the portal in.
+The JIM portal can be shown in more than one language, and each person sees it in their own. JIM picks a language from the browser's preferred languages the first time someone signs in, and anyone can choose another from the user menu; the choice is remembered in that browser. The portal's own wording changes, and so does what JIM's Connectors say: their settings, the steps of a run, and the errors, warnings and progress they report. The data JIM synchronises, the names you give to Connected Systems, Synchronisation Rules and Schedules, and the REST API and PowerShell module are the same whichever language a person reads the portal in.
 
 ```jim-diagram
 archetype: decision

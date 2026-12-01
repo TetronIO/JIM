@@ -1,8 +1,9 @@
 # Connector Message Catalogues: Implementation Plan
 
-- **Status:** Doing (Phases 1-5 complete; Phase 6, documentation, outstanding)
+- **Status:** Done
+- **Note:** Part 2 (stored catalogues for installed Connectors) waits for the Connector plugin model, as the PRD intends; its outline below is recorded for that design.
 - **Issue:** [#3103](https://github.com/TetronIO/JIM/issues/3103)
-- **PRD:** [PRD_CONNECTOR_MESSAGE_CATALOGUES.md](../../prd/doing/PRD_CONNECTOR_MESSAGE_CATALOGUES.md)
+- **PRD:** [PRD_CONNECTOR_MESSAGE_CATALOGUES.md](../../prd/done/PRD_CONNECTOR_MESSAGE_CATALOGUES.md)
 
 ## Overview
 
@@ -115,7 +116,7 @@ Each phase is test-first, ships its own PR, and leaves the build green.
 - With the File Connector converted, `KnownOffences` was empty and was deleted: the convention test now fails on any finding.
 - When the list is empty, the allowlist is deleted and the test runs with no exceptions but the marked ones.
 
-### Phase 6: Documentation
+### Phase 6: Documentation ✅
 
 - `engineering/developer/connectors.md`: "Writing what your Connector says": when text is a message, the Connector's catalogue and helper, conventional keys for declared text, the other system's words, the convention test.
 - `engineering/LOCALISATION.md`: catalogue sources, Connector catalogues, the fallback order.

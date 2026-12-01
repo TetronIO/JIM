@@ -1,10 +1,11 @@
 # Connector Message Catalogues
 
-- **Status:** Doing (Phases 1-5 complete; Phase 6, documentation, outstanding)
+- **Status:** Done
+- **Note:** Part 1 (built-in Connectors) is delivered; Part 2 (stored catalogues for installed Connectors) waits for the Connector plugin model.
 - **Created:** 2026-11-25
 - **Author:** Jay Van der Zant (drafted with Claude)
 - **Issue:** #3103
-- **Plan:** [CONNECTOR_MESSAGE_CATALOGUES.md](../../plans/doing/CONNECTOR_MESSAGE_CATALOGUES.md)
+- **Plan:** [CONNECTOR_MESSAGE_CATALOGUES.md](../../plans/done/CONNECTOR_MESSAGE_CATALOGUES.md)
 
 ## Problem Statement
 
