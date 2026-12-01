@@ -1,6 +1,7 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using JIM.Models.Localisation;
 using JIM.Connectors.LDAP;
 using JIM.Models.Exceptions;
 using NUnit.Framework;
@@ -24,7 +25,7 @@ public class LdapDeltaSourceFindingsTests
         Subject = subject,
         Outcome = outcome,
         Detail = detail,
-        DeltaImportText = outcome == LdapDeltaSourceOutcome.Available ? null : $"Delta Import text about {subject}: {detail}",
+        DeltaImportText = outcome == LdapDeltaSourceOutcome.Available ? null : LdapText.Verbatim($"Delta Import text about {subject}: {detail}"),
         SchemaDiscoveryText = outcome == LdapDeltaSourceOutcome.Available ? null : $"Schema Discovery text about {subject}: {detail}"
     };
 
@@ -86,7 +87,7 @@ public class LdapDeltaSourceFindingsTests
         LdapDeltaSourceNotes? notes = null;
         Assert.That(() => notes = Fold(Finding(LdapDeltaSourceOutcome.CouldNotDetermine, Changelog, "could not tell")), Throws.Nothing);
 
-        Assert.That(notes!.Warning, Is.EqualTo($"Delta Import text about {Changelog}: could not tell"));
+        Assert.That(notes!.Warning?.ToEnglish(), Is.EqualTo($"Delta Import text about {Changelog}: could not tell"));
     }
 
     [Test]
@@ -96,7 +97,7 @@ public class LdapDeltaSourceFindingsTests
             Finding(LdapDeltaSourceOutcome.CouldNotDetermine, Accesslog, "first"),
             Finding(LdapDeltaSourceOutcome.CouldNotDetermine, Changelog, "second"));
 
-        Assert.That(notes.Warning, Is.EqualTo($"Delta Import text about {Accesslog}: first Delta Import text about {Changelog}: second"));
+        Assert.That(notes.Warning?.ToEnglish(), Is.EqualTo($"Delta Import text about {Accesslog}: first Delta Import text about {Changelog}: second"));
     }
 
     /// <summary>
@@ -151,9 +152,9 @@ public class LdapDeltaSourceFindingsTests
             Finding(LdapDeltaSourceOutcome.CouldNotDetermine, Accesslog, "could not tell"),
             Finding(LdapDeltaSourceOutcome.CouldNotDetermine, Changelog, "could not tell either"));
 
-        notes.Record(Accesslog, "the search was refused");
+        notes.Record(Accesslog, LdapText.Verbatim("the search was refused"));
 
-        Assert.That(notes.Warning, Is.EqualTo($"the search was refused Delta Import text about {Changelog}: could not tell either"));
+        Assert.That(notes.Warning?.ToEnglish(), Is.EqualTo($"the search was refused Delta Import text about {Changelog}: could not tell either"));
     }
 
     [Test]
@@ -161,10 +162,10 @@ public class LdapDeltaSourceFindingsTests
     {
         var notes = new LdapDeltaSourceNotes();
 
-        notes.Record(Accesslog, "first");
-        notes.Record(Changelog, "second");
+        notes.Record(Accesslog, LdapText.Verbatim("first"));
+        notes.Record(Changelog, LdapText.Verbatim("second"));
 
-        Assert.That(notes.Warning, Is.EqualTo("first second"));
+        Assert.That(notes.Warning?.ToEnglish(), Is.EqualTo("first second"));
     }
 
     [Test]
@@ -172,10 +173,10 @@ public class LdapDeltaSourceFindingsTests
     {
         var notes = new LdapDeltaSourceNotes();
 
-        notes.Record("CN=Deleted Objects,DC=x", "first");
-        notes.Record("cn=deleted objects,dc=x", "second");
+        notes.Record("CN=Deleted Objects,DC=x", LdapText.Verbatim("first"));
+        notes.Record("cn=deleted objects,dc=x", LdapText.Verbatim("second"));
 
-        Assert.That(notes.Warning, Is.EqualTo("second"));
+        Assert.That(notes.Warning?.ToEnglish(), Is.EqualTo("second"));
     }
 
     [Test]

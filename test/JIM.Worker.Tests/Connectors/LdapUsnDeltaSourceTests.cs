@@ -1,6 +1,7 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using JIM.Models.Localisation;
 using JIM.Connectors.LDAP;
 using JIM.Models.Core;
 using JIM.Models.Enums;
@@ -68,8 +69,8 @@ public class LdapUsnDeltaSourceTests
             });
 
         _host = new Mock<ILdapDeltaImportHost>();
-        _host.Setup(h => h.EnterPhaseAsync(It.IsAny<string>(), It.IsAny<string>()))
-            .Callback<string, string>((phase, message) => _phases.Add((phase, message)))
+        _host.Setup(h => h.EnterPhaseAsync(It.IsAny<string>(), It.IsAny<JimMessage>()))
+            .Callback<string, JimMessage>((phase, message) => _phases.Add((phase, message.ToEnglish())))
             .Returns(Task.CompletedTask);
         _host.Setup(h => h.ReportObjectsReadAsync(It.IsAny<int>()))
             .Callback<int>(count => _reported.Add(count))
@@ -342,7 +343,7 @@ public class LdapUsnDeltaSourceTests
             Assert.That(finding.Subject, Is.EqualTo(DeletedObjectsDn));
             Assert.That(finding.Outcome, Is.EqualTo(LdapDeltaSourceOutcome.Unavailable));
             Assert.That(finding.Detail, Is.EqualTo("List Contents is not granted"));
-            Assert.That(finding.DeltaImportText, Does.StartWith("Deletions cannot be detected:").And.Contains(DeletedObjectsDn));
+            Assert.That(finding.DeltaImportText?.ToEnglish(), Does.StartWith("Deletions cannot be detected:").And.Contains(DeletedObjectsDn));
             Assert.That(finding.SchemaDiscoveryText, Does.StartWith("The account JIM connects as is not allowed to list the Deleted Objects container").And.Contains(DeletedObjectsDn));
         }
     }
@@ -360,7 +361,7 @@ public class LdapUsnDeltaSourceTests
         {
             Assert.That(finding.Subject, Is.EqualTo(DeletedObjectsDn));
             Assert.That(finding.Outcome, Is.EqualTo(LdapDeltaSourceOutcome.CouldNotDetermine));
-            Assert.That(finding.DeltaImportText, Does.StartWith("JIM could not confirm"));
+            Assert.That(finding.DeltaImportText?.ToEnglish(), Does.StartWith("JIM could not confirm"));
             Assert.That(finding.SchemaDiscoveryText, Does.StartWith("JIM could not confirm"));
         }
     }
@@ -379,7 +380,7 @@ public class LdapUsnDeltaSourceTests
             Assert.That(finding.Subject, Is.EqualTo(DeletedObjectsDn));
             Assert.That(finding.Outcome, Is.EqualTo(LdapDeltaSourceOutcome.Available));
             Assert.That(finding.Detail, Is.EqualTo("List Contents and Read Property are both granted"));
-            Assert.That(finding.DeltaImportText, Is.Null);
+            Assert.That(finding.DeltaImportText?.ToEnglish(), Is.Null);
             Assert.That(finding.SchemaDiscoveryText, Is.Null);
         }
     }
@@ -686,7 +687,7 @@ public class LdapUsnDeltaSourceTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(result.ImportObjects, Is.Empty);
-            Assert.That(_notes.Warning, Does.StartWith($"Deletions were not detected in {DeletedObjectsDn}: the directory refused the search").And.Contains("insufficient access rights"));
+            Assert.That(_notes.Warning?.ToEnglish(), Does.StartWith($"Deletions were not detected in {DeletedObjectsDn}: the directory refused the search").And.Contains("insufficient access rights"));
         }
     }
 
@@ -702,7 +703,7 @@ public class LdapUsnDeltaSourceTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(result.ImportObjects, Is.Empty);
-            Assert.That(_notes.Warning, Does.StartWith($"Deletions were not detected in {DeletedObjectsDn}: the directory returned more deleted objects than it answers in one search"));
+            Assert.That(_notes.Warning?.ToEnglish(), Does.StartWith($"Deletions were not detected in {DeletedObjectsDn}: the directory returned more deleted objects than it answers in one search"));
         }
     }
 
@@ -797,7 +798,7 @@ public class LdapUsnDeltaSourceTests
             Assert.That(finding.Subject, Is.EqualTo(DeletedObjectsDn));
             Assert.That(finding.Outcome, Is.EqualTo(LdapDeltaSourceOutcome.Unavailable));
             Assert.That(finding.Detail, Is.EqualTo("List Contents is not granted"));
-            Assert.That(finding.DeltaImportText, Does.StartWith("Deletions cannot be detected:"));
+            Assert.That(finding.DeltaImportText?.ToEnglish(), Does.StartWith("Deletions cannot be detected:"));
             Assert.That(finding.SchemaDiscoveryText, Does.StartWith("The account JIM connects as is not allowed to list the Deleted Objects container"));
         }
     }
@@ -818,7 +819,7 @@ public class LdapUsnDeltaSourceTests
             Assert.That(finding.Subject, Is.EqualTo(DeletedObjectsDn));
             Assert.That(finding.Outcome, Is.EqualTo(LdapDeltaSourceOutcome.Available));
             Assert.That(finding.Detail, Is.EqualTo("List Contents and Read Property are both granted"));
-            Assert.That(finding.DeltaImportText, Is.Null);
+            Assert.That(finding.DeltaImportText?.ToEnglish(), Is.Null);
             Assert.That(finding.SchemaDiscoveryText, Is.Null);
         }
     }
@@ -975,7 +976,7 @@ public class LdapUsnDeltaSourceTests
         LdapDeltaSourceNotes? notes = null;
         Assert.That(() => notes = Summarise(finding), Throws.Nothing);
 
-        Assert.That(notes!.Warning, Is.EqualTo(LdapConnectorDeletedObjectsAccess.DescribeForDeltaImport(finding)));
+        Assert.That(notes!.Warning?.ToEnglish(), Is.EqualTo(LdapConnectorDeletedObjectsAccess.DescribeForDeltaImport(finding).ToEnglish()));
     }
 
     [Test]
@@ -985,7 +986,7 @@ public class LdapUsnDeltaSourceTests
             AccessFinding(DeletedObjectsAccessOutcome.CouldNotDetermine, PartitionDn, "the directory did not return the container's entry"),
             AccessFinding(DeletedObjectsAccessOutcome.CouldNotDetermine, OtherNamingContext, "the directory answered: Insufficient access rights."));
 
-        Assert.That(notes.Warning, Does.Contain(DeletedObjectsDn).And.Contain("did not return the container's entry")
+        Assert.That(notes.Warning?.ToEnglish(), Does.Contain(DeletedObjectsDn).And.Contain("did not return the container's entry")
             .And.Contain(OtherDeletedObjectsDn).And.Contain("Insufficient access rights."));
     }
 
@@ -996,7 +997,7 @@ public class LdapUsnDeltaSourceTests
             AccessFinding(DeletedObjectsAccessOutcome.Granted, PartitionDn, "List Contents and Read Property are both granted"),
             AccessFinding(DeletedObjectsAccessOutcome.Granted, OtherNamingContext, "List Contents and Read Property are both granted"));
 
-        Assert.That(notes.Warning, Is.Null);
+        Assert.That(notes.Warning?.ToEnglish(), Is.Null);
     }
 
     /// <summary>
@@ -1011,7 +1012,7 @@ public class LdapUsnDeltaSourceTests
 
         notes.Record(DeletedObjectsDn, LdapConnectorDeletedObjectsAccess.DescribeRefusedSearch(DeletedObjectsDn, "Unavailable critical extension"));
 
-        Assert.That(notes.Warning, Does.Contain("refused the search").And.Contain("Unavailable critical extension")
+        Assert.That(notes.Warning?.ToEnglish(), Does.Contain("refused the search").And.Contain("Unavailable critical extension")
             .And.Not.Contain("could not confirm"));
     }
 
@@ -1023,7 +1024,7 @@ public class LdapUsnDeltaSourceTests
 
         notes.Record(OtherDeletedObjectsDn, LdapConnectorDeletedObjectsAccess.DescribeRefusedSearch(OtherDeletedObjectsDn, "Unavailable critical extension"));
 
-        Assert.That(notes.Warning, Does.Contain("could not confirm").And.Contain(DeletedObjectsDn)
+        Assert.That(notes.Warning?.ToEnglish(), Does.Contain("could not confirm").And.Contain(DeletedObjectsDn)
             .And.Contain("refused the search").And.Contain(OtherDeletedObjectsDn));
     }
 

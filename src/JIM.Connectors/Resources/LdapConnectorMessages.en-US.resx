@@ -20,4 +20,19 @@
   <data name="Setting_Manage_Exchange_recipients_Description" xml:space="preserve">
     <value>Active Directory only. Makes the objects this Connected System provisions Exchange recipients (mailboxes, mail users, mail contacts and mail-enabled groups), as declared by the Exchange attributes their Synchronization Rules flow.</value>
   </data>
+  <data name="Export_SharedMailboxNeedsDisabledAccount" xml:space="preserve">
+    <value>A SharedMailbox must be created on a disabled account, but the Synchronization Rule flows an enabled userAccountControl ({0}). Flow a disabled value, or leave userAccountControl unset so Active Directory creates the account disabled.</value>
+  </data>
+  <data name="Export_RoomMailboxNeedsDisabledAccount" xml:space="preserve">
+    <value>A RoomMailbox must be created on a disabled account, but the Synchronization Rule flows an enabled userAccountControl ({0}). Flow a disabled value, or leave userAccountControl unset so Active Directory creates the account disabled.</value>
+  </data>
+  <data name="Export_EquipmentMailboxNeedsDisabledAccount" xml:space="preserve">
+    <value>A EquipmentMailbox must be created on a disabled account, but the Synchronization Rule flows an enabled userAccountControl ({0}). Flow a disabled value, or leave userAccountControl unset so Active Directory creates the account disabled.</value>
+  </data>
+  <data name="Export_NoDisableMechanism" xml:space="preserve">
+    <value>JIM does not know how this directory disables an account, so it was not disabled. Change the export Synchronization Rule's Deprovisioning Action to Delete or Disconnect.</value>
+  </data>
+  <data name="Export_PasswordRequiredToEnable" xml:space="preserve">
+    <value>Active Directory will not enable an account that has no password (0000052D). Give the provisioning Synchronization Rule an Initial Password, so that JIM holds the account disabled until the password is set and then enables it, or create the account disabled (userAccountControl with ACCOUNTDISABLE, 0x2, set). For an account that already exists, set a password on it with the set-password action, enabling it there. If the Synchronization Rule already has an Initial Password, look under Operations &gt; Passwords for one that expired or was canceled before it was set. The directory said: {0}</value>
+  </data>
 </root>

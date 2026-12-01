@@ -1,6 +1,7 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using JIM.Connectors.Resources;
 using JIM.Models.Core;
 using JIM.Models.Enums;
 using JIM.Models.Exceptions;
@@ -169,8 +170,8 @@ internal sealed class LdapUsnDeltaSource : ILdapDeltaSource
         // The shell established HasBaseline for every target Partition before calling, so each has a USN to read from.
         var usns = context.TargetPartitions.Select(partition => context.Watermarks[partition.Id].Usn!.Value).Distinct().ToList();
         await context.Host.EnterPhaseAsync(LdapConnectorPhases.QueryChanges, usns.Count == 1
-            ? $"Querying changes since USN {usns[0]:N0}..."
-            : $"Querying changes in {context.TargetPartitions.Count:N0} partitions, each since its own USN...");
+            ? LdapText.Of(nameof(LdapConnectorMessages.Import_QueryingChangesSinceUsn), usns[0])
+            : LdapText.Of(nameof(LdapConnectorMessages.Import_QueryingChangesPerPartitionUsn), context.TargetPartitions.Count));
 
         // For AD, query objects where uSNChanged > the partition's watermark
         foreach (var selectedPartition in context.TargetPartitions)
@@ -198,7 +199,7 @@ internal sealed class LdapUsnDeltaSource : ILdapDeltaSource
                     if (context.PaginationTokens.Count > 0 && paginationToken == null)
                         continue;
 
-                    await context.Host.EnterPhaseAsync(LdapConnectorPhases.Fetch, $"Fetching changed {selectedObjectType.Name} objects from {selectedContainer.Name}...");
+                    await context.Host.EnterPhaseAsync(LdapConnectorPhases.Fetch, LdapText.Of(nameof(LdapConnectorMessages.Import_FetchingChangedObjects), selectedObjectType.Name, selectedContainer.Name));
                     var readBefore = result.ImportObjects.Count;
                     ReadChangedObjects(context, result, selectedContainer, selectedObjectType, previousUsn, lastRunsCookie, cancellationToken);
                     await context.Host.ReportObjectsReadAsync(result.ImportObjects.Count - readBefore);
@@ -221,7 +222,7 @@ internal sealed class LdapUsnDeltaSource : ILdapDeltaSource
             if (context.PaginationTokens.Count > 0 && deletedObjectsToken == null)
                 continue;
 
-            await context.Host.EnterPhaseAsync(LdapConnectorPhases.QueryDeletions, $"Querying deleted objects in {selectedPartition.Name}...");
+            await context.Host.EnterPhaseAsync(LdapConnectorPhases.QueryDeletions, LdapText.Of(nameof(LdapConnectorMessages.Import_QueryingDeletedObjects), selectedPartition.Name));
             var deletionsBefore = result.ImportObjects.Count;
             ReadDeletedObjects(context, result, selectedPartition, previousUsn, deletedObjectsToken?.ByteValue, cancellationToken);
             await context.Host.ReportObjectsReadAsync(result.ImportObjects.Count - deletionsBefore);

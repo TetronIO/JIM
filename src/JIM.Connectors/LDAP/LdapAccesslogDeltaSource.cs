@@ -1,6 +1,8 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using JIM.Models.Localisation;
+using JIM.Connectors.Resources;
 using JIM.Models.Enums;
 using JIM.Models.Exceptions;
 using JIM.Models.Staging;
@@ -598,7 +600,7 @@ internal sealed class LdapAccesslogDeltaSource : ILdapDeltaSource
             Outcome = LdapDeltaSourceOutcome.CouldNotDetermine,
             Detail = detail,
             DeltaImportText = text,
-            SchemaDiscoveryText = text
+            SchemaDiscoveryText = text.ToEnglish()
         };
     }
 
@@ -611,14 +613,12 @@ internal sealed class LdapAccesslogDeltaSource : ILdapDeltaSource
         "the LDAP Connector documentation, under Service Account Permissions, gives the access-control rule.";
 
     /// <summary>The failure that stops a Delta Import when there is no accesslog to read, or none the account may see.</summary>
-    private static string DescribeNotFoundForDeltaImport() =>
-        $"Changes cannot be detected: the directory provides no accesslog at {AccesslogDn}, or none the account JIM connects as may read, " +
-        "so additions, updates and deletions since the last import would go unnoticed. " + DeltaImportRemedy;
+    private static JimMessage DescribeNotFoundForDeltaImport() =>
+        LdapText.Of(nameof(LdapConnectorMessages.Accesslog_NotFoundForDeltaImport), AccesslogDn);
 
     /// <summary>The failure that stops a Delta Import when the directory refused the accesslog search, in its own words.</summary>
-    private static string DescribeRefusedForDeltaImport(string reason) =>
-        $"Changes cannot be detected: the directory refused to read {AccesslogDn} ({reason}), " +
-        "so additions, updates and deletions since the last import would go unnoticed. " + DeltaImportRemedy;
+    private static JimMessage DescribeRefusedForDeltaImport(string reason) =>
+        LdapText.Of(nameof(LdapConnectorMessages.Accesslog_RefusedForDeltaImport), AccesslogDn, reason);
 
     /// <summary>What Schema Discovery warns when there is no accesslog, so the administrator learns of it while setting the Connected System up.</summary>
     private static string DescribeNotFoundForSchemaDiscovery() =>
@@ -633,9 +633,8 @@ internal sealed class LdapAccesslogDeltaSource : ILdapDeltaSource
         $"To use Delta Import, grant the account JIM connects as read access to {AccesslogDn}; see the LDAP Connector documentation, Service Account Permissions.";
 
     /// <summary>The one text for an unknown, in both places: what could not be confirmed, why, and what it would mean.</summary>
-    private static string DescribeUndetermined(string detail) =>
-        $"JIM could not confirm that the account it connects as can read {AccesslogDn}: {detail}. " +
-        "If it cannot, Delta Imports from this directory detect no changes.";
+    private static JimMessage DescribeUndetermined(string detail) =>
+        LdapText.Of(nameof(LdapConnectorMessages.Accesslog_Undetermined), AccesslogDn, detail);
 
     #endregion
 
@@ -677,8 +676,8 @@ internal sealed class LdapAccesslogDeltaSource : ILdapDeltaSource
         var distinctWatermarks = readFrom.Values.Distinct(StringComparer.Ordinal).ToList();
 
         await context.Host.EnterPhaseAsync(LdapConnectorPhases.QueryChanges, distinctWatermarks.Count == 1
-            ? $"Querying changes since {distinctWatermarks[0]}..."
-            : $"Querying changes in {context.TargetPartitions.Count:N0} partitions, each since its own watermark...");
+            ? LdapText.Of(nameof(LdapConnectorMessages.Import_QueryingChangesSince), distinctWatermarks[0])
+            : LdapText.Of(nameof(LdapConnectorMessages.Import_QueryingChangesPerPartitionWatermark), context.TargetPartitions.Count));
 
         _logger.Debug("GetDeltaResultsUsingAccesslog: Querying for changes in each partition since its own watermark: {Watermarks}",
             LogSanitiser.Sanitise(string.Join("; ", context.TargetPartitions.Select(partition => $"{partition.ExternalId} since {readFrom[partition.Id]}"))));
@@ -862,7 +861,7 @@ internal sealed class LdapAccesslogDeltaSource : ILdapDeltaSource
     private CannotPerformDeltaImportException MissingAccesslog()
     {
         _logger.Warning("GetDeltaResultsUsingAccesslog: No accesslog was found at {AccesslogDn}, or none the account JIM connects as may read. Refusing the Delta Import rather than reporting no changes.", AccesslogDn);
-        return new CannotPerformDeltaImportException(DescribeNotFoundForDeltaImport());
+        return new CannotPerformDeltaImportException(DescribeNotFoundForDeltaImport().ToEnglish());
     }
 
     /// <summary>
@@ -871,7 +870,7 @@ internal sealed class LdapAccesslogDeltaSource : ILdapDeltaSource
     private CannotPerformDeltaImportException RefusedSearch(string reason)
     {
         _logger.Warning("GetDeltaResultsUsingAccesslog: The directory refused the search of {AccesslogDn}: {Reason}. Refusing the Delta Import rather than reporting no changes.", AccesslogDn, reason);
-        return new CannotPerformDeltaImportException(DescribeRefusedForDeltaImport(reason));
+        return new CannotPerformDeltaImportException(DescribeRefusedForDeltaImport(reason).ToEnglish());
     }
 
     /// <summary>
@@ -909,9 +908,8 @@ internal sealed class LdapAccesslogDeltaSource : ILdapDeltaSource
     }
 
     /// <summary>The note a run carries for a deletion the accesslog did not record well enough to match.</summary>
-    internal static string DescribeUnidentifiedDeletion(string deletedDn) =>
-        $"The deletion of {deletedDn} could not be identified: the accesslog's record of it carries no reqEntryUUID, so the object stays in JIM. " +
-        "Run a Full Import, which detects deletions by absence.";
+    internal static JimMessage DescribeUnidentifiedDeletion(string deletedDn) =>
+        LdapText.Of(nameof(LdapConnectorMessages.Accesslog_UnidentifiedDeletion), deletedDn);
 
     #endregion
 }

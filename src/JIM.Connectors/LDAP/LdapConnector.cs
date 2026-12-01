@@ -1229,7 +1229,8 @@ public class LdapConnector : IConnector, IConnectorCapabilities, IConnectorDetec
 
         import.ReportEntriesDiscardedByExclusion(result);
 
-        result.WarningMessage ??= import.DeltaSourceWarning ?? import.PinValidationWarning;
+        if (result.WarningMessage == null && (import.DeltaSourceWarning ?? import.PinValidationWarning) is { } carried)
+            result.WarningMessageDetail = carried;
 
         return result;
     }

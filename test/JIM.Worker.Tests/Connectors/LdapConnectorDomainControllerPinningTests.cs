@@ -1,6 +1,7 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using JIM.Models.Localisation;
 using JIM.Connectors.LDAP;
 using JIM.Models.Staging;
 using NUnit.Framework;
@@ -157,9 +158,9 @@ public class LdapConnectorDomainControllerPinningTests
 
         Assert.That(decision.PinnedServer, Is.Null,
             "Pinning a name JIM cannot reach fails every subsequent run and never self-heals");
-        Assert.That(decision.WarningMessage, Does.Contain("dc1.jim.test"),
+        Assert.That(decision.WarningMessage?.ToEnglish(), Does.Contain("dc1.jim.test"),
             "The warning must name the unreachable domain controller, or nobody can fix the DNS behind it");
-        Assert.That(decision.WarningMessage, Does.Contain("host.jim.test"),
+        Assert.That(decision.WarningMessage?.ToEnglish(), Does.Contain("host.jim.test"),
             "and must say what JIM fell back to");
     }
 

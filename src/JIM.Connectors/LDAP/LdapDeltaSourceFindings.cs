@@ -2,6 +2,7 @@
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
 using JIM.Models.Exceptions;
+using JIM.Models.Localisation;
 using Serilog;
 namespace JIM.Connectors.LDAP;
 
@@ -24,12 +25,12 @@ internal static class LdapDeltaSourceFindings
         if (unavailable.Count > 0)
         {
             logger.Warning("LdapDeltaSourceFindings: Refusing the Delta Import; {Count} change source(s) cannot be read by the account JIM connects as", unavailable.Count);
-            throw new CannotPerformDeltaImportException(string.Join(" ", unavailable.Select(f => f.DeltaImportText)));
+            throw new CannotPerformDeltaImportException(string.Join(" ", unavailable.Select(f => f.DeltaImportText?.ToEnglish())));
         }
 
         var notes = new LdapDeltaSourceNotes();
         foreach (var finding in findings.Where(f => f.Outcome == LdapDeltaSourceOutcome.CouldNotDetermine))
-            notes.Record(finding.Subject, finding.DeltaImportText ?? finding.Detail);
+            notes.Record(finding.Subject, finding.DeltaImportText ?? LdapText.Verbatim(finding.Detail));
 
         return notes;
     }

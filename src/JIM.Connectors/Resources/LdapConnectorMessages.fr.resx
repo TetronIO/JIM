@@ -197,4 +197,151 @@
   <data name="Phase_query_deletions" xml:space="preserve">
     <value>Recherche des objets supprimés</value>
   </data>
+  <data name="Verbatim" xml:space="preserve">
+    <value>{0}</value>
+  </data>
+  <data name="Joined" xml:space="preserve">
+    <value>{0} {1}</value>
+  </data>
+  <data name="Import_QueryingRootDse" xml:space="preserve">
+    <value>Interrogation du root DSE…</value>
+  </data>
+  <data name="Import_FetchingObjects" xml:space="preserve">
+    <value>Récupération des objets {0} depuis {1}…</value>
+  </data>
+  <data name="Import_FetchingChangedObjects" xml:space="preserve">
+    <value>Récupération des objets {0} modifiés depuis {1}…</value>
+  </data>
+  <data name="Import_QueryingChangesSinceUsn" xml:space="preserve">
+    <value>Recherche des changements depuis l’USN {0}…</value>
+  </data>
+  <data name="Import_QueryingChangesPerPartitionUsn" xml:space="preserve">
+    <value>Recherche des changements dans {0} partitions, chacune depuis son propre USN…</value>
+  </data>
+  <data name="Import_QueryingDeletedObjects" xml:space="preserve">
+    <value>Recherche des objets supprimés dans {0}…</value>
+  </data>
+  <data name="Import_QueryingChangelog" xml:space="preserve">
+    <value>Interrogation du journal des modifications depuis le numéro de changement {0}…</value>
+  </data>
+  <data name="Import_QueryingChangesSince" xml:space="preserve">
+    <value>Recherche des changements depuis {0}…</value>
+  </data>
+  <data name="Import_QueryingChangesPerPartitionWatermark" xml:space="preserve">
+    <value>Recherche des changements dans {0} partitions, chacune depuis son propre repère…</value>
+  </data>
+  <data name="Discovery_SamplingObjects" xml:space="preserve">
+    <value>Échantillonnage des objets {0} dans {1}…</value>
+  </data>
+  <data name="Partitions_Empty" xml:space="preserve">
+    <value>aucune partition</value>
+  </data>
+  <data name="Partitions_Single" xml:space="preserve">
+    <value>la partition {0}</value>
+  </data>
+  <data name="Partitions_List" xml:space="preserve">
+    <value>les partitions {0} et {1}</value>
+  </data>
+  <data name="Import_NoWatermarkFallback" xml:space="preserve">
+    <value>Une importation delta a été demandée, mais JIM ne détient aucun repère d’importation delta pour {0} à partir duquel lire les changements. Tous les objets des partitions de ce profil d’exécution ont été lus à la place, comme le fait une importation complète, et un objet que JIM détient mais que l’annuaire n’a plus est marqué comme supprimé, dans les limites de suppression de ce profil d’exécution. Une fois qu’une exécution de ce type a terminé cette vérification, elle enregistre un repère pour chaque partition lue, et la prochaine importation delta ne lit que les changements qui suivent.</value>
+  </data>
+  <data name="Import_NoPartitionSelected" xml:space="preserve">
+    <value>Cette importation delta n’a rien lu : son profil d’exécution ne cible aucune partition sélectionnée, il n’y a donc nulle part où lire des changements. Sélectionnez les partitions gérées par JIM dans l’onglet Périmètre du système connecté.</value>
+  </data>
+  <data name="Import_PinRejected" xml:space="preserve">
+    <value>L’annuaire annonce son contrôleur de domaine sous le nom « {0} », mais JIM n’a pas pu ouvrir de connexion vers ce nom : il n’a donc pas été épinglé, et cette exécution comme les suivantes continuent via « {1} ». Cela signifie généralement que le DNS de l’hôte JIM ne résout pas le nom propre du contrôleur de domaine (DNS à horizon partagé, ou annuaire atteint par un alias ou une adresse). Faites résoudre ce nom depuis l’hôte JIM, ou définissez le paramètre « Contrôleur de domaine préféré » de ce système connecté sur un nom résolu, pour épingler un contrôleur de domaine et obtenir des importations delta cohérentes.</value>
+  </data>
+  <data name="Import_ObjectTypeNotMatched" xml:space="preserve">
+    <value>Impossible de faire correspondre un type d’objet aux classes d’objets reçues : {0}</value>
+  </data>
+  <data name="Import_AttributeNotInSchema" xml:space="preserve">
+    <value>L’attribut « {0} » du résultat de recherche est introuvable dans le schéma.</value>
+  </data>
+  <data name="DeletedObjects_DeniedForDeltaImport" xml:space="preserve">
+    <value>Les suppressions ne peuvent pas être détectées : le compte utilisé par JIM n’est pas autorisé à lister le conteneur Deleted Objects ({0}), donc les objets supprimés dans l’annuaire resteraient dans JIM. Accordez à ce compte les droits List Contents, Read Property et Read Permissions sur ce conteneur (voir la documentation du connecteur LDAP, section Service Account Permissions), ou lancez une importation complète, qui détecte les suppressions par absence.</value>
+  </data>
+  <data name="DeletedObjects_Undetermined" xml:space="preserve">
+    <value>JIM n’a pas pu confirmer que le compte qu’il utilise peut lister le conteneur Deleted Objects ({0}) : {1}. S’il ne le peut pas, aucune importation delta de ce domaine n’importe de suppression. Accorder Read Permissions sur ce conteneur, en plus de List Contents et Read Property, permet à JIM de donner une réponse certaine.</value>
+  </data>
+  <data name="DeletedObjects_SearchRefused" xml:space="preserve">
+    <value>Les suppressions n’ont pas été détectées dans {0} : l’annuaire a refusé la recherche ({1}). Des objets supprimés depuis la dernière importation peuvent encore être présents dans JIM.</value>
+  </data>
+  <data name="DeletedObjects_LimitExceeded" xml:space="preserve">
+    <value>Les suppressions n’ont pas été détectées dans {0} : l’annuaire a renvoyé plus d’objets supprimés qu’il n’en renvoie dans une seule recherche, et aucun n’a été importé. Les objets supprimés depuis la dernière importation sont encore présents dans JIM ; une importation complète les détecte par absence.</value>
+  </data>
+  <data name="DeletedObjects_ContainerMissing" xml:space="preserve">
+    <value>Les suppressions n’ont pas été détectées dans {0} : le conteneur est introuvable. Des objets supprimés depuis la dernière importation peuvent encore être présents dans JIM.</value>
+  </data>
+  <data name="Changelog_NotFoundForDeltaImport" xml:space="preserve">
+    <value>Les changements ne peuvent pas être détectés : l’annuaire ne fournit aucun journal des modifications à {0}, ou aucun que le compte utilisé par JIM peut lire, donc les ajouts, modifications et suppressions depuis la dernière importation passeraient inaperçus. Lancez une importation complète, qui détecte aussi les suppressions par absence, ou activez le journal des modifications de l’annuaire (389 Directory Server : le plug-in Retro Changelog) et accordez au compte un accès en lecture ; la documentation du connecteur LDAP, section Service Account Permissions, donne le détail.</value>
+  </data>
+  <data name="Changelog_RefusedForDeltaImport" xml:space="preserve">
+    <value>Les changements ne peuvent pas être détectés : l’annuaire a refusé de lire le journal des modifications à {0} ({1}), donc les ajouts, modifications et suppressions depuis la dernière importation passeraient inaperçus. Lancez une importation complète, qui détecte aussi les suppressions par absence, ou activez le journal des modifications de l’annuaire (389 Directory Server : le plug-in Retro Changelog) et accordez au compte un accès en lecture ; la documentation du connecteur LDAP, section Service Account Permissions, donne le détail.</value>
+  </data>
+  <data name="Changelog_Undetermined" xml:space="preserve">
+    <value>JIM n’a pas pu confirmer que le compte qu’il utilise peut lire le journal des modifications à {0} : {1}. S’il ne le peut pas, aucune importation delta de cet annuaire ne détecte de changement.</value>
+  </data>
+  <data name="Changelog_LogDeletedNotSet" xml:space="preserve">
+    <value>{0} n’est pas défini</value>
+  </data>
+  <data name="Changelog_LogDeletedIs" xml:space="preserve">
+    <value>{0} vaut {1}</value>
+  </data>
+  <data name="Changelog_DeletedEntriesNotRecordedForDeltaImport" xml:space="preserve">
+    <value>Les suppressions ne peuvent pas être détectées : le plug-in Retro Changelog ({0}) n’enregistre pas les entrées supprimées ({1}), donc les objets supprimés dans l’annuaire resteraient dans JIM. Définissez {2} sur on pour cette entrée et redémarrez l’annuaire, ou lancez une importation complète, qui détecte les suppressions par absence ; la documentation du connecteur LDAP, section Service Account Permissions, donne le détail.</value>
+  </data>
+  <data name="Changelog_DeletedEntryRecordingUndetermined" xml:space="preserve">
+    <value>JIM n’a pas pu confirmer que le plug-in Retro Changelog ({0}) enregistre les entrées supprimées : {1}. Accordez au compte qu’il utilise un accès en lecture à cette entrée (la documentation du connecteur LDAP, section Service Account Permissions, demande la lecture de cn=config pour 389 Directory Server) ; si le plug-in n’enregistre pas les entrées supprimées, chaque importation delta manquerait les suppressions.</value>
+  </data>
+  <data name="Changelog_UnidentifiedDeletion" xml:space="preserve">
+    <value>La suppression de {0} n’a pas pu être identifiée : l’enregistrement du journal des modifications ne contient pas l’entrée supprimée, donc l’objet reste dans JIM. Sur 389 Directory Server, définissez {1} sur on pour le plug-in Retro Changelog ({2}) et redémarrez l’annuaire, afin que les enregistrements de suppression contiennent l’entrée supprimée ; ou lancez une importation complète, qui détecte les suppressions par absence.</value>
+  </data>
+  <data name="Accesslog_NotFoundForDeltaImport" xml:space="preserve">
+    <value>Les changements ne peuvent pas être détectés : l’annuaire ne fournit aucun accesslog à {0}, ou aucun que le compte utilisé par JIM peut lire, donc les ajouts, modifications et suppressions depuis la dernière importation passeraient inaperçus. Lancez une importation complète, qui détecte aussi les suppressions par absence, ou activez l’overlay accesslog et accordez au compte un accès en lecture à {0} ; la documentation du connecteur LDAP, section Service Account Permissions, donne la règle de contrôle d’accès.</value>
+  </data>
+  <data name="Accesslog_RefusedForDeltaImport" xml:space="preserve">
+    <value>Les changements ne peuvent pas être détectés : l’annuaire a refusé de lire {0} ({1}), donc les ajouts, modifications et suppressions depuis la dernière importation passeraient inaperçus. Lancez une importation complète, qui détecte aussi les suppressions par absence, ou activez l’overlay accesslog et accordez au compte un accès en lecture à {0} ; la documentation du connecteur LDAP, section Service Account Permissions, donne la règle de contrôle d’accès.</value>
+  </data>
+  <data name="Accesslog_Undetermined" xml:space="preserve">
+    <value>JIM n’a pas pu confirmer que le compte qu’il utilise peut lire {0} : {1}. S’il ne le peut pas, aucune importation delta de cet annuaire ne détecte de changement.</value>
+  </data>
+  <data name="Accesslog_UnidentifiedDeletion" xml:space="preserve">
+    <value>La suppression de {0} n’a pas pu être identifiée : son enregistrement dans l’accesslog ne contient aucun reqEntryUUID, donc l’objet reste dans JIM. Lancez une importation complète, qui détecte les suppressions par absence.</value>
+  </data>
+  <data name="Export_SharedMailboxNeedsDisabledAccount" xml:space="preserve">
+    <value>Une boîte aux lettres partagée doit être créée sur un compte désactivé, mais la règle de synchronisation transmet une valeur userAccountControl activée ({0}). Transmettez une valeur désactivée, ou laissez userAccountControl vide pour qu’Active Directory crée le compte désactivé.</value>
+  </data>
+  <data name="Export_RoomMailboxNeedsDisabledAccount" xml:space="preserve">
+    <value>Une boîte aux lettres de salle doit être créée sur un compte désactivé, mais la règle de synchronisation transmet une valeur userAccountControl activée ({0}). Transmettez une valeur désactivée, ou laissez userAccountControl vide pour qu’Active Directory crée le compte désactivé.</value>
+  </data>
+  <data name="Export_EquipmentMailboxNeedsDisabledAccount" xml:space="preserve">
+    <value>Une boîte aux lettres d’équipement doit être créée sur un compte désactivé, mais la règle de synchronisation transmet une valeur userAccountControl activée ({0}). Transmettez une valeur désactivée, ou laissez userAccountControl vide pour qu’Active Directory crée le compte désactivé.</value>
+  </data>
+  <data name="Export_CreateEmptyRdn" xml:space="preserve">
+    <value>Impossible de créer l’objet : le nom distinctif « {0} » contient des composants RDN vides.</value>
+  </data>
+  <data name="Export_DeleteEmptyRdn" xml:space="preserve">
+    <value>Impossible de supprimer l’objet : le nom distinctif « {0} » contient des composants RDN vides.</value>
+  </data>
+  <data name="Export_DisableEmptyRdn" xml:space="preserve">
+    <value>Impossible de désactiver l’objet : le nom distinctif « {0} » contient des composants RDN vides.</value>
+  </data>
+  <data name="Export_RenameEmptyRdn" xml:space="preserve">
+    <value>Impossible de renommer l’objet : le nouveau nom distinctif « {0} » contient des composants RDN vides.</value>
+  </data>
+  <data name="Export_NoDisableMechanism" xml:space="preserve">
+    <value>JIM ne sait pas comment cet annuaire désactive un compte : il n’a donc pas été désactivé. Changez l’action de déprovisionnement de la règle de synchronisation d’exportation en Supprimer ou Déconnecter.</value>
+  </data>
+  <data name="Export_PlaceholderMemberRejected" xml:space="preserve">
+    <value>Impossible d’ajouter le membre fictif « {0} » au groupe « {1} » ; l’intégrité référentielle est peut-être activée dans l’annuaire. Modifiez le paramètre de connecteur « {2} » pour qu’il désigne une entrée existante de l’annuaire.</value>
+  </data>
+  <data name="Export_AccessDenied" xml:space="preserve">
+    <value>L’annuaire a refusé le changement, car le compte utilisé par JIM n’a pas l’autorisation de l’effectuer (insufficientAccessRights). Accordez au compte de liaison du système connecté les droits de créer, modifier, déplacer ou supprimer cet objet et d’écrire ses attributs, ou limitez les flux d’attributs à ce qu’il peut écrire. L’annuaire a répondu : {0}</value>
+  </data>
+  <data name="Export_Refused" xml:space="preserve">
+    <value>L’annuaire a refusé le changement ({0}) : {1}</value>
+  </data>
+  <data name="Export_PasswordRequiredToEnable" xml:space="preserve">
+    <value>Active Directory n’active pas un compte sans mot de passe (0000052D). Donnez un mot de passe initial à la règle de synchronisation de provisionnement, afin que JIM garde le compte désactivé jusqu’à ce que le mot de passe soit défini, puis l’active ; ou créez le compte désactivé (userAccountControl avec ACCOUNTDISABLE, 0x2, défini). Pour un compte qui existe déjà, définissez-lui un mot de passe avec l’action de définition du mot de passe, qui l’active en même temps. Si la règle de synchronisation a déjà un mot de passe initial, cherchez dans Opérations &gt; Mots de passe un mot de passe qui a expiré ou a été annulé avant d’être défini. L’annuaire a répondu : {0}</value>
+  </data>
 </root>
