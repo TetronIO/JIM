@@ -417,8 +417,9 @@ try {
         Assert-Equal -Expected 1 -Actual ([int]$summary.totalObjects) -Message "One covered account holds the add-on rule's values"
 
         Remove-JIMSyncRule -Id $addOnRule.id -Force -Wait | Out-Null
-        Assert-Condition -Condition (-not (Get-JIMSyncRule -Id $addOnRule.id -ErrorAction SilentlyContinue)) `
-            -Message "The add-on rule is deleted once its values are recalled"
+        # A rule that no longer exists is a terminating "not found" error, which -ErrorAction does not suppress.
+        $ruleRemains = try { [bool](Get-JIMSyncRule -Id $addOnRule.id) } catch { $false }
+        Assert-Condition -Condition (-not $ruleRemains) -Message "The add-on rule is deleted once its values are recalled"
         Assert-OneExport -Staged (Get-StagedExports -Config $config -DisplayName $people.Cat.DisplayName) -ChangeType 'Update' `
             -Includes @('employeeType') -Label "Cat's recall"
 
