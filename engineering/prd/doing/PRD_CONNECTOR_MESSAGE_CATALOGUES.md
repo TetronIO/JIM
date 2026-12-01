@@ -1,6 +1,6 @@
 # Connector Message Catalogues
 
-- **Status:** Doing (Phases 1-4 complete; Phase 5 under way: convention test, SCIM and LDAP done)
+- **Status:** Doing (Phases 1-4 complete; Phase 5 under way: convention test, SCIM, LDAP and SQL done)
 - **Created:** 2026-11-25
 - **Author:** Jay Van der Zant (drafted with Claude)
 - **Issue:** #3103

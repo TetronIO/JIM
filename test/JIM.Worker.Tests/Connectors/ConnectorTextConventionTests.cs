@@ -33,9 +33,6 @@ public class ConnectorTextConventionTests
         ["src/JIM.Connectors/Graph/GraphConnectorImport.cs"] = 7,
         ["src/JIM.Connectors/Graph/GraphExportErrorClassifier.cs"] = 3,
         ["src/JIM.Connectors/Graph/GraphExportState.cs"] = 3,
-        ["src/JIM.Connectors/Sql/SqlConnectorExport.cs"] = 1,
-        ["src/JIM.Connectors/Sql/SqlConnectorImport.cs"] = 7,
-        ["src/JIM.Connectors/Sql/SqlExportRefusalClassifier.cs"] = 2,
     };
 
     [Test]

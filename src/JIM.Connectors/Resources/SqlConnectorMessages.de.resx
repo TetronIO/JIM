@@ -182,4 +182,52 @@
   <data name="Phase_fetch" xml:space="preserve">
     <value>Zeilen werden abgerufen</value>
   </data>
+  <data name="Import_FetchingObjects" xml:space="preserve">
+    <value>{0}-Objekte werden abgerufen (Seite {1})…</value>
+  </data>
+  <data name="Import_FetchingChangedObjects" xml:space="preserve">
+    <value>Geänderte {0}-Objekte werden abgerufen (Seite {1})…</value>
+  </data>
+  <data name="Import_QueryingChanges" xml:space="preserve">
+    <value>Änderungen werden abgefragt…</value>
+  </data>
+  <data name="Import_CountingRows" xml:space="preserve">
+    <value>Zeilen werden gezählt…</value>
+  </data>
+  <data name="Import_GatheringMultiValuedAttributes" xml:space="preserve">
+    <value>Mehrwertige Attribute für {0} werden gesammelt…</value>
+  </data>
+  <data name="Import_DeltaFallsBackToFull" xml:space="preserve">
+    <value>Es wurde ein Deltaimport angefordert, aber {0}. Stattdessen wurden alle Objekte gelesen, wie bei einem vollständigen Import, und ein Objekt, das JIM hält, das verbundene System aber nicht mehr hat, wird innerhalb der Löschgrenzen dieses Ausführungsprofils als gelöscht markiert. Sobald ein solcher Lauf diese Prüfung abgeschlossen hat, zeichnet er ein Wasserzeichen auf, und der nächste Deltaimport liest nur die Änderungen danach.</value>
+  </data>
+  <data name="Fallback_NoWatermark" xml:space="preserve">
+    <value>JIM hat für dieses verbundene System kein Wasserzeichen, und ein Deltaimport liest seine Änderungen ab einem solchen</value>
+  </data>
+  <data name="Fallback_UnreadableWatermark" xml:space="preserve">
+    <value>das Wasserzeichen, das JIM für dieses verbundene System hält, kann nicht gelesen werden</value>
+  </data>
+  <data name="Fallback_ModeChanged" xml:space="preserve">
+    <value>die Einstellung „{0}“ hat sich geändert, seit das Wasserzeichen, das JIM hält, geschrieben wurde, und ein mit einem Mechanismus genommenes Wasserzeichen sagt nichts über einen anderen aus</value>
+  </data>
+  <data name="Import_UnmappedChangeType" xml:space="preserve">
+    <value>Die Spalte „{0}“ enthält „{1}“, was die Änderungsprotokoll-Konfiguration für den Objekttyp „{2}“ nicht berücksichtigt. Fügen Sie den Wert zu „createValues“, „updateValues“ oder „deleteValues“ hinzu.</value>
+  </data>
+  <data name="Export_Abandoned" xml:space="preserve">
+    <value>Der Exportlauf wurde abgebrochen, und diese Änderung wurde {0} Sekunden später noch geschrieben, daher wurde sie aufgegeben. Der nächste Lauf sendet sie erneut.</value>
+  </data>
+  <data name="Export_AccessDenied" xml:space="preserve">
+    <value>Die Datenbank hat die Änderung abgelehnt, weil das Konto, mit dem JIM sich verbindet, keine Berechtigung dafür hat ({0}). Erteilen Sie dem Konto des verbundenen Systems das Recht, Zeilen in den Tabellen, die dieser Objekttyp schreibt, einzufügen, zu ändern oder zu löschen, oder beschränken Sie die Attributflüsse auf das, was es schreiben darf. Die Datenbank meldete: {1}</value>
+  </data>
+  <data name="Export_Refused" xml:space="preserve">
+    <value>Die Datenbank hat die Änderung abgelehnt ({0}): {1}</value>
+  </data>
+  <data name="Code_SqlServer" xml:space="preserve">
+    <value>SQL Server-Fehler {0}</value>
+  </data>
+  <data name="Code_Oracle" xml:space="preserve">
+    <value>ORA-{0}</value>
+  </data>
+  <data name="Code_SqlState" xml:space="preserve">
+    <value>SQLSTATE {0}</value>
+  </data>
 </root>
