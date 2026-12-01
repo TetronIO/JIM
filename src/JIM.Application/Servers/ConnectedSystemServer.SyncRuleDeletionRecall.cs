@@ -62,7 +62,14 @@ public partial class ConnectedSystemServer
         var syncRule = await GetSyncRuleAsync(task.SyncRuleId)
             ?? throw new InvalidDataException($"ExecuteSyncRuleDeletionRecallAsync: Synchronisation Rule {task.SyncRuleId} no longer exists; nothing to recall or delete.");
 
-        if (task.RecallContributedValues)
+        var exportRecall = task.RecallContributedValues && syncRule.Direction == SyncRuleDirection.Export;
+        if (exportRecall)
+        {
+            // An export rule wrote to the accounts it covers rather than to the Metaverse (#2826): what it wrote is cleared
+            // from each, except what another covering rule still writes.
+            result = await RecallExportRuleValuesAsync(syncRule, syncRule, activity, nameof(JIM.Models.Resources.SyncMessages.ExportRuleValuesRecalledOnDeletion));
+        }
+        else if (task.RecallContributedValues)
         {
             // The recall support set: the priority contributor cache is built from every Synchronisation Rule
             // (the deleted rule is disabled, so it is dormant in the cache and cannot be re-elected), the
@@ -135,7 +142,9 @@ public partial class ConnectedSystemServer
 
         // Complete the task's Activity with summary statistics (the worker's dispatch boundary owns the
         // completion call itself, exactly as it does for the other queued task types).
-        activity.MessageDetail = ActivityMessage.Create(nameof(ActivityMessages.SyncRuleDeletionRecalled), result.ValuesRecalled, result.MetaverseObjectsProcessed, result.AttributesReElected, result.AttributesCleared, result.PendingExportsStaged);
+        activity.MessageDetail = exportRecall
+            ? ActivityMessage.Create(nameof(ActivityMessages.ExportRuleDeletionRecalled), result.AttributesCleared, result.MetaverseObjectsProcessed, result.PendingExportsStaged)
+            : ActivityMessage.Create(nameof(ActivityMessages.SyncRuleDeletionRecalled), result.ValuesRecalled, result.MetaverseObjectsProcessed, result.AttributesReElected, result.AttributesCleared, result.PendingExportsStaged);
 
         Log.Information(
             "ExecuteSyncRuleDeletionRecallAsync: Synchronisation Rule {SyncRuleId}: {ObjectCount} Metaverse Object(s) processed, " +

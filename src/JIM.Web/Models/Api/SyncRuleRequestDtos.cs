@@ -79,6 +79,19 @@ public class CreateSyncRuleRequest
     public OutboundDeprovisionAction? OutboundDeprovisionAction { get; set; }
 
     /// <summary>
+    /// For Import rules: what happens when a Connected System Object falls out of this rule's scope. Disconnect (the
+    /// default) breaks the join; RemainJoined keeps the join and stops Attribute Flow. Refused on an export rule.
+    /// </summary>
+    public InboundOutOfScopeAction? InboundOutOfScopeAction { get; set; }
+
+    /// <summary>
+    /// For Export rules: what happens to the values this rule wrote to an account when a Metaverse Object leaves its scope
+    /// and the account stays. RecallValues (the default) clears them; LeaveValues leaves them in place. Refused on an
+    /// import rule.
+    /// </summary>
+    public OutboundOutOfScopeAction? OutboundOutOfScopeAction { get; set; }
+
+    /// <summary>
     /// An optional reason for the change, recorded against this Synchronisation Rule's change history.
     /// </summary>
     [StringLength(2000)]
@@ -156,6 +169,13 @@ public class UpdateSyncRuleRequest : IConfigurationTestGateRequest
     /// Preview the change first with POST sync-rules/{id}/destructive-toggles/preview.
     /// </summary>
     public OutboundDeprovisionAction? OutboundDeprovisionAction { get; set; }
+
+    /// <summary>
+    /// For Export rules: what happens to the values this rule wrote to an account when a Metaverse Object leaves its scope
+    /// and the account stays. RecallValues clears them; LeaveValues leaves them in place. Refused on an import rule.
+    /// Omitted or null leaves the stored action unchanged.
+    /// </summary>
+    public OutboundOutOfScopeAction? OutboundOutOfScopeAction { get; set; }
 
     /// <summary>
     /// An optional reason for the change, recorded against this Synchronisation Rule's change history.

@@ -43,7 +43,9 @@ internal static class SyncRuleStandIn
             ProjectToMetaverse = storedRule.ProjectToMetaverse,
             ProvisionToConnectedSystem = storedRule.ProvisionToConnectedSystem,
             InboundOutOfScopeAction = storedRule.InboundOutOfScopeAction,
-            OutboundDeprovisionAction = storedRule.OutboundDeprovisionAction
+            OutboundDeprovisionAction = storedRule.OutboundDeprovisionAction,
+            OutboundOutOfScopeAction = storedRule.OutboundOutOfScopeAction,
+            CoverageRecordedAt = storedRule.CoverageRecordedAt
         };
 
         // Carried by reference: the stand-in is read-only to every adapter, and copying the criteria and mapping

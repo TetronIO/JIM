@@ -308,6 +308,7 @@ Vertical gaps are chosen by **role**, never by size and never by matching a neig
 - `<SectionStack>` lays out the blocks of a page, tab or panel one section gap apart. Its children's own vertical margins are neutralised, so a utility class left on a child, or a component's built-in margin, cannot change the gap.
 - `<SectionCaption>` placed straight after a block inside a `<SectionStack>` sits one caption gap below it, so it reads as part of that block.
 - A tab bar's panels take `TabPanelsClass="pt-6"` (the section gap) when their content is a `<SectionStack>`.
+- The lines of one message inside an alert (a heading line and the sentences under it) sit half a caption gap (4px) apart, set as a `gap` on a flex column wrapping them, never as a margin on each line. They are one block, so they sit closer than a caption does to the block it describes. `.jim-effect-lines` in `site.css` is the worked example.
 
 **Enforced.** `VerticalSpacingConventionTests` (`test/JIM.Web.Tests/Spacing/`) counts the vertical margin utilities (`mt-`, `mb-`, `my-`, `ma-`, non-zero) placed by hand in every `.razor` file against a baseline that may only fall. A new file starts at zero. A genuine exception carries a `spacing: exempt - <why>` comment on its line or one of the two above.
 

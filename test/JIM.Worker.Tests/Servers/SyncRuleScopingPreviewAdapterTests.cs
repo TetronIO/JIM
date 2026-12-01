@@ -580,6 +580,44 @@ public class SyncRuleScopingPreviewAdapterTests
         }
     }
 
+    [TestCase(OutboundOutOfScopeAction.RecallValues, true, ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled,
+        TestName = "EvaluateDeltasAsync_ExportNarrowingOfAnAddOnRuleSetToRecallThatCoveredTheAccount_ReportsTheRecallAsync")]
+    [TestCase(OutboundOutOfScopeAction.LeaveValues, true, ActivityRunProfileExecutionItemSyncOutcomeType.WouldLeaveExportScope,
+        TestName = "EvaluateDeltasAsync_ExportNarrowingOfAnAddOnRuleSetToLeave_ReportsAScopeExitOnlyAsync")]
+    [TestCase(OutboundOutOfScopeAction.RecallValues, false, ActivityRunProfileExecutionItemSyncOutcomeType.WouldLeaveExportScope,
+        TestName = "EvaluateDeltasAsync_ExportNarrowingOfAnAddOnRuleThatNeverCoveredTheAccount_ReportsAScopeExitOnlyAsync")]
+    public async Task EvaluateDeltasAsync_ExportNarrowingOfAnAddOnRuleOnAnAccountThatStays_ReportsWhatHappensToItsValuesAsync(
+        OutboundOutOfScopeAction action, bool coverageRecorded, ActivityRunProfileExecutionItemSyncOutcomeType expected)
+    {
+        // #2826: an add-on rule set to Recall its values clears what it wrote from an account it stops covering, but only one
+        // its coverage record lists.
+        GivenExportRule();
+        GivenRuleScopedToSales(_rule);
+        _rule.OutboundOutOfScopeAction = action;
+        _rule.CoverageRecordedAt = DateTime.UtcNow;
+        _rule.AttributeFlowRules.Add(new SyncRuleMapping
+        {
+            Id = 2,
+            SyncRuleId = RuleId,
+            TargetConnectedSystemAttribute = _csoDeptAttribute,
+            TargetConnectedSystemAttributeId = CsoDeptAttributeId
+        });
+        var manager = AddOnSibling();
+        manager.ProvisionToConnectedSystem = true;
+        _rules.Add(manager);
+        var mvo = GivenMvoWithTargetObject("Sales");
+        var account = mvo.ConnectedSystemObjects.Single();
+        account.RecordJoin(ConnectedSystemObjectJoinMethod.Provisioning, manager, DateTime.UtcNow);
+        var syncRepo = new Mock<ISyncRepository>();
+        syncRepo.Setup(r => r.GetExportRuleCoveragesAsync(It.IsAny<IReadOnlyCollection<Guid>>()))
+            .ReturnsAsync(() => coverageRecorded ? new Dictionary<Guid, HashSet<int>> { [account.Id] = [RuleId] } : []);
+        _repo.Setup(r => r.Sync).Returns(syncRepo.Object);
+
+        var deltas = await EvaluateAsync(ProposalScopedTo("Marketing"));
+
+        Assert.That(deltas.Select(d => d.TransitionType), Is.EqualTo(new[] { expected }));
+    }
+
     private static SyncRule AddOnSibling() => new()
     {
         Id = SiblingRuleId,

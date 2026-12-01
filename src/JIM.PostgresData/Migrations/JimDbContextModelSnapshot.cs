@@ -1961,6 +1961,9 @@ namespace JIM.PostgresData.Migrations
                     b.Property<int>("OutboundDeprovisionAction")
                         .HasColumnType("integer");
 
+                    b.Property<int>("OutboundOutOfScopeAction")
+                        .HasColumnType("integer");
+
                     b.Property<bool?>("ProjectToMetaverse")
                         .HasColumnType("boolean");
 
@@ -5688,7 +5691,9 @@ namespace JIM.PostgresData.Migrations
                         .HasColumnType("boolean");
 
                     b.Property<int>("SyncRuleId")
-                        .HasColumnType("integer");
+                        .ValueGeneratedOnUpdateSometimes()
+                        .HasColumnType("integer")
+                        .HasColumnName("SyncRuleId");
 
                     b.HasDiscriminator().HasValue("DeleteSyncRuleWorkerTask");
                 });
@@ -5708,6 +5713,21 @@ namespace JIM.PostgresData.Migrations
                     b.HasBaseType("JIM.Models.Tasking.WorkerTask");
 
                     b.HasDiscriminator().HasValue("HistoryRetentionCleanupWorkerTask");
+                });
+
+            modelBuilder.Entity("JIM.Models.Tasking.RecallExportMappingValuesWorkerTask", b =>
+                {
+                    b.HasBaseType("JIM.Models.Tasking.WorkerTask");
+
+                    b.Property<int>("ConnectedSystemAttributeId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SyncRuleId")
+                        .ValueGeneratedOnUpdateSometimes()
+                        .HasColumnType("integer")
+                        .HasColumnName("SyncRuleId");
+
+                    b.HasDiscriminator().HasValue("RecallExportMappingValuesWorkerTask");
                 });
 
             modelBuilder.Entity("JIM.Models.Tasking.SchemaRefreshRemovalWorkerTask", b =>

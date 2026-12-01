@@ -1953,4 +1953,7 @@
   <data name="ActivityTitleTargetSeparator" xml:space="preserve">
     <value>: </value>
   </data>
+  <data name="ActivityEffectScopeExit" xml:space="preserve">
+    <value>Die Änderung an {0} gilt, sobald ein Metaverse-Objekt das nächste Mal den Geltungsbereich dieser Regel verlässt. Eine Synchronisierung ist nicht nötig, und Objekte, die ihn bereits verlassen haben, sind nicht betroffen.</value>
+  </data>
 </root>

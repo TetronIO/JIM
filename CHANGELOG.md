@@ -22,11 +22,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - ✨ Before an attribute's contribution mode is changed, the portal, `Set-JIMMetaverseAttribute -WhatIf` and the REST API report how many Metaverse Objects would lose or gain values. (#3059)
 - ✨ JIM can reach the internet through an outbound proxy, as the Microsoft Entra ID Connector may need: the installer asks for one, and the standard `HTTPS_PROXY` and `NO_PROXY` settings work on Docker and Podman alike. (#3051)
 - ✨ Several export Synchronisation Rules can now cover one account, each writing its own attributes, such as a base rule plus add-on rules for some people's extras; their changes go out as one export. An attribute two rules write is exported by neither and reported. (#2826)
+- ✨ Export Synchronisation Rules gain an Out-of-Scope Action: when a rule stops covering an account another rule keeps, it recalls the attributes it wrote (the default) or leaves them in place. (#2826)
+- ✨ Deleting an export Synchronisation Rule, or removing one of its Attribute Flows, now offers Recall or Keep for what it wrote, in the portal, the REST API and PowerShell. (#2826)
 
 ### Changed
 
 - 🔄 The LDAP Connector's **Delete Behaviour** and **Disable Attribute** settings are removed: a delete always deletes. To disable leavers instead, set the export Synchronisation Rule's Deprovisioning Action to **Disable**. (#2085)
 - 🔄 The export Synchronisation Rule that provisioned or matched an account now alone decides its fate: another rule covering it never deletes it, and only a rule that also provisions can keep it once the managing rule stops covering the person. (#2826)
+- 🔄 When an account is handed from one provisioning export rule to another, attributes only the rule it left wrote are now cleared; set that rule to **Leave the values in place** to keep them. (#2826)
 - 🔄 `Register-JIMIdentityProvider -Provider EntraId` signs you in through your browser, so it works in tenants whose Conditional Access blocks device code sign-in, as Microsoft recommends; add `-UseDeviceCode` on a computer with no browser. (#3021)
 
 ### Fixed

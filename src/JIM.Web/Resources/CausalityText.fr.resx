@@ -1796,4 +1796,13 @@
   <data name="TableViewEverything" xml:space="preserve">
     <value>Tout</value>
   </data>
+  <data name="OutcomeExportRuleValuesRecalledLabel" xml:space="preserve">
+    <value>Valeurs rappelées</value>
+  </data>
+  <data name="OutcomeExportRuleValuesRecalledClause" xml:space="preserve">
+    <value>voir effacées les valeurs de la règle d’exportation qu’ils quittent</value>
+  </data>
+  <data name="OutcomeExportRuleValuesRecalledSpeculative" xml:space="preserve">
+    <value>Les valeurs d’une règle d’exportation qu’il quitterait seraient effacées</value>
+  </data>
 </root>

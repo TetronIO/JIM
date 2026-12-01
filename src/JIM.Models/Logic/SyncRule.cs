@@ -145,6 +145,12 @@ public class SyncRule : IAuditable, IValidated
     public InboundOutOfScopeAction InboundOutOfScopeAction { get; set; } = InboundOutOfScopeAction.Disconnect;
 
     /// <summary>
+    /// For Export rules: what happens to the values this rule wrote to an account when a Metaverse Object leaves its scope
+    /// and the account stays (#2826). Only applies when Direction = Export.
+    /// </summary>
+    public OutboundOutOfScopeAction OutboundOutOfScopeAction { get; set; } = OutboundOutOfScopeAction.RecallValues;
+
+    /// <summary>
     /// For Export rules: When true (default), inbound changes from the target system will trigger
     /// re-evaluation of this export rule to detect and remediate drift.
     /// Set to false to allow drift (e.g., for emergency access scenarios).

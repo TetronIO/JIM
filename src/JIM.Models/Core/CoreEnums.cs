@@ -231,6 +231,25 @@ public enum InboundOutOfScopeAction
 }
 
 /// <summary>
+/// What an export Synchronisation Rule does with the values it wrote to an account when a Metaverse Object leaves its scope
+/// and the account stays, because another export rule manages it or takes it over, or it was joined on import.
+/// </summary>
+/// <remarks>#2826. Deprovisioning the account itself is the managing rule's Deprovisioning Action, not this.</remarks>
+public enum OutboundOutOfScopeAction
+{
+    /// <summary>
+    /// Clear the attributes the rule wrote, except one another rule covering the account still writes, or one that names
+    /// or anchors the account, is written only on create, or is Initial Export Only. The default.
+    /// </summary>
+    RecallValues = 0,
+
+    /// <summary>
+    /// Leave the values the rule wrote as they are; JIM no longer manages them.
+    /// </summary>
+    LeaveValues = 1
+}
+
+/// <summary>
 /// Specifies how a trusted certificate was added to the certificate store.
 /// </summary>
 public enum CertificateSourceType

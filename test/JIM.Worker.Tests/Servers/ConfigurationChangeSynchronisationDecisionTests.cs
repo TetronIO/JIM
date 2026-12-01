@@ -187,6 +187,30 @@ public class ConfigurationChangeSynchronisationDecisionTests
             Is.EquivalentTo(new[] { "enabled", "provisionToConnectedSystem", "objectScopingCriteriaGroups", "outboundDeprovisionAction" }));
     }
 
+    // -- SectionsAppliedAtScopeExit -----------------------------------------------------------------------------------
+
+    [Test]
+    public void SectionsAppliedAtScopeExit_ExportOutOfScopeActionChanged_NamesIt()
+    {
+        var outcome = ConfigurationChangeCaptureOutcome.Changed(ConfigurationChangeClass.Destructive,
+            ["Outbound out-of-scope action", "Scope"], ["outboundOutOfScopeAction", "objectScopingCriteriaGroups"]);
+
+        Assert.That(ConfigurationChangeSynchronisationPolicy.SectionsAppliedAtScopeExit(outcome),
+            Is.EqualTo(new[] { "Outbound out-of-scope action" }));
+    }
+
+    [Test]
+    public void SectionsAppliedAtScopeExit_NoScopeExitSettingChanged_IsEmpty()
+    {
+        Assert.That(ConfigurationChangeSynchronisationPolicy.SectionsAppliedAtScopeExit(ConsequentialChange), Is.Empty);
+    }
+
+    [Test]
+    public void SectionsAppliedAtScopeExit_NothingChanged_IsEmpty()
+    {
+        Assert.That(ConfigurationChangeSynchronisationPolicy.SectionsAppliedAtScopeExit(ConfigurationChangeCaptureOutcome.NotTracked), Is.Empty);
+    }
+
     // -- SectionsLeftForFullSynchronisation and NeedsFullSynchronisation -----------------------------------------------
 
     private static ConfigurationChangeCaptureOutcome Change(string[] labels, string[] keys, string[] fullSynchronisationKeys) =>

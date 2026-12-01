@@ -260,4 +260,13 @@
   <data name="FlowTestHeading" xml:space="preserve">
     <value>What a Synchronization would do</value>
   </data>
+  <data name="ScopeRecallValuesExplanation" xml:space="preserve">
+    <value>When a Metaverse Object falls out of this rule's scope but keeps its account, because another Synchronization Rule manages it or takes it over, JIM clears the attributes this rule wrote at the next synchronization. It never clears an attribute another rule covering the account still writes, nor one that names or anchors the account, is written only on create, or is Initial Export Only. When the account itself is deprovisioned, the Deprovisioning Action on the Details tab applies instead.</value>
+  </data>
+  <data name="ExportRuleImpact" xml:space="preserve">
+    <value>This rule writes attributes to {0:N0} account(s) in {1} that stay without it: another Synchronization Rule manages them, or they were joined on import.</value>
+  </data>
+  <data name="ExportRuleDeletionQueued" xml:space="preserve">
+    <value>Synchronization Rule deletion queued: clearing its values from {0:N0} account(s).</value>
+  </data>
 </root>

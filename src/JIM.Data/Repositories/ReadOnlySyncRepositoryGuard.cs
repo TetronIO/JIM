@@ -334,6 +334,12 @@ public sealed class ReadOnlySyncRepositoryGuard(ISyncRepository inner) : ISyncRe
     public Task<Dictionary<Guid, HashSet<int>>> GetExportRuleCoveragesAsync(IReadOnlyCollection<Guid> connectedSystemObjectIds)
         => _inner.GetExportRuleCoveragesAsync(connectedSystemObjectIds);
 
+    public Task<JIM.Models.Logic.DTOs.ExportRuleCoveredValueCounts> GetExportRuleCoveredValueCountsAsync(int syncRuleId, IReadOnlyCollection<int> attributeIds)
+        => _inner.GetExportRuleCoveredValueCountsAsync(syncRuleId, attributeIds);
+
+    public Task<List<(Guid ConnectedSystemObjectId, Guid MetaverseObjectId)>> GetExportRuleCoveredAccountPageAsync(int syncRuleId, Guid afterId, int take)
+        => _inner.GetExportRuleCoveredAccountPageAsync(syncRuleId, afterId, take);
+
     public Task AddExportRuleCoveragesAsync(IReadOnlyCollection<ExportRuleCoverage> coverages)
         => throw new PreviewWriteAttemptedException(nameof(AddExportRuleCoveragesAsync));
 

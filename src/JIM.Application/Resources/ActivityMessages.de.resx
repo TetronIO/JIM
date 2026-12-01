@@ -1411,4 +1411,16 @@
   <data name="ExportSingleValuedContradictedOther" xml:space="preserve">
     <value>Dieser Export enthält mehr als eine Änderung für die einwertigen Attribute {0}, daher gibt er nicht an, welchen Wert das Objekt haben soll, und JIM hat ihn nicht gesendet. Ein einwertiges Attribut wird als eine einzige Änderung exportiert, die den Wert enthält, den es haben soll; prüfen Sie, ob mehr als ein Attributfluss in diese Attribute schreibt.</value>
   </data>
+  <data name="ExportRuleDeletionRecalled" xml:space="preserve">
+    <value>{0} von der Export-Synchronisierungsregel geschriebene Attributwert(e) auf {1} Konto/Konten geleert; vorbereitete ausstehende Exporte: {2}. Die Synchronisierungsregel wurde gelöscht.</value>
+  </data>
+  <data name="ExportMappingRemovalRecalled" xml:space="preserve">
+    <value>{0} auf {1} Konto/Konten geleert, wo der entfernte Attributfluss es geschrieben hatte; vorbereitete ausstehende Exporte: {2}.</value>
+  </data>
+  <data name="ExportValuesKept" xml:space="preserve">
+    <value>Die Werte wurden beibehalten: {0} Wert(e) auf {1} Konto/Konten bleiben bestehen, und JIM verwaltet sie nicht mehr.</value>
+  </data>
+  <data name="ExportValuesKeptForFlow" xml:space="preserve">
+    <value>Die Werte von {0} wurden beibehalten: {1} Wert(e) auf {2} Konto/Konten bleiben bestehen, und JIM verwaltet sie nicht mehr.</value>
+  </data>
 </root>

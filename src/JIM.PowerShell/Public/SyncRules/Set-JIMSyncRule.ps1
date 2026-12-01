@@ -54,6 +54,12 @@ function Set-JIMSyncRule {
         disables it there and then breaks the join, and Delete removes it from there. Disable needs a Connector that
         can disable an account (SupportsDisable on Get-JIMConnectorDefinition).
 
+    .PARAMETER OutboundOutOfScopeAction
+        On an export rule, what happens to the values the rule wrote to an account when a Metaverse Object leaves its
+        scope and the account stays, because another rule manages it or takes it over, or it was joined on import.
+        RecallValues clears them, except any another rule still writes; LeaveValues leaves them in place. Refused on an
+        import rule.
+
     .PARAMETER EnforceState
         On an export rule, whether a change imported from the Connected System re-evaluates the rule, so the value
         JIM exported is put back when the target drifts from it.
@@ -156,6 +162,10 @@ function Set-JIMSyncRule {
         [string]$OutboundDeprovisionAction,
 
         [Parameter()]
+        [ValidateSet('RecallValues', 'LeaveValues')]
+        [string]$OutboundOutOfScopeAction,
+
+        [Parameter()]
         [bool]$EnforceState,
 
         [Parameter()]
@@ -213,6 +223,10 @@ function Set-JIMSyncRule {
 
         if ($PSBoundParameters.ContainsKey('OutboundDeprovisionAction')) {
             $body.outboundDeprovisionAction = $OutboundDeprovisionAction
+        }
+
+        if ($PSBoundParameters.ContainsKey('OutboundOutOfScopeAction')) {
+            $body.outboundOutOfScopeAction = $OutboundOutOfScopeAction
         }
 
         if ($PSBoundParameters.ContainsKey('EnforceState')) {

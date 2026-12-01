@@ -434,4 +434,8 @@
   <data name="PriorityNotUsedUnderMerge" xml:space="preserve">
     <value>The Metaverse attribute '{0}' uses the Merge contribution mode, so every contributor adds its values and the priority order is not used. Set the attribute's contribution mode to Priority to order its contributors.</value>
   </data>
+  <data name="SaveWarningRecallNeverClears" xml:space="preserve">
+    <value>This rule is set to recall its values when it stops covering an account, but it never clears {0}: they are written only when an account is created, so they stay on an account this rule stops covering.</value>
+    <comment>{0} is a list of quoted attribute names</comment>
+  </data>
 </root>

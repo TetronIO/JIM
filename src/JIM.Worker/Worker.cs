@@ -619,6 +619,32 @@ public class Worker : BackgroundService
 
                                     break;
                                 }
+                                case RecallExportMappingValuesWorkerTask recallExportMappingValuesTask:
+                                {
+                                    Log.Information("ExecuteAsync: RecallExportMappingValuesWorkerTask received for Synchronisation Rule id: {SyncRuleId}, attribute id: {AttributeId}",
+                                        recallExportMappingValuesTask.SyncRuleId, recallExportMappingValuesTask.ConnectedSystemAttributeId);
+                                    try
+                                    {
+                                        // The server clears the values and records each account; this boundary owns the Activity's fate.
+                                        await taskJim.ConnectedSystems.ExecuteExportMappingRecallAsync(recallExportMappingValuesTask);
+                                        await taskJim.Activities.CompleteActivityAsync(newWorkerTask.Activity);
+                                    }
+                                    catch (Exception ex)
+                                    {
+                                        // Log before failing the Activity, for the reason the deletion recall below gives.
+                                        Log.Error(ex, "ExecuteAsync: Unhandled exception whilst recalling the values of a removed export mapping.");
+                                        try
+                                        {
+                                            await taskJim.Activities.FailActivityWithErrorAsync(newWorkerTask.Activity, ex);
+                                        }
+                                        catch (Exception failEx)
+                                        {
+                                            Log.Error(failEx, "ExecuteAsync: Additionally failed to mark the export mapping recall Activity as failed.");
+                                        }
+                                    }
+
+                                    break;
+                                }
                                 case DeleteSyncRuleWorkerTask deleteSyncRuleTask:
                                 {
                                     Log.Information("ExecuteAsync: DeleteSyncRuleWorkerTask received for Synchronisation Rule id: {SyncRuleId} (RecallContributedValues: {Recall})",

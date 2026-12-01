@@ -120,6 +120,7 @@ public class JimDbContext : DbContext
     public virtual DbSet<SyncRuleScopingCriteria> SyncRuleScopingCriteria { get; set; } = null!;
     public virtual DbSet<SyncRuleScopingCriteriaGroup> SyncRuleScopingCriteriaGroups { get; set; } = null!;
     public virtual DbSet<DeleteSyncRuleWorkerTask> DeleteSyncRuleWorkerTasks { get; set; } = null!;
+    public virtual DbSet<RecallExportMappingValuesWorkerTask> RecallExportMappingValuesWorkerTasks { get; set; } = null!;
     public virtual DbSet<SchemaRefreshRemovalWorkerTask> SchemaRefreshRemovalWorkerTasks { get; set; } = null!;
     public virtual DbSet<SynchronisationWorkerTask> SynchronisationWorkerTasks { get; set; } = null!;
     public virtual DbSet<TemporalScopeReconciliationWorkerTask> TemporalScopeReconciliationWorkerTasks { get; set; } = null!;
@@ -1720,6 +1721,10 @@ public class JimDbContext : DbContext
         modelBuilder.Entity<ScheduleExecution>()
             .HasIndex(se => new { se.ScheduleId, se.QueuedAt })
             .HasDatabaseName("IX_ScheduleExecutions_ScheduleId_QueuedAt");
+
+        // The two task types naming a Synchronisation Rule share one column for it (#2826).
+        modelBuilder.Entity<DeleteSyncRuleWorkerTask>().Property(t => t.SyncRuleId).HasColumnName("SyncRuleId");
+        modelBuilder.Entity<RecallExportMappingValuesWorkerTask>().Property(t => t.SyncRuleId).HasColumnName("SyncRuleId");
 
         // Index for worker tasks by schedule execution
         modelBuilder.Entity<WorkerTask>()

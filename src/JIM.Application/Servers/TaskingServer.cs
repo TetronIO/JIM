@@ -297,6 +297,26 @@ namespace JIM.Application.Servers
                 // associate the activity with the worker task so the worker task processor can complete the activity when done.
                 workerTask.Activity = activity;
             }
+            else if (workerTask is RecallExportMappingValuesWorkerTask recallExportMappingValuesTask)
+            {
+                // Clearing what a removed export mapping wrote (#2826) is tracked with its own Activity, targeting the rule,
+                // which survives the removal.
+                var syncRule = await Application.ConnectedSystems.GetSyncRuleAsync(recallExportMappingValuesTask.SyncRuleId);
+                var connectedSystem = syncRule != null
+                    ? await Application.ConnectedSystems.GetConnectedSystemCoreAsync(syncRule.ConnectedSystemId)
+                    : null;
+                var activity = new Activity
+                {
+                    TargetName = syncRule?.Name ?? $"Synchronisation Rule {recallExportMappingValuesTask.SyncRuleId}",
+                    TargetContext = connectedSystem?.Name,
+                    TargetType = ActivityTargetType.SynchronisationRule,
+                    TargetOperationType = ActivityTargetOperationType.RecallAttributeValues,
+                    SyncRuleId = syncRule?.Id,
+                    ConnectedSystemId = syncRule?.ConnectedSystemId
+                };
+                await CreateActivityFromWorkerTaskAsync(activity, workerTask);
+                workerTask.Activity = activity;
+            }
             else if (workerTask is ConfigurationChangePreviewWorkerTask)
             {
                 // The only task type that does NOT create its Activity. A preview's Activity already exists,
