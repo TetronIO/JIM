@@ -147,6 +147,7 @@ public class ConfigurationChangePreflightService
             ObjectTypesProcessedInFull = processedInFull,
             ExportReviewMetaverseObjectTypeName = exportReviewTypeName,
             FullSynchronisationSections = fullSynchronisationSections,
+            ScopeExitSections = ConfigurationChangeSynchronisationPolicy.SectionsAppliedAtScopeExit(outcome),
             FullSynchronisationConnectedSystemName = fullSynchronisationSections.Count == 0
                 ? null
                 : proposed.ConnectedSystem?.Name ?? (await Application.ConnectedSystems.GetConnectedSystemHeaderAsync(connectedSystemId))?.Name

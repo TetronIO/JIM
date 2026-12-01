@@ -186,6 +186,71 @@ public class ExportRuleCoveragePersistenceDatabaseTests
         }
     }
 
+    [Test]
+    public async Task GetExportRuleCoveredValueCountsAsync_CountsTheValuesAndAccountsOfTheAttributesAskedAboutAsync()
+    {
+        var (csoIds, ruleIds) = await SeedAsync(objects: 3, rules: 1);
+        int employeeTypeId, otherId;
+        await using (var write = NewContext())
+        {
+            var csType = await write.ConnectedSystemObjects.Where(o => o.Id == csoIds[0]).Select(o => o.Type).SingleAsync();
+            var employeeType = new ConnectedSystemObjectTypeAttribute { Name = "employeeType", Type = AttributeDataType.Text, ConnectedSystemObjectType = csType };
+            var other = new ConnectedSystemObjectTypeAttribute { Name = "other", Type = AttributeDataType.Text, ConnectedSystemObjectType = csType };
+            write.AddRange(employeeType, other);
+            await write.SaveChangesAsync();
+            (employeeTypeId, otherId) = (employeeType.Id, other.Id);
+
+            ConnectedSystemObjectAttributeValue Value(Guid csoId, ConnectedSystemObjectTypeAttribute attribute, string text) => new()
+            {
+                Id = JIM.Models.Utility.TimeOrderedIds.New(), ConnectedSystemObject = write.ConnectedSystemObjects.Find(csoId)!,
+                Attribute = attribute, AttributeId = attribute.Id, StringValue = text
+            };
+            write.AddRange(
+                Value(csoIds[0], employeeType, "Manager"),
+                Value(csoIds[1], employeeType, "Manager"),
+                Value(csoIds[1], employeeType, "Director"),
+                Value(csoIds[2], employeeType, "Manager"), // not covered
+                Value(csoIds[0], other, "x"));            // not asked about
+            await write.SaveChangesAsync();
+            await new PostgresDataRepository(write).Sync.AddExportRuleCoveragesAsync(csoIds.Take(2)
+                .Select(id => new ExportRuleCoverage { ConnectedSystemObjectId = id, SyncRuleId = ruleIds[0], Recorded = DateTime.UtcNow }).ToList());
+        }
+
+        await using var read = NewContext();
+        var counts = await new PostgresDataRepository(read).Sync.GetExportRuleCoveredValueCountsAsync(ruleIds[0], [employeeTypeId]);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(counts.Attributes, Is.EqualTo(new[] { (employeeTypeId, 3, 2) }), "three values on the two covered accounts");
+            Assert.That(counts.AccountCount, Is.EqualTo(2));
+            Assert.That(counts.Attributes.Select(a => a.AttributeId), Does.Not.Contain(otherId));
+        }
+    }
+
+    [Test]
+    public async Task GetExportRuleCoveredAccountPageAsync_PagesTheJoinedAccountsTheRuleCoversInIdOrderAsync()
+    {
+        var (csoIds, ruleIds) = await SeedAsync(objects: 3, rules: 1);
+        var mvoIds = await JoinAsync(csoIds.Take(2).ToList());
+        await using (var write = NewContext())
+        {
+            await new PostgresDataRepository(write).Sync.AddExportRuleCoveragesAsync(csoIds
+                .Select(id => new ExportRuleCoverage { ConnectedSystemObjectId = id, SyncRuleId = ruleIds[0], Recorded = DateTime.UtcNow }).ToList());
+        }
+
+        await using var context = NewContext();
+        var sync = new PostgresDataRepository(context).Sync;
+        var first = await sync.GetExportRuleCoveredAccountPageAsync(ruleIds[0], Guid.Empty, take: 1);
+        var second = await sync.GetExportRuleCoveredAccountPageAsync(ruleIds[0], first[0].ConnectedSystemObjectId, take: 1);
+        var third = await sync.GetExportRuleCoveredAccountPageAsync(ruleIds[0], second[0].ConnectedSystemObjectId, take: 1);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(first.Concat(second).ToList(), Is.EquivalentTo(csoIds.Take(2).Zip(mvoIds).ToList()));
+            Assert.That(third, Is.Empty, "an account no longer joined is left out");
+        }
+    }
+
     private async Task<List<Guid>> JoinAsync(List<Guid> csoIds)
     {
         await using var context = NewContext();

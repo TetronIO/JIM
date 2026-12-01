@@ -63,6 +63,7 @@ public static class ConfigurationChangeClassifier
         ["projectToMetaverse"] = B,
         ["outboundDeprovisionAction"] = A,
         ["inboundOutOfScopeAction"] = A,
+        ["outboundOutOfScopeAction"] = A,
         ["enforceState"] = B,
         ["connectedSystemId"] = B,
         ["connectedSystemObjectTypeId"] = B,

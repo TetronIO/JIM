@@ -38,6 +38,10 @@
     <value>Inbound Out Of Scope Action</value>
     <comment>The changed setting a Configuration Change Preview finding names, shown in brackets after it.</comment>
   </data>
+  <data name="OutboundOutOfScopeAction" xml:space="preserve">
+    <value>Outbound Out Of Scope Action</value>
+    <comment>The changed setting a Configuration Change Preview finding names, shown in brackets after it.</comment>
+  </data>
   <data name="Direction" xml:space="preserve">
     <value>Direction</value>
     <comment>The changed setting a Configuration Change Preview finding names, shown in brackets after it.</comment>

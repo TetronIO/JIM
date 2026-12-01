@@ -139,7 +139,8 @@ public class SyncOutcomeTypeOrdinalTests
         [ActivityRunProfileExecutionItemSyncOutcomeType.GeneratedValueWaiting] = 59,
         [ActivityRunProfileExecutionItemSyncOutcomeType.GeneratedValueCandidatesSkipped] = 60,
         [ActivityRunProfileExecutionItemSyncOutcomeType.HandedToAnotherExportRule] = 61,
-        [ActivityRunProfileExecutionItemSyncOutcomeType.WouldStageDisableExport] = 62
+        [ActivityRunProfileExecutionItemSyncOutcomeType.WouldStageDisableExport] = 62,
+        [ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled] = 63
     };
 
     [Test]

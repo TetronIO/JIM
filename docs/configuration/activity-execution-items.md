@@ -79,6 +79,8 @@ An object that leaves an import Synchronisation Rule's scope while the rule's [O
 
 An account whose identity leaves the scope of the export Synchronisation Rule that manages it, while another export rule that provisions the same Connected System and Object Type still covers the identity, is recorded as **Handed to another rule**, naming both rules. The account is kept, not deleted or disconnected; the rule still covering the identity manages it from then on, and any update it makes to the account is recorded beside it.
 
+An account an export rule set to **Recall this rule's values** stops covering, while the account stays, is recorded as **Values recalled**, naming the rule and the attributes it cleared; the clears travel on the account's Pending Export, recorded beside it. Deleting an export rule, or removing one of its Attribute Flows, with **Recall** records the same outcome for each account on the clearing operation's Activity. See [What a rule wrote, when the account stays](deprovisioning.md#what-a-rule-wrote-when-the-account-stays).
+
 A Deletion Rule that evaluates and decides *not* to delete records nothing, because nothing happened, so the causality views show a **Metaverse Object not deleted** step on the Metaverse Object column with the reason beside it ("an authoritative source is still connected"). The rule that decided it is available underneath as **Deletion Rule in force at the time**, collapsed, and is the rule as it was recorded at the moment of the decision rather than the object type's current configuration.
 
 ## :material-alert-octagon-outline: Values JIM could not import

@@ -336,4 +336,7 @@
   <data name="PriorityNotUsedUnderMerge" xml:space="preserve">
     <value>Das Metaverse-Attribut „{0}“ verwendet den Beitragsmodus „Zusammenführen“: Jeder Beitragende fügt seine Werte hinzu, und die Prioritätsreihenfolge wird nicht verwendet. Stellen Sie den Beitragsmodus des Attributs auf „Priorität“, um seine Beitragenden zu ordnen.</value>
   </data>
+  <data name="SaveWarningRecallNeverClears" xml:space="preserve">
+    <value>Diese Regel ist so eingestellt, dass sie ihre Werte zurücknimmt, wenn sie ein Konto nicht mehr abdeckt, leert aber nie {0}: Diese werden nur beim Anlegen eines Kontos geschrieben und bleiben daher auf einem Konto, das diese Regel nicht mehr abdeckt.</value>
+  </data>
 </root>

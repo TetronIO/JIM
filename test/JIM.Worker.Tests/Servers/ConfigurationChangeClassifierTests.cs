@@ -137,6 +137,17 @@ public class ConfigurationChangeClassifierTests
     }
 
     [Test]
+    public void Classify_OutboundOutOfScopeActionChange_IsDestructive()
+    {
+        // Recall clears values from accounts that stay; switching to or from it changes what leaving scope does to them.
+        var before = SyncRule("AD Manager Attributes");
+        var after = SyncRule("AD Manager Attributes");
+        after.OutboundOutOfScopeAction = OutboundOutOfScopeAction.LeaveValues;
+
+        Assert.That(ClassifyChange(before, after), Is.EqualTo(ConfigurationChangeClass.Destructive));
+    }
+
+    [Test]
     public void Classify_NoChange_IsNotClassified()
     {
         var before = SyncRule("HR Inbound");

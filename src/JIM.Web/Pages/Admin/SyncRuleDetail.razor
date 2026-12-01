@@ -1020,7 +1020,7 @@ else if (_syncRule != null)
         }
         else
         {
-            var (choiceCancelled, keep) = await ContributedValuesChoiceDialog.ShowForSyncRuleDeleteAsync(DialogService, summary);
+            var (choiceCancelled, keep) = await ContributedValuesChoiceDialog.ShowForSyncRuleDeleteAsync(DialogService, summary, _syncRule.ConnectedSystem?.Name);
             if (choiceCancelled)
                 return;
             keepContributedValues = keep;
@@ -1040,7 +1040,10 @@ else if (_syncRule != null)
         // navigating; ISnackbar is circuit-scoped, so the message survives the soft navigation.
         if (result is { RecallQueued: true, RecallActivityId: { } recallActivityId })
         {
-            Snackbar.Add(string.Format(System.Globalization.CultureInfo.CurrentCulture, SyncRuleText.SyncRuleDeletionQueued, result.AffectedObjectCount),
+            var queuedText = summary.Holder == JIM.Models.Core.ContributedValuesHolder.ConnectedSystemObjects
+                ? SyncRuleText.ExportRuleDeletionQueued
+                : SyncRuleText.SyncRuleDeletionQueued;
+            Snackbar.Add(string.Format(System.Globalization.CultureInfo.CurrentCulture, queuedText, result.AffectedObjectCount),
                 Severity.Success, config =>
                 {
                     config.Action = SyncRuleText.ViewActivityAction;

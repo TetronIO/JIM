@@ -2185,4 +2185,14 @@
     <value>Everything</value>
     <comment>First entry of the Table view's object list: every object together.</comment>
   </data>
+  <data name="OutcomeExportRuleValuesRecalledLabel" xml:space="preserve">
+    <value>Values recalled</value>
+  </data>
+  <data name="OutcomeExportRuleValuesRecalledClause" xml:space="preserve">
+    <value>have the values of the export rule they leave cleared</value>
+    <comment>Bare infinitive: completes "2 objects would ..."</comment>
+  </data>
+  <data name="OutcomeExportRuleValuesRecalledSpeculative" xml:space="preserve">
+    <value>An export rule it would leave would have its values cleared</value>
+  </data>
 </root>

@@ -1,9 +1,10 @@
 # Several Export Synchronisation Rules per Connected System Object
 
-- **Status:** Doing (layer 2 of 3)
+- **Status:** Done
+- **Note:** PRD Scenarios 6, 7 and 8 are covered by workflow tests rather than Scenario 041, which builds on Scenario 001's single provisioning rule. The Recall save warning names only Initial Export Only and create-only attributes, on rules that do not provision (decided 2026-12-01): warning about every naming attribute on every provisioning rule would teach administrators to ignore it.
 - **Issue:** [#2826](https://github.com/TetronIO/JIM/issues/2826)
-- **PRD:** [PRD_SEVERAL_EXPORT_RULES_PER_OBJECT](../../prd/doing/PRD_SEVERAL_EXPORT_RULES_PER_OBJECT.md)
-- **Last Updated:** 2026-11-25
+- **PRD:** [PRD_SEVERAL_EXPORT_RULES_PER_OBJECT](../../prd/done/PRD_SEVERAL_EXPORT_RULES_PER_OBJECT.md)
+- **Last Updated:** 2026-12-01
 
 ## Overview
 
@@ -72,7 +73,7 @@ A pure engine function, `SyncEngine.PlanExportGroup(rules, existingCso, coverage
 
 Every phase is red-first: the failing test lands with the code that makes it pass. Each layer ends with `dotnet build JIM.sln`, `dotnet test JIM.sln` (zero warnings), the `RequiresPostgres` suite against a test database, runtime verification on the sandbox stack, documentation, changelog, and the integration scenarios named.
 
-### Layer 1: the managing rule decides the account's existence
+### Layer 1: the managing rule decides the account's existence ✅
 
 **Phase 1.1: covering requires provisioning**
 - `FindCoveringExportRule` and `FindExportRuleHandOver` (`SyncEngine.ExportStaging.cs`) require `ProvisionToConnectedSystem == true` on the covering rule.
@@ -93,7 +94,7 @@ Every phase is red-first: the failing test lands with the code that makes it pas
 - Changelog: one 🔄 entry for the narrowing (#2826).
 - Integration: no scenario exercises hand-over or two export rules on one account (verified), so none needs updating. Scenario 004 (deletion rules) and Scenario 008 run as regression.
 
-### Layer 2: several rules on one account
+### Layer 2: several rules on one account ✅
 
 **Phase 2.1: the group plan (pure engine)**
 - `SyncEngine.PlanExportGroup`: ordering (the managing rule or a provisioning rule first, then by id), ownership (target attribute id from `ResolveTargetConnectedSystemAttributeId()` over enabled mappings), clashes (any attribute with more than one writer, multi-valued included; class-membership adds from #492 excluded, since they are not a mapping).
@@ -136,7 +137,7 @@ Every phase is red-first: the failing test lands with the code that makes it pas
 - Changelog: ✨ several export rules per account; 🐛 a rule starting to cover an existing account now sends every attribute.
 - Integration: a new scenario (the next free number) with a base rule and an add-on rule against the OpenLDAP directory, covering PRD Scenarios 1 to 5 and 9. Scenarios 008 (Medium) and 032 (OpenLDAP, Medium), as `src/JIM.Application/CLAUDE.md` requires for staging changes.
 
-### Layer 3: the export Out-of-Scope Action and Recall
+### Layer 3: the export Out-of-Scope Action and Recall ✅
 
 **Phase 3.1: the setting on every surface**
 - Model: `SyncRule.OutboundOutOfScopeAction` and enum `OutboundOutOfScopeAction` (`RecallValues` = 0, `LeaveValues` = 1) in `CoreEnums.cs`; `SyncRuleHeader` and its projection; migration with column default 0, so every existing rule is Recall (PRD decision).

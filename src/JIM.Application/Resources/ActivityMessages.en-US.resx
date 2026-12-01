@@ -185,4 +185,7 @@
   <data name="ExportNotAttempted" xml:space="preserve">
     <value>The Connector reported this change as not attempted, although the export run was not canceled.</value>
   </data>
+  <data name="ExportRuleDeletionRecalled" xml:space="preserve">
+    <value>Cleared {0} attribute value(s) the export Synchronization Rule wrote, from {1} account(s); {2} Pending Export(s) staged. The Synchronization Rule has been deleted.</value>
+  </data>
 </root>

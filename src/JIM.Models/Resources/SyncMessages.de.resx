@@ -63,4 +63,13 @@
   <data name="ExportRuleAttributeClash" xml:space="preserve">
     <value>{0} Export-Synchronisierungsregeln, die „{1}“ in „{2}“ als Ziel haben, schreiben alle {3}: {4}. JIM kann nicht entscheiden, welcher Wert richtig ist, daher exportiert keine von ihnen {3} für dieses Metaverse-Objekt, und das verbundene System behält den vorhandenen Wert. Alles andere wird exportiert. Weisen Sie das Attribut einer einzigen Regel zu, oder geben Sie den Regeln Geltungsbereiche, die sich nie überschneiden.</value>
   </data>
+  <data name="ExportRuleValuesRecalled" xml:space="preserve">
+    <value>Hat den Geltungsbereich von „{0}“ verlassen, die so eingestellt ist, dass sie ihre Werte zurücknimmt, während eine andere Regel das Konto behält. Geleert: {1}.</value>
+  </data>
+  <data name="ExportRuleValuesRecalledOnDeletion" xml:space="preserve">
+    <value>„{0}“ wird gelöscht, und ihre Werte werden zurückgenommen. Geleert: {1}.</value>
+  </data>
+  <data name="ExportRuleValuesRecalledOnMappingRemoval" xml:space="preserve">
+    <value>Ein Attributfluss von „{0}“ wurde entfernt, und seine Werte werden zurückgenommen. Geleert: {1}.</value>
+  </data>
 </root>

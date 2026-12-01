@@ -547,6 +547,7 @@ public class SyncRuleDestructiveTogglePreviewAdapter : IConfigurationChangePrevi
         Enabled = rule.Enabled,
         InboundOutOfScopeAction = action,
         OutboundDeprovisionAction = rule.OutboundDeprovisionAction,
+        OutboundOutOfScopeAction = rule.OutboundOutOfScopeAction,
         ObjectScopingCriteriaGroups = rule.ObjectScopingCriteriaGroups
     };
 

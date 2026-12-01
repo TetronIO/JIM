@@ -2013,11 +2013,26 @@
             return;
 
         // a persisted import mapping with a target may hold the current values of its Metaverse attribute; if
-        // it does, the removal needs the recall-or-keep choice rather than a plain confirmation (#1537).
-        // Everything else (never persisted, export, no target, nothing contributed) keeps today's flow.
+        // it does, the removal needs the recall-or-keep choice rather than a plain confirmation (#1537). A persisted
+        // export mapping's values may be on the accounts its rule covers alongside other rules (#2826), likewise.
+        // Everything else (never persisted, no target, nothing contributed) keeps today's flow.
         var keepContributedValues = false;
         var choiceOffered = false;
-        if (attributeFlowRule.Id > 0 && GetMappingTargetMetaverseAttributeId(attributeFlowRule) is { } targetMetaverseAttributeId)
+        if (attributeFlowRule.Id > 0 && SyncRule.Direction == SyncRuleDirection.Export && attributeFlowRule.TargetConnectedSystemAttribute != null)
+        {
+            using var jim = JimFactory.Create();
+            var summary = await jim.ConnectedSystems.GetSyncRuleMappingContributedValuesSummaryAsync(attributeFlowRule);
+            if (summary.TotalValues > 0)
+            {
+                choiceOffered = true;
+                var (cancelled, keep) = await ContributedValuesChoiceDialog.ShowForMappingRemovalAsync(DialogService,
+                    attributeFlowRule.TargetConnectedSystemAttribute.Name, summary.TotalObjects, summary.Holder);
+                if (cancelled)
+                    return;
+                keepContributedValues = keep;
+            }
+        }
+        else if (attributeFlowRule.Id > 0 && GetMappingTargetMetaverseAttributeId(attributeFlowRule) is { } targetMetaverseAttributeId)
         {
             using var jim = JimFactory.Create();
             var summary = await jim.ConnectedSystems.GetSyncRuleContributedValuesSummaryAsync(SyncRule.Id, targetMetaverseAttributeId);

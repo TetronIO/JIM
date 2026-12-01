@@ -1,10 +1,14 @@
 @using JIM.Models.Core
+@using System.Globalization
+@using System.Net
+@using JIM.Web.Localisation
 
 @* Copyright (c) Tetron Limited. All rights reserved. *@
 @* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
 
 @* The recall-or-keep choice shown when deleting a Synchronisation Rule, or removing an Attribute Flow     *@
-@* mapping, that contributed current Metaverse attribute values (#1537). The component owns the copy for   *@
+@* mapping, that contributed current Metaverse attribute values (#1537), or, for an export rule, wrote     *@
+@* values to accounts other rules keep (#2826). The component owns the copy for                           *@
 @* both surfaces (the static helpers below), so the two dialogs cannot drift apart: same default (recall), *@
 @* same keep warning reveal, same result shape back to the caller.                                         *@
 
@@ -18,7 +22,7 @@
                 @foreach (var attributeSummary in AttributeBreakdown)
                 {
                     <MudText Typo="Typo.body2" Class="mt-1" @key="attributeSummary.AttributeId">
-                        @string.Format(System.Globalization.CultureInfo.CurrentCulture, SyncRuleText.ContributedBreakdown, attributeSummary.AttributeName, attributeSummary.ValueCount, attributeSummary.ObjectCount)
+                        @WithCode(BreakdownTemplate, attributeSummary.AttributeName, attributeSummary.ValueCount, attributeSummary.ObjectCount)
                     </MudText>
                 }
             </MudAlert>
@@ -64,7 +68,7 @@
     /// The impact statement inside the leading warning alert: what contributed the values, and at what scale.
     /// </summary>
     [Parameter]
-    public string ImpactText { get; set; } = null!;
+    public MarkupString ImpactText { get; set; }
 
     /// <summary>
     /// Per-attribute breakdown rendered as compact lines under the impact statement. Empty for the mapping
@@ -74,10 +78,17 @@
     public IReadOnlyList<ContributedValuesAttributeSummary> AttributeBreakdown { get; set; } = [];
 
     /// <summary>
+    /// The wording of one breakdown line: {0} the attribute's name (shown as code), {1} its values, {2} the objects or
+    /// accounts holding them.
+    /// </summary>
+    [Parameter]
+    public string BreakdownTemplate { get; set; } = SyncRuleText.ContributedBreakdown;
+
+    /// <summary>
     /// Helper text under the recall option, stating when and how the recall happens on this surface.
     /// </summary>
     [Parameter]
-    public string RecallHelperText { get; set; } = null!;
+    public MarkupString RecallHelperText { get; set; }
 
     /// <summary>
     /// Helper text under the keep option, stating what keeping the values means.
@@ -110,15 +121,23 @@
     /// Opens the choice for a Synchronisation Rule deletion. Returns Cancelled true when the administrator
     /// backed out of the deletion entirely, otherwise whether they chose to keep the contributed values.
     /// </summary>
+    /// <param name="dialogService">The dialog service to show the choice with.</param>
+    /// <param name="summary">The rule's contributed values, from the contributed-values summary.</param>
+    /// <param name="connectedSystemName">The rule's Connected System, named in an export rule's impact statement.</param>
     public static Task<(bool Cancelled, bool KeepContributedValues)> ShowForSyncRuleDeleteAsync(
-        IDialogService dialogService, ContributedValuesSummary summary)
+        IDialogService dialogService, ContributedValuesSummary summary, string? connectedSystemName = null)
     {
+        // An export rule's values are on the accounts it covers alongside other rules (#2826).
+        var export = summary.Holder == ContributedValuesHolder.ConnectedSystemObjects;
         return ShowAsync(dialogService, SyncRuleText.DeleteSyncRuleButton, new DialogParameters<ContributedValuesChoiceDialog>
         {
-            { x => x.ImpactText, string.Format(System.Globalization.CultureInfo.CurrentCulture, SyncRuleText.ContributedRuleImpact, summary.TotalValues, summary.TotalObjects) },
+            { x => x.ImpactText, export
+                ? WithCode(SyncRuleText.ExportRuleImpact, summary.TotalObjects, connectedSystemName ?? SyncRuleText.TheConnectedSystem)
+                : (MarkupString)WebUtility.HtmlEncode(string.Format(CultureInfo.CurrentCulture, SyncRuleText.ContributedRuleImpact, summary.TotalValues, summary.TotalObjects)) },
             { x => x.AttributeBreakdown, summary.Attributes },
-            { x => x.RecallHelperText, SyncRuleText.ContributedRuleRecallHelp },
-            { x => x.KeepHelperText, SyncRuleText.ContributedKeepHelp },
+            { x => x.BreakdownTemplate, export ? SyncRuleText.ExportBreakdown : SyncRuleText.ContributedBreakdown },
+            { x => x.RecallHelperText, (MarkupString)WebUtility.HtmlEncode(export ? SyncRuleText.ExportRuleRecallHelp : SyncRuleText.ContributedRuleRecallHelp) },
+            { x => x.KeepHelperText, export ? SyncRuleText.ExportKeepHelp : SyncRuleText.ContributedKeepHelp },
             { x => x.KeepWarningText, SyncRuleText.ContributedRuleKeepWarning },
             { x => x.ConfirmButtonText, SyncRuleText.DeleteSyncRuleButton }
         });
@@ -129,14 +148,21 @@
     /// true when the administrator backed out of the removal, otherwise whether they chose to keep the
     /// mapping's contributed values. The choice takes effect when the Synchronisation Rule is saved.
     /// </summary>
+    /// <param name="dialogService">The dialog service to show the choice with.</param>
+    /// <param name="attributeName">The attribute the mapping writes or contributes to.</param>
+    /// <param name="totalObjects">How many Metaverse Objects, or accounts, hold its values.</param>
+    /// <param name="holder">What holds the values: the accounts an export rule covers, for an export mapping (#2826).</param>
     public static Task<(bool Cancelled, bool KeepContributedValues)> ShowForMappingRemovalAsync(
-        IDialogService dialogService, string attributeName, int totalObjects)
+        IDialogService dialogService, string attributeName, int totalObjects, ContributedValuesHolder holder = ContributedValuesHolder.MetaverseObjects)
     {
+        var export = holder == ContributedValuesHolder.ConnectedSystemObjects;
         return ShowAsync(dialogService, SyncRuleText.ContributedRemoveMapping, new DialogParameters<ContributedValuesChoiceDialog>
         {
-            { x => x.ImpactText, string.Format(System.Globalization.CultureInfo.CurrentCulture, SyncRuleText.ContributedFlowImpact, attributeName, totalObjects) },
-            { x => x.RecallHelperText, SyncRuleText.ContributedFlowRecallHelp },
-            { x => x.KeepHelperText, SyncRuleText.ContributedKeepHelp },
+            { x => x.ImpactText, WithCode(export ? SyncRuleText.ExportFlowImpact : SyncRuleText.ContributedFlowImpact, attributeName, totalObjects) },
+            { x => x.RecallHelperText, export
+                ? WithCode(SyncRuleText.ExportFlowRecallHelp, attributeName)
+                : (MarkupString)WebUtility.HtmlEncode(SyncRuleText.ContributedFlowRecallHelp) },
+            { x => x.KeepHelperText, export ? SyncRuleText.ExportKeepHelp : SyncRuleText.ContributedKeepHelp },
             { x => x.KeepWarningText, SyncRuleText.ContributedFlowKeepWarning },
             { x => x.InfoText, SyncRuleText.ContributedFlowInfo },
             { x => x.ConfirmButtonText, SyncRuleText.ContributedRemoveMapping }
@@ -158,6 +184,15 @@
             ? (true, false)
             : (false, result.Data is true);
     }
+
+    /// <summary>
+    /// <paramref name="template"/> with each of <paramref name="arguments"/> in its placeholder: a string (a name) as inline
+    /// code, anything else (a count) as it is. The template is the portal's own resource text, encoded; the names are
+    /// encoded by the code markup.
+    /// </summary>
+    private static MarkupString WithCode(string template, params object?[] arguments) =>
+        (MarkupString)string.Format(CultureInfo.CurrentCulture, WebUtility.HtmlEncode(template),
+            arguments.Select(argument => argument is string text ? InlineCode.Markup(text) : argument).ToArray());
 
     private void Cancel() => MudDialog.Cancel();
 

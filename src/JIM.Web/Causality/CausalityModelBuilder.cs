@@ -639,6 +639,8 @@ public static class CausalityModelBuilder
                 or ActivityRunProfileExecutionItemSyncOutcomeType.PendingExportChangesWithdrawn
                 // An account another export rule took over (#2822): the object it names is in the target system.
                 or ActivityRunProfileExecutionItemSyncOutcomeType.HandedToAnotherExportRule
+                // Values an export rule wrote, cleared when it stopped covering the account (#2826): the account is in the target.
+                or ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled
                 or ActivityRunProfileExecutionItemSyncOutcomeType.WouldStageDeleteExport
                 or ActivityRunProfileExecutionItemSyncOutcomeType.WouldStageDisableExport
                 or ActivityRunProfileExecutionItemSyncOutcomeType.Exported

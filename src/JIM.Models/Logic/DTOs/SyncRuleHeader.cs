@@ -109,6 +109,12 @@ public class SyncRuleHeader
     public InboundOutOfScopeAction InboundOutOfScopeAction { get; set; }
 
     /// <summary>
+    /// For an export rule, what happens to the values it wrote to an account when a Metaverse Object leaves its scope and
+    /// the account stays: RecallValues clears them, and LeaveValues leaves them in place. Only meaningful on an export rule.
+    /// </summary>
+    public OutboundOutOfScopeAction OutboundOutOfScopeAction { get; set; }
+
+    /// <summary>
     /// For an import rule, how many saved changes (to this rule or to others on the same Connected System Object Type) are
     /// waiting for the Connected System's next synchronisation, which will then process every object of the rule's
     /// Connected System Object Type. Zero when none are, and for an export rule.
@@ -145,7 +151,8 @@ public class SyncRuleHeader
             EnforceState = entity.EnforceState,
             OutboundDeprovisionAction = entity.OutboundDeprovisionAction,
             ConnectorSupportsDisable = entity.ConnectedSystem?.ConnectorDefinition?.SupportsDisable ?? false,
-            InboundOutOfScopeAction = entity.InboundOutOfScopeAction
+            InboundOutOfScopeAction = entity.InboundOutOfScopeAction,
+            OutboundOutOfScopeAction = entity.OutboundOutOfScopeAction
         };
     }
 }

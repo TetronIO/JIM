@@ -1794,4 +1794,13 @@
   <data name="TableViewEverything" xml:space="preserve">
     <value>Alles</value>
   </data>
+  <data name="OutcomeExportRuleValuesRecalledLabel" xml:space="preserve">
+    <value>Werte zurückgenommen</value>
+  </data>
+  <data name="OutcomeExportRuleValuesRecalledClause" xml:space="preserve">
+    <value>die Werte der verlassenen Exportregel geleert bekommen</value>
+  </data>
+  <data name="OutcomeExportRuleValuesRecalledSpeculative" xml:space="preserve">
+    <value>Die Werte einer Exportregel, die es verlassen würde, würden geleert</value>
+  </data>
 </root>

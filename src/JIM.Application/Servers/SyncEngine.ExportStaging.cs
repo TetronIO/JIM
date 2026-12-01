@@ -267,6 +267,54 @@ public partial class SyncEngine
         DecideExportScopeExit(departingRule, ManagingExportRuleId(account), coveringCandidates);
 
     /// <summary>
+    /// The changes that recall what <paramref name="departingRule"/> wrote to an account it stops covering while the account
+    /// stays (#2826), for a rule set to Recall its values: one clearing change per attribute it writes, attributed to it. A
+    /// single-valued attribute is cleared by an all-null Update and a multi-valued one by a RemoveAll. Nothing is staged for
+    /// an attribute a rule in <paramref name="stillCovering"/> also writes (its value stands), one Recall never clears
+    /// (<see cref="RecallCanClear"/>), or one the account holds no value for.
+    /// </summary>
+    /// <param name="stillCovering">The export rules still covering the account, its managing rule included.</param>
+    /// <param name="accountHoldsValue">Whether the account holds any value for an attribute, by attribute id.</param>
+    public static List<PendingExportAttributeValueChange> PlanExportRuleRecall(SyncRule departingRule, IEnumerable<SyncRule> stillCovering,
+        Func<int, bool> accountHoldsValue)
+    {
+        var writtenByAnother = stillCovering
+            .Where(rule => rule.Id != departingRule.Id)
+            .SelectMany(rule => rule.AttributeFlowRules)
+            .Select(mapping => mapping.ResolveTargetConnectedSystemAttributeId())
+            .OfType<int>()
+            .ToHashSet();
+
+        return departingRule.AttributeFlowRules
+            .Where(RecallCanClear)
+            .Select(mapping => mapping.TargetConnectedSystemAttribute!)
+            .DistinctBy(attribute => attribute.Id)
+            .Where(attribute => !writtenByAnother.Contains(attribute.Id) && accountHoldsValue(attribute.Id))
+            .Select(attribute => new PendingExportAttributeValueChange
+            {
+                Id = TimeOrderedIds.New(),
+                Attribute = attribute,
+                AttributeId = attribute.Id,
+                ChangeType = attribute.AttributePlurality == AttributePlurality.MultiValued
+                    ? PendingExportAttributeChangeType.RemoveAll
+                    : PendingExportAttributeChangeType.Update,
+                SyncRuleId = departingRule.Id,
+                SyncRuleName = departingRule.Name
+            })
+            .ToList();
+    }
+
+    /// <summary>
+    /// Whether Recall can clear what an export mapping writes (#2826). Never an anchor or naming attribute, which identify the
+    /// account; never one the target accepts only on create, or a mapping written only on create (Initial Export Only), since
+    /// either would be cleared by an Update the target refuses or that severs the account; and never a connector-defined
+    /// attribute, where no value means "let the target decide".
+    /// </summary>
+    public static bool RecallCanClear(SyncRuleMapping mapping) =>
+        mapping.TargetConnectedSystemAttribute is { IsExternalId: false, IsSecondaryExternalId: false, IsConnectorDefined: false } &&
+        mapping.FlowsOnUpdateExport();
+
+    /// <summary>
     /// <see cref="DecideExportScopeExit(SyncRule, ConnectedSystemObject, IReadOnlyList{SyncRule})"/>, given the account's
     /// managing rule as it stood before anything acted on it. Several rules can leave in one evaluation, and the first to
     /// disconnect the account clears its join record; every one of them must still be judged against the rule that managed it.

@@ -100,8 +100,15 @@
         <MudText Typo="Typo.body2" Class="mud-text-secondary mt-1 ms-12">@SyncRuleText.ProvisionHelp</MudText>
 
         <MudText Typo="Typo.h6" Class="mt-5">@SyncRuleText.DeprovisioningHeading</MudText>
+        @* A rule that does not provision never manages an account another rule created (#2826), so its action reaches
+           only accounts no export rule manages; say so where the choice is made, one caption gap above it. *@
+        <div class="mt-1 d-flex flex-column" style="gap: var(--jim-space-caption)">
+        @if (SyncRule.ProvisionToConnectedSystem != true)
+        {
+            <MudAlert Severity="Severity.Info" Dense="true">@SyncRuleText.DeprovisionNotProvisioningNote</MudAlert>
+        }
         <MudRadioGroup T="OutboundDeprovisionAction" @bind-Value="@SyncRule.OutboundDeprovisionAction" @bind-Value:after="NotifyChangedAsync">
-            <div class="mt-1">
+            <div>
                 <MudRadio T="OutboundDeprovisionAction" Value="OutboundDeprovisionAction.Disconnect" Color="Color.Primary">@SyncRuleText.DeprovisionDisconnect</MudRadio>
                 <MudText Typo="Typo.body2" Class="mud-text-secondary ms-12">@SyncRuleText.DeprovisionDisconnectHelp</MudText>
             </div>
@@ -120,6 +127,7 @@
                 <MudText Typo="Typo.body2" Class="mud-text-secondary ms-12">@SyncRuleText.DeprovisionDeleteHelp</MudText>
             </div>
         </MudRadioGroup>
+        </div>
     }
     <MudSwitch Class="mt-5" @bind-Value="@SyncRule.Enabled" @bind-Value:after="NotifyChangedAsync" Color="Color.Primary" Label="@SyncRuleText.EnabledQuestion" />
     <MudText Typo="Typo.body2" Class="mud-text-secondary mt-1 ms-12">@SyncRuleText.RuleEnabledHelp</MudText>

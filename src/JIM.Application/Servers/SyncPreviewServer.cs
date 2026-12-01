@@ -3110,6 +3110,23 @@ public class SyncPreviewServer
                 Ordinal = siblings.Count
             });
         }
+
+        // Values a rule set to Recall its values would clear from an account it would stop covering (#2826), recorded after
+        // the Update that carries the clears, as the run records them.
+        foreach (var recall in outbound.Recalls)
+        {
+            connectedSystemNames.TryGetValue(recall.ConnectedSystemId, out var systemName);
+            siblings.Add(new SyncOutcomeNode
+            {
+                OutcomeType = ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled,
+                TargetEntityId = recall.ConnectedSystemObjectId,
+                TargetEntityDescription = systemName,
+                SyncRuleId = recall.SyncRuleId,
+                SyncRuleName = recall.SyncRuleName,
+                DetailMessage = recall.DescribeForAdministrator(),
+                Ordinal = siblings.Count
+            });
+        }
     }
 
     /// <summary>

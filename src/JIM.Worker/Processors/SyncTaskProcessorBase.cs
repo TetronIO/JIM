@@ -4460,6 +4460,11 @@ public abstract class SyncTaskProcessorBase
                 _mvoIdsChangedByExportEvaluation.Add(mvo.Id);
                 ReportExportRuleHandOvers(mvo.Id, objectItem, exportOutcomeParent, result.HandOvers);
             }
+
+            // A rule set to Recall its values stopped covering an account that stays (#2826): what it wrote is cleared, and
+            // the object's item says so, naming the rule, beside the Update that carries the clears.
+            if (result.Recalls.Count > 0)
+                ReportExportRuleRecalls(mvo.Id, objectItem, exportOutcomeParent, result.Recalls);
         }
 
         // Evaluate if MVO has fallen OUT of scope for any export rules (deprovisioning), using cached data.
@@ -4688,6 +4693,49 @@ public abstract class SyncTaskProcessorBase
                     detailMessage: handOver.DescribeForAdministrator(),
                     syncRuleId: handOver.CoveringSyncRuleId,
                     syncRuleName: handOver.CoveringSyncRuleName);
+        }
+    }
+
+    /// <summary>
+    /// Records each export rule recall (#2826) on the object's execution item: the rule no longer covers the account, which
+    /// stays, so the values it wrote are cleared.
+    /// </summary>
+    private void ReportExportRuleRecalls(
+        Guid mvoId,
+        ActivityRunProfileExecutionItem? item,
+        ActivityRunProfileExecutionItemSyncOutcome? detailedParent,
+        IReadOnlyList<ExportRuleRecall> recalls)
+    {
+        if (_syncOutcomeTrackingLevel == ActivityRunProfileExecutionItemSyncOutcomeTrackingLevel.None)
+            return;
+
+        if (item == null)
+        {
+            // A recall follows a scope change, which registers the object's item; say so rather than lose the record.
+            Log.Warning("ReportExportRuleRecalls: No execution item registered for Metaverse Object {MvoId}; {Count} recall(s) of an " +
+                "export rule's values were staged but cannot be recorded on the Activity", mvoId, recalls.Count);
+            return;
+        }
+
+        foreach (var recall in recalls)
+        {
+            var systemName = _exportEvaluationCache!.ExportRulesByMvoTypeId.Values
+                .SelectMany(rules => rules)
+                .FirstOrDefault(rule => rule.Id == recall.SyncRuleId)?.ConnectedSystem?.Name;
+            if (_syncOutcomeTrackingLevel == ActivityRunProfileExecutionItemSyncOutcomeTrackingLevel.Detailed && detailedParent != null)
+                SyncOutcomeBuilder.AddChildOutcome(item, detailedParent, ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled,
+                    targetEntityId: recall.ConnectedSystemObjectId,
+                    targetEntityDescription: systemName,
+                    detailMessage: recall.DescribeForAdministrator(),
+                    syncRuleId: recall.SyncRuleId,
+                    syncRuleName: recall.SyncRuleName);
+            else
+                SyncOutcomeBuilder.AddRootOutcome(item, ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled,
+                    targetEntityId: recall.ConnectedSystemObjectId,
+                    targetEntityDescription: systemName,
+                    detailMessage: recall.DescribeForAdministrator(),
+                    syncRuleId: recall.SyncRuleId,
+                    syncRuleName: recall.SyncRuleName);
         }
     }
 

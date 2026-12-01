@@ -785,6 +785,67 @@ public partial class SyncRepository : ISyncRepository
         return result;
     }
 
+    public async Task<JIM.Models.Logic.DTOs.ExportRuleCoveredValueCounts> GetExportRuleCoveredValueCountsAsync(int syncRuleId, IReadOnlyCollection<int> attributeIds)
+    {
+        var counts = new JIM.Models.Logic.DTOs.ExportRuleCoveredValueCounts();
+        if (attributeIds.Count == 0)
+            return counts;
+
+        // Count queries over the coverage record's rule index and the values' (object, attribute) index; no rows are
+        // materialised, so stating the impact stays responsive on a large estate.
+        const string sql = """
+            SELECT av."AttributeId", COUNT(*), COUNT(DISTINCT av."ConnectedSystemObjectId")
+            FROM "ExportRuleCoverages" c
+            JOIN "ConnectedSystemObjectAttributeValues" av ON av."ConnectedSystemObjectId" = c."ConnectedSystemObjectId"
+            WHERE c."SyncRuleId" = @ruleId AND av."AttributeId" = ANY(@attributeIds)
+            GROUP BY av."AttributeId";
+            SELECT COUNT(DISTINCT av."ConnectedSystemObjectId")
+            FROM "ExportRuleCoverages" c
+            JOIN "ConnectedSystemObjectAttributeValues" av ON av."ConnectedSystemObjectId" = c."ConnectedSystemObjectId"
+            WHERE c."SyncRuleId" = @ruleId AND av."AttributeId" = ANY(@attributeIds);
+            """;
+
+        var connection = (NpgsqlConnection)_context.Database.GetDbConnection();
+        await using var connectionLease = await RawSqlConnectionLease.AcquireAsync(connection);
+        await using var command = new NpgsqlCommand(sql, connection, (NpgsqlTransaction?)_context.Database.CurrentTransaction?.GetDbTransaction());
+        command.Parameters.Add(new NpgsqlParameter("ruleId", NpgsqlDbType.Integer) { Value = syncRuleId });
+        command.Parameters.Add(new NpgsqlParameter("attributeIds", NpgsqlDbType.Array | NpgsqlDbType.Integer) { Value = attributeIds.ToArray() });
+
+        await using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+            counts.Attributes.Add((reader.GetInt32(0), (int)reader.GetInt64(1), (int)reader.GetInt64(2)));
+        if (await reader.NextResultAsync() && await reader.ReadAsync())
+            counts.AccountCount = (int)reader.GetInt64(0);
+
+        return counts;
+    }
+
+    public async Task<List<(Guid ConnectedSystemObjectId, Guid MetaverseObjectId)>> GetExportRuleCoveredAccountPageAsync(int syncRuleId, Guid afterId, int take)
+    {
+        // Keyset paging over the coverage record's key, so each page costs the same however far the recall has got.
+        const string sql = """
+            SELECT c."ConnectedSystemObjectId", cso."MetaverseObjectId"
+            FROM "ExportRuleCoverages" c
+            JOIN "ConnectedSystemObjects" cso ON cso."Id" = c."ConnectedSystemObjectId"
+            WHERE c."SyncRuleId" = @ruleId AND cso."MetaverseObjectId" IS NOT NULL AND c."ConnectedSystemObjectId" > @afterId
+            ORDER BY c."ConnectedSystemObjectId"
+            LIMIT @take
+            """;
+
+        var connection = (NpgsqlConnection)_context.Database.GetDbConnection();
+        await using var connectionLease = await RawSqlConnectionLease.AcquireAsync(connection);
+        await using var command = new NpgsqlCommand(sql, connection, (NpgsqlTransaction?)_context.Database.CurrentTransaction?.GetDbTransaction());
+        command.Parameters.Add(new NpgsqlParameter("ruleId", NpgsqlDbType.Integer) { Value = syncRuleId });
+        command.Parameters.Add(new NpgsqlParameter("afterId", NpgsqlDbType.Uuid) { Value = afterId });
+        command.Parameters.Add(new NpgsqlParameter("take", NpgsqlDbType.Integer) { Value = take });
+
+        var page = new List<(Guid, Guid)>();
+        await using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+            page.Add((reader.GetGuid(0), reader.GetGuid(1)));
+        return page;
+    }
+
     public async Task AddExportRuleCoveragesAsync(IReadOnlyCollection<ExportRuleCoverage> coverages)
     {
         if (coverages.Count == 0)

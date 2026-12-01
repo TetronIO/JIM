@@ -184,6 +184,7 @@ public class ConfigurationChangeAcknowledgementDialogTests : JimComponentTestCon
     private const string EffectUntilThen = "[data-testid='jim-effect-until-then']";
     private const string EffectExportReview = "[data-testid='jim-effect-export-review']";
     private const string EffectFullSynchronisation = "[data-testid='jim-effect-full-synchronisation']";
+    private const string EffectScopeExit = "[data-testid='jim-effect-scope-exit']";
 
     private static ConfigurationChangePreflight PreflightWith(ConfigurationChangeEffect effect) =>
         Preflight(ConfigurationChangeClass.SyncAffecting, Item("Enabled", ConfigurationChangeClass.SyncAffecting)).WithEffect(effect);
@@ -322,6 +323,38 @@ public class ConfigurationChangeAcknowledgementDialogTests : JimComponentTestCon
         {
             Assert.That(provider.FindAll(EffectExportReview), Has.Count.EqualTo(1));
             Assert.That(provider.FindAll(EffectFullSynchronisation), Has.Count.EqualTo(1));
+        }
+    }
+
+    [Test]
+    public void AcknowledgementDialog_ScopeExitSettingOnly_SaysItAppliesWhenAnObjectNextLeavesScopeAndAsksForNoSynchronisation()
+    {
+        // The export Out-of-Scope Action is read only as an object leaves the rule's scope (#2826): a Full Synchronisation
+        // would apply nothing, so the dialog must neither call for one nor fall back to the reminder that does.
+        var provider = ShowDialog(PreflightWith(new ConfigurationChangeEffect { ScopeExitSections = ["Outbound Out Of Scope Action"] }));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(provider.FindAll(EffectScopeExit), Has.Count.EqualTo(1));
+            Assert.That(provider.Find(EffectScopeExit).TextContent, Does.Contain("Outbound Out Of Scope Action"));
+            Assert.That(provider.FindAll(EffectFullSynchronisation), Is.Empty);
+            Assert.That(provider.FindAll(EffectGeneral), Is.Empty, "the general reminder asks for a Full Synchronisation, which applies nothing here");
+        }
+    }
+
+    [Test]
+    public void AcknowledgementDialog_ScopeExitSettingWithAScopeChange_SaysBoth()
+    {
+        var provider = ShowDialog(PreflightWith(new ConfigurationChangeEffect
+        {
+            ExportReviewMetaverseObjectTypeName = "Person",
+            ScopeExitSections = ["Outbound Out Of Scope Action"]
+        }));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(provider.FindAll(EffectExportReview), Has.Count.EqualTo(1));
+            Assert.That(provider.FindAll(EffectScopeExit), Has.Count.EqualTo(1));
         }
     }
 

@@ -338,4 +338,7 @@
   <data name="PriorityNotUsedUnderMerge" xml:space="preserve">
     <value>L’attribut Metaverse « {0} » utilise le mode de contribution « Fusionner » : chaque contributeur ajoute ses valeurs et l’ordre de priorité n’est pas utilisé. Choisissez le mode de contribution « Priorité » pour ordonner ses contributeurs.</value>
   </data>
+  <data name="SaveWarningRecallNeverClears" xml:space="preserve">
+    <value>Cette règle est configurée pour rappeler ses valeurs lorsqu’elle cesse de couvrir un compte, mais elle n’efface jamais {0} : ces attributs ne sont écrits qu’à la création d’un compte, ils restent donc sur un compte que cette règle cesse de couvrir.</value>
+  </data>
 </root>

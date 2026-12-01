@@ -1725,6 +1725,20 @@ public interface ISyncRepository
     Task<Dictionary<Guid, HashSet<int>>> GetExportRuleCoveragesAsync(IReadOnlyCollection<Guid> connectedSystemObjectIds);
 
     /// <summary>
+    /// How many values of each of <paramref name="attributeIds"/> the accounts <paramref name="syncRuleId"/> is recorded as
+    /// covering hold, and how many of those accounts hold any (#2826). Count queries only, for stating what deleting an
+    /// export rule or one of its mappings with Recall would clear.
+    /// </summary>
+    Task<JIM.Models.Logic.DTOs.ExportRuleCoveredValueCounts> GetExportRuleCoveredValueCountsAsync(int syncRuleId, IReadOnlyCollection<int> attributeIds);
+
+    /// <summary>
+    /// A page of the accounts an export rule is recorded as covering (#2826), in id order after <paramref name="afterId"/>,
+    /// each with the Metaverse Object it is joined to. Read by the recall that deleting the rule or one of its mappings
+    /// queues. An account no longer joined is left out.
+    /// </summary>
+    Task<List<(Guid ConnectedSystemObjectId, Guid MetaverseObjectId)>> GetExportRuleCoveredAccountPageAsync(int syncRuleId, Guid afterId, int take);
+
+    /// <summary>
     /// Records export rule coverage (#2826). A row already held is left as it is.
     /// </summary>
     Task AddExportRuleCoveragesAsync(IReadOnlyCollection<ExportRuleCoverage> coverages);
