@@ -4,7 +4,9 @@
 using System.Globalization;
 using System.Text.Json;
 using JIM.Models.Core;
+using JIM.Models.Localisation;
 using JIM.Models.Staging;
+using JIM.Scim.Resources;
 using JIM.Utilities;
 
 namespace JIM.Scim.Schema;
@@ -38,12 +40,12 @@ public static class ScimResourceReader
         {
             return new ScimResourceReadResult
             {
-                Error = "The service provider returned a resource that is not a JSON object."
+                Error = Message(nameof(ScimMessages.ResourceNotAnObject))
             };
         }
 
         var read = new List<ConnectedSystemImportObjectAttribute>();
-        var warnings = new List<string>();
+        var warnings = new List<JimMessage>();
 
         var unreadable = new List<ConnectedSystemImportObjectAttributeValueError>();
 
@@ -94,7 +96,7 @@ public static class ScimResourceReader
     /// <summary>
     /// Locates the raw JSON values for one flattened attribute, following its accessor.
     /// </summary>
-    private static List<JsonElement> ReadValues(JsonElement resource, ScimFlattenedAttribute attribute, List<string> warnings)
+    private static List<JsonElement> ReadValues(JsonElement resource, ScimFlattenedAttribute attribute, List<JimMessage> warnings)
     {
         // Extension attributes are nested under a JSON member named by their schema URN.
         var container = resource;
@@ -133,7 +135,7 @@ public static class ScimResourceReader
     /// Selects the entry of a multi-valued complex attribute by canonical type or primary flag, then
     /// reads the slot's sub-attribute from it.
     /// </summary>
-    private static List<JsonElement> ReadCanonicalSlot(JsonElement source, ScimFlattenedAttribute attribute, List<string> warnings)
+    private static List<JsonElement> ReadCanonicalSlot(JsonElement source, ScimFlattenedAttribute attribute, List<JimMessage> warnings)
     {
         var matches = Entries(source).Where(entry => Matches(entry, attribute)).ToList();
         if (matches.Count == 0)
@@ -143,9 +145,9 @@ public static class ScimResourceReader
         // Reporting it beats importing one silently and presenting a partial value as a complete one.
         if (matches.Count > 1)
         {
-            var selector = attribute.SelectsPrimary ? "marked primary" : $"of type '{attribute.CanonicalType}'";
-            warnings.Add($"The service provider returned {matches.Count} '{attribute.SourceAttributeName}' entries {selector}, " +
-                         $"but '{attribute.Name}' holds one value. The first was imported and the rest were not.");
+            warnings.Add(attribute.SelectsPrimary
+                ? Message(nameof(ScimMessages.SlotOverflowPrimary), matches.Count, attribute.SourceAttributeName, attribute.Name)
+                : Message(nameof(ScimMessages.SlotOverflowOfType), matches.Count, attribute.SourceAttributeName, attribute.CanonicalType, attribute.Name));
         }
 
         return ReadSubAttribute(matches[0], attribute.SubAttributeName);
@@ -396,4 +398,7 @@ public static class ScimResourceReader
         value = default;
         return false;
     }
+
+    private static JimMessage Message(string key, params MessageArgument[] arguments) =>
+        JimMessage.Create(ScimMessageCatalogues.Scim, key, arguments);
 }

@@ -337,7 +337,8 @@ public class ScimConnector : IConnector, IConnectorCapabilities, IConnectorImpor
         // This is the run's first request, so it is where a refused certificate surfaces.
         if (_importDiscovery == null)
         {
-            await progress.EnterPhaseAsync(ScimConnectorPhases.Discover, "Asking the service provider what it supports...");
+            await progress.EnterPhaseAsync(ScimConnectorPhases.Discover,
+                JimMessage.Create(BuiltInConnectorCatalogues.ScimClient, nameof(ScimClientConnectorMessages.Import_AskingWhatItSupports)));
             _importDiscovery = await WithCertificateDiagnosisAsync(connectedSystem.SettingValues, logger,
                 () => new ScimConnectorSchema(_importClient, logger).DiscoverAsync(cancellationToken));
         }
@@ -383,9 +384,9 @@ public class ScimConnector : IConnector, IConnectorCapabilities, IConnectorImpor
         // hold are separate things an administrator needs to know about.
         if (firstPage && _importPlan.WarningMessage != null)
         {
-            result.WarningMessage = result.WarningMessage == null
+            result.WarningMessageDetail = result.WarningMessageDetail == null
                 ? _importPlan.WarningMessage
-                : $"{_importPlan.WarningMessage} {result.WarningMessage}";
+                : JimMessage.Create(BuiltInConnectorCatalogues.ScimClient, nameof(ScimClientConnectorMessages.Joined), _importPlan.WarningMessage, result.WarningMessageDetail);
             result.WarningErrorType = _importPlan.WarningErrorType;
         }
 

@@ -17,4 +17,13 @@
   <data name="Connector_Description" xml:space="preserve">
     <value>Ermöglicht SCIM-2.0-Clients die Provisionierung in JIM. JIM fungiert als SCIM-Dienstanbieter: Clients schreiben Benutzer und Gruppen an den eigenen SCIM-Endpunkt von JIM, und dieser Connector importiert, was sie geschrieben haben.</value>
   </data>
+  <data name="Joined" xml:space="preserve">
+    <value>{0} {1}</value>
+  </data>
+  <data name="Import_NoPreviousImport" xml:space="preserve">
+    <value>Es wurde ein Deltaimport angefordert, aber kein vorheriger Import hat aufgezeichnet, wie weit er gelesen hat. Stattdessen wurden alle Ressourcen gelesen, wie bei einem vollständigen Import, und ein Objekt, das JIM hält, der Speicher aber nicht mehr hat, wird innerhalb der Löschgrenzen dieses Ausführungsprofils als gelöscht markiert. Sobald ein solcher Lauf diese Prüfung abgeschlossen hat, zeichnet er auf, wie weit er gelesen hat, und der nächste Deltaimport liest nur die Änderungen danach.</value>
+  </data>
+  <data name="Import_SlotOverflows" xml:space="preserve">
+    <value>{0} Attributwerte konnten nicht importiert werden, weil eine Ressource mehr Einträge enthielt, als das entsprechende abgeflachte Attribut aufnehmen kann. Erstes Vorkommen: {1}</value>
+  </data>
 </root>

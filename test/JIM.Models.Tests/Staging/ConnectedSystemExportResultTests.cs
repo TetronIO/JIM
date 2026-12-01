@@ -2,6 +2,7 @@
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
 using System.Linq;
+using JIM.Models.Localisation;
 using JIM.Models.Staging;
 using NUnit.Framework;
 
@@ -21,6 +22,23 @@ public class ConnectedSystemExportResultTests
             Assert.That(result.ErrorType, Is.EqualTo(ConnectedSystemExportErrorType.UniqueValueAlreadyInUse));
             Assert.That(result.RejectedAttributeName, Is.EqualTo("sAMAccountName"));
             Assert.That(result.ErrorMessage, Is.EqualTo("00002071: samldb: sAMAccountName 'jimprobe1' already in use!"));
+        }
+    }
+
+    [Test]
+    public void ValueAlreadyInUse_AsAMessage_CarriesItBesideItsEnglish()
+    {
+        // #3103: a Connector that words the refusal itself does so in its catalogue, and the result keeps the English.
+        var message = JimMessage.Create("connector:test.example/Messages", "AlreadyInUse");
+
+        var result = ConnectedSystemExportResult.ValueAlreadyInUse(message, "userName");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ErrorType, Is.EqualTo(ConnectedSystemExportErrorType.UniqueValueAlreadyInUse));
+            Assert.That(result.RejectedAttributeName, Is.EqualTo("userName"));
+            Assert.That(result.ErrorMessageDetail, Is.EqualTo(message));
+            Assert.That(result.ErrorMessage, Is.EqualTo(message.ToEnglish()));
         }
     }
 

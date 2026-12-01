@@ -29,7 +29,8 @@ public class PublishedMessageKeyTests
     [
         "src/JIM.Application/Resources",
         "src/JIM.Models/Resources",
-        "src/JIM.Connectors/Resources"
+        "src/JIM.Connectors/Resources",
+        "src/JIM.Scim/Resources"
     ];
 
     [Test]

@@ -1,6 +1,8 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using JIM.Models.Localisation;
+using JIM.Connectors.Resources;
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -112,7 +114,7 @@ internal sealed class ScimConnectorExport
                         // Unreachable: every operation is either settled or dispatched. Reported as a
                         // failure regardless, because a result JIM cannot account for must never
                         // default to success, which is how a caller reads a missing one.
-                        ?? ConnectedSystemExportResult.Failed("JIM did not receive an outcome for this change from the service provider."));
+                        ?? ConnectedSystemExportResult.Failed(ScimText(nameof(ScimClientConnectorMessages.Export_NoOutcome))));
         }
 
         return results;
@@ -162,8 +164,7 @@ internal sealed class ScimConnectorExport
     /// </summary>
     internal static ConnectedSystemExportResult Abandoned(InFlightCancellation inFlight) =>
         ConnectedSystemExportResult.Failed(
-            $"The export run was cancelled, and the request for this change was still under way {inFlight.GracePeriod.TotalSeconds:0} seconds later, " +
-            "so JIM stopped waiting for it. Whether the service provider applied it is not known; the next import will show what it holds.");
+            ScimText(nameof(ScimClientConnectorMessages.Export_Abandoned), (long)Math.Round(inFlight.GracePeriod.TotalSeconds, MidpointRounding.ToEven)));
 
     /// <summary>
     /// Sends one operation as its own request.
@@ -201,7 +202,7 @@ internal sealed class ScimConnectorExport
                 operation.Method.Method, LogSanitiser.Sanitise(operation.Path));
 
             return ConnectedSystemExportResult.Failed(
-                $"The request for this change failed before the service provider answered it: {ex.Message} Whether the service provider applied it is not known; the next import will show what it holds.");
+                ScimText(nameof(ScimClientConnectorMessages.Export_FailedBeforeAnswer), ex.Message));
         }
     }
 
@@ -214,7 +215,7 @@ internal sealed class ScimConnectorExport
         // Object for the same resource.
         var externalId = ReadId(response);
         if (externalId == null)
-            return ConnectedSystemExportResult.Failed("The service provider accepted the create but returned no id, so JIM has nothing to identify the new resource by.");
+            return ConnectedSystemExportResult.Failed(ScimText(nameof(ScimClientConnectorMessages.Export_CreateReturnedNoId)));
 
         if (operation.FollowUpOperations is { Count: > 0 } followUps)
             await ApplyFollowUpsAsync($"{operation.Path}/{Uri.EscapeDataString(externalId)}", followUps, cancellationToken);
@@ -325,11 +326,11 @@ internal sealed class ScimConnectorExport
     {
         var objectTypeName = ResolveObjectTypeName(pendingExport);
         if (objectTypeName == null)
-            return ScimPreparedExport.From(ConnectedSystemExportResult.Failed("The Pending Export does not say which Connected System Object Type it applies to, so JIM cannot tell the service provider where to send it."));
+            return ScimPreparedExport.From(ConnectedSystemExportResult.Failed(ScimText(nameof(ScimClientConnectorMessages.Export_NoObjectType))));
 
         var target = ResolveTarget(objectTypeName);
         if (target == null)
-            return ScimPreparedExport.From(ConnectedSystemExportResult.Failed($"The service provider does not publish a resource type named '{LogSanitiser.Sanitise(objectTypeName)}', so there is nowhere to send this change. Re-import the schema to pick up what it does publish."));
+            return ScimPreparedExport.From(ConnectedSystemExportResult.Failed(ScimText(nameof(ScimClientConnectorMessages.Export_NoSuchResourceType), LogSanitiser.Sanitise(objectTypeName))));
 
         try
         {
@@ -459,7 +460,7 @@ internal sealed class ScimConnectorExport
     {
         var current = await _client.GetWithMetadataAsync<JsonNode>(path, cancellationToken);
         if (current.Body is not JsonObject resource)
-            return ScimPreparedExport.From(ConnectedSystemExportResult.Failed("The service provider did not return the resource to update, so JIM cannot apply the change without risking clearing attributes it does not manage."));
+            return ScimPreparedExport.From(ConnectedSystemExportResult.Failed(ScimText(nameof(ScimClientConnectorMessages.Export_ResourceNotReturned))));
 
         var applied = ScimResourceWriter.ApplyChanges(resource, changes, target.Attributes);
         if (applied.WriteOnlyAttributes.Count > 0)
@@ -601,8 +602,7 @@ internal sealed class ScimConnectorExport
     private static ConnectedSystemExportResult UnknownAttributesFailure(List<string> unknownAttributes)
     {
         return ConnectedSystemExportResult.Failed(
-            $"The service provider's schema has no writable attribute named {string.Join(", ", unknownAttributes.Select(a => $"'{LogSanitiser.Sanitise(a)}'"))}. " +
-            "The change was not sent, because exporting the rest would record it as applied when it was not. Re-import the schema and check the Attribute Flows targeting it.");
+            ScimText(nameof(ScimClientConnectorMessages.Export_NoWritableAttribute), QuotedList(unknownAttributes)));
     }
 
     /// <summary>
@@ -613,15 +613,12 @@ internal sealed class ScimConnectorExport
     private static ConnectedSystemExportResult WriteOnlyAttributesFailure(List<string> writeOnlyAttributes)
     {
         return ConnectedSystemExportResult.Failed(
-            $"{string.Join(", ", writeOnlyAttributes.Select(a => $"'{LogSanitiser.Sanitise(a)}'"))} is write-only on the service provider, so JIM never exports it through an Attribute Flow. " +
-            "Nothing was sent. Remove the Attribute Flow targeting it. JIM delivers passwords only through Password Synchronisation, " +
-            "which the SCIM Connector does not support yet.");
+            ScimText(nameof(ScimClientConnectorMessages.Export_WriteOnlyAttributes), QuotedList(writeOnlyAttributes)));
     }
 
     private static ConnectedSystemExportResult MissingResourceIdFailure()
     {
-        return ConnectedSystemExportResult.Failed(
-            "The Connected System Object has no External ID, so JIM does not know which resource on the service provider to change. A Full Import will re-establish it.");
+        return ConnectedSystemExportResult.Failed(ScimText(nameof(ScimClientConnectorMessages.Export_NoExternalId)));
     }
     #endregion
 
@@ -658,4 +655,11 @@ internal sealed class ScimConnectorExport
     /// Where a resource type's changes are sent, and the schema they are shaped by.
     /// </summary>
     private sealed record ScimExportTarget(string Endpoint, string SchemaUrn, List<ScimFlattenedAttribute> Attributes);
+
+    private static JimMessage ScimText(string key, params MessageArgument[] arguments) =>
+        JimMessage.Create(BuiltInConnectorCatalogues.ScimClient, key, arguments);
+
+    // Attribute names as a quoted, comma-separated list, each sanitised: the provider named them.
+    private static string QuotedList(IEnumerable<string> names) =>
+        string.Join(", ", names.Select(name => $"'{LogSanitiser.Sanitise(name)}'"));
 }

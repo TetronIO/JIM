@@ -1,6 +1,8 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using JIM.Models.Localisation;
+using JIM.Connectors.Resources;
 using System.Net;
 using System.Text.RegularExpressions;
 using JIM.Models.Staging;
@@ -80,7 +82,7 @@ internal static class ScimExportErrorClassifier
     /// <param name="message">The failure as JIM reports it, the provider's detail included.</param>
     /// <param name="statusCode">The HTTP status the provider gave the change, or null where it gave none.</param>
     /// <param name="error">The provider's SCIM error body, where it sent one.</param>
-    public static ConnectedSystemExportResult Failure(string message, int? statusCode, ScimError? error)
+    public static ConnectedSystemExportResult Failure(JimMessage message, int? statusCode, ScimError? error)
     {
         if (TryClassifyUniqueness(statusCode, error?.ScimType, error?.Detail, out var rejectedAttributeName))
             return ConnectedSystemExportResult.ValueAlreadyInUse(message, rejectedAttributeName);
@@ -89,19 +91,21 @@ internal static class ScimExportErrorClassifier
         {
             // #2118: name the remedy ahead of the provider's own words, which seldom do.
             (int)HttpStatusCode.Unauthorized => ConnectedSystemExportResult.Failed(
-                "The service provider did not accept JIM's credentials (401). Check the Connected System's authentication " +
-                $"settings, and that the token or client secret has not expired or been revoked. The provider said: {message}",
+                ScimText(nameof(ScimClientConnectorMessages.Export_Unauthorized), message),
                 ConnectedSystemExportErrorType.AccessDenied),
             (int)HttpStatusCode.Forbidden => ConnectedSystemExportResult.Failed(
-                "The service provider refused the change because the credentials JIM uses do not have permission to make it " +
-                "(403). If it refuses every change, grant them the permissions or scopes the changes need at the service provider. " +
-                "If it refuses only some objects, it is protecting them (Keycloak protects any account or group holding an administrative role), " +
-                "so scope those objects out of the Synchronisation Rule. " +
-                $"The provider said: {message}",
+                ScimText(nameof(ScimClientConnectorMessages.Export_Forbidden), message),
                 ConnectedSystemExportErrorType.AccessDenied),
             _ => ConnectedSystemExportResult.Failed(message, Classify(statusCode, error?.ScimType))
         };
     }
+
+    /// <summary>
+    /// The result for a change the provider rejected, where all JIM has to say is the request's own report of it, such
+    /// as a failed request's message: shown as it is, in every language.
+    /// </summary>
+    public static ConnectedSystemExportResult Failure(string message, int? statusCode, ScimError? error) =>
+        Failure(ScimText(nameof(ScimClientConnectorMessages.Verbatim), message), statusCode, error);
 
     /// <summary>
     /// Whether the rejection means a value is already in use (409 with <c>scimType</c> <c>uniqueness</c>), and
@@ -131,4 +135,7 @@ internal static class ScimExportErrorClassifier
     private static bool IsUniquenessRejection(int? statusCode, string? scimType) =>
         statusCode == (int)HttpStatusCode.Conflict
         && string.Equals(scimType, ScimErrorTypes.Uniqueness, StringComparison.OrdinalIgnoreCase);
+
+    private static JimMessage ScimText(string key, params MessageArgument[] arguments) =>
+        JimMessage.Create(BuiltInConnectorCatalogues.ScimClient, key, arguments);
 }

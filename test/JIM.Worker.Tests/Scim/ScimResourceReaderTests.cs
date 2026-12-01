@@ -1,6 +1,7 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using JIM.Models.Localisation;
 using System.Text;
 using System.Text.Json;
 using JIM.Models.Core;
@@ -204,7 +205,7 @@ public class ScimResourceReaderTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(result.Attributes.Single(a => a.Name == "emails.work").StringValues, Is.EqualTo(new[] { "first@example.com" }));
-            Assert.That(result.Warnings, Has.Exactly(1).Contains("emails"));
+            Assert.That(result.Warnings.Select(w => w.ToEnglish()), Has.Exactly(1).Contains("emails"));
         }
     }
 

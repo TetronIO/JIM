@@ -1,6 +1,7 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using JIM.Models.Localisation;
 using JIM.Models.Staging;
 
 namespace JIM.Scim.Schema;
@@ -16,9 +17,9 @@ public class ScimResourceReadResult
     /// <summary>
     /// Non-fatal problems with this resource, for example two entries sharing a canonical type where
     /// only one flattened slot exists. Reported per object rather than dropped, so a partial value is
-    /// never presented as a complete one.
+    /// never presented as a complete one. Each is a message, so it reads in the administrator's language (#3103).
     /// </summary>
-    public List<string> Warnings { get; init; } = [];
+    public List<JimMessage> Warnings { get; init; } = [];
 
     /// <summary>
     /// Every value the resource held that could not be converted to its attribute's type, for example a decimal
@@ -31,5 +32,5 @@ public class ScimResourceReadResult
     /// A problem serious enough that the resource cannot be read at all, for example a resource that is not a JSON
     /// object. Null when the resource could be read; an unreadable value is reported in <see cref="UnreadableValues"/>.
     /// </summary>
-    public string? Error { get; init; }
+    public JimMessage? Error { get; init; }
 }

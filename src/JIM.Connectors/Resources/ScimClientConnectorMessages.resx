@@ -274,4 +274,116 @@
     <value>Fetching resources</value>
     <comment>The name of the "Fetching resources" step the Connector declares, shown in a run's stepper.</comment>
   </data>
+  <data name="Verbatim" xml:space="preserve">
+    <value>{0}</value>
+    <comment>Text from the service provider or a failed request, shown as it is.</comment>
+  </data>
+  <data name="Joined" xml:space="preserve">
+    <value>{0} {1}</value>
+    <comment>Two warnings reported together, the first then the second.</comment>
+  </data>
+  <data name="Import_FetchingResources" xml:space="preserve">
+    <value>Fetching {0} resources (page {1})...</value>
+    <comment>Progress narration. {0} = a resource type such as User, {1} = the page number.</comment>
+  </data>
+  <data name="Import_AskingWhatItSupports" xml:space="preserve">
+    <value>Asking the service provider what it supports...</value>
+    <comment>Progress narration while discovering the service provider.</comment>
+  </data>
+  <data name="Import_SlotOverflows" xml:space="preserve">
+    <value>{0} attribute values could not be imported because the service provider returned more entries than the corresponding flattened attribute holds. First occurrence: {1}</value>
+    <comment>Import warning. {0} = how many values (always more than one), {1} = the first such warning.</comment>
+  </data>
+  <data name="Plan_KeycloakFullScan" xml:space="preserve">
+    <value>Delta Import was requested, but the service provider is Keycloak, which does not update a resource's last-modified date for most changes (group membership and renames made through SCIM, and anything changed in the Admin Console, the Admin REST API, LDAP federation or by the user). Filtering on it would miss those changes, so every resource was read instead, and an object JIM holds that Keycloak no longer has is marked as deleted, within this Run Profile's deletion limits. Set Change Detection to 'Full Scan' on the Connected System to stop this warning.</value>
+    <comment>Import warning when a Delta Import reads everything because the provider is Keycloak. 'Full Scan' is a choice of the Change Detection setting.</comment>
+  </data>
+  <data name="Plan_NoFilterAdvertised" xml:space="preserve">
+    <value>Delta Import was requested, but the service provider does not advertise filtering, so JIM cannot ask it for only what changed. Every resource was read instead, and an object JIM holds that the provider no longer has is marked as deleted, within this Run Profile's deletion limits. If the provider does support filtering, set Change Detection to 'Last Modified Filter' on the Connected System.</value>
+    <comment>Import warning when a Delta Import reads everything because the provider does not advertise filtering.</comment>
+  </data>
+  <data name="Plan_NoWatermark" xml:space="preserve">
+    <value>Delta Import was requested, but no watermark from a previous import was available, so JIM had nothing to ask for changes since. Every resource was read instead, and an object JIM holds that the provider no longer has is marked as deleted, within this Run Profile's deletion limits. Once a run like this has finished that check, it records a watermark and later Delta Imports read only what changed.</value>
+    <comment>Import warning when a Delta Import reads everything because no earlier import recorded a watermark.</comment>
+  </data>
+  <data name="Plan_FilterRejected" xml:space="preserve">
+    <value>Delta Import was requested and the service provider advertises filtering, but it rejected the filter JIM sent. Every resource was read instead, and an object JIM holds that the provider no longer has is marked as deleted, within this Run Profile's deletion limits. Set Change Detection to 'Full Scan' on the Connected System to stop JIM attempting the filter each run.</value>
+    <comment>Import warning when the provider rejected the Delta Import filter, so everything was read.</comment>
+  </data>
+  <data name="Export_NoOutcome" xml:space="preserve">
+    <value>JIM did not receive an outcome for this change from the service provider.</value>
+    <comment>Export failure: the change came back with no result.</comment>
+  </data>
+  <data name="Export_Abandoned" xml:space="preserve">
+    <value>The export run was cancelled, and the request for this change was still under way {0} seconds later, so JIM stopped waiting for it. Whether the service provider applied it is not known; the next import will show what it holds.</value>
+    <comment>Export failure after the run was cancelled. {0} = seconds JIM waited.</comment>
+  </data>
+  <data name="Export_FailedBeforeAnswer" xml:space="preserve">
+    <value>The request for this change failed before the service provider answered it: {0} Whether the service provider applied it is not known; the next import will show what it holds.</value>
+    <comment>Export failure. {0} = why the request failed, as the request reported it.</comment>
+  </data>
+  <data name="Export_CreateReturnedNoId" xml:space="preserve">
+    <value>The service provider accepted the create but returned no id, so JIM has nothing to identify the new resource by.</value>
+    <comment>Export failure: a created resource came back with no id.</comment>
+  </data>
+  <data name="Export_NoObjectType" xml:space="preserve">
+    <value>The Pending Export does not say which Connected System Object Type it applies to, so JIM cannot tell the service provider where to send it.</value>
+    <comment>Export failure: the Pending Export names no Object Type.</comment>
+  </data>
+  <data name="Export_NoSuchResourceType" xml:space="preserve">
+    <value>The service provider does not publish a resource type named '{0}', so there is nowhere to send this change. Re-import the schema to pick up what it does publish.</value>
+    <comment>Export failure. {0} = the resource type the Pending Export names.</comment>
+  </data>
+  <data name="Export_ResourceNotReturned" xml:space="preserve">
+    <value>The service provider did not return the resource to update, so JIM cannot apply the change without risking clearing attributes it does not manage.</value>
+    <comment>Export failure: the resource to update was not returned.</comment>
+  </data>
+  <data name="Export_NoWritableAttribute" xml:space="preserve">
+    <value>The service provider's schema has no writable attribute named {0}. The change was not sent, because exporting the rest would record it as applied when it was not. Re-import the schema and check the Attribute Flows targeting it.</value>
+    <comment>Export failure. {0} = the attribute names, each in quotes, separated by commas.</comment>
+  </data>
+  <data name="Export_WriteOnlyAttributes" xml:space="preserve">
+    <value>{0} is write-only on the service provider, so JIM never exports it through an Attribute Flow. Nothing was sent. Remove the Attribute Flow targeting it. JIM delivers passwords only through Password Synchronisation, which the SCIM Connector does not support yet.</value>
+    <comment>Export failure. {0} = the attribute names, each in quotes, separated by commas.</comment>
+  </data>
+  <data name="Export_NoExternalId" xml:space="preserve">
+    <value>The Connected System Object has no External ID, so JIM does not know which resource on the service provider to change. A Full Import will re-establish it.</value>
+    <comment>Export failure: the object has no External ID to address it by.</comment>
+  </data>
+  <data name="Export_Unauthorized" xml:space="preserve">
+    <value>The service provider did not accept JIM's credentials (401). Check the Connected System's authentication settings, and that the token or client secret has not expired or been revoked. The provider said: {0}</value>
+    <comment>Export failure on HTTP 401. {0} = what the service provider said.</comment>
+  </data>
+  <data name="Export_Forbidden" xml:space="preserve">
+    <value>The service provider refused the change because the credentials JIM uses do not have permission to make it (403). If it refuses every change, grant them the permissions or scopes the changes need at the service provider. If it refuses only some objects, it is protecting them (Keycloak protects any account or group holding an administrative role), so scope those objects out of the Synchronisation Rule. The provider said: {0}</value>
+    <comment>Export failure on HTTP 403. {0} = what the service provider said.</comment>
+  </data>
+  <data name="Bulk_CreateReturnedNoId" xml:space="preserve">
+    <value>The service provider accepted the create inside a bulk request but reported no location or id for it, so JIM has nothing to identify the new resource by.</value>
+    <comment>Export failure: a create inside a bulk request came back with no location or id.</comment>
+  </data>
+  <data name="Bulk_Rejected" xml:space="preserve">
+    <value>The service provider rejected the {0} of {1} inside a bulk request, reporting HTTP {2}.</value>
+    <comment>Export failure inside a bulk request. {0} = the HTTP method, {1} = the path, {2} = the HTTP status.</comment>
+  </data>
+  <data name="Bulk_RejectedWithType" xml:space="preserve">
+    <value>The service provider rejected the {0} of {1} inside a bulk request, reporting HTTP {2}. SCIM error type: {3}.</value>
+    <comment>Export failure inside a bulk request. {0} = the HTTP method, {1} = the path, {2} = the HTTP status, {3} = the SCIM error type.</comment>
+  </data>
+  <data name="Bulk_RejectedWithDetail" xml:space="preserve">
+    <value>The service provider rejected the {0} of {1} inside a bulk request, reporting HTTP {2}. Provider detail: {3}</value>
+    <comment>Export failure inside a bulk request. {0} = the HTTP method, {1} = the path, {2} = the HTTP status, {3} = the provider's own words.</comment>
+  </data>
+  <data name="Bulk_RejectedWithTypeAndDetail" xml:space="preserve">
+    <value>The service provider rejected the {0} of {1} inside a bulk request, reporting HTTP {2}. SCIM error type: {3}. Provider detail: {4}</value>
+    <comment>Export failure inside a bulk request. {0} = the HTTP method, {1} = the path, {2} = the HTTP status, {3} = the SCIM error type, {4} = the provider's own words.</comment>
+  </data>
+  <data name="Bulk_UnknownOutcome" xml:space="preserve">
+    <value>The bulk request carrying this change failed after it was sent, so JIM cannot tell whether the service provider applied it. It is reported as failed and left in place rather than sent again, because resending a change that did apply would duplicate it. The next import will show what actually landed. The bulk request failed with: {0}</value>
+    <comment>Export failure. {0} = why the bulk request failed, as the request reported it.</comment>
+  </data>
+  <data name="Bulk_NoOutcome" xml:space="preserve">
+    <value>The service provider did not report an outcome for this change in its bulk response, so JIM cannot confirm it was applied. It is reported as failed rather than assumed successful; the next import will show whether it reached the service provider.</value>
+    <comment>Export failure: the bulk response said nothing about this change.</comment>
+  </data>
 </root>
