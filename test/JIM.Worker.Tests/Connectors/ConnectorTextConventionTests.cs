@@ -29,9 +29,6 @@ public class ConnectorTextConventionTests
     {
         ["src/JIM.Connectors/File/FileConnectorExport.cs"] = 9,
         ["src/JIM.Connectors/File/FileConnectorImport.cs"] = 1,
-        ["src/JIM.Connectors/Sql/SqlConnectorExport.cs"] = 1,
-        ["src/JIM.Connectors/Sql/SqlConnectorImport.cs"] = 7,
-        ["src/JIM.Connectors/Sql/SqlExportRefusalClassifier.cs"] = 2,
     };
 
     [Test]
