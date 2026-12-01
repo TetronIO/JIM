@@ -2465,4 +2465,19 @@
   <data name="ScopingAttributeFallback" xml:space="preserve">
     <value>attribut</value>
   </data>
+  <data name="ScopeRecallValuesOption" xml:space="preserve">
+    <value>Rappeler les valeurs de cette règle</value>
+  </data>
+  <data name="ScopeLeaveValuesOption" xml:space="preserve">
+    <value>Laisser les valeurs en place</value>
+  </data>
+  <data name="ScopeRecallValuesExplanation" xml:space="preserve">
+    <value>Lorsqu’un objet Metaverse sort du périmètre de cette règle mais conserve son compte, parce qu’une autre règle de synchronisation le gère ou le reprend, JIM efface à la synchronisation suivante les attributs que cette règle a écrits. Il n’efface jamais un attribut qu’une autre règle couvrant le compte écrit encore, ni un attribut qui nomme ou identifie le compte, qui n’est écrit qu’à la création ou qui est en exportation initiale uniquement. Lorsque le compte lui-même est déprovisionné, c’est l’action de déprovisionnement de l’onglet Détails qui s’applique.</value>
+  </data>
+  <data name="ScopeLeaveValuesExplanation" xml:space="preserve">
+    <value>Lorsqu’un objet Metaverse sort du périmètre de cette règle mais conserve son compte, les valeurs que cette règle a écrites restent telles quelles, et JIM cesse de les gérer. Lorsque le compte lui-même est déprovisionné, c’est l’action de déprovisionnement de l’onglet Détails qui s’applique.</value>
+  </data>
+  <data name="DeprovisionNotProvisioningNote" xml:space="preserve">
+    <value>Cette règle ne provisionne pas : elle ne gère donc jamais un compte créé par une autre règle, et ne le déprovisionne jamais. Lorsqu’un objet Metaverse sort de son périmètre, son action hors périmètre (onglet Périmètre) décide du sort des valeurs qu’elle a écrites. L’action ci-dessous ne s’applique qu’à un compte qu’aucune règle d’exportation ne gère, par exemple un compte joint à l’importation, une fois qu’aucune règle d’exportation ne le couvre plus.</value>
+  </data>
 </root>

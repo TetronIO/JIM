@@ -95,6 +95,27 @@ public class FullSynchronisationSectionsTests
 
     #endregion
 
+    #region Synchronisation Rule Out-of-Scope Action
+
+    [Test]
+    public void SectionsNeedingFullSynchronisation_ExportOutOfScopeActionChange_IsNoneAlthoughDestructive()
+    {
+        // Read only when an object leaves the rule's scope (#2826): an account that left earlier has no coverage left to
+        // recall, and one still covered is not leaving, so a Full Synchronisation applies nothing.
+        var before = ExportRule();
+        var after = ExportRule(rule => rule.OutboundOutOfScopeAction = OutboundOutOfScopeAction.LeaveValues);
+
+        var diff = Diff(before, after);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ConfigurationChangeClassifier.Classify(diff), Is.EqualTo(ConfigurationChangeClass.Destructive), "precondition: the change is graded Destructive");
+            Assert.That(ConfigurationChangeSynchronisationPolicy.SectionsNeedingFullSynchronisation(diff), Is.Empty);
+        }
+    }
+
+    #endregion
+
     #region Synchronisation Rule Attribute Flows
 
     [Test]

@@ -2463,4 +2463,19 @@
   <data name="ScopingAttributeFallback" xml:space="preserve">
     <value>Attribut</value>
   </data>
+  <data name="ScopeRecallValuesOption" xml:space="preserve">
+    <value>Die Werte dieser Regel zurücknehmen</value>
+  </data>
+  <data name="ScopeLeaveValuesOption" xml:space="preserve">
+    <value>Die Werte bestehen lassen</value>
+  </data>
+  <data name="ScopeRecallValuesExplanation" xml:space="preserve">
+    <value>Verlässt ein Metaverse-Objekt den Geltungsbereich dieser Regel, behält aber sein Konto, weil eine andere Synchronisierungsregel es verwaltet oder übernimmt, löscht JIM bei der nächsten Synchronisierung die Attribute, die diese Regel geschrieben hat. Nie gelöscht wird ein Attribut, das eine andere Regel für das Konto noch schreibt, oder eines, das das Konto benennt oder verankert, nur beim Erstellen geschrieben wird oder nur Erstexport ist. Wird das Konto selbst deprovisioniert, gilt stattdessen die Deprovisionierungsaktion auf der Registerkarte „Details“.</value>
+  </data>
+  <data name="ScopeLeaveValuesExplanation" xml:space="preserve">
+    <value>Verlässt ein Metaverse-Objekt den Geltungsbereich dieser Regel, behält aber sein Konto, bleiben die von dieser Regel geschriebenen Werte unverändert, und JIM verwaltet sie nicht mehr. Wird das Konto selbst deprovisioniert, gilt stattdessen die Deprovisionierungsaktion auf der Registerkarte „Details“.</value>
+  </data>
+  <data name="DeprovisionNotProvisioningNote" xml:space="preserve">
+    <value>Diese Regel provisioniert nicht, verwaltet also nie ein Konto, das eine andere Regel erstellt hat, und deprovisioniert keines. Verlässt ein Metaverse-Objekt ihren Geltungsbereich, entscheidet ihre Aktion außerhalb des Geltungsbereichs (Registerkarte „Geltungsbereich“), was mit den von ihr geschriebenen Werten geschieht. Die folgende Aktion gilt nur für ein Konto, das keine Exportregel verwaltet, etwa eines, das beim Import verknüpft wurde, sobald keine Exportregel es mehr abdeckt.</value>
+  </data>
 </root>

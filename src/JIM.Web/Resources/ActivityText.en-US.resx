@@ -128,4 +128,7 @@
   <data name="ActivityPreviewCancelled" xml:space="preserve">
     <value>The preview was canceled, so it covers only the objects it had reached. Run it again for a complete answer.</value>
   </data>
+  <data name="ActivityEffectScopeExit" xml:space="preserve">
+    <value>The change to {0} applies the next time a Metaverse Object leaves this rule's scope. No synchronization is needed, and objects that have already left are unaffected.</value>
+  </data>
 </root>
