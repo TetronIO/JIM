@@ -1,6 +1,6 @@
 # Connector Message Catalogues: Implementation Plan
 
-- **Status:** Doing (Phases 1-4 complete; Phase 5 under way: convention test, SCIM and LDAP done)
+- **Status:** Doing (Phases 1-4 complete; Phase 5 under way: convention test, SCIM, LDAP and SQL done)
 - **Issue:** [#3103](https://github.com/TetronIO/JIM/issues/3103)
 - **PRD:** [PRD_CONNECTOR_MESSAGE_CATALOGUES.md](../../prd/doing/PRD_CONNECTOR_MESSAGE_CATALOGUES.md)
 
@@ -109,6 +109,7 @@ Each phase is test-first, ships its own PR, and leaves the build green.
 - Convert in this order, each with French and German and its English unchanged (asserted against the old English, as #3088 did): SCIM (pilot, mostly JIM's own wording), LDAP, SQL, Graph, File.
   - **SCIM ✅**: both SCIM Connectors and the shared reader in JIM.Scim, which gained its own catalogue (`JIM.Scim:ScimMessages`) for the warnings it words whichever SCIM Connector reads. 34 messages; `ScimConnectorMessageTests` pins each one's English to the text it replaced. `ConnectedSystemExportResult.ValueAlreadyInUse` gained a message overload. A failed request's own report (`ScimRequestException.Message`) and the provider's words travel as arguments, shown as they are in every language; converting the SCIM HTTP client's exception text is outside this phase.
   - **LDAP ✅**: narration, import warnings and object errors, the delta-source findings (Deleted Objects, changelog, accesslog), the domain controller pinning warning and export failures. 49 messages; `LdapConnectorMessageTests` pins each one's English to the text it replaced. `ILdapDeltaImportHost.EnterPhaseAsync` and the describers now carry `JimMessage`, and the partition phrase is a nested message so it reads in the sentence's own language. The placeholder-member failure names its setting through the setting's own catalogue label, so the setting reads as the Settings tab shows it. Two things stay English by design: the text of `CannotPerformDeltaImportException` (an exception message, which reads `.ToEnglish()`), and schema discovery's warnings; the directory's own words travel as arguments, shown as they are in every language.
+  - **SQL ✅**: narration, the Delta Import that falls back to a Full Import (its reasons are nested messages, the mode-change reason naming its setting through the setting's own label), the change-log row whose change type is not configured, and export failures (abandoned on cancellation, access denied, other refusals, with the database's error code as its own message). 16 messages; `SqlConnectorMessageTests` pins each one's English to the text it replaced. The uniqueness probe's failure reason stays English: `UniquenessProbeResult.Failed` has no message slot, and adding one is contract work rather than a conversion. The database's own words travel as arguments, shown as they are in every language. The Worker test assembly now registers the built-in catalogues once in `GlobalTestSetup`, so a message's English no longer depends on which fixture ran first.
 - When the list is empty, the allowlist is deleted and the test runs with no exceptions but the marked ones.
 
 ### Phase 6: Documentation

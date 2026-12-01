@@ -20,4 +20,7 @@
   <data name="Setting_Treat_RAW_16_Columns_as_Guid_Description" xml:space="preserve">
     <value>Oracle Database holds GUIDs in RAW(16) columns, but so it does digests and other binary values, and the catalog cannot tell them apart. Turn this on if RAW(16) columns in this database hold GUIDs; leave it off and they import as binary values.</value>
   </data>
+  <data name="Export_Abandoned" xml:space="preserve">
+    <value>The export run was canceled, and this change was still being written {0} seconds later, so it was abandoned. The next run sends it again.</value>
+  </data>
 </root>

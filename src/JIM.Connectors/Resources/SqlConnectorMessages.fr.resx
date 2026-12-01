@@ -182,4 +182,52 @@
   <data name="Phase_fetch" xml:space="preserve">
     <value>Récupération des lignes</value>
   </data>
+  <data name="Import_FetchingObjects" xml:space="preserve">
+    <value>Récupération des objets {0} (page {1})…</value>
+  </data>
+  <data name="Import_FetchingChangedObjects" xml:space="preserve">
+    <value>Récupération des objets {0} modifiés (page {1})…</value>
+  </data>
+  <data name="Import_QueryingChanges" xml:space="preserve">
+    <value>Recherche des changements…</value>
+  </data>
+  <data name="Import_CountingRows" xml:space="preserve">
+    <value>Comptage des lignes…</value>
+  </data>
+  <data name="Import_GatheringMultiValuedAttributes" xml:space="preserve">
+    <value>Collecte des attributs multivalués pour {0}…</value>
+  </data>
+  <data name="Import_DeltaFallsBackToFull" xml:space="preserve">
+    <value>Une importation delta a été demandée, mais {0}. Tous les objets ont été lus à la place, comme le fait une importation complète, et un objet que JIM détient mais que le système connecté n’a plus est marqué comme supprimé, dans les limites de suppression de ce profil d’exécution. Une fois qu’une exécution de ce type a terminé cette vérification, elle enregistre un repère, et la prochaine importation delta ne lit que les changements qui suivent.</value>
+  </data>
+  <data name="Fallback_NoWatermark" xml:space="preserve">
+    <value>JIM ne détient aucun repère pour ce système connecté, alors qu’une importation delta lit ses changements à partir d’un repère</value>
+  </data>
+  <data name="Fallback_UnreadableWatermark" xml:space="preserve">
+    <value>le repère que JIM détient pour ce système connecté est illisible</value>
+  </data>
+  <data name="Fallback_ModeChanged" xml:space="preserve">
+    <value>le paramètre « {0} » a changé depuis l’écriture du repère que JIM détient, et un repère pris avec un mécanisme ne dit rien d’un autre</value>
+  </data>
+  <data name="Import_UnmappedChangeType" xml:space="preserve">
+    <value>La colonne « {0} » contient « {1} », que la configuration du journal des modifications du type d’objet « {2} » ne prévoit pas. Ajoutez cette valeur à « createValues », « updateValues » ou « deleteValues ».</value>
+  </data>
+  <data name="Export_Abandoned" xml:space="preserve">
+    <value>L’exécution de l’exportation a été annulée, et ce changement était encore en cours d’écriture {0} secondes plus tard : il a donc été abandonné. La prochaine exécution l’enverra de nouveau.</value>
+  </data>
+  <data name="Export_AccessDenied" xml:space="preserve">
+    <value>La base de données a refusé le changement, car le compte utilisé par JIM n’a pas l’autorisation de l’effectuer ({0}). Accordez au compte du système connecté les droits d’insérer, de modifier ou de supprimer des lignes dans les tables que ce type d’objet écrit, ou restreignez les flux d’attributs à ce qu’il peut écrire. La base de données a répondu : {1}</value>
+  </data>
+  <data name="Export_Refused" xml:space="preserve">
+    <value>La base de données a refusé le changement ({0}) : {1}</value>
+  </data>
+  <data name="Code_SqlServer" xml:space="preserve">
+    <value>erreur SQL Server {0}</value>
+  </data>
+  <data name="Code_Oracle" xml:space="preserve">
+    <value>ORA-{0}</value>
+  </data>
+  <data name="Code_SqlState" xml:space="preserve">
+    <value>SQLSTATE {0}</value>
+  </data>
 </root>

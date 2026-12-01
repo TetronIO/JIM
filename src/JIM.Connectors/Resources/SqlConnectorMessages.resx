@@ -238,4 +238,68 @@
     <value>Fetching rows</value>
     <comment>The name of the "Fetching rows" step the Connector declares, shown in a run's stepper.</comment>
   </data>
+  <data name="Import_FetchingObjects" xml:space="preserve">
+    <value>Fetching {0} objects (page {1})...</value>
+    <comment>Progress narration. {0} = an Object Type, {1} = the page number.</comment>
+  </data>
+  <data name="Import_FetchingChangedObjects" xml:space="preserve">
+    <value>Fetching changed {0} objects (page {1})...</value>
+    <comment>Progress narration. {0} = an Object Type, {1} = the page number.</comment>
+  </data>
+  <data name="Import_QueryingChanges" xml:space="preserve">
+    <value>Querying changes...</value>
+    <comment>Progress narration.</comment>
+  </data>
+  <data name="Import_CountingRows" xml:space="preserve">
+    <value>Counting rows...</value>
+    <comment>Progress narration.</comment>
+  </data>
+  <data name="Import_GatheringMultiValuedAttributes" xml:space="preserve">
+    <value>Gathering multi-valued attributes for {0}...</value>
+    <comment>Progress narration. {0} = an Object Type.</comment>
+  </data>
+  <data name="Import_DeltaFallsBackToFull" xml:space="preserve">
+    <value>A Delta Import was requested, but {0}. Every object was read instead, as a Full Import does, and an object JIM holds that the Connected System no longer has is marked as deleted, within this Run Profile's deletion limits. Once a run like this has finished that check, it records a watermark and the next Delta Import reads only the changes after it.</value>
+    <comment>Import warning. {0} = why, as a clause continuing "but" (one of the Fallback_ messages).</comment>
+  </data>
+  <data name="Fallback_NoWatermark" xml:space="preserve">
+    <value>JIM holds no watermark for this Connected System, and a Delta Import reads its changes from one</value>
+    <comment>Fills the reason in Import_DeltaFallsBackToFull, continuing "but".</comment>
+  </data>
+  <data name="Fallback_UnreadableWatermark" xml:space="preserve">
+    <value>the watermark JIM holds for this Connected System cannot be read</value>
+    <comment>Fills the reason in Import_DeltaFallsBackToFull, continuing "but".</comment>
+  </data>
+  <data name="Fallback_ModeChanged" xml:space="preserve">
+    <value>the {0} has changed since the watermark JIM holds was written, and a watermark taken from one mechanism says nothing about another</value>
+    <comment>Fills the reason in Import_DeltaFallsBackToFull, continuing "but". {0} = the Delta Import Mode setting's name.</comment>
+  </data>
+  <data name="Import_UnmappedChangeType" xml:space="preserve">
+    <value>Column '{0}' holds '{1}', which the change-log configuration for Object Type '{2}' does not account for. Add it to 'createValues', 'updateValues' or 'deleteValues'.</value>
+    <comment>Import error on one object. {0} = the change-type column, {1} = the value it holds, {2} = the Object Type. createValues, updateValues and deleteValues are configuration keys; do not translate them.</comment>
+  </data>
+  <data name="Export_Abandoned" xml:space="preserve">
+    <value>The export run was cancelled, and this change was still being written {0} seconds later, so it was abandoned. The next run sends it again.</value>
+    <comment>Export failure. {0} = the grace period, in whole seconds.</comment>
+  </data>
+  <data name="Export_AccessDenied" xml:space="preserve">
+    <value>The database refused the change because the account JIM connects as does not have permission to make it ({0}). Grant the Connected System's account the rights to insert, update or delete rows in the tables this object type writes, or narrow the Attribute Flows to what it may write. The database said: {1}</value>
+    <comment>Export failure on a permission error. {0} = the database's error code (one of the Code_ messages), {1} = what the database said.</comment>
+  </data>
+  <data name="Export_Refused" xml:space="preserve">
+    <value>The database refused the change ({0}): {1}</value>
+    <comment>Export failure. {0} = the database's error code (one of the Code_ messages), {1} = what the database said.</comment>
+  </data>
+  <data name="Code_SqlServer" xml:space="preserve">
+    <value>SQL Server error {0}</value>
+    <comment>A database error code. {0} = the SQL Server error number.</comment>
+  </data>
+  <data name="Code_Oracle" xml:space="preserve">
+    <value>ORA-{0}</value>
+    <comment>A database error code. {0} = the five-digit Oracle error number. Do not translate.</comment>
+  </data>
+  <data name="Code_SqlState" xml:space="preserve">
+    <value>SQLSTATE {0}</value>
+    <comment>A database error code. {0} = the SQLSTATE. Do not translate.</comment>
+  </data>
 </root>

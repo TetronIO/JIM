@@ -2,6 +2,8 @@
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
 using System.Data.Common;
+using System.Globalization;
+using JIM.Connectors.Resources;
 using JIM.Connectors.Sql.Providers;
 using JIM.Models.Staging;
 using Microsoft.Data.SqlClient;
@@ -115,9 +117,11 @@ internal static class SqlExportRefusalClassifier
 
         var (databaseType, errorNumber, sqlState, code) = database switch
         {
-            SqlException sqlServer => (SqlDatabaseType.SqlServer, (int?)sqlServer.Number, (string?)null, $"SQL Server error {sqlServer.Number}"),
-            OracleException oracle => (SqlDatabaseType.Oracle, oracle.Number, null, $"ORA-{oracle.Number:00000}"),
-            _ => (SqlDatabaseType.NotSet, null, database.SqlState, $"SQLSTATE {database.SqlState}")
+            SqlException sqlServer => (SqlDatabaseType.SqlServer, (int?)sqlServer.Number, (string?)null,
+                SqlText.Of(nameof(SqlConnectorMessages.Code_SqlServer), sqlServer.Number.ToString(CultureInfo.InvariantCulture))),
+            OracleException oracle => (SqlDatabaseType.Oracle, oracle.Number, null,
+                SqlText.Of(nameof(SqlConnectorMessages.Code_Oracle), oracle.Number.ToString("00000", CultureInfo.InvariantCulture))),
+            _ => (SqlDatabaseType.NotSet, null, database.SqlState, SqlText.Of(nameof(SqlConnectorMessages.Code_SqlState), database.SqlState ?? string.Empty))
         };
 
         if (!TryClassify(databaseType, errorNumber, sqlState, out var errorType))
@@ -125,12 +129,8 @@ internal static class SqlExportRefusalClassifier
 
         var message = exception.Message.Trim();
         return errorType == ConnectedSystemExportErrorType.AccessDenied
-            ? ConnectedSystemExportResult.Failed(
-                $"The database refused the change because the account JIM connects as does not have permission to make it ({code}). " +
-                "Grant the Connected System's account the rights to insert, update or delete rows in the tables this object type " +
-                $"writes, or narrow the Attribute Flows to what it may write. The database said: {message}",
-                errorType)
-            : ConnectedSystemExportResult.Failed($"The database refused the change ({code}): {message}", errorType);
+            ? ConnectedSystemExportResult.Failed(SqlText.Of(nameof(SqlConnectorMessages.Export_AccessDenied), code, message), errorType)
+            : ConnectedSystemExportResult.Failed(SqlText.Of(nameof(SqlConnectorMessages.Export_Refused), code, message), errorType);
     }
 
     private static bool Applies(SqlExportRefusalRule rule, SqlDatabaseType databaseType, int? errorNumber, string? sqlState)
