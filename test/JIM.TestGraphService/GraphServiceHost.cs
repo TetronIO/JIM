@@ -52,7 +52,10 @@ public static class GraphServiceHost
         });
     }
 
-    /// <summary>The harness's controls: seed a population, change it as the scenario's steps do, and summarise the tenant.</summary>
+    /// <summary>
+    /// The harness's controls: seed a population, change it as the scenario's steps do, throttle the next Graph requests
+    /// as Graph does (#1468), and summarise the tenant.
+    /// </summary>
     private static async Task ControlAsync(WebApplication app, MockGraphTenant tenant, HttpContext context, string control)
     {
         object? answer = (context.Request.Method, control) switch
@@ -60,6 +63,8 @@ public static class GraphServiceHost
             ("POST", "/seed") => tenant.Seed(await JsonSerializer.DeserializeAsync<GraphSeed>(context.Request.Body, ControlJson)
                 ?? throw new BadHttpRequestException("A seed needs a body.")),
             ("POST", "/changes") => tenant.ApplyChanges(),
+            ("POST", "/throttle") => Throttle(tenant, await JsonSerializer.DeserializeAsync<GraphThrottle>(context.Request.Body, ControlJson)
+                ?? throw new BadHttpRequestException("A throttle needs a body.")),
             ("GET", "/summary") => new { users = tenant.Users.Count, groups = tenant.Groups.Count },
             _ => null
         };
@@ -72,6 +77,12 @@ public static class GraphServiceHost
 
         app.Logger.LogInformation("{Method} {Control}: {Answer}", context.Request.Method, control, JsonSerializer.Serialize(answer, ControlJson));
         await context.Response.WriteAsJsonAsync(answer, ControlJson);
+    }
+
+    private static GraphThrottle Throttle(MockGraphTenant tenant, GraphThrottle throttle)
+    {
+        tenant.ThrottleNextRequests(throttle.Requests, TimeSpan.FromSeconds(throttle.RetryAfterSeconds));
+        return throttle;
     }
 
     private static async Task<HttpRequestMessage> ToRequestMessageAsync(HttpRequest source)
