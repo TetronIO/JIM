@@ -88,4 +88,15 @@ public class RecordingConnectorProgress : IConnectorProgress
     }
 
     public Task ReportWarningAsync(JimMessage message, string? key = null) => ReportWarningAsync(message.ToEnglish(), key);
+
+    /// <summary>
+    /// Every throttling report the Connector made, in order: how many waits, and how long, since its last report (#1468).
+    /// </summary>
+    public List<(int Times, TimeSpan Waited)> Throttling { get; } = [];
+
+    public Task ReportThrottlingAsync(int times, TimeSpan waited)
+    {
+        Throttling.Add((times, waited));
+        return Task.CompletedTask;
+    }
 }

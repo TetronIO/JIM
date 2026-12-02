@@ -45,10 +45,10 @@ public class ScimHttpClient : IDisposable
     private TimeSpan? _pendingThrottlePause;
 
     /// <summary>
-    /// How often, and for how long in all, the provider has made this client wait (#1468). The Connector reads it after
-    /// each call to decide whether the run's throttling is worth a warning on the Activity.
+    /// How often, and for how long in all, the provider has made this client wait (#1468). The Connector hands JIM what is
+    /// new after each call.
     /// </summary>
-    public ScimThrottleTally Throttling { get; } = new();
+    public HttpThrottleTally Throttling { get; } = new();
 
     /// <param name="httpClient">Configured with the connector's timeout, TLS policy and certificate validation.</param>
     /// <param name="baseUrl">The service provider's base URL, which may carry a path prefix.</param>

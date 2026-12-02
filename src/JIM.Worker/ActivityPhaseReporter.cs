@@ -274,6 +274,14 @@ public sealed class ActivityPhaseReporter
                     warnings.Add(english, message, key);
                     return Task.CompletedTask;
                 },
+            reportThrottling: warnings == null
+                ? null
+                : (times, waited) =>
+                {
+                    _logger.Information("Connector reported being made to wait {Times} time(s), {Seconds:F1}s in all", times, waited.TotalSeconds);
+                    warnings.RecordThrottling(times, waited);
+                    return Task.CompletedTask;
+                },
             reportExpectedObjectCount: reportExpectedObjectCount,
             reportObjectsRead: reportObjectsRead,
             reportMessage: reportMessageDetail,

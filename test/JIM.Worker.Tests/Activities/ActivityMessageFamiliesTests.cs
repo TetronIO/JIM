@@ -277,6 +277,30 @@ public class ActivityMessageFamiliesTests
     }
 
     [Test]
+    public void AddConnectorWarnings_ThrottlingWorthReporting_SaysHowOftenAndHowLong()
+    {
+        var activity = new JIM.Models.Activities.Activity();
+        var warnings = new JIM.Models.Activities.ConnectorWarningCollector();
+        warnings.RecordThrottling(14, TimeSpan.FromSeconds(42));
+
+        ActivityMessage.AddConnectorWarnings(activity, warnings, runElapsed: TimeSpan.FromMinutes(5));
+
+        Assert.That(activity.WarningMessage, Does.Contain("on 14 occasions").And.Contain("42 seconds"));
+    }
+
+    [Test]
+    public void AddConnectorWarnings_ThrottlingBelowTheThreshold_AddsNothing()
+    {
+        var activity = new JIM.Models.Activities.Activity();
+        var warnings = new JIM.Models.Activities.ConnectorWarningCollector();
+        warnings.RecordThrottling(10, TimeSpan.FromSeconds(30));
+
+        ActivityMessage.AddConnectorWarnings(activity, warnings, runElapsed: TimeSpan.FromMinutes(10));
+
+        Assert.That(activity.WarningMessage, Is.Null);
+    }
+
+    [Test]
     public void AddConnectorWarnings_None_LeavesTheActivityWithoutAWarning()
     {
         var activity = new JIM.Models.Activities.Activity();

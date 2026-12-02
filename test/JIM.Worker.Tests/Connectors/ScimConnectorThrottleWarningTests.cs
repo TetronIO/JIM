@@ -12,14 +12,12 @@ using static JIM.Worker.Tests.Connectors.ScimExportTestObjects;
 namespace JIM.Worker.Tests.Connectors;
 
 /// <summary>
-/// A run slowed by the service provider's rate limiting says so on its Activity (#1468), once, with how often and how long,
-/// but only when the throttling cost a real share of the run: a provider that throttles a little on every run is working
-/// as designed, and a warning each time would teach administrators to ignore the status.
+/// The SCIM Connector hands JIM the waits a service provider asked for, after each call, and leaves JIM to decide whether
+/// they are worth a warning (#1468); and it warns when it gives up on a Bulk endpoint the provider advertises.
 /// </summary>
 [TestFixture]
 public class ScimConnectorThrottleWarningTests
 {
-    private const string ThrottledKey = "ScimThrottled";
     private ILogger _logger = null!;
 
     [SetUp]
@@ -29,7 +27,7 @@ public class ScimConnectorThrottleWarningTests
     public void TearDown() => (_logger as IDisposable)?.Dispose();
 
     [Test]
-    public async Task ImportAsync_ProviderMadeJimWaitLong_WarnsOnceWithTheTotalAsync()
+    public async Task ImportAsync_ProviderMadeJimWait_ReportsEachWaitOnceAsync()
     {
         var progress = new RecordingConnectorProgress();
 
@@ -37,40 +35,31 @@ public class ScimConnectorThrottleWarningTests
             new StubbedTransportScimConnector(ThrottledOnce(ScimPhaseTestData.Respond, retryAfterSeconds: 60), maximumRetries: 3),
             ScimPhaseTestData.ConnectedSystem(), FullImport(), _logger, progress: progress);
 
-        var warning = progress.Warnings.Single();
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(warning.Key, Is.EqualTo(ThrottledKey), "reported under one key, so each page's report replaces the last");
-            Assert.That(warning.English, Does.Contain("on 1 occasion").And.Contain("60 seconds"));
-        }
+        Assert.That(progress.Throttling, Is.EqualTo(new[] { (1, TimeSpan.FromSeconds(60)) }),
+            "the raw figures, once: JIM adds them up and decides whether they are worth a warning");
     }
 
     [Test]
-    public async Task ImportAsync_ProviderMadeJimWaitBriefly_DoesNotWarnAsync()
+    public async Task ImportAsync_ProviderNeverThrottled_ReportsNothingAsync()
     {
         var progress = new RecordingConnectorProgress();
 
         await ScimImportRunner.RunAsync(
-            new StubbedTransportScimConnector(ThrottledOnce(ScimPhaseTestData.Respond, retryAfterSeconds: 2), maximumRetries: 3),
+            new StubbedTransportScimConnector(ScimPhaseTestData.Provider(), maximumRetries: 3),
             ScimPhaseTestData.ConnectedSystem(), FullImport(), _logger, progress: progress);
 
-        Assert.That(progress.Warnings, Is.Empty, "two seconds of waiting is not worth an administrator's attention");
+        Assert.That(progress.Throttling, Is.Empty);
     }
 
     [Test]
-    public async Task ExportAsync_ProviderMadeJimWaitLong_WarnsOnceWithTheTotalAsync()
+    public async Task ExportAsync_ProviderMadeJimWait_ReportsTheWaitAsync()
     {
         var provider = new MockScimProvider();
         var progress = new RecordingConnectorProgress();
 
         await ExportAsync(ThrottledOnce(provider.Respond, retryAfterSeconds: 45), progress, settings: []);
 
-        var warning = progress.Warnings.Single();
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(warning.Key, Is.EqualTo(ThrottledKey));
-            Assert.That(warning.English, Does.Contain("on 1 occasion").And.Contain("45 seconds"));
-        }
+        Assert.That(progress.Throttling, Is.EqualTo(new[] { (1, TimeSpan.FromSeconds(45)) }));
     }
 
     [Test]

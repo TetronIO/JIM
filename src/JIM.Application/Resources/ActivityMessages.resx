@@ -1881,4 +1881,12 @@
     <value>{0} more warnings from this run were not kept; the Worker log has every warning the run raised.</value>
     <comment>A Warning on a run, after the warnings kept for its Activity. {0}: a count.</comment>
   </data>
+  <data name="ConnectorThrottledOne" xml:space="preserve">
+    <value>The Connected System rate-limited JIM on {0} occasion during this run, so JIM waited {1} seconds in total before sending further requests. Nothing failed, but the run took longer than it otherwise would.</value>
+    <comment>A Warning on an import or export whose throttling cost at least a tenth of the run. {0}: how many times, {1}: whole seconds waited.</comment>
+  </data>
+  <data name="ConnectorThrottledOther" xml:space="preserve">
+    <value>The Connected System rate-limited JIM on {0} occasions during this run, so JIM waited {1} seconds in total before sending further requests. Nothing failed, but the run took longer than it otherwise would.</value>
+    <comment>A Warning on an import or export whose throttling cost at least a tenth of the run. {0}: how many times, {1}: whole seconds waited.</comment>
+  </data>
 </root>

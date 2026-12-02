@@ -72,6 +72,29 @@ public class ImportConnectorWarningTests : WorkflowTestBase
     }
 
     [Test]
+    public async Task Import_ConnectorReportsHeavyThrottlingAcrossPages_RecordsOneWarningWithTheTotalsAsync()
+    {
+        var context = await ArrangeAsync();
+
+        await RunImportAsync(context, new WarningConnector(context.CsoType,
+            new Page("EXT-1", ThrottledTimes: 3, ThrottledSeconds: 20),
+            new Page("EXT-2", ThrottledTimes: 11, ThrottledSeconds: 22)));
+
+        Assert.That(context.Activity.WarningMessage, Does.Contain("on 14 occasions").And.Contain("42 seconds"),
+            "each page reports the throttling since the last, and JIM adds them up for the run");
+    }
+
+    [Test]
+    public async Task Import_ConnectorReportsLightThrottling_RecordsNoWarningAsync()
+    {
+        var context = await ArrangeAsync();
+
+        await RunImportAsync(context, new WarningConnector(context.CsoType, new Page("EXT-1", ThrottledTimes: 2, ThrottledSeconds: 3)));
+
+        Assert.That(context.Activity.WarningMessage, Is.Null, "three seconds of waiting is not worth an administrator's attention");
+    }
+
+    [Test]
     public async Task Import_NoWarnings_LeavesTheActivityWithoutOneAsync()
     {
         var context = await ArrangeAsync();
@@ -93,7 +116,9 @@ public class ImportConnectorWarningTests : WorkflowTestBase
         string ExternalId,
         string? ResultWarning = null,
         ActivityRunProfileExecutionItemErrorType? ResultWarningType = null,
-        string? ProgressWarning = null);
+        string? ProgressWarning = null,
+        int ThrottledTimes = 0,
+        int ThrottledSeconds = 0);
 
     private async Task<ImportContext> ArrangeAsync()
     {
@@ -173,6 +198,9 @@ public class ImportConnectorWarningTests : WorkflowTestBase
             var page = pages[_next++];
             if (page.ProgressWarning != null)
                 await progress.ReportWarningAsync(page.ProgressWarning, "Throttled");
+
+            if (page.ThrottledTimes > 0)
+                await progress.ReportThrottlingAsync(page.ThrottledTimes, TimeSpan.FromSeconds(page.ThrottledSeconds));
 
             var result = new ConnectedSystemImportResult
             {

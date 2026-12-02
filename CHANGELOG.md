@@ -25,14 +25,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - ✨ Several export Synchronisation Rules can now cover one account, each writing its own attributes, such as a base rule plus add-on rules for some people's extras; their changes go out as one export. An attribute two rules write is exported by neither and reported. (#2826)
 - ✨ Export Synchronisation Rules gain an Out-of-Scope Action: when a rule stops covering an account another rule keeps, it recalls the attributes it wrote (the default) or leaves them in place. (#2826)
 - ✨ Deleting an export Synchronisation Rule, or removing one of its Attribute Flows, now offers Recall or Keep for what it wrote, in the portal, the REST API and PowerShell. (#2826)
-- ✨ Export runs can now carry Connector warnings too: a SCIM export that had to stop using the service provider's Bulk endpoint, or was slowed by its rate limits, completes with a warning saying so. (#1468)
+- ✨ Export runs can now carry Connector warnings too: a SCIM export that had to stop using the service provider's Bulk endpoint completes with a warning saying so. (#1468)
 
 ### Changed
 
 - 🔄 The LDAP Connector's **Delete Behaviour** and **Disable Attribute** settings are removed: a delete always deletes. To disable leavers instead, set the export Synchronisation Rule's Deprovisioning Action to **Disable**. (#2085)
 - 🔄 The export Synchronisation Rule that provisioned or matched an account now alone decides its fate: another rule covering it never deletes it, and only a rule that also provisions can keep it once the managing rule stops covering the person. (#2826)
 - 🔄 When an account is handed from one provisioning export rule to another, attributes only the rule it left wrote are now cleared; set that rule to **Leave the values in place** to keep them. (#2826)
-- 🔄 A SCIM 2.0 Client import or export slowed by the service provider's rate limits, by at least a tenth of the run and ten seconds, now completes with a warning that says how many times JIM had to wait and for how long; lighter throttling is still only logged. (#1468)
+- 🔄 A SCIM 2.0 Client or Microsoft Entra ID import or export slowed by the Connected System's rate limits, by at least a tenth of the run and ten seconds, now completes with a warning saying how often JIM had to wait and for how long; lighter throttling is still only logged. (#1468)
 - 🔄 `Register-JIMIdentityProvider -Provider EntraId` signs you in through your browser, so it works in tenants whose Conditional Access blocks device code sign-in, as Microsoft recommends; add `-UseDeviceCode` on a computer with no browser. (#3021)
 
 ### Fixed

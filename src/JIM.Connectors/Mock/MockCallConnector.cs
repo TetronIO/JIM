@@ -53,6 +53,7 @@ public class MockCallConnector : IConnector, IConnectorCapabilities, IConnectorI
     private readonly Dictionary<Guid, ConnectedSystemExportResult> _exportResultOverrides = new();
     private Func<PendingExport, ConnectedSystemExportResult>? _exportResultFactory;
     private readonly List<(string Message, string? Key)> _exportWarnings = [];
+    private (int Times, TimeSpan Waited) _exportThrottling;
     private Func<PendingExport, ConnectedSystemImportObject>? _confirmingImportFactory;
 
     // Issue #230 slice 1 plumbing: configurable Close return values, defaulting to null (the
@@ -125,6 +126,16 @@ public class MockCallConnector : IConnector, IConnectorCapabilities, IConnectorI
     public MockCallConnector WithExportWarning(string message, string? key = null)
     {
         _exportWarnings.Add((message, key));
+        return this;
+    }
+
+    /// <summary>
+    /// Reports throttling through the progress reporter on every export call, as a Connector whose Connected System made
+    /// it wait would (#1468).
+    /// </summary>
+    public MockCallConnector WithExportThrottling(int times, TimeSpan waited)
+    {
+        _exportThrottling = (times, waited);
         return this;
     }
 
@@ -339,6 +350,9 @@ public class MockCallConnector : IConnector, IConnectorCapabilities, IConnectorI
 
         foreach (var (message, key) in _exportWarnings)
             await progress.ReportWarningAsync(message, key);
+
+        if (_exportThrottling.Times > 0)
+            await progress.ReportThrottlingAsync(_exportThrottling.Times, _exportThrottling.Waited);
 
         var results = new List<ConnectedSystemExportResult>();
 

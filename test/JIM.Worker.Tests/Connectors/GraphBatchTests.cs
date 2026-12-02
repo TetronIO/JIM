@@ -90,7 +90,8 @@ public class GraphBatchTests
             Assert.That(_delays, Is.EqualTo(new[] { TimeSpan.FromSeconds(9) }));
             Assert.That(responses[1].Status, Is.EqualTo(200));
             Assert.That(responses[1].Body!.Value.GetProperty("value")[0].GetString(), Is.EqualTo("retried"));
-            Assert.That(client.ThrottledResponseCount, Is.EqualTo(1));
+            Assert.That(client.Throttling.Count, Is.EqualTo(1));
+            Assert.That(client.Throttling.TotalWait, Is.EqualTo(TimeSpan.FromSeconds(9)));
         }
     }
 

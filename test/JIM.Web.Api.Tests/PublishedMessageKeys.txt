@@ -59,6 +59,7 @@ ActivityMessages.CollisionWhyLimitReached
 ActivityMessages.CollisionWhyNoValue
 ActivityMessages.ConfigurationChangeNotRecorded
 ActivityMessages.ConnectorDoesNotSupportExport
+ActivityMessages.ConnectorThrottled
 ActivityMessages.ConnectorWarningsNotKept
 ActivityMessages.ContainersAutoSelected
 ActivityMessages.ContextCompleteFailed
@@ -1662,7 +1663,6 @@ connector:jim.scim.client/Messages.Plan_FilterRejected
 connector:jim.scim.client/Messages.Plan_KeycloakFullScan
 connector:jim.scim.client/Messages.Plan_NoFilterAdvertised
 connector:jim.scim.client/Messages.Plan_NoWatermark
-connector:jim.scim.client/Messages.Run_Throttled
 connector:jim.scim.client/Messages.Verbatim
 connector:jim.scim.serviceprovider/Messages.Import_NoPreviousImport
 connector:jim.scim.serviceprovider/Messages.Import_SlotOverflows

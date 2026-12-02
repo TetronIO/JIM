@@ -293,12 +293,6 @@
   <data name="Bulk_NoOutcome" xml:space="preserve">
     <value>Le fournisseur de services n’a indiqué aucun résultat pour ce changement dans sa réponse groupée : JIM ne peut donc pas confirmer qu’il a été appliqué. Il est signalé comme ayant échoué plutôt que supposé réussi ; la prochaine importation montrera s’il est parvenu au fournisseur de services.</value>
   </data>
-  <data name="Run_ThrottledOne" xml:space="preserve">
-    <value>Le fournisseur de services a limité le débit de JIM à {0} reprise pendant cette exécution ; JIM a donc attendu {1} secondes au total avant d’envoyer d’autres requêtes. Rien n’a échoué, mais l’exécution a pris plus de temps qu’elle n’en aurait pris autrement.</value>
-  </data>
-  <data name="Run_ThrottledOther" xml:space="preserve">
-    <value>Le fournisseur de services a limité le débit de JIM à {0} reprises pendant cette exécution ; JIM a donc attendu {1} secondes au total avant d’envoyer d’autres requêtes. Rien n’a échoué, mais l’exécution a pris plus de temps qu’elle n’en aurait pris autrement.</value>
-  </data>
   <data name="Export_BulkUnavailable" xml:space="preserve">
     <value>Le fournisseur de services annonce la prise en charge des opérations en masse, mais n’a pas de point de terminaison Bulk ; JIM a donc envoyé le reste des exportations de cette exécution à raison d’une requête par objet. Rien n’a été perdu, mais l’exécution a pris plus de temps. Désactivez « Utiliser les opérations en masse » sur ce système connecté pour que JIM cesse d’essayer le point de terminaison Bulk.</value>
   </data>

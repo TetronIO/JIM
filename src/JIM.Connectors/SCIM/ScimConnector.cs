@@ -33,7 +33,6 @@ public class ScimConnector : IConnector, IConnectorCapabilities, IConnectorImpor
     private ScimDiscoveryResult? _importDiscovery;
     private ScimImportPlan? _importPlan;
     private ScimWatermarkTracker? _importWatermark;
-    private System.Diagnostics.Stopwatch? _importStarted;
 
     // Held for the length of an export run, on the same basis as the import fields above. The settings are kept
     // because a refused certificate is diagnosed from them, and the export contract does not pass them to ExportAsync.
@@ -44,7 +43,6 @@ public class ScimConnector : IConnector, IConnectorCapabilities, IConnectorImpor
     // Null unless the administrator has opted into bulk operations, which is what tells the export
     // whether to try the provider's Bulk endpoint at all.
     private ScimBulkEndpointState? _bulkEndpointState;
-    private System.Diagnostics.Stopwatch? _exportStarted;
 
     /// <summary>
     /// How long a request already under way may run on once the export run is cancelled, before JIM stops waiting for it
@@ -291,7 +289,6 @@ public class ScimConnector : IConnector, IConnectorCapabilities, IConnectorImpor
         _importDiscovery = null;
         _importPlan = null;
         _importWatermark = null;
-        _importStarted = System.Diagnostics.Stopwatch.StartNew();
     }
 
     #region IConnectorPhases members
@@ -393,7 +390,7 @@ public class ScimConnector : IConnector, IConnectorCapabilities, IConnectorImpor
             result.WarningErrorType = _importPlan.WarningErrorType;
         }
 
-        await ReportThrottlingAsync(_importClient, _importStarted, progress);
+        await ReportThrottlingAsync(_importClient, progress);
         return result;
     }
 
@@ -409,7 +406,6 @@ public class ScimConnector : IConnector, IConnectorCapabilities, IConnectorImpor
         _importDiscovery = null;
         _importPlan = null;
         _importWatermark = null;
-        _importStarted = null;
         return null;
     }
 
@@ -471,7 +467,6 @@ public class ScimConnector : IConnector, IConnectorCapabilities, IConnectorImpor
         _exportSettings = settings.ToList();
         _exportClient = Task.Run(async () => await CreateClientAsync(_exportSettings, Log.Logger)).GetAwaiter().GetResult();
         _exportDiscovery = null;
-        _exportStarted = System.Diagnostics.Stopwatch.StartNew();
 
         // Held for the run rather than per batch, so a provider that advertises bulk without serving it
         // is discovered once instead of by every batch in turn.
@@ -498,39 +493,28 @@ public class ScimConnector : IConnector, IConnectorCapabilities, IConnectorImpor
         var results = await new ScimConnectorExport(_exportClient, _exportDiscovery, Log.Logger, _bulkEndpointState, ExportInFlightGracePeriod)
             .ExecuteAsync(pendingExports, cancellationToken);
 
-        // Run-level conditions, reported under fixed keys after every batch: the latest report is the run's whole story,
-        // whichever batch (they run in parallel) reports last (#1468).
+        // Run-level conditions, after every batch (#1468): the Bulk fallback under a fixed key, so it shows once however many
+        // batches (they run in parallel) see it, and the throttling since the last batch, which JIM adds up.
         if (_bulkEndpointState?.IsUnavailable == true)
             await progress.ReportWarningAsync(
                 JimMessage.Create(BuiltInConnectorCatalogues.ScimClient, nameof(ScimClientConnectorMessages.Export_BulkUnavailable)),
                 BulkUnavailableWarningKey);
 
-        await ReportThrottlingAsync(_exportClient, _exportStarted, progress);
+        await ReportThrottlingAsync(_exportClient, progress);
         return results;
     }
 
     /// <summary>The key the Bulk-endpoint fallback is reported under, once per export run however many batches see it.</summary>
     internal const string BulkUnavailableWarningKey = "ScimBulkUnavailable";
 
-    /// <summary>The key the run's throttling is reported under, so each report replaces the last with a running total.</summary>
-    internal const string ThrottledWarningKey = "ScimThrottled";
-
     /// <summary>
-    /// Raises a warning for the run's throttling once it has cost enough to matter (#1468): the tally lives in the HTTP
-    /// client, where the waits happen, and is reported here, where the progress reporter already is. Reported under one
-    /// key after every call, so the Activity ends up with the run's final total.
+    /// Hands JIM the waits the provider asked for since the last call (#1468). JIM adds them up for the run and decides
+    /// whether they cost enough to warn about, so this Connector only counts.
     /// </summary>
-    private static Task ReportThrottlingAsync(ScimHttpClient client, System.Diagnostics.Stopwatch? started, IConnectorProgress progress)
+    private static Task ReportThrottlingAsync(ScimHttpClient client, IConnectorProgress progress)
     {
-        var throttling = client.Throttling;
-        if (!throttling.IsWorthReporting(started?.Elapsed ?? TimeSpan.Zero))
-            return Task.CompletedTask;
-
-        var seconds = (long)Math.Round(throttling.TotalWait.TotalSeconds, MidpointRounding.AwayFromZero);
-        return progress.ReportWarningAsync(
-            JimMessage.Counted(BuiltInConnectorCatalogues.ScimClient, nameof(ScimClientConnectorMessages.Run_ThrottledOne),
-                throttling.Count, throttling.Count, seconds),
-            ThrottledWarningKey);
+        var (times, waited) = client.Throttling.TakeUnreported();
+        return times > 0 ? progress.ReportThrottlingAsync(times, waited) : Task.CompletedTask;
     }
 
     /// <returns>Always null: this connector has no close-time state to persist.</returns>
@@ -541,7 +525,6 @@ public class ScimConnector : IConnector, IConnectorCapabilities, IConnectorImpor
         _exportDiscovery = null;
         _exportSettings = null;
         _bulkEndpointState = null;
-        _exportStarted = null;
         return null;
     }
     #endregion

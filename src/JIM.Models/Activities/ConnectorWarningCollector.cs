@@ -26,9 +26,18 @@ public sealed class ConnectorWarningCollector
     /// <summary>How many distinct warnings one run keeps for its Activity.</summary>
     public const int MaxWarnings = 20;
 
+    /// <summary>The smallest share of a run spent waiting on a throttling Connected System that is reported as a warning.</summary>
+    public const double ThrottlingShareThreshold = 0.10;
+
+    /// <summary>The least total wait on a throttling Connected System that is reported as a warning, however short the run.</summary>
+    public static readonly TimeSpan ThrottlingWaitThreshold = TimeSpan.FromSeconds(10);
+
     private readonly object _sync = new();
     private readonly List<ConnectorWarning> _warnings = [];
     private readonly HashSet<string> _notKept = new(StringComparer.Ordinal);
+    private readonly long _startedAt = System.Diagnostics.Stopwatch.GetTimestamp();
+    private int _throttledCount;
+    private TimeSpan _throttledWait;
 
     /// <summary>The warnings kept, in the order they were first reported.</summary>
     public IReadOnlyList<ConnectorWarning> Warnings
@@ -48,6 +57,69 @@ public sealed class ConnectorWarningCollector
             lock (_sync)
                 return _notKept.Count;
         }
+    }
+
+    /// <summary>How long since this collector was made, which is when the run it serves began.</summary>
+    public TimeSpan Elapsed => System.Diagnostics.Stopwatch.GetElapsedTime(_startedAt);
+
+    /// <summary>How many times the Connected System made JIM wait during the run, across every report.</summary>
+    public int ThrottledCount
+    {
+        get
+        {
+            lock (_sync)
+                return _throttledCount;
+        }
+    }
+
+    /// <summary>How long JIM waited on the Connected System's throttling during the run, across every report.</summary>
+    public TimeSpan ThrottledWait
+    {
+        get
+        {
+            lock (_sync)
+                return _throttledWait;
+        }
+    }
+
+    /// <summary>
+    /// Adds throttling a Connector reported: how many times, and for how long in all, the Connected System made it wait
+    /// since its last report. Reports add up, so several Connector instances (a parallel export) are counted together.
+    /// </summary>
+    public void RecordThrottling(int times, TimeSpan waited)
+    {
+        if (times <= 0 && waited <= TimeSpan.Zero)
+            return;
+
+        lock (_sync)
+        {
+            _throttledCount += Math.Max(0, times);
+            _throttledWait += waited > TimeSpan.Zero ? waited : TimeSpan.Zero;
+        }
+    }
+
+    /// <summary>
+    /// Whether the run's throttling cost enough to tell an administrator: at least <see cref="ThrottlingShareThreshold"/>
+    /// of the run and at least <see cref="ThrottlingWaitThreshold"/>. A Connected System that throttles a little on every
+    /// run is working as designed, and a warning each time would turn every run amber and teach people to ignore it.
+    /// </summary>
+    /// <param name="runElapsed">How long the run took. Taken as at least the time spent waiting, since a run cannot be
+    /// shorter than its own waits.</param>
+    public bool IsThrottlingWorthReporting(TimeSpan runElapsed)
+    {
+        int count;
+        TimeSpan wait;
+        lock (_sync)
+        {
+            count = _throttledCount;
+            wait = _throttledWait;
+        }
+
+        if (count == 0 || wait < ThrottlingWaitThreshold)
+            return false;
+
+        var run = runElapsed > wait ? runElapsed : wait;
+        return wait.Ticks >= run.Ticks * ThrottlingShareThreshold;
     }
 
     /// <summary>Records a warning. Blank English is ignored.</summary>

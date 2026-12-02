@@ -1429,4 +1429,10 @@
   <data name="ConnectorWarningsNotKeptOther" xml:space="preserve">
     <value>{0} weitere Warnungen dieses Laufs wurden nicht aufbewahrt; das Worker-Protokoll enthält alle Warnungen, die der Lauf ausgegeben hat.</value>
   </data>
+  <data name="ConnectorThrottledOne" xml:space="preserve">
+    <value>Das verbundene System hat JIM während dieses Laufs {0}-mal gedrosselt, daher hat JIM insgesamt {1} Sekunden gewartet, bevor weitere Anforderungen gesendet wurden. Nichts ist fehlgeschlagen, aber der Lauf hat länger gedauert als sonst.</value>
+  </data>
+  <data name="ConnectorThrottledOther" xml:space="preserve">
+    <value>Das verbundene System hat JIM während dieses Laufs {0}-mal gedrosselt, daher hat JIM insgesamt {1} Sekunden gewartet, bevor weitere Anforderungen gesendet wurden. Nichts ist fehlgeschlagen, aber der Lauf hat länger gedauert als sonst.</value>
+  </data>
 </root>

@@ -124,4 +124,21 @@ public interface IConnectorProgress
     /// </summary>
     Task ReportWarningAsync(JimMessage message, string? key = null) =>
         message is null ? Task.CompletedTask : ReportWarningAsync(message.ToEnglish(), key);
+
+    /// <summary>
+    /// Reports that the Connected System made this Connector wait: how many times, and for how long in all, since the
+    /// Connector's last report. Count a wait the Connected System asked for (an HTTP 429, a <c>Retry-After</c>, a pause
+    /// because its rate-limit allowance is nearly spent), not a retry of a transient failure on your own back-off, and
+    /// not pacing you apply of your own accord.
+    /// </summary>
+    /// <remarks>
+    /// Report the raw figures and leave the judgement to JIM: it adds up every report in the run, from every Connector
+    /// instance a parallel export uses, and puts one warning on the Activity only when the waiting cost a real share of
+    /// the run, so a Connected System that throttles a little on every run does not turn every run amber. The same
+    /// threshold and wording then apply to every Connector. Count where the waits happen (typically your HTTP client)
+    /// and report from where this reporter already is, after each call; there is no need to thread it down.
+    /// </remarks>
+    /// <param name="times">How many times the Connected System made the Connector wait since its last report.</param>
+    /// <param name="waited">How long those waits came to.</param>
+    Task ReportThrottlingAsync(int times, TimeSpan waited) => Task.CompletedTask;
 }

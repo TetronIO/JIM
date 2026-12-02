@@ -549,8 +549,17 @@ public class ExportExecutionServer
                 return Task.CompletedTask;
             };
 
+        Func<int, TimeSpan, Task>? reportThrottling = warnings == null
+            ? null
+            : (times, waited) =>
+            {
+                Log.Information("ExportExecutionServer: Connector reported being made to wait {Times} time(s), {Seconds:F1}s in all", times, waited.TotalSeconds);
+                warnings.RecordThrottling(times, waited);
+                return Task.CompletedTask;
+            };
+
         if (progressCallback == null)
-            return new ConnectorProgress(report: null, sharedGate: sharedGate, reportWarning: reportWarning);
+            return new ConnectorProgress(report: null, sharedGate: sharedGate, reportWarning: reportWarning, reportThrottling: reportThrottling);
 
         return new ConnectorProgress(
             report: async message => await progressCallback(infoFactory(message)),
@@ -576,7 +585,8 @@ public class ExportExecutionServer
                 info.ConnectorPhaseKey = phaseKey;
                 await progressCallback(info);
             },
-            reportWarning: reportWarning);
+            reportWarning: reportWarning,
+            reportThrottling: reportThrottling);
     }
 
     /// <summary>

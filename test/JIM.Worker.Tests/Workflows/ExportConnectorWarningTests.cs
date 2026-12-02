@@ -40,6 +40,17 @@ public class ExportConnectorWarningTests : WorkflowTestBase
     }
 
     [Test]
+    public async Task Export_ConnectorReportsHeavyThrottling_RecordsOneWarningWithTheTotalsAsync()
+    {
+        var (connectedSystem, runProfile, activity) = await ArrangeAsync(exports: 1);
+        var connector = new MockCallConnector().WithExportThrottling(31, TimeSpan.FromSeconds(126));
+
+        await RunExportAsync(connector, connectedSystem, runProfile, activity);
+
+        Assert.That(activity.WarningMessage, Does.Contain("on 31 occasions").And.Contain("126 seconds"));
+    }
+
+    [Test]
     public async Task Export_NoConnectorWarnings_LeavesTheActivityWithoutOneAsync()
     {
         var (connectedSystem, runProfile, activity) = await ArrangeAsync(exports: 1);

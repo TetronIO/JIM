@@ -112,15 +112,25 @@ public static partial class ActivityMessage
 
     /// <summary>
     /// Adds the warnings a Connector raised during a run to the Activity, each on a line of its own in the order first
-    /// reported, then a line saying how many more were not kept, if any (#1468).
+    /// reported; then the run's throttling, where it cost enough to be worth saying
+    /// (<see cref="ConnectorWarningCollector.IsThrottlingWorthReporting"/>); then a line saying how many warnings were not
+    /// kept, if any (#1468).
     /// </summary>
-    public static void AddConnectorWarnings(Activity activity, ConnectorWarningCollector warnings)
+    /// <param name="runElapsed">How long the run took; defaults to the time since the collector was made, at its start.</param>
+    public static void AddConnectorWarnings(Activity activity, ConnectorWarningCollector warnings, TimeSpan? runElapsed = null)
     {
         ArgumentNullException.ThrowIfNull(activity);
         ArgumentNullException.ThrowIfNull(warnings);
 
         foreach (var warning in warnings.Warnings)
             AddWarning(activity, warning.Message ?? Create(nameof(ActivityMessages.Verbatim), warning.English));
+
+        if (warnings.IsThrottlingWorthReporting(runElapsed ?? warnings.Elapsed))
+        {
+            var times = warnings.ThrottledCount;
+            var seconds = (long)Math.Round(warnings.ThrottledWait.TotalSeconds, MidpointRounding.AwayFromZero);
+            AddWarning(activity, Counted(nameof(ActivityMessages.ConnectorThrottledOne), times, Plain(times), Plain(seconds)));
+        }
 
         var notKept = warnings.NotKeptCount;
         if (notKept > 0)

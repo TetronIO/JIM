@@ -451,6 +451,34 @@ public class ConnectorProgressTests
         Assert.That(async () => await ConnectorProgress.None.ReportWarningAsync("Throttled.", "Throttled"), Throws.Nothing);
     }
 
+    [Test]
+    public async Task ReportThrottlingAsync_ForwardsTheTimesAndTheWaitAsync()
+    {
+        var reports = new List<(int Times, TimeSpan Waited)>();
+        using var progress = new ConnectorProgress(
+            report: null,
+            reportThrottling: (times, waited) =>
+            {
+                reports.Add((times, waited));
+                return Task.CompletedTask;
+            });
+
+        await progress.ReportThrottlingAsync(3, TimeSpan.FromSeconds(9));
+        await progress.ReportThrottlingAsync(0, TimeSpan.Zero);
+
+        Assert.That(reports, Is.EqualTo(new[] { (3, TimeSpan.FromSeconds(9)) }), "a report of nothing is ignored");
+    }
+
+    [Test]
+    public void ReportThrottlingAsync_WhenRecordingFails_DoesNotThrow()
+    {
+        using var progress = new ConnectorProgress(
+            report: null,
+            reportThrottling: (_, _) => throw new InvalidOperationException("the throttling could not be recorded"));
+
+        Assert.That(async () => await progress.ReportThrottlingAsync(1, TimeSpan.FromSeconds(5)), Throws.Nothing);
+    }
+
     private static void InterlockedMax(ref int target, int value)
     {
         var current = Volatile.Read(ref target);
