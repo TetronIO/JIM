@@ -26,6 +26,9 @@
     11. Credentials - The provider publishes password (write-only), but JIM leaves it out of the
                       Connected System's schema, and across every export above the provider received
                       no write carrying a password (#2091)
+    12. RunWarnings - The provider is made to refuse /Bulk and to throttle its next requests; the export
+                      falls back to one request per object and waits as asked, and its Activity completes
+                      with exactly two warnings, one for each (#1468)
 
     With the update flow in steps 4-6, steps 8 and 9 complete CRUD: every operation the connector can
     perform against a provider is driven end to end and confirmed by reading the provider back. Step 10
@@ -89,7 +92,7 @@
 
 param(
     [Parameter(Mandatory=$false)]
-    [ValidateSet("SourceImport", "FullImport", "Sync", "Flow", "Export", "Confirm", "DeltaImport", "Provision", "Deprovision", "MultiValuedRemoval", "Credentials", "All")]
+    [ValidateSet("SourceImport", "FullImport", "Sync", "Flow", "Export", "Confirm", "DeltaImport", "Provision", "Deprovision", "MultiValuedRemoval", "Credentials", "RunWarnings", "All")]
     [string]$Step = "All",
 
     [Parameter(Mandatory=$false)]
@@ -214,6 +217,19 @@ function Get-ScimUserBadges {
     }
 
     throw "No SCIM User with userName '$UserName' was imported from the provider."
+}
+
+# The running provider reads this file on its next request (#1468): it holds its data in memory, so it is told to
+# misbehave rather than restarted with new settings. Copied in with docker cp, since the container has no tool to call
+# an HTTP endpoint with and publishes no port. {} puts everything back.
+$scimProviderContainer = "scim-provider"
+function Set-ScimProviderBehaviour {
+    param([string]$Json)
+
+    $localPath = Join-Path ([System.IO.Path]::GetTempPath()) "scenario-015-scim-behaviour.json"
+    Set-Content -Path $localPath -Value $Json -NoNewline
+    docker cp $localPath "${scimProviderContainer}:/certificates/scim-behaviour.json" | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "Could not copy the behaviour file into the $scimProviderContainer container." }
 }
 
 # An export of the badge holder's change, then the confirming import that reads the provider back. Every
@@ -584,6 +600,55 @@ try {
 
         Add-StepResult -Name "Credentials" -Passed $true -Detail "password absent from the schema; the provider received no password"
         Write-Host "  OK No password reached the provider" -ForegroundColor Green
+    }
+
+    # --- Run-level warnings from the Connector (#1468) ---
+    if ($Step -in @("RunWarnings", "All")) {
+        Write-TestStep "Step 12" "Run-level warnings (the provider refuses /Bulk and throttles; the Activity says so)"
+
+        # Two waits of 6 seconds: 12 seconds in all, past the ten JIM needs before it reports throttling, and well over
+        # a tenth of an export of this size. The throttled requests are the export's first, its discovery included.
+        Set-ScimProviderBehaviour -Json '{ "bulkEndpointStatus": 501, "throttleRequests": 2, "throttleRetryAfterSeconds": 6 }'
+        Write-Host "  OK The provider now answers /Bulk with 501 and throttles its next 2 requests for 6 seconds each" -ForegroundColor Gray
+
+        try {
+            # Every Display Name loses its suffix, so there is an update per user to export.
+            Write-HrCsv -VerifiedSuffix $false -JoinerDepartment "Alumni" -BadgeHolderBadges "silver|platinum"
+            Invoke-HrImportAndSync -Label "run warnings"
+
+            $result = Start-JIMRunProfile -ConnectedSystemId $scimSystem.id -RunProfileName "Export" -Wait -PassThru
+            $activity = Get-JIMActivity -Id $result.activityId
+
+            Assert-Equal -Actual $activity.status -Expected "CompleteWithWarning" `
+                -Message "The export completed with warnings, not as a plain Complete and not as a failure"
+
+            $bulkPattern = "has no Bulk endpoint"
+            $throttlePattern = "rate-limited JIM on \d+ occasions?"
+            # Every line is one of the two, and no object failed beside them.
+            Assert-ActivitySuccess -ActivityId $result.activityId -Name "SCIM Export (run warnings)" `
+                -AllowedWarningMessagePattern "($bulkPattern|$throttlePattern)"
+
+            $warningLines = @("$($activity.warningMessage)" -split "\r?\n" | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+            Assert-Equal -Actual @($warningLines | Where-Object { $_ -match $bulkPattern }).Count -Expected 1 `
+                -Message "The export's Activity says once that the provider's Bulk endpoint was given up"
+            Assert-Equal -Actual @($warningLines | Where-Object { $_ -match $throttlePattern }).Count -Expected 1 `
+                -Message "The export's Activity says once how often and how long the provider made JIM wait"
+
+            $pendingAfter = @(Get-JIMPendingExport -ConnectedSystemId $scimSystem.id -All)
+            Assert-Equal -Actual @($pendingAfter | Where-Object { $_.status -ne "Exported" }).Count -Expected 0 `
+                -Message "Every change was still applied, one request per object, despite both"
+        }
+        finally {
+            Set-ScimProviderBehaviour -Json '{}'
+        }
+
+        $result = Start-JIMRunProfile -ConnectedSystemId $scimSystem.id -RunProfileName "Full Import" -Wait -PassThru
+        Assert-ActivitySuccess -ActivityId $result.activityId -Name "SCIM Confirming Full Import (run warnings)"
+        $unconfirmed = @(Get-JIMPendingExport -ConnectedSystemId $scimSystem.id -All)
+        Assert-Equal -Actual $unconfirmed.Count -Expected 0 -Message "Pending Exports remaining after the confirming import (run warnings)"
+
+        Add-StepResult -Name "RunWarnings" -Passed $true -Detail "Bulk fallback and throttling each reported once on the export's Activity"
+        Write-Host "  OK The export's Activity reported the Bulk fallback and the throttling" -ForegroundColor Green
     }
 
     $testResults.Success = $true

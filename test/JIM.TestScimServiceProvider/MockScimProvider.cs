@@ -65,6 +65,8 @@ public sealed class MockScimProvider
     private int _resourcesCreated;
     private int _resourceRequests;
     private int _passwordWritesReceived;
+    private int _throttledRequestsRemaining;
+    private int _throttleRetryAfterSeconds;
 
     public MockScimProviderOptions Options { get; } = new();
 
@@ -135,8 +137,25 @@ public sealed class MockScimProvider
     /// a more forgiving provider than the unit tests use.
     /// </para>
     /// </summary>
+    /// <summary>
+    /// Refuses the next <paramref name="count"/> requests with HTTP 429 and a <c>Retry-After</c>, as a rate-limited
+    /// provider does, so a scenario can prove a throttled run says so on its Activity (#1468). Zero stops throttling.
+    /// </summary>
+    public void ThrottleNextRequests(int count, TimeSpan retryAfter)
+    {
+        Volatile.Write(ref _throttleRetryAfterSeconds, (int)Math.Max(0, retryAfter.TotalSeconds));
+        Volatile.Write(ref _throttledRequestsRemaining, Math.Max(0, count));
+    }
+
     public HttpResponseMessage Respond(HttpRequestMessage request)
     {
+        if (TryTakeThrottledRequest())
+        {
+            var throttled = Error(HttpStatusCode.TooManyRequests, detail: "Too many requests; retry after the interval given.");
+            throttled.Headers.RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromSeconds(Volatile.Read(ref _throttleRetryAfterSeconds)));
+            return throttled;
+        }
+
         var path = request.RequestUri!.AbsolutePath;
 
         if (Options.RequiredBearerToken != null && !HasRequiredToken(request.Headers.Authorization))
@@ -641,6 +660,19 @@ public sealed class MockScimProvider
     /// resource handlers, so a bulk export and a per-object export meet exactly the same provider
     /// behaviour: entity tags, missing resources and dependency rejections all answer identically.
     /// </summary>
+    private bool TryTakeThrottledRequest()
+    {
+        while (true)
+        {
+            var remaining = Volatile.Read(ref _throttledRequestsRemaining);
+            if (remaining <= 0)
+                return false;
+
+            if (Interlocked.CompareExchange(ref _throttledRequestsRemaining, remaining - 1, remaining) == remaining)
+                return true;
+        }
+    }
+
     private HttpResponseMessage Bulk(HttpRequestMessage request)
     {
         if (!Options.SupportsBulk)

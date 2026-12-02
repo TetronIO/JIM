@@ -56,6 +56,11 @@ app.Logger.LogInformation(
 // pointing a Connected System at this provider.
 ScimTestProviderCertificate.Export(certificate, settings.CertificateExportPath, app.Logger);
 
-app.MapScimServiceProvider(provider);
+// Read on each request, so a scenario can make the running provider misbehave without losing its data (#1468).
+var behaviour = string.IsNullOrWhiteSpace(settings.BehaviourFilePath)
+    ? null
+    : new ScimTestProviderBehaviourFile(settings.BehaviourFilePath, app.Logger);
+
+app.MapScimServiceProvider(provider, behaviour);
 
 await app.RunAsync();

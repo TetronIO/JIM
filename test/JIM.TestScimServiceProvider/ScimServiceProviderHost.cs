@@ -24,13 +24,15 @@ public static class ScimServiceProviderHost
     /// <summary>
     /// Adds the catch-all endpoint that hands every request to the provider.
     /// </summary>
-    public static void MapScimServiceProvider(this WebApplication app, MockScimProvider provider)
+    /// <param name="behaviour">The file a scenario changes the provider's behaviour through, or null for none.</param>
+    public static void MapScimServiceProvider(this WebApplication app, MockScimProvider provider, ScimTestProviderBehaviourFile? behaviour = null)
     {
         ArgumentNullException.ThrowIfNull(app);
         ArgumentNullException.ThrowIfNull(provider);
 
         app.Run(async context =>
         {
+            behaviour?.ApplyIfChanged(provider);
             using var request = await ToRequestMessageAsync(context.Request);
             var passwordWritesBefore = provider.PasswordWritesReceived;
             using var response = provider.Respond(request);
