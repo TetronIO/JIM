@@ -135,7 +135,7 @@ foreach ($type in @($entraUserType, $entraGroupType)) {
 Select-CsAttributes -ConnectedSystemId $entraSystem.id -ObjectType $entraUserType -ExternalId "id" `
     -Names @("id", "userPrincipalName", "displayName", "mailNickname", "givenName", "surname", "jobTitle", "sourceOfAuthority")
 Select-CsAttributes -ConnectedSystemId $entraSystem.id -ObjectType $entraGroupType -ExternalId "id" `
-    -Names @("id", "displayName", "mailNickname", "members", "sourceOfAuthority")
+    -Names @("id", "displayName", "mailNickname", "members", "securityEnabled", "sourceOfAuthority")
 Write-Host "  OK '$($entraSystem.name)' (ID: $($entraSystem.id)): user and group selected (id is the External ID)" -ForegroundColor Green
 
 # Step 3: Resolve the Metaverse
@@ -182,6 +182,10 @@ foreach ($flow in @(
     New-JIMSyncRuleMapping -SyncRuleId $groupRule.id -TargetMetaverseAttributeId (Get-MvAttribute $flow.Mv).id `
         -SourceConnectedSystemAttributeId (Get-CsAttribute $entraGroupType $flow.Cs).id | Out-Null
 }
+# Security groups grant access; anything else Entra ID holds (mail-enabled distribution lists, Microsoft 365 groups)
+# is for mail and collaboration. Group Type is what the built-in group Predefined Searches filter on (#2576).
+New-JIMSyncRuleMapping -SyncRuleId $groupRule.id -TargetMetaverseAttributeId (Get-MvAttribute "Group Type").id `
+    -Expression 'Eq(cs["securityEnabled"], true) ? "Security" : "Distribution"' | Out-Null
 $groupScope = New-JIMScopingCriteriaGroup -SyncRuleId $groupRule.id -Type All -PassThru
 New-JIMScopingCriterion -SyncRuleId $groupRule.id -GroupId $groupScope.id -ConnectedSystemAttributeName 'displayName' `
     -ComparisonType StartsWith -StringValue $Prefix | Out-Null

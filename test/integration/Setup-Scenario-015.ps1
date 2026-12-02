@@ -457,6 +457,12 @@ New-JIMSyncRuleMapping -SyncRuleId $groupImportRule.id `
     -TargetMetaverseAttributeId (Get-MvAttribute "Display Name").id `
     -SourceConnectedSystemAttributeId (Get-CsAttribute $groupType "displayName").id | Out-Null
 
+# The SCIM core Group schema carries no group type, and groups on this provider grant access, so they are Security
+# groups. Setting it puts them in the built-in "Security Groups" Predefined Search (#2576).
+New-JIMSyncRuleMapping -SyncRuleId $groupImportRule.id `
+    -TargetMetaverseAttributeId (Get-MvAttribute "Group Type").id `
+    -Expression '"Security"' | Out-Null
+
 Write-Host "  OK Inbound rules created (HR projects and is authoritative; SCIM Users join; SCIM Groups project)" -ForegroundColor Green
 
 # Step 14: Outbound Synchronisation Rule
