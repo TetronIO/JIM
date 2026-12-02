@@ -39,6 +39,8 @@ $script:Scenario029Department = "Engineering"
 
 $script:Scenario029GroupAccountName = "rt-engineers"
 $script:Scenario029GroupDisplayName = "Round Trip Engineers"
+# Security or Distribution, the values the built-in group Predefined Searches filter Group Type on (#2576).
+$script:Scenario029GroupType = "Security"
 $script:Scenario029GroupMemberCount = 5
 
 function Get-Scenario029AccountName {
@@ -78,6 +80,7 @@ function New-Scenario029Group {
     return [pscustomobject]@{
         AccountName = $script:Scenario029GroupAccountName
         DisplayName = $script:Scenario029GroupDisplayName
+        GroupType   = $script:Scenario029GroupType
         Members     = @(1..$script:Scenario029GroupMemberCount | ForEach-Object { Get-Scenario029AccountName $_ })
     }
 }
@@ -98,11 +101,11 @@ function Write-Scenario029HrCsv {
     )
 
     $lines = [System.Collections.Generic.List[string]]::new()
-    $lines.Add("objectType,accountName,firstName,lastName,email,department,active,displayName,members")
+    $lines.Add("objectType,accountName,firstName,lastName,email,department,active,displayName,members,groupType")
     foreach ($person in $People) {
-        $lines.Add("person,$($person.AccountName),$($person.FirstName),$($person.LastName),$($person.Email),$($person.Department),$($person.Active.ToString().ToLowerInvariant()),,")
+        $lines.Add("person,$($person.AccountName),$($person.FirstName),$($person.LastName),$($person.Email),$($person.Department),$($person.Active.ToString().ToLowerInvariant()),,,")
     }
-    $lines.Add("group,$($Group.AccountName),,,,,,$($Group.DisplayName),$($Group.Members -join '|')")
+    $lines.Add("group,$($Group.AccountName),,,,,,$($Group.DisplayName),$($Group.Members -join '|'),$($Group.GroupType)")
 
     $localPath = Join-Path ([System.IO.Path]::GetTempPath()) "scenario-029-hr.csv"
     Set-Content -Path $localPath -Value ($lines -join "`n") -NoNewline

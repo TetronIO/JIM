@@ -375,7 +375,7 @@ try {
             $memberDn = if ($InitialMemberDn) { $InitialMemberDn } else { "cn=placeholder" }
             $domain = if ($Config.Domain) { $Config.Domain } else { "yellowstone.local" }
             $groupMail = "$($GroupName.ToLower())@$domain"
-            $ldif = "dn: $groupDn`nobjectClass: jimGroup`ncn: $GroupName`ndescription: $Description`nmail: $groupMail`njimGroupType: Self-Service`njimGroupStatus: Active`nmember: $memberDn`n"
+            $ldif = "dn: $groupDn`nobjectClass: jimGroup`ncn: $GroupName`ndescription: $Description`nmail: $groupMail`njimGroupType: Security`njimGroupManagementType: Self-Service`njimGroupStatus: Active`nmember: $memberDn`n"
             $result = Invoke-DirectoryLdif -DirectoryConfig $Config -Ldif $ldif -Operation add -Continue
             if (-not $result.Success) { throw "ldapadd failed (exit code $($result.ExitCode)): $($result.Output)" }
             return $result.Output

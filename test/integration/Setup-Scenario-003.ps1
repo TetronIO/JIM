@@ -184,6 +184,13 @@ function Add-ImportFlow {
     New-JIMSyncRuleMapping -SyncRuleId $SyncRuleId -TargetMetaverseAttributeId $mvAttribute.id -SourceConnectedSystemAttributeId (Get-AttributeId -ObjectType $ObjectType -Name $Source) | Out-Null
 }
 
+function Add-ImportExpressionFlow {
+    param([int]$SyncRuleId, [string]$Target, [string]$Expression)
+    $mvAttribute = $script:MvAttributes | Where-Object { $_.name -eq $Target } | Select-Object -First 1
+    if (-not $mvAttribute) { throw "No Metaverse attribute '$Target'." }
+    New-JIMSyncRuleMapping -SyncRuleId $SyncRuleId -TargetMetaverseAttributeId $mvAttribute.id -Expression $Expression | Out-Null
+}
+
 function New-ScopeGroup {
     param([int]$SyncRuleId)
     return (New-JIMScopingCriteriaGroup -SyncRuleId $SyncRuleId -Type All -PassThru)
@@ -249,7 +256,7 @@ try {
 
     Write-TestStep "Step 3" "PANOPLY: the test group, imported and mail-enabled through Exchange"
     $panoplyGroup = Select-ObjectTypeAttribute -ConnectedSystemId $panoplyId -ObjectTypeName 'group' -AttributeNames @(
-        'cn', 'sAMAccountName', 'mail', 'legacyExchangeDN', 'proxyAddresses', 'distinguishedName',
+        'cn', 'sAMAccountName', 'mail', 'groupType', 'legacyExchangeDN', 'proxyAddresses', 'distinguishedName',
         'Exchange Recipient Type', 'Exchange Alias', 'Exchange Primary SMTP Address')
     $mvGroupType = Get-JIMMetaverseObjectType -Name 'Group'
     $groupImport = New-JIMSyncRule -Name "$panoplyName Import Groups" -ConnectedSystemId $panoplyId -ConnectedSystemObjectTypeId $panoplyGroup.id `
@@ -261,6 +268,10 @@ try {
     Add-ImportFlow -SyncRuleId $groupImport.id -ObjectType $panoplyGroup -Source 'mail' -Target 'Email'
     Add-ImportFlow -SyncRuleId $groupImport.id -ObjectType $panoplyGroup -Source 'legacyExchangeDN' -Target 'Legacy Exchange DN'
     Add-ImportFlow -SyncRuleId $groupImport.id -ObjectType $panoplyGroup -Source 'proxyAddresses' -Target 'Proxy Addresses'
+    # Group Type and Group Scope from the groupType flags, so the group appears in the built-in "Security Groups" or
+    # "Distribution Groups" Predefined Search (#2576). Same expressions as Scenario 008's Active Directory path.
+    Add-ImportExpressionFlow -SyncRuleId $groupImport.id -Target 'Group Type' -Expression 'HasBit(cs["groupType"], -2147483648) ? "Security" : "Distribution"'
+    Add-ImportExpressionFlow -SyncRuleId $groupImport.id -Target 'Group Scope' -Expression 'HasBit(cs["groupType"], 1) ? "Domain Local" : (HasBit(cs["groupType"], 2) ? "Global" : "Universal")'
     $groupMailEnable = New-JIMSyncRule -Name "$panoplyName Mail-enable Groups" -ConnectedSystemId $panoplyId -ConnectedSystemObjectTypeId $panoplyGroup.id `
         -MetaverseObjectTypeId $mvGroupType.id -Direction Export -PassThru
     $scope = New-ScopeGroup -SyncRuleId $groupMailEnable.id

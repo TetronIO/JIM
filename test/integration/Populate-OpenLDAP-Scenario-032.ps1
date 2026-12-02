@@ -130,7 +130,8 @@ for ($g = 0; $g -lt $scale.Groups; $g++) {
     [void]$builder.AppendLine("cn: $name")
     [void]$builder.AppendLine("description: Scenario 032 group $g")
     [void]$builder.AppendLine("mail: $($name.ToLower())@yellowstone.local")
-    [void]$builder.AppendLine("jimGroupType: Managed")
+    [void]$builder.AppendLine("jimGroupType: Security")
+    [void]$builder.AppendLine("jimGroupManagementType: Managed")
     [void]$builder.AppendLine("jimGroupStatus: Active")
     foreach ($userIndex in Get-Scenario32GroupUserMemberIndexes -Index $g -UserCount $scale.Users -MembersPerGroup $scale.UsersPerGroup) {
         [void]$builder.AppendLine("member: uid=$(Get-Scenario32UserUid -Index $userIndex),$peopleOU")

@@ -298,7 +298,7 @@ foreach ($type in @($hrPersonType, $hrGroupType)) {
 Select-CsAttributes -ConnectedSystemId $hrSystem.id -ObjectType $hrPersonType -ExternalId "accountName" `
     -Names @("accountName", "firstName", "lastName", "email", "department", "active")
 Select-CsAttributes -ConnectedSystemId $hrSystem.id -ObjectType $hrGroupType -ExternalId "accountName" `
-    -Names @("accountName", "displayName", "members")
+    -Names @("accountName", "displayName", "members", "groupType")
 Write-Host "  OK HR CSV system configured (ID: $($hrSystem.id)); members typed as a multi-valued Reference" -ForegroundColor Green
 
 # Step 8: The Keycloak SCIM Connected System
@@ -409,6 +409,8 @@ $hrGroupsRule = New-JIMSyncRule -Name $script:Scenario028HrGroupsRuleName -Conne
 foreach ($flow in @(
     @{ Cs = "accountName"; Mv = "Account Name" },
     @{ Cs = "displayName"; Mv = "Display Name" },
+    # Security / Distribution: what the built-in group Predefined Searches filter on (#2576).
+    @{ Cs = "groupType";   Mv = "Group Type" },
     @{ Cs = "members";     Mv = "Static Members" })) {
     New-JIMSyncRuleMapping -SyncRuleId $hrGroupsRule.id -TargetMetaverseAttributeId (Get-MvAttribute $flow.Mv).id `
         -SourceConnectedSystemAttributeId (Get-CsAttribute $hrGroupType $flow.Cs).id | Out-Null

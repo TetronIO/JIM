@@ -300,7 +300,7 @@ run_checks() {
     log "OK: service accounts read their own suffixes (entryUUID included), nothing else and nobody else"
 
     out=$(anon_search -b cn=schema -s base objectClasses attributeTypes)
-    for a in jimPerson jimGroup jimBadgeHolder jimGroupType jimGroupStatus jimEmployeeEndDate jimLeaverCohort jimBadgeNumber jimBadgeColour jimBadgeIssued; do
+    for a in jimPerson jimGroup jimBadgeHolder jimGroupType jimGroupManagementType jimGroupStatus jimEmployeeEndDate jimLeaverCohort jimBadgeNumber jimBadgeColour jimBadgeIssued; do
         grep -q "NAME '$a'" <<<"$out" || fail "cn=schema lacks $a"
     done
     log "OK: jim-extensions schema present"

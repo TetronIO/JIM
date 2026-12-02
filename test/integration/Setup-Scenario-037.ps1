@@ -185,6 +185,10 @@ foreach ($flow in @(
     New-JIMSyncRuleMapping -SyncRuleId $groupRule.id -TargetMetaverseAttributeId (Get-MvAttribute $flow.Mv).id `
         -SourceConnectedSystemAttributeId (Get-CsAttribute $entraGroupType $flow.Cs).id | Out-Null
 }
+# Security groups grant access; anything else Entra ID holds (mail-enabled distribution lists, Microsoft 365 groups)
+# is for mail and collaboration. Group Type is what the built-in group Predefined Searches filter on (#2576).
+New-JIMSyncRuleMapping -SyncRuleId $groupRule.id -TargetMetaverseAttributeId (Get-MvAttribute "Group Type").id `
+    -Expression 'Eq(cs["securityEnabled"], true) ? "Security" : "Distribution"' | Out-Null
 $groupScope = New-JIMScopingCriteriaGroup -SyncRuleId $groupRule.id -Type All -PassThru
 New-JIMScopingCriterion -SyncRuleId $groupRule.id -GroupId $groupScope.id -ConnectedSystemAttributeName 'displayName' `
     -ComparisonType StartsWith -StringValue $Prefix | Out-Null

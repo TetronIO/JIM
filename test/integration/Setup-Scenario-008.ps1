@@ -103,7 +103,7 @@ $targetBaseDN      = $targetConfig.BaseDN
 $userObjectClass   = $sourceConfig.UserObjectClass
 $groupObjectClass  = $sourceConfig.GroupObjectClass
 
-# Scenario 008 OpenLDAP uses jimGroup (SUP groupOfNames) which adds mail, jimGroupType, jimGroupStatus,
+# Scenario 008 OpenLDAP uses jimGroup (SUP groupOfNames) which adds mail, jimGroupType, jimGroupManagementType, jimGroupStatus,
 # and jimPerson (SUP inetOrgPerson) which adds jimEmployeeEndDate for the LeaverCohort step (#908).
 # Override here rather than in the global Get-DirectoryConfig to avoid affecting other scenarios.
 if ($isRfcDirectory) {
@@ -130,7 +130,7 @@ if ($isRfcDirectory) {
     )
     $requiredGroupAttributes = @(
         'entryUUID', 'cn', 'description', 'member', 'mail',
-        'jimGroupType', 'jimGroupStatus', 'distinguishedName'
+        'jimGroupType', 'jimGroupManagementType', 'jimGroupStatus', 'distinguishedName'
     )
 
     # Source container layout: ou=People, ou=Groups under suffix
@@ -171,14 +171,18 @@ if ($isRfcDirectory) {
         @{ MvAttr = "Company"; LdapAttr = "o" }
     )
 
-    # Group attribute mappings for OpenLDAP (jimGroup adds mail, jimGroupType, jimGroupStatus)
+    # Group attribute mappings for OpenLDAP (jimGroup adds mail, jimGroupType, jimGroupManagementType, jimGroupStatus)
     $groupImportMappings = @(
         @{ LdapAttr = "cn"; MvAttr = "Account Name" }
         @{ LdapAttr = "cn"; MvAttr = "Common Name" }
         @{ LdapAttr = "cn"; MvAttr = "Display Name" }
         @{ LdapAttr = "description"; MvAttr = "Description" }
         @{ LdapAttr = "mail"; MvAttr = "Email" }
+        # jimGroupType holds "Security" / "Distribution", the values the built-in "Security Groups" and
+        # "Distribution Groups" Predefined Searches filter Group Type on. Whether a group is Managed or
+        # Self-Service is a separate concept, so it flows to a custom "Management Type" attribute (#2576).
         @{ LdapAttr = "jimGroupType"; MvAttr = "Group Type" }
+        @{ LdapAttr = "jimGroupManagementType"; MvAttr = "Management Type" }
         @{ LdapAttr = "jimGroupStatus"; MvAttr = "Status" }
         @{ LdapAttr = "member"; MvAttr = "Static Members" }
     )
@@ -187,6 +191,7 @@ if ($isRfcDirectory) {
         @{ MvAttr = "Description"; LdapAttr = "description" }
         @{ MvAttr = "Email"; LdapAttr = "mail" }
         @{ MvAttr = "Group Type"; LdapAttr = "jimGroupType" }
+        @{ MvAttr = "Management Type"; LdapAttr = "jimGroupManagementType" }
         @{ MvAttr = "Status"; LdapAttr = "jimGroupStatus" }
         @{ MvAttr = "Static Members"; LdapAttr = "member" }
     )
@@ -843,6 +848,21 @@ else {
 # ============================================================================
 Write-TestStep "Step 10" "Configuring Attribute Flow Mappings"
 
+# OpenLDAP groups carry a management type (jimGroupManagementType: "Managed" / "Self-Service") that has
+# no built-in home in the Metaverse, so it gets a custom attribute (#2576).
+$managementTypeAttrName = "Management Type"
+if ($isRfcDirectory) {
+    $existingManagementTypeAttr = @(Get-JIMMetaverseAttribute) | Where-Object { $_.name -eq $managementTypeAttrName }
+    if ($existingManagementTypeAttr) {
+        Write-Host "  '$managementTypeAttrName' Metaverse attribute already exists (ID: $($existingManagementTypeAttr.id))" -ForegroundColor Gray
+    }
+    else {
+        New-JIMMetaverseAttribute -Name $managementTypeAttrName -Type Text -AttributePlurality SingleValued `
+            -ObjectTypeIds @($mvGroupType.id) -ChangeReason "Scenario 008 group management classification (#2576)" -Confirm:$false | Out-Null
+        Write-Host "  ✓ Created '$managementTypeAttrName' Metaverse attribute on 'Group'" -ForegroundColor Green
+    }
+}
+
 $mvAttributes = Get-JIMMetaverseAttribute
 
 # --- User Mappings ---
@@ -981,8 +1001,8 @@ foreach ($mapping in $groupImportMappings) {
 }
 Write-Host "    ✓ Source group import mappings ($groupImportMappingsCreated new)" -ForegroundColor Green
 
-# Create expression-based import mappings for Group Type and Group Scope (AD only — derived from groupType flags).
-# OpenLDAP jimGroup flows Group Type directly via jimGroupType (not derived from flags).
+# Create expression-based import mappings for Group Type and Group Scope (AD only, derived from groupType flags).
+# OpenLDAP jimGroup flows Group Type directly via jimGroupType (Security / Distribution).
 if (-not $isRfcDirectory) {
     Write-Host "  Configuring group type/scope expression mappings..." -ForegroundColor Gray
     $groupTypeAttr = $mvAttributes | Where-Object { $_.name -eq "Group Type" }
