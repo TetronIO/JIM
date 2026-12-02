@@ -100,6 +100,11 @@ public static class GraphServiceHost
     private static async Task WriteAsync(HttpResponse target, HttpResponseMessage source)
     {
         target.StatusCode = (int)source.StatusCode;
+
+        // The tenant's headers are part of its answer: a throttled request's Retry-After lost here would have JIM back off
+        // on its own clock rather than wait as asked (#1468).
+        foreach (var header in source.Headers)
+            target.Headers[header.Key] = header.Value.ToArray();
         var content = await source.Content.ReadAsStringAsync();
         if (string.IsNullOrEmpty(content))
             return;
