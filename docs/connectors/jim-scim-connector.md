@@ -141,7 +141,7 @@ What JIM does with it:
 - **One bad object never abandons the rest.** JIM does not set `failOnErrors`, so the provider is asked to process everything regardless, exactly as the per-object path behaves.
 - **Outcomes are matched to changes, never counted off.** A bulk response is not required to list operations in the order they were sent. JIM correlates each outcome to the change that produced it.
 - **An operation the provider does not report on is treated as failed.** A provider that stops early says nothing about what it never reached, and a change JIM cannot confirm was applied is never recorded as exported. It stays pending and is reported on the Activity.
-- **A provider that advertises `/Bulk` and does not serve it is survived, not failed.** JIM falls back to one request per object for the rest of the run, and the export's Activity completes with a warning saying so, so you know to turn **Use Bulk Operations** off.
+- **A provider that advertises `/Bulk` and does not serve it is survived, not failed.** JIM falls back to one request per object for the rest of the run and warns.
 - **A bulk request that fails after being sent fails its changes rather than resending them.** How far the provider got is unknowable, and resending a create that did apply would duplicate the resource. Those changes stay pending; the next import establishes what actually landed before they are retried.
 
 !!! note "Bulk changes throughput, not behaviour"
@@ -155,7 +155,7 @@ Providers commonly rate-limit. The connector:
 - honours `Retry-After` on a `429` or `503`;
 - pauses proactively when a provider's `RateLimit-*` headers say its allowance is nearly spent.
 
-Throttling never fails a run. Every wait is recorded in the logs. When the waits cost a real share of an import or export, at least a tenth of the run and at least ten seconds in all, the Activity completes with a warning that says how many times the provider made JIM wait and for how long. Lighter throttling is not reported on the Activity, since a provider that throttles a little on every run is working as designed. A transient server error that JIM retries on its own back-off is not throttling and is not counted.
+Throttling never fails a run. A run that spent a tenth of its time, and ten seconds, waiting on the provider completes with a warning saying so; lighter throttling is only logged.
 
 ### Probing for values already in use
 
