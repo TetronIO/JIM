@@ -12,6 +12,13 @@ namespace JIM.Models.Transactional;
 public class ExportExecutionResult
 {
     /// <summary>
+    /// The warnings the Connector raised during the run (#1468), for the export's Activity. Every export path records into
+    /// this one collector, the parallel one included, so nothing a batch raised is lost.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public JIM.Models.Activities.ConnectorWarningCollector ConnectorWarnings { get; } = new();
+
+    /// <summary>
     /// The Connected System ID this export was for.
     /// </summary>
     public int ConnectedSystemId { get; set; }

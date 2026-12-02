@@ -59,6 +59,8 @@ ActivityMessages.CollisionWhyLimitReached
 ActivityMessages.CollisionWhyNoValue
 ActivityMessages.ConfigurationChangeNotRecorded
 ActivityMessages.ConnectorDoesNotSupportExport
+ActivityMessages.ConnectorThrottled
+ActivityMessages.ConnectorWarningsNotKept
 ActivityMessages.ContainersAutoSelected
 ActivityMessages.ContextCompleteFailed
 ActivityMessages.ContextMemoryGuard
@@ -1641,6 +1643,7 @@ connector:jim.scim.client/Messages.Bulk_RejectedWithType
 connector:jim.scim.client/Messages.Bulk_RejectedWithTypeAndDetail
 connector:jim.scim.client/Messages.Bulk_UnknownOutcome
 connector:jim.scim.client/Messages.Export_Abandoned
+connector:jim.scim.client/Messages.Export_BulkUnavailable
 connector:jim.scim.client/Messages.Export_CreateReturnedNoId
 connector:jim.scim.client/Messages.Export_FailedBeforeAnswer
 connector:jim.scim.client/Messages.Export_Forbidden

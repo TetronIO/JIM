@@ -155,7 +155,7 @@ Providers commonly rate-limit. The connector:
 - honours `Retry-After` on a `429` or `503`;
 - pauses proactively when a provider's `RateLimit-*` headers say its allowance is nearly spent.
 
-Throttling is recorded in the logs and never fails a run; it is not reported on the Activity.
+Throttling never fails a run. A run that spent a tenth of its time, and ten seconds, waiting on the provider completes with a warning saying so; lighter throttling is only logged.
 
 ### Probing for values already in use
 

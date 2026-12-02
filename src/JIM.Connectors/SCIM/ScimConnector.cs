@@ -379,9 +379,9 @@ public class ScimConnector : IConnector, IConnectorCapabilities, IConnectorImpor
         // and detect deletions by absence where it does (#2720). Read after the retry above, which can change the plan.
         result.CompleteRead = _importPlan.ReadsEveryResource;
 
-        // Reported on the first page, because JIM keeps the first warning a run produces. Where the page
-        // has one of its own, both are kept: a fallback to a full scan and an attribute JIM could not
-        // hold are separate things an administrator needs to know about.
+        // Reported on the first page, since it describes the whole run. Where the page has one of its own, both are kept:
+        // a fallback to a full scan and an attribute JIM could not hold are separate things an administrator needs to
+        // know about.
         if (firstPage && _importPlan.WarningMessage != null)
         {
             result.WarningMessageDetail = result.WarningMessageDetail == null
@@ -390,6 +390,7 @@ public class ScimConnector : IConnector, IConnectorCapabilities, IConnectorImpor
             result.WarningErrorType = _importPlan.WarningErrorType;
         }
 
+        await ReportThrottlingAsync(_importClient, progress);
         return result;
     }
 
@@ -489,8 +490,31 @@ public class ScimConnector : IConnector, IConnectorCapabilities, IConnectorImpor
         _exportDiscovery ??= await WithCertificateDiagnosisAsync(_exportSettings ?? [], Log.Logger,
             () => new ScimConnectorSchema(_exportClient, Log.Logger).DiscoverAsync(cancellationToken));
 
-        return await new ScimConnectorExport(_exportClient, _exportDiscovery, Log.Logger, _bulkEndpointState, ExportInFlightGracePeriod)
+        var results = await new ScimConnectorExport(_exportClient, _exportDiscovery, Log.Logger, _bulkEndpointState, ExportInFlightGracePeriod)
             .ExecuteAsync(pendingExports, cancellationToken);
+
+        // Run-level conditions, after every batch (#1468): the Bulk fallback under a fixed key, so it shows once however many
+        // batches (they run in parallel) see it, and the throttling since the last batch, which JIM adds up.
+        if (_bulkEndpointState?.IsUnavailable == true)
+            await progress.ReportWarningAsync(
+                JimMessage.Create(BuiltInConnectorCatalogues.ScimClient, nameof(ScimClientConnectorMessages.Export_BulkUnavailable)),
+                BulkUnavailableWarningKey);
+
+        await ReportThrottlingAsync(_exportClient, progress);
+        return results;
+    }
+
+    /// <summary>The key the Bulk-endpoint fallback is reported under, once per export run however many batches see it.</summary>
+    internal const string BulkUnavailableWarningKey = "ScimBulkUnavailable";
+
+    /// <summary>
+    /// Hands JIM the waits the provider asked for since the last call (#1468). JIM adds them up for the run and decides
+    /// whether they cost enough to warn about, so this Connector only counts.
+    /// </summary>
+    private static Task ReportThrottlingAsync(ScimHttpClient client, IConnectorProgress progress)
+    {
+        var (times, waited) = client.Throttling.TakeUnreported();
+        return times > 0 ? progress.ReportThrottlingAsync(times, waited) : Task.CompletedTask;
     }
 
     /// <returns>Always null: this connector has no close-time state to persist.</returns>

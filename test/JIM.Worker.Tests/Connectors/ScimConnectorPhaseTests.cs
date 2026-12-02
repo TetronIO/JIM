@@ -137,9 +137,11 @@ internal static class ScimPhaseTestData
     /// A provider with a single page of Users, so an import completes in one page and the phases it
     /// entered are the whole journey.
     /// </summary>
-    internal static StubHttpMessageHandler Provider()
+    internal static StubHttpMessageHandler Provider() => new(Respond);
+
+    /// <summary>The provider's answer to one request, for a test that wraps it (throttling the first request, say).</summary>
+    internal static HttpResponseMessage Respond(HttpRequestMessage request)
     {
-        return new StubHttpMessageHandler(request =>
         {
             var path = request.RequestUri!.AbsolutePath;
 
@@ -167,7 +169,7 @@ internal static class ScimPhaseTestData
             }
 
             return new HttpResponseMessage(HttpStatusCode.NotFound) { Content = new StringContent(string.Empty) };
-        });
+        }
     }
 
     private static HttpResponseMessage Json(string body) =>

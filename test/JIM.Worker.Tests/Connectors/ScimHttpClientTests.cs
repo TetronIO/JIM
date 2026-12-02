@@ -394,6 +394,59 @@ public class ScimHttpClientTests
     }
 
     [Test]
+    public async Task GetAsync_ThrottledWithRetryAfter_CountsTheWaitAsThrottlingAsync()
+    {
+        // #1468: the client keeps a tally the Connector reads after each call, rather than a reporting sink threaded down.
+        var handler = new StubHttpMessageHandler((_, call) => Task.FromResult(call == 1
+            ? Json(HttpStatusCode.TooManyRequests, "{}", ("Retry-After", "17"))
+            : Json(HttpStatusCode.OK, "{}")));
+        using var client = CreateClient(handler);
+
+        await client.GetAsync<TestResource>("Users", CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(client.Throttling.Count, Is.EqualTo(1));
+            Assert.That(client.Throttling.TotalWait, Is.EqualTo(TimeSpan.FromSeconds(17)));
+        }
+    }
+
+    [Test]
+    public async Task GetAsync_ProactivePause_CountsAsThrottlingAsync()
+    {
+        var handler = new StubHttpMessageHandler(_ => Json(HttpStatusCode.OK, "{}",
+            ("RateLimit-Remaining", "0"), ("RateLimit-Reset", "5")));
+        using var client = CreateClient(handler);
+
+        await client.GetAsync<TestResource>("Users", CancellationToken.None);
+        await client.GetAsync<TestResource>("Users", CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(client.Throttling.Count, Is.EqualTo(1));
+            Assert.That(client.Throttling.TotalWait, Is.EqualTo(TimeSpan.FromSeconds(5)));
+        }
+    }
+
+    [Test]
+    public async Task GetAsync_TransientServerErrorRetried_IsNotCountedAsThrottlingAsync()
+    {
+        // a server that briefly failed did not ask JIM to slow down; only the provider's own rate limiting counts
+        var handler = new StubHttpMessageHandler((_, call) => Task.FromResult(call == 1
+            ? Json(HttpStatusCode.ServiceUnavailable, "{}")
+            : Json(HttpStatusCode.OK, "{}")));
+        using var client = CreateClient(handler);
+
+        await client.GetAsync<TestResource>("Users", CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_requestedDelays, Has.Count.EqualTo(1), "the request was retried");
+            Assert.That(client.Throttling.Count, Is.Zero);
+        }
+    }
+
+    [Test]
     public async Task GetAsync_ProviderReportsHealthyAllowance_DoesNotPauseAsync()
     {
         var handler = new StubHttpMessageHandler(_ => Json(HttpStatusCode.OK, "{}",

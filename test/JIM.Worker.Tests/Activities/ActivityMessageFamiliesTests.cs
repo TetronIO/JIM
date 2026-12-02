@@ -239,6 +239,78 @@ public class ActivityMessageFamiliesTests
     }
 
     [Test]
+    public void AddConnectorWarnings_SeveralWarnings_AddsEachOnItsOwnLineInOrder()
+    {
+        var activity = new JIM.Models.Activities.Activity();
+        var warnings = new JIM.Models.Activities.ConnectorWarningCollector();
+        warnings.Add("Delta Import fell back to a full read.");
+        var created = ActivityMessage.Create(nameof(ActivityMessages.RoleCreated), "Admins");
+        warnings.Add(created.ToEnglish(), created, key: "Created");
+
+        ActivityMessage.AddConnectorWarnings(activity, warnings);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(activity.WarningMessage, Is.EqualTo("Delta Import fell back to a full read.\nCreated Role 'Admins'"));
+            Assert.That(InFrench(activity.WarningMessageDetail!), Is.EqualTo("Delta Import fell back to a full read.\nRôle « Admins » créé."),
+                "A warning the Connector wrote as a message reads in the administrator's language; an English-only one as written.");
+        }
+    }
+
+    [Test]
+    public void AddConnectorWarnings_SomeNotKept_SaysHowManyLast()
+    {
+        var activity = new JIM.Models.Activities.Activity();
+        var warnings = new JIM.Models.Activities.ConnectorWarningCollector();
+        for (var i = 0; i < JIM.Models.Activities.ConnectorWarningCollector.MaxWarnings + 2; i++)
+            warnings.Add($"Warning {i}");
+
+        ActivityMessage.AddConnectorWarnings(activity, warnings);
+
+        var lines = activity.WarningMessage!.Split('\n');
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(lines, Has.Length.EqualTo(JIM.Models.Activities.ConnectorWarningCollector.MaxWarnings + 1));
+            Assert.That(lines[^1], Does.Contain("2").And.Contain("not kept"),
+                "Warnings past the cap are not silently dropped: the Activity says how many there were.");
+        }
+    }
+
+    [Test]
+    public void AddConnectorWarnings_ThrottlingWorthReporting_SaysHowOftenAndHowLong()
+    {
+        var activity = new JIM.Models.Activities.Activity();
+        var warnings = new JIM.Models.Activities.ConnectorWarningCollector();
+        warnings.RecordThrottling(14, TimeSpan.FromSeconds(42));
+
+        ActivityMessage.AddConnectorWarnings(activity, warnings, runElapsed: TimeSpan.FromMinutes(5));
+
+        Assert.That(activity.WarningMessage, Does.Contain("on 14 occasions").And.Contain("42 seconds"));
+    }
+
+    [Test]
+    public void AddConnectorWarnings_ThrottlingBelowTheThreshold_AddsNothing()
+    {
+        var activity = new JIM.Models.Activities.Activity();
+        var warnings = new JIM.Models.Activities.ConnectorWarningCollector();
+        warnings.RecordThrottling(10, TimeSpan.FromSeconds(30));
+
+        ActivityMessage.AddConnectorWarnings(activity, warnings, runElapsed: TimeSpan.FromMinutes(10));
+
+        Assert.That(activity.WarningMessage, Is.Null);
+    }
+
+    [Test]
+    public void AddConnectorWarnings_None_LeavesTheActivityWithoutAWarning()
+    {
+        var activity = new JIM.Models.Activities.Activity();
+
+        ActivityMessage.AddConnectorWarnings(activity, new JIM.Models.Activities.ConnectorWarningCollector());
+
+        Assert.That(activity.WarningMessage, Is.Null);
+    }
+
+    [Test]
     public void SetError_ExceptionCarryingAMessage_StoresBothAndAnEnglishOnlyOneStoresNoMessage()
     {
         var item = new JIM.Models.Activities.ActivityRunProfileExecutionItem();

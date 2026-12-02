@@ -312,10 +312,12 @@
     {
         @* One line per warning: a synchronisation can record several, one per Connected System it couldn't probe (#242). *@
         <MudAlert Severity="Severity.Warning" Class="mt-4">
-            @foreach (var warningLine in (MessageDisplay.Show(_activity.WarningMessageDetail, _activity.WarningMessage) ?? string.Empty).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-            {
-                <MudText Typo="Typo.body1" Style="font-weight: 500;">@warningLine</MudText>
-            }
+            <div class="jim-alert-paragraphs">
+                @foreach (var warningLine in (MessageDisplay.Show(_activity.WarningMessageDetail, _activity.WarningMessage) ?? string.Empty).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                {
+                    <MudText Typo="Typo.body1">@warningLine</MudText>
+                }
+            </div>
             @* A run that left references unresolved under Warn says so here, and the objects are one click away (#959):
                the Connector Space filtered to them, which shows the references as they stand now. *@
             @if (_hasUnresolvedReferences && _activity.ConnectedSystemId is { } unresolvedConnectedSystemId)

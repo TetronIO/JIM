@@ -1425,4 +1425,16 @@
   <data name="ExportValuesKeptForFlow" xml:space="preserve">
     <value>Les valeurs de {0} ont été conservées : {1} valeur(s) sur {2} compte(s) restent en place, et JIM ne les gère plus.</value>
   </data>
+  <data name="ConnectorWarningsNotKeptOne" xml:space="preserve">
+    <value>1 autre avertissement de cette exécution n’a pas été conservé ; le journal du Worker contient tous les avertissements qu’elle a émis.</value>
+  </data>
+  <data name="ConnectorWarningsNotKeptOther" xml:space="preserve">
+    <value>{0} autres avertissements de cette exécution n’ont pas été conservés ; le journal du Worker contient tous les avertissements qu’elle a émis.</value>
+  </data>
+  <data name="ConnectorThrottledOne" xml:space="preserve">
+    <value>Le système connecté a limité le débit de JIM à {0} reprise pendant cette exécution ; JIM a donc attendu {1} secondes au total avant d’envoyer d’autres requêtes. Rien n’a échoué, mais l’exécution a pris plus de temps qu’elle n’en aurait pris autrement.</value>
+  </data>
+  <data name="ConnectorThrottledOther" xml:space="preserve">
+    <value>Le système connecté a limité le débit de JIM à {0} reprises pendant cette exécution ; JIM a donc attendu {1} secondes au total avant d’envoyer d’autres requêtes. Rien n’a échoué, mais l’exécution a pris plus de temps qu’elle n’en aurait pris autrement.</value>
+  </data>
 </root>

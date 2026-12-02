@@ -44,6 +44,9 @@ public partial class SyncImportTaskProcessor
     private readonly Guid? _initiatedById;
     private readonly string? _initiatedByName;
     private readonly JIM.Models.Activities.Activity _activity;
+
+    /// <summary>The warnings the Connector raised during this run, kept for the Activity once the read is done (#1468).</summary>
+    private readonly JIM.Models.Activities.ConnectorWarningCollector _connectorWarnings = new();
     private readonly List<ActivityRunProfileExecutionItem> _activityRunProfileExecutionItems;
 
     // The holds standing when the Connector began reading (#2021, #2039): the objects with a change awaiting Exchange still
@@ -693,7 +696,8 @@ public partial class SyncImportTaskProcessor
                         message => ReportProgressAsync(message),
                         ReportExpectedObjectCountAsync,
                         ReportObjectsReadAsync,
-                        reportMessageDetail: message => ReportProgressAsync(message));
+                        reportMessageDetail: message => ReportProgressAsync(message),
+                        warnings: _connectorWarnings);
 
                     // Keep track of the original persisted data at the START of the import.
                     // This is critical for delta imports where subsequent pages must use the SAME
@@ -703,8 +707,6 @@ public partial class SyncImportTaskProcessor
                     var originalPersistedData = _connectedSystem.PersistedConnectorData;
                     _activity.ImportWatermarkFrom = originalPersistedData;
                     string? newPersistedData = null;
-                    string? connectorWarningMessage = null;
-                    JimMessage? connectorWarningDetail = null;
 
                     // A Connector handing over a page at a time reports progress several times per page; written as
                     // reported, that was a commit each, thousands of them at scale (#2521). While the pages are read, the
@@ -795,12 +797,7 @@ public partial class SyncImportTaskProcessor
                                     partitionWatermarksReached.Count, pageNumber);
                             }
 
-                            // Capture connector warning from the first page that reports one
-                            if (result.WarningMessage != null && connectorWarningMessage == null)
-                            {
-                                connectorWarningMessage = result.WarningMessage;
-                                connectorWarningDetail = result.WarningMessageDetail;
-                            }
+                            CollectConnectorWarning(result);
 
                             AccumulateExclusionDiscards(result, entriesDiscardedByExclusion);
 
@@ -841,20 +838,6 @@ public partial class SyncImportTaskProcessor
                     watermarkReached = newPersistedData;
                     if (newPersistedData != null && newPersistedData != originalPersistedData)
                         watermarkToRecord = newPersistedData;
-
-                    // Record connector-level warnings on the Activity itself (not as phantom RPEIs).
-                    // Connector warnings (e.g., DeltaImportFallbackToFullImport) are operational notes about
-                    // HOW the import was performed, not errors with specific objects. Creating a phantom RPEI
-                    // with no CSO association inflates error counts and pollutes the RPEI list.
-                    if (connectorWarningMessage != null)
-                    {
-                        // a warning the Connector wrote in its own catalogue reads in the administrator's language (#3103)
-                        if (connectorWarningDetail != null)
-                            _activity.WarningMessageDetail = connectorWarningDetail;
-                        else
-                            _activity.WarningMessage = connectorWarningMessage;
-                        Log.Warning("PerformImportAsync: Connector reported warning: {WarningMessage}", LogSanitiser.Sanitise(connectorWarningMessage));
-                    }
 
                     // Reached only if nothing above threw; used by the finally block below to tell a
                     // genuine import failure apart from a clean run.
@@ -922,7 +905,8 @@ public partial class SyncImportTaskProcessor
                     async message => await _syncRepo.UpdateActivityMessageAsync(_activity, message),
                     ReportExpectedObjectCountAsync,
                     ReportObjectsReadAsync,
-                    reportMessageDetail: async message => await _syncRepo.UpdateActivityMessageAsync(_activity, message));
+                    reportMessageDetail: async message => await _syncRepo.UpdateActivityMessageAsync(_activity, message),
+                    warnings: _connectorWarnings);
 
                 using (Diagnostics.Connector.StartSpan("ReadFile"))
                 {
@@ -931,6 +915,7 @@ public partial class SyncImportTaskProcessor
 
                 await _phases.ExitConnectorPhasesAsync();
                 RecordWhetherTheConnectorReadEveryObject(result, pageNumber: 1);
+                CollectConnectorWarning(result);
                 // JIM hands a file-based Connector no Partition watermarks, so it may return none (#2715).
                 CheckThePartitionWatermarksTheConnectorReturned(result, pageNumber: 1);
                 objectsReadInCurrentCall = 0;
@@ -961,6 +946,11 @@ public partial class SyncImportTaskProcessor
             default:
                 throw new NotSupportedException("Connector inheritance type is not supported (not calls, not files)");
         }
+
+        // Connector warnings are notes about how the import was performed, not about any one object, so they go on the
+        // Activity itself: an execution item with no Connected System Object would inflate the error counts. Recorded
+        // before the cancellation check for the same reason as the exclusion figure below (#1468).
+        ActivityMessage.AddConnectorWarnings(_activity, _connectorWarnings);
 
         // Recorded before the cancellation check below, because an abandoned run still read and threw those
         // entries away and the administrator asking why it was slow is owed the figure either way.
@@ -2143,6 +2133,20 @@ public partial class SyncImportTaskProcessor
     }
 
     private void AddActivityWarning(JimMessage warning) => ActivityMessage.AddWarning(_activity, warning);
+
+    /// <summary>
+    /// Keeps the warning a page's result carries for the Activity (#1468). Its error type is its key, so a Connector that
+    /// returns the same warning on every page (a Delta Import that fell back to a full read) shows it once, and a
+    /// different warning on a later page is kept beside it rather than dropped.
+    /// </summary>
+    private void CollectConnectorWarning(ConnectedSystemImportResult result)
+    {
+        if (string.IsNullOrWhiteSpace(result.WarningMessage))
+            return;
+
+        Log.Warning("PerformImportAsync: Connector reported warning: {WarningMessage}", LogSanitiser.Sanitise(result.WarningMessage));
+        _connectorWarnings.Add(result.WarningMessage, result.WarningMessageDetail, result.WarningErrorType?.ToString());
+    }
 
     /// <summary>
     /// Which Object Types deletion detection walks (#1474): every selected one, and every deselected one that can
