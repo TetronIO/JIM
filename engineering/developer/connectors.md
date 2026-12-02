@@ -199,7 +199,8 @@ Administrators see all of it in one place: the [Activity](../../docs/configurati
 | `IConnectorProgress` | Moving between those steps, and narrating one while it runs | The Activity's stepper and message |
 | `ConnectedSystemExportResult.Failed(...)` | One Pending Export failed; the rest are fine | One Run Profile Execution Item per failed object |
 | `ConnectedSystemImportObject.ErrorType` | One imported object has a problem; the rest are fine | One Run Profile Execution Item per flagged object |
-| `ConnectedSystemImportResult.WarningMessage` | The run succeeded but the administrator should know something | A warning on the Activity |
+| `IConnectorProgress.ReportWarningAsync` | The run (import or export) succeeded but the administrator should know something, noticed anywhere in your call | A warning on the Activity |
+| `ConnectedSystemImportResult.WarningMessage` | The same, for an import page, set on the result | A warning on the Activity |
 | Throwing an exception | The run cannot produce trustworthy data | The Activity fails, carrying your message |
 | The supplied `ILogger` | Diagnostics for whoever reads the logs | JIM's log output, never the portal |
 
@@ -362,6 +363,12 @@ Do not use this channel for a problem that affects the whole run; throw instead,
 Set `ConnectedSystemImportResult.WarningMessage` (with an optional `WarningErrorType`) for a non-fatal operational note about **how** the run was performed. The run completes, and the warning is recorded on the Activity. As with an object's error, prefer `WarningMessageDetail`, a `JimMessage` from your catalogue, which sets `WarningMessage` to its British English.
 
 The canonical example is JIM's LDAP Connector: when a Partition a Delta Import reads has no usable watermark, it reads every object in the run's Partitions instead and says so, naming the Partitions, rather than failing or silently returning a surprising number of objects.
+
+The same channel is open to exports, and to code that has no result to hang a warning on: `IConnectorProgress.ReportWarningAsync`, with a message from your catalogue. Warnings from both routes are kept for the run, so a run that hit two conditions reports both; each shows as its own paragraph on the Activity, and none becomes a Run Profile Execution Item, so the error counts are unaffected. A warning reported again with the same text is shown once, and a page's `WarningMessage` is keyed by its `WarningErrorType`, so a fallback reported on every page shows once. A run keeps at most 20; the Activity says how many more there were, and the Worker log has every one.
+
+Report a condition that recurs during a run as a running total under one `key`: each report under a key replaces the last, so the Activity shows the total as it stood at the end. The SCIM Connector does this for throttling. Its HTTP client counts every wait the provider asked for, and the Connector, which holds the progress reporter, reads the count after each call and reports it. That is the pattern for anything noticed deep in your own layers: count it where it happens, report it from where `IConnectorProgress` already is, rather than threading the reporter down.
+
+Warn only where an administrator would act on it, or would otherwise be misled about the run. A condition that occurs on every run of a healthy Connected System is not a warning; flagging every run teaches people to ignore the status. The SCIM Connector reports throttling only once it has cost at least a tenth of the run and ten seconds; below that, it logs.
 
 ### Failing the run
 

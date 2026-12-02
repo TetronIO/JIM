@@ -293,4 +293,13 @@
   <data name="Bulk_NoOutcome" xml:space="preserve">
     <value>Der Dienstanbieter hat in seiner Sammelantwort kein Ergebnis für diese Änderung gemeldet, daher kann JIM nicht bestätigen, dass sie angewendet wurde. Sie wird als fehlgeschlagen gemeldet, statt als erfolgreich angenommen zu werden; der nächste Import zeigt, ob sie beim Dienstanbieter angekommen ist.</value>
   </data>
+  <data name="Run_ThrottledOne" xml:space="preserve">
+    <value>Der Dienstanbieter hat JIM während dieses Laufs {0}-mal gedrosselt, daher hat JIM insgesamt {1} Sekunden gewartet, bevor weitere Anforderungen gesendet wurden. Nichts ist fehlgeschlagen, aber der Lauf hat länger gedauert als sonst.</value>
+  </data>
+  <data name="Run_ThrottledOther" xml:space="preserve">
+    <value>Der Dienstanbieter hat JIM während dieses Laufs {0}-mal gedrosselt, daher hat JIM insgesamt {1} Sekunden gewartet, bevor weitere Anforderungen gesendet wurden. Nichts ist fehlgeschlagen, aber der Lauf hat länger gedauert als sonst.</value>
+  </data>
+  <data name="Export_BulkUnavailable" xml:space="preserve">
+    <value>Der Dienstanbieter meldet Unterstützung für Massenvorgänge, hat aber keinen Bulk-Endpunkt, daher hat JIM die übrigen Exporte dieses Laufs mit einer Anforderung pro Objekt gesendet. Nichts ist verloren gegangen, aber der Lauf hat länger gedauert. Deaktivieren Sie „Massenvorgänge verwenden“ für dieses verbundene System, damit JIM den Bulk-Endpunkt nicht mehr versucht.</value>
+  </data>
 </root>

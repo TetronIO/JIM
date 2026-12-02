@@ -93,4 +93,35 @@ public interface IConnectorProgress
     /// little: JIM counts each page as it arrives.
     /// </remarks>
     Task ReportObjectsReadAsync(int objectCount);
+
+    /// <summary>
+    /// Raises a warning about how this run went that is not about any one object: a Delta Import that had to read
+    /// everything, a service provider that throttled the run, a faster way of exporting that had to be given up. JIM
+    /// records it on the run's Activity, which then completes with warnings rather than failing, and creates no Run
+    /// Profile Execution Item for it, so the error counts are unaffected.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Every distinct warning reaches the Activity, each as its own paragraph, up to a cap per run. A warning reported
+    /// again with the same text is shown once. Report a condition that recurs during the run (each throttled request,
+    /// say) as one running total under one <paramref name="key"/>: each report under a key replaces the last, so the
+    /// Activity shows the total as it stood when the run ended rather than a line per occurrence.
+    /// </para>
+    /// <para>
+    /// Warn only where an administrator would act on it or would otherwise be misled about the run. A condition that
+    /// occurs on every run of a healthy Connected System is not a warning: flagging every run trains people to ignore
+    /// the status. Log it instead.
+    /// </para>
+    /// </remarks>
+    /// <param name="message">The warning, in British English.</param>
+    /// <param name="key">Identifies the warning across reports in this run; null when each report stands alone.</param>
+    Task ReportWarningAsync(string message, string? key = null) => Task.CompletedTask;
+
+    /// <summary>
+    /// Raises a warning written as a message in the Connector's own catalogue (<c>connector:&lt;identifier&gt;/Messages</c>),
+    /// so it reads in the administrator's language (#3103). Everything said of <see cref="ReportWarningAsync(string, string?)"/>
+    /// applies.
+    /// </summary>
+    Task ReportWarningAsync(JimMessage message, string? key = null) =>
+        message is null ? Task.CompletedTask : ReportWarningAsync(message.ToEnglish(), key);
 }

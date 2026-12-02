@@ -1423,4 +1423,10 @@
   <data name="ExportValuesKeptForFlow" xml:space="preserve">
     <value>Die Werte von {0} wurden beibehalten: {1} Wert(e) auf {2} Konto/Konten bleiben bestehen, und JIM verwaltet sie nicht mehr.</value>
   </data>
+  <data name="ConnectorWarningsNotKeptOne" xml:space="preserve">
+    <value>1 weitere Warnung dieses Laufs wurde nicht aufbewahrt; das Worker-Protokoll enthält alle Warnungen, die der Lauf ausgegeben hat.</value>
+  </data>
+  <data name="ConnectorWarningsNotKeptOther" xml:space="preserve">
+    <value>{0} weitere Warnungen dieses Laufs wurden nicht aufbewahrt; das Worker-Protokoll enthält alle Warnungen, die der Lauf ausgegeben hat.</value>
+  </data>
 </root>

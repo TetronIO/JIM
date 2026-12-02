@@ -52,6 +52,7 @@ public class MockCallConnector : IConnector, IConnectorCapabilities, IConnectorI
     private readonly List<PendingExport> _exportedItems = new();
     private readonly Dictionary<Guid, ConnectedSystemExportResult> _exportResultOverrides = new();
     private Func<PendingExport, ConnectedSystemExportResult>? _exportResultFactory;
+    private readonly List<(string Message, string? Key)> _exportWarnings = [];
     private Func<PendingExport, ConnectedSystemImportObject>? _confirmingImportFactory;
 
     // Issue #230 slice 1 plumbing: configurable Close return values, defaulting to null (the
@@ -114,6 +115,16 @@ public class MockCallConnector : IConnector, IConnectorCapabilities, IConnectorI
     public MockCallConnector WithConnectedSystemExportResultFactory(Func<PendingExport, ConnectedSystemExportResult> factory)
     {
         _exportResultFactory = factory;
+        return this;
+    }
+
+    /// <summary>
+    /// Raises a run-level warning through the progress reporter on every export call, as a real Connector would on
+    /// noticing something about the run (#1468).
+    /// </summary>
+    public MockCallConnector WithExportWarning(string message, string? key = null)
+    {
+        _exportWarnings.Add((message, key));
         return this;
     }
 
@@ -321,10 +332,13 @@ public class MockCallConnector : IConnector, IConnectorCapabilities, IConnectorI
             throw OpenExportExceptionToThrow;
     }
 
-    public Task<List<ConnectedSystemExportResult>> ExportAsync(IList<PendingExport> pendingExports, CancellationToken cancellationToken, IConnectorProgress progress)
+    public async Task<List<ConnectedSystemExportResult>> ExportAsync(IList<PendingExport> pendingExports, CancellationToken cancellationToken, IConnectorProgress progress)
     {
         if (ExportExceptionToThrow != null)
             throw ExportExceptionToThrow;
+
+        foreach (var (message, key) in _exportWarnings)
+            await progress.ReportWarningAsync(message, key);
 
         var results = new List<ConnectedSystemExportResult>();
 
@@ -363,7 +377,7 @@ public class MockCallConnector : IConnector, IConnectorCapabilities, IConnectorI
             results.Add(result);
         }
 
-        return Task.FromResult(results);
+        return results;
     }
 
     public string? CloseExportConnection()

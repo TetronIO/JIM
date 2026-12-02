@@ -296,10 +296,12 @@
             @if (!string.IsNullOrWhiteSpace(_selectedActivity.WarningMessage))
             {
                 <MudAlert Severity="Severity.Warning">
-                    @foreach (var warningLine in (MessageDisplay.Show(_selectedActivity.WarningMessageDetail, _selectedActivity.WarningMessage) ?? string.Empty).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-                    {
-                        <MudText Typo="Typo.body1">@warningLine</MudText>
-                    }
+                    <div class="jim-alert-paragraphs">
+                        @foreach (var warningLine in (MessageDisplay.Show(_selectedActivity.WarningMessageDetail, _selectedActivity.WarningMessage) ?? string.Empty).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                        {
+                            <MudText Typo="Typo.body1">@warningLine</MudText>
+                        }
+                    </div>
                 </MudAlert>
             }
 

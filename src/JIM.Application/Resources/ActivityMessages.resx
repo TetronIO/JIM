@@ -1873,4 +1873,12 @@
     <value>The values of {0} were kept: {1} value(s) on {2} account(s) remain in place, and JIM no longer manages them.</value>
     <comment>{0}: attribute name, quoted; {1}: values; {2}: accounts</comment>
   </data>
+  <data name="ConnectorWarningsNotKeptOne" xml:space="preserve">
+    <value>1 more warning from this run was not kept; the Worker log has every warning the run raised.</value>
+    <comment>A Warning on a run, after the warnings kept for its Activity.</comment>
+  </data>
+  <data name="ConnectorWarningsNotKeptOther" xml:space="preserve">
+    <value>{0} more warnings from this run were not kept; the Worker log has every warning the run raised.</value>
+    <comment>A Warning on a run, after the warnings kept for its Activity. {0}: a count.</comment>
+  </data>
 </root>

@@ -386,4 +386,16 @@
     <value>The service provider did not report an outcome for this change in its bulk response, so JIM cannot confirm it was applied. It is reported as failed rather than assumed successful; the next import will show whether it reached the service provider.</value>
     <comment>Export failure: the bulk response said nothing about this change.</comment>
   </data>
+  <data name="Run_ThrottledOne" xml:space="preserve">
+    <value>The service provider rate-limited JIM on {0} occasion during this run, so JIM waited {1} seconds in total before sending further requests. Nothing failed, but the run took longer than it otherwise would.</value>
+    <comment>A Warning on an import or export run whose throttling cost a real share of the run. {0}: how many times, {1}: whole seconds waited.</comment>
+  </data>
+  <data name="Run_ThrottledOther" xml:space="preserve">
+    <value>The service provider rate-limited JIM on {0} occasions during this run, so JIM waited {1} seconds in total before sending further requests. Nothing failed, but the run took longer than it otherwise would.</value>
+    <comment>A Warning on an import or export run whose throttling cost a real share of the run. {0}: how many times, {1}: whole seconds waited.</comment>
+  </data>
+  <data name="Export_BulkUnavailable" xml:space="preserve">
+    <value>The service provider advertises bulk operations, but has no Bulk endpoint, so JIM sent the rest of this run's exports one request per object. Nothing was lost, but the run took longer. Turn off Use Bulk Operations on this Connected System to stop JIM trying the Bulk endpoint.</value>
+    <comment>A Warning on an export run that gave up on the Bulk endpoint part-way through.</comment>
+  </data>
 </root>

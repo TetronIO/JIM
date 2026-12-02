@@ -531,13 +531,26 @@ public class ExportExecutionServer
     /// call site's current counts.</param>
     /// <param name="sharedGate">The call site's own progress gate, where it has one, so that connector
     /// emits and JIM's own emits serialise against each other rather than racing on a shared DbContext.</param>
+    /// <param name="warnings">Where the Connector's warnings are kept for the run's Activity (#1468): the run's
+    /// <see cref="ExportExecutionResult.ConnectorWarnings"/>. Kept whether or not the caller wants progress, since a
+    /// warning, unlike narration, is not cosmetic.</param>
     internal static ConnectorProgress CreateConnectorProgress(
         Func<ExportProgressInfo, Task>? progressCallback,
         Func<string, ExportProgressInfo> infoFactory,
-        SemaphoreSlim? sharedGate = null)
+        SemaphoreSlim? sharedGate = null,
+        ConnectorWarningCollector? warnings = null)
     {
+        Func<string, JimMessage?, string?, Task>? reportWarning = warnings == null
+            ? null
+            : (english, message, key) =>
+            {
+                Log.Warning("ExportExecutionServer: Connector reported a warning: {Warning}", LogSanitiser.Sanitise(english));
+                warnings.Add(english, message, key);
+                return Task.CompletedTask;
+            };
+
         if (progressCallback == null)
-            return new ConnectorProgress(report: null);
+            return new ConnectorProgress(report: null, sharedGate: sharedGate, reportWarning: reportWarning);
 
         return new ConnectorProgress(
             report: async message => await progressCallback(infoFactory(message)),
@@ -562,7 +575,8 @@ public class ExportExecutionServer
                 info.MessageDetail = message;
                 info.ConnectorPhaseKey = phaseKey;
                 await progressCallback(info);
-            });
+            },
+            reportWarning: reportWarning);
     }
 
     /// <summary>
@@ -829,7 +843,7 @@ public class ExportExecutionServer
                     TotalExports = result.TotalPendingExports,
                     ProcessedExports = processedCount,
                     Message = subPhase
-                });
+                }, warnings: result.ConnectorWarnings);
                 DateTime? cursorCreatedAt = null;
                 Guid? cursorId = null;
                 var exhausted = false;
@@ -1899,7 +1913,7 @@ public class ExportExecutionServer
             PassTotal = passTotal,
             PassProcessed = processedCount + (passProcessedOffset?.Invoke() ?? 0),
             Message = subPhase
-        });
+        }, warnings: result.ConnectorWarnings);
 
         while (true)
         {
@@ -2102,7 +2116,7 @@ public class ExportExecutionServer
             PassTotal = passTotal,
             PassProcessed = passTotal.HasValue ? Volatile.Read(ref processedCount) + (passProcessedOffset?.Invoke() ?? 0) : null,
             Message = subPhase
-        });
+        }, warnings: result.ConnectorWarnings);
 
         // Lock for thread-safe result aggregation
         var resultLock = new object();
@@ -4932,7 +4946,7 @@ public class ExportExecutionServer
                 TotalExports = result.TotalPendingExports,
                 ProcessedExports = result.SuccessCount + result.FailedCount,
                 Message = subPhase
-            });
+            }, warnings: result.ConnectorWarnings);
 
             // An export contradicting itself over a single-valued attribute is refused before the file is written, as
             // ExportBatchAsync refuses one on the call-based path (#2182): the File Connector applies changes in turn, so

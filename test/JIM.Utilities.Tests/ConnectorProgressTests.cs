@@ -376,6 +376,81 @@ public class ConnectorProgressTests
         Assert.That(async () => await progress.ReportAsync(ReadingRegion), Throws.Nothing);
     }
 
+    [Test]
+    public async Task ReportWarningAsync_Text_ForwardsItWithItsKeyAsync()
+    {
+        var warnings = new List<(string English, JimMessage? Message, string? Key)>();
+        using var progress = new ConnectorProgress(
+            report: null,
+            reportWarning: (english, message, key) =>
+            {
+                warnings.Add((english, message, key));
+                return Task.CompletedTask;
+            });
+
+        await progress.ReportWarningAsync("The service provider rate-limited JIM 3 times.", "Throttled");
+        await progress.ReportWarningAsync("Something else happened.");
+
+        Assert.That(warnings, Is.EqualTo(new[]
+        {
+            ("The service provider rate-limited JIM 3 times.", (JimMessage?)null, (string?)"Throttled"),
+            ("Something else happened.", (JimMessage?)null, (string?)null)
+        }));
+    }
+
+    [Test]
+    public async Task ReportWarningAsync_Message_ForwardsTheMessageAndItsEnglishAsync()
+    {
+        var warnings = new List<(string English, JimMessage? Message, string? Key)>();
+        using var progress = new ConnectorProgress(
+            report: null,
+            reportWarning: (english, message, key) =>
+            {
+                warnings.Add((english, message, key));
+                return Task.CompletedTask;
+            });
+
+        await progress.ReportWarningAsync(ReadingRegion, "Region");
+
+        Assert.That(warnings, Is.EqualTo(new[] { (ReadingRegion.ToEnglish(), (JimMessage?)ReadingRegion, (string?)"Region") }),
+            "The message travels so the Activity can show it in the reader's language; its English is what logs and the REST API read.");
+    }
+
+    [Test]
+    public async Task ReportWarningAsync_BlankOrMissing_IsIgnoredAsync()
+    {
+        var count = 0;
+        using var progress = new ConnectorProgress(
+            report: null,
+            reportWarning: (_, _, _) =>
+            {
+                count++;
+                return Task.CompletedTask;
+            });
+
+        await progress.ReportWarningAsync("   ");
+        await progress.ReportWarningAsync((JimMessage)null!);
+
+        Assert.That(count, Is.Zero);
+    }
+
+    [Test]
+    public void ReportWarningAsync_WhenRecordingFails_DoesNotThrow()
+    {
+        using var progress = new ConnectorProgress(
+            report: null,
+            reportWarning: (_, _, _) => throw new InvalidOperationException("the warning could not be recorded"));
+
+        Assert.That(async () => await progress.ReportWarningAsync("Throttled."), Throws.Nothing,
+            "A warning is reporting, and reporting must never fail the run.");
+    }
+
+    [Test]
+    public void ReportWarningAsync_OnNone_DoesNothing()
+    {
+        Assert.That(async () => await ConnectorProgress.None.ReportWarningAsync("Throttled.", "Throttled"), Throws.Nothing);
+    }
+
     private static void InterlockedMax(ref int target, int value)
     {
         var current = Volatile.Read(ref target);

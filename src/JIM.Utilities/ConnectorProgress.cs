@@ -31,6 +31,7 @@ public sealed class ConnectorProgress : IConnectorProgress, IDisposable
     private readonly Func<int, Task>? _reportObjectsRead;
     private readonly Func<JimMessage, Task>? _reportMessage;
     private readonly Func<string, JimMessage, Task>? _enterPhaseMessage;
+    private readonly Func<string, JimMessage?, string?, Task>? _reportWarning;
     private readonly SemaphoreSlim? _gate;
     private readonly bool _ownsGate;
     private readonly ILogger _logger;
@@ -56,6 +57,11 @@ public sealed class ConnectorProgress : IConnectorProgress, IDisposable
     /// also reports progress concurrently, so that both kinds of emit serialise against each other.
     /// When supplied, the gate is not disposed with this instance.
     /// </param>
+    /// <param name="reportWarning">
+    /// Records a warning the Connector raised (its British English, the message where it wrote one, and its key), or
+    /// null when the caller keeps no warnings (#1468). Unlike narration, a warning is not cosmetic, so callers that run a
+    /// Connector for an Activity always supply it.
+    /// </param>
     public ConnectorProgress(
         Func<string, Task>? report,
         Func<string, string?, Task>? enterPhase = null,
@@ -64,18 +70,20 @@ public sealed class ConnectorProgress : IConnectorProgress, IDisposable
         Func<int, Task>? reportExpectedObjectCount = null,
         Func<int, Task>? reportObjectsRead = null,
         Func<JimMessage, Task>? reportMessage = null,
-        Func<string, JimMessage, Task>? enterPhaseMessage = null)
+        Func<string, JimMessage, Task>? enterPhaseMessage = null,
+        Func<string, JimMessage?, string?, Task>? reportWarning = null)
     {
         _report = report;
         _reportMessage = reportMessage;
         _enterPhaseMessage = enterPhaseMessage;
+        _reportWarning = reportWarning;
         _enterPhase = enterPhase;
         _reportExpectedObjectCount = reportExpectedObjectCount;
         _reportObjectsRead = reportObjectsRead;
         _logger = logger ?? Log.ForContext<ConnectorProgress>();
 
         if (report == null && enterPhase == null && reportExpectedObjectCount == null && reportObjectsRead == null &&
-            reportMessage == null && enterPhaseMessage == null)
+            reportMessage == null && enterPhaseMessage == null && reportWarning == null)
             return;
 
         _gate = sharedGate ?? new SemaphoreSlim(1, 1);
@@ -146,6 +154,25 @@ public sealed class ConnectorProgress : IConnectorProgress, IDisposable
     /// <inheritdoc />
     public Task ReportObjectsReadAsync(int objectCount) =>
         _reportObjectsRead == null ? Task.CompletedTask : GuardAsync(() => _reportObjectsRead(objectCount));
+
+    /// <inheritdoc />
+    public Task ReportWarningAsync(string message, string? key = null)
+    {
+        if (_reportWarning == null || string.IsNullOrWhiteSpace(message))
+            return Task.CompletedTask;
+
+        return GuardAsync(() => _reportWarning(message, null, key));
+    }
+
+    /// <inheritdoc />
+    public Task ReportWarningAsync(JimMessage message, string? key = null)
+    {
+        // like a blank message, a missing one is ignored: reporting must never fail a run
+        if (_reportWarning == null || message is null)
+            return Task.CompletedTask;
+
+        return GuardAsync(() => _reportWarning(message.ToEnglish(), message, key));
+    }
 
     private async Task GuardAsync(Func<Task> emit)
     {

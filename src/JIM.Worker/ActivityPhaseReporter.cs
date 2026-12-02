@@ -260,9 +260,20 @@ public sealed class ActivityPhaseReporter
         Func<string, Task> reportMessage,
         Func<int, Task>? reportExpectedObjectCount = null,
         Func<int, Task>? reportObjectsRead = null,
-        Func<JimMessage, Task>? reportMessageDetail = null) =>
+        Func<JimMessage, Task>? reportMessageDetail = null,
+        ConnectorWarningCollector? warnings = null) =>
         new ConnectorProgress(
             report: reportMessage,
+            // Kept for the Activity once the Connector's work is done (#1468), and logged as it arrives so the Worker
+            // log holds every warning even where more were raised than the Activity keeps.
+            reportWarning: warnings == null
+                ? null
+                : (english, message, key) =>
+                {
+                    _logger.Warning("Connector reported a warning: {Warning}", LogSanitiser.Sanitise(english));
+                    warnings.Add(english, message, key);
+                    return Task.CompletedTask;
+                },
             reportExpectedObjectCount: reportExpectedObjectCount,
             reportObjectsRead: reportObjectsRead,
             reportMessage: reportMessageDetail,

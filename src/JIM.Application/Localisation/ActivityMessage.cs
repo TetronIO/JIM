@@ -111,6 +111,23 @@ public static partial class ActivityMessage
     }
 
     /// <summary>
+    /// Adds the warnings a Connector raised during a run to the Activity, each on a line of its own in the order first
+    /// reported, then a line saying how many more were not kept, if any (#1468).
+    /// </summary>
+    public static void AddConnectorWarnings(Activity activity, ConnectorWarningCollector warnings)
+    {
+        ArgumentNullException.ThrowIfNull(activity);
+        ArgumentNullException.ThrowIfNull(warnings);
+
+        foreach (var warning in warnings.Warnings)
+            AddWarning(activity, warning.Message ?? Create(nameof(ActivityMessages.Verbatim), warning.English));
+
+        var notKept = warnings.NotKeptCount;
+        if (notKept > 0)
+            AddWarning(activity, Counted(nameof(ActivityMessages.ConnectorWarningsNotKeptOne), notKept, Plain(notKept)));
+    }
+
+    /// <summary>
     /// Records the error an exception carries on an execution item: its English, as the item has always held it, and the
     /// message behind it where the exception carries one that says exactly the same.
     /// </summary>
