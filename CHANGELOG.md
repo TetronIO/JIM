@@ -32,7 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 🔄 The LDAP Connector's **Delete Behaviour** and **Disable Attribute** settings are removed: a delete always deletes. To disable leavers instead, set the export Synchronisation Rule's Deprovisioning Action to **Disable**. (#2085)
 - 🔄 The export Synchronisation Rule that provisioned or matched an account now alone decides its fate: another rule covering it never deletes it, and only a rule that also provisions can keep it once the managing rule stops covering the person. (#2826)
 - 🔄 When an account is handed from one provisioning export rule to another, attributes only the rule it left wrote are now cleared; set that rule to **Leave the values in place** to keep them. (#2826)
-- 🔄 A SCIM 2.0 Client or Microsoft Entra ID import or export slowed by the Connected System's rate limits, by at least a tenth of the run and ten seconds, now completes with a warning saying how often JIM had to wait and for how long; lighter throttling is still only logged. (#1468)
+- 🔄 A SCIM 2.0 Client or Microsoft Entra ID import or export slowed by rate limiting, by at least a tenth of the run and ten seconds, now completes with a warning saying how often JIM waited and for how long; lighter throttling is still only logged. (#1468)
 - 🔄 `Register-JIMIdentityProvider -Provider EntraId` signs you in through your browser, so it works in tenants whose Conditional Access blocks device code sign-in, as Microsoft recommends; add `-UseDeviceCode` on a computer with no browser. (#3021)
 
 ### Fixed
