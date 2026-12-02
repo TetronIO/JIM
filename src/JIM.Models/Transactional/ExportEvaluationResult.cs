@@ -86,6 +86,12 @@ public class ExportEvaluationResult
     public List<ExportRuleHandOver> HandOvers { get; set; } = [];
 
     /// <summary>
+    /// The values export rules set to Recall its values cleared from accounts they stopped covering while the accounts
+    /// stayed (#2826), for the worker to report on the object's execution item.
+    /// </summary>
+    public List<ExportRuleRecall> Recalls { get; set; } = [];
+
+    /// <summary>
     /// Outbound Synchronisation Rules that could not provision the Metaverse Object because export matching could not
     /// settle on an existing Connected System Object to join instead (#2052): a rule's values found more than one, or
     /// a rule could not be worked out. Nothing was joined, provisioned or staged for those Rules; the worker surfaces
@@ -99,4 +105,15 @@ public class ExportEvaluationResult
     /// executors (#2011) record each as a Pending Export Changes Withdrawn outcome on the object's execution item.
     /// </summary>
     public List<PendingExportChangesWithdrawal> Withdrawals { get; set; } = [];
+
+    /// <summary>
+    /// Export rules that started covering an account in this evaluation besides the rule managing it (#2826), for the page
+    /// flush to record once any account this evaluation creates exists.
+    /// </summary>
+    public List<ExportRuleCoverage> CoverageStarted { get; set; } = [];
+
+    /// <summary>
+    /// Export rules that no longer cover an account they were recorded as covering (#2826), for the page flush to remove.
+    /// </summary>
+    public List<(Guid ConnectedSystemObjectId, int SyncRuleId)> CoverageEnded { get; set; } = [];
 }

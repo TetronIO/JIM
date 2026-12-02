@@ -2896,6 +2896,87 @@ public partial class SyncRepository : ISyncRepository
         return Task.FromResult(new MetaverseObjectConnections(mvoIds, joined, typeIds));
     }
 
+    private readonly Dictionary<(Guid ConnectedSystemObjectId, int SyncRuleId), ExportRuleCoverage> _exportRuleCoverages = [];
+
+    /// <summary>
+    /// The export rule coverage the store holds (#2826), for test assertions.
+    /// </summary>
+    public IReadOnlyCollection<ExportRuleCoverage> ExportRuleCoverages => _exportRuleCoverages.Values;
+
+    public Task<Dictionary<Guid, HashSet<int>>> GetExportRuleCoveragesAsync(IReadOnlyCollection<Guid> connectedSystemObjectIds)
+    {
+        var ids = connectedSystemObjectIds.ToHashSet();
+        var result = _exportRuleCoverages.Keys
+            .Where(key => ids.Contains(key.ConnectedSystemObjectId) && _csos.ContainsKey(key.ConnectedSystemObjectId))
+            .GroupBy(key => key.ConnectedSystemObjectId)
+            .ToDictionary(group => group.Key, group => group.Select(key => key.SyncRuleId).ToHashSet());
+        return Task.FromResult(result);
+    }
+
+    public Task<JIM.Models.Logic.DTOs.ExportRuleCoveredValueCounts> GetExportRuleCoveredValueCountsAsync(int syncRuleId, IReadOnlyCollection<int> attributeIds)
+    {
+        var wanted = attributeIds.ToHashSet();
+        var values = _exportRuleCoverages.Keys
+            .Where(key => key.SyncRuleId == syncRuleId && _csos.ContainsKey(key.ConnectedSystemObjectId))
+            .SelectMany(key => _csos[key.ConnectedSystemObjectId].AttributeValues
+                .Where(value => wanted.Contains(value.AttributeId != 0 ? value.AttributeId : value.Attribute?.Id ?? 0))
+                .Select(value => (Account: key.ConnectedSystemObjectId, AttributeId: value.AttributeId != 0 ? value.AttributeId : value.Attribute!.Id)))
+            .ToList();
+        return Task.FromResult(new JIM.Models.Logic.DTOs.ExportRuleCoveredValueCounts
+        {
+            Attributes = values.GroupBy(v => v.AttributeId)
+                .Select(group => (group.Key, group.Count(), group.Select(v => v.Account).Distinct().Count()))
+                .ToList(),
+            AccountCount = values.Select(v => v.Account).Distinct().Count()
+        });
+    }
+
+    public Task<List<(Guid ConnectedSystemObjectId, Guid MetaverseObjectId)>> GetExportRuleCoveredAccountPageAsync(int syncRuleId, Guid afterId, int take)
+    {
+        var page = _exportRuleCoverages.Keys
+            .Where(key => key.SyncRuleId == syncRuleId && key.ConnectedSystemObjectId.CompareTo(afterId) > 0 &&
+                          _csos.TryGetValue(key.ConnectedSystemObjectId, out var cso) && cso.MetaverseObjectId.HasValue)
+            .OrderBy(key => key.ConnectedSystemObjectId)
+            .Take(take)
+            .Select(key => (key.ConnectedSystemObjectId, _csos[key.ConnectedSystemObjectId].MetaverseObjectId!.Value))
+            .ToList();
+        return Task.FromResult(page);
+    }
+
+    public Task AddExportRuleCoveragesAsync(IReadOnlyCollection<ExportRuleCoverage> coverages)
+    {
+        foreach (var coverage in coverages)
+            _exportRuleCoverages.TryAdd((coverage.ConnectedSystemObjectId, coverage.SyncRuleId), coverage);
+        return Task.CompletedTask;
+    }
+
+    public Task DeleteExportRuleCoveragesAsync(IReadOnlyCollection<(Guid ConnectedSystemObjectId, int SyncRuleId)> coverages)
+    {
+        foreach (var coverage in coverages)
+            _exportRuleCoverages.Remove(coverage);
+        return Task.CompletedTask;
+    }
+
+    public Task<List<(Guid ConnectedSystemObjectId, Guid MetaverseObjectId)>> GetJoinedConnectedSystemObjectPageAsync(
+        int connectedSystemId, int connectedSystemObjectTypeId, Guid afterId, int take)
+    {
+        var page = _csos.Values
+            .Where(cso => cso.ConnectedSystemId == connectedSystemId && cso.TypeId == connectedSystemObjectTypeId &&
+                          cso.MetaverseObjectId.HasValue && cso.Id.CompareTo(afterId) > 0)
+            .OrderBy(cso => cso.Id)
+            .Take(take)
+            .Select(cso => (cso.Id, cso.MetaverseObjectId!.Value))
+            .ToList();
+        return Task.FromResult(page);
+    }
+
+    public Task MarkSyncRuleCoverageRecordedAsync(int syncRuleId, DateTime recordedAt)
+    {
+        if (_syncRules.TryGetValue(syncRuleId, out var rule) && rule.CoverageRecordedAt == null)
+            rule.CoverageRecordedAt = recordedAt;
+        return Task.CompletedTask;
+    }
+
     public Task<HashSet<Guid>> GetCsoIdsWithPendingExportsByConnectedSystemAsync(int connectedSystemId)
     {
         var result = new HashSet<Guid>();

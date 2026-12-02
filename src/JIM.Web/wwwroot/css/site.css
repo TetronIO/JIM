@@ -7984,3 +7984,19 @@ html[lang] .jim-section-stack > .jim-virtualised-list > * {
 html[lang] .jim-section-stack > .jim-section-caption {
     margin-top: calc(var(--jim-space-caption) - var(--jim-space-section)) !important;
 }
+
+/* The lines of the save acknowledgement's "when this takes effect" notice: one message, so its lines sit half a caption
+   gap apart rather than a caption gap, as they did when each line carried mt-1. */
+.jim-effect-lines {
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--jim-space-caption) / 2);
+}
+
+/* Separate warnings in one alert (an Activity's warning, #1468): each is a message of its own, often a paragraph long, so
+   they sit a caption gap apart, wider than the lines of one message above. See DESIGN.md > Layout > Spacing. */
+.jim-alert-paragraphs {
+    display: flex;
+    flex-direction: column;
+    gap: var(--jim-space-caption);
+}

@@ -1,6 +1,7 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using JIM.Connectors.Resources;
 using System.DirectoryServices.Protocols;
 using JIM.Models.Staging;
 using JIM.Models.Transactional;
@@ -58,14 +59,7 @@ internal static class LdapAccountEnableRefusalClassifier
     /// </summary>
     internal static ConnectedSystemExportResult FailureFor(Exception exception) =>
         ConnectedSystemExportResult.Failed(
-            "Active Directory will not enable an account that has no password " +
-            $"({LdapConnectorConstants.AD_ERROR_PASSWORD_RESTRICTIONS}). Give the provisioning Synchronisation Rule an " +
-            "Initial Password, so that JIM holds the account disabled until the password is set and then enables it, or " +
-            $"create the account disabled ({LdapConnectorConstants.UserAccountControlAttributeName} with ACCOUNTDISABLE, " +
-            $"0x{LdapConnectorConstants.UAC_ACCOUNTDISABLE:X}, set). For an account that already exists, set a password on " +
-            "it with the set-password action, enabling it there. If the Synchronisation Rule already has an Initial " +
-            "Password, look under Operations > Passwords for one that expired or was cancelled before it was set. " +
-            $"The directory said: {DirectoryMessage(exception)}",
+            LdapText.Of(nameof(LdapConnectorMessages.Export_PasswordRequiredToEnable), DirectoryMessage(exception)),
             ConnectedSystemExportErrorType.PasswordRequiredToEnableAccount);
 
     /// <summary>

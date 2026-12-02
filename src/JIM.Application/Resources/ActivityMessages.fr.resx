@@ -1413,4 +1413,28 @@
   <data name="ExportSingleValuedContradictedOther" xml:space="preserve">
     <value>Cette exportation contient plus d’une modification pour les attributs monovalués {0} ; elle n’indique donc pas quelle valeur l’objet doit contenir, et JIM ne l’a pas envoyée. Un attribut monovalué est exporté sous la forme d’une seule modification contenant la valeur qu’il doit contenir ; vérifiez si plusieurs flux d’attributs écrivent dans ces attributs.</value>
   </data>
+  <data name="ExportRuleDeletionRecalled" xml:space="preserve">
+    <value>Effacement de {0} valeur(s) d’attribut écrites par la règle de synchronisation d’exportation, sur {1} compte(s) ; exportations en attente préparées : {2}. La règle de synchronisation a été supprimée.</value>
+  </data>
+  <data name="ExportMappingRemovalRecalled" xml:space="preserve">
+    <value>Effacement de {0} sur {1} compte(s), là où le flux d’attributs supprimé l’avait écrit ; exportations en attente préparées : {2}.</value>
+  </data>
+  <data name="ExportValuesKept" xml:space="preserve">
+    <value>Les valeurs ont été conservées : {0} valeur(s) sur {1} compte(s) restent en place, et JIM ne les gère plus.</value>
+  </data>
+  <data name="ExportValuesKeptForFlow" xml:space="preserve">
+    <value>Les valeurs de {0} ont été conservées : {1} valeur(s) sur {2} compte(s) restent en place, et JIM ne les gère plus.</value>
+  </data>
+  <data name="ConnectorWarningsNotKeptOne" xml:space="preserve">
+    <value>1 autre avertissement de cette exécution n’a pas été conservé ; le journal du Worker contient tous les avertissements qu’elle a émis.</value>
+  </data>
+  <data name="ConnectorWarningsNotKeptOther" xml:space="preserve">
+    <value>{0} autres avertissements de cette exécution n’ont pas été conservés ; le journal du Worker contient tous les avertissements qu’elle a émis.</value>
+  </data>
+  <data name="ConnectorThrottledOne" xml:space="preserve">
+    <value>Le système connecté a limité le débit de JIM à {0} reprise pendant cette exécution ; JIM a donc attendu {1} secondes au total avant d’envoyer d’autres requêtes. Rien n’a échoué, mais l’exécution a pris plus de temps qu’elle n’en aurait pris autrement.</value>
+  </data>
+  <data name="ConnectorThrottledOther" xml:space="preserve">
+    <value>Le système connecté a limité le débit de JIM à {0} reprises pendant cette exécution ; JIM a donc attendu {1} secondes au total avant d’envoyer d’autres requêtes. Rien n’a échoué, mais l’exécution a pris plus de temps qu’elle n’en aurait pris autrement.</value>
+  </data>
 </root>

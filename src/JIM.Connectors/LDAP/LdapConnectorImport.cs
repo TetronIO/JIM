@@ -1,11 +1,13 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using JIM.Connectors.Resources;
 using JIM.Models.Activities;
 using JIM.Models.Core;
 using JIM.Models.Enums;
 using JIM.Models.Exceptions;
 using JIM.Models.Interfaces;
+using JIM.Models.Localisation;
 using JIM.Models.Staging;
 using JIM.Utilities;
 using Serilog;
@@ -53,7 +55,7 @@ internal class LdapConnectorImport : ILdapDeltaImportHost
     /// <see cref="LdapConnector"/> onto the import result, which surfaces it on the Activity; an existing
     /// warning on the result always wins, being about the import itself rather than about its plumbing.
     /// </summary>
-    internal string? PinValidationWarning { get; private set; }
+    internal JimMessage? PinValidationWarning { get; private set; }
 
     /// <summary>
     /// Where the reads the import makes through the <see cref="ILdapOperationExecutor"/> seam go: the root DSE read,
@@ -73,7 +75,7 @@ internal class LdapConnectorImport : ILdapDeltaImportHost
     /// performed still wins, but this beats the pinning note, because a change JIM may not have seen matters more
     /// than plumbing. A proven unavailability is never a warning: the Delta Import refuses to run instead.
     /// </summary>
-    internal string? DeltaSourceWarning => _deltaSourceNotes.Warning;
+    internal JimMessage? DeltaSourceWarning => _deltaSourceNotes.Warning;
     private LdapDeltaSourceNotes _deltaSourceNotes = new();
     private readonly TimeSpan _searchTimeout;
 
@@ -283,7 +285,7 @@ internal class LdapConnectorImport : ILdapDeltaImportHost
                         return result;
                     }
 
-                    await _progress.EnterPhaseAsync(LdapConnectorPhases.Fetch, $"Fetching {selectedObjectType.Name} objects from {selectedContainer.Name}...");
+                    await _progress.EnterPhaseAsync(LdapConnectorPhases.Fetch, LdapText.Of(nameof(LdapConnectorMessages.Import_FetchingObjects), selectedObjectType.Name, selectedContainer.Name));
                     await ReportObjectsReadByAsync(result,
                         () => GetFisoResults(result, selectedContainer, selectedObjectType, lastRunsCookie));
                 }
@@ -386,7 +388,7 @@ internal class LdapConnectorImport : ILdapDeltaImportHost
     /// </summary>
     private async Task<LdapConnectorRootDse> ReadTheDirectoryAsync(IReadOnlyList<ConnectedSystemPartition> targetPartitions)
     {
-        await _progress.EnterPhaseAsync(LdapConnectorPhases.RootDse, "Querying root DSE...");
+        await _progress.EnterPhaseAsync(LdapConnectorPhases.RootDse, LdapText.Of(nameof(LdapConnectorMessages.Import_QueryingRootDse)));
         var (rootDse, watermarksReached) = await GetRootDseInformationAsync(PreviousWatermarksOf(targetPartitions), targetPartitions);
         _currentRootDse = rootDse;
         _watermarksReached = watermarksReached;
@@ -472,15 +474,12 @@ internal class LdapConnectorImport : ILdapDeltaImportHost
     /// </summary>
     private async Task<ConnectedSystemImportResult> ReadEveryObjectInsteadAsync(IReadOnlyList<ConnectedSystemPartition> withoutWatermark)
     {
-        var partitions = LdapConnectorUtilities.DescribePartitions(withoutWatermark);
+        var partitions = LdapConnectorUtilities.DescribePartitionsMessage(withoutWatermark);
         _logger.Warning("GetDeltaImportObjects: JIM holds no change watermark for {Partitions}. Reading every object in the run's partitions instead, " +
-            "which records a watermark for each that the next Delta Import reads from.", LogSanitiser.Sanitise(partitions));
+            "which records a watermark for each that the next Delta Import reads from.", LogSanitiser.Sanitise(partitions.ToEnglish()));
 
         var result = await GetFullImportObjectsAsync();
-        result.WarningMessage = $"A Delta Import was requested, but JIM holds no Delta Import watermark for {partitions} to read changes from. " +
-            "Every object in this Run Profile's partitions was read instead, as a Full Import does, and an object JIM holds that the directory no longer has " +
-            "is marked as deleted, within this Run Profile's deletion limits. Once a run like this has finished that check, " +
-            "it records a watermark for each partition it read, and the next Delta Import reads only the changes after it.";
+        result.WarningMessageDetail = LdapText.Of(nameof(LdapConnectorMessages.Import_NoWatermarkFallback), partitions);
         result.WarningErrorType = ActivityRunProfileExecutionItemErrorType.DeltaImportFallbackToFullImport;
         return result;
     }
@@ -493,8 +492,7 @@ internal class LdapConnectorImport : ILdapDeltaImportHost
     private ConnectedSystemImportResult ReadNothing(ConnectedSystemImportResult result)
     {
         _logger.Warning("GetDeltaImportObjects: The Run Profile targets no selected partition, so there is nothing to read changes in; nothing was read");
-        result.WarningMessage = "This Delta Import read nothing: its Run Profile targets no selected partition, so there is nowhere to read changes from. " +
-            "Select the partitions JIM manages on the Connected System's Scope tab.";
+        result.WarningMessageDetail = LdapText.Of(nameof(LdapConnectorMessages.Import_NoPartitionSelected));
         return result;
     }
 
@@ -1086,7 +1084,7 @@ internal class LdapConnectorImport : ILdapDeltaImportHost
     ConnectedSystemImportObject? ILdapDeltaImportHost.GetObjectByDn(string dn, ObjectChangeType changeType) =>
         GetObjectByDn(dn, changeType);
 
-    Task ILdapDeltaImportHost.EnterPhaseAsync(string phase, string message) =>
+    Task ILdapDeltaImportHost.EnterPhaseAsync(string phase, JimMessage message) =>
         _progress.EnterPhaseAsync(phase, message);
 
     Task ILdapDeltaImportHost.ReportObjectsReadAsync(int objectsJustRead) =>
@@ -1168,7 +1166,7 @@ internal class LdapConnectorImport : ILdapDeltaImportHost
             if (objectType == null)
             {
                 importObject.ErrorType = ConnectedSystemImportObjectError.CouldNotDetermineObjectType;
-                importObject.ErrorMessage = $"ConvertLdapResults: Couldn't match object type to object classes received: {string.Join(',', objectClasses)}";
+                importObject.ErrorMessageDetail = LdapText.Of(nameof(LdapConnectorMessages.Import_ObjectTypeNotMatched), string.Join(',', objectClasses));
                 importObjects.Add(importObject);
                 continue;
             }
@@ -1213,7 +1211,7 @@ internal class LdapConnectorImport : ILdapDeltaImportHost
                     // attributes would otherwise stand in for it, since JIM words an object's message from those.
                     importObject.AttributeValueErrors = null;
                     importObject.ErrorType = ConnectedSystemImportObjectError.ConfigurationError;
-                    importObject.ErrorMessage = $"Search result attribute '{attributeName}' not found in schema!";
+                    importObject.ErrorMessageDetail = LdapText.Of(nameof(LdapConnectorMessages.Import_AttributeNotInSchema), attributeName);
                     break;
                 }
 

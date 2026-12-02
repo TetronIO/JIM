@@ -1,6 +1,8 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using JIM.Models.Localisation;
+using JIM.Connectors.Resources;
 using JIM.Connectors.LDAP.Security;
 using JIM.Utilities;
 using Serilog;
@@ -190,7 +192,7 @@ internal class LdapConnectorDeletedObjectsAccess
             $"The account JIM connects as is not allowed to list the Deleted Objects container ({finding.ContainerDn}). " +
             "Delta Imports from this domain will refuse to run until it is granted List Contents, Read Property and Read Permissions on that container; " +
             "the LDAP Connector documentation, under Service Account Permissions, gives the commands.",
-        DeletedObjectsAccessOutcome.CouldNotDetermine => DescribeUndetermined(finding),
+        DeletedObjectsAccessOutcome.CouldNotDetermine => DescribeUndetermined(finding).ToEnglish(),
         _ => throw new InvalidOperationException("A grant has nothing to describe.")
     };
 
@@ -199,12 +201,9 @@ internal class LdapConnectorDeletedObjectsAccess
     /// the container is denied, and the warning it carries when JIM could not be sure.
     /// </summary>
     /// <exception cref="InvalidOperationException">The finding is a grant, for which there is nothing to say.</exception>
-    internal static string DescribeForDeltaImport(DeletedObjectsAccessFinding finding) => finding.Outcome switch
+    internal static JimMessage DescribeForDeltaImport(DeletedObjectsAccessFinding finding) => finding.Outcome switch
     {
-        DeletedObjectsAccessOutcome.Denied =>
-            $"Deletions cannot be detected: the account JIM connects as is not allowed to list the Deleted Objects container ({finding.ContainerDn}), " +
-            "so objects deleted in the directory would stay in JIM. Grant the account List Contents, Read Property and Read Permissions on that container " +
-            "(see the LDAP Connector documentation, Service Account Permissions), or run a Full Import, which detects deletions by absence.",
+        DeletedObjectsAccessOutcome.Denied => LdapText.Of(nameof(LdapConnectorMessages.DeletedObjects_DeniedForDeltaImport), finding.ContainerDn),
         DeletedObjectsAccessOutcome.CouldNotDetermine => DescribeUndetermined(finding),
         _ => throw new InvalidOperationException("A grant has nothing to describe.")
     };
@@ -213,34 +212,29 @@ internal class LdapConnectorDeletedObjectsAccess
     /// The note a Delta Import records when the directory refuses the tombstone search itself, which is definite
     /// where the up-front check could only say it was unsure: no deletions were detected there, and this is why.
     /// </summary>
-    internal static string DescribeRefusedSearch(string containerDn, string? directoryMessage) =>
-        $"Deletions were not detected in {containerDn}: the directory refused the search ({directoryMessage}). " +
-        "Objects deleted since the last import may still be present in JIM.";
+    internal static JimMessage DescribeRefusedSearch(string containerDn, string? directoryMessage) =>
+        LdapText.Of(nameof(LdapConnectorMessages.DeletedObjects_SearchRefused), containerDn, directoryMessage);
 
     /// <summary>
     /// The note a Delta Import records when the directory stopped the tombstone search at its own size limit, so
     /// that nothing from it could safely be imported (#1724). Definite, like a refusal: none of the deletions since
     /// the last import were detected, and a Full Import is the way to catch them up.
     /// </summary>
-    internal static string DescribeLimitExceeded(string containerDn) =>
-        $"Deletions were not detected in {containerDn}: the directory returned more deleted objects than it answers in one search, and none of them were imported. " +
-        "Objects deleted since the last import are still present in JIM; a Full Import detects them by absence.";
+    internal static JimMessage DescribeLimitExceeded(string containerDn) =>
+        LdapText.Of(nameof(LdapConnectorMessages.DeletedObjects_LimitExceeded), containerDn);
 
     /// <summary>
     /// The note a Delta Import records when the partition has no Deleted Objects container to search.
     /// </summary>
-    internal static string DescribeMissingContainer(string containerDn) =>
-        $"Deletions were not detected in {containerDn}: the container was not found. " +
-        "Objects deleted since the last import may still be present in JIM.";
+    internal static JimMessage DescribeMissingContainer(string containerDn) =>
+        LdapText.Of(nameof(LdapConnectorMessages.DeletedObjects_ContainerMissing), containerDn);
 
     /// <summary>
     /// The one text for an unknown, in both places: what could not be confirmed, why, what it would mean, and
     /// the right that lets JIM answer next time.
     /// </summary>
-    private static string DescribeUndetermined(DeletedObjectsAccessFinding finding) =>
-        $"JIM could not confirm that the account it connects as can list the Deleted Objects container ({finding.ContainerDn}): {finding.Detail}. " +
-        "If it cannot, Delta Imports from this domain import no deletions. " +
-        "Granting Read Permissions on that container alongside List Contents and Read Property lets JIM give a definite answer.";
+    private static JimMessage DescribeUndetermined(DeletedObjectsAccessFinding finding) =>
+        LdapText.Of(nameof(LdapConnectorMessages.DeletedObjects_Undetermined), finding.ContainerDn, finding.Detail);
 
     private DeletedObjectsAccessFinding Undetermined(string namingContext, string containerDn, string detail)
     {

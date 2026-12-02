@@ -197,6 +197,34 @@ public class SynchronisationControllerUpdateSyncRuleTests
     }
 
     [Test]
+    public async Task UpdateSyncRuleAsync_WithOutboundOutOfScopeAction_PersistsValueAsync()
+    {
+        var syncRule = BuildExportRule(20);
+        _mockConnectedSystemRepo.Setup(r => r.GetSyncRuleAsync(20)).ReturnsAsync(syncRule);
+        _mockConnectedSystemRepo.Setup(r => r.UpdateSyncRuleAsync(It.IsAny<SyncRule>())).Returns(Task.CompletedTask);
+        _mockActivityRepo.Setup(r => r.CreateActivityAsync(It.IsAny<Activity>())).Returns(Task.CompletedTask);
+        _mockActivityRepo.Setup(r => r.UpdateActivityAsync(It.IsAny<Activity>())).Returns(Task.CompletedTask);
+
+        var result = await _controller.UpdateSyncRuleAsync(20, new UpdateSyncRuleRequest { OutboundOutOfScopeAction = OutboundOutOfScopeAction.LeaveValues });
+
+        Assert.That(result, Is.InstanceOf<OkObjectResult>());
+        _mockConnectedSystemRepo.Verify(r => r.UpdateSyncRuleAsync(
+            It.Is<SyncRule>(sr => sr.OutboundOutOfScopeAction == OutboundOutOfScopeAction.LeaveValues)), Times.Once);
+    }
+
+    [Test]
+    public async Task UpdateSyncRuleAsync_ImportRuleWithOutboundOutOfScopeAction_ReturnsBadRequestAsync()
+    {
+        var syncRule = BuildImportRule(21);
+        _mockConnectedSystemRepo.Setup(r => r.GetSyncRuleAsync(21)).ReturnsAsync(syncRule);
+
+        var result = await _controller.UpdateSyncRuleAsync(21, new UpdateSyncRuleRequest { OutboundOutOfScopeAction = OutboundOutOfScopeAction.LeaveValues });
+
+        Assert.That(result, Is.InstanceOf<BadRequestObjectResult>());
+        _mockConnectedSystemRepo.Verify(r => r.UpdateSyncRuleAsync(It.IsAny<SyncRule>()), Times.Never);
+    }
+
+    [Test]
     public async Task UpdateSyncRuleAsync_WithoutScopeActionFields_PreservesExistingValues()
     {
         var syncRule = BuildImportRule(3);

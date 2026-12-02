@@ -113,12 +113,14 @@ public class JimDbContext : DbContext
     public virtual DbSet<GeneratedValueSequence> GeneratedValueSequences { get; set; } = null!;
     public virtual DbSet<ConfigurationTestCase> ConfigurationTestCases { get; set; } = null!;
     public virtual DbSet<GeneratedValueAssignment> GeneratedValueAssignments { get; set; } = null!;
+    public virtual DbSet<ExportRuleCoverage> ExportRuleCoverages { get; set; } = null!;
     public virtual DbSet<RetiredGeneratedValue> RetiredGeneratedValues { get; set; } = null!;
     public virtual DbSet<GeneratedValueRevisionPending> GeneratedValueRevisionsPending { get; set; } = null!;
     public virtual DbSet<UnpublishedMetaverseObject> UnpublishedMetaverseObjects { get; set; } = null!;
     public virtual DbSet<SyncRuleScopingCriteria> SyncRuleScopingCriteria { get; set; } = null!;
     public virtual DbSet<SyncRuleScopingCriteriaGroup> SyncRuleScopingCriteriaGroups { get; set; } = null!;
     public virtual DbSet<DeleteSyncRuleWorkerTask> DeleteSyncRuleWorkerTasks { get; set; } = null!;
+    public virtual DbSet<RecallExportMappingValuesWorkerTask> RecallExportMappingValuesWorkerTasks { get; set; } = null!;
     public virtual DbSet<SchemaRefreshRemovalWorkerTask> SchemaRefreshRemovalWorkerTasks { get; set; } = null!;
     public virtual DbSet<SynchronisationWorkerTask> SynchronisationWorkerTasks { get; set; } = null!;
     public virtual DbSet<TemporalScopeReconciliationWorkerTask> TemporalScopeReconciliationWorkerTasks { get; set; } = null!;
@@ -1395,6 +1397,25 @@ public class JimDbContext : DbContext
             .HasFilter("\"MetaverseObjectId\" IS NOT NULL")
             .HasDatabaseName("IX_ConnectedSystemObjects_ConnectedSystemId_MetaverseObjectId_Unique");
 
+        // Export rule coverage (#2826): which export rules cover an object they do not manage. Live data, so it goes with
+        // the object and with the rule; the composite key is the lookup a page makes by object, and the rule index serves
+        // a rule's deletion.
+        modelBuilder.Entity<ExportRuleCoverage>()
+            .HasKey(coverage => new { coverage.ConnectedSystemObjectId, coverage.SyncRuleId });
+        modelBuilder.Entity<ExportRuleCoverage>()
+            .HasOne<ConnectedSystemObject>()
+            .WithMany()
+            .HasForeignKey(coverage => coverage.ConnectedSystemObjectId)
+            .OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<ExportRuleCoverage>()
+            .HasOne<SyncRule>()
+            .WithMany()
+            .HasForeignKey(coverage => coverage.SyncRuleId)
+            .OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<ExportRuleCoverage>()
+            .HasIndex(coverage => coverage.SyncRuleId)
+            .HasDatabaseName("IX_ExportRuleCoverages_SyncRuleId");
+
         // Durable join record (#348): the Synchronisation Rule that projected, provisioned or joined the object.
         // SetNull on rule deletion so the object survives and JoinSyncRuleName still names the rule. No navigation:
         // nothing loads the rule through the object, and the object graph stays as light as it was.
@@ -1701,6 +1722,10 @@ public class JimDbContext : DbContext
             .HasIndex(se => new { se.ScheduleId, se.QueuedAt })
             .HasDatabaseName("IX_ScheduleExecutions_ScheduleId_QueuedAt");
 
+        // The two task types naming a Synchronisation Rule share one column for it (#2826).
+        modelBuilder.Entity<DeleteSyncRuleWorkerTask>().Property(t => t.SyncRuleId).HasColumnName("SyncRuleId");
+        modelBuilder.Entity<RecallExportMappingValuesWorkerTask>().Property(t => t.SyncRuleId).HasColumnName("SyncRuleId");
+
         // Index for worker tasks by schedule execution
         modelBuilder.Entity<WorkerTask>()
             .HasIndex(wt => wt.ScheduleExecutionId)
@@ -1820,6 +1845,13 @@ public class JimDbContext : DbContext
             .HasMany(cd => cd.Settings)
             .WithOne()
             .OnDelete(DeleteBehavior.Cascade);
+
+        // A Connector's identifier names its message catalogue, so two definitions may not claim the same one. Definitions
+        // no Connector has declared an identifier for hold none, and any number of them may.
+        modelBuilder.Entity<ConnectorDefinition>()
+            .HasIndex(cd => cd.Identifier)
+            .IsUnique()
+            .HasFilter("\"Identifier\" IS NOT NULL");
 
         // An Example Data Set owns its values; the set is nothing but its values.
         modelBuilder.Entity<ExampleDataSet>()

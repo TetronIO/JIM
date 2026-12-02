@@ -1,6 +1,7 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using JIM.Connectors.Resources;
 using JIM.Connectors.Sql.Providers;
 using JIM.Models.Core;
 using JIM.Models.Staging;
@@ -156,8 +157,8 @@ internal sealed class SqlConnectorExport
                 failed++;
                 _logger.Warning("SqlConnectorExport: Pending Export {PendingExportId} ({ChangeType}) was still being written {GracePeriod} after the run was cancelled, so it was abandoned",
                     pendingExport.Id, pendingExport.ChangeType, _inFlightGracePeriod);
-                results[index] = ConnectedSystemExportResult.Failed(
-                    $"The export run was cancelled, and this change was still being written {_inFlightGracePeriod.TotalSeconds:0} seconds later, so it was abandoned. The next run sends it again.");
+                results[index] = ConnectedSystemExportResult.Failed(SqlText.Of(nameof(SqlConnectorMessages.Export_Abandoned),
+                    (long)Math.Round(_inFlightGracePeriod.TotalSeconds, MidpointRounding.ToEven)));
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

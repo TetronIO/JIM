@@ -1,6 +1,8 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using JIM.Models.Localisation;
+
 namespace JIM.Connectors.LDAP;
 
 /// <summary>
@@ -41,7 +43,7 @@ internal sealed class LdapDeltaSourceFinding
     /// What a Delta Import reports: the failure that stops it when the source is unavailable, the warning it
     /// carries when JIM could not be sure. Null when available, which has nothing to say.
     /// </summary>
-    internal string? DeltaImportText { get; init; }
+    internal JimMessage? DeltaImportText { get; init; }
 
     /// <summary>
     /// What Schema Discovery warns, so an administrator learns of the problem while setting the Connected System

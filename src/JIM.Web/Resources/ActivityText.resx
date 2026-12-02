@@ -2602,4 +2602,8 @@
     <value>: </value>
     <comment>Between the Activity title and its target name. French puts a space before the colon.</comment>
   </data>
+  <data name="ActivityEffectScopeExit" xml:space="preserve">
+    <value>The change to {0} applies the next time a Metaverse Object leaves this rule's scope. No synchronisation is needed, and objects that have already left are unaffected.</value>
+    <comment>{0} is the list of changed settings</comment>
+  </data>
 </root>

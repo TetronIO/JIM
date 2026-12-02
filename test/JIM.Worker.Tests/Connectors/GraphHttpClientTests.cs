@@ -111,6 +111,41 @@ public class GraphHttpClientTests
     }
 
     [Test]
+    public async Task SendAsync_TransientFailureRetried_IsNotCountedAsThrottlingAsync()
+    {
+        // Graph briefly failing did not ask JIM to slow down; only waits Graph asked for count (#1468)
+        var handler = new StubHttpMessageHandler((_, call) => Task.FromResult(call == 1
+            ? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+            : new HttpResponseMessage(HttpStatusCode.OK)));
+        using var client = CreateClient(handler);
+
+        using var response = await client.SendAsync(HttpMethod.Get, "users", null, null, CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_delays, Has.Count.EqualTo(1), "the request was retried");
+            Assert.That(client.Throttling.Count, Is.Zero);
+        }
+    }
+
+    [Test]
+    public async Task SendAsync_WritesSpacedByThePacer_AreNotCountedAsThrottlingAsync()
+    {
+        // spacing writes to stay inside the published quota is JIM's own pacing, not Graph making it wait
+        var handler = Respond(HttpStatusCode.OK);
+        using var client = CreateClient(handler);
+
+        using (await client.SendAsync(HttpMethod.Post, "users", new { }, null, CancellationToken.None)) { }
+        using (await client.SendAsync(HttpMethod.Post, "users", new { }, null, CancellationToken.None)) { }
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_delays, Is.Not.Empty, "the second write waited for its slot");
+            Assert.That(client.Throttling.Count, Is.Zero);
+        }
+    }
+
+    [Test]
     public async Task SendAsync_Throttled_HonoursRetryAfterAndCountsItAsync()
     {
         var handler = new StubHttpMessageHandler((_, call) => Task.FromResult(call == 1
@@ -124,7 +159,8 @@ public class GraphHttpClientTests
         {
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             Assert.That(_delays, Is.EqualTo(new[] { TimeSpan.FromSeconds(7) }));
-            Assert.That(client.ThrottledResponseCount, Is.EqualTo(1));
+            Assert.That(client.Throttling.Count, Is.EqualTo(1));
+            Assert.That(client.Throttling.TotalWait, Is.EqualTo(TimeSpan.FromSeconds(7)), "the wait Graph asked for is what the run is told it cost");
         }
     }
 

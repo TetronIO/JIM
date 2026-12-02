@@ -126,34 +126,42 @@
             </MudText>
         }
         @* Guidance rather than a warning: nothing has gone wrong, but saving alone changes nothing that already exists. *@
-        @if (Preflight.Effect is { } effect && (effect.RecordsAwaitingSynchronisation || effect.FlagsExportReview || effect.NeedsFullSynchronisation))
+        @if (Preflight.Effect is { HasAnythingToState: true } effect)
         {
             @* A Synchronisation Rule save says what this save will do (#2615), worked out from the decisions the save makes, so
                each part is present exactly when the save will act on it. *@
             <MudAlert Severity="Severity.Info" Dense="true" Class="mt-3" data-testid="jim-effect">
-                <MudText Typo="Typo.subtitle2">@ActivityText.ActivityAckWhenTakesEffect</MudText>
-                @foreach (var estimate in effect.ObjectTypesProcessedInFull)
-                {
-                    <MudText Typo="Typo.body2" Class="mt-1" data-testid="jim-effect-awaiting-synchronisation">
-                        @ConfigurationChangeEffectText.ProcessedInFull(estimate)
-                    </MudText>
-                }
-                @if (effect.RecordsAwaitingSynchronisation)
-                {
-                    <MudText Typo="Typo.body2" Class="mt-1" data-testid="jim-effect-until-then">@ConfigurationChangeEffectText.UntilThen</MudText>
-                }
-                @if (effect.ExportReviewMetaverseObjectTypeName is { } metaverseObjectTypeName)
-                {
-                    <MudText Typo="Typo.body2" Class="mt-1" data-testid="jim-effect-export-review">
-                        @ConfigurationChangeEffectText.ExportReview(metaverseObjectTypeName)
-                    </MudText>
-                }
-                @if (effect.NeedsFullSynchronisation)
-                {
-                    <MudText Typo="Typo.body2" Class="mt-1" data-testid="jim-effect-full-synchronisation">
-                        @ConfigurationChangeEffectText.FullSynchronisation(effect)
-                    </MudText>
-                }
+                <div class="jim-effect-lines">
+                    <MudText Typo="Typo.subtitle2">@ActivityText.ActivityAckWhenTakesEffect</MudText>
+                    @foreach (var estimate in effect.ObjectTypesProcessedInFull)
+                    {
+                        <MudText Typo="Typo.body2" data-testid="jim-effect-awaiting-synchronisation">
+                            @ConfigurationChangeEffectText.ProcessedInFull(estimate)
+                        </MudText>
+                    }
+                    @if (effect.RecordsAwaitingSynchronisation)
+                    {
+                        <MudText Typo="Typo.body2" data-testid="jim-effect-until-then">@ConfigurationChangeEffectText.UntilThen</MudText>
+                    }
+                    @if (effect.ExportReviewMetaverseObjectTypeName is { } metaverseObjectTypeName)
+                    {
+                        <MudText Typo="Typo.body2" data-testid="jim-effect-export-review">
+                            @ConfigurationChangeEffectText.ExportReview(metaverseObjectTypeName)
+                        </MudText>
+                    }
+                    @if (effect.NeedsFullSynchronisation)
+                    {
+                        <MudText Typo="Typo.body2" data-testid="jim-effect-full-synchronisation">
+                            @ConfigurationChangeEffectText.FullSynchronisation(effect)
+                        </MudText>
+                    }
+                    @if (effect.AppliesAtScopeExit)
+                    {
+                        <MudText Typo="Typo.body2" data-testid="jim-effect-scope-exit">
+                            @ConfigurationChangeEffectText.ScopeExit(effect)
+                        </MudText>
+                    }
+                </div>
             </MudAlert>
         }
         else

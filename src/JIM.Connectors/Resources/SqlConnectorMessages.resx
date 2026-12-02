@@ -1,0 +1,305 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) Tetron Limited. All rights reserved. -->
+<!-- Licensed under the Tetron Commercial License. See LICENSE file in the project root. -->
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Connector_Description" xml:space="preserve">
+    <value>Enables bi-directional synchronisation with relational databases, including Microsoft SQL Server and Oracle Database.</value>
+    <comment>The description of the JIM SQL Connector, shown in the Connector pickers.</comment>
+  </data>
+  <data name="Setting_Database_Server_Label" xml:space="preserve">
+    <value>Database Server</value>
+    <comment>The label of the "Database Server" setting of the JIM SQL Connector.</comment>
+  </data>
+  <data name="Setting_Database_Server_Info_Label" xml:space="preserve">
+    <value>Database Server Info</value>
+    <comment>The label of the "Database Server Info" setting of the JIM SQL Connector.</comment>
+  </data>
+  <data name="Setting_Database_Server_Info_Description" xml:space="preserve">
+    <value>Enter the details of the database server to connect to. JIM builds the connection string itself from these values.</value>
+    <comment>The description of the "Database Server Info" setting of the JIM SQL Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Database_Type_Label" xml:space="preserve">
+    <value>Database Type</value>
+    <comment>The label of the "Database Type" setting of the JIM SQL Connector.</comment>
+  </data>
+  <data name="Setting_Database_Type_Description" xml:space="preserve">
+    <value>Which database server this Connected System runs on. It decides which details are asked for below, and which dialect JIM speaks.</value>
+    <comment>The description of the "Database Type" setting of the JIM SQL Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Database_Type_Option_Microsoft_SQL_Server" xml:space="preserve">
+    <value>Microsoft SQL Server</value>
+    <comment>A choice of the "Database Type" setting of the JIM SQL Connector. The English text is what is stored; this is only how it reads.</comment>
+  </data>
+  <data name="Setting_Database_Type_Option_Oracle_Database" xml:space="preserve">
+    <value>Oracle Database</value>
+    <comment>A choice of the "Database Type" setting of the JIM SQL Connector. The English text is what is stored; this is only how it reads.</comment>
+  </data>
+  <data name="Setting_Host_Label" xml:space="preserve">
+    <value>Host</value>
+    <comment>The label of the "Host" setting of the JIM SQL Connector.</comment>
+  </data>
+  <data name="Setting_Host_Description" xml:space="preserve">
+    <value>The database server's hostname or IP address. For a named Microsoft SQL Server instance, use the SERVER\INSTANCE form.</value>
+    <comment>The description of the "Host" setting of the JIM SQL Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Port_Label" xml:space="preserve">
+    <value>Port</value>
+    <comment>The label of the "Port" setting of the JIM SQL Connector.</comment>
+  </data>
+  <data name="Setting_Port_Description" xml:space="preserve">
+    <value>The port the database server listens on. Leave blank to use the default for the database type: 1433 for Microsoft SQL Server, 1521 for Oracle Database, or 2484 for Oracle Database with encryption enabled.</value>
+    <comment>The description of the "Port" setting of the JIM SQL Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Database_Name_Label" xml:space="preserve">
+    <value>Database Name</value>
+    <comment>The label of the "Database Name" setting of the JIM SQL Connector.</comment>
+  </data>
+  <data name="Setting_Database_Name_Description" xml:space="preserve">
+    <value>The database to connect to on this server.</value>
+    <comment>The description of the "Database Name" setting of the JIM SQL Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Oracle_Database_Identified_By_Label" xml:space="preserve">
+    <value>Oracle Database Identified By</value>
+    <comment>The label of the "Oracle Database Identified By" setting of the JIM SQL Connector.</comment>
+  </data>
+  <data name="Setting_Oracle_Database_Identified_By_Description" xml:space="preserve">
+    <value>How this Oracle Database is addressed. Service Name is the modern form and the one to use unless the estate still addresses the database by its System Identifier (SID).</value>
+    <comment>The description of the "Oracle Database Identified By" setting of the JIM SQL Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Oracle_Database_Identified_By_Option_Service_Name" xml:space="preserve">
+    <value>Service Name</value>
+    <comment>A choice of the "Oracle Database Identified By" setting of the JIM SQL Connector. The English text is what is stored; this is only how it reads.</comment>
+  </data>
+  <data name="Setting_Oracle_Database_Identified_By_Option_SID" xml:space="preserve">
+    <value>SID</value>
+    <comment>A choice of the "Oracle Database Identified By" setting of the JIM SQL Connector. The English text is what is stored; this is only how it reads.</comment>
+  </data>
+  <data name="Setting_Oracle_Service_Name_Label" xml:space="preserve">
+    <value>Oracle Service Name</value>
+    <comment>The label of the "Oracle Service Name" setting of the JIM SQL Connector.</comment>
+  </data>
+  <data name="Setting_Oracle_Service_Name_Description" xml:space="preserve">
+    <value>The Oracle service name, i.e. HRPROD.example.com.</value>
+    <comment>The description of the "Oracle Service Name" setting of the JIM SQL Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Oracle_SID_Label" xml:space="preserve">
+    <value>Oracle SID</value>
+    <comment>The label of the "Oracle SID" setting of the JIM SQL Connector.</comment>
+  </data>
+  <data name="Setting_Oracle_SID_Description" xml:space="preserve">
+    <value>The Oracle System Identifier (SID), i.e. HRPROD.</value>
+    <comment>The description of the "Oracle SID" setting of the JIM SQL Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Credentials_Label" xml:space="preserve">
+    <value>Credentials</value>
+    <comment>The label of the "Credentials" setting of the JIM SQL Connector.</comment>
+  </data>
+  <data name="Setting_Username_Label" xml:space="preserve">
+    <value>Username</value>
+    <comment>The label of the "Username" setting of the JIM SQL Connector.</comment>
+  </data>
+  <data name="Setting_Username_Description" xml:space="preserve">
+    <value>The database account JIM connects as. Give it the least privilege the Run Profiles need: read-only on an import-only Connected System.</value>
+    <comment>The description of the "Username" setting of the JIM SQL Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Password_Label" xml:space="preserve">
+    <value>Password</value>
+    <comment>The label of the "Password" setting of the JIM SQL Connector.</comment>
+  </data>
+  <data name="Setting_Password_Description" xml:space="preserve">
+    <value>The password for that database account. Stored encrypted, and never written to a log or a configuration snapshot.</value>
+    <comment>The description of the "Password" setting of the JIM SQL Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Transport_Security_Label" xml:space="preserve">
+    <value>Transport Security</value>
+    <comment>The label of the "Transport Security" setting of the JIM SQL Connector.</comment>
+  </data>
+  <data name="Setting_Encrypt_Connection_Label" xml:space="preserve">
+    <value>Encrypt Connection</value>
+    <comment>The label of the "Encrypt Connection" setting of the JIM SQL Connector.</comment>
+  </data>
+  <data name="Setting_Encrypt_Connection_Description" xml:space="preserve">
+    <value>Encrypt the connection to the database server. On by default, which is what a current SQL Server estate already does. The server's certificate is always validated: against the operating system's certificate bundle, and against any certificates added in Admin &gt; Certificates. When a connection test fails on trust, JIM shows you the certificate the server presented so you can add it there.</value>
+    <comment>The description of the "Encrypt Connection" setting of the JIM SQL Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Oracle_Encryption_Label" xml:space="preserve">
+    <value>Oracle Encryption</value>
+    <comment>The label of the "Oracle Encryption" setting of the JIM SQL Connector.</comment>
+  </data>
+  <data name="Setting_Oracle_Encryption_Description" xml:space="preserve">
+    <value>How the connection to Oracle Database is protected. Native Network Encryption encrypts the session on the ordinary listener with no certificate at either end, and is how Oracle estates usually encrypt client traffic. TCPS is TLS, needing a separately configured listener (usually port 2484) and a server certificate. One from your own certificate authority works once the root of its chain is trusted in Admin &gt; Certificates: the Oracle driver accepts only the root, not an intermediate or the server's own certificate.</value>
+    <comment>The description of the "Oracle Encryption" setting of the JIM SQL Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Oracle_Encryption_Option_Native_Network_Encryption" xml:space="preserve">
+    <value>Native Network Encryption</value>
+    <comment>A choice of the "Oracle Encryption" setting of the JIM SQL Connector. The English text is what is stored; this is only how it reads.</comment>
+  </data>
+  <data name="Setting_Oracle_Encryption_Option_TCPS_TLS" xml:space="preserve">
+    <value>TCPS (TLS)</value>
+    <comment>A choice of the "Oracle Encryption" setting of the JIM SQL Connector. The English text is what is stored; this is only how it reads.</comment>
+  </data>
+  <data name="Setting_Oracle_Encryption_Option_None" xml:space="preserve">
+    <value>None</value>
+    <comment>A choice of the "Oracle Encryption" setting of the JIM SQL Connector. The English text is what is stored; this is only how it reads.</comment>
+  </data>
+  <data name="Setting_Connection_Timeout_Label" xml:space="preserve">
+    <value>Connection Timeout</value>
+    <comment>The label of the "Connection Timeout" setting of the JIM SQL Connector.</comment>
+  </data>
+  <data name="Setting_Connection_Timeout_Description" xml:space="preserve">
+    <value>How long to wait, in seconds, before giving up on trying to connect.</value>
+    <comment>The description of the "Connection Timeout" setting of the JIM SQL Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Date_and_Time_Label" xml:space="preserve">
+    <value>Date and Time</value>
+    <comment>The label of the "Date and Time" setting of the JIM SQL Connector.</comment>
+  </data>
+  <data name="Setting_Database_Time_Zone_Label" xml:space="preserve">
+    <value>Database Time Zone</value>
+    <comment>The label of the "Database Time Zone" setting of the JIM SQL Connector.</comment>
+  </data>
+  <data name="Setting_Database_Time_Zone_Description" xml:space="preserve">
+    <value>The time zone that date and time columns carrying no offset are recorded in. JIM stores every date and time in UTC, so this is what it interprets those columns with on import, and inverts on export. Columns that do carry an offset are unaffected. Enter UTC, or an IANA time zone name such as Europe/London.</value>
+    <comment>The description of the "Database Time Zone" setting of the JIM SQL Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Type_Mapping_Label" xml:space="preserve">
+    <value>Type Mapping</value>
+    <comment>The label of the "Type Mapping" setting of the JIM SQL Connector.</comment>
+  </data>
+  <data name="Setting_Treat_NUMBER_1_Columns_as_Boolean_Label" xml:space="preserve">
+    <value>Treat NUMBER(1) Columns as Boolean</value>
+    <comment>The label of the "Treat NUMBER(1) Columns as Boolean" setting of the JIM SQL Connector.</comment>
+  </data>
+  <data name="Setting_Treat_NUMBER_1_Columns_as_Boolean_Description" xml:space="preserve">
+    <value>Oracle Database has no boolean column type, so flags are usually held as NUMBER(1). Turn this on if that is what NUMBER(1) columns mean in this database; leave it off and they import as numbers. It applies to every NUMBER(1) column in the schema, so only turn it on where that is true of all of them.</value>
+    <comment>The description of the "Treat NUMBER(1) Columns as Boolean" setting of the JIM SQL Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Treat_RAW_16_Columns_as_Guid_Label" xml:space="preserve">
+    <value>Treat RAW(16) Columns as Guid</value>
+    <comment>The label of the "Treat RAW(16) Columns as Guid" setting of the JIM SQL Connector.</comment>
+  </data>
+  <data name="Setting_Treat_RAW_16_Columns_as_Guid_Description" xml:space="preserve">
+    <value>Oracle Database holds GUIDs in RAW(16) columns, but so it does digests and other binary values, and the catalogue cannot tell them apart. Turn this on if RAW(16) columns in this database hold GUIDs; leave it off and they import as binary values.</value>
+    <comment>The description of the "Treat RAW(16) Columns as Guid" setting of the JIM SQL Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Object_Type_Configuration_Label" xml:space="preserve">
+    <value>Object Type Configuration</value>
+    <comment>The label of the "Object Type Configuration" setting of the JIM SQL Connector.</comment>
+  </data>
+  <data name="Setting_Object_Types_Label" xml:space="preserve">
+    <value>Object Types</value>
+    <comment>The label of the "Object Types" setting of the JIM SQL Connector.</comment>
+  </data>
+  <data name="Setting_Object_Types_Description" xml:space="preserve">
+    <value>Which Connected System Object Types this database holds, and where each one's objects come from, as a JSON document. Each object type needs a 'name' and 'anchorColumns' (the column or columns whose values identify a row), and exactly one source: a 'table' (a table or a view, optionally qualified with a 'schema') or a 'select' statement where a view cannot be created. 'columns' declares what a column's type cannot say, which today means naming the object type a column's values point at ('referencesObjectType'); JIM never guesses that from a foreign key, but it does suggest one where the database declares it. 'relatedTables' turns a table of one row per value into a multi-valued attribute: name the attribute, its 'valueColumn', and the 'joinColumns' that join a row back to its parent (one per anchor column, in the same order), plus 'referencesObjectType' where those values are references, as group membership is. Every other column is discovered and typed automatically. The example below is a complete document to start from.</value>
+    <comment>The description of the "Object Types" setting of the JIM SQL Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Delta_Import_Label" xml:space="preserve">
+    <value>Delta Import</value>
+    <comment>The label of the "Delta Import" setting of the JIM SQL Connector.</comment>
+  </data>
+  <data name="Setting_Delta_Import_Mode_Label" xml:space="preserve">
+    <value>Delta Import Mode</value>
+    <comment>The label of the "Delta Import Mode" setting of the JIM SQL Connector.</comment>
+  </data>
+  <data name="Setting_Delta_Import_Mode_Description" xml:space="preserve">
+    <value>How a Delta Import finds out what has changed. Leave it unset where this Connected System only runs Full Imports. 'Change-Log Table' reads a table or view your database keeps, with one row per change. It is the recommended mode, and the only one that sees a deletion. 'Watermark Column' reads a last-modified or version column on each table. It needs nothing added to the database, but sees only creates and updates, so deletions are found by a Full Import. Each Object Type then names its change-log table or its watermark columns, on its card above (in the Object Types document, 'changeLog' or 'watermarkColumn').</value>
+    <comment>The description of the "Delta Import Mode" setting of the JIM SQL Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Delta_Import_Mode_Option_Change_Log_Table" xml:space="preserve">
+    <value>Change-Log Table</value>
+    <comment>A choice of the "Delta Import Mode" setting of the JIM SQL Connector. The English text is what is stored; this is only how it reads.</comment>
+  </data>
+  <data name="Setting_Delta_Import_Mode_Option_Watermark_Column" xml:space="preserve">
+    <value>Watermark Column</value>
+    <comment>A choice of the "Delta Import Mode" setting of the JIM SQL Connector. The English text is what is stored; this is only how it reads.</comment>
+  </data>
+  <data name="Phase_count" xml:space="preserve">
+    <value>Counting rows</value>
+    <comment>The name of the "Counting rows" step the Connector declares, shown in a run's stepper.</comment>
+  </data>
+  <data name="Phase_query_changes" xml:space="preserve">
+    <value>Querying changes</value>
+    <comment>The name of the "Querying changes" step the Connector declares, shown in a run's stepper.</comment>
+  </data>
+  <data name="Phase_fetch" xml:space="preserve">
+    <value>Fetching rows</value>
+    <comment>The name of the "Fetching rows" step the Connector declares, shown in a run's stepper.</comment>
+  </data>
+  <data name="Import_FetchingObjects" xml:space="preserve">
+    <value>Fetching {0} objects (page {1})...</value>
+    <comment>Progress narration. {0} = an Object Type, {1} = the page number.</comment>
+  </data>
+  <data name="Import_FetchingChangedObjects" xml:space="preserve">
+    <value>Fetching changed {0} objects (page {1})...</value>
+    <comment>Progress narration. {0} = an Object Type, {1} = the page number.</comment>
+  </data>
+  <data name="Import_QueryingChanges" xml:space="preserve">
+    <value>Querying changes...</value>
+    <comment>Progress narration.</comment>
+  </data>
+  <data name="Import_CountingRows" xml:space="preserve">
+    <value>Counting rows...</value>
+    <comment>Progress narration.</comment>
+  </data>
+  <data name="Import_GatheringMultiValuedAttributes" xml:space="preserve">
+    <value>Gathering multi-valued attributes for {0}...</value>
+    <comment>Progress narration. {0} = an Object Type.</comment>
+  </data>
+  <data name="Import_DeltaFallsBackToFull" xml:space="preserve">
+    <value>A Delta Import was requested, but {0}. Every object was read instead, as a Full Import does, and an object JIM holds that the Connected System no longer has is marked as deleted, within this Run Profile's deletion limits. Once a run like this has finished that check, it records a watermark and the next Delta Import reads only the changes after it.</value>
+    <comment>Import warning. {0} = why, as a clause continuing "but" (one of the Fallback_ messages).</comment>
+  </data>
+  <data name="Fallback_NoWatermark" xml:space="preserve">
+    <value>JIM holds no watermark for this Connected System, and a Delta Import reads its changes from one</value>
+    <comment>Fills the reason in Import_DeltaFallsBackToFull, continuing "but".</comment>
+  </data>
+  <data name="Fallback_UnreadableWatermark" xml:space="preserve">
+    <value>the watermark JIM holds for this Connected System cannot be read</value>
+    <comment>Fills the reason in Import_DeltaFallsBackToFull, continuing "but".</comment>
+  </data>
+  <data name="Fallback_ModeChanged" xml:space="preserve">
+    <value>the {0} has changed since the watermark JIM holds was written, and a watermark taken from one mechanism says nothing about another</value>
+    <comment>Fills the reason in Import_DeltaFallsBackToFull, continuing "but". {0} = the Delta Import Mode setting's name.</comment>
+  </data>
+  <data name="Import_UnmappedChangeType" xml:space="preserve">
+    <value>Column '{0}' holds '{1}', which the change-log configuration for Object Type '{2}' does not account for. Add it to 'createValues', 'updateValues' or 'deleteValues'.</value>
+    <comment>Import error on one object. {0} = the change-type column, {1} = the value it holds, {2} = the Object Type. createValues, updateValues and deleteValues are configuration keys; do not translate them.</comment>
+  </data>
+  <data name="Export_Abandoned" xml:space="preserve">
+    <value>The export run was cancelled, and this change was still being written {0} seconds later, so it was abandoned. The next run sends it again.</value>
+    <comment>Export failure. {0} = the grace period, in whole seconds.</comment>
+  </data>
+  <data name="Export_AccessDenied" xml:space="preserve">
+    <value>The database refused the change because the account JIM connects as does not have permission to make it ({0}). Grant the Connected System's account the rights to insert, update or delete rows in the tables this object type writes, or narrow the Attribute Flows to what it may write. The database said: {1}</value>
+    <comment>Export failure on a permission error. {0} = the database's error code (one of the Code_ messages), {1} = what the database said.</comment>
+  </data>
+  <data name="Export_Refused" xml:space="preserve">
+    <value>The database refused the change ({0}): {1}</value>
+    <comment>Export failure. {0} = the database's error code (one of the Code_ messages), {1} = what the database said.</comment>
+  </data>
+  <data name="Code_SqlServer" xml:space="preserve">
+    <value>SQL Server error {0}</value>
+    <comment>A database error code. {0} = the SQL Server error number.</comment>
+  </data>
+  <data name="Code_Oracle" xml:space="preserve">
+    <value>ORA-{0}</value>
+    <comment>A database error code. {0} = the five-digit Oracle error number. Do not translate.</comment>
+  </data>
+  <data name="Code_SqlState" xml:space="preserve">
+    <value>SQLSTATE {0}</value>
+    <comment>A database error code. {0} = the SQLSTATE. Do not translate.</comment>
+  </data>
+</root>

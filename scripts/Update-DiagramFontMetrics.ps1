@@ -3,10 +3,10 @@
 
 <#
 .SYNOPSIS
-    Regenerates docs/hooks/diagram_metrics.json: the glyph widths the diagram renderer sizes text with.
+    Regenerates docs/extensions/diagram_metrics.json: the glyph widths the diagram renderer sizes text with.
 
 .DESCRIPTION
-    docs/hooks/diagrams.py turns each jim-diagram spec in a page into SVG at build time, and has to
+    docs/extensions/jim_diagrams.py turns each jim-diagram spec in a page into SVG at build time, and has to
     know how wide a label will be to size its box, wrap it, and fail the build when it cannot fit.
     Python has no font metrics without a new dependency, so the widths are measured once, here, in
     a real browser with the site's own webfonts (IBM Plex Sans and IBM Plex Mono, from the Google
@@ -36,7 +36,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$outPath = Join-Path $repoRoot 'docs/hooks/diagram_metrics.json'
+$outPath = Join-Path $repoRoot 'docs/extensions/diagram_metrics.json'
 
 . (Join-Path $PSScriptRoot 'JimPlaywright.ps1')
 $playwrightModule = Resolve-PlaywrightModule
@@ -44,7 +44,7 @@ $playwrightModule = Resolve-PlaywrightModule
 $driver = @'
 const { chromium } = require(process.env.JIM_PW_MODULE);
 
-// The faces the renderer sets text in (docs/hooks/diagrams.py, STYLES).
+// The faces the renderer sets text in (docs/extensions/jim_diagrams.py, STYLES).
 const FACES = [
   { family: 'sans', css: 'IBM Plex Sans', weights: [400, 600, 700] },
   { family: 'mono', css: 'IBM Plex Mono', weights: [400, 700] },

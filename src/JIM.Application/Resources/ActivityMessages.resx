@@ -1857,4 +1857,36 @@
     <value>This export carries more than one change for the single-valued attribute(s) {0}, so it does not say which value the object should hold, and JIM has not sent it. A single-valued attribute is exported as one change carrying the value it should hold; check whether more than one Attribute Flow writes to the attribute.</value>
     <comment>An export refused before it was sent. {0}: the attributes' names, each quoted (QuotedName), comma-separated.</comment>
   </data>
+  <data name="ExportRuleDeletionRecalled" xml:space="preserve">
+    <value>Cleared {0} attribute value(s) the export Synchronisation Rule wrote, from {1} account(s); {2} Pending Export(s) staged. The Synchronisation Rule has been deleted.</value>
+    <comment>{0}: attributes cleared, {1}: accounts processed, {2}: Pending Exports staged</comment>
+  </data>
+  <data name="ExportMappingRemovalRecalled" xml:space="preserve">
+    <value>Cleared {0} from {1} account(s), where the removed Attribute Flow had written it; {2} Pending Export(s) staged.</value>
+    <comment>{0}: the attribute name, quoted; {1}: accounts cleared, {2}: Pending Exports staged</comment>
+  </data>
+  <data name="ExportValuesKept" xml:space="preserve">
+    <value>The values were kept: {0} value(s) on {1} account(s) remain in place, and JIM no longer manages them.</value>
+    <comment>{0}: values, {1}: accounts</comment>
+  </data>
+  <data name="ExportValuesKeptForFlow" xml:space="preserve">
+    <value>The values of {0} were kept: {1} value(s) on {2} account(s) remain in place, and JIM no longer manages them.</value>
+    <comment>{0}: attribute name, quoted; {1}: values; {2}: accounts</comment>
+  </data>
+  <data name="ConnectorWarningsNotKeptOne" xml:space="preserve">
+    <value>1 more warning from this run was not kept; the Worker log has every warning the run raised.</value>
+    <comment>A Warning on a run, after the warnings kept for its Activity.</comment>
+  </data>
+  <data name="ConnectorWarningsNotKeptOther" xml:space="preserve">
+    <value>{0} more warnings from this run were not kept; the Worker log has every warning the run raised.</value>
+    <comment>A Warning on a run, after the warnings kept for its Activity. {0}: a count.</comment>
+  </data>
+  <data name="ConnectorThrottledOne" xml:space="preserve">
+    <value>The Connected System rate-limited JIM on {0} occasion during this run, so JIM waited {1} seconds in total before sending further requests. Nothing failed, but the run took longer than it otherwise would.</value>
+    <comment>A Warning on an import or export whose throttling cost at least a tenth of the run. {0}: how many times, {1}: whole seconds waited.</comment>
+  </data>
+  <data name="ConnectorThrottledOther" xml:space="preserve">
+    <value>The Connected System rate-limited JIM on {0} occasions during this run, so JIM waited {1} seconds in total before sending further requests. Nothing failed, but the run took longer than it otherwise would.</value>
+    <comment>A Warning on an import or export whose throttling cost at least a tenth of the run. {0}: how many times, {1}: whole seconds waited.</comment>
+  </data>
 </root>

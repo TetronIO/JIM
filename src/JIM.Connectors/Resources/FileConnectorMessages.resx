@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) Tetron Limited. All rights reserved. -->
+<!-- Licensed under the Tetron Commercial License. See LICENSE file in the project root. -->
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Connector_Description" xml:space="preserve">
+    <value>Enables bi-directional synchronisation with files, i.e. CSV.</value>
+    <comment>The description of the JIM File Connector, shown in the Connector pickers.</comment>
+  </data>
+  <data name="Setting_File_Path_Label" xml:space="preserve">
+    <value>File Path</value>
+    <comment>The label of the "File Path" setting of the JIM File Connector.</comment>
+  </data>
+  <data name="Setting_File_Path_Description" xml:space="preserve">
+    <value>Path to the CSV file. Used for import, export, or both depending on mode. e.g. /connector-files/Users.csv</value>
+    <comment>The description of the "File Path" setting of the JIM File Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Mode_Label" xml:space="preserve">
+    <value>Mode</value>
+    <comment>The label of the "Mode" setting of the JIM File Connector.</comment>
+  </data>
+  <data name="Setting_Mode_Description" xml:space="preserve">
+    <value>Import Only: Read from file. Export Only: Write to file (auto-confirmed). Bidirectional: Export then confirming import from same file.</value>
+    <comment>The description of the "Mode" setting of the JIM File Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Mode_Option_Import_Only" xml:space="preserve">
+    <value>Import Only</value>
+    <comment>A choice of the "Mode" setting of the JIM File Connector. The English text is what is stored; this is only how it reads.</comment>
+  </data>
+  <data name="Setting_Mode_Option_Export_Only" xml:space="preserve">
+    <value>Export Only</value>
+    <comment>A choice of the "Mode" setting of the JIM File Connector. The English text is what is stored; this is only how it reads.</comment>
+  </data>
+  <data name="Setting_Mode_Option_Bidirectional" xml:space="preserve">
+    <value>Bidirectional</value>
+    <comment>A choice of the "Mode" setting of the JIM File Connector. The English text is what is stored; this is only how it reads.</comment>
+  </data>
+  <data name="Setting_Object_Type_Column_Label" xml:space="preserve">
+    <value>Object Type Column</value>
+    <comment>The label of the "Object Type Column" setting of the JIM File Connector.</comment>
+  </data>
+  <data name="Setting_Object_Type_Column_Description" xml:space="preserve">
+    <value>The column that contains the object type. Use when the file contains more than one type of object.</value>
+    <comment>The description of the "Object Type Column" setting of the JIM File Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Object_Type_Label" xml:space="preserve">
+    <value>Object Type</value>
+    <comment>The label of the "Object Type" setting of the JIM File Connector.</comment>
+  </data>
+  <data name="Setting_Object_Type_Description" xml:space="preserve">
+    <value>A fixed object type for when the file only contains one type of object, e.g. user.</value>
+    <comment>The description of the "Object Type" setting of the JIM File Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Stop_On_First_Error_Label" xml:space="preserve">
+    <value>Stop On First Error</value>
+    <comment>The label of the "Stop On First Error" setting of the JIM File Connector.</comment>
+  </data>
+  <data name="Setting_Stop_On_First_Error_Description" xml:space="preserve">
+    <value>Stop processing the file when the first error is encountered. Useful for debugging data quality issues without generating large numbers of errors.</value>
+    <comment>The description of the "Stop On First Error" setting of the JIM File Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Delimiter_Label" xml:space="preserve">
+    <value>Delimiter</value>
+    <comment>The label of the "Delimiter" setting of the JIM File Connector.</comment>
+  </data>
+  <data name="Setting_Delimiter_Description" xml:space="preserve">
+    <value>What character to use as the delimiter?</value>
+    <comment>The description of the "Delimiter" setting of the JIM File Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Culture_Label" xml:space="preserve">
+    <value>Culture</value>
+    <comment>The label of the "Culture" setting of the JIM File Connector.</comment>
+  </data>
+  <data name="Setting_Culture_Description" xml:space="preserve">
+    <value>Optionally specify a culture (i.e. en-gb) for the file contents. Use if you experience problems with the default (invariant culture).</value>
+    <comment>The description of the "Culture" setting of the JIM File Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Multi_Value_Delimiter_Label" xml:space="preserve">
+    <value>Multi-Value Delimiter</value>
+    <comment>The label of the "Multi-Value Delimiter" setting of the JIM File Connector.</comment>
+  </data>
+  <data name="Setting_Multi_Value_Delimiter_Description" xml:space="preserve">
+    <value>Character used to separate multiple values within a single field. Defaults to pipe (|).</value>
+    <comment>The description of the "Multi-Value Delimiter" setting of the JIM File Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="SettingGroup_Object_Type" xml:space="preserve">
+    <value>Object Type</value>
+    <comment>The heading above settings of which exactly one must be filled in (the File Connector's Object Type group). The English text is the group's name in the Connector.</comment>
+  </data>
+  <data name="Phase_read" xml:space="preserve">
+    <value>Reading the file</value>
+    <comment>The name of the "Reading the file" step the Connector declares, shown in a run's stepper.</comment>
+  </data>
+  <data name="Phase_load_existing_file" xml:space="preserve">
+    <value>Loading existing export file</value>
+    <comment>The name of the "Loading existing export file" step the Connector declares, shown in a run's stepper.</comment>
+  </data>
+  <data name="Phase_merge" xml:space="preserve">
+    <value>Merging changes into file</value>
+    <comment>The name of the "Merging changes into file" step the Connector declares, shown in a run's stepper.</comment>
+  </data>
+  <data name="Phase_write" xml:space="preserve">
+    <value>Writing the output file</value>
+    <comment>The name of the "Writing the output file" step the Connector declares, shown in a run's stepper.</comment>
+  </data>
+  <data name="Export_Merging" xml:space="preserve">
+    <value>Merging {0} changes into file...</value>
+    <comment>Progress narration. {0} = how many changes.</comment>
+  </data>
+  <data name="Export_Writing" xml:space="preserve">
+    <value>Writing {0} rows to output file...</value>
+    <comment>Progress narration. {0} = how many rows.</comment>
+  </data>
+  <data name="Export_NoExternalIdAttribute" xml:space="preserve">
+    <value>No External ID attribute configured for this Connected System.</value>
+    <comment>Export failure.</comment>
+  </data>
+  <data name="Export_NoAttributes" xml:space="preserve">
+    <value>No attributes found in Pending Exports.</value>
+    <comment>Export failure.</comment>
+  </data>
+  <data name="Export_ProcessingError" xml:space="preserve">
+    <value>Error processing export: {0}</value>
+    <comment>Export failure. {0} = what went wrong.</comment>
+  </data>
+  <data name="Export_CreateWithoutExternalIdValue" xml:space="preserve">
+    <value>Create export has no value for External ID attribute '{0}'.</value>
+    <comment>Export failure. {0} = the External ID attribute.</comment>
+  </data>
+  <data name="Export_UpdateWithoutExternalId" xml:space="preserve">
+    <value>Update export has no External ID value.</value>
+    <comment>Export failure.</comment>
+  </data>
+  <data name="Export_DeleteWithoutExternalId" xml:space="preserve">
+    <value>Delete export has no External ID value.</value>
+    <comment>Export failure.</comment>
+  </data>
+  <data name="Export_UnsupportedChangeType" xml:space="preserve">
+    <value>Unsupported change type: {0}</value>
+    <comment>Export failure. {0} = the change type.</comment>
+  </data>
+  <data name="File_NoExternalIdColumn" xml:space="preserve">
+    <value>The file '{0}' has rows but no '{1}' column, so JIM cannot tell which row belongs to which object, and rewriting it would lose them. Add the column, or move the file aside so JIM starts a new one, then run the export again.</value>
+    <comment>Export failure. {0} = the file name, {1} = the External ID attribute.</comment>
+  </data>
+  <data name="File_DuplicateExternalId" xml:space="preserve">
+    <value>The file '{0}' has more than one row for External ID '{1}' (rows {2} and {3}), so JIM cannot tell which one to update. Remove the duplicate row, then run the export again.</value>
+    <comment>Export failure. {0} = the file name, {1} = the External ID, {2} and {3} = the two row numbers.</comment>
+  </data>
+  <data name="File_Unreadable" xml:space="preserve">
+    <value>The file '{0}' could not be read ({1}), so JIM cannot rewrite it without losing the rows it holds. Correct or move the file, then run the export again.</value>
+    <comment>Export failure. {0} = the file name, {1} = why it could not be read.</comment>
+  </data>
+  <data name="Value_ContainsDelimiter" xml:space="preserve">
+    <value>A value of the multi-valued attribute '{0}' contains the {1} ({2}), so the file would read it back as more than one value. Choose a {1} that no value contains.</value>
+    <comment>Export failure. {0} = the attribute, {1} = the Multi-Value Delimiter setting's name, {2} = the delimiter.</comment>
+  </data>
+  <data name="Header_RepeatedColumn" xml:space="preserve">
+    <value>The file '{0}' repeats the column {1}. Each attribute has one column: hold several values in it, separated by the {2} ({3}), and mark the attribute multi-valued on the Connected System's Schema tab.</value>
+    <comment>A header problem. {0} = the file name, {1} = the repeated columns, quoted and separated by commas, {2} = the Multi-Value Delimiter setting's name, {3} = the delimiter.</comment>
+  </data>
+  <data name="Header_CaseOnlyColumns" xml:space="preserve">
+    <value>The file '{0}' has columns whose names differ only in case ({1}). Columns are matched to attributes ignoring case, so JIM cannot tell which to read. Rename or remove one of each.</value>
+    <comment>A header problem. {0} = the file name, {1} = the clashing columns, quoted, each group separated by a semicolon.</comment>
+  </data>
+  <data name="Import_ObjectTypeNotMatched" xml:space="preserve">
+    <value>GetFullImportObjects: Couldn't match object type '{0}' to the one(s) selected in the schema.</value>
+    <comment>Import error on one object. {0} = the object type the row names.</comment>
+  </data>
+</root>

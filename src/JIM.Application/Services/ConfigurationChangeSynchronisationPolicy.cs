@@ -176,6 +176,37 @@ internal static class ConfigurationChangeSynchronisationPolicy
         "deletionTriggerConnectedSystemIds"
     };
 
+    /// <summary>
+    /// A Synchronisation Rule's settings that are read only when an object leaves the rule's scope, never by a
+    /// synchronisation of the objects it already covers, so a Full Synchronisation applies none of them. The export rule's
+    /// Out-of-Scope Action (#2826): an account that left earlier has no coverage left to recall, and one still covered is
+    /// not leaving. Destructive all the same, for what it does when an object does leave.
+    /// </summary>
+    internal static readonly IReadOnlySet<string> SyncRuleScopeExitSettingKeys = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "outboundOutOfScopeAction"
+    };
+
+    /// <summary>
+    /// The changed sections of a Synchronisation Rule save that apply when an object next leaves the rule's scope
+    /// (<see cref="SyncRuleScopeExitSettingKeys"/>), by the labels the change history gives them. No synchronisation applies
+    /// them, so the acknowledgement says when they do instead of calling for one. Empty when none changed.
+    /// </summary>
+    /// <param name="outcome">What configuration change capture found for the save.</param>
+    internal static IReadOnlyList<string> SectionsAppliedAtScopeExit(ConfigurationChangeCaptureOutcome outcome)
+    {
+        ArgumentNullException.ThrowIfNull(outcome);
+
+        if (outcome.Kind != ConfigurationChangeCaptureKind.Changed)
+            return [];
+
+        return outcome.ChangedKeys
+            .Select((key, i) => (key, label: i < outcome.ChangedSections.Count ? outcome.ChangedSections[i] : key))
+            .Where(section => SyncRuleScopeExitSettingKeys.Contains(section.key))
+            .Select(section => section.label)
+            .ToList();
+    }
+
     private const string AttributeFlowRulesKey = "attributeFlowRules";
     private const string InitialExportOnlyKey = "initialExportOnly";
 
@@ -216,6 +247,9 @@ internal static class ConfigurationChangeSynchronisationPolicy
 
         if (objectType == ConfigurationSnapshotService.MetaverseObjectTypeObjectType)
             return !MetaverseObjectTypeDeletionSettingKeys.Contains(section.Key);
+
+        if (objectType == ConfigurationSnapshotService.SyncRuleObjectType && SyncRuleScopeExitSettingKeys.Contains(section.Key))
+            return false;
 
         if (objectType == ConfigurationSnapshotService.SyncRuleObjectType && section.Key == AttributeFlowRulesKey)
             return (section.Children ?? []).Any(flow => flow.ChangeType != ConfigurationDiffChangeType.Unchanged

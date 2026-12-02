@@ -45,6 +45,12 @@ public sealed class ScimTestProviderSettings
     /// <summary>Where the public certificate is written for the scenario to trust. Empty writes none.</summary>
     public string? CertificateExportPath { get; private init; }
 
+    /// <summary>
+    /// The file a scenario copies in to change how the running provider behaves (#1468); see
+    /// <see cref="ScimTestProviderBehaviourFile"/>. Empty reads none.
+    /// </summary>
+    public string? BehaviourFilePath { get; private init; }
+
     public static ScimTestProviderSettings From(IConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(configuration);
@@ -60,7 +66,8 @@ public sealed class ScimTestProviderSettings
             SupportsPatch = Boolean(configuration, "SCIM_SUPPORTS_PATCH", true),
             PublishesSchemas = Boolean(configuration, "SCIM_PUBLISHES_SCHEMAS", true),
             PublishesCustomUserExtension = Boolean(configuration, "SCIM_PUBLISHES_CUSTOM_USER_EXTENSION", true),
-            CertificateExportPath = configuration["SCIM_CERTIFICATE_PATH"]
+            CertificateExportPath = configuration["SCIM_CERTIFICATE_PATH"],
+            BehaviourFilePath = configuration["SCIM_BEHAVIOUR_PATH"]
         };
     }
 

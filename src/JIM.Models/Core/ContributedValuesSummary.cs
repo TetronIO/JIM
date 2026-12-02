@@ -16,6 +16,12 @@ public class ContributedValuesSummary
     public List<ContributedValuesAttributeSummary> Attributes { get; set; } = [];
 
     /// <summary>
+    /// What holds the values: Metaverse Objects, for an import rule's contributions; the accounts an export rule covers
+    /// (Connected System Objects), for an export rule's (#2826). The attribute and object counts are of that kind.
+    /// </summary>
+    public ContributedValuesHolder Holder { get; set; } = ContributedValuesHolder.MetaverseObjects;
+
+    /// <summary>
     /// Total contributed value rows across all attributes.
     /// </summary>
     public int TotalValues => Attributes.Sum(a => a.ValueCount);
@@ -52,4 +58,20 @@ public class ContributedValuesAttributeSummary
     /// How many distinct Metaverse Objects hold at least one of those values.
     /// </summary>
     public int ObjectCount { get; set; }
+}
+
+/// <summary>
+/// What holds the values a <see cref="ContributedValuesSummary"/> counts (#2826).
+/// </summary>
+public enum ContributedValuesHolder
+{
+    /// <summary>
+    /// Metaverse Objects hold the values an import Synchronisation Rule contributed; the attributes are Metaverse Attributes.
+    /// </summary>
+    MetaverseObjects = 0,
+
+    /// <summary>
+    /// The accounts an export Synchronisation Rule covers hold the values it wrote; the attributes are Connected System attributes.
+    /// </summary>
+    ConnectedSystemObjects = 1
 }

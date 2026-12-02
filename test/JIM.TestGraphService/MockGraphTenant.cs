@@ -31,6 +31,8 @@ public partial class MockGraphTenant
     private const string Graph = "https://graph.microsoft.com/v1.0/";
 
     private readonly Lock _gate = new();
+    private int _throttledRequestsRemaining;
+    private TimeSpan _throttleRetryAfter;
 
     public GraphObjectList Users { get; } = [];
 
@@ -122,6 +124,20 @@ public partial class MockGraphTenant
     public static string BaselineToken(string collection) => $"baseline-{collection}";
 
     /// <summary>Answers one request, as Microsoft Entra ID's token service or Microsoft Graph would. Safe to call concurrently.</summary>
+    /// <summary>
+    /// Refuses the next <paramref name="count"/> Graph requests with HTTP 429 and a <c>Retry-After</c>, as Graph does when
+    /// an application exceeds its limits, so Scenario 040 can prove a throttled run says so on its Activity (#1468).
+    /// Token requests are never throttled. Zero stops throttling.
+    /// </summary>
+    public void ThrottleNextRequests(int count, TimeSpan retryAfter)
+    {
+        lock (_gate)
+        {
+            _throttledRequestsRemaining = Math.Max(0, count);
+            _throttleRetryAfter = retryAfter > TimeSpan.Zero ? retryAfter : TimeSpan.Zero;
+        }
+    }
+
     public HttpResponseMessage Respond(HttpRequestMessage request)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -129,6 +145,17 @@ public partial class MockGraphTenant
         {
             if (GraphTestTokens.IsTokenRequest(request))
                 return GraphTestTokens.TokenResponse(Roles, DirectoryRoles);
+
+            if (_throttledRequestsRemaining > 0)
+            {
+                _throttledRequestsRemaining--;
+                var throttled = Json((429, new JsonObject
+                {
+                    ["error"] = new JsonObject { ["code"] = "TooManyRequests", ["message"] = "Too many requests; retry after the interval given." }
+                }));
+                throttled.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(_throttleRetryAfter);
+                return throttled;
+            }
 
             if (!request.RequestUri!.AbsolutePath.StartsWith("/v1.0/", StringComparison.Ordinal))
                 return Json((404, new JsonObject { ["error"] = new JsonObject { ["code"] = "Request_ResourceNotFound", ["message"] = "Only Microsoft Graph v1.0 is served." } }));

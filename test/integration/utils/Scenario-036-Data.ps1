@@ -120,14 +120,17 @@ function Write-Scenario036HrCsv {
     )
 
     $lines = [System.Collections.Generic.List[string]]::new()
-    $lines.Add("objectType,accountName,firstName,lastName,displayName,upn,department,jobTitle,employeeId,manager,active,members")
+    $lines.Add("objectType,accountName,firstName,lastName,displayName,upn,department,jobTitle,employeeId,manager,active,members,groupType")
     foreach ($person in $People) {
-        $lines.Add(("person,{0},{1},{2},{3},{4},{5},{6},{7},{8},{9}," -f $person.AccountName, $person.FirstName, $person.LastName,
+        $lines.Add(("person,{0},{1},{2},{3},{4},{5},{6},{7},{8},{9},," -f $person.AccountName, $person.FirstName, $person.LastName,
             $person.DisplayName, $person.Upn, $person.Department, $person.JobTitle, $person.EmployeeId, $person.Manager,
             $person.Active.ToString().ToLowerInvariant()))
     }
+    # Every group is a Security group: the outbound rule creates mail-disabled security groups in Entra ID, the only
+    # kind Microsoft Graph can create besides Microsoft 365 groups. The column is what puts them in the built-in
+    # "Security Groups" Predefined Search (#2576).
     foreach ($group in $Groups) {
-        $lines.Add("group,$($group.AccountName),,,$($group.DisplayName),,,,,,,$($group.Members -join '|')")
+        $lines.Add("group,$($group.AccountName),,,$($group.DisplayName),,,,,,,$($group.Members -join '|'),Security")
     }
 
     $localPath = Join-Path ([System.IO.Path]::GetTempPath()) "scenario-036-hr.csv"

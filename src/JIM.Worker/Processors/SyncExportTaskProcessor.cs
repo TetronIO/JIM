@@ -286,7 +286,10 @@ public class SyncExportTaskProcessor
                         // to one of the steps it declared, so it advances the stepper too (#454).
                         if (!string.IsNullOrEmpty(progressInfo.ConnectorPhaseKey))
                         {
-                            await _phases.EnterConnectorPhaseAsync(progressInfo.ConnectorPhaseKey, progressInfo.Message);
+                            if (progressInfo.MessageDetail is { } stepNarration)
+                                await _phases.EnterConnectorPhaseAsync(progressInfo.ConnectorPhaseKey, stepNarration);
+                            else
+                                await _phases.EnterConnectorPhaseAsync(progressInfo.ConnectorPhaseKey, progressInfo.Message);
                             return;
                         }
 
@@ -631,6 +634,10 @@ public class SyncExportTaskProcessor
 
         // Update activity progress
         _activity.ObjectsProcessed = result.TotalPendingExports;
+
+        // What the Connector said about how the run went (#1468): on the Activity itself, never as an execution item, so
+        // the error counts stay what they are.
+        ActivityMessage.AddConnectorWarnings(_activity, result.ConnectorWarnings);
 
         // Issue #1398: under Warn handling, references that could not be written because the referenced
         // object has no Connected System Object in this system are summarised on the Activity rather than

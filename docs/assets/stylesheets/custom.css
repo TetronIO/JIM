@@ -915,7 +915,7 @@ body:has(.jim-home) .md-content__button {
   }
 }
 
-/* Generated diagrams: jim-diagram specs that docs/hooks/diagrams.py renders
+/* Generated diagrams: jim-diagram specs that docs/extensions/jim_diagrams.py renders
    at build time. Each is drawn twice, wide (800 units, capped at that size so
    text stays near body-caption size) and narrow (360 units, for phones), and
    one shows per breakpoint. The lightbox wraps each SVG in its own trigger,

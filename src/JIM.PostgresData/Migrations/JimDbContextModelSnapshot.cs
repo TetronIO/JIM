@@ -1906,6 +1906,9 @@ namespace JIM.PostgresData.Migrations
                     b.Property<int>("ConnectedSystemObjectTypeId")
                         .HasColumnType("integer");
 
+                    b.Property<DateTime?>("CoverageRecordedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTime>("Created")
                         .HasColumnType("timestamp with time zone");
 
@@ -1956,6 +1959,9 @@ namespace JIM.PostgresData.Migrations
                         .HasColumnType("text");
 
                     b.Property<int>("OutboundDeprovisionAction")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("OutboundOutOfScopeAction")
                         .HasColumnType("integer");
 
                     b.Property<bool?>("ProjectToMetaverse")
@@ -4529,6 +4535,9 @@ namespace JIM.PostgresData.Migrations
                     b.Property<bool>("ExternalIdsUniqueAcrossObjectTypes")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("Identifier")
+                        .HasColumnType("text");
+
                     b.Property<DateTime?>("LastUpdated")
                         .HasColumnType("timestamp with time zone");
 
@@ -4606,6 +4615,10 @@ namespace JIM.PostgresData.Migrations
                         .HasColumnType("text");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Identifier")
+                        .IsUnique()
+                        .HasFilter("\"Identifier\" IS NOT NULL");
 
                     b.ToTable("ConnectorDefinitions");
                 });
@@ -4766,6 +4779,25 @@ namespace JIM.PostgresData.Migrations
                     b.HasIndex("ConnectedSystemId");
 
                     b.ToTable("ConnectorSpaceClearJoinRecords");
+                });
+
+            modelBuilder.Entity("JIM.Models.Staging.ExportRuleCoverage", b =>
+                {
+                    b.Property<Guid>("ConnectedSystemObjectId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("SyncRuleId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("Recorded")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("ConnectedSystemObjectId", "SyncRuleId");
+
+                    b.HasIndex("SyncRuleId")
+                        .HasDatabaseName("IX_ExportRuleCoverages_SyncRuleId");
+
+                    b.ToTable("ExportRuleCoverages");
                 });
 
             modelBuilder.Entity("JIM.Models.Tasking.WorkerTask", b =>
@@ -5659,7 +5691,9 @@ namespace JIM.PostgresData.Migrations
                         .HasColumnType("boolean");
 
                     b.Property<int>("SyncRuleId")
-                        .HasColumnType("integer");
+                        .ValueGeneratedOnUpdateSometimes()
+                        .HasColumnType("integer")
+                        .HasColumnName("SyncRuleId");
 
                     b.HasDiscriminator().HasValue("DeleteSyncRuleWorkerTask");
                 });
@@ -5679,6 +5713,21 @@ namespace JIM.PostgresData.Migrations
                     b.HasBaseType("JIM.Models.Tasking.WorkerTask");
 
                     b.HasDiscriminator().HasValue("HistoryRetentionCleanupWorkerTask");
+                });
+
+            modelBuilder.Entity("JIM.Models.Tasking.RecallExportMappingValuesWorkerTask", b =>
+                {
+                    b.HasBaseType("JIM.Models.Tasking.WorkerTask");
+
+                    b.Property<int>("ConnectedSystemAttributeId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SyncRuleId")
+                        .ValueGeneratedOnUpdateSometimes()
+                        .HasColumnType("integer")
+                        .HasColumnName("SyncRuleId");
+
+                    b.HasDiscriminator().HasValue("RecallExportMappingValuesWorkerTask");
                 });
 
             modelBuilder.Entity("JIM.Models.Tasking.SchemaRefreshRemovalWorkerTask", b =>
@@ -6962,6 +7011,21 @@ namespace JIM.PostgresData.Migrations
                     b.HasOne("JIM.Models.Staging.ConnectedSystem", null)
                         .WithMany()
                         .HasForeignKey("ConnectedSystemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("JIM.Models.Staging.ExportRuleCoverage", b =>
+                {
+                    b.HasOne("JIM.Models.Staging.ConnectedSystemObject", null)
+                        .WithMany()
+                        .HasForeignKey("ConnectedSystemObjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("JIM.Models.Logic.SyncRule", null)
+                        .WithMany()
+                        .HasForeignKey("SyncRuleId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

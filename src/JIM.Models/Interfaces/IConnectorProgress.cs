@@ -1,6 +1,8 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using JIM.Models.Localisation;
+
 namespace JIM.Models.Interfaces;
 
 /// <summary>
@@ -37,6 +39,13 @@ public interface IConnectorProgress
     Task EnterPhaseAsync(string phaseKey, string? message = null);
 
     /// <summary>
+    /// Moves to one of this Connector's declared phases, narrating it with a message from the Connector's own catalogue
+    /// (<c>connector:&lt;identifier&gt;/Messages</c>), so the step reads in the administrator's language (#3103).
+    /// JIM keeps the message's British English beside it for the REST API and logs.
+    /// </summary>
+    Task EnterPhaseAsync(string phaseKey, JimMessage message) => EnterPhaseAsync(phaseKey, message.ToEnglish());
+
+    /// <summary>
     /// Narrates progress within the phase currently running, without moving to another one. Use it
     /// for a phase that takes a while and has something to say the object counts cannot ("Reading
     /// the EMEA region...").
@@ -49,6 +58,12 @@ public interface IConnectorProgress
     /// so a message repeating any of them says the same thing twice.
     /// </remarks>
     Task ReportAsync(string message);
+
+    /// <summary>
+    /// Narrates progress with a message from the Connector's own catalogue (<c>connector:&lt;identifier&gt;/Messages</c>),
+    /// so it reads in the administrator's language (#3103). Everything said of <see cref="ReportAsync(string)"/> applies.
+    /// </summary>
+    Task ReportAsync(JimMessage message) => ReportAsync(message.ToEnglish());
 
     /// <summary>
     /// States how many objects this Connector will hand over in total for this run, once it knows.
@@ -78,4 +93,52 @@ public interface IConnectorProgress
     /// little: JIM counts each page as it arrives.
     /// </remarks>
     Task ReportObjectsReadAsync(int objectCount);
+
+    /// <summary>
+    /// Raises a warning about how this run went that is not about any one object: a Delta Import that had to read
+    /// everything, a service provider that throttled the run, a faster way of exporting that had to be given up. JIM
+    /// records it on the run's Activity, which then completes with warnings rather than failing, and creates no Run
+    /// Profile Execution Item for it, so the error counts are unaffected.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Every distinct warning reaches the Activity, each as its own paragraph, up to a cap per run. A warning reported
+    /// again with the same text is shown once. Report a condition that recurs during the run (each throttled request,
+    /// say) as one running total under one <paramref name="key"/>: each report under a key replaces the last, so the
+    /// Activity shows the total as it stood when the run ended rather than a line per occurrence.
+    /// </para>
+    /// <para>
+    /// Warn only where an administrator would act on it or would otherwise be misled about the run. A condition that
+    /// occurs on every run of a healthy Connected System is not a warning: flagging every run trains people to ignore
+    /// the status. Log it instead.
+    /// </para>
+    /// </remarks>
+    /// <param name="message">The warning, in British English.</param>
+    /// <param name="key">Identifies the warning across reports in this run; null when each report stands alone.</param>
+    Task ReportWarningAsync(string message, string? key = null) => Task.CompletedTask;
+
+    /// <summary>
+    /// Raises a warning written as a message in the Connector's own catalogue (<c>connector:&lt;identifier&gt;/Messages</c>),
+    /// so it reads in the administrator's language (#3103). Everything said of <see cref="ReportWarningAsync(string, string?)"/>
+    /// applies.
+    /// </summary>
+    Task ReportWarningAsync(JimMessage message, string? key = null) =>
+        message is null ? Task.CompletedTask : ReportWarningAsync(message.ToEnglish(), key);
+
+    /// <summary>
+    /// Reports that the Connected System made this Connector wait: how many times, and for how long in all, since the
+    /// Connector's last report. Count a wait the Connected System asked for (an HTTP 429, a <c>Retry-After</c>, a pause
+    /// because its rate-limit allowance is nearly spent), not a retry of a transient failure on your own back-off, and
+    /// not pacing you apply of your own accord.
+    /// </summary>
+    /// <remarks>
+    /// Report the raw figures and leave the judgement to JIM: it adds up every report in the run, from every Connector
+    /// instance a parallel export uses, and puts one warning on the Activity only when the waiting cost a real share of
+    /// the run, so a Connected System that throttles a little on every run does not turn every run amber. The same
+    /// threshold and wording then apply to every Connector. Count where the waits happen (typically your HTTP client)
+    /// and report from where this reporter already is, after each call; there is no need to thread it down.
+    /// </remarks>
+    /// <param name="times">How many times the Connected System made the Connector wait since its last report.</param>
+    /// <param name="waited">How long those waits came to.</param>
+    Task ReportThrottlingAsync(int times, TimeSpan waited) => Task.CompletedTask;
 }

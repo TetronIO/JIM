@@ -54,7 +54,8 @@ done
 # Load custom JIM schema extensions.
 # Defines jimGroup (SUP groupOfNames STRUCTURAL) with additional MAY attributes:
 #   - mail (from cosine schema, already loaded by Bitnami)
-#   - jimGroupType (custom: group classification, e.g. "Managed", "Self-Service")
+#   - jimGroupType (custom: group type, "Security" or "Distribution")
+#   - jimGroupManagementType (custom: how the group is managed, e.g. "Managed", "Self-Service")
 #   - jimGroupStatus (custom: lifecycle status, e.g. "Active", "Archived")
 # Defines jimPerson (SUP inetOrgPerson STRUCTURAL) with additional MAY attributes:
 #   - jimEmployeeEndDate (Generalized Time; typed DateTime by the JIM LDAP connector so
@@ -80,14 +81,15 @@ ldapadd -x -H "$LDAP_URI" -D "$CONFIG_ADMIN_DN" -w "$CONFIG_ADMIN_PW" <<SCHEMA
 dn: cn=jim-extensions,cn=schema,cn=config
 objectClass: olcSchemaConfig
 cn: jim-extensions
-olcAttributeTypes: ( 1.3.6.1.4.1.99999.1.1.1 NAME 'jimGroupType' DESC 'Group type classification' EQUALITY caseIgnoreMatch SUBSTR caseIgnoreSubstringsMatch SYNTAX 1.3.6.1.4.1.1466.115.121.1.15 SINGLE-VALUE )
+olcAttributeTypes: ( 1.3.6.1.4.1.99999.1.1.1 NAME 'jimGroupType' DESC 'Group type (Security or Distribution)' EQUALITY caseIgnoreMatch SUBSTR caseIgnoreSubstringsMatch SYNTAX 1.3.6.1.4.1.1466.115.121.1.15 SINGLE-VALUE )
 olcAttributeTypes: ( 1.3.6.1.4.1.99999.1.1.2 NAME 'jimGroupStatus' DESC 'Group lifecycle status' EQUALITY caseIgnoreMatch SUBSTR caseIgnoreSubstringsMatch SYNTAX 1.3.6.1.4.1.1466.115.121.1.15 SINGLE-VALUE )
 olcAttributeTypes: ( 1.3.6.1.4.1.99999.1.1.3 NAME 'jimEmployeeEndDate' DESC 'Employment end date' EQUALITY generalizedTimeMatch ORDERING generalizedTimeOrderingMatch SYNTAX 1.3.6.1.4.1.1466.115.121.1.24 SINGLE-VALUE )
 olcAttributeTypes: ( 1.3.6.1.4.1.99999.1.1.4 NAME 'jimLeaverCohort' DESC 'Scenario 008 leaver-cohort marker' EQUALITY booleanMatch SYNTAX 1.3.6.1.4.1.1466.115.121.1.7 SINGLE-VALUE )
 olcAttributeTypes: ( 1.3.6.1.4.1.99999.1.1.5 NAME 'jimBadgeNumber' DESC 'Badge number (required by jimBadgeHolder)' EQUALITY caseIgnoreMatch SUBSTR caseIgnoreSubstringsMatch SYNTAX 1.3.6.1.4.1.1466.115.121.1.15 SINGLE-VALUE )
 olcAttributeTypes: ( 1.3.6.1.4.1.99999.1.1.6 NAME 'jimBadgeColour' DESC 'Badge colour' EQUALITY caseIgnoreMatch SUBSTR caseIgnoreSubstringsMatch SYNTAX 1.3.6.1.4.1.1466.115.121.1.15 SINGLE-VALUE )
 olcAttributeTypes: ( 1.3.6.1.4.1.99999.1.1.7 NAME 'jimBadgeIssued' DESC 'Badge issue date' EQUALITY generalizedTimeMatch ORDERING generalizedTimeOrderingMatch SYNTAX 1.3.6.1.4.1.1466.115.121.1.24 SINGLE-VALUE )
-olcObjectClasses: ( 1.3.6.1.4.1.99999.1.2.1 NAME 'jimGroup' DESC 'Extended group with type, status, and mail' SUP groupOfNames STRUCTURAL MAY ( mail $ jimGroupType $ jimGroupStatus ) )
+olcAttributeTypes: ( 1.3.6.1.4.1.99999.1.1.8 NAME 'jimGroupManagementType' DESC 'Group management type (e.g. Managed or Self-Service)' EQUALITY caseIgnoreMatch SUBSTR caseIgnoreSubstringsMatch SYNTAX 1.3.6.1.4.1.1466.115.121.1.15 SINGLE-VALUE )
+olcObjectClasses: ( 1.3.6.1.4.1.99999.1.2.1 NAME 'jimGroup' DESC 'Extended group with type, management type, status, and mail' SUP groupOfNames STRUCTURAL MAY ( mail $ jimGroupType $ jimGroupManagementType $ jimGroupStatus ) )
 olcObjectClasses: ( 1.3.6.1.4.1.99999.1.2.2 NAME 'jimPerson' DESC 'Extended person with employment end date' SUP inetOrgPerson STRUCTURAL MAY ( jimEmployeeEndDate $ jimLeaverCohort ) )
 olcObjectClasses: ( 1.3.6.1.4.1.99999.1.2.3 NAME 'jimBadgeHolder' DESC 'JIM-owned auxiliary class for badge details' SUP top AUXILIARY MUST jimBadgeNumber MAY ( jimBadgeColour $ jimBadgeIssued $ uid ) )
 olcDitContentRules: ( 1.3.6.1.4.1.99999.1.2.2 NAME 'jimPersonContent' DESC 'Permits jimBadgeHolder on jimPerson entries' AUX jimBadgeHolder )

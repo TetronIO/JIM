@@ -48,6 +48,17 @@ function New-JIMSyncRule {
         disables it there and then breaks the join, and Delete removes it from there. Disable needs a Connector that
         can disable an account (SupportsDisable on Get-JIMConnectorDefinition). Disconnect when omitted.
 
+    .PARAMETER InboundOutOfScopeAction
+        On an import rule, what happens when a Connected System Object leaves the rule's scope. Disconnect breaks
+        the join; RemainJoined keeps the join and stops the values flowing. Disconnect when omitted. Refused on an
+        export rule.
+
+    .PARAMETER OutboundOutOfScopeAction
+        On an export rule, what happens to the values the rule wrote to an account when a Metaverse Object leaves its
+        scope and the account stays, because another rule manages it or takes it over, or it was joined on import.
+        RecallValues clears them, except any another rule still writes; LeaveValues leaves them in place. RecallValues
+        when omitted. Refused on an import rule.
+
     .PARAMETER ChangeReason
         An optional reason for the change, recorded against this Synchronisation Rule's change history.
 
@@ -129,6 +140,14 @@ function New-JIMSyncRule {
         [string]$OutboundDeprovisionAction,
 
         [Parameter()]
+        [ValidateSet('Disconnect', 'RemainJoined')]
+        [string]$InboundOutOfScopeAction,
+
+        [Parameter()]
+        [ValidateSet('RecallValues', 'LeaveValues')]
+        [string]$OutboundOutOfScopeAction,
+
+        [Parameter()]
         [ValidateNotNullOrEmpty()]
         [string]$ChangeReason,
 
@@ -177,6 +196,14 @@ function New-JIMSyncRule {
 
             if ($PSBoundParameters.ContainsKey('OutboundDeprovisionAction')) {
                 $body.outboundDeprovisionAction = $OutboundDeprovisionAction
+            }
+
+            if ($PSBoundParameters.ContainsKey('InboundOutOfScopeAction')) {
+                $body.inboundOutOfScopeAction = $InboundOutOfScopeAction
+            }
+
+            if ($PSBoundParameters.ContainsKey('OutboundOutOfScopeAction')) {
+                $body.outboundOutOfScopeAction = $OutboundOutOfScopeAction
             }
 
             if ($PSBoundParameters.ContainsKey('ChangeReason')) {

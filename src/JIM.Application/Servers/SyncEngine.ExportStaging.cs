@@ -47,13 +47,17 @@ public partial class SyncEngine
     /// the run's in-memory batch first and the database second. Distinguishes a Create that has never been
     /// sent (<see cref="IsProvisioningNeverExported"/>) from one that has already been sent (or auto-confirmed
     /// away): a change arriving after the Create is sent must stage an Update, never a second Create.</param>
+    /// <param name="groupCreateStagedThisEvaluation">True when another rule covering the same account staged its Create
+    /// in this evaluation (#2826): the account is being created now, so this rule contributes every attribute it writes,
+    /// whichever changed.</param>
     public OutboundStagingDecision DecideOutboundStaging(
         MetaverseObject mvo,
         SyncRule exportRule,
         ConnectedSystemObject? existingCso,
         List<MetaverseObjectAttributeValue> changedAttributes,
         bool recallSemantics,
-        PendingExport? existingPendingExport)
+        PendingExport? existingPendingExport,
+        bool groupCreateStagedThisEvaluation = false)
     {
         // #1331: the Metaverse Object's one CSO in this system may be of a different Object Type than the
         // rule targets; exporting onto it would write this rule's attribute values to the wrong object.
@@ -87,7 +91,10 @@ public partial class SyncEngine
             };
         }
 
-        if (exportRule.ProvisionToConnectedSystem != true)
+        // A rule that does not provision stages nothing for an account that does not exist yet, unless another rule
+        // manages it (#2826): then the account is that rule's to create, and this rule adds its attributes to it.
+        if (exportRule.ProvisionToConnectedSystem != true &&
+            !(existingCso != null && ManagingExportRuleId(existingCso) is { } managingRuleId && managingRuleId != exportRule.Id))
             return new OutboundStagingDecision { Outcome = OutboundStagingOutcome.ProvisioningDeclined };
 
         if (existingCso == null)
@@ -102,7 +109,7 @@ public partial class SyncEngine
         // Reuse the existing PendingProvisioning CSO only when the changes are relevant to this rule:
         // restaging an identical Create export would misattribute it to this synchronisation in the
         // causality tree. Applies whether the Create is still unsent or has already gone out, below.
-        if (!HasRelevantChangedAttributes(changedAttributes, exportRule))
+        if (!groupCreateStagedThisEvaluation && !HasRelevantChangedAttributes(changedAttributes, exportRule))
             return new OutboundStagingDecision { Outcome = OutboundStagingOutcome.PendingProvisioningChangesIrrelevant };
 
         // The Create is still unsent (never attempted): absorb the change into it in place, still a
@@ -193,67 +200,177 @@ public partial class SyncEngine
     }
 
     /// <summary>
-    /// Finds the groups of export Synchronisation Rules that all have the Metaverse Object in scope for the same Connected
-    /// System and Connected System Object Type (#2820). A Metaverse Object holds one Connected System Object there and only
-    /// one rule may manage it, so every rule in such a group is held back for this object and the overlap is reported.
-    /// Rules targeting different Object Types in one system are not an overlap here: that is the Object Type conflict
-    /// (#1331), decided per rule.
+    /// Finds the attributes two or more export Synchronisation Rules covering the Metaverse Object both write, in the same
+    /// Connected System and Connected System Object Type (#2826). The rules share the one Connected System Object the
+    /// Metaverse Object holds there; a contested attribute is staged by neither of them, and is reported. Rules writing
+    /// different attributes are not an overlap. Rules targeting different Object Types in one system are not either: that is
+    /// the Object Type conflict (#1331), decided per rule.
     /// </summary>
     /// <param name="mvo">The Metaverse Object being evaluated.</param>
     /// <param name="inScopeExportRules">The enabled export rules that have the Metaverse Object in scope, in evaluation order.</param>
     /// <param name="existingCsoInSystem">Returns the Connected System Object the Metaverse Object holds in a Connected System, if any.</param>
-    /// <returns>One overlap per group of two or more rules; empty when every rule stands alone.</returns>
+    /// <returns>One overlap per Connected System and Object Type with a contested attribute; empty when nothing is contested.</returns>
     internal static List<ExportRuleOverlap> FindExportRuleOverlaps(
         MetaverseObject mvo,
         IReadOnlyList<SyncRule> inScopeExportRules,
-        Func<int, ConnectedSystemObject?> existingCsoInSystem)
-    {
-        return inScopeExportRules
-            .GroupBy(rule => (rule.ConnectedSystemId, rule.ConnectedSystemObjectTypeId))
-            .Where(group => group.Count() > 1)
+        Func<int, ConnectedSystemObject?> existingCsoInSystem) =>
+        DescribeExportRuleOverlaps(mvo, PlanExportGroups(inScopeExportRules, existingCsoInSystem), existingCsoInSystem);
+
+    /// <summary>
+    /// The overlaps <paramref name="groups"/> record: one for each group with a contested attribute (#2826).
+    /// </summary>
+    internal static List<ExportRuleOverlap> DescribeExportRuleOverlaps(MetaverseObject mvo, IReadOnlyList<ExportGroupPlan> groups,
+        Func<int, ConnectedSystemObject?> existingCsoInSystem) =>
+        groups
+            .Where(group => group.ClashedAttributeIds.Count > 0)
             .Select(group =>
             {
-                var first = group.First();
+                var first = group.OrderedRules[0];
                 return new ExportRuleOverlap
                 {
                     MetaverseObjectId = mvo.Id,
-                    ConnectedSystemId = first.ConnectedSystemId,
-                    ConnectedSystemName = first.ConnectedSystem?.Name ?? first.ConnectedSystemId.ToString(CultureInfo.InvariantCulture),
-                    ObjectTypeName = first.ConnectedSystemObjectType?.Name ?? first.ConnectedSystemObjectTypeId.ToString(CultureInfo.InvariantCulture),
-                    SyncRuleNames = group.Select(rule => rule.Name).ToList(),
-                    ExistingConnectedSystemObjectId = existingCsoInSystem(first.ConnectedSystemId)?.Id
+                    ConnectedSystemId = group.ConnectedSystemId,
+                    ConnectedSystemName = first.ConnectedSystem?.Name ?? group.ConnectedSystemId.ToString(CultureInfo.InvariantCulture),
+                    ObjectTypeName = first.ConnectedSystemObjectType?.Name ?? group.ConnectedSystemObjectTypeId.ToString(CultureInfo.InvariantCulture),
+                    SyncRuleNames = group.ClashingRules.Select(rule => rule.Name).ToList(),
+                    AttributeNames = group.ClashedAttributeNames.ToList(),
+                    ExistingConnectedSystemObjectId = existingCsoInSystem(group.ConnectedSystemId)?.Id
                 };
+            })
+            .ToList();
+
+    /// <summary>
+    /// The export rule that manages a Connected System Object: the one recorded on its join, when an export rule made the
+    /// join by provisioning the object or matching it on export (#2826). Only that rule decides whether the account exists;
+    /// every other export rule covering it only adds attributes. Null for a join an import rule made, and for one whose
+    /// managing rule was deleted (the join record's rule is cleared then), so such an account is managed by no export rule.
+    /// </summary>
+    public static int? ManagingExportRuleId(ConnectedSystemObject connectedSystemObject) =>
+        IsJoinMadeByExportRule(connectedSystemObject) ? connectedSystemObject.JoinSyncRuleId : null;
+
+    /// <summary>
+    /// What <paramref name="departingRule"/> leaving a Metaverse Object's scope does to <paramref name="account"/>, the
+    /// object of the rule's type the Metaverse Object holds in the rule's Connected System (#2822, #2826):
+    /// <list type="bullet">
+    /// <item>Another export rule manages the account: the departing rule only added attributes, so it deprovisions nothing,
+    /// whatever its Deprovisioning Action says. The managing rule's own scope decides.</item>
+    /// <item>The departing rule manages the account: another covering rule keeps it only if it provisions, by taking it
+    /// over. A rule that only adds attributes never keeps an account alive.</item>
+    /// <item>No export rule manages the account (an import rule joined it): any covering rule keeps it, as before.</item>
+    /// </list>
+    /// Otherwise the departing rule's Deprovisioning Action applies.
+    /// </summary>
+    /// <param name="coveringCandidates">The export rules that still cover the Metaverse Object (in scope, or whose scope a
+    /// preview cannot decide). Rules for another Connected System or Object Type, and the departing rule, are ignored.</param>
+    public static ExportScopeExitDecision DecideExportScopeExit(SyncRule departingRule, ConnectedSystemObject account,
+        IReadOnlyList<SyncRule> coveringCandidates) =>
+        DecideExportScopeExit(departingRule, ManagingExportRuleId(account), coveringCandidates);
+
+    /// <summary>
+    /// The changes that recall what <paramref name="departingRule"/> wrote to an account it stops covering while the account
+    /// stays (#2826), for a rule set to Recall its values: one clearing change per attribute it writes, attributed to it. A
+    /// single-valued attribute is cleared by an all-null Update and a multi-valued one by a RemoveAll. Nothing is staged for
+    /// an attribute a rule in <paramref name="stillCovering"/> also writes (its value stands), one Recall never clears
+    /// (<see cref="RecallCanClear"/>), or one the account holds no value for.
+    /// </summary>
+    /// <param name="stillCovering">The export rules still covering the account, its managing rule included.</param>
+    /// <param name="accountHoldsValue">Whether the account holds any value for an attribute, by attribute id.</param>
+    public static List<PendingExportAttributeValueChange> PlanExportRuleRecall(SyncRule departingRule, IEnumerable<SyncRule> stillCovering,
+        Func<int, bool> accountHoldsValue)
+    {
+        var writtenByAnother = stillCovering
+            .Where(rule => rule.Id != departingRule.Id)
+            .SelectMany(rule => rule.AttributeFlowRules)
+            .Select(mapping => mapping.ResolveTargetConnectedSystemAttributeId())
+            .OfType<int>()
+            .ToHashSet();
+
+        return departingRule.AttributeFlowRules
+            .Where(RecallCanClear)
+            .Select(mapping => mapping.TargetConnectedSystemAttribute!)
+            .DistinctBy(attribute => attribute.Id)
+            .Where(attribute => !writtenByAnother.Contains(attribute.Id) && accountHoldsValue(attribute.Id))
+            .Select(attribute => new PendingExportAttributeValueChange
+            {
+                Id = TimeOrderedIds.New(),
+                Attribute = attribute,
+                AttributeId = attribute.Id,
+                ChangeType = attribute.AttributePlurality == AttributePlurality.MultiValued
+                    ? PendingExportAttributeChangeType.RemoveAll
+                    : PendingExportAttributeChangeType.Update,
+                SyncRuleId = departingRule.Id,
+                SyncRuleName = departingRule.Name
             })
             .ToList();
     }
 
     /// <summary>
-    /// The export rules that stand alone for this Metaverse Object: each in-scope rule that no other in-scope rule shares a
-    /// Connected System and Object Type with. Only these may stage anything for the object; the rest are reported by
-    /// <see cref="FindExportRuleOverlaps"/>.
+    /// Whether Recall can clear what an export mapping writes (#2826). Never an anchor or naming attribute, which identify the
+    /// account; never one the target accepts only on create, or a mapping written only on create (Initial Export Only), since
+    /// either would be cleared by an Update the target refuses or that severs the account; and never a connector-defined
+    /// attribute, where no value means "let the target decide".
     /// </summary>
-    /// <summary>
-    /// The export Synchronisation Rule that still covers a Metaverse Object leaving <paramref name="departingRule"/>'s scope
-    /// (#2822): another in-scope rule on the same Connected System and Connected System Object Type. While one exists, the
-    /// departing rule deprovisions nothing; the covering rule manages the object. Several covering rules are an overlap,
-    /// which #2820 reports, and still leave the object covered.
-    /// </summary>
-    internal static SyncRule? FindCoveringExportRule(SyncRule departingRule, IReadOnlyList<SyncRule> inScopeExportRules) =>
-        inScopeExportRules.FirstOrDefault(rule => rule.Id != departingRule.Id &&
-                                                  rule.ConnectedSystemId == departingRule.ConnectedSystemId &&
-                                                  rule.ConnectedSystemObjectTypeId == departingRule.ConnectedSystemObjectTypeId);
+    public static bool RecallCanClear(SyncRuleMapping mapping) =>
+        mapping.TargetConnectedSystemAttribute is { IsExternalId: false, IsSecondaryExternalId: false, IsConnectorDefined: false } &&
+        mapping.FlowsOnUpdateExport();
 
     /// <summary>
-    /// Whether <paramref name="coveringRule"/> takes over the Metaverse Object's Connected System Object (#2822): the object
-    /// is joined to it and of the rule's Object Type, an export rule made the join (provisioning or export matching), and
-    /// the rule recorded as managing it is another export rule on the same system and type that no longer covers the
-    /// Metaverse Object. A join an import rule made, or one recording no rule, is never re-pointed.
+    /// <see cref="DecideExportScopeExit(SyncRule, ConnectedSystemObject, IReadOnlyList{SyncRule})"/>, given the account's
+    /// managing rule as it stood before anything acted on it. Several rules can leave in one evaluation, and the first to
+    /// disconnect the account clears its join record; every one of them must still be judged against the rule that managed it.
+    /// </summary>
+    public static ExportScopeExitDecision DecideExportScopeExit(SyncRule departingRule, int? managingRuleId,
+        IReadOnlyList<SyncRule> coveringCandidates)
+    {
+        if (managingRuleId.HasValue && managingRuleId.Value != departingRule.Id)
+            return new ExportScopeExitDecision(ExportScopeExitOutcome.ManagedByAnotherRule);
+
+        var coveringRule = coveringCandidates.FirstOrDefault(rule =>
+            rule.Id != departingRule.Id &&
+            rule.ConnectedSystemId == departingRule.ConnectedSystemId &&
+            rule.ConnectedSystemObjectTypeId == departingRule.ConnectedSystemObjectTypeId &&
+            (!managingRuleId.HasValue || rule.ProvisionToConnectedSystem == true));
+
+        return coveringRule != null
+            ? new ExportScopeExitDecision(ExportScopeExitOutcome.KeptByCoveringRule, coveringRule)
+            : new ExportScopeExitDecision(ExportScopeExitOutcome.Deprovision);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="account"/> is being deprovisioned because the export rule that manages it no longer covers its
+    /// Metaverse Object and no rule that provisions takes it over (#2826). While it is, the add-on rules still covering the
+    /// Metaverse Object stage nothing for it: their changes would be sent to an account that is being disconnected or deleted,
+    /// and would collide with the deprovisioning export on the account's one Pending Export.
+    /// </summary>
+    /// <param name="exportRules">The enabled export rules for the Metaverse Object's type. A disabled managing rule is not among
+    /// them; it is paused, and deprovisions nothing.</param>
+    /// <param name="inScopeExportRules">The enabled export rules that have the Metaverse Object in scope.</param>
+    public static bool IsLeavingWithItsManagingRule(ConnectedSystemObject? account, IReadOnlyList<SyncRule> exportRules,
+        IReadOnlyList<SyncRule> inScopeExportRules)
+    {
+        if (account == null || ManagingExportRuleId(account) is not { } managingRuleId)
+            return false;
+
+        var managingRule = exportRules.FirstOrDefault(rule => rule.Id == managingRuleId);
+        if (managingRule == null || inScopeExportRules.Any(rule => rule.Id == managingRuleId))
+            return false;
+
+        return DecideExportScopeExit(managingRule, account, inScopeExportRules).Outcome == ExportScopeExitOutcome.Deprovision;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="coveringRule"/> takes over the Metaverse Object's Connected System Object (#2822): the covering
+    /// rule provisions (#2826: a rule that only adds attributes never takes an account over), the object is joined to it and
+    /// of the rule's Object Type, an export rule made the join (provisioning or export matching), and the rule recorded as
+    /// managing it is another export rule on the same system and type that no longer covers the Metaverse Object. A join an
+    /// import rule made, or one recording no rule, is never re-pointed.
     /// </summary>
     /// <returns>The hand-over, or null when the object stays with the rule that manages it.</returns>
     internal static ExportRuleHandOver? FindExportRuleHandOver(MetaverseObject mvo, SyncRule coveringRule, ConnectedSystemObject? existingCso,
         IReadOnlyList<SyncRule> exportRules, IReadOnlyList<SyncRule> inScopeExportRules)
     {
-        if (existingCso is not { JoinSyncRuleId: { } managingRuleId } ||
+        if (coveringRule.ProvisionToConnectedSystem != true ||
+            existingCso is not { JoinSyncRuleId: { } managingRuleId } ||
             existingCso.MetaverseObjectId != mvo.Id ||
             existingCso.TypeId != coveringRule.ConnectedSystemObjectTypeId ||
             managingRuleId == coveringRule.Id ||
@@ -278,6 +395,67 @@ public partial class SyncEngine
         };
     }
 
+    /// <summary>
+    /// Groups the export rules covering a Metaverse Object by Connected System and Connected System Object Type, the one
+    /// account they share there, and plans how they stage into it together (#2826): which rule goes first, and which target
+    /// attributes more than one of them writes. A Metaverse Object holds one Connected System Object per Connected System,
+    /// so every rule in a group writes to the same object and its changes merge into the object's one Pending Export.
+    /// </summary>
+    /// <param name="inScopeExportRules">The enabled export rules that have the Metaverse Object in scope.</param>
+    /// <param name="accountInSystem">Returns the Connected System Object the Metaverse Object holds in a Connected System,
+    /// if any, so the rule that manages it can lead its group.</param>
+    public static List<ExportGroupPlan> PlanExportGroups(IReadOnlyList<SyncRule> inScopeExportRules,
+        Func<int, ConnectedSystemObject?> accountInSystem)
+    {
+        return inScopeExportRules
+            .GroupBy(rule => (rule.ConnectedSystemId, rule.ConnectedSystemObjectTypeId))
+            .Select(group =>
+            {
+                var account = accountInSystem(group.Key.ConnectedSystemId);
+                var managingRuleId = account != null && account.TypeId == group.Key.ConnectedSystemObjectTypeId
+                    ? ManagingExportRuleId(account)
+                    : null;
+                var byId = group.OrderBy(rule => rule.Id).ToList();
+                var lead = byId.FirstOrDefault(rule => rule.Id == managingRuleId)
+                           ?? byId.FirstOrDefault(rule => rule.ProvisionToConnectedSystem == true)
+                           ?? byId[0];
+                var orderedRules = byId.Where(rule => rule != lead).Prepend(lead).ToList();
+
+                var writesByAttributeId = orderedRules
+                    .SelectMany(rule => rule.AttributeFlowRules
+                        .Where(mapping => mapping.Enabled)
+                        .Select(mapping => (Rule: rule, AttributeId: mapping.ResolveTargetConnectedSystemAttributeId(),
+                            Name: mapping.TargetConnectedSystemAttribute?.Name)))
+                    .Where(write => write.AttributeId.HasValue)
+                    .GroupBy(write => write.AttributeId!.Value)
+                    .ToDictionary(writes => writes.Key, writes => writes.ToList());
+                var clashed = writesByAttributeId
+                    .Where(pair => pair.Value.Select(write => write.Rule).Distinct().Count() > 1)
+                    .OrderBy(pair => pair.Key)
+                    .ToList();
+                var clashingRules = clashed.SelectMany(pair => pair.Value.Select(write => write.Rule)).ToHashSet();
+
+                return new ExportGroupPlan
+                {
+                    ConnectedSystemId = group.Key.ConnectedSystemId,
+                    ConnectedSystemObjectTypeId = group.Key.ConnectedSystemObjectTypeId,
+                    OrderedRules = orderedRules,
+                    ClashedAttributeIds = clashed.Select(pair => pair.Key).ToHashSet(),
+                    ClashedAttributeNames = clashed
+                        .Select(pair => pair.Value.Select(write => write.Name).FirstOrDefault(name => name != null)
+                                        ?? pair.Key.ToString(CultureInfo.InvariantCulture))
+                        .ToList(),
+                    ClashingRules = orderedRules.Where(clashingRules.Contains).ToList()
+                };
+            })
+            .ToList();
+    }
+
+    /// <summary>
+    /// The export rules that stand alone for this Metaverse Object: each in-scope rule that no other in-scope rule shares a
+    /// Connected System and Object Type with. Only these may stage anything for the object; the rest are reported by
+    /// <see cref="FindExportRuleOverlaps"/>.
+    /// </summary>
     internal static List<SyncRule> StandaloneExportRules(IReadOnlyList<SyncRule> inScopeExportRules) =>
         inScopeExportRules
             .Where(rule => inScopeExportRules.Count(other =>
@@ -571,10 +749,15 @@ public partial class SyncEngine
         Dictionary<string, object?>? mvAttributeDictionary = null,
         IReadOnlyDictionary<Guid, ResolvedRecallReference>? preResolvedReferenceValues = null,
         List<AttributeFlowError>? flowErrors = null,
-        List<PendingExportAttributeValueChange>? noNetChangeSkipped = null)
+        List<PendingExportAttributeValueChange>? noNetChangeSkipped = null,
+        bool stageEveryMapping = false)
     {
         var changes = new List<PendingExportAttributeValueChange>();
         var isCreateOperation = changeType == PendingExportChangeType.Create;
+
+        // A Create stages every value it writes, whatever changed; so does an Update for a rule that has just started
+        // covering the account (#2826), which no-net-change detection still trims to what the account does not hold.
+        var selectsEveryValue = isCreateOperation || stageEveryMapping;
         csoAlreadyCurrentCount = 0;
 
         // The engine holds no evaluator (stateless, zero-dependency by design); callers pass theirs, and a
@@ -736,12 +919,12 @@ public partial class SyncEngine
                 {
                     // Dates into a multi-valued target are diffed as sets at the target's resolution (#2153, D2).
                     stagedValues = StageDateSetAtTargetResolution(mvo, source.MetaverseAttribute, mapping.TargetConnectedSystemAttribute,
-                        changedAttributes, isCreateOperation, PerValueChangeType, flowErrors);
+                        changedAttributes, selectsEveryValue, PerValueChangeType, flowErrors);
                 }
                 else if (perValue)
                 {
                     IEnumerable<MetaverseObjectAttributeValue> mvoValues;
-                    if (isCreateOperation)
+                    if (selectsEveryValue)
                     {
                         // A Create provisions the whole object, so it carries every value the Metaverse Object holds,
                         // whatever this pass changed (#2832): synchronisation queues only the values that changed, and
@@ -777,7 +960,7 @@ public partial class SyncEngine
                 else
                 {
                     var (stage, wholeValue) = SelectWholeAttributeValue(mvo, source.MetaverseAttribute.Id, changedAttributes,
-                        removedAttributes, isCreateOperation);
+                        removedAttributes, selectsEveryValue);
                     stagedValues = stage ? [(wholeValue, PendingExportAttributeChangeType.Update)] : [];
 
                     if (stage && wholeValue == null)

@@ -1,6 +1,7 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using JIM.Connectors.Resources;
 using JIM.Models.Core;
 using JIM.Models.Interfaces;
 using JIM.Models.Staging;
@@ -125,7 +126,7 @@ internal class FileConnectorImport
             if (objectType == null)
             {
                 importObject.ErrorType = ConnectedSystemImportObjectError.CouldNotDetermineObjectType;
-                importObject.ErrorMessage = $"GetFullImportObjects: Couldn't match object type '{importObject.ObjectType}' to the one(s) selected in the schema.";
+                importObject.ErrorMessageDetail = FileText.Of(nameof(FileConnectorMessages.Import_ObjectTypeNotMatched), importObject.ObjectType ?? string.Empty);
                 result.ImportObjects.Add(importObject);
 
                 if (_stopOnFirstError)

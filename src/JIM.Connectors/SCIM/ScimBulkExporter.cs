@@ -1,6 +1,8 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using JIM.Models.Localisation;
+using JIM.Connectors.Resources;
 using System.Globalization;
 using System.Net;
 using System.Text;
@@ -370,41 +372,40 @@ internal sealed class ScimBulkExporter
         var externalId = reported.ReadResourceId();
 
         return externalId == null
-            ? ConnectedSystemExportResult.Failed("The service provider accepted the create inside a bulk request but reported no location or id for it, so JIM has nothing to identify the new resource by.")
+            ? ConnectedSystemExportResult.Failed(ScimText(nameof(ScimClientConnectorMessages.Bulk_CreateReturnedNoId)))
             : ConnectedSystemExportResult.Succeeded(externalId);
     }
     #endregion
 
     #region reporting
-    private static string Describe(ScimBulkOperationResult reported, ScimBulkExportOperation prepared, ScimError? error)
+    private static JimMessage Describe(ScimBulkOperationResult reported, ScimBulkExportOperation prepared, ScimError? error)
     {
-        var message = new StringBuilder()
-            .Append($"The service provider rejected the {prepared.Operation.Method.Method} of ")
-            .Append($"{LogSanitiser.Sanitise(prepared.Operation.Path)} inside a bulk request, ")
-            .Append($"reporting HTTP {LogSanitiser.Sanitise(reported.Status)}.");
+        var method = prepared.Operation.Method.Method;
+        var path = LogSanitiser.Sanitise(prepared.Operation.Path);
+        var status = LogSanitiser.Sanitise(reported.Status);
 
         // The scimType is a protocol keyword and safe to include; detail is provider-authored free text.
-        if (error?.ScimType != null)
-            message.Append($" SCIM error type: {LogSanitiser.Sanitise(error.ScimType)}.");
-        if (error?.Detail != null)
-            message.Append($" Provider detail: {LogSanitiser.Sanitise(error.Detail)}");
-
-        return message.ToString();
+        return (error?.ScimType, error?.Detail) switch
+        {
+            ({ } scimType, { } detail) => ScimText(nameof(ScimClientConnectorMessages.Bulk_RejectedWithTypeAndDetail), method, path, status,
+                LogSanitiser.Sanitise(scimType), LogSanitiser.Sanitise(detail)),
+            ({ } scimType, null) => ScimText(nameof(ScimClientConnectorMessages.Bulk_RejectedWithType), method, path, status, LogSanitiser.Sanitise(scimType)),
+            (null, { } detail) => ScimText(nameof(ScimClientConnectorMessages.Bulk_RejectedWithDetail), method, path, status, LogSanitiser.Sanitise(detail)),
+            _ => ScimText(nameof(ScimClientConnectorMessages.Bulk_Rejected), method, path, status)
+        };
     }
 
     private static ConnectedSystemExportResult UnknownOutcomeFailure(ScimRequestException exception)
     {
-        return ConnectedSystemExportResult.Failed(
-            "The bulk request carrying this change failed after it was sent, so JIM cannot tell whether the service provider applied it. " +
-            "It is reported as failed and left in place rather than sent again, because resending a change that did apply would duplicate it. " +
-            $"The next import will show what actually landed. The bulk request failed with: {exception.Message}");
+        return ConnectedSystemExportResult.Failed(ScimText(nameof(ScimClientConnectorMessages.Bulk_UnknownOutcome), exception.Message));
     }
 
     private static ConnectedSystemExportResult NoOutcomeFailure()
     {
-        return ConnectedSystemExportResult.Failed(
-            "The service provider did not report an outcome for this change in its bulk response, so JIM cannot confirm it was applied. " +
-            "It is reported as failed rather than assumed successful; the next import will show whether it reached the service provider.");
+        return ConnectedSystemExportResult.Failed(ScimText(nameof(ScimClientConnectorMessages.Bulk_NoOutcome)));
     }
     #endregion
+
+    private static JimMessage ScimText(string key, params MessageArgument[] arguments) =>
+        JimMessage.Create(BuiltInConnectorCatalogues.ScimClient, key, arguments);
 }

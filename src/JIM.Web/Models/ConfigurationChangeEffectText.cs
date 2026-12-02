@@ -57,6 +57,16 @@ public static class ConfigurationChangeEffectText
     }
 
     /// <summary>
+    /// What applies only when an object next leaves the rule's scope, naming the settings: no synchronisation is needed.
+    /// </summary>
+    public static string ScopeExit(ConfigurationChangeEffect effect)
+    {
+        ArgumentNullException.ThrowIfNull(effect);
+
+        return string.Format(CultureInfo.CurrentCulture, ActivityText.ActivityEffectScopeExit, string.Join(", ", effect.ScopeExitSections));
+    }
+
+    /// <summary>
     /// The clause stating about how long processing takes, led by its comma: "about 28 minutes at the speed of its last
     /// Full Synchronisation", or "under a minute" for less than one. Empty when there is no estimate, so a Connected System
     /// that has never completed a Full Synchronisation is told how many objects and nothing invented about how long.

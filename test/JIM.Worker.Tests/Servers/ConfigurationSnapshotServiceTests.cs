@@ -191,6 +191,22 @@ public class ConfigurationSnapshotServiceTests
     }
 
     [Test]
+    public void CreateSnapshot_SyncRule_CapturesOutboundOutOfScopeAction()
+    {
+        var rule = new SyncRule
+        {
+            Id = 43,
+            Name = "AD Manager Attributes",
+            Direction = SyncRuleDirection.Export,
+            OutboundOutOfScopeAction = OutboundOutOfScopeAction.LeaveValues
+        };
+
+        var snapshot = _service.CreateSnapshot(rule, HashKey);
+
+        Assert.That(Child(snapshot.Root, "outboundOutOfScopeAction")!.Value, Is.EqualTo(nameof(OutboundOutOfScopeAction.LeaveValues)));
+    }
+
+    [Test]
     public void CreateSnapshot_SyncRule_CapturesRuleDisabledReason()
     {
         // A rule disabled by the schema refresh decision (#1485) records why; the reason is configuration and

@@ -2,6 +2,7 @@
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
 using JIM.Models.Interfaces;
+using JIM.Models.Localisation;
 
 namespace JIM.Utilities.Tests;
 
@@ -273,6 +274,209 @@ public class ConnectorProgressTests
     public void ConnectorProgress_ImplementsTheConnectorFacingContract()
     {
         Assert.That(new ConnectorProgress(report: null), Is.InstanceOf<IConnectorProgress>());
+    }
+
+    // A Connector's narration as a message in its own catalogue (#3103), so the Activity can show it in the
+    // administrator's language.
+    private static readonly JimMessage ReadingRegion =
+        JimMessage.Create("connector:test.example/Messages", "ReadingRegion", "EMEA");
+
+    [Test]
+    public async Task ReportAsync_Message_WithAMessageDelegate_ForwardsTheMessageAsync()
+    {
+        var messages = new List<JimMessage>();
+        using var progress = new ConnectorProgress(
+            report: _ => Task.CompletedTask,
+            reportMessage: message =>
+            {
+                messages.Add(message);
+                return Task.CompletedTask;
+            });
+
+        await progress.ReportAsync(ReadingRegion);
+
+        Assert.That(messages, Is.EqualTo(new[] { ReadingRegion }));
+    }
+
+    [Test]
+    public async Task ReportAsync_Message_WithOnlyATextDelegate_ForwardsItsEnglishAsync()
+    {
+        // A caller with nowhere to keep a message still gets the narration, in English.
+        var texts = new List<string>();
+        using var progress = new ConnectorProgress(text =>
+        {
+            texts.Add(text);
+            return Task.CompletedTask;
+        });
+
+        await progress.ReportAsync(ReadingRegion);
+
+        Assert.That(texts, Is.EqualTo(new[] { ReadingRegion.ToEnglish() }));
+    }
+
+    [Test]
+    public async Task EnterPhaseAsync_Message_WithAPhaseMessageDelegate_ForwardsTheKeyAndTheMessageAsync()
+    {
+        var entered = new List<(string Key, JimMessage Message)>();
+        using var progress = new ConnectorProgress(
+            report: _ => Task.CompletedTask,
+            enterPhase: (_, _) => Task.CompletedTask,
+            enterPhaseMessage: (key, message) =>
+            {
+                entered.Add((key, message));
+                return Task.CompletedTask;
+            });
+
+        await progress.EnterPhaseAsync("read", ReadingRegion);
+
+        Assert.That(entered, Is.EqualTo(new[] { ("read", ReadingRegion) }));
+    }
+
+    [Test]
+    public async Task EnterPhaseAsync_Message_WithoutPhaseTracking_NarratesTheMessageAsync()
+    {
+        var messages = new List<JimMessage>();
+        using var progress = new ConnectorProgress(
+            report: _ => Task.CompletedTask,
+            reportMessage: message =>
+            {
+                messages.Add(message);
+                return Task.CompletedTask;
+            });
+
+        await progress.EnterPhaseAsync("read", ReadingRegion);
+
+        Assert.That(messages, Is.EqualTo(new[] { ReadingRegion }), "the narration is still worth showing");
+    }
+
+    [Test]
+    public async Task EnterPhaseAsync_Message_WithOnlyATextPhaseDelegate_ForwardsItsEnglishAsync()
+    {
+        var entered = new List<(string Key, string? Message)>();
+        using var progress = new ConnectorProgress(
+            report: _ => Task.CompletedTask,
+            enterPhase: (key, message) =>
+            {
+                entered.Add((key, message));
+                return Task.CompletedTask;
+            });
+
+        await progress.EnterPhaseAsync("read", ReadingRegion);
+
+        Assert.That(entered, Is.EqualTo(new[] { ("read", (string?)ReadingRegion.ToEnglish()) }));
+    }
+
+    [Test]
+    public async Task ReportAsync_Message_WhenReportingFails_DoesNotThrowAsync()
+    {
+        using var progress = new ConnectorProgress(
+            report: _ => Task.CompletedTask,
+            reportMessage: _ => throw new InvalidOperationException("the Activity could not be written"));
+
+        Assert.That(async () => await progress.ReportAsync(ReadingRegion), Throws.Nothing);
+    }
+
+    [Test]
+    public async Task ReportWarningAsync_Text_ForwardsItWithItsKeyAsync()
+    {
+        var warnings = new List<(string English, JimMessage? Message, string? Key)>();
+        using var progress = new ConnectorProgress(
+            report: null,
+            reportWarning: (english, message, key) =>
+            {
+                warnings.Add((english, message, key));
+                return Task.CompletedTask;
+            });
+
+        await progress.ReportWarningAsync("The service provider rate-limited JIM 3 times.", "Throttled");
+        await progress.ReportWarningAsync("Something else happened.");
+
+        Assert.That(warnings, Is.EqualTo(new[]
+        {
+            ("The service provider rate-limited JIM 3 times.", (JimMessage?)null, (string?)"Throttled"),
+            ("Something else happened.", (JimMessage?)null, (string?)null)
+        }));
+    }
+
+    [Test]
+    public async Task ReportWarningAsync_Message_ForwardsTheMessageAndItsEnglishAsync()
+    {
+        var warnings = new List<(string English, JimMessage? Message, string? Key)>();
+        using var progress = new ConnectorProgress(
+            report: null,
+            reportWarning: (english, message, key) =>
+            {
+                warnings.Add((english, message, key));
+                return Task.CompletedTask;
+            });
+
+        await progress.ReportWarningAsync(ReadingRegion, "Region");
+
+        Assert.That(warnings, Is.EqualTo(new[] { (ReadingRegion.ToEnglish(), (JimMessage?)ReadingRegion, (string?)"Region") }),
+            "The message travels so the Activity can show it in the reader's language; its English is what logs and the REST API read.");
+    }
+
+    [Test]
+    public async Task ReportWarningAsync_BlankOrMissing_IsIgnoredAsync()
+    {
+        var count = 0;
+        using var progress = new ConnectorProgress(
+            report: null,
+            reportWarning: (_, _, _) =>
+            {
+                count++;
+                return Task.CompletedTask;
+            });
+
+        await progress.ReportWarningAsync("   ");
+        await progress.ReportWarningAsync((JimMessage)null!);
+
+        Assert.That(count, Is.Zero);
+    }
+
+    [Test]
+    public void ReportWarningAsync_WhenRecordingFails_DoesNotThrow()
+    {
+        using var progress = new ConnectorProgress(
+            report: null,
+            reportWarning: (_, _, _) => throw new InvalidOperationException("the warning could not be recorded"));
+
+        Assert.That(async () => await progress.ReportWarningAsync("Throttled."), Throws.Nothing,
+            "A warning is reporting, and reporting must never fail the run.");
+    }
+
+    [Test]
+    public void ReportWarningAsync_OnNone_DoesNothing()
+    {
+        Assert.That(async () => await ConnectorProgress.None.ReportWarningAsync("Throttled.", "Throttled"), Throws.Nothing);
+    }
+
+    [Test]
+    public async Task ReportThrottlingAsync_ForwardsTheTimesAndTheWaitAsync()
+    {
+        var reports = new List<(int Times, TimeSpan Waited)>();
+        using var progress = new ConnectorProgress(
+            report: null,
+            reportThrottling: (times, waited) =>
+            {
+                reports.Add((times, waited));
+                return Task.CompletedTask;
+            });
+
+        await progress.ReportThrottlingAsync(3, TimeSpan.FromSeconds(9));
+        await progress.ReportThrottlingAsync(0, TimeSpan.Zero);
+
+        Assert.That(reports, Is.EqualTo(new[] { (3, TimeSpan.FromSeconds(9)) }), "a report of nothing is ignored");
+    }
+
+    [Test]
+    public void ReportThrottlingAsync_WhenRecordingFails_DoesNotThrow()
+    {
+        using var progress = new ConnectorProgress(
+            report: null,
+            reportThrottling: (_, _) => throw new InvalidOperationException("the throttling could not be recorded"));
+
+        Assert.That(async () => await progress.ReportThrottlingAsync(1, TimeSpan.FromSeconds(5)), Throws.Nothing);
     }
 
     private static void InterlockedMax(ref int target, int value)

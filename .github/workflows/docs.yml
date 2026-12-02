@@ -52,7 +52,11 @@ jobs:
       # page, an unreadable asset) to build failures. changelog-lint runs the same strict build, plus a
       # link check of the built site, on every pull request that touches a docs source
       # (scripts/Test-DocsSite.ps1); this build is the backstop before deploy.
-      - run: mkdocs build --strict
+      - name: Build site
+        # The site's Markdown extensions (jim_changelog, jim_diagrams) are imported by name (#2415).
+        env:
+          PYTHONPATH: docs/extensions
+        run: mkdocs build --strict
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9  # v5.0.0
         with:

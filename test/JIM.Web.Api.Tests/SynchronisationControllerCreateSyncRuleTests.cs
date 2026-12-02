@@ -173,6 +173,71 @@ public class SynchronisationControllerCreateSyncRuleTests
     }
 
     [Test]
+    public async Task CreateSyncRuleAsync_ExportRuleWithoutOutboundOutOfScopeAction_DefaultsToRecallValuesAsync()
+    {
+        var request = BuildCreateRequest();
+        request.Direction = SyncRuleDirection.Export;
+
+        var result = await _controller.CreateSyncRuleAsync(request);
+
+        Assert.That(result, Is.InstanceOf<CreatedAtRouteResult>());
+        _mockConnectedSystemRepo.Verify(r => r.CreateSyncRuleAsync(
+            It.Is<SyncRule>(sr => sr.OutboundOutOfScopeAction == OutboundOutOfScopeAction.RecallValues)), Times.Once);
+    }
+
+    [Test]
+    public async Task CreateSyncRuleAsync_ExportRuleWithLeaveValues_PersistsValueAsync()
+    {
+        var request = BuildCreateRequest();
+        request.Direction = SyncRuleDirection.Export;
+        request.OutboundOutOfScopeAction = OutboundOutOfScopeAction.LeaveValues;
+
+        var result = await _controller.CreateSyncRuleAsync(request);
+
+        Assert.That(result, Is.InstanceOf<CreatedAtRouteResult>());
+        _mockConnectedSystemRepo.Verify(r => r.CreateSyncRuleAsync(
+            It.Is<SyncRule>(sr => sr.OutboundOutOfScopeAction == OutboundOutOfScopeAction.LeaveValues)), Times.Once);
+    }
+
+    [Test]
+    public async Task CreateSyncRuleAsync_ImportRuleWithOutboundOutOfScopeAction_ReturnsBadRequestAsync()
+    {
+        var request = BuildCreateRequest();
+        request.OutboundOutOfScopeAction = OutboundOutOfScopeAction.LeaveValues;
+
+        var result = await _controller.CreateSyncRuleAsync(request);
+
+        Assert.That(result, Is.InstanceOf<BadRequestObjectResult>());
+        _mockConnectedSystemRepo.Verify(r => r.CreateSyncRuleAsync(It.IsAny<SyncRule>()), Times.Never);
+    }
+
+    [Test]
+    public async Task CreateSyncRuleAsync_ImportRuleWithRemainJoined_PersistsValueAsync()
+    {
+        // The import rule's own Out-of-Scope Action could only be set by an update until #2826.
+        var request = BuildCreateRequest();
+        request.InboundOutOfScopeAction = InboundOutOfScopeAction.RemainJoined;
+
+        var result = await _controller.CreateSyncRuleAsync(request);
+
+        Assert.That(result, Is.InstanceOf<CreatedAtRouteResult>());
+        _mockConnectedSystemRepo.Verify(r => r.CreateSyncRuleAsync(
+            It.Is<SyncRule>(sr => sr.InboundOutOfScopeAction == InboundOutOfScopeAction.RemainJoined)), Times.Once);
+    }
+
+    [Test]
+    public async Task CreateSyncRuleAsync_ExportRuleWithInboundOutOfScopeAction_ReturnsBadRequestAsync()
+    {
+        var request = BuildCreateRequest();
+        request.Direction = SyncRuleDirection.Export;
+        request.InboundOutOfScopeAction = InboundOutOfScopeAction.RemainJoined;
+
+        var result = await _controller.CreateSyncRuleAsync(request);
+
+        Assert.That(result, Is.InstanceOf<BadRequestObjectResult>());
+    }
+
+    [Test]
     public async Task CreateSyncRuleAsync_WithoutOutboundDeprovisionAction_DefaultsToDisconnect()
     {
         var request = BuildCreateRequest();

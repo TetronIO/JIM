@@ -368,4 +368,16 @@ public class RunProgressMetricsTests : JimComponentTestContext
 
         Assert.That(Values(cut).Any(v => v.StartsWith("~1 hr", StringComparison.Ordinal)), Is.True);
     }
+
+    [Test]
+    [SetUICulture("fr")]
+    public void ConnectorsStep_WithTheConnectorKnown_ReadsInTheViewersLanguage()
+    {
+        // #3103: the step a Connector declared is named in its own catalogue, which the page reaches by its identifier.
+        var cut = Render<RunProgressMetrics>(p => p
+            .Add(c => c.Phases, ImportFetching())
+            .Add(c => c.ConnectorIdentifier, JIM.Connectors.ConnectorConstants.FileConnectorIdentifier));
+
+        Assert.That(cut.Markup, Does.Contain("Lecture du fichier"));
+    }
 }

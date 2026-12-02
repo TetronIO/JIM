@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - ✨ The portal is now available in French, German and American English: it follows each browser's preferred language, anyone can choose another from the user menu, and the REST API and PowerShell module stay unchanged (#3030).
+- ✨ What JIM's Connectors say now reads in the portal's language too: their settings and run steps, and the errors, warnings and progress the LDAP, SQL, SCIM, Microsoft Entra ID and File Connectors report (#3103).
 - ✨ The JIM Microsoft Entra ID Connector synchronises users and groups with Microsoft Entra ID through Microsoft Graph, passwords included; `Register-JIMEntraIdConnector` sets up its app registration, permissions and certificate in one command. (#361)
 - ✨ The REST API and `Get-JIMConnectedSystem -Id` now return a Connected System's setting values, so a script can check a configuration before changing it; an encrypted setting reports only whether a value is held.
 - ✨ Export Synchronisation Rules can deprovision leavers with **Disable**: the account is disabled and kept for audit, and re-enabled if the person returns. Works with Active Directory, Samba AD, 389 Directory Server, OpenLDAP and Microsoft Entra ID. (#2085)
@@ -21,14 +22,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - ✨ Values an **Accumulate** attribute has kept can be removed from the portal's Inspect view, `Remove-JIMMetaverseObjectAttributeValue` or the REST API; JIM refuses a value a Synchronisation Rule still supplies and names the rule, and records the removal as yours. (#3059)
 - ✨ Before an attribute's contribution mode is changed, the portal, `Set-JIMMetaverseAttribute -WhatIf` and the REST API report how many Metaverse Objects would lose or gain values. (#3059)
 - ✨ JIM can reach the internet through an outbound proxy, as the Microsoft Entra ID Connector may need: the installer asks for one, and the standard `HTTPS_PROXY` and `NO_PROXY` settings work on Docker and Podman alike. (#3051)
+- ✨ Several export Synchronisation Rules can now cover one account, each writing its own attributes, such as a base rule plus add-on rules for some people's extras; their changes go out as one export. An attribute two rules write is exported by neither and reported. (#2826)
+- ✨ Export Synchronisation Rules gain an Out-of-Scope Action: when a rule stops covering an account another rule keeps, it recalls the attributes it wrote (the default) or leaves them in place. (#2826)
+- ✨ Deleting an export Synchronisation Rule, or removing one of its Attribute Flows, now offers Recall or Keep for what it wrote, in the portal, the REST API and PowerShell. (#2826)
+- ✨ Export runs can now carry Connector warnings too: a SCIM export that had to stop using the service provider's Bulk endpoint completes with a warning saying so. (#1468)
 
 ### Changed
 
 - 🔄 The LDAP Connector's **Delete Behaviour** and **Disable Attribute** settings are removed: a delete always deletes. To disable leavers instead, set the export Synchronisation Rule's Deprovisioning Action to **Disable**. (#2085)
+- 🔄 The export Synchronisation Rule that provisioned or matched an account now alone decides its fate: another rule covering it never deletes it, and only a rule that also provisions can keep it once the managing rule stops covering the person. (#2826)
+- 🔄 When an account is handed from one provisioning export rule to another, attributes only the rule it left wrote are now cleared; set that rule to **Leave the values in place** to keep them. (#2826)
+- 🔄 A SCIM 2.0 Client or Microsoft Entra ID import or export slowed by rate limiting, by at least a tenth of the run and ten seconds, now completes with a warning saying how often JIM waited and for how long; lighter throttling is still only logged. (#1468)
 - 🔄 `Register-JIMIdentityProvider -Provider EntraId` signs you in through your browser, so it works in tenants whose Conditional Access blocks device code sign-in, as Microsoft recommends; add `-UseDeviceCode` on a computer with no browser. (#3021)
 
 ### Fixed
 
+- 🐛 An export Synchronisation Rule that starts covering an account, because the person moves into its scope or the rule is created or switched on, now sends every attribute it writes, not only those that changed since. (#2826)
 - 🐛 Object Matching on a text attribute that respects case no longer risks reading every value the attribute holds for each object it matches, which could stall a first Full Synchronisation for minutes per page of objects. (#3100)
 - 🐛 Example data no longer repeats values JIM already holds: `[UniqueInt]` patterns, Example Data Set patterns and numbers counting up now give each new object its own value, even when a template runs twice. (#1789)
 - 🐛 A Delta Import that finds an object deleted now confirms JIM's exported Delete of it and its exported removals of references to it, such as a leaver's group memberships, rather than leaving them waiting for a Full Import or, for the Delete, for ever.
@@ -37,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 🐛 Behind an outbound proxy, the SCIM Connector now reads a service provider's certificate through the proxy, so **Fetch certificate** and a failed connection test show the certificate a TLS-inspecting proxy presents, ready to trust.
 - 🐛 A synchronisation that stops part-way, because the Worker stopped or a database write failed, no longer leaves duplicate Metaverse Objects or provisioned accounts with nothing queued to export: each page of objects is now saved whole or not at all, and the next run picks it up. (#2848)
 - 🐛 A synchronisation that stops while resolving group memberships across pages, reviewing export scope or carrying a corrected generated value to its exports no longer leaves an object provisioned with nothing to export, or with an export missing what was queued: each batch of that work is now saved whole or not at all. (#3085)
+- 🐛 An import that hits more than one problem worth a warning, such as a Delta Import that had to read everything and an attribute value JIM could not hold, now reports every one on its Activity, each in its own paragraph, rather than only the first. (#1468)
 - 🐛 The SCIM 2.0 Client Connector's **Maximum Retries** now retries as many times as it says: set to 3, a throttled or briefly unavailable request was retried only twice. (#3023)
 
 ## [1.0.0] - 2026-11-20

@@ -40,6 +40,10 @@ Describe 'Get-ScenarioSupportedDirectoryTypes' {
         Get-ScenarioSupportedDirectoryTypes -ScenarioNumber 32 | Should -Be @('OpenLDAP')
     }
 
+    It 'returns OpenLDAP only for Scenario 041 (Several Export Rules per Account)' {
+        Get-ScenarioSupportedDirectoryTypes -ScenarioNumber 41 | Should -Be @('OpenLDAP')
+    }
+
     It 'restricts Scenario 017 (Initial Password) to Samba AD and the Active Directory lab' {
         Get-ScenarioSupportedDirectoryTypes -ScenarioNumber 17 | Should -Be @('SambaAD', 'ActiveDirectory')
     }
@@ -96,6 +100,9 @@ Describe 'Get-ScenarioSupportedDirectoryTypes' {
             }
             elseif ($number -in 14, 19, 22, 32) {
                 $supported | Should -Not -Contain 'ActiveDirectory' -Because "Scenario $number is OpenLDAP only"
+            }
+            elseif ($number -eq 40) {
+                $supported | Should -Be @('SambaAD', 'OpenLDAP', 'DirectoryServer389') -Because "Scenario 040's stand-in takes over Microsoft Graph's names, which the lab's real Entra ID scenarios need"
             }
             else {
                 ('ActiveDirectory' -in $supported) | Should -Be ('SambaAD' -in $supported) -Because "Scenario $number runs on the lab exactly where it runs on Samba AD"
@@ -235,12 +242,13 @@ Describe 'Test-ScenarioRunsOnItsOwn' {
         Test-ScenarioRunsOnItsOwn -ScenarioNumber 39 | Should -BeTrue
     }
 
-    It 'keeps Scenario 040 (Entra ID at scale, against the stand-in) out of the sweep: its stand-in takes over Graph''s names' {
-        Test-ScenarioRunsOnItsOwn -ScenarioNumber 40 | Should -BeTrue
+    It 'sweeps Scenario 040 (Entra ID against the stand-in), so Pre-Release proves the throttling warning (#1468), but never on the Active Directory lab' {
+        Test-ScenarioRunsOnItsOwn -ScenarioNumber 40 | Should -BeFalse
+        Get-ScenarioSupportedDirectoryTypes -ScenarioNumber 40 | Should -Not -Contain 'ActiveDirectory' -Because "its stand-in takes over Microsoft Graph's names, which the lab's real Entra ID scenarios need"
     }
 
     It 'leaves every other scenario in the sweep, Scenario 030 (AD FS trust) included' {
-        foreach ($number in (1..41 | Where-Object { $_ -notin 31, 35, 36, 37, 38, 39, 40 })) {
+        foreach ($number in (1..41 | Where-Object { $_ -notin 31, 35, 36, 37, 38, 39 })) {
             Test-ScenarioRunsOnItsOwn -ScenarioNumber $number | Should -BeFalse -Because "Scenario $number is part of -Scenario All"
         }
         Test-ScenarioRunsOnItsOwn -ScenarioNumber $null | Should -BeFalse

@@ -2,6 +2,7 @@
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
 using JIM.Models.Interfaces;
+using JIM.Models.Localisation;
 
 namespace JIM.Worker.Tests.Connectors;
 
@@ -73,5 +74,29 @@ public class RecordingConnectorProgress : IConnectorProgress
     {
         ObjectsRead.Add(objectCount);
         return _onObjectsRead?.Invoke(objectCount) ?? Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Every warning the Connector raised, in order, with the key it gave (#1468).
+    /// </summary>
+    public List<(string English, string? Key)> Warnings { get; } = [];
+
+    public Task ReportWarningAsync(string message, string? key = null)
+    {
+        Warnings.Add((message, key));
+        return Task.CompletedTask;
+    }
+
+    public Task ReportWarningAsync(JimMessage message, string? key = null) => ReportWarningAsync(message.ToEnglish(), key);
+
+    /// <summary>
+    /// Every throttling report the Connector made, in order: how many waits, and how long, since its last report (#1468).
+    /// </summary>
+    public List<(int Times, TimeSpan Waited)> Throttling { get; } = [];
+
+    public Task ReportThrottlingAsync(int times, TimeSpan waited)
+    {
+        Throttling.Add((times, waited));
+        return Task.CompletedTask;
     }
 }

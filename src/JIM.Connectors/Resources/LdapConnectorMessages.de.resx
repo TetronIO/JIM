@@ -1,0 +1,347 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) Tetron Limited. All rights reserved. -->
+<!-- Licensed under the Tetron Commercial License. See LICENSE file in the project root. -->
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Connector_Description" xml:space="preserve">
+    <value>Ermöglicht die bidirektionale Synchronisierung mit LDAP-konformen Verzeichnissen, darunter Microsoft Active Directory, OpenLDAP und Samba AD.</value>
+  </data>
+  <data name="Setting_Directory_Server_Label" xml:space="preserve">
+    <value>Verzeichnisserver</value>
+  </data>
+  <data name="Setting_Directory_Server_Info_Label" xml:space="preserve">
+    <value>Verzeichnisserver-Informationen</value>
+  </data>
+  <data name="Setting_Directory_Server_Info_Description" xml:space="preserve">
+    <value>Geben Sie unten die Angaben zum Active-Directory-Domänencontroller oder LDAP-Server ein.</value>
+  </data>
+  <data name="Setting_Host_Label" xml:space="preserve">
+    <value>Host</value>
+  </data>
+  <data name="Setting_Host_Description" xml:space="preserve">
+    <value>Geben Sie den Hostnamen oder die IP-Adresse eines Verzeichnisservers bzw. Domänencontrollers an. Die IP-Adresse ist am schnellsten.</value>
+  </data>
+  <data name="Setting_Preferred_Domain_Controller_Label" xml:space="preserve">
+    <value>Bevorzugter Domänencontroller</value>
+  </data>
+  <data name="Setting_Preferred_Domain_Controller_Description" xml:space="preserve">
+    <value>Gilt für Active Directory und Samba AD. Der FQDN eines bestimmten Domänencontrollers, mit dem stets eine Verbindung hergestellt wird. Bleibt das Feld leer, ermittelt JIM den über den Wert von Host erreichten Domänencontroller automatisch und merkt ihn sich. Verwenden Sie für LDAPS einen Namen, der im Zertifikat des Domänencontrollers enthalten ist.</value>
+  </data>
+  <data name="Setting_Port_Label" xml:space="preserve">
+    <value>Port</value>
+  </data>
+  <data name="Setting_Port_Description" xml:space="preserve">
+    <value>Der Port, über den die Verbindung zum Verzeichnisdienst hergestellt wird. Verwenden Sie 389 für LDAP oder 636 für LDAPS.</value>
+  </data>
+  <data name="Setting_Use_Secure_Connection_LDAPS_Label" xml:space="preserve">
+    <value>Sichere Verbindung (LDAPS) verwenden?</value>
+  </data>
+  <data name="Setting_Use_Secure_Connection_LDAPS_Description" xml:space="preserve">
+    <value>Aktiviert LDAPS (SSL/TLS) für die verschlüsselte Kommunikation. Erfordert den passenden Port (in der Regel 636).</value>
+  </data>
+  <data name="Setting_Connection_Timeout_Label" xml:space="preserve">
+    <value>Verbindungszeitüberschreitung</value>
+  </data>
+  <data name="Setting_Connection_Timeout_Description" xml:space="preserve">
+    <value>Wie lange (in Sekunden) auf den Verbindungsaufbau gewartet wird, bevor der Versuch abgebrochen wird</value>
+  </data>
+  <data name="Setting_Global_Catalog_Server_Label" xml:space="preserve">
+    <value>Globaler-Katalog-Server</value>
+  </data>
+  <data name="Setting_Global_Catalog_Server_Description" xml:space="preserve">
+    <value>Gilt für Active Directory. Der Globale-Katalog-Server, den JIM durchsucht, wenn es prüft, ob ein Wert, der in der gesamten Gesamtstruktur eindeutig sein muss (userPrincipalName, servicePrincipalName, mail und proxyAddresses), bereits verwendet wird. So wird auch ein Wert gefunden, der in einer anderen Domäne vergeben ist. JIM verbindet sich über Port 3268, bei LDAPS über Port 3269, mit den unten angegebenen Anmeldeinformationen. Bleibt das Feld leer, verwendet JIM den Domänencontroller, mit dem es verbunden ist, sofern dieser ein Globaler Katalog ist und die Gesamtstruktur mehr als eine Domäne umfasst. Verwenden Sie für LDAPS einen Namen, der im Zertifikat des Servers enthalten ist.</value>
+  </data>
+  <data name="Setting_Credentials_Label" xml:space="preserve">
+    <value>Anmeldeinformationen</value>
+  </data>
+  <data name="Setting_Username_Label" xml:space="preserve">
+    <value>Benutzername</value>
+  </data>
+  <data name="Setting_Username_Description" xml:space="preserve">
+    <value>Mit welchem Benutzernamen des Dienstkontos soll die Verbindung zum Verzeichnisdienst hergestellt werden? Beispiel: corp\svc-jim-adc</value>
+  </data>
+  <data name="Setting_Password_Label" xml:space="preserve">
+    <value>Kennwort</value>
+  </data>
+  <data name="Setting_Password_Description" xml:space="preserve">
+    <value>Mit welchem Kennwort des Dienstkontos soll die Verbindung zum Verzeichnisdienst hergestellt werden?</value>
+  </data>
+  <data name="Setting_Authentication_Type_Label" xml:space="preserve">
+    <value>Authentifizierungstyp</value>
+  </data>
+  <data name="Setting_Authentication_Type_Description" xml:space="preserve">
+    <value>Welche Art der Authentifizierung ist für diese Anmeldeinformationen erforderlich?</value>
+  </data>
+  <data name="Setting_Authentication_Type_Option_Simple" xml:space="preserve">
+    <value>Einfach</value>
+  </data>
+  <data name="Setting_Authentication_Type_Option_NTLM" xml:space="preserve">
+    <value>NTLM</value>
+  </data>
+  <data name="Setting_Import_Settings_Label" xml:space="preserve">
+    <value>Importeinstellungen</value>
+  </data>
+  <data name="Setting_Search_Timeout_Label" xml:space="preserve">
+    <value>Suchzeitüberschreitung</value>
+  </data>
+  <data name="Setting_Search_Timeout_Description" xml:space="preserve">
+    <value>Maximale Wartezeit in Sekunden auf LDAP-Suchergebnisse. Der Standardwert ist 300 (5 Minuten).</value>
+  </data>
+  <data name="Setting_Import_Concurrency_Label" xml:space="preserve">
+    <value>Import-Parallelität</value>
+  </data>
+  <data name="Setting_Import_Concurrency_Description" xml:space="preserve">
+    <value>Maximale Anzahl paralleler LDAP-Verbindungen bei vollständigen Importen aus OpenLDAP, 389 Directory Server und generischen Verzeichnissen. Jede Verbindung verarbeitet unabhängig eine Kombination aus Container und Objekttyp, sodass die Einschränkungen der Paging-Cookies nach RFC 2696 keine Rolle spielen. Wird für Active Directory nicht verwendet. Der Standardwert ist 4. Empfohlener Bereich: 2 bis 8.</value>
+  </data>
+  <data name="Setting_Retry_Settings_Label" xml:space="preserve">
+    <value>Einstellungen für Wiederholungsversuche</value>
+  </data>
+  <data name="Setting_Maximum_Retries_Label" xml:space="preserve">
+    <value>Maximale Wiederholungsversuche</value>
+  </data>
+  <data name="Setting_Maximum_Retries_Description" xml:space="preserve">
+    <value>Maximale Anzahl an Wiederholungsversuchen bei vorübergehenden Fehlern. Der Standardwert ist 3.</value>
+  </data>
+  <data name="Setting_Retry_Delay_ms_Label" xml:space="preserve">
+    <value>Wiederholungsverzögerung (ms)</value>
+  </data>
+  <data name="Setting_Retry_Delay_ms_Description" xml:space="preserve">
+    <value>Anfängliche Wartezeit zwischen Wiederholungsversuchen in Millisekunden. Es wird ein exponentielles Backoff verwendet. Der Standardwert ist 1000 ms.</value>
+  </data>
+  <data name="Setting_Schema_Discovery_Label" xml:space="preserve">
+    <value>Schemaermittlung</value>
+  </data>
+  <data name="Setting_Include_Auxiliary_Classes_Label" xml:space="preserve">
+    <value>Hilfsklassen einbeziehen</value>
+  </data>
+  <data name="Setting_Include_Auxiliary_Classes_Description" xml:space="preserve">
+    <value>Gilt nur für Active Directory. Wenn aktiviert, werden bei der Schemaermittlung neben den strukturellen Klassen auch Hilfsobjektklassen (Auxiliary) berücksichtigt. Aktivieren Sie dies, wenn Sie Objekte importieren oder exportieren müssen, deren primäre Klasse im Verzeichnisschema als Hilfsklasse deklariert ist. Verzeichnisse nach RFC 4512 (OpenLDAP, 389 Directory Server) ermitteln Hilfsklassen immer, da JIM die von einem Administrator ausgewählten Hilfsklassen in den strukturellen Objekttyp einfügt, den sie erweitern.</value>
+  </data>
+  <data name="Setting_Container_Provisioning_Label" xml:space="preserve">
+    <value>Container-Provisionierung</value>
+  </data>
+  <data name="Setting_Create_containers_as_needed_Label" xml:space="preserve">
+    <value>Container bei Bedarf erstellen?</value>
+  </data>
+  <data name="Setting_Create_containers_as_needed_Description" xml:space="preserve">
+    <value>Das heißt: OUs bei Bedarf erstellen, wenn neue Objekte provisioniert werden.</value>
+  </data>
+  <data name="Setting_Hierarchy_Settings_Label" xml:space="preserve">
+    <value>Hierarchieeinstellungen</value>
+  </data>
+  <data name="Setting_Skip_Hidden_Partitions_Label" xml:space="preserve">
+    <value>Ausgeblendete Partitionen überspringen</value>
+  </data>
+  <data name="Setting_Skip_Hidden_Partitions_Description" xml:space="preserve">
+    <value>Überspringt beim Aktualisieren der Hierarchie ausgeblendete Partitionen (Konfiguration, Schema, DNS-Zonen). Verbessert die Leistung erheblich.</value>
+  </data>
+  <data name="Setting_Export_Settings_Label" xml:space="preserve">
+    <value>Exporteinstellungen</value>
+  </data>
+  <data name="Setting_Export_Concurrency_Label" xml:space="preserve">
+    <value>Export-Parallelität</value>
+  </data>
+  <data name="Setting_Export_Concurrency_Description" xml:space="preserve">
+    <value>Maximale Anzahl gleichzeitiger LDAP-Vorgänge während des Exports. Höhere Werte verbessern den Durchsatz, erhöhen aber die Last auf dem Zielverzeichnis. Bleibt der Wert bei der Standardeinstellung 4, erhöht JIM ihn beim Schemaimport: auf 16 für Active Directory und 389 Directory Server sowie auf 8 für OpenLDAP, das dann 4 statt 2 Batches gleichzeitig sendet. Samba AD und andere Verzeichnisse bleiben bei 4.</value>
+  </data>
+  <data name="Setting_Modify_Batch_Size_Label" xml:space="preserve">
+    <value>Batchgröße für Änderungen</value>
+  </data>
+  <data name="Setting_Modify_Batch_Size_Description" xml:space="preserve">
+    <value>Maximale Anzahl von Werten pro Änderung eines mehrwertigen Attributs in einer einzelnen LDAP-Anforderung. Beim Hinzufügen oder Entfernen vieler Werte eines mehrwertigen Attributs (z. B. Gruppenmitglieder) werden die Änderungen in Batches dieser Größe aufgeteilt. Niedrigere Werte verbessern die Kompatibilität mit eingeschränkten LDAP-Servern; höhere Werte verbessern den Durchsatz, insbesondere bei sehr großen Gruppen. Der Standardwert ist 1000. Empfohlener Bereich: 100 bis 2000.</value>
+  </data>
+  <data name="Setting_Exchange_Label" xml:space="preserve">
+    <value>Exchange</value>
+  </data>
+  <data name="Setting_Manage_Exchange_recipients_Label" xml:space="preserve">
+    <value>Exchange-Empfänger verwalten</value>
+  </data>
+  <data name="Setting_Manage_Exchange_recipients_Description" xml:space="preserve">
+    <value>Nur für Active Directory. Macht die Objekte, die dieses verbundene System provisioniert, zu Exchange-Empfängern (Postfächer, E-Mail-Benutzer, E-Mail-Kontakte und E-Mail-aktivierte Gruppen), entsprechend den Exchange-Attributen, die ihre Synchronisierungsregeln übertragen.</value>
+  </data>
+  <data name="Setting_Exchange_server_Label" xml:space="preserve">
+    <value>Exchange-Server</value>
+  </data>
+  <data name="Setting_Exchange_server_Description" xml:space="preserve">
+    <value>Der Exchange-Server, an dem JIM sich mit dem oben angegebenen Konto anmeldet, um Empfänger zu erstellen und zu aktualisieren: sein Hostname, etwa ex1.panoply.local, oder seine vollständige Remote-PowerShell-Adresse. Ein Hostname verwendet http, wobei Kerberos die Sitzung verschlüsselt; fügen Sie bei einer https://-Adresse unter „Zertifikate“ die Zertifizierungsstelle hinzu, die das Zertifikat des Servers ausgestellt hat. JIM leitet die Kerberos-Anmeldung aus den Verzeichniseinstellungen ab.</value>
+  </data>
+  <data name="Setting_Group_Membership_Label" xml:space="preserve">
+    <value>Gruppenmitgliedschaft</value>
+  </data>
+  <data name="Setting_Group_Placeholder_Member_DN_Label" xml:space="preserve">
+    <value>DN des Platzhalter-Gruppenmitglieds</value>
+  </data>
+  <data name="Setting_Group_Placeholder_Member_DN_Description" xml:space="preserve">
+    <value>Platzhalter-DN eines Mitglieds für Gruppenobjektklassen, die mindestens ein Mitglied erfordern (z. B. groupOfNames). Hat eine Gruppe keine echten Mitglieder, wird dieser Wert hinzugefügt, um die Schemaeinschränkung zu erfüllen. Beim Import wird er automatisch herausgefiltert. Gilt nur für Verzeichnisse außer AD. Standard: cn=placeholder. Ist in Ihrem Verzeichnis die referenzielle Integrität aktiviert, legen Sie hier den DN eines vorhandenen Eintrags fest.</value>
+  </data>
+  <data name="Phase_root_dse" xml:space="preserve">
+    <value>Verzeichnis wird abgefragt</value>
+  </data>
+  <data name="Phase_query_changes" xml:space="preserve">
+    <value>Änderungen werden abgefragt</value>
+  </data>
+  <data name="Phase_fetch" xml:space="preserve">
+    <value>Objekte werden abgerufen</value>
+  </data>
+  <data name="Phase_query_deletions" xml:space="preserve">
+    <value>Gelöschte Objekte werden abgefragt</value>
+  </data>
+  <data name="Verbatim" xml:space="preserve">
+    <value>{0}</value>
+  </data>
+  <data name="Joined" xml:space="preserve">
+    <value>{0} {1}</value>
+  </data>
+  <data name="Import_QueryingRootDse" xml:space="preserve">
+    <value>Root DSE wird abgefragt…</value>
+  </data>
+  <data name="Import_FetchingObjects" xml:space="preserve">
+    <value>{0}-Objekte werden aus {1} abgerufen…</value>
+  </data>
+  <data name="Import_FetchingChangedObjects" xml:space="preserve">
+    <value>Geänderte {0}-Objekte werden aus {1} abgerufen…</value>
+  </data>
+  <data name="Import_QueryingChangesSinceUsn" xml:space="preserve">
+    <value>Änderungen seit USN {0} werden abgefragt…</value>
+  </data>
+  <data name="Import_QueryingChangesPerPartitionUsn" xml:space="preserve">
+    <value>Änderungen in {0} Partitionen werden abgefragt, jeweils seit der eigenen USN…</value>
+  </data>
+  <data name="Import_QueryingDeletedObjects" xml:space="preserve">
+    <value>Gelöschte Objekte in {0} werden abgefragt…</value>
+  </data>
+  <data name="Import_QueryingChangelog" xml:space="preserve">
+    <value>Änderungsprotokoll wird seit Änderungsnummer {0} abgefragt…</value>
+  </data>
+  <data name="Import_QueryingChangesSince" xml:space="preserve">
+    <value>Änderungen seit {0} werden abgefragt…</value>
+  </data>
+  <data name="Import_QueryingChangesPerPartitionWatermark" xml:space="preserve">
+    <value>Änderungen in {0} Partitionen werden abgefragt, jeweils seit dem eigenen Wasserzeichen…</value>
+  </data>
+  <data name="Discovery_SamplingObjects" xml:space="preserve">
+    <value>{0}-Objekte in {1} werden stichprobenartig gelesen…</value>
+  </data>
+  <data name="Partitions_Empty" xml:space="preserve">
+    <value>keine Partition</value>
+  </data>
+  <data name="Partitions_Single" xml:space="preserve">
+    <value>die Partition {0}</value>
+  </data>
+  <data name="Partitions_List" xml:space="preserve">
+    <value>die Partitionen {0} und {1}</value>
+  </data>
+  <data name="Import_NoWatermarkFallback" xml:space="preserve">
+    <value>Es wurde ein Deltaimport angefordert, aber JIM hat für {0} kein Deltaimport-Wasserzeichen, ab dem Änderungen gelesen werden könnten. Stattdessen wurden alle Objekte in den Partitionen dieses Ausführungsprofils gelesen, wie bei einem vollständigen Import, und ein Objekt, das JIM hält, das Verzeichnis aber nicht mehr hat, wird innerhalb der Löschgrenzen dieses Ausführungsprofils als gelöscht markiert. Sobald ein solcher Lauf diese Prüfung abgeschlossen hat, zeichnet er für jede gelesene Partition ein Wasserzeichen auf, und der nächste Deltaimport liest nur die Änderungen danach.</value>
+  </data>
+  <data name="Import_NoPartitionSelected" xml:space="preserve">
+    <value>Dieser Deltaimport hat nichts gelesen: Sein Ausführungsprofil zielt auf keine ausgewählte Partition, daher gibt es keine Stelle, an der Änderungen gelesen werden könnten. Wählen Sie die Partitionen, die JIM verwaltet, auf der Registerkarte „Geltungsbereich“ des verbundenen Systems aus.</value>
+  </data>
+  <data name="Import_PinRejected" xml:space="preserve">
+    <value>Das Verzeichnis gibt seinen Domänencontroller als „{0}“ an, aber JIM konnte keine Verbindung zu diesem Namen herstellen, daher wurde er nicht festgelegt; dieser und die folgenden Läufe laufen weiter über „{1}“. Das bedeutet meist, dass das DNS auf dem JIM-Host den eigenen Namen des Domänencontrollers nicht auflöst (Split-Horizon-DNS oder ein Verzeichnis, das über einen Alias oder eine Adresse erreicht wird). Lösen Sie den Namen vom JIM-Host aus auf, oder setzen Sie die Einstellung „Bevorzugter Domänencontroller“ dieses verbundenen Systems auf einen auflösbaren Namen, um einen Domänencontroller festzulegen und konsistente Deltaimporte zu erhalten.</value>
+  </data>
+  <data name="Import_ObjectTypeNotMatched" xml:space="preserve">
+    <value>Den empfangenen Objektklassen konnte kein Objekttyp zugeordnet werden: {0}</value>
+  </data>
+  <data name="Import_AttributeNotInSchema" xml:space="preserve">
+    <value>Das Attribut „{0}“ aus dem Suchergebnis wurde im Schema nicht gefunden.</value>
+  </data>
+  <data name="DeletedObjects_DeniedForDeltaImport" xml:space="preserve">
+    <value>Löschungen können nicht erkannt werden: Das Konto, mit dem JIM sich verbindet, darf den Container „Deleted Objects“ ({0}) nicht auflisten, daher blieben im Verzeichnis gelöschte Objekte in JIM erhalten. Erteilen Sie dem Konto die Rechte List Contents, Read Property und Read Permissions für diesen Container (siehe die Dokumentation des LDAP-Connectors, Abschnitt Service Account Permissions), oder führen Sie einen vollständigen Import aus, der Löschungen am Fehlen erkennt.</value>
+  </data>
+  <data name="DeletedObjects_Undetermined" xml:space="preserve">
+    <value>JIM konnte nicht bestätigen, dass das Konto, mit dem es sich verbindet, den Container „Deleted Objects“ ({0}) auflisten darf: {1}. Falls nicht, importieren Deltaimporte aus dieser Domäne keine Löschungen. Wenn Sie zusätzlich zu List Contents und Read Property auch Read Permissions für diesen Container erteilen, kann JIM eine eindeutige Antwort geben.</value>
+  </data>
+  <data name="DeletedObjects_SearchRefused" xml:space="preserve">
+    <value>In {0} wurden keine Löschungen erkannt: Das Verzeichnis hat die Suche abgelehnt ({1}). Seit dem letzten Import gelöschte Objekte sind möglicherweise noch in JIM vorhanden.</value>
+  </data>
+  <data name="DeletedObjects_LimitExceeded" xml:space="preserve">
+    <value>In {0} wurden keine Löschungen erkannt: Das Verzeichnis hat mehr gelöschte Objekte zurückgegeben, als es in einer Suche beantwortet, und keines davon wurde importiert. Seit dem letzten Import gelöschte Objekte sind noch in JIM vorhanden; ein vollständiger Import erkennt sie am Fehlen.</value>
+  </data>
+  <data name="DeletedObjects_ContainerMissing" xml:space="preserve">
+    <value>In {0} wurden keine Löschungen erkannt: Der Container wurde nicht gefunden. Seit dem letzten Import gelöschte Objekte sind möglicherweise noch in JIM vorhanden.</value>
+  </data>
+  <data name="Changelog_NotFoundForDeltaImport" xml:space="preserve">
+    <value>Änderungen können nicht erkannt werden: Das Verzeichnis stellt unter {0} kein Änderungsprotokoll bereit, oder keines, das das Konto, mit dem JIM sich verbindet, lesen darf, daher blieben Hinzufügungen, Änderungen und Löschungen seit dem letzten Import unbemerkt. Führen Sie einen vollständigen Import aus, der Löschungen auch am Fehlen erkennt, oder aktivieren Sie das Änderungsprotokoll des Verzeichnisses (389 Directory Server: das Plug-in Retro Changelog) und erteilen Sie dem Konto Lesezugriff darauf; die Dokumentation des LDAP-Connectors, Abschnitt Service Account Permissions, nennt die Einzelheiten.</value>
+  </data>
+  <data name="Changelog_RefusedForDeltaImport" xml:space="preserve">
+    <value>Änderungen können nicht erkannt werden: Das Verzeichnis hat das Lesen des Änderungsprotokolls unter {0} abgelehnt ({1}), daher blieben Hinzufügungen, Änderungen und Löschungen seit dem letzten Import unbemerkt. Führen Sie einen vollständigen Import aus, der Löschungen auch am Fehlen erkennt, oder aktivieren Sie das Änderungsprotokoll des Verzeichnisses (389 Directory Server: das Plug-in Retro Changelog) und erteilen Sie dem Konto Lesezugriff darauf; die Dokumentation des LDAP-Connectors, Abschnitt Service Account Permissions, nennt die Einzelheiten.</value>
+  </data>
+  <data name="Changelog_Undetermined" xml:space="preserve">
+    <value>JIM konnte nicht bestätigen, dass das Konto, mit dem es sich verbindet, das Änderungsprotokoll unter {0} lesen darf: {1}. Falls nicht, erkennen Deltaimporte aus diesem Verzeichnis keine Änderungen.</value>
+  </data>
+  <data name="Changelog_LogDeletedNotSet" xml:space="preserve">
+    <value>{0} ist nicht gesetzt</value>
+  </data>
+  <data name="Changelog_LogDeletedIs" xml:space="preserve">
+    <value>{0} ist {1}</value>
+  </data>
+  <data name="Changelog_DeletedEntriesNotRecordedForDeltaImport" xml:space="preserve">
+    <value>Löschungen können nicht erkannt werden: Das Plug-in Retro Changelog ({0}) zeichnet keine gelöschten Einträge auf ({1}), daher blieben im Verzeichnis gelöschte Objekte in JIM erhalten. Setzen Sie {2} für diesen Eintrag auf on und starten Sie das Verzeichnis neu, oder führen Sie einen vollständigen Import aus, der Löschungen am Fehlen erkennt; die Dokumentation des LDAP-Connectors, Abschnitt Service Account Permissions, nennt die Einzelheiten.</value>
+  </data>
+  <data name="Changelog_DeletedEntryRecordingUndetermined" xml:space="preserve">
+    <value>JIM konnte nicht bestätigen, dass das Plug-in Retro Changelog ({0}) gelöschte Einträge aufzeichnet: {1}. Erteilen Sie dem Konto, mit dem es sich verbindet, Lesezugriff auf diesen Eintrag (die Dokumentation des LDAP-Connectors fordert im Abschnitt Service Account Permissions Lesezugriff auf cn=config für 389 Directory Server); wenn das Plug-in keine gelöschten Einträge aufzeichnet, würden Deltaimporte Löschungen übersehen.</value>
+  </data>
+  <data name="Changelog_UnidentifiedDeletion" xml:space="preserve">
+    <value>Die Löschung von {0} konnte nicht zugeordnet werden: Der Eintrag im Änderungsprotokoll enthält keinen gelöschten Eintrag, daher bleibt das Objekt in JIM. Setzen Sie auf 389 Directory Server {1} für das Plug-in Retro Changelog ({2}) auf on und starten Sie das Verzeichnis neu, damit Löscheinträge den gelöschten Eintrag enthalten; oder führen Sie einen vollständigen Import aus, der Löschungen am Fehlen erkennt.</value>
+  </data>
+  <data name="Accesslog_NotFoundForDeltaImport" xml:space="preserve">
+    <value>Änderungen können nicht erkannt werden: Das Verzeichnis stellt unter {0} kein Accesslog bereit, oder keines, das das Konto, mit dem JIM sich verbindet, lesen darf, daher blieben Hinzufügungen, Änderungen und Löschungen seit dem letzten Import unbemerkt. Führen Sie einen vollständigen Import aus, der Löschungen auch am Fehlen erkennt, oder aktivieren Sie das Overlay accesslog und erteilen Sie dem Konto Lesezugriff auf {0}; die Dokumentation des LDAP-Connectors, Abschnitt Service Account Permissions, nennt die Zugriffsregel.</value>
+  </data>
+  <data name="Accesslog_RefusedForDeltaImport" xml:space="preserve">
+    <value>Änderungen können nicht erkannt werden: Das Verzeichnis hat das Lesen von {0} abgelehnt ({1}), daher blieben Hinzufügungen, Änderungen und Löschungen seit dem letzten Import unbemerkt. Führen Sie einen vollständigen Import aus, der Löschungen auch am Fehlen erkennt, oder aktivieren Sie das Overlay accesslog und erteilen Sie dem Konto Lesezugriff auf {0}; die Dokumentation des LDAP-Connectors, Abschnitt Service Account Permissions, nennt die Zugriffsregel.</value>
+  </data>
+  <data name="Accesslog_Undetermined" xml:space="preserve">
+    <value>JIM konnte nicht bestätigen, dass das Konto, mit dem es sich verbindet, {0} lesen darf: {1}. Falls nicht, erkennen Deltaimporte aus diesem Verzeichnis keine Änderungen.</value>
+  </data>
+  <data name="Accesslog_UnidentifiedDeletion" xml:space="preserve">
+    <value>Die Löschung von {0} konnte nicht zugeordnet werden: Ihr Eintrag im Accesslog enthält keine reqEntryUUID, daher bleibt das Objekt in JIM. Führen Sie einen vollständigen Import aus, der Löschungen am Fehlen erkennt.</value>
+  </data>
+  <data name="Export_SharedMailboxNeedsDisabledAccount" xml:space="preserve">
+    <value>Ein freigegebenes Postfach muss auf einem deaktivierten Konto erstellt werden, aber die Synchronisierungsregel überträgt einen aktivierten userAccountControl-Wert ({0}). Übertragen Sie einen deaktivierten Wert, oder lassen Sie userAccountControl leer, damit Active Directory das Konto deaktiviert erstellt.</value>
+  </data>
+  <data name="Export_RoomMailboxNeedsDisabledAccount" xml:space="preserve">
+    <value>Ein Raumpostfach muss auf einem deaktivierten Konto erstellt werden, aber die Synchronisierungsregel überträgt einen aktivierten userAccountControl-Wert ({0}). Übertragen Sie einen deaktivierten Wert, oder lassen Sie userAccountControl leer, damit Active Directory das Konto deaktiviert erstellt.</value>
+  </data>
+  <data name="Export_EquipmentMailboxNeedsDisabledAccount" xml:space="preserve">
+    <value>Ein Gerätepostfach muss auf einem deaktivierten Konto erstellt werden, aber die Synchronisierungsregel überträgt einen aktivierten userAccountControl-Wert ({0}). Übertragen Sie einen deaktivierten Wert, oder lassen Sie userAccountControl leer, damit Active Directory das Konto deaktiviert erstellt.</value>
+  </data>
+  <data name="Export_CreateEmptyRdn" xml:space="preserve">
+    <value>Objekt kann nicht erstellt werden: Der Distinguished Name „{0}“ enthält leere RDN-Komponenten.</value>
+  </data>
+  <data name="Export_DeleteEmptyRdn" xml:space="preserve">
+    <value>Objekt kann nicht gelöscht werden: Der Distinguished Name „{0}“ enthält leere RDN-Komponenten.</value>
+  </data>
+  <data name="Export_DisableEmptyRdn" xml:space="preserve">
+    <value>Objekt kann nicht deaktiviert werden: Der Distinguished Name „{0}“ enthält leere RDN-Komponenten.</value>
+  </data>
+  <data name="Export_RenameEmptyRdn" xml:space="preserve">
+    <value>Objekt kann nicht umbenannt werden: Der neue Distinguished Name „{0}“ enthält leere RDN-Komponenten.</value>
+  </data>
+  <data name="Export_NoDisableMechanism" xml:space="preserve">
+    <value>JIM weiß nicht, wie dieses Verzeichnis ein Konto deaktiviert, daher wurde es nicht deaktiviert. Ändern Sie die Deprovisionierungsaktion der Export-Synchronisierungsregel in „Löschen“ oder „Trennen“.</value>
+  </data>
+  <data name="Export_PlaceholderMemberRejected" xml:space="preserve">
+    <value>Das Platzhaltermitglied „{0}“ konnte der Gruppe „{1}“ nicht hinzugefügt werden; im Verzeichnis ist möglicherweise referenzielle Integrität aktiviert. Ändern Sie die Connector-Einstellung „{2}“ so, dass sie auf einen vorhandenen Eintrag im Verzeichnis verweist.</value>
+  </data>
+  <data name="Export_AccessDenied" xml:space="preserve">
+    <value>Das Verzeichnis hat die Änderung abgelehnt, weil das Konto, mit dem JIM sich verbindet, nicht berechtigt ist, sie vorzunehmen (insufficientAccessRights). Erteilen Sie dem Bindungskonto des verbundenen Systems die Rechte, dieses Objekt zu erstellen, zu ändern, zu verschieben oder zu löschen und seine Attribute zu schreiben, oder beschränken Sie die Attributflüsse auf das, was es schreiben darf. Das Verzeichnis meldete: {0}</value>
+  </data>
+  <data name="Export_Refused" xml:space="preserve">
+    <value>Das Verzeichnis hat die Änderung abgelehnt ({0}): {1}</value>
+  </data>
+  <data name="Export_PasswordRequiredToEnable" xml:space="preserve">
+    <value>Active Directory aktiviert kein Konto ohne Kennwort (0000052D). Geben Sie der Provisionierungs-Synchronisierungsregel ein Initialkennwort, damit JIM das Konto deaktiviert hält, bis das Kennwort gesetzt ist, und es dann aktiviert, oder erstellen Sie das Konto deaktiviert (userAccountControl mit gesetztem ACCOUNTDISABLE, 0x2). Für ein bereits vorhandenes Konto setzen Sie mit der Aktion zum Festlegen des Kennworts ein Kennwort und aktivieren es dabei. Wenn die Synchronisierungsregel bereits ein Initialkennwort hat, suchen Sie unter Betrieb &gt; Kennwörter nach einem, das abgelaufen ist oder abgebrochen wurde, bevor es gesetzt wurde. Das Verzeichnis meldete: {0}</value>
+  </data>
+</root>

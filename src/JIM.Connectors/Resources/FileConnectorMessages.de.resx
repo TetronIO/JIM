@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) Tetron Limited. All rights reserved. -->
+<!-- Licensed under the Tetron Commercial License. See LICENSE file in the project root. -->
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Connector_Description" xml:space="preserve">
+    <value>Ermöglicht die bidirektionale Synchronisierung mit Dateien, z. B. CSV.</value>
+  </data>
+  <data name="Setting_File_Path_Label" xml:space="preserve">
+    <value>Dateipfad</value>
+  </data>
+  <data name="Setting_File_Path_Description" xml:space="preserve">
+    <value>Pfad zur CSV-Datei. Wird je nach Modus für Import, Export oder beides verwendet. Beispiel: /connector-files/Users.csv</value>
+  </data>
+  <data name="Setting_Mode_Label" xml:space="preserve">
+    <value>Modus</value>
+  </data>
+  <data name="Setting_Mode_Description" xml:space="preserve">
+    <value>Nur Import: Aus der Datei lesen. Nur Export: In die Datei schreiben (automatisch bestätigt). Bidirektional: Export, danach bestätigender Import aus derselben Datei.</value>
+  </data>
+  <data name="Setting_Mode_Option_Import_Only" xml:space="preserve">
+    <value>Nur Import</value>
+  </data>
+  <data name="Setting_Mode_Option_Export_Only" xml:space="preserve">
+    <value>Nur Export</value>
+  </data>
+  <data name="Setting_Mode_Option_Bidirectional" xml:space="preserve">
+    <value>Bidirektional</value>
+  </data>
+  <data name="Setting_Object_Type_Column_Label" xml:space="preserve">
+    <value>Objekttypspalte</value>
+  </data>
+  <data name="Setting_Object_Type_Column_Description" xml:space="preserve">
+    <value>Die Spalte, die den Objekttyp enthält. Verwenden Sie sie, wenn die Datei mehr als einen Objekttyp enthält.</value>
+  </data>
+  <data name="Setting_Object_Type_Label" xml:space="preserve">
+    <value>Objekttyp</value>
+  </data>
+  <data name="Setting_Object_Type_Description" xml:space="preserve">
+    <value>Ein fester Objekttyp für den Fall, dass die Datei nur einen Objekttyp enthält, z. B. user.</value>
+  </data>
+  <data name="Setting_Stop_On_First_Error_Label" xml:space="preserve">
+    <value>Beim ersten Fehler anhalten</value>
+  </data>
+  <data name="Setting_Stop_On_First_Error_Description" xml:space="preserve">
+    <value>Beendet die Verarbeitung der Datei, sobald der erste Fehler auftritt. Nützlich zum Debuggen von Datenqualitätsproblemen, ohne viele Fehler zu erzeugen.</value>
+  </data>
+  <data name="Setting_Delimiter_Label" xml:space="preserve">
+    <value>Trennzeichen</value>
+  </data>
+  <data name="Setting_Delimiter_Description" xml:space="preserve">
+    <value>Welches Zeichen soll als Trennzeichen verwendet werden?</value>
+  </data>
+  <data name="Setting_Culture_Label" xml:space="preserve">
+    <value>Kultur</value>
+  </data>
+  <data name="Setting_Culture_Description" xml:space="preserve">
+    <value>Geben Sie optional eine Kultur (z. B. en-gb) für den Dateiinhalt an. Verwenden Sie dies, wenn mit der Standardeinstellung (invariante Kultur) Probleme auftreten.</value>
+  </data>
+  <data name="Setting_Multi_Value_Delimiter_Label" xml:space="preserve">
+    <value>Trennzeichen für mehrere Werte</value>
+  </data>
+  <data name="Setting_Multi_Value_Delimiter_Description" xml:space="preserve">
+    <value>Zeichen, das mehrere Werte innerhalb eines einzelnen Felds voneinander trennt. Standardmäßig der senkrechte Strich (|).</value>
+  </data>
+  <data name="SettingGroup_Object_Type" xml:space="preserve">
+    <value>Objekttyp</value>
+  </data>
+  <data name="Phase_read" xml:space="preserve">
+    <value>Datei wird gelesen</value>
+  </data>
+  <data name="Phase_load_existing_file" xml:space="preserve">
+    <value>Vorhandene Exportdatei wird geladen</value>
+  </data>
+  <data name="Phase_merge" xml:space="preserve">
+    <value>Änderungen werden in die Datei übernommen</value>
+  </data>
+  <data name="Phase_write" xml:space="preserve">
+    <value>Ausgabedatei wird geschrieben</value>
+  </data>
+  <data name="Export_Merging" xml:space="preserve">
+    <value>{0} Änderungen werden in die Datei übernommen…</value>
+  </data>
+  <data name="Export_Writing" xml:space="preserve">
+    <value>{0} Zeilen werden in die Ausgabedatei geschrieben…</value>
+  </data>
+  <data name="Export_NoExternalIdAttribute" xml:space="preserve">
+    <value>Für dieses verbundene System ist kein Attribut für die externe ID konfiguriert.</value>
+  </data>
+  <data name="Export_NoAttributes" xml:space="preserve">
+    <value>In den ausstehenden Exporten wurden keine Attribute gefunden.</value>
+  </data>
+  <data name="Export_ProcessingError" xml:space="preserve">
+    <value>Fehler beim Verarbeiten des Exports: {0}</value>
+  </data>
+  <data name="Export_CreateWithoutExternalIdValue" xml:space="preserve">
+    <value>Der Erstellungsexport hat keinen Wert für das Attribut der externen ID „{0}“.</value>
+  </data>
+  <data name="Export_UpdateWithoutExternalId" xml:space="preserve">
+    <value>Der Aktualisierungsexport hat keinen Wert für die externe ID.</value>
+  </data>
+  <data name="Export_DeleteWithoutExternalId" xml:space="preserve">
+    <value>Der Löschexport hat keinen Wert für die externe ID.</value>
+  </data>
+  <data name="Export_UnsupportedChangeType" xml:space="preserve">
+    <value>Nicht unterstützter Änderungstyp: {0}</value>
+  </data>
+  <data name="File_NoExternalIdColumn" xml:space="preserve">
+    <value>Die Datei „{0}“ enthält Zeilen, aber keine Spalte „{1}“, daher kann JIM nicht erkennen, welche Zeile zu welchem Objekt gehört, und beim Neuschreiben gingen sie verloren. Fügen Sie die Spalte hinzu, oder verschieben Sie die Datei, damit JIM eine neue beginnt, und führen Sie den Export dann erneut aus.</value>
+  </data>
+  <data name="File_DuplicateExternalId" xml:space="preserve">
+    <value>Die Datei „{0}“ enthält mehr als eine Zeile für die externe ID „{1}“ (Zeilen {2} und {3}), daher kann JIM nicht erkennen, welche aktualisiert werden soll. Entfernen Sie die doppelte Zeile, und führen Sie den Export dann erneut aus.</value>
+  </data>
+  <data name="File_Unreadable" xml:space="preserve">
+    <value>Die Datei „{0}“ konnte nicht gelesen werden ({1}), daher kann JIM sie nicht neu schreiben, ohne die enthaltenen Zeilen zu verlieren. Korrigieren oder verschieben Sie die Datei, und führen Sie den Export dann erneut aus.</value>
+  </data>
+  <data name="Value_ContainsDelimiter" xml:space="preserve">
+    <value>Ein Wert des mehrwertigen Attributs „{0}“ enthält das „{1}“ ({2}), daher würde die Datei ihn als mehrere Werte zurücklesen. Wählen Sie ein „{1}“, das in keinem Wert vorkommt.</value>
+  </data>
+  <data name="Header_RepeatedColumn" xml:space="preserve">
+    <value>Die Datei „{0}“ wiederholt die Spalte {1}. Jedes Attribut hat eine Spalte: Legen Sie mehrere Werte darin ab, getrennt durch das „{2}“ ({3}), und kennzeichnen Sie das Attribut auf der Registerkarte „Schema“ des verbundenen Systems als mehrwertig.</value>
+  </data>
+  <data name="Header_CaseOnlyColumns" xml:space="preserve">
+    <value>Die Datei „{0}“ enthält Spalten, deren Namen sich nur in der Groß-/Kleinschreibung unterscheiden ({1}). Spalten werden Attributen ohne Rücksicht auf die Groß-/Kleinschreibung zugeordnet, daher kann JIM nicht erkennen, welche gelesen werden soll. Benennen Sie jeweils eine um, oder entfernen Sie sie.</value>
+  </data>
+  <data name="Import_ObjectTypeNotMatched" xml:space="preserve">
+    <value>Der Objekttyp „{0}“ entspricht keinem der im Schema ausgewählten.</value>
+  </data>
+</root>

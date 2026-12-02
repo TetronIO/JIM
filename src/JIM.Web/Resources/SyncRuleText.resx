@@ -3155,4 +3155,48 @@
   <data name="ScopingAttributeFallback" xml:space="preserve">
     <value>attribute</value>
   </data>
+  <data name="ScopeRecallValuesOption" xml:space="preserve">
+    <value>Recall this rule's values</value>
+    <comment>The export rule's Out-of-Scope Action option that clears the values the rule wrote.</comment>
+  </data>
+  <data name="ScopeLeaveValuesOption" xml:space="preserve">
+    <value>Leave the values in place</value>
+    <comment>The export rule's Out-of-Scope Action option that keeps the values the rule wrote.</comment>
+  </data>
+  <data name="ScopeRecallValuesExplanation" xml:space="preserve">
+    <value>When a Metaverse Object falls out of this rule's scope but keeps its account, because another Synchronisation Rule manages it or takes it over, JIM clears the attributes this rule wrote at the next synchronisation. It never clears an attribute another rule covering the account still writes, nor one that names or anchors the account, is written only on create, or is Initial Export Only. When the account itself is deprovisioned, the Deprovisioning Action on the Details tab applies instead.</value>
+  </data>
+  <data name="ScopeLeaveValuesExplanation" xml:space="preserve">
+    <value>When a Metaverse Object falls out of this rule's scope but keeps its account, the values this rule wrote stay as they are, and JIM stops managing them. When the account itself is deprovisioned, the Deprovisioning Action on the Details tab applies instead.</value>
+  </data>
+  <data name="DeprovisionNotProvisioningNote" xml:space="preserve">
+    <value>This rule does not provision, so it never manages an account another rule created: it never deprovisions one. When a Metaverse Object leaves its scope, its Out-of-Scope Action (Scope tab) decides what happens to the values it wrote. The action below applies only to an account no export rule manages, such as one joined on import, once no export rule covers it any more.</value>
+    <comment>Shown above the Deprovisioning options of an export rule that does not provision.</comment>
+  </data>
+  <data name="ExportRuleImpact" xml:space="preserve">
+    <value>This rule writes attributes to {0:N0} account(s) in {1} that stay without it: another Synchronisation Rule manages them, or they were joined on import.</value>
+    <comment>{0}: accounts; {1}: Connected System name, shown as code</comment>
+  </data>
+  <data name="ExportBreakdown" xml:space="preserve">
+    <value>{0}: {1:N0} account(s)</value>
+    <comment>{0}: attribute name, shown as code; {1}: accounts</comment>
+  </data>
+  <data name="ExportRuleRecallHelp" xml:space="preserve">
+    <value>JIM disables the rule and queues a recall operation: it clears the attributes this rule wrote on those accounts, except any another rule still writes, and stages the changes for export. The rule is deleted when the recall finishes. Progress can be monitored from the Operations page.</value>
+  </data>
+  <data name="ExportKeepHelp" xml:space="preserve">
+    <value>The values stay in the Connected System, and JIM no longer manages them. A manual edit, or another rule that writes them, would be needed to change them later.</value>
+  </data>
+  <data name="ExportFlowImpact" xml:space="preserve">
+    <value>This Attribute Flow writes {0} to {1:N0} account(s) this rule covers alongside other rules.</value>
+    <comment>{0}: attribute name, shown as code; {1}: accounts</comment>
+  </data>
+  <data name="ExportFlowRecallHelp" xml:space="preserve">
+    <value>When you save, JIM queues a recall operation that clears {0} on those accounts, except where another rule covering the account still writes it, and stages the changes for export.</value>
+    <comment>{0}: attribute name, shown as code</comment>
+  </data>
+  <data name="ExportRuleDeletionQueued" xml:space="preserve">
+    <value>Synchronisation Rule deletion queued: clearing its values from {0:N0} account(s).</value>
+    <comment>{0}: accounts</comment>
+  </data>
 </root>

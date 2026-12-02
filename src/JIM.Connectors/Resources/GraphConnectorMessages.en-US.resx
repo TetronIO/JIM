@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) Tetron Limited. All rights reserved. -->
+<!-- Licensed under the Tetron Commercial License. See LICENSE file in the project root. -->
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Connector_Description" xml:space="preserve">
+    <value>Enables bi-directional synchronization of users and groups with Microsoft Entra ID, through the Microsoft Graph API.</value>
+  </data>
+  <data name="Setting_Microsoft_Entra_ID_Tenant_Info_Description" xml:space="preserve">
+    <value>Enter the details of the tenant to synchronize with, and of the app registration JIM authenticates as. The app registration needs Microsoft Graph application permissions, granted with admin consent.</value>
+  </data>
+  <data name="Setting_Track_Source_of_Authority_Changes_Description" xml:space="preserve">
+    <value>Whether to read, for each object synchronized from Active Directory, whether its Source of Authority has been switched to Entra ID, or switched back, so sourceOfAuthority shows where it is managed now. Turn it on in a hybrid tenant whose objects have their Source of Authority switched. It needs the User-OnPremisesSyncBehavior.ReadWrite.All and Group-OnPremisesSyncBehavior.ReadWrite.All permissions, the only ones Microsoft offers for reading it, which also allow changing it. Off, an object synchronized from Active Directory always reads as onPremisesDirectory.</value>
+  </data>
+  <data name="Schema_user_employeeId_Description" xml:space="preserve">
+    <value>The organization's identifier for the employee.</value>
+  </data>
+  <data name="Schema_user_usageLocation_Description" xml:space="preserve">
+    <value>A two-letter country code, required before Microsoft 365 licenses can be assigned.</value>
+  </data>
+  <data name="Schema_user_userType_Description" xml:space="preserve">
+    <value>Member, or Guest for an account invited from outside the organization.</value>
+  </data>
+  <data name="Schema_user_onPremisesSyncEnabled_Description" xml:space="preserve">
+    <value>True while the object is synchronized from on-premises Active Directory.</value>
+  </data>
+  <data name="Schema_user_onPremisesLastSyncDateTime_Description" xml:space="preserve">
+    <value>When the object was last synchronized from on-premises Active Directory.</value>
+  </data>
+  <data name="Schema_user_extensionAttribute1_Description" xml:space="preserve">
+    <value>Exchange custom attribute 1. For a synchronized user, written in on-premises Active Directory instead.</value>
+  </data>
+  <data name="Schema_user_extensionAttribute2_Description" xml:space="preserve">
+    <value>Exchange custom attribute 2. For a synchronized user, written in on-premises Active Directory instead.</value>
+  </data>
+  <data name="Schema_user_extensionAttribute3_Description" xml:space="preserve">
+    <value>Exchange custom attribute 3. For a synchronized user, written in on-premises Active Directory instead.</value>
+  </data>
+  <data name="Schema_user_extensionAttribute4_Description" xml:space="preserve">
+    <value>Exchange custom attribute 4. For a synchronized user, written in on-premises Active Directory instead.</value>
+  </data>
+  <data name="Schema_user_extensionAttribute5_Description" xml:space="preserve">
+    <value>Exchange custom attribute 5. For a synchronized user, written in on-premises Active Directory instead.</value>
+  </data>
+  <data name="Schema_user_extensionAttribute6_Description" xml:space="preserve">
+    <value>Exchange custom attribute 6. For a synchronized user, written in on-premises Active Directory instead.</value>
+  </data>
+  <data name="Schema_user_extensionAttribute7_Description" xml:space="preserve">
+    <value>Exchange custom attribute 7. For a synchronized user, written in on-premises Active Directory instead.</value>
+  </data>
+  <data name="Schema_user_extensionAttribute8_Description" xml:space="preserve">
+    <value>Exchange custom attribute 8. For a synchronized user, written in on-premises Active Directory instead.</value>
+  </data>
+  <data name="Schema_user_extensionAttribute9_Description" xml:space="preserve">
+    <value>Exchange custom attribute 9. For a synchronized user, written in on-premises Active Directory instead.</value>
+  </data>
+  <data name="Schema_user_extensionAttribute10_Description" xml:space="preserve">
+    <value>Exchange custom attribute 10. For a synchronized user, written in on-premises Active Directory instead.</value>
+  </data>
+  <data name="Schema_user_extensionAttribute11_Description" xml:space="preserve">
+    <value>Exchange custom attribute 11. For a synchronized user, written in on-premises Active Directory instead.</value>
+  </data>
+  <data name="Schema_user_extensionAttribute12_Description" xml:space="preserve">
+    <value>Exchange custom attribute 12. For a synchronized user, written in on-premises Active Directory instead.</value>
+  </data>
+  <data name="Schema_user_extensionAttribute13_Description" xml:space="preserve">
+    <value>Exchange custom attribute 13. For a synchronized user, written in on-premises Active Directory instead.</value>
+  </data>
+  <data name="Schema_user_extensionAttribute14_Description" xml:space="preserve">
+    <value>Exchange custom attribute 14. For a synchronized user, written in on-premises Active Directory instead.</value>
+  </data>
+  <data name="Schema_user_extensionAttribute15_Description" xml:space="preserve">
+    <value>Exchange custom attribute 15. For a synchronized user, written in on-premises Active Directory instead.</value>
+  </data>
+  <data name="Schema_user_sourceOfAuthority_Description" xml:space="preserve">
+    <value>Where the user is managed, derived by JIM: cloud (in Entra ID, so JIM can write to it through Microsoft Graph), onPremisesDirectory (synchronized from Active Directory, so most attributes are written there instead) or externalEntraDirectory (a guest from another tenant). An object whose Source of Authority was switched to Entra ID reads as cloud only with Track Source of Authority Changes on. Flow it into a Metaverse Attribute to scope export Synchronization Rules on it.</value>
+  </data>
+  <data name="Schema_group_onPremisesSyncEnabled_Description" xml:space="preserve">
+    <value>True while the object is synchronized from on-premises Active Directory.</value>
+  </data>
+  <data name="Schema_group_onPremisesLastSyncDateTime_Description" xml:space="preserve">
+    <value>When the object was last synchronized from on-premises Active Directory.</value>
+  </data>
+  <data name="Schema_group_sourceOfAuthority_Description" xml:space="preserve">
+    <value>Where the group is managed, derived by JIM: cloud (in Entra ID, so JIM can write to it through Microsoft Graph), onPremisesDirectory (synchronized from Active Directory, so most attributes are written there instead) or externalEntraDirectory (a guest from another tenant). An object whose Source of Authority was switched to Entra ID reads as cloud only with Track Source of Authority Changes on. Flow it into a Metaverse Attribute to scope export Synchronization Rules on it.</value>
+  </data>
+  <data name="Import_DeltaLinkRefused" xml:space="preserve">
+    <value>Microsoft Graph no longer honors the delta link for {0} ({1}). A link expires after seven days without use, and Graph can also ask for every object to be read again after maintenance on the tenant; run a Delta Import at least weekly to keep the link alive.</value>
+  </data>
+  <data name="Import_SourceOfAuthorityUnreadable" xml:space="preserve">
+    <value>{0} is on, but Microsoft Graph would not say which synchronized {1} have had their Source of Authority switched to Entra ID ({2}), so a switched one reads as onPremisesDirectory. Grant the {3} application permission, or turn the setting off.</value>
+  </data>
+  <data name="Export_GroupCannotBeDisabled" xml:space="preserve">
+    <value>A group cannot be disabled in Microsoft Entra ID, so it was left as it is. Change the export Synchronization Rule for groups to deprovision with Delete or Disconnect.</value>
+  </data>
+  <data name="Export_RefusedOnPremisesMastered" xml:space="preserve">
+    <value>{0} The object is synchronized from on-premises Active Directory, which owns this attribute. Write it there instead, or scope the export Synchronization Rule, on the Metaverse Attribute that holds sourceOfAuthority, so it writes only to cloud objects.</value>
+  </data>
+</root>

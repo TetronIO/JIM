@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Xml.Linq;
+using JIM.Connectors;
 using NUnit.Framework;
 
 namespace JIM.Web.Api.Tests;
@@ -28,7 +29,8 @@ public class PublishedMessageKeyTests
     [
         "src/JIM.Application/Resources",
         "src/JIM.Models/Resources",
-        "src/JIM.Connectors/Resources"
+        "src/JIM.Connectors/Resources",
+        "src/JIM.Scim/Resources"
     ];
 
     [Test]
@@ -50,6 +52,18 @@ public class PublishedMessageKeyTests
 
         Assert.That(missing, Is.Empty,
             "These message keys are published by the REST API and no longer exist. Restore them: a rename or removal breaks clients until the next major version.");
+    }
+
+    [Test]
+    public void EveryBuiltInConnectorCatalogue_IsAFileThisGuardReads()
+    {
+        // Otherwise a Connector's keys would be published without ever being pinned here.
+        var folder = Path.Combine(RepositoryRoot(), "src", "JIM.Connectors", "Resources");
+        var missing = BuiltInConnectorCatalogues.ResourceFiles.Values
+            .Where(file => !File.Exists(Path.Combine(folder, file + ".resx")))
+            .ToList();
+
+        Assert.That(missing, Is.Empty);
     }
 
     [Test]
@@ -79,12 +93,15 @@ public class PublishedMessageKeyTests
         {
             foreach (var resx in Directory.GetFiles(Path.Combine(root, folder), "*.resx").Where(IsNeutral))
             {
-                var catalogue = Path.GetFileNameWithoutExtension(resx);
+                var catalogue = PublishedCatalogueName(Path.GetFileNameWithoutExtension(resx));
                 var names = XDocument.Load(resx).Root!.Elements("data")
                     .Select(d => (string)d.Attribute("name")!)
                     .ToHashSet(StringComparer.Ordinal);
 
-                foreach (var name in names)
+                // A Connector's declared text (its settings' labels, its steps' names) is shown in place of stored English
+                // and never named by the API, so only its messages are published.
+                var isConnectorCatalogue = catalogue.StartsWith("connector:", StringComparison.Ordinal);
+                foreach (var name in names.Where(name => !isConnectorCatalogue || !JIM.Models.Localisation.ConnectorCatalogueNames.IsDeclaredText(name)))
                 {
                     var stem = CountedStem(name, names);
                     keys.Add(catalogue + "." + (stem ?? name));
@@ -94,6 +111,11 @@ public class PublishedMessageKeyTests
 
         return keys;
     }
+
+    // A built-in Connector's catalogue is published under its whole name (connector:jim.ldap/Messages), the way
+    // ApiMessage.KeyOf writes it; JIM's own are published under the file's name.
+    private static string PublishedCatalogueName(string fileName) =>
+        BuiltInConnectorCatalogues.ResourceFiles.SingleOrDefault(entry => entry.Value == fileName).Key ?? fileName;
 
     private static string? CountedStem(string name, HashSet<string> names)
     {

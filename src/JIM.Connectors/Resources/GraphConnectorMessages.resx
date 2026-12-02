@@ -1,0 +1,689 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) Tetron Limited. All rights reserved. -->
+<!-- Licensed under the Tetron Commercial License. See LICENSE file in the project root. -->
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Connector_Description" xml:space="preserve">
+    <value>Enables bi-directional synchronisation of users and groups with Microsoft Entra ID, through the Microsoft Graph API.</value>
+    <comment>The description of the JIM Microsoft Entra ID Connector, shown in the Connector pickers.</comment>
+  </data>
+  <data name="Setting_Microsoft_Entra_ID_Tenant_Label" xml:space="preserve">
+    <value>Microsoft Entra ID Tenant</value>
+    <comment>The label of the "Microsoft Entra ID Tenant" setting of the JIM Microsoft Entra ID Connector.</comment>
+  </data>
+  <data name="Setting_Microsoft_Entra_ID_Tenant_Info_Label" xml:space="preserve">
+    <value>Microsoft Entra ID Tenant Info</value>
+    <comment>The label of the "Microsoft Entra ID Tenant Info" setting of the JIM Microsoft Entra ID Connector.</comment>
+  </data>
+  <data name="Setting_Microsoft_Entra_ID_Tenant_Info_Description" xml:space="preserve">
+    <value>Enter the details of the tenant to synchronise with, and of the app registration JIM authenticates as. The app registration needs Microsoft Graph application permissions, granted with admin consent.</value>
+    <comment>The description of the "Microsoft Entra ID Tenant Info" setting of the JIM Microsoft Entra ID Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Tenant_ID_Label" xml:space="preserve">
+    <value>Tenant ID</value>
+    <comment>The label of the "Tenant ID" setting of the JIM Microsoft Entra ID Connector.</comment>
+  </data>
+  <data name="Setting_Tenant_ID_Description" xml:space="preserve">
+    <value>The tenant's ID (a GUID), or one of its verified domain names, i.e. contoso.onmicrosoft.com. Shown as Directory (tenant) ID on the app registration's Overview page.</value>
+    <comment>The description of the "Tenant ID" setting of the JIM Microsoft Entra ID Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Cloud_Label" xml:space="preserve">
+    <value>Cloud</value>
+    <comment>The label of the "Cloud" setting of the JIM Microsoft Entra ID Connector.</comment>
+  </data>
+  <data name="Setting_Cloud_Description" xml:space="preserve">
+    <value>The Microsoft cloud the tenant is in. Choose Global for Microsoft 365 GCC (Moderate) tenants too, which use the global endpoints.</value>
+    <comment>The description of the "Cloud" setting of the JIM Microsoft Entra ID Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Cloud_Option_Global" xml:space="preserve">
+    <value>Global</value>
+    <comment>A choice of the "Cloud" setting of the JIM Microsoft Entra ID Connector. The English text is what is stored; this is only how it reads.</comment>
+  </data>
+  <data name="Setting_Cloud_Option_US_Government_L4_GCC_High" xml:space="preserve">
+    <value>US Government L4 (GCC High)</value>
+    <comment>A choice of the "Cloud" setting of the JIM Microsoft Entra ID Connector. The English text is what is stored; this is only how it reads.</comment>
+  </data>
+  <data name="Setting_Cloud_Option_US_Government_L5_DoD" xml:space="preserve">
+    <value>US Government L5 (DoD)</value>
+    <comment>A choice of the "Cloud" setting of the JIM Microsoft Entra ID Connector. The English text is what is stored; this is only how it reads.</comment>
+  </data>
+  <data name="Setting_Cloud_Option_China_operated_by_21Vianet" xml:space="preserve">
+    <value>China (operated by 21Vianet)</value>
+    <comment>A choice of the "Cloud" setting of the JIM Microsoft Entra ID Connector. The English text is what is stored; this is only how it reads.</comment>
+  </data>
+  <data name="Setting_Authentication_Label" xml:space="preserve">
+    <value>Authentication</value>
+    <comment>The label of the "Authentication" setting of the JIM Microsoft Entra ID Connector.</comment>
+  </data>
+  <data name="Setting_Client_ID_Label" xml:space="preserve">
+    <value>Client ID</value>
+    <comment>The label of the "Client ID" setting of the JIM Microsoft Entra ID Connector.</comment>
+  </data>
+  <data name="Setting_Client_ID_Description" xml:space="preserve">
+    <value>The app registration's Application (client) ID, a GUID shown on its Overview page.</value>
+    <comment>The description of the "Client ID" setting of the JIM Microsoft Entra ID Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Authentication_Method_Label" xml:space="preserve">
+    <value>Authentication Method</value>
+    <comment>The label of the "Authentication Method" setting of the JIM Microsoft Entra ID Connector.</comment>
+  </data>
+  <data name="Setting_Authentication_Method_Description" xml:space="preserve">
+    <value>How JIM proves it is the app registration. A certificate, as Microsoft Entra Connect now uses, is recommended: its private key never leaves JIM, whereas a client secret is sent with every token request. A federated credential holds no secret at all: where JIM runs on an Azure virtual machine with a user-assigned managed identity, the app registration trusts that identity's token instead. Use a client secret for a quick trial.</value>
+    <comment>The description of the "Authentication Method" setting of the JIM Microsoft Entra ID Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Authentication_Method_Option_Certificate" xml:space="preserve">
+    <value>Certificate</value>
+    <comment>A choice of the "Authentication Method" setting of the JIM Microsoft Entra ID Connector. The English text is what is stored; this is only how it reads.</comment>
+  </data>
+  <data name="Setting_Authentication_Method_Option_Federated_Credential" xml:space="preserve">
+    <value>Federated Credential</value>
+    <comment>A choice of the "Authentication Method" setting of the JIM Microsoft Entra ID Connector. The English text is what is stored; this is only how it reads.</comment>
+  </data>
+  <data name="Setting_Authentication_Method_Option_Client_Secret" xml:space="preserve">
+    <value>Client Secret</value>
+    <comment>A choice of the "Authentication Method" setting of the JIM Microsoft Entra ID Connector. The English text is what is stored; this is only how it reads.</comment>
+  </data>
+  <data name="Setting_Client_Secret_Label" xml:space="preserve">
+    <value>Client Secret</value>
+    <comment>The label of the "Client Secret" setting of the JIM Microsoft Entra ID Connector.</comment>
+  </data>
+  <data name="Setting_Client_Secret_Description" xml:space="preserve">
+    <value>A client secret created under Certificates &amp; secrets on the app registration. Supply the secret's Value, not its Secret ID.</value>
+    <comment>The description of the "Client Secret" setting of the JIM Microsoft Entra ID Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Certificate_Label" xml:space="preserve">
+    <value>Certificate</value>
+    <comment>The label of the "Certificate" setting of the JIM Microsoft Entra ID Connector.</comment>
+  </data>
+  <data name="Setting_Certificate_Description" xml:space="preserve">
+    <value>The certificate and its private key, as a PFX file's contents Base64-encoded, i.e. the output of [Convert]::ToBase64String([IO.File]::ReadAllBytes('app.pfx')) in PowerShell. Upload the same certificate (without its private key) under Certificates &amp; secrets on the app registration. It needs an RSA key of at least 2048 bits.</value>
+    <comment>The description of the "Certificate" setting of the JIM Microsoft Entra ID Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Managed_Identity_Client_ID_Label" xml:space="preserve">
+    <value>Managed Identity Client ID</value>
+    <comment>The label of the "Managed Identity Client ID" setting of the JIM Microsoft Entra ID Connector.</comment>
+  </data>
+  <data name="Setting_Managed_Identity_Client_ID_Description" xml:space="preserve">
+    <value>The client id (a GUID) of the user-assigned managed identity attached to the Azure virtual machine JIM runs on. A system-assigned identity cannot be a federated credential. Add a federated credential for this identity under Certificates &amp; secrets on the app registration.</value>
+    <comment>The description of the "Managed Identity Client ID" setting of the JIM Microsoft Entra ID Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Certificate_Password_Label" xml:space="preserve">
+    <value>Certificate Password</value>
+    <comment>The label of the "Certificate Password" setting of the JIM Microsoft Entra ID Connector.</comment>
+  </data>
+  <data name="Setting_Certificate_Password_Description" xml:space="preserve">
+    <value>The password protecting the PFX, if it has one. Only used with the Certificate authentication method.</value>
+    <comment>The description of the "Certificate Password" setting of the JIM Microsoft Entra ID Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Connection_Timeout_Label" xml:space="preserve">
+    <value>Connection Timeout</value>
+    <comment>The label of the "Connection Timeout" setting of the JIM Microsoft Entra ID Connector.</comment>
+  </data>
+  <data name="Setting_Connection_Timeout_Description" xml:space="preserve">
+    <value>How long to wait, in seconds, for Microsoft Graph or the token service to answer a request before giving up. Up to 600.</value>
+    <comment>The description of the "Connection Timeout" setting of the JIM Microsoft Entra ID Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Rate_Limiting_Label" xml:space="preserve">
+    <value>Rate Limiting</value>
+    <comment>The label of the "Rate Limiting" setting of the JIM Microsoft Entra ID Connector.</comment>
+  </data>
+  <data name="Setting_Maximum_Writes_Per_Second_Label" xml:space="preserve">
+    <value>Maximum Writes Per Second</value>
+    <comment>The label of the "Maximum Writes Per Second" setting of the JIM Microsoft Entra ID Connector.</comment>
+  </data>
+  <data name="Setting_Maximum_Writes_Per_Second_Description" xml:space="preserve">
+    <value>The most writes JIM sends to the tenant each second, from 1 to 20. Microsoft Graph allows each application 20 writes a second in a tenant, and every application in the tenant shares a wider limit, so the default of 10 leaves room for the tenant's other applications. JIM slows down further by itself while Graph reports the tenant is near its limit. Reads are not limited here; JIM waits whenever Graph asks it to.</value>
+    <comment>The description of the "Maximum Writes Per Second" setting of the JIM Microsoft Entra ID Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Maximum_Retries_Label" xml:space="preserve">
+    <value>Maximum Retries</value>
+    <comment>The label of the "Maximum Retries" setting of the JIM Microsoft Entra ID Connector.</comment>
+  </data>
+  <data name="Setting_Maximum_Retries_Description" xml:space="preserve">
+    <value>How many times to retry a request that failed for a temporary reason, such as throttling (HTTP 429) or Graph being briefly unavailable, from 0 to 10. JIM waits as long as Graph asks before each retry.</value>
+    <comment>The description of the "Maximum Retries" setting of the JIM Microsoft Entra ID Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Source_of_Authority_Label" xml:space="preserve">
+    <value>Source of Authority</value>
+    <comment>The label of the "Source of Authority" setting of the JIM Microsoft Entra ID Connector.</comment>
+  </data>
+  <data name="Setting_Track_Source_of_Authority_Changes_Label" xml:space="preserve">
+    <value>Track Source of Authority Changes</value>
+    <comment>The label of the "Track Source of Authority Changes" setting of the JIM Microsoft Entra ID Connector.</comment>
+  </data>
+  <data name="Setting_Track_Source_of_Authority_Changes_Description" xml:space="preserve">
+    <value>Whether to read, for each object synchronised from Active Directory, whether its Source of Authority has been switched to Entra ID, or switched back, so sourceOfAuthority shows where it is managed now. Turn it on in a hybrid tenant whose objects have their Source of Authority switched. It needs the User-OnPremisesSyncBehavior.ReadWrite.All and Group-OnPremisesSyncBehavior.ReadWrite.All permissions, the only ones Microsoft offers for reading it, which also allow changing it. Off, an object synchronised from Active Directory always reads as onPremisesDirectory.</value>
+    <comment>The description of the "Track Source of Authority Changes" setting of the JIM Microsoft Entra ID Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Schema_user_id_Description" xml:space="preserve">
+    <value>The object's identifier, assigned by Entra ID and never changed. The External ID.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "id" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_userPrincipalName_Description" xml:space="preserve">
+    <value>The user's sign-in name, i.e. ada@contoso.com. Required to create a user.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "userPrincipalName" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_displayName_Description" xml:space="preserve">
+    <value>The name shown in address lists. Required to create a user.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "displayName" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_mailNickname_Description" xml:space="preserve">
+    <value>The mail alias. Required to create a user.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "mailNickname" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_accountEnabled_Description" xml:space="preserve">
+    <value>Whether the account can sign in. Required to create a user.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "accountEnabled" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_givenName_Description" xml:space="preserve">
+    <value>The user's given name.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "givenName" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_surname_Description" xml:space="preserve">
+    <value>The user's surname.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "surname" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_mail_Description" xml:space="preserve">
+    <value>The user's primary SMTP address.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "mail" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_otherMails_Description" xml:space="preserve">
+    <value>Additional email addresses.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "otherMails" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_proxyAddresses_Description" xml:space="preserve">
+    <value>Every address the mail system knows the user by. Read-only in Graph; Exchange Online maintains it.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "proxyAddresses" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_jobTitle_Description" xml:space="preserve">
+    <value>The user's job title.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "jobTitle" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_department_Description" xml:space="preserve">
+    <value>The user's department.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "department" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_companyName_Description" xml:space="preserve">
+    <value>The user's company.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "companyName" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_employeeId_Description" xml:space="preserve">
+    <value>The organisation's identifier for the employee.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "employeeId" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_employeeType_Description" xml:space="preserve">
+    <value>The kind of worker, i.e. Employee or Contractor.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "employeeType" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_employeeHireDate_Description" xml:space="preserve">
+    <value>When the user was hired, or will start.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "employeeHireDate" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_officeLocation_Description" xml:space="preserve">
+    <value>The user's office.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "officeLocation" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_businessPhones_Description" xml:space="preserve">
+    <value>The user's business telephone number. Graph holds one.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "businessPhones" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_mobilePhone_Description" xml:space="preserve">
+    <value>The user's mobile telephone number.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "mobilePhone" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_streetAddress_Description" xml:space="preserve">
+    <value>The street address of the user's place of business.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "streetAddress" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_city_Description" xml:space="preserve">
+    <value>The city of the user's place of business.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "city" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_state_Description" xml:space="preserve">
+    <value>The state or province of the user's place of business.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "state" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_postalCode_Description" xml:space="preserve">
+    <value>The postal code of the user's place of business.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "postalCode" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_country_Description" xml:space="preserve">
+    <value>The country of the user's place of business.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "country" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_usageLocation_Description" xml:space="preserve">
+    <value>A two-letter country code, required before Microsoft 365 licences can be assigned.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "usageLocation" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_preferredLanguage_Description" xml:space="preserve">
+    <value>The user's preferred language, as an ISO 639-1 code such as en-GB.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "preferredLanguage" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_userType_Description" xml:space="preserve">
+    <value>Member, or Guest for an account invited from outside the organisation.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "userType" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_onPremisesImmutableId_Description" xml:space="preserve">
+    <value>Links a cloud user to an on-premises account, for a user whose domain is federated.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "onPremisesImmutableId" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_manager_Description" xml:space="preserve">
+    <value>The user's manager.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "manager" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_creationType_Description" xml:space="preserve">
+    <value>How the account was created, i.e. Invitation for a guest; null for an ordinary account.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "creationType" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_externalUserState_Description" xml:space="preserve">
+    <value>For a guest, whether the invitation has been accepted.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "externalUserState" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_createdDateTime_Description" xml:space="preserve">
+    <value>When the user was created.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "createdDateTime" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_onPremisesSyncEnabled_Description" xml:space="preserve">
+    <value>True while the object is synchronised from on-premises Active Directory.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "onPremisesSyncEnabled" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_onPremisesLastSyncDateTime_Description" xml:space="preserve">
+    <value>When the object was last synchronised from on-premises Active Directory.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "onPremisesLastSyncDateTime" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_onPremisesSecurityIdentifier_Description" xml:space="preserve">
+    <value>The object's security identifier in on-premises Active Directory.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "onPremisesSecurityIdentifier" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_onPremisesSamAccountName_Description" xml:space="preserve">
+    <value>The object's sAMAccountName in on-premises Active Directory.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "onPremisesSamAccountName" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_onPremisesDomainName_Description" xml:space="preserve">
+    <value>The on-premises Active Directory domain the object comes from.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "onPremisesDomainName" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_onPremisesDistinguishedName_Description" xml:space="preserve">
+    <value>The user's distinguished name in on-premises Active Directory.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "onPremisesDistinguishedName" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_onPremisesUserPrincipalName_Description" xml:space="preserve">
+    <value>The user's userPrincipalName in on-premises Active Directory.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "onPremisesUserPrincipalName" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_extensionAttribute1_Description" xml:space="preserve">
+    <value>Exchange custom attribute 1. For a synchronised user, written in on-premises Active Directory instead.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "extensionAttribute1" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_extensionAttribute2_Description" xml:space="preserve">
+    <value>Exchange custom attribute 2. For a synchronised user, written in on-premises Active Directory instead.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "extensionAttribute2" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_extensionAttribute3_Description" xml:space="preserve">
+    <value>Exchange custom attribute 3. For a synchronised user, written in on-premises Active Directory instead.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "extensionAttribute3" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_extensionAttribute4_Description" xml:space="preserve">
+    <value>Exchange custom attribute 4. For a synchronised user, written in on-premises Active Directory instead.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "extensionAttribute4" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_extensionAttribute5_Description" xml:space="preserve">
+    <value>Exchange custom attribute 5. For a synchronised user, written in on-premises Active Directory instead.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "extensionAttribute5" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_extensionAttribute6_Description" xml:space="preserve">
+    <value>Exchange custom attribute 6. For a synchronised user, written in on-premises Active Directory instead.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "extensionAttribute6" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_extensionAttribute7_Description" xml:space="preserve">
+    <value>Exchange custom attribute 7. For a synchronised user, written in on-premises Active Directory instead.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "extensionAttribute7" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_extensionAttribute8_Description" xml:space="preserve">
+    <value>Exchange custom attribute 8. For a synchronised user, written in on-premises Active Directory instead.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "extensionAttribute8" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_extensionAttribute9_Description" xml:space="preserve">
+    <value>Exchange custom attribute 9. For a synchronised user, written in on-premises Active Directory instead.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "extensionAttribute9" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_extensionAttribute10_Description" xml:space="preserve">
+    <value>Exchange custom attribute 10. For a synchronised user, written in on-premises Active Directory instead.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "extensionAttribute10" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_extensionAttribute11_Description" xml:space="preserve">
+    <value>Exchange custom attribute 11. For a synchronised user, written in on-premises Active Directory instead.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "extensionAttribute11" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_extensionAttribute12_Description" xml:space="preserve">
+    <value>Exchange custom attribute 12. For a synchronised user, written in on-premises Active Directory instead.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "extensionAttribute12" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_extensionAttribute13_Description" xml:space="preserve">
+    <value>Exchange custom attribute 13. For a synchronised user, written in on-premises Active Directory instead.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "extensionAttribute13" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_extensionAttribute14_Description" xml:space="preserve">
+    <value>Exchange custom attribute 14. For a synchronised user, written in on-premises Active Directory instead.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "extensionAttribute14" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_extensionAttribute15_Description" xml:space="preserve">
+    <value>Exchange custom attribute 15. For a synchronised user, written in on-premises Active Directory instead.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "extensionAttribute15" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_user_sourceOfAuthority_Description" xml:space="preserve">
+    <value>Where the user is managed, derived by JIM: cloud (in Entra ID, so JIM can write to it through Microsoft Graph), onPremisesDirectory (synchronised from Active Directory, so most attributes are written there instead) or externalEntraDirectory (a guest from another tenant). An object whose Source of Authority was switched to Entra ID reads as cloud only with Track Source of Authority Changes on. Flow it into a Metaverse Attribute to scope export Synchronisation Rules on it.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "sourceOfAuthority" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_group_id_Description" xml:space="preserve">
+    <value>The object's identifier, assigned by Entra ID and never changed. The External ID.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "id" group attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_group_displayName_Description" xml:space="preserve">
+    <value>The group's name. Required to create a group.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "displayName" group attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_group_mailNickname_Description" xml:space="preserve">
+    <value>The mail alias. Required to create a group.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "mailNickname" group attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_group_mailEnabled_Description" xml:space="preserve">
+    <value>Whether the group has a mailbox or receives mail. Required to create a group.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "mailEnabled" group attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_group_securityEnabled_Description" xml:space="preserve">
+    <value>Whether the group can be used to grant access. Required to create a group.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "securityEnabled" group attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_group_groupTypes_Description" xml:space="preserve">
+    <value>Unified for a Microsoft 365 group, and DynamicMembership for a group whose members follow its membership rule. Empty for a security group.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "groupTypes" group attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_group_description_Description" xml:space="preserve">
+    <value>The group's description.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "description" group attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_group_visibility_Description" xml:space="preserve">
+    <value>Public, Private or HiddenMembership, for a Microsoft 365 group.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "visibility" group attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_group_membershipRule_Description" xml:space="preserve">
+    <value>The rule that decides a dynamic group's members.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "membershipRule" group attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_group_membershipRuleProcessingState_Description" xml:space="preserve">
+    <value>On or Paused: whether a dynamic group's rule is being applied.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "membershipRuleProcessingState" group attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_group_mail_Description" xml:space="preserve">
+    <value>The group's SMTP address. Read-only in Graph.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "mail" group attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_group_proxyAddresses_Description" xml:space="preserve">
+    <value>Every address the mail system knows the group by. Read-only in Graph.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "proxyAddresses" group attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_group_securityIdentifier_Description" xml:space="preserve">
+    <value>The group's security identifier in Entra ID.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "securityIdentifier" group attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_group_members_Description" xml:space="preserve">
+    <value>The group's members: users and groups.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "members" group attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_group_owners_Description" xml:space="preserve">
+    <value>The group's owners.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "owners" group attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_group_createdDateTime_Description" xml:space="preserve">
+    <value>When the group was created.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "createdDateTime" group attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_group_onPremisesSyncEnabled_Description" xml:space="preserve">
+    <value>True while the object is synchronised from on-premises Active Directory.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "onPremisesSyncEnabled" group attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_group_onPremisesLastSyncDateTime_Description" xml:space="preserve">
+    <value>When the object was last synchronised from on-premises Active Directory.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "onPremisesLastSyncDateTime" group attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_group_onPremisesSecurityIdentifier_Description" xml:space="preserve">
+    <value>The object's security identifier in on-premises Active Directory.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "onPremisesSecurityIdentifier" group attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_group_onPremisesSamAccountName_Description" xml:space="preserve">
+    <value>The object's sAMAccountName in on-premises Active Directory.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "onPremisesSamAccountName" group attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_group_onPremisesDomainName_Description" xml:space="preserve">
+    <value>The on-premises Active Directory domain the object comes from.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "onPremisesDomainName" group attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Schema_group_sourceOfAuthority_Description" xml:space="preserve">
+    <value>Where the group is managed, derived by JIM: cloud (in Entra ID, so JIM can write to it through Microsoft Graph), onPremisesDirectory (synchronised from Active Directory, so most attributes are written there instead) or externalEntraDirectory (a guest from another tenant). An object whose Source of Authority was switched to Entra ID reads as cloud only with Track Source of Authority Changes on. Flow it into a Metaverse Attribute to scope export Synchronisation Rules on it.</value>
+    <comment>The description of the Microsoft Entra ID Connector's "sourceOfAuthority" group attribute, shown on the Schema tab. Attribute names stay in English.</comment>
+  </data>
+  <data name="Phase_graph_prepare" xml:space="preserve">
+    <value>Preparing</value>
+    <comment>The name of the "Preparing" step the Connector declares, shown in a run's stepper.</comment>
+  </data>
+  <data name="Phase_graph_fetch" xml:space="preserve">
+    <value>Fetching</value>
+    <comment>The name of the "Fetching" step the Connector declares, shown in a run's stepper.</comment>
+  </data>
+  <data name="Joined" xml:space="preserve">
+    <value>{0} {1}</value>
+    <comment>Two warnings reported together, the first then the second.</comment>
+  </data>
+  <data name="Verbatim" xml:space="preserve">
+    <value>{0}</value>
+    <comment>Text reported as it is, such as a message Microsoft Graph wrote.</comment>
+  </data>
+  <data name="Collection_Users" xml:space="preserve">
+    <value>users</value>
+    <comment>Fills a slot naming the users of a tenant, as a plural noun.</comment>
+  </data>
+  <data name="Collection_Groups" xml:space="preserve">
+    <value>groups</value>
+    <comment>Fills a slot naming the groups of a tenant, as a plural noun.</comment>
+  </data>
+  <data name="Import_Preparing" xml:space="preserve">
+    <value>Preparing to read from Microsoft Entra ID...</value>
+    <comment>Progress narration.</comment>
+  </data>
+  <data name="Import_PreparingCollection" xml:space="preserve">
+    <value>Preparing to read {0}...</value>
+    <comment>Progress narration. {0} = users or groups (a Collection_ message).</comment>
+  </data>
+  <data name="Import_FetchingCollection" xml:space="preserve">
+    <value>Fetching {0}...</value>
+    <comment>Progress narration. {0} = users or groups (a Collection_ message).</comment>
+  </data>
+  <data name="Import_ReadingChanges" xml:space="preserve">
+    <value>Reading changes to {0}...</value>
+    <comment>Progress narration. {0} = users or groups (a Collection_ message).</comment>
+  </data>
+  <data name="Import_ReadingChangesPage" xml:space="preserve">
+    <value>Reading changes to {0} (page {1})...</value>
+    <comment>Progress narration. {0} = users or groups (a Collection_ message), {1} = the page number.</comment>
+  </data>
+  <data name="Import_FetchingChanged" xml:space="preserve">
+    <value>Fetching changed {0}...</value>
+    <comment>Progress narration. {0} = users or groups (a Collection_ message).</comment>
+  </data>
+  <data name="Import_FellBack" xml:space="preserve">
+    <value>{0} Every object was read instead, and an object JIM holds that Microsoft Entra ID no longer has is marked as deleted, within this Run Profile's deletion limits.</value>
+    <comment>Import warning. {0} = why the changes could not be read (one of the Import_ reasons).</comment>
+  </data>
+  <data name="Import_NoDeltaLink" xml:space="preserve">
+    <value>Delta Import was requested, but there is no delta link for {0} to read their changes from: no Full Import has read them since they were selected.</value>
+    <comment>Why a Delta Import read every object. {0} = users or groups (a Collection_ message).</comment>
+  </data>
+  <data name="Import_SelectionChanged" xml:space="preserve">
+    <value>The selected attributes of {0}, or the Connector's permission to read hidden group membership, have changed since the last Full Import, and Microsoft Graph reports changes only to what was read then.</value>
+    <comment>Why a Delta Import read every object. {0} = users or groups (a Collection_ message).</comment>
+  </data>
+  <data name="Import_SourceOfAuthoritySwitched" xml:space="preserve">
+    <value>The Source of Authority of some {0} has been switched between Active Directory and Entra ID since the last import, or tracking it was turned on or off, which Microsoft Graph's changes do not report, so every one is read to bring its sourceOfAuthority up to date.</value>
+    <comment>Why a Delta Import read every object. {0} = users or groups (a Collection_ message). sourceOfAuthority is an attribute name; do not translate it.</comment>
+  </data>
+  <data name="Import_DeltaLinkRefused" xml:space="preserve">
+    <value>Microsoft Graph no longer honours the delta link for {0} ({1}). A link expires after seven days without use, and Graph can also ask for every object to be read again after maintenance on the tenant; run a Delta Import at least weekly to keep the link alive.</value>
+    <comment>Why a Delta Import read every object. {0} = users or groups (a Collection_ message), {1} = Graph's error code or HTTP status.</comment>
+  </data>
+  <data name="Import_SourceOfAuthorityUnreadable" xml:space="preserve">
+    <value>{0} is on, but Microsoft Graph would not say which synchronised {1} have had their Source of Authority switched to Entra ID ({2}), so a switched one reads as onPremisesDirectory. Grant the {3} application permission, or turn the setting off.</value>
+    <comment>Import warning. {0} = the Track Source of Authority Changes setting's name, {1} = users or groups (a Collection_ message), {2} = Graph's error code or HTTP status, {3} = an application permission. onPremisesDirectory is a value; do not translate it.</comment>
+  </data>
+  <data name="Export_NotUserOrGroup" xml:space="preserve">
+    <value>The Microsoft Entra ID Connector writes users and groups; this change is for '{0}'.</value>
+    <comment>Export failure. {0} = the Object Type the change is for.</comment>
+  </data>
+  <data name="Export_UnknownObjectType" xml:space="preserve">
+    <value>an unknown Object Type</value>
+    <comment>Fills Export_NotUserOrGroup when the change names no Object Type.</comment>
+  </data>
+  <data name="Export_NoExternalId" xml:space="preserve">
+    <value>The Connected System Object has no External ID, so the Microsoft Entra ID object it stands for cannot be found. Import it before exporting changes to it.</value>
+    <comment>Export failure.</comment>
+  </data>
+  <data name="Export_PartiallyLoaded" xml:space="preserve">
+    <value>A multi-valued attribute could not be written: Microsoft Graph replaces such a value whole, and JIM did not load every value the object holds. {0}</value>
+    <comment>Export failure. {0} = which attribute and why, as JIM reported it.</comment>
+  </data>
+  <data name="Export_GroupCannotBeDisabled" xml:space="preserve">
+    <value>A group cannot be disabled in Microsoft Entra ID, so it was left as it is. Change the export Synchronisation Rule for groups to deprovision with Delete or Disconnect.</value>
+    <comment>Export failure.</comment>
+  </data>
+  <data name="Export_CreatedUserWithoutId" xml:space="preserve">
+    <value>Microsoft Graph created the user but did not return its id.</value>
+    <comment>Export failure.</comment>
+  </data>
+  <data name="Export_CreatedGroupWithoutId" xml:space="preserve">
+    <value>Microsoft Graph created the group but did not return its id.</value>
+    <comment>Export failure.</comment>
+  </data>
+  <data name="Export_CannotListMembers" xml:space="preserve">
+    <value>Every member was to be removed, but Microsoft Graph would not list them: {0}</value>
+    <comment>Export failure. {0} = why Microsoft Graph would not list them.</comment>
+  </data>
+  <data name="Export_CannotListOwners" xml:space="preserve">
+    <value>Every owner was to be removed, but Microsoft Graph would not list them: {0}</value>
+    <comment>Export failure. {0} = why Microsoft Graph would not list them.</comment>
+  </data>
+  <data name="Export_MoreUserChangesFailed" xml:space="preserve">
+    <value>{0} ({1} more change(s) to this user also failed.)</value>
+    <comment>Export failure. {0} = the first failure, {1} = how many more changes failed.</comment>
+  </data>
+  <data name="Export_MoreGroupChangesFailed" xml:space="preserve">
+    <value>{0} ({1} more change(s) to this group also failed.)</value>
+    <comment>Export failure. {0} = the first failure, {1} = how many more changes failed.</comment>
+  </data>
+  <data name="Export_NoAnswer" xml:space="preserve">
+    <value>Microsoft Graph did not answer the request to {0}: {1}</value>
+    <comment>Export failure. {0} = what was asked (an Action_ message), {1} = the error.</comment>
+  </data>
+  <data name="Export_Refused" xml:space="preserve">
+    <value>Microsoft Graph refused to {0} (HTTP {1}).</value>
+    <comment>Export failure. {0} = what was asked (an Action_ message), {1} = the HTTP status.</comment>
+  </data>
+  <data name="Export_RefusedWithCode" xml:space="preserve">
+    <value>Microsoft Graph refused to {0} (HTTP {1}, {2}).</value>
+    <comment>Export failure. {0} = what was asked (an Action_ message), {1} = the HTTP status, {2} = Graph's error code.</comment>
+  </data>
+  <data name="Export_RefusedWithMessage" xml:space="preserve">
+    <value>Microsoft Graph refused to {0} (HTTP {1}): {2}</value>
+    <comment>Export failure. {0} = what was asked (an Action_ message), {1} = the HTTP status, {2} = what Graph said.</comment>
+  </data>
+  <data name="Export_RefusedWithCodeAndMessage" xml:space="preserve">
+    <value>Microsoft Graph refused to {0} (HTTP {1}, {2}): {3}</value>
+    <comment>Export failure. {0} = what was asked (an Action_ message), {1} = the HTTP status, {2} = Graph's error code, {3} = what Graph said.</comment>
+  </data>
+  <data name="Export_RefusedAccessDenied" xml:space="preserve">
+    <value>{0} Grant the app registration the permission this change needs.</value>
+    <comment>Export failure on a permission refusal. {0} = the refusal (an Export_Refused message).</comment>
+  </data>
+  <data name="Export_RefusedOnPremisesMastered" xml:space="preserve">
+    <value>{0} The object is synchronised from on-premises Active Directory, which owns this attribute. Write it there instead, or scope the export Synchronisation Rule, on the Metaverse Attribute that holds sourceOfAuthority, so it writes only to cloud objects.</value>
+    <comment>Export failure. {0} = the refusal (an Export_Refused message). sourceOfAuthority is an attribute name; do not translate it.</comment>
+  </data>
+  <data name="Action_ReadEarlierCreatedUser" xml:space="preserve">
+    <value>read the user an earlier Create made, to avoid making another</value>
+    <comment>Fills the action in an Export_ refusal. English: an infinitive phrase following "refused to"; translations: a noun phrase.</comment>
+  </data>
+  <data name="Action_ReadEarlierCreatedGroup" xml:space="preserve">
+    <value>read the group an earlier Create made, to avoid making another</value>
+    <comment>Fills the action in an Export_ refusal. English: an infinitive phrase following "refused to"; translations: a noun phrase.</comment>
+  </data>
+  <data name="Action_CreateUser" xml:space="preserve">
+    <value>create the user</value>
+    <comment>Fills the action in an Export_ refusal. English: an infinitive phrase following "refused to"; translations: a noun phrase.</comment>
+  </data>
+  <data name="Action_CreateGroup" xml:space="preserve">
+    <value>create the group</value>
+    <comment>Fills the action in an Export_ refusal. English: an infinitive phrase following "refused to"; translations: a noun phrase.</comment>
+  </data>
+  <data name="Action_UpdateUser" xml:space="preserve">
+    <value>update the user</value>
+    <comment>Fills the action in an Export_ refusal. English: an infinitive phrase following "refused to"; translations: a noun phrase.</comment>
+  </data>
+  <data name="Action_UpdateGroup" xml:space="preserve">
+    <value>update the group</value>
+    <comment>Fills the action in an Export_ refusal. English: an infinitive phrase following "refused to"; translations: a noun phrase.</comment>
+  </data>
+  <data name="Action_DeleteUser" xml:space="preserve">
+    <value>delete the user</value>
+    <comment>Fills the action in an Export_ refusal. English: an infinitive phrase following "refused to"; translations: a noun phrase.</comment>
+  </data>
+  <data name="Action_DeleteGroup" xml:space="preserve">
+    <value>delete the group</value>
+    <comment>Fills the action in an Export_ refusal. English: an infinitive phrase following "refused to"; translations: a noun phrase.</comment>
+  </data>
+  <data name="Action_DisableUser" xml:space="preserve">
+    <value>disable the user</value>
+    <comment>Fills the action in an Export_ refusal. English: an infinitive phrase following "refused to"; translations: a noun phrase.</comment>
+  </data>
+  <data name="Action_SetManager" xml:space="preserve">
+    <value>set the user's manager to {0}</value>
+    <comment>Fills the action in an Export_ refusal. English: an infinitive phrase following "refused to"; translations: a noun phrase. {0} = the manager.</comment>
+  </data>
+  <data name="Action_RemoveManager" xml:space="preserve">
+    <value>remove the user's manager</value>
+    <comment>Fills the action in an Export_ refusal. English: an infinitive phrase following "refused to"; translations: a noun phrase.</comment>
+  </data>
+  <data name="Action_AddMember" xml:space="preserve">
+    <value>add {0} to the group's members</value>
+    <comment>Fills the action in an Export_ refusal. English: an infinitive phrase following "refused to"; translations: a noun phrase. {0} = the object added.</comment>
+  </data>
+  <data name="Action_AddOwner" xml:space="preserve">
+    <value>add {0} to the group's owners</value>
+    <comment>Fills the action in an Export_ refusal. English: an infinitive phrase following "refused to"; translations: a noun phrase. {0} = the object added.</comment>
+  </data>
+  <data name="Action_AddMembers" xml:space="preserve">
+    <value>add {0} members to the group</value>
+    <comment>Fills the action in an Export_ refusal. English: an infinitive phrase following "refused to"; translations: a noun phrase. {0} = how many.</comment>
+  </data>
+  <data name="Action_AddOwners" xml:space="preserve">
+    <value>add {0} owners to the group</value>
+    <comment>Fills the action in an Export_ refusal. English: an infinitive phrase following "refused to"; translations: a noun phrase. {0} = how many.</comment>
+  </data>
+  <data name="Action_RemoveMember" xml:space="preserve">
+    <value>remove {0} from the group's members</value>
+    <comment>Fills the action in an Export_ refusal. English: an infinitive phrase following "refused to"; translations: a noun phrase. {0} = the object removed.</comment>
+  </data>
+  <data name="Action_RemoveOwner" xml:space="preserve">
+    <value>remove {0} from the group's owners</value>
+    <comment>Fills the action in an Export_ refusal. English: an infinitive phrase following "refused to"; translations: a noun phrase. {0} = the object removed.</comment>
+  </data>
+</root>

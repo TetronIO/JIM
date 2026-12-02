@@ -39,7 +39,6 @@ internal sealed class GraphHttpClient : IDisposable
     private readonly Func<TimeSpan, CancellationToken, Task> _delay;
     private readonly Func<DateTimeOffset> _utcNow;
     private readonly Func<Exception, Exception?>? _describeCertificateFailure;
-    private int _throttledResponseCount;
 
     /// <param name="httpClient">Configured with the Connector's timeout, TLS policy and certificate validation; owned and disposed by this client.</param>
     /// <param name="ownedCredential">Disposed with this client: the certificate a client assertion signs with, where one is used.</param>
@@ -80,8 +79,12 @@ internal sealed class GraphHttpClient : IDisposable
         _describeCertificateFailure = describeCertificateFailure;
     }
 
-    /// <summary>How many 429 responses this client has received, so a run can report sustained throttling.</summary>
-    public int ThrottledResponseCount => Volatile.Read(ref _throttledResponseCount);
+    /// <summary>
+    /// How often, and for how long in all, Graph has made this client wait: each retry after a 429 or a <c>Retry-After</c>,
+    /// for single requests and batched ones alike (#1468). Spacing writes through the pacer is JIM's own pacing and is not
+    /// counted. The Connector hands JIM what is new after each call.
+    /// </summary>
+    public HttpThrottleTally Throttling { get; } = new();
 
     /// <summary>The cloud this client sends to, whose Graph host a reference URL must name.</summary>
     public GraphCloud Cloud => _cloud;
@@ -148,9 +151,6 @@ internal sealed class GraphHttpClient : IDisposable
             if (response.IsSuccessStatusCode)
                 return response;
 
-            if (response.StatusCode == HttpStatusCode.TooManyRequests)
-                Interlocked.Increment(ref _throttledResponseCount);
-
             // A 401 can mean a token was revoked ahead of its advertised expiry, so discard it and try once more.
             // Only once: a refused credential must not loop.
             if (response.StatusCode == HttpStatusCode.Unauthorized && !credentialAlreadyRefreshed)
@@ -172,6 +172,11 @@ internal sealed class GraphHttpClient : IDisposable
 
             _logger.Warning("Microsoft Graph request attempt {Attempt} returned HTTP {StatusCode}. {Reason} Waiting {DelayMs}ms",
                 attempt, (int)response.StatusCode, decision.Reason, decision.Delay.TotalMilliseconds);
+
+            // Graph asking JIM to slow down is throttling; a transient failure retried on JIM's own back-off is not.
+            if (response.StatusCode == HttpStatusCode.TooManyRequests || response.Headers.RetryAfter != null)
+                Throttling.Record(decision.Delay);
+
             response.Dispose();
             await _delay(decision.Delay, cancellationToken);
         }
@@ -234,6 +239,7 @@ internal sealed class GraphHttpClient : IDisposable
 
             var retry = new List<int>();
             var wait = TimeSpan.Zero;
+            var throttled = false;
             foreach (var index in pending)
             {
                 if (!answers.TryGetValue(BatchId(index), out var answer))
@@ -242,8 +248,9 @@ internal sealed class GraphHttpClient : IDisposable
                     continue;
                 }
 
-                if (answer.Status == (int)HttpStatusCode.TooManyRequests)
-                    Interlocked.Increment(ref _throttledResponseCount);
+                if (answer.Status == (int)HttpStatusCode.TooManyRequests
+                    || answer.Headers?.Any(h => string.Equals(h.Key, "Retry-After", StringComparison.OrdinalIgnoreCase)) == true)
+                    throttled = true;
 
                 var response = new GraphBatchResponse(answer.Status, answer.Body);
                 if (!response.IsSuccess && ShouldRetry(answer, attempt, out var delay))
@@ -262,6 +269,10 @@ internal sealed class GraphHttpClient : IDisposable
 
             _logger.Warning("Microsoft Graph batch attempt {Attempt}: {Count} request(s) throttled or unavailable. Retrying them in {DelayMs}ms",
                 attempt, pending.Count, wait.TotalMilliseconds);
+
+            // One wait covers every request retried in this round; it counts as throttling when Graph asked for it.
+            if (throttled)
+                Throttling.Record(wait);
             await _delay(wait, cancellationToken);
         }
 

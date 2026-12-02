@@ -6,18 +6,17 @@ repo_name: TetronIO/JIM
 # overrides/ is the theme's custom_dir, not content: without this it is also
 # published as a static file at /overrides/home.html. requirements.txt pins the
 # site's own toolchain and would otherwise be published at /requirements.txt.
-# hooks/ is build code, not content.
+# extensions/ is build code, not content.
 exclude_docs: |
   CLAUDE.md
-  hooks/
+  extensions/
   overrides/
   requirements.txt
 
-# The changelog page publishes released versions only; see docs/hooks/changelog.py.
-# jim-diagram specs in a page are rendered to SVG; see docs/hooks/diagrams.py.
+# MkDocs only: tells the jim_diagrams extension which page it is converting.
+# Deleted with the move to Zensical (#2415); see the file.
 hooks:
-  - docs/hooks/changelog.py
-  - docs/hooks/diagrams.py
+  - docs/extensions/mkdocs_page_context.py
 
 watch:
   - CHANGELOG.md
@@ -80,7 +79,15 @@ plugins:
   - search
   - glightbox
 
+# jim_changelog publishes the changelog page's released versions, and
+# jim_diagrams renders a page's jim-diagram specs to SVG. Both live in
+# docs/extensions, which must be on PYTHONPATH wherever the site is built
+# (PYTHONPATH=docs/extensions, from the repository root). They are
+# Python-Markdown extensions rather than MkDocs hooks so that Zensical can run
+# them too (#2415).
 markdown_extensions:
+  - jim_changelog
+  - jim_diagrams
   - admonition
   - pymdownx.details
   - pymdownx.superfences:

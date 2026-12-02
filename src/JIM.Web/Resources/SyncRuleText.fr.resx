@@ -2465,4 +2465,40 @@
   <data name="ScopingAttributeFallback" xml:space="preserve">
     <value>attribut</value>
   </data>
+  <data name="ScopeRecallValuesOption" xml:space="preserve">
+    <value>Rappeler les valeurs de cette règle</value>
+  </data>
+  <data name="ScopeLeaveValuesOption" xml:space="preserve">
+    <value>Laisser les valeurs en place</value>
+  </data>
+  <data name="ScopeRecallValuesExplanation" xml:space="preserve">
+    <value>Lorsqu’un objet Metaverse sort du périmètre de cette règle mais conserve son compte, parce qu’une autre règle de synchronisation le gère ou le reprend, JIM efface à la synchronisation suivante les attributs que cette règle a écrits. Il n’efface jamais un attribut qu’une autre règle couvrant le compte écrit encore, ni un attribut qui nomme ou identifie le compte, qui n’est écrit qu’à la création ou qui est en exportation initiale uniquement. Lorsque le compte lui-même est déprovisionné, c’est l’action de déprovisionnement de l’onglet Détails qui s’applique.</value>
+  </data>
+  <data name="ScopeLeaveValuesExplanation" xml:space="preserve">
+    <value>Lorsqu’un objet Metaverse sort du périmètre de cette règle mais conserve son compte, les valeurs que cette règle a écrites restent telles quelles, et JIM cesse de les gérer. Lorsque le compte lui-même est déprovisionné, c’est l’action de déprovisionnement de l’onglet Détails qui s’applique.</value>
+  </data>
+  <data name="DeprovisionNotProvisioningNote" xml:space="preserve">
+    <value>Cette règle ne provisionne pas : elle ne gère donc jamais un compte créé par une autre règle, et ne le déprovisionne jamais. Lorsqu’un objet Metaverse sort de son périmètre, son action hors périmètre (onglet Périmètre) décide du sort des valeurs qu’elle a écrites. L’action ci-dessous ne s’applique qu’à un compte qu’aucune règle d’exportation ne gère, par exemple un compte joint à l’importation, une fois qu’aucune règle d’exportation ne le couvre plus.</value>
+  </data>
+  <data name="ExportRuleImpact" xml:space="preserve">
+    <value>Cette règle écrit des attributs sur {0:N0} compte(s) de {1} qui restent sans elle : une autre règle de synchronisation les gère, ou ils ont été joints à l’importation.</value>
+  </data>
+  <data name="ExportBreakdown" xml:space="preserve">
+    <value>{0} : {1:N0} compte(s)</value>
+  </data>
+  <data name="ExportRuleRecallHelp" xml:space="preserve">
+    <value>JIM désactive la règle et met en file d’attente une opération de rappel : elle efface les attributs que cette règle a écrits sur ces comptes, sauf ceux qu’une autre règle écrit encore, et prépare les modifications pour l’exportation. La règle est supprimée lorsque le rappel se termine. La progression peut être suivie depuis la page Opérations.</value>
+  </data>
+  <data name="ExportKeepHelp" xml:space="preserve">
+    <value>Les valeurs restent dans le système connecté, et JIM ne les gère plus. Une modification manuelle, ou une autre règle qui les écrit, serait nécessaire pour les modifier ultérieurement.</value>
+  </data>
+  <data name="ExportFlowImpact" xml:space="preserve">
+    <value>Ce flux d’attributs écrit {0} sur {1:N0} compte(s) que cette règle couvre avec d’autres règles.</value>
+  </data>
+  <data name="ExportFlowRecallHelp" xml:space="preserve">
+    <value>Lors de l’enregistrement, JIM met en file d’attente une opération de rappel qui efface {0} sur ces comptes, sauf là où une autre règle couvrant le compte l’écrit encore, et prépare les modifications pour l’exportation.</value>
+  </data>
+  <data name="ExportRuleDeletionQueued" xml:space="preserve">
+    <value>Suppression de la règle de synchronisation mise en file d’attente : effacement de ses valeurs sur {0:N0} compte(s).</value>
+  </data>
 </root>

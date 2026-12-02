@@ -3,11 +3,13 @@
 
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using JIM.Connectors.Resources;
 using JIM.Models.Activities;
 using JIM.Models.Core;
 using JIM.Models.Enums;
 using JIM.Models.Exceptions;
 using JIM.Models.Interfaces;
+using JIM.Models.Localisation;
 using JIM.Models.Scim;
 using JIM.Models.Staging;
 using JIM.Scim.Schema;
@@ -57,6 +59,8 @@ public class ScimServiceProviderConnector : IConnector, IConnectorCapabilities, 
     internal Func<DateTime> UtcNow { get; init; } = () => DateTime.UtcNow;
 
     #region IConnector members
+    public string Identifier => ConnectorConstants.ScimServiceProviderConnectorIdentifier;
+
     public string Name => ConnectorConstants.ScimServiceProviderConnectorName;
 
     public string? Description => "Lets SCIM 2.0 clients provision into JIM. JIM acts as the SCIM service provider: clients write Users and Groups to JIM's own SCIM endpoint, and this Connector imports what they wrote.";
@@ -196,7 +200,7 @@ public class ScimServiceProviderConnector : IConnector, IConnectorCapabilities, 
         // A run with no range to read changes after reads every live resource, on a Full Import and on a Delta Import with no
         // watermark alike, and every page says so: that is what has JIM detect deletions by absence on the latter (#2720).
         var result = new ConnectedSystemImportResult { CompleteRead = _run.ChangedAfter == null };
-        var overflows = new List<string>();
+        var overflows = new List<JimMessage>();
         result.ImportObjects.AddRange(page.Resources
             .Select(resource => ToImportObject(resource, page.References, overflows))
             .OfType<ConnectedSystemImportObject>());
@@ -235,15 +239,13 @@ public class ScimServiceProviderConnector : IConnector, IConnectorCapabilities, 
         var previous = ScimServiceProviderImportState.Read(persistedConnectorData, logger)?.ChangeSequence;
 
         long? changedAfter = null;
-        string? warning = null;
+        JimMessage? warning = null;
         if (runProfile.RunType == ConnectedSystemRunType.DeltaImport)
         {
             if (previous == null)
             {
-                warning = "A Delta Import was requested, but no previous import has recorded how far it read. Every resource was read instead, as a Full Import does, " +
-                          "and an object JIM holds that the store no longer has is marked as deleted, within this Run Profile's deletion limits. Once a run like this " +
-                          "has finished that check, it records how far it read and the next Delta Import reads only the changes after it.";
-                logger.Warning("SCIM 2.0 Service Provider import: {Warning}", warning);
+                warning = ProviderText(nameof(ScimServiceProviderConnectorMessages.Import_NoPreviousImport));
+                logger.Warning("SCIM 2.0 Service Provider import: {Warning}", warning.ToEnglish());
             }
             else if (previous < purgeFloor)
             {
@@ -305,7 +307,7 @@ public class ScimServiceProviderConnector : IConnector, IConnectorCapabilities, 
     /// becomes the same object whichever side of the exchange JIM is on. Null for a resource type that is not selected.
     /// </summary>
     private ConnectedSystemImportObject? ToImportObject(ScimStoreResource resource,
-        IReadOnlyDictionary<Guid, IReadOnlyList<ScimStoreReferenceTarget>> references, List<string> overflows)
+        IReadOnlyDictionary<Guid, IReadOnlyList<ScimStoreReferenceTarget>> references, List<JimMessage> overflows)
     {
         var definitions = _run!.Definitions.Compiled;
         var type = definitions.FindById(resource.ResourceTypeId)
@@ -361,23 +363,25 @@ public class ScimServiceProviderConnector : IConnector, IConnectorCapabilities, 
     /// The run's fallback warning on its first page, and any values a single-valued attribute could not hold, reported in
     /// aggregate: JIM keeps one warning per page, and one per object would bury the run.
     /// </summary>
-    private static void ApplyWarnings(ConnectedSystemImportResult result, string? runWarning, List<string> overflows)
+    private static void ApplyWarnings(ConnectedSystemImportResult result, JimMessage? runWarning, List<JimMessage> overflows)
     {
-        string? overflowWarning = overflows.Count switch
+        var overflowWarning = overflows.Count switch
         {
             0 => null,
             1 => overflows[0],
-            _ => $"{overflows.Count} attribute values could not be imported because a resource held more entries than the corresponding flattened attribute holds. First occurrence: {overflows[0]}"
+            _ => ProviderText(nameof(ScimServiceProviderConnectorMessages.Import_SlotOverflows), overflows.Count, overflows[0])
         };
 
         if (runWarning != null)
         {
-            result.WarningMessage = overflowWarning == null ? runWarning : $"{runWarning} {overflowWarning}";
+            result.WarningMessageDetail = overflowWarning == null
+                ? runWarning
+                : ProviderText(nameof(ScimServiceProviderConnectorMessages.Joined), runWarning, overflowWarning);
             result.WarningErrorType = ActivityRunProfileExecutionItemErrorType.DeltaImportFallbackToFullImport;
         }
         else if (overflowWarning != null)
         {
-            result.WarningMessage = overflowWarning;
+            result.WarningMessageDetail = overflowWarning;
             result.WarningErrorType = ActivityRunProfileExecutionItemErrorType.MultiValuedToSingleValued;
         }
     }
@@ -405,5 +409,8 @@ public class ScimServiceProviderConnector : IConnector, IConnectorCapabilities, 
         Dictionary<string, List<ScimFlattenedAttribute>> Selected,
         long Horizon,
         long? ChangedAfter,
-        string? Warning);
+        JimMessage? Warning);
+
+    private static JimMessage ProviderText(string key, params MessageArgument[] arguments) =>
+        JimMessage.Create(BuiltInConnectorCatalogues.ScimServiceProvider, key, arguments);
 }

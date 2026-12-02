@@ -1,12 +1,14 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using JIM.Connectors.Resources;
 using JIM.Connectors.Sql.Providers;
 using JIM.Models.Activities;
 using JIM.Models.Core;
 using JIM.Models.Enums;
 using JIM.Models.Exceptions;
 using JIM.Models.Interfaces;
+using JIM.Models.Localisation;
 using JIM.Models.Staging;
 using JIM.Utilities;
 using Serilog;
@@ -167,7 +169,7 @@ internal sealed class SqlConnectorImport
 
             var page = SqlImportPagePosition.FromToken(token, plan);
 
-            await _progress.EnterPhaseAsync(SqlConnectorPhases.Fetch, $"Fetching {plan.Name} objects (page {page.PageNumber})...");
+            await _progress.EnterPhaseAsync(SqlConnectorPhases.Fetch, SqlText.Of(nameof(SqlConnectorMessages.Import_FetchingObjects), plan.Name, page.PageNumber.ToString(CultureInfo.InvariantCulture)));
 
             var rows = await ReadPageAsync(plan, page);
             var importObjects = BuildImportObjects(plan, rows, out var anchorMatchKeys);
@@ -230,18 +232,18 @@ internal sealed class SqlConnectorImport
 
         if (previous == null)
             return await FallBackToFullImportAsync(string.IsNullOrWhiteSpace(_persistedConnectorData)
-                ? "JIM holds no watermark for this Connected System, and a Delta Import reads its changes from one"
-                : "the watermark JIM holds for this Connected System cannot be read");
+                ? SqlText.Of(nameof(SqlConnectorMessages.Fallback_NoWatermark))
+                : SqlText.Of(nameof(SqlConnectorMessages.Fallback_UnreadableWatermark)));
 
         if (previous.Mode != _deltaMode)
-            return await FallBackToFullImportAsync(
-                $"the {SqlConnectorConstants.SettingDeltaImportMode} has changed since the watermark JIM holds was written, and a watermark taken from one mechanism says nothing about another");
+            return await FallBackToFullImportAsync(SqlText.Of(nameof(SqlConnectorMessages.Fallback_ModeChanged),
+                SqlText.Of(nameof(SqlConnectorMessages.Setting_Delta_Import_Mode_Label))));
 
         var result = new ConnectedSystemImportResult();
 
         if (_paginationTokens.Count == 0)
         {
-            await _progress.EnterPhaseAsync(SqlConnectorPhases.QueryChanges, "Querying changes...");
+            await _progress.EnterPhaseAsync(SqlConnectorPhases.QueryChanges, SqlText.Of(nameof(SqlConnectorMessages.Import_QueryingChanges)));
 
             result.PersistedConnectorData = (await CaptureWatermarkAsync(plans)).Serialise();
             await ReportExpectedChangeCountAsync(plans, previous);
@@ -265,7 +267,7 @@ internal sealed class SqlConnectorImport
 
             var page = SqlDeltaPagePosition.FromToken(token, plan);
 
-            await _progress.EnterPhaseAsync(SqlConnectorPhases.Fetch, $"Fetching changed {plan.Name} objects (page {page.PageNumber})...");
+            await _progress.EnterPhaseAsync(SqlConnectorPhases.Fetch, SqlText.Of(nameof(SqlConnectorMessages.Import_FetchingChangedObjects), plan.Name, page.PageNumber.ToString(CultureInfo.InvariantCulture)));
 
             var watermark = previous.ObjectTypes.GetValueOrDefault(plan.Name);
             var deltaPage = _deltaMode == SqlDeltaImportMode.ChangeLogTable
@@ -303,16 +305,13 @@ internal sealed class SqlConnectorImport
     /// which is better than every Delta Import carrying a step it almost never reaches.
     /// </para>
     /// </remarks>
-    private async Task<ConnectedSystemImportResult> FallBackToFullImportAsync(string reason)
+    private async Task<ConnectedSystemImportResult> FallBackToFullImportAsync(JimMessage reason)
     {
-        _logger.Warning("SqlConnectorImport: a Delta Import was requested, but {Reason}. Falling back to a Full Import to establish a baseline", reason);
+        _logger.Warning("SqlConnectorImport: a Delta Import was requested, but {Reason}. Falling back to a Full Import to establish a baseline", reason.ToEnglish());
 
         var result = await GetFullImportObjectsAsync();
 
-        result.WarningMessage =
-            $"A Delta Import was requested, but {reason}. Every object was read instead, as a Full Import does, and an object JIM holds that the " +
-            "Connected System no longer has is marked as deleted, within this Run Profile's deletion limits. Once a run like this has finished " +
-            "that check, it records a watermark and the next Delta Import reads only the changes after it.";
+        result.WarningMessageDetail = SqlText.Of(nameof(SqlConnectorMessages.Import_DeltaFallsBackToFull), reason);
         result.WarningErrorType = ActivityRunProfileExecutionItemErrorType.DeltaImportFallbackToFullImport;
 
         return result;
@@ -485,9 +484,8 @@ internal sealed class SqlConnectorImport
         if (entry.UnmappedChangeType != null)
         {
             importObject.ErrorType = ConnectedSystemImportObjectError.AttributeValueError;
-            importObject.ErrorMessage =
-                $"Column '{changeLog.ChangeTypeColumn}' holds '{entry.UnmappedChangeType}', which the change-log configuration for Object Type '{plan.Name}' does not account for. " +
-                "Add it to 'createValues', 'updateValues' or 'deleteValues'.";
+            importObject.ErrorMessageDetail = SqlText.Of(nameof(SqlConnectorMessages.Import_UnmappedChangeType),
+                changeLog.ChangeTypeColumn, entry.UnmappedChangeType, plan.Name);
 
             _logger.Warning("SqlConnectorImport: Object Type {ObjectType} has a change-log row whose {Column} value is not configured", plan.Name, changeLog.ChangeTypeColumn);
         }
@@ -1092,7 +1090,7 @@ internal sealed class SqlConnectorImport
     /// </summary>
     private async Task ReportExpectedObjectCountAsync(IReadOnlyList<SqlImportPlan> plans)
     {
-        await _progress.EnterPhaseAsync(SqlConnectorPhases.Count, "Counting rows...");
+        await _progress.EnterPhaseAsync(SqlConnectorPhases.Count, SqlText.Of(nameof(SqlConnectorMessages.Import_CountingRows)));
 
         long expected = 0;
         foreach (var plan in plans)
@@ -1568,7 +1566,7 @@ internal sealed class SqlConnectorImport
         for (var index = 0; index < importObjects.Count; index++)
             importObjectsByAnchor[anchorMatchKeys[index]] = importObjects[index];
 
-        await _progress.ReportAsync($"Gathering multi-valued attributes for {plan.Name}...");
+        await _progress.ReportAsync(SqlText.Of(nameof(SqlConnectorMessages.Import_GatheringMultiValuedAttributes), plan.Name));
 
         foreach (var relatedTable in plan.RelatedTables)
         {

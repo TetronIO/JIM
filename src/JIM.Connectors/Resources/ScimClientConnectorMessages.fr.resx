@@ -1,0 +1,299 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) Tetron Limited. All rights reserved. -->
+<!-- Licensed under the Tetron Commercial License. See LICENSE file in the project root. -->
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Connector_Description" xml:space="preserve">
+    <value>Permet la synchronisation bidirectionnelle avec tout système qui expose une interface de fournisseur de services SCIM 2.0. JIM joue le rôle de client SCIM et se connecte au fournisseur de services.</value>
+  </data>
+  <data name="Setting_SCIM_Service_Provider_Label" xml:space="preserve">
+    <value>Fournisseur de services SCIM</value>
+  </data>
+  <data name="Setting_SCIM_Service_Provider_Info_Label" xml:space="preserve">
+    <value>Informations sur le fournisseur de services SCIM</value>
+  </data>
+  <data name="Setting_SCIM_Service_Provider_Info_Description" xml:space="preserve">
+    <value>Saisissez les informations du fournisseur de services SCIM 2.0 auquel se connecter.</value>
+  </data>
+  <data name="Setting_Base_URL_Label" xml:space="preserve">
+    <value>URL de base</value>
+  </data>
+  <data name="Setting_Base_URL_Description" xml:space="preserve">
+    <value>L’URL de base du fournisseur de services SCIM 2.0, par exemple https://example.com/scim/v2. HTTPS est obligatoire, sauf pour les adresses de bouclage lors de tests en local.</value>
+  </data>
+  <data name="Setting_Authentication_Label" xml:space="preserve">
+    <value>Authentification</value>
+  </data>
+  <data name="Setting_Authentication_Method_Label" xml:space="preserve">
+    <value>Méthode d’authentification</value>
+  </data>
+  <data name="Setting_Authentication_Method_Description" xml:space="preserve">
+    <value>Comment s’authentifier auprès du fournisseur de services SCIM. OAuth 2.0 Client Credentials est le plus courant pour les fournisseurs cloud ; Static Bearer Token convient aux fournisseurs qui délivrent des jetons de longue durée ; Custom Header convient aux fournisseurs dont les en-têtes d’authentification sont non standard.</value>
+  </data>
+  <data name="Setting_Authentication_Method_Option_OAuth_2_0_Client_Credentials" xml:space="preserve">
+    <value>OAuth 2.0 Client Credentials</value>
+  </data>
+  <data name="Setting_Authentication_Method_Option_HTTP_Basic" xml:space="preserve">
+    <value>HTTP Basic</value>
+  </data>
+  <data name="Setting_Authentication_Method_Option_Static_Bearer_Token" xml:space="preserve">
+    <value>Jeton porteur statique</value>
+  </data>
+  <data name="Setting_Authentication_Method_Option_Custom_Header" xml:space="preserve">
+    <value>En-tête personnalisé</value>
+  </data>
+  <data name="Setting_Token_Endpoint_URL_Label" xml:space="preserve">
+    <value>URL du point de terminaison de jeton</value>
+  </data>
+  <data name="Setting_Token_Endpoint_URL_Description" xml:space="preserve">
+    <value>L’URL du point de terminaison de jeton OAuth 2.0 utilisé pour obtenir des jetons d’accès par le flux Client Credentials. HTTPS est obligatoire, sauf pour les adresses de bouclage lors de tests en local, car le secret client est envoyé à cette adresse.</value>
+  </data>
+  <data name="Setting_Client_ID_Label" xml:space="preserve">
+    <value>ID client</value>
+  </data>
+  <data name="Setting_Client_ID_Description" xml:space="preserve">
+    <value>L’identifiant client OAuth 2.0.</value>
+  </data>
+  <data name="Setting_Client_Secret_Label" xml:space="preserve">
+    <value>Secret client</value>
+  </data>
+  <data name="Setting_Client_Secret_Description" xml:space="preserve">
+    <value>Le secret client OAuth 2.0.</value>
+  </data>
+  <data name="Setting_OAuth_Scope_Label" xml:space="preserve">
+    <value>Portée OAuth</value>
+  </data>
+  <data name="Setting_OAuth_Scope_Description" xml:space="preserve">
+    <value>Portée(s) OAuth 2.0 à demander, séparées par des espaces (facultatif). Utilisé uniquement avec la méthode d’authentification OAuth 2.0 Client Credentials.</value>
+  </data>
+  <data name="Setting_Username_Label" xml:space="preserve">
+    <value>Nom d’utilisateur</value>
+  </data>
+  <data name="Setting_Username_Description" xml:space="preserve">
+    <value>Le nom d’utilisateur avec lequel s’authentifier lors de l’authentification HTTP Basic.</value>
+  </data>
+  <data name="Setting_Password_Label" xml:space="preserve">
+    <value>Mot de passe</value>
+  </data>
+  <data name="Setting_Password_Description" xml:space="preserve">
+    <value>Le mot de passe avec lequel s’authentifier lors de l’authentification HTTP Basic.</value>
+  </data>
+  <data name="Setting_Bearer_Token_Label" xml:space="preserve">
+    <value>Jeton porteur</value>
+  </data>
+  <data name="Setting_Bearer_Token_Description" xml:space="preserve">
+    <value>Un jeton porteur de longue durée, généré au préalable et délivré par le fournisseur de services SCIM.</value>
+  </data>
+  <data name="Setting_Authentication_Header_Name_Label" xml:space="preserve">
+    <value>Nom de l’en-tête d’authentification</value>
+  </data>
+  <data name="Setting_Authentication_Header_Name_Description" xml:space="preserve">
+    <value>Le nom de l’en-tête HTTP que le fournisseur de services SCIM utilise pour l’authentification, par exemple X-Api-Key.</value>
+  </data>
+  <data name="Setting_Authentication_Header_Value_Label" xml:space="preserve">
+    <value>Valeur de l’en-tête d’authentification</value>
+  </data>
+  <data name="Setting_Authentication_Header_Value_Description" xml:space="preserve">
+    <value>La valeur à envoyer dans l’en-tête d’authentification.</value>
+  </data>
+  <data name="Setting_Transport_Security_Label" xml:space="preserve">
+    <value>Sécurité du transport</value>
+  </data>
+  <data name="Setting_Certificate_Validation_Label" xml:space="preserve">
+    <value>Validation du certificat</value>
+  </data>
+  <data name="Setting_Certificate_Validation_Description" xml:space="preserve">
+    <value>Comment valider le certificat TLS du fournisseur de services. Full Validation utilise le magasin d’autorités de certification du système, plus les certificats ajoutés dans Admin &gt; Certificats. Lorsqu’un test de connexion échoue sur la confiance, JIM vous montre le certificat présenté par le fournisseur afin que vous puissiez l’ajouter à cet endroit : cela fait confiance à un certificat précis, et cesse de lui faire confiance si le fournisseur présente un jour un certificat différent. Skip Validation fait confiance à tout ce qui est présenté, maintenant et à l’avenir, et doit rester un dernier recours.</value>
+  </data>
+  <data name="Setting_Certificate_Validation_Option_Full_Validation" xml:space="preserve">
+    <value>Validation complète</value>
+  </data>
+  <data name="Setting_Certificate_Validation_Option_Skip_Validation_Insecure" xml:space="preserve">
+    <value>Ignorer la validation (non sécurisé)</value>
+  </data>
+  <data name="Setting_Minimum_TLS_Version_Label" xml:space="preserve">
+    <value>Version TLS minimale</value>
+  </data>
+  <data name="Setting_Minimum_TLS_Version_Description" xml:space="preserve">
+    <value>La version minimale du protocole TLS à accepter lors de la connexion au fournisseur de services SCIM.</value>
+  </data>
+  <data name="Setting_Minimum_TLS_Version_Option_TLS_1_2" xml:space="preserve">
+    <value>TLS 1.2</value>
+  </data>
+  <data name="Setting_Minimum_TLS_Version_Option_TLS_1_3" xml:space="preserve">
+    <value>TLS 1.3</value>
+  </data>
+  <data name="Setting_Connection_Timeout_Label" xml:space="preserve">
+    <value>Délai de connexion</value>
+  </data>
+  <data name="Setting_Connection_Timeout_Description" xml:space="preserve">
+    <value>Combien de temps attendre, en secondes, une réponse du fournisseur de services SCIM avant de renoncer.</value>
+  </data>
+  <data name="Setting_Import_Label" xml:space="preserve">
+    <value>Importation</value>
+  </data>
+  <data name="Setting_Pagination_Mode_Label" xml:space="preserve">
+    <value>Mode de pagination</value>
+  </data>
+  <data name="Setting_Pagination_Mode_Description" xml:space="preserve">
+    <value>Comment parcourir les ressources page par page. Auto-detect commence par une pagination par index (prise en charge par tous les fournisseurs de services SCIM 2.0) et passe aux curseurs si le fournisseur en propose. Choisissez Cursor-based pour les fournisseurs volumineux ou dont les données changent souvent : la pagination par index peut manquer ou répéter des objets lorsque les données changent pendant une importation.</value>
+  </data>
+  <data name="Setting_Pagination_Mode_Option_Auto_detect" xml:space="preserve">
+    <value>Détection automatique</value>
+  </data>
+  <data name="Setting_Pagination_Mode_Option_Index_based" xml:space="preserve">
+    <value>Par index</value>
+  </data>
+  <data name="Setting_Pagination_Mode_Option_Cursor_based" xml:space="preserve">
+    <value>Par curseur</value>
+  </data>
+  <data name="Setting_Excluded_Attributes_Label" xml:space="preserve">
+    <value>Attributs exclus</value>
+  </data>
+  <data name="Setting_Excluded_Attributes_Description" xml:space="preserve">
+    <value>Liste facultative, séparée par des virgules, d’attributs SCIM que le fournisseur de services ne doit pas renvoyer, par exemple photos, x509Certificates. Utile pour les attributs volumineux dont JIM n’a pas besoin. Les attributs id et meta sont toujours demandés, car l’importation ne peut pas fonctionner sans eux.</value>
+  </data>
+  <data name="Setting_Change_Detection_Label" xml:space="preserve">
+    <value>Détection des changements</value>
+  </data>
+  <data name="Setting_Change_Detection_Description" xml:space="preserve">
+    <value>Comment une importation delta trouve ce qui a changé. SCIM 2.0 n’a pas de flux de modifications : JIM demande donc au fournisseur de services les ressources modifiées depuis la dernière importation terminée, ce qui exige que le fournisseur prenne en charge le filtrage. Auto-detect utilise le filtrage lorsque le fournisseur l’annonce ; choisissez Last Modified Filter pour l’utiliser malgré tout (certains fournisseurs prennent en charge le filtrage sans l’annoncer), ou Full Scan pour lire chaque ressource à chaque fois. Les suppressions ne sont détectées que par une importation complète.</value>
+  </data>
+  <data name="Setting_Change_Detection_Option_Auto_detect" xml:space="preserve">
+    <value>Détection automatique</value>
+  </data>
+  <data name="Setting_Change_Detection_Option_Last_Modified_Filter" xml:space="preserve">
+    <value>Filtre de dernière modification</value>
+  </data>
+  <data name="Setting_Change_Detection_Option_Full_Scan" xml:space="preserve">
+    <value>Analyse complète</value>
+  </data>
+  <data name="Setting_Retry_Settings_Label" xml:space="preserve">
+    <value>Paramètres de nouvelle tentative</value>
+  </data>
+  <data name="Setting_Maximum_Retries_Label" xml:space="preserve">
+    <value>Nombre maximal de tentatives</value>
+  </data>
+  <data name="Setting_Maximum_Retries_Description" xml:space="preserve">
+    <value>Nombre maximal de nouvelles tentatives en cas de défaillance transitoire (par exemple HTTP 429, 503, 504). La valeur par défaut est 3.</value>
+  </data>
+  <data name="Setting_Retry_Delay_ms_Label" xml:space="preserve">
+    <value>Délai entre les tentatives (ms)</value>
+  </data>
+  <data name="Setting_Retry_Delay_ms_Description" xml:space="preserve">
+    <value>Délai initial entre deux tentatives, en millisecondes. Utilise un recul exponentiel avec variation aléatoire, et respecte les en-têtes de réponse Retry-After. La valeur par défaut est 1000 ms.</value>
+  </data>
+  <data name="Setting_Export_Settings_Label" xml:space="preserve">
+    <value>Paramètres d’exportation</value>
+  </data>
+  <data name="Setting_Use_Bulk_Operations_Label" xml:space="preserve">
+    <value>Utiliser les opérations en masse</value>
+  </data>
+  <data name="Setting_Use_Bulk_Operations_Description" xml:space="preserve">
+    <value>Envoie les exportations par lots via le point de terminaison Bulk du fournisseur de services au lieu d’une requête par objet, ce qui est nettement plus rapide sur une connexion à forte latence. Utilisé uniquement lorsque le fournisseur de services annonce la prise en charge des opérations en masse, et dans les limites qu’il indique. Désactivé par défaut : les exportations objet par objet sont toujours correctes, alors qu’un fournisseur dont l’implémentation de Bulk rapporte inexactement les résultats amènerait JIM à enregistrer comme appliquées des modifications qui ne l’ont pas été. Activez cette option une fois que vous avez vu une exportation réussir auprès de votre fournisseur.</value>
+  </data>
+  <data name="Phase_discover" xml:space="preserve">
+    <value>Découverte du fournisseur de services</value>
+  </data>
+  <data name="Phase_fetch" xml:space="preserve">
+    <value>Récupération des ressources</value>
+  </data>
+  <data name="Verbatim" xml:space="preserve">
+    <value>{0}</value>
+  </data>
+  <data name="Joined" xml:space="preserve">
+    <value>{0} {1}</value>
+  </data>
+  <data name="Import_FetchingResources" xml:space="preserve">
+    <value>Récupération des ressources {0} (page {1})…</value>
+  </data>
+  <data name="Import_AskingWhatItSupports" xml:space="preserve">
+    <value>Interrogation du fournisseur de services sur ce qu’il prend en charge…</value>
+  </data>
+  <data name="Import_SlotOverflows" xml:space="preserve">
+    <value>{0} valeurs d’attribut n’ont pas pu être importées, car le fournisseur de services a renvoyé plus d’entrées que l’attribut aplati correspondant ne peut en contenir. Première occurrence : {1}</value>
+  </data>
+  <data name="Plan_KeycloakFullScan" xml:space="preserve">
+    <value>Une importation delta a été demandée, mais le fournisseur de services est Keycloak, qui ne met pas à jour la date de dernière modification d’une ressource pour la plupart des changements (l’appartenance aux groupes et les renommages effectués via SCIM, ainsi que tout ce qui est modifié dans la console d’administration, l’API REST d’administration, la fédération LDAP ou par l’utilisateur). Un filtre sur cette date manquerait ces changements : toutes les ressources ont donc été lues à la place, et un objet que JIM détient mais que Keycloak n’a plus est marqué comme supprimé, dans les limites de suppression de ce profil d’exécution. Définissez la détection des changements sur « Analyse complète » dans le système connecté pour ne plus voir cet avertissement.</value>
+  </data>
+  <data name="Plan_NoFilterAdvertised" xml:space="preserve">
+    <value>Une importation delta a été demandée, mais le fournisseur de services n’annonce pas de filtrage : JIM ne peut donc pas lui demander uniquement ce qui a changé. Toutes les ressources ont été lues à la place, et un objet que JIM détient mais que le fournisseur n’a plus est marqué comme supprimé, dans les limites de suppression de ce profil d’exécution. Si le fournisseur prend bien en charge le filtrage, définissez la détection des changements sur « Filtre de dernière modification » dans le système connecté.</value>
+  </data>
+  <data name="Plan_NoWatermark" xml:space="preserve">
+    <value>Une importation delta a été demandée, mais aucun repère d’une importation précédente n’était disponible : JIM n’avait donc aucun point à partir duquel demander les changements. Toutes les ressources ont été lues à la place, et un objet que JIM détient mais que le fournisseur n’a plus est marqué comme supprimé, dans les limites de suppression de ce profil d’exécution. Une fois qu’une exécution de ce type a terminé cette vérification, elle enregistre un repère, et les importations delta suivantes ne lisent que ce qui a changé.</value>
+  </data>
+  <data name="Plan_FilterRejected" xml:space="preserve">
+    <value>Une importation delta a été demandée et le fournisseur de services annonce le filtrage, mais il a refusé le filtre envoyé par JIM. Toutes les ressources ont été lues à la place, et un objet que JIM détient mais que le fournisseur n’a plus est marqué comme supprimé, dans les limites de suppression de ce profil d’exécution. Définissez la détection des changements sur « Analyse complète » dans le système connecté pour que JIM cesse de tenter le filtre à chaque exécution.</value>
+  </data>
+  <data name="Export_NoOutcome" xml:space="preserve">
+    <value>JIM n’a reçu aucun résultat du fournisseur de services pour ce changement.</value>
+  </data>
+  <data name="Export_Abandoned" xml:space="preserve">
+    <value>L’exportation a été annulée, et la requête de ce changement était toujours en cours {0} secondes plus tard : JIM a donc cessé de l’attendre. On ne sait pas si le fournisseur de services l’a appliquée ; la prochaine importation montrera ce qu’il détient.</value>
+  </data>
+  <data name="Export_FailedBeforeAnswer" xml:space="preserve">
+    <value>La requête de ce changement a échoué avant que le fournisseur de services n’y réponde : {0} On ne sait pas si le fournisseur de services l’a appliquée ; la prochaine importation montrera ce qu’il détient.</value>
+  </data>
+  <data name="Export_CreateReturnedNoId" xml:space="preserve">
+    <value>Le fournisseur de services a accepté la création mais n’a renvoyé aucun identifiant : JIM n’a donc rien pour identifier la nouvelle ressource.</value>
+  </data>
+  <data name="Export_NoObjectType" xml:space="preserve">
+    <value>L’exportation en attente n’indique pas à quel type d’objet de système connecté elle s’applique : JIM ne peut donc pas indiquer au fournisseur de services où l’envoyer.</value>
+  </data>
+  <data name="Export_NoSuchResourceType" xml:space="preserve">
+    <value>Le fournisseur de services ne publie aucun type de ressource nommé « {0} » : ce changement n’a donc aucune destination. Réimportez le schéma pour récupérer ce qu’il publie.</value>
+  </data>
+  <data name="Export_ResourceNotReturned" xml:space="preserve">
+    <value>Le fournisseur de services n’a pas renvoyé la ressource à mettre à jour : JIM ne peut donc pas appliquer le changement sans risquer d’effacer des attributs qu’il ne gère pas.</value>
+  </data>
+  <data name="Export_NoWritableAttribute" xml:space="preserve">
+    <value>Le schéma du fournisseur de services n’a aucun attribut accessible en écriture nommé {0}. Le changement n’a pas été envoyé, car exporter le reste l’enregistrerait comme appliqué alors qu’il ne l’a pas été. Réimportez le schéma et vérifiez les flux d’attributs qui le ciblent.</value>
+  </data>
+  <data name="Export_WriteOnlyAttributes" xml:space="preserve">
+    <value>{0} est en écriture seule chez le fournisseur de services : JIM ne l’exporte donc jamais par un flux d’attributs. Rien n’a été envoyé. Supprimez le flux d’attributs qui le cible. JIM ne transmet les mots de passe que par la synchronisation des mots de passe, que le connecteur SCIM ne prend pas encore en charge.</value>
+  </data>
+  <data name="Export_NoExternalId" xml:space="preserve">
+    <value>L’objet de système connecté n’a pas d’ID externe : JIM ne sait donc pas quelle ressource modifier chez le fournisseur de services. Une importation complète le rétablira.</value>
+  </data>
+  <data name="Export_Unauthorized" xml:space="preserve">
+    <value>Le fournisseur de services n’a pas accepté les identifiants de JIM (401). Vérifiez les paramètres d’authentification du système connecté, et que le jeton ou le secret client n’a pas expiré ni été révoqué. Le fournisseur a répondu : {0}</value>
+  </data>
+  <data name="Export_Forbidden" xml:space="preserve">
+    <value>Le fournisseur de services a refusé le changement, car les identifiants utilisés par JIM n’ont pas l’autorisation de l’effectuer (403). S’il refuse tous les changements, accordez-leur chez le fournisseur de services les autorisations ou les portées dont les changements ont besoin. S’il ne refuse que certains objets, il les protège (Keycloak protège tout compte ou groupe détenant un rôle d’administration) : excluez alors ces objets du périmètre de la règle de synchronisation. Le fournisseur a répondu : {0}</value>
+  </data>
+  <data name="Bulk_CreateReturnedNoId" xml:space="preserve">
+    <value>Le fournisseur de services a accepté la création dans une requête groupée mais n’a indiqué ni emplacement ni identifiant : JIM n’a donc rien pour identifier la nouvelle ressource.</value>
+  </data>
+  <data name="Bulk_Rejected" xml:space="preserve">
+    <value>Le fournisseur de services a rejeté la requête {0} sur {1} dans une requête groupée, avec le statut HTTP {2}.</value>
+  </data>
+  <data name="Bulk_RejectedWithType" xml:space="preserve">
+    <value>Le fournisseur de services a rejeté la requête {0} sur {1} dans une requête groupée, avec le statut HTTP {2}. Type d’erreur SCIM : {3}.</value>
+  </data>
+  <data name="Bulk_RejectedWithDetail" xml:space="preserve">
+    <value>Le fournisseur de services a rejeté la requête {0} sur {1} dans une requête groupée, avec le statut HTTP {2}. Détail du fournisseur : {3}</value>
+  </data>
+  <data name="Bulk_RejectedWithTypeAndDetail" xml:space="preserve">
+    <value>Le fournisseur de services a rejeté la requête {0} sur {1} dans une requête groupée, avec le statut HTTP {2}. Type d’erreur SCIM : {3}. Détail du fournisseur : {4}</value>
+  </data>
+  <data name="Bulk_UnknownOutcome" xml:space="preserve">
+    <value>La requête groupée contenant ce changement a échoué après son envoi : JIM ne peut donc pas savoir si le fournisseur de services l’a appliqué. Il est signalé comme ayant échoué et laissé en place plutôt que renvoyé, car renvoyer un changement déjà appliqué le dupliquerait. La prochaine importation montrera ce qui a réellement été appliqué. La requête groupée a échoué avec : {0}</value>
+  </data>
+  <data name="Bulk_NoOutcome" xml:space="preserve">
+    <value>Le fournisseur de services n’a indiqué aucun résultat pour ce changement dans sa réponse groupée : JIM ne peut donc pas confirmer qu’il a été appliqué. Il est signalé comme ayant échoué plutôt que supposé réussi ; la prochaine importation montrera s’il est parvenu au fournisseur de services.</value>
+  </data>
+  <data name="Export_BulkUnavailable" xml:space="preserve">
+    <value>Le fournisseur de services annonce la prise en charge des opérations en masse, mais n’a pas de point de terminaison Bulk ; JIM a donc envoyé le reste des exportations de cette exécution à raison d’une requête par objet. Rien n’a été perdu, mais l’exécution a pris plus de temps. Désactivez « Utiliser les opérations en masse » sur ce système connecté pour que JIM cesse d’essayer le point de terminaison Bulk.</value>
+  </data>
+</root>

@@ -7,6 +7,14 @@ JIM runs only the Connectors built into it: `ConnectorFactory` (`src/JIM.Connect
 
 <!-- TODO: Guide for implementing custom connectors: IConnector interface, capability interfaces (IConnectorImportUsingCalls, IConnectorExportUsingCalls), ConnectorCapabilities, registration, and packaging -->
 
+## Naming your Connector
+
+Every Connector declares an `Identifier` on `IConnector` beside its `Name`: lower case, a publisher then a name, separated by full stops (`jim.ldap`, `jim.scim.client`, `jim.entraid`). The built-in Connectors' identifiers are constants in `ConnectorConstants`, and `ConnectorIdentifierTests` checks every Connector's against that pattern and against each other's.
+
+- **Never change an identifier once the Connector has shipped.** It names the Connector's message catalogue, `connector:<identifier>/Messages`, and every record the Connector writes stores that name; a changed identifier leaves those records readable in their stored English only. The `Name` is free to change.
+- **The catalogue is yours.** A built-in Connector's is a resource file of its own under `src/JIM.Connectors/Resources/` (`LdapConnectorMessages.resx` for `jim.ldap`), listed in `BuiltInConnectorCatalogues`; write a message in it with `JimMessage.Create(BuiltInConnectorCatalogues.Ldap, nameof(LdapConnectorMessages.SomeKey), ...)`. The design is `engineering/plans/done/CONNECTOR_MESSAGE_CATALOGUES.md`, and how to write what goes in it is [Writing what your Connector says](#writing-what-your-connector-says).
+- **What you declare reads from it too.** Your description, every setting's label, description and choices, setting groups, and the steps you declare are looked up in your catalogue by conventional key (`Connector_Description`, `Setting_<Setting>_Label`, `Phase_<StepKey>` and the rest, listed in `engineering/LOCALISATION.md`), with French and German beside the English. The English must match what the Connector declares; `ConnectorSettingDisplayTests` and `RunPhaseDisplayTests` fail the build for one that is missing or differs.
+
 ## Respecting the scope an administrator manages
 
 Implement `IConnectorManagedScope` when your Connected System has a containment model your Connector understands. JIM calls `SetManagedScope` before an export, passing the external identifiers of the containers the administrator has selected, and your Connector refuses to write anything outside their subtrees.
@@ -191,13 +199,15 @@ Administrators see all of it in one place: the [Activity](../../docs/configurati
 | `IConnectorProgress` | Moving between those steps, and narrating one while it runs | The Activity's stepper and message |
 | `ConnectedSystemExportResult.Failed(...)` | One Pending Export failed; the rest are fine | One Run Profile Execution Item per failed object |
 | `ConnectedSystemImportObject.ErrorType` | One imported object has a problem; the rest are fine | One Run Profile Execution Item per flagged object |
-| `ConnectedSystemImportResult.WarningMessage` | The run succeeded but the administrator should know something | A warning on the Activity |
+| `IConnectorProgress.ReportWarningAsync` | The run (import or export) succeeded but the administrator should know something, noticed anywhere in your call | A warning on the Activity |
+| `IConnectorProgress.ReportThrottlingAsync` | The Connected System made you wait (raw counts; JIM decides) | A warning on the Activity, when the waits cost a real share of the run |
+| `ConnectedSystemImportResult.WarningMessage` | The same, for an import page, set on the result | A warning on the Activity |
 | Throwing an exception | The run cannot produce trustworthy data | The Activity fails, carrying your message |
 | The supplied `ILogger` | Diagnostics for whoever reads the logs | JIM's log output, never the portal |
 
 ### Validating settings
 
-`IConnectorSettings.ValidateSettingValues` runs when an administrator saves or tests a Connected System's settings. Return one `ConnectorSettingValueValidationResult` per problem, with `IsValid = false` and an `ErrorMessage` that says what is wrong **and how to fix it**. Attach the offending `SettingValue` where the problem belongs to one setting, and leave it null where the problem is a combination of settings.
+`IConnectorSettings.ValidateSettingValues` runs when an administrator saves or tests a Connected System's settings. Return one `ConnectorSettingValueValidationResult` per problem, built with `ConnectorSettingValueValidationResult.Failure(settingValue, message)` from a message in your catalogue, that says what is wrong **and how to fix it**. Attach the offending `SettingValue` where the problem belongs to one setting, and leave it null where the problem is a combination of settings.
 
 This is the cheapest feedback in the whole system: it costs the administrator seconds at configuration time instead of a failed run later. Validate as much as you reasonably can here, including a live connection attempt if your Connected System supports one.
 
@@ -255,7 +265,7 @@ public async Task<ConnectedSystemImportResult> ImportAsync(
     await progress.EnterPhaseAsync("read");
 
     // ... and as the read goes on
-    await progress.ReportAsync($"Reading the {region} region...");
+    await progress.ReportAsync(MyText.Of(nameof(MyConnectorMessages.Import_ReadingRegion), region));
 }
 ```
 
@@ -265,6 +275,7 @@ Rules worth following:
 
 - **Emit on phase and page boundaries, never per object.**<br /> Each emit writes to the Activity. A phase that is naturally repetitive should pace itself: JIM's File Connector reports every 10,000 rows read, and its LDAP Connector reports once per page fetched.
 - **The vocabulary is yours.**<br /> JIM owns the orchestration phase and the counts and does not interpret your message. Say what you are doing in the administrator's language, not your internal one: "Loading existing export file..." rather than "LoadExistingFileContent".
+- **Write it in your catalogue, so it reads in the administrator's language.**<br /> Both methods take a `JimMessage`; JIM keeps its British English beside it for the REST API and logs. A string overload remains for Connectors outside JIM's source, and is shown as written in every language; a built-in Connector that passes one fails the build (see [Writing what your Connector says](#writing-what-your-connector-says)).
 - **Say what the counts cannot.**<br /> How many objects have arrived, how fast, and how long is left are all shown from the counts below; a message that repeats them says the same thing twice. "Fetching User objects from Employees (page 3)..." earns its place, "Parsed 50,000 rows..." does not.
 - **Entering a step you did not declare still works.**<br /> It is appended to the stepper rather than dropped, so nothing you narrate is lost; it just cannot be shown in advance.
 - **Do not depend on it succeeding.**<br /> JIM serialises the emits (safe to call from parallel internal work) and swallows any failure to record one, because narration must never fail a synchronisation run. Blank messages are ignored rather than clearing the Activity message.
@@ -299,7 +310,7 @@ The design behind this, and the vocabulary the built-in Connectors use, is recor
 
 ```csharp
 results.Add(ConnectedSystemExportResult.Failed(
-    $"The directory rejected the entry: {ex.Message}",
+    MyText.Of(nameof(MyConnectorMessages.Export_Rejected), ex.Message),
     ConnectedSystemExportErrorType.General));
 ```
 
@@ -319,7 +330,7 @@ Finishing the whole batch regardless of the token is also compliant; it only mak
 
 ### Reporting a single object that failed to import
 
-Set `ErrorType` and `ErrorMessage` on the `ConnectedSystemImportObject` and return it in the result as normal. Each flagged object becomes a Run Profile Execution Item carrying your message, and the Activity completes with a warning (or fails, if every object was flagged).
+Set `ErrorType` and `ErrorMessage` on the `ConnectedSystemImportObject` and return it in the result as normal. Prefer `ErrorMessageDetail`, a `JimMessage` from your catalogue, to `ErrorMessage`: it sets `ErrorMessage` to its British English and lets the item read in the administrator's language. Each flagged object becomes a Run Profile Execution Item carrying your message, and the Activity completes with a warning (or fails, if every object was flagged).
 
 **JIM honours the severity your classification implies**, so choose it deliberately:
 
@@ -350,9 +361,17 @@ Do not use this channel for a problem that affects the whole run; throw instead,
 
 ### Reporting something the whole run should carry
 
-Set `ConnectedSystemImportResult.WarningMessage` (with an optional `WarningErrorType`) for a non-fatal operational note about **how** the run was performed. The run completes, and the warning is recorded on the Activity.
+Set `ConnectedSystemImportResult.WarningMessage` (with an optional `WarningErrorType`) for a non-fatal operational note about **how** the run was performed. The run completes, and the warning is recorded on the Activity. As with an object's error, prefer `WarningMessageDetail`, a `JimMessage` from your catalogue, which sets `WarningMessage` to its British English.
 
 The canonical example is JIM's LDAP Connector: when a Partition a Delta Import reads has no usable watermark, it reads every object in the run's Partitions instead and says so, naming the Partitions, rather than failing or silently returning a surprising number of objects.
+
+The same channel is open to exports, and to code that has no result to hang a warning on: `IConnectorProgress.ReportWarningAsync`, with a message from your catalogue. Warnings from both routes are kept for the run, so a run that hit two conditions reports both; each shows as its own paragraph on the Activity, and none becomes a Run Profile Execution Item, so the error counts are unaffected. A warning reported again with the same text is shown once, and a page's `WarningMessage` is keyed by its `WarningErrorType`, so a fallback reported on every page shows once. A run keeps at most 20; the Activity says how many more there were, and the Worker log has every one.
+
+Report a condition that recurs during a run as a running total under one `key`: each report under a key replaces the last, so the Activity shows the total as it stood at the end.
+
+Throttling has a method of its own, `IConnectorProgress.ReportThrottlingAsync(times, waited)`: how many times the Connected System made you wait, and for how long, since your last report. Count a wait the Connected System asked for (an HTTP 429, a `Retry-After`, a pause because its rate-limit allowance is nearly spent), not a retry of a transient failure on your own back-off and not pacing you apply of your own accord. Report the raw figures and leave the judgement to JIM: it adds up every report in the run, from every Connector instance a parallel export uses, and warns once, with JIM's own wording, only when the waits cost at least a tenth of the run and ten seconds. A Connected System that throttles a little on every run is working as designed, and a warning each time would teach people to ignore the status. For an HTTP Connector, `HttpThrottleTally` (in `JIM.Connectors.Http`) does the counting: the SCIM and Microsoft Entra ID Connectors keep one in their HTTP clients and, after each call, hand JIM what `TakeUnreported()` returns. That is the pattern for anything noticed deep in your own layers: count it where it happens, and report it from where `IConnectorProgress` already is, rather than threading the reporter down.
+
+Warn only where an administrator would act on it, or would otherwise be misled about the run. A condition that occurs on every run of a healthy Connected System is not a warning; log it.
 
 ### Failing the run
 
@@ -377,6 +396,56 @@ The same message is read by an administrator at 3am during an incident and by a 
 
 - Say what is happening **now**, in the present tense: "Writing 100,000 rows to output file...".
 - Name the thing: the container, the file, the object type, the watermark.
-- Include the scale, formatted for humans (`{count:N0}`), so "large and slow" is distinguishable from "small and stuck".
+- Include the scale, so "large and slow" is distinguishable from "small and stuck". Pass the number as a message argument and it is formatted for the reader's language.
 - Say what to do about it in errors. "Group Placeholder Member DN does not reference an existing entry; update it to point to a valid entry in the directory" beats "constraint violation".
 - Use British English, and JIM's terms for JIM's concepts (Connected System, Pending Export, Run Profile).
+
+## Writing what your Connector says
+
+Everything your Connector tells an administrator is read in the portal in the administrator's own language, and in British English everywhere else (the REST API, PowerShell, logs). You make that possible by writing it as a **message** in your catalogue rather than as a string: a key, and the values that fill it. JIM renders the message in the reader's language, and stores its British English beside it, so every record still reads if your catalogue later changes or your Connector is removed.
+
+### What is a message, and what is not
+
+| Text | Write it as |
+|------|-------------|
+| An export failure, an import object's error, a run's warning, progress narration, a settings validation finding | A message from your catalogue, through the contract's message slots: `ConnectedSystemExportResult.Failed(JimMessage, ...)`, `ConnectedSystemImportObject.ErrorMessageDetail`, `ConnectedSystemImportResult.WarningMessageDetail`, `IConnectorProgress.EnterPhaseAsync` and `ReportAsync`, `ConnectorSettingValueValidationResult.Failure` |
+| What you declare: your description, settings, setting groups, steps | Entries under conventional keys, read without any code of yours (see [Naming your Connector](#naming-your-connector)) |
+| Another system's own words: a directory's error text, an HTTP response's message | An argument of one of your messages, shown as it is in every language |
+| An exception's text, and log entries | British English. An exception that fails a run is shown on the Activity as its English. |
+
+### A helper for your catalogue
+
+Give your Connector one small helper, so every call site reads the same and names your catalogue once. Each built-in Connector has one (`LdapText`, `SqlText`, `GraphText`, `FileText`):
+
+```csharp
+internal static class MyText
+{
+    internal static JimMessage Of(string key, params MessageArgument[] arguments) =>
+        JimMessage.Create(BuiltInConnectorCatalogues.My, key, arguments);
+}
+
+importObject.ErrorMessageDetail = MyText.Of(nameof(MyConnectorMessages.Import_AttributeNotInSchema), attributeName);
+```
+
+Name keys by area (`Import_`, `Export_`, `Discovery_`), and keep clear of the prefixes your declared text uses (`Connector_`, `Setting_`, `SettingGroup_`, `Phase_`, `Schema_`) and of the `One` and `Other` endings, which mark the singular and plural of a counted message (`JimMessage.Counted`). Give every entry a comment for its translator saying what each placeholder holds.
+
+### Writing a message that translates
+
+- **Write whole sentences, never fragments.**<br /> A sentence built from pieces ("refused to" + "create the user") cannot be translated: French and German nouns change with their gender and case, and the word order differs. Give each case its own message instead (`Action_CreateUser`, `Action_CreateGroup`), even where English would share the words. A translator can make a whole sentence correct; nobody can make a fragment correct in every sentence it is spliced into.
+- **Nest a message where a phrase varies.**<br /> An argument can itself be a message, rendered in the same language: the LDAP Connector's "the partitions A, B and C" is one, filling a slot in its watermark warning. A setting's name is a nested message too, the setting's own label key, so it reads as the Settings tab shows it.
+- **Pass values as arguments, typed.**<br /> A number or a date is formatted for the reader's language (`1,234` in English, `1 234` in French). Pass text you have already formatted, a page number or an Oracle error code with its leading zeros, as a string where its form is part of the meaning.
+- **Another system's words stay its words.**<br /> Put them in an argument; never in the template, and never translated.
+- **Write the French and German beside the English.**<br /> Use `engineering/localisation/glossary.json`'s word for each JIM term, and add an `en-US` entry where the American spelling differs ("synchronized", "canceled"). `LocalisationResourceTests` fails the build for a missing translation, a placeholder that differs between languages, or a glossary term not used.
+
+### When you change what is already there
+
+- **Keep the English exactly as it was** when you convert existing text, unless changing it is the point: integration scenarios, scripts and customers' own tooling read it through the REST API. Each built-in Connector pins its messages' English in a test (`LdapConnectorMessageTests` and its siblings), built from the same values as the text it replaced.
+- **A published key is permanent.** The REST API names a message by its catalogue and key, listed in `test/JIM.Web.Api.Tests/PublishedMessageKeys.txt`. Add new keys with `JIM_UPDATE_PUBLISHED_MESSAGE_KEYS=1 dotnet test test/JIM.Web.Api.Tests --filter PublishedMessageKeyTests`, and do not rename or remove one: that is a breaking change, made only in a major version.
+
+### The check that keeps it this way
+
+`ConnectorTextConventionTests` reads every built-in Connector's source and fails the build where a string literal is passed where a message belongs: the text of an export failure, narration, or an `ErrorMessage` or `WarningMessage` assignment. For the rare text that genuinely must stay plain, say why on the line or one of the three above it:
+
+```csharp
+// connector-text: <why this text must stay plain English>
+```

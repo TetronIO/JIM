@@ -1,0 +1,521 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) Tetron Limited. All rights reserved. -->
+<!-- Licensed under the Tetron Commercial License. See LICENSE file in the project root. -->
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Connector_Description" xml:space="preserve">
+    <value>Ermöglicht die bidirektionale Synchronisierung von Benutzern und Gruppen mit Microsoft Entra ID über die Microsoft Graph API.</value>
+  </data>
+  <data name="Setting_Microsoft_Entra_ID_Tenant_Label" xml:space="preserve">
+    <value>Microsoft-Entra-ID-Mandant</value>
+  </data>
+  <data name="Setting_Microsoft_Entra_ID_Tenant_Info_Label" xml:space="preserve">
+    <value>Informationen zum Microsoft-Entra-ID-Mandanten</value>
+  </data>
+  <data name="Setting_Microsoft_Entra_ID_Tenant_Info_Description" xml:space="preserve">
+    <value>Geben Sie die Angaben zum Mandanten, mit dem synchronisiert werden soll, und zur App-Registrierung ein, als die sich JIM authentifiziert. Die App-Registrierung benötigt Anwendungsberechtigungen für Microsoft Graph, die mit Administratoreinwilligung erteilt wurden.</value>
+  </data>
+  <data name="Setting_Tenant_ID_Label" xml:space="preserve">
+    <value>Mandanten-ID</value>
+  </data>
+  <data name="Setting_Tenant_ID_Description" xml:space="preserve">
+    <value>Die ID des Mandanten (eine GUID) oder einer seiner verifizierten Domänennamen, z. B. contoso.onmicrosoft.com. Wird auf der Seite „Übersicht“ der App-Registrierung als Verzeichnis-ID (Mandant) angezeigt.</value>
+  </data>
+  <data name="Setting_Cloud_Label" xml:space="preserve">
+    <value>Cloud</value>
+  </data>
+  <data name="Setting_Cloud_Description" xml:space="preserve">
+    <value>Die Microsoft-Cloud, in der sich der Mandant befindet. Wählen Sie Global auch für Microsoft-365-GCC-(Moderate-)Mandanten, die die globalen Endpunkte verwenden.</value>
+  </data>
+  <data name="Setting_Cloud_Option_Global" xml:space="preserve">
+    <value>Global</value>
+  </data>
+  <data name="Setting_Cloud_Option_US_Government_L4_GCC_High" xml:space="preserve">
+    <value>US Government L4 (GCC High)</value>
+  </data>
+  <data name="Setting_Cloud_Option_US_Government_L5_DoD" xml:space="preserve">
+    <value>US Government L5 (DoD)</value>
+  </data>
+  <data name="Setting_Cloud_Option_China_operated_by_21Vianet" xml:space="preserve">
+    <value>China (betrieben von 21Vianet)</value>
+  </data>
+  <data name="Setting_Authentication_Label" xml:space="preserve">
+    <value>Authentifizierung</value>
+  </data>
+  <data name="Setting_Client_ID_Label" xml:space="preserve">
+    <value>Client-ID</value>
+  </data>
+  <data name="Setting_Client_ID_Description" xml:space="preserve">
+    <value>Die Anwendungs-ID (Client-ID) der App-Registrierung, eine GUID, die auf deren Seite „Übersicht“ angezeigt wird.</value>
+  </data>
+  <data name="Setting_Authentication_Method_Label" xml:space="preserve">
+    <value>Authentifizierungsmethode</value>
+  </data>
+  <data name="Setting_Authentication_Method_Description" xml:space="preserve">
+    <value>Wie JIM nachweist, dass es die App-Registrierung ist. Empfohlen wird ein Zertifikat, wie es Microsoft Entra Connect inzwischen verwendet: Sein privater Schlüssel verlässt JIM nie, während ein Clientgeheimnis mit jeder Tokenanforderung gesendet wird. Eine Verbundanmeldeinformation enthält überhaupt kein Geheimnis: Läuft JIM auf einem virtuellen Azure-Computer mit einer benutzerseitig zugewiesenen verwalteten Identität, vertraut die App-Registrierung stattdessen dem Token dieser Identität. Verwenden Sie ein Clientgeheimnis nur für einen schnellen Test.</value>
+  </data>
+  <data name="Setting_Authentication_Method_Option_Certificate" xml:space="preserve">
+    <value>Zertifikat</value>
+  </data>
+  <data name="Setting_Authentication_Method_Option_Federated_Credential" xml:space="preserve">
+    <value>Verbundanmeldeinformation</value>
+  </data>
+  <data name="Setting_Authentication_Method_Option_Client_Secret" xml:space="preserve">
+    <value>Clientgeheimnis</value>
+  </data>
+  <data name="Setting_Client_Secret_Label" xml:space="preserve">
+    <value>Clientgeheimnis</value>
+  </data>
+  <data name="Setting_Client_Secret_Description" xml:space="preserve">
+    <value>Ein Clientgeheimnis, das unter „Zertifikate und Geheimnisse“ der App-Registrierung erstellt wurde. Geben Sie den Wert des Geheimnisses an, nicht die Geheimnis-ID.</value>
+  </data>
+  <data name="Setting_Certificate_Label" xml:space="preserve">
+    <value>Zertifikat</value>
+  </data>
+  <data name="Setting_Certificate_Description" xml:space="preserve">
+    <value>Das Zertifikat samt privatem Schlüssel, als Base64-codierter Inhalt einer PFX-Datei, z. B. die Ausgabe von [Convert]::ToBase64String([IO.File]::ReadAllBytes('app.pfx')) in PowerShell. Laden Sie dasselbe Zertifikat (ohne privaten Schlüssel) unter „Zertifikate und Geheimnisse“ der App-Registrierung hoch. Es benötigt einen RSA-Schlüssel mit mindestens 2048 Bit.</value>
+  </data>
+  <data name="Setting_Managed_Identity_Client_ID_Label" xml:space="preserve">
+    <value>Client-ID der verwalteten Identität</value>
+  </data>
+  <data name="Setting_Managed_Identity_Client_ID_Description" xml:space="preserve">
+    <value>Die Client-ID (eine GUID) der benutzerseitig zugewiesenen verwalteten Identität, die dem virtuellen Azure-Computer zugeordnet ist, auf dem JIM läuft. Eine systemseitig zugewiesene Identität kann keine Verbundanmeldeinformation sein. Fügen Sie für diese Identität unter „Zertifikate und Geheimnisse“ der App-Registrierung eine Verbundanmeldeinformation hinzu.</value>
+  </data>
+  <data name="Setting_Certificate_Password_Label" xml:space="preserve">
+    <value>Zertifikatkennwort</value>
+  </data>
+  <data name="Setting_Certificate_Password_Description" xml:space="preserve">
+    <value>Das Kennwort, das die PFX-Datei schützt, falls sie eines hat. Wird nur mit der Authentifizierungsmethode Zertifikat verwendet.</value>
+  </data>
+  <data name="Setting_Connection_Timeout_Label" xml:space="preserve">
+    <value>Verbindungszeitüberschreitung</value>
+  </data>
+  <data name="Setting_Connection_Timeout_Description" xml:space="preserve">
+    <value>Wie lange (in Sekunden) auf die Antwort von Microsoft Graph oder dem Tokendienst gewartet wird, bevor die Anforderung abgebrochen wird. Bis zu 600.</value>
+  </data>
+  <data name="Setting_Rate_Limiting_Label" xml:space="preserve">
+    <value>Ratenbegrenzung</value>
+  </data>
+  <data name="Setting_Maximum_Writes_Per_Second_Label" xml:space="preserve">
+    <value>Maximale Schreibvorgänge pro Sekunde</value>
+  </data>
+  <data name="Setting_Maximum_Writes_Per_Second_Description" xml:space="preserve">
+    <value>Die maximale Anzahl an Schreibvorgängen, die JIM pro Sekunde an den Mandanten sendet, von 1 bis 20. Microsoft Graph erlaubt jeder Anwendung 20 Schreibvorgänge pro Sekunde in einem Mandanten, und alle Anwendungen im Mandanten teilen sich ein weiter gefasstes Limit, sodass der Standardwert 10 Spielraum für die anderen Anwendungen des Mandanten lässt. JIM drosselt sich zusätzlich selbst, solange Graph meldet, dass der Mandant nahe am Limit ist. Lesevorgänge werden hier nicht begrenzt; JIM wartet, wann immer Graph dazu auffordert.</value>
+  </data>
+  <data name="Setting_Maximum_Retries_Label" xml:space="preserve">
+    <value>Maximale Wiederholungsversuche</value>
+  </data>
+  <data name="Setting_Maximum_Retries_Description" xml:space="preserve">
+    <value>Wie oft eine Anforderung wiederholt wird, die aus einem vorübergehenden Grund fehlgeschlagen ist, etwa wegen Drosselung (HTTP 429) oder kurzzeitiger Nichtverfügbarkeit von Graph, von 0 bis 10. JIM wartet vor jedem Wiederholungsversuch so lange, wie Graph es verlangt.</value>
+  </data>
+  <data name="Setting_Source_of_Authority_Label" xml:space="preserve">
+    <value>Maßgebliche Quelle</value>
+  </data>
+  <data name="Setting_Track_Source_of_Authority_Changes_Label" xml:space="preserve">
+    <value>Änderungen der maßgeblichen Quelle verfolgen</value>
+  </data>
+  <data name="Setting_Track_Source_of_Authority_Changes_Description" xml:space="preserve">
+    <value>Ob für jedes aus Active Directory synchronisierte Objekt gelesen wird, ob seine maßgebliche Quelle auf Entra ID umgestellt oder zurückgestellt wurde, sodass sourceOfAuthority anzeigt, wo es jetzt verwaltet wird. Aktivieren Sie die Option in einem Hybridmandanten, in dem die maßgebliche Quelle von Objekten umgestellt wird. Sie benötigt die Berechtigungen User-OnPremisesSyncBehavior.ReadWrite.All und Group-OnPremisesSyncBehavior.ReadWrite.All, die einzigen, die Microsoft zum Lesen anbietet und die auch das Ändern erlauben. Ist die Option deaktiviert, wird ein aus Active Directory synchronisiertes Objekt stets als onPremisesDirectory gelesen.</value>
+  </data>
+  <data name="Schema_user_id_Description" xml:space="preserve">
+    <value>Die von Entra ID vergebene, unveränderliche Kennung des Objekts. Die externe ID.</value>
+  </data>
+  <data name="Schema_user_userPrincipalName_Description" xml:space="preserve">
+    <value>Der Anmeldename des Benutzers, z. B. ada@contoso.com. Zum Erstellen eines Benutzers erforderlich.</value>
+  </data>
+  <data name="Schema_user_displayName_Description" xml:space="preserve">
+    <value>Der in Adresslisten angezeigte Name. Zum Erstellen eines Benutzers erforderlich.</value>
+  </data>
+  <data name="Schema_user_mailNickname_Description" xml:space="preserve">
+    <value>Der E-Mail-Alias. Zum Erstellen eines Benutzers erforderlich.</value>
+  </data>
+  <data name="Schema_user_accountEnabled_Description" xml:space="preserve">
+    <value>Gibt an, ob sich das Konto anmelden kann. Zum Erstellen eines Benutzers erforderlich.</value>
+  </data>
+  <data name="Schema_user_givenName_Description" xml:space="preserve">
+    <value>Der Vorname des Benutzers.</value>
+  </data>
+  <data name="Schema_user_surname_Description" xml:space="preserve">
+    <value>Der Nachname des Benutzers.</value>
+  </data>
+  <data name="Schema_user_mail_Description" xml:space="preserve">
+    <value>Die primäre SMTP-Adresse des Benutzers.</value>
+  </data>
+  <data name="Schema_user_otherMails_Description" xml:space="preserve">
+    <value>Weitere E-Mail-Adressen.</value>
+  </data>
+  <data name="Schema_user_proxyAddresses_Description" xml:space="preserve">
+    <value>Alle Adressen, unter denen das Mailsystem den Benutzer kennt. In Graph schreibgeschützt; wird von Exchange Online gepflegt.</value>
+  </data>
+  <data name="Schema_user_jobTitle_Description" xml:space="preserve">
+    <value>Die Position des Benutzers.</value>
+  </data>
+  <data name="Schema_user_department_Description" xml:space="preserve">
+    <value>Die Abteilung des Benutzers.</value>
+  </data>
+  <data name="Schema_user_companyName_Description" xml:space="preserve">
+    <value>Das Unternehmen des Benutzers.</value>
+  </data>
+  <data name="Schema_user_employeeId_Description" xml:space="preserve">
+    <value>Die Kennung des Mitarbeiters in der Organisation.</value>
+  </data>
+  <data name="Schema_user_employeeType_Description" xml:space="preserve">
+    <value>Die Art des Mitarbeiters, z. B. Employee oder Contractor.</value>
+  </data>
+  <data name="Schema_user_employeeHireDate_Description" xml:space="preserve">
+    <value>Wann der Benutzer eingestellt wurde oder seine Tätigkeit aufnimmt.</value>
+  </data>
+  <data name="Schema_user_officeLocation_Description" xml:space="preserve">
+    <value>Das Büro des Benutzers.</value>
+  </data>
+  <data name="Schema_user_businessPhones_Description" xml:space="preserve">
+    <value>Die geschäftliche Telefonnummer des Benutzers. Graph speichert eine.</value>
+  </data>
+  <data name="Schema_user_mobilePhone_Description" xml:space="preserve">
+    <value>Die Mobiltelefonnummer des Benutzers.</value>
+  </data>
+  <data name="Schema_user_streetAddress_Description" xml:space="preserve">
+    <value>Die Straßenadresse des Geschäftssitzes des Benutzers.</value>
+  </data>
+  <data name="Schema_user_city_Description" xml:space="preserve">
+    <value>Der Ort des Geschäftssitzes des Benutzers.</value>
+  </data>
+  <data name="Schema_user_state_Description" xml:space="preserve">
+    <value>Das Bundesland oder die Provinz des Geschäftssitzes des Benutzers.</value>
+  </data>
+  <data name="Schema_user_postalCode_Description" xml:space="preserve">
+    <value>Die Postleitzahl des Geschäftssitzes des Benutzers.</value>
+  </data>
+  <data name="Schema_user_country_Description" xml:space="preserve">
+    <value>Das Land des Geschäftssitzes des Benutzers.</value>
+  </data>
+  <data name="Schema_user_usageLocation_Description" xml:space="preserve">
+    <value>Ein zweistelliger Ländercode, der erforderlich ist, bevor Microsoft-365-Lizenzen zugewiesen werden können.</value>
+  </data>
+  <data name="Schema_user_preferredLanguage_Description" xml:space="preserve">
+    <value>Die bevorzugte Sprache des Benutzers als ISO-639-1-Code, z. B. en-GB.</value>
+  </data>
+  <data name="Schema_user_userType_Description" xml:space="preserve">
+    <value>Member oder Guest für ein Konto, das von außerhalb der Organisation eingeladen wurde.</value>
+  </data>
+  <data name="Schema_user_onPremisesImmutableId_Description" xml:space="preserve">
+    <value>Verknüpft einen Cloud-Benutzer mit einem lokalen Konto, für einen Benutzer, dessen Domäne föderiert ist.</value>
+  </data>
+  <data name="Schema_user_manager_Description" xml:space="preserve">
+    <value>Der Vorgesetzte des Benutzers.</value>
+  </data>
+  <data name="Schema_user_creationType_Description" xml:space="preserve">
+    <value>Wie das Konto erstellt wurde, z. B. Invitation für einen Gast; null für ein gewöhnliches Konto.</value>
+  </data>
+  <data name="Schema_user_externalUserState_Description" xml:space="preserve">
+    <value>Gibt für einen Gast an, ob die Einladung angenommen wurde.</value>
+  </data>
+  <data name="Schema_user_createdDateTime_Description" xml:space="preserve">
+    <value>Wann der Benutzer erstellt wurde.</value>
+  </data>
+  <data name="Schema_user_onPremisesSyncEnabled_Description" xml:space="preserve">
+    <value>True, solange das Objekt aus dem lokalen Active Directory synchronisiert wird.</value>
+  </data>
+  <data name="Schema_user_onPremisesLastSyncDateTime_Description" xml:space="preserve">
+    <value>Wann das Objekt zuletzt aus dem lokalen Active Directory synchronisiert wurde.</value>
+  </data>
+  <data name="Schema_user_onPremisesSecurityIdentifier_Description" xml:space="preserve">
+    <value>Die Sicherheitskennung des Objekts im lokalen Active Directory.</value>
+  </data>
+  <data name="Schema_user_onPremisesSamAccountName_Description" xml:space="preserve">
+    <value>Der sAMAccountName des Objekts im lokalen Active Directory.</value>
+  </data>
+  <data name="Schema_user_onPremisesDomainName_Description" xml:space="preserve">
+    <value>Die lokale Active-Directory-Domäne, aus der das Objekt stammt.</value>
+  </data>
+  <data name="Schema_user_onPremisesDistinguishedName_Description" xml:space="preserve">
+    <value>Der Distinguished Name des Benutzers im lokalen Active Directory.</value>
+  </data>
+  <data name="Schema_user_onPremisesUserPrincipalName_Description" xml:space="preserve">
+    <value>Der userPrincipalName des Benutzers im lokalen Active Directory.</value>
+  </data>
+  <data name="Schema_user_extensionAttribute1_Description" xml:space="preserve">
+    <value>Benutzerdefiniertes Exchange-Attribut 1. Für einen synchronisierten Benutzer wird stattdessen im lokalen Active Directory geschrieben.</value>
+  </data>
+  <data name="Schema_user_extensionAttribute2_Description" xml:space="preserve">
+    <value>Benutzerdefiniertes Exchange-Attribut 2. Für einen synchronisierten Benutzer wird stattdessen im lokalen Active Directory geschrieben.</value>
+  </data>
+  <data name="Schema_user_extensionAttribute3_Description" xml:space="preserve">
+    <value>Benutzerdefiniertes Exchange-Attribut 3. Für einen synchronisierten Benutzer wird stattdessen im lokalen Active Directory geschrieben.</value>
+  </data>
+  <data name="Schema_user_extensionAttribute4_Description" xml:space="preserve">
+    <value>Benutzerdefiniertes Exchange-Attribut 4. Für einen synchronisierten Benutzer wird stattdessen im lokalen Active Directory geschrieben.</value>
+  </data>
+  <data name="Schema_user_extensionAttribute5_Description" xml:space="preserve">
+    <value>Benutzerdefiniertes Exchange-Attribut 5. Für einen synchronisierten Benutzer wird stattdessen im lokalen Active Directory geschrieben.</value>
+  </data>
+  <data name="Schema_user_extensionAttribute6_Description" xml:space="preserve">
+    <value>Benutzerdefiniertes Exchange-Attribut 6. Für einen synchronisierten Benutzer wird stattdessen im lokalen Active Directory geschrieben.</value>
+  </data>
+  <data name="Schema_user_extensionAttribute7_Description" xml:space="preserve">
+    <value>Benutzerdefiniertes Exchange-Attribut 7. Für einen synchronisierten Benutzer wird stattdessen im lokalen Active Directory geschrieben.</value>
+  </data>
+  <data name="Schema_user_extensionAttribute8_Description" xml:space="preserve">
+    <value>Benutzerdefiniertes Exchange-Attribut 8. Für einen synchronisierten Benutzer wird stattdessen im lokalen Active Directory geschrieben.</value>
+  </data>
+  <data name="Schema_user_extensionAttribute9_Description" xml:space="preserve">
+    <value>Benutzerdefiniertes Exchange-Attribut 9. Für einen synchronisierten Benutzer wird stattdessen im lokalen Active Directory geschrieben.</value>
+  </data>
+  <data name="Schema_user_extensionAttribute10_Description" xml:space="preserve">
+    <value>Benutzerdefiniertes Exchange-Attribut 10. Für einen synchronisierten Benutzer wird stattdessen im lokalen Active Directory geschrieben.</value>
+  </data>
+  <data name="Schema_user_extensionAttribute11_Description" xml:space="preserve">
+    <value>Benutzerdefiniertes Exchange-Attribut 11. Für einen synchronisierten Benutzer wird stattdessen im lokalen Active Directory geschrieben.</value>
+  </data>
+  <data name="Schema_user_extensionAttribute12_Description" xml:space="preserve">
+    <value>Benutzerdefiniertes Exchange-Attribut 12. Für einen synchronisierten Benutzer wird stattdessen im lokalen Active Directory geschrieben.</value>
+  </data>
+  <data name="Schema_user_extensionAttribute13_Description" xml:space="preserve">
+    <value>Benutzerdefiniertes Exchange-Attribut 13. Für einen synchronisierten Benutzer wird stattdessen im lokalen Active Directory geschrieben.</value>
+  </data>
+  <data name="Schema_user_extensionAttribute14_Description" xml:space="preserve">
+    <value>Benutzerdefiniertes Exchange-Attribut 14. Für einen synchronisierten Benutzer wird stattdessen im lokalen Active Directory geschrieben.</value>
+  </data>
+  <data name="Schema_user_extensionAttribute15_Description" xml:space="preserve">
+    <value>Benutzerdefiniertes Exchange-Attribut 15. Für einen synchronisierten Benutzer wird stattdessen im lokalen Active Directory geschrieben.</value>
+  </data>
+  <data name="Schema_user_sourceOfAuthority_Description" xml:space="preserve">
+    <value>Wo der Benutzer verwaltet wird, von JIM abgeleitet: cloud (in Entra ID, sodass JIM über Microsoft Graph darauf schreiben kann), onPremisesDirectory (aus Active Directory synchronisiert, sodass die meisten Attribute stattdessen dort geschrieben werden) oder externalEntraDirectory (ein Gast aus einem anderen Mandanten). Ein Objekt, dessen maßgebliche Quelle auf Entra ID umgestellt wurde, wird nur dann als cloud ausgewiesen, wenn „Änderungen der maßgeblichen Quelle verfolgen“ aktiviert ist. Übernehmen Sie es in ein Metaverse-Attribut, um Synchronisierungsregeln für den Export darauf einzugrenzen.</value>
+  </data>
+  <data name="Schema_group_id_Description" xml:space="preserve">
+    <value>Die von Entra ID vergebene, unveränderliche Kennung des Objekts. Die externe ID.</value>
+  </data>
+  <data name="Schema_group_displayName_Description" xml:space="preserve">
+    <value>Der Name der Gruppe. Zum Erstellen einer Gruppe erforderlich.</value>
+  </data>
+  <data name="Schema_group_mailNickname_Description" xml:space="preserve">
+    <value>Der E-Mail-Alias. Zum Erstellen einer Gruppe erforderlich.</value>
+  </data>
+  <data name="Schema_group_mailEnabled_Description" xml:space="preserve">
+    <value>Gibt an, ob die Gruppe ein Postfach hat oder E-Mails empfängt. Zum Erstellen einer Gruppe erforderlich.</value>
+  </data>
+  <data name="Schema_group_securityEnabled_Description" xml:space="preserve">
+    <value>Gibt an, ob die Gruppe zum Gewähren von Zugriff verwendet werden kann. Zum Erstellen einer Gruppe erforderlich.</value>
+  </data>
+  <data name="Schema_group_groupTypes_Description" xml:space="preserve">
+    <value>Unified für eine Microsoft-365-Gruppe und DynamicMembership für eine Gruppe, deren Mitglieder ihrer Mitgliedschaftsregel folgen. Leer für eine Sicherheitsgruppe.</value>
+  </data>
+  <data name="Schema_group_description_Description" xml:space="preserve">
+    <value>Die Beschreibung der Gruppe.</value>
+  </data>
+  <data name="Schema_group_visibility_Description" xml:space="preserve">
+    <value>Public, Private oder HiddenMembership, für eine Microsoft-365-Gruppe.</value>
+  </data>
+  <data name="Schema_group_membershipRule_Description" xml:space="preserve">
+    <value>Die Regel, die die Mitglieder einer dynamischen Gruppe bestimmt.</value>
+  </data>
+  <data name="Schema_group_membershipRuleProcessingState_Description" xml:space="preserve">
+    <value>On oder Paused: ob die Regel einer dynamischen Gruppe angewendet wird.</value>
+  </data>
+  <data name="Schema_group_mail_Description" xml:space="preserve">
+    <value>Die SMTP-Adresse der Gruppe. In Graph schreibgeschützt.</value>
+  </data>
+  <data name="Schema_group_proxyAddresses_Description" xml:space="preserve">
+    <value>Alle Adressen, unter denen das Mailsystem die Gruppe kennt. In Graph schreibgeschützt.</value>
+  </data>
+  <data name="Schema_group_securityIdentifier_Description" xml:space="preserve">
+    <value>Die Sicherheitskennung der Gruppe in Entra ID.</value>
+  </data>
+  <data name="Schema_group_members_Description" xml:space="preserve">
+    <value>Die Mitglieder der Gruppe: Benutzer und Gruppen.</value>
+  </data>
+  <data name="Schema_group_owners_Description" xml:space="preserve">
+    <value>Die Besitzer der Gruppe.</value>
+  </data>
+  <data name="Schema_group_createdDateTime_Description" xml:space="preserve">
+    <value>Wann die Gruppe erstellt wurde.</value>
+  </data>
+  <data name="Schema_group_onPremisesSyncEnabled_Description" xml:space="preserve">
+    <value>True, solange das Objekt aus dem lokalen Active Directory synchronisiert wird.</value>
+  </data>
+  <data name="Schema_group_onPremisesLastSyncDateTime_Description" xml:space="preserve">
+    <value>Wann das Objekt zuletzt aus dem lokalen Active Directory synchronisiert wurde.</value>
+  </data>
+  <data name="Schema_group_onPremisesSecurityIdentifier_Description" xml:space="preserve">
+    <value>Die Sicherheitskennung des Objekts im lokalen Active Directory.</value>
+  </data>
+  <data name="Schema_group_onPremisesSamAccountName_Description" xml:space="preserve">
+    <value>Der sAMAccountName des Objekts im lokalen Active Directory.</value>
+  </data>
+  <data name="Schema_group_onPremisesDomainName_Description" xml:space="preserve">
+    <value>Die lokale Active-Directory-Domäne, aus der das Objekt stammt.</value>
+  </data>
+  <data name="Schema_group_sourceOfAuthority_Description" xml:space="preserve">
+    <value>Wo die Gruppe verwaltet wird, von JIM abgeleitet: cloud (in Entra ID, sodass JIM über Microsoft Graph darauf schreiben kann), onPremisesDirectory (aus Active Directory synchronisiert, sodass die meisten Attribute stattdessen dort geschrieben werden) oder externalEntraDirectory (ein Gast aus einem anderen Mandanten). Ein Objekt, dessen maßgebliche Quelle auf Entra ID umgestellt wurde, wird nur dann als cloud ausgewiesen, wenn „Änderungen der maßgeblichen Quelle verfolgen“ aktiviert ist. Übernehmen Sie es in ein Metaverse-Attribut, um Synchronisierungsregeln für den Export darauf einzugrenzen.</value>
+  </data>
+  <data name="Phase_graph_prepare" xml:space="preserve">
+    <value>Vorbereitung</value>
+  </data>
+  <data name="Phase_graph_fetch" xml:space="preserve">
+    <value>Abruf läuft</value>
+  </data>
+  <data name="Joined" xml:space="preserve">
+    <value>{0} {1}</value>
+  </data>
+  <data name="Verbatim" xml:space="preserve">
+    <value>{0}</value>
+  </data>
+  <data name="Collection_Users" xml:space="preserve">
+    <value>Benutzer</value>
+  </data>
+  <data name="Collection_Groups" xml:space="preserve">
+    <value>Gruppen</value>
+  </data>
+  <data name="Import_Preparing" xml:space="preserve">
+    <value>Lesen aus Microsoft Entra ID wird vorbereitet…</value>
+  </data>
+  <data name="Import_PreparingCollection" xml:space="preserve">
+    <value>Lesen der {0} wird vorbereitet…</value>
+  </data>
+  <data name="Import_FetchingCollection" xml:space="preserve">
+    <value>{0} werden abgerufen…</value>
+  </data>
+  <data name="Import_ReadingChanges" xml:space="preserve">
+    <value>Änderungen der {0} werden gelesen…</value>
+  </data>
+  <data name="Import_ReadingChangesPage" xml:space="preserve">
+    <value>Änderungen der {0} werden gelesen (Seite {1})…</value>
+  </data>
+  <data name="Import_FetchingChanged" xml:space="preserve">
+    <value>Geänderte {0} werden abgerufen…</value>
+  </data>
+  <data name="Import_FellBack" xml:space="preserve">
+    <value>{0} Stattdessen wurden alle Objekte gelesen, und ein Objekt, das JIM hält, Microsoft Entra ID aber nicht mehr hat, wird innerhalb der Löschgrenzen dieses Ausführungsprofils als gelöscht markiert.</value>
+  </data>
+  <data name="Import_NoDeltaLink" xml:space="preserve">
+    <value>Es wurde ein Deltaimport angefordert, aber es gibt keinen Delta-Link für die {0}, ab dem ihre Änderungen gelesen werden könnten: Seit ihrer Auswahl hat kein vollständiger Import sie gelesen.</value>
+  </data>
+  <data name="Import_SelectionChanged" xml:space="preserve">
+    <value>Die ausgewählten Attribute der {0} oder die Berechtigung des Connectors, verborgene Gruppenmitgliedschaften zu lesen, haben sich seit dem letzten vollständigen Import geändert, und Microsoft Graph meldet Änderungen nur für das, was damals gelesen wurde.</value>
+  </data>
+  <data name="Import_SourceOfAuthoritySwitched" xml:space="preserve">
+    <value>Die maßgebliche Quelle einiger {0} wurde seit dem letzten Import zwischen Active Directory und Entra ID umgestellt, oder ihre Verfolgung wurde ein- oder ausgeschaltet, was die Änderungen von Microsoft Graph nicht melden; daher wird jedes Objekt gelesen, um sein sourceOfAuthority zu aktualisieren.</value>
+  </data>
+  <data name="Import_DeltaLinkRefused" xml:space="preserve">
+    <value>Microsoft Graph akzeptiert den Delta-Link für die {0} nicht mehr ({1}). Ein Link läuft nach sieben Tagen ohne Nutzung ab, und Graph kann nach Wartungsarbeiten am Mandanten auch verlangen, dass alle Objekte erneut gelesen werden; führen Sie mindestens wöchentlich einen Deltaimport aus, um den Link aktiv zu halten.</value>
+  </data>
+  <data name="Import_SourceOfAuthorityUnreadable" xml:space="preserve">
+    <value>Die Einstellung „{0}“ ist aktiviert, aber Microsoft Graph hat nicht angegeben, bei welchen synchronisierten {1} die maßgebliche Quelle auf Entra ID umgestellt wurde ({2}); ein umgestelltes Objekt wird daher als onPremisesDirectory gelesen. Erteilen Sie die Anwendungsberechtigung {3}, oder schalten Sie die Einstellung aus.</value>
+  </data>
+  <data name="Export_NotUserOrGroup" xml:space="preserve">
+    <value>Der Microsoft Entra ID Connector schreibt Benutzer und Gruppen; diese Änderung betrifft „{0}“.</value>
+  </data>
+  <data name="Export_UnknownObjectType" xml:space="preserve">
+    <value>einen unbekannten Objekttyp</value>
+  </data>
+  <data name="Export_NoExternalId" xml:space="preserve">
+    <value>Das Objekt des verbundenen Systems hat keine externe ID, daher kann das Microsoft Entra ID-Objekt, für das es steht, nicht gefunden werden. Importieren Sie es, bevor Sie Änderungen daran exportieren.</value>
+  </data>
+  <data name="Export_PartiallyLoaded" xml:space="preserve">
+    <value>Ein mehrwertiges Attribut konnte nicht geschrieben werden: Microsoft Graph ersetzt einen solchen Wert vollständig, und JIM hat nicht alle Werte geladen, die das Objekt enthält. {0}</value>
+  </data>
+  <data name="Export_GroupCannotBeDisabled" xml:space="preserve">
+    <value>Eine Gruppe kann in Microsoft Entra ID nicht deaktiviert werden, daher wurde sie unverändert gelassen. Ändern Sie die Export-Synchronisierungsregel für Gruppen so, dass sie mit Löschen oder Trennen deprovisioniert.</value>
+  </data>
+  <data name="Export_CreatedUserWithoutId" xml:space="preserve">
+    <value>Microsoft Graph hat den Benutzer erstellt, aber seine ID nicht zurückgegeben.</value>
+  </data>
+  <data name="Export_CreatedGroupWithoutId" xml:space="preserve">
+    <value>Microsoft Graph hat die Gruppe erstellt, aber ihre ID nicht zurückgegeben.</value>
+  </data>
+  <data name="Export_CannotListMembers" xml:space="preserve">
+    <value>Alle Mitglieder sollten entfernt werden, aber Microsoft Graph hat sie nicht aufgelistet: {0}</value>
+  </data>
+  <data name="Export_CannotListOwners" xml:space="preserve">
+    <value>Alle Besitzer sollten entfernt werden, aber Microsoft Graph hat sie nicht aufgelistet: {0}</value>
+  </data>
+  <data name="Export_MoreUserChangesFailed" xml:space="preserve">
+    <value>{0} ({1} weitere Änderung(en) an diesem Benutzer sind ebenfalls fehlgeschlagen.)</value>
+  </data>
+  <data name="Export_MoreGroupChangesFailed" xml:space="preserve">
+    <value>{0} ({1} weitere Änderung(en) an dieser Gruppe sind ebenfalls fehlgeschlagen.)</value>
+  </data>
+  <data name="Export_NoAnswer" xml:space="preserve">
+    <value>Microsoft Graph hat auf die Anfrage ({0}) nicht geantwortet: {1}</value>
+  </data>
+  <data name="Export_Refused" xml:space="preserve">
+    <value>Microsoft Graph hat {0} abgelehnt (HTTP {1}).</value>
+  </data>
+  <data name="Export_RefusedWithCode" xml:space="preserve">
+    <value>Microsoft Graph hat {0} abgelehnt (HTTP {1}, {2}).</value>
+  </data>
+  <data name="Export_RefusedWithMessage" xml:space="preserve">
+    <value>Microsoft Graph hat {0} abgelehnt (HTTP {1}): {2}</value>
+  </data>
+  <data name="Export_RefusedWithCodeAndMessage" xml:space="preserve">
+    <value>Microsoft Graph hat {0} abgelehnt (HTTP {1}, {2}): {3}</value>
+  </data>
+  <data name="Export_RefusedAccessDenied" xml:space="preserve">
+    <value>{0} Erteilen Sie der App-Registrierung die Berechtigung, die diese Änderung benötigt.</value>
+  </data>
+  <data name="Export_RefusedOnPremisesMastered" xml:space="preserve">
+    <value>{0} Das Objekt wird aus dem lokalen Active Directory synchronisiert, dem dieses Attribut gehört. Schreiben Sie es stattdessen dort, oder schränken Sie die Export-Synchronisierungsregel über das Metaverse-Attribut, das sourceOfAuthority enthält, so ein, dass sie nur in Cloud-Objekte schreibt.</value>
+  </data>
+  <data name="Action_ReadEarlierCreatedUser" xml:space="preserve">
+    <value>das Lesen des Benutzers, den eine frühere Erstellung angelegt hat, um keinen weiteren anzulegen</value>
+  </data>
+  <data name="Action_ReadEarlierCreatedGroup" xml:space="preserve">
+    <value>das Lesen der Gruppe, die eine frühere Erstellung angelegt hat, um keine weitere anzulegen</value>
+  </data>
+  <data name="Action_CreateUser" xml:space="preserve">
+    <value>die Erstellung des Benutzers</value>
+  </data>
+  <data name="Action_CreateGroup" xml:space="preserve">
+    <value>die Erstellung der Gruppe</value>
+  </data>
+  <data name="Action_UpdateUser" xml:space="preserve">
+    <value>die Aktualisierung des Benutzers</value>
+  </data>
+  <data name="Action_UpdateGroup" xml:space="preserve">
+    <value>die Aktualisierung der Gruppe</value>
+  </data>
+  <data name="Action_DeleteUser" xml:space="preserve">
+    <value>das Löschen des Benutzers</value>
+  </data>
+  <data name="Action_DeleteGroup" xml:space="preserve">
+    <value>das Löschen der Gruppe</value>
+  </data>
+  <data name="Action_DisableUser" xml:space="preserve">
+    <value>das Deaktivieren des Benutzers</value>
+  </data>
+  <data name="Action_SetManager" xml:space="preserve">
+    <value>das Festlegen von {0} als Vorgesetzten des Benutzers</value>
+  </data>
+  <data name="Action_RemoveManager" xml:space="preserve">
+    <value>das Entfernen des Vorgesetzten des Benutzers</value>
+  </data>
+  <data name="Action_AddMember" xml:space="preserve">
+    <value>das Hinzufügen von {0} zu den Mitgliedern der Gruppe</value>
+  </data>
+  <data name="Action_AddOwner" xml:space="preserve">
+    <value>das Hinzufügen von {0} zu den Besitzern der Gruppe</value>
+  </data>
+  <data name="Action_AddMembers" xml:space="preserve">
+    <value>das Hinzufügen von {0} Mitgliedern zur Gruppe</value>
+  </data>
+  <data name="Action_AddOwners" xml:space="preserve">
+    <value>das Hinzufügen von {0} Besitzern zur Gruppe</value>
+  </data>
+  <data name="Action_RemoveMember" xml:space="preserve">
+    <value>das Entfernen von {0} aus den Mitgliedern der Gruppe</value>
+  </data>
+  <data name="Action_RemoveOwner" xml:space="preserve">
+    <value>das Entfernen von {0} aus den Besitzern der Gruppe</value>
+  </data>
+</root>

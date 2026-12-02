@@ -342,6 +342,8 @@ services:
       # The User extension with a multi-valued string (badges) that Scenario 015's MultiValuedRemoval step needs.
       - SCIM_PUBLISHES_CUSTOM_USER_EXTENSION=${SCIM_PUBLISHES_CUSTOM_USER_EXTENSION:-true}
       - SCIM_CERTIFICATE_PATH=/certificates/scim-provider.pem
+      # Scenario 015 copies a file here to make the running provider throttle or refuse /Bulk (#1468).
+      - SCIM_BEHAVIOUR_PATH=/certificates/scim-behaviour.json
     # No ports published: internal to the Docker network, like the directory containers.
     volumes:
       - scim-provider-certificates:/certificates

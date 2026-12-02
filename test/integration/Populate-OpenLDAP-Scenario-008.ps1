@@ -9,7 +9,8 @@
     Creates users and entitlement groups in Source OpenLDAP (Yellowstone suffix) for
     cross-domain group synchronisation testing. Groups use the jimGroup structural class
     (SUP groupOfNames), which inherits the MUST member constraint and adds mail,
-    jimGroupType, and jimGroupStatus attributes. Users use the jimPerson structural class
+    jimGroupType (Security / Distribution), jimGroupManagementType (Managed / Self-Service)
+    and jimGroupStatus attributes. Users use the jimPerson structural class
     (SUP inetOrgPerson), which adds jimEmployeeEndDate (Generalized Time) so the
     LeaverCohort scenario step (#908) can scope the inbound user rule on a relative-date
     criterion; every user gets a fixed far-future end date, and a ~1% cohort (spread across
@@ -257,6 +258,10 @@ $groupLdifBuilder = [System.Text.StringBuilder]::new()
 
 # Group status distribution: 80% Active, 10% Pending Review, 10% Archived (deterministic)
 $groupStatuses = @("Active", "Active", "Active", "Active", "Active", "Active", "Active", "Active", "Pending Review", "Archived")
+# Group type distribution: 75% Security, 25% Distribution (deterministic). jimGroupType holds the values the
+# built-in "Security Groups" / "Distribution Groups" Predefined Searches filter on; whether a group is Managed or
+# Self-Service is a separate attribute, jimGroupManagementType (#2576).
+$groupSecurityTypes = @("Security", "Security", "Security", "Distribution")
 $groupIndex = 0
 
 # Company groups
@@ -272,6 +277,7 @@ for ($g = 0; $g -lt $companyCount; $g++) {
 
     $groupMail = "$($groupName.ToLower())@$($config.Domain)"
     $groupStatus = $groupStatuses[$groupIndex % $groupStatuses.Length]
+    $groupSecurityType = $groupSecurityTypes[$groupIndex % $groupSecurityTypes.Length]
     $groupIndex++
 
     [void]$groupLdifBuilder.AppendLine("dn: $dn")
@@ -279,7 +285,8 @@ for ($g = 0; $g -lt $companyCount; $g++) {
     [void]$groupLdifBuilder.AppendLine("cn: $groupName")
     [void]$groupLdifBuilder.AppendLine("description: Company group for $($scenario8CompanyNames[$companyKey])")
     [void]$groupLdifBuilder.AppendLine("mail: $groupMail")
-    [void]$groupLdifBuilder.AppendLine("jimGroupType: Managed")
+    [void]$groupLdifBuilder.AppendLine("jimGroupType: $groupSecurityType")
+    [void]$groupLdifBuilder.AppendLine("jimGroupManagementType: Managed")
     [void]$groupLdifBuilder.AppendLine("jimGroupStatus: $groupStatus")
     [void]$groupLdifBuilder.AppendLine("member: $initialMember")
     [void]$groupLdifBuilder.AppendLine("")
@@ -352,6 +359,7 @@ for ($g = 0; $g -lt $groupScale.Departments; $g++) {
     $dn = "cn=$groupName,$($config.GroupsOU)"
     $groupMail = "$($groupName.ToLower())@$($config.Domain)"
     $groupStatus = $groupStatuses[$groupIndex % $groupStatuses.Length]
+    $groupSecurityType = $groupSecurityTypes[$groupIndex % $groupSecurityTypes.Length]
     $groupIndex++
 
     [void]$groupLdifBuilder.AppendLine("dn: $dn")
@@ -359,7 +367,8 @@ for ($g = 0; $g -lt $groupScale.Departments; $g++) {
     [void]$groupLdifBuilder.AppendLine("cn: $groupName")
     [void]$groupLdifBuilder.AppendLine("description: $description")
     [void]$groupLdifBuilder.AppendLine("mail: $groupMail")
-    [void]$groupLdifBuilder.AppendLine("jimGroupType: Managed")
+    [void]$groupLdifBuilder.AppendLine("jimGroupType: $groupSecurityType")
+    [void]$groupLdifBuilder.AppendLine("jimGroupManagementType: Managed")
     [void]$groupLdifBuilder.AppendLine("jimGroupStatus: $groupStatus")
     [void]$groupLdifBuilder.AppendLine("member: $initialMember")
     [void]$groupLdifBuilder.AppendLine("")
@@ -395,6 +404,7 @@ for ($g = 0; $g -lt $locCount; $g++) {
 
     $groupMail = "$($groupName.ToLower())@$($config.Domain)"
     $groupStatus = $groupStatuses[$groupIndex % $groupStatuses.Length]
+    $groupSecurityType = $groupSecurityTypes[$groupIndex % $groupSecurityTypes.Length]
     $groupIndex++
 
     [void]$groupLdifBuilder.AppendLine("dn: $dn")
@@ -402,7 +412,8 @@ for ($g = 0; $g -lt $locCount; $g++) {
     [void]$groupLdifBuilder.AppendLine("cn: $groupName")
     [void]$groupLdifBuilder.AppendLine("description: Location group for $locName")
     [void]$groupLdifBuilder.AppendLine("mail: $groupMail")
-    [void]$groupLdifBuilder.AppendLine("jimGroupType: Managed")
+    [void]$groupLdifBuilder.AppendLine("jimGroupType: $groupSecurityType")
+    [void]$groupLdifBuilder.AppendLine("jimGroupManagementType: Managed")
     [void]$groupLdifBuilder.AppendLine("jimGroupStatus: $groupStatus")
     [void]$groupLdifBuilder.AppendLine("member: $initialMember")
     [void]$groupLdifBuilder.AppendLine("")
@@ -430,6 +441,7 @@ if ($groupScale.Projects -gt 0) {
 
         $groupMail = "$($groupName.ToLower())@$($config.Domain)"
         $groupStatus = $groupStatuses[$groupIndex % $groupStatuses.Length]
+        $groupSecurityType = $groupSecurityTypes[$groupIndex % $groupSecurityTypes.Length]
         $groupIndex++
 
         [void]$groupLdifBuilder.AppendLine("dn: $dn")
@@ -437,7 +449,8 @@ if ($groupScale.Projects -gt 0) {
         [void]$groupLdifBuilder.AppendLine("cn: $groupName")
         [void]$groupLdifBuilder.AppendLine("description: Project group for $projectName")
         [void]$groupLdifBuilder.AppendLine("mail: $groupMail")
-        [void]$groupLdifBuilder.AppendLine("jimGroupType: Self-Service")
+        [void]$groupLdifBuilder.AppendLine("jimGroupType: $groupSecurityType")
+        [void]$groupLdifBuilder.AppendLine("jimGroupManagementType: Self-Service")
         [void]$groupLdifBuilder.AppendLine("jimGroupStatus: $groupStatus")
         [void]$groupLdifBuilder.AppendLine("member: $initialMember")
         [void]$groupLdifBuilder.AppendLine("")
@@ -478,6 +491,7 @@ for ($g = 0; $g -lt $allStaffCount; $g++) {
     $initialMember = $createdUsers[$g % $createdUsers.Count].DN
     $groupMail = "$($groupName.ToLower())@$($config.Domain)"
     $groupStatus = $groupStatuses[$groupIndex % $groupStatuses.Length]
+    $groupSecurityType = $groupSecurityTypes[$groupIndex % $groupSecurityTypes.Length]
     $groupIndex++
 
     [void]$groupLdifBuilder.AppendLine("dn: $dn")
@@ -485,7 +499,8 @@ for ($g = 0; $g -lt $allStaffCount; $g++) {
     [void]$groupLdifBuilder.AppendLine("cn: $groupName")
     [void]$groupLdifBuilder.AppendLine("description: All-staff group: $name")
     [void]$groupLdifBuilder.AppendLine("mail: $groupMail")
-    [void]$groupLdifBuilder.AppendLine("jimGroupType: Managed")
+    [void]$groupLdifBuilder.AppendLine("jimGroupType: $groupSecurityType")
+    [void]$groupLdifBuilder.AppendLine("jimGroupManagementType: Managed")
     [void]$groupLdifBuilder.AppendLine("jimGroupStatus: $groupStatus")
     [void]$groupLdifBuilder.AppendLine("member: $initialMember")
     [void]$groupLdifBuilder.AppendLine("")
@@ -505,6 +520,7 @@ for ($g = 0; $g -lt $divisionCount; $g++) {
     $initialMember = $createdUsers[$g % $createdUsers.Count].DN
     $groupMail = "$($groupName.ToLower())@$($config.Domain)"
     $groupStatus = $groupStatuses[$groupIndex % $groupStatuses.Length]
+    $groupSecurityType = $groupSecurityTypes[$groupIndex % $groupSecurityTypes.Length]
     $groupIndex++
 
     [void]$groupLdifBuilder.AppendLine("dn: $dn")
@@ -512,7 +528,8 @@ for ($g = 0; $g -lt $divisionCount; $g++) {
     [void]$groupLdifBuilder.AppendLine("cn: $groupName")
     [void]$groupLdifBuilder.AppendLine("description: Division group for $name")
     [void]$groupLdifBuilder.AppendLine("mail: $groupMail")
-    [void]$groupLdifBuilder.AppendLine("jimGroupType: Managed")
+    [void]$groupLdifBuilder.AppendLine("jimGroupType: $groupSecurityType")
+    [void]$groupLdifBuilder.AppendLine("jimGroupManagementType: Managed")
     [void]$groupLdifBuilder.AppendLine("jimGroupStatus: $groupStatus")
     [void]$groupLdifBuilder.AppendLine("member: $initialMember")
     [void]$groupLdifBuilder.AppendLine("")
@@ -536,6 +553,7 @@ if ($applicationCount -gt 0) {
         $initialMember = $createdUsers[$g % $createdUsers.Count].DN
         $groupMail = "$($groupName.ToLower())@$($config.Domain)"
         $groupStatus = $groupStatuses[$groupIndex % $groupStatuses.Length]
+        $groupSecurityType = $groupSecurityTypes[$groupIndex % $groupSecurityTypes.Length]
         $groupIndex++
 
         [void]$groupLdifBuilder.AppendLine("dn: $dn")
@@ -543,7 +561,8 @@ if ($applicationCount -gt 0) {
         [void]$groupLdifBuilder.AppendLine("cn: $groupName")
         [void]$groupLdifBuilder.AppendLine("description: Application access group: $name")
         [void]$groupLdifBuilder.AppendLine("mail: $groupMail")
-        [void]$groupLdifBuilder.AppendLine("jimGroupType: Self-Service")
+        [void]$groupLdifBuilder.AppendLine("jimGroupType: $groupSecurityType")
+        [void]$groupLdifBuilder.AppendLine("jimGroupManagementType: Self-Service")
         [void]$groupLdifBuilder.AppendLine("jimGroupStatus: $groupStatus")
         [void]$groupLdifBuilder.AppendLine("member: $initialMember")
         [void]$groupLdifBuilder.AppendLine("")
@@ -568,6 +587,7 @@ if ($distributionCount -gt 0) {
         $initialMember = $createdUsers[$g % $createdUsers.Count].DN
         $groupMail = "$($groupName.ToLower())@$($config.Domain)"
         $groupStatus = $groupStatuses[$groupIndex % $groupStatuses.Length]
+        $groupSecurityType = "Distribution"  # distribution lists are always distribution groups (as on Samba AD)
         $groupIndex++
 
         [void]$groupLdifBuilder.AppendLine("dn: $dn")
@@ -575,7 +595,8 @@ if ($distributionCount -gt 0) {
         [void]$groupLdifBuilder.AppendLine("cn: $groupName")
         [void]$groupLdifBuilder.AppendLine("description: Distribution list: $name")
         [void]$groupLdifBuilder.AppendLine("mail: $groupMail")
-        [void]$groupLdifBuilder.AppendLine("jimGroupType: Self-Service")
+        [void]$groupLdifBuilder.AppendLine("jimGroupType: $groupSecurityType")
+        [void]$groupLdifBuilder.AppendLine("jimGroupManagementType: Self-Service")
         [void]$groupLdifBuilder.AppendLine("jimGroupStatus: $groupStatus")
         [void]$groupLdifBuilder.AppendLine("member: $initialMember")
         [void]$groupLdifBuilder.AppendLine("")
@@ -600,6 +621,7 @@ if ($roleCount -gt 0) {
         $initialMember = $createdUsers[$g % $createdUsers.Count].DN
         $groupMail = "$($groupName.ToLower())@$($config.Domain)"
         $groupStatus = $groupStatuses[$groupIndex % $groupStatuses.Length]
+        $groupSecurityType = "Security"  # roles are always security groups (as on Samba AD)
         $groupIndex++
 
         [void]$groupLdifBuilder.AppendLine("dn: $dn")
@@ -607,7 +629,8 @@ if ($roleCount -gt 0) {
         [void]$groupLdifBuilder.AppendLine("cn: $groupName")
         [void]$groupLdifBuilder.AppendLine("description: RBAC role: $name")
         [void]$groupLdifBuilder.AppendLine("mail: $groupMail")
-        [void]$groupLdifBuilder.AppendLine("jimGroupType: Managed")
+        [void]$groupLdifBuilder.AppendLine("jimGroupType: $groupSecurityType")
+        [void]$groupLdifBuilder.AppendLine("jimGroupManagementType: Managed")
         [void]$groupLdifBuilder.AppendLine("jimGroupStatus: $groupStatus")
         [void]$groupLdifBuilder.AppendLine("member: $initialMember")
         [void]$groupLdifBuilder.AppendLine("")

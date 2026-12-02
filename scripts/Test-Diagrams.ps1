@@ -3,12 +3,12 @@
 
 <#
 .SYNOPSIS
-    Checks the diagrams docs/hooks/diagrams.py renders, in a real browser.
+    Checks the diagrams docs/extensions/jim_diagrams.py renders, in a real browser.
 
 .DESCRIPTION
     The diagram renderer sizes every box from committed font metrics, so whether a label really
     fits, and whether the right layout shows on a phone, can only be answered by rendering it.
-    This renders the fixture specs in docs/hooks/tests/fixtures/ through the renderer's command
+    This renders the fixture specs in docs/extensions/tests/fixtures/ through the renderer's command
     line, loads them with the site's own custom.css and webfonts, and asserts, at the reading
     width of a desktop window, at the full width of one and at phone width:
 
@@ -52,19 +52,19 @@ $ErrorActionPreference = 'Stop'
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $cssPath = Join-Path $repoRoot 'docs/assets/stylesheets/custom.css'
-$renderer = Join-Path $repoRoot 'docs/hooks/diagrams.py'
-$fixtures = @(Get-ChildItem -LiteralPath (Join-Path $repoRoot 'docs/hooks/tests/fixtures') -Filter '*.json' | Sort-Object Name)
-if (-not $fixtures -and -not $Path) { throw 'No diagram fixtures found in docs/hooks/tests/fixtures.' }
+$renderer = Join-Path $repoRoot 'docs/extensions/jim_diagrams.py'
+$fixtures = @(Get-ChildItem -LiteralPath (Join-Path $repoRoot 'docs/extensions/tests/fixtures') -Filter '*.json' | Sort-Object Name)
+if (-not $fixtures -and -not $Path) { throw 'No diagram fixtures found in docs/extensions/tests/fixtures.' }
 
 $python = (Get-Command python3 -ErrorAction SilentlyContinue) ?? (Get-Command python -ErrorAction SilentlyContinue)
 if (-not $python) { throw 'Python 3 is needed to run the diagram renderer.' }
 
 if ($Path) {
-    # Render each page's jim-diagram fences exactly as the build hook does, and keep the diagrams.
+    # Render each page's jim-diagram fences exactly as the build does, and keep the diagrams.
     $extract = @'
 import re, sys
 sys.path.insert(0, sys.argv[1])
-import diagrams
+import jim_diagrams as diagrams
 for page in sys.argv[2:]:
     text = open(page, encoding="utf-8").read()
     out = diagrams.replace_fences(text, page)
@@ -77,7 +77,7 @@ for page in sys.argv[2:]:
     # A file, not -c: PowerShell's native argument passing mangles the quotes in inline code.
     $extractPath = Join-Path ([System.IO.Path]::GetTempPath()) ("jim-diagram-pages-{0}.py" -f ([guid]::NewGuid().ToString('n')))
     Set-Content -LiteralPath $extractPath -Value $extract -Encoding utf8
-    try { $fragments = & $python.Source $extractPath (Join-Path $repoRoot 'docs/hooks') @pages }
+    try { $fragments = & $python.Source $extractPath (Join-Path $repoRoot 'docs/extensions') @pages }
     finally { Remove-Item -LiteralPath $extractPath -Force -ErrorAction SilentlyContinue }
     if ($LASTEXITCODE -ne 0) { throw 'Rendering the pages failed; the renderer says why above.' }
     $fixtures = $pages
@@ -228,7 +228,7 @@ if ($result.findings.Count -gt 0) {
     Write-Host ("Diagram check failed ({0} finding{1}):" -f $result.findings.Count, $(if ($result.findings.Count -eq 1) { '' } else { 's' })) -ForegroundColor Red
     foreach ($finding in $result.findings) { Write-Host "  $finding" -ForegroundColor Red }
     Write-Host ''
-    Write-Host 'See docs/hooks/diagrams.py and the "Generated diagrams" rules in custom.css.' -ForegroundColor Red
+    Write-Host 'See docs/extensions/jim_diagrams.py and the "Generated diagrams" rules in custom.css.' -ForegroundColor Red
     exit 1
 }
 Write-Host "Diagram check passed: $($fixtures.Count) $(if ($Path) { 'page(s)' } else { 'fixture file(s)' }) render cleanly at every width." -ForegroundColor Green

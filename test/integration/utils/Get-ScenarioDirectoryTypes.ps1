@@ -61,8 +61,9 @@ function Get-ScenarioSupportedDirectoryTypes {
         # attributes), so it is treated like Samba AD here.
         # Scenario 032 (Intra-type References) composes Scenario 008's OpenLDAP setup with a bespoke two-suffix
         # dataset of its own (Populate-OpenLDAP-Scenario-032.ps1); the cross-page reference step it measures is
-        # directory-independent, so one directory covers it.
-        { $_ -in 14, 19, 22, 32 } { return @('OpenLDAP') }
+        # directory-independent, so one directory covers it. Scenario 041 (Several Export Rules per Account) is
+        # likewise directory-independent, and its assertions read OpenLDAP's attribute names.
+        { $_ -in 14, 19, 22, 32, 41 } { return @('OpenLDAP') }
 
         # Scenario 017 (Initial Password) is Active Directory family only (Samba AD and the Active
         # Directory lab): "must change at next sign-in" (its central assertion) is an Active Directory
@@ -96,6 +97,12 @@ function Get-ScenarioSupportedDirectoryTypes {
         # Scenario 038 (hybrid and Source of Authority, #3029) creates its objects in the lab's hybrid forest, which
         # Entra Cloud Sync synchronises to the hybrid test tenant; only the lab has either.
         { $_ -in 3, 24, 25, 30, 31, 34, 35, 38 } { return @('ActiveDirectory') }
+
+        # Scenario 040 (the Entra ID Connector against the stand-in Graph service, #3053) needs no directory, but its
+        # stand-in answers for login.microsoftonline.com and graph.microsoft.com on the test network while it runs. The
+        # Active Directory lab runs the real Entra ID scenarios (036 to 038) after its sweep, so the stand-in has no place
+        # there; the container passes have nothing that reaches Microsoft Graph.
+        40 { return @('SambaAD', 'OpenLDAP', 'DirectoryServer389') }
 
         # Every other scenario, including the directory-agnostic ones (see
         # Test-ScenarioIsDirectoryAgnostic below), is architecturally able to run against any of the
@@ -186,9 +193,10 @@ function Test-ScenarioRunsOnItsOwn {
         -Scenario 35, -Scenario 36, -Scenario 37), and the sweep does not run them too. Each still runs by itself on
         request. Scenarios 036 and 037 also need the test tenant's credentials, which only the lab's runner holds, so
         Pre-Release (which sweeps) must never reach them either. Scenario 039 (the Entra ID Connector at scale, #3053)
-        needs the same credentials and takes hours, so it runs only when asked for by number, as does Scenario 040 (the same
-        at up to a million objects against the stand-in Graph service), whose stand-in takes over Microsoft Graph's
-        names on the test network while it runs.
+        needs the same credentials and takes hours, so it runs only when asked for by number. Scenario 040 (the same
+        against the stand-in Graph service) is swept: it needs no credentials, and Pre-Release runs it once at the first
+        pass's template, which covers the Entra ID Connector's throttling warning end to end (#1468). It is kept off the
+        Active Directory lab by Get-ScenarioSupportedDirectoryTypes instead.
     #>
     [CmdletBinding()]
     [OutputType([bool])]
@@ -198,5 +206,5 @@ function Test-ScenarioRunsOnItsOwn {
         [Nullable[int]]$ScenarioNumber
     )
 
-    return $ScenarioNumber -in 31, 35, 36, 37, 38, 39, 40
+    return $ScenarioNumber -in 31, 35, 36, 37, 38, 39
 }

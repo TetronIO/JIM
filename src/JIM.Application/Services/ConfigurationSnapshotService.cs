@@ -161,6 +161,7 @@ public class ConfigurationSnapshotService
         Add(children, "projectToMetaverse", Render(rule.ProjectToMetaverse), "Project to Metaverse");
         AddEnum(children, "outboundDeprovisionAction", rule.OutboundDeprovisionAction, "Outbound deprovision action");
         AddEnum(children, "inboundOutOfScopeAction", rule.InboundOutOfScopeAction, "Inbound out-of-scope action");
+        AddEnum(children, "outboundOutOfScopeAction", rule.OutboundOutOfScopeAction, "Outbound out-of-scope action");
         Add(children, "enforceState", Render(rule.EnforceState), "Enforce state");
         AddReference(children, "connectedSystemId", rule.ConnectedSystemId, rule.ConnectedSystem?.Name, "Connected System");
         AddReference(children, "connectedSystemObjectTypeId", rule.ConnectedSystemObjectTypeId, rule.ConnectedSystemObjectType?.Name, "Connected System Object Type");
@@ -1283,6 +1284,7 @@ public class ConfigurationSnapshotService
 
         var children = new List<ConfigurationSnapshotNode>();
         Add(children, "name", definition.Name, "Name");
+        Add(children, "identifier", definition.Identifier, "Identifier");
         Add(children, "description", definition.Description, "Description");
         Add(children, "url", definition.Url, "URL");
         Add(children, "builtIn", Render(definition.BuiltIn), "Built-in");

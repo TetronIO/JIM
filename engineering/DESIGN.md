@@ -308,6 +308,8 @@ Vertical gaps are chosen by **role**, never by size and never by matching a neig
 - `<SectionStack>` lays out the blocks of a page, tab or panel one section gap apart. Its children's own vertical margins are neutralised, so a utility class left on a child, or a component's built-in margin, cannot change the gap.
 - `<SectionCaption>` placed straight after a block inside a `<SectionStack>` sits one caption gap below it, so it reads as part of that block.
 - A tab bar's panels take `TabPanelsClass="pt-6"` (the section gap) when their content is a `<SectionStack>`.
+- The lines of one message inside an alert (a heading line and the sentences under it) sit half a caption gap (4px) apart, set as a `gap` on a flex column wrapping them, never as a margin on each line. They are one block, so they sit closer than a caption does to the block it describes. `.jim-effect-lines` in `site.css` is the worked example.
+- Separate messages in one alert (an Activity's warnings, one paragraph each) sit a caption gap (8px) apart, as a `gap` on a flex column wrapping them: wider than the lines of one message, because each is a message of its own. `.jim-alert-paragraphs` in `site.css` is the worked example. They are set at the body weight; the heavier weight is for a heading line, and a stack of paragraphs set in it reads as a block of shouting.
 
 **Enforced.** `VerticalSpacingConventionTests` (`test/JIM.Web.Tests/Spacing/`) counts the vertical margin utilities (`mt-`, `mb-`, `my-`, `ma-`, non-zero) placed by hand in every `.razor` file against a baseline that may only fall. A new file starts at zero. A genuine exception carries a `spacing: exempt - <why>` comment on its line or one of the two above.
 
@@ -378,7 +380,7 @@ Diagrams use the **brand colours**, not the portal `--mud-palette-*` tokens, con
 
 ### Generated diagrams
 
-Most docs pages carry a **generated diagram**: a short `jim-diagram` spec in the page, rendered at build time by `docs/hooks/diagrams.py` in the same token language as the hand-drawn concept diagrams (authoring: `docs/CLAUDE.md` > Generated diagrams). The renderer owns layout, so every page's diagram is unique in content but consistent in form. Six archetypes cover what docs pages explain:
+Most docs pages carry a **generated diagram**: a short `jim-diagram` spec in the page, rendered at build time by `docs/extensions/jim_diagrams.py` in the same token language as the hand-drawn concept diagrams (authoring: `docs/CLAUDE.md` > Generated diagrams). The renderer owns layout, so every page's diagram is unique in content but consistent in form. Six archetypes cover what docs pages explain:
 
 | Archetype | Shape | Use it for |
 |-----------|-------|------------|

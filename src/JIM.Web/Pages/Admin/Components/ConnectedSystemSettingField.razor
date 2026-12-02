@@ -255,13 +255,13 @@ else
     /// translation exists (a third-party or future Connector).
     /// </summary>
     [Parameter]
-    public string? ConnectorDefinitionName { get; set; }
+    public string? ConnectorIdentifier { get; set; }
 
-    private string SettingLabel => ConnectorSettingDisplay.Label(ConnectorDefinitionName, SettingValue.Setting.Name);
+    private string SettingLabel => ConnectorSettingDisplay.Label(ConnectorIdentifier, SettingValue.Setting.Name);
 
-    private string? SettingDescription => ConnectorSettingDisplay.Description(ConnectorDefinitionName, SettingValue.Setting.Name, SettingValue.Setting.Description);
+    private string? SettingDescription => ConnectorSettingDisplay.Description(ConnectorIdentifier, SettingValue.Setting.Name, SettingValue.Setting.Description);
 
-    private string OptionText(string value) => ConnectorSettingDisplay.Option(ConnectorDefinitionName, SettingValue.Setting.Name, value);
+    private string OptionText(string value) => ConnectorSettingDisplay.Option(ConnectorIdentifier, SettingValue.Setting.Name, value);
 
     private bool _passwordVisible;
 

@@ -44,6 +44,12 @@ public class ScimHttpClient : IDisposable
     // Set when a provider reports its allowance is nearly spent, and consumed by the next request.
     private TimeSpan? _pendingThrottlePause;
 
+    /// <summary>
+    /// How often, and for how long in all, the provider has made this client wait (#1468). The Connector hands JIM what is
+    /// new after each call.
+    /// </summary>
+    public HttpThrottleTally Throttling { get; } = new();
+
     /// <param name="httpClient">Configured with the connector's timeout, TLS policy and certificate validation.</param>
     /// <param name="baseUrl">The service provider's base URL, which may carry a path prefix.</param>
     /// <param name="delay">Wait seam, so retry and throttle behaviour is testable without real delays.</param>
@@ -196,6 +202,11 @@ public class ScimHttpClient : IDisposable
 
             _logger.Warning("SCIM request attempt {Attempt} returned HTTP {StatusCode}. {Reason} Waiting {DelayMs}ms",
                 attempt, (int)response.StatusCode, decision.Reason, decision.Delay.TotalMilliseconds);
+
+            // The provider asking JIM to slow down is throttling; a transient failure retried on JIM's own back-off is not.
+            if (response.StatusCode == HttpStatusCode.TooManyRequests || response.Headers.RetryAfter != null)
+                Throttling.Record(decision.Delay);
+
             response.Dispose();
             await _delay(decision.Delay, cancellationToken);
         }
@@ -236,6 +247,7 @@ public class ScimHttpClient : IDisposable
             return;
 
         _pendingThrottlePause = null;
+        Throttling.Record(pause.Value);
         _logger.Debug("Pausing {DelayMs}ms before the next SCIM request; the provider reports its rate-limit allowance is nearly spent.",
             pause.Value.TotalMilliseconds);
         await _delay(pause.Value, cancellationToken);

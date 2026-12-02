@@ -1,6 +1,8 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using JIM.Models.Localisation;
+using JIM.Connectors.Resources;
 using JIM.Models.Core;
 using JIM.Models.Exceptions;
 using JIM.Models.Staging;
@@ -486,14 +488,21 @@ internal static class LdapConnectorUtilities
     /// "the partitions corp.local and partners.local", "the partitions a, b and c". Lower-case "partition", as the
     /// customer documentation writes it.
     /// </summary>
-    internal static string DescribePartitions(IReadOnlyCollection<ConnectedSystemPartition> partitions)
+    internal static string DescribePartitions(IReadOnlyCollection<ConnectedSystemPartition> partitions) =>
+        DescribePartitionsMessage(partitions).ToEnglish();
+
+    /// <summary>
+    /// <see cref="DescribePartitions"/> as a message, to fill a slot in a sentence an administrator reads in their own
+    /// language (#3103).
+    /// </summary>
+    internal static JimMessage DescribePartitionsMessage(IReadOnlyCollection<ConnectedSystemPartition> partitions)
     {
         var names = PartitionNames(partitions);
         return names.Count switch
         {
-            0 => "no partition",
-            1 => $"the partition {names[0]}",
-            _ => $"the partitions {string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}"
+            0 => LdapText.Of(nameof(LdapConnectorMessages.Partitions_Empty)),
+            1 => LdapText.Of(nameof(LdapConnectorMessages.Partitions_Single), names[0]),
+            _ => LdapText.Of(nameof(LdapConnectorMessages.Partitions_List), string.Join(", ", names.Take(names.Count - 1)), names[^1])
         };
     }
 
@@ -1229,13 +1238,7 @@ internal static class LdapConnectorUtilities
         // pins it again, so every run through the pin fails forever. Falling back to Host keeps the system
         // working on the connection that demonstrably does, and the warning is what gives an administrator the
         // one fact they need: the directory advertises a name their JIM host cannot resolve.
-        var warning =
-            $"The directory advertises its domain controller as '{dnsHostName}', but JIM could not open a connection to " +
-            $"that name, so it has not been pinned; this run and subsequent runs continue via '{connectedServer}'. This " +
-            "usually means DNS on the JIM host does not resolve the domain controller's own name (split-horizon DNS, or a " +
-            "directory reached through an alias or address). Resolve the name from the JIM host, or set the Preferred " +
-            "Domain Controller setting on this Connected System to a name that resolves, to pin a domain controller and " +
-            "get consistent delta imports.";
+        var warning = LdapText.Of(nameof(LdapConnectorMessages.Import_PinRejected), dnsHostName, connectedServer);
 
         logger.Warning("ResolvePinnedDirectoryServerForImport: The discovered domain controller {DiscoveredServer} could not be reached from JIM; not pinning it. Continuing via {ConnectedServer}.",
             LogSanitiser.Sanitise(dnsHostName), LogSanitiser.Sanitise(connectedServer));

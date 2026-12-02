@@ -33,9 +33,10 @@ $script:Scenario028InScopeDepartment = "Engineering"
 
 # Two groups: one ordinary, and one whose membership is large enough that both its first export and a later change
 # take more than Keycloak's 100 PATCH operations, unless JIM merges and splits them as it should.
+# GroupType is Security or Distribution, the values the built-in group Predefined Searches filter Group Type on (#2576).
 $script:Scenario028Groups = @(
-    @{ AccountName = "kc-small"; DisplayName = "Keycloak Small Group"; FirstMember = 1; LastMember = 2 },
-    @{ AccountName = "kc-large"; DisplayName = "Keycloak Large Group"; FirstMember = 1; LastMember = 110 }
+    @{ AccountName = "kc-small"; DisplayName = "Keycloak Small Group"; GroupType = "Security"; FirstMember = 1; LastMember = 2 },
+    @{ AccountName = "kc-large"; DisplayName = "Keycloak Large Group"; GroupType = "Distribution"; FirstMember = 1; LastMember = 110 }
 )
 
 function Get-Scenario028AccountName {
@@ -79,6 +80,7 @@ function New-Scenario028Groups {
         [pscustomobject]@{
             AccountName = $_.AccountName
             DisplayName = $_.DisplayName
+            GroupType   = $_.GroupType
             Members     = @($_.FirstMember..([Math]::Min($_.LastMember, $UserCount)) | ForEach-Object { Get-Scenario028AccountName $_ })
         }
     })
@@ -99,12 +101,12 @@ function Write-Scenario028HrCsv {
     )
 
     $lines = [System.Collections.Generic.List[string]]::new()
-    $lines.Add("objectType,accountName,firstName,lastName,email,department,active,displayName,members")
+    $lines.Add("objectType,accountName,firstName,lastName,email,department,active,displayName,members,groupType")
     foreach ($person in $People) {
-        $lines.Add("person,$($person.AccountName),$($person.FirstName),$($person.LastName),$($person.Email),$($person.Department),$($person.Active.ToString().ToLowerInvariant()),,")
+        $lines.Add("person,$($person.AccountName),$($person.FirstName),$($person.LastName),$($person.Email),$($person.Department),$($person.Active.ToString().ToLowerInvariant()),,,")
     }
     foreach ($group in $Groups) {
-        $lines.Add("group,$($group.AccountName),,,,,,$($group.DisplayName),$($group.Members -join '|')")
+        $lines.Add("group,$($group.AccountName),,,,,,$($group.DisplayName),$($group.Members -join '|'),$($group.GroupType)")
     }
 
     $localPath = Join-Path ([System.IO.Path]::GetTempPath()) "scenario-028-hr.csv"

@@ -43,6 +43,8 @@ public class GraphConnector : IConnector, IConnectorCapabilities, IConnectorSett
     private GraphConnectorExport? _export;
 
     #region IConnector members
+    public string Identifier => ConnectorConstants.GraphConnectorIdentifier;
+
     public string Name => ConnectorConstants.GraphConnectorName;
 
     public string? Description => "Enables bi-directional synchronisation of users and groups with Microsoft Entra ID, through the Microsoft Graph API.";
@@ -187,12 +189,14 @@ public class GraphConnector : IConnector, IConnectorCapabilities, IConnectorSett
     }
 
     /// <summary>Writes a batch of Pending Exports, returning one result for each, in the same order.</summary>
-    public Task<List<ConnectedSystemExportResult>> ExportAsync(IList<PendingExport> pendingExports, CancellationToken cancellationToken, IConnectorProgress progress)
+    public async Task<List<ConnectedSystemExportResult>> ExportAsync(IList<PendingExport> pendingExports, CancellationToken cancellationToken, IConnectorProgress progress)
     {
-        if (_export == null)
+        if (_export == null || _exportClient == null)
             throw new InvalidOperationException("OpenExportConnection must be called before ExportAsync.");
 
-        return _export.ExportAsync(pendingExports, cancellationToken);
+        var results = await _export.ExportAsync(pendingExports, cancellationToken);
+        await ReportThrottlingAsync(_exportClient, progress);
+        return results;
     }
 
     /// <returns>Always null: an export changes nothing the Connector persists.</returns>
@@ -219,7 +223,7 @@ public class GraphConnector : IConnector, IConnectorCapabilities, IConnectorSett
     }
 
     /// <summary>Reads one page. JIM calls this repeatedly until no pagination tokens come back.</summary>
-    public Task<ConnectedSystemImportResult> ImportAsync(
+    public async Task<ConnectedSystemImportResult> ImportAsync(
         ConnectedSystem connectedSystem,
         ConnectedSystemRunProfile runProfile,
         List<ConnectedSystemPaginationToken> paginationTokens,
@@ -228,10 +232,22 @@ public class GraphConnector : IConnector, IConnectorCapabilities, IConnectorSett
         CancellationToken cancellationToken,
         IConnectorProgress progress)
     {
-        if (_import == null)
+        if (_import == null || _importClient == null)
             throw new InvalidOperationException("OpenImportConnection must be called before ImportAsync.");
 
-        return _import.ImportPageAsync(connectedSystem, runProfile, persistedConnectorData, GraphImportPosition.FromTokens(paginationTokens), progress, cancellationToken);
+        var result = await _import.ImportPageAsync(connectedSystem, runProfile, persistedConnectorData, GraphImportPosition.FromTokens(paginationTokens), progress, cancellationToken);
+        await ReportThrottlingAsync(_importClient, progress);
+        return result;
+    }
+
+    /// <summary>
+    /// Hands JIM the waits Microsoft Graph asked for since the last call (#1468). JIM adds them up for the run and decides
+    /// whether they cost enough to warn about, so this Connector only counts.
+    /// </summary>
+    private static Task ReportThrottlingAsync(GraphHttpClient client, IConnectorProgress progress)
+    {
+        var (times, waited) = client.Throttling.TakeUnreported();
+        return times > 0 ? progress.ReportThrottlingAsync(times, waited) : Task.CompletedTask;
     }
 
     /// <returns>Always null: the delta links travel on the last page's result, and nothing else is kept at close.</returns>

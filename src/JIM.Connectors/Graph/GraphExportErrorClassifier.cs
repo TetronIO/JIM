@@ -1,9 +1,12 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using JIM.Connectors.Resources;
+using JIM.Models.Localisation;
 using JIM.Models.Staging;
 
 namespace JIM.Connectors.Graph;
@@ -42,23 +45,28 @@ internal static partial class GraphExportErrorClassifier
                || message.Contains("do not exist", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Classifies a refusal of <paramref name="action"/>, i.e. "create the user", in Graph's own words.</summary>
-    public static ConnectedSystemExportResult Classify(GraphBatchResponse response, string action)
+    public static ConnectedSystemExportResult Classify(GraphBatchResponse response, JimMessage action)
     {
         if (response.Status == 0)
-            return ConnectedSystemExportResult.Failed($"Microsoft Graph did not answer the request to {action}: {response.Error}", ConnectedSystemExportErrorType.General);
+            return ConnectedSystemExportResult.Failed(GraphText.Of(nameof(GraphConnectorMessages.Export_NoAnswer), action, response.Error ?? string.Empty), ConnectedSystemExportErrorType.General);
 
         var code = Code(response);
         var message = Message(response);
-        var described = $"Microsoft Graph refused to {action} (HTTP {response.Status}{(code == null ? "" : $", {code}")}){(message == null ? "." : $": {message}")}";
+        var status = response.Status.ToString(CultureInfo.InvariantCulture);
+        var described = (code, message) switch
+        {
+            (null, null) => GraphText.Of(nameof(GraphConnectorMessages.Export_Refused), action, status),
+            (not null, null) => GraphText.Of(nameof(GraphConnectorMessages.Export_RefusedWithCode), action, status, code),
+            (null, not null) => GraphText.Of(nameof(GraphConnectorMessages.Export_RefusedWithMessage), action, status, message),
+            _ => GraphText.Of(nameof(GraphConnectorMessages.Export_RefusedWithCodeAndMessage), action, status, code, message)
+        };
 
         if (response.Status is (int)HttpStatusCode.Unauthorized or (int)HttpStatusCode.Forbidden)
-            return ConnectedSystemExportResult.Failed($"{described} Grant the app registration the permission this change needs.", ConnectedSystemExportErrorType.AccessDenied);
+            return ConnectedSystemExportResult.Failed(GraphText.Of(nameof(GraphConnectorMessages.Export_RefusedAccessDenied), described), ConnectedSystemExportErrorType.AccessDenied);
 
         if (message?.Contains("on-premises mastered", StringComparison.OrdinalIgnoreCase) == true)
         {
-            return ConnectedSystemExportResult.Failed(
-                $"{described} The object is synchronised from on-premises Active Directory, which owns this attribute. Write it there instead, " +
-                "or scope the export Synchronisation Rule, on the Metaverse Attribute that holds sourceOfAuthority, so it writes only to cloud objects.",
+            return ConnectedSystemExportResult.Failed(GraphText.Of(nameof(GraphConnectorMessages.Export_RefusedOnPremisesMastered), described),
                 ConnectedSystemExportErrorType.RejectedByConnectedSystem);
         }
 

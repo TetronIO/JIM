@@ -155,6 +155,8 @@ The **Cloud** setting reaches a tenant in the US Government L4 (GCC High), US Go
 | Maximum Writes Per Second | No | The most writes JIM sends each second, from 1 to 20. Default 10, which leaves room for the tenant's other applications. |
 | Maximum Retries | No | How many times a request that failed for a temporary reason, such as throttling, is retried, from 0 to 10. Default 5. |
 
+Throttling never fails a run. When the waits Microsoft Graph asks for cost a real share of an import or export, at least a tenth of the run and at least ten seconds in all, the Activity completes with a warning that says how many times Graph made JIM wait and for how long. Lighter throttling is only logged. The Connector's own spacing of writes, set by **Maximum Writes Per Second**, is not counted as throttling.
+
 ### Source of Authority
 
 | Setting | Required | Description |
