@@ -98,6 +98,12 @@ function Get-ScenarioSupportedDirectoryTypes {
         # Entra Cloud Sync synchronises to the hybrid test tenant; only the lab has either.
         { $_ -in 3, 24, 25, 30, 31, 34, 35, 38 } { return @('ActiveDirectory') }
 
+        # Scenario 040 (the Entra ID Connector against the stand-in Graph service, #3053) needs no directory, but its
+        # stand-in answers for login.microsoftonline.com and graph.microsoft.com on the test network while it runs. The
+        # Active Directory lab runs the real Entra ID scenarios (036 to 038) after its sweep, so the stand-in has no place
+        # there; the container passes have nothing that reaches Microsoft Graph.
+        40 { return @('SambaAD', 'OpenLDAP', 'DirectoryServer389') }
+
         # Every other scenario, including the directory-agnostic ones (see
         # Test-ScenarioIsDirectoryAgnostic below), is architecturally able to run against any of the
         # four directory types: the lab runs whatever Samba AD runs.
@@ -187,9 +193,10 @@ function Test-ScenarioRunsOnItsOwn {
         -Scenario 35, -Scenario 36, -Scenario 37), and the sweep does not run them too. Each still runs by itself on
         request. Scenarios 036 and 037 also need the test tenant's credentials, which only the lab's runner holds, so
         Pre-Release (which sweeps) must never reach them either. Scenario 039 (the Entra ID Connector at scale, #3053)
-        needs the same credentials and takes hours, so it runs only when asked for by number, as does Scenario 040 (the same
-        at up to a million objects against the stand-in Graph service), whose stand-in takes over Microsoft Graph's
-        names on the test network while it runs.
+        needs the same credentials and takes hours, so it runs only when asked for by number. Scenario 040 (the same
+        against the stand-in Graph service) is swept: it needs no credentials, and Pre-Release runs it once at the first
+        pass's template, which covers the Entra ID Connector's throttling warning end to end (#1468). It is kept off the
+        Active Directory lab by Get-ScenarioSupportedDirectoryTypes instead.
     #>
     [CmdletBinding()]
     [OutputType([bool])]
@@ -199,5 +206,5 @@ function Test-ScenarioRunsOnItsOwn {
         [Nullable[int]]$ScenarioNumber
     )
 
-    return $ScenarioNumber -in 31, 35, 36, 37, 38, 39, 40
+    return $ScenarioNumber -in 31, 35, 36, 37, 38, 39
 }

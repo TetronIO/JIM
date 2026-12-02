@@ -25,9 +25,13 @@
                           hundredth; a Delta Import and Delta Synchronisation bring the Metaverse in line.
       3  Delta integrity  A Delta Import with nothing changed reads nothing.
       4  Full Import      A Full Import and Full Synchronisation of the whole tenant again, which change nothing.
+      5  Throttling       The stand-in throttles the next two Graph requests, as Graph does; a Delta Import still
+                          completes, with exactly one warning saying how often and how long Graph made JIM wait
+                          (#1468). Untimed.
 
     The steps' timings are written to results/scenario-040-<template>-<time>.json and printed. It needs no
-    credentials and no directory, and runs only when asked for by number.
+    credentials and no directory. Pre-Release runs it once, at the first directory pass's template; the Active Directory
+    lab never does, because its stand-in takes over Microsoft Graph's names on the test network.
 
 .PARAMETER Template
     The size: Get-TemplateScale's users, groups and average memberships.
@@ -253,6 +257,34 @@ try {
 
     Add-StepResult -Name "FullImportAgain" -Passed $true -Detail "Nothing changed"
     Write-Host "  OK Nothing changed" -ForegroundColor Green
+
+    # --- 5: Throttling (#1468) ---
+    Write-TestStep "Throttling" "Microsoft Graph throttles the next two requests; the Activity says so"
+
+    # Two waits of 6 seconds: 12 seconds in all, past the ten JIM needs before it reports throttling, and more than a
+    # tenth of a Delta Import with nothing to read. Untimed: the waits are the point, not the throughput.
+    Invoke-StandIn -Method Post -Path "/_stand-in/throttle" -Body @{ requests = 2; retryAfterSeconds = 6 } | Out-Null
+    try {
+        $result = Start-JIMRunProfile -ConnectedSystemId $entraSystem.id -RunProfileName "Delta Import" -Wait -PassThru
+        $activity = Get-JIMActivity -Id $result.activityId
+
+        Assert-Equal -Actual $activity.status -Expected "CompleteWithWarning" `
+            -Message "A throttled Delta Import completes with a warning, not as a plain Complete and not as a failure"
+
+        $throttlePattern = "rate-limited JIM on \d+ occasions?"
+        # The throttling is the only warning, and no object failed beside it.
+        Assert-ActivitySuccess -ActivityId $result.activityId -Name "Entra ID Delta Import (throttled)" `
+            -AllowedWarningMessagePattern $throttlePattern
+        $warningLines = @("$($activity.warningMessage)" -split "\r?\n" | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+        Assert-Equal -Actual @($warningLines | Where-Object { $_ -match $throttlePattern }).Count -Expected 1 `
+            -Message "The Activity says once how often and how long Microsoft Graph made JIM wait"
+    }
+    finally {
+        Invoke-StandIn -Method Post -Path "/_stand-in/throttle" -Body @{ requests = 0; retryAfterSeconds = 0 } | Out-Null
+    }
+
+    Add-StepResult -Name "Throttling" -Passed $true -Detail "Throttling reported once on the Delta Import's Activity"
+    Write-Host "  OK The throttled Delta Import said so on its Activity" -ForegroundColor Green
 
     $testResults.Success = $true
 }
