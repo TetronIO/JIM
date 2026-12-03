@@ -4,6 +4,7 @@
 - **Created:** 2026-12-03
 - **Author:** Jay
 - **Issue:** [#1619](https://github.com/TetronIO/JIM/issues/1619)
+- **Plan:** [PAUSE_SYNCHRONISATION.md](../plans/PAUSE_SYNCHRONISATION.md)
 - **UI mock-ups:** [Pause Synchronisation (#1619) UI options](https://claude.ai/artifact/HKyKvUdWnHno8hhAmBdC9b) (canvas; the decisions below are the ones settled there)
 
 ## Problem Statement
@@ -59,7 +60,7 @@ A second need sits beside this one: initialising a deployment, or onboarding a n
 **What a pause holds**
 
 4. While paused, nothing that the mode holds is queued:
-   - The Scheduler skips each step it would have queued, records the skip on the Schedule Execution's Activity with the reason (paused by whom, and why), and carries on to its next run time as normal.
+   - The Scheduler skips each step it would have queued, records the skip on that step's Activity and on the Schedule Execution with the reason (paused by whom, and why), and carries on to its next run time as normal. (A Schedule Execution has no Activity of its own; its steps do.)
    - A request to queue a held Run Profile, from the portal, the REST API or PowerShell, is refused with a message naming who paused synchronisation and why. The REST API answers `409 Conflict` with that message.
 5. Runs already in progress when the pause is applied finish normally, including every step of a parallel Schedule batch already started.
 6. Runs already queued (not started) when the pause is applied stay queued and do not start; they start, in queue order, when synchronisation is resumed. The pause offers no choice here: an administrator who wants them gone cancels them after pausing, with the existing Cancel on each queued run (portal) or `Stop-JIMWorkerTask` (PowerShell).
@@ -99,7 +100,7 @@ A second need sits beside this one: initialising a deployment, or onboarding a n
 **Audit**
 
 21. Pausing and resuming each record an Activity with the initiator (user or API key). The pause Activity carries the reason, mode and warning threshold; the resume Activity carries the note, how long it was paused, and how many Schedule steps were skipped.
-22. Every refusal of a held request (a skipped Schedule step, a refused manual request) is recorded on an Activity naming the pause.
+22. Every refusal of a held request is recorded naming the pause: a refused manual request as a completed Activity with warning status, a skipped Schedule step as a step that was not run.
 23. Pause and resume Activities are filterable as synchronisation state changes:
     - a new Activity target type, **Synchronisation**, for the service's synchronisation state (it is not an existing object, so it reuses neither System nor Service Setting);
     - two new Activity operations, **Pause** and **Resume**, rather than Update, so either can be filtered on its own and the list reads "Paused Synchronisation" / "Resumed Synchronisation";
