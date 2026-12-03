@@ -100,6 +100,12 @@ A second need sits beside this one: initialising a deployment, or onboarding a n
 
 21. Pausing and resuming each record an Activity with the initiator (user or API key). The pause Activity carries the reason, mode and warning threshold; the resume Activity carries the note, how long it was paused, and how many Schedule steps were skipped.
 22. Every refusal of a held request (a skipped Schedule step, a refused manual request) is recorded on an Activity naming the pause.
+23. Pause and resume Activities are filterable as synchronisation state changes:
+    - a new Activity target type, **Synchronisation**, for the service's synchronisation state (it is not an existing object, so it reuses neither System nor Service Setting);
+    - two new Activity operations, **Pause** and **Resume**, rather than Update, so either can be filtered on its own and the list reads "Paused Synchronisation" / "Resumed Synchronisation";
+    - the new target type sits in the **Sync Runs** category, so one quick-filter shows the whole story in order: runs, the pause, refused requests, the resume, runs again. It is not Configuration (a pause is not a configuration object with change history) and not System (where it would sit among housekeeping);
+    - retention is the general history period, like other Sync Runs Activities.
+24. `Get-JIMActivity` gains a `-TargetType` parameter, matching the REST API's existing `targetType` filter, so a script can ask for every synchronisation state change (`Get-JIMActivity -TargetType Synchronisation`) or just the pauses (`-Operation Pause`).
 
 ### Non-Functional Requirements
 
@@ -157,11 +163,12 @@ While paused, `Start-JIMRunProfile` fails with: `Synchronisation is paused by sv
 | Area | Impact |
 |------|--------|
 | Database | New migration for the synchronisation state (who, when, reason, mode, threshold) |
+| Models | New `ActivityTargetType.Synchronisation` mapped to the Sync Runs category; new `ActivityTargetOperationType.Pause` and `Resume` (both enums are persisted by ordinal, so appended) |
 | Application | New server methods to get, pause and resume; a single check every queuing path calls; Activities for pause, resume and refusals |
 | Worker | Dequeue passes over held task types while paused |
 | Scheduler | Checks the state before queuing each step; records skips |
 | API | New endpoints for state, pause and resume; `409` on refused queue requests |
-| PowerShell | `Get-JIMSynchronisationState`, `Suspend-JIMSynchronisation`, `Resume-JIMSynchronisation`; refusal surfaced by `Start-JIMRunProfile` |
+| PowerShell | `Get-JIMSynchronisationState`, `Suspend-JIMSynchronisation`, `Resume-JIMSynchronisation`; refusal surfaced by `Start-JIMRunProfile`; `-TargetType` on `Get-JIMActivity` |
 | UI | Fixed paused bar in `MainLayout`; synchronisation indicator in the Service Health header; Pause and Resume dialogs; Queue Run Profile, Schedules tab and Activity tab changes; offer in the Delete All Objects dialog and the Synchronisation Rule editor |
 | Design system | `DESIGN.md` gains the status-with-menu indicator and the fixed page-level bar |
 
@@ -172,7 +179,8 @@ While paused, `Start-JIMRunProfile` fails with: `Synchronisation is paused by sv
 | `docs/configuration/` | New "Pausing synchronisation" page: when to pause, the two modes, what a pause holds and lets through, queued runs, the warning threshold, REST and PowerShell |
 | `docs/configuration/run-profiles.md`, `schedules.md`, `connected-systems.md`, `operations.md`, `connector-space.md` | Link to the new page where Run Profiles are queued, Schedules fire, or a Connector Space is cleared |
 | `docs/api/index.md` | New endpoints in the resource groups table |
-| `docs/powershell/` | Reference for the three new cmdlets |
+| `docs/powershell/` | Reference for the three new cmdlets and `Get-JIMActivity -TargetType` |
+| `docs/configuration/activities.md` | The Synchronisation target type, the Pause and Resume operations, and filtering for them |
 | `engineering/DESIGN.md` | The status-with-menu indicator and the fixed page-level bar |
 
 ## Dependencies
@@ -196,6 +204,7 @@ While paused, `Start-JIMRunProfile` fails with: `Synchronisation is paused by sv
 - [ ] The paused bar shows on every portal page for every administrator, and escalates after the threshold; JIM never resumes on its own.
 - [ ] The Service Health indicator shows the state, collapsed or expanded, and holds Pause and Resume.
 - [ ] Pause, resume and refusals are Activities with initiator attribution.
+- [ ] Pause and resume Activities use the Synchronisation target type and the Pause and Resume operations, appear under the Sync Runs quick-filter, and can be filtered on in the portal, the REST API and PowerShell (`Get-JIMActivity -TargetType`).
 - [ ] The state survives a restart of every service.
 - [ ] Every integration scenario that queues Run Profiles still passes with synchronisation on.
 - [ ] `DESIGN.md`, the new docs page, the API reference and the changelog are updated.
