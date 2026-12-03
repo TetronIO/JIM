@@ -62,9 +62,7 @@ A second need sits beside this one: initialising a deployment, or onboarding a n
    - The Scheduler skips each step it would have queued, records the skip on the Schedule Execution's Activity with the reason (paused by whom, and why), and carries on to its next run time as normal.
    - A request to queue a held Run Profile, from the portal, the REST API or PowerShell, is refused with a message naming who paused synchronisation and why. The REST API answers `409 Conflict` with that message.
 5. Runs already in progress when the pause is applied finish normally, including every step of a parallel Schedule batch already started.
-6. Runs already queued (not started) when the pause is applied are, by the administrator's choice in the pause dialog:
-   - **left queued, not started** (the default): they start, in queue order, when synchronisation is resumed; or
-   - **removed from the queue**: each removal is recorded on an Activity; Schedules queue their steps again at their next run time.
+6. Runs already queued (not started) when the pause is applied stay queued and do not start; they start, in queue order, when synchronisation is resumed. The pause offers no choice here: an administrator who wants them gone cancels them after pausing, with the existing Cancel on each queued run (portal) or `Stop-JIMWorkerTask` (PowerShell).
 7. The Worker's dequeue passes over held tasks while paused and takes the next task that is allowed, so an allowed task (Functional Requirement 8) is never stuck behind a held one.
 8. The pause holds Run Profile execution (`SynchronisationWorkerTask`) and the background tasks that change synchronisation state on their own (Temporal Scope Reconciliation, Recall Export Mapping Values). Maintenance tasks are not held: Delete All Objects (Connector Space clear), Connected System deletion, Synchronisation Rule deletion, schema refresh removals, configuration change previews, auxiliary class discovery, history retention clean-up and example data. These are the work a pause exists to make safe. The final list is confirmed in the implementation plan, task type by task type.
 
@@ -74,7 +72,7 @@ A second need sits beside this one: initialising a deployment, or onboarding a n
    - **On**: "Synchronisation on", neutral, with a menu holding "Pause Synchronisation…".
    - **Paused**: "Synchronisation paused", amber, with a menu holding "Resume Synchronisation…".
    The Service Health cards themselves are unchanged.
-10. "Pause Synchronisation…" opens the Pause Synchronisation dialog: a short explanation; Reason (required); What to hold (Every Run Profile, the default, or Synchronisation and Export only); Already in the queue (Leave them queued, not started, the default, or Remove them from the queue), shown only when something is queued; Warn if it is still paused after (8 hours, 24 hours, 3 days, Never; default 8 hours). Confirming pauses at once.
+10. "Pause Synchronisation…" opens the Pause Synchronisation dialog: a short explanation (including that queued runs wait until resumed); Reason (required); What to hold (Every Run Profile, the default, or Synchronisation and Export only); Warn if it is still paused after (8 hours, 24 hours, 3 days, Never; default 8 hours). Confirming pauses at once.
 11. "Resume Synchronisation…" (from the indicator or the bar) opens the Resume Synchronisation dialog: who paused it (linked to their Metaverse Object), since when, the reason, what was skipped while paused, what starts on resume, and an optional note. Confirming resumes at once.
 
 **Telling every administrator**
@@ -95,12 +93,12 @@ A second need sits beside this one: initialising a deployment, or onboarding a n
 
 **REST API and PowerShell**
 
-19. The REST API exposes the state (`GET`), pausing with a reason, mode, queued-runs choice and warning threshold, and resuming with an optional note. Exact routes follow the API conventions in `src/CLAUDE.md` and are settled in the implementation plan.
-20. PowerShell gains `Get-JIMSynchronisationState`, `Suspend-JIMSynchronisation` (`-Reason`, `-Mode`, `-QueuedRuns`, `-WarnAfter`) and `Resume-JIMSynchronisation` (`-Note`), with names confirmed against the module's conventions. `Start-JIMRunProfile` surfaces the refusal message while paused.
+19. The REST API exposes the state (`GET`), pausing with a reason, mode and warning threshold, and resuming with an optional note. Exact routes follow the API conventions in `src/CLAUDE.md` and are settled in the implementation plan.
+20. PowerShell gains `Get-JIMSynchronisationState`, `Suspend-JIMSynchronisation` (`-Reason`, `-Mode`, `-WarnAfter`) and `Resume-JIMSynchronisation` (`-Note`), with names confirmed against the module's conventions. `Start-JIMRunProfile` surfaces the refusal message while paused.
 
 **Audit**
 
-21. Pausing and resuming each record an Activity with the initiator (user or API key). The pause Activity carries the reason, mode, queued-runs choice and warning threshold; the resume Activity carries the note, how long it was paused, and how many Schedule steps were skipped.
+21. Pausing and resuming each record an Activity with the initiator (user or API key). The pause Activity carries the reason, mode and warning threshold; the resume Activity carries the note, how long it was paused, and how many Schedule steps were skipped.
 22. Every refusal of a held request (a skipped Schedule step, a refused manual request) is recorded on an Activity naming the pause.
 
 ### Non-Functional Requirements
@@ -115,7 +113,7 @@ A second need sits beside this one: initialising a deployment, or onboarding a n
 ### Scenario 1: Pause before reworking precedence
 
 **Given**: synchronisation is on, an HR System Delta Import is running and three Run Profiles are queued.
-**When**: an administrator pauses with the reason "Reworking attribute precedence for the HR import", Every Run Profile, leaving queued runs queued.
+**When**: an administrator pauses with the reason "Reworking attribute precedence for the HR import", Every Run Profile.
 **Then**: the Delta Import finishes; the three queued runs stay queued and show as Waiting; the next Schedule fires and queues nothing, recording a skipped step; every administrator sees the bar; a pause Activity records the reason.
 
 ### Scenario 2: Delete All Objects with the pause
@@ -192,7 +190,7 @@ While paused, `Start-JIMRunProfile` fails with: `Synchronisation is paused by sv
 
 - [ ] Pause and resume work from the portal, the REST API and PowerShell, each with tests and docs.
 - [ ] While paused, a Schedule firing queues nothing and records a skip; a manual queue request on each surface is refused with the pausing administrator and reason.
-- [ ] A run in progress at the pause finishes; runs left queued start in order on resume; runs removed are recorded on an Activity.
+- [ ] A run in progress at the pause finishes; runs already queued do not start while paused, and start in order on resume.
 - [ ] Delete All Objects with the pause waits for the in-flight run, then runs, with nothing starting in between, and is not blocked by held queued runs.
 - [ ] Synchronisation and Export only lets imports run and holds the rest.
 - [ ] The paused bar shows on every portal page for every administrator, and escalates after the threshold; JIM never resumes on its own.
