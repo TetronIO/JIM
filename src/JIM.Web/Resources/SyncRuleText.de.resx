@@ -1765,10 +1765,13 @@
     <value>JIM reiht einen Rücknahmevorgang ein. Trägt ein anderer Attributfluss ebenfalls ein Attribut bei, übernimmt dessen Wert; andernfalls wird der Wert entfernt, und die daraus entstehenden Änderungen werden für den Export bereitgestellt. Den Fortschritt können Sie auf der Seite „Betrieb“ verfolgen.</value>
   </data>
   <data name="ContributedKeepHelp" xml:space="preserve">
-    <value>Die Werte bleiben ohne Herkunftsnachweis bestehen. JIM nimmt sie nie zurück; um sie später zu ändern, wäre ein neuer eingehender Attributfluss oder ein manuelles oder automatisiertes Entfernen nötig.</value>
+    <value>Die Werte bleiben ohne Herkunftsnachweis bestehen. JIM nimmt sie nie zurück; um sie später zu ändern, wäre ein neuer eingehender Attributfluss nötig.</value>
   </data>
   <data name="ContributedRuleKeepWarning" xml:space="preserve">
-    <value>Beibehaltene Werte werden dauerhaft nicht mehr verwaltet. Dies kann nach dem Löschen der Regel nicht rückgängig gemacht werden.</value>
+    <value>Dies kann nicht rückgängig gemacht werden. Sobald die Regel gelöscht ist, kann JIM diese Werte nicht mehr zurücknehmen. Sie bleiben unverändert, bis ein anderer Attributfluss das Attribut beiträgt oder jemand sie ändert.</value>
+  </data>
+  <data name="ExportRuleKeepWarning" xml:space="preserve">
+    <value>Dies kann nicht rückgängig gemacht werden. Sobald die Regel gelöscht ist, kann JIM diese Werte nicht mehr von den Konten entfernen. Sie bleiben bestehen, bis eine andere Regel sie schreibt oder jemand sie bearbeitet.</value>
   </data>
   <data name="ContributedFlowImpact" xml:space="preserve">
     <value>Dieser Attributfluss hat die aktuellen Werte von {0} in {1:N0} Metaverse-Objekten beigesteuert.</value>
@@ -1777,7 +1780,10 @@
     <value>Die Werte werden bei der nächsten Synchronisierung des beitragenden verbundenen Systems zurückgenommen, als Delta- oder vollständige Synchronisierung, wobei ein anderer beitragender Attributfluss übernimmt.</value>
   </data>
   <data name="ContributedFlowKeepWarning" xml:space="preserve">
-    <value>Beibehaltene Werte werden dauerhaft nicht mehr verwaltet. Dies kann nach dem Entfernen der Zuordnung nicht rückgängig gemacht werden.</value>
+    <value>Dies kann nicht rückgängig gemacht werden. Sobald die Zuordnung entfernt ist, kann JIM diese Werte nicht mehr zurücknehmen. Sie bleiben unverändert, bis ein anderer Attributfluss das Attribut beiträgt oder jemand sie ändert.</value>
+  </data>
+  <data name="ExportFlowKeepWarning" xml:space="preserve">
+    <value>Dies kann nicht rückgängig gemacht werden. Sobald die Zuordnung entfernt ist, kann JIM diese Werte nicht mehr von den Konten entfernen. Sie bleiben bestehen, bis eine andere Regel sie schreibt oder jemand sie bearbeitet.</value>
   </data>
   <data name="ContributedFlowInfo" xml:space="preserve">
     <value>Ihre Auswahl wird wirksam, wenn Sie die Synchronisierungsregel speichern.</value>

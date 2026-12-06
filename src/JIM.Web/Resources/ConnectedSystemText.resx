@@ -859,7 +859,7 @@
     <comment>Explains what the delete-immediately option does</comment>
   </data>
   <data name="DeleteSystemImmediateWarning" xml:space="preserve">
-    <value>Kept values become permanently unmanaged, and downstream systems keep whatever this system last exported. This cannot be reversed.</value>
+    <value>This cannot be undone. Once the system is deleted, JIM can no longer recall the values it contributed, and downstream systems keep whatever it last exported. The values stay as they are until another Attribute Flow contributes them, or someone changes them.</value>
     <comment>Warning shown when delete-immediately is chosen</comment>
   </data>
   <data name="DeleteSystemPreviewHeading" xml:space="preserve">
