@@ -1767,7 +1767,7 @@
     <value>JIM met en file d’attente une opération de rappel. Lorsqu’un autre flux d’attributs contribue aussi à un attribut, sa valeur prend le relais ; sinon, la valeur est supprimée et les modifications qui en résultent sont préparées pour l’exportation. La progression peut être suivie depuis la page Opérations.</value>
   </data>
   <data name="ContributedKeepHelp" xml:space="preserve">
-    <value>Les valeurs restent en place sans trace de leur origine. JIM ne les rappellera jamais ; il faudrait un nouveau flux d’attributs entrant, ou une suppression manuelle ou automatisée, pour les modifier ensuite.</value>
+    <value>Les valeurs restent en place sans trace de leur origine. JIM ne les rappellera jamais ; il faudrait un nouveau flux d’attributs entrant pour les modifier ensuite.</value>
   </data>
   <data name="ContributedRuleKeepWarning" xml:space="preserve">
     <value>Cette action est irréversible. Une fois la règle supprimée, JIM ne peut plus rappeler ces valeurs. Elles restent telles quelles jusqu’à ce qu’un autre flux d’attributs contribue à l’attribut ou que quelqu’un les modifie.</value>

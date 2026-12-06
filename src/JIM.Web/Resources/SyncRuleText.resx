@@ -2325,7 +2325,7 @@
     <comment>Explains the recall, when a rule is deleted.</comment>
   </data>
   <data name="ContributedKeepHelp" xml:space="preserve">
-    <value>The values remain in place with no record of where they came from. JIM will never recall them; a new inbound Attribute Flow, or manual or automated removal, would be needed to change them later.</value>
+    <value>The values remain in place with no record of where they came from. JIM will never recall them; a new inbound Attribute Flow would be needed to change them later.</value>
     <comment>Explains the keep option.</comment>
   </data>
   <data name="ContributedRuleKeepWarning" xml:space="preserve">
