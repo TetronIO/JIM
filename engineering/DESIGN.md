@@ -372,6 +372,28 @@ Sidebar uses `surface` background. Active nav item indicated by `primary` colour
 
 Header row uses `background` token. Row content uses `body-sm` typography. Alternating row shading with surface/background tokens. No row hover shadow.
 
+### Notifications
+
+A notification is the short message that confirms what just happened in answer to something the administrator did: a save, a queued run, a refusal. In the portal it is MudBlazor's snackbar (`ISnackbar.Add`), and one configuration serves every page.
+
+- **Position:** bottom centre of the window (`SnackbarConfiguration.PositionClass` in `Program.cs`). Never per call, and never a corner: a page's actions sit at different edges, and one fixed place is where the eye learns to look.
+- **Look:** MudBlazor's filled snackbar in the severity colour, with the severity's icon. No custom styling; the one JIM rule on top is the inline-code pill (see "Values and names in running text").
+- **Severity says what happened:**
+
+  | Severity | Use it when |
+  |---|---|
+  | `Success` | The action was done, or queued to be done |
+  | `Info` | Something neutral the administrator should know, with nothing to put right |
+  | `Warning` | The action went ahead, with something to check; or it was not done for a reason they can fix |
+  | `Error` | The action failed |
+
+  `Normal` is not used.
+- **Wording:** one or two sentences saying what happened, in the past tense or as a state ("Schedule enabled", "Synchronisation Rule deletion queued: recalling values from 642 Metaverse Objects"). Name the object. The text comes from a resource file like all portal text.
+- **At most one action,** set with `config.Action`, and only to go to where the result lives (**View Activity**). A notification never asks a question and never carries the only route to something.
+- **It goes away on its own.** Set `RequireInteraction` only for a failure whose message the administrator must read before continuing, as the schema refresh does.
+
+**A notification or an alert?** A notification reports an event and then leaves. An alert (`MudAlert`) describes a state that is still true, and stays on the page until it stops being true. If the administrator would need the message again after looking away, it is an alert, or part of the page, not a notification. "Schedule enabled" is a notification; "Synchronisation is paused" is not. The same goes for anything that must be acted on: a decision belongs in a dialog, and a standing condition in an alert with its `<AlertButton>`.
+
 ## Diagrams
 
 The diagram design system covers the docs site (`docs.junctional.io`) and marketing surfaces (`junctional.io`), so diagrams read as one family across both properties. Concept diagrams are **hand-authored SVGs inlined into the page** (via `pymdownx.snippets` on the docs site): geometry lives in the SVG, and every colour lives in the site stylesheet as a `--jimdg-*` custom property, so a single SVG serves both light and dark mode through the normal theme toggle. The reference implementation is `docs/assets/diagrams/hub-and-spoke.svg` plus the "Concept diagrams" section of `docs/assets/stylesheets/custom.css`.
