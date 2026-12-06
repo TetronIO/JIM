@@ -2329,8 +2329,12 @@
     <comment>Explains the keep option.</comment>
   </data>
   <data name="ContributedRuleKeepWarning" xml:space="preserve">
-    <value>Kept values become permanently unmanaged. This cannot be reversed once the rule is deleted.</value>
+    <value>This cannot be undone. Once the rule is deleted, JIM can no longer recall these values. They stay as they are until another Attribute Flow contributes the attribute, or someone changes them.</value>
     <comment>Warning shown when keep is chosen for a rule deletion.</comment>
+  </data>
+  <data name="ExportRuleKeepWarning" xml:space="preserve">
+    <value>This cannot be undone. Once the rule is deleted, JIM can no longer clear these values from the accounts. They stay until another rule writes them, or someone edits them.</value>
+    <comment>Warning shown when keep is chosen for an export rule deletion.</comment>
   </data>
   <data name="ContributedFlowImpact" xml:space="preserve">
     <value>This Attribute Flow contributed the current values of {0} on {1:N0} Metaverse Objects.</value>
@@ -2341,8 +2345,12 @@
     <comment>Explains the recall, when an Attribute Flow is removed.</comment>
   </data>
   <data name="ContributedFlowKeepWarning" xml:space="preserve">
-    <value>Kept values become permanently unmanaged. This cannot be reversed once the mapping is removed.</value>
+    <value>This cannot be undone. Once the mapping is removed, JIM can no longer recall these values. They stay as they are until another Attribute Flow contributes the attribute, or someone changes them.</value>
     <comment>Warning shown when keep is chosen for an Attribute Flow removal.</comment>
+  </data>
+  <data name="ExportFlowKeepWarning" xml:space="preserve">
+    <value>This cannot be undone. Once the mapping is removed, JIM can no longer clear these values from the accounts. They stay until another rule writes them, or someone edits them.</value>
+    <comment>Warning shown when keep is chosen for an export Attribute Flow removal.</comment>
   </data>
   <data name="ContributedFlowInfo" xml:space="preserve">
     <value>Your choice takes effect when you save the Synchronisation Rule.</value>
