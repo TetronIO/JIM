@@ -1324,6 +1324,55 @@ Describe 'Wait-LabCheckpoint' {
     }
 }
 
+Describe 'Wait-LabActiveDirectory' {
+    BeforeAll {
+        if (-not (Get-Command Get-ADDomain -ErrorAction SilentlyContinue)) {
+            function global:Get-ADDomain {
+                [CmdletBinding()]
+                param()
+            }
+        }
+        Mock -ModuleName LabDomainController Assert-LabWindows {}
+        Mock -ModuleName LabDomainController Start-Sleep {}
+        Mock -ModuleName LabDomainController Import-Module {}
+        Mock -ModuleName LabDomainController New-PSDrive {}
+        Mock -ModuleName LabDomainController Write-Warning {}
+    }
+
+    It 'returns at once when the directory already answers, without loading the module again' {
+        Mock -ModuleName LabDomainController Get-Module { [pscustomobject]@{ Name = 'ActiveDirectory' } } -ParameterFilter { $Name -eq 'ActiveDirectory' }
+        Mock -ModuleName LabDomainController Get-ADDomain { [pscustomobject]@{ DistinguishedName = 'DC=panoply,DC=local' } }
+        Mock -ModuleName LabDomainController Get-PSDrive { [pscustomobject]@{ Name = 'AD' } } -ParameterFilter { $Name -eq 'AD' }
+        Wait-LabActiveDirectory
+        Should -Invoke -ModuleName LabDomainController Import-Module -Times 0 -Exactly -Scope It
+        Should -Invoke -ModuleName LabDomainController Start-Sleep -Times 0 -Exactly -Scope It
+        Should -Invoke -ModuleName LabDomainController Write-Warning -Times 0 -Exactly -Scope It
+    }
+
+    It 'retries a module load that fails while Web Services start, then creates the AD: drive, and says it waited' {
+        # Just after a revert LDAPS answered but the module failed to load (run 47592801970).
+        $script:imports = 0
+        Mock -ModuleName LabDomainController Get-Module {} -ParameterFilter { $Name -eq 'ActiveDirectory' }
+        Mock -ModuleName LabDomainController Import-Module {
+            $script:imports++
+            if ($script:imports -lt 3) { throw "Attempting to perform the InitializeDefaultDrives operation on the 'ActiveDirectory' provider failed." }
+        } -ParameterFilter { $Name -eq 'ActiveDirectory' }
+        Mock -ModuleName LabDomainController Get-ADDomain { [pscustomobject]@{ DistinguishedName = 'DC=panoply,DC=local' } }
+        Mock -ModuleName LabDomainController Get-PSDrive {} -ParameterFilter { $Name -eq 'AD' }
+        Wait-LabActiveDirectory
+        Should -Invoke -ModuleName LabDomainController Import-Module -Times 3 -Exactly -Scope It -ParameterFilter { $Name -eq 'ActiveDirectory' }
+        Should -Invoke -ModuleName LabDomainController New-PSDrive -Times 1 -Exactly -Scope It -ParameterFilter { $Name -eq 'AD' -and $PSProvider -eq 'ActiveDirectory' }
+        Should -Invoke -ModuleName LabDomainController Write-Warning -Times 1 -Exactly -Scope It -ParameterFilter { $Message -like '*answered only after 10 s*InitializeDefaultDrives*' }
+    }
+
+    It 'gives up after the timeout, naming the last error' {
+        Mock -ModuleName LabDomainController Get-Module { [pscustomobject]@{ Name = 'ActiveDirectory' } } -ParameterFilter { $Name -eq 'ActiveDirectory' }
+        Mock -ModuleName LabDomainController Get-ADDomain { throw 'Unable to contact the server.' }
+        { Wait-LabActiveDirectory -TimeoutSeconds 20 } | Should -Throw '*did not answer within 20 seconds*Unable to contact the server*'
+        Should -Invoke -ModuleName LabDomainController Get-ADDomain -Times 5 -Exactly -Scope It
+    }
+}
+
 Describe 'Invoke-LabGuestPhase' {
     BeforeAll {
         Mock -ModuleName LabDomainController Assert-LabWindows {}
