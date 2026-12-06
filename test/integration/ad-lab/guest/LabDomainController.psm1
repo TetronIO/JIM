@@ -4484,6 +4484,55 @@ function Get-LabDelegatedContainerDn {
     return @("OU=Corp,$DomainDn", "OU=TestUsers,$DomainDn", "OU=TestGroups,$DomainDn")
 }
 
+function Wait-LabActiveDirectory {
+    <#
+    .SYNOPSIS
+        Waits until the ActiveDirectory module loads and the directory answers through it, with its AD: drive in
+        place. Throws if that does not happen within -TimeoutSeconds.
+
+    .DESCRIPTION
+        Runs in the guest. The module talks to Active Directory Web Services, which can start after LDAPS answers:
+        a domain controller just reverted to a checkpoint is up as far as Restore-LabDomainController.ps1's LDAPS
+        check goes, but loading the module then fails outright ("Attempting to perform the InitializeDefaultDrives
+        operation on the 'ActiveDirectory' provider failed", run 47592801970), or loads with a warning and no AD:
+        drive. So loading the module is part of the wait, retried every five seconds, and the AD: drive is created
+        once the directory answers if the import could not. A warning says when it took more than one attempt.
+        When it gives up, the last error is in the message.
+    #>
+    [CmdletBinding()]
+    param(
+        [ValidateRange(5, 3600)]
+        [int]$TimeoutSeconds = 600
+    )
+
+    Assert-LabWindows -Feature 'Waiting for Active Directory'
+    $intervalSeconds = 5
+    $lastError = 'no attempt was made'
+    for ($waited = 0; ; $waited += $intervalSeconds) {
+        try {
+            if (-not (Get-Module -Name ActiveDirectory)) {
+                Import-Module ActiveDirectory -ErrorAction Stop -WarningAction SilentlyContinue
+            }
+            $null = Get-ADDomain -ErrorAction Stop
+            if (-not (Get-PSDrive -Name AD -ErrorAction SilentlyContinue)) {
+                $null = New-PSDrive -Name AD -PSProvider ActiveDirectory -Root '//RootDSE/' -Scope Global -ErrorAction Stop
+            }
+            if ($waited -gt 0) {
+                Write-Warning "Active Directory answered only after $waited s (last error: $lastError)."
+            }
+            return
+        }
+        catch {
+            $lastError = $_.Exception.Message
+        }
+        if ($waited + $intervalSeconds -gt $TimeoutSeconds) {
+            break
+        }
+        Start-Sleep -Seconds $intervalSeconds
+    }
+    throw "Active Directory did not answer within $TimeoutSeconds seconds. Last error: $lastError"
+}
+
 function Sync-LabDelegation {
     <#
     .SYNOPSIS
@@ -4494,7 +4543,8 @@ function Sync-LabDelegation {
         Runs in the guest. Restore-LabDomainController.ps1 calls it after every checkpoint revert, so a checkpoint
         taken before the delegation file gained entries still comes back with all of them (#2774), without
         rebuilding the checkpoint. Idempotent: entries already held are left alone. Returns the outcome of each
-        grant (Grant-LabContainerDelegation and Grant-LabTombstoneRead).
+        grant (Grant-LabContainerDelegation and Grant-LabTombstoneRead). Waits for the directory first
+        (Wait-LabActiveDirectory, up to -ReadyTimeoutSeconds), since it is called just after a revert.
     #>
     [CmdletBinding()]
     param(
@@ -4502,11 +4552,14 @@ function Sync-LabDelegation {
         [string]$AclPath,
 
         [ValidatePattern('^[A-Za-z0-9 ._-]+$')]
-        [string]$GroupName = 'JIM Connectors'
+        [string]$GroupName = 'JIM Connectors',
+
+        [ValidateRange(5, 3600)]
+        [int]$ReadyTimeoutSeconds = 600
     )
 
     Assert-LabWindows -Feature 'Applying the delegation'
-    Import-Module ActiveDirectory -ErrorAction Stop
+    Wait-LabActiveDirectory -TimeoutSeconds $ReadyTimeoutSeconds
 
     $domain = Get-ADDomain
     $outcomes = New-Object System.Collections.Generic.List[object]
@@ -5231,7 +5284,7 @@ Export-ModuleMember -Function @(
     'New-LabDomainControllerStatus', 'Resolve-LabSecret', 'Resolve-LabLayout',
     'New-LabIsoImage', 'Stop-LabVm', 'Wait-LabCheckpoint', 'Wait-LabGuestReady', 'Restart-LabGuest', 'Copy-LabAssetToGuest', 'Invoke-LabGuestPhase',
     'Get-LabGuestOsBuild', 'Wait-LabTcpPort', 'Send-LabKeyPress',
-    'Get-LabGroupSid', 'Get-LabDelegatedContainerDn', 'Sync-LabDelegation', 'Grant-LabContainerDelegation', 'Grant-LabTombstoneRead', 'Get-LabTombstoneDescriptor',
+    'Get-LabGroupSid', 'Get-LabDelegatedContainerDn', 'Wait-LabActiveDirectory', 'Sync-LabDelegation', 'Grant-LabContainerDelegation', 'Grant-LabTombstoneRead', 'Get-LabTombstoneDescriptor',
     'Get-LabCertificateDnsName', 'Test-LabLdapsEndpoint', 'New-LabLdapConnection',
     'Test-LabServiceAccountDelegation', 'Test-LabPlainLdapRefused', 'Set-LabOldPasswordAllowedPeriod', 'Get-LabOldPasswordAllowedPeriod',
     'Get-LabDomainPasswordPolicyChange', 'Get-LabPasswordTemplateChange', 'Get-LabHybridUpdatePolicyChange', 'Get-LabHybridSyncOuDn',
