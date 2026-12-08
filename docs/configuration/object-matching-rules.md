@@ -188,8 +188,13 @@ Matching mistakes do not fail. A rule matched too loosely joins an account to th
 contributes goes with it; a rule matched too tightly projects a second Metaverse Object beside the right one. Both look like
 a successful synchronisation, and both are found later by a person.
 
-The Matching tab therefore offers **Preview Impact** beside **Add Matching Rule**, and again on the Simple/Advanced
-switch. It answers what the proposed matching would do, without saving it. Saving then records the change as [awaiting synchronisation](changes-awaiting-synchronisation.md) for the Object Type, so the Connected System's next synchronisation, Delta included, matches its unjoined objects.
+In Simple mode, nothing you do on the Matching tab is saved until you select **Save Changes**. Rules you add, remove,
+reorder or switch Case Sensitive on are held, a dot marks the tab and each Object Type with unsaved changes, and
+**Reset** puts everything back. **Preview Impact**, beside **Save Changes** and again on the Simple/Advanced switch,
+answers what everything unsaved would do, without saving it. In Advanced mode, an import Synchronisation Rule's editor
+offers **Preview Matching Impact** beside its save button once you have edited the rule's own Object Matching Rules.
+
+Saving records the whole change as one Activity, then as [awaiting synchronisation](changes-awaiting-synchronisation.md) for each Object Type changed, so the Connected System's next synchronisation, Delta included, matches its unjoined objects. Leaving the Connected System's page with unsaved matching changes asks first; moving between its tabs keeps them.
 
 The preview reports:
 
