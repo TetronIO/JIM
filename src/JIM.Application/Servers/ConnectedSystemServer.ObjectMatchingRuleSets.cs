@@ -93,17 +93,12 @@ public partial class ConnectedSystemServer
         }
 
         // The save gate, for every existing rule whose own definition changed, before any write. An order-only change
-        // alters nothing a rule matches, so no test case is run for it. Several outcomes' notes combine by merging the
-        // outcomes: the note is built from the cases they hold, so the merged one reads as one save's note.
-        var accepted = new List<ConfigurationTestRegression>();
-        var savedPast = new List<ConfigurationTestRegression>();
-        foreach (var rule in changedPlans.SelectMany(p => p.Changed))
-        {
-            var outcome = await Application.ConfigurationTests.GateSimpleModeMatchingRuleSaveAsync(rule, configurationTestGate);
-            accepted.AddRange(outcome.Accepted);
-            savedPast.AddRange(outcome.SavedPast);
-        }
-        var gateOutcome = new ConfigurationTestGateOutcome { Accepted = accepted, SavedPast = savedPast };
+        // alters nothing a rule matches, so no test case is run for it. The regressions of every changed rule are found
+        // first and the options decide once over all of them, so a refusal names every case the save stops passing and a
+        // choice to save anyway or accept applies to exactly the cases the administrator was shown. The merged outcome
+        // supplies the one note for the Activity.
+        var gateOutcome = await Application.ConfigurationTests.GateSimpleModeMatchingRuleSetSaveAsync(
+            connectedSystemId, changedPlans.SelectMany(p => p.Changed).ToList(), configurationTestGate);
 
         var activity = new Activity
         {
@@ -122,6 +117,11 @@ public partial class ConnectedSystemServer
         // that same context and would otherwise flush the staged write again.
         try
         {
+            // Written as Modified, every column goes: an existing rule sent without its audit values (a copy built from
+            // ids) would blank who created it and when, and a rule the save does not touch would lose its last update.
+            foreach (var plan in changedPlans)
+                plan.CarryStoredAuditValues();
+
             foreach (var rule in changedPlans.SelectMany(p => p.Added))
                 AuditHelper.SetCreated(rule, initiatedBy);
             foreach (var rule in changedPlans.SelectMany(p => p.Touched))
@@ -267,6 +267,29 @@ public partial class ConnectedSystemServer
 
             var keptIds = RuleSet.Rules.Where(rule => rule.Id != 0).Select(rule => rule.Id).ToHashSet();
             RemovedCount = stored.Keys.Count(id => !keptIds.Contains(id));
+        }
+
+        /// <summary>
+        /// Gives every existing rule the stored rule's Created values, and every existing rule the save does not touch its
+        /// LastUpdated values too; a touched rule is stamped by the caller afterwards.
+        /// </summary>
+        public void CarryStoredAuditValues()
+        {
+            foreach (var rule in RuleSet.Rules.Where(rule => rule.Id != 0))
+            {
+                var storedRule = stored[rule.Id];
+                rule.Created = storedRule.Created;
+                rule.CreatedByType = storedRule.CreatedByType;
+                rule.CreatedById = storedRule.CreatedById;
+                rule.CreatedByName = storedRule.CreatedByName;
+                if (Touched.Contains(rule))
+                    continue;
+
+                rule.LastUpdated = storedRule.LastUpdated;
+                rule.LastUpdatedByType = storedRule.LastUpdatedByType;
+                rule.LastUpdatedById = storedRule.LastUpdatedById;
+                rule.LastUpdatedByName = storedRule.LastUpdatedByName;
+            }
         }
 
         /// <summary>

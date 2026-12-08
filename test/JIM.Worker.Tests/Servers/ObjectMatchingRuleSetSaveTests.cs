@@ -382,6 +382,74 @@ public class ObjectMatchingRuleSetSaveTests
         _csRepo.Verify(r => r.GetConnectedSystemAsync(It.IsAny<int>(), It.IsAny<bool>()), Times.Never);
     }
 
+    #region Audit fields
+
+    [Test]
+    public async Task SaveObjectMatchingRuleSetsAsync_ExistingRuleSentWithoutItsCreatedValues_ReachesTheRepositoryCarryingTheStoredOnesAsync()
+    {
+        // A copy built from ids carries the defaults; writing it as it came would blank who created the rule and when.
+        var copy = StoredRule11();
+        copy.CaseSensitive = true;
+        copy.Created = DateTime.UtcNow;
+        copy.CreatedByType = ActivityInitiatorType.NotSet;
+        copy.CreatedById = null;
+        copy.CreatedByName = null;
+
+        await Save(Set(7, copy, StoredRule12()));
+
+        var saved = _savedRuleSets.Single().Single().Rules.Single(r => r.Id == 11);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(saved.Created, Is.EqualTo(StoredCreated));
+            Assert.That(saved.CreatedByType, Is.EqualTo(ActivityInitiatorType.User));
+            Assert.That(saved.CreatedById, Is.EqualTo(StoredCreatedById));
+            Assert.That(saved.CreatedByName, Is.EqualTo("Alice"));
+        }
+    }
+
+    [Test]
+    public async Task SaveObjectMatchingRuleSetsAsync_UntouchedRuleInAChangedSet_KeepsItsStoredLastUpdatedValuesAsync()
+    {
+        var toggled = StoredRule11();
+        toggled.CaseSensitive = true;
+        var untouched = StoredRule12();
+        untouched.LastUpdated = null;
+        untouched.LastUpdatedByType = ActivityInitiatorType.NotSet;
+        untouched.LastUpdatedById = null;
+        untouched.LastUpdatedByName = null;
+
+        await Save(Set(7, toggled, untouched));
+
+        var saved = _savedRuleSets.Single().Single().Rules.Single(r => r.Id == 12);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(saved.LastUpdated, Is.EqualTo(StoredLastUpdated));
+            Assert.That(saved.LastUpdatedByType, Is.EqualTo(ActivityInitiatorType.ApiKey));
+            Assert.That(saved.LastUpdatedById, Is.EqualTo(StoredLastUpdatedById));
+            Assert.That(saved.LastUpdatedByName, Is.EqualTo("Bob"));
+        }
+    }
+
+    [Test]
+    public async Task SaveObjectMatchingRuleSetsAsync_TouchedRule_IsStampedAsUpdatedByTheInitiatorAsync()
+    {
+        var initiator = new MetaverseObject { Id = Guid.NewGuid(), CachedDisplayName = "Admin User" };
+        var toggled = StoredRule11();
+        toggled.CaseSensitive = true;
+
+        await _jim.ConnectedSystems.SaveObjectMatchingRuleSetsAsync(3, [Set(7, toggled, StoredRule12())], initiator);
+
+        var saved = _savedRuleSets.Single().Single().Rules.Single(r => r.Id == 11);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(saved.LastUpdated, Is.Not.EqualTo(StoredLastUpdated));
+            Assert.That(saved.LastUpdatedById, Is.EqualTo(initiator.Id));
+            Assert.That(saved.LastUpdatedByType, Is.EqualTo(ActivityInitiatorType.User));
+        }
+    }
+
+    #endregion
+
     #region Helpers
 
     private Task<ObjectMatchingRuleSetSaveResult> Save(params ObjectMatchingRuleSet[] sets) =>
@@ -446,9 +514,23 @@ public class ObjectMatchingRuleSetSaveTests
         }
     ];
 
+    private static readonly DateTime StoredCreated = new(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc);
+    private static readonly DateTime StoredLastUpdated = new(2026, 2, 3, 4, 5, 6, DateTimeKind.Utc);
+    private static readonly Guid StoredCreatedById = Guid.Parse("11111111-1111-1111-1111-111111111111");
+    private static readonly Guid StoredLastUpdatedById = Guid.Parse("22222222-2222-2222-2222-222222222222");
+
+    /// <summary>A stored rule: owned by its Object Type and carrying the audit fields a real stored rule has.</summary>
     private static ObjectMatchingRule StoredWithOwner(ObjectMatchingRule rule, int objectTypeId)
     {
         rule.ConnectedSystemObjectTypeId = objectTypeId;
+        rule.Created = StoredCreated;
+        rule.CreatedByType = ActivityInitiatorType.User;
+        rule.CreatedById = StoredCreatedById;
+        rule.CreatedByName = "Alice";
+        rule.LastUpdated = StoredLastUpdated;
+        rule.LastUpdatedByType = ActivityInitiatorType.ApiKey;
+        rule.LastUpdatedById = StoredLastUpdatedById;
+        rule.LastUpdatedByName = "Bob";
         return rule;
     }
 
