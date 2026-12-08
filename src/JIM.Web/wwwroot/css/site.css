@@ -6321,14 +6321,16 @@ html[lang] .jim-picker-row > .mud-input-control {
     color: var(--mud-palette-text-secondary);
 }
 
-.jim-scope-actions {
+/* The save bar (engineering/DESIGN.md > Components > Unsaved changes): a status line that says what is unsaved, then
+   the buttons that act on it. Shared by every page that stages edits until Save Changes (the Scope tab, the Matching tab). */
+.jim-save-bar {
     display: flex;
     align-items: center;
     gap: 0.75rem;
     flex-wrap: wrap;
 }
 
-.jim-scope-pending {
+.jim-save-bar-pending {
     display: inline-flex;
     align-items: center;
     gap: 0.375rem;
@@ -6337,7 +6339,7 @@ html[lang] .jim-picker-row > .mud-input-control {
     color: var(--mud-palette-primary);
 }
 
-.jim-scope-pending-clean {
+.jim-save-bar-pending-clean {
     color: var(--mud-palette-text-secondary);
 }
 

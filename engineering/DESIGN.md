@@ -394,6 +394,17 @@ A notification is the short message that confirms what just happened in answer t
 
 **A notification or an alert?** A notification reports an event and then leaves. An alert (`MudAlert`) describes a state that is still true, and stays on the page until it stops being true. If the administrator would need the message again after looking away, it is an alert, or part of the page, not a notification. "Schedule enabled" is a notification; "Synchronisation is paused" is not. The same goes for anything that must be acted on: a decision belongs in a dialog, and a standing condition in an alert with its `<AlertButton>`.
 
+### Unsaved changes
+
+A surface that edits several things at once holds its edits as staged until the administrator saves them; nothing reaches the application layer on the way. The Matching tab is the worked example (`ConnectedSystemObjectMatchingTab.razor`), with the Scope tab bar and `Shared/AttributePriorityList.razor` before it.
+
+- **A save bar** sits below the edited content (`jim-save-bar`). It holds a status line, "No unsaved changes" or a count of what is staged; **Reset** as a text button; any preview, such as **Preview Impact**, as a filled default-colour button; and the one primary **Save Changes**. All three buttons are disabled while nothing is staged.
+- **Reset** puts the stored values back without asking; the edits it discards were never saved, and the administrator can make them again.
+- **A dot on each tab holding unsaved changes** (`BadgeDot`, primary), the page's tab and the sub-tab alike, so an edit is not forgotten out of sight.
+- **Switching tabs keeps the edits.** The page owns the staged state and passes it down, because a tab's content is disposed when another is chosen.
+- **Leaving the page asks.** Following a link or closing the window with edits staged shows "Discard unsaved changes?" with **Discard and Leave** and **Stay on This Page**; a move within the same page (a tab's `?t=`) is not leaving. Controls that would discard the edits as a side effect, such as a mode switch that reloads them, are disabled until they are saved or reset.
+- **Saving reports once.** One snackbar on success, then the stored values are reloaded and become the new baseline; on failure the edits stay staged.
+
 ## Diagrams
 
 The diagram design system covers the docs site (`docs.junctional.io`) and marketing surfaces (`junctional.io`), so diagrams read as one family across both properties. Concept diagrams are **hand-authored SVGs inlined into the page** (via `pymdownx.snippets` on the docs site): geometry lives in the SVG, and every colour lives in the site stylesheet as a `--jimdg-*` custom property, so a single SVG serves both light and dark mode through the normal theme toggle. The reference implementation is `docs/assets/diagrams/hub-and-spoke.svg` plus the "Concept diagrams" section of `docs/assets/stylesheets/custom.css`.

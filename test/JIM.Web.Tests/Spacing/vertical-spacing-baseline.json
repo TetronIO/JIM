@@ -15,7 +15,7 @@
   "src/JIM.Web/Pages/Admin/Components/ConnectedSystemDangerZoneTab.razor": 10,
   "src/JIM.Web/Pages/Admin/Components/ConnectedSystemDetailsTab.razor": 3,
   "src/JIM.Web/Pages/Admin/Components/ConnectedSystemFullSynchronisationPreview.razor": 4,
-  "src/JIM.Web/Pages/Admin/Components/ConnectedSystemObjectMatchingTab.razor": 15,
+  "src/JIM.Web/Pages/Admin/Components/ConnectedSystemObjectMatchingTab.razor": 5,
   "src/JIM.Web/Pages/Admin/Components/ConnectedSystemPartitionsTab.razor": 27,
   "src/JIM.Web/Pages/Admin/Components/ConnectedSystemPasswordPolicyPanel.razor": 13,
   "src/JIM.Web/Pages/Admin/Components/ConnectedSystemPasswordSynchronisationTab.razor": 11,
