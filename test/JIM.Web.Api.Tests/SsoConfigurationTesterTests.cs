@@ -349,6 +349,38 @@ public class SsoConfigurationTesterTests
         }
     }
 
+    // An authority that only looks like the running one is another identity provider: the running secret stays home.
+    [TestCase("https://idp.example.com:8443/realms/jim", TestName = "TestAsync_LookalikeAuthority_AnotherPort_WithholdsTheRunningSecretAsync")]
+    [TestCase("http://idp.example.com/realms/jim", TestName = "TestAsync_LookalikeAuthority_PlainHttp_WithholdsTheRunningSecretAsync")]
+    [TestCase("https://idp.example.com@attacker.example.net/realms/jim", TestName = "TestAsync_LookalikeAuthority_UserInfoBeforeAnotherHost_WithholdsTheRunningSecretAsync")]
+    [TestCase("https://idp.example.com.attacker.example.net/realms/jim", TestName = "TestAsync_LookalikeAuthority_HostAsSubdomain_WithholdsTheRunningSecretAsync")]
+    [TestCase("https://idp.example.com/realms/jim2", TestName = "TestAsync_LookalikeAuthority_PathPrefix_WithholdsTheRunningSecretAsync")]
+    [TestCase("https://idp.example.com/realms/jim/../other", TestName = "TestAsync_LookalikeAuthority_DotSegments_WithholdsTheRunningSecretAsync")]
+    public async Task TestAsync_LookalikeAuthority_WithholdsTheRunningSecretAsync(string proposedAuthority)
+    {
+        // The lookalike answers discovery, pointing at the running identity provider's token endpoint, so the only
+        // thing that can stop the secret going is the authority comparison itself.
+        var discovery = new Uri(proposedAuthority + "/.well-known/openid-configuration").AbsoluteUri;
+        _identityProvider.Respond(discovery, Json(new Dictionary<string, object>
+        {
+            ["issuer"] = proposedAuthority,
+            ["jwks_uri"] = KeySet,
+            ["token_endpoint"] = TokenEndpoint
+        }));
+
+        var result = await TestAsync(new SsoConfigurationProposal { Authority = proposedAuthority });
+
+        var check = Check(result, SsoConfigurationCheckKind.ClientSecret);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_identityProvider.RequestedUris, Does.Contain(discovery));
+            Assert.That(check.Outcome, Is.EqualTo(SsoConfigurationCheckOutcome.NotChecked));
+            Assert.That(check.Summary.Key, Is.EqualTo("SsoTestSecretWithheld"));
+            Assert.That(_identityProvider.RequestedUris, Does.Not.Contain(TokenEndpoint));
+            Assert.That(_identityProvider.Bodies.Values, Has.None.Contains(RunningSecret));
+        }
+    }
+
     [Test]
     public async Task TestAsync_SameAuthorityWrittenDifferently_StillTestsTheRunningSecretAsync()
     {
