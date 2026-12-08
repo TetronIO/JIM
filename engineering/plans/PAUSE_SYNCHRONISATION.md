@@ -3,7 +3,7 @@
 - **Status:** Planned
 - **Issue:** [#1619](https://github.com/TetronIO/JIM/issues/1619)
 - **PRD:** [PRD_PAUSE_SYNCHRONISATION.md](../prd/PRD_PAUSE_SYNCHRONISATION.md)
-- **Revised:** 2026-12-08, with the PRD. The earlier design held queued work until resume and needed the Worker to pass over held tasks; this one lets work under way finish, so the Worker's queue handling does not change.
+- **Revised:** 2026-12-08, with the PRD. The earlier design held queued work until resume and needed the Worker to pass over held tasks; this one lets work under way finish, so the Worker's queue handling does not change. Object Matching Rule changes joined the pause offer the same day; that part waits for [#3145](https://github.com/TetronIO/JIM/issues/3145).
 
 ## Overview
 
@@ -32,7 +32,8 @@ Administrators can follow their established way of making a risky change (stop t
 - **Real-time.** PostgreSQL triggers `pg_notify` on channels in `Constants.NotificationChannels`; `NotificationListenerService` fans them out to `IUiNotificationService` events in the Web. Subscribers treat a notification as a hint and re-read. Worker Task changes already notify.
 - **The instance-name bar.** `MainLayout` renders `.jim-instance-bar` (fixed, 28px, `--jim-instance-bar-height`) when the `ServiceName` setting is set, and offsets the drawer and the content by that height. The name is read once at layout initialisation.
 - **Activities.** Target types roll up into quick-filter categories (`ActivityTargetTypeCategories`, guarded by `GetCategory_EveryTargetType_IsCategorised`). Both enums are persisted by ordinal (append only) and translated in `EnumText.resx` (guarded by `EveryEnumWithAnyValueTranslated_HasEveryValueTranslated`). Authentication failures are already aggregated per window onto one Activity (`AggregationWindowStart`, `AttemptCount`).
-- **Rule editor previews.** `SyncRulePreviewBaseline` already knows when an edit affects live data: `AttributeFlowEdited`, `ScopeEdited`, `DestructiveTogglesEdited`, `BehaviourEdited`.
+- **Rule editor previews.** `SyncRulePreviewBaseline` already knows when an edit affects live data: `AttributeFlowEdited`, `ScopeEdited`, `DestructiveTogglesEdited`, `BehaviourEdited`. It has no matching kind.
+- **Object Matching Rules.** In Simple mode they are edited on the Connected System's Matching tab (`ConnectedSystemObjectMatchingTab`), which saves each change as it is made and has no Save button; the Simple/Advanced switch has its own confirmation dialog. In Advanced mode they are edited on the rule's Matching tab (`SyncRuleMatchingTab`) and saved with Update. [#3145](https://github.com/TetronIO/JIM/issues/3145) stages the Simple mode changes behind a Save button and adds a matching preview, and so a matching kind, to the rule editor.
 
 ### Proposed design
 
@@ -138,10 +139,16 @@ The run endpoints (`.../run-profiles/{id}/execute` and the Schedule run endpoint
 - **Queue Run Profile dialog and Run now.** Each reads the state. While paused: for the administrator who paused, an information alert and the normal button; for anyone else (or a pause made by an API key), a warning alert naming who paused and why, and a "Queue while paused" button in the alert's colour. Both set `RunWhilePaused`.
 - **Schedules tab**: a "Paused globally" chip on enabled Schedules; next run shown as skipped; the `Skipped` status in each Schedule's history.
 - **Delete All Objects**: the pause offer with a prefilled reason, calling `PauseAndQueueAsync`; a line saying the delete starts when work under way finishes, when there is any.
-- **Synchronisation Rule editor**: one panel above Update (`SyncRulePausePanel`), shown when `SyncRulePreviewBaseline` reports a live-data edit or when paused:
+- **The pause panel** (`Shared/PauseSynchronisationPanel.razor`), one component used wherever a change that affects live data is saved. Its host tells it whether there is such a change pending and what to prefill as the reason; it reads the state itself:
   - on: when the change takes effect, when a synchronisation is currently scheduled ("No synchronisation is currently scheduled" where none is), and a Pause Synchronisation button that opens the Pause dialog with the reason prefilled;
-  - paused, runs under way: a warning naming the next run; Update asks for confirmation;
+  - paused, runs under way: a warning naming the next run;
   - paused, nothing running: an information alert.
+  It also exposes the runs under way, so a host can ask for confirmation before saving (one shared dialog, "Runs are still finishing": the runs that will use the change, Save anyway, Keep editing).
+- **Synchronisation Rule editor**: the panel above Update, shown when `SyncRulePreviewBaseline` reports a live-data edit or when paused; Update asks for the confirmation while runs are under way.
+- **Object Matching Rules** (after [#3145](https://github.com/TetronIO/JIM/issues/3145)):
+  - the rule editor's panel also shows for a matching edit, through the matching kind #3145 adds to `SyncRulePreviewBaseline`;
+  - the Connected System's Matching tab shows the panel above the Save button #3145 adds, when changes are staged or when paused, with the same confirmation on Save;
+  - the Simple/Advanced switch's confirmation dialog shows the panel above its buttons, with the same confirmation on Switch.
 - **Delete rule dialog** (`ContributedValuesChoiceDialog`, rule deletion only): the optional, unticked pause box with a prefilled reason, shown when synchronisation is on.
 
 `engineering/DESIGN.md` gains the status bar: what it carries, its states and colours, who sees what, and that it is the one fixed page-level bar.
@@ -183,9 +190,11 @@ Each phase is test-first where it carries logic, builds and passes on its own, a
 ### Phase 5: Offers at the point of action
 
 - Delete All Objects: the offer and `PauseAndQueueAsync`.
-- Synchronisation Rule editor: the panel in its three states and the confirm-on-save while runs are under way.
+- The pause panel in its three states, and the shared save confirmation.
+- Synchronisation Rule editor: the panel and the confirm-on-save while runs are under way.
 - Delete rule dialog: the optional pause box.
 - bUnit tests for the panel's states and for the save confirmation appearing only while runs are under way.
+- **Object Matching Rules, once [#3145](https://github.com/TetronIO/JIM/issues/3145) has merged:** the matching kind in the rule editor, the Connected System's Matching tab and the mode-switch dialog, each with a bUnit test that the panel shows and that saving while runs are under way asks first. This is the only part of the plan that waits for #3145; if it has not merged when the rest of this phase is ready, it becomes the last layer of the stack.
 
 ### Phase 6: Documentation, changelog and integration scenarios
 
@@ -210,14 +219,16 @@ Each phase is test-first where it carries logic, builds and passes on its own, a
 
 ## Dependencies
 
-- None blocking. Uses existing infrastructure: the notification relay, the Activity model and its aggregation fields, the rule editor's preview baseline.
+- [#3145](https://github.com/TetronIO/JIM/issues/3145) (a Save button for Object Matching Rules on the Connected System's Matching tab, and a matching preview in the rule editor) blocks the matching part of Phase 5, and so blocks closing the issue; it is recorded as a blocked-by link on #1619. Phases 1 to 4, and the rest of Phase 5, do not depend on it and can start now.
+- Otherwise uses existing infrastructure: the notification relay, the Activity model and its aggregation fields, the rule editor's preview baseline.
 
 ## Risks & Mitigations
 
 | Risk | Mitigation |
 |---|---|
 | A long Schedule keeps the service "finishing" for hours after a pause | The bar says what is finishing and how much is left; the administrator can cancel the Schedule Execution or a queued run with the existing controls |
-| A change saved while runs are still finishing is used by them | The rule editor's panel warns and asks for confirmation; the bar shows "Finishing" on every page. Other configuration pages rely on the bar; revisit if that proves too weak |
+| A change saved while runs are still finishing is used by them | The pause panel warns and asks for confirmation in the rule editor, on the Matching tab and in the mode-switch dialog; the bar shows "Finishing" on every page. Other configuration pages rely on the bar; revisit if that proves too weak |
+| #3145 changes shape while this is built (a different staging model, or no matching kind on the baseline) | The panel takes "a change is pending" from its host and knows nothing about matching, so only the three small host changes depend on #3145's final shape; they are written after it merges |
 | The portal confirmation is skipped by a habit of clicking through | The pauser gets no confirmation at all, so the confirmation is rare and means something; every run started while paused is marked on its Activity and counted on resume |
 | An outside scheduler floods Activities with refusals during a long pause | Refusals are aggregated per pause, initiator and target onto one Activity with a count |
 | The always-visible bar takes height from every page and is tuned out | Neutral and quiet while on, coloured only when paused; it replaces the instance-name bar and adds no second bar |
@@ -236,13 +247,16 @@ Settled with the PRD:
 - The pauser starts runs without confirmation; other administrators confirm.
 - No auto-resume; the bar escalates after the chosen threshold (default 8 hours).
 - The status bar is always visible to administrators and replaces the instance-name bar; non-administrators see the name only.
-- The rule editor offers the pause for Attribute Flow, scope, deprovisioning and behaviour edits, with a button that pauses without saving; saving while runs are finishing warns and confirms. Matching waits for [#3145](https://github.com/TetronIO/JIM/issues/3145).
+- The rule editor offers the pause for Attribute Flow, scope, deprovisioning and behaviour edits, with a button that pauses without saving; saving while runs are finishing warns and confirms.
+- Object Matching Rule changes get the same panel and confirmation, as part of this issue; [#3145](https://github.com/TetronIO/JIM/issues/3145) lands first to give them a save step.
 - Deleting a Synchronisation Rule, and the recall of its values, runs as normal while paused.
 - JIM's own background Metaverse Object deletion stops while paused; Password Synchronisation and Exchange delivery do not.
 - Pause and Resume Activities: target type `Synchronisation`, operations `Pause` and `Resume`, Sync Runs category.
+- Every Schedule is skipped while paused, the built-in ones included (Temporal Scope Reconciliation, History Retention Cleanup). One rule is simpler to explain than a list of exceptions, and both catch up on their next run after resume.
+- Only work that changes synchronisation data counts as "runs under way"; a running preview does not hold the bar at "finishing".
+- A skipped Schedule run is a `ScheduleExecution` row with a new `Skipped` status, so it appears in that Schedule's history, not a silent non-event.
 
 Decided here, open for the user to overrule:
 
-1. **Every Schedule is skipped while paused, the built-in ones included** (Temporal Scope Reconciliation, History Retention Cleanup). One rule is simpler to explain than a list of exceptions, and both catch up on their next run after resume.
-2. **Only work that changes synchronisation data counts as "runs under way"**; a running preview does not hold the bar at "finishing".
-3. **A skipped Schedule run is a `ScheduleExecution` row with a new `Skipped` status**, so it appears in that Schedule's history, not a silent non-event.
+1. **The Simple/Advanced switch gets the panel, not a tick box.** Its dialog applies the change at once, like the delete-rule dialog, but a mode switch changes how every object of that Connected System is matched, so it gets the fuller treatment: the Pause button that does not switch, the "runs are still finishing" warning, and the confirmation.
+2. **The panel is one shared component**, not one per page, so the rule editor, the Matching tab and the mode-switch dialog cannot drift apart in wording or behaviour.

@@ -2,7 +2,7 @@
 
 - **Status:** Planned
 - **Created:** 2026-12-03
-- **Revised:** 2026-12-08 (the pause was redefined: administrators can still start work themselves, work under way finishes, and the status bar is always visible to administrators)
+- **Revised:** 2026-12-08 (the pause was redefined: administrators can still start work themselves, work under way finishes, and the status bar is always visible to administrators; Object Matching Rule changes joined the pause offer, which depends on [#3145](https://github.com/TetronIO/JIM/issues/3145))
 - **Author:** Jay
 - **Issue:** [#1619](https://github.com/TetronIO/JIM/issues/1619)
 - **Plan:** [PAUSE_SYNCHRONISATION.md](../plans/PAUSE_SYNCHRONISATION.md)
@@ -34,7 +34,7 @@ JIM should make this a first-class, visible state: one control that stops JIM st
 - Every administrator, on every portal page, can see whether synchronisation is on or paused; while paused, who paused it, when and why, and whether anything is still running.
 - A pause left on is impossible to miss: after a configurable time the bar escalates, and JIM never resumes on its own.
 - Pausing, resuming, runs started during a pause and refused requests are all audited.
-- The pause is offered at the point of a dangerous action: clearing a Connector Space, and editing or deleting a Synchronisation Rule.
+- The pause is offered at the point of a dangerous action: clearing a Connector Space, editing or deleting a Synchronisation Rule, and changing Object Matching Rules.
 
 ## Non-Goals
 
@@ -44,7 +44,6 @@ JIM should make this a first-class, visible state: one control that stops JIM st
 - **Blocking administrators.** A pause does not stop an administrator starting a run in the portal. It makes them do so knowingly.
 - **A hold on imports only, or on synchronisation and export only.** An earlier draft offered a mode that let imports run. Starting runs by hand while paused covers that need: pause, then run the imports.
 - **Running synchronisation with its rules switched off, or bulk enable and disable of Synchronisation Rules.** `SyncRule.Enabled` stays a per-rule setting; a pause never rewrites it, and never changes a Schedule's own Enabled setting.
-- **The pause offer on Object Matching Rule changes.** The Connected System's Matching tab saves each change as it is made, so there is no save step to attach the offer to. [#3145](https://github.com/TetronIO/JIM/issues/3145) adds one; matching joins the offer then.
 - **A new role.** JIM has one stored Role, Administrator, and it may pause and resume.
 
 ## User Stories
@@ -53,7 +52,7 @@ JIM should make this a first-class, visible state: one control that stops JIM st
 2. As that administrator, I want to run imports, synchronisations and exports myself while it stays paused, so that I can apply and check my change before the Schedules start again.
 3. As an administrator signing in while a colleague is mid-change, I want every page to tell me synchronisation is paused, by whom and why, and to be warned before I start a run, so that I don't disturb their work by accident.
 4. As an administrator clearing a Connector Space, I want the Delete All Objects dialog to offer to pause synchronisation, so that no Schedule synchronises a half-empty Connector Space before I have re-imported it.
-5. As an administrator editing a Synchronisation Rule, I want the editor to offer to pause and to tell me whether it is yet safe to save, so that a run still finishing does not pick up a half-finished change.
+5. As an administrator editing a Synchronisation Rule or changing Object Matching Rules, I want the page to offer to pause and to tell me whether it is yet safe to save, so that a run still finishing does not pick up a half-finished change.
 6. As an operator automating maintenance, I want to pause, check and resume synchronisation from PowerShell and the REST API, and to start runs during the pause deliberately, so that my change scripts can hold the service safely.
 7. As an administrator who forgot to resume, I want the portal to make that obvious after a while, so that a forgotten pause does not silently stop provisioning for days.
 
@@ -65,7 +64,7 @@ JIM should make this a first-class, visible state: one control that stops JIM st
 
 1. JIM holds a single, global synchronisation state: **on** or **paused**. While paused it records who paused it (a user or an API key), when, the reason (required, free text) and the warning threshold (Functional Requirement 14).
 2. The state survives restarts of every service. The Web, the Worker and the Scheduler all honour it; none caches it for longer than a short poll.
-3. While paused, the state also reports whether synchronisation work is still under way (**finishing**, with how many runs remain) or not (**nothing is running**).
+3. While paused, the state also reports whether synchronisation work is still under way (**finishing**, with how many runs remain) or not (**nothing is running**). Only work that changes synchronisation data counts; a running preview does not.
 
 **What a pause stops**
 
@@ -115,27 +114,31 @@ JIM should make this a first-class, visible state: one control that stops JIM st
 **Offered at the point of action**
 
 19. **Delete All Objects.** The dialog offers "Pause synchronisation until I resume it" (ticked by default) with a reason prefilled from the action, and says the administrator can run the Full Import themselves while paused. Confirming applies the pause and queues the clear together. When work is under way, the dialog says the delete starts when it finishes. If the clear fails or is cancelled, the pause stays.
-20. **Editing a Synchronisation Rule.** When synchronisation is on and an edit affects live data (Attribute Flow, scope, deprovisioning settings or behaviour settings: the edits the editor already offers an impact preview for), a panel above the Update button says the change takes effect at the next synchronisation, says when that is currently scheduled, and offers a **Pause Synchronisation** button. The button opens the Pause dialog with the reason prefilled; nothing is saved. While paused, the same panel says whether it is safe to save:
+20. **Editing a Synchronisation Rule.** When synchronisation is on and an edit affects live data (Attribute Flow, scope, deprovisioning settings, behaviour settings, or the rule's own Object Matching Rules in Advanced mode: the edits the editor offers an impact preview for), a panel above the Update button says the change takes effect at the next synchronisation, says when that is currently scheduled, and offers a **Pause Synchronisation** button. The button opens the Pause dialog with the reason prefilled; nothing is saved. While paused, the same panel says whether it is safe to save:
     - **Runs still finishing:** a warning that they will use any change saved now, naming the next run. Update still works; saving asks for confirmation, naming the runs that will use the change.
     - **Nothing running:** a note that saved changes take effect only when the administrator runs a synchronisation, or after resume, and that previews still run.
-21. **Deleting a Synchronisation Rule.** When synchronisation is on, the recall-or-keep dialog offers an optional, unticked "Pause synchronisation until I resume it" with a prefilled reason. The delete goes ahead as today whether or not it is ticked.
+21. **Changing Object Matching Rules.** The same panel, in the same three states, with the same confirmation on saving while runs are finishing, appears wherever matching is changed:
+    - **A Connected System's Matching tab (Simple mode):** above its Save button, when there are unsaved changes (a rule added, removed, reordered, or its case sensitivity changed) or synchronisation is paused. This relies on the Save button that [#3145](https://github.com/TetronIO/JIM/issues/3145) adds; today each change is saved as it is made, which leaves nothing to attach the panel to.
+    - **A Synchronisation Rule's Matching tab (Advanced mode):** the rule editor's panel from Functional Requirement 20.
+    - **The switch between Simple and Advanced mode:** in its confirmation dialog, above the buttons.
+22. **Deleting a Synchronisation Rule.** When synchronisation is on, the recall-or-keep dialog offers an optional, unticked "Pause synchronisation until I resume it" with a prefilled reason. The delete goes ahead as today whether or not it is ticked.
 
 **REST API and PowerShell**
 
-22. The REST API exposes the state (`GET`), pausing with a reason and warning threshold, and resuming with an optional note. The endpoints that start a Run Profile or a Schedule accept an explicit "run while paused" option. Exact routes follow the API conventions in `src/CLAUDE.md` and are settled in the implementation plan.
-23. PowerShell gains `Get-JIMSynchronisationState`, `Suspend-JIMSynchronisation` (`-Reason`, `-WarnAfter`) and `Resume-JIMSynchronisation` (`-Note`), with names confirmed against the module's conventions. `Start-JIMRunProfile` and `Start-JIMSchedule` gain `-RunWhilePaused`; without it, a paused service refuses them with the message from Functional Requirement 5. `Clear-JIMConnectedSystem` gains the pause option from Functional Requirement 19.
+23. The REST API exposes the state (`GET`), pausing with a reason and warning threshold, and resuming with an optional note. The endpoints that start a Run Profile or a Schedule accept an explicit "run while paused" option. Exact routes follow the API conventions in `src/CLAUDE.md` and are settled in the implementation plan.
+24. PowerShell gains `Get-JIMSynchronisationState`, `Suspend-JIMSynchronisation` (`-Reason`, `-WarnAfter`) and `Resume-JIMSynchronisation` (`-Note`), with names confirmed against the module's conventions. `Start-JIMRunProfile` and `Start-JIMSchedule` gain `-RunWhilePaused`; without it, a paused service refuses them with the message from Functional Requirement 5. `Clear-JIMConnectedSystem` gains the pause option from Functional Requirement 19.
 
 **Audit**
 
-24. Pausing and resuming each record an Activity with the initiator (user or API key). The pause Activity carries the reason and warning threshold; the resume Activity carries the note, how long it was paused, how many Schedule runs were skipped and how many runs administrators started.
-25. A run started while paused says so on its own Activity, with who paused and why.
-26. A skipped Schedule run is recorded in that Schedule's history as skipped, naming the pause. A refused REST or PowerShell request is recorded on an Activity naming the pause; repeated refusals of the same request by the same initiator during one pause are counted on one Activity, not recorded one each.
-27. Pause and resume Activities are filterable as synchronisation state changes:
+25. Pausing and resuming each record an Activity with the initiator (user or API key). The pause Activity carries the reason and warning threshold; the resume Activity carries the note, how long it was paused, how many Schedule runs were skipped and how many runs administrators started.
+26. A run started while paused says so on its own Activity, with who paused and why.
+27. A skipped Schedule run is recorded in that Schedule's history as skipped, naming the pause. A refused REST or PowerShell request is recorded on an Activity naming the pause; repeated refusals of the same request by the same initiator during one pause are counted on one Activity, not recorded one each.
+28. Pause and resume Activities are filterable as synchronisation state changes:
     - a new Activity target type, **Synchronisation**, for the service's synchronisation state;
     - two new Activity operations, **Pause** and **Resume**;
     - the new target type sits in the **Sync Runs** category, so one quick-filter shows the story in order: runs, the pause, what was started by hand, the resume, runs again;
     - retention is the general history period, like other Sync Runs Activities.
-28. `Get-JIMActivity` gains a `-TargetType` parameter, matching the REST API's existing `targetType` filter.
+29. `Get-JIMActivity` gains a `-TargetType` parameter, matching the REST API's existing `targetType` filter.
 
 ### Non-Functional Requirements
 
@@ -204,7 +207,7 @@ Resume-JIMSynchronisation -Note 'Schema change applied and tested'
 | Worker | Stops its own background Metaverse Object deletion while paused. Its queue handling does not change |
 | API | New endpoints for state, pause and resume; the "run while paused" option and `409` on the run endpoints |
 | PowerShell | `Get-JIMSynchronisationState`, `Suspend-JIMSynchronisation`, `Resume-JIMSynchronisation`; `-RunWhilePaused` on `Start-JIMRunProfile` and `Start-JIMSchedule`; the pause option on `Clear-JIMConnectedSystem`; `-TargetType` on `Get-JIMActivity` |
-| UI | The status bar in `MainLayout` (replacing the instance-name bar); Pause and Resume dialogs; the confirmation on Queue Run Profile and Run now; the Schedules tab chip; the offers in the Delete All Objects dialog, the Synchronisation Rule editor and the delete-rule dialog |
+| UI | The status bar in `MainLayout` (replacing the instance-name bar); Pause and Resume dialogs; the confirmation on Queue Run Profile and Run now; the Schedules tab chip; the offers in the Delete All Objects dialog, the Synchronisation Rule editor, the Connected System's Matching tab and its mode-switch dialog, and the delete-rule dialog |
 | Design system | `DESIGN.md` gains the status bar |
 
 ## Documentation Impact
@@ -212,7 +215,7 @@ Resume-JIMSynchronisation -Note 'Schema change applied and tested'
 | Doc | Change |
 |------|--------|
 | `docs/configuration/` | New "Pausing synchronisation" page: when to pause, what stops and what finishes, starting runs yourself, the status bar, the warning threshold, REST and PowerShell |
-| `docs/configuration/run-profiles.md`, `schedules.md`, `connected-systems.md`, `operations.md`, `connector-space.md`, `synchronisation-rules.md` | Link to the new page where Run Profiles are queued, Schedules fire, a Connector Space is cleared, or a rule is edited or deleted |
+| `docs/configuration/run-profiles.md`, `schedules.md`, `connected-systems.md`, `operations.md`, `connector-space.md`, `synchronisation-rules.md`, `object-matching-rules.md` | Link to the new page where Run Profiles are queued, Schedules fire, a Connector Space is cleared, a rule is edited or deleted, or Object Matching Rules are changed |
 | `docs/configuration/activities.md` | The Synchronisation target type, the Pause and Resume operations, and filtering for them |
 | `docs/administration/troubleshooting-synchronisation.md` | "Nothing is running": check whether synchronisation is paused |
 | `docs/api/index.md` | New endpoints in the resource groups table |
@@ -221,12 +224,12 @@ Resume-JIMSynchronisation -Note 'Schema change applied and tested'
 
 ## Dependencies
 
-- None blocking. Related: [#1605](https://github.com/TetronIO/JIM/issues/1605) (post-clear reconciliation, where the need surfaced), [#1549](https://github.com/TetronIO/JIM/issues/1549) (stranded-value sweep) and [#3145](https://github.com/TetronIO/JIM/issues/3145) (a Save button for Object Matching Rules, after which matching can join the pause offer).
+- **[#3145](https://github.com/TetronIO/JIM/issues/3145) must land first** (recorded as a blocked-by link on the issue). It gives the Connected System's Matching tab a Save button and gives matching changes in Advanced mode an impact preview; Functional Requirement 21 attaches the panel to both. Nothing else here depends on it, so the rest of the work can proceed while it is in flight.
+- Related: [#1605](https://github.com/TetronIO/JIM/issues/1605) (post-clear reconciliation, where the need surfaced) and [#1549](https://github.com/TetronIO/JIM/issues/1549) (stranded-value sweep).
 
 ## Open Questions
 
 1. **Per-Connected System hold.** Confirm it is a follow-up issue, and whether its design should reuse this state model.
-2. **What "runs under way" counts.** Run Profiles and Schedule steps certainly. The implementation plan settles whether a running preview or auxiliary class discovery counts; the proposal is that only work that changes synchronisation data does.
 
 ## Acceptance Criteria
 
@@ -238,7 +241,8 @@ Resume-JIMSynchronisation -Note 'Schema change applied and tested'
 - [ ] JIM's own background Metaverse Object deletion does not run while paused, and Password Synchronisation delivery does.
 - [ ] Administrators see the status bar on every page in each of its states; it updates without a refresh and escalates after the threshold; non-administrators see the instance name only.
 - [ ] Delete All Objects with the pause applies the pause and queues the clear together; the administrator can then run the Full Import while paused.
-- [ ] The Synchronisation Rule editor's panel offers the pause for the four kinds of edit, and while paused says whether it is safe to save; saving while runs are finishing asks for confirmation.
+- [ ] The Synchronisation Rule editor's panel offers the pause for every edit that affects live data, matching included, and while paused says whether it is safe to save; saving while runs are finishing asks for confirmation.
+- [ ] The Connected System's Matching tab and its mode-switch dialog show the same panel and the same confirmation.
 - [ ] Pause and resume Activities use the Synchronisation target type and the Pause and Resume operations, appear under the Sync Runs quick-filter, and can be filtered on in the portal, the REST API and PowerShell.
 - [ ] The state survives a restart of every service.
 - [ ] Every integration scenario that queues Run Profiles still passes with synchronisation on.
