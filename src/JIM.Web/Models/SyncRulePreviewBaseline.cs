@@ -3,6 +3,7 @@
 
 using JIM.Models.Logic;
 using JIM.Models.Preview;
+using JIM.Models.Staging;
 
 namespace JIM.Web.Models;
 
@@ -12,10 +13,11 @@ namespace JIM.Web.Models;
 /// <para>
 /// A preview evaluates the form against the stored rule (#1115, #1436, #1437, #1462), so where the two agree the
 /// only answer it can give is that nothing changes. Offering it anyway put four buttons beside the save button that
-/// all said so; each is now offered only while the settings it answers for differ from this baseline.
+/// all said so (a fifth, for matching, has joined them since); each is now offered only while the settings it
+/// answers for differ from this baseline.
 /// </para>
 /// <para>
-/// The four questions are held as the same proposals the previews are asked, and compared the same way, so the
+/// The five questions are held as the same proposals the previews are asked, and compared the same way, so the
 /// button and the preview's own "matches what is stored" finding can never disagree about whether there is an edit.
 /// Each is a value snapshot rather than a reference into the rule, which the editor mutates in place, tab by tab.
 /// </para>
@@ -26,6 +28,7 @@ public sealed class SyncRulePreviewBaseline
     private readonly SyncRuleScopingProposal _scope;
     private readonly SyncRuleAttributeFlowProposal _attributeFlow;
     private readonly SyncRuleBehaviourToggleProposal _behaviour;
+    private readonly ObjectMatchingProposal _matching;
 
     private SyncRulePreviewBaseline(SyncRule syncRule)
     {
@@ -33,7 +36,16 @@ public sealed class SyncRulePreviewBaseline
         _scope = SyncRuleScopingProposal.FromCurrentScope(syncRule);
         _attributeFlow = SyncRuleAttributeFlowProposal.FromCurrentMappings(syncRule);
         _behaviour = SyncRuleBehaviourToggleProposal.FromCurrentSettings(syncRule);
+        _matching = MatchingProposalOf(syncRule);
     }
+
+    /// <summary>
+    /// The rule's own Object Matching Rules held as the proposal type the matching preview is asked, so "edited" is
+    /// decided by the same comparison as the preview's own "matches what is stored" finding. Always Advanced mode:
+    /// a rule's own matching rules apply only there, and the mode is not something this editor changes.
+    /// </summary>
+    private static ObjectMatchingProposal MatchingProposalOf(SyncRule syncRule) =>
+        new(ObjectMatchingRuleMode.SyncRule, [.. syncRule.ObjectMatchingRules.Select(ObjectMatchingRuleProposal.FromRule)]);
 
     /// <summary>
     /// Records the rule's settings as they stand. Taken when the editor loads a rule and again after each successful
@@ -70,4 +82,11 @@ public sealed class SyncRulePreviewBaseline
     /// </summary>
     public bool BehaviourEdited(SyncRule syncRule) =>
         !SyncRuleBehaviourToggleProposal.FromCurrentSettings(syncRule).DescribesSameSettingsAs(_behaviour);
+
+    /// <summary>
+    /// Whether the rule's Object Matching Rules differ from the baseline in anything that affects matching: the rules
+    /// present, their order, case sensitivity, target attribute or sources.
+    /// </summary>
+    public bool MatchingEdited(SyncRule syncRule) =>
+        !MatchingProposalOf(syncRule).DescribesSameMatchingAs(_matching);
 }

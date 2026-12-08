@@ -2507,4 +2507,13 @@
   <data name="ExportRuleDeletionQueued" xml:space="preserve">
     <value>Suppression de la règle de synchronisation mise en file d’attente : effacement de ses valeurs sur {0:N0} compte(s).</value>
   </data>
+  <data name="PreviewMatchingButton" xml:space="preserve">
+    <value>Aperçu de l’impact de la correspondance</value>
+  </data>
+  <data name="PreviewTitleMatching" xml:space="preserve">
+    <value>Aperçu : impact de la correspondance</value>
+  </data>
+  <data name="StaleMatching" xml:space="preserve">
+    <value>Les règles de correspondance d’objets ont été modifiées depuis l’exécution de cet aperçu : il ne décrit donc plus ce que l’enregistrement ferait. Relancez l’aperçu pour obtenir une réponse sur les règles actuelles.</value>
+  </data>
 </root>

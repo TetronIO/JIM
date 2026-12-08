@@ -3207,4 +3207,16 @@
     <value>Synchronisation Rule deletion queued: clearing its values from {0:N0} account(s).</value>
     <comment>{0}: accounts</comment>
   </data>
+  <data name="PreviewMatchingButton" xml:space="preserve">
+    <value>Preview Matching Impact</value>
+    <comment>Button that previews what the edited Object Matching Rules would do.</comment>
+  </data>
+  <data name="PreviewTitleMatching" xml:space="preserve">
+    <value>Preview: Matching Impact</value>
+    <comment>Title of the Object Matching Rules preview panel.</comment>
+  </data>
+  <data name="StaleMatching" xml:space="preserve">
+    <value>The Object Matching Rules have been edited since this preview ran, so it no longer describes what saving would do. Preview again for an answer about the current rules.</value>
+    <comment>Shown when the Object Matching Rules have changed since the preview ran.</comment>
+  </data>
 </root>

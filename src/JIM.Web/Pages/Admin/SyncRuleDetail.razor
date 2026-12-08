@@ -7,6 +7,7 @@
 @using JIM.Models.Logic
 @using JIM.Models.Logic.DTOs
 @using JIM.Models.Preview
+@using JIM.Models.Staging
 @using JIM.Models.Staging.DTOs
 @using JIM.Models.Utility
 @using JIM.Web.Models
@@ -215,6 +216,20 @@ else if (_syncRule != null)
                         @SyncRuleText.PreviewBehaviourButton
                     </MudButton>
                 }
+                @* Preview (#3145): a fifth question. Matching decides which Metaverse Object each unjoined object  *@
+                @* of this rule's type joins to, so it is asked of the Connected System's matching, with this      *@
+                @* rule's edited Object Matching Rules standing in for its stored ones. A disabled rule gets no   *@
+                @* matching preview: the evaluation loads only enabled Synchronisation Rules, so a rule that is   *@
+                @* disabled as stored contributes no matching at all and its rules would be evaluated as nothing. *@
+                @* The stored state is what counts (not the toggle on the form, which may just have been flipped).*@
+                @if (OffersMatchingPreview && previewBaseline.MatchingEdited(_syncRule))
+                {
+                    <MudButton data-testid="jim-preview-matching" Variant="Variant.Filled"
+                        StartIcon="@Icons.Material.Filled.CompareArrows" OnClick="PreviewMatchingAsync"
+                        Disabled="@_startingPreview">
+                        @SyncRuleText.PreviewMatchingButton
+                    </MudButton>
+                }
             }
         </MudStack>
 
@@ -273,6 +288,27 @@ else if (_syncRule != null)
                                              OnPreviewChanged="OnBehaviourPreviewChanged"
                                              OnClose="CloseBehaviourPreview"
                                              Class="mt-6" />
+        }
+
+        @if (_matchingPreviewActivityId.HasValue)
+        {
+            var matchingPreviewActivityId = _matchingPreviewActivityId.Value;
+
+            @if (MatchingPreviewIsStale)
+            {
+                @* spacing: exempt - one of five preview blocks stacked under the save bar, each carrying the same mt-6; moving only this one to a SectionStack would put a different gap between it and its siblings *@
+                <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-6"
+                          data-testid="jim-matching-preview-stale">
+                    @SyncRuleText.StaleMatching
+                </MudAlert>
+            }
+
+            @* spacing: exempt - as the stale alert above: the same mt-6 as the other four preview panels *@
+            <ConfigurationChangePreviewPanel Class="mt-6"
+                                             ActivityId="@matchingPreviewActivityId"
+                                             Title="@SyncRuleText.PreviewTitleMatching"
+                                             OnPreviewChanged="OnMatchingPreviewChanged"
+                                             OnClose="CloseMatchingPreview" />
         }
 
         @if (_attributeFlowPreviewActivityId.HasValue)
@@ -823,15 +859,116 @@ else if (_syncRule != null)
         }
     }
 
+    // ─── Object Matching preview (#3145) ───
+
+    private Guid? _matchingPreviewActivityId;
+    private ObjectMatchingProposal? _previewedMatchingProposal;
+    private ConfigurationChangePreview? _matchingPreview;
+
+    /// <summary>
+    /// Whether this rule can be asked the matching question at all. The preview is of the Connected System's matching
+    /// and evaluates it as an import does, so it needs a saved import rule on a Connected System in Advanced mode
+    /// (where each rule carries its own Object Matching Rules); and the rule must be enabled as stored, since the
+    /// evaluation loads only enabled Synchronisation Rules. The form's own Enabled switch is deliberately not read:
+    /// <see cref="_persistedEnabled"/> is what the evaluation will see.
+    /// </summary>
+    private bool OffersMatchingPreview =>
+        _syncRule is { Id: > 0, Direction: SyncRuleDirection.Import }
+        && _persistedEnabled
+        && _syncRule.ConnectedSystem?.ObjectMatchingRuleMode == ObjectMatchingRuleMode.SyncRule;
+
+    /// <summary>
+    /// This rule's Object Matching Rules as they stand on the form, each owned by this rule. The Matching tab edits
+    /// the loaded rule's collection in place, so this is already the edit.
+    /// </summary>
+    private ObjectMatchingProposal BuildOwnMatchingProposal() =>
+        new(ObjectMatchingRuleMode.SyncRule,
+        [
+            .. _syncRule!.ObjectMatchingRules
+                .OrderBy(rule => rule.Order)
+                .Select(rule => ObjectMatchingRuleProposal.FromRule(rule) with { SyncRuleId = _syncRule.Id, ConnectedSystemObjectTypeId = null })
+        ]);
+
+    /// <summary>
+    /// Whether the rules have moved on from the ones the visible preview was run against.
+    /// </summary>
+    private bool MatchingPreviewIsStale =>
+        _previewedMatchingProposal is not null && !BuildOwnMatchingProposal().DescribesSameMatchingAs(_previewedMatchingProposal);
+
+    private async Task PreviewMatchingAsync()
+    {
+        if (_syncRule is not { Id: > 0, ConnectedSystem: { } connectedSystem } || _startingPreview)
+            return;
+
+        _startingPreview = true;
+        try
+        {
+            using var jim = JimFactory.Create();
+            var user = await Helpers.GetUserAsync(jim, AuthenticationStateTask);
+
+            // The stored matching of the whole Connected System, read fresh, with this rule's stored rules swapped for
+            // the form's: the preview compares that proposal against what is stored, so everything else must be as stored.
+            var ownProposal = BuildOwnMatchingProposal();
+            var objectTypes = await jim.ConnectedSystems.GetObjectTypesAsync(connectedSystem.Id);
+            var syncRules = await jim.ConnectedSystems.GetSyncRulesAsync(connectedSystem.Id, false);
+            var stored = ObjectMatchingProposal.FromCurrentConfiguration(connectedSystem, objectTypes, syncRules);
+            var proposal = stored with
+            {
+                Rules = [.. stored.Rules.Where(rule => rule.SyncRuleId != _syncRule.Id), .. ownProposal.Rules]
+            };
+
+            var activityId = await PreviewStarter.StartAsync(new ConfigurationChangePreviewRequest
+            {
+                Surface = ConfigurationChangePreviewSurface.ObjectMatching,
+                TargetId = connectedSystem.Id,
+                TargetName = connectedSystem.Name,
+                ProposedConfiguration = proposal,
+                InitiatedByType = ActivityInitiatorType.User,
+                InitiatedById = user?.Id,
+                InitiatedByName = user?.Name
+            });
+
+            // Null means the administrator declined the data-set size question, which is a decision not to preview.
+            if (activityId == null)
+                return;
+
+            _matchingPreviewActivityId = activityId;
+            _previewedMatchingProposal = ownProposal;
+            _matchingPreview = null;
+        }
+        catch (Exception ex) when (ex is System.Data.Common.DbException or InvalidOperationException)
+        {
+            _matchingPreviewActivityId = null;
+            _previewedMatchingProposal = null;
+            _matchingPreview = null;
+            Snackbar.Add(string.Format(System.Globalization.CultureInfo.CurrentCulture, SyncRuleText.PreviewStartFailed, ex.Message), Severity.Error);
+        }
+        finally
+        {
+            _startingPreview = false;
+        }
+    }
+
+    private void OnMatchingPreviewChanged(ConfigurationChangePreview? preview) => _matchingPreview = preview;
+
+    private void CloseMatchingPreview()
+    {
+        _matchingPreviewActivityId = null;
+        _previewedMatchingProposal = null;
+        _matchingPreview = null;
+    }
+
     /// <summary>
     /// The preview whose counts the save confirmation states, and the Activity the change is linked to.
     /// </summary>
     /// <remarks>
     /// A fresh behaviour preview wins over all of them, because the behaviour toggles decide whether the rule runs
     /// at all: a rule being disabled makes every other preview's answer moot, since none of what they describe
-    /// happens. Below it, a fresh Scoping Criteria preview wins over a fresh Attribute Flow one, which in turn
-    /// wins over a fresh destructive-toggle one, in order of how much of the population each moves: a scope change decides which
-    /// objects the rule manages at all and its counts already describe what leaving costs them, an Attribute Flow
+    /// happens. Below it, a fresh Scoping Criteria preview wins over a fresh Object Matching one, which wins over a
+    /// fresh Attribute Flow one, which in turn wins over a fresh destructive-toggle one, in order of how much of the
+    /// population each moves: a scope change decides which objects the rule manages at all and its counts already
+    /// describe what leaving costs them, a matching change moves only the objects not yet joined (between joining
+    /// and projecting a new identity, a smaller population than the ones the rule already manages), an Attribute Flow
     /// change rewrites values on the objects that stay, and the toggle preview describes the fate of objects whose
     /// scope is unchanged. Where several have been edited in one sitting no single preview is complete on its own
     /// (each evaluated the others' settings as stored), so the administrator is answering with the largest of the
@@ -842,6 +979,8 @@ else if (_syncRule != null)
             ? (_behaviourPreview, false, _behaviourPreviewActivityId)
         : _scopePreviewActivityId.HasValue && !ScopingPreviewIsStale
             ? (_scopePreview, false, _scopePreviewActivityId)
+            : _matchingPreviewActivityId.HasValue && !MatchingPreviewIsStale
+                ? (_matchingPreview, false, _matchingPreviewActivityId)
             : _attributeFlowPreviewActivityId.HasValue && !AttributeFlowPreviewIsStale
                 ? (_attributeFlowPreview, false, _attributeFlowPreviewActivityId)
                 : (_preview, DestructiveTogglePreviewIsStale, _previewActivityId);

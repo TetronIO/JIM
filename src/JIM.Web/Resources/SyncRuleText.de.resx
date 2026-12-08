@@ -2505,4 +2505,13 @@
   <data name="ExportRuleDeletionQueued" xml:space="preserve">
     <value>Löschen der Synchronisierungsregel eingereiht: Ihre Werte werden auf {0:N0} Konto/Konten geleert.</value>
   </data>
+  <data name="PreviewMatchingButton" xml:space="preserve">
+    <value>Vorschau der Auswirkungen des Abgleichs</value>
+  </data>
+  <data name="PreviewTitleMatching" xml:space="preserve">
+    <value>Vorschau: Auswirkungen des Abgleichs</value>
+  </data>
+  <data name="StaleMatching" xml:space="preserve">
+    <value>Die Objektabgleichsregeln wurden seit dieser Vorschau bearbeitet, sodass sie nicht mehr beschreibt, was das Speichern bewirken würde. Starten Sie die Vorschau erneut, um eine Antwort zu den aktuellen Regeln zu erhalten.</value>
+  </data>
 </root>
