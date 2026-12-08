@@ -52,29 +52,32 @@
             }
             @ToolBarExtras
         }
-        <MudSpacer />
-        @* The total match count. With no pager this is the only place the list says how big it is, and while a
-           search narrows it the text becomes "x of y" against the unfiltered baseline; it sits against the
-           search box because that is the control the reader just changed it with. *@
-        @* While a slow load has no count to show yet (a new search, a changed filter, the first window), say what
-           the list is doing in the count's place; a blank slot reads as nothing happening. *@
-        @if (IsLoadingIndicatorShown && TotalItems == null)
-        {
-            <MudText Typo="Typo.body2" Color="Color.Primary" Class="mr-3">@(string.IsNullOrWhiteSpace(SearchText) ? SharedText.GridLoading : SharedText.GridSearching)</MudText>
-        }
-        else
-        {
-            <TableObjectCount Count="@TotalItems" Total="@UnfilteredTotalItems"
-                              SingularName="@SingularName" PluralName="@PluralName"
-                              Class="mr-3" />
-        }
-        @if (ShowSearch)
-        {
-            @* Value is bound so a search restored from the URL appears in the box, rather than the list arriving
-               filtered by a term the reader cannot see. *@
-            <SearchField Value="@SearchText" ValueChanged="@(s => OnSearchAsync(s))" Placeholder="@SearchPlaceholder" Class="mt-0"
-                         Loading="@IsLoadingIndicatorShown" />
-        }
+        @* The right-hand end, held together: when a toolbar has more than fits on one line it wraps, and the count
+           and the search box move down as one to the right of the next line, rather than each being squeezed. *@
+        <div class="jim-virtualised-toolbar-end">
+            @* The total match count. With no pager this is the only place the list says how big it is, and while a
+               search narrows it the text becomes "x of y" against the unfiltered baseline; it sits against the
+               search box because that is the control the reader just changed it with. *@
+            @* While a slow load has no count to show yet (a new search, a changed filter, the first window), say what
+               the list is doing in the count's place; a blank slot reads as nothing happening. *@
+            @if (IsLoadingIndicatorShown && TotalItems == null)
+            {
+                <MudText Typo="Typo.body2" Color="Color.Primary" Class="mr-3">@(string.IsNullOrWhiteSpace(SearchText) ? SharedText.GridLoading : SharedText.GridSearching)</MudText>
+            }
+            else
+            {
+                <TableObjectCount Count="@TotalItems" Total="@UnfilteredTotalItems"
+                                  SingularName="@SingularName" PluralName="@PluralName"
+                                  Class="mr-3" />
+            }
+            @if (ShowSearch)
+            {
+                @* Value is bound so a search restored from the URL appears in the box, rather than the list arriving
+                   filtered by a term the reader cannot see. *@
+                <SearchField Value="@SearchText" ValueChanged="@(s => OnSearchAsync(s))" Placeholder="@SearchPlaceholder" Class="mt-0"
+                             Loading="@IsLoadingIndicatorShown" />
+            }
+        </div>
         </text>;
 }
 

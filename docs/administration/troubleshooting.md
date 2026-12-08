@@ -177,7 +177,7 @@ You sign in at your identity provider and land on a page titled **A setting stop
 
 JIM reports an access token only once its signature shows your identity provider issued it, so nobody else can make JIM report a problem. JIM still refuses the token: an API caller sees only `401`, and the details go to the log and to administrators.
 
-**How to fix.** Change the setting JIM names, or your identity provider's configuration, so the two values match. Restart JIM after changing a setting. To list every problem JIM has met since it started, connect as an administrator, or with the infrastructure API key when nobody can sign in, and run `Get-JIMSignInDiagnostic`:
+**How to fix.** Change the setting JIM names, or your identity provider's configuration, so the two values match. Before you restart JIM, test the new value: **Test sign-in settings** on **Admin > Service Settings**, or `Test-JIMSsoConfiguration`, checks it against the identity provider without changing anything. Restart JIM after changing a setting. To list every problem JIM has met since it started, connect as an administrator, or with the infrastructure API key when nobody can sign in, and run `Get-JIMSignInDiagnostic`:
 
 ```powershell
 Connect-JIM -Url https://jim.example.com -ApiKey $env:JIM_INFRASTRUCTURE_API_KEY
