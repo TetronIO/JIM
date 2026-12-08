@@ -30,6 +30,16 @@
 # rotate.) Because the workflow file is read from the base branch, this fix
 # applies to Dependabot PRs that are already open, not just new ones.
 #
+# Needs an Actions policy to run at all: since 2 December 2026 GitHub blocks
+# pull_request_target on public repositories by default. Without a policy that
+# allows it, every run (Dependabot or not, before the job guard is evaluated)
+# ends in `startup_failure` with no jobs, and the run page's annotation reads
+# "GitHub restricts `pull_request_target` on public repositories by default".
+# The repository has a policy (Settings > Actions > Policies, or the REST
+# endpoint repos/{owner}/{repo}/actions/policies) that allows the
+# pull_request_target event for this workflow file only. Renaming or moving
+# this file needs that policy's workflow path updating too (#3144).
+#
 # Safety note for pull_request_target: this checks out the PR head and runs
 # `dotnet restore`, which evaluates MSBuild project files from that branch. The
 # job guard below therefore refuses anything that is not a same-repository
