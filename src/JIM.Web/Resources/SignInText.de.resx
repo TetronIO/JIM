@@ -204,4 +204,133 @@
   <data name="ProblemValue" xml:space="preserve">
     <value>{0}</value>
   </data>
+  <data name="SsoTestRequiredPassed" xml:space="preserve">
+    <value>Jede erforderliche Einstellung hat einen Wert.</value>
+  </data>
+  <data name="SsoTestRequiredMissingOne" xml:space="preserve">
+    <value>{0} erforderliche Einstellung hat keinen Wert.</value>
+  </data>
+  <data name="SsoTestRequiredMissingOther" xml:space="preserve">
+    <value>{0} erforderliche Einstellungen haben keinen Wert.</value>
+  </data>
+  <data name="SsoTestRequiredMissingFix" xml:space="preserve">
+    <value>Geben Sie jeder dieser Einstellungen einen Wert. JIM startet nicht, solange eine davon leer ist.</value>
+  </data>
+  <data name="SsoTestNotCheckedMissingValue" xml:space="preserve">
+    <value>Nicht geprüft: Eine Einstellung, die diese Prüfung braucht, hat keinen Wert.</value>
+  </data>
+  <data name="SsoTestNotCheckedDiscovery" xml:space="preserve">
+    <value>Nicht geprüft: Die Konfiguration des Identitätsanbieters konnte nicht gelesen werden.</value>
+  </data>
+  <data name="SsoTestDiscoveryInvalidAuthority" xml:space="preserve">
+    <value>Die Autorität ist keine Webadresse.</value>
+  </data>
+  <data name="SsoTestDiscoveryInvalidAuthorityFix" xml:space="preserve">
+    <value>Legen Sie {0} auf die Adresse des Identitätsanbieters fest, den Aussteller in seinen Tokens, etwa https://login.example.com/realms/jim.</value>
+  </data>
+  <data name="SsoTestDiscoveryInvalidDocument" xml:space="preserve">
+    <value>{0} hat nicht mit einer OpenID-Connect-Konfiguration geantwortet.</value>
+  </data>
+  <data name="SsoTestDiscoveryPassed" xml:space="preserve">
+    <value>Der Identitätsanbieter hat seine Konfiguration unter {0} veröffentlicht.</value>
+  </data>
+  <data name="SsoTestDiscoveryUntrusted" xml:space="preserve">
+    <value>JIM vertraut dem TLS-Zertifikat des Identitätsanbieters unter {0} nicht.</value>
+  </data>
+  <data name="SsoTestDiscoveryUnreachable" xml:space="preserve">
+    <value>JIM konnte den Identitätsanbieter unter {0} nicht erreichen.</value>
+  </data>
+  <data name="SsoTestRequestUntrusted" xml:space="preserve">
+    <value>JIM vertraut dem TLS-Zertifikat unter {0} nicht.</value>
+  </data>
+  <data name="SsoTestRequestUnreachable" xml:space="preserve">
+    <value>JIM konnte {0} nicht erreichen.</value>
+  </data>
+  <data name="SsoTestRequestRefused" xml:space="preserve">
+    <value>{0} hat mit einem Fehler geantwortet.</value>
+  </data>
+  <data name="SsoTestUntrustedFix" xml:space="preserve">
+    <value>Vertrauen Sie im Zertifikatspeicher von JIM der Zertifizierungsstelle, die das Zertifikat des Identitätsanbieters ausgestellt hat, für die Anmeldung.</value>
+  </data>
+  <data name="SsoTestUnreachableFix" xml:space="preserve">
+    <value>Prüfen Sie, ob {0} stimmt und ob der Webcontainer von JIM diese Adresse erreichen kann.</value>
+  </data>
+  <data name="SsoTestTimedOut" xml:space="preserve">
+    <value>keine Antwort innerhalb von 15 Sekunden</value>
+  </data>
+  <data name="SsoTestSigningKeysPassedOne" xml:space="preserve">
+    <value>Der Identitätsanbieter veröffentlicht {0} Schlüssel zum Signieren von Tokens.</value>
+  </data>
+  <data name="SsoTestSigningKeysPassedOther" xml:space="preserve">
+    <value>Der Identitätsanbieter veröffentlicht {0} Schlüssel zum Signieren von Tokens.</value>
+  </data>
+  <data name="SsoTestSigningKeysNone" xml:space="preserve">
+    <value>{0} veröffentlicht keinen Schlüssel zum Signieren von Tokens, daher könnte JIM keines seiner Tokens prüfen.</value>
+  </data>
+  <data name="SsoTestSigningKeysNoneFix" xml:space="preserve">
+    <value>Geben Sie dem Identitätsanbieter einen Signaturschlüssel, oder prüfen Sie, ob die Autorität den richtigen Bereich oder Mandanten benennt.</value>
+  </data>
+  <data name="SsoTestSecretWithheld" xml:space="preserve">
+    <value>Nicht geprüft: JIM sendet sein laufendes Geheimnis nur an den Identitätsanbieter, mit dem es läuft. Geben Sie das Geheimnis ein, um es gegen die Autorität in {0} zu testen.</value>
+  </data>
+  <data name="SsoTestSecretNoTokenEndpoint" xml:space="preserve">
+    <value>Nicht bestätigt: Der Identitätsanbieter veröffentlicht keinen Token-Endpunkt, an dem sich das Geheimnis testen ließe.</value>
+  </data>
+  <data name="SsoTestSecretPassed" xml:space="preserve">
+    <value>Der Identitätsanbieter hat den Client „{0}“ und sein Geheimnis akzeptiert.</value>
+  </data>
+  <data name="SsoTestSecretRefused" xml:space="preserve">
+    <value>Der Identitätsanbieter hat den Client „{0}“ und sein Geheimnis abgelehnt.</value>
+  </data>
+  <data name="SsoTestSecretNotConfirmed" xml:space="preserve">
+    <value>Nicht bestätigt: Der Identitätsanbieter hat nicht gesagt, ob das Geheimnis stimmt. Er erlaubt diesem Client nicht, ein Token im eigenen Namen anzufordern.</value>
+  </data>
+  <data name="SsoTestSecretNotConfirmedFix" xml:space="preserve">
+    <value>Melden Sie sich an, um das Geheimnis zu bestätigen, oder erlauben Sie dem Client die Gewährung über Client-Anmeldeinformationen und führen Sie den Test erneut aus.</value>
+  </data>
+  <data name="SsoTestApiScopeInvalid" xml:space="preserve">
+    <value>Der API-Bereich benennt keine Anwendung, daher kann kein Zugriffstoken die Zielgruppe tragen, die JIM erwarten würde.</value>
+  </data>
+  <data name="SsoTestApiScopeInvalidExpected" xml:space="preserve">
+    <value>ein einzelner Bereich, etwa api://jim/access_as_user</value>
+  </data>
+  <data name="SsoTestApiScopeInvalidFix" xml:space="preserve">
+    <value>Legen Sie {0} auf den einen Bereich fest, unter dem die REST-API von JIM gewährt wird, oder lassen Sie es leer, um die Client-ID als Zielgruppe zu erwarten.</value>
+  </data>
+  <data name="SsoTestApiAudiencePassed" xml:space="preserve">
+    <value>Zugriffstokens für die REST-API müssen diese Zielgruppe tragen.</value>
+  </data>
+  <data name="SsoTestClaimNoList" xml:space="preserve">
+    <value>Nicht geprüft: Der Identitätsanbieter listet die Claims, die er ausstellt, nicht auf. Melden Sie sich an, um es zu bestätigen.</value>
+  </data>
+  <data name="SsoTestClaimPassed" xml:space="preserve">
+    <value>Der Identitätsanbieter führt „{0}“ unter den Claims auf, die er ausstellt.</value>
+  </data>
+  <data name="SsoTestClaimNotListed" xml:space="preserve">
+    <value>Der Identitätsanbieter führt „{0}“ nicht unter den Claims auf, die er ausstellt. Er kann ihn trotzdem ausstellen.</value>
+  </data>
+  <data name="SsoTestClaimNotListedFix" xml:space="preserve">
+    <value>Melden Sie sich an, um zu bestätigen, dass der Claim ankommt, oder legen Sie {0} auf einen der aufgeführten Claims fest.</value>
+  </data>
+  <data name="SsoTestAttributeNotFound" xml:space="preserve">
+    <value>Kein Metaverse-Attribut heißt „{0}“, daher würde JIM nicht starten.</value>
+  </data>
+  <data name="SsoTestAttributeNotFoundFix" xml:space="preserve">
+    <value>Legen Sie {0} auf den Namen eines vorhandenen Metaverse-Attributs fest, genau so geschrieben, wie JIM ihn anzeigt.</value>
+  </data>
+  <data name="SsoTestAttributeUnsupportedType" xml:space="preserve">
+    <value>Das Metaverse-Attribut „{0}“ kann die Werte eines Identitäts-Claims nicht aufnehmen, daher würde JIM nicht starten.</value>
+  </data>
+  <data name="SsoTestAttributeUnsupportedTypeFix" xml:space="preserve">
+    <value>Legen Sie {0} auf ein Metaverse-Attribut vom Typ Text oder GUID fest.</value>
+  </data>
+  <data name="SsoTestAttributeInitialAdminNotGuid" xml:space="preserve">
+    <value>Das Metaverse-Attribut „{0}“ enthält GUIDs, und der erste Administrator ist keine GUID, daher würde JIM nicht starten.</value>
+  </data>
+  <data name="SsoTestAttributeInitialAdminNotGuidFix" xml:space="preserve">
+    <value>Legen Sie {0} auf die Kennung des ersten Administrators als GUID fest, den Wert, den der Identitäts-Claim für ihn trägt.</value>
+  </data>
+  <data name="SsoTestAttributePassed" xml:space="preserve">
+    <value>Das Metaverse-Attribut „{0}“ kann die Werte des Identitäts-Claims aufnehmen.</value>
+  </data>
 </root>

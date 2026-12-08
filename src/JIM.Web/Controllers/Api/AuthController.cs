@@ -148,6 +148,52 @@ public class AuthController : ControllerBase
         ArgumentNullException.ThrowIfNull(problems);
         return Ok(SignInDiagnosticsDto.From(Request, problems.GetRecent()));
     }
+
+    /// <summary>
+    /// Test sign-in settings before applying them
+    /// </summary>
+    /// <remarks>
+    /// Checks sign-in settings against the identity provider and the Metaverse, and changes nothing: run it before
+    /// changing JIM's <c>JIM_SSO_*</c> environment variables, so a mistake shows here rather than as a JIM that will not
+    /// start or a sign-in that fails. Leave a value out to test the one JIM is running with.
+    ///
+    /// The checks, in order: every required setting has a value; the identity provider publishes its OpenID Connect
+    /// configuration at the authority, over a TLS certificate JIM trusts for sign-in; it publishes keys to sign tokens
+    /// with; it accepts the client ID and secret; the API scope gives an audience access tokens can carry; it lists the
+    /// identity claim among those it issues; and the Metaverse Attribute exists and can hold the claim's values. A check
+    /// whose input is missing, or that needs an earlier one that failed, reports <c>NotChecked</c>.
+    ///
+    /// The secret is tested by asking the identity provider for a token with the client credentials grant; the token is
+    /// discarded. An identity provider that does not let the client use that grant gives a warning rather than a
+    /// failure, since the secret may still be right. JIM sends its running secret only to the identity provider it is
+    /// running with: to test a different authority, give its secret. Nothing returned holds a secret or a token.
+    ///
+    /// Requires the Administrator role. Before anyone can sign in, use the infrastructure API key.
+    /// </remarks>
+    /// <param name="request">The settings to test. Values left out are tested as JIM is running with them.</param>
+    /// <param name="tester">Runs the checks.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>What each check found.</returns>
+    /// <response code="200">Returns what each check found. A failed check is reported here, not as an error.</response>
+    /// <response code="400">No settings were sent, or a value is too long.</response>
+    /// <response code="401">Not authenticated.</response>
+    /// <response code="403">Not an administrator.</response>
+    [HttpPost("sso-configuration-test", Name = "TestSsoConfiguration")]
+    [Authorize(Roles = "Administrator")]
+    [ProducesResponseType(typeof(SsoConfigurationTestDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> TestSsoConfigurationAsync([FromBody] SsoConfigurationTestRequest? request,
+        [FromServices] SsoConfigurationTester tester, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(tester);
+        if (request == null)
+            return BadRequest(ApiErrorResponse.ValidationError("Send the settings to test; an empty object tests the ones JIM is running with."));
+
+        var result = await tester.TestAsync(request.ToProposal(), cancellationToken);
+        return Ok(SsoConfigurationTestDto.FromResult(result));
+    }
 }
 
 /// <summary>

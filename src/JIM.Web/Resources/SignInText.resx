@@ -250,4 +250,163 @@
     <value>{0}</value>
     <comment>A value as it was given (an identifier, a list of names); never translated.</comment>
   </data>
+  <data name="SsoTestRequiredPassed" xml:space="preserve">
+    <value>Every required setting has a value.</value>
+  </data>
+  <data name="SsoTestRequiredMissingOne" xml:space="preserve">
+    <value>{0} required setting has no value.</value>
+    <comment>{0} is a count.</comment>
+  </data>
+  <data name="SsoTestRequiredMissingOther" xml:space="preserve">
+    <value>{0} required settings have no value.</value>
+    <comment>{0} is a count.</comment>
+  </data>
+  <data name="SsoTestRequiredMissingFix" xml:space="preserve">
+    <value>Give each of these settings a value. JIM does not start while any of them is empty.</value>
+  </data>
+  <data name="SsoTestNotCheckedMissingValue" xml:space="preserve">
+    <value>Not checked: a setting this check needs has no value.</value>
+  </data>
+  <data name="SsoTestNotCheckedDiscovery" xml:space="preserve">
+    <value>Not checked: the identity provider's configuration could not be read.</value>
+  </data>
+  <data name="SsoTestDiscoveryInvalidAuthority" xml:space="preserve">
+    <value>The authority is not a web address.</value>
+  </data>
+  <data name="SsoTestDiscoveryInvalidAuthorityFix" xml:space="preserve">
+    <value>Set {0} to the identity provider's address, the issuer its tokens carry, such as https://login.example.com/realms/jim.</value>
+    <comment>{0} is the name of a JIM setting.</comment>
+  </data>
+  <data name="SsoTestDiscoveryInvalidDocument" xml:space="preserve">
+    <value>{0} did not answer with an OpenID Connect configuration.</value>
+    <comment>{0} is a web address.</comment>
+  </data>
+  <data name="SsoTestDiscoveryPassed" xml:space="preserve">
+    <value>The identity provider published its configuration at {0}.</value>
+    <comment>{0} is a web address.</comment>
+  </data>
+  <data name="SsoTestDiscoveryUntrusted" xml:space="preserve">
+    <value>JIM does not trust the TLS certificate of the identity provider at {0}.</value>
+    <comment>{0} is a web address.</comment>
+  </data>
+  <data name="SsoTestDiscoveryUnreachable" xml:space="preserve">
+    <value>JIM could not reach the identity provider at {0}.</value>
+    <comment>{0} is a web address.</comment>
+  </data>
+  <data name="SsoTestRequestUntrusted" xml:space="preserve">
+    <value>JIM does not trust the TLS certificate at {0}.</value>
+    <comment>{0} is a web address.</comment>
+  </data>
+  <data name="SsoTestRequestUnreachable" xml:space="preserve">
+    <value>JIM could not reach {0}.</value>
+    <comment>{0} is a web address.</comment>
+  </data>
+  <data name="SsoTestRequestRefused" xml:space="preserve">
+    <value>{0} answered with an error.</value>
+    <comment>{0} is a web address.</comment>
+  </data>
+  <data name="SsoTestUntrustedFix" xml:space="preserve">
+    <value>Trust the certificate authority that issued the identity provider's certificate for sign-in, in the JIM certificate store.</value>
+  </data>
+  <data name="SsoTestUnreachableFix" xml:space="preserve">
+    <value>Check that {0} is right, and that JIM's web container can reach that address.</value>
+    <comment>{0} is the name of a JIM setting.</comment>
+  </data>
+  <data name="SsoTestTimedOut" xml:space="preserve">
+    <value>no answer within 15 seconds</value>
+    <comment>Shown as the value received.</comment>
+  </data>
+  <data name="SsoTestSigningKeysPassedOne" xml:space="preserve">
+    <value>The identity provider publishes {0} key to sign tokens with.</value>
+    <comment>{0} is a count.</comment>
+  </data>
+  <data name="SsoTestSigningKeysPassedOther" xml:space="preserve">
+    <value>The identity provider publishes {0} keys to sign tokens with.</value>
+    <comment>{0} is a count.</comment>
+  </data>
+  <data name="SsoTestSigningKeysNone" xml:space="preserve">
+    <value>{0} publishes no key to sign tokens with, so JIM could not check any token it issues.</value>
+    <comment>{0} is a web address.</comment>
+  </data>
+  <data name="SsoTestSigningKeysNoneFix" xml:space="preserve">
+    <value>Give the identity provider a signing key, or check that the authority names the right realm or tenant.</value>
+  </data>
+  <data name="SsoTestSecretWithheld" xml:space="preserve">
+    <value>Not checked: JIM sends its running secret only to the identity provider it is running with. Enter the secret to test it against the authority in {0}.</value>
+    <comment>{0} is the name of a JIM setting.</comment>
+  </data>
+  <data name="SsoTestSecretNoTokenEndpoint" xml:space="preserve">
+    <value>Not confirmed: the identity provider publishes no token endpoint to test the secret against.</value>
+  </data>
+  <data name="SsoTestSecretPassed" xml:space="preserve">
+    <value>The identity provider accepted client '{0}' and its secret.</value>
+    <comment>{0} is a client ID.</comment>
+  </data>
+  <data name="SsoTestSecretRefused" xml:space="preserve">
+    <value>The identity provider refused client '{0}' and its secret.</value>
+    <comment>{0} is a client ID.</comment>
+  </data>
+  <data name="SsoTestSecretNotConfirmed" xml:space="preserve">
+    <value>Not confirmed: the identity provider did not say whether the secret is right. It does not let this client ask for a token on its own behalf.</value>
+  </data>
+  <data name="SsoTestSecretNotConfirmedFix" xml:space="preserve">
+    <value>Sign in to confirm the secret, or let the client use the client credentials grant and run the test again.</value>
+  </data>
+  <data name="SsoTestApiScopeInvalid" xml:space="preserve">
+    <value>The API scope names no application, so no access token can carry the audience JIM would expect.</value>
+  </data>
+  <data name="SsoTestApiScopeInvalidExpected" xml:space="preserve">
+    <value>one scope, such as api://jim/access_as_user</value>
+    <comment>Completes 'Expected:'.</comment>
+  </data>
+  <data name="SsoTestApiScopeInvalidFix" xml:space="preserve">
+    <value>Set {0} to the one scope JIM's REST API is granted under, or leave it empty to expect the client ID as the audience.</value>
+    <comment>{0} is the name of a JIM setting.</comment>
+  </data>
+  <data name="SsoTestApiAudiencePassed" xml:space="preserve">
+    <value>Access tokens for the REST API must carry this audience.</value>
+  </data>
+  <data name="SsoTestClaimNoList" xml:space="preserve">
+    <value>Not checked: the identity provider does not list the claims it issues. Sign in to confirm.</value>
+  </data>
+  <data name="SsoTestClaimPassed" xml:space="preserve">
+    <value>The identity provider lists '{0}' among the claims it issues.</value>
+    <comment>{0} is a claim type.</comment>
+  </data>
+  <data name="SsoTestClaimNotListed" xml:space="preserve">
+    <value>The identity provider does not list '{0}' among the claims it issues. It may still issue it.</value>
+    <comment>{0} is a claim type.</comment>
+  </data>
+  <data name="SsoTestClaimNotListedFix" xml:space="preserve">
+    <value>Sign in to confirm the claim arrives, or set {0} to one of the claims listed.</value>
+    <comment>{0} is the name of a JIM setting.</comment>
+  </data>
+  <data name="SsoTestAttributeNotFound" xml:space="preserve">
+    <value>No Metaverse Attribute is named '{0}', so JIM would not start.</value>
+    <comment>{0} is a Metaverse Attribute's name.</comment>
+  </data>
+  <data name="SsoTestAttributeNotFoundFix" xml:space="preserve">
+    <value>Set {0} to the name of an existing Metaverse Attribute, written exactly as JIM shows it.</value>
+    <comment>{0} is the name of a JIM setting.</comment>
+  </data>
+  <data name="SsoTestAttributeUnsupportedType" xml:space="preserve">
+    <value>Metaverse Attribute '{0}' cannot hold an identity claim's values, so JIM would not start.</value>
+    <comment>{0} is a Metaverse Attribute's name.</comment>
+  </data>
+  <data name="SsoTestAttributeUnsupportedTypeFix" xml:space="preserve">
+    <value>Set {0} to a Text or GUID Metaverse Attribute.</value>
+    <comment>{0} is the name of a JIM setting. Text and GUID are data type names; do not translate them.</comment>
+  </data>
+  <data name="SsoTestAttributeInitialAdminNotGuid" xml:space="preserve">
+    <value>Metaverse Attribute '{0}' holds GUIDs, and the initial administrator is not a GUID, so JIM would not start.</value>
+    <comment>{0} is a Metaverse Attribute's name.</comment>
+  </data>
+  <data name="SsoTestAttributeInitialAdminNotGuidFix" xml:space="preserve">
+    <value>Set {0} to the initial administrator's identifier as a GUID, the value the identity claim carries for them.</value>
+    <comment>{0} is the name of a JIM setting.</comment>
+  </data>
+  <data name="SsoTestAttributePassed" xml:space="preserve">
+    <value>Metaverse Attribute '{0}' can hold the identity claim's values.</value>
+    <comment>{0} is a Metaverse Attribute's name.</comment>
+  </data>
 </root>
