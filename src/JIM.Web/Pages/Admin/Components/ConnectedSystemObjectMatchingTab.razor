@@ -700,12 +700,17 @@
                     @{
                         var draft = DraftFor(objectType);
                     }
-                    <ObjectMatchingRuleEditor Draft="draft"
-                                              ObjectType="objectType"
-                                              MetaverseAttributes="MetaverseAttributes"
-                                              MetaverseObjectTypes="MetaverseObjectTypes"
-                                              ConnectedSystemName="@ConnectedSystem.Name"
-                                              OnChanged="StateHasChanged" />
+                    @* The editor renders several root elements with a rhythm of their own (its field rows sit closer
+                       than a section gap). One wrapper keeps it a single child of this stack, so the stack spaces
+                       the editor as a block and leaves its inside alone. *@
+                    <div>
+                        <ObjectMatchingRuleEditor Draft="draft"
+                                                  ObjectType="objectType"
+                                                  MetaverseAttributes="MetaverseAttributes"
+                                                  MetaverseObjectTypes="MetaverseObjectTypes"
+                                                  ConnectedSystemName="@ConnectedSystem.Name"
+                                                  OnChanged="StateHasChanged" />
+                    </div>
 
                     <div>
                         <MudButton Variant="Variant.Filled"
