@@ -69,6 +69,41 @@ public class ContributorReElectionSurvivorIsolationTests
         Assert.That(scenario.Survivor.MetaverseObject, Is.SameAs(scenario.WorkingMvo));
     }
 
+    [Test]
+    public async Task ReElectSurvivingContributorsAsync_SurvivorsTypeLoadedWithoutItsAttributes_ReElectsThroughTheRulesTypeAsync()
+    {
+        // An untracked context (JIM.Web's, where the deletion preview runs) loads the survivor's type without its
+        // attributes, and the preview passes no types of its own (#3080). The rule is loaded with its type's attributes.
+        var scenario = BuildScenario(survivorTypeAsLoaded: new ConnectedSystemObjectType { Id = _csoType.Id, Name = _csoType.Name });
+        foreach (var rule in scenario.Rules)
+            rule.ConnectedSystemObjectType = _csoType;
+
+        await ReElectAsync(scenario, leaveSurvivorsAsFound: true, objectTypes: []);
+
+        Assert.That(scenario.WorkingMvo.PendingAttributeValueAdditions.SingleOrDefault(av => av.AttributeId == _model.Email.Id)?.StringValue,
+            Is.EqualTo("emea"), "the survivor's value is handed over, not cleared");
+    }
+
+    [Test]
+    public void ReElectSurvivingContributorsAsync_NoLoadedTypeCarriesItsAttributes_ThrowsRatherThanClearingAsync()
+    {
+        var scenario = BuildScenario(survivorTypeAsLoaded: new ConnectedSystemObjectType { Id = _csoType.Id, Name = _csoType.Name });
+
+        Assert.That(() => ReElectAsync(scenario, leaveSurvivorsAsFound: true, objectTypes: []), Throws.InstanceOf<InvalidDataException>());
+    }
+
+    [Test]
+    public async Task ReElectSurvivingContributorsAsync_SurvivorOfAnotherObjectType_IsNotReFlowedThroughTheRuleAsync()
+    {
+        // Synchronisation applies an import rule only to objects of its own Object Type, so re-election does too.
+        var scenario = BuildScenario();
+        scenario.Rules.Single(rule => rule.ConnectedSystemId == HrSystemId).ConnectedSystemObjectTypeId = _csoType.Id + 1;
+
+        await ReElectAsync(scenario, leaveSurvivorsAsFound: true);
+
+        Assert.That(scenario.WorkingMvo.PendingAttributeValueAdditions, Is.Empty);
+    }
+
     private sealed record Scenario(
         MetaverseObject StoredMvo,
         MetaverseObject WorkingMvo,
@@ -83,11 +118,14 @@ public class ContributorReElectionSurvivorIsolationTests
     /// a working copy of the Metaverse Object, and HR's object, joined to the stored instance and loaded without its
     /// type or values, is the survivor.
     /// </summary>
-    private Scenario BuildScenario()
+    /// <param name="survivorTypeAsLoaded">The type the hydration load gives the survivor; the full type when null.</param>
+    private Scenario BuildScenario(ConnectedSystemObjectType? survivorTypeAsLoaded = null)
     {
         var hr = ImportRule(1, "HR Import", HrSystemId);
+        hr.ConnectedSystemObjectTypeId = _csoType.Id;
         Expression(hr, 101, _model.Email, "cs[\"region\"]", priority: 2);
         var ad = ImportRule(2, "AD Import", AdSystemId);
+        ad.ConnectedSystemObjectTypeId = _csoType.Id;
         Expression(ad, 201, _model.Email, "cs[\"region\"]", priority: 1);
 
         var mvoId = Guid.NewGuid();
@@ -103,7 +141,7 @@ public class ContributorReElectionSurvivorIsolationTests
 
         var leaver = new ConnectedSystemObject { Id = Guid.NewGuid(), ConnectedSystemId = AdSystemId, TypeId = 1, Type = _csoType, MetaverseObject = storedMvo };
         var survivor = new ConnectedSystemObject { Id = Guid.NewGuid(), ConnectedSystemId = HrSystemId, TypeId = 1, Type = null!, MetaverseObject = storedMvo };
-        var hydrated = new ConnectedSystemObject { Id = survivor.Id, ConnectedSystemId = HrSystemId, TypeId = 1, Type = _csoType };
+        var hydrated = new ConnectedSystemObject { Id = survivor.Id, ConnectedSystemId = HrSystemId, TypeId = 1, Type = survivorTypeAsLoaded ?? _csoType };
         hydrated.AttributeValues.Add(new ConnectedSystemObjectAttributeValue { AttributeId = CsRegionId, StringValue = "emea" });
 
         var syncRepository = new Mock<ISyncRepository>();
@@ -113,12 +151,12 @@ public class ContributorReElectionSurvivorIsolationTests
         return new Scenario(storedMvo, workingMvo, recalled, leaver, survivor, [hr, ad], syncRepository);
     }
 
-    private async Task ReElectAsync(Scenario scenario, bool leaveSurvivorsAsFound)
+    private async Task ReElectAsync(Scenario scenario, bool leaveSurvivorsAsFound, IReadOnlyList<ConnectedSystemObjectType>? objectTypes = null)
     {
         await ContributorReElectionService.ReElectSurvivingContributorsAsync(
             scenario.WorkingMvo, [scenario.Recalled], ContributorRecallScope.ForObsoletingConnectedSystemObject(scenario.Leaver),
             new AttributePriorityContext(scenario.Rules, honourNullAssertions: true),
-            new Application.Servers.SyncEngine(), scenario.SyncRepository.Object, (_, _) => true, [_csoType], new DynamicExpressoEvaluator(),
+            new Application.Servers.SyncEngine(), scenario.SyncRepository.Object, (_, _) => true, objectTypes ?? [_csoType], new DynamicExpressoEvaluator(),
             leaveSurvivorsAsFound: leaveSurvivorsAsFound);
     }
 }
