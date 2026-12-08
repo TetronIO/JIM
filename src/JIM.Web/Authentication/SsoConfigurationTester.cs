@@ -202,46 +202,75 @@ public sealed class SsoConfigurationTester
         if (document.TokenEndpoint == null)
             return Warning(SsoConfigurationCheckKind.ClientSecret, names, Message(nameof(SignInText.SsoTestSecretNoTokenEndpoint)));
 
-        var form = new Dictionary<string, string>
+        var clientId = SignInProblemDiagnosis.Value(settings.ClientId!);
+        var refused = Message(nameof(SignInText.SsoTestSecretRefused), clientId);
+        var refusedFix = Message(nameof(SignInText.ProblemInvalidClientFix), Constants.Config.SsoClientId, Constants.Config.SsoSecret);
+
+        // First, a token for the client itself: the answer is plain where the identity provider allows the grant, as Entra
+        // ID does for every confidential client.
+        var clientCredentials = new Dictionary<string, string> { ["grant_type"] = "client_credentials" };
+        // Entra ID issues no token without a scope; its .default scope asks for whatever the application was granted.
+        if (EntraIdAuthority.IsEntraId(settings.Authority))
+            clientCredentials["scope"] = $"{settings.ClientId}/.default";
+
+        var first = await RequestTokenAsync(client, document.TokenEndpoint, settings, clientCredentials, cancellationToken);
+        if (first.Failure != null)
+            return first.Failure(SsoConfigurationCheckKind.ClientSecret, names, document.TokenEndpoint);
+        if (first.Succeeded)
+            return Passed(SsoConfigurationCheckKind.ClientSecret, names, Message(nameof(SignInText.SsoTestSecretPassed), clientId));
+        if (first.Error == "invalid_client")
+            return Failed(SsoConfigurationCheckKind.ClientSecret, names, refused, received: first.Received, fix: refusedFix);
+
+        // The identity provider would not issue that token, and its answer does not always say why: Keycloak answers
+        // unauthorized_client both to a wrong secret and to a client that may not use the grant, which JIM's client
+        // normally may not. So redeem a made-up authorisation code, the grant sign-in itself uses. An identity provider
+        // judges the code only once it has accepted the client and its secret, so invalid_grant confirms them; and a
+        // client refused here cannot sign anyone in, whichever the reason.
+        var authorisationCode = new Dictionary<string, string>
         {
-            ["grant_type"] = "client_credentials",
+            ["grant_type"] = "authorization_code",
+            ["code"] = "jim-sso-configuration-test"
+        };
+        var second = await RequestTokenAsync(client, document.TokenEndpoint, settings, authorisationCode, cancellationToken);
+        if (second.Failure == null)
+        {
+            if (second.Error == "invalid_grant")
+                return Passed(SsoConfigurationCheckKind.ClientSecret, names, Message(nameof(SignInText.SsoTestSecretPassed), clientId));
+            if (second.Error is "invalid_client" or "unauthorized_client")
+                return Failed(SsoConfigurationCheckKind.ClientSecret, names, refused, received: second.Received, fix: refusedFix);
+        }
+
+        return Warning(SsoConfigurationCheckKind.ClientSecret, names, Message(nameof(SignInText.SsoTestSecretNotConfirmed)),
+            received: first.Received, fix: Message(nameof(SignInText.SsoTestSecretNotConfirmedFix)));
+    }
+
+    /// <summary>
+    /// Asks the token endpoint for a token with the client ID and secret. Any token issued is discarded unread.
+    /// </summary>
+    private static async Task<TokenAnswer> RequestTokenAsync(HttpClient client, string tokenEndpoint, ResolvedSettings settings,
+        Dictionary<string, string> grant, CancellationToken cancellationToken)
+    {
+        var form = new Dictionary<string, string>(grant)
+        {
             ["client_id"] = settings.ClientId!,
             ["client_secret"] = settings.Secret!
         };
-        // Entra ID issues no token without a scope; its .default scope asks for whatever the application was granted.
-        if (EntraIdAuthority.IsEntraId(settings.Authority))
-            form["scope"] = $"{settings.ClientId}/.default";
 
-        HttpResponseMessage response;
         try
         {
             using var content = new FormUrlEncodedContent(form);
-            response = await client.PostAsync(document.TokenEndpoint, content, cancellationToken);
-        }
-        catch (Exception ex) when (IsRequestFailure(ex, cancellationToken))
-        {
-            return RequestFailure(ex)(SsoConfigurationCheckKind.ClientSecret, names, document.TokenEndpoint);
-        }
-
-        using (response)
-        {
-            var clientId = SignInProblemDiagnosis.Value(settings.ClientId!);
+            using var response = await client.PostAsync(tokenEndpoint, content, cancellationToken);
             if (response.IsSuccessStatusCode)
-                return Passed(SsoConfigurationCheckKind.ClientSecret, names, Message(nameof(SignInText.SsoTestSecretPassed), clientId));
+                return new TokenAnswer(true, null, null, null);
 
             // Only the OAuth error code is reported: the rest of the answer is the identity provider's to word, and is
             // not read.
             var error = ReadOAuthError(await response.Content.ReadAsStringAsync(cancellationToken));
-            var received = SignInProblemDiagnosis.Value(error ?? StatusText(response.StatusCode));
-            if (error == "invalid_client")
-            {
-                return Failed(SsoConfigurationCheckKind.ClientSecret, names, Message(nameof(SignInText.SsoTestSecretRefused), clientId),
-                    received: received,
-                    fix: Message(nameof(SignInText.ProblemInvalidClientFix), Constants.Config.SsoClientId, Constants.Config.SsoSecret));
-            }
-
-            return Warning(SsoConfigurationCheckKind.ClientSecret, names, Message(nameof(SignInText.SsoTestSecretNotConfirmed)),
-                received: received, fix: Message(nameof(SignInText.SsoTestSecretNotConfirmedFix)));
+            return new TokenAnswer(false, error, SignInProblemDiagnosis.Value(error ?? StatusText(response.StatusCode)), null);
+        }
+        catch (Exception ex) when (IsRequestFailure(ex, cancellationToken))
+        {
+            return new TokenAnswer(false, null, null, RequestFailure(ex));
         }
     }
 
@@ -471,6 +500,10 @@ public sealed class SsoConfigurationTester
         string? ApiScope, string? ClaimType, string? MetaverseAttribute, string? InitialAdmin);
 
     private sealed record Discovery(SsoConfigurationCheck Check, DiscoveryDocument? Document);
+
+    /// <summary>What the token endpoint answered: a token, an OAuth error, or no answer at all.</summary>
+    private sealed record TokenAnswer(bool Succeeded, string? Error, JimMessage? Received,
+        Func<SsoConfigurationCheckKind, IReadOnlyList<string>, string, SsoConfigurationCheck>? Failure);
 
     private sealed record Answer(string? Body, Func<SsoConfigurationCheckKind, IReadOnlyList<string>, string, SsoConfigurationCheck>? Failure);
 

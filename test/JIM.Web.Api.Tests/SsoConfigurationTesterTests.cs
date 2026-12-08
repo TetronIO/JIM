@@ -258,9 +258,55 @@ public class SsoConfigurationTesterTests
     [TestCase("unauthorized_client")]
     [TestCase("unsupported_grant_type")]
     [TestCase("invalid_scope")]
-    public async Task TestAsync_IdentityProviderDoesNotAllowTheGrant_ClientSecretIsAWarningNotAFailureAsync(string error)
+    public async Task TestAsync_ClientCredentialsNotAllowed_TriesAnAuthorisationCodeTheIdentityProviderMustRefuseAsync(string error)
     {
-        _identityProvider.Respond(TokenEndpoint, Json(new { error }, HttpStatusCode.BadRequest));
+        _identityProvider.RespondByGrant(TokenEndpoint,
+            clientCredentials: Json(new { error }, HttpStatusCode.BadRequest),
+            authorisationCode: Json(new { error = "invalid_grant" }, HttpStatusCode.BadRequest));
+
+        var check = Check(await TestAsync(new SsoConfigurationProposal { Secret = "proposed-secret" }), SsoConfigurationCheckKind.ClientSecret);
+
+        var probe = _identityProvider.Requests.Last(r => r.Uri == TokenEndpoint).Body;
+        using (Assert.EnterMultipleScope())
+        {
+            // invalid_grant answers the made-up code, which the identity provider only judges once it has accepted
+            // the client and its secret.
+            Assert.That(check.Outcome, Is.EqualTo(SsoConfigurationCheckOutcome.Passed));
+            Assert.That(probe, Does.Contain("grant_type=authorization_code"));
+            Assert.That(probe, Does.Contain("client_id=jim-portal"));
+            Assert.That(probe, Does.Contain("client_secret=proposed-secret"));
+            Assert.That(probe, Does.Contain("code="));
+        }
+    }
+
+    [TestCase("invalid_client")]
+    [TestCase("unauthorized_client")]
+    public async Task TestAsync_AuthorisationCodeRefusedForTheClient_ClientSecretFailsAsync(string error)
+    {
+        // Keycloak answers unauthorized_client both to a wrong secret and to a client that may not use the client
+        // credentials grant, so only the second request can tell them apart. Refused there too, the client cannot
+        // sign anyone in, whichever the reason.
+        _identityProvider.RespondByGrant(TokenEndpoint,
+            clientCredentials: Json(new { error = "unauthorized_client" }, HttpStatusCode.BadRequest),
+            authorisationCode: Json(new { error }, HttpStatusCode.BadRequest));
+
+        var result = await TestAsync(new SsoConfigurationProposal());
+        var check = Check(result, SsoConfigurationCheckKind.ClientSecret);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Passed, Is.False);
+            Assert.That(check.Outcome, Is.EqualTo(SsoConfigurationCheckOutcome.Failed));
+            Assert.That(check.Received?.ToEnglish(), Does.Contain(error));
+        }
+    }
+
+    [Test]
+    public async Task TestAsync_NeitherRequestConfirmsTheSecret_ClientSecretIsAWarningAsync()
+    {
+        _identityProvider.RespondByGrant(TokenEndpoint,
+            clientCredentials: Json(new { error = "unsupported_grant_type" }, HttpStatusCode.BadRequest),
+            authorisationCode: new HttpResponseMessage(HttpStatusCode.InternalServerError));
 
         var result = await TestAsync(new SsoConfigurationProposal());
         var check = Check(result, SsoConfigurationCheckKind.ClientSecret);
@@ -269,7 +315,6 @@ public class SsoConfigurationTesterTests
         {
             Assert.That(result.Passed, Is.True);
             Assert.That(check.Outcome, Is.EqualTo(SsoConfigurationCheckOutcome.Warning));
-            Assert.That(check.Received?.ToEnglish(), Does.Contain(error));
         }
     }
 
@@ -468,10 +513,13 @@ public class SsoConfigurationTesterTests
     private sealed class StubIdentityProvider : HttpMessageHandler
     {
         private readonly Dictionary<string, Func<HttpResponseMessage>> _responses = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, Func<string?, HttpResponseMessage>> _byGrant = new(StringComparer.Ordinal);
 
         public List<string> RequestedUris { get; } = [];
 
         public Dictionary<string, string> Bodies { get; } = new(StringComparer.Ordinal);
+
+        public List<(string Uri, string? Body)> Requests { get; } = [];
 
         public void Respond(string uri, HttpResponseMessage response)
         {
@@ -480,6 +528,19 @@ public class SsoConfigurationTesterTests
             var status = response.StatusCode;
             _responses[uri] = () => new HttpResponseMessage(status) { Content = body == null ? null : new StringContent(body, Encoding.UTF8, mediaType) };
             response.Dispose();
+            _byGrant.Remove(uri);
+        }
+
+        /// <summary>Answers the client credentials grant and the authorisation code grant differently.</summary>
+        public void RespondByGrant(string uri, HttpResponseMessage clientCredentials, HttpResponseMessage authorisationCode)
+        {
+            Respond(uri, clientCredentials);
+            var answerClientCredentials = _responses[uri];
+            Respond(uri, authorisationCode);
+            var answerAuthorisationCode = _responses[uri];
+            _byGrant[uri] = body => body != null && body.Contains("grant_type=authorization_code", StringComparison.Ordinal)
+                ? answerAuthorisationCode()
+                : answerClientCredentials();
         }
 
         public void Throw(string uri, Exception exception) => _responses[uri] = () => throw exception;
@@ -495,8 +556,16 @@ public class SsoConfigurationTesterTests
         {
             var uri = request.RequestUri!.AbsoluteUri;
             RequestedUris.Add(uri);
+            string? body = null;
             if (request.Content != null)
-                Bodies[uri] = await request.Content.ReadAsStringAsync(cancellationToken);
+            {
+                body = await request.Content.ReadAsStringAsync(cancellationToken);
+                Bodies.TryAdd(uri, body);
+            }
+
+            Requests.Add((uri, body));
+            if (_byGrant.TryGetValue(uri, out var byGrant))
+                return byGrant(body);
 
             return _responses.TryGetValue(uri, out var respond)
                 ? respond()

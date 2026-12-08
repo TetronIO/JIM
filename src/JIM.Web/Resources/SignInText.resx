@@ -347,10 +347,10 @@
     <comment>{0} is a client ID.</comment>
   </data>
   <data name="SsoTestSecretNotConfirmed" xml:space="preserve">
-    <value>Not confirmed: the identity provider did not say whether the secret is right. It does not let this client ask for a token on its own behalf.</value>
+    <value>Not confirmed: the identity provider did not say whether it accepts the client and its secret.</value>
   </data>
   <data name="SsoTestSecretNotConfirmedFix" xml:space="preserve">
-    <value>Sign in to confirm the secret, or let the client use the client credentials grant and run the test again.</value>
+    <value>Sign in once JIM has restarted to confirm the secret.</value>
   </data>
   <data name="SsoTestApiScopeInvalid" xml:space="preserve">
     <value>The API scope names no application, so no access token can carry the audience JIM would expect.</value>

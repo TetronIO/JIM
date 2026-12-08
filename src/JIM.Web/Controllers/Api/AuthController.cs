@@ -163,10 +163,12 @@ public class AuthController : ControllerBase
     /// identity claim among those it issues; and the Metaverse Attribute exists and can hold the claim's values. A check
     /// whose input is missing, or that needs an earlier one that failed, reports <c>NotChecked</c>.
     ///
-    /// The secret is tested by asking the identity provider for a token with the client credentials grant; the token is
-    /// discarded. An identity provider that does not let the client use that grant gives a warning rather than a
-    /// failure, since the secret may still be right. JIM sends its running secret only to the identity provider it is
-    /// running with: to test a different authority, give its secret. Nothing returned holds a secret or a token.
+    /// The secret is tested by asking the identity provider for a token with the client credentials grant. Where it does
+    /// not allow that grant, JIM redeems a made-up authorisation code instead, which an identity provider rejects as a
+    /// bad code only once it has accepted the client and its secret. Any token issued is discarded. When neither answer
+    /// settles it, the check gives a warning rather than a failure. JIM sends its running secret only to the identity
+    /// provider it is running with: to test a different authority, give its secret. Nothing returned holds a secret or a
+    /// token.
     ///
     /// Requires the Administrator role. Before anyone can sign in, use the infrastructure API key.
     /// </remarks>

@@ -17,9 +17,11 @@ function Test-JIMSsoConfiguration {
         identity claim among those it issues; and the Metaverse Attribute exists and can hold the claim's values. A
         check whose input is missing, or that needs an earlier one that failed, reports NotChecked.
 
-        The secret is tested by asking the identity provider for a token with the client credentials grant; the token
-        is discarded. JIM sends its running secret only to the identity provider it is running with, so to test a
-        different authority, give its secret with -ClientSecret. Nothing returned holds a secret or a token.
+        The secret is tested by asking the identity provider for a token with the client credentials grant. Where it
+        does not allow that grant, JIM redeems a made-up authorisation code instead, which an identity provider rejects
+        as a bad code only once it has accepted the client and its secret. Any token issued is discarded. JIM sends its
+        running secret only to the identity provider it is running with, so to test a different authority, give its
+        secret with -ClientSecret. Nothing returned holds a secret or a token.
 
         Requires the Administrator role. Before anyone can sign in, connect with the infrastructure API key.
 

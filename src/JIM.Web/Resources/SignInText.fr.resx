@@ -285,10 +285,10 @@
     <value>Le fournisseur d’identité a refusé le client « {0} » et son secret.</value>
   </data>
   <data name="SsoTestSecretNotConfirmed" xml:space="preserve">
-    <value>Non confirmé : le fournisseur d’identité n’a pas indiqué si le secret est correct. Il ne permet pas à ce client de demander un jeton pour son propre compte.</value>
+    <value>Non confirmé : le fournisseur d’identité n’a pas indiqué s’il accepte le client et son secret.</value>
   </data>
   <data name="SsoTestSecretNotConfirmedFix" xml:space="preserve">
-    <value>Connectez-vous pour confirmer le secret, ou autorisez le client à utiliser l’octroi des identifiants client et relancez le test.</value>
+    <value>Connectez-vous une fois JIM redémarré pour confirmer le secret.</value>
   </data>
   <data name="SsoTestApiScopeInvalid" xml:space="preserve">
     <value>La portée d’API ne désigne aucune application : aucun jeton d’accès ne peut porter l’audience que JIM attendrait.</value>

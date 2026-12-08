@@ -283,10 +283,10 @@
     <value>Der Identitätsanbieter hat den Client „{0}“ und sein Geheimnis abgelehnt.</value>
   </data>
   <data name="SsoTestSecretNotConfirmed" xml:space="preserve">
-    <value>Nicht bestätigt: Der Identitätsanbieter hat nicht gesagt, ob das Geheimnis stimmt. Er erlaubt diesem Client nicht, ein Token im eigenen Namen anzufordern.</value>
+    <value>Nicht bestätigt: Der Identitätsanbieter hat nicht gesagt, ob er den Client und sein Geheimnis akzeptiert.</value>
   </data>
   <data name="SsoTestSecretNotConfirmedFix" xml:space="preserve">
-    <value>Melden Sie sich an, um das Geheimnis zu bestätigen, oder erlauben Sie dem Client die Gewährung über Client-Anmeldeinformationen und führen Sie den Test erneut aus.</value>
+    <value>Melden Sie sich nach dem Neustart von JIM an, um das Geheimnis zu bestätigen.</value>
   </data>
   <data name="SsoTestApiScopeInvalid" xml:space="preserve">
     <value>Der API-Bereich benennt keine Anwendung, daher kann kein Zugriffstoken die Zielgruppe tragen, die JIM erwarten würde.</value>
