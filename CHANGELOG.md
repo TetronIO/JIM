@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - ✨ Export Synchronisation Rules gain an Out-of-Scope Action: when a rule stops covering an account another rule keeps, it recalls the attributes it wrote (the default) or leaves them in place. (#2826)
 - ✨ Deleting an export Synchronisation Rule, or removing one of its Attribute Flows, now offers Recall or Keep for what it wrote, in the portal, the REST API and PowerShell. (#2826)
 - ✨ Export runs can now carry Connector warnings too: a SCIM export that had to stop using the service provider's Bulk endpoint completes with a warning saying so. (#1468)
+- ✨ Test sign-in settings before you change them: **Test sign-in settings** on **Admin > Service Settings**, `Test-JIMSsoConfiguration` and the REST API check them, client secret included, against your identity provider and the Metaverse, and change nothing. (#3151)
 
 ### Changed
 
