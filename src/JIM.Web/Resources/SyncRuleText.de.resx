@@ -2514,4 +2514,25 @@
   <data name="StaleMatching" xml:space="preserve">
     <value>Die Objektabgleichsregeln wurden seit dieser Vorschau bearbeitet, sodass sie nicht mehr beschreibt, was das Speichern bewirken würde. Starten Sie die Vorschau erneut, um eine Antwort zu den aktuellen Regeln zu erhalten.</value>
   </data>
+  <data name="MatchingFieldAttribute" xml:space="preserve">
+    <value>Attribut</value>
+  </data>
+  <data name="MatchingFieldObjectType" xml:space="preserve">
+    <value>Objekttyp</value>
+  </data>
+  <data name="CaseSensitiveOffExample" xml:space="preserve">
+    <value>{0} stimmt mit {1} überein.</value>
+  </data>
+  <data name="CaseSensitiveOnExample" xml:space="preserve">
+    <value>{0} stimmt nicht mit {1} überein.</value>
+  </data>
+  <data name="TryItAvailableHint" xml:space="preserve">
+    <value>Sehen Sie, was diese Regel für ein Beispielobjekt zuordnet, bevor Sie sie hinzufügen.</value>
+  </data>
+  <data name="TryItUnavailableHint" xml:space="preserve">
+    <value>Wählen Sie aus, was die Regel vergleicht, um sie auszuprobieren.</value>
+  </data>
+  <data name="AddMatchingRuleSubtitle" xml:space="preserve">
+    <value>Für {0}-Objekte in {1}</value>
+  </data>
 </root>

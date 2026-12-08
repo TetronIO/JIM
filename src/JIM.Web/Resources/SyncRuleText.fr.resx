@@ -2516,4 +2516,25 @@
   <data name="StaleMatching" xml:space="preserve">
     <value>Les règles de correspondance d’objets ont été modifiées depuis l’exécution de cet aperçu : il ne décrit donc plus ce que l’enregistrement ferait. Relancez l’aperçu pour obtenir une réponse sur les règles actuelles.</value>
   </data>
+  <data name="MatchingFieldAttribute" xml:space="preserve">
+    <value>Attribut</value>
+  </data>
+  <data name="MatchingFieldObjectType" xml:space="preserve">
+    <value>Type d’objet</value>
+  </data>
+  <data name="CaseSensitiveOffExample" xml:space="preserve">
+    <value>{0} correspond à {1}.</value>
+  </data>
+  <data name="CaseSensitiveOnExample" xml:space="preserve">
+    <value>{0} ne correspond pas à {1}.</value>
+  </data>
+  <data name="TryItAvailableHint" xml:space="preserve">
+    <value>Voyez ce que cette règle fait correspondre pour un objet d’exemple, avant de l’ajouter.</value>
+  </data>
+  <data name="TryItUnavailableHint" xml:space="preserve">
+    <value>Choisissez ce que la règle compare pour l’essayer.</value>
+  </data>
+  <data name="AddMatchingRuleSubtitle" xml:space="preserve">
+    <value>Pour les objets {0} de {1}</value>
+  </data>
 </root>

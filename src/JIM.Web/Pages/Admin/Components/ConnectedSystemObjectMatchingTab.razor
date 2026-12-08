@@ -228,11 +228,13 @@
 </MudDialog>
 
 @* Add Matching Rule Dialog: one for the tab, opened for whichever Object Type's grid asked *@
-<MudDialog @bind-Visible="_addMatchingRuleDialogVisible" Options="_addMatchingRuleDialogOptions">
+<MudDialog @bind-Visible="_addMatchingRuleDialogVisible" Options="_addMatchingRuleDialogOptions" Class="jim-dialog-matching-rule">
     <TitleContent>
-        <MudText Typo="Typo.h6">
-            <MudIcon Icon="@Icons.Material.Filled.Map" Class="mr-3" /> @SchemaText.AddMatchingRule
-        </MudText>
+        <MudText Typo="Typo.h6">@SchemaText.AddMatchingRule</MudText>
+        @if (!string.IsNullOrEmpty(_addMatchingRuleObjectType?.Name) && !string.IsNullOrEmpty(ConnectedSystem.Name))
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">@InlineCode.Format(SyncRuleText.AddMatchingRuleSubtitle, _addMatchingRuleObjectType.Name, ConnectedSystem.Name)</MudText>
+        }
     </TitleContent>
     <DialogContent>
         @if (_addMatchingRuleObjectType is { } addObjectType)
@@ -495,7 +497,8 @@
     }
 
     // Add Matching Rule dialog: the Object Type it was opened for decides which draft it edits and where the rule lands.
-    private readonly DialogOptions _addMatchingRuleDialogOptions = new() { FullWidth = true, MaxWidth = MaxWidth.Medium };
+    // Its width is capped by the jim-dialog-matching-rule class on the dialog (site.css), not by a MaxWidth step.
+    private readonly DialogOptions _addMatchingRuleDialogOptions = new() { FullWidth = true };
     private bool _addMatchingRuleDialogVisible;
     private ConnectedSystemObjectType? _addMatchingRuleObjectType;
 

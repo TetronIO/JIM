@@ -35,7 +35,6 @@
   "src/JIM.Web/Pages/Admin/Components/GeneratedValueSeparatorField.razor": 1,
   "src/JIM.Web/Pages/Admin/Components/GeneratedValueSkipAheadDialog.razor": 1,
   "src/JIM.Web/Pages/Admin/Components/GeneratedValueStartAgainDialog.razor": 3,
-  "src/JIM.Web/Pages/Admin/Components/ObjectMatchingRuleEditor.razor": 12,
   "src/JIM.Web/Pages/Admin/Components/OperationsActivityTab.razor": 5,
   "src/JIM.Web/Pages/Admin/Components/OperationsCompletedSection.razor": 8,
   "src/JIM.Web/Pages/Admin/Components/OperationsExchangeTab.razor": 4,

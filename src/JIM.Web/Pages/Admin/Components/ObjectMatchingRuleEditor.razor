@@ -22,213 +22,233 @@
    to the finished draft (saving it, or adding it to a Synchronisation Rule) and gates its own buttons on
    Draft.CanAdd; this keeps Draft.Problem current, so a rule the save would refuse says why before anyone asks. *@
 
-@* One field gap (16px) between every row, set by the stack rather than by margins on each. *@
+@* One field gap (16px) between every block, set by the stack rather than by margins on each. *@
 <MudStack Spacing="4">
-    <div class="d-flex align-center flex-wrap gap-3">
-        <MudText Typo="Typo.button" Class="mud-text-secondary">@SyncRuleText.MatchOnLabel</MudText>
-        <SegmentedToggle TValue="ObjectMatchingRuleSourceKind" Options="SourceKindOptions" Value="@Draft.SourceKind"
-                         ValueChanged="SetSourceKindAsync" AriaLabel="@SyncRuleText.MatchOnLabel" TestId="jim-matching-rule-source-kind" />
+    @* The two sides of the rule, each a card named by its side's avatar (the same CS and MV avatars an attribute chip
+       wears), with "equals" between them. One geometry for both kinds of source, so switching between them swaps the
+       left card's body and nothing else: the Metaverse side stays where the eye left it. The host div is the query
+       container (a container cannot restyle itself), so the layout follows the dialog's width, not the window's. *@
+    <div class="jim-matching-rule-sides-host">
+        <div class="jim-matching-rule-sides">
+            <div class="jim-matching-rule-card">
+                <div class="jim-matching-rule-card-header">
+                    @* object-chip: exempt - names a side of the rule, as AttributeChip does, not an object; i18n: exempt - glyph *@
+                    <MudAvatar Color="Color.Secondary" Size="Size.Small">CS</MudAvatar>
+                    <MudText Typo="Typo.subtitle2">@DisplayText.AttributeSideConnectedSystem</MudText>
+                </div>
+                <div class="jim-matching-rule-card-body">
+                    @* What the rule reads on this side. No visible "Match on" beside it: the card is too narrow to hold both
+                       on one line, and the card's heading with the two options already says it. The row is as tall as
+                       a field, so the fields beneath line up with the Metaverse side's. *@
+                    <div class="jim-matching-rule-source-kind">
+                        <SegmentedToggle TValue="ObjectMatchingRuleSourceKind" Options="SourceKindOptions" Value="@Draft.SourceKind"
+                                         ValueChanged="SetSourceKindAsync" AriaLabel="@SyncRuleText.MatchOnLabel" TestId="jim-matching-rule-source-kind" />
+                    </div>
+                    @if (Draft.SourceKind == ObjectMatchingRuleSourceKind.Attribute)
+                    {
+                        @* Credential attributes are left out: JIM never imports them, so there would be no value to match on. *@
+                        <MudSelect T="ConnectedSystemObjectTypeAttribute" Value="@Draft.SourceAttribute" ValueChanged="SetSourceAttributeAsync"
+                                   Label="@SyncRuleText.MatchingFieldAttribute" Variant="Variant.Outlined"
+                                   ToStringFunc="@(a => a?.Name ?? string.Empty)"
+                                   HelperText="@(IsMultiValuedSource ? SyncRuleText.HelperEveryValue : null)">
+                            @foreach (var csAttribute in SelectableAttributes)
+                            {
+                                <MudSelectItem Value="@csAttribute">
+                                    @csAttribute.Name <span class="mud-text-secondary">(@csAttribute.Type.ForDisplay())</span>
+                                </MudSelectItem>
+                            }
+                        </MudSelect>
+                    }
+                    else
+                    {
+                        <div class="jim-matching-rule-expression">
+                            <ExpressionEditor @ref="_expressionEditor" @bind-Value="Draft.Expression" @bind-Value:after="OnDraftChangedAsync"
+                                              Id="object-matching-rule-expression" Label="@SyncRuleText.ExpressionLabel" Required="true"
+                                              Placeholder="@ExpressionPlaceholder" HelperText="@ExpressionHelperText"
+                                              ConnectedSystemAttributeNames="SuggestedAttributeNames" />
+                            <div>
+                                <InsertFunctionMenu OnInsert="InsertIntoExpressionAsync" />
+                                <InsertAttributeMenu MetaverseAttributes="null"
+                                                     ConnectedSystemAttributes="SelectableAttributes"
+                                                     ConnectedSystemName="@ConnectedSystemName"
+                                                     Direction="SyncRuleDirection.Import"
+                                                     OnInsert="InsertIntoExpressionAsync" />
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <span class="jim-matching-rule-equals mud-text-secondary">@SyncRuleText.EqualsLabel</span>
+
+            <div class="jim-matching-rule-card">
+                <div class="jim-matching-rule-card-header">
+                    @* object-chip: exempt - names a side of the rule, as AttributeChip does, not an object; i18n: exempt - glyph *@
+                    <MudAvatar Color="Color.Primary" Size="Size.Small">MV</MudAvatar>
+                    <MudText Typo="Typo.subtitle2">@DisplayText.AttributeSideMetaverse</MudText>
+                </div>
+                <div class="jim-matching-rule-card-body">
+                    @if (MetaverseObjectTypes != null)
+                    {
+                        @* Where the rule looks. A simple mode rule has no Synchronisation Rule to take this from, so one that names no
+                           type searches nothing and silently matches nothing (#1458). *@
+                        <MudSelect T="MetaverseObjectType" Value="@Draft.MetaverseObjectType" ValueChanged="SetMetaverseObjectTypeAsync"
+                                   Label="@SyncRuleText.MatchingFieldObjectType" Variant="Variant.Outlined"
+                                   ToStringFunc="@(t => t?.Name ?? string.Empty)">
+                            @foreach (var objectTypeOption in MetaverseObjectTypes.OrderBy(t => t.Name))
+                            {
+                                <MudSelectItem Value="@objectTypeOption">@objectTypeOption.Name</MudSelectItem>
+                            }
+                        </MudSelect>
+                    }
+                    @TargetAttributeSelect
+                </div>
+            </div>
+        </div>
     </div>
 
-    @* One geometry for both kinds of source, so switching between them swaps the left cell and nothing else: the
-       Metaverse attribute stays where the eye left it. The second row holds where the rule looks and whether it
-       cares about case, under the source and Metaverse attribute columns they relate to. *@
-    <MudGrid Spacing="4">
-        <MudItem xs="12" md="5">
-            @if (Draft.SourceKind == ObjectMatchingRuleSourceKind.Attribute)
-            {
-                @* Credential attributes are left out: JIM never imports them, so there would be no value to match on. *@
-                <MudSelect T="ConnectedSystemObjectTypeAttribute" Value="@Draft.SourceAttribute" ValueChanged="SetSourceAttributeAsync"
-                           Label="@SyncRuleText.ConnectedSystemAttributeLabel" Variant="Variant.Outlined"
-                           ToStringFunc="@(a => a?.Name ?? string.Empty)"
-                           HelperText="@SyncRuleText.HelperEveryValue">
-                    @foreach (var csAttribute in SelectableAttributes)
-                    {
-                        <MudSelectItem Value="@csAttribute">
-                            @csAttribute.Name <span class="mud-text-secondary">(@csAttribute.Type.ForDisplay())</span>
-                        </MudSelectItem>
-                    }
-                </MudSelect>
-            }
-            else
-            {
-                <ExpressionEditor @ref="_expressionEditor" @bind-Value="Draft.Expression" @bind-Value:after="OnDraftChangedAsync"
-                                  Id="object-matching-rule-expression" Label="@SyncRuleText.ExpressionLabel" Required="true"
-                                  Placeholder="@ExpressionPlaceholder" HelperText="@ExpressionHelperText"
-                                  ConnectedSystemAttributeNames="SuggestedAttributeNames" />
-                <div class="mt-1">
-                    <InsertFunctionMenu OnInsert="InsertIntoExpressionAsync" />
-                    <InsertAttributeMenu MetaverseAttributes="null"
-                                         ConnectedSystemAttributes="SelectableAttributes"
-                                         ConnectedSystemName="@ConnectedSystemName"
-                                         Direction="SyncRuleDirection.Import"
-                                         OnInsert="InsertIntoExpressionAsync" />
-                </div>
-            }
-        </MudItem>
-        @* Aligned to the inputs' row, not centred on the cell: an expression's cell grows with its helper text and the
-           Insert attribute menu, and centring would leave "equals" hanging below both fields. *@
-        <MudItem xs="12" md="2" Class="d-flex justify-center">
-            <MudText Typo="Typo.body1" Class="mud-text-secondary jim-matching-rule-equals">@SyncRuleText.EqualsLabel</MudText>
-        </MudItem>
-        <MudItem xs="12" md="5">
-            @TargetAttributeSelect
-        </MudItem>
-
-        @if (MetaverseObjectTypes != null)
-        {
-            @* Where the rule looks. A simple mode rule has no Synchronisation Rule to take this from, so one that names no
-               type searches nothing and silently matches nothing (#1458). *@
-            <MudItem xs="12" md="5">
-                <MudSelect T="MetaverseObjectType" Value="@Draft.MetaverseObjectType" ValueChanged="SetMetaverseObjectTypeAsync"
-                           Label="@SyncRuleText.MetaverseObjectTypeLabel" Variant="Variant.Outlined"
-                           ToStringFunc="@(t => t?.Name ?? string.Empty)"
-                           HelperText="@SyncRuleText.HelperMvType">
-                    @foreach (var objectTypeOption in MetaverseObjectTypes.OrderBy(t => t.Name))
-                    {
-                        <MudSelectItem Value="@objectTypeOption">@objectTypeOption.Name</MudSelectItem>
-                    }
-                </MudSelect>
-            </MudItem>
-            <MudItem xs="12" md="2" Class="d-none d-md-block" />
-        }
-        else
-        {
-            <MudItem xs="12" md="7" Class="d-none d-md-block" />
-        }
-        @* The explanation sits behind the info button rather than printing under the checkbox, where it was a
-           paragraph on every visit for something read once. *@
-        <MudItem xs="12" md="5">
-            @* A row of its own inside the cell: the cell is as tall as the Object Type field and its helper text, and
-               centring on that would drop the checkbox below the field it sits beside. *@
+    @* Whether case matters, one switch with its consequence spelled out beneath. The longer explanation sits behind the
+       info button rather than printing on every visit for something read once. *@
+    <div class="jim-matching-rule-case">
+        <div>
             <div class="d-flex align-center">
-                <MudCheckBox T="bool" Value="@Draft.CaseSensitive" ValueChanged="SetCaseSensitiveAsync"
-                             Label="@SyncRuleText.CaseSensitiveLabel" Color="Color.Primary" />
+                <MudText Typo="Typo.body1" Class="font-weight-medium">@SyncRuleText.CaseSensitiveLabel</MudText>
                 <InfoPopover Title="@SyncRuleText.CaseSensitiveLabel">@SyncRuleText.CaseSensitiveHelp</InfoPopover>
             </div>
-        </MudItem>
-    </MudGrid>
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">@CaseSensitiveConsequence</MudText>
+        </div>
+        <MudSwitch T="bool" Value="@Draft.CaseSensitive" ValueChanged="SetCaseSensitiveAsync" Color="Color.Primary"
+                   aria-label="@SyncRuleText.CaseSensitiveLabel" />
+    </div>
 
     @if (Draft.Problem != null)
     {
         <MudAlert Severity="Severity.Warning" data-testid="jim-matching-rule-problem">@MessageDisplay.Show(Draft.ProblemDetail, Draft.Problem)</MudAlert>
     }
 
-    @* ─── Try it: what the rule would compare for an object holding these values ─── *@
-    @if (Draft.IsComplete && Draft.Problem == null)
-    {
-        <div>
-            <MudText Typo="Typo.subtitle2">@SyncRuleText.TryItHeading</MudText>
-        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">
-            @SyncRuleText.TryItIntro
-        </MudText>
-        <SegmentedToggle TValue="bool" Options="ValueSourceOptions" Value="_fromObject" ValueChanged="SetFromObject"
-                         AriaLabel="@SyncRuleText.ValuesFromAria" Dense="true" />
-        @if (_fromObject)
-        {
-            <TestObjectPicker Kind="ObjectChipKind.ConnectedSystemObject" ConnectedSystemId="ObjectType.ConnectedSystemId"
-                              ConnectedSystemObjectType="ObjectType" Label="@FindObjectLabel"
-                              OnPicked="LoadObjectAsync" Class="mt-3" />
-        }
-        <MudSimpleTable Dense="true" Outlined="true" Class="mt-3" Style="overflow-x: auto">
-            <thead>
-                <tr><th>@SyncRuleText.TryItColumnInput</th><th>@CommonText.ColumnType</th><th>@SyncRuleText.TryItColumnValue</th><th>@SyncRuleText.TryItColumnNoValue</th></tr>
-            </thead>
-            <tbody>
-                @foreach (var input in TryItInputs)
-                {
-                    var descriptor = input;
-                    var accessor = $"cs[\"{descriptor.AttributeName}\"]";
-                    var state = StateOf(descriptor.AttributeName);
-                    <tr @key="descriptor.AttributeName">
-                        <td><AttributeChip Kind="AttributeChipKind.ConnectedSystem" Name="@descriptor.AttributeName" /></td>
-                        <td class="mud-text-secondary">@AttributeFlowSectionSummaries.DataTypeName(descriptor.Type) · @(descriptor.Plurality == AttributePlurality.MultiValued ? SyncRuleText.PluralityMultiValuedLower : SyncRuleText.PluralitySingleValuedLower)</td>
-                        <td style="min-width: 16rem">
-                            <TestInputValueEditor Label="@accessor" Type="descriptor.Type" Plurality="descriptor.Plurality" State="state" OnChanged="ClearTryIt" />
-                        </td>
-                        <td>
-                            <MudCheckBox T="bool" Value="state.NoValue" ValueChanged="@(v => SetNoValue(state, v))" Dense="true"
-                                         aria-label="@string.Format(System.Globalization.CultureInfo.CurrentCulture, SyncRuleText.HasNoValueAria, accessor)" />
-                        </td>
-                    </tr>
-                }
-            </tbody>
-        </MudSimpleTable>
-        @if (CanLookUp)
-        {
-            <MudCheckBox T="bool" Value="_lookUp" ValueChanged="SetLookUp" Class="mt-2" Dense="true"
-                         Label="@SyncRuleText.LookupCheckbox" />
-        }
-        <div class="mt-3" data-testid="jim-matching-rule-try-it">
-            <MudButton Variant="Variant.Filled" OnClick="TryItAsync">@SyncRuleText.TryItHeading</MudButton>
-        </div>
-
-        @if (_tryItTest is { Resolution: null } inputProblem)
-        {
-            <MudAlert Severity="Severity.Error" Class="mt-3">
-                @foreach (var inputError in inputProblem.InputErrors)
-                {
-                    <MudText Typo="Typo.body2">@inputError</MudText>
-                }
-            </MudAlert>
-        }
-
-        @if (_tryItTest?.Resolution is { } result)
-        {
-            <div class="mt-3" data-testid="jim-matching-rule-try-it-result">
-                @switch (result.Kind)
-                {
-                    case MatchValueResolutionKind.Values:
-                        <MudPaper Outlined="true" Class="pa-3">
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary">@SyncRuleText.WouldMatchOn</MudText>
-                            @foreach (var matchValue in result.Values)
-                            {
-                                <MudText Typo="Typo.body1" Class="jim-expression-output">@Convert.ToString(matchValue, CultureInfo.InvariantCulture)</MudText>
-                            }
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary">@string.Format(CultureInfo.CurrentCulture, SyncRuleText.TypeWithValue, AttributeFlowSectionSummaries.DataTypeName(result.ValueType))</MudText>
-                        </MudPaper>
-                        break;
-                    case MatchValueResolutionKind.NoValue:
-                        <MudAlert Severity="Severity.Info">
-                            @SyncRuleText.NoValueToMatch
-                        </MudAlert>
-                        break;
-                    default:
-                        <MudAlert Severity="Severity.Error">
-                            @string.Format(CultureInfo.CurrentCulture, SyncRuleText.TestFailureMessage, result.FailureMessage)
-                        </MudAlert>
-                        break;
-                }
-            </div>
-        }
-
-        @if (_tryItTest?.Lookup is { } lookup)
-        {
-            <MudPaper Outlined="true" Class="pa-3 mt-3" data-testid="jim-matching-rule-try-it-lookup">
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">@SyncRuleText.InTheMetaverse</MudText>
-                <div class="d-flex align-center flex-wrap gap-2 mt-1">
-                    <MudChip T="string" Variant="Variant.Text" Color="@LookupColour(lookup.Outcome)" Class="ma-0">@LookupLabel(lookup.Outcome)</MudChip>
-                    @if (lookup.MetaverseObjectId is { } identityId)
-                    {
-                        <ObjectChip Kind="ObjectChipKind.MetaverseObject" TypeName="@lookup.MetaverseObjectTypeName"
-                                    Name="@(lookup.MetaverseObjectName ?? identityId.ToString())" Href="@IdentityHref(identityId)" Class="ma-0" />
-                    }
+    @* ─── Try it: what the rule would compare for an object holding these values ───
+       Always on the page, so an administrator can see it exists; it opens once the rule says what it compares. *@
+    <MudExpansionPanels Elevation="0" Outlined="true" Class="jim-matching-rule-try-it-panel">
+        <MudExpansionPanel @bind-Expanded="_tryItExpanded" Disabled="@(!CanTryIt)">
+            <TitleContent>
+                <div class="d-flex align-center flex-wrap gap-3">
+                    <MudText Typo="Typo.subtitle2">@SyncRuleText.TryItHeading</MudText>
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">@(CanTryIt ? SyncRuleText.TryItAvailableHint : SyncRuleText.TryItUnavailableHint)</MudText>
                 </div>
-                <MudText Typo="Typo.body2" Class="mt-2">@MessageDisplay.Show(lookup.DescriptionDetail, lookup.Description)</MudText>
-                @if (lookup.Candidates.Count > 0)
-                {
-                    <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="1" Class="mt-2">
-                        @foreach (var candidate in lookup.Candidates)
+            </TitleContent>
+            <ChildContent>
+                <MudStack Spacing="4">
+                    <div class="d-flex align-center flex-wrap gap-3">
+                        <SegmentedToggle TValue="bool" Options="ValueSourceOptions" Value="_fromObject" ValueChanged="SetFromObject"
+                                         AriaLabel="@SyncRuleText.ValuesFromAria" Dense="true" />
+                        <InfoPopover Title="@SyncRuleText.TryItHeading">@SyncRuleText.TryItIntro</InfoPopover>
+                    </div>
+                    @if (_fromObject)
+                    {
+                        <TestObjectPicker Kind="ObjectChipKind.ConnectedSystemObject" ConnectedSystemId="ObjectType.ConnectedSystemId"
+                                          ConnectedSystemObjectType="ObjectType" Label="@FindObjectLabel"
+                                          OnPicked="LoadObjectAsync" />
+                    }
+                    @foreach (var input in TryItInputs)
+                    {
+                        var descriptor = input;
+                        var accessor = $"cs[\"{descriptor.AttributeName}\"]";
+                        var state = StateOf(descriptor.AttributeName);
+                        <div class="jim-matching-rule-try-it-row" @key="descriptor.AttributeName">
+                            <AttributeChip Kind="AttributeChipKind.ConnectedSystem" Name="@descriptor.AttributeName" Tooltip="@InputTooltip(descriptor)" />
+                            <div class="jim-matching-rule-try-it-value">
+                                <TestInputValueEditor Label="@accessor" Type="descriptor.Type" Plurality="descriptor.Plurality" State="state" OnChanged="ClearTryIt" />
+                            </div>
+                            <MudCheckBox T="bool" Value="state.NoValue" ValueChanged="@(v => SetNoValue(state, v))" Dense="true"
+                                         Label="@SyncRuleText.TryItColumnNoValue"
+                                         aria-label="@string.Format(System.Globalization.CultureInfo.CurrentCulture, SyncRuleText.HasNoValueAria, accessor)" />
+                        </div>
+                    }
+                    <div class="d-flex align-center flex-wrap gap-4">
+                        <div data-testid="jim-matching-rule-try-it">
+                            <MudButton Variant="Variant.Filled" OnClick="TryItAsync">@SyncRuleText.TryItHeading</MudButton>
+                        </div>
+                        @if (CanLookUp)
                         {
-                            <ObjectChip Kind="ObjectChipKind.MetaverseObject" TypeName="@candidate.TypeNameSnapshot"
-                                        Name="@(candidate.DisplayNameSnapshot ?? candidate.CandidateId.ToString())" Href="@IdentityHref(candidate.CandidateId)" Class="ma-0" />
+                            <MudCheckBox T="bool" Value="_lookUp" ValueChanged="SetLookUp" Dense="true"
+                                         Label="@SyncRuleText.LookupCheckbox" />
                         }
-                    </MudStack>
-                }
-            </MudPaper>
-        }
-        </div>
-    }
+                    </div>
+
+                    @if (_tryItTest is { Resolution: null } inputProblem)
+                    {
+                        <MudAlert Severity="Severity.Error">
+                            @foreach (var inputError in inputProblem.InputErrors)
+                            {
+                                <MudText Typo="Typo.body2">@inputError</MudText>
+                            }
+                        </MudAlert>
+                    }
+
+                    @if (_tryItTest?.Resolution is { Kind: not MatchValueResolutionKind.Values } notValues)
+                    {
+                        <div data-testid="jim-matching-rule-try-it-result">
+                            @if (notValues.Kind == MatchValueResolutionKind.NoValue)
+                            {
+                                <MudAlert Severity="Severity.Info">
+                                    @SyncRuleText.NoValueToMatch
+                                </MudAlert>
+                            }
+                            else
+                            {
+                                <MudAlert Severity="Severity.Error">
+                                    @string.Format(CultureInfo.CurrentCulture, SyncRuleText.TestFailureMessage, notValues.FailureMessage)
+                                </MudAlert>
+                            }
+                        </div>
+                    }
+
+                    @if (_tryItTest?.Resolution is { Kind: MatchValueResolutionKind.Values } || _tryItTest?.Lookup != null)
+                    {
+                        @* What the rule matches on and, when asked, what that finds in the Metaverse: labelled rows of one block. *@
+                        <div class="jim-matching-rule-results">
+                            @if (_tryItTest?.Resolution is { Kind: MatchValueResolutionKind.Values } result)
+                            {
+                                <span class="jim-matching-rule-results-label mud-text-secondary">@SyncRuleText.WouldMatchOn</span>
+                                <div class="jim-matching-rule-results-value" data-testid="jim-matching-rule-try-it-result">
+                                    @foreach (var matchValue in result.Values)
+                                    {
+                                        <MudText Typo="Typo.body1" Class="jim-expression-output">@Convert.ToString(matchValue, CultureInfo.InvariantCulture)</MudText>
+                                    }
+                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@string.Format(CultureInfo.CurrentCulture, SyncRuleText.TypeWithValue, AttributeFlowSectionSummaries.DataTypeName(result.ValueType))</MudText>
+                                </div>
+                            }
+                            @if (_tryItTest?.Lookup is { } lookup)
+                            {
+                                <span class="jim-matching-rule-results-label mud-text-secondary">@SyncRuleText.InTheMetaverse</span>
+                                <div class="jim-matching-rule-results-value" data-testid="jim-matching-rule-try-it-lookup">
+                                    <div class="d-flex align-center flex-wrap gap-2">
+                                        <MudChip T="string" Variant="Variant.Text" Color="@LookupColour(lookup.Outcome)" Class="ma-0">@LookupLabel(lookup.Outcome)</MudChip>
+                                        @if (lookup.MetaverseObjectId is { } identityId)
+                                        {
+                                            <ObjectChip Kind="ObjectChipKind.MetaverseObject" TypeName="@lookup.MetaverseObjectTypeName"
+                                                        Name="@(lookup.MetaverseObjectName ?? identityId.ToString())" Href="@IdentityHref(identityId)" Class="ma-0" />
+                                        }
+                                    </div>
+                                    <MudText Typo="Typo.body2">@MessageDisplay.Show(lookup.DescriptionDetail, lookup.Description)</MudText>
+                                    @if (lookup.Candidates.Count > 0)
+                                    {
+                                        <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="1">
+                                            @foreach (var candidate in lookup.Candidates)
+                                            {
+                                                <ObjectChip Kind="ObjectChipKind.MetaverseObject" TypeName="@candidate.TypeNameSnapshot"
+                                                            Name="@(candidate.DisplayNameSnapshot ?? candidate.CandidateId.ToString())" Href="@IdentityHref(candidate.CandidateId)" Class="ma-0" />
+                                            }
+                                        </MudStack>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    }
+                </MudStack>
+            </ChildContent>
+        </MudExpansionPanel>
+    </MudExpansionPanels>
 </MudStack>
 
 @code {
@@ -282,6 +302,7 @@
         ObjectType.Name, ConnectedSystemName ?? SyncRuleText.TheConnectedSystem);
 
     private ExpressionEditor? _expressionEditor;
+    private bool _tryItExpanded;
     private ObjectMatchingRuleValidator? _validator;
     private static IReadOnlyList<SegmentedToggleOption<bool>> ValueSourceOptions =>
     [
@@ -317,12 +338,33 @@
     /// <summary>A lookup needs to know which Metaverse Object Type to search.</summary>
     private bool CanLookUp => LookupType != null;
 
+    /// <summary>
+    /// Whether the chosen source attribute holds several values, in which case every one of them is looked up and the
+    /// field says so. A single-valued attribute has nothing to explain.
+    /// </summary>
+    private bool IsMultiValuedSource => Draft.SourceAttribute?.AttributePlurality == AttributePlurality.MultiValued;
+
+    /// <summary>Whether the rule says what it compares, which is what Try it needs to ask for values.</summary>
+    private bool CanTryIt => Draft.IsComplete && Draft.Problem == null;
+
+    // i18n: exempt - sample values differing only in case, not text
+    private const string CaseExampleLower = "John";
+    private const string CaseExampleUpper = "JOHN";
+
+    /// <summary>What the Case sensitive switch does, shown for two values that differ only in case; follows the switch.</summary>
+    private MarkupString CaseSensitiveConsequence => InlineCode.Format(
+        Draft.CaseSensitive ? SyncRuleText.CaseSensitiveOnExample : SyncRuleText.CaseSensitiveOffExample,
+        CaseExampleLower, CaseExampleUpper);
+
+    /// <summary>The data type and plurality of an attribute Try it asks a value for, for its chip's tooltip.</summary>
+    private static string InputTooltip(AttributeSampleDescriptor descriptor) =>
+        $"{AttributeFlowSectionSummaries.DataTypeName(descriptor.Type)} · {(descriptor.Plurality == AttributePlurality.MultiValued ? SyncRuleText.PluralityMultiValuedLower : SyncRuleText.PluralitySingleValuedLower)}";
+
     private RenderFragment TargetAttributeSelect => __builder =>
     {
         <MudSelect T="MetaverseAttribute" Value="@Draft.TargetAttribute" ValueChanged="SetTargetAttributeAsync"
-                   Label="@SyncRuleText.MetaverseAttributeLabel" Variant="Variant.Outlined"
-                   ToStringFunc="@(a => a?.Name ?? string.Empty)"
-                   HelperText="@SyncRuleText.HelperMvCompared">
+                   Label="@SyncRuleText.MatchingFieldAttribute" Variant="Variant.Outlined"
+                   ToStringFunc="@(a => a?.Name ?? string.Empty)">
             @foreach (var mvAttribute in MetaverseAttributes.OrderBy(a => a.Name))
             {
                 var matchable = ObjectMatchingRule.IsMatchableType(mvAttribute.Type);
@@ -393,6 +435,10 @@
             ? _validator.DescribeProblemDetail(Draft.ToRule(0), ObjectType, target)
             : null;
         Draft.Problem = Draft.ProblemDetail?.ToEnglish();
+
+        // A panel left open on a rule that can no longer be tried would show inputs for something that is not there.
+        if (!CanTryIt)
+            _tryItExpanded = false;
 
         if (Draft.IsComplete && Draft.Problem == null)
         {

@@ -3645,16 +3645,176 @@ html[lang] .jim-expression-editor-disabled textarea.jim-expression-editor-input 
     overflow-wrap: anywhere;
 }
 
-/* The "equals" between an Object Matching Rule's source and its Metaverse attribute, on the inputs' row rather than
-   centred on its grid cell: an expression's cell grows with its helper text and the Insert attribute menu, and
-   centring on the cell would leave the word hanging below both fields. Its line box is made the input's box (the
-   select's 8px control margin, then the 38px outlined input), so the text centres on the input by construction
-   rather than by a font-dependent nudge. Qualified with .mud-typography because MudBlazor's own margin reset loads
-   after this sheet and would win a tie. */
-.jim-matching-rule-equals.mud-typography {
-    margin-top: 8px;
-    line-height: 38px;
-    align-self: flex-start;
+/* The Add Matching Rule dialog's paper, capped at 760px. The editor's three columns (Connected System side, "equals",
+   Metaverse side) need about this much and no more; MudBlazor's own width classes (.mud-dialog-width-*) cap at 600px
+   and up, one class each, so this qualifies with .mud-dialog to win the tie that MudBlazor's later-loading sheet
+   would otherwise take. */
+.mud-dialog.jim-dialog-matching-rule {
+    max-width: 760px;
+}
+
+/* The Object Matching Rule editor's two sides. The host is the query container: a container cannot restyle itself,
+   so the grid lives one element inside it and follows the dialog's width, not the window's. */
+.jim-matching-rule-sides-host {
+    container-type: inline-size;
+}
+
+/* Source card, "equals", Metaverse card; the cards stretch to one height. Below about 700px they stack, with
+   "equals" centred between them. */
+.jim-matching-rule-sides {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 16px;
+    align-items: stretch;
+}
+
+@container (max-width: 700px) {
+    .jim-matching-rule-sides {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* One side of the rule. A plain div, not an outlined MudPaper: outlined papers in dialogs are tinted with the
+   inner surface (html[lang] .mud-dialog .mud-paper-outlined), and the body must stay the dialog's own surface.
+   No overflow: hidden, so the expression editor's suggestions are not clipped; the header rounds its own corners. */
+.jim-matching-rule-card {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: var(--jim-container-radius);
+}
+
+/* The card's header strip: the side's avatar (the one an attribute chip wears) and its name, on the inner surface. */
+.jim-matching-rule-card-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-block: 8px;
+    padding-inline: 12px;
+    background-color: var(--jim-dialog-inner-surface, transparent);
+    border-block-end: 1px solid var(--mud-palette-lines-default);
+    border-start-start-radius: calc(var(--jim-container-radius) - 1px);
+    border-start-end-radius: calc(var(--jim-container-radius) - 1px);
+}
+
+/* The card's fields, one field gap (16px) apart, in place of a margin on each. */
+.jim-matching-rule-card-body {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 16px;
+    flex: 1;
+}
+
+/* The card's fields keep their own height. MudBlazor gives a select flex: 1 1 auto, which in this column would
+   stretch the fields apart whenever the other card is the taller one. Qualified because MudBlazor's sheet loads
+   after this one. */
+html[lang] .jim-matching-rule-card-body > * {
+    flex: 0 0 auto;
+}
+
+/* The Attribute / Expression choice, in a row the size of an outlined field's control (8px label margin, the 38px
+   input, 3px beneath) and centred on the input's line, so the fields beneath it sit level with the Metaverse
+   card's. Measured against the rendered Object Type field, not estimated. */
+.jim-matching-rule-source-kind {
+    display: flex;
+    align-items: center;
+    min-height: 49px;
+    padding-block: 8px 3px;
+}
+
+/* An expression editor and the Insert menus under it, as one field of the card body. */
+.jim-matching-rule-expression {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+/* "equals" between the two cards: a small pill, centred on the cards' height (and between them when stacked). A
+   plain span, so MudBlazor's typography margin reset has nothing to beat. */
+.jim-matching-rule-equals {
+    align-self: center;
+    justify-self: center;
+    padding-block: 2px;
+    padding-inline: 12px;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: 9999px;
+    font-size: 0.875rem;
+    line-height: 1.43;
+}
+
+/* The Case sensitive row: the label and what it does on the left, the switch at the far end. */
+.jim-matching-rule-case {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+/* The switch's track ends level with the cards' edge: MudBlazor pads the switch 12px each side for its ripple. */
+html[lang] .jim-matching-rule-case .mud-switch {
+    margin-inline-end: -12px;
+}
+
+/* Try it: one bordered panel with a heading strip, the same shape as the two cards above it. MudBlazor draws an
+   expansion panel's border only between panels, so a single panel has none of its own. */
+html[lang] .jim-matching-rule-try-it-panel .mud-expand-panel {
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: var(--jim-container-radius);
+    background-color: transparent;
+}
+
+html[lang] .jim-matching-rule-try-it-panel .mud-expand-panel-header {
+    padding-block: 8px;
+    padding-inline: 12px;
+    min-height: 0;
+    background-color: var(--jim-dialog-inner-surface, transparent);
+    border-radius: calc(var(--jim-container-radius) - 1px);
+}
+
+html[lang] .jim-matching-rule-try-it-panel .mud-panel-expanded .mud-expand-panel-header {
+    border-block-end: 1px solid var(--mud-palette-lines-default);
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+}
+
+html[lang] .jim-matching-rule-try-it-panel .mud-expand-panel-content {
+    padding: 16px;
+}
+
+/* One attribute Try it asks a value for: its chip, the value editor filling the rest, and No value. */
+.jim-matching-rule-try-it-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.jim-matching-rule-try-it-value {
+    flex: 1;
+    min-width: 0;
+}
+
+/* Try it's answers as labelled rows of one outlined block: a label column and the value beside it. A plain div,
+   for the same reason as the cards. */
+.jim-matching-rule-results {
+    display: grid;
+    grid-template-columns: 9rem minmax(0, 1fr);
+    gap: 12px 16px;
+    padding: 12px 16px;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: var(--jim-container-radius);
+}
+
+.jim-matching-rule-results-label {
+    font-size: 0.875rem;
+}
+
+.jim-matching-rule-results-value {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
 }
 
 /* Attribute table styles (<AttributeTable />: Connected System Object, Pending Export, Metaverse Object) */

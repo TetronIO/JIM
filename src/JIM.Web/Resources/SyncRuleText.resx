@@ -3219,4 +3219,32 @@
     <value>The Object Matching Rules have been edited since this preview ran, so it no longer describes what saving would do. Preview again for an answer about the current rules.</value>
     <comment>Shown when the Object Matching Rules have changed since the preview ran.</comment>
   </data>
+  <data name="MatchingFieldAttribute" xml:space="preserve">
+    <value>Attribute</value>
+    <comment>Label of the attribute select inside a side's card in the Add Matching Rule dialog; the card header already names the side.</comment>
+  </data>
+  <data name="MatchingFieldObjectType" xml:space="preserve">
+    <value>Object Type</value>
+    <comment>Label of the Metaverse Object Type select inside the Metaverse card of the Add Matching Rule dialog.</comment>
+  </data>
+  <data name="CaseSensitiveOffExample" xml:space="preserve">
+    <value>{0} matches {1}.</value>
+    <comment>Beneath the Case sensitive switch when it is off. The placeholders are two sample values differing only in case.</comment>
+  </data>
+  <data name="CaseSensitiveOnExample" xml:space="preserve">
+    <value>{0} does not match {1}.</value>
+    <comment>Beneath the Case sensitive switch when it is on. The placeholders are two sample values differing only in case.</comment>
+  </data>
+  <data name="TryItAvailableHint" xml:space="preserve">
+    <value>See what this rule matches for a sample object, before you add it.</value>
+    <comment>Secondary text in the Try it panel header when the rule can be tried.</comment>
+  </data>
+  <data name="TryItUnavailableHint" xml:space="preserve">
+    <value>Choose what the rule compares to try it.</value>
+    <comment>Secondary text in the Try it panel header while the rule is not yet complete and the panel is disabled.</comment>
+  </data>
+  <data name="AddMatchingRuleSubtitle" xml:space="preserve">
+    <value>For {0} objects in {1}</value>
+    <comment>Beneath the Add Matching Rule dialog's title. {0} is a Connected System Object Type's name and {1} the Connected System's name.</comment>
+  </data>
 </root>
