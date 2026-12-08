@@ -38,10 +38,12 @@
                         <MudTextField @bind-Value="_clientId" Label="@SignInText.SsoTestFieldClientId" HelperText="@Constants.Config.SsoClientId"
                                       Variant="Variant.Outlined" Class="jim-text-code" />
                     </MudItem>
+                    @* Not one of the administrator's passwords: autocomplete stops a password manager filling in their own,
+                       which the test would then send to the identity provider as the client secret. *@
                     <MudItem xs="12" sm="6">
                         <MudTextField @bind-Value="_secret" Label="@SignInText.SsoTestFieldSecret" HelperText="@Constants.Config.SsoSecret"
                                       Placeholder="@SignInText.SsoTestFieldSecretPlaceholder" InputType="InputType.Password"
-                                      Variant="Variant.Outlined" />
+                                      Variant="Variant.Outlined" autocomplete="new-password" />
                     </MudItem>
                     <MudItem xs="12" sm="6">
                         <MudTextField @bind-Value="_apiScope" Label="@SignInText.SsoTestFieldApiScope" HelperText="@Constants.Config.SsoApiScope"
@@ -75,8 +77,10 @@
                     {
                         <div class="jim-sso-test-check" @key="check.Kind">
                             <div class="jim-sso-test-check-line">
-                                <MudIcon Icon="@SsoConfigurationTestDisplay.OutcomeIcon(check.Outcome)" Color="@SsoConfigurationTestDisplay.OutcomeColour(check.Outcome)"
-                                         Title="@SsoConfigurationTestDisplay.OutcomeLabel(check.Outcome)" Size="Size.Small" />
+                                <span class="jim-sso-test-check-icon">
+                                    <MudIcon Icon="@SsoConfigurationTestDisplay.OutcomeIcon(check.Outcome)" Color="@SsoConfigurationTestDisplay.OutcomeColour(check.Outcome)"
+                                             Title="@SsoConfigurationTestDisplay.OutcomeLabel(check.Outcome)" Size="Size.Small" />
+                                </span>
                                 <span class="jim-sso-test-check-name">@SsoConfigurationTestDisplay.CheckName(check.Kind)</span>
                                 <span class="jim-sso-test-check-summary">
                                     @check.Summary.Show()

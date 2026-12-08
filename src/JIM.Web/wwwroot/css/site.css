@@ -4780,8 +4780,14 @@ html[lang] .jim-kv-table td:first-child {
     align-items: baseline;
 }
 
-.jim-sso-test-check-line .mud-icon-root {
-    align-self: center;
+/* The icon lines up with the first line of the text, not the middle of a summary that wraps. Its box is one line of
+   the text tall (1lh here is the text's line, which it would not be on the icon itself: the icon has a font size of
+   its own) and centres the icon in it. */
+.jim-sso-test-check-icon {
+    display: flex;
+    align-items: center;
+    align-self: start;
+    height: 1lh;
 }
 
 .jim-sso-test-check-name {
@@ -6606,6 +6612,27 @@ html[lang] .jim-activity-table > .mud-table-container > table > tbody .jim-objec
     gap: 0.5rem 0.75rem;
     min-height: 48px;
     margin-bottom: 0.5rem;
+}
+
+/* A virtualised grid's toolbar wraps rather than squeezing. Laid out on one line regardless, a toolbar holding a page's
+   actions and filters as well as the count and the search box shrank whatever could shrink: the count broke over three
+   lines and the search box collapsed to its icon. Wrapped, the count and search box move down together, to the right
+   of the next line. MudBlazor fixes the toolbar's height at 64px; a minimum takes its place, with padding small
+   enough that one line still measures exactly 64px (the search box is 42px tall). The html[lang] qualifier is needed
+   to beat MudBlazor's own toolbar rule. */
+html[lang] .mud-table-toolbar:has(> .jim-virtualised-toolbar-end) {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 64px;
+    padding-block: 8px;
+    row-gap: 8px;
+}
+
+.jim-virtualised-toolbar-end {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    margin-inline-start: auto;
 }
 
 /* A slow search, sort or refresh: the rows on screen belong to the match set being replaced, so they fade and stop

@@ -43,13 +43,13 @@
                      SearchPlaceholder="@AdminText.SettingsSearchPlaceholder"
                      RowClassFunc="RowClass">
     <ToolBarExtras>
+        @* Sign-in settings are environment variables, so they are not edited here; this tests values before an
+           administrator changes them (#3151). *@
+        <MudButton Variant="Variant.Filled" DropShadow="false" StartIcon="@Icons.Material.Outlined.VerifiedUser" Class="jim-nowrap flex-shrink-0 mr-4"
+                   OnClick="() => SsoConfigurationTestDialog.ShowAsync(DialogService)">@AdminText.SettingsTestSignIn</MudButton>
         <MudCheckBox @bind-Value="_showConfigurableOnly" @bind-Value:after="OnFilterChangedAsync" Label="@AdminText.SettingsShowConfigurableOnly" Color="Color.Primary" Class="mr-4" />
         <MudCheckBox @bind-Value="_showOverriddenOnly" @bind-Value:after="OnFilterChangedAsync" Label="@AdminText.SettingsShowOverriddenOnly" Color="Color.Primary" Class="mr-4" />
         <MudCheckBox @bind-Value="_showPreviewFeaturesOnly" @bind-Value:after="OnFilterChangedAsync" Label="@AdminText.SettingsShowPreviewFeaturesOnly" Color="Color.Primary" Class="mr-4" />
-        @* Sign-in settings are environment variables, so they are not edited here; this tests values before an
-           administrator changes them (#3151). *@
-        <MudButton Variant="Variant.Filled" DropShadow="false" StartIcon="@Icons.Material.Outlined.VerifiedUser"
-                   OnClick="() => SsoConfigurationTestDialog.ShowAsync(DialogService)">@AdminText.SettingsTestSignIn</MudButton>
     </ToolBarExtras>
     <Columns>
         <TemplateColumn Title="@AdminText.SettingsColumnCategory" Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
