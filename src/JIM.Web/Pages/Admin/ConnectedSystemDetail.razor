@@ -520,7 +520,13 @@ else if (_drift is { TrackingDisabled: true })
             cancelText: SchemaText.MatchingLeavePageStay);
 
         if (leave != true)
+        {
             context.PreventNavigation();
+            return;
+        }
+
+        // Discarded, not carried: this page instance can be reused for wherever the navigation goes.
+        _matchingStaging.Reset();
     }
 
     private IList<MetaverseAttribute>? _metaverseAttributes;

@@ -525,10 +525,13 @@
         return string.Format(CultureInfo.CurrentCulture, SchemaText.MatchingUnsavedSummary, string.Join(", ", parts));
     }
 
-    /// <summary>Puts every Object Type back to what is stored, and forgets any preview of the edits.</summary>
+    /// <summary>
+    /// Puts every Object Type back to what is stored, and forgets any preview of the edits. Taken from the rules the page
+    /// holds now rather than the ones staging started from: another tab's save reloads the page while edits are staged.
+    /// </summary>
     private async Task ResetStagedChangesAsync()
     {
-        Staging.Reset();
+        Staging.Rebaseline(ConnectedSystem.ObjectTypes ?? []);
         DiscardObjectMatchingPreview();
         await RefreshAllMatchingRuleGridsAsync();
         await OnStagingChanged.InvokeAsync();
