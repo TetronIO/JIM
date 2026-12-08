@@ -714,8 +714,8 @@
       },
       "Serilog": {
         "type": "Transitive",
-        "resolved": "4.4.1",
-        "contentHash": "tHAtWZZYxlkbgil6fptT4ehPwtIFB1C7gNGqweY/G6xYyNZ1+stsHGi7QpMwFpPx2p2VJzUJ0hIKwRKYVt0S0w=="
+        "resolved": "4.4.2",
+        "contentHash": "EHiwlKBDv4JwehMjA9PAFyWVLAuWaxQIwj22mDsBuNC4CQlSWNld7G4b/zI945Im/sgcW+IcBzljCGg8D9kkng=="
       },
       "Serilog.AspNetCore": {
         "type": "Transitive",
@@ -772,10 +772,10 @@
       },
       "Serilog.Sinks.Console": {
         "type": "Transitive",
-        "resolved": "6.1.1",
-        "contentHash": "8jbqgjUyZlfCuSTaJk6lOca465OndqOz3KZP6Cryt/IqZYybyBu7GP0fE/AXBzrrQB3EBmQntBFAvMVz1COvAA==",
+        "resolved": "6.1.2",
+        "contentHash": "+TfoBGhzjA8nfC2zvhOC44RuHPHjqNzSQcmlamH0G12T5gu0uRjg3xqwbD4BbYwMkXisK89IVowBnj4R++klwQ==",
         "dependencies": {
-          "Serilog": "4.0.0"
+          "Serilog": "4.4.2"
         }
       },
       "Serilog.Sinks.Debug": {
@@ -920,7 +920,7 @@
           "Microsoft.AspNetCore.DataProtection.Extensions": "[10.0.15, )",
           "Microsoft.Extensions.Hosting.Abstractions": "[10.0.15, )",
           "NCrontab": "[3.4.0, )",
-          "Serilog": "[4.4.1, )",
+          "Serilog": "[4.4.2, )",
           "System.Security.Cryptography.Xml": "[10.0.15, )"
         }
       },
@@ -956,7 +956,7 @@
         "type": "Project",
         "dependencies": {
           "Microsoft.EntityFrameworkCore": "[10.0.15, )",
-          "Serilog": "[4.4.1, )"
+          "Serilog": "[4.4.2, )"
         }
       },
       "jim.postgresdata": {
@@ -967,7 +967,7 @@
           "JIM.Utilities": "[1.0.0, )",
           "Microsoft.EntityFrameworkCore.Relational": "[10.0.15, )",
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[10.0.4, )",
-          "Serilog": "[4.4.1, )"
+          "Serilog": "[4.4.2, )"
         }
       },
       "jim.scim": {
@@ -990,7 +990,7 @@
         "type": "Project",
         "dependencies": {
           "JIM.Models": "[1.0.0, )",
-          "Serilog": "[4.4.1, )"
+          "Serilog": "[4.4.2, )"
         }
       },
       "jim.web": {
@@ -1012,7 +1012,8 @@
           "Microsoft.VisualStudio.Azure.Containers.Tools.Targets": "[1.23.0, )",
           "MudBlazor": "[9.14.0, )",
           "Scalar.AspNetCore": "[2.21.0, )",
-          "Serilog.AspNetCore": "[10.0.0, )"
+          "Serilog.AspNetCore": "[10.0.0, )",
+          "Serilog.Sinks.Console": "[6.1.2, )"
         }
       },
       "tetron.powershellremoting": {

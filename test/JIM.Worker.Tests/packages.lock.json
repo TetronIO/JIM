@@ -773,10 +773,10 @@
       },
       "Serilog.Sinks.Console": {
         "type": "Transitive",
-        "resolved": "6.1.1",
-        "contentHash": "8jbqgjUyZlfCuSTaJk6lOca465OndqOz3KZP6Cryt/IqZYybyBu7GP0fE/AXBzrrQB3EBmQntBFAvMVz1COvAA==",
+        "resolved": "6.1.2",
+        "contentHash": "+TfoBGhzjA8nfC2zvhOC44RuHPHjqNzSQcmlamH0G12T5gu0uRjg3xqwbD4BbYwMkXisK89IVowBnj4R++klwQ==",
         "dependencies": {
-          "Serilog": "4.0.0"
+          "Serilog": "4.4.2"
         }
       },
       "Serilog.Sinks.File": {
@@ -926,7 +926,7 @@
           "Microsoft.AspNetCore.DataProtection.Extensions": "[10.0.15, )",
           "Microsoft.Extensions.Hosting.Abstractions": "[10.0.15, )",
           "NCrontab": "[3.4.0, )",
-          "Serilog": "[4.4.1, )",
+          "Serilog": "[4.4.2, )",
           "System.Security.Cryptography.Xml": "[10.0.15, )"
         }
       },
@@ -962,7 +962,7 @@
         "type": "Project",
         "dependencies": {
           "Microsoft.EntityFrameworkCore": "[10.0.15, )",
-          "Serilog": "[4.4.1, )"
+          "Serilog": "[4.4.2, )"
         }
       },
       "jim.postgresdata": {
@@ -973,7 +973,7 @@
           "JIM.Utilities": "[1.0.0, )",
           "Microsoft.EntityFrameworkCore.Relational": "[10.0.15, )",
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[10.0.4, )",
-          "Serilog": "[4.4.1, )"
+          "Serilog": "[4.4.2, )"
         }
       },
       "jim.scim": {
@@ -1005,7 +1005,7 @@
         "type": "Project",
         "dependencies": {
           "JIM.Models": "[1.0.0, )",
-          "Serilog": "[4.4.1, )"
+          "Serilog": "[4.4.2, )"
         }
       },
       "jim.worker": {
@@ -1020,7 +1020,7 @@
           "Microsoft.VisualStudio.Azure.Containers.Tools.Targets": "[1.23.0, )",
           "Serilog": "[4.4.2, )",
           "Serilog.Formatting.Compact": "[3.1.0, )",
-          "Serilog.Sinks.Console": "[6.1.1, )",
+          "Serilog.Sinks.Console": "[6.1.2, )",
           "Serilog.Sinks.File": "[7.0.0, )"
         }
       },
