@@ -427,13 +427,32 @@ public class SsoConfigurationTesterTests
         }
     }
 
-    private Task<SsoConfigurationTestResult> TestAsync(SsoConfigurationProposal proposal)
+    [Test]
+    public void RunningValues_GivesEverySettingButTheSecret()
     {
-        var tester = new SsoConfigurationTester(
+        var running = CreateTester().RunningValues();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(running.Authority, Is.EqualTo(Authority));
+            Assert.That(running.ClientId, Is.EqualTo("jim-portal"));
+            Assert.That(running.ApiScope, Is.EqualTo("api://jim/access_as_user"));
+            Assert.That(running.ClaimType, Is.EqualTo("sub"));
+            Assert.That(running.MetaverseAttribute, Is.EqualTo("Subject Identifier"));
+            Assert.That(running.InitialAdmin, Is.EqualTo("admin-subject"));
+            Assert.That(running.Secret, Is.Null);
+        }
+    }
+
+    private Task<SsoConfigurationTestResult> TestAsync(SsoConfigurationProposal proposal) =>
+        CreateTester().TestAsync(proposal, CancellationToken.None);
+
+    private SsoConfigurationTester CreateTester()
+    {
+        return new SsoConfigurationTester(
             () => _identityProvider,
             name => Task.FromResult(_attributes.GetValueOrDefault(name)),
             name => _environment.GetValueOrDefault(name));
-        return tester.TestAsync(proposal, CancellationToken.None);
     }
 
     private static SsoConfigurationCheck Check(SsoConfigurationTestResult result, SsoConfigurationCheckKind kind) =>

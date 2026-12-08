@@ -236,6 +236,7 @@
         'Register-JIMEntraIdConnector',
         'Register-JIMIdentityProvider',
         'Get-JIMSignInDiagnostic',
+        'Test-JIMSsoConfiguration',
 
         # Security
         'Get-JIMRole',

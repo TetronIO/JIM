@@ -1386,4 +1386,7 @@
   <data name="CertificateRoleServer" xml:space="preserve">
     <value>Server</value>
   </data>
+  <data name="SettingsTestSignIn" xml:space="preserve">
+    <value>Anmeldeeinstellungen testen</value>
+  </data>
 </root>

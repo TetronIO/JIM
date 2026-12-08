@@ -333,4 +333,115 @@
   <data name="SsoTestAttributePassed" xml:space="preserve">
     <value>Das Metaverse-Attribut „{0}“ kann die Werte des Identitäts-Claims aufnehmen.</value>
   </data>
+  <data name="SsoTestDialogTitle" xml:space="preserve">
+    <value>Anmeldeeinstellungen testen</value>
+  </data>
+  <data name="SsoTestDialogIntro" xml:space="preserve">
+    <value>Prüft die Anmeldeeinstellungen gegen Ihren Identitätsanbieter und das Metaverse und ändert nichts. Jedes Feld enthält zunächst den Wert, mit dem JIM läuft: Ändern Sie die Werte, die Sie in der Umgebung von JIM ändern möchten, und führen Sie den Test aus, bevor Sie JIM neu starten.</value>
+  </data>
+  <data name="SsoTestFieldAuthority" xml:space="preserve">
+    <value>Autorität</value>
+  </data>
+  <data name="SsoTestFieldClientId" xml:space="preserve">
+    <value>Client-ID</value>
+  </data>
+  <data name="SsoTestFieldSecret" xml:space="preserve">
+    <value>Clientgeheimnis</value>
+  </data>
+  <data name="SsoTestFieldSecretPlaceholder" xml:space="preserve">
+    <value>Leer lassen, um das laufende Geheimnis zu testen</value>
+  </data>
+  <data name="SsoTestFieldApiScope" xml:space="preserve">
+    <value>API-Bereich</value>
+  </data>
+  <data name="SsoTestFieldClaimType" xml:space="preserve">
+    <value>Identitäts-Claim</value>
+  </data>
+  <data name="SsoTestFieldMetaverseAttribute" xml:space="preserve">
+    <value>Metaverse-Attribut</value>
+  </data>
+  <data name="SsoTestFieldInitialAdmin" xml:space="preserve">
+    <value>Erster Administrator</value>
+  </data>
+  <data name="SsoTestFootnote" xml:space="preserve">
+    <value>Zum Testen des Geheimnisses wird beim Identitätsanbieter ein Token mit dieser Client-ID und diesem Geheimnis angefordert; das Token wird verworfen. Hier wird nichts gespeichert: Die Anmeldeeinstellungen bleiben in der Umgebung von JIM.</value>
+  </data>
+  <data name="SsoTestRun" xml:space="preserve">
+    <value>Test ausführen</value>
+  </data>
+  <data name="SsoTestRunning" xml:space="preserve">
+    <value>Test läuft</value>
+  </data>
+  <data name="SsoTestRunAgain" xml:space="preserve">
+    <value>Erneut ausführen</value>
+  </data>
+  <data name="SsoTestEditValues" xml:space="preserve">
+    <value>Werte bearbeiten</value>
+  </data>
+  <data name="SsoTestNotTestedHere" xml:space="preserve">
+    <value>Hier nicht getestet, weil sich dafür eine Person anmelden muss: der Aussteller eines echten Tokens und die Umleitungs-URIs.</value>
+  </data>
+  <data name="SsoTestCouldNotRun" xml:space="preserve">
+    <value>Der Test konnte nicht ausgeführt werden. Das Protokoll von JIM enthält die Einzelheiten.</value>
+  </data>
+  <data name="SsoTestCheckRequiredValues" xml:space="preserve">
+    <value>Erforderliche Werte</value>
+  </data>
+  <data name="SsoTestCheckDiscovery" xml:space="preserve">
+    <value>Erkennung</value>
+  </data>
+  <data name="SsoTestCheckSigningKeys" xml:space="preserve">
+    <value>Signaturschlüssel</value>
+  </data>
+  <data name="SsoTestCheckClientSecret" xml:space="preserve">
+    <value>Clientgeheimnis</value>
+  </data>
+  <data name="SsoTestCheckApiAudience" xml:space="preserve">
+    <value>API-Zielgruppe</value>
+  </data>
+  <data name="SsoTestCheckIdentityClaim" xml:space="preserve">
+    <value>Identitäts-Claim</value>
+  </data>
+  <data name="SsoTestCheckMetaverseAttribute" xml:space="preserve">
+    <value>Metaverse-Attribut</value>
+  </data>
+  <data name="SsoTestOutcomePassed" xml:space="preserve">
+    <value>Bestanden</value>
+  </data>
+  <data name="SsoTestOutcomeFailed" xml:space="preserve">
+    <value>Fehlgeschlagen</value>
+  </data>
+  <data name="SsoTestOutcomeWarning" xml:space="preserve">
+    <value>Warnung</value>
+  </data>
+  <data name="SsoTestOutcomeNotChecked" xml:space="preserve">
+    <value>Nicht geprüft</value>
+  </data>
+  <data name="SsoTestDetailSettings" xml:space="preserve">
+    <value>Einstellungen</value>
+  </data>
+  <data name="SsoTestDetailFix" xml:space="preserve">
+    <value>Behebung</value>
+  </data>
+  <data name="SsoTestSummaryFailedOne" xml:space="preserve">
+    <value>{0} Prüfung ist fehlgeschlagen.</value>
+  </data>
+  <data name="SsoTestSummaryFailedOther" xml:space="preserve">
+    <value>{0} Prüfungen sind fehlgeschlagen.</value>
+  </data>
+  <data name="SsoTestSummaryWarningsOne" xml:space="preserve">
+    <value>{0} Prüfung erfordert Aufmerksamkeit.</value>
+  </data>
+  <data name="SsoTestSummaryWarningsOther" xml:space="preserve">
+    <value>{0} Prüfungen erfordern Aufmerksamkeit.</value>
+  </data>
+  <data name="SsoTestSummaryFailedAdvice" xml:space="preserve">
+    <value>Beheben Sie, was fehlgeschlagen ist, bevor Sie die Umgebung von JIM ändern und JIM neu starten, sonst startet JIM möglicherweise nicht oder die Anmeldung funktioniert nicht mehr.</value>
+  </data>
+  <data name="SsoTestSummaryWarningsAdvice" xml:space="preserve">
+    <value>Die Anmeldung kann trotzdem funktionieren: Prüfen Sie jede Warnung, sobald JIM neu gestartet ist.</value>
+  </data>
+  <data name="SsoTestSummaryPassed" xml:space="preserve">
+    <value>Alle Prüfungen sind bestanden. Diese Einstellungen sind bereit: Ändern Sie die Umgebung von JIM und starten Sie JIM dann neu.</value>
+  </data>
 </root>

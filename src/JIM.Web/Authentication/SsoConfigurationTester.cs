@@ -55,6 +55,19 @@ public sealed class SsoConfigurationTester
     }
 
     /// <summary>
+    /// The settings JIM is running with, to start a proposal from. Never the secret.
+    /// </summary>
+    public SsoConfigurationProposal RunningValues() => new()
+    {
+        Authority = _runningValue(Constants.Config.SsoAuthority),
+        ClientId = _runningValue(Constants.Config.SsoClientId),
+        ApiScope = _runningValue(Constants.Config.SsoApiScope),
+        ClaimType = _runningValue(Constants.Config.SsoClaimType),
+        MetaverseAttribute = _runningValue(Constants.Config.SsoMvAttribute),
+        InitialAdmin = _runningValue(Constants.Config.SsoInitialAdmin)
+    };
+
+    /// <summary>
     /// Runs every check, in the order of <see cref="SsoConfigurationCheckKind"/>.
     /// </summary>
     public async Task<SsoConfigurationTestResult> TestAsync(SsoConfigurationProposal proposal, CancellationToken cancellationToken)

@@ -409,4 +409,119 @@
     <value>Metaverse Attribute '{0}' can hold the identity claim's values.</value>
     <comment>{0} is a Metaverse Attribute's name.</comment>
   </data>
+  <data name="SsoTestDialogTitle" xml:space="preserve">
+    <value>Test sign-in settings</value>
+  </data>
+  <data name="SsoTestDialogIntro" xml:space="preserve">
+    <value>Checks sign-in settings against your identity provider and the Metaverse, and changes nothing. Each field starts with the value JIM is running with: change the ones you plan to change in JIM's environment, then run the test before you restart JIM.</value>
+  </data>
+  <data name="SsoTestFieldAuthority" xml:space="preserve">
+    <value>Authority</value>
+  </data>
+  <data name="SsoTestFieldClientId" xml:space="preserve">
+    <value>Client ID</value>
+  </data>
+  <data name="SsoTestFieldSecret" xml:space="preserve">
+    <value>Client secret</value>
+  </data>
+  <data name="SsoTestFieldSecretPlaceholder" xml:space="preserve">
+    <value>Leave empty to test the running secret</value>
+  </data>
+  <data name="SsoTestFieldApiScope" xml:space="preserve">
+    <value>API scope</value>
+  </data>
+  <data name="SsoTestFieldClaimType" xml:space="preserve">
+    <value>Identity claim</value>
+  </data>
+  <data name="SsoTestFieldMetaverseAttribute" xml:space="preserve">
+    <value>Metaverse Attribute</value>
+  </data>
+  <data name="SsoTestFieldInitialAdmin" xml:space="preserve">
+    <value>Initial administrator</value>
+  </data>
+  <data name="SsoTestFootnote" xml:space="preserve">
+    <value>Testing the secret asks the identity provider for a token with this client ID and secret; the token is discarded. Nothing here is saved: sign-in settings stay in JIM's environment.</value>
+  </data>
+  <data name="SsoTestRun" xml:space="preserve">
+    <value>Run test</value>
+  </data>
+  <data name="SsoTestRunning" xml:space="preserve">
+    <value>Testing</value>
+  </data>
+  <data name="SsoTestRunAgain" xml:space="preserve">
+    <value>Run again</value>
+  </data>
+  <data name="SsoTestEditValues" xml:space="preserve">
+    <value>Edit values</value>
+  </data>
+  <data name="SsoTestNotTestedHere" xml:space="preserve">
+    <value>Not tested here, because they need a person to sign in: the issuer of a real token, and the redirect URIs.</value>
+  </data>
+  <data name="SsoTestCouldNotRun" xml:space="preserve">
+    <value>The test could not run. JIM's log has the detail.</value>
+  </data>
+  <data name="SsoTestCheckRequiredValues" xml:space="preserve">
+    <value>Required values</value>
+  </data>
+  <data name="SsoTestCheckDiscovery" xml:space="preserve">
+    <value>Discovery</value>
+  </data>
+  <data name="SsoTestCheckSigningKeys" xml:space="preserve">
+    <value>Signing keys</value>
+  </data>
+  <data name="SsoTestCheckClientSecret" xml:space="preserve">
+    <value>Client secret</value>
+  </data>
+  <data name="SsoTestCheckApiAudience" xml:space="preserve">
+    <value>API audience</value>
+  </data>
+  <data name="SsoTestCheckIdentityClaim" xml:space="preserve">
+    <value>Identity claim</value>
+  </data>
+  <data name="SsoTestCheckMetaverseAttribute" xml:space="preserve">
+    <value>Metaverse Attribute</value>
+  </data>
+  <data name="SsoTestOutcomePassed" xml:space="preserve">
+    <value>Passed</value>
+  </data>
+  <data name="SsoTestOutcomeFailed" xml:space="preserve">
+    <value>Failed</value>
+  </data>
+  <data name="SsoTestOutcomeWarning" xml:space="preserve">
+    <value>Warning</value>
+  </data>
+  <data name="SsoTestOutcomeNotChecked" xml:space="preserve">
+    <value>Not checked</value>
+  </data>
+  <data name="SsoTestDetailSettings" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="SsoTestDetailFix" xml:space="preserve">
+    <value>Fix</value>
+  </data>
+  <data name="SsoTestSummaryFailedOne" xml:space="preserve">
+    <value>{0} check failed.</value>
+    <comment>{0} is a count.</comment>
+  </data>
+  <data name="SsoTestSummaryFailedOther" xml:space="preserve">
+    <value>{0} checks failed.</value>
+    <comment>{0} is a count.</comment>
+  </data>
+  <data name="SsoTestSummaryWarningsOne" xml:space="preserve">
+    <value>{0} check needs attention.</value>
+    <comment>{0} is a count.</comment>
+  </data>
+  <data name="SsoTestSummaryWarningsOther" xml:space="preserve">
+    <value>{0} checks need attention.</value>
+    <comment>{0} is a count.</comment>
+  </data>
+  <data name="SsoTestSummaryFailedAdvice" xml:space="preserve">
+    <value>Put right what failed before you change JIM's environment and restart it, or JIM may not start or sign-in may stop working.</value>
+  </data>
+  <data name="SsoTestSummaryWarningsAdvice" xml:space="preserve">
+    <value>Sign-in may still work: check each warning once JIM has restarted.</value>
+  </data>
+  <data name="SsoTestSummaryPassed" xml:space="preserve">
+    <value>Every check passed. These settings are ready: change JIM's environment, then restart it.</value>
+  </data>
 </root>

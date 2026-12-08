@@ -4756,6 +4756,66 @@ html[lang] .jim-kv-table td:first-child {
     color: var(--mud-palette-warning);
 }
 
+/* ─── Test sign-in settings (dialog) ─── */
+
+/* One row per check: the outcome icon, the check's name and what it found. A problem opens beneath its row to show
+   the settings, the values and the fix, indented to the name so the icons stay a column of their own. */
+.jim-sso-test-checks {
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: var(--mud-default-borderradius);
+}
+
+.jim-sso-test-check {
+    padding: 10px 12px;
+}
+
+.jim-sso-test-check + .jim-sso-test-check {
+    border-block-start: 1px solid var(--mud-palette-lines-default);
+}
+
+.jim-sso-test-check-line {
+    display: grid;
+    grid-template-columns: 20px 10rem minmax(0, 1fr);
+    column-gap: 12px;
+    align-items: baseline;
+}
+
+.jim-sso-test-check-line .mud-icon-root {
+    align-self: center;
+}
+
+.jim-sso-test-check-name {
+    font-weight: 500;
+}
+
+.jim-sso-test-check-summary {
+    overflow-wrap: anywhere;
+}
+
+.jim-sso-test-check-detail {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    column-gap: 12px;
+    row-gap: 4px;
+    margin: 8px 0 0;
+    margin-inline-start: 32px;
+    font-size: 0.875rem;
+}
+
+.jim-sso-test-check-detail dt {
+    color: var(--mud-palette-text-secondary);
+}
+
+.jim-sso-test-check-detail dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.jim-sso-test-received {
+    font-family: "IBM Plex Mono", "Lucida Console", "Courier New", monospace;
+    font-size: 0.8125rem;
+}
+
 /* ─── Collapsible stack trace ─── */
 
 .jim-stack-trace {

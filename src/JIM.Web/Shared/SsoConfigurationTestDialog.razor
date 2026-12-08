@@ -1,0 +1,225 @@
+@using JIM.Models.Core
+@using JIM.Models.Security
+@using JIM.Web.Authentication
+@using JIM.Web.Localisation
+@inject SsoConfigurationTester Tester
+
+@* Copyright (c) Tetron Limited. All rights reserved. *@
+@* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
+
+@*
+    Testing sign-in settings before they are applied (#3151). Sign-in settings live in JIM's environment, not in JIM, so
+    this saves nothing: it checks the values an administrator plans to set, starting from the ones JIM is running with,
+    so a mistake shows here rather than as a JIM that will not start. The running secret is never shown; an empty secret
+    field tests it, against the identity provider JIM is running with only.
+*@
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h6">@SignInText.SsoTestDialogTitle</MudText>
+    </TitleContent>
+    <DialogContent>
+        @if (_result == null)
+        {
+            <MudStack Spacing="4">
+                <MudText Typo="Typo.body1">@SignInText.SsoTestDialogIntro</MudText>
+
+                @if (_couldNotRun)
+                {
+                    <MudAlert Severity="Severity.Error">@SignInText.SsoTestCouldNotRun</MudAlert>
+                }
+
+                <MudGrid Spacing="4">
+                    <MudItem xs="12">
+                        <MudTextField @bind-Value="_authority" Label="@SignInText.SsoTestFieldAuthority" HelperText="@Constants.Config.SsoAuthority"
+                                      Variant="Variant.Outlined" Class="jim-text-code" />
+                    </MudItem>
+                    <MudItem xs="12" sm="6">
+                        <MudTextField @bind-Value="_clientId" Label="@SignInText.SsoTestFieldClientId" HelperText="@Constants.Config.SsoClientId"
+                                      Variant="Variant.Outlined" Class="jim-text-code" />
+                    </MudItem>
+                    <MudItem xs="12" sm="6">
+                        <MudTextField @bind-Value="_secret" Label="@SignInText.SsoTestFieldSecret" HelperText="@Constants.Config.SsoSecret"
+                                      Placeholder="@SignInText.SsoTestFieldSecretPlaceholder" InputType="InputType.Password"
+                                      Variant="Variant.Outlined" />
+                    </MudItem>
+                    <MudItem xs="12" sm="6">
+                        <MudTextField @bind-Value="_apiScope" Label="@SignInText.SsoTestFieldApiScope" HelperText="@Constants.Config.SsoApiScope"
+                                      Variant="Variant.Outlined" Class="jim-text-code" />
+                    </MudItem>
+                    <MudItem xs="12" sm="6">
+                        <MudTextField @bind-Value="_claimType" Label="@SignInText.SsoTestFieldClaimType" HelperText="@Constants.Config.SsoClaimType"
+                                      Variant="Variant.Outlined" Class="jim-text-code" />
+                    </MudItem>
+                    <MudItem xs="12" sm="6">
+                        <MudTextField @bind-Value="_metaverseAttribute" Label="@SignInText.SsoTestFieldMetaverseAttribute" HelperText="@Constants.Config.SsoMvAttribute"
+                                      Variant="Variant.Outlined" />
+                    </MudItem>
+                    <MudItem xs="12" sm="6">
+                        <MudTextField @bind-Value="_initialAdmin" Label="@SignInText.SsoTestFieldInitialAdmin" HelperText="@Constants.Config.SsoInitialAdmin"
+                                      Variant="Variant.Outlined" Class="jim-text-code" />
+                    </MudItem>
+                </MudGrid>
+
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">@SignInText.SsoTestFootnote</MudText>
+            </MudStack>
+        }
+        else
+        {
+            var result = _result;
+            <MudStack Spacing="4">
+                <MudAlert Severity="@SsoConfigurationTestDisplay.SummarySeverity(result)">@SsoConfigurationTestDisplay.Summary(result)</MudAlert>
+
+                <div class="jim-sso-test-checks">
+                    @foreach (var check in result.Checks)
+                    {
+                        <div class="jim-sso-test-check" @key="check.Kind">
+                            <div class="jim-sso-test-check-line">
+                                <MudIcon Icon="@SsoConfigurationTestDisplay.OutcomeIcon(check.Outcome)" Color="@SsoConfigurationTestDisplay.OutcomeColour(check.Outcome)"
+                                         Title="@SsoConfigurationTestDisplay.OutcomeLabel(check.Outcome)" Size="Size.Small" />
+                                <span class="jim-sso-test-check-name">@SsoConfigurationTestDisplay.CheckName(check.Kind)</span>
+                                <span class="jim-sso-test-check-summary">
+                                    @check.Summary.Show()
+                                    @if (!SsoConfigurationTestDisplay.ShowsDetail(check) && check.Expected != null)
+                                    {
+                                        <code class="jim-code-inline">@check.Expected.Show()</code>
+                                    }
+                                </span>
+                            </div>
+                            @if (SsoConfigurationTestDisplay.ShowsDetail(check))
+                            {
+                                <dl class="jim-sso-test-check-detail">
+                                    @if (check.Settings.Count > 0)
+                                    {
+                                        <dt>@SignInText.SsoTestDetailSettings</dt>
+                                        <dd class="jim-text-code">@string.Join(", ", check.Settings)</dd>
+                                    }
+                                    @if (check.Expected != null)
+                                    {
+                                        <dt>@SignInText.ProblemExpected</dt>
+                                        <dd>@check.Expected.Show()</dd>
+                                    }
+                                    @if (check.Received != null)
+                                    {
+                                        <dt>@SignInText.ProblemReceived</dt>
+                                        <dd class="jim-sso-test-received">@check.Received.Show()</dd>
+                                    }
+                                    @if (check.Fix != null)
+                                    {
+                                        <dt>@SignInText.SsoTestDetailFix</dt>
+                                        <dd>@check.Fix.Show()</dd>
+                                    }
+                                </dl>
+                            }
+                        </div>
+                    }
+                </div>
+
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">@SignInText.SsoTestNotTestedHere</MudText>
+            </MudStack>
+        }
+    </DialogContent>
+    <DialogActions>
+        @if (_result == null)
+        {
+            <MudButton OnClick="Close" DropShadow="false">@CommonText.Cancel</MudButton>
+            @RunButton(SignInText.SsoTestRun)
+        }
+        else
+        {
+            <MudButton OnClick="Close" DropShadow="false">@CommonText.Close</MudButton>
+            <MudButton Variant="Variant.Filled" DropShadow="false" OnClick="EditValues">@SignInText.SsoTestEditValues</MudButton>
+            @RunButton(SignInText.SsoTestRunAgain)
+        }
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    private string? _authority;
+    private string? _clientId;
+    private string? _secret;
+    private string? _apiScope;
+    private string? _claimType;
+    private string? _metaverseAttribute;
+    private string? _initialAdmin;
+    private SsoConfigurationTestResult? _result;
+    private bool _busy;
+    private bool _couldNotRun;
+
+    protected override void OnInitialized()
+    {
+        var running = Tester.RunningValues();
+        _authority = running.Authority;
+        _clientId = running.ClientId;
+        _apiScope = running.ApiScope;
+        _claimType = running.ClaimType;
+        _metaverseAttribute = running.MetaverseAttribute;
+        _initialAdmin = running.InitialAdmin;
+    }
+
+    /// <summary>The Run test button, which runs the test from either view.</summary>
+    private RenderFragment RunButton(string text) => @<MudButton Color="Color.Primary" Variant="Variant.Filled" DropShadow="false" Disabled="_busy" OnClick="RunAsync">
+        @if (_busy)
+        {
+            <MudProgressCircular Class="ms-n1" Size="Size.Small" Indeterminate="true" />
+            <span class="ms-2">@SignInText.SsoTestRunning</span>
+        }
+        else
+        {
+            <text>@text</text>
+        }
+    </MudButton>;
+
+    private async Task RunAsync()
+    {
+        if (_busy)
+            return;
+
+        _busy = true;
+        _couldNotRun = false;
+        try
+        {
+            // Every field is sent as it stands: a field the administrator cleared is tested as empty. An empty secret
+            // tests the running one.
+            _result = await Tester.TestAsync(new SsoConfigurationProposal
+            {
+                Authority = _authority ?? string.Empty,
+                ClientId = _clientId ?? string.Empty,
+                Secret = _secret,
+                ApiScope = _apiScope ?? string.Empty,
+                ClaimType = _claimType ?? string.Empty,
+                MetaverseAttribute = _metaverseAttribute ?? string.Empty,
+                InitialAdmin = _initialAdmin ?? string.Empty
+            }, CancellationToken.None);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // The checks report every failure of the identity provider themselves; this is JIM's own (its database),
+            // which the log explains.
+            Serilog.Log.Error(ex, "Testing sign-in settings failed");
+            _result = null;
+            _couldNotRun = true;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void EditValues() => _result = null;
+
+    private void Close() => MudDialog.Cancel();
+
+    /// <summary>
+    /// Opens the dialog.
+    /// </summary>
+    public static async Task ShowAsync(IDialogService dialogService)
+    {
+        ArgumentNullException.ThrowIfNull(dialogService);
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true };
+        await dialogService.ShowAsync<SsoConfigurationTestDialog>(SignInText.SsoTestDialogTitle, options);
+    }
+}
