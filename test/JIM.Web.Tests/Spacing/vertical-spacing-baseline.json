@@ -86,7 +86,7 @@
   "src/JIM.Web/Pages/Admin/ScheduleExecutionDetail.razor": 8,
   "src/JIM.Web/Pages/Admin/SchemaObjectTypeList.razor": 2,
   "src/JIM.Web/Pages/Admin/Settings.razor": 2,
-  "src/JIM.Web/Pages/Admin/SyncRuleDetail.razor": 20,
+  "src/JIM.Web/Pages/Admin/SyncRuleDetail.razor": 12,
   "src/JIM.Web/Pages/Admin/SyncRuleDetailScopingCriteriaGroup.razor": 13,
   "src/JIM.Web/Pages/Admin/SyncRuleList.razor": 3,
   "src/JIM.Web/Pages/Admin/ThemePreview.razor": 126,

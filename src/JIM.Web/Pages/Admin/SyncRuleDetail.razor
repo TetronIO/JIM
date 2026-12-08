@@ -162,173 +162,166 @@ else if (_syncRule != null)
             </MudAlert>
         }
 
-        <MudStack Row="true" Spacing="2">
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="HandleCreateOrUpdateSyncRuleAsync"
-                Disabled="@(validationIssues.Any(issue => issue.Level > ValidityStatusItemLevel.Warning))" DropShadow="false">@(_syncRule.Id == 0 ? SyncRuleText.CreateSyncRuleButton : SyncRuleText.UpdateSyncRuleButton)
-            </MudButton>
-            @* Preview (#1115): the two destructive toggles (Deprovisioning Action, Out-of-Scope Action) can turn *@
-            @* a routine scope exit into a deletion wave, so they are the settings that most need answering       *@
-            @* beforehand. Only an existing rule can be previewed: the adapter evaluates the proposal against the *@
-            @* persisted configuration, and a rule that does not exist yet stands over no objects. And each       *@
-            @* preview is offered only while the settings it answers for have been edited: evaluated against the  *@
-            @* stored rule, an unedited setting can only be reported as changing nothing, and four buttons that   *@
-            @* all said so crowded the save button (the baseline is re-taken after every save).                   *@
-            @if (_syncRule.Id > 0 && _previewBaseline is { } previewBaseline)
-            {
-                @if (previewBaseline.DestructiveTogglesEdited(_syncRule))
+        @* One section gap between the save bar and each preview block below it, from the stack rather than a margin. *@
+        <SectionStack>
+            <MudStack Row="true" Spacing="2">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="HandleCreateOrUpdateSyncRuleAsync"
+                    Disabled="@(validationIssues.Any(issue => issue.Level > ValidityStatusItemLevel.Warning))" DropShadow="false">@(_syncRule.Id == 0 ? SyncRuleText.CreateSyncRuleButton : SyncRuleText.UpdateSyncRuleButton)
+                </MudButton>
+                @* Preview (#1115): the two destructive toggles (Deprovisioning Action, Out-of-Scope Action) can turn *@
+                @* a routine scope exit into a deletion wave, so they are the settings that most need answering       *@
+                @* beforehand. Only an existing rule can be previewed: the adapter evaluates the proposal against the *@
+                @* persisted configuration, and a rule that does not exist yet stands over no objects. And each       *@
+                @* preview is offered only while the settings it answers for have been edited: evaluated against the  *@
+                @* stored rule, an unedited setting can only be reported as changing nothing, and four buttons that   *@
+                @* all said so crowded the save button (the baseline is re-taken after every save).                   *@
+                @if (_syncRule.Id > 0 && _previewBaseline is { } previewBaseline)
                 {
-                    <MudButton data-testid="jim-preview-destructive-toggles" Variant="Variant.Filled"
-                        StartIcon="@Icons.Material.Filled.Visibility" OnClick="PreviewDestructiveTogglesAsync"
-                        Disabled="@_startingPreview">
-                        @SyncRuleText.PreviewDeprovisioningButton
-                    </MudButton>
+                    @if (previewBaseline.DestructiveTogglesEdited(_syncRule))
+                    {
+                        <MudButton data-testid="jim-preview-destructive-toggles" Variant="Variant.Filled"
+                            StartIcon="@Icons.Material.Filled.Visibility" OnClick="PreviewDestructiveTogglesAsync"
+                            Disabled="@_startingPreview">
+                            @SyncRuleText.PreviewDeprovisioningButton
+                        </MudButton>
+                    }
+                    @* Preview (#1436): a Scoping Criteria edit decides which objects the rule manages at all, and what *@
+                    @* the ones that leave cost is read from the toggles beside it, so the two are previewed           *@
+                    @* separately and answer different questions.                                                     *@
+                    @if (previewBaseline.ScopeEdited(_syncRule))
+                    {
+                        <MudButton data-testid="jim-preview-scoping-criteria" Variant="Variant.Filled"
+                            StartIcon="@Icons.Material.Filled.FilterAlt" OnClick="PreviewScopingCriteriaAsync"
+                            Disabled="@_startingPreview">
+                            @SyncRuleText.PreviewScopeButton
+                        </MudButton>
+                    }
+                    @* Preview (#1437): an Attribute Flow edit rewrites values on every object the rule already      *@
+                    @* manages, which is a third question again: scope decides WHICH objects, the toggles decide what *@
+                    @* leaving costs them, and this decides what the ones staying end up holding.                     *@
+                    @if (previewBaseline.AttributeFlowEdited(_syncRule))
+                    {
+                        <MudButton data-testid="jim-preview-attribute-flow" Variant="Variant.Filled"
+                            StartIcon="@Icons.Material.Filled.SyncAlt" OnClick="PreviewAttributeFlowAsync"
+                            Disabled="@_startingPreview">
+                            @SyncRuleText.PreviewAttributeFlowButton
+                        </MudButton>
+                    }
+                    @* Preview (#1462): the behaviour toggles are a fourth question. Scope decides which objects, the *@
+                    @* deprovisioning toggles decide what leaving costs them, Attribute Flow decides what the ones    *@
+                    @* staying hold, and these decide whether the rule runs at all and what it may create.            *@
+                    @if (previewBaseline.BehaviourEdited(_syncRule))
+                    {
+                        <MudButton data-testid="jim-preview-behaviour" Variant="Variant.Filled"
+                            StartIcon="@Icons.Material.Filled.ToggleOn" OnClick="PreviewBehaviourAsync"
+                            Disabled="@_startingPreview">
+                            @SyncRuleText.PreviewBehaviourButton
+                        </MudButton>
+                    }
+                    @* Preview (#3145): matching is a fifth question, which Metaverse Object each unjoined object of this    *@
+                    @* rule joins to. Asked of the Connected System's matching with this rule's edited rules standing in for *@
+                    @* its stored ones; OffersMatchingPreview says which rules can be asked it.                              *@
+                    @if (OffersMatchingPreview && previewBaseline.MatchingEdited(_syncRule))
+                    {
+                        <MudButton data-testid="jim-preview-matching" Variant="Variant.Filled"
+                            StartIcon="@Icons.Material.Filled.Link" OnClick="PreviewMatchingAsync"
+                            Disabled="@_startingPreview">
+                            @SyncRuleText.PreviewMatchingButton
+                        </MudButton>
+                    }
                 }
-                @* Preview (#1436): a Scoping Criteria edit decides which objects the rule manages at all, and what *@
-                @* the ones that leave cost is read from the toggles beside it, so the two are previewed           *@
-                @* separately and answer different questions.                                                     *@
-                @if (previewBaseline.ScopeEdited(_syncRule))
+            </MudStack>
+
+            @if (_previewActivityId.HasValue)
+            {
+                var previewActivityId = _previewActivityId.Value;
+
+                @if (DestructiveTogglePreviewIsStale)
                 {
-                    <MudButton data-testid="jim-preview-scoping-criteria" Variant="Variant.Filled"
-                        StartIcon="@Icons.Material.Filled.FilterAlt" OnClick="PreviewScopingCriteriaAsync"
-                        Disabled="@_startingPreview">
-                        @SyncRuleText.PreviewScopeButton
-                    </MudButton>
+                    <MudAlert Severity="Severity.Warning" Dense="true"
+                              data-testid="jim-preview-stale">
+                        @SyncRuleText.StaleDeprovisioning
+                    </MudAlert>
                 }
-                @* Preview (#1437): an Attribute Flow edit rewrites values on every object the rule already      *@
-                @* manages, which is a third question again: scope decides WHICH objects, the toggles decide what *@
-                @* leaving costs them, and this decides what the ones staying end up holding.                     *@
-                @if (previewBaseline.AttributeFlowEdited(_syncRule))
+
+                <ConfigurationChangePreviewPanel ActivityId="@previewActivityId"
+                                                 Title="@SyncRuleText.PreviewTitleDeprovisioning"
+                                                 OnPreviewChanged="OnDestructiveTogglePreviewChanged"
+                                                 OnClose="CloseDestructiveTogglePreview" />
+            }
+
+            @if (_scopePreviewActivityId.HasValue)
+            {
+                var scopePreviewActivityId = _scopePreviewActivityId.Value;
+
+                @if (ScopingPreviewIsStale)
                 {
-                    <MudButton data-testid="jim-preview-attribute-flow" Variant="Variant.Filled"
-                        StartIcon="@Icons.Material.Filled.SyncAlt" OnClick="PreviewAttributeFlowAsync"
-                        Disabled="@_startingPreview">
-                        @SyncRuleText.PreviewAttributeFlowButton
-                    </MudButton>
+                    <MudAlert Severity="Severity.Warning" Dense="true"
+                              data-testid="jim-scope-preview-stale">
+                        @SyncRuleText.StaleScope
+                    </MudAlert>
                 }
-                @* Preview (#1462): the behaviour toggles are a fourth question. Scope decides which objects, the *@
-                @* deprovisioning toggles decide what leaving costs them, Attribute Flow decides what the ones    *@
-                @* staying hold, and these decide whether the rule runs at all and what it may create.            *@
-                @if (previewBaseline.BehaviourEdited(_syncRule))
+
+                <ConfigurationChangePreviewPanel ActivityId="@scopePreviewActivityId"
+                                                 Title="@SyncRuleText.PreviewTitleScope"
+                                                 OnPreviewChanged="OnScopingPreviewChanged"
+                                                 OnClose="CloseScopingPreview" />
+            }
+
+            @if (_behaviourPreviewActivityId.HasValue)
+            {
+                var behaviourPreviewActivityId = _behaviourPreviewActivityId.Value;
+
+                @if (BehaviourPreviewIsStale)
                 {
-                    <MudButton data-testid="jim-preview-behaviour" Variant="Variant.Filled"
-                        StartIcon="@Icons.Material.Filled.ToggleOn" OnClick="PreviewBehaviourAsync"
-                        Disabled="@_startingPreview">
-                        @SyncRuleText.PreviewBehaviourButton
-                    </MudButton>
+                    <MudAlert Severity="Severity.Warning" Dense="true"
+                              data-testid="jim-behaviour-preview-stale">
+                        @SyncRuleText.StaleBehaviour
+                    </MudAlert>
                 }
-                @* Preview (#3145): a fifth question. Matching decides which Metaverse Object each unjoined object  *@
-                @* of this rule's type joins to, so it is asked of the Connected System's matching, with this      *@
-                @* rule's edited Object Matching Rules standing in for its stored ones. A disabled rule gets no   *@
-                @* matching preview: the evaluation loads only enabled Synchronisation Rules, so a rule that is   *@
-                @* disabled as stored contributes no matching at all and its rules would be evaluated as nothing. *@
-                @* The stored state is what counts (not the toggle on the form, which may just have been flipped).*@
-                @if (OffersMatchingPreview && previewBaseline.MatchingEdited(_syncRule))
+
+                <ConfigurationChangePreviewPanel ActivityId="@behaviourPreviewActivityId"
+                                                 Title="@SyncRuleText.PreviewTitleBehaviour"
+                                                 OnPreviewChanged="OnBehaviourPreviewChanged"
+                                                 OnClose="CloseBehaviourPreview" />
+            }
+
+            @if (_matchingPreviewActivityId.HasValue)
+            {
+                var matchingPreviewActivityId = _matchingPreviewActivityId.Value;
+
+                @if (MatchingPreviewIsStale)
                 {
-                    <MudButton data-testid="jim-preview-matching" Variant="Variant.Filled"
-                        StartIcon="@Icons.Material.Filled.CompareArrows" OnClick="PreviewMatchingAsync"
-                        Disabled="@_startingPreview">
-                        @SyncRuleText.PreviewMatchingButton
-                    </MudButton>
+                    <MudAlert Severity="Severity.Warning" Dense="true"
+                              data-testid="jim-matching-preview-stale">
+                        @SyncRuleText.StaleMatching
+                    </MudAlert>
                 }
+
+                <ConfigurationChangePreviewPanel ActivityId="@matchingPreviewActivityId"
+                                                 Title="@SyncRuleText.PreviewTitleMatching"
+                                                 OnPreviewChanged="OnMatchingPreviewChanged"
+                                                 OnClose="CloseMatchingPreview" />
             }
-        </MudStack>
 
-        @if (_previewActivityId.HasValue)
-        {
-            var previewActivityId = _previewActivityId.Value;
-
-            @if (DestructiveTogglePreviewIsStale)
+            @if (_attributeFlowPreviewActivityId.HasValue)
             {
-                <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-6"
-                          data-testid="jim-preview-stale">
-                    @SyncRuleText.StaleDeprovisioning
-                </MudAlert>
+                var attributeFlowPreviewActivityId = _attributeFlowPreviewActivityId.Value;
+
+                @if (AttributeFlowPreviewIsStale)
+                {
+                    <MudAlert Severity="Severity.Warning" Dense="true"
+                              data-testid="jim-attribute-flow-preview-stale">
+                        @SyncRuleText.StaleAttributeFlow
+                    </MudAlert>
+                }
+
+                <ConfigurationChangePreviewPanel ActivityId="@attributeFlowPreviewActivityId"
+                                                 Title="@SyncRuleText.PreviewTitleAttributeFlow"
+                                                 OnPreviewChanged="OnAttributeFlowPreviewChanged"
+                                                 OnClose="CloseAttributeFlowPreview" />
             }
-
-            <ConfigurationChangePreviewPanel ActivityId="@previewActivityId"
-                                             Title="@SyncRuleText.PreviewTitleDeprovisioning"
-                                             OnPreviewChanged="OnDestructiveTogglePreviewChanged"
-                                             OnClose="CloseDestructiveTogglePreview"
-                                             Class="mt-6" />
-        }
-
-        @if (_scopePreviewActivityId.HasValue)
-        {
-            var scopePreviewActivityId = _scopePreviewActivityId.Value;
-
-            @if (ScopingPreviewIsStale)
-            {
-                <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-6"
-                          data-testid="jim-scope-preview-stale">
-                    @SyncRuleText.StaleScope
-                </MudAlert>
-            }
-
-            <ConfigurationChangePreviewPanel ActivityId="@scopePreviewActivityId"
-                                             Title="@SyncRuleText.PreviewTitleScope"
-                                             OnPreviewChanged="OnScopingPreviewChanged"
-                                             OnClose="CloseScopingPreview"
-                                             Class="mt-6" />
-        }
-
-        @if (_behaviourPreviewActivityId.HasValue)
-        {
-            var behaviourPreviewActivityId = _behaviourPreviewActivityId.Value;
-
-            @if (BehaviourPreviewIsStale)
-            {
-                <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-6"
-                          data-testid="jim-behaviour-preview-stale">
-                    @SyncRuleText.StaleBehaviour
-                </MudAlert>
-            }
-
-            <ConfigurationChangePreviewPanel ActivityId="@behaviourPreviewActivityId"
-                                             Title="@SyncRuleText.PreviewTitleBehaviour"
-                                             OnPreviewChanged="OnBehaviourPreviewChanged"
-                                             OnClose="CloseBehaviourPreview"
-                                             Class="mt-6" />
-        }
-
-        @if (_matchingPreviewActivityId.HasValue)
-        {
-            var matchingPreviewActivityId = _matchingPreviewActivityId.Value;
-
-            @if (MatchingPreviewIsStale)
-            {
-                @* spacing: exempt - one of five preview blocks stacked under the save bar, each carrying the same mt-6; moving only this one to a SectionStack would put a different gap between it and its siblings *@
-                <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-6"
-                          data-testid="jim-matching-preview-stale">
-                    @SyncRuleText.StaleMatching
-                </MudAlert>
-            }
-
-            @* spacing: exempt - as the stale alert above: the same mt-6 as the other four preview panels *@
-            <ConfigurationChangePreviewPanel Class="mt-6"
-                                             ActivityId="@matchingPreviewActivityId"
-                                             Title="@SyncRuleText.PreviewTitleMatching"
-                                             OnPreviewChanged="OnMatchingPreviewChanged"
-                                             OnClose="CloseMatchingPreview" />
-        }
-
-        @if (_attributeFlowPreviewActivityId.HasValue)
-        {
-            var attributeFlowPreviewActivityId = _attributeFlowPreviewActivityId.Value;
-
-            @if (AttributeFlowPreviewIsStale)
-            {
-                <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-6"
-                          data-testid="jim-attribute-flow-preview-stale">
-                    @SyncRuleText.StaleAttributeFlow
-                </MudAlert>
-            }
-
-            <ConfigurationChangePreviewPanel ActivityId="@attributeFlowPreviewActivityId"
-                                             Title="@SyncRuleText.PreviewTitleAttributeFlow"
-                                             OnPreviewChanged="OnAttributeFlowPreviewChanged"
-                                             OnClose="CloseAttributeFlowPreview"
-                                             Class="mt-6" />
-        }
+        </SectionStack>
     </div>
     }
 }
