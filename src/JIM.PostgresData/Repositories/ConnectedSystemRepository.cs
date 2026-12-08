@@ -1266,6 +1266,16 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
     /// </remarks>
     public async Task UpdateObjectMatchingRuleAsync(ObjectMatchingRule rule)
     {
+        await StageObjectMatchingRuleUpdateAsync(rule);
+        await Repository.Database.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// Marks an existing Object Matching Rule, and its sources as a set, for update, without saving. Shared by the
+    /// single-rule update and the rule set save so the two cannot drift on how sources are reconciled.
+    /// </summary>
+    private async Task StageObjectMatchingRuleUpdateAsync(ObjectMatchingRule rule)
+    {
         var keptIds = rule.Sources.Where(source => source.Id != 0).Select(source => source.Id).ToList();
         var removedIds = await Repository.Database.ObjectMatchingRuleSources
             .Where(source => source.ObjectMatchingRuleId == rule.Id && !keptIds.Contains(source.Id))
@@ -1310,8 +1320,103 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
         {
             Repository.Database.ChangeTracker.AutoDetectChangesEnabled = previousAutoDetect;
         }
+    }
 
-        await Repository.Database.SaveChangesAsync();
+    /// <summary>
+    /// Makes the stored Simple mode Object Matching Rules of each Object Type the rules of its set, in one transaction.
+    /// </summary>
+    /// <remarks>
+    /// Nothing is unique on <c>ObjectMatchingRules.Order</c> (see the model snapshot), so one save can reorder, add and
+    /// remove in any statement order. Removed rules are deleted by their id, and their sources, and any configuration
+    /// test case that covers them, go with them by the database's cascades, exactly as a single rule's deletion does; a
+    /// Connected System Object's join provenance pointing at one is set null.
+    /// <para>
+    /// The rules arrive detached (JIM.Web runs NoTracking), so every entity is attached with an explicit state and the
+    /// change tracker's DetectChanges is switched off for the whole method, including the save: the states are all
+    /// explicit, and it would otherwise walk the navigations hanging off the rules (Object Type, Metaverse attribute,
+    /// source attributes) and attach those already-stored rows, which a save may then write again. One transaction is
+    /// opened unless the caller holds one, which the work joins.
+    /// </para>
+    /// </remarks>
+    public async Task SaveObjectMatchingRuleSetsAsync(IReadOnlyCollection<ObjectMatchingRuleSet> ruleSets)
+    {
+        ArgumentNullException.ThrowIfNull(ruleSets);
+        if (ruleSets.Count == 0)
+            return;
+
+        var database = Repository.Database;
+        var relational = database.Database.IsRelational();
+        await using var transaction = relational && database.Database.CurrentTransaction == null
+            ? await database.Database.BeginTransactionAsync()
+            : null;
+
+        // Everything is checked before anything is staged, against what is stored inside the transaction.
+        var storedIdsByObjectType = new Dictionary<int, List<int>>();
+        foreach (var ruleSet in ruleSets)
+        {
+            if (storedIdsByObjectType.ContainsKey(ruleSet.ConnectedSystemObjectTypeId))
+                throw new InvalidDataException($"Connected System Object Type {ruleSet.ConnectedSystemObjectTypeId} appears in more than one rule set.");
+
+            var objectTypeId = ruleSet.ConnectedSystemObjectTypeId;
+            var storedIds = await database.ObjectMatchingRules
+                .Where(rule => rule.ConnectedSystemObjectTypeId == objectTypeId)
+                .Select(rule => rule.Id)
+                .ToListAsync();
+            storedIdsByObjectType[objectTypeId] = storedIds;
+
+            var seen = new HashSet<int>();
+            foreach (var rule in ruleSet.Rules)
+            {
+                if (rule.SyncRuleId.HasValue || rule.SyncRule != null)
+                    throw new InvalidDataException("Only Simple mode Object Matching Rules, which belong to a Connected System Object Type, can be saved as a rule set.");
+                if (rule.ConnectedSystemObjectTypeId.HasValue && rule.ConnectedSystemObjectTypeId.Value != objectTypeId)
+                    throw new InvalidDataException($"An Object Matching Rule names Connected System Object Type {rule.ConnectedSystemObjectTypeId} but is in the rule set of {objectTypeId}.");
+                if (rule.Id != 0 && !storedIds.Contains(rule.Id))
+                    throw new InvalidDataException($"Object Matching Rule {rule.Id} is not stored on Connected System Object Type {objectTypeId}; it may have been deleted since it was read.");
+                if (rule.Id != 0 && !seen.Add(rule.Id))
+                    throw new InvalidDataException($"Object Matching Rule {rule.Id} appears more than once in the rule set of Connected System Object Type {objectTypeId}.");
+            }
+        }
+
+        var previousAutoDetect = database.ChangeTracker.AutoDetectChangesEnabled;
+        database.ChangeTracker.AutoDetectChangesEnabled = false;
+        try
+        {
+            foreach (var ruleSet in ruleSets)
+            {
+                var keptIds = ruleSet.Rules.Where(rule => rule.Id != 0).Select(rule => rule.Id).ToHashSet();
+                foreach (var removedId in storedIdsByObjectType[ruleSet.ConnectedSystemObjectTypeId].Where(id => !keptIds.Contains(id)))
+                {
+                    var removed = database.ObjectMatchingRules.Local.FirstOrDefault(candidate => candidate.Id == removedId)
+                                  ?? new ObjectMatchingRule { Id = removedId };
+                    database.Entry(removed).State = EntityState.Deleted;
+                }
+
+                foreach (var rule in ruleSet.Rules)
+                {
+                    rule.ConnectedSystemObjectTypeId = ruleSet.ConnectedSystemObjectTypeId;
+                    if (rule.Id != 0)
+                    {
+                        await StageObjectMatchingRuleUpdateAsync(rule);
+                        continue;
+                    }
+
+                    // Entry() rather than Add(): no graph traversal, as in CreateObjectMatchingRuleAsync.
+                    database.Entry(rule).State = EntityState.Added;
+                    foreach (var source in rule.Sources)
+                        database.Entry(source).State = EntityState.Added;
+                }
+            }
+
+            await database.SaveChangesAsync();
+        }
+        finally
+        {
+            database.ChangeTracker.AutoDetectChangesEnabled = previousAutoDetect;
+        }
+
+        if (transaction != null)
+            await transaction.CommitAsync();
     }
 
     /// <summary>
