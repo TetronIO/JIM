@@ -64,7 +64,7 @@ it to `001007`, keeps stray spaces, or joins two fields into one key. Matching t
 nothing, and each mismatch becomes a duplicate identity or a duplicate account. An expression rule computes the value
 the Metaverse holds instead.
 
-In **Add Matching Rule**, choose **Match on: Expression**, write the expression (or use **Insert attribute** to add
+In the **Add Matching Rule** dialog, choose **Match on: Expression**, write the expression (or use **Insert attribute** to add
 an attribute), and pick the Metaverse attribute it equals:
 
 | This system holds | Metaverse holds | Expression |

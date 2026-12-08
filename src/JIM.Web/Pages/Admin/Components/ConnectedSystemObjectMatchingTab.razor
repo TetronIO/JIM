@@ -227,6 +227,37 @@
     </DialogActions>
 </MudDialog>
 
+@* Add Matching Rule Dialog: one for the tab, opened for whichever Object Type's grid asked *@
+<MudDialog @bind-Visible="_addMatchingRuleDialogVisible" Options="_addMatchingRuleDialogOptions">
+    <TitleContent>
+        <MudText Typo="Typo.h6">
+            <MudIcon Icon="@Icons.Material.Filled.Map" Class="mr-3" /> @SchemaText.AddMatchingRule
+        </MudText>
+    </TitleContent>
+    <DialogContent>
+        @if (_addMatchingRuleObjectType is { } addObjectType)
+        {
+            <ObjectMatchingRuleEditor Draft="DraftFor(addObjectType)"
+                                      ObjectType="addObjectType"
+                                      MetaverseAttributes="MetaverseAttributes"
+                                      MetaverseObjectTypes="MetaverseObjectTypes"
+                                      ConnectedSystemName="@ConnectedSystem.Name"
+                                      OnChanged="StateHasChanged" />
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton DropShadow="false" OnClick="CloseAddMatchingRuleDialog">@CommonText.Cancel</MudButton>
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Primary"
+                   DropShadow="false"
+                   Disabled="@(_addMatchingRuleObjectType == null || !DraftFor(_addMatchingRuleObjectType).CanAdd(requireMetaverseObjectType: true))"
+                   OnClick="ConfirmAddMatchingRuleAsync"
+                   data-testid="jim-matching-add-confirm">
+            @SchemaText.AddMatchingRule
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
 @code {
     [Parameter, EditorRequired]
     public ConnectedSystem ConnectedSystem { get; set; } = null!;
@@ -265,8 +296,8 @@
 
     // Object Matching Rules
     private int _selectedMatchingRuleTabIndex;
-    // The rule being composed in each Object Type's Add Matching Rule panel, kept per type so switching tabs neither
-    // loses a half-composed rule nor offers one type's attribute to another's.
+    // The rule being composed for each Object Type in the Add Matching Rule dialog, kept per type so one type's
+    // attribute is never offered to another. Each opening starts from an empty one.
     private readonly Dictionary<int, ObjectMatchingRuleDraft> _drafts = new();
     // One grid per Object Type, because a Connected System with several selected types renders one table per tab.
     // Keyed by Object Type id so a handler can refresh the grid belonging to the type it just changed.
@@ -461,6 +492,29 @@
         }
 
         return draft;
+    }
+
+    // Add Matching Rule dialog: the Object Type it was opened for decides which draft it edits and where the rule lands.
+    private readonly DialogOptions _addMatchingRuleDialogOptions = new() { FullWidth = true, MaxWidth = MaxWidth.Medium };
+    private bool _addMatchingRuleDialogVisible;
+    private ConnectedSystemObjectType? _addMatchingRuleObjectType;
+
+    private void OpenAddMatchingRuleDialog(ConnectedSystemObjectType objectType)
+    {
+        DraftFor(objectType).Reset();
+        _addMatchingRuleObjectType = objectType;
+        _addMatchingRuleDialogVisible = true;
+    }
+
+    private void CloseAddMatchingRuleDialog() => _addMatchingRuleDialogVisible = false;
+
+    private async Task ConfirmAddMatchingRuleAsync()
+    {
+        if (_addMatchingRuleObjectType is not { } objectType)
+            return;
+
+        await HandleAddMatchingRuleAsync(objectType);
+        _addMatchingRuleDialogVisible = false;
     }
 
     private async Task HandleAddMatchingRuleAsync(ConnectedSystemObjectType objectType)
@@ -693,36 +747,6 @@
     private RenderFragment RenderMatchingRulesForObjectType(ConnectedSystemObjectType objectType) => __builder =>
     {
         <SectionStack>
-            <MudPaper Outlined="true" Class="pa-4">
-                <SectionStack>
-                    <MudText Typo="Typo.h6">@SchemaText.AddMatchingRule</MudText>
-
-                    @{
-                        var draft = DraftFor(objectType);
-                    }
-                    @* The editor renders several root elements with a rhythm of their own (its field rows sit closer
-                       than a section gap). One wrapper keeps it a single child of this stack, so the stack spaces
-                       the editor as a block and leaves its inside alone. *@
-                    <div>
-                        <ObjectMatchingRuleEditor Draft="draft"
-                                                  ObjectType="objectType"
-                                                  MetaverseAttributes="MetaverseAttributes"
-                                                  MetaverseObjectTypes="MetaverseObjectTypes"
-                                                  ConnectedSystemName="@ConnectedSystem.Name"
-                                                  OnChanged="StateHasChanged" />
-                    </div>
-
-                    <div>
-                        <MudButton Variant="Variant.Filled"
-                                   DropShadow="false"
-                                   Disabled="@(!draft.CanAdd(requireMetaverseObjectType: true))"
-                                   OnClick="() => HandleAddMatchingRuleAsync(objectType)">
-                            @SchemaText.AddMatchingRule
-                        </MudButton>
-                    </div>
-                </SectionStack>
-            </MudPaper>
-
             <MudText Typo="Typo.h6">@((MarkupString)string.Format(CultureInfo.CurrentCulture, SchemaText.MatchingRulesFor, Span(objectType.Name)))</MudText>
 
             @* Rules already stored in an unworkable shape are named rather than quietly ignored. They were storable
@@ -764,6 +788,16 @@
                                  SingularName="@SchemaText.ObjectMatchingRuleSingular"
                                  PluralName="@SchemaText.ObjectMatchingRulePlural"
                                  SearchPlaceholder="@SchemaText.SearchByAttributeOrExpression">
+                <ToolBarExtras>
+                    @* The new rule is composed in a dialog, so the rules own the tab until one is wanted. *@
+                    <MudButton Variant="Variant.Filled"
+                               DropShadow="false"
+                               StartIcon="@Icons.Material.Filled.Add"
+                               OnClick="() => OpenAddMatchingRuleDialog(objectType)"
+                               data-testid="jim-matching-add">
+                        @SchemaText.AddMatchingRule
+                    </MudButton>
+                </ToolBarExtras>
                 <Columns>
                     @* What the rule compares: a Connected System attribute's values, or an expression's result (#2052). *@
                     <TemplateColumn Title="@SchemaText.MatchValueColumn" Sortable="false" HeaderClass="jim-fill-column" CellClass="jim-fill-column">
@@ -866,7 +900,9 @@
                     {
                         <TableEmptyState Icon="@Icons.Material.Filled.Rule"
                                          PrimaryText="@SchemaText.NoRulesConfigured"
-                                         SecondaryText="@SchemaText.NoRulesHint" />
+                                         SecondaryText="@SchemaText.NoRulesHint"
+                                         ActionText="@SchemaText.AddMatchingRule"
+                                         OnAction="@(() => OpenAddMatchingRuleDialog(objectType))" />
                     }
                 </EmptyContent>
             </VirtualisedDataGrid>

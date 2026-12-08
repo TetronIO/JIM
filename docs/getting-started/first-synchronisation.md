@@ -144,7 +144,7 @@ Then create a Synchronisation Rule, which says how data flows between a Connecte
 
 === "Portal"
 
-    1. Open the `HR System` Connected System (**Admin**, then **Connected Systems**), and select its **Matching** tab. Under **Add Matching Rule**, choose `employeeId` as the **Connected System Attribute**, `Employee ID` as the **Metaverse Attribute** and **User** as the **Metaverse Object Type**, then select **Add Matching Rule** and **Save Changes**.
+    1. Open the `HR System` Connected System (**Admin**, then **Connected Systems**), and select its **Matching** tab. Select **Add Matching Rule**. In the dialog, choose `employeeId` as the **Connected System Attribute**, `Employee ID` as the **Metaverse Attribute** and **User** as the **Metaverse Object Type**, then select **Add Matching Rule** in the dialog and **Save Changes**.
     2. Select **Admin**, then **Synchronisation Rules**, then **Create Synchronisation Rule**.
     3. Enter `HR System: import people` as the **Name**, and choose `HR System` as the **Connected System**, **Import** as the **Direction**, **User** as the **Metaverse Object Type** and `employee` as the **Connected System Object Type**.
     4. Turn on **Project Users to the Metaverse?**. <!-- conformance: allow TUT-2 "the portal builds this switch's label from the Metaverse Object Type's plural name" -->
