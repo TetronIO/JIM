@@ -151,5 +151,15 @@ public enum ActivityTargetOperationType
     /// An administrator asked JIM to attempt queued Exchange changes again, having fixed whatever stopped them (#2021),
     /// as <see cref="RetryPasswordDelivery"/> does for passwords.
     /// </summary>
-    RetryExchangeRecipient = 26
+    RetryExchangeRecipient = 26,
+
+    /// <summary>
+    /// An administrator paused synchronisation (#1619). Used with <see cref="ActivityTargetType.Synchronisation"/>.
+    /// </summary>
+    Pause = 27,
+
+    /// <summary>
+    /// An administrator resumed synchronisation (#1619). Used with <see cref="ActivityTargetType.Synchronisation"/>.
+    /// </summary>
+    Resume = 28
 }

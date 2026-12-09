@@ -820,4 +820,20 @@
   <data name="CausalityAttributeOperation_Remove" xml:space="preserve">
     <value>Remove</value>
   </data>
+  <data name="ActivityTargetType_Synchronisation" xml:space="preserve">
+    <value>Synchronisation</value>
+    <comment>The synchronisation service as a whole (#1619)</comment>
+  </data>
+  <data name="ActivityTargetOperationType_Pause" xml:space="preserve">
+    <value>Pause</value>
+    <comment>Pausing synchronisation (#1619)</comment>
+  </data>
+  <data name="ActivityTargetOperationType_Resume" xml:space="preserve">
+    <value>Resume</value>
+    <comment>Resuming synchronisation (#1619)</comment>
+  </data>
+  <data name="ScheduleExecutionStatus_Skipped" xml:space="preserve">
+    <value>Skipped</value>
+    <comment>Schedule fell due while synchronisation was paused (#1619)</comment>
+  </data>
 </root>

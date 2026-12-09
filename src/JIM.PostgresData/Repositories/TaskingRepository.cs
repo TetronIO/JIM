@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 using Serilog;
 namespace JIM.PostgresData.Repositories;
 
-public class TaskingRepository : ITaskingRepository
+public partial class TaskingRepository : ITaskingRepository
 {
     private PostgresDataRepository Repository { get; }
 

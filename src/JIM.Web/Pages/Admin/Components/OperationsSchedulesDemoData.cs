@@ -62,6 +62,10 @@ public static class OperationsSchedulesDemoData
             trigger: ScheduleTriggerType.Manual, nextRun: null,
             last: ScheduleExecutionStatus.Queued, lastRun: now.AddMinutes(-1)),
         // i18n: exempt - Development-only demo fixture: sample names and worker-written messages, stored in English until #3039, not portal text
+        Schedule("Hourly Directory Delta", now, steps: 3, description: "Delta import and synchronisation of the directories.",
+            pattern: SchedulePatternType.Interval, interval: 1, unit: ScheduleIntervalUnit.Hours, nextRun: now.AddMinutes(37),
+            last: ScheduleExecutionStatus.Skipped, lastRun: now.AddMinutes(-23)),
+        // i18n: exempt - Development-only demo fixture: sample names and worker-written messages, stored in English until #3039, not portal text
         Schedule("New Starter Mailboxes", now, steps: 1, description: "Created this week; has not run yet.",
             pattern: SchedulePatternType.SpecificTimes, daysOfWeek: "1,2,3,4,5", runTimes: "08:30", nextRun: now.Date.AddDays(1).AddHours(8).AddMinutes(30)),
     ];

@@ -812,4 +812,16 @@
   <data name="CausalityAttributeOperation_Remove" xml:space="preserve">
     <value>Retiré</value>
   </data>
+  <data name="ActivityTargetType_Synchronisation" xml:space="preserve">
+    <value>Synchronisation</value>
+  </data>
+  <data name="ActivityTargetOperationType_Pause" xml:space="preserve">
+    <value>Mettre en pause</value>
+  </data>
+  <data name="ActivityTargetOperationType_Resume" xml:space="preserve">
+    <value>Reprendre</value>
+  </data>
+  <data name="ScheduleExecutionStatus_Skipped" xml:space="preserve">
+    <value>Ignorée</value>
+  </data>
 </root>
