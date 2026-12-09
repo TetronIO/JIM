@@ -398,6 +398,134 @@ public class ConfigurationTestGateDatabaseTests
         }
     }
 
+    #region Object Matching Rule sets (#3145)
+
+    [Test]
+    public async Task SimpleModeRuleSetSave_ChangesTwoRulesEachStoppingACasePassing_IsRefusedOnceNamingBothCasesAsync()
+    {
+        var seed = await SeedAsync();
+        var secondRuleId = await AddSecondMatchingRuleAsync(seed);
+        await CreateAsync(seed, MatchingCase(seed));
+        await CreateAsync(seed, GivenNameMatchingCase(seed, secondRuleId));
+
+        await using (var ctx = NewContext())
+        {
+            var jim = NewJimApplication(ctx);
+            var ruleSet = await ChangedRuleSetAsync(jim, seed);
+            var exception = Assert.ThrowsAsync<ConfigurationTestsRegressedException>(async () =>
+                await jim.ConnectedSystems.SaveObjectMatchingRuleSetsAsync(seed.SystemId, [ruleSet], await LoadInitiatorAsync(seed)));
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(exception!.Regressions.Select(r => r.TestCase.Name), Is.EquivalentTo(new[] { "Matches on surname", "Matches on given name" }),
+                    "one refusal carries every case the save stops passing, so the administrator sees all of them before choosing");
+                Assert.That(exception.Regressions, Has.Count.EqualTo(2));
+            }
+        }
+
+        await using var verify = NewContext();
+        var stored = await verify.ObjectMatchingRuleSources.Where(x => x.ObjectMatchingRuleId == seed.MatchingRuleId || x.ObjectMatchingRuleId == secondRuleId)
+            .Select(x => x.Expression).ToListAsync();
+        Assert.That(stored, Is.All.Null, "a refused save changes nothing");
+    }
+
+    [Test]
+    public async Task SimpleModeRuleSetSave_SaveAnyway_SavesBothRulesAndNamesBothCasesInTheNoteAsync()
+    {
+        var seed = await SeedAsync();
+        var secondRuleId = await AddSecondMatchingRuleAsync(seed);
+        await CreateAsync(seed, MatchingCase(seed));
+        await CreateAsync(seed, GivenNameMatchingCase(seed, secondRuleId));
+
+        await using (var ctx = NewContext())
+        {
+            var jim = NewJimApplication(ctx);
+            await jim.ConnectedSystems.SaveObjectMatchingRuleSetsAsync(seed.SystemId, [await ChangedRuleSetAsync(jim, seed)],
+                await LoadInitiatorAsync(seed), new ConfigurationTestGateOptions(SaveAnyway: true));
+        }
+
+        await using var verify = NewContext();
+        var activity = await LatestActivityAsync(verify);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(activity.ConfigurationTestGateNote, Does.Contain("'Matches on surname' (failed)"));
+            Assert.That(activity.ConfigurationTestGateNote, Does.Contain("'Matches on given name' (failed)"));
+            Assert.That(await verify.ObjectMatchingRuleSources.CountAsync(x => x.Expression != null), Is.EqualTo(2), "both rules were saved");
+        }
+    }
+
+    [Test]
+    public async Task SimpleModeRuleSetSave_AcceptNewResults_RewritesBothCasesAsync()
+    {
+        var seed = await SeedAsync();
+        var secondRuleId = await AddSecondMatchingRuleAsync(seed);
+        var surnameCaseId = await CreateAsync(seed, MatchingCase(seed));
+        var givenNameCaseId = await CreateAsync(seed, GivenNameMatchingCase(seed, secondRuleId));
+
+        await using (var ctx = NewContext())
+        {
+            var jim = NewJimApplication(ctx);
+            await jim.ConnectedSystems.SaveObjectMatchingRuleSetsAsync(seed.SystemId, [await ChangedRuleSetAsync(jim, seed)],
+                await LoadInitiatorAsync(seed), new ConfigurationTestGateOptions(AcceptNewResults: true));
+        }
+
+        await using var verify = NewContext();
+        var activity = await LatestActivityAsync(verify);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That((await verify.ConfigurationTestCases.SingleAsync(c => c.Id == surnameCaseId)).Expectation.Values,
+                Is.EqualTo(new[] { InputValue.ToLowerInvariant() }));
+            Assert.That((await verify.ConfigurationTestCases.SingleAsync(c => c.Id == givenNameCaseId)).Expectation.Values,
+                Is.EqualTo(new[] { InputValue.ToLowerInvariant() }));
+            Assert.That(activity.ConfigurationTestGateNote, Does.Contain("Accepted the new result as expected for 2 configuration test cases"));
+        }
+    }
+
+    /// <summary>A second Simple mode rule on the seeded Object Type, matching on givenName.</summary>
+    private async Task<int> AddSecondMatchingRuleAsync(Seed seed)
+    {
+        await using var ctx = NewContext();
+        var first = await ctx.ObjectMatchingRules.SingleAsync(r => r.Id == seed.MatchingRuleId);
+        var givenNameId = await ctx.ConnectedSystemAttributes.Where(a => a.Name == "givenName").Select(a => a.Id).SingleAsync();
+        var second = new ObjectMatchingRule
+        {
+            Order = 1,
+            ConnectedSystemObjectTypeId = first.ConnectedSystemObjectTypeId,
+            MetaverseObjectTypeId = first.MetaverseObjectTypeId,
+            TargetMetaverseAttributeId = first.TargetMetaverseAttributeId,
+            Sources = [new ObjectMatchingRuleSource { Order = 0, ConnectedSystemAttributeId = givenNameId }]
+        };
+        ctx.ObjectMatchingRules.Add(second);
+        await ctx.SaveChangesAsync();
+        return second.Id;
+    }
+
+    private static ConfigurationTestCase GivenNameMatchingCase(Seed seed, int ruleId) => new()
+    {
+        Name = "Matches on given name",
+        Kind = ConfigurationTestCaseKind.ObjectMatchingRule,
+        ObjectMatchingRuleId = ruleId,
+        Inputs = [new ConfigurationTestInput(null, "givenName", [InputValue])],
+        Expectation = new ConfigurationTestExpectation(ConfigurationTestExpectationKind.Values, [InputValue])
+    };
+
+    /// <summary>The seeded Object Type's two rules, each with its source changed to a lower-casing expression.</summary>
+    private static async Task<ObjectMatchingRuleSet> ChangedRuleSetAsync(JimApplication jim, Seed seed)
+    {
+        var objectType = (await jim.ConnectedSystems.GetObjectTypesAsync(seed.SystemId)).Single();
+        var rules = objectType.ObjectMatchingRules.OrderBy(r => r.Order).ToList();
+        var attributes = new[] { "sn", "givenName" };
+        for (var i = 0; i < rules.Count; i++)
+        {
+            rules[i].Sources.Clear();
+            rules[i].Sources.Add(new ObjectMatchingRuleSource { Order = 0, Expression = $"Lower(cs[\"{attributes[i]}\"])" });
+        }
+
+        return new ObjectMatchingRuleSet { ConnectedSystemObjectTypeId = objectType.Id, Rules = rules };
+    }
+
+    #endregion
+
     #endregion
 
     #region Helpers

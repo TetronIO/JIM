@@ -2192,6 +2192,19 @@ public interface IConnectedSystemRepository
     Task DeleteObjectMatchingRuleAsync(ObjectMatchingRule rule);
 
     /// <summary>
+    /// Makes the stored Simple mode Object Matching Rules of each Connected System Object Type in
+    /// <paramref name="ruleSets"/> exactly the rules of its set, in one database transaction: stored rules the set does
+    /// not hold are deleted with their sources, rules with an id are updated (their sources saved as a set), and rules
+    /// with no id are inserted. All or nothing; a failure leaves every Object Type's rules as they were.
+    /// </summary>
+    /// <remarks>
+    /// The rules' <see cref="ObjectMatchingRule.Order"/> is written as given, so the caller assigns it from the list
+    /// position. A rule with an id that is not stored on its set's Object Type is refused rather than inserted.
+    /// </remarks>
+    /// <exception cref="InvalidDataException">A rule's id is not stored on its set's Object Type, or its owner disagrees with the set.</exception>
+    Task SaveObjectMatchingRuleSetsAsync(IReadOnlyCollection<ObjectMatchingRuleSet> ruleSets);
+
+    /// <summary>
     /// Gets an Object Matching Rule by ID with all related entities loaded.
     /// </summary>
     Task<ObjectMatchingRule?> GetObjectMatchingRuleAsync(int id);

@@ -454,17 +454,17 @@ else
     }
 
     @* ─── Committing: what is pending, what it would do, and only then the button ─── *@
-    <div class="jim-scope-actions mt-6">
+    <div class="jim-save-bar mt-6">
         @if (_selectionEdited)
         {
-            <span class="jim-scope-pending" data-testid="jim-scope-pending">
+            <span class="jim-save-bar-pending" data-testid="jim-scope-pending">
                 <MudIcon Icon="@Icons.Material.Filled.EditNote" Size="Size.Small" />
                 @SchemaText.UnsavedChangesImports
             </span>
         }
         else
         {
-            <span class="jim-scope-pending jim-scope-pending-clean" data-testid="jim-scope-saved">
+            <span class="jim-save-bar-pending jim-save-bar-pending-clean" data-testid="jim-scope-saved">
                 @SchemaText.NoUnsavedChanges
             </span>
         }

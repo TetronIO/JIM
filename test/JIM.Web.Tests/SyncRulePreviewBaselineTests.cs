@@ -50,8 +50,30 @@ public class SyncRulePreviewBaselineTests
         return rule;
     }
 
+    private static ObjectMatchingRule MatchingRule(int order, int sourceAttributeId, int targetAttributeId, bool caseSensitive = false)
+    {
+        var rule = new ObjectMatchingRule
+        {
+            Order = order,
+            SyncRuleId = 7,
+            MetaverseObjectTypeId = 2,
+            TargetMetaverseAttributeId = targetAttributeId,
+            CaseSensitive = caseSensitive
+        };
+        rule.Sources.Add(new ObjectMatchingRuleSource { Order = 0, ConnectedSystemAttributeId = sourceAttributeId });
+        return rule;
+    }
+
+    private static SyncRule ImportRuleWithMatching()
+    {
+        var rule = new SyncRule { Id = 7, Name = "Import Users", Direction = SyncRuleDirection.Import, Enabled = true };
+        rule.ObjectMatchingRules.Add(MatchingRule(0, 21, 31));
+        rule.ObjectMatchingRules.Add(MatchingRule(1, 22, 32));
+        return rule;
+    }
+
     private static void AssertOffers(SyncRulePreviewBaseline baseline, SyncRule rule,
-        bool destructiveToggles = false, bool scope = false, bool attributeFlow = false, bool behaviour = false)
+        bool destructiveToggles = false, bool scope = false, bool attributeFlow = false, bool behaviour = false, bool matching = false)
     {
         using (Assert.EnterMultipleScope())
         {
@@ -59,6 +81,7 @@ public class SyncRulePreviewBaselineTests
             Assert.That(baseline.ScopeEdited(rule), Is.EqualTo(scope), "Scope Impact");
             Assert.That(baseline.AttributeFlowEdited(rule), Is.EqualTo(attributeFlow), "Attribute Flow Impact");
             Assert.That(baseline.BehaviourEdited(rule), Is.EqualTo(behaviour), "Behaviour Impact");
+            Assert.That(baseline.MatchingEdited(rule), Is.EqualTo(matching), "Matching Impact");
         }
     }
 
@@ -172,5 +195,95 @@ public class SyncRulePreviewBaselineTests
         rule.AttributeFlowRules[0].Sources[0].MetaverseAttributeId = 6;
 
         AssertOffers(baseline, rule, scope: true, attributeFlow: true);
+    }
+
+    [Test]
+    public void MatchingEdited_UneditedRule_OffersNothing()
+    {
+        var rule = ImportRuleWithMatching();
+
+        var baseline = SyncRulePreviewBaseline.Capture(rule);
+
+        AssertOffers(baseline, rule);
+    }
+
+    [Test]
+    public void MatchingEdited_RuleAdded_OffersThatPreviewAlone()
+    {
+        var rule = ImportRuleWithMatching();
+        var baseline = SyncRulePreviewBaseline.Capture(rule);
+
+        rule.ObjectMatchingRules.Add(MatchingRule(2, 23, 33));
+
+        AssertOffers(baseline, rule, matching: true);
+    }
+
+    [Test]
+    public void MatchingEdited_RuleRemoved_OffersThatPreviewAlone()
+    {
+        var rule = ImportRuleWithMatching();
+        var baseline = SyncRulePreviewBaseline.Capture(rule);
+
+        rule.ObjectMatchingRules.RemoveAt(1);
+
+        AssertOffers(baseline, rule, matching: true);
+    }
+
+    [Test]
+    public void MatchingEdited_OrderSwapped_OffersThatPreviewAlone()
+    {
+        // Matching stops at the first rule that matches, so the order is part of what the rule does.
+        var rule = ImportRuleWithMatching();
+        var baseline = SyncRulePreviewBaseline.Capture(rule);
+
+        rule.ObjectMatchingRules[0].Order = 1;
+        rule.ObjectMatchingRules[1].Order = 0;
+
+        AssertOffers(baseline, rule, matching: true);
+    }
+
+    [Test]
+    public void MatchingEdited_CaseSensitivityToggled_OffersThatPreviewAlone()
+    {
+        var rule = ImportRuleWithMatching();
+        var baseline = SyncRulePreviewBaseline.Capture(rule);
+
+        rule.ObjectMatchingRules[0].CaseSensitive = true;
+
+        AssertOffers(baseline, rule, matching: true);
+    }
+
+    [Test]
+    public void MatchingEdited_SourceChanged_OffersThatPreviewAlone()
+    {
+        var rule = ImportRuleWithMatching();
+        var baseline = SyncRulePreviewBaseline.Capture(rule);
+
+        rule.ObjectMatchingRules[0].Sources[0].ConnectedSystemAttributeId = 99;
+
+        AssertOffers(baseline, rule, matching: true);
+    }
+
+    [Test]
+    public void MatchingEdited_EditReverted_OffersNothingAgain()
+    {
+        var rule = ImportRuleWithMatching();
+        var baseline = SyncRulePreviewBaseline.Capture(rule);
+        rule.ObjectMatchingRules[0].CaseSensitive = true;
+
+        rule.ObjectMatchingRules[0].CaseSensitive = false;
+
+        AssertOffers(baseline, rule);
+    }
+
+    [Test]
+    public void Capture_AfterMatchingEditIsSaved_MeasuresFromTheSavedRules()
+    {
+        var rule = ImportRuleWithMatching();
+        rule.ObjectMatchingRules.Add(MatchingRule(2, 23, 33));
+
+        var baseline = SyncRulePreviewBaseline.Capture(rule);
+
+        AssertOffers(baseline, rule);
     }
 }

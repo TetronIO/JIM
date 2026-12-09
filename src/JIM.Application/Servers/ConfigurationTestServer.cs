@@ -337,24 +337,58 @@ public class ConfigurationTestServer
         ConfigurationTestGateOptions? options)
     {
         ArgumentNullException.ThrowIfNull(proposed);
-        if (proposed.Id <= 0 || proposed.ConnectedSystemObjectTypeId is not { } objectTypeId)
+        var regressions = await FindSimpleModeMatchingRegressionsAsync(proposed, UtcNow(), systemTestCases: null);
+        return DecideFromRegressions(regressions, options, "Object Matching Rule", proposed.Id);
+    }
+
+    /// <summary>
+    /// The save gate for one save that changes several of a Connected System's Simple mode Object Matching Rules: the
+    /// regressions of every rule are found first and the options are applied once to all of them, so a refusal names every
+    /// case the save stops passing and a choice to save anyway or accept covers exactly the cases it was shown.
+    /// </summary>
+    /// <param name="connectedSystemId">The Connected System the rules belong to.</param>
+    /// <param name="proposedRules">Each changed rule as the save would leave it.</param>
+    /// <param name="options">What to do with cases the save stops passing.</param>
+    /// <exception cref="ConfigurationTestsRegressedException">The save stops cases passing and the options do not let it through; carries them all.</exception>
+    internal async Task<ConfigurationTestGateOutcome> GateSimpleModeMatchingRuleSetSaveAsync(int connectedSystemId,
+        IReadOnlyCollection<ObjectMatchingRule> proposedRules, ConfigurationTestGateOptions? options)
+    {
+        ArgumentNullException.ThrowIfNull(proposedRules);
+        if (proposedRules.Count == 0)
             return ConfigurationTestGateOutcome.Nothing;
+
+        // One instant and one read of the system's cases for the whole save.
+        var nowUtc = UtcNow();
+        var systemTestCases = await Application.Repository.ConfigurationTests.GetSimpleModeMatchingTestCasesAsync(connectedSystemId);
+        var regressions = new List<ConfigurationTestRegression>();
+        foreach (var proposed in proposedRules)
+            regressions.AddRange(await FindSimpleModeMatchingRegressionsAsync(proposed, nowUtc, systemTestCases));
+
+        return DecideFromRegressions(regressions, options, "Connected System Object Matching Rules", connectedSystemId);
+    }
+
+    private async Task<IReadOnlyList<ConfigurationTestRegression>> FindSimpleModeMatchingRegressionsAsync(ObjectMatchingRule proposed,
+        DateTime nowUtc, IReadOnlyList<ConfigurationTestCase>? systemTestCases)
+    {
+        if (proposed.Id <= 0 || proposed.ConnectedSystemObjectTypeId is not { } objectTypeId)
+            return [];
 
         var objectType = await Application.Repository.ConnectedSystems.GetObjectTypeAsync(objectTypeId);
         if (objectType == null)
-            return ConfigurationTestGateOutcome.Nothing;
+            return [];
 
-        var testCases = (await Application.Repository.ConfigurationTests.GetSimpleModeMatchingTestCasesAsync(objectType.ConnectedSystemId))
+        systemTestCases ??= await Application.Repository.ConfigurationTests.GetSimpleModeMatchingTestCasesAsync(objectType.ConnectedSystemId);
+        var testCases = systemTestCases
             .Where(c => c.ObjectMatchingRuleId == proposed.Id)
             .ToList();
         if (testCases.Count == 0)
-            return ConfigurationTestGateOutcome.Nothing;
+            return [];
 
         var stored = await Application.Repository.ConnectedSystems.GetObjectMatchingRuleUntrackedAsync(proposed.Id);
         return stored == null
-            ? ConfigurationTestGateOutcome.Nothing
-            : Decide(testCases, ConfigurationTestSubject.Of(stored, objectType), ConfigurationTestSubject.Of(proposed, objectType), options,
-                "Object Matching Rule", proposed.Id);
+            ? []
+            : FindRegressions(testCases, ConfigurationTestSubject.Of(stored, objectType), ConfigurationTestSubject.Of(proposed, objectType),
+                nowUtc, "Object Matching Rule", proposed.Id);
     }
 
     /// <summary>
@@ -380,13 +414,30 @@ public class ConfigurationTestServer
         ConfigurationTestSubject proposed, ConfigurationTestGateOptions? options, string ownerKind, int ownerId)
     {
         // One instant for both runs: a case reading the clock must not regress between them.
-        var nowUtc = UtcNow();
+        var regressions = FindRegressions(testCases, stored, proposed, UtcNow(), ownerKind, ownerId);
+        return DecideFromRegressions(regressions, options, ownerKind, ownerId);
+    }
+
+    /// <summary>The cases that pass against what is stored and do not against what the save proposes, as of one instant.</summary>
+    private IReadOnlyList<ConfigurationTestRegression> FindRegressions(IReadOnlyList<ConfigurationTestCase> testCases,
+        ConfigurationTestSubject stored, ConfigurationTestSubject proposed, DateTime nowUtc, string ownerKind, int ownerId)
+    {
         var stopwatch = Stopwatch.StartNew();
         var regressions = _gate.FindRegressions(testCases, stored, proposed, nowUtc);
         stopwatch.Stop();
         Log.Debug("ConfigurationTestServer: save gate for {OwnerKind} {OwnerId} ran {Count} configuration test case(s) against the " +
                   "stored and proposed configuration in {ElapsedMs} ms; {Regressions} stopped passing",
             ownerKind, ownerId, testCases.Count, stopwatch.ElapsedMilliseconds, regressions.Count);
+        return regressions;
+    }
+
+    /// <summary>
+    /// What the options allow for the cases a save stops passing: nothing to decide when none, a refusal naming every one
+    /// when the options do not cover them, otherwise the cases accepted and the cases saved past.
+    /// </summary>
+    private static ConfigurationTestGateOutcome DecideFromRegressions(IReadOnlyList<ConfigurationTestRegression> regressions,
+        ConfigurationTestGateOptions? options, string ownerKind, int ownerId)
+    {
         if (regressions.Count == 0)
             return ConfigurationTestGateOutcome.Nothing;
 

@@ -44,6 +44,7 @@ public class ActivityMessageFamiliesTests
     [TestCase(nameof(ActivityMessages.TargetAttributePriorityOrder), "mail", "Attribute priority order for mail")]
     [TestCase(nameof(ActivityMessages.TargetRuleFor), "User", "Rule for User")]
     [TestCase(nameof(ActivityMessages.TargetRuleForUnknownType), null, "Rule for Object Type")]
+    [TestCase(nameof(ActivityMessages.TargetRulesFor), "Group, User", "Rules for Group, User")]
     public void TargetName_EveryKind_ReadsAsTheTargetNameAlwaysHas_AndRendersInFrench(string key, string? name, string english)
     {
         var message = name == null ? ActivityMessage.Create(key) : ActivityMessage.Create(key, name);

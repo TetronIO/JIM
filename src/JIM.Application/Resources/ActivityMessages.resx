@@ -867,6 +867,10 @@
     <value>Rule for Object Type</value>
     <comment>An Object Matching Rule Activity target whose Object Type is unknown.</comment>
   </data>
+  <data name="TargetRulesFor" xml:space="preserve">
+    <value>Rules for {0}</value>
+    <comment>An Object Matching Rule Activity target for one save of the rules of one or more Object Types; {0} is the Object Type names, separated by commas.</comment>
+  </data>
   <data name="ImportOrphanedItem" xml:space="preserve">
     <value>Internal error: RPEI was created for import (ExtId={0}) but CSO was not persisted. CSO reference exists={1}. This indicates a bug in the persistence layer.</value>
     <comment>An internal bug report stored on an execution item. {0} is the external ID, {1} is True or False.</comment>

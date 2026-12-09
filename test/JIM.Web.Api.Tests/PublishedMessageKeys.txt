@@ -392,6 +392,7 @@ ActivityMessages.TargetInteractiveSignInSucceeded
 ActivityMessages.TargetMappingTo
 ActivityMessages.TargetRuleFor
 ActivityMessages.TargetRuleForUnknownType
+ActivityMessages.TargetRulesFor
 ActivityMessages.TargetTemporalScopeReconciliation
 ActivityMessages.TargetTestCase
 ActivityMessages.ThroughputCompletion

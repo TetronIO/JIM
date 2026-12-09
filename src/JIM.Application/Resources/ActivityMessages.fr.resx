@@ -654,6 +654,9 @@
   <data name="TargetRuleForUnknownType" xml:space="preserve">
     <value>Règle pour le type d’objet</value>
   </data>
+  <data name="TargetRulesFor" xml:space="preserve">
+    <value>Règles pour {0}</value>
+  </data>
   <data name="ImportOrphanedItem" xml:space="preserve">
     <value>Erreur interne : un élément d’exécution a été créé pour l’importation (ExtId={0}), mais l’objet de système connecté n’a pas été enregistré. Référence à l’objet existante={1}. Cela indique un défaut dans la couche de persistance.</value>
   </data>

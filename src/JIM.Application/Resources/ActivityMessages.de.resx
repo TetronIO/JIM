@@ -652,6 +652,9 @@
   <data name="TargetRuleForUnknownType" xml:space="preserve">
     <value>Regel für Objekttyp</value>
   </data>
+  <data name="TargetRulesFor" xml:space="preserve">
+    <value>Regeln für {0}</value>
+  </data>
   <data name="ImportOrphanedItem" xml:space="preserve">
     <value>Interner Fehler: Für den Import wurde ein Ausführungselement erstellt (ExtId={0}), das Objekt im verbundenen System wurde jedoch nicht gespeichert. Objektverweis vorhanden={1}. Dies weist auf einen Fehler in der Persistenzschicht hin.</value>
   </data>

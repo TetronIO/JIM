@@ -341,6 +341,12 @@ else if (_drift is { TrackingDisabled: true })
     }
 }
 
+@* ─── Unsaved Object Matching Rules ─── *@
+@* The browser asks before the tab is closed or reloaded, and the portal asks before a link or redirect leaves the page;
+   selecting one of this page's own tabs is not leaving it. *@
+<NavigationLock ConfirmExternalNavigation="@_matchingStaging.HasChanges"
+                OnBeforeInternalNavigation="OnBeforeInternalNavigationAsync" />
+
 @if (_connectedSystem != null)
 {
     <NavigableMudTabs TabPanelsClass="pt-6" Class="mt-2">
@@ -388,10 +394,14 @@ else if (_drift is { TrackingDisabled: true })
             </MudTabPanel>
         }
 
-        <MudTabPanel Text="@ConnectedSystemText.DetailTabMatching" Disabled="@IsObjectMatchingTabDisabled()">
+        @* A dot marks the tab while it holds Object Matching Rule edits that are not saved yet. *@
+        <MudTabPanel Text="@ConnectedSystemText.DetailTabMatching" Disabled="@IsObjectMatchingTabDisabled()"
+                     BadgeDot="@_matchingStaging.HasChanges" BadgeColor="Color.Primary">
             <ConnectedSystemObjectMatchingTab ConnectedSystem="_connectedSystem"
                                               MetaverseAttributes="_metaverseAttributes!"
-                                              MetaverseObjectTypes="_metaverseObjectTypes!" />
+                                              MetaverseObjectTypes="_metaverseObjectTypes!"
+                                              Staging="_matchingStaging"
+                                              OnStagingChanged="OnMatchingStagingChanged" />
         </MudTabPanel>
 
         <MudTabPanel Text="@ConnectedSystemText.DetailTabRunProfiles" Disabled="@IsRunProfilesTabDisabled()">
@@ -482,6 +492,43 @@ else if (_drift is { TrackingDisabled: true })
             _fullSynchronisationPreviewRequest = null;
     }
 
+    /// <summary>
+    /// The Matching tab's edits until Save Changes (#3145). Owned here, not by the tab: the tab is disposed whenever another
+    /// tab is selected, and the edits must survive that.
+    /// </summary>
+    private readonly ObjectMatchingRuleStaging _matchingStaging = new();
+
+    /// <summary>The tab changed what is staged; this page shows the dot on its label and guards leaving.</summary>
+    private void OnMatchingStagingChanged()
+    {
+        // Receiving the callback re-renders this page, which is all the dot needs.
+    }
+
+    /// <summary>
+    /// Asks before a navigation that would lose staged Object Matching Rule edits. Selecting another of this page's own
+    /// tabs navigates to the same path with a different query string, which is not leaving the page.
+    /// </summary>
+    private async Task OnBeforeInternalNavigationAsync(LocationChangingContext context)
+    {
+        if (!_matchingStaging.HasChanges || PageLocation.IsSamePage(NavManager.Uri, context.TargetLocation))
+            return;
+
+        var leave = await DialogService.ShowMessageBoxAsync(
+            SchemaText.DiscardUnsavedTitle,
+            InlineCode.Format(SchemaText.MatchingLeavePageBody, _connectedSystem?.Name),
+            yesText: SchemaText.MatchingLeavePageDiscard,
+            cancelText: SchemaText.MatchingLeavePageStay);
+
+        if (leave != true)
+        {
+            context.PreventNavigation();
+            return;
+        }
+
+        // Discarded, not carried: this page instance can be reused for wherever the navigation goes.
+        _matchingStaging.Reset();
+    }
+
     private IList<MetaverseAttribute>? _metaverseAttributes;
 
     private IReadOnlyDictionary<int, DescribedPartitionWatermark>? _partitionWatermarks;
@@ -562,6 +609,11 @@ else if (_drift is { TrackingDisabled: true })
         _obsoleteConnectedSystemObjectCount = await jim.ConnectedSystems.GetConnectedSystemObjectObsoleteCountAsync(Id);
         _drift = await jim.ConfigurationDrift.GetConnectedSystemDriftAsync(Id);
         _changeCount = (await jim.ChangeHistory.GetConfigurationChangeHistoryAsync(ActivityTargetType.ConnectedSystem, Id, 1, 1)).TotalResults;
+        // What is stored is the baseline for the Matching tab's edits. A reload that finds edits staged (another tab saved
+        // something) keeps them, rather than throw away what the administrator has not saved.
+        if (!_matchingStaging.HasChanges)
+            _matchingStaging.Rebaseline(_connectedSystem.ObjectTypes ?? []);
+
         _metaverseAttributes ??= await jim.Metaverse.GetMetaverseAttributesAsync();
         _metaverseObjectTypes ??= await jim.Metaverse.GetMetaverseObjectTypesAsync(false);
 
