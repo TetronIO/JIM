@@ -49,6 +49,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 🐛 A synchronisation that stops part-way, because the Worker stopped or a database write failed, no longer leaves duplicate Metaverse Objects or provisioned accounts with nothing queued to export: each page of objects is now saved whole or not at all, and the next run picks it up. (#2848)
 - 🐛 A synchronisation that stops while resolving group memberships across pages, reviewing export scope or carrying a corrected generated value to its exports no longer leaves an object provisioned with nothing to export, or with an export missing what was queued: each batch of that work is now saved whole or not at all. (#3085)
 - 🐛 An import that hits more than one problem worth a warning, such as a Delta Import that had to read everything and an attribute value JIM could not hold, now reports every one on its Activity, each in its own paragraph, rather than only the first. (#1468)
+- 🐛 An Exchange mailbox JIM could not make because Exchange briefly had no mailbox database available, or could not start the command, is now retried until Exchange recovers, rather than parked at once to wait for someone to retry it.
 - 🐛 The SCIM 2.0 Client Connector's **Maximum Retries** now retries as many times as it says: set to 3, a throttled or briefly unavailable request was retried only twice. (#3023)
 
 ## [1.0.0] - 2026-11-20
