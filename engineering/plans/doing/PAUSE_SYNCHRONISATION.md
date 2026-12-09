@@ -73,7 +73,7 @@ An execution already started when the pause is applied is untouched: its remaini
 
 #### Check 2: where a run is queued by hand
 
-`SynchronisationWorkerTask` gains a transient (unmapped) `RunWhilePaused` flag, like `DeleteSyncRuleWorkerTask.ChangeReason`. In `CreateWorkerTaskAsync`, a `SynchronisationWorkerTask` that is not a Schedule step (no `ScheduleExecutionId`) is refused while paused unless the flag is set:
+`WorkerTask` gains a transient (unmapped) `RunWhilePaused` flag, like `DeleteSyncRuleWorkerTask.ChangeReason`; it sits on the base class so that every step of a Schedule run started while paused can be marked, whatever its type. In `CreateWorkerTaskAsync`, a `SynchronisationWorkerTask` that is not a Schedule step (no `ScheduleExecutionId`) is refused while paused unless the flag is set:
 
 - `WorkerTaskCreationResult.Failed(message)` with a new `Refusal = WorkerTaskRefusal.SynchronisationPaused`, so callers can tell this refusal apart without parsing text;
 - the message is localised and names who paused and why.
@@ -82,7 +82,7 @@ Schedule step tasks are never refused here: whether the Schedule may run was dec
 
 A run that starts while paused records that on its Activity and increments `RunsStartedByAdministrators`. The record is three columns of its own on the Activity (who paused, why, and the id of the pause Activity), following the columns that record a cited preview: an Activity's message is the Worker's progress line and is cleared when the run ends, so a message detail set at queue time would not survive the run.
 
-**Refusals are recorded once, with a count.** A refused REST or PowerShell request records an Activity of the request's own target type with warning status, aggregated per pause, initiator and target using the existing `AggregationWindowStart` / `AttemptCount` fields (the window is the pause's `PausedAt`), so an outside scheduler retrying every few minutes produces one row.
+**Refusals are recorded once, with a count.** A refused request records an Activity with target type `Synchronisation` and a new operation, `RefuseRun`, with warning status, aggregated per pause, initiator and target using the existing `AggregationWindowStart` / `AttemptCount` fields (the window is the pause's `PausedAt`), so an outside scheduler retrying every few minutes produces one row. It names the Run Profile or Schedule but is never recorded under the request's own target type: readers of run history (the last completed Full Synchronisation, for one) treat every completed Run Profile execution Activity as a run that happened, and a refusal recorded that way would be read as one.
 
 #### Idle-time deletion
 
@@ -102,7 +102,7 @@ Overloads take a `MetaverseObject` or an `ApiKey`, following `ActivityServer`'s 
 #### Activities
 
 - `ActivityTargetType.Synchronisation` (appended), in the Sync Runs category.
-- `ActivityTargetOperationType.Pause` and `Resume` (appended).
+- `ActivityTargetOperationType.Pause`, `Resume` and `RefuseRun` (appended).
 - `EnumText` keys for all three and for `ScheduleExecutionStatus.Skipped`, with French and German.
 - Portal: a target icon (`PauseCircle`) where `ActivityDetail`, `OperationsCompletedSection` and `ActivityTargetChip` switch on target type; `Synchronisation` added to the hand-listed Type filter in `ActivityList`; a display mapping for the `Skipped` Schedule status.
 - Message keys in `ActivityMessages.resx` (paused, resumed, refused because paused, started while paused), added to `PublishedMessageKeys.txt`.
