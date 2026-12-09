@@ -51,6 +51,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 🐛 An import that hits more than one problem worth a warning, such as a Delta Import that had to read everything and an attribute value JIM could not hold, now reports every one on its Activity, each in its own paragraph, rather than only the first. (#1468)
 - 🐛 The SCIM 2.0 Client Connector's **Maximum Retries** now retries as many times as it says: set to 3, a throttled or briefly unavailable request was retried only twice. (#3023)
 
+### Security
+
+- 🔒 JIM moves to .NET and ASP.NET Core 10.0.16, fixing the December 2026 .NET security release, including CVE-2026-133290 (elevation of privilege in Negotiate authentication on Linux), CVE-2026-133284 and CVE-2026-133301 (TLS certificate authentication and channel binding bypasses on Linux), and denial-of-service vulnerabilities in MVC model binding and validation, ASP.NET Core Identity, Kestrel, SignalR and System.Text.Json.
+
 ## [1.0.0] - 2026-11-20
 
 ### Added
