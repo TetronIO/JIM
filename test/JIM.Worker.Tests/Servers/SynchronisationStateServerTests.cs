@@ -9,6 +9,7 @@ using JIM.Models.Core;
 using JIM.Models.Scheduling.DTOs;
 using JIM.Models.Staging;
 using JIM.Models.Tasking;
+using JIM.Models.Tasking.DTOs;
 using Moq;
 using NUnit.Framework;
 
@@ -472,5 +473,64 @@ public class SynchronisationStateServerTests
         }
 
         _tasking.Verify(r => r.CreateWorkerTaskAsync(It.IsAny<WorkerTask>()), Times.Once);
+    }
+
+    // ─── Runs under way ───
+
+    private static WorkerTaskHeader Header(string runProfile, WorkerTaskStatus status, int minutesAgo, bool synchronisationWork = true,
+        int? toProcess = null, int? processed = null) => new()
+    {
+        Id = Guid.NewGuid(),
+        Name = runProfile,
+        Type = "Synchronisation",
+        ConnectedSystemName = "HR System",
+        RunProfileName = runProfile,
+        Status = status,
+        Timestamp = DateTime.UtcNow.AddMinutes(-minutesAgo),
+        IsSynchronisationWork = synchronisationWork,
+        ObjectsToProcess = toProcess,
+        ObjectsProcessed = processed
+    };
+
+    [Test]
+    public async Task GetRunsUnderWayAsync_RunningAndQueuedWork_SaysWhichIsBeingExecutedAndListsItFirstAsync()
+    {
+        _tasking.Setup(r => r.GetWorkerTaskHeadersAsync()).ReturnsAsync(
+        [
+            Header("Export", WorkerTaskStatus.Queued, minutesAgo: 5),
+            Header("Delta Import", WorkerTaskStatus.Processing, minutesAgo: 1),
+            Header("History clean-up", WorkerTaskStatus.Processing, minutesAgo: 9, synchronisationWork: false)
+        ]);
+
+        var runs = await _application.SynchronisationState.GetRunsUnderWayAsync();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(runs.Runs.Select(r => r.RunProfileName), Is.EqualTo(new[] { "Delta Import", "Export" }), "work that is not synchronisation is left out");
+            Assert.That(runs.Runs[0].IsProcessing, Is.True);
+            Assert.That(runs.Runs[1].IsProcessing, Is.False);
+        }
+    }
+
+    [Test]
+    public async Task GetRunsUnderWayAsync_RunCountingObjects_GivesItsProgressOnlyWhileItIsBeingExecutedAsync()
+    {
+        _tasking.Setup(r => r.GetWorkerTaskHeadersAsync()).ReturnsAsync(
+        [
+            Header("Delta Import", WorkerTaskStatus.Processing, minutesAgo: 3, toProcess: 1000, processed: 804),
+            Header("Full Synchronisation", WorkerTaskStatus.Processing, minutesAgo: 2),
+            Header("Delta Synchronisation", WorkerTaskStatus.Processing, minutesAgo: 1, toProcess: 0, processed: 0),
+            Header("Export", WorkerTaskStatus.Queued, minutesAgo: 0, toProcess: 50, processed: 10)
+        ]);
+
+        var runs = await _application.SynchronisationState.GetRunsUnderWayAsync();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(runs.Runs[0].ProgressPercent, Is.EqualTo(80), "a whole percentage, rounded down");
+            Assert.That(runs.Runs[1].ProgressPercent, Is.Null, "no total, so no percentage");
+            Assert.That(runs.Runs[2].ProgressPercent, Is.Null, "a total of nothing is not a percentage");
+            Assert.That(runs.Runs[3].ProgressPercent, Is.Null, "a queued run has not started");
+        }
     }
 }

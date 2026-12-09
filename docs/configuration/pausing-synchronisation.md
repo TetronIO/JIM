@@ -74,7 +74,13 @@ Administrators see a bar at the top of every portal page. It carries the instanc
 
 The bar updates without a page refresh. **Pause** opens a dialog asking for a reason, up to 500 characters, and for how long the pause may last before the bar escalates: 8 hours (the default), 24 hours, 3 days or never. **Resume** shows who paused, since when and why, what happened meanwhile (Schedule runs skipped, runs started by administrators) and when the Schedules next run, with an optional note. The Operations Schedules tab marks each enabled Schedule **Paused globally**.
 
-The portal offers the pause where it matters: the **Delete All Objects** dialog offers to pause as it queues the clear, with the Full Import left for you to run by hand, and the Synchronisation Rule editor offers it before you save an edit that affects live data. If the clear fails or is cancelled, the pause stays until you resume.
+The portal offers the pause where it matters:
+
+- **Delete All Objects**<br /> The dialog offers **Pause synchronisation until I resume it**, ticked, with a reason filled in for you. Confirming pauses and queues the clear together, and leaves the Full Import for you to run by hand. If the clear fails or is cancelled, the pause stays until you resume.
+- **Editing a Synchronisation Rule or Object Matching Rules**<br /> Once you have an unsaved edit that affects live data, a panel above the save button says when the change takes effect and when the next Schedule is due, with a **Pause Synchronisation** button. Pausing there saves nothing. The switch between Simple and Advanced matching offers the same in its dialog.
+- **Deleting a Synchronisation Rule**<br /> The dialog that asks whether to recall or keep the rule's values offers the same box, unticked, for when the delete is one of several changes.
+
+While synchronisation is paused, the same panel says whether it is safe to save. If runs are still finishing, saving asks you to confirm first and lists the runs that would use your change: **Save anyway** or **Keep editing**.
 
 ## :material-api: REST API and PowerShell
 

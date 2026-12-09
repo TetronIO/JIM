@@ -1,6 +1,6 @@
 # Pause Synchronisation
 
-- **Status:** Doing (Phases 1-4 and 6 complete; Phase 5, the offers at the point of action, outstanding)
+- **Status:** Doing (all six phases complete; final verification before the pull request outstanding)
 - **Issue:** [#1619](https://github.com/TetronIO/JIM/issues/1619)
 - **PRD:** [PRD_PAUSE_SYNCHRONISATION.md](../../prd/doing/PRD_PAUSE_SYNCHRONISATION.md)
 - **Revised:** 2026-12-08, with the PRD. The earlier design held queued work until resume and needed the Worker to pass over held tasks; this one lets work under way finish, so the Worker's queue handling does not change. Object Matching Rule changes joined the pause offer the same day; that part waits for [#3145](https://github.com/TetronIO/JIM/issues/3145). #3145 merged on 2026-12-09, so nothing in the plan is blocked.
@@ -187,7 +187,7 @@ Each phase is test-first where it carries logic, builds and passes on its own, a
 - `DESIGN.md`. Convention tests (button emphasis, alert buttons, vertical spacing at zero for new files) pass without exemptions.
 - Runtime verification, done in a browser against the full stack: the bar on several pages, with and without an instance name, light and dark, at 820px and 1500px; pause, queue a run as the pauser and watch the bar read "Finishing 1 run" and then "Nothing is running"; the Schedules tab, a skipped Schedule Execution and the Activity pages; another principal's pause (an API key) on the Queue Run Profile and Run now confirmations; the escalated bar; a non-administrator; resume. A Schedule caught mid-run was not reproduced by hand (the built-in Schedules finish in under a second); the bar's wording for it is covered by its component tests.
 
-### Phase 5: Offers at the point of action
+### Phase 5: Offers at the point of action ✅
 
 - Delete All Objects: the offer and `PauseAndQueueAsync`.
 - The pause panel in its three states, and the shared save confirmation.
@@ -195,6 +195,8 @@ Each phase is test-first where it carries logic, builds and passes on its own, a
 - Delete rule dialog: the optional pause box.
 - bUnit tests for the panel's states and for the save confirmation appearing only while runs are under way.
 - **Object Matching Rules, once [#3145](https://github.com/TetronIO/JIM/issues/3145) has merged:** the matching kind in the rule editor, the Connected System's Matching tab and the mode-switch dialog, each with a bUnit test that the panel shows and that saving while runs are under way asks first. This is the only part of the plan that waits for #3145; if it has not merged when the rest of this phase is ready, it becomes the last layer of the stack.
+- As built: the two destructive dialogs share `Shared/PauseSynchronisationOffer.razor` and `PauseOfferChoice`; the bar and the panel read the state through one `SynchronisationStateSnapshot`; a run under way now says whether it is being executed and how far it has got. The Delete All Objects page is too heavy to render in a component test, so its decision is tested in `PauseOfferChoice` and its wiring was checked in a browser.
+- Runtime verification, done in a browser against the full stack, in all three states (on; paused with nothing running; paused with two runs held in the queue by stopping the Worker): the panel in the rule editor, on the Matching tab and in the mode-switch dialog; the Pause dialog opening with each prefilled reason; Update, Save Changes and Switch Mode each asking "Runs are still finishing" and Keep editing leaving everything unsaved; the Delete All Objects and delete-rule offers, ticked and unticked, and their absence while paused. A run being executed (the "Running" row and its percentage) was not caught by hand; the server tests cover it.
 
 ### Phase 6: Documentation, changelog and integration scenarios ✅
 

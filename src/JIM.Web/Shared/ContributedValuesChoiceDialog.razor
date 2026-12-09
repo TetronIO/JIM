@@ -2,6 +2,7 @@
 @using System.Globalization
 @using System.Net
 @using JIM.Web.Localisation
+@using JIM.Web.Models
 
 @* Copyright (c) Tetron Limited. All rights reserved. *@
 @* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
@@ -51,12 +52,19 @@
                     @InfoText
                 </MudAlert>
             }
+
+            @* Rule deletion only: the host passes a choice, and the offer shows while synchronisation is on (#1619). *@
+            @if (PauseOffer != null)
+            {
+                <PauseSynchronisationOffer Choice="PauseOffer" Help="@SynchronisationStateText.OfferHelpDeleteRule" OnChanged="@(() => StateHasChanged())" />
+            }
         </MudStack>
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="Cancel" data-testid="jim-recall-choice-cancel">@CommonText.Cancel</MudButton>
         <MudButton Color="Color.Error" Variant="Variant.Filled" DropShadow="false" OnClick="Confirm"
-                   data-testid="jim-recall-choice-confirm">@ConfirmButtonText</MudButton>
+                   Disabled="@(PauseOffer is { CanConfirm: false })"
+                   data-testid="jim-recall-choice-confirm">@(PauseOffer is { ShouldPause: true } ? SynchronisationStateText.OfferDeleteRuleButtonPaused : ConfirmButtonText)</MudButton>
     </DialogActions>
 </MudDialog>
 
@@ -114,6 +122,13 @@
     [Parameter]
     public string ConfirmButtonText { get; set; } = null!;
 
+    /// <summary>
+    /// The pause offer, passed for a rule deletion only (#1619); null shows no offer, as for an Attribute Flow mapping removal.
+    /// The host reads its outcome after the dialog closes.
+    /// </summary>
+    [Parameter]
+    public PauseOfferChoice? PauseOffer { get; set; }
+
     // Recall is the default on every surface (#1537); keep is the deliberate opt-out behind the warning.
     private bool _keepValues;
 
@@ -124,8 +139,9 @@
     /// <param name="dialogService">The dialog service to show the choice with.</param>
     /// <param name="summary">The rule's contributed values, from the contributed-values summary.</param>
     /// <param name="connectedSystemName">The rule's Connected System, named in an export rule's impact statement.</param>
+    /// <param name="pauseOffer">The "Pause synchronisation until I resume it" choice to offer, or null for none.</param>
     public static Task<(bool Cancelled, bool KeepContributedValues)> ShowForSyncRuleDeleteAsync(
-        IDialogService dialogService, ContributedValuesSummary summary, string? connectedSystemName = null)
+        IDialogService dialogService, ContributedValuesSummary summary, string? connectedSystemName = null, PauseOfferChoice? pauseOffer = null)
     {
         // An export rule's values are on the accounts it covers alongside other rules (#2826).
         var export = summary.Holder == ContributedValuesHolder.ConnectedSystemObjects;
@@ -139,7 +155,8 @@
             { x => x.RecallHelperText, (MarkupString)WebUtility.HtmlEncode(export ? SyncRuleText.ExportRuleRecallHelp : SyncRuleText.ContributedRuleRecallHelp) },
             { x => x.KeepHelperText, export ? SyncRuleText.ExportKeepHelp : SyncRuleText.ContributedKeepHelp },
             { x => x.KeepWarningText, export ? SyncRuleText.ExportRuleKeepWarning : SyncRuleText.ContributedRuleKeepWarning },
-            { x => x.ConfirmButtonText, SyncRuleText.DeleteSyncRuleButton }
+            { x => x.ConfirmButtonText, SyncRuleText.DeleteSyncRuleButton },
+            { x => x.PauseOffer, pauseOffer }
         });
     }
 

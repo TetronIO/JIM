@@ -1,0 +1,122 @@
+@using System.Globalization
+@using JIM.Models.Core.DTOs
+@using JIM.Web.Models
+
+@* Copyright (c) Tetron Limited. All rights reserved. *@
+@* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
+
+@* The one confirmation every change that affects live data asks for while synchronisation is paused but runs are still
+   finishing (#1619): the runs that will use the change, and the choice to save anyway or keep editing. Keep editing is
+   the filled button, because saving now is the thing the administrator is being warned off. What the runs are is
+   whatever the Worker's queue says, as the status bar reads it; where a run is part of a Schedule it says which step. *@
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h6">
+            <MudIcon Icon="@Icons.Material.Filled.Warning" Color="Color.Warning" Class="mr-3" />@SynchronisationStateText.RunsDialogTitle
+        </MudText>
+    </TitleContent>
+    <DialogContent>
+        <SectionStack>
+            <MudText>@(Wording == PauseSynchronisationPanelWording.ModeSwitch ? SynchronisationStateText.RunsDialogIntroMode : SynchronisationStateText.RunsDialogIntro)</MudText>
+            @if (Runs.Count > 0)
+            {
+                <MudPaper Outlined="true" Elevation="0" data-testid="runs-dialog-list">
+                    @for (var i = 0; i < Runs.Count; i++)
+                    {
+                        var run = Runs[i];
+                        var role = PauseSynchronisationPanelDisplay.RoleOf(Runs, i);
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3" Class="px-3 py-2" data-testid="runs-dialog-run" data-role="@role">
+                            <MudChip T="string" Variant="Variant.Text" Color="@(role == UnderWayRunRole.Running ? Color.Info : Color.Default)" Class="ma-0 flex-none">@RoleText(role)</MudChip>
+                            <MudText Typo="Typo.body2">@(run.ConnectedSystemName ?? run.Name)</MudText>
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary">@Describe(run)</MudText>
+                        </MudStack>
+                        @if (i < Runs.Count - 1)
+                        {
+                            <MudDivider />
+                        }
+                    }
+                </MudPaper>
+            }
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                @HintLead@(" ")<MudLink Href="/admin/operations" Target="_blank">@SynchronisationStateText.RunsDialogOperationsLink</MudLink>@HintTrail
+            </MudText>
+        </SectionStack>
+    </DialogContent>
+    <DialogActions>
+        @* A plain filled button, not Primary: Keep editing is the primary action and there is one Primary per dialog. *@
+        <MudButton Variant="Variant.Filled" OnClick="@(() => MudDialog.Close(DialogResult.Ok(true)))"
+                   data-testid="runs-confirm-save">@(Wording == PauseSynchronisationPanelWording.ModeSwitch ? SynchronisationStateText.RunsDialogSwitchAnyway : SynchronisationStateText.RunsDialogSaveAnyway)</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="@(() => MudDialog.Cancel())"
+                   data-testid="runs-keep-editing">@SynchronisationStateText.RunsDialogKeepEditing</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    /// <summary>The runs under way, the most advanced first.</summary>
+    [Parameter]
+    public IReadOnlyList<SynchronisationRunUnderWay> Runs { get; set; } = [];
+
+    /// <summary>Whose words the dialog uses: its button and its last sentence differ by host.</summary>
+    [Parameter]
+    public PauseSynchronisationPanelWording Wording { get; set; }
+
+    private string HintLead => Wording switch
+    {
+        PauseSynchronisationPanelWording.Changes => SynchronisationStateText.RunsDialogHintChangesLead,
+        PauseSynchronisationPanelWording.ModeSwitch => SynchronisationStateText.RunsDialogHintModeLead,
+        _ => SynchronisationStateText.RunsDialogHintChangeLead
+    };
+
+    // What follows the link is a full stop in English and French and a verb in German ("... abbrechen."), so the space
+    // before it depends on the language: words take one, punctuation does not.
+    private static string HintTrail
+    {
+        get
+        {
+            var trail = SynchronisationStateText.RunsDialogHintTrail;
+            return trail.Length > 0 && char.IsLetterOrDigit(trail[0]) ? " " + trail : trail;
+        }
+    }
+
+    private static string RoleText(UnderWayRunRole role) => role switch
+    {
+        UnderWayRunRole.Running => SynchronisationStateText.RunsDialogRoleRunning,
+        UnderWayRunRole.Next => SynchronisationStateText.RunsDialogRoleNext,
+        _ => SynchronisationStateText.RunsDialogRoleQueued
+    };
+
+    /// <summary>
+    /// The run in the words the queue allows: its Run Profile, how far it has got once it is running, and the Schedule
+    /// step it belongs to. What the queue does not know is left out rather than guessed.
+    /// </summary>
+    private static string Describe(SynchronisationRunUnderWay run)
+    {
+        var text = run.RunProfileName ?? string.Empty;
+        if (run.ProgressPercent is { } percent)
+            text = string.Format(CultureInfo.CurrentCulture, SynchronisationStateText.RunsDialogRowProgress, text, percent);
+
+        if (run is { ScheduleName: { } scheduleName, ScheduleStep: { } step, ScheduleTotalSteps: { } totalSteps })
+            text = string.Format(CultureInfo.CurrentCulture, SynchronisationStateText.RunsDialogRowSchedule, text, scheduleName, step, totalSteps);
+
+        return text;
+    }
+
+    /// <summary>
+    /// Opens the dialog; true when the administrator chose to go ahead and save.
+    /// </summary>
+    public static async Task<bool> ShowAsync(IDialogService dialogService, IReadOnlyList<SynchronisationRunUnderWay> runs, PauseSynchronisationPanelWording wording)
+    {
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true };
+        var parameters = new DialogParameters<RunsStillFinishingDialog>
+        {
+            { d => d.Runs, runs },
+            { d => d.Wording, wording }
+        };
+        var dialog = await dialogService.ShowAsync<RunsStillFinishingDialog>(SynchronisationStateText.RunsDialogTitle, parameters, options);
+        var result = await dialog.Result;
+        return result is { Canceled: false };
+    }
+}

@@ -31,6 +31,12 @@ public class SynchronisationRunsUnderWay
 /// </summary>
 public class SynchronisationRunUnderWay
 {
+    /// <summary>True while the Worker is executing the run; false while it waits in the queue.</summary>
+    public bool IsProcessing { get; set; }
+
+    /// <summary>How far through its objects the run is, as a whole percentage, or null where it has not started or does not count objects.</summary>
+    public int? ProgressPercent { get; set; }
+
     /// <summary>The Connected System, or null for work that is not a Run Profile.</summary>
     public string? ConnectedSystemName { get; set; }
 

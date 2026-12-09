@@ -64,6 +64,10 @@ public class SynchronisationStateServer
             .ThenBy(h => h.Timestamp)
             .Select(h => new SynchronisationRunUnderWay
             {
+                IsProcessing = h.Status == WorkerTaskStatus.Processing,
+                ProgressPercent = h.Status == WorkerTaskStatus.Processing && h is { ObjectsToProcess: > 0, ObjectsProcessed: { } processed }
+                    ? (int)Math.Clamp(processed * 100L / h.ObjectsToProcess!.Value, 0, 100)
+                    : null,
                 ConnectedSystemName = h.ConnectedSystemName,
                 RunProfileName = h.RunProfileName,
                 Name = h.Name,

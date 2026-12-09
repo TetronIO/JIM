@@ -86,6 +86,65 @@ public class SyncRulePreviewBaselineTests
     }
 
     [Test]
+    public void AnyLiveDataEdited_UneditedRule_IsFalse()
+    {
+        var rule = ExportRule();
+        var baseline = SyncRulePreviewBaseline.Capture(rule);
+
+        Assert.That(baseline.AnyLiveDataEdited(rule), Is.False);
+    }
+
+    [Test]
+    public void AnyLiveDataEdited_DeprovisioningActionChanged_IsTrue()
+    {
+        var rule = ExportRule();
+        var baseline = SyncRulePreviewBaseline.Capture(rule);
+
+        rule.OutboundDeprovisionAction = OutboundDeprovisionAction.Disconnect;
+
+        Assert.That(baseline.AnyLiveDataEdited(rule), Is.True);
+    }
+
+    [Test]
+    public void AnyLiveDataEdited_ScopeCriterionAdded_IsTrue()
+    {
+        var rule = ExportRule();
+        var baseline = SyncRulePreviewBaseline.Capture(rule);
+
+        rule.ObjectScopingCriteriaGroups[0].Criteria.Add(new SyncRuleScopingCriteria
+        {
+            MetaverseAttribute = new JIM.Models.Core.MetaverseAttribute { Id = 4, Name = "Dept" },
+            ComparisonType = SearchComparisonType.Equals,
+            StringValue = "IT"
+        });
+
+        Assert.That(baseline.AnyLiveDataEdited(rule), Is.True);
+    }
+
+    [Test]
+    public void AnyLiveDataEdited_MatchingOrderSwapped_IsTrue()
+    {
+        var rule = ImportRuleWithMatching();
+        var baseline = SyncRulePreviewBaseline.Capture(rule);
+
+        rule.ObjectMatchingRules[0].Order = 1;
+        rule.ObjectMatchingRules[1].Order = 0;
+
+        Assert.That(baseline.AnyLiveDataEdited(rule), Is.True);
+    }
+
+    [Test]
+    public void AnyLiveDataEdited_EditReverted_IsFalseAgain()
+    {
+        var rule = ExportRule();
+        var baseline = SyncRulePreviewBaseline.Capture(rule);
+        rule.OutboundDeprovisionAction = OutboundDeprovisionAction.Disconnect;
+        rule.OutboundDeprovisionAction = OutboundDeprovisionAction.Delete;
+
+        Assert.That(baseline.AnyLiveDataEdited(rule), Is.False);
+    }
+
+    [Test]
     public void Capture_UneditedRule_OffersNoPreview()
     {
         var rule = ExportRule();

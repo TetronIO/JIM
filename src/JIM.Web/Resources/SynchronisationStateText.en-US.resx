@@ -86,4 +86,58 @@
   <data name="SchedulePausedGloballyTooltip" xml:space="preserve">
     <value>Paused globally. Synchronization is paused, so this Schedule's runs are skipped until it is resumed.</value>
   </data>
+  <data name="PanelOnTitleChange" xml:space="preserve">
+    <value>This change takes effect at the next synchronization.</value>
+  </data>
+  <data name="PanelOnTitleChanges" xml:space="preserve">
+    <value>These changes take effect at the next synchronization.</value>
+  </data>
+  <data name="PanelOnNotScheduled" xml:space="preserve">
+    <value>No synchronization is currently scheduled.</value>
+  </data>
+  <data name="PanelPauseButton" xml:space="preserve">
+    <value>Pause Synchronization</value>
+  </data>
+  <data name="PanelFinishingTitleOne" xml:space="preserve">
+    <value>Synchronization is paused, but {0} run is still finishing.</value>
+  </data>
+  <data name="PanelFinishingTitleOther" xml:space="preserve">
+    <value>Synchronization is paused, but {0} runs are still finishing.</value>
+  </data>
+  <data name="PanelNothingRunningTitle" xml:space="preserve">
+    <value>Synchronization is paused and nothing is running.</value>
+  </data>
+  <data name="PanelNothingRunningBody" xml:space="preserve">
+    <value>Changes you save take effect only when you run a synchronization yourself, or after it is resumed. Previews still run.</value>
+  </data>
+  <data name="PanelNothingRunningBodyMode" xml:space="preserve">
+    <value>The new mode takes effect when you run a synchronization, or after you resume.</value>
+  </data>
+  <data name="RunsDialogIntro" xml:space="preserve">
+    <value>Synchronization is paused, but these runs have not finished. If you save now, they will use your change.</value>
+  </data>
+  <data name="RunsDialogIntroMode" xml:space="preserve">
+    <value>Synchronization is paused, but these runs have not finished. If you switch now, they will use the new mode.</value>
+  </data>
+  <data name="PrefillEditRule" xml:space="preserve">
+    <value>Editing Synchronization Rule {0}</value>
+  </data>
+  <data name="PrefillDeleteRule" xml:space="preserve">
+    <value>Deleting Synchronization Rule {0}</value>
+  </data>
+  <data name="OfferPauseLabel" xml:space="preserve">
+    <value>Pause synchronization until I resume it</value>
+  </data>
+  <data name="OfferHelpClear" xml:space="preserve">
+    <value>Stops Schedules synchronizing a half-empty Connector Space while you rebuild it. You can still run the Full Import yourself while paused.</value>
+  </data>
+  <data name="OfferHelpDeleteRule" xml:space="preserve">
+    <value>For when this delete is one of several changes. Schedules stop until you resume synchronization. This delete still goes ahead now.</value>
+  </data>
+  <data name="OfferDeleteRuleButtonPaused" xml:space="preserve">
+    <value>Pause and Delete Synchronization Rule</value>
+  </data>
+  <data name="OfferClearQueuedPaused" xml:space="preserve">
+    <value>Synchronization paused and Connected System Objects queued for deletion.</value>
+  </data>
 </root>

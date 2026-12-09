@@ -160,19 +160,9 @@
         try
         {
             using var jim = JimFactory.Create();
-            var state = await jim.SynchronisationState.GetAsync();
-
-            // The names and the count come from one read of the queue, so "Finishing 2 runs: A, step 3 of 4" never
-            // names a different number of runs than it counts.
-            SynchronisationRunsUnderWay? runs = null;
-            if (state.RunsUnderWay > 0)
-            {
-                runs = await jim.SynchronisationState.GetRunsUnderWayAsync();
-                state.RunsUnderWay = runs.Count;
-            }
-
-            _state = state;
-            _runs = runs;
+            var snapshot = await SynchronisationStateSnapshot.ReadAsync(jim);
+            _state = snapshot.State;
+            _runs = snapshot.Runs;
             return true;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

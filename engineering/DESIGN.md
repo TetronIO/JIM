@@ -422,6 +422,18 @@ The bar fixed across the top of every page (`Shared/SynchronisationStatusBar.raz
 
 Anything that starts synchronisation work from the portal (the Queue Run Profile dialog, the Full Synchronisation preview's run, a Schedule's Run now) asks `PausedRunConfirmation` first, so all three say the same thing through `<PausedRunNotice>`: an `Info` alert when the administrator paused it themselves (the run starts now and synchronisation stays paused; the button keeps its ordinary label), a `Warning` alert naming who paused it and why when anyone else (another administrator, an API key) did (the button reads **Queue while paused**). Confirming sets `RunWhilePaused`. An administrator's own pause needs no extra confirmation to run (the Full Synchronisation preview queues straight away and says so in an information snackbar); overriding someone else's always asks. A surface with no dialog of its own uses `PausedRunConfirmationDialog`, which takes the confirm label from the caller for the own-pause case. A new place that starts work uses the same class, never its own check.
 
+### Offering a pause before a change
+
+Where an administrator is about to save something that changes what the next synchronisation does (the Synchronisation Rule editor, the Matching tab, the Simple/Advanced switch's dialog), a `<PauseSynchronisationPanel>` sits directly above the save button, one section gap from it. Its host says only whether such a change is pending, what reason to prefill and which wording fits (one change, several, or the mode switch); the panel reads the state itself, through the same `SynchronisationStateSnapshot` as the bar, and follows it live. `PauseSynchronisationPanelDisplay` decides its three states:
+
+- **On, with a change pending**: an `Info` alert saying the change takes effect at the next synchronisation and when the next Schedule is due, with one `<AlertButton>`, **Pause Synchronisation**, which opens the Pause dialog with the reason prefilled and saves nothing. With no change pending the panel is not there.
+- **Paused, runs still finishing**: a `Warning` alert naming the next run that would use the change.
+- **Paused, nothing running**: an `Info` alert saying it is safe. While paused the panel always shows.
+
+The host calls the panel's `ConfirmSaveAsync` before it saves. It answers at once unless runs are still finishing, when it shows the one shared confirmation (`RunsStillFinishingDialog`): the runs, and **Save anyway** or **Keep editing**. Keep editing is the Primary button, because saving is what the dialog warns against.
+
+A destructive dialog that queues or deletes at once (Delete All Objects, deleting a Synchronisation Rule) offers the pause as an option instead, through `<PauseSynchronisationOffer>` and its `PauseOfferChoice`: a tick box with its help and reason under its label, shown only while synchronisation is on. The confirm button says "Pause and ..." while it is ticked and is disabled without a reason. A new surface of either kind uses these components, never its own read of the state.
+
 ### Unsaved changes
 
 A surface that edits several things at once holds its edits as staged until the administrator saves them; nothing reaches the application layer on the way. The Matching tab is the worked example (`ConnectedSystemObjectMatchingTab.razor`), with the Scope tab bar and `Shared/AttributePriorityList.razor` before it.

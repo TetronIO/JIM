@@ -89,4 +89,12 @@ public sealed class SyncRulePreviewBaseline
     /// </summary>
     public bool MatchingEdited(SyncRule syncRule) =>
         !MatchingProposalOf(syncRule).DescribesSameMatchingAs(_matching);
+
+    /// <summary>
+    /// Whether anything that changes what the rule does to live data differs from the baseline: the destructive toggles,
+    /// scope, attribute flow, behaviour or matching. This is what the pause panel treats as a pending change (#1619).
+    /// </summary>
+    public bool AnyLiveDataEdited(SyncRule syncRule) =>
+        DestructiveTogglesEdited(syncRule) || ScopeEdited(syncRule) || AttributeFlowEdited(syncRule)
+        || BehaviourEdited(syncRule) || MatchingEdited(syncRule);
 }

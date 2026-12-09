@@ -262,4 +262,232 @@
     <value>.</value>
     <comment>What closes a pause reason shown as a sentence, when the administrator's own text does not close it.</comment>
   </data>
+  <data name="PanelOnTitleChange" xml:space="preserve">
+    <value>This change takes effect at the next synchronisation.</value>
+    <comment>Pause panel, synchronisation on: heading, rule editor</comment>
+  </data>
+  <data name="PanelOnTitleChanges" xml:space="preserve">
+    <value>These changes take effect at the next synchronisation.</value>
+    <comment>Pause panel, synchronisation on: heading, Matching tab</comment>
+  </data>
+  <data name="PanelOnScheduled" xml:space="preserve">
+    <value>Currently scheduled for {0} ({1}, {2}).</value>
+    <comment>Pause panel: {0} time, {1} Schedule name, {2} relative time</comment>
+  </data>
+  <data name="PanelOnNotScheduled" xml:space="preserve">
+    <value>No synchronisation is currently scheduled.</value>
+    <comment>Pause panel, when no Schedule is due</comment>
+  </data>
+  <data name="PanelPauseFirstChanges" xml:space="preserve">
+    <value>Pause first if you need longer to finish and check your changes.</value>
+    <comment>Pause panel, after the schedule sentence</comment>
+  </data>
+  <data name="PanelPauseFirstResult" xml:space="preserve">
+    <value>Pause first if you need longer to check the result.</value>
+    <comment>Pause panel in the mode switch dialog, after the schedule sentence</comment>
+  </data>
+  <data name="PanelPauseButton" xml:space="preserve">
+    <value>Pause Synchronisation</value>
+    <comment>Pause panel button</comment>
+  </data>
+  <data name="PanelFinishingTitleOne" xml:space="preserve">
+    <value>Synchronisation is paused, but {0} run is still finishing.</value>
+    <comment>Pause panel, paused with one run under way</comment>
+  </data>
+  <data name="PanelFinishingTitleOther" xml:space="preserve">
+    <value>Synchronisation is paused, but {0} runs are still finishing.</value>
+    <comment>Pause panel, paused with several runs under way</comment>
+  </data>
+  <data name="PanelFinishingChangeNextOne" xml:space="preserve">
+    <value>It will use any change you save now: {0}, {1} is next. Wait until nothing is running.</value>
+    <comment>Pause panel warning, rule editor, one run: {0} Connected System, {1} Run Profile</comment>
+  </data>
+  <data name="PanelFinishingChangeNextOther" xml:space="preserve">
+    <value>They will use any change you save now: {0}, {1} is next. Wait until nothing is running.</value>
+    <comment>Pause panel warning, rule editor, several runs: {0} Connected System, {1} Run Profile</comment>
+  </data>
+  <data name="PanelFinishingChangeOne" xml:space="preserve">
+    <value>It will use any change you save now. Wait until nothing is running.</value>
+    <comment>Pause panel warning, rule editor, one run, none waiting</comment>
+  </data>
+  <data name="PanelFinishingChangeOther" xml:space="preserve">
+    <value>They will use any change you save now. Wait until nothing is running.</value>
+    <comment>Pause panel warning, rule editor, several runs, none waiting</comment>
+  </data>
+  <data name="PanelFinishingChangesNextOne" xml:space="preserve">
+    <value>It will use any changes you save now: {0}, {1} is next. Wait until nothing is running.</value>
+    <comment>Pause panel warning, Matching tab, one run: {0} Connected System, {1} Run Profile</comment>
+  </data>
+  <data name="PanelFinishingChangesNextOther" xml:space="preserve">
+    <value>They will use any changes you save now: {0}, {1} is next. Wait until nothing is running.</value>
+    <comment>Pause panel warning, Matching tab, several runs: {0} Connected System, {1} Run Profile</comment>
+  </data>
+  <data name="PanelFinishingChangesOne" xml:space="preserve">
+    <value>It will use any changes you save now. Wait until nothing is running.</value>
+    <comment>Pause panel warning, Matching tab, one run, none waiting</comment>
+  </data>
+  <data name="PanelFinishingChangesOther" xml:space="preserve">
+    <value>They will use any changes you save now. Wait until nothing is running.</value>
+    <comment>Pause panel warning, Matching tab, several runs, none waiting</comment>
+  </data>
+  <data name="PanelFinishingModeNextOne" xml:space="preserve">
+    <value>It will use the new mode if you switch now: {0}, {1} is next. Wait until nothing is running.</value>
+    <comment>Pause panel warning, mode switch dialog, one run: {0} Connected System, {1} Run Profile</comment>
+  </data>
+  <data name="PanelFinishingModeNextOther" xml:space="preserve">
+    <value>They will use the new mode if you switch now: {0}, {1} is next. Wait until nothing is running.</value>
+    <comment>Pause panel warning, mode switch dialog, several runs: {0} Connected System, {1} Run Profile</comment>
+  </data>
+  <data name="PanelFinishingModeOne" xml:space="preserve">
+    <value>It will use the new mode if you switch now. Wait until nothing is running.</value>
+    <comment>Pause panel warning, mode switch dialog, one run, none waiting</comment>
+  </data>
+  <data name="PanelFinishingModeOther" xml:space="preserve">
+    <value>They will use the new mode if you switch now. Wait until nothing is running.</value>
+    <comment>Pause panel warning, mode switch dialog, several runs, none waiting</comment>
+  </data>
+  <data name="PanelNothingRunningTitle" xml:space="preserve">
+    <value>Synchronisation is paused and nothing is running.</value>
+    <comment>Pause panel, paused with nothing running</comment>
+  </data>
+  <data name="PanelNothingRunningBody" xml:space="preserve">
+    <value>Changes you save take effect only when you run a synchronisation yourself, or after it is resumed. Previews still run.</value>
+    <comment>Pause panel, paused with nothing running: rule editor and Matching tab</comment>
+  </data>
+  <data name="PanelNothingRunningBodyMode" xml:space="preserve">
+    <value>The new mode takes effect when you run a synchronisation, or after you resume.</value>
+    <comment>Pause panel, paused with nothing running: mode switch dialog</comment>
+  </data>
+  <data name="RunsDialogTitle" xml:space="preserve">
+    <value>Runs are still finishing</value>
+    <comment>Dialog title, shown when saving while paused with runs under way</comment>
+  </data>
+  <data name="RunsDialogIntro" xml:space="preserve">
+    <value>Synchronisation is paused, but these runs have not finished. If you save now, they will use your change.</value>
+    <comment>Save confirmation dialog, opening sentence</comment>
+  </data>
+  <data name="RunsDialogIntroMode" xml:space="preserve">
+    <value>Synchronisation is paused, but these runs have not finished. If you switch now, they will use the new mode.</value>
+    <comment>Save confirmation dialog, opening sentence, mode switch</comment>
+  </data>
+  <data name="RunsDialogHintChangeLead" xml:space="preserve">
+    <value>The panel above Update tells you when nothing is running. You can also cancel these runs from</value>
+    <comment>Save confirmation dialog, rule editor: text before the Operations link</comment>
+  </data>
+  <data name="RunsDialogHintChangesLead" xml:space="preserve">
+    <value>The panel above Save Changes tells you when nothing is running. You can also cancel these runs from</value>
+    <comment>Save confirmation dialog, Matching tab: text before the Operations link</comment>
+  </data>
+  <data name="RunsDialogHintModeLead" xml:space="preserve">
+    <value>The panel above the buttons tells you when nothing is running. You can also cancel these runs from</value>
+    <comment>Save confirmation dialog, mode switch: text before the Operations link</comment>
+  </data>
+  <data name="RunsDialogOperationsLink" xml:space="preserve">
+    <value>Operations</value>
+    <comment>Link text in the save confirmation dialog</comment>
+  </data>
+  <data name="RunsDialogHintTrail" xml:space="preserve">
+    <value>.</value>
+    <comment>Save confirmation dialog: text after the Operations link</comment>
+  </data>
+  <data name="RunsDialogSaveAnyway" xml:space="preserve">
+    <value>Save anyway</value>
+    <comment>Save confirmation dialog button</comment>
+  </data>
+  <data name="RunsDialogSwitchAnyway" xml:space="preserve">
+    <value>Switch anyway</value>
+    <comment>Save confirmation dialog button, mode switch</comment>
+  </data>
+  <data name="RunsDialogKeepEditing" xml:space="preserve">
+    <value>Keep editing</value>
+    <comment>Save confirmation dialog button</comment>
+  </data>
+  <data name="RunsDialogRoleRunning" xml:space="preserve">
+    <value>Running</value>
+    <comment>Chip: the run is being executed</comment>
+  </data>
+  <data name="RunsDialogRoleNext" xml:space="preserve">
+    <value>Next</value>
+    <comment>Chip: the first run waiting in the queue</comment>
+  </data>
+  <data name="RunsDialogRoleQueued" xml:space="preserve">
+    <value>Queued</value>
+    <comment>Chip: a run waiting behind the next one</comment>
+  </data>
+  <data name="RunsDialogRowProgress" xml:space="preserve">
+    <value>{0}, {1}%</value>
+    <comment>A run's description with its progress: {0} the Run Profile, {1} percent</comment>
+  </data>
+  <data name="RunsDialogRowSchedule" xml:space="preserve">
+    <value>{0} ({1}, step {2} of {3})</value>
+    <comment>A run's description with its Schedule: {0} the run so far, {1} Schedule name, {2} step, {3} steps</comment>
+  </data>
+  <data name="PrefillEditRule" xml:space="preserve">
+    <value>Editing Synchronisation Rule {0}</value>
+    <comment>Reason prefilled in the Pause dialog</comment>
+  </data>
+  <data name="PrefillEditMatching" xml:space="preserve">
+    <value>Editing Object Matching Rules for {0}</value>
+    <comment>Reason prefilled in the Pause dialog: {0} Connected System name</comment>
+  </data>
+  <data name="PrefillSwitchSimple" xml:space="preserve">
+    <value>Switching {0} to Simple Mode matching</value>
+    <comment>Reason prefilled in the Pause dialog: {0} Connected System name</comment>
+  </data>
+  <data name="PrefillSwitchAdvanced" xml:space="preserve">
+    <value>Switching {0} to Advanced Mode matching</value>
+    <comment>Reason prefilled in the Pause dialog: {0} Connected System name</comment>
+  </data>
+  <data name="PrefillDeleteRule" xml:space="preserve">
+    <value>Deleting Synchronisation Rule {0}</value>
+    <comment>Reason prefilled in the delete dialog's pause offer</comment>
+  </data>
+  <data name="PrefillClearConnectorSpace" xml:space="preserve">
+    <value>Clearing the {0} Connector Space to re-import with the new schema.</value>
+    <comment>Reason prefilled in the Clear Connector Space dialog's pause offer: {0} Connected System name</comment>
+  </data>
+  <data name="OfferPauseLabel" xml:space="preserve">
+    <value>Pause synchronisation until I resume it</value>
+    <comment>Checkbox offered in destructive dialogs</comment>
+  </data>
+  <data name="OfferHelpClear" xml:space="preserve">
+    <value>Stops Schedules synchronising a half-empty Connector Space while you rebuild it. You can still run the Full Import yourself while paused.</value>
+    <comment>Help under the pause checkbox in the Clear Connector Space dialog</comment>
+  </data>
+  <data name="OfferHelpDeleteRule" xml:space="preserve">
+    <value>For when this delete is one of several changes. Schedules stop until you resume synchronisation. This delete still goes ahead now.</value>
+    <comment>Help under the pause checkbox in the Delete Synchronisation Rule dialog</comment>
+  </data>
+  <data name="OfferClearButtonPaused" xml:space="preserve">
+    <value>Pause and Clear Connector Space</value>
+    <comment>Confirm button of the Clear Connector Space dialog when the pause box is ticked</comment>
+  </data>
+  <data name="OfferDeleteRuleButtonPaused" xml:space="preserve">
+    <value>Pause and Delete Synchronisation Rule</value>
+    <comment>Confirm button of the Delete Synchronisation Rule dialog when the pause box is ticked</comment>
+  </data>
+  <data name="OfferClearQueuedPaused" xml:space="preserve">
+    <value>Synchronisation paused and Connected System Objects queued for deletion.</value>
+    <comment>Snackbar after Clear Connector Space with the pause box ticked</comment>
+  </data>
+  <data name="OfferClearRunning" xml:space="preserve">
+    <value>{0} is running. The delete starts when it finishes.</value>
+    <comment>Clear Connector Space dialog: {0} the Connected System and Run Profile running</comment>
+  </data>
+  <data name="OfferClearRunningMoreOne" xml:space="preserve">
+    <value>{0} is running and {1} more run is queued. The delete starts when they finish.</value>
+    <comment>Clear Connector Space dialog: {0} the run, {1} the number queued behind it</comment>
+  </data>
+  <data name="OfferClearRunningMoreOther" xml:space="preserve">
+    <value>{0} is running and {1} more runs are queued. The delete starts when they finish.</value>
+    <comment>Clear Connector Space dialog: {0} the run, {1} the number queued behind it</comment>
+  </data>
+  <data name="OfferClearQueuedOne" xml:space="preserve">
+    <value>{0} run is queued. The delete starts when it finishes.</value>
+    <comment>Clear Connector Space dialog, nothing executing: {0} the number queued</comment>
+  </data>
+  <data name="OfferClearQueuedOther" xml:space="preserve">
+    <value>{0} runs are queued. The delete starts when they finish.</value>
+    <comment>Clear Connector Space dialog, nothing executing: {0} the number queued</comment>
+  </data>
 </root>
