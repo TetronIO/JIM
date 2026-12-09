@@ -88,8 +88,9 @@ public enum ExchangeChangeFailureKind
     AuthenticationFailed = 3,
 
     /// <summary>
-    /// JIM could not reach Exchange at all (a network failure, a timeout, a server unavailable). Retried, because it
-    /// usually clears by itself.
+    /// JIM could not reach Exchange, or Exchange could not act just then (a network failure, a timeout, a server
+    /// unavailable, no mailbox database available, a command Exchange could not start). Retried, because it usually
+    /// clears by itself.
     /// </summary>
     Unreachable = 4
 }

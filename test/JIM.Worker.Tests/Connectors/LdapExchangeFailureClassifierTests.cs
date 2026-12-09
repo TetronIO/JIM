@@ -84,6 +84,34 @@ public class LdapExchangeFailureClassifierTests
     }
 
     [Test]
+    public void Classify_NoMailboxDatabaseAvailableForAutomaticDistribution_IsUnreachable()
+    {
+        // Exchange's automatic distribution finds no database it may use: typically every database is dismounted, mid
+        // failover or still mounting after a restart, which clears by itself. Parking it at once left mailboxes unmade
+        // until a person retried them (the AD lab's Scenarios 003 and 034, December 2026).
+        var failure = Failure(RemoteFailureKind.Command, "Load balancing failed to find a valid mailbox database.")
+            with { FailureCategory = "NotSpecified: (:) [Enable-Mailbox], RecipientTaskException" };
+
+        var result = LdapExchangeFailureClassifier.Classify("Enable-Mailbox", failure);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Kind, Is.EqualTo(ExchangeChangeFailureKind.Unreachable));
+            Assert.That(result.Message, Does.Contain("Load balancing failed"), "Exchange's own words are kept.");
+        }
+    }
+
+    [Test]
+    public void Classify_ExchangeCouldNotStartTheCommandsPipeline_IsUnreachable()
+    {
+        // The Exchange server could not start the command at all (it is short of resources or restarting): nothing was
+        // asked of the recipient, so trying again later can succeed.
+        var failure = Failure(RemoteFailureKind.Command, "An error occurred while creating the pipeline.");
+
+        Assert.That(LdapExchangeFailureClassifier.Classify("Get-User", failure).Kind, Is.EqualTo(ExchangeChangeFailureKind.Unreachable));
+    }
+
+    [Test]
     public void Classify_AnyOtherCommandFailure_IsRefusedInExchangesOwnWords()
     {
         var failure = Failure(RemoteFailureKind.Command, "The alias 'alice' is already being used by another recipient.")

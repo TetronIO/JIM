@@ -182,7 +182,16 @@ function Wait-ForExchangeQueuesToSettle {
     while ($true) {
         $summary = Get-JIMPendingExchangeChange -Summary
         $moving = [int]$summary.queuedCount + [int]$summary.deliveringCount + [int]$summary.retryingCount
-        if ($moving -eq 0) { return }
+        if ($moving -eq 0) {
+            # Nothing in this scenario is meant to park. A parked change leaves a recipient unmade, and every assertion
+            # downstream would then fail as a missing contact, so stop here with Exchange's own reason instead.
+            $parked = @(Get-JIMPendingExchangeChange -State Parked -All -Force)
+            if ($parked.Count -gt 0) {
+                $reasons = $parked | ForEach-Object { "$($_.metaverseObjectDisplayName) ($($_.connectedSystemName)): $($_.failureKind): $($_.failureMessage)" }
+                throw "$($parked.Count) Exchange change(s) parked, so their recipients were not made: $($reasons -join '; ')"
+            }
+            return
+        }
         if ((Get-Date) -gt $deadline) { throw "$moving Exchange change(s) were still moving after $TimeoutSeconds seconds." }
         Start-Sleep -Seconds 5
     }

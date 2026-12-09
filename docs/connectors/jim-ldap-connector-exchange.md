@@ -77,7 +77,7 @@ Shared, room and equipment mailboxes live on disabled accounts. Active Directory
 
 ### Choose a mailbox database
 
-Leave **Exchange Database** without an Attribute Flow and Exchange's automatic mailbox distribution chooses, honouring the databases you have excluded or suspended from provisioning. To place mailboxes by rule, flow the database's name: `IIF(Eq(mv["Department"], "Executive"), "MDB-VIP", null)` puts executives in `MDB-VIP` and leaves everyone else to Exchange. A database that does not exist is refused by Exchange and the change parks, as [Troubleshooting](#troubleshooting) describes.
+Leave **Exchange Database** without an Attribute Flow and Exchange's automatic mailbox distribution chooses, honouring the databases you have excluded or suspended from provisioning. When it finds none it may use, the change retries until one is available, as [Troubleshooting](#troubleshooting) describes. To place mailboxes by rule, flow the database's name: `IIF(Eq(mv["Department"], "Executive"), "MDB-VIP", null)` puts executives in `MDB-VIP` and leaves everyone else to Exchange. A database that does not exist is refused by Exchange and the change parks, as [Troubleshooting](#troubleshooting) describes.
 
 ### Set addresses
 
@@ -106,7 +106,7 @@ The Worker's Exchange delivery service picks a change up within seconds of the e
 ```jim-diagram
 archetype: decision
 title: What JIM does when an Exchange attempt fails
-desc: "When an attempt fails, JIM first asks whether a retry can cure it. A refusal from Exchange, such as a database that does not exist, or a command the account's roles do not allow, cannot be cured by retrying, so the change is parked at once and waits for a person. Anything else, such as an object Exchange cannot see yet, an unreachable server or a refused sign-in, is retried: two minutes after the first failure, the wait doubling each time to at most an hour. A change that has been failing for 24 hours is parked."
+desc: "When an attempt fails, JIM first asks whether a retry can cure it. A refusal from Exchange, such as a database that does not exist, or a command the account's roles do not allow, cannot be cured by retrying, so the change is parked at once and waits for a person. Anything else, such as an object Exchange cannot see yet, an unreachable server, no mailbox database available or a refused sign-in, is retried: two minutes after the first failure, the wait doubling each time to at most an hour. A change that has been failing for 24 hours is parked."
 start: { label: A failed attempt }
 questions:
   - { id: cure, label: "Can a retry cure it?", sub: "not a refusal or a missing role" }
@@ -201,6 +201,12 @@ The account stays as the export wrote it, without a mailbox, until then.
 
 - **Cause**<br /> Exchange looked for the account and did not find it: usually the account has not yet replicated to where Exchange looked. The failure reason reads Object not found, with Exchange's own words.
 - **Fix**<br /> Usually nothing: replication catches up and a later attempt succeeds. If it goes on, check that the Exchange server can reach the domain controller the Connected System writes to, and that the account still exists.
+- **Check**<br /> The change is delivered at a later attempt; one still failing after 24 hours parks, and **Retry** starts it again once the cause is fixed.
+
+### A change is retrying because no mailbox database was available
+
+- **Cause**<br /> Exchange's automatic mailbox distribution found no database it may use. The failure reason reads Unreachable or timed out, with Exchange's words "Load balancing failed to find a valid mailbox database". Usually every database is dismounted, failing over or still mounting after the Exchange server restarted; otherwise every database is excluded or suspended from provisioning. The same reason with "An error occurred while creating the pipeline" means the Exchange server could not start the command, usually because it is short of memory or restarting.
+- **Fix**<br /> Usually nothing: a later attempt succeeds once a database is mounted. If it goes on, check the databases are mounted (`Get-MailboxDatabase -Status`) and that at least one is not excluded or suspended from provisioning (`IsExcludedFromProvisioning`, `IsSuspendedFromProvisioning`).
 - **Check**<br /> The change is delivered at a later attempt; one still failing after 24 hours parks, and **Retry** starts it again once the cause is fixed.
 
 ### The export fails with "A SharedMailbox must be created on a disabled account"
