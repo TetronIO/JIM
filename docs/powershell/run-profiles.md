@@ -395,16 +395,16 @@ Every parameter set requires both a Connected System identifier (`-ConnectedSyst
 
 ```powershell
 # ById (default)
-Start-JIMRunProfile -ConnectedSystemId <int> -RunProfileId <int> [-Wait] [-Timeout <int>] [-PreviewActivityId <guid>] [-PassThru]
+Start-JIMRunProfile -ConnectedSystemId <int> -RunProfileId <int> [-Wait] [-Timeout <int>] [-PreviewActivityId <guid>] [-RunWhilePaused] [-PassThru]
 
 # ByIdAndName
-Start-JIMRunProfile -ConnectedSystemId <int> -RunProfileName <string> [-Wait] [-Timeout <int>] [-PreviewActivityId <guid>] [-PassThru]
+Start-JIMRunProfile -ConnectedSystemId <int> -RunProfileName <string> [-Wait] [-Timeout <int>] [-PreviewActivityId <guid>] [-RunWhilePaused] [-PassThru]
 
 # ByNameAndId
-Start-JIMRunProfile -ConnectedSystemName <string> -RunProfileId <int> [-Wait] [-Timeout <int>] [-PreviewActivityId <guid>] [-PassThru]
+Start-JIMRunProfile -ConnectedSystemName <string> -RunProfileId <int> [-Wait] [-Timeout <int>] [-PreviewActivityId <guid>] [-RunWhilePaused] [-PassThru]
 
 # ByName
-Start-JIMRunProfile -ConnectedSystemName <string> -RunProfileName <string> [-Wait] [-Timeout <int>] [-PreviewActivityId <guid>] [-PassThru]
+Start-JIMRunProfile -ConnectedSystemName <string> -RunProfileName <string> [-Wait] [-Timeout <int>] [-PreviewActivityId <guid>] [-RunWhilePaused] [-PassThru]
 ```
 
 ### Parameters
@@ -418,6 +418,7 @@ Start-JIMRunProfile -ConnectedSystemName <string> -RunProfileName <string> [-Wai
 | `Wait` | `switch` | No |  | Waits for the execution to finish, showing its progress: the step it is on, object counts, throughput and the estimated time remaining. |
 | `Timeout` | `int` | No |  | How many seconds `-Wait` waits before it throws an error naming the Activity, which may still be running. Omit it to wait until the execution finishes. At least 1. |
 | `PreviewActivityId` | `guid` | No |  | The Full Synchronisation preview this run was started after reading, recorded on the run's Activity so that it shows what informed the run. Only a Full Synchronisation Run Profile can cite one, and it must be a completed Full Synchronisation preview of the same Connected System; anything else is refused and the run is not queued. A preview that a later run or configuration change has overtaken is still recorded, and the cmdlet warns what overtook it. |
+| `RunWhilePaused` | `switch` | No |  | Queues the run even though synchronisation is paused. Without it, JIM refuses the run while synchronisation is paused. The run's Activity records that it was started while paused. |
 | `PassThru` | `switch` | No |  | Returns the response to queuing the run. |
 
 ### Output

@@ -151,6 +151,11 @@
         'Set-JIMScheduleStep',
         'Remove-JIMScheduleStep',
 
+        # Pause Synchronisation
+        'Get-JIMSynchronisationState',
+        'Suspend-JIMSynchronisation',
+        'Resume-JIMSynchronisation',
+
         # Schedule Executions
         'Get-JIMScheduleExecution',
         'Stop-JIMScheduleExecution',

@@ -1,13 +1,13 @@
 ---
 title: Activities
-description: "The cmdlets that list and read Activities, the Run Profile Execution Items a run recorded, and the child Activities an operation spawned."
+description: "The cmdlet that lists and reads Activities, and the Run Profile Execution Items a run recorded."
 type: reference
 audience: automation-author
 ---
 
 # Activities
 
-Activity cmdlets retrieve and inspect the execution history of operations within JIM. Activities track all operations: synchronisation runs, data generation, certificate management, and other administrative actions. Example data generation is recorded as a **Data Generation** Activity, separate from changes to an Example Data Template. Use these cmdlets to review Activities and inspect the child Activities a parent operation spawned. For a Run Profile execution's counts of what it processed, changed and failed, see [Activity Statistics](activity-statistics.md); to find out what happened to one object in a run, and why, see [Execution Items](execution-items.md).
+Activity cmdlets retrieve and inspect the execution history of operations within JIM. Activities track all operations: synchronisation runs, data generation, certificate management, and other administrative actions. Example data generation is recorded as a **Data Generation** Activity, separate from changes to an Example Data Template. Use this cmdlet to review Activities; to list the child Activities a parent operation spawned, see [Activity Children](activity-children.md). For a Run Profile execution's counts of what it processed, changed and failed, see [Activity Statistics](activity-statistics.md); to find out what happened to one object in a run, and why, see [Execution Items](execution-items.md).
 
 ```jim-diagram
 archetype: decision
@@ -44,7 +44,7 @@ Retrieves activity history from JIM. Activities are created automatically whenev
 
 ```powershell
 # List (default)
-Get-JIMActivity [-Search <string>] [-Page <int>] [-PageSize <int>] [-Operation <string[]>] [-Outcome <string[]>] [-Status <string[]>] [-InitiatedById <guid>] [-InitiatedBy <string>] [-HasChildActivities <bool>] [-CreatedFrom <datetime>] [-CreatedTo <datetime>] [-ConnectedSystem <string[]>] [-RunProfile <string[]>] [-ScheduledOnly <bool>] [-ScheduleId <guid[]>]
+Get-JIMActivity [-Search <string>] [-Page <int>] [-PageSize <int>] [-Operation <string[]>] [-TargetType <string[]>] [-Outcome <string[]>] [-Status <string[]>] [-InitiatedById <guid>] [-InitiatedBy <string>] [-HasChildActivities <bool>] [-CreatedFrom <datetime>] [-CreatedTo <datetime>] [-ConnectedSystem <string[]>] [-RunProfile <string[]>] [-ScheduledOnly <bool>] [-ScheduleId <guid[]>]
 
 # Follow
 Get-JIMActivity -Id <guid> -Follow [-IntervalSeconds <int>] [-MaxPolls <int>]
@@ -64,7 +64,8 @@ Get-JIMActivity -Id <guid>
 | `Search` | `string` | No (List) |  | Return only the Activities whose target name or type contains this text; "Active Directory", for example, finds the Activities of that Connected System. |
 | `Page` | `int` | No (List) | `1` | The page of Activities to return. At least 1. |
 | `PageSize` | `int` | No (List) | `20` | How many Activities per page. From 1 to 100. |
-| `Operation` | `string[]` | No (List) |  | Return only the Activities that performed one of these operations, for example Execute for a Run Profile execution, or Receive for the requests a SCIM client sent to a Connected System's SCIM endpoint. One of `Create`, `Read`, `Update`, `Delete`, `Clear`, `Execute`, `ImportHierarchy`, `ImportSchema`, `Revert`, `Reset`, `Authenticate`, `Preview` or `Receive`. |
+| `Operation` | `string[]` | No (List) |  | Return only the Activities that performed one of these operations, for example Execute for a Run Profile execution, Receive for the requests a SCIM client sent to a Connected System's SCIM endpoint, or Pause, Resume and RefuseRun for the Activities of pausing synchronisation, resuming it, and a run turned away while it was paused. One of `Create`, `Read`, `Update`, `Delete`, `Clear`, `Execute`, `ImportHierarchy`, `ImportSchema`, `Revert`, `Reset`, `Authenticate`, `Preview`, `SetPassword`, `SchemaRefreshRemoval`, `RetryPasswordDelivery`, `CancelPasswordDelivery`, `DiscoverAuxiliaryClasses`, `RecallAttributeValues`, `Deprovision`, `RestartGeneratedValues`, `AllowGeneratedValueRename`, `RetryGeneratedValue`, `Receive`, `SetExchangeRecipient`, `WithdrawExchangeRecipient`, `ReplaceExchangeRecipient`, `RetryExchangeRecipient`, `Pause`, `Resume` or `RefuseRun`. |
+| `TargetType` | `string[]` | No (List) |  | Return only the Activities that acted on one of these kinds of target, for example ConnectedSystem, or Synchronisation for the Activities of pausing and resuming synchronisation as a whole. One of `ExampleDataTemplate`, `ConnectedSystem`, `ConnectedSystemRunProfile`, `SynchronisationRule`, `MetaverseObject`, `TrustedCertificate`, `ObjectMatchingRule`, `MetaverseAttribute`, `ServiceSetting`, `HistoryRetentionCleanup`, `MetaverseObjectType`, `System`, `Schedule`, `TemporalScopeReconciliation`, `ApiKey`, `Role`, `PredefinedSearch`, `ConnectorDefinition`, `ExampleDataSet`, `SystemInitialisation`, `DataGeneration`, `Authentication`, `MetaverseObjectHousekeeping`, `ConnectedSystemObject`, `PasswordSynchronisation`, `ScimRequests`, `ExchangeRecipient` or `Synchronisation`. |
 | `Outcome` | `string[]` | No (List) |  | Return only the Activities that recorded at least one of these outcomes, for example Errors for runs that recorded an error. One of `Added`, `Updated`, `Deleted`, `Projected`, `Joined`, `AttributeFlows`, `Disconnected`, `DriftCorrections`, `Provisioned`, `Exported`, `Deprovisioned`, `Created`, `PendingExports` or `Errors`. |
 | `Status` | `string[]` | No (List) |  | Return only the Activities with one of these statuses. One of `InProgress`, `Complete`, `CompleteWithWarning`, `CompleteWithError`, `FailedWithError` or `Cancelled`. |
 | `InitiatedById` | `guid` | No (List) |  | Return only the Activities initiated by this principal (a Metaverse Object or API key). `-InitiatedBy` matches on the recorded name instead. |
@@ -97,8 +98,8 @@ A configuration change Activity's entry also has PredictionComparison once a syn
 | `Created` | `datetime` | When the Activity was created. |
 | `Executed` | `datetime` | When the Activity started executing. |
 | `Status` | `string` | The current status of the Activity. One of `NotSet`, `InProgress`, `Complete`, `CompleteWithWarning`, `CompleteWithError`, `FailedWithError` or `Cancelled`. |
-| `TargetType` | `string` | The type of target this Activity operates on. One of `NotSet`, `ExampleDataTemplate`, `ConnectedSystem`, `ConnectedSystemRunProfile`, `SynchronisationRule`, `MetaverseObject`, `TrustedCertificate`, `ObjectMatchingRule`, `MetaverseAttribute`, `ServiceSetting`, `HistoryRetentionCleanup`, `MetaverseObjectType`, `System`, `Schedule`, `TemporalScopeReconciliation`, `ApiKey`, `Role`, `PredefinedSearch`, `ConnectorDefinition`, `ExampleDataSet`, `SystemInitialisation`, `DataGeneration`, `Authentication`, `MetaverseObjectHousekeeping`, `ConnectedSystemObject`, `PasswordSynchronisation`, `ScimRequests` or `ExchangeRecipient`. |
-| `TargetOperationType` | `string` | The operation being performed. One of `Create`, `Read`, `Update`, `Delete`, `Clear`, `Execute`, `ImportHierarchy`, `ImportSchema`, `Revert`, `Reset`, `Authenticate`, `Preview`, `SetPassword`, `SchemaRefreshRemoval`, `RetryPasswordDelivery`, `CancelPasswordDelivery`, `DiscoverAuxiliaryClasses`, `RecallAttributeValues`, `Deprovision`, `RestartGeneratedValues`, `AllowGeneratedValueRename`, `RetryGeneratedValue`, `Receive`, `SetExchangeRecipient`, `WithdrawExchangeRecipient`, `ReplaceExchangeRecipient` or `RetryExchangeRecipient`. |
+| `TargetType` | `string` | The type of target this Activity operates on. One of `NotSet`, `ExampleDataTemplate`, `ConnectedSystem`, `ConnectedSystemRunProfile`, `SynchronisationRule`, `MetaverseObject`, `TrustedCertificate`, `ObjectMatchingRule`, `MetaverseAttribute`, `ServiceSetting`, `HistoryRetentionCleanup`, `MetaverseObjectType`, `System`, `Schedule`, `TemporalScopeReconciliation`, `ApiKey`, `Role`, `PredefinedSearch`, `ConnectorDefinition`, `ExampleDataSet`, `SystemInitialisation`, `DataGeneration`, `Authentication`, `MetaverseObjectHousekeeping`, `ConnectedSystemObject`, `PasswordSynchronisation`, `ScimRequests`, `ExchangeRecipient` or `Synchronisation`. |
+| `TargetOperationType` | `string` | The operation being performed. One of `Create`, `Read`, `Update`, `Delete`, `Clear`, `Execute`, `ImportHierarchy`, `ImportSchema`, `Revert`, `Reset`, `Authenticate`, `Preview`, `SetPassword`, `SchemaRefreshRemoval`, `RetryPasswordDelivery`, `CancelPasswordDelivery`, `DiscoverAuxiliaryClasses`, `RecallAttributeValues`, `Deprovision`, `RestartGeneratedValues`, `AllowGeneratedValueRename`, `RetryGeneratedValue`, `Receive`, `SetExchangeRecipient`, `WithdrawExchangeRecipient`, `ReplaceExchangeRecipient`, `RetryExchangeRecipient`, `Pause`, `Resume` or `RefuseRun`. |
 | `TargetName` | `string` | The name of the target object. |
 | `TargetContext` | `string` | Additional context for the target, such as the parent entity name. For example, for a Run Profile Activity this would be the Connected System name. |
 | `Message` | `string` | Progress message for the Activity. |
@@ -137,11 +138,14 @@ A configuration change Activity's entry also has PredictionComparison once a syn
 | `SecurityEventReason` | `string` | Security audit events only: why the authentication failed, as a short sanitised reason such as "Access token expired" or "API key not found". Empty for every other Activity, and for a successful sign-in. |
 | `ClientIpAddress` | `string` | Security audit events only: the client IP address the attempt came from, where one was available. |
 | `ApiKeyPrefix` | `string` | Security audit events only: the identifying prefix of the API key involved, for example `jim_ak_7f3a`. Never the key itself. Empty when no API key was involved. |
-| `AttemptCount` | `int` | Failed authentication events only: how many matching attempts (same reason, client IP and API key prefix) this Activity counts within its 15-minute window. |
-| `FirstSeen` | `datetime` | Failed authentication events and SCIM request summaries only: when the first attempt or request this Activity counts was made (UTC). |
-| `LastSeen` | `datetime` | Failed authentication events and SCIM request summaries only: when the most recent attempt or request this Activity counts was made (UTC). It advances as more arrive, so a poller can pick up a changed count by watching it. |
-| `AggregationWindowStart` | `datetime` | Failed authentication events and SCIM request summaries only: the start of the 15-minute UTC window this Activity aggregates. Anything after the window ends is counted on a new Activity, so once the window has passed this one no longer changes. |
+| `AttemptCount` | `int` | Failed authentication events only: how many matching attempts (same reason, client IP and API key prefix) this Activity counts within its 15-minute window. For a refused run: how many times it was refused. |
+| `FirstSeen` | `datetime` | Failed authentication events, SCIM request summaries and refused runs only: when the first attempt or request this Activity counts was made (UTC). |
+| `LastSeen` | `datetime` | Failed authentication events, SCIM request summaries and refused runs only: when the most recent attempt or request this Activity counts was made (UTC). It advances as more arrive, so a poller can pick up a changed count by watching it. |
+| `AggregationWindowStart` | `datetime` | Failed authentication events and SCIM request summaries only: the start of the 15-minute UTC window this Activity aggregates. Anything after the window ends is counted on a new Activity, so once the window has passed this one no longer changes. For a refused run it is when the pause began. |
 | `ScimRequests` | `object` | SCIM request summaries only: what a SCIM client's requests did within the window. Empty for every other Activity. It has `Created`, `Updated`, `Deleted` and `Rejected`. |
+| `StartedWhilePausedBy` | `string` | Who paused synchronisation, when this run was started while it was paused. Empty otherwise. |
+| `StartedWhilePausedReason` | `string` | The reason given for that pause. Empty when `StartedWhilePausedBy` is. |
+| `StartedWhilePausedActivityId` | `guid` | The Activity that recorded that pause, which history retention may have removed. Empty when `StartedWhilePausedBy` is. |
 
 **With `-Id` or `-Follow`**:
 
@@ -153,8 +157,8 @@ A configuration change Activity's entry also has PredictionComparison once a syn
 | `Created` | `datetime` | When the Activity was created. |
 | `Executed` | `datetime` | When the Activity started executing. |
 | `Status` | `string` | The current status of the Activity. One of `NotSet`, `InProgress`, `Complete`, `CompleteWithWarning`, `CompleteWithError`, `FailedWithError` or `Cancelled`. |
-| `TargetType` | `string` | The type of target this Activity operates on. One of `NotSet`, `ExampleDataTemplate`, `ConnectedSystem`, `ConnectedSystemRunProfile`, `SynchronisationRule`, `MetaverseObject`, `TrustedCertificate`, `ObjectMatchingRule`, `MetaverseAttribute`, `ServiceSetting`, `HistoryRetentionCleanup`, `MetaverseObjectType`, `System`, `Schedule`, `TemporalScopeReconciliation`, `ApiKey`, `Role`, `PredefinedSearch`, `ConnectorDefinition`, `ExampleDataSet`, `SystemInitialisation`, `DataGeneration`, `Authentication`, `MetaverseObjectHousekeeping`, `ConnectedSystemObject`, `PasswordSynchronisation`, `ScimRequests` or `ExchangeRecipient`. |
-| `TargetOperationType` | `string` | The operation being performed. One of `Create`, `Read`, `Update`, `Delete`, `Clear`, `Execute`, `ImportHierarchy`, `ImportSchema`, `Revert`, `Reset`, `Authenticate`, `Preview`, `SetPassword`, `SchemaRefreshRemoval`, `RetryPasswordDelivery`, `CancelPasswordDelivery`, `DiscoverAuxiliaryClasses`, `RecallAttributeValues`, `Deprovision`, `RestartGeneratedValues`, `AllowGeneratedValueRename`, `RetryGeneratedValue`, `Receive`, `SetExchangeRecipient`, `WithdrawExchangeRecipient`, `ReplaceExchangeRecipient` or `RetryExchangeRecipient`. |
+| `TargetType` | `string` | The type of target this Activity operates on. One of `NotSet`, `ExampleDataTemplate`, `ConnectedSystem`, `ConnectedSystemRunProfile`, `SynchronisationRule`, `MetaverseObject`, `TrustedCertificate`, `ObjectMatchingRule`, `MetaverseAttribute`, `ServiceSetting`, `HistoryRetentionCleanup`, `MetaverseObjectType`, `System`, `Schedule`, `TemporalScopeReconciliation`, `ApiKey`, `Role`, `PredefinedSearch`, `ConnectorDefinition`, `ExampleDataSet`, `SystemInitialisation`, `DataGeneration`, `Authentication`, `MetaverseObjectHousekeeping`, `ConnectedSystemObject`, `PasswordSynchronisation`, `ScimRequests`, `ExchangeRecipient` or `Synchronisation`. |
+| `TargetOperationType` | `string` | The operation being performed. One of `Create`, `Read`, `Update`, `Delete`, `Clear`, `Execute`, `ImportHierarchy`, `ImportSchema`, `Revert`, `Reset`, `Authenticate`, `Preview`, `SetPassword`, `SchemaRefreshRemoval`, `RetryPasswordDelivery`, `CancelPasswordDelivery`, `DiscoverAuxiliaryClasses`, `RecallAttributeValues`, `Deprovision`, `RestartGeneratedValues`, `AllowGeneratedValueRename`, `RetryGeneratedValue`, `Receive`, `SetExchangeRecipient`, `WithdrawExchangeRecipient`, `ReplaceExchangeRecipient`, `RetryExchangeRecipient`, `Pause`, `Resume` or `RefuseRun`. |
 | `TargetName` | `string` | The name of the target object. |
 | `TargetContext` | `string` | Additional context for the target, such as the parent entity name. For example, for a Run Profile Activity this would be the Connected System name. |
 | `Message` | `string` | Progress message for the Activity. |
@@ -207,11 +211,14 @@ A configuration change Activity's entry also has PredictionComparison once a syn
 | `SecurityEventReason` | `string` | Security audit events only: why the authentication failed, as a short sanitised reason such as "Access token expired" or "API key not found". Empty for every other Activity, and for a successful sign-in. |
 | `ClientIpAddress` | `string` | Security audit events only: the client IP address the attempt came from, where one was available. |
 | `ApiKeyPrefix` | `string` | Security audit events only: the identifying prefix of the API key involved, for example `jim_ak_7f3a`. Never the key itself. Empty when no API key was involved. |
-| `AttemptCount` | `int` | Failed authentication events only: how many matching attempts (same reason, client IP and API key prefix) this Activity counts within its 15-minute window. |
-| `FirstSeen` | `datetime` | Failed authentication events and SCIM request summaries only: when the first attempt or request this Activity counts was made (UTC). |
-| `LastSeen` | `datetime` | Failed authentication events and SCIM request summaries only: when the most recent attempt or request this Activity counts was made (UTC). It advances as more arrive, so a poller can pick up a changed count by watching it. |
-| `AggregationWindowStart` | `datetime` | Failed authentication events and SCIM request summaries only: the start of the 15-minute UTC window this Activity aggregates. Anything after the window ends is counted on a new Activity, so once the window has passed this one no longer changes. |
+| `AttemptCount` | `int` | Failed authentication events only: how many matching attempts (same reason, client IP and API key prefix) this Activity counts within its 15-minute window. For a refused run: how many times it was refused. |
+| `FirstSeen` | `datetime` | Failed authentication events, SCIM request summaries and refused runs only: when the first attempt or request this Activity counts was made (UTC). |
+| `LastSeen` | `datetime` | Failed authentication events, SCIM request summaries and refused runs only: when the most recent attempt or request this Activity counts was made (UTC). It advances as more arrive, so a poller can pick up a changed count by watching it. |
+| `AggregationWindowStart` | `datetime` | Failed authentication events and SCIM request summaries only: the start of the 15-minute UTC window this Activity aggregates. Anything after the window ends is counted on a new Activity, so once the window has passed this one no longer changes. For a refused run it is when the pause began. |
 | `ScimRequests` | `object` | SCIM request summaries only: what a SCIM client's requests did within the window. Empty for every other Activity. It has `Created`, `Updated`, `Deleted` and `Rejected`. |
+| `StartedWhilePausedBy` | `string` | Who paused synchronisation, when this run was started while it was paused. Empty otherwise. |
+| `StartedWhilePausedReason` | `string` | The reason given for that pause. Empty when `StartedWhilePausedBy` is. |
+| `StartedWhilePausedActivityId` | `guid` | The Activity that recorded that pause, which history retention may have removed. Empty when `StartedWhilePausedBy` is. |
 | `ImportWatermarkFrom` | `string` | Imports only: what the Connector had stored for the Connected System when the import began, exactly as it keeps it (for example `{"changeSequence":8}`). It holds the watermark the import read changes after, and can hold more: the LDAP Connector's also records what it detected about the directory. Empty for an import with nothing to start from, such as a Connected System's first, and for every other Activity. `ImportReadRange` says what it means. |
 | `ImportWatermarkTo` | `string` | Imports only: what the Connector stored for the Connected System once the import had staged everything it read, exactly as it keeps it. It holds the watermark the next import reads changes after. Empty when the import recorded none (it failed or was cancelled first, or its Connector keeps no watermark) and for every other Activity. `ImportReadRange` says what it means. |
 | `ImportReadRange` | `object` | Imports only: the two watermarks as the import's Connector reads them. Each gives a `Kind` (what the watermark counts in, such as `access log` or `change sequence`) and its `Points`: one per Object Type or source, named by its `Scope`, for a Connector that keeps several (the SQL Connector does), otherwise one with no `Scope`. Each point has a `Number`, a UTC `Time` or a `Text` value. Empty when the Activity recorded no watermark, its Connected System has since been deleted, or its Connector does not describe its watermarks. It has `From` and `To`. |
@@ -303,80 +310,10 @@ Get-JIMActivity -Id $result.ActivityId -ExecutionItems |
 
 ---
 
-## :material-file-tree-outline: Get-JIMActivityChildren
-
-Retrieves child activities spawned by a parent activity. For example, a schedule execution activity creates child activities for each individual Run Profile step within that schedule. This cmdlet is useful for drilling into multi-step operations to inspect each step independently.
-
-The API pages its response; this cmdlet unwraps the pages and emits one object per child Activity to the pipeline.
-
-<!-- BEGIN GENERATED: Get-JIMActivityChildren -->
-### Syntax
-
-```powershell
-# Page (default)
-Get-JIMActivityChildren -Id <guid> [-Page <int>] [-PageSize <int>]
-
-# All
-Get-JIMActivityChildren -Id <guid> -All [-Force] [-PageSize <int>]
-```
-
-### Parameters
-
-| Name | Type | Required | Default | Description |
-|------|------|----------|---------|-------------|
-| `Id` | `guid` | Yes |  | The parent Activity. Accepts pipeline input by property name. |
-| `All` | `switch` | Yes (All) |  | Returns every child Activity, fetching page after page. Stops with a warning after 1,000 pages unless `-Force` is given. |
-| `Force` | `switch` | No (All) |  | With `-All`, fetches every page however many there are, up to the API's limit of 1,000,000 rows. |
-| `Page` | `int` | No (Page) | `1` | The page of child Activities to return. At least 1. |
-| `PageSize` | `int` | No | `50` | How many child Activities per page. From 1 to 100. |
-
-### Output
-
-Each child Activity's header.
-
-Properties as under [Get-JIMActivity](#get-jimactivity).
-<!-- END GENERATED: Get-JIMActivityChildren -->
-
-### Examples
-
-```powershell title="Get the first page of child activities by parent ID"
-Get-JIMActivityChildren -Id "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
-```
-
-```powershell title="Get every child activity, paginating automatically"
-Get-JIMActivityChildren -Id "a1b2c3d4-e5f6-7890-abcd-ef1234567890" -All
-```
-
-```powershell title="Pipeline from Get-JIMActivity"
-Get-JIMActivity -Id "a1b2c3d4-e5f6-7890-abcd-ef1234567890" |
-    Get-JIMActivityChildren
-```
-
-```powershell title="Inspect each step of a schedule execution"
-Get-JIMActivity -Search "Nightly Sync Schedule" |
-    Select-Object -First 1 |
-    Get-JIMActivityChildren -All |
-    Format-Table TargetName, Status, Created, Executed
-```
-
-```powershell title="Find failed child activities"
-Get-JIMActivityChildren -Id "a1b2c3d4-e5f6-7890-abcd-ef1234567890" -All |
-    Where-Object { $_.Status -eq "FailedWithError" }
-```
-
-For each child's statistics, pipe the children to [`Get-JIMActivityStats`](activity-statistics.md#get-jimactivitystats):
-
-```powershell title="Get statistics for each child activity"
-Get-JIMActivityChildren -Id "a1b2c3d4-e5f6-7890-abcd-ef1234567890" -All |
-    ForEach-Object { Get-JIMActivityStats -Id $_.Id }
-```
-
----
-
 ## :material-book-open-variant-outline: See also
 
-- [Activity Statistics](activity-statistics.md): the cmdlet for a Run Profile execution's statistics
-- [Activities](../configuration/activities.md): what activities are, lifecycle, summary statistics, and parent/child execution model
-- [Execution Items](execution-items.md): cmdlets for what happened to each object in a Run Profile execution, and what caused it
-- [Run Profiles](run-profiles.md): cmdlets for managing and executing synchronisation Run Profiles
-- [Schedules](schedules.md): cmdlets for managing automated Run Profile schedules
+- [Activity Children](activity-children.md): child Activities an operation spawned
+- [Activity Statistics](activity-statistics.md): a Run Profile execution's statistics
+- [Activities](../configuration/activities.md): what Activities are, their lifecycle and parent/child model
+- [Execution Items](execution-items.md): what happened to each object in a run, and why
+- [Run Profiles](run-profiles.md) and [Schedules](schedules.md): managing and running them

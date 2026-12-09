@@ -1,6 +1,6 @@
 # Pause Synchronisation
 
-- **Status:** Doing (Phases 1-2 complete)
+- **Status:** Doing (Phases 1-3 complete)
 - **Issue:** [#1619](https://github.com/TetronIO/JIM/issues/1619)
 - **PRD:** [PRD_PAUSE_SYNCHRONISATION.md](../../prd/doing/PRD_PAUSE_SYNCHRONISATION.md)
 - **Revised:** 2026-12-08, with the PRD. The earlier design held queued work until resume and needed the Worker to pass over held tasks; this one lets work under way finish, so the Worker's queue handling does not change. Object Matching Rule changes joined the pause offer the same day; that part waits for [#3145](https://github.com/TetronIO/JIM/issues/3145). #3145 merged on 2026-12-09, so nothing in the plan is blocked.
@@ -172,7 +172,7 @@ Each phase is test-first where it carries logic, builds and passes on its own, a
 - Check 2 in `CreateWorkerTaskAsync`: refused without the flag, allowed with it, never applied to Schedule steps or other task types; the aggregated refusal Activity; the "started while paused" mark.
 - `Worker.PerformHousekeepingAsync` returns early while paused.
 
-### Phase 3: REST API and PowerShell
+### Phase 3: REST API and PowerShell ✅
 
 - `SynchronisationStateController` and DTOs; `runWhilePaused` and `409` on the run endpoints; `pauseSynchronisation` on clear. Controller tests; OpenAPI generation run locally to catch route problems.
 - The three cmdlets, `-RunWhilePaused`, `Clear-JIMConnectedSystem -PauseSynchronisation`, `Get-JIMActivity -TargetType` and the `-Operation` set, with Pester tests and manifest entries.

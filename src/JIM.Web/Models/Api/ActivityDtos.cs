@@ -253,27 +253,27 @@ public class ActivityHeader
 
     /// <summary>
     /// Failed authentication events only: how many matching attempts (same reason, client IP and API key prefix)
-    /// this Activity counts within its 15-minute window.
+    /// this Activity counts within its 15-minute window. For a refused run: how many times it was refused.
     /// </summary>
     public int? AttemptCount { get; set; }
 
     /// <summary>
-    /// Failed authentication events and SCIM request summaries only: when the first attempt or request this Activity
-    /// counts was made (UTC).
+    /// Failed authentication events, SCIM request summaries and refused runs only: when the first attempt or request
+    /// this Activity counts was made (UTC).
     /// </summary>
     public DateTime? FirstSeen { get; set; }
 
     /// <summary>
-    /// Failed authentication events and SCIM request summaries only: when the most recent attempt or request this
-    /// Activity counts was made (UTC). It advances as more arrive, so a poller can pick up a changed count by watching
-    /// it.
+    /// Failed authentication events, SCIM request summaries and refused runs only: when the most recent attempt or
+    /// request this Activity counts was made (UTC). It advances as more arrive, so a poller can pick up a changed count
+    /// by watching it.
     /// </summary>
     public DateTime? LastSeen { get; set; }
 
     /// <summary>
     /// Failed authentication events and SCIM request summaries only: the start of the 15-minute UTC window this
     /// Activity aggregates. Anything after the window ends is counted on a new Activity, so once the window has passed
-    /// this one no longer changes.
+    /// this one no longer changes. For a refused run it is when the pause began.
     /// </summary>
     public DateTime? AggregationWindowStart { get; set; }
 
@@ -282,6 +282,22 @@ public class ActivityHeader
     /// Activity.
     /// </summary>
     public ScimRequestCountsDto? ScimRequests { get; set; }
+
+    /// <summary>
+    /// Who paused synchronisation, when this run was started while it was paused. Null otherwise.
+    /// </summary>
+    public string? StartedWhilePausedBy { get; set; }
+
+    /// <summary>
+    /// The reason given for that pause. Null when <c>StartedWhilePausedBy</c> is.
+    /// </summary>
+    public string? StartedWhilePausedReason { get; set; }
+
+    /// <summary>
+    /// The Activity that recorded that pause, which history retention may have removed. Null when
+    /// <c>StartedWhilePausedBy</c> is.
+    /// </summary>
+    public Guid? StartedWhilePausedActivityId { get; set; }
 
     /// <summary>
     /// Creates a header DTO from an Activity entity.
@@ -353,7 +369,12 @@ public class ActivityHeader
             FirstSeen = activity.FirstSeen,
             LastSeen = activity.LastSeen,
             AggregationWindowStart = activity.AggregationWindowStart,
-            ScimRequests = ScimRequestCountsDto.FromActivity(activity)
+            ScimRequests = ScimRequestCountsDto.FromActivity(activity),
+
+            // Started while synchronisation was paused
+            StartedWhilePausedBy = activity.StartedWhilePausedBy,
+            StartedWhilePausedReason = activity.StartedWhilePausedReason,
+            StartedWhilePausedActivityId = activity.StartedWhilePausedActivityId
         };
     }
 
@@ -716,27 +737,27 @@ public class ActivityDetailDto
 
     /// <summary>
     /// Failed authentication events only: how many matching attempts (same reason, client IP and API key prefix)
-    /// this Activity counts within its 15-minute window.
+    /// this Activity counts within its 15-minute window. For a refused run: how many times it was refused.
     /// </summary>
     public int? AttemptCount { get; set; }
 
     /// <summary>
-    /// Failed authentication events and SCIM request summaries only: when the first attempt or request this Activity
-    /// counts was made (UTC).
+    /// Failed authentication events, SCIM request summaries and refused runs only: when the first attempt or request
+    /// this Activity counts was made (UTC).
     /// </summary>
     public DateTime? FirstSeen { get; set; }
 
     /// <summary>
-    /// Failed authentication events and SCIM request summaries only: when the most recent attempt or request this
-    /// Activity counts was made (UTC). It advances as more arrive, so a poller can pick up a changed count by watching
-    /// it.
+    /// Failed authentication events, SCIM request summaries and refused runs only: when the most recent attempt or
+    /// request this Activity counts was made (UTC). It advances as more arrive, so a poller can pick up a changed count
+    /// by watching it.
     /// </summary>
     public DateTime? LastSeen { get; set; }
 
     /// <summary>
     /// Failed authentication events and SCIM request summaries only: the start of the 15-minute UTC window this
     /// Activity aggregates. Anything after the window ends is counted on a new Activity, so once the window has passed
-    /// this one no longer changes.
+    /// this one no longer changes. For a refused run it is when the pause began.
     /// </summary>
     public DateTime? AggregationWindowStart { get; set; }
 
@@ -745,6 +766,22 @@ public class ActivityDetailDto
     /// Activity.
     /// </summary>
     public ScimRequestCountsDto? ScimRequests { get; set; }
+
+    /// <summary>
+    /// Who paused synchronisation, when this run was started while it was paused. Null otherwise.
+    /// </summary>
+    public string? StartedWhilePausedBy { get; set; }
+
+    /// <summary>
+    /// The reason given for that pause. Null when <c>StartedWhilePausedBy</c> is.
+    /// </summary>
+    public string? StartedWhilePausedReason { get; set; }
+
+    /// <summary>
+    /// The Activity that recorded that pause, which history retention may have removed. Null when
+    /// <c>StartedWhilePausedBy</c> is.
+    /// </summary>
+    public Guid? StartedWhilePausedActivityId { get; set; }
 
     /// <summary>
     /// Imports only: what the Connector had stored for the Connected System when the import began, exactly as it keeps
@@ -879,6 +916,10 @@ public class ActivityDetailDto
             LastSeen = activity.LastSeen,
             AggregationWindowStart = activity.AggregationWindowStart,
             ScimRequests = ScimRequestCountsDto.FromActivity(activity),
+
+            StartedWhilePausedBy = activity.StartedWhilePausedBy,
+            StartedWhilePausedReason = activity.StartedWhilePausedReason,
+            StartedWhilePausedActivityId = activity.StartedWhilePausedActivityId,
 
             ImportWatermarkFrom = activity.ImportWatermarkFrom,
             ImportWatermarkTo = activity.ImportWatermarkTo,

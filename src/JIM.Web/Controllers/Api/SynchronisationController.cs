@@ -29,6 +29,7 @@ using JIM.Models.Staging.DTOs;
 using JIM.Models.Transactional;
 using JIM.Models.Transactional.DTOs;
 using JIM.Models.Tasking;
+using JIM.Models.Tasking.DTOs;
 using JIM.Utilities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -3219,9 +3220,11 @@ public class SynchronisationController(
     /// </remarks>
     /// <param name="connectedSystemId">The unique identifier of the Connected System to clear.</param>
     /// <param name="deleteChangeHistory">Whether to delete change history for the cleared CSOs. Default: true (recommended for re-import scenarios).</param>
+    /// <param name="pauseSynchronisation">Optional, default <c>false</c>. When <c>true</c>, synchronisation is paused and the clear queued together, in one step: if the clear is refused nothing is paused. When synchronisation is already paused it stays paused as it is, and the clear is still queued. Requires <c>pauseReason</c>.</param>
+    /// <param name="pauseReason">Why synchronisation is being paused; required with <c>pauseSynchronisation=true</c>, at most 500 characters. Not accepted without it.</param>
     /// <returns>The queued clear's tracking ids.</returns>
     /// <response code="202">Connector Space clear has been queued.</response>
-    /// <response code="400">Clear operation could not be queued.</response>
+    /// <response code="400">Clear operation could not be queued, or <c>pauseSynchronisation</c> was <c>true</c> with a missing or over-long <c>pauseReason</c>, or <c>pauseReason</c> was given without <c>pauseSynchronisation</c>.</response>
     /// <response code="401">User could not be identified from authentication token.</response>
     /// <response code="404">Connected System not found.</response>
     [HttpPost("connected-systems/{connectedSystemId:int}/clear", Name = "ClearConnectorSpace")]
@@ -3231,10 +3234,30 @@ public class SynchronisationController(
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> ClearConnectorSpaceAsync(
         int connectedSystemId,
-        [FromQuery] bool deleteChangeHistory = true)
+        [FromQuery] bool deleteChangeHistory = true,
+        [FromQuery] bool pauseSynchronisation = false,
+        [FromQuery] string? pauseReason = null)
     {
-        _logger.LogInformation("Clear connector space requested for Connected System: {Id}, deleteChangeHistory={DeleteHistory}",
-            connectedSystemId, deleteChangeHistory);
+        _logger.LogInformation("Clear connector space requested for Connected System: {Id}, deleteChangeHistory={DeleteHistory}, pauseSynchronisation={Pause}",
+            connectedSystemId, deleteChangeHistory, pauseSynchronisation);
+
+        // The reason is validated before anything is looked up or queued, so a bad request changes nothing.
+        pauseReason = pauseReason?.Trim();
+        if (pauseSynchronisation)
+        {
+            if (string.IsNullOrEmpty(pauseReason))
+                return BadRequest(ApiErrorResponse.ValidationError("pauseReason is required when pauseSynchronisation is true.",
+                    new Dictionary<string, string[]> { ["pauseReason"] = ["A reason is required."] }));
+
+            if (pauseReason.Length > SynchronisationPause.ReasonMaxLength)
+                return BadRequest(ApiErrorResponse.ValidationError($"pauseReason must be {SynchronisationPause.ReasonMaxLength} characters or fewer.",
+                    new Dictionary<string, string[]> { ["pauseReason"] = [$"The reason must be {SynchronisationPause.ReasonMaxLength} characters or fewer."] }));
+        }
+        else if (!string.IsNullOrEmpty(pauseReason))
+        {
+            return BadRequest(ApiErrorResponse.ValidationError("pauseReason is only accepted with pauseSynchronisation=true.",
+                new Dictionary<string, string[]> { ["pauseReason"] = ["Set pauseSynchronisation to true to pause with a reason."] }));
+        }
 
         // Verify Connected System exists (Core retrieval — we only need existence, not the full graph)
         var connectedSystem = await _application.ConnectedSystems.GetConnectedSystemCoreAsync(connectedSystemId);
@@ -3267,21 +3290,36 @@ public class SynchronisationController(
             workerTask = ClearConnectedSystemObjectsWorkerTask.ForApiKey(connectedSystemId, apiKey.Id, apiKey.Name, deleteChangeHistory);
         }
 
-        var result = await _application.Tasking.CreateWorkerTaskAsync(workerTask);
+        var pausedSynchronisation = false;
+        WorkerTaskCreationResult result;
+        if (pauseSynchronisation)
+        {
+            // One transaction: the pause is only kept if the task is queued. Already paused is left as it is.
+            var paused = await _application.SynchronisationState.PauseAndQueueAsync(
+                pauseReason!, null, workerTask, workerTask.InitiatedByType, workerTask.InitiatedById, workerTask.InitiatedByName);
+            result = paused.Task;
+            pausedSynchronisation = result.Success && paused.Pause is { Paused: true };
+        }
+        else
+        {
+            result = await _application.Tasking.CreateWorkerTaskAsync(workerTask);
+        }
+
         if (!result.Success)
         {
             _logger.LogWarning("Clear Connector Space request blocked: {Error}", LogSanitiser.Sanitise(result.ErrorMessage));
             return BadRequest(ApiErrorResponse.BadRequest(result.ErrorMessage ?? "Validation failed."));
         }
 
-        _logger.LogInformation("Clear Connector Space queued: ConnectedSystem={SystemId}, TaskId={TaskId}, ActivityId={ActivityId}",
-            connectedSystemId, workerTask.Id, workerTask.Activity?.Id);
+        _logger.LogInformation("Clear Connector Space queued: ConnectedSystem={SystemId}, TaskId={TaskId}, ActivityId={ActivityId}, PausedSynchronisation={Paused}",
+            connectedSystemId, workerTask.Id, workerTask.Activity?.Id, pausedSynchronisation);
 
         var response = new ConnectorSpaceClearResponse
         {
             ActivityId = workerTask.Activity?.Id ?? Guid.Empty,
             TaskId = workerTask.Id,
-            Message = $"Connector Space clear for '{connectedSystem.Name}' has been queued."
+            Message = $"Connector Space clear for '{connectedSystem.Name}' has been queued." + (pausedSynchronisation ? " Synchronisation has been paused." : string.Empty),
+            PausedSynchronisation = pausedSynchronisation
         };
 
         return Accepted(response);
@@ -3533,18 +3571,22 @@ public class SynchronisationController(
     /// <param name="connectedSystemId">The unique identifier of the Connected System.</param>
     /// <param name="runProfileId">The unique identifier of the Run Profile to execute.</param>
     /// <param name="request">Optional: the Full Synchronisation preview read before starting the run. Omit the body to run without one.</param>
+    /// <param name="runWhilePaused">Optional, default <c>false</c>. While synchronisation is paused a run requested by hand is refused unless this is <c>true</c>; the run is then queued, and its Activity records that it was started while paused, by whom paused it and why.</param>
     /// <returns>The execution response with Activity and task IDs for tracking.</returns>
     /// <response code="202">Run Profile execution has been queued.</response>
     /// <response code="400">The run could not be queued: for example the Run Profile is disabled (the message says why), or <c>previewActivityId</c> is not a completed Full Synchronisation preview of this Connected System cited by a Full Synchronisation Run Profile.</response>
     /// <response code="404">Connected System or Run Profile not found.</response>
     /// <response code="401">User could not be identified from authentication token.</response>
+    /// <response code="409">Synchronisation is paused and <c>runWhilePaused</c> was not <c>true</c> (error code <c>SYNCHRONISATION_PAUSED</c>); the message says who paused it, since when and why. Nothing is queued.</response>
     [HttpPost("connected-systems/{connectedSystemId:int}/run-profiles/{runProfileId:int}/execute", Name = "ExecuteRunProfile")]
     [ProducesResponseType(typeof(RunProfileExecutionResponse), StatusCodes.Status202Accepted)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> ExecuteRunProfileAsync(int connectedSystemId, int runProfileId,
-        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] ExecuteRunProfileRequest? request = null)
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] ExecuteRunProfileRequest? request = null,
+        [FromQuery] bool runWhilePaused = false)
     {
         _logger.LogInformation("Run Profile execution requested: ConnectedSystem={SystemId}, RunProfile={ProfileId}",
             connectedSystemId, runProfileId);
@@ -3590,10 +3632,16 @@ public class SynchronisationController(
         // where every run is queued; a refusal comes back as the 400 below.
         workerTask.PreviewActivityId = request?.PreviewActivityId;
 
+        // Whether a run requested by hand may start while synchronisation is paused (#1619); the tasking server decides.
+        workerTask.RunWhilePaused = runWhilePaused;
+
         var result = await _application.Tasking.CreateWorkerTaskAsync(workerTask);
         if (!result.Success)
         {
             _logger.LogWarning("Run Profile execution blocked: {Error}", LogSanitiser.Sanitise(result.ErrorMessage));
+            if (result.Refusal == WorkerTaskRefusal.SynchronisationPaused)
+                return Conflict(ApiErrorResponse.SynchronisationPaused(result.ErrorMessage ?? "Synchronisation is paused."));
+
             return BadRequest(ApiErrorResponse.BadRequest(result.ErrorMessage ?? "Validation failed."));
         }
 

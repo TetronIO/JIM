@@ -42,6 +42,7 @@ public class ScheduleExecutionStatusWireContractTests
     [TestCase(ScheduleExecutionStatus.Cancelled, "Cancelled")]
     [TestCase(ScheduleExecutionStatus.Paused, "Paused")]
     [TestCase(ScheduleExecutionStatus.CompleteWithError, "CompleteWithError")]
+    [TestCase(ScheduleExecutionStatus.Skipped, "Skipped")]
     public void ScheduleExecutionDto_SerialisesStatusAsItsExactEnumMemberName(ScheduleExecutionStatus status, string expectedWireValue)
     {
         var dto = new ScheduleExecutionDto { Status = status };
