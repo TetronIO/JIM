@@ -147,10 +147,10 @@
     <value>Anhalten</value>
   </data>
   <data name="BarPausedBy" xml:space="preserve">
-    <value>Synchronisierung angehalten von {0}, {1}: {2}.</value>
+    <value>Synchronisierung angehalten von {0}, {1}: {2}</value>
   </data>
   <data name="BarPausedForBy" xml:space="preserve">
-    <value>Synchronisierung seit {0} angehalten von {1}: {2}.</value>
+    <value>Synchronisierung seit {0} angehalten von {1}: {2}</value>
   </data>
   <data name="BarFinishingOne" xml:space="preserve">
     <value>{0} Lauf wird beendet.</value>
@@ -229,5 +229,11 @@
   </data>
   <data name="ResumeSinceAt" xml:space="preserve">
     <value>{0} um {1}</value>
+  </data>
+  <data name="SchedulePausedGloballyTooltip" xml:space="preserve">
+    <value>Global angehalten. Die Synchronisierung ist angehalten, daher werden die Läufe dieses Zeitplans übersprungen, bis sie fortgesetzt wird.</value>
+  </data>
+  <data name="ReasonSentenceEnd" xml:space="preserve">
+    <value>.</value>
   </data>
 </root>

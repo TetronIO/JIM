@@ -23,12 +23,13 @@
         else
         {
             <MudText Class="mb-4">@OperationsText.QueueDialogIntro</MudText>
-            @* Paused: the run goes ahead only by being queued while paused (#1619); the note says whose pause that overrides. *@
-            @if (_pausedRun is { IsPaused: true })
-            {
-                <PausedRunNotice Confirmation="_pausedRun" />
-            }
             <MudStack Spacing="4">
+                @* Paused: the run goes ahead only by being queued while paused (#1619); the note says whose pause that
+                   overrides. It sits in the stack so it keeps the field gap from the first field. *@
+                @if (_pausedRun is { IsPaused: true })
+                {
+                    <PausedRunNotice Confirmation="_pausedRun" />
+                }
                 <MudSelect T="int?" ValueChanged="HandleConnectedSystemChangedAsync" Value="_selectedConnectedSystemId"
                            Label="@OperationsText.CompletedColConnectedSystem" Variant="Variant.Outlined" AnchorOrigin="Origin.BottomLeft" Required="true"
                            RequiredError="@OperationsText.QueueDialogSelectSystem">

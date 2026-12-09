@@ -58,12 +58,13 @@
                 <span class="jim-sync-status-bar-name">@pausedName</span>
             }
             <span class="jim-sync-status-bar-message" title="@pause.Reason" data-testid="synchronisation-status-bar-message">
-                @PausedText(pause, display.IsEscalated)
+                @* Each sentence is followed by a space written as an expression: Razor drops whitespace-only text between two expressions. *@
+                @PausedText(pause, display.IsEscalated)@(" ")
                 @if (display.IsEscalated && pause.SkippedScheduleRuns > 0)
                 {
-                    <text> @Counted(pause.SkippedScheduleRuns, SynchronisationStateText.BarSkippedOne, SynchronisationStateText.BarSkippedOther)</text>
+                    @Counted(pause.SkippedScheduleRuns, SynchronisationStateText.BarSkippedOne, SynchronisationStateText.BarSkippedOther)@(" ")
                 }
-                @FinishingText(display.RunsUnderWay)
+                <strong>@FinishingText(display.RunsUnderWay)</strong>
             </span>
             <span class="jim-sync-status-bar-actions">
                 <AlertButton Severity="@severity" Size="Size.Small" OnClick="ResumeAsync" data-testid="synchronisation-status-bar-resume">@SynchronisationStateText.BarResumeButton</AlertButton>
@@ -100,6 +101,9 @@
     private SynchronisationState? _state;
     private SynchronisationRunsUnderWay? _runs;
     private SynchronisationStatusBarDisplay? _display;
+
+    // What the layout was last told. It starts out assuming no bar, which is what Hidden means.
+    private SynchronisationStatusBarKind _toldLayout = SynchronisationStatusBarKind.Hidden;
     private bool _isAdministrator;
     private Timer? _pollTimer;
     private bool _disposed;
@@ -119,11 +123,24 @@
 
     protected override async Task OnParametersSetAsync()
     {
-        // The name arrives after the first render in some hosts; the decision depends on it.
-        var before = _display?.Kind;
+        // The name arrives after the first render in some hosts; the decision depends on it. This also runs straight
+        // after the first read, which is when a bar that is there from the start tells the layout so.
         Evaluate();
-        if (before != _display?.Kind)
-            await DisplayChanged.InvokeAsync(_display);
+        await TellLayoutAsync();
+    }
+
+    /// <summary>
+    /// Tells the layout what the bar shows, when that differs from what it was last told. The layout starts out
+    /// assuming no bar, so this compares with what was last sent rather than with the previous state: a bar present
+    /// from the first render has changed nothing, and must still be announced or the page sits underneath it.
+    /// </summary>
+    private async Task TellLayoutAsync()
+    {
+        if (_display is not { } display || display.Kind == _toldLayout)
+            return;
+
+        _toldLayout = display.Kind;
+        await DisplayChanged.InvokeAsync(display);
     }
 
     /// <summary>
@@ -203,12 +220,10 @@
         if (read)
             await TryReadStateAsync();
 
-        var before = _display?.Kind;
         Evaluate();
         await InvokeAsync(async () =>
         {
-            if (before != _display?.Kind)
-                await DisplayChanged.InvokeAsync(_display);
+            await TellLayoutAsync();
             StateHasChanged();
         });
     }
@@ -258,11 +273,13 @@
 
     private RenderFragment PausedText(SynchronisationPause pause, bool escalated) => builder =>
     {
-        var template = escalated
-            ? string.Format(CultureInfo.CurrentCulture, SynchronisationStateText.BarPausedForBy, (DateTime.UtcNow - pause.PausedAt).ToAbbreviatedString(), NameMarker, pause.Reason)
-            : string.Format(CultureInfo.CurrentCulture, SynchronisationStateText.BarPausedBy, NameMarker, pause.PausedAt.ToRelativeTime(), pause.Reason);
+        // The reason closes the sentence, and arrives closed (PauseReasonText), so the templates end without a full stop.
+        var reason = PauseReasonText.AsSentence(pause.Reason);
+        var sentence = escalated
+            ? string.Format(CultureInfo.CurrentCulture, SynchronisationStateText.BarPausedForBy, (DateTime.UtcNow - pause.PausedAt).ToAbbreviatedString(), NameMarker, reason)
+            : string.Format(CultureInfo.CurrentCulture, SynchronisationStateText.BarPausedBy, NameMarker, pause.PausedAt.ToRelativeTime(), reason);
 
-        var parts = template.Split(NameMarker, 2);
+        var parts = sentence.Split(NameMarker, 2);
         var seq = 0;
         builder.AddContent(seq++, parts[0]);
         builder.OpenComponent<PausedByName>(seq++);

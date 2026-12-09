@@ -1,6 +1,6 @@
 # Pause Synchronisation
 
-- **Status:** Doing (Phases 1-3 complete)
+- **Status:** Doing (Phases 1-4 and 6 complete; Phase 5, the offers at the point of action, outstanding)
 - **Issue:** [#1619](https://github.com/TetronIO/JIM/issues/1619)
 - **PRD:** [PRD_PAUSE_SYNCHRONISATION.md](../../prd/doing/PRD_PAUSE_SYNCHRONISATION.md)
 - **Revised:** 2026-12-08, with the PRD. The earlier design held queued work until resume and needed the Worker to pass over held tasks; this one lets work under way finish, so the Worker's queue handling does not change. Object Matching Rule changes joined the pause offer the same day; that part waits for [#3145](https://github.com/TetronIO/JIM/issues/3145). #3145 merged on 2026-12-09, so nothing in the plan is blocked.
@@ -178,14 +178,14 @@ Each phase is test-first where it carries logic, builds and passes on its own, a
 - The three cmdlets, `-RunWhilePaused`, `Clear-JIMConnectedSystem -PauseSynchronisation`, `Get-JIMActivity -TargetType` and the `-Operation` set, with Pester tests and manifest entries.
 - `docs/api/index.md` resource group row; `docs/powershell/` pages regenerated.
 
-### Phase 4: Status bar, dialogs and run confirmations
+### Phase 4: Status bar, dialogs and run confirmations ✅
 
 - `SynchronisationStateChanged` on `IUiNotificationService` and in `NotificationListenerService`; the five test fakes that implement the interface updated.
 - The status bar in `MainLayout`, the Pause and Resume dialogs, the Queue Run Profile and Run now confirmations, the Schedules tab chip and `Skipped` status, the Activities list and detail changes.
-- bUnit tests for the logic: which state the bar shows; an administrator sees the control and a non-administrator the name only; escalation at the threshold; the two forms of the run confirmation, by who paused. Operations demo data gains a paused state (`OperationsDemoDataTests`).
+- bUnit tests for the logic: which state the bar shows; an administrator sees the control and a non-administrator the name only; escalation at the threshold; the two forms of the run confirmation, by who paused. Operations demo data was left without a paused state: the bar lives in the layout, outside the Operations page's demo mode, and the Schedules tab's chip and caption are covered by its own tests.
 - Localisation for every string (French, German, and en-US where spelling differs).
 - `DESIGN.md`. Convention tests (button emphasis, alert buttons, vertical spacing at zero for new files) pass without exemptions.
-- Runtime verification on the light stack: pause with a Schedule mid-run and watch it finish; check the bar on several pages, with and without an instance name, as an administrator and as a non-administrator; queue a run as the pauser and as another administrator; resume.
+- Runtime verification, done in a browser against the full stack: the bar on several pages, with and without an instance name, light and dark, at 820px and 1500px; pause, queue a run as the pauser and watch the bar read "Finishing 1 run" and then "Nothing is running"; the Schedules tab, a skipped Schedule Execution and the Activity pages; another principal's pause (an API key) on the Queue Run Profile and Run now confirmations; the escalated bar; a non-administrator; resume. A Schedule caught mid-run was not reproduced by hand (the built-in Schedules finish in under a second); the bar's wording for it is covered by its component tests.
 
 ### Phase 5: Offers at the point of action
 
@@ -196,7 +196,7 @@ Each phase is test-first where it carries logic, builds and passes on its own, a
 - bUnit tests for the panel's states and for the save confirmation appearing only while runs are under way.
 - **Object Matching Rules, once [#3145](https://github.com/TetronIO/JIM/issues/3145) has merged:** the matching kind in the rule editor, the Connected System's Matching tab and the mode-switch dialog, each with a bUnit test that the panel shows and that saving while runs are under way asks first. This is the only part of the plan that waits for #3145; if it has not merged when the rest of this phase is ready, it becomes the last layer of the stack.
 
-### Phase 6: Documentation, changelog and integration scenarios
+### Phase 6: Documentation, changelog and integration scenarios ✅
 
 - New page `docs/configuration/pausing-synchronisation.md` (added to `mkdocs.yml`), linked from the pages the PRD lists.
 - Changelog: one ✨ entry.

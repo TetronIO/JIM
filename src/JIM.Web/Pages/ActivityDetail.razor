@@ -189,10 +189,11 @@
                 <MudItem xs="12" data-testid="jim-activity-started-while-paused">
                     <MudText Typo="Typo.button" Class="mud-text-secondary">@SynchronisationStateText.ActivityStartedWhilePaused</MudText>
                     <MudText>
-                        @string.Format(System.Globalization.CultureInfo.CurrentCulture, SynchronisationStateText.ActivityStartedWhilePausedDetail, _activity.StartedWhilePausedBy, _activity.StartedWhilePausedReason)
+                        @* The reason is closed as a sentence and the space written as an expression, so the link never runs on from it. *@
+                        @string.Format(System.Globalization.CultureInfo.CurrentCulture, SynchronisationStateText.ActivityStartedWhilePausedDetail, _activity.StartedWhilePausedBy, PauseReasonText.AsSentence(_activity.StartedWhilePausedReason ?? string.Empty))
                         @if (_activity.StartedWhilePausedActivityId is { } pauseActivityId)
                         {
-                            <MudLink Href="@($"/activity/{pauseActivityId}")">@SynchronisationStateText.ActivityViewPauseActivity</MudLink>
+                            @(" ")<MudLink Href="@($"/activity/{pauseActivityId}")">@SynchronisationStateText.ActivityViewPauseActivity</MudLink>
                         }
                     </MudText>
                 </MudItem>

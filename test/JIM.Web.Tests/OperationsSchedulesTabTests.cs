@@ -105,7 +105,7 @@ public class OperationsSchedulesTabTests : JimComponentTestContext
 
         cut.WaitForAssertion(() => Assert.That(cut.FindAll("[data-testid='schedule-paused-globally']"), Has.Count.EqualTo(1)));
         Assert.That(cut.FindAll("[data-testid='schedule-next-run-skipped']"), Has.Count.EqualTo(1), "the caption says the run is skipped");
-        Assert.That(cut.Find("[data-testid='schedule-next-run-skipped']").ParentElement!.TextContent, Does.Contain("in 2 hours").Or.Contain("in 3 hours"),
+        Assert.That(cut.Find("[data-testid='schedule-next-run-skipped']").Closest("td")!.TextContent, Does.Contain("in 2 hours").Or.Contain("in 3 hours"),
             "the next run time stays beside the caption");
     }
 

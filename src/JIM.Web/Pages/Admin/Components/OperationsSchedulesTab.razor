@@ -102,7 +102,11 @@
                         <MudText Typo="Typo.body1" Class="jim-nowrap" Inline="true">@nextRunTime.ToLocalTime().ToRelativeTime()</MudText>
                         @if (_synchronisationPaused)
                         {
-                            <MudText Typo="Typo.caption" Class="jim-nowrap mud-text-secondary ms-2" Inline="true" data-testid="schedule-next-run-skipped">@SynchronisationStateText.ScheduleNextRunSkipped</MudText>
+                            @* Hides when the list is crowded; the Paused globally chip beside it still says so, and its tooltip
+                               explains. The class is on a wrapper because an inline MudText fixes its own display. *@
+                            <span class="jim-compact-hide">
+                                <MudText Typo="Typo.caption" Class="jim-nowrap mud-text-secondary ms-2" Inline="true" data-testid="schedule-next-run-skipped">@SynchronisationStateText.ScheduleNextRunSkipped</MudText>
+                            </span>
                         }
                     </MudTooltip>
                 }
@@ -173,9 +177,13 @@
                     </MudChip>
                     @if (_synchronisationPaused)
                     {
-                        <MudChip T="string" Variant="Variant.Text" Color="Color.Warning" Icon="@Icons.Material.Filled.PauseCircle" data-testid="schedule-paused-globally">
-                            @SynchronisationStateText.SchedulePausedGloballyChip
-                        </MudChip>
+                        @* The label hides when the list is crowded, leaving the icon; the tooltip keeps it. *@
+                        <MudTooltip Text="@SynchronisationStateText.SchedulePausedGloballyTooltip" Arrow="true" Placement="Placement.Top">
+                            <MudChip T="string" Variant="Variant.Text" Color="Color.Warning" Class="jim-compact-chip"
+                                     Icon="@Icons.Material.Filled.PauseCircle" data-testid="schedule-paused-globally">
+                                <span class="jim-compact-hide">@SynchronisationStateText.SchedulePausedGloballyChip</span>
+                            </MudChip>
+                        </MudTooltip>
                     }
                 }
                 else

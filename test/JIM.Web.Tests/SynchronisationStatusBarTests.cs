@@ -322,6 +322,67 @@ public class SynchronisationStatusBarTests : JimComponentTestContext
         Assert.That(cut.Find(BarTestId).TextContent, Does.Not.Contain("31"));
     }
 
+    [TestCase("Reworking attribute precedence.")]
+    [TestCase("Is the HR feed safe to change?")]
+    [TestCase("Reworking attribute precedence")]
+    public void Bar_Paused_ClosesTheReasonWithOneSentenceEnd(string reason)
+    {
+        _pause = Pause(warnAfter: TimeSpan.FromHours(8));
+        _pause.Reason = reason;
+
+        var cut = RenderBar(administrator: true);
+
+        // The reason is the administrator's own text and may or may not end its own sentence; the bar must end it
+        // exactly once, and keep the next sentence apart from it.
+        var text = cut.Find(BarTestId).TextContent;
+        var afterReason = text[(text.IndexOf(reason, StringComparison.Ordinal) + reason.Length)..];
+        var expectedEnd = reason[^1] is '.' or '?' ? " " : ". ";
+        Assert.That(afterReason, Does.StartWith(expectedEnd).And.Not.StartWith(expectedEnd + "."));
+    }
+
+    // ─── Telling the layout ───
+
+    [TestCase("running")]
+    [TestCase("paused")]
+    public void Bar_Administrator_TellsTheLayoutWhatItShowsOnFirstRender(string state)
+    {
+        if (state == "paused")
+            _pause = Pause(warnAfter: TimeSpan.FromHours(8));
+        _authorisation.SetAuthorized("Ada Lovelace").SetRoles(Constants.BuiltInRoles.Administrator);
+        SynchronisationStatusBarDisplay? told = null;
+
+        Render<SynchronisationStatusBar>(p => p
+            .Add(c => c.InstanceName, "Production")
+            .Add(c => c.DisplayChanged, display => told = display));
+
+        // The layout starts out assuming no bar, so a bar that is there from the first render has to say so; otherwise
+        // the page sits underneath it.
+        Assert.That(told, Is.Not.Null);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(told!.IsVisible, Is.True);
+            Assert.That(told!.IsAdministratorBar, Is.True);
+        }
+    }
+
+    [Test]
+    public void Bar_NotAnAdministratorWithAnInstanceName_TellsTheLayoutItShowsTheNameBar()
+    {
+        _authorisation.SetAuthorized("Grace Hopper").SetRoles(Constants.BuiltInRoles.User);
+        SynchronisationStatusBarDisplay? told = null;
+
+        Render<SynchronisationStatusBar>(p => p
+            .Add(c => c.InstanceName, "Production")
+            .Add(c => c.DisplayChanged, display => told = display));
+
+        Assert.That(told, Is.Not.Null);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(told!.IsVisible, Is.True);
+            Assert.That(told!.IsAdministratorBar, Is.False);
+        }
+    }
+
     [Test]
     public void Bar_StateCannotBeRead_KeepsTheLastStateAndLogsAWarning()
     {

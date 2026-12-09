@@ -20,14 +20,14 @@
                 <strong>@SynchronisationStateText.RunOtherPauseTitle</strong>
                 <span>
                     @PausedBySentence(pause)
-                    <em>@pause.Reason</em>
+                    <em>@PauseReasonText.AsSentence(pause.Reason)</em>
                     @(pause.PausedByType == ActivityInitiatorType.ApiKey ? SynchronisationStateText.RunApiKeyPauseDetail : SynchronisationStateText.RunOtherPauseDetail)
                 </span>
             }
             else
             {
                 <strong>@string.Format(CultureInfo.CurrentCulture, SynchronisationStateText.RunOwnPauseTitle, pause.PausedAt.ToRelativeTime())</strong>
-                <span><em>@pause.Reason</em> @SynchronisationStateText.RunOwnPauseDetail</span>
+                <span><em>@PauseReasonText.AsSentence(pause.Reason)</em> @SynchronisationStateText.RunOwnPauseDetail</span>
             }
         </div>
     </MudAlert>

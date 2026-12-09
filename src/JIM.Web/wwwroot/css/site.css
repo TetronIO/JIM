@@ -2257,8 +2257,32 @@ html[lang] .jim-expression-editor-layer.jim-sql-json-layer {
     height: var(--jim-status-bar-height);
     margin: 0;
     align-items: center;
-    border-radius: 0;
     padding-block: 0;
+}
+
+/* Edge to edge, so square: the html[lang] qualifier and !important are what beat the container radius every alert
+   takes (.mud-alert above). */
+html[lang] .jim-sync-status-bar.mud-alert {
+    border-radius: 0 !important;
+}
+
+/* An alert's wash is its severity colour over transparent, which suits an alert sitting on the page. This one is fixed
+   above the page, so the page scrolls beneath it and would show through: the same wash is mixed over the page's
+   background instead, which looks identical and is opaque. */
+html[lang] .jim-sync-status-bar.mud-alert-text-warning {
+    background-color: color-mix(in srgb, var(--mud-palette-warning) 14%, var(--mud-palette-background)) !important;
+}
+
+html[lang] .jim-sync-status-bar.mud-alert-text-error {
+    background-color: color-mix(in srgb, var(--mud-palette-error) 14%, var(--mud-palette-background)) !important;
+}
+
+/* MudAlert wraps its icon and message in a flex row of its own. Left at its content's width, that row is as wide as
+   the untruncated message, so on a narrow window the message never truncates and the Resume button is pushed off the
+   page. Letting the row shrink is what gives the message's ellipsis something to clip against. */
+.jim-sync-status-bar .mud-alert-position {
+    flex: 1 1 auto;
+    min-width: 0;
 }
 
 .jim-sync-status-bar .mud-alert-message {

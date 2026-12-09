@@ -147,10 +147,10 @@
     <value>Mettre en pause</value>
   </data>
   <data name="BarPausedBy" xml:space="preserve">
-    <value>Synchronisation mise en pause par {0}, {1} : {2}.</value>
+    <value>Synchronisation mise en pause par {0}, {1} : {2}</value>
   </data>
   <data name="BarPausedForBy" xml:space="preserve">
-    <value>Synchronisation en pause depuis {0}, mise en pause par {1} : {2}.</value>
+    <value>Synchronisation en pause depuis {0}, mise en pause par {1} : {2}</value>
   </data>
   <data name="BarFinishingOne" xml:space="preserve">
     <value>{0} exécution se termine.</value>
@@ -229,5 +229,11 @@
   </data>
   <data name="ResumeSinceAt" xml:space="preserve">
     <value>{0} à {1}</value>
+  </data>
+  <data name="SchedulePausedGloballyTooltip" xml:space="preserve">
+    <value>En pause globalement. La synchronisation est en pause : les exécutions de cette planification sont ignorées jusqu’à sa reprise.</value>
+  </data>
+  <data name="ReasonSentenceEnd" xml:space="preserve">
+    <value>.</value>
   </data>
 </root>
