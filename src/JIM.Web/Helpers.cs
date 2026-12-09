@@ -495,6 +495,8 @@ public static class Helpers
             ScheduleExecutionStatus.Failed => Color.Error,
             ScheduleExecutionStatus.Cancelled => Color.Warning,
             ScheduleExecutionStatus.Paused => Color.Warning,
+            // Fell due while synchronisation was paused: nothing ran, nothing went wrong, and the pause is the cause.
+            ScheduleExecutionStatus.Skipped => Color.Info,
             _ => Color.Default,
         };
     }
@@ -515,6 +517,7 @@ public static class Helpers
             ScheduleExecutionStatus.Cancelled => Icons.Material.Filled.Cancel,
             ScheduleExecutionStatus.Paused => Icons.Material.Filled.PauseCircle,
             ScheduleExecutionStatus.Queued => Icons.Material.Filled.HourglassEmpty,
+            ScheduleExecutionStatus.Skipped => Icons.Material.Filled.SkipNext,
             _ => Icons.Material.Filled.HelpOutline,
         };
     }
@@ -566,6 +569,9 @@ public static class Helpers
             ActivityTargetOperationType.ImportSchema => Color.Secondary,
             ActivityTargetOperationType.Revert => Color.Warning,
             ActivityTargetOperationType.Authenticate => Color.Info,
+            ActivityTargetOperationType.Pause => Color.Warning,
+            ActivityTargetOperationType.Resume => Color.Success,
+            ActivityTargetOperationType.RefuseRun => Color.Warning,
             _ => Color.Default,
         };
     }

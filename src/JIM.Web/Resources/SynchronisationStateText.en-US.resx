@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) Tetron Limited. All rights reserved. -->
+<!-- Licensed under the Tetron Commercial License. See LICENSE file in the project root. -->
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="BarStatusLabel" xml:space="preserve">
+    <value>Synchronization status</value>
+  </data>
+  <data name="PauseDialogTitle" xml:space="preserve">
+    <value>Pause Synchronization</value>
+  </data>
+  <data name="PauseDialogIntro" xml:space="preserve">
+    <value>Until someone resumes synchronization, JIM starts nothing on its own: Schedules do not run. Runs in progress or already queued finish first. Administrators can still start a Run Profile or a Schedule themselves.</value>
+  </data>
+  <data name="PauseSucceeded" xml:space="preserve">
+    <value>Synchronization paused.</value>
+  </data>
+  <data name="PausedByAnother" xml:space="preserve">
+    <value>{0} paused synchronization first, so it is already paused.</value>
+  </data>
+  <data name="PauseFailed" xml:space="preserve">
+    <value>Synchronization could not be paused: {0}</value>
+  </data>
+  <data name="ResumeDialogTitle" xml:space="preserve">
+    <value>Resume Synchronization</value>
+  </data>
+  <data name="ResumeSucceeded" xml:space="preserve">
+    <value>Synchronization resumed.</value>
+  </data>
+  <data name="ResumedByAnother" xml:space="preserve">
+    <value>Synchronization was already resumed.</value>
+  </data>
+  <data name="ResumeFailed" xml:space="preserve">
+    <value>Synchronization could not be resumed: {0}</value>
+  </data>
+  <data name="RunRefusedWhilePaused" xml:space="preserve">
+    <value>Synchronization is paused, so this run was not queued. Resume synchronization, or queue it while paused.</value>
+  </data>
+  <data name="ScheduleSkippedReason" xml:space="preserve">
+    <value>Skipped because synchronization was paused.</value>
+  </data>
+  <data name="ActivityStartedWhilePaused" xml:space="preserve">
+    <value>Started while synchronization was paused</value>
+  </data>
+  <data name="BarOn" xml:space="preserve">
+    <value>Synchronization on.</value>
+  </data>
+  <data name="BarPausedBy" xml:space="preserve">
+    <value>Synchronization paused by {0}, {1}: {2}.</value>
+  </data>
+  <data name="BarPausedForBy" xml:space="preserve">
+    <value>Synchronization paused for {0} by {1}: {2}.</value>
+  </data>
+  <data name="PauseWarnAfterHelper" xml:space="preserve">
+    <value>The bar turns red. JIM never resumes synchronization on its own.</value>
+  </data>
+  <data name="PauseConfirmButton" xml:space="preserve">
+    <value>Pause Synchronization</value>
+  </data>
+  <data name="ResumeConfirmButton" xml:space="preserve">
+    <value>Resume Synchronization</value>
+  </data>
+  <data name="RunOwnPauseTitle" xml:space="preserve">
+    <value>You paused synchronization {0}.</value>
+  </data>
+  <data name="RunOwnPauseDetail" xml:space="preserve">
+    <value>This run starts now, and synchronization stays paused.</value>
+  </data>
+  <data name="RunOtherPauseTitle" xml:space="preserve">
+    <value>Synchronization is paused.</value>
+  </data>
+  <data name="RunPreviewOwnPause" xml:space="preserve">
+    <value>Synchronization is paused. This run starts now, and synchronization stays paused.</value>
+  </data>
+</root>

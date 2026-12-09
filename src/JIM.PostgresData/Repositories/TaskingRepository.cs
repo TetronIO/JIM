@@ -148,6 +148,7 @@ public partial class TaskingRepository : ITaskingRepository
                 ScheduleStepIndex = workerTask.ScheduleStepIndex,
                 ScheduleTotalSteps = workerTask.ScheduleExecution?.TotalSteps,
                 ScheduleCurrentStepIndex = workerTask.ScheduleExecution?.CurrentStepIndex,
+                IsSynchronisationWork = SynchronisationWork.Includes(workerTask),
                 Steps = workerTask.Activity != null && stepsByActivity.TryGetValue(workerTask.Activity.Id, out var steps) ? steps : null
             });
         }

@@ -1,7 +1,13 @@
 /* reference: https://github.com/MudBlazor/MudBlazor/blob/ff672a8b988fdfb1f5ab9f556813823d885118d4/src/MudBlazor.UnitTests/Components/ThemeProviderTests.cs#L92 */
 
 :root {
-    --jim-instance-bar-height: 28px;
+    /* The bar across the top (engineering/DESIGN.md > Components > Status bar). Its height depends on what it shows, so
+       MainLayout sets --jim-status-bar-height on a wrapper to one of the two below (the 28px instance name bar everyone
+       else sees, the 36px administrator bar that carries the synchronisation state and its button), or 0px when there is no bar;
+       the drawer, the drawer container and the slide-in panels all start beneath it. */
+    --jim-status-bar-name-height: 28px;
+    --jim-status-bar-admin-height: 36px;
+    --jim-status-bar-height: 0px;
 
     /* Vertical spacing by role (engineering/DESIGN.md > Layout > Spacing, #3095). A gap is chosen by what it
        separates, never by matching a neighbouring page: section between independent blocks (the tab bar and the
@@ -2139,8 +2145,8 @@ html[lang] .jim-expression-editor-layer.jim-sql-json-layer {
 }
 
 .jim-drawer.jim-drawer-with-bar {
-    top: var(--jim-instance-bar-height);
-    height: calc(100vh - var(--jim-instance-bar-height));
+    top: var(--jim-status-bar-height);
+    height: calc(100vh - var(--jim-status-bar-height));
 }
 
 
@@ -2200,12 +2206,76 @@ html[lang] .jim-expression-editor-layer.jim-sql-json-layer {
     display: flex;
     align-items: center;
     justify-content: center;
-    height: var(--jim-instance-bar-height);
+    height: var(--jim-status-bar-height);
     background-color: var(--jim-instance-bar-bg);
     border-bottom: 1px solid var(--mud-palette-divider);
     font-size: 0.78rem;
     color: var(--mud-palette-text-primary);
     letter-spacing: 0.03em;
+}
+
+/* The wrapper MainLayout puts around the page only carries --jim-status-bar-height; it takes no part in layout. */
+.jim-layout-root {
+    display: contents;
+}
+
+/* The administrator's bar, on: neutral, the instance bar's own colours, with the status text and one button laid out
+   left to right (instance name, status, button). Not an alert: nothing is wrong. */
+.jim-instance-bar.jim-sync-status-bar-on {
+    justify-content: flex-start;
+    column-gap: 0.75rem;
+    padding-inline: 1rem;
+    font-size: 0.8125rem;
+    letter-spacing: normal;
+}
+
+.jim-sync-status-bar-name {
+    flex: 0 0 auto;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    padding-inline-end: 0.75rem;
+    border-inline-end: 1px solid currentColor;
+}
+
+.jim-sync-status-bar-message {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Synchronisation paused: an alert across the top, in the bar's place. One line, so the height is the bar's own and
+   the drawer and panels beneath can rely on it; the message truncates (the reason's full text is its tooltip) rather than wrap. */
+.jim-sync-status-bar.mud-alert {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 1400;
+    height: var(--jim-status-bar-height);
+    margin: 0;
+    align-items: center;
+    border-radius: 0;
+    padding-block: 0;
+}
+
+.jim-sync-status-bar .mud-alert-message {
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    align-items: center;
+    column-gap: 1rem;
+    white-space: nowrap;
+}
+
+.jim-sync-status-bar-actions {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 0.5rem;
+    margin-inline-start: auto;
 }
 
 .jim-instance-bar .jim-title-accent {
@@ -3049,11 +3119,11 @@ html[lang] .jim-schema-change-table td {
 /* Log detail slide-out panel */
 .jim-log-panel {
     position: fixed;
-    top: 0;
+    top: var(--jim-status-bar-height);
     right: 0;
     width: 700px;
     max-width: 90vw;
-    height: 100vh;
+    height: calc(100vh - var(--jim-status-bar-height));
     background: var(--mud-palette-surface);
     box-shadow: -4px 0 20px rgba(0, 0, 0, 0.2);
     transform: translateX(100%);
@@ -3170,11 +3240,11 @@ html[lang] [data-jim-compact="2"] .jim-initiator-chip .jim-object-chip {
 /* Activity detail slide-out panel (Operations History) */
 .jim-activity-panel {
     position: fixed;
-    top: 0;
+    top: var(--jim-status-bar-height);
     right: 0;
     width: 500px;
     max-width: 90vw;
-    height: 100vh;
+    height: calc(100vh - var(--jim-status-bar-height));
     background: var(--mud-palette-surface);
     box-shadow: -4px 0 20px rgba(0, 0, 0, 0.2);
     transform: translateX(100%);

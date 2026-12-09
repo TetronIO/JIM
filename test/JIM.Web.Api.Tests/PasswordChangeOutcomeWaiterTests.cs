@@ -257,6 +257,9 @@ public class PasswordChangeOutcomeWaiterTests
 
         public event Action<WorkerTaskChangeNotification>? WorkerTaskChanged;
 
+        // Declared by the interface; these tests never raise it, so the accessors do nothing.
+        public event Action? SynchronisationStateChanged { add { } remove { } }
+
         public event Action<Guid>? ActivityProgressChanged
         {
             add => _activityProgressChanged += value;

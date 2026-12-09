@@ -1,0 +1,112 @@
+@using JIM.Models.Core
+@inject IJimApplicationFactory JimFactory
+@inject ISnackbar Snackbar
+
+@* Copyright (c) Tetron Limited. All rights reserved. *@
+@* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
+
+@* Pauses synchronisation across the whole instance (#1619). The reason is required: it is what every other
+   administrator reads in the status bar. Someone else pausing first is not an error; the pause that is in place is
+   what the administrator wanted, and the dialog says so. The reason can be prefilled, for the places that pause on the
+   way to something else (changing a Synchronisation Rule while runs are queued, deleting every object). *@
+<MudDialog>
+    <DialogContent>
+        <SectionStack>
+            <MudText>@SynchronisationStateText.PauseDialogIntro</MudText>
+            <MudTextField T="string" @bind-Value="_reason" Immediate="true" Variant="Variant.Outlined" Lines="3" AutoFocus="true"
+                          Label="@SynchronisationStateText.PauseReasonLabel" HelperText="@SynchronisationStateText.PauseReasonHelper"
+                          Required="true" RequiredError="@SynchronisationStateText.PauseReasonRequired"
+                          MaxLength="@SynchronisationPause.ReasonMaxLength" Counter="@SynchronisationPause.ReasonMaxLength"
+                          data-testid="pause-reason" />
+            <MudSelect T="TimeSpan?" @bind-Value="_warnAfter" Variant="Variant.Outlined" AnchorOrigin="Origin.BottomLeft"
+                       Label="@SynchronisationStateText.PauseWarnAfterLabel" HelperText="@SynchronisationStateText.PauseWarnAfterHelper" data-testid="pause-warn-after">
+                <MudSelectItem T="TimeSpan?" Value="@TimeSpan.FromHours(8)">@SynchronisationStateText.PauseWarn8Hours</MudSelectItem>
+                <MudSelectItem T="TimeSpan?" Value="@TimeSpan.FromHours(24)">@SynchronisationStateText.PauseWarn24Hours</MudSelectItem>
+                <MudSelectItem T="TimeSpan?" Value="@TimeSpan.FromDays(3)">@SynchronisationStateText.PauseWarn3Days</MudSelectItem>
+                <MudSelectItem T="TimeSpan?" Value="@((TimeSpan?)null)">@SynchronisationStateText.PauseWarnNever</MudSelectItem>
+            </MudSelect>
+        </SectionStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => MudDialog.Cancel())">@CommonText.Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="@(!CanPause)" OnClick="PauseAsync"
+                   data-testid="pause-confirm">@SynchronisationStateText.PauseConfirmButton</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationStateTask { get; set; }
+
+    /// <summary>
+    /// A reason to start the field with, for callers that pause on the way to something else. The administrator can
+    /// still change it.
+    /// </summary>
+    [Parameter]
+    public string? PrefilledReason { get; set; }
+
+    private string? _reason;
+    private TimeSpan? _warnAfter = DefaultWarnAfter;
+    private bool _pausing;
+
+    /// <summary>
+    /// The warn-after period the dialog offers first (8 hours).
+    /// </summary>
+    public static readonly TimeSpan DefaultWarnAfter = TimeSpan.FromHours(8);
+
+    protected override void OnInitialized() => _reason = PrefilledReason;
+
+    private bool CanPause => !_pausing && IsValidReason(_reason);
+
+    /// <summary>
+    /// Whether the reason can be given to the server: something other than whitespace, within the stored limit.
+    /// </summary>
+    public static bool IsValidReason(string? reason) =>
+        !string.IsNullOrWhiteSpace(reason) && reason.Trim().Length <= SynchronisationPause.ReasonMaxLength;
+
+    private async Task PauseAsync()
+    {
+        if (!CanPause)
+            return;
+
+        _pausing = true;
+        try
+        {
+            using var jim = JimFactory.Create();
+            var user = await Helpers.GetUserAsync(jim, AuthenticationStateTask);
+            var result = await jim.SynchronisationState.PauseAsync(_reason!.Trim(), _warnAfter, user);
+
+            // Someone got there first: synchronisation is paused, which is what was asked for, so say whose pause it is.
+            if (!result.Paused)
+                Snackbar.Add(string.Format(System.Globalization.CultureInfo.CurrentCulture, SynchronisationStateText.PausedByAnother,
+                    result.Pause.PausedByName ?? SynchronisationStateText.BarUnknownPrincipal), Severity.Info);
+            else
+                Snackbar.Add(SynchronisationStateText.PauseSucceeded, Severity.Success);
+
+            MudDialog.Close(DialogResult.Ok(true));
+        }
+        catch (InvalidOperationException ex)
+        {
+            Snackbar.Add(string.Format(System.Globalization.CultureInfo.CurrentCulture, SynchronisationStateText.PauseFailed, ex.Message), Severity.Error);
+        }
+        finally
+        {
+            _pausing = false;
+        }
+    }
+
+    /// <summary>
+    /// Opens the dialog; true when synchronisation is now paused by this request or someone else's.
+    /// </summary>
+    public static async Task<bool> ShowAsync(IDialogService dialogService, string? prefilledReason = null)
+    {
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true };
+        var parameters = new DialogParameters<PauseSynchronisationDialog> { { d => d.PrefilledReason, prefilledReason } };
+        var dialog = await dialogService.ShowAsync<PauseSynchronisationDialog>(SynchronisationStateText.PauseDialogTitle, parameters, options);
+        var result = await dialog.Result;
+        return result is { Canceled: false };
+    }
+}

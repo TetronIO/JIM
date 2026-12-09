@@ -53,6 +53,7 @@ public static class ScheduleExecutionDisplay
         ScheduleExecutionStatus.Failed => OperationsText.ScheduleExecFailed,
         ScheduleExecutionStatus.Cancelled => OperationsText.CompletedStatusCancelled,
         ScheduleExecutionStatus.Paused => OperationsText.ScheduleExecPaused,
+        ScheduleExecutionStatus.Skipped => SynchronisationStateText.ScheduleStatusSkipped,
         ScheduleExecutionStatus.CompleteWithError => OperationsText.CompletedStatusCompleteWithError,
         _ => status.ForDisplay()
     };

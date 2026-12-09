@@ -424,6 +424,16 @@
                         </div>
                         break;
 
+                    case ActivityTargetType.Synchronisation:
+                        <div>
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">@OperationsText.CompletedSystemTask</MudText><br/>
+                            <MudText Typo="Typo.body1">
+                                <MudIcon Icon="@Icons.Material.Filled.PauseCircle" Class="mr-1" Style="vertical-align: middle;" />
+                                @(_selectedActivity.TargetNameForDisplay() ?? ActivityTargetType.Synchronisation.ForDisplay())
+                            </MudText>
+                        </div>
+                        break;
+
                     case ActivityTargetType.ServiceSetting:
                         <div>
                             <MudText Typo="Typo.caption" Class="mud-text-secondary">@OperationsText.CompletedServiceSetting</MudText><br/>

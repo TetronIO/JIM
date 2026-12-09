@@ -100,6 +100,7 @@
             <MudSelectItem T="ActivityTargetType" Value="ActivityTargetType.MetaverseObjectHousekeeping">@Constants.ActivityTargetNames.ScheduledMetaverseObjectDeletion</MudSelectItem>
             <MudSelectItem T="ActivityTargetType" Value="ActivityTargetType.Authentication">@ActivityText.ActivityTargetAuthentication</MudSelectItem>
             <MudSelectItem T="ActivityTargetType" Value="ActivityTargetType.ScimRequests">@ActivityText.ActivityScimRequestsHeading</MudSelectItem>
+            <MudSelectItem T="ActivityTargetType" Value="ActivityTargetType.Synchronisation">@ActivityTargetType.Synchronisation.ForDisplay()</MudSelectItem>
         </MudSelect>
     </MudItem>
     <MudItem Class="flex-grow-1">
@@ -349,6 +350,19 @@
                     {
                         var attemptCount = activity.AttemptCount.Value;
                         <StatChip Label="@ActivityText.ActivityChipFailedAttempts" Count="@attemptCount" Color="Color.Error" Icon="@Icons.Material.Filled.Report" />
+                    }
+                    else
+                    {
+                        <EmptyValue />
+                    }
+                }
+                else if (activity.TargetType == ActivityTargetType.Synchronisation)
+                {
+                    @* Pause and Resume have no counts; a refused run is one row for the whole pause, with how many times (#1619). *@
+                    @if (activity.TargetOperationType == ActivityTargetOperationType.RefuseRun && activity.AttemptCount is > 0)
+                    {
+                        var refusedCount = activity.AttemptCount.Value;
+                        <StatChip Label="@SynchronisationStateText.ActivityChipRefusedRuns" Count="@refusedCount" Color="Color.Warning" Icon="@Icons.Material.Filled.Block" />
                     }
                     else
                     {

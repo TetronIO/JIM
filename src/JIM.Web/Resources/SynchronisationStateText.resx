@@ -1,0 +1,257 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) Tetron Limited. All rights reserved. -->
+<!-- Licensed under the Tetron Commercial License. See LICENSE file in the project root. -->
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="BarStatusLabel" xml:space="preserve">
+    <value>Synchronisation status</value>
+    <comment>Accessible name of the bar</comment>
+  </data>
+  <data name="BarUnknownPrincipal" xml:space="preserve">
+    <value>an administrator</value>
+  </data>
+  <data name="BarSkippedOne" xml:space="preserve">
+    <value>{0} Schedule run skipped.</value>
+  </data>
+  <data name="BarSkippedOther" xml:space="preserve">
+    <value>{0} Schedule runs skipped.</value>
+  </data>
+  <data name="BarResumeButton" xml:space="preserve">
+    <value>Resume</value>
+  </data>
+  <data name="PauseDialogTitle" xml:space="preserve">
+    <value>Pause Synchronisation</value>
+  </data>
+  <data name="PauseDialogIntro" xml:space="preserve">
+    <value>Until someone resumes synchronisation, JIM starts nothing on its own: Schedules do not run. Runs in progress or already queued finish first. Administrators can still start a Run Profile or a Schedule themselves.</value>
+  </data>
+  <data name="PauseReasonLabel" xml:space="preserve">
+    <value>Reason</value>
+  </data>
+  <data name="PauseReasonHelper" xml:space="preserve">
+    <value>Shown in the bar and recorded on an Activity.</value>
+  </data>
+  <data name="PauseReasonRequired" xml:space="preserve">
+    <value>Give a reason for pausing.</value>
+  </data>
+  <data name="PauseWarnAfterLabel" xml:space="preserve">
+    <value>Warn if it is still paused after</value>
+  </data>
+  <data name="PauseWarn8Hours" xml:space="preserve">
+    <value>8 hours</value>
+  </data>
+  <data name="PauseWarn24Hours" xml:space="preserve">
+    <value>24 hours</value>
+  </data>
+  <data name="PauseWarn3Days" xml:space="preserve">
+    <value>3 days</value>
+  </data>
+  <data name="PauseWarnNever" xml:space="preserve">
+    <value>Never</value>
+  </data>
+  <data name="PauseConfirmButton" xml:space="preserve">
+    <value>Pause Synchronisation</value>
+  </data>
+  <data name="PauseSucceeded" xml:space="preserve">
+    <value>Synchronisation paused.</value>
+  </data>
+  <data name="PausedByAnother" xml:space="preserve">
+    <value>{0} paused synchronisation first, so it is already paused.</value>
+  </data>
+  <data name="PauseFailed" xml:space="preserve">
+    <value>Synchronisation could not be paused: {0}</value>
+  </data>
+  <data name="ResumeDialogTitle" xml:space="preserve">
+    <value>Resume Synchronisation</value>
+  </data>
+  <data name="ResumeNoteLabel" xml:space="preserve">
+    <value>Note (optional)</value>
+  </data>
+  <data name="ResumeConfirmButton" xml:space="preserve">
+    <value>Resume Synchronisation</value>
+  </data>
+  <data name="ResumeSucceeded" xml:space="preserve">
+    <value>Synchronisation resumed.</value>
+  </data>
+  <data name="ResumedByAnother" xml:space="preserve">
+    <value>Synchronisation was already resumed.</value>
+  </data>
+  <data name="ResumeFailed" xml:space="preserve">
+    <value>Synchronisation could not be resumed: {0}</value>
+  </data>
+  <data name="RunWhilePausedButton" xml:space="preserve">
+    <value>Queue while paused</value>
+  </data>
+  <data name="RunRefusedWhilePaused" xml:space="preserve">
+    <value>Synchronisation is paused, so this run was not queued. Resume synchronisation, or queue it while paused.</value>
+  </data>
+  <data name="ScheduleSkippedReason" xml:space="preserve">
+    <value>Skipped because synchronisation was paused.</value>
+  </data>
+  <data name="SchedulePausedGloballyChip" xml:space="preserve">
+    <value>Paused globally</value>
+  </data>
+  <data name="ScheduleNextRunSkipped" xml:space="preserve">
+    <value>skipped while paused</value>
+  <comment>Caption beside the next run time of a Schedule while paused</comment></data>
+  <data name="ScheduleStatusSkipped" xml:space="preserve">
+    <value>Skipped</value>
+  </data>
+  <data name="ActivityStartedWhilePaused" xml:space="preserve">
+    <value>Started while synchronisation was paused</value>
+  </data>
+  <data name="ActivityViewPauseActivity" xml:space="preserve">
+    <value>View the pause</value>
+  </data>
+  <data name="ActivityRefusedRunsOne" xml:space="preserve">
+    <value>{0} run refused</value>
+  </data>
+  <data name="ActivityRefusedRunsOther" xml:space="preserve">
+    <value>{0} runs refused</value>
+  </data>
+  <data name="ActivityStartedWhilePausedDetail" xml:space="preserve">
+    <value>Paused by {0}: {1}</value>
+  </data>
+  <data name="ActivityChipRefusedRuns" xml:space="preserve">
+    <value>Runs refused</value>
+  </data>
+  <data name="BarOn" xml:space="preserve">
+    <value>Synchronisation on.</value>
+    <comment>Bold lead of the administrator bar while synchronisation is on</comment>
+  </data>
+  <data name="BarRunningSingle" xml:space="preserve">
+    <value>Running: {0}, {1}.</value>
+    <comment>0 Connected System, 1 Run Profile</comment>
+  </data>
+  <data name="BarRunningMoreOne" xml:space="preserve">
+    <value>Running: {0}, {1}, and {2} more.</value>
+    <comment>0 Connected System, 1 Run Profile, 2 how many others (one)</comment>
+  </data>
+  <data name="BarRunningMoreOther" xml:space="preserve">
+    <value>Running: {0}, {1}, and {2} more.</value>
+    <comment>0 Connected System, 1 Run Profile, 2 how many others (other)</comment>
+  </data>
+  <data name="BarNothingRunning" xml:space="preserve">
+    <value>Nothing is running.</value>
+  </data>
+  <data name="BarNextSchedule" xml:space="preserve">
+    <value>Next Schedule: {0} at {1} ({2}).</value>
+    <comment>0 Schedule name, 1 time, 2 relative time</comment>
+  </data>
+  <data name="BarPauseButton" xml:space="preserve">
+    <value>Pause</value>
+    <comment>The administrator bar's button while synchronisation is on</comment>
+  </data>
+  <data name="BarPausedBy" xml:space="preserve">
+    <value>Synchronisation paused by {0}, {1}: {2}.</value>
+    <comment>0 who (linked), 1 relative time, 2 reason</comment>
+  </data>
+  <data name="BarPausedForBy" xml:space="preserve">
+    <value>Synchronisation paused for {0} by {1}: {2}.</value>
+    <comment>0 duration, 1 who (linked), 2 reason</comment>
+  </data>
+  <data name="BarFinishingOne" xml:space="preserve">
+    <value>Finishing {0} run.</value>
+  </data>
+  <data name="BarFinishingOther" xml:space="preserve">
+    <value>Finishing {0} runs.</value>
+  </data>
+  <data name="BarFinishingScheduleOne" xml:space="preserve">
+    <value>Finishing {0} run: {1}, step {2} of {3}.</value>
+    <comment>0 runs, 1 Schedule, 2 step, 3 steps</comment>
+  </data>
+  <data name="BarFinishingScheduleOther" xml:space="preserve">
+    <value>Finishing {0} runs: {1}, step {2} of {3}.</value>
+    <comment>0 runs, 1 Schedule, 2 step, 3 steps</comment>
+  </data>
+  <data name="PauseWarnAfterHelper" xml:space="preserve">
+    <value>The bar turns red. JIM never resumes synchronisation on its own.</value>
+  </data>
+  <data name="ResumePausedByLabel" xml:space="preserve">
+    <value>Paused by</value>
+    <comment>Label of a row in the Resume dialog</comment>
+  </data>
+  <data name="ResumeSinceLabel" xml:space="preserve">
+    <value>Since</value>
+    <comment>Label of a row in the Resume dialog</comment>
+  </data>
+  <data name="ResumeSince" xml:space="preserve">
+    <value>{0} ({1})</value>
+    <comment>0 the date and time, 1 relative time</comment>
+  </data>
+  <data name="ResumeReasonLabel" xml:space="preserve">
+    <value>Reason</value>
+    <comment>Label of a row in the Resume dialog</comment>
+  </data>
+  <data name="ResumeWhilePausedLabel" xml:space="preserve">
+    <value>While paused</value>
+    <comment>Label of a row in the Resume dialog</comment>
+  </data>
+  <data name="ResumeSkippedOne" xml:space="preserve">
+    <value>{0} Schedule run skipped</value>
+  </data>
+  <data name="ResumeSkippedOther" xml:space="preserve">
+    <value>{0} Schedule runs skipped</value>
+  </data>
+  <data name="ResumeStartedOne" xml:space="preserve">
+    <value>{0} run started by an administrator</value>
+  </data>
+  <data name="ResumeStartedOther" xml:space="preserve">
+    <value>{0} runs started by administrators</value>
+  </data>
+  <data name="ResumeWhilePausedJoin" xml:space="preserve">
+    <value>{0}; {1}</value>
+    <comment>Joins the skipped count and the started count</comment>
+  </data>
+  <data name="ResumeOnResumeLabel" xml:space="preserve">
+    <value>On resume</value>
+    <comment>Label of a row in the Resume dialog</comment>
+  </data>
+  <data name="ResumeOnResumeNext" xml:space="preserve">
+    <value>Schedules run again from their next run time: {0} at {1}</value>
+    <comment>0 Schedule name, 1 time</comment>
+  </data>
+  <data name="ResumeOnResumeNone" xml:space="preserve">
+    <value>No Schedule is due.</value>
+  </data>
+  <data name="RunOwnPauseTitle" xml:space="preserve">
+    <value>You paused synchronisation {0}.</value>
+    <comment>0 relative time; the reason follows in italics</comment>
+  </data>
+  <data name="RunOwnPauseDetail" xml:space="preserve">
+    <value>This run starts now, and synchronisation stays paused.</value>
+  </data>
+  <data name="RunOtherPauseTitle" xml:space="preserve">
+    <value>Synchronisation is paused.</value>
+  </data>
+  <data name="RunOtherPauseBy" xml:space="preserve">
+    <value>{0} paused it {1}:</value>
+    <comment>0 who (linked), 1 relative time; the reason follows in italics</comment>
+  </data>
+  <data name="RunOtherPauseDetail" xml:space="preserve">
+    <value>Check with them before you run anything.</value>
+  </data>
+  <data name="RunApiKeyPauseDetail" xml:space="preserve">
+    <value>Check why before you run anything.</value>
+    <comment>Shown when an API key paused synchronisation</comment>
+  </data>
+  <data name="RunPreviewOwnPause" xml:space="preserve">
+    <value>Synchronisation is paused. This run starts now, and synchronisation stays paused.</value>
+    <comment>Snackbar when the administrator who paused starts a run</comment>
+  </data>
+  <data name="ResumeSinceAt" xml:space="preserve">
+    <value>{0} at {1}</value>
+    <comment>0 the day (Today, Yesterday or the date), 1 the time</comment>
+  </data>
+</root>

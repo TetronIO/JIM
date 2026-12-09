@@ -117,6 +117,7 @@
         ScheduleExecutionStatus.Failed => ActivityText.ActivityPreviewStatusFailed,
         ScheduleExecutionStatus.Cancelled => ActivityText.ActivityStatusCancelled,
         ScheduleExecutionStatus.Paused => ActivityText.ActivityScheduleStatusPaused,
+        ScheduleExecutionStatus.Skipped => SynchronisationStateText.ScheduleStatusSkipped,
         ScheduleExecutionStatus.CompleteWithError => ActivityText.ActivityStatusFilterCompleteWithError,
         _ => status.ForDisplay()
     };

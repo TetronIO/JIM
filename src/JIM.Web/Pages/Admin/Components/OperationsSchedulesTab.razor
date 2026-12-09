@@ -1,12 +1,15 @@
 @using System.Globalization
 @using JIM.Models.Activities
+@using JIM.Models.Core.DTOs
 @using JIM.Models.Scheduling
 @using JIM.Models.Scheduling.DTOs
 @using JIM.Models.Utility
 @using JIM.Utilities
 @using JIM.Web.Models
 @using JIM.Web.Services
+@implements IDisposable
 @inject IJimApplicationFactory JimFactory
+@inject IUiNotificationService UiNotifications
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
 
@@ -94,8 +97,13 @@
                 @if (schedule.NextRunTime.HasValue && schedule.IsEnabled && schedule.TriggerType == ScheduleTriggerType.Cron)
                 {
                     var nextRunTime = schedule.NextRunTime.Value;
+                    @* While synchronisation is paused the run falls due and is recorded as skipped, so the time is not a promise (#1619): it stays, with a caption saying so. *@
                     <MudTooltip Text="@nextRunTime.ToLocalTime().ToFriendlyDate()" Arrow="true" Placement="Placement.Top">
-                        <MudText Typo="Typo.body1" Class="jim-nowrap">@nextRunTime.ToLocalTime().ToRelativeTime()</MudText>
+                        <MudText Typo="Typo.body1" Class="jim-nowrap" Inline="true">@nextRunTime.ToLocalTime().ToRelativeTime()</MudText>
+                        @if (_synchronisationPaused)
+                        {
+                            <MudText Typo="Typo.caption" Class="jim-nowrap mud-text-secondary ms-2" Inline="true" data-testid="schedule-next-run-skipped">@SynchronisationStateText.ScheduleNextRunSkipped</MudText>
+                        }
                     </MudTooltip>
                 }
                 else
@@ -163,6 +171,12 @@
                     <MudChip T="string" Variant="Variant.Text" Color="Color.Success">
                         @CommonText.Enabled
                     </MudChip>
+                    @if (_synchronisationPaused)
+                    {
+                        <MudChip T="string" Variant="Variant.Text" Color="Color.Warning" Icon="@Icons.Material.Filled.PauseCircle" data-testid="schedule-paused-globally">
+                            @SynchronisationStateText.SchedulePausedGloballyChip
+                        </MudChip>
+                    }
                 }
                 else
                 {
@@ -392,6 +406,35 @@
     private ScheduleHeader? _executionsSchedule;
     private bool _executionsDialogVisible;
 
+    /// <summary>
+    /// Whether synchronisation is paused (#1619): every enabled Schedule is then skipped when it falls due, and says so.
+    /// Re-read when the state changes, so the chips follow a pause or a resume without a reload.
+    /// </summary>
+    private bool _synchronisationPaused;
+
+    protected override async Task OnInitializedAsync()
+    {
+        UiNotifications.SynchronisationStateChanged += OnSynchronisationStateChanged;
+        await ReadPausedAsync();
+    }
+
+    private async Task ReadPausedAsync()
+    {
+        if (DemoMode)
+            return;
+
+        using var jim = JimFactory.Create();
+        _synchronisationPaused = await jim.SynchronisationState.IsPausedAsync();
+    }
+
+    private void OnSynchronisationStateChanged() => _ = InvokeAsync(async () =>
+    {
+        await ReadPausedAsync();
+        StateHasChanged();
+    });
+
+    public void Dispose() => UiNotifications.SynchronisationStateChanged -= OnSynchronisationStateChanged;
+
     private readonly DialogOptions _executionsDialogOptions = new()
     {
         MaxWidth = MaxWidth.Large,
@@ -487,6 +530,7 @@
     /// </summary>
     private async Task RefreshSchedulesAsync()
     {
+        await ReadPausedAsync();
         if (_grid != null)
             await _grid.RefreshAsync(invalidateTotals: true);
     }
@@ -600,16 +644,29 @@
             return;
         }
 
-        var confirmed = await DialogService.ShowMessageBoxAsync(
-            OperationsText.SchedulesRunConfirmTitle,
-            string.Format(CultureInfo.CurrentCulture, OperationsText.SchedulesRunConfirmMessage, header.Name),
-            yesText: OperationsText.SchedulesRunNow,
-            cancelText: CommonText.Cancel);
+        using var jim = JimFactory.Create();
 
-        if (confirmed != true)
+        // Paused (#1619): the confirmation carries the note about whose pause this overrides, and confirming is the
+        // administrator's saying "start it while paused". Otherwise the ordinary confirmation, unchanged.
+        var pausedRun = await PausedRunConfirmation.LoadAsync(jim, AuthenticationStateTask);
+        var runConfirmMessage = string.Format(CultureInfo.CurrentCulture, OperationsText.SchedulesRunConfirmMessage, header.Name);
+        bool confirmed;
+        if (pausedRun.IsPaused)
+        {
+            confirmed = await PausedRunConfirmationDialog.ShowAsync(DialogService, OperationsText.SchedulesRunConfirmTitle, runConfirmMessage, pausedRun, OperationsText.SchedulesRunNow);
+        }
+        else
+        {
+            confirmed = await DialogService.ShowMessageBoxAsync(
+                OperationsText.SchedulesRunConfirmTitle,
+                runConfirmMessage,
+                yesText: OperationsText.SchedulesRunNow,
+                cancelText: CommonText.Cancel) == true;
+        }
+
+        if (!confirmed)
             return;
 
-        using var jim = JimFactory.Create();
         var user = await Helpers.GetUserAsync(jim, AuthenticationStateTask);
 
         // Load schedule with steps for execution
@@ -627,7 +684,14 @@
                 scheduleWithSteps,
                 ActivityInitiatorType.User,
                 user.Id,
-                user.NameOrId);
+                user.NameOrId,
+                runWhilePaused: pausedRun.RunWhilePaused);
+        }
+        catch (SynchronisationPausedException)
+        {
+            // Paused after the confirmation was read: nothing was started. Say so, and what to do.
+            Snackbar.Add(SynchronisationStateText.RunRefusedWhilePaused, Severity.Warning);
+            return;
         }
         catch (InvalidOperationException ex)
         {

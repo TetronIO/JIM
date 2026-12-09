@@ -327,12 +327,30 @@ else if (_previewActivityId is { } previewActivityId)
 
             using var jim = JimFactory.Create();
             var user = await Helpers.GetUserAsync(jim, AuthenticationStateTask);
+
+            // Paused (#1619): the administrator who paused it needs no second confirmation to run work during their own
+            // pause (they are the one doing the work it was paused for), only a note that it stays paused. Overriding
+            // someone else's pause goes ahead only if the administrator says so, after being told whose it is.
+            var pausedRun = await PausedRunConfirmation.LoadAsync(jim, AuthenticationStateTask);
+            if (pausedRun.IsWarning
+                && !await PausedRunConfirmationDialog.ShowAsync(DialogService, SynchronisationStateText.RunWhilePausedButton, runProfile.Name, pausedRun))
+                return;
+            if (pausedRun is { IsPaused: true, IsWarning: false })
+                Snackbar.Add(SynchronisationStateText.RunPreviewOwnPause, Severity.Info);
+
             var task = SynchronisationWorkerTask.ForUser(ConnectedSystem.Id, runProfile.Id, user.Id, user.NameOrId);
             task.PreviewActivityId = informingPreview;
+            task.RunWhilePaused = pausedRun.RunWhilePaused;
             var result = await jim.Tasking.CreateWorkerTaskAsync(task);
 
             if (!result.Success)
             {
+                if (result.Refusal == WorkerTaskRefusal.SynchronisationPaused)
+                {
+                    Snackbar.Add(SynchronisationStateText.RunRefusedWhilePaused, Severity.Warning);
+                    return;
+                }
+
                 Snackbar.Add(result.ErrorMessage ?? ConnectedSystemText.FullSyncQueueFailed, Severity.Error);
                 return;
             }

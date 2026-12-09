@@ -51,6 +51,37 @@ public class SynchronisationStateServer
     }
 
     /// <summary>
+    /// Names the synchronisation work under way (Connected System and Run Profile, and the Schedule step where there is
+    /// one), from the same queue the Operations page reads; the count agrees with <see cref="SynchronisationState.RunsUnderWay"/>
+    /// because both count the tasks <see cref="SynchronisationWork"/> classifies as synchronisation work.
+    /// </summary>
+    public async Task<SynchronisationRunsUnderWay> GetRunsUnderWayAsync()
+    {
+        var headers = await Application.Tasking.GetWorkerTaskHeadersAsync();
+        var runs = headers
+            .Where(h => h.IsSynchronisationWork)
+            .OrderBy(h => h.Status == WorkerTaskStatus.Processing ? 0 : 1)
+            .ThenBy(h => h.Timestamp)
+            .Select(h => new SynchronisationRunUnderWay
+            {
+                ConnectedSystemName = h.ConnectedSystemName,
+                RunProfileName = h.RunProfileName,
+                Name = h.Name,
+                ScheduleName = h.ScheduleExecutionName,
+                ScheduleStep = h.ScheduleStepIndex is { } index ? index + 1 : null,
+                ScheduleTotalSteps = h.ScheduleTotalSteps
+            })
+            .ToList();
+        return new SynchronisationRunsUnderWay { Runs = runs };
+    }
+
+    /// <summary>
+    /// The pause in force, or null when synchronisation is on: the same primary-key read as <see cref="IsPausedAsync"/>,
+    /// for the caller that needs to say whose pause it is without the runs and Schedule that <see cref="GetAsync"/> adds.
+    /// </summary>
+    public Task<SynchronisationPause?> GetPauseAsync() => Application.Repository.Tasking.GetSynchronisationPauseAsync();
+
+    /// <summary>
     /// Whether synchronisation is paused: a primary-key read, cheap enough for a caller to ask on every pass.
     /// </summary>
     public async Task<bool> IsPausedAsync()

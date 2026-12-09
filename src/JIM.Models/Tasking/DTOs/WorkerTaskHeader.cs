@@ -132,6 +132,11 @@ public class WorkerTaskHeader
     public int? ScheduleCurrentStepIndex { get; set; }
 
     /// <summary>
+    /// Whether the task is synchronisation work, as <c>SynchronisationWork</c> classifies it; what a pause waits for.
+    /// </summary>
+    public bool IsSynchronisationWork { get; set; }
+
+    /// <summary>
     /// Brings this header up to date with a later read of the same task, keeping this instance, and reports whether
     /// anything changed.
     /// </summary>
@@ -166,7 +171,8 @@ public class WorkerTaskHeader
             ScheduleExecutionName != latest.ScheduleExecutionName ||
             ScheduleStepIndex != latest.ScheduleStepIndex ||
             ScheduleTotalSteps != latest.ScheduleTotalSteps ||
-            ScheduleCurrentStepIndex != latest.ScheduleCurrentStepIndex;
+            ScheduleCurrentStepIndex != latest.ScheduleCurrentStepIndex ||
+            IsSynchronisationWork != latest.IsSynchronisationWork;
 
         Name = latest.Name;
         Type = latest.Type;

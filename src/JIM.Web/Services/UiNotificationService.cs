@@ -28,6 +28,9 @@ public sealed class UiNotificationService : IUiNotificationService, IPasswordCha
     public event Action<Guid>? ActivityProgressChanged;
 
     /// <inheritdoc />
+    public event Action? SynchronisationStateChanged;
+
+    /// <inheritdoc />
     public event Action<int>? PasswordChangeChanged;
 
     /// <inheritdoc />
@@ -50,6 +53,24 @@ public sealed class UiNotificationService : IUiNotificationService, IPasswordCha
     internal void PublishActivityProgress(Guid activityId)
     {
         RaiseIsolated(ActivityProgressChanged, activityId, nameof(ActivityProgressChanged));
+    }
+
+    /// <summary>
+    /// Raises <see cref="SynchronisationStateChanged"/> for all subscribers, isolating subscriber exceptions.
+    /// </summary>
+    internal void PublishSynchronisationStateChange()
+    {
+        foreach (var handler in (SynchronisationStateChanged?.GetInvocationList() ?? []).Cast<Action>())
+        {
+            try
+            {
+                handler();
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogWarning(ex, "A {EventName} subscriber threw; other subscribers are unaffected", nameof(SynchronisationStateChanged));
+            }
+        }
     }
 
     /// <summary>

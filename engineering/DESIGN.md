@@ -394,6 +394,31 @@ A notification is the short message that confirms what just happened in answer t
 
 **A notification or an alert?** A notification reports an event and then leaves. An alert (`MudAlert`) describes a state that is still true, and stays on the page until it stops being true. If the administrator would need the message again after looking away, it is an alert, or part of the page, not a notification. "Schedule enabled" is a notification; "Synchronisation is paused" is not. The same goes for anything that must be acted on: a decision belongs in a dialog, and a standing condition in an alert with its `<AlertButton>`.
 
+### Status bar
+
+The bar fixed across the top of every page (`Shared/SynchronisationStatusBar.razor`, rendered by `MainLayout`). It was the instance name; for an administrator it is also the control for synchronisation itself (#1619): it says whether synchronisation is on or paused, on whatever page they are on, and offers the one action that changes it. What it shows is decided by `SynchronisationStatusBarDisplay`, so the states are tested without rendering.
+
+| State | Who sees it | Look |
+|---|---|---|
+| Instance name | Everyone who is not an administrator, when a name is set | The slim bar, `--jim-status-bar-name-height` (28px), the name centred |
+| On | Administrators, always, name or no name | Neutral, in the instance bar's colours (not an alert); `--jim-status-bar-admin-height` (36px); a **Pause** button |
+| Paused, finishing | Administrators | A `Warning` alert, `role="status"`, 36px, saying how many runs are finishing (and the Schedule and its step, where one is mid-run); a **Resume** button |
+| Paused, nothing running | Administrators | The same, ending "Nothing is running."; a **Resume** button |
+| Paused past its warn-after period | Administrators | An `Error` alert, `role="alert"`, so a screen reader announces the escalation; says how long and how many Schedule runs were skipped; a **Resume** button |
+
+- **Two heights, no others.** The name bar is 28px; every administrator state is 36px, so the layout does not move as the state changes between on and paused. `--jim-status-bar-height` takes one of the two (or `0px` when there is no bar).
+- **One line, left to right: instance name (when configured), status text, one button at the right.** The text truncates (the reason's full text is the tooltip); the height is fixed so everything laid out beneath the bar can rely on it. Do not let it wrap.
+- **One button per state.** On has **Pause**, an ordinary filled default-colour button (nothing is wrong, so the On bar is not an alert and takes no `<AlertButton>`); each paused state has **Resume**, an `<AlertButton>` in the severity's colour. There is no second button; the pause's Activity is reached from the Operations page.
+- **On says what is running and what is next:** "Synchronisation on.", then "Running: {Connected System}, {Run Profile}." (and "and n more"), or "Nothing is running.", then "Next Schedule: {name} at {time} ({relative})." (left out when none is due).
+- **The pausing administrator's name links to their Metaverse Object** when a person paused it; an API key's name is plain text.
+- **One variable owns the height.** `MainLayout` sets `--jim-status-bar-height` on a wrapper to the name or the administrator height. The drawer, its container and every slide-in panel (`.jim-log-panel`, `.jim-activity-panel`) start at `top: var(--jim-status-bar-height)`; a new fixed or sliding surface does the same, never a literal `28px`.
+- **Non-administrators are told nothing about synchronisation.** They see the instance name, or no bar when there is none; the state is not read for them, and only administrators cost the queue read behind "what is running".
+- **Fresh without polling the world.** It re-reads on a state-change notification and on a run starting or finishing, and polls every 15 seconds only while real time is unavailable. A notification is a hint, never the data. A failed read is logged and the last state stands.
+
+### Starting work while paused
+
+Anything that starts synchronisation work from the portal (the Queue Run Profile dialog, the Full Synchronisation preview's run, a Schedule's Run now) asks `PausedRunConfirmation` first, so all three say the same thing through `<PausedRunNotice>`: an `Info` alert when the administrator paused it themselves (the run starts now and synchronisation stays paused; the button keeps its ordinary label), a `Warning` alert naming who paused it and why when anyone else (another administrator, an API key) did (the button reads **Queue while paused**). Confirming sets `RunWhilePaused`. An administrator's own pause needs no extra confirmation to run (the Full Synchronisation preview queues straight away and says so in an information snackbar); overriding someone else's always asks. A surface with no dialog of its own uses `PausedRunConfirmationDialog`, which takes the confirm label from the caller for the own-pause case. A new place that starts work uses the same class, never its own check.
+
 ### Unsaved changes
 
 A surface that edits several things at once holds its edits as staged until the administrator saves them; nothing reaches the application layer on the way. The Matching tab is the worked example (`ConnectedSystemObjectMatchingTab.razor`), with the Scope tab bar and `Shared/AttributePriorityList.razor` before it.

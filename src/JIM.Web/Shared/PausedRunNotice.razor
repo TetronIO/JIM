@@ -1,0 +1,56 @@
+@using System.Globalization
+@using JIM.Models.Activities
+@using JIM.Models.Core
+@using JIM.Web.Models
+
+@* Copyright (c) Tetron Limited. All rights reserved. *@
+@* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
+
+@* The note shown wherever an administrator is about to start synchronisation work while it is paused (#1619): the Queue
+   Run Profile dialog, the Full Synchronisation preview's run and a Schedule's Run now. It is one component so the three
+   say the same thing: an information note when they paused it themselves, a warning when they would be overriding
+   someone else's pause. It shows nothing when synchronisation is running. The decision is PausedRunConfirmation's. *@
+@if (Confirmation is { IsPaused: true } confirmation)
+{
+    var pause = confirmation.Pause!;
+    <MudAlert Severity="@(confirmation.IsWarning ? Severity.Warning : Severity.Info)" Dense="true" data-testid="paused-run-notice">
+        <div class="jim-effect-lines">
+            @if (confirmation.IsWarning)
+            {
+                <strong>@SynchronisationStateText.RunOtherPauseTitle</strong>
+                <span>
+                    @PausedBySentence(pause)
+                    <em>@pause.Reason</em>
+                    @(pause.PausedByType == ActivityInitiatorType.ApiKey ? SynchronisationStateText.RunApiKeyPauseDetail : SynchronisationStateText.RunOtherPauseDetail)
+                </span>
+            }
+            else
+            {
+                <strong>@string.Format(CultureInfo.CurrentCulture, SynchronisationStateText.RunOwnPauseTitle, pause.PausedAt.ToRelativeTime())</strong>
+                <span><em>@pause.Reason</em> @SynchronisationStateText.RunOwnPauseDetail</span>
+            }
+        </div>
+    </MudAlert>
+}
+
+@code {
+    /// <summary>
+    /// The decision to show; null (not read yet) and not paused show nothing.
+    /// </summary>
+    [Parameter]
+    public PausedRunConfirmation? Confirmation { get; set; }
+
+    // "{name} paused it {relative}:" with the name drawn as the link it is everywhere else.
+    private static RenderFragment PausedBySentence(SynchronisationPause pause) => builder =>
+    {
+        const string marker = "\u0001";
+        var parts = string.Format(CultureInfo.CurrentCulture, SynchronisationStateText.RunOtherPauseBy, marker, pause.PausedAt.ToRelativeTime()).Split(marker, 2);
+        var seq = 0;
+        builder.AddContent(seq++, parts[0]);
+        builder.OpenComponent<PausedByName>(seq++);
+        builder.AddAttribute(seq++, "Pause", pause);
+        builder.CloseComponent();
+        if (parts.Length > 1)
+            builder.AddContent(seq, parts[1]);
+    };
+}
