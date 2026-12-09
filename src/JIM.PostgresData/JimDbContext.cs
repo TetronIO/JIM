@@ -673,6 +673,12 @@ public class JimDbContext : DbContext
             entity.ToTable(t => t.HasCheckConstraint("CK_SynchronisationPauses_SingleRow", "\"Id\" = 1"));
         });
 
+        // The reason a run recorded when it was started while synchronisation was paused (#1619) is the pause's own reason, so it
+        // is bounded the same way. The name beside it is unbounded, like every other name column on an Activity.
+        modelBuilder.Entity<Activity>()
+            .Property(a => a.StartedWhilePausedReason)
+            .HasMaxLength(SynchronisationPause.ReasonMaxLength);
+
         ConfigureScimStore(modelBuilder);
 
         ConfigurePartitionWatermarks(modelBuilder);

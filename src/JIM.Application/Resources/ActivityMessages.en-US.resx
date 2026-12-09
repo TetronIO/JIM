@@ -188,4 +188,19 @@
   <data name="ExportRuleDeletionRecalled" xml:space="preserve">
     <value>Cleared {0} attribute value(s) the export Synchronization Rule wrote, from {1} account(s); {2} Pending Export(s) staged. The Synchronization Rule has been deleted.</value>
   </data>
+  <data name="SynchronisationTargetName" xml:space="preserve">
+    <value>Synchronization</value>
+  </data>
+  <data name="SynchronisationPausedRefusal" xml:space="preserve">
+    <value>Synchronization is paused by {0} since {1}: {2}</value>
+  </data>
+  <data name="SynchronisationPauseReasonRequired" xml:space="preserve">
+    <value>A reason is required to pause synchronization.</value>
+  </data>
+  <data name="SynchronisationPauseReasonTooLong" xml:space="preserve">
+    <value>The reason for pausing synchronization must be {0} characters or fewer.</value>
+  </data>
+  <data name="SynchronisationPauseWarnAfterNotPositive" xml:space="preserve">
+    <value>The time after which to warn that synchronization is still paused must be longer than zero.</value>
+  </data>
 </root>

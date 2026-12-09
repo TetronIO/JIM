@@ -161,5 +161,12 @@ public enum ActivityTargetOperationType
     /// <summary>
     /// An administrator resumed synchronisation (#1619). Used with <see cref="ActivityTargetType.Synchronisation"/>.
     /// </summary>
-    Resume = 28
+    Resume = 28,
+
+    /// <summary>
+    /// A request to start a Run Profile or a Schedule was refused because synchronisation was paused and the request did not
+    /// say to run while paused (#1619). Used with <see cref="ActivityTargetType.Synchronisation"/>. One Activity is recorded
+    /// per pause, initiator and target, counting the refusals, so a client that retries does not record one row per attempt.
+    /// </summary>
+    RefuseRun = 29
 }

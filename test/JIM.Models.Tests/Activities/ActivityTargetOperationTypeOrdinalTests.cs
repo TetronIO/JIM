@@ -60,7 +60,8 @@ public class ActivityTargetOperationTypeOrdinalTests
         [ActivityTargetOperationType.ReplaceExchangeRecipient] = 25,
         [ActivityTargetOperationType.RetryExchangeRecipient] = 26,
         [ActivityTargetOperationType.Pause] = 27,
-        [ActivityTargetOperationType.Resume] = 28
+        [ActivityTargetOperationType.Resume] = 28,
+        [ActivityTargetOperationType.RefuseRun] = 29
     };
 
     [Test]

@@ -1893,4 +1893,36 @@
     <value>The Connected System rate-limited JIM on {0} occasions during this run, so JIM waited {1} seconds in total before sending further requests. Nothing failed, but the run took longer than it otherwise would.</value>
     <comment>A Warning on an import or export whose throttling cost at least a tenth of the run. {0}: how many times, {1}: whole seconds waited.</comment>
   </data>
+  <data name="SynchronisationTargetName" xml:space="preserve">
+    <value>Synchronisation</value>
+    <comment>The target name of the Activities that pause or resume synchronisation, or refuse a run because it is paused.</comment>
+  </data>
+  <data name="SynchronisationPaused" xml:space="preserve">
+    <value>Paused: {0}</value>
+    <comment>The message of the Activity recorded when synchronisation is paused. {0}: the reason the administrator gave.</comment>
+  </data>
+  <data name="SynchronisationPausedWithThreshold" xml:space="preserve">
+    <value>Paused, with a warning if still paused after {1}: {0}</value>
+    <comment>The message of the Activity recorded when synchronisation is paused with a warning threshold. {0}: the reason, {1}: how long (such as '8 hr').</comment>
+  </data>
+  <data name="SynchronisationResumed" xml:space="preserve">
+    <value>Resumed after {0}. Schedule runs skipped: {1}. Runs started by administrators: {2}.</value>
+    <comment>The message of the Activity recorded when synchronisation is resumed. {0}: how long it was paused, {1}: how many Schedule runs were skipped, {2}: how many runs administrators started while paused.</comment>
+  </data>
+  <data name="SynchronisationPausedRefusal" xml:space="preserve">
+    <value>Synchronisation is paused by {0} since {1}: {2}</value>
+    <comment>Why a Run Profile or a Schedule was not started: synchronisation is paused. {0}: who paused it, {1}: when, {2}: the reason they gave.</comment>
+  </data>
+  <data name="SynchronisationPauseReasonRequired" xml:space="preserve">
+    <value>A reason is required to pause synchronisation.</value>
+    <comment>Why pausing synchronisation was refused: no reason was given.</comment>
+  </data>
+  <data name="SynchronisationPauseReasonTooLong" xml:space="preserve">
+    <value>The reason for pausing synchronisation must be {0} characters or fewer.</value>
+    <comment>Why pausing synchronisation was refused. {0}: the longest reason allowed, in characters.</comment>
+  </data>
+  <data name="SynchronisationPauseWarnAfterNotPositive" xml:space="preserve">
+    <value>The time after which to warn that synchronisation is still paused must be longer than zero.</value>
+    <comment>Why pausing synchronisation was refused: the warning threshold was zero or negative.</comment>
+  </data>
 </root>

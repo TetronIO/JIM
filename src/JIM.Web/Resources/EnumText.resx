@@ -832,6 +832,10 @@
     <value>Resume</value>
     <comment>Resuming synchronisation (#1619)</comment>
   </data>
+  <data name="ActivityTargetOperationType_RefuseRun" xml:space="preserve">
+    <value>Refuse Run</value>
+    <comment>Refusing a run because synchronisation is paused (#1619)</comment>
+  </data>
   <data name="ScheduleExecutionStatus_Skipped" xml:space="preserve">
     <value>Skipped</value>
     <comment>Schedule fell due while synchronisation was paused (#1619)</comment>

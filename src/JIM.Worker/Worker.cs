@@ -1236,6 +1236,15 @@ public class Worker : BackgroundService
 
         try
         {
+            // While synchronisation is paused (#1619) idle-time deletion stops too: a background job must not act on
+            // changes made during the pause. If the pause cannot be read the catch below logs it and nothing is deleted;
+            // the next tick asks again.
+            if (await jim.SynchronisationState.IsPausedAsync())
+            {
+                Log.Debug("PerformHousekeepingAsync: Synchronisation is paused; skipping idle-time deletion");
+                return;
+            }
+
             // Get MVOs that are eligible for deletion (grace period has passed)
             var mvosToDelete = await jim.Metaverse.GetMetaverseObjectsEligibleForDeletionAsync(maxResults: 50);
 

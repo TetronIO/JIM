@@ -1,6 +1,6 @@
 # Pause Synchronisation
 
-- **Status:** Doing (Phase 1 complete)
+- **Status:** Doing (Phases 1-2 complete)
 - **Issue:** [#1619](https://github.com/TetronIO/JIM/issues/1619)
 - **PRD:** [PRD_PAUSE_SYNCHRONISATION.md](../../prd/doing/PRD_PAUSE_SYNCHRONISATION.md)
 - **Revised:** 2026-12-08, with the PRD. The earlier design held queued work until resume and needed the Worker to pass over held tasks; this one lets work under way finish, so the Worker's queue handling does not change. Object Matching Rule changes joined the pause offer the same day; that part waits for [#3145](https://github.com/TetronIO/JIM/issues/3145). #3145 merged on 2026-12-09, so nothing in the plan is blocked.
@@ -82,7 +82,7 @@ Schedule step tasks are never refused here: whether the Schedule may run was dec
 
 A run that starts while paused records that on its Activity and increments `RunsStartedByAdministrators`. The record is three columns of its own on the Activity (who paused, why, and the id of the pause Activity), following the columns that record a cited preview: an Activity's message is the Worker's progress line and is cleared when the run ends, so a message detail set at queue time would not survive the run.
 
-**Refusals are recorded once, with a count.** A refused request records an Activity with target type `Synchronisation` and a new operation, `RefuseRun`, with warning status, aggregated per pause, initiator and target using the existing `AggregationWindowStart` / `AttemptCount` fields (the window is the pause's `PausedAt`), so an outside scheduler retrying every few minutes produces one row. It names the Run Profile or Schedule but is never recorded under the request's own target type: readers of run history (the last completed Full Synchronisation, for one) treat every completed Run Profile execution Activity as a run that happened, and a refusal recorded that way would be read as one.
+**Refusals are recorded once, with a count.** A refused request records an Activity with target type `Synchronisation` and a new operation, `RefuseRun`, with warning status, aggregated per pause, initiator and target using the existing `AggregationWindowStart` / `AttemptCount` fields (the window is the pause's `PausedAt`), so an outside scheduler retrying every few minutes produces one row. It names the Run Profile or Schedule but is never recorded under the request's own target type: readers of run history (the last completed Full Synchronisation, for one) treat every completed Run Profile execution Activity as a run that happened, and a refusal recorded that way would be read as one. Only a request someone made is recorded as a refusal: a Schedule that falls due while paused is a skipped Schedule Execution and nothing else, including when the pause lands between the Scheduler's read and the start. No unique index backs the refusal row, as with the failed-authentication summary it is modelled on, so two first refusals arriving at the same instant for the same pause, initiator and target can leave two rows that are then both counted; that costs a duplicate line in the Activity list and was judged not worth an index and conflict handling on the Activities table.
 
 #### Idle-time deletion
 
@@ -165,7 +165,7 @@ Each phase is test-first where it carries logic, builds and passes on its own, a
 - Repository methods (get, insert, delete, increment counters, count runs under way) with `RequiresPostgres` round-trip tests, including the concurrent-insert refusal.
 - Factory reset removes the row; `DeletePathForeignKeyCoverageTests` updated.
 
-### Phase 2: Server, the two checks and idle-time deletion
+### Phase 2: Server, the two checks and idle-time deletion ✅
 
 - `SynchronisationStateServer` (get, pause, resume, pause-and-queue) with Activities.
 - Check 1 in `StartScheduleExecutionAsync` and `StartDueSchedulesAsync`: skipped runs recorded, next run time advanced, Run now refused without the option and allowed with it. Tests include a Schedule mid-run when the pause is applied completing every step.

@@ -273,6 +273,16 @@ namespace JIM.PostgresData.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<Guid?>("StartedWhilePausedActivityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("StartedWhilePausedBy")
+                        .HasColumnType("text");
+
+                    b.Property<string>("StartedWhilePausedReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 

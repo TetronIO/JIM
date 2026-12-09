@@ -819,6 +819,9 @@
   <data name="ActivityTargetOperationType_Resume" xml:space="preserve">
     <value>Fortsetzen</value>
   </data>
+  <data name="ActivityTargetOperationType_RefuseRun" xml:space="preserve">
+    <value>Ausführung ablehnen</value>
+  </data>
   <data name="ScheduleExecutionStatus_Skipped" xml:space="preserve">
     <value>Übersprungen</value>
   </data>
