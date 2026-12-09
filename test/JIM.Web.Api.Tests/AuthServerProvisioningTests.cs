@@ -655,5 +655,19 @@ public class AuthServerProvisioningTests
         Assert.That(problem, Does.Contain("Employee Number").And.Contain(type.ToString()).And.Contain(Constants.Config.SsoMvAttribute));
     }
 
+    [TestCase(AttributeDataType.Text, "jbloggs@panoply.local", SsoIdentifierProblem.None)]
+    [TestCase(AttributeDataType.NotSet, null, SsoIdentifierProblem.None)]
+    [TestCase(AttributeDataType.Guid, null, SsoIdentifierProblem.None)]
+    [TestCase(AttributeDataType.Guid, "550e8400-e29b-41d4-a716-446655440000", SsoIdentifierProblem.None)]
+    [TestCase(AttributeDataType.Guid, "jbloggs@panoply.local", SsoIdentifierProblem.InitialAdminNotGuid)]
+    [TestCase(AttributeDataType.Number, null, SsoIdentifierProblem.UnsupportedAttributeType)]
+    [TestCase(AttributeDataType.Reference, "jbloggs", SsoIdentifierProblem.UnsupportedAttributeType)]
+    public void ClassifySsoIdentifier_ReturnsTheProblemStartUpWouldRefuse(AttributeDataType type, string? initialAdmin, SsoIdentifierProblem expected)
+    {
+        var attribute = new MetaverseAttribute { Name = "Identifier", Type = type };
+
+        Assert.That(AuthServer.ClassifySsoIdentifier(attribute, initialAdmin), Is.EqualTo(expected));
+    }
+
     #endregion
 }

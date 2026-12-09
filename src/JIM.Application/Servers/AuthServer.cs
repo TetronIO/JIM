@@ -264,26 +264,36 @@ public class AuthServer
     /// </summary>
     /// <param name="identifierAttribute">The attribute <c>JIM_SSO_MV_ATTRIBUTE</c> names.</param>
     /// <param name="initialAdmin">The value of <c>JIM_SSO_INITIAL_ADMIN</c>, if set.</param>
-    public static string? DescribeSsoIdentifierProblem(MetaverseAttribute identifierAttribute, string? initialAdmin)
+    public static string? DescribeSsoIdentifierProblem(MetaverseAttribute identifierAttribute, string? initialAdmin) =>
+        ClassifySsoIdentifier(identifierAttribute, initialAdmin) switch
+        {
+            SsoIdentifierProblem.InitialAdminNotGuid =>
+                $"{Constants.Config.SsoInitialAdmin} must be a GUID, such as 550e8400-e29b-41d4-a716-446655440000, because " +
+                $"{Constants.Config.SsoMvAttribute} names '{identifierAttribute.Name}', which holds GUIDs.",
+            SsoIdentifierProblem.UnsupportedAttributeType =>
+                $"{Constants.Config.SsoMvAttribute} names '{identifierAttribute.Name}', a {identifierAttribute.Type} attribute; " +
+                "sign-in can only match people on a Text or Guid attribute.",
+            _ => null
+        };
+
+    /// <summary>
+    /// What is wrong with the SSO identifier settings, if anything: the check JIM makes at start-up, which refuses to
+    /// start on any problem, also used to test proposed settings before they are applied (#3151).
+    /// </summary>
+    /// <param name="identifierAttribute">The attribute <c>JIM_SSO_MV_ATTRIBUTE</c> names.</param>
+    /// <param name="initialAdmin">The value of <c>JIM_SSO_INITIAL_ADMIN</c>, if set.</param>
+    public static SsoIdentifierProblem ClassifySsoIdentifier(MetaverseAttribute identifierAttribute, string? initialAdmin)
     {
         ArgumentNullException.ThrowIfNull(identifierAttribute);
 
-        switch (identifierAttribute.Type)
+        return identifierAttribute.Type switch
         {
-            case AttributeDataType.Guid:
-                return string.IsNullOrEmpty(initialAdmin) || IdentifierParser.TryFromString(initialAdmin, out _)
-                    ? null
-                    : $"{Constants.Config.SsoInitialAdmin} must be a GUID, such as 550e8400-e29b-41d4-a716-446655440000, because " +
-                      $"{Constants.Config.SsoMvAttribute} names '{identifierAttribute.Name}', which holds GUIDs.";
-
-            case AttributeDataType.Text:
-            case AttributeDataType.NotSet:
-                return null;
-
-            default:
-                return $"{Constants.Config.SsoMvAttribute} names '{identifierAttribute.Name}', a {identifierAttribute.Type} attribute; " +
-                       "sign-in can only match people on a Text or Guid attribute.";
-        }
+            AttributeDataType.Guid => string.IsNullOrEmpty(initialAdmin) || IdentifierParser.TryFromString(initialAdmin, out _)
+                ? SsoIdentifierProblem.None
+                : SsoIdentifierProblem.InitialAdminNotGuid,
+            AttributeDataType.Text or AttributeDataType.NotSet => SsoIdentifierProblem.None,
+            _ => SsoIdentifierProblem.UnsupportedAttributeType
+        };
     }
 
     /// <summary>

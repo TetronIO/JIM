@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - ✨ Deleting an export Synchronisation Rule, or removing one of its Attribute Flows, now offers Recall or Keep for what it wrote, in the portal, the REST API and PowerShell. (#2826)
 - ✨ Export runs can now carry Connector warnings too: a SCIM export that had to stop using the service provider's Bulk endpoint completes with a warning saying so. (#1468)
 - ✨ In Advanced matching mode, a Synchronisation Rule's editor can preview what its edited Object Matching Rules would join or project before you save them. (#3145)
+- ✨ Test sign-in settings before you change them: **Test sign-in settings** on **Admin > Service Settings**, `Test-JIMSsoConfiguration` and the REST API check them, client secret included, against your identity provider and the Metaverse, and change nothing. (#3151)
 
 ### Changed
 
@@ -46,6 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 🐛 Following an import's consequences, in the Causality Explorer or with `Get-JIMActivityExecutionItem -Consequences`, now reaches the confirmation of a Delete JIM exported: an import that found the object gone confirmed the Delete without recording which export it confirmed, so the trail stopped at the Delete. (#3087)
 - 🐛 A queued group membership change or other reference to a Metaverse Object deleted before it was exported is now withdrawn at the next export, rather than holding its Pending Export open and being reported as awaiting provisioning on every run. (#3078)
 - 🐛 Behind an outbound proxy, the SCIM Connector now reads a service provider's certificate through the proxy, so **Fetch certificate** and a failed connection test show the certificate a TLS-inspecting proxy presents, ready to trust.
+- 🐛 Previewing a Connected System's deletion now shows each value a lower-priority Connected System would take over, rather than reporting it as cleared; the deletion itself already handed them over correctly. (#3080)
 - 🐛 A synchronisation that stops part-way, because the Worker stopped or a database write failed, no longer leaves duplicate Metaverse Objects or provisioned accounts with nothing queued to export: each page of objects is now saved whole or not at all, and the next run picks it up. (#2848)
 - 🐛 A synchronisation that stops while resolving group memberships across pages, reviewing export scope or carrying a corrected generated value to its exports no longer leaves an object provisioned with nothing to export, or with an export missing what was queued: each batch of that work is now saved whole or not at all. (#3085)
 - 🐛 An import that hits more than one problem worth a warning, such as a Delta Import that had to read everything and an attribute value JIM could not hold, now reports every one on its Activity, each in its own paragraph, rather than only the first. (#1468)

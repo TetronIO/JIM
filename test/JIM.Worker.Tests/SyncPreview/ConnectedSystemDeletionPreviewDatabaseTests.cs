@@ -252,13 +252,61 @@ public class ConnectedSystemDeletionPreviewDatabaseTests
         }
     }
 
-    private sealed record Topology(int HrSystemId, Guid MvoId, Guid TargetCsoId);
+    /// <summary>
+    /// A surviving lower-priority source contributes Description (#3080). On PostgreSQL the preview reported HR's
+    /// Description as cleared, while the deletion handed it to the survivor: a preview that re-elects nothing.
+    /// </summary>
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task PreviewSynchronisedDeprovisioningAsync_SurvivingContributor_ReportsTheTakeoverTheRunMakesAsync(bool tracking)
+    {
+        var topology = await SeedAsync(exportScopedOnDescription: false, survivingDescription: SecondaryDescription);
+
+        var deltas = new List<PreviewDelta>();
+        await using (var ctx = NewContext(tracking))
+        {
+            var repo = new PostgresDataRepository(ctx);
+            using var jim = new JimApplication(repo, syncRepository: new JIM.PostgresData.Repositories.SyncRepository(repo));
+            await foreach (var delta in jim.ConnectedSystems.PreviewSynchronisedDeprovisioningAsync(topology.HrSystemId))
+                deltas.Add(delta);
+        }
+
+        await using (var ctx = NewContext())
+        {
+            var repo = new PostgresDataRepository(ctx);
+            using var jim = new JimApplication(repo, syncRepository: new JIM.PostgresData.Repositories.SyncRepository(repo));
+            var task = await FenceAndQueueAsync(ctx, topology.HrSystemId);
+            await jim.ConnectedSystems.ExecuteSynchronisedDeprovisioningAsync(task);
+        }
+
+        await using var verify = NewContext(tracking: false);
+        var description = await verify.MetaverseObjectAttributeValues
+            .Where(av => av.MetaverseObject.Id == topology.MvoId && av.Attribute.Name == "Description").ToListAsync();
+        var takeover = deltas.SingleOrDefault(d => d.TransitionType == ActivityRunProfileExecutionItemSyncOutcomeType.WouldTakeOverContributedValue);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(description.Select(av => (av.StringValue, av.ContributedBySystemId)),
+                Is.EqualTo(new[] { (SecondaryDescription, topology.SecondarySystemId) }), "the run hands Description to the survivor");
+            Assert.That(takeover?.AttributeName, Is.EqualTo("Description"), "so the preview must say the survivor takes it over");
+            Assert.That(takeover?.NewValue, Is.EqualTo(SecondaryDescription));
+            Assert.That(takeover?.ConnectedSystemId, Is.EqualTo(topology.SecondarySystemId));
+            Assert.That(deltas.Where(d => d.TransitionType == ActivityRunProfileExecutionItemSyncOutcomeType.NoContributor).Select(d => d.AttributeName),
+                Is.EqualTo(new[] { "DisplayName" }), "and clears only what nothing else contributes");
+        }
+    }
+
+    private const string SecondaryDescription = "Secondary Description";
+
+    private sealed record Topology(int HrSystemId, Guid MvoId, Guid TargetCsoId, int? SecondarySystemId = null);
 
     /// <param name="exportScopedOnDescription">Scopes the export rule on HR's Description with a Delete Deprovisioning
     /// Action, so deleting HR takes the account out of scope; otherwise the account stays in scope and is updated.</param>
     /// <param name="queueDescriptionForTarget">Seeds the account holding no Description, with HR's queued for it on a
     /// Pending Export not yet exported.</param>
-    private async Task<Topology> SeedAsync(bool exportScopedOnDescription = true, bool queueDescriptionForTarget = false)
+    /// <param name="survivingDescription">Adds a Secondary source contributing Description at a lower priority than HR,
+    /// joined to the person and holding this value; null for none.</param>
+    private async Task<Topology> SeedAsync(bool exportScopedOnDescription = true, bool queueDescriptionForTarget = false,
+        string? survivingDescription = null)
     {
         await using var seed = NewContext();
 
@@ -322,6 +370,7 @@ public class ConnectedSystemDeletionPreviewDatabaseTests
         importRule.AttributeFlowRules.Add(new SyncRuleMapping
         {
             TargetMetaverseAttribute = mvDescription,
+            Priority = 1,
             Sources = { new SyncRuleMappingSource { Order = 0, ConnectedSystemAttribute = hrDescription } }
         });
 
@@ -408,6 +457,59 @@ public class ConnectedSystemDeletionPreviewDatabaseTests
                 ]
             });
             await seed.SaveChangesAsync();
+        }
+
+        if (survivingDescription != null)
+        {
+            var secondary = new ConnectedSystem { Name = "Secondary Source", ConnectorDefinition = connectorDefinition };
+            seed.ConnectedSystems.Add(secondary);
+            await seed.SaveChangesAsync();
+
+            var secondaryType = new ConnectedSystemObjectType
+            {
+                ConnectedSystemId = secondary.Id,
+                Name = "SecondaryUser",
+                Selected = true,
+                RemoveContributedAttributesOnObsoletion = true,
+                Attributes =
+                [
+                    new ConnectedSystemObjectTypeAttribute { Name = "ExternalId", Type = AttributeDataType.Guid, IsExternalId = true, Selected = true },
+                    new ConnectedSystemObjectTypeAttribute { Name = "Description", Type = AttributeDataType.Text, Selected = true }
+                ]
+            };
+            seed.ConnectedSystemObjectTypes.Add(secondaryType);
+            await seed.SaveChangesAsync();
+
+            var secondaryDescription = secondaryType.Attributes.Single(a => a.Name == "Description");
+            var secondaryRule = new SyncRule
+            {
+                ConnectedSystemId = secondary.Id,
+                Name = "Secondary Import",
+                Direction = SyncRuleDirection.Import,
+                Enabled = true,
+                ConnectedSystemObjectTypeId = secondaryType.Id,
+                MetaverseObjectTypeId = mvType.Id
+            };
+            secondaryRule.AttributeFlowRules.Add(new SyncRuleMapping
+            {
+                TargetMetaverseAttribute = mvDescription,
+                Priority = 2,
+                Sources = { new SyncRuleMappingSource { Order = 0, ConnectedSystemAttribute = secondaryDescription } }
+            });
+            seed.SyncRules.Add(secondaryRule);
+
+            var secondaryCso = new ConnectedSystemObject
+            {
+                Id = Guid.NewGuid(), ConnectedSystemId = secondary.Id, TypeId = secondaryType.Id, Status = ConnectedSystemObjectStatus.Normal,
+                MetaverseObjectId = mvo.Id, JoinType = ConnectedSystemObjectJoinType.Joined, DateJoined = DateTime.UtcNow,
+                ExternalIdAttributeId = secondaryType.Attributes.Single(a => a.IsExternalId).Id
+            };
+            secondaryCso.AttributeValues.Add(new ConnectedSystemObjectAttributeValue { Id = Guid.NewGuid(), Attribute = secondaryType.Attributes.Single(a => a.IsExternalId), GuidValue = Guid.NewGuid() });
+            secondaryCso.AttributeValues.Add(new ConnectedSystemObjectAttributeValue { Id = Guid.NewGuid(), Attribute = secondaryDescription, StringValue = survivingDescription });
+            seed.ConnectedSystemObjects.Add(secondaryCso);
+            await seed.SaveChangesAsync();
+
+            return new Topology(hr.Id, mvo.Id, adCso.Id, secondary.Id);
         }
 
         return new Topology(hr.Id, mvo.Id, adCso.Id);

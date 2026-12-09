@@ -206,4 +206,244 @@
   <data name="ProblemValue" xml:space="preserve">
     <value>{0}</value>
   </data>
+  <data name="SsoTestRequiredPassed" xml:space="preserve">
+    <value>Chaque paramètre obligatoire a une valeur.</value>
+  </data>
+  <data name="SsoTestRequiredMissingOne" xml:space="preserve">
+    <value>{0} paramètre obligatoire n’a pas de valeur.</value>
+  </data>
+  <data name="SsoTestRequiredMissingOther" xml:space="preserve">
+    <value>{0} paramètres obligatoires n’ont pas de valeur.</value>
+  </data>
+  <data name="SsoTestRequiredMissingFix" xml:space="preserve">
+    <value>Donnez une valeur à chacun de ces paramètres. JIM ne démarre pas tant que l’un d’eux est vide.</value>
+  </data>
+  <data name="SsoTestNotCheckedMissingValue" xml:space="preserve">
+    <value>Non vérifié : un paramètre nécessaire à cette vérification n’a pas de valeur.</value>
+  </data>
+  <data name="SsoTestNotCheckedDiscovery" xml:space="preserve">
+    <value>Non vérifié : la configuration du fournisseur d’identité n’a pas pu être lue.</value>
+  </data>
+  <data name="SsoTestDiscoveryInvalidAuthority" xml:space="preserve">
+    <value>L’autorité n’est pas une adresse web.</value>
+  </data>
+  <data name="SsoTestDiscoveryInvalidAuthorityFix" xml:space="preserve">
+    <value>Définissez {0} sur l’adresse du fournisseur d’identité, l’émetteur que portent ses jetons, par exemple https://login.example.com/realms/jim.</value>
+  </data>
+  <data name="SsoTestDiscoveryInvalidDocument" xml:space="preserve">
+    <value>{0} n’a pas répondu par une configuration OpenID Connect.</value>
+  </data>
+  <data name="SsoTestDiscoveryPassed" xml:space="preserve">
+    <value>Le fournisseur d’identité a publié sa configuration à l’adresse {0}.</value>
+  </data>
+  <data name="SsoTestDiscoveryUntrusted" xml:space="preserve">
+    <value>JIM n’approuve pas le certificat TLS du fournisseur d’identité à l’adresse {0}.</value>
+  </data>
+  <data name="SsoTestDiscoveryUnreachable" xml:space="preserve">
+    <value>JIM n’a pas pu joindre le fournisseur d’identité à l’adresse {0}.</value>
+  </data>
+  <data name="SsoTestRequestUntrusted" xml:space="preserve">
+    <value>JIM n’approuve pas le certificat TLS à l’adresse {0}.</value>
+  </data>
+  <data name="SsoTestRequestUnreachable" xml:space="preserve">
+    <value>JIM n’a pas pu joindre {0}.</value>
+  </data>
+  <data name="SsoTestRequestRefused" xml:space="preserve">
+    <value>{0} a répondu par une erreur.</value>
+  </data>
+  <data name="SsoTestUntrustedFix" xml:space="preserve">
+    <value>Approuvez pour la connexion, dans le magasin de certificats de JIM, l’autorité de certification qui a émis le certificat du fournisseur d’identité.</value>
+  </data>
+  <data name="SsoTestUnreachableFix" xml:space="preserve">
+    <value>Vérifiez que {0} est correct et que le conteneur web de JIM peut joindre cette adresse.</value>
+  </data>
+  <data name="SsoTestTimedOut" xml:space="preserve">
+    <value>aucune réponse en 15 secondes</value>
+  </data>
+  <data name="SsoTestSigningKeysPassedOne" xml:space="preserve">
+    <value>Le fournisseur d’identité publie {0} clé de signature des jetons.</value>
+  </data>
+  <data name="SsoTestSigningKeysPassedOther" xml:space="preserve">
+    <value>Le fournisseur d’identité publie {0} clés de signature des jetons.</value>
+  </data>
+  <data name="SsoTestSigningKeysNone" xml:space="preserve">
+    <value>{0} ne publie aucune clé de signature des jetons : JIM ne pourrait vérifier aucun jeton qu’il émet.</value>
+  </data>
+  <data name="SsoTestSigningKeysNoneFix" xml:space="preserve">
+    <value>Donnez une clé de signature au fournisseur d’identité, ou vérifiez que l’autorité désigne le bon domaine ou locataire.</value>
+  </data>
+  <data name="SsoTestSecretWithheld" xml:space="preserve">
+    <value>Non vérifié : JIM n’envoie son secret en cours qu’au fournisseur d’identité avec lequel il fonctionne. Saisissez le secret pour le tester auprès de l’autorité indiquée dans {0}.</value>
+  </data>
+  <data name="SsoTestSecretNoTokenEndpoint" xml:space="preserve">
+    <value>Non confirmé : le fournisseur d’identité ne publie aucun point de terminaison de jeton auprès duquel tester le secret.</value>
+  </data>
+  <data name="SsoTestSecretPassed" xml:space="preserve">
+    <value>Le fournisseur d’identité a accepté le client « {0} » et son secret.</value>
+  </data>
+  <data name="SsoTestSecretRefused" xml:space="preserve">
+    <value>Le fournisseur d’identité a refusé le client « {0} » et son secret.</value>
+  </data>
+  <data name="SsoTestSecretNotConfirmed" xml:space="preserve">
+    <value>Non confirmé : le fournisseur d’identité n’a pas indiqué s’il accepte le client et son secret.</value>
+  </data>
+  <data name="SsoTestSecretNotConfirmedFix" xml:space="preserve">
+    <value>Connectez-vous une fois JIM redémarré pour confirmer le secret.</value>
+  </data>
+  <data name="SsoTestApiScopeInvalid" xml:space="preserve">
+    <value>La portée d’API ne désigne aucune application : aucun jeton d’accès ne peut porter l’audience que JIM attendrait.</value>
+  </data>
+  <data name="SsoTestApiScopeInvalidExpected" xml:space="preserve">
+    <value>une seule portée, par exemple api://jim/access_as_user</value>
+  </data>
+  <data name="SsoTestApiScopeInvalidFix" xml:space="preserve">
+    <value>Définissez {0} sur la portée unique sous laquelle l’API REST de JIM est accordée, ou laissez-le vide pour attendre l’ID client comme audience.</value>
+  </data>
+  <data name="SsoTestApiAudiencePassed" xml:space="preserve">
+    <value>Les jetons d’accès à l’API REST doivent porter cette audience.</value>
+  </data>
+  <data name="SsoTestClaimNoList" xml:space="preserve">
+    <value>Non vérifié : le fournisseur d’identité ne liste pas les revendications qu’il émet. Connectez-vous pour confirmer.</value>
+  </data>
+  <data name="SsoTestClaimPassed" xml:space="preserve">
+    <value>Le fournisseur d’identité liste « {0} » parmi les revendications qu’il émet.</value>
+  </data>
+  <data name="SsoTestClaimNotListed" xml:space="preserve">
+    <value>Le fournisseur d’identité ne liste pas « {0} » parmi les revendications qu’il émet. Il peut tout de même l’émettre.</value>
+  </data>
+  <data name="SsoTestClaimNotListedFix" xml:space="preserve">
+    <value>Connectez-vous pour confirmer que la revendication arrive, ou définissez {0} sur l’une des revendications listées.</value>
+  </data>
+  <data name="SsoTestAttributeNotFound" xml:space="preserve">
+    <value>Aucun attribut Metaverse ne s’appelle « {0} » : JIM ne démarrerait pas.</value>
+  </data>
+  <data name="SsoTestAttributeNotFoundFix" xml:space="preserve">
+    <value>Définissez {0} sur le nom d’un attribut Metaverse existant, écrit exactement comme JIM l’affiche.</value>
+  </data>
+  <data name="SsoTestAttributeUnsupportedType" xml:space="preserve">
+    <value>L’attribut Metaverse « {0} » ne peut pas contenir les valeurs d’une revendication d’identité : JIM ne démarrerait pas.</value>
+  </data>
+  <data name="SsoTestAttributeUnsupportedTypeFix" xml:space="preserve">
+    <value>Définissez {0} sur un attribut Metaverse de type Text ou GUID.</value>
+  </data>
+  <data name="SsoTestAttributeInitialAdminNotGuid" xml:space="preserve">
+    <value>L’attribut Metaverse « {0} » contient des GUID, et l’administrateur initial n’est pas un GUID : JIM ne démarrerait pas.</value>
+  </data>
+  <data name="SsoTestAttributeInitialAdminNotGuidFix" xml:space="preserve">
+    <value>Définissez {0} sur l’identifiant de l’administrateur initial sous forme de GUID, la valeur que porte pour lui la revendication d’identité.</value>
+  </data>
+  <data name="SsoTestAttributePassed" xml:space="preserve">
+    <value>L’attribut Metaverse « {0} » peut contenir les valeurs de la revendication d’identité.</value>
+  </data>
+  <data name="SsoTestDialogTitle" xml:space="preserve">
+    <value>Tester les paramètres de connexion</value>
+  </data>
+  <data name="SsoTestDialogIntro" xml:space="preserve">
+    <value>Vérifie les paramètres de connexion auprès de votre fournisseur d’identité et du Metaverse, sans rien modifier. Chaque champ contient au départ la valeur avec laquelle JIM fonctionne : modifiez ceux que vous prévoyez de changer dans l’environnement de JIM, puis lancez le test avant de redémarrer JIM.</value>
+  </data>
+  <data name="SsoTestFieldAuthority" xml:space="preserve">
+    <value>Autorité</value>
+  </data>
+  <data name="SsoTestFieldClientId" xml:space="preserve">
+    <value>ID client</value>
+  </data>
+  <data name="SsoTestFieldSecret" xml:space="preserve">
+    <value>Secret client</value>
+  </data>
+  <data name="SsoTestFieldSecretPlaceholder" xml:space="preserve">
+    <value>Laissez vide pour tester le secret en cours</value>
+  </data>
+  <data name="SsoTestFieldApiScope" xml:space="preserve">
+    <value>Portée d’API</value>
+  </data>
+  <data name="SsoTestFieldClaimType" xml:space="preserve">
+    <value>Revendication d’identité</value>
+  </data>
+  <data name="SsoTestFieldMetaverseAttribute" xml:space="preserve">
+    <value>Attribut Metaverse</value>
+  </data>
+  <data name="SsoTestFieldInitialAdmin" xml:space="preserve">
+    <value>Administrateur initial</value>
+  </data>
+  <data name="SsoTestFootnote" xml:space="preserve">
+    <value>Tester le secret demande un jeton au fournisseur d’identité avec cet ID client et ce secret ; le jeton est ignoré. Rien n’est enregistré ici : les paramètres de connexion restent dans l’environnement de JIM.</value>
+  </data>
+  <data name="SsoTestRun" xml:space="preserve">
+    <value>Lancer le test</value>
+  </data>
+  <data name="SsoTestRunning" xml:space="preserve">
+    <value>Test en cours</value>
+  </data>
+  <data name="SsoTestRunAgain" xml:space="preserve">
+    <value>Relancer</value>
+  </data>
+  <data name="SsoTestEditValues" xml:space="preserve">
+    <value>Modifier les valeurs</value>
+  </data>
+  <data name="SsoTestNotTestedHere" xml:space="preserve">
+    <value>Non testés ici, car ils nécessitent qu’une personne se connecte : l’émetteur d’un vrai jeton et les URI de redirection.</value>
+  </data>
+  <data name="SsoTestCouldNotRun" xml:space="preserve">
+    <value>Le test n’a pas pu s’exécuter. Le journal de JIM contient le détail.</value>
+  </data>
+  <data name="SsoTestCheckRequiredValues" xml:space="preserve">
+    <value>Valeurs obligatoires</value>
+  </data>
+  <data name="SsoTestCheckDiscovery" xml:space="preserve">
+    <value>Découverte</value>
+  </data>
+  <data name="SsoTestCheckSigningKeys" xml:space="preserve">
+    <value>Clés de signature</value>
+  </data>
+  <data name="SsoTestCheckClientSecret" xml:space="preserve">
+    <value>Secret client</value>
+  </data>
+  <data name="SsoTestCheckApiAudience" xml:space="preserve">
+    <value>Audience de l’API</value>
+  </data>
+  <data name="SsoTestCheckIdentityClaim" xml:space="preserve">
+    <value>Revendication d’identité</value>
+  </data>
+  <data name="SsoTestCheckMetaverseAttribute" xml:space="preserve">
+    <value>Attribut Metaverse</value>
+  </data>
+  <data name="SsoTestOutcomePassed" xml:space="preserve">
+    <value>Réussi</value>
+  </data>
+  <data name="SsoTestOutcomeFailed" xml:space="preserve">
+    <value>Échec</value>
+  </data>
+  <data name="SsoTestOutcomeWarning" xml:space="preserve">
+    <value>Avertissement</value>
+  </data>
+  <data name="SsoTestOutcomeNotChecked" xml:space="preserve">
+    <value>Non vérifié</value>
+  </data>
+  <data name="SsoTestDetailSettings" xml:space="preserve">
+    <value>Paramètres</value>
+  </data>
+  <data name="SsoTestDetailFix" xml:space="preserve">
+    <value>Correction</value>
+  </data>
+  <data name="SsoTestSummaryFailedOne" xml:space="preserve">
+    <value>{0} vérification a échoué.</value>
+  </data>
+  <data name="SsoTestSummaryFailedOther" xml:space="preserve">
+    <value>{0} vérifications ont échoué.</value>
+  </data>
+  <data name="SsoTestSummaryWarningsOne" xml:space="preserve">
+    <value>{0} vérification demande votre attention.</value>
+  </data>
+  <data name="SsoTestSummaryWarningsOther" xml:space="preserve">
+    <value>{0} vérifications demandent votre attention.</value>
+  </data>
+  <data name="SsoTestSummaryFailedAdvice" xml:space="preserve">
+    <value>Corrigez ce qui a échoué avant de modifier l’environnement de JIM et de le redémarrer, sinon JIM risque de ne pas démarrer ou la connexion de ne plus fonctionner.</value>
+  </data>
+  <data name="SsoTestSummaryWarningsAdvice" xml:space="preserve">
+    <value>La connexion peut tout de même fonctionner : vérifiez chaque avertissement une fois JIM redémarré.</value>
+  </data>
+  <data name="SsoTestSummaryPassed" xml:space="preserve">
+    <value>Toutes les vérifications ont réussi. Ces paramètres sont prêts : modifiez l’environnement de JIM, puis redémarrez-le.</value>
+  </data>
 </root>
