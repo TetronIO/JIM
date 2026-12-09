@@ -958,7 +958,7 @@
     <value>z. B. "E" + Trim(cs["employeeId"])</value>
   </data>
   <data name="ExpressionHelperMatching" xml:space="preserve">
-    <value>Liest nur das Objekt im verbundenen System, als cs["attributeName"]. Das Ergebnis wird in den Typ des Metaverse-Attributs umgewandelt.</value>
+    <value>Liest nur das Objekt im verbundenen System, als cs["attributeName"]. Das Ergebnis erhält den Typ des Metaverse-Attributs.</value>
   </data>
   <data name="EqualsLabel" xml:space="preserve">
     <value>gleich</value>
@@ -2504,5 +2504,35 @@
   </data>
   <data name="ExportRuleDeletionQueued" xml:space="preserve">
     <value>Löschen der Synchronisierungsregel eingereiht: Ihre Werte werden auf {0:N0} Konto/Konten geleert.</value>
+  </data>
+  <data name="PreviewMatchingButton" xml:space="preserve">
+    <value>Vorschau der Auswirkungen des Abgleichs</value>
+  </data>
+  <data name="PreviewTitleMatching" xml:space="preserve">
+    <value>Vorschau: Auswirkungen des Abgleichs</value>
+  </data>
+  <data name="StaleMatching" xml:space="preserve">
+    <value>Die Objektabgleichsregeln wurden seit dieser Vorschau bearbeitet, sodass sie nicht mehr beschreibt, was das Speichern bewirken würde. Starten Sie die Vorschau erneut, um eine Antwort zu den aktuellen Regeln zu erhalten.</value>
+  </data>
+  <data name="MatchingFieldAttribute" xml:space="preserve">
+    <value>Attribut</value>
+  </data>
+  <data name="MatchingFieldObjectType" xml:space="preserve">
+    <value>Objekttyp</value>
+  </data>
+  <data name="CaseSensitiveOffExample" xml:space="preserve">
+    <value>{0} stimmt mit {1} überein.</value>
+  </data>
+  <data name="CaseSensitiveOnExample" xml:space="preserve">
+    <value>{0} stimmt nicht mit {1} überein.</value>
+  </data>
+  <data name="TryItAvailableHint" xml:space="preserve">
+    <value>Sehen Sie, was diese Regel für ein Beispielobjekt zuordnet, bevor Sie sie hinzufügen.</value>
+  </data>
+  <data name="TryItUnavailableHint" xml:space="preserve">
+    <value>Wählen Sie aus, was die Regel vergleicht, um sie auszuprobieren.</value>
+  </data>
+  <data name="AddMatchingRuleSubtitle" xml:space="preserve">
+    <value>Für {0}-Objekte in {1}</value>
   </data>
 </root>

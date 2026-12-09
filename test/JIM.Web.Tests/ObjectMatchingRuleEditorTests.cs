@@ -14,6 +14,7 @@ using JIM.Models.Logic;
 using JIM.Models.Staging;
 using JIM.Web.Models;
 using JIM.Web.Pages.Admin.Components;
+using JIM.Web.Resources;
 using JIM.Web.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
@@ -169,6 +170,88 @@ public class ObjectMatchingRuleEditorTests : JimComponentTestContext
         RenderEditor(draft, metaverseObjectTypes: [new MetaverseObjectType { Id = 1, Name = "Person" }]);
 
         Assert.That(draft.CanAdd(requireMetaverseObjectType: true), Is.False);
+    }
+
+    [Test]
+    public void Editor_SingleValuedSourceAttribute_ExplainsNothingAboutEveryValue()
+    {
+        var cut = RenderEditor(new ObjectMatchingRuleDraft { SourceAttribute = _objectType.Attributes[0] });
+
+        Assert.That(cut.Markup, Does.Not.Contain(SyncRuleText.HelperEveryValue));
+    }
+
+    [Test]
+    public void Editor_NoSourceAttributeChosenYet_ExplainsNothingAboutEveryValue()
+    {
+        var cut = RenderEditor(new ObjectMatchingRuleDraft());
+
+        Assert.That(cut.Markup, Does.Not.Contain(SyncRuleText.HelperEveryValue));
+    }
+
+    [Test]
+    public void Editor_MultiValuedSourceAttribute_SaysEveryValueItHoldsIsLookedUp()
+    {
+        var proxyAddresses = new ConnectedSystemObjectTypeAttribute
+        {
+            Id = 105, Name = "proxyAddresses", Type = AttributeDataType.Text, Selected = true, AttributePlurality = AttributePlurality.MultiValued
+        };
+        _objectType.Attributes.Add(proxyAddresses);
+
+        var cut = RenderEditor(new ObjectMatchingRuleDraft { SourceAttribute = proxyAddresses });
+
+        Assert.That(cut.Markup, Does.Contain(SyncRuleText.HelperEveryValue));
+    }
+
+    [Test]
+    public async Task Editor_TurningCaseSensitiveOn_SetsItOnTheDraftAsync()
+    {
+        var draft = new ObjectMatchingRuleDraft();
+        var cut = RenderEditor(draft);
+
+        var caseSwitch = cut.FindComponent<MudSwitch<bool>>();
+        await cut.InvokeAsync(() => caseSwitch.Instance.ValueChanged.InvokeAsync(true));
+
+        Assert.That(draft.CaseSensitive, Is.True);
+    }
+
+    [Test]
+    public void TryIt_RuleNotYetComplete_IsStillOfferedButCannotBeOpened()
+    {
+        var cut = RenderEditor(new ObjectMatchingRuleDraft());
+
+        var panel = cut.FindComponent<MudExpansionPanel>().Instance;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(panel.Disabled, Is.True);
+            Assert.That(panel.Expanded, Is.False);
+        }
+    }
+
+    [Test]
+    public void TryIt_CompleteRule_CanBeOpened()
+    {
+        var cut = RenderEditor(new ObjectMatchingRuleDraft { SourceAttribute = _objectType.Attributes[0], TargetAttribute = _employeeId });
+
+        Assert.That(cut.FindComponent<MudExpansionPanel>().Instance.Disabled, Is.False);
+    }
+
+    [Test]
+    public async Task TryIt_OpenWhenTheRuleStopsBeingTriable_ClosesAsync()
+    {
+        var draft = new ObjectMatchingRuleDraft { SourceAttribute = _objectType.Attributes[0], TargetAttribute = _employeeId };
+        var cut = RenderEditor(draft);
+        await cut.Find(".mud-expand-panel-header").ClickAsync();
+        Assert.That(cut.FindComponent<MudExpansionPanel>().Instance.Expanded, Is.True);
+
+        var source = cut.FindComponent<MudSelect<ConnectedSystemObjectTypeAttribute>>();
+        await cut.InvokeAsync(() => source.Instance.ValueChanged.InvokeAsync(null));
+
+        var panel = cut.FindComponent<MudExpansionPanel>().Instance;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(panel.Disabled, Is.True);
+            Assert.That(panel.Expanded, Is.False);
+        }
     }
 
     [Test]

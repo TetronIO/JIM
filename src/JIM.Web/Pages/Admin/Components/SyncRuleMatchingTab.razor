@@ -115,11 +115,13 @@
     }
 </MudPaper>
 
-<MudDialog @bind-Visible="_addMatchingRuleDialogVisible" Options="_dialogOptions">
+<MudDialog @bind-Visible="_addMatchingRuleDialogVisible" Options="_dialogOptions" Class="jim-dialog-matching-rule">
     <TitleContent>
-        <MudText Typo="Typo.h6">
-            <MudIcon Icon="@Icons.Material.Filled.Map" Class="mr-3" /> @SyncRuleText.AddMatchingRule
-        </MudText>
+        <MudText Typo="Typo.h6">@SyncRuleText.AddMatchingRule</MudText>
+        @if (!string.IsNullOrEmpty(SyncRule.ConnectedSystemObjectType?.Name) && !string.IsNullOrEmpty(SyncRule.ConnectedSystem?.Name))
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">@InlineCode.Format(SyncRuleText.AddMatchingRuleSubtitle, SyncRule.ConnectedSystemObjectType.Name, SyncRule.ConnectedSystem.Name)</MudText>
+        }
     </TitleContent>
     <DialogContent>
         @if (SyncRule.ConnectedSystemObjectType != null)
@@ -148,9 +150,9 @@
     public EventCallback OnChanged { get; set; }
 
     private bool _addMatchingRuleDialogVisible;
-    // Medium, as the Attribute Flow dialog is: the editor lays out source, "equals" and target side by side, and at
-    // the default Small width an expression wraps mid-name.
-    private readonly DialogOptions _dialogOptions = new() { FullWidth = true, MaxWidth = MaxWidth.Medium };
+    // Full width up to the jim-dialog-matching-rule class's cap (site.css): the editor lays out the two sides and
+    // "equals" in a row, which needs more than the default Small width, but no more than that cap.
+    private readonly DialogOptions _dialogOptions = new() { FullWidth = true };
     // The rule being composed in the Add Matching Rule dialog (#2052). Added to the Synchronisation Rule, which saves it
     // with everything else, so the Synchronisation Rule save is what refuses an unworkable one; the editor says why
     // first, and the button stays off until it is workable.
