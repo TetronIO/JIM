@@ -125,7 +125,7 @@ This single script handles everything:
 # Run only a specific test step (steps vary by scenario)
 ./test/integration/Run-IntegrationTests.ps1 -Step Joiner                          # Scenario 001: Joiner, Mover, Mover-Rename, Mover-Move, Disable, Enable, Leaver, Reconnection, InitialExportOnly
 ./test/integration/Run-IntegrationTests.ps1 -Scenario "Scenario-002-CrossDomainSync" -Step Provision  # Scenario 002: Provision, ForwardSync, ReverseSync, Conflict
-./test/integration/Run-IntegrationTests.ps1 -Scenario "Scenario-007-ClearConnectedSystemObjects" -Step DeleteHistory  # Scenario 007: DeleteHistory, KeepHistory, EdgeCases
+./test/integration/Run-IntegrationTests.ps1 -Scenario "Scenario-007-ClearConnectedSystemObjects" -Step DeleteHistory  # Scenario 007: DeleteHistory, KeepHistory, EdgeCases, StrandedSweep, PauseAndClear
 ./test/integration/Run-IntegrationTests.ps1 -Scenario "Scenario-008-CrossDomainEntitlementSync" -Step InitialSync  # Scenario 008: InitialSync, ForwardSync, DetectDrift, ReassertState, NewGroup, DeleteGroup, LeaverCohort (OpenLDAP only), ImportRuleChange
 ./test/integration/Run-IntegrationTests.ps1 -Scenario "Scenario-010-SyncRuleScoping" -Step InboundEnterScope  # Scenario 010: InboundEnterScope/InboundInScopeUpdate/InboundExitDisconnect/InboundExitRemainJoined/OutboundEnterScope/OutboundExitDisconnect/OutboundExitDelete/CrossSystemCascade/CriteriaOperators/ExpressionCriterion
 ./test/integration/Run-IntegrationTests.ps1 -Scenario "Scenario-011-ScopingCriteriaMatrix" -OperatorFilter NotEquals  # Scenario 011: filter to cells using a single operator
@@ -851,6 +851,7 @@ When two CSV rows with identical external IDs are processed in the same import b
 | 4 | **Overlap** | Verify that multiple manual executions can run concurrently for the same schedule |
 | 5 | **MultiStep** | Create a schedule with multiple sequential steps and verify they execute in order |
 | 6 | **Parallel** | Create a complex 10-step schedule with parallel imports, sequential syncs, parallel exports (requires 4 Connected Systems from Scenario-001) |
+| 7 | **Pause** | Pause synchronisation (#1619): a Schedule that falls due is recorded as **Skipped** with no steps and no Activities and its next run time advances; two Run Profile requests are refused with `409` and counted on one `RefuseRun` Activity; the same request with `-RunWhilePaused` completes and its Activity records the pause; after the resume there is one Pause and one Resume Activity and the Schedule runs normally |
 
 **Script**: `test/integration/scenarios/Invoke-Scenario-006-SchedulerService.ps1`
 
@@ -867,6 +868,7 @@ When two CSV rows with identical external IDs are processed in the same import b
 ./Invoke-Scenario-006-SchedulerService.ps1 -Step Overlap
 ./Invoke-Scenario-006-SchedulerService.ps1 -Step MultiStep
 ./Invoke-Scenario-006-SchedulerService.ps1 -Step Parallel
+./Invoke-Scenario-006-SchedulerService.ps1 -Step Pause
 ```
 
 **Prerequisites**:
@@ -894,6 +896,7 @@ Step 8 [SEQUENTIAL]:  Delta Sync AD
 - Accepts `-ExportConcurrency` and `-MaxExportParallelism` parameters for export performance tuning
 - The Parallel step test requires all 4 Connected Systems; skipped if missing
 - The AutoTrigger test is excluded from "All" runs due to timing dependencies; run explicitly with `-Step AutoTrigger`
+- The Pause test is part of "All" and runs last. It waits on the Scheduler twice (a due Schedule being skipped, then one running after the resume), each for up to `-WaitSeconds` plus 60 seconds, which covers a minute boundary and the 30-second poll with margin, so it adds two to four minutes. A pause is JIM-wide and never lifts itself, so the step resumes synchronisation in a `finally` block (`Resume-SynchronisationIfPaused` in `utils/Test-Helpers.ps1`); any scenario that pauses must do the same
 
 ---
 
@@ -914,6 +917,8 @@ Step 8 [SEQUENTIAL]:  Delta Sync AD
 | 1 | **DeleteHistory** | Import CSV data to create CSOs with change history, then clear the connector space with `deleteChangeHistory=true` (default). Asserts CSOs are gone (re-import shows all new adds) and `changeRecordCount=0`. |
 | 2 | **KeepHistory** | Re-import to recreate CSOs and change history, then clear with `-KeepChangeHistory`. Asserts CSOs are gone but `changeRecordCount > 0` so audit data is preserved. |
 | 3 | **EdgeCases** | Clearing an already-empty connector space succeeds without error; clearing one Connected System does not affect CSOs in another. |
+| 4 | **StrandedSweep** | A clear followed by a re-import with one employee missing: the stranded-value sweep stays armed through a Full Synchronisation run before any re-import, is refused while the shortfall exceeds `Sync.PostClearReconciliation.MaxMissingPercent`, then executes and leaves the departed employee's Metaverse Object pending deletion under its Deletion Rule. |
+| 5 | **PauseAndClear** | Clear with `-PauseSynchronisation -PauseReason` (#1619): the response reports the pause and the state is paused; a Full Import without `-RunWhilePaused` is refused; with it, the import completes, its Activity records the pause and the cleared objects are re-created; then resume. The resume also sits in a `finally` block. |
 
 **Script**: `test/integration/scenarios/Invoke-Scenario-007-ClearConnectedSystemObjects.ps1`
 
@@ -924,6 +929,8 @@ Step 8 [SEQUENTIAL]:  Delta Sync AD
 ./Invoke-Scenario-007-ClearConnectedSystemObjects.ps1 -Step DeleteHistory -Template Nano
 ./Invoke-Scenario-007-ClearConnectedSystemObjects.ps1 -Step KeepHistory -Template Nano
 ./Invoke-Scenario-007-ClearConnectedSystemObjects.ps1 -Step EdgeCases -Template Nano
+./Invoke-Scenario-007-ClearConnectedSystemObjects.ps1 -Step StrandedSweep -Template Nano
+./Invoke-Scenario-007-ClearConnectedSystemObjects.ps1 -Step PauseAndClear -Template Nano
 
 # Run all steps sequentially
 ./Invoke-Scenario-007-ClearConnectedSystemObjects.ps1 -Step All -Template Nano
@@ -2708,8 +2715,8 @@ The four `phase2` containers publish nothing to the host either: connect to Orac
 | Scenario 003 | ✅ Complete | GAL synchronisation through both lab Exchange servers: Provision, NoProjection, NoOp, Update, Leaver (Active Directory lab only) |
 | Scenario 004 | ✅ Complete | Deletion rules: 6 implemented tests (WhenLastConnector ± recall, AuthoritativeImmediate, AuthoritativeGracePeriod, Manual ± recall). InternalProtection deferred pending Internal MVO support. |
 | Scenario 005 | ✅ Complete | Matching rules: 5 tests passing (Projection, Join, DuplicatePrevention, JoinConflict, CaseSensitivity); MultipleRules run separately |
-| Scenario 006 | ✅ Complete | Scheduler service (Create, ManualTrigger, AutoTrigger, Overlap, MultiStep, Parallel) |
-| Scenario 007 | ✅ Complete | Clear Connected System Objects (DeleteHistory, KeepHistory, EdgeCases) |
+| Scenario 006 | ✅ Complete | Scheduler service (Create, ManualTrigger, AutoTrigger, Overlap, MultiStep, Parallel, Pause) |
+| Scenario 007 | ✅ Complete | Clear Connected System Objects (DeleteHistory, KeepHistory, EdgeCases, StrandedSweep, PauseAndClear) |
 | Scenario 008 | ✅ Complete | All 8 tests (InitialSync, ForwardSync, DetectDrift, ReassertState, NewGroup, DeleteGroup, LeaverCohort (OpenLDAP only), ImportRuleChange) plus ImportToMV diagnostic step |
 | Scenario 009 | ✅ Complete | Partition-scoped import Run Profiles |
 | Scenario 010 | ✅ Complete | Synchronisation Rule scoping behaviour: 9 sub-tests covering the full inbound + outbound scope transition matrix, cross-system inline cascade, and criteria persistence (#656) |

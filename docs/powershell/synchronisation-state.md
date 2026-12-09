@@ -7,7 +7,7 @@ audience: automation-author
 
 # Pausing Synchronisation
 
-Pausing synchronisation stops JIM starting new runs until you resume it, so you can work on a directory or reload a Connected System without a run touching it. Runs already under way finish. These cmdlets pause it, resume it and read its state. To run one Run Profile or Schedule while synchronisation is paused, give `-RunWhilePaused` to [`Start-JIMRunProfile`](run-profiles.md#start-jimrunprofile) or [`Start-JIMSchedule`](schedule-executions.md#start-jimschedule); to pause as you clear a Connected System, give `-PauseSynchronisation` to [`Clear-JIMConnectedSystem`](connected-systems.md#clear-jimconnectedsystem).
+[Pausing synchronisation](../configuration/pausing-synchronisation.md) stops JIM starting new runs until you resume it, so you can work on a directory or reload a Connected System without a run touching it. Runs already under way finish. These cmdlets pause it, resume it and read its state. To run one Run Profile or Schedule while synchronisation is paused, give `-RunWhilePaused` to [`Start-JIMRunProfile`](run-profiles.md#start-jimrunprofile) or [`Start-JIMSchedule`](schedule-executions.md#start-jimschedule); to pause as you clear a Connected System, give `-PauseSynchronisation` to [`Clear-JIMConnectedSystem`](connected-systems.md#clear-jimconnectedsystem).
 
 Every pause, resume and refused run is recorded as an Activity. Find them with `Get-JIMActivity -TargetType Synchronisation`, or the runs turned away with `Get-JIMActivity -Operation RefuseRun`.
 
