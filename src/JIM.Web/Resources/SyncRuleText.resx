@@ -1254,8 +1254,8 @@
     <comment>Example expression shown as a placeholder.</comment>
   </data>
   <data name="ExpressionHelperMatching" xml:space="preserve">
-    <value>Reads the Connected System Object only, as cs["attributeName"]. Its result is converted to the Metaverse attribute's type.</value>
-    <comment>Helper text under the expression field.</comment>
+    <value>Reads the Connected System Object only, as cs["attributeName"]. Its result takes the Metaverse attribute's type.</value>
+    <comment>Helper text under the expression field. Kept to one line at the stacked editor's width.</comment>
   </data>
   <data name="EqualsLabel" xml:space="preserve">
     <value>equals</value>

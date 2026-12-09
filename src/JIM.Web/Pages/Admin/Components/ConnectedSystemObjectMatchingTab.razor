@@ -635,7 +635,7 @@
             Snackbar.Add(ex.Message, Severity.Error);
             return;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             Log.Error(ex, "Failed to save the Object Matching Rules of Connected System {ConnectedSystemId}", ConnectedSystem.Id);
             Snackbar.Add(SchemaText.MatchingRulesSaveFailed, Severity.Error);
@@ -660,15 +660,12 @@
         {
             using var jim = JimFactory.Create();
             var reloaded = (await jim.ConnectedSystems.GetObjectTypesAsync(ConnectedSystem.Id)).ToDictionary(objectType => objectType.Id);
-            foreach (var objectType in ConnectedSystem.ObjectTypes ?? [])
-            {
-                if (reloaded.TryGetValue(objectType.Id, out var fresh))
-                    objectType.ObjectMatchingRules = fresh.ObjectMatchingRules;
-            }
+            foreach (var objectType in (ConnectedSystem.ObjectTypes ?? []).Where(objectType => reloaded.ContainsKey(objectType.Id)))
+                objectType.ObjectMatchingRules = reloaded[objectType.Id].ObjectMatchingRules;
 
             Staging.Rebaseline(ConnectedSystem.ObjectTypes ?? []);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             Log.Error(ex, "Failed to reload the Object Matching Rules of Connected System {ConnectedSystemId}", ConnectedSystem.Id);
             Snackbar.Add(SchemaText.MatchingRulesSavedReloadFailed, Severity.Warning);

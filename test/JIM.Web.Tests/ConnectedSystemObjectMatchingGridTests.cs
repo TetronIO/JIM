@@ -182,11 +182,16 @@ public class ConnectedSystemObjectMatchingGridTests : JimComponentTestContext
 
         ClickIcon(component, Icons.Material.Filled.ArrowDownward, index: 0);
 
-        using (Assert.EnterMultipleScope())
+        // The grid redraws its window after the click, so wait for the new order rather than reading the markup at once.
+        component.WaitForAssertion(() =>
         {
             var markup = component.Markup;
             Assert.That(markup.IndexOf("mail", StringComparison.Ordinal),
                 Is.LessThan(markup.IndexOf("employeeId", StringComparison.Ordinal)), "the rules swapped places");
+        });
+
+        using (Assert.EnterMultipleScope())
+        {
             Assert.That(staging.Summarise().OrderChanged, Is.True);
             Assert.That(notified, Is.GreaterThan(0), "the host is told, so it can mark the tab");
         }

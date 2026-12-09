@@ -958,7 +958,7 @@
     <value>z. B. "E" + Trim(cs["employeeId"])</value>
   </data>
   <data name="ExpressionHelperMatching" xml:space="preserve">
-    <value>Liest nur das Objekt im verbundenen System, als cs["attributeName"]. Das Ergebnis wird in den Typ des Metaverse-Attributs umgewandelt.</value>
+    <value>Liest nur das Objekt im verbundenen System, als cs["attributeName"]. Das Ergebnis erhält den Typ des Metaverse-Attributs.</value>
   </data>
   <data name="EqualsLabel" xml:space="preserve">
     <value>gleich</value>
