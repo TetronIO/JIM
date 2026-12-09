@@ -1,6 +1,6 @@
 # Pause Synchronisation
 
-- **Status:** Doing
+- **Status:** Doing (Phase 1 complete)
 - **Issue:** [#1619](https://github.com/TetronIO/JIM/issues/1619)
 - **PRD:** [PRD_PAUSE_SYNCHRONISATION.md](../../prd/doing/PRD_PAUSE_SYNCHRONISATION.md)
 - **Revised:** 2026-12-08, with the PRD. The earlier design held queued work until resume and needed the Worker to pass over held tasks; this one lets work under way finish, so the Worker's queue handling does not change. Object Matching Rule changes joined the pause offer the same day; that part waits for [#3145](https://github.com/TetronIO/JIM/issues/3145). #3145 merged on 2026-12-09, so nothing in the plan is blocked.
@@ -52,7 +52,7 @@ A new table holding at most one row:
 | `SkippedScheduleRuns` | Incremented for each Schedule skipped |
 | `RunsStartedByAdministrators` | Incremented for each run started while paused |
 
-**On** is the absence of the row. Pausing inserts it, resuming deletes it, and the history lives in Activities. Concurrent pauses and resumes are race-safe on the key, and "is it paused?" is a primary-key read. A `pg_notify` trigger on insert and delete (`jim_synchronisation_state_change`) tells the Web to refresh the bar.
+**On** is the absence of the row. Pausing inserts it, resuming deletes it, and the history lives in Activities. Concurrent pauses and resumes are race-safe on the key, and "is it paused?" is a primary-key read. A `pg_notify` trigger on insert, update and delete (`jim_synchronisation_state_change`) tells the Web to refresh the bar; an update is a counter moving, which the bar also shows.
 
 The factory reset removes the row, so a reset returns synchronisation to on. The table goes into `DeletePathForeignKeyCoverageTests`' reset surface.
 
@@ -80,7 +80,7 @@ An execution already started when the pause is applied is untouched: its remaini
 
 Schedule step tasks are never refused here: whether the Schedule may run was decided when it started. No other task type is checked, so Delete All Objects, deletions, recalls, schema refreshes and previews queue as they do today (PRD Functional Requirement 9).
 
-A run that starts while paused records that on its Activity (a message detail naming who paused and why) and increments `RunsStartedByAdministrators`.
+A run that starts while paused records that on its Activity and increments `RunsStartedByAdministrators`. The record is three columns of its own on the Activity (who paused, why, and the id of the pause Activity), following the columns that record a cited preview: an Activity's message is the Worker's progress line and is cleared when the run ends, so a message detail set at queue time would not survive the run.
 
 **Refusals are recorded once, with a count.** A refused REST or PowerShell request records an Activity of the request's own target type with warning status, aggregated per pause, initiator and target using the existing `AggregationWindowStart` / `AttemptCount` fields (the window is the pause's `PausedAt`), so an outside scheduler retrying every few minutes produces one row.
 
@@ -157,7 +157,7 @@ The run endpoints (`.../run-profiles/{id}/execute` and the Schedule run endpoint
 
 Each phase is test-first where it carries logic, builds and passes on its own, and lands as one layer of a stacked PR in this order. With no pause row, every new check is a no-op, so each phase is safe to ship before the next.
 
-### Phase 1: Model and persistence
+### Phase 1: Model and persistence ✅
 
 - `SynchronisationPause` entity, `WorkerTaskRefusal`, the appended enum members, the category mapping, `EnumText` entries with translations.
 - Migration for the table and its `pg_notify` trigger; channel constant.

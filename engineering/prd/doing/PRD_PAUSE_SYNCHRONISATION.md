@@ -1,6 +1,6 @@
 # Pause Synchronisation
 
-- **Status:** Doing
+- **Status:** Doing (Phase 1 of 6 complete)
 - **Created:** 2026-12-03
 - **Revised:** 2026-12-08 (the pause was redefined: administrators can still start work themselves, work under way finishes, and the status bar is always visible to administrators; Object Matching Rule changes joined the pause offer, which depends on [#3145](https://github.com/TetronIO/JIM/issues/3145))
 - **Author:** Jay
