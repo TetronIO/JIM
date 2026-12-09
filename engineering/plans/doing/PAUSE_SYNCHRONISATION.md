@@ -1,9 +1,9 @@
 # Pause Synchronisation
 
-- **Status:** Planned
+- **Status:** Doing
 - **Issue:** [#1619](https://github.com/TetronIO/JIM/issues/1619)
-- **PRD:** [PRD_PAUSE_SYNCHRONISATION.md](../prd/PRD_PAUSE_SYNCHRONISATION.md)
-- **Revised:** 2026-12-08, with the PRD. The earlier design held queued work until resume and needed the Worker to pass over held tasks; this one lets work under way finish, so the Worker's queue handling does not change. Object Matching Rule changes joined the pause offer the same day; that part waits for [#3145](https://github.com/TetronIO/JIM/issues/3145).
+- **PRD:** [PRD_PAUSE_SYNCHRONISATION.md](../../prd/doing/PRD_PAUSE_SYNCHRONISATION.md)
+- **Revised:** 2026-12-08, with the PRD. The earlier design held queued work until resume and needed the Worker to pass over held tasks; this one lets work under way finish, so the Worker's queue handling does not change. Object Matching Rule changes joined the pause offer the same day; that part waits for [#3145](https://github.com/TetronIO/JIM/issues/3145). #3145 merged on 2026-12-09, so nothing in the plan is blocked.
 
 ## Overview
 
