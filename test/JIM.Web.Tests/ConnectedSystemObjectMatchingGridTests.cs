@@ -221,7 +221,7 @@ public class ConnectedSystemObjectMatchingGridTests : JimComponentTestContext
         var component = RenderMatchingTab(connectedSystem, staging);
         ClickIcon(component, Icons.Material.Filled.Delete, index: 0);
 
-        component.Find("[data-testid='jim-matching-reset']").Click();
+        component.WaitForAssertion(() => component.Find("[data-testid='jim-matching-reset']").Click());
 
         using (Assert.EnterMultipleScope())
         {
@@ -271,9 +271,14 @@ public class ConnectedSystemObjectMatchingGridTests : JimComponentTestContext
         return staging;
     }
 
+    // Finds the button and clicks it as one step that is tried again after a render. MudBlazor's child components can
+    // render once more after the tab's first render settles, and a button found before that render carries an event
+    // handler id the renderer has since retired, so a find followed by a separate click failed under load with "no
+    // event handler with ID". A click that lands is not repeated: only the failed dispatch throws.
     private static void ClickIcon(IRenderedComponent<ConnectedSystemObjectMatchingTab> component, string icon, int index)
     {
-        component.FindComponents<MudIconButton>().Where(b => b.Instance.Icon == icon).ElementAt(index).Find("button").Click();
+        component.WaitForAssertion(() =>
+            component.FindComponents<MudIconButton>().Where(b => b.Instance.Icon == icon).ElementAt(index).Find("button").Click());
     }
 
     private IRenderedComponent<ConnectedSystemObjectMatchingTab> RenderMatchingTab(
