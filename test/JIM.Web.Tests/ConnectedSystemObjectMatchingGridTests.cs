@@ -160,8 +160,9 @@ public class ConnectedSystemObjectMatchingGridTests : JimComponentTestContext
 
         ClickIcon(component, Icons.Material.Filled.Delete, index: 0);
 
-        using (Assert.EnterMultipleScope())
+        component.WaitForAssertion(() =>
         {
+            using var scope = Assert.EnterMultipleScope();
             Assert.That(component.Markup, Does.Not.Contain("employeeId"), "the first rule is gone from the working list");
             Assert.That(component.Markup, Does.Contain("mail"));
             Assert.That(staging.HasChanges, Is.True);
@@ -169,7 +170,7 @@ public class ConnectedSystemObjectMatchingGridTests : JimComponentTestContext
             Assert.That(component.Find("[data-testid='jim-matching-reset']").HasAttribute("disabled"), Is.False);
             Assert.That(component.Find("[data-testid='jim-preview-matching-rule']").HasAttribute("disabled"), Is.False);
             Assert.That(component.FindAll("[data-testid='jim-matching-pending']"), Has.Count.EqualTo(1));
-        }
+        });
     }
 
     [Test]
@@ -190,11 +191,8 @@ public class ConnectedSystemObjectMatchingGridTests : JimComponentTestContext
                 Is.LessThan(markup.IndexOf("employeeId", StringComparison.Ordinal)), "the rules swapped places");
         });
 
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(staging.Summarise().OrderChanged, Is.True);
-            Assert.That(notified, Is.GreaterThan(0), "the host is told, so it can mark the tab");
-        }
+        Assert.That(staging.Summarise().OrderChanged, Is.True);
+        component.WaitForAssertion(() => Assert.That(notified, Is.GreaterThan(0), "the host is told, so it can mark the tab"));
     }
 
     [Test]
@@ -206,11 +204,8 @@ public class ConnectedSystemObjectMatchingGridTests : JimComponentTestContext
 
         component.FindComponents<MudSwitch<bool>>().Last().Find("input").Change(true);
 
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(staging.Summarise().RulesChanged, Is.EqualTo(1));
-            Assert.That(component.Find("[data-testid='jim-matching-save']").HasAttribute("disabled"), Is.False);
-        }
+        Assert.That(staging.Summarise().RulesChanged, Is.EqualTo(1));
+        WaitForStagedChangesInTheSaveBar(component);
     }
 
     [Test]
@@ -220,16 +215,19 @@ public class ConnectedSystemObjectMatchingGridTests : JimComponentTestContext
         var staging = StagingFor(connectedSystem);
         var component = RenderMatchingTab(connectedSystem, staging);
         ClickIcon(component, Icons.Material.Filled.Delete, index: 0);
+        // Reset is disabled until the save bar has redrawn for the delete; clicking it before then does nothing.
+        WaitForStagedChangesInTheSaveBar(component);
 
         component.Find("[data-testid='jim-matching-reset']").Click();
 
-        using (Assert.EnterMultipleScope())
+        Assert.That(staging.HasChanges, Is.False);
+        component.WaitForAssertion(() =>
         {
+            using var scope = Assert.EnterMultipleScope();
             Assert.That(component.Markup, Does.Contain("employeeId"));
-            Assert.That(staging.HasChanges, Is.False);
             Assert.That(component.Find("[data-testid='jim-matching-save']").HasAttribute("disabled"), Is.True);
             Assert.That(component.Find("[data-testid='jim-matching-reset']").HasAttribute("disabled"), Is.True);
-        }
+        });
     }
 
     [Test]
@@ -241,8 +239,8 @@ public class ConnectedSystemObjectMatchingGridTests : JimComponentTestContext
 
         ClickIcon(component, Icons.Material.Filled.Delete, index: 0);
 
-        Assert.That(component.FindComponent<MudSwitch<bool>>().Instance.Disabled, Is.True,
-            "switching mode reloads the rules, which would discard what is staged");
+        component.WaitForAssertion(() => Assert.That(component.FindComponent<MudSwitch<bool>>().Instance.Disabled, Is.True,
+            "switching mode reloads the rules, which would discard what is staged"));
     }
 
     [Test]
@@ -257,11 +255,12 @@ public class ConnectedSystemObjectMatchingGridTests : JimComponentTestContext
 
         var second = RenderMatchingTab(connectedSystem, staging);
 
-        using (Assert.EnterMultipleScope())
+        second.WaitForAssertion(() =>
         {
+            using var scope = Assert.EnterMultipleScope();
             Assert.That(second.Markup, Does.Not.Contain("employeeId"));
             Assert.That(second.Find("[data-testid='jim-matching-save']").HasAttribute("disabled"), Is.False);
-        }
+        });
     }
 
     private static ObjectMatchingRuleStaging StagingFor(ConnectedSystem connectedSystem)
@@ -271,9 +270,29 @@ public class ConnectedSystemObjectMatchingGridTests : JimComponentTestContext
         return staging;
     }
 
+    /// <summary>
+    /// Clicks a row's action button once the grid has drawn it. The grid loads its rows asynchronously, and redraws
+    /// them after every edit, so a button looked for at once can be missing or about to be replaced.
+    /// </summary>
     private static void ClickIcon(IRenderedComponent<ConnectedSystemObjectMatchingTab> component, string icon, int index)
     {
+        component.WaitForAssertion(() => Assert.That(
+            component.FindComponents<MudIconButton>().Count(b => b.Instance.Icon == icon), Is.GreaterThan(index)));
         component.FindComponents<MudIconButton>().Where(b => b.Instance.Icon == icon).ElementAt(index).Find("button").Click();
+    }
+
+    /// <summary>
+    /// The tab redraws its save bar only once the grid has reloaded after an edit, so wait for the bar to offer Save
+    /// and Reset rather than read it straight after the click.
+    /// </summary>
+    private static void WaitForStagedChangesInTheSaveBar(IRenderedComponent<ConnectedSystemObjectMatchingTab> component)
+    {
+        component.WaitForAssertion(() =>
+        {
+            using var scope = Assert.EnterMultipleScope();
+            Assert.That(component.Find("[data-testid='jim-matching-save']").HasAttribute("disabled"), Is.False);
+            Assert.That(component.Find("[data-testid='jim-matching-reset']").HasAttribute("disabled"), Is.False);
+        });
     }
 
     private IRenderedComponent<ConnectedSystemObjectMatchingTab> RenderMatchingTab(

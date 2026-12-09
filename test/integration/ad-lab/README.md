@@ -486,7 +486,7 @@ phases:
 | Phase | What it does |
 |-------|--------------|
 | `License` | As for the domain controllers: converts evaluation media to full Datacenter |
-| `Prepare` | Renames the computer `ex1`, sets its static address, resolves through its domain controller, switches automatic Windows Update off, stops the machine account password changing (as on the AD FS server), sets Remote Registry to Automatic (Exchange requires it) and fixes the page file at a quarter of memory (Exchange's system requirements) |
+| `Prepare` | Renames the computer `ex1`, sets its static address, resolves through its domain controller, switches automatic Windows Update off, stops the machine account password changing (as on the AD FS server), sets Remote Registry to Automatic (Exchange requires it) and fixes the page file at the size of memory plus 10 MB (see "Its cost" below) |
 | `Join` | Joins the forest as its Administrator |
 | `Prerequisites` | Installs the Windows features Microsoft lists for a Mailbox server, then the Visual C++ 2012 and 2013 runtimes and IIS URL Rewrite (copied in by the host after checking their signatures) and UCMA 4.0 (from the Exchange media, attached for this phase and `Install` only) |
 | `Install` | Runs Exchange Setup unattended (`/Mode:Install /Roles:Mailbox`), joining the forest's existing organisation (`PANOPLY`) and naming the first database `MDB01`. It first refuses a forest whose Exchange schema is not this media's, or whose organisation is not the forest's own: the domain controller's build prepares forests, not this one |
@@ -548,6 +548,14 @@ beside everything else; with both running, `dc-target` and `adfs-primary` are st
 VMs already have twice as many vCPUs as the host has logical processors, so the build reports how long each phase took
 and the host's CPU use during `Install` and `Verify`, and longer run times are accepted until the host's CPU is
 upgraded.
+
+12 GB is a tenth of the 128 GB Microsoft recommends for a Mailbox server, so the page file is not Microsoft's quarter
+of memory: with 3 GB of page file the commit limit is 15 GB, and Exchange commits that much on its own within a
+quarter of an hour of a cold boot, with GBs of memory still free. Windows then logs "low virtual memory" (event 2004),
+Exchange's services crash with OutOfMemoryException, its IIS app pools die (Remote PowerShell among them: "An error
+occurred while creating the pipeline", or no answer at all) and Enable-Mailbox fails with "Load balancing failed to
+find a valid mailbox database". The page file is the memory plus 10 MB instead (Microsoft's rule for Exchange 2016),
+which doubles the commit limit at the cost of 12 GB of disk; `Get-LabExchangePageFileSize` holds the rule.
 
 The [monthly rebuild](#monthly-rebuild) rebuilds it with its domain controller.
 
