@@ -3674,6 +3674,31 @@ html[lang] .jim-expression-editor-disabled textarea.jim-expression-editor-input 
     }
 }
 
+/* Expression mode: the sides stack at any width, the same single column the narrow layout produces, so the
+   expression has the card's full width. */
+.jim-matching-rule-sides-stacked {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+/* The stacked Metaverse card is wide enough for its fields to sit side by side, in two equal columns. A lone field
+   (a Synchronisation Rule host has no Object Type) takes the full width. Narrow containers keep them one above the
+   other. Qualified with html[lang] to win over the rule that gives card body children flex: 0 0 auto. */
+@container (min-width: 701px) {
+    .jim-matching-rule-sides-stacked .jim-matching-rule-card:last-child .jim-matching-rule-card-body {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: start;
+    }
+
+    html[lang] .jim-matching-rule-sides-stacked .jim-matching-rule-card:last-child .jim-matching-rule-card-body > * {
+        min-width: 0;
+    }
+
+    html[lang] .jim-matching-rule-sides-stacked .jim-matching-rule-card:last-child .jim-matching-rule-card-body > :only-child {
+        grid-column: 1 / -1;
+    }
+}
+
 /* One side of the rule. A plain div, not an outlined MudPaper: outlined papers in dialogs are tinted with the
    inner surface (html[lang] .mud-dialog .mud-paper-outlined), and the body must stay the dialog's own surface.
    No overflow: hidden, so the expression editor's suggestions are not clipped; the header rounds its own corners. */
@@ -3724,11 +3749,18 @@ html[lang] .jim-matching-rule-card-body > * {
     padding-block: 8px 3px;
 }
 
-/* An expression editor and the Insert menus under it, as one field of the card body. */
-.jim-matching-rule-expression {
+/* The Insert menus, on the toggle's row in Expression mode: pushed to the row's far end, and wrapping beneath the
+   toggle (rather than overflowing) when the card is narrow or the labels are long. */
+.jim-matching-rule-source-kind {
+    flex-wrap: wrap;
+    gap: 4px 16px;
+}
+
+.jim-matching-rule-source-kind-actions {
     display: flex;
-    flex-direction: column;
-    gap: 4px;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-inline-start: auto;
 }
 
 /* "equals" between the two cards: a small pill, centred on the cards' height (and between them when stacked). A

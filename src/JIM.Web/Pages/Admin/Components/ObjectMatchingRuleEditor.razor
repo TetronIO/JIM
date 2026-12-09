@@ -25,11 +25,12 @@
 @* One field gap (16px) between every block, set by the stack rather than by margins on each. *@
 <MudStack Spacing="4">
     @* The two sides of the rule, each a card named by its side's avatar (the same CS and MV avatars an attribute chip
-       wears), with "equals" between them. One geometry for both kinds of source, so switching between them swaps the
-       left card's body and nothing else: the Metaverse side stays where the eye left it. The host div is the query
-       container (a container cannot restyle itself), so the layout follows the dialog's width, not the window's. *@
+       wears), with "equals" between them. An attribute sits beside the Metaverse side. An expression needs the width,
+       so for one the sides stack: the expression takes the whole row and the Metaverse fields sit side by side
+       beneath. The host div is the query container (a container cannot restyle itself), so the layout follows the
+       dialog's width, not the window's. *@
     <div class="jim-matching-rule-sides-host">
-        <div class="jim-matching-rule-sides">
+        <div class="jim-matching-rule-sides @(Draft.SourceKind == ObjectMatchingRuleSourceKind.Expression ? "jim-matching-rule-sides-stacked" : null)">
             <div class="jim-matching-rule-card">
                 <div class="jim-matching-rule-card-header">
                     @* object-chip: exempt - names a side of the rule, as AttributeChip does, not an object; i18n: exempt - glyph *@
@@ -43,6 +44,18 @@
                     <div class="jim-matching-rule-source-kind">
                         <SegmentedToggle TValue="ObjectMatchingRuleSourceKind" Options="SourceKindOptions" Value="@Draft.SourceKind"
                                          ValueChanged="SetSourceKindAsync" AriaLabel="@SyncRuleText.MatchOnLabel" TestId="jim-matching-rule-source-kind" />
+                        @if (Draft.SourceKind == ObjectMatchingRuleSourceKind.Expression)
+                        {
+                            @* The Insert menus share the toggle's row, at its far end, and wrap beneath it when the card is narrow. *@
+                            <div class="jim-matching-rule-source-kind-actions">
+                                <InsertFunctionMenu OnInsert="InsertIntoExpressionAsync" />
+                                <InsertAttributeMenu MetaverseAttributes="null"
+                                                     ConnectedSystemAttributes="SelectableAttributes"
+                                                     ConnectedSystemName="@ConnectedSystemName"
+                                                     Direction="SyncRuleDirection.Import"
+                                                     OnInsert="InsertIntoExpressionAsync" />
+                            </div>
+                        }
                     </div>
                     @if (Draft.SourceKind == ObjectMatchingRuleSourceKind.Attribute)
                     {
@@ -61,20 +74,10 @@
                     }
                     else
                     {
-                        <div class="jim-matching-rule-expression">
-                            <ExpressionEditor @ref="_expressionEditor" @bind-Value="Draft.Expression" @bind-Value:after="OnDraftChangedAsync"
-                                              Id="object-matching-rule-expression" Label="@SyncRuleText.ExpressionLabel" Required="true"
-                                              Placeholder="@ExpressionPlaceholder" HelperText="@ExpressionHelperText"
-                                              ConnectedSystemAttributeNames="SuggestedAttributeNames" />
-                            <div>
-                                <InsertFunctionMenu OnInsert="InsertIntoExpressionAsync" />
-                                <InsertAttributeMenu MetaverseAttributes="null"
-                                                     ConnectedSystemAttributes="SelectableAttributes"
-                                                     ConnectedSystemName="@ConnectedSystemName"
-                                                     Direction="SyncRuleDirection.Import"
-                                                     OnInsert="InsertIntoExpressionAsync" />
-                            </div>
-                        </div>
+                        <ExpressionEditor @ref="_expressionEditor" @bind-Value="Draft.Expression" @bind-Value:after="OnDraftChangedAsync"
+                                          Id="object-matching-rule-expression" Label="@SyncRuleText.ExpressionLabel" Required="true"
+                                          Placeholder="@ExpressionPlaceholder" HelperText="@ExpressionHelperText"
+                                          ConnectedSystemAttributeNames="SuggestedAttributeNames" />
                     }
                 </div>
             </div>
