@@ -2202,7 +2202,9 @@ html[lang] .jim-expression-editor-layer.jim-sql-json-layer {
     top: 0;
     left: 0;
     right: 0;
-    z-index: 1400;
+    /* Above everything on the page, under a dialog's dimmed layer: a dialog is modal, so the bar and its button dim
+       with the rest of the page and cannot be used until the dialog closes. */
+    z-index: calc(var(--mud-zindex-dialog, 1400) - 1);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -2268,7 +2270,7 @@ html[lang] .jim-expression-editor-layer.jim-sql-json-layer {
     top: 0;
     left: 0;
     right: 0;
-    z-index: 1400;
+    z-index: calc(var(--mud-zindex-dialog, 1400) - 1);
     height: var(--jim-status-bar-height);
     margin: 0;
     align-items: center;
