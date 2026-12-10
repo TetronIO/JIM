@@ -58,6 +58,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Security
 
 - 🔒 JIM moves to .NET and ASP.NET Core 10.0.16, fixing the December 2026 .NET security release, including CVE-2026-133290 (elevation of privilege in Negotiate authentication on Linux), CVE-2026-133284 and CVE-2026-133301 (TLS certificate authentication and channel binding bypasses on Linux), and denial-of-service vulnerabilities in MVC model binding and validation, ASP.NET Core Identity, Kestrel, SignalR and System.Text.Json.
+- 🔒 Microsoft.Bcl.Cryptography, which JIM's web app brings in indirectly, now also uses 10.0.16, fixing CVE-2026-128145 (.NET denial of service). (#3159)
 
 ## [1.0.0] - 2026-11-20
 

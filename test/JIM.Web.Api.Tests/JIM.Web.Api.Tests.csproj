@@ -8,6 +8,11 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <!-- Direct pin to override the vulnerable Microsoft.Extensions.Validation pulled in transitively (JIM.Web does
+         not see it: the ASP.NET Core shared framework prunes it there). 10.0.16 is the first patched release for
+         GHSA-rqwp-67g9-2w53 (CVE-2026-136568, ASP.NET Core denial of service, high). Remove once no package brings
+         in a version below 10.0.16. -->
+    <PackageReference Include="Microsoft.Extensions.Validation" Version="10.0.16" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="10.0.16" />
     <PackageReference Include="Moq" Version="4.21.0" />
     <PackageReference Include="NUnit" Version="4.6.1" />

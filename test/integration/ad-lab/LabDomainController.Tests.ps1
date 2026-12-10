@@ -2916,6 +2916,37 @@ Describe 'Invoke-LabRebuildPhase' {
             $lab.Vms['exchange-primary'].State | Should -Be 'Off'
         }
 
+        It 'turns off a live Exchange server left running before building any candidate, even in a call for another VM' {
+            # Run 48359915997: exchange-primary was left up after a run, and adfs-primary-candidate could not start.
+            $lab = Get-FakeLab
+            Add-FakeLiveSet $lab -WithExchange
+            $lab.Vms['exchange-primary'].State = 'Running'
+            [void](Invoke-LabRebuildPhase -Phase Build -Plan (Get-FakePlan -WithExchange) -Adapter $lab.Adapter -Role 'dc-source')
+
+            (Get-CallIndex $lab 'StopVm exchange-primary') | Should -BeGreaterOrEqual 0
+            (Get-CallIndex $lab 'StopVm exchange-primary') | Should -BeLessThan (Get-CallIndex $lab 'BuildVm dc-source-candidate')
+            $lab.Vms['exchange-primary'].State | Should -Be 'Off'
+        }
+
+        It 'leaves a live Exchange server that is already off alone' {
+            $lab = Get-FakeLab
+            Add-FakeLiveSet $lab -WithExchange
+            [void](Invoke-LabRebuildPhase -Phase Build -Plan (Get-FakePlan -WithExchange) -Adapter $lab.Adapter -Role 'dc-target')
+
+            (Get-CallIndex $lab 'StopVm exchange-primary') | Should -Be -1
+        }
+
+        It 'stops nothing, a running Exchange server included, when the build is refused' {
+            $lab = Get-FakeLab
+            Add-FakeLiveSet $lab -WithFederation -WithExchange
+            $lab.Vms['exchange-primary'].State = 'Running'
+            { Invoke-LabRebuildPhase -Phase Build -Plan (Get-FakePlan -WithFederation -WithExchange) -Adapter $lab.Adapter -Role 'adfs-primary' } |
+                Should -Throw '*dc-primary-candidate*'
+
+            @($lab.Calls | Where-Object { $_ -like 'StopVm*' }).Count | Should -Be 0
+            $lab.Vms['exchange-primary'].State | Should -Be 'Running'
+        }
+
         It 'refuses to build a finished candidate again on its own, because its domain controller candidate''s baseline holds its server, and changes nothing' {
             $lab = Get-FakeLab
             Add-FakeLiveSet $lab -WithExchange
