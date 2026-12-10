@@ -3265,7 +3265,10 @@ function Invoke-LabRebuildRole {
 
         [bool]$Fresh,
         [int]$MaxCandidateAgeHours,
-        [int]$PrevRetentionDays
+        [int]$PrevRetentionDays,
+
+        # Build only: the live VMs that are off at rest (the Exchange servers), turned off if one was left running.
+        [string[]]$OffAtRest = @()
     )
 
     $live = & $Adapter.GetVm $Role.LiveName
@@ -3308,6 +3311,19 @@ function Invoke-LabRebuildRole {
                 -DirectoryHoldsServer:($Role.Kind -eq 'ExchangeServer')
             if ($action -eq 'Refuse') {
                 throw "'$($Role.CandidateName)' is finished, and '$dependencyName''s baseline holds its Exchange server, so a new one cannot be installed against it. Build $($Role.DependsOn) again first (-Fresh), then $($Role.LiveName)."
+            }
+
+            # An Exchange server is off at rest, but a run that ends on an Exchange scenario, or a person, can leave one
+            # up. Its 12 GB is what the candidates need: in run 48359915997 a live exchange-primary left running meant
+            # Hyper-V could not start adfs-primary-candidate, and the rebuild rolled back. Its state is discarded in
+            # any case (Stage and Rollback revert it to its baseline), so it is simply turned off here.
+            foreach ($restingName in @($OffAtRest | Where-Object { $_ -ne $Role.LiveName })) {
+                $resting = & $Adapter.GetVm $restingName
+                Assert-LabRebuildVm -Vm $resting -Name $restingName
+                if (($null -ne $resting) -and ($resting.State -ne 'Off')) {
+                    & $Adapter.Log "Stopping ${restingName}: it is off at rest, and the candidates need its memory."
+                    & $Adapter.StopVm $restingName
+                }
             }
 
             # The candidate is built with the live VM's address, so the live one must be off first.
@@ -3484,9 +3500,9 @@ function Invoke-LabRebuildPhase {
 
           Prune     removes each <live>-prev demoted at least PrevRetentionDays ago (run first, so its disk is free
                     before three new ones are built)
-          Build     stops the live VM (the candidate takes its address), then builds <live>-candidate, taking the
-                    baseline checkpoint; reuses, resumes or replaces one that is already there
-                    (Get-LabRebuildBuildAction)
+          Build     stops the live VM (the candidate takes its address) and any live Exchange server left running (off
+                    at rest; the candidates need its memory), then builds <live>-candidate, taking the baseline
+                    checkpoint; reuses, resumes or replaces one that is already there (Get-LabRebuildBuildAction)
           Stage     stops the live VM and starts the candidate from its baseline checkpoint, waiting until it answers
           Promote   names the live VM <live>-prev (stamping when) and the candidate <live>
                     (Get-LabPromotePlan); interrupted, it finishes on the next run
@@ -3581,10 +3597,14 @@ function Invoke-LabRebuildPhase {
         }
     }
 
+    # Every live Exchange server in the plan, not only those in -Role: the workflow builds each VM in a call of its
+    # own, and the first candidates (the domain controllers) need the memory a running one holds.
+    $offAtRest = @($Plan.Roles | Where-Object { $_.Kind -eq 'ExchangeServer' } | ForEach-Object { $_.LiveName })
+
     $results = New-Object System.Collections.Generic.List[object]
     foreach ($item in $roles) {
         try {
-            $results.Add((Invoke-LabRebuildRole -Phase $Phase -Role $item -Adapter $Adapter -Fresh ([bool]$Fresh) -MaxCandidateAgeHours $MaxCandidateAgeHours -PrevRetentionDays $PrevRetentionDays))
+            $results.Add((Invoke-LabRebuildRole -Phase $Phase -Role $item -Adapter $Adapter -Fresh ([bool]$Fresh) -MaxCandidateAgeHours $MaxCandidateAgeHours -PrevRetentionDays $PrevRetentionDays -OffAtRest $offAtRest))
         }
         catch {
             throw "$Phase failed for $($item.LiveName): $($_.Exception.Message)"

@@ -742,6 +742,11 @@ after the AD FS server:
   than it, and is replaced.
 - **Stage and Rollback revert it to `baseline` and leave it off**, as the live server is at rest; the runner starts it
   only for the scenarios that use Exchange. Promote renames it like the others.
+- **Every Build call first turns off a live Exchange server left running**, whichever VM the call builds. A run that
+  ends on an Exchange scenario, or a person, can leave one up, and its 12 GB is what the candidates need. In run
+  48359915997 a running `exchange-primary` meant Hyper-V could not start `adfs-primary-candidate`, and the rebuild
+  rolled back. Its state is discarded in any case, since Stage and Rollback revert it to `baseline`. Build checks
+  first, so a build it refuses changes nothing.
 - **Stage and Promote refuse a mismatched pair** before touching anything: an AD FS or Exchange candidate built before
   its domain controller candidate (when that domain controller was built again but the server was not) is reported,
   and has to be built again first.
