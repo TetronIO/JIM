@@ -15,13 +15,13 @@ Every pause, resume and refused run is recorded as an Activity. Find them with `
 archetype: lifecycle
 title: Synchronisation, paused and resumed
 desc: "Synchronisation starts running. Suspend-JIMSynchronisation pauses it, with a reason, and Resume-JIMSynchronisation returns it to running. While it is paused, no new run starts: due Schedules are skipped and a run an administrator starts is refused unless it is started with -RunWhilePaused. Get-JIMSynchronisationState reads which state it is in at any time."
-container: { label: Synchronisation, note: "`Get-JIMSynchronisationState` reads the state" }
+container: { label: Synchronisation, note: "`Suspend-JIMSynchronisation` pauses, `Resume-JIMSynchronisation` resumes" }
 states:
   - { id: running, label: Running, sub: runs start as normal }
   - { id: paused, label: Paused, sub: no new run starts }
 transitions:
-  - { from: running, to: paused, label: "`Suspend-JIMSynchronisation`" }
-  - { from: paused, to: running, label: "`Resume-JIMSynchronisation`" }
+  - { from: running, to: paused, label: pause }
+  - { from: paused, to: running, label: resume }
 ```
 
 ---
