@@ -1211,8 +1211,8 @@ else if (_syncRule != null)
         if (result is { RecallQueued: true, RecallActivityId: { } recallActivityId })
         {
             var queuedText = summary.Holder == JIM.Models.Core.ContributedValuesHolder.ConnectedSystemObjects
-                ? SyncRuleText.ExportRuleDeletionQueued
-                : SyncRuleText.SyncRuleDeletionQueued;
+                ? PluralRules.Choose(result.AffectedObjectCount, SyncRuleText.ExportRuleDeletionQueuedOne, SyncRuleText.ExportRuleDeletionQueuedOther)
+                : PluralRules.Choose(result.AffectedObjectCount, SyncRuleText.SyncRuleDeletionQueuedOne, SyncRuleText.SyncRuleDeletionQueuedOther);
             Snackbar.Add(string.Format(System.Globalization.CultureInfo.CurrentCulture, queuedText, result.AffectedObjectCount),
                 Severity.Success, config =>
                 {

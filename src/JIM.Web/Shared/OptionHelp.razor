@@ -1,0 +1,15 @@
+@* Copyright (c) Tetron Limited. All rights reserved. *@
+@* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
+
+@* The help for one option in an <OptionStack>: placed straight after the tick box or radio it describes, it lines up
+   with the option's label and sits close under it, so it reads as that option's and not the next one's
+   (engineering/DESIGN.md > Layout > Spacing > Options with help). *@
+<MudText Typo="Typo.body2" Class="mud-text-secondary jim-option-help">
+    @ChildContent
+</MudText>
+
+@code {
+    /// <summary>The help text.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+}

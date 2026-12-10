@@ -387,15 +387,17 @@
                     </MudText>
                 </MudStack>
 
-                @* Each option's help sits under its label, the same for this box and the pause offer below it. *@
-                <div>
-                    <MudCheckBox @bind-Value="_clearDeleteChangeHistory" Color="Color.Primary" Label="@ConnectorSpaceText.CsoListDeleteHistory" />
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary ms-12">@ConnectorSpaceText.CsoListDeleteHistoryHint</MudText>
-                </div>
+                @* The dialog's options as one list, each with its help under its label. *@
+                <OptionStack>
+                    <div>
+                        <MudCheckBox @bind-Value="_clearDeleteChangeHistory" Color="Color.Primary" Label="@ConnectorSpaceText.CsoListDeleteHistory" />
+                        <OptionHelp>@ConnectorSpaceText.CsoListDeleteHistoryHint</OptionHelp>
+                    </div>
 
-                @* Pause offer (#1619): ticked by default while synchronisation is on; the runs the delete waits for are named. *@
-                <PauseSynchronisationOffer Choice="_clearPauseOffer" Help="@SynchronisationStateText.OfferHelpClear" ShowRunsNotice="true"
-                                           OnChanged="@(() => StateHasChanged())" />
+                    @* Pause offer (#1619): ticked by default while synchronisation is on; the runs the delete waits for are named. *@
+                    <PauseSynchronisationOffer Choice="_clearPauseOffer" Help="@SynchronisationStateText.OfferHelpClear" ShowRunsNotice="true"
+                                               OnChanged="@(() => StateHasChanged())" />
+                </OptionStack>
             </SectionStack>
         </DialogContent>
         <DialogActions>

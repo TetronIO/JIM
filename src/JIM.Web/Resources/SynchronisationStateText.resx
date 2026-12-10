@@ -154,12 +154,12 @@
     <comment>The administrator bar's button while synchronisation is on</comment>
   </data>
   <data name="BarPausedBy" xml:space="preserve">
-    <value>Synchronisation paused by {0}, {1}: {2}</value>
-    <comment>Status bar, paused. {0} who paused, {1} how long ago, {2} their reason, which arrives already closed as a sentence, so no full stop follows it.</comment>
+    <value>&lt;strong&gt;Synchronisation paused&lt;/strong&gt; by {0}, {1}: {2}</value>
+    <comment>Status bar, paused. {0} who paused, {1} how long ago, {2} their reason, which arrives already closed as a sentence, so no full stop follows it. The strong element marks the state, drawn bold; keep it around the words that name the state.</comment>
   </data>
   <data name="BarPausedForBy" xml:space="preserve">
-    <value>Synchronisation paused for {0} by {1}: {2}</value>
-    <comment>Status bar, paused past its warning time. {0} how long, {1} who paused, {2} their reason, which arrives already closed as a sentence, so no full stop follows it.</comment>
+    <value>&lt;strong&gt;Synchronisation paused for {0}&lt;/strong&gt; by {1}: {2}</value>
+    <comment>Status bar, paused past its warning time. {0} how long, {1} who paused, {2} their reason, which arrives already closed as a sentence, so no full stop follows it. The strong element marks the state and how long, drawn bold.</comment>
   </data>
   <data name="BarFinishingOne" xml:space="preserve">
     <value>Finishing {0} run.</value>

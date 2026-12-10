@@ -81,7 +81,7 @@ public class ContributedValuesChoiceDialogTests : JimComponentTestContext
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(provider.Markup, Does.Contain("This rule contributed the current values of 1,540 attribute value(s) across 1,200 Metaverse Objects."));
+            Assert.That(provider.Markup, Does.Contain("This rule contributed 1,540 current attribute values across 1,200 Metaverse Objects."));
             Assert.That(provider.Markup, Does.Contain("Display Name"));
             Assert.That(provider.Markup, Does.Contain("Department"));
         }
@@ -250,8 +250,8 @@ public class ContributedValuesChoiceDialogTests : JimComponentTestContext
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(impact, Does.Contain("312 account(s) in Corporate AD"));
-            Assert.That(impact, Does.Contain("employeeType: 312 account(s)"));
+            Assert.That(impact, Does.Contain("312 accounts in Corporate AD"));
+            Assert.That(impact, Does.Contain("employeeType: 312 accounts"));
             Assert.That(impact, Does.Not.Contain("Metaverse Object"));
         }
     }
@@ -267,10 +267,104 @@ public class ContributedValuesChoiceDialogTests : JimComponentTestContext
         using (Assert.EnterMultipleScope())
         {
             Assert.That(provider.Find("[data-testid='jim-recall-choice-impact']").TextContent,
-                Does.Contain("This Attribute Flow writes employeeType to 312 account(s)"));
+                Does.Contain("This Attribute Flow writes employeeType to 312 accounts this rule covers"));
             Assert.That(provider.Find("[role='radiogroup']").TextContent, Does.Contain("clears employeeType on those accounts"));
             Assert.That(provider.Find($"[data-testid='{InfoAlertMarker}']").TextContent, Does.Contain("Your choice takes effect when you save"));
         }
+    }
+
+    #endregion
+
+    #region Counted wording
+
+    [Test]
+    public void ContributedValuesChoiceDialog_RuleDelete_CountsOfOneReadInTheSingular()
+    {
+        var provider = Render<MudDialogProvider>();
+        var dialogService = Services.GetRequiredService<IDialogService>();
+        var summary = new ContributedValuesSummary
+        {
+            TotalObjects = 1,
+            Attributes = [new ContributedValuesAttributeSummary { AttributeId = 7, AttributeName = "Pronouns", ValueCount = 1, ObjectCount = 1 }]
+        };
+        provider.InvokeAsync(() => ContributedValuesChoiceDialog.ShowForSyncRuleDeleteAsync(dialogService, summary));
+        var impact = provider.WaitForElement("[data-testid='jim-recall-choice-impact']").TextContent;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(impact, Does.Contain("This rule contributed 1 current attribute value across 1 Metaverse Object."));
+            Assert.That(impact, Does.Contain("Pronouns: 1 value on 1 Metaverse Object"));
+            Assert.That(impact, Does.Not.Contain("(s)"));
+        }
+    }
+
+    [Test]
+    public void ContributedValuesChoiceDialog_RuleDelete_EachCountInALineTakesItsOwnForm()
+    {
+        var provider = Render<MudDialogProvider>();
+        var dialogService = Services.GetRequiredService<IDialogService>();
+        var summary = new ContributedValuesSummary
+        {
+            TotalObjects = 1200,
+            Attributes =
+            [
+                new ContributedValuesAttributeSummary { AttributeId = 7, AttributeName = "Proxy Addresses", ValueCount = 3, ObjectCount = 1 },
+                new ContributedValuesAttributeSummary { AttributeId = 8, AttributeName = "Department", ValueCount = 1200, ObjectCount = 1200 }
+            ]
+        };
+        provider.InvokeAsync(() => ContributedValuesChoiceDialog.ShowForSyncRuleDeleteAsync(dialogService, summary));
+        var impact = provider.WaitForElement("[data-testid='jim-recall-choice-impact']").TextContent;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(impact, Does.Contain("Proxy Addresses: 3 values on 1 Metaverse Object"));
+            Assert.That(impact, Does.Contain("Department: 1,200 values on 1,200 Metaverse Objects"));
+            Assert.That(impact, Does.Not.Contain("1 Metaverse Objects"));
+        }
+    }
+
+    [Test]
+    public void ContributedValuesChoiceDialog_MappingRemoval_OneObjectReadsInTheSingular()
+    {
+        var provider = Render<MudDialogProvider>();
+        var dialogService = Services.GetRequiredService<IDialogService>();
+        provider.InvokeAsync(() => ContributedValuesChoiceDialog.ShowForMappingRemovalAsync(dialogService, "Display Name", 1));
+
+        Assert.That(provider.WaitForElement("[data-testid='jim-recall-choice-impact']").TextContent,
+            Does.Contain("This Attribute Flow contributed the current values of Display Name on 1 Metaverse Object."));
+    }
+
+    [Test]
+    public void ContributedValuesChoiceDialog_ExportRuleDelete_OneAccountReadsInTheSingular()
+    {
+        var provider = Render<MudDialogProvider>();
+        var dialogService = Services.GetRequiredService<IDialogService>();
+        var summary = new ContributedValuesSummary
+        {
+            Holder = ContributedValuesHolder.ConnectedSystemObjects,
+            TotalObjects = 1,
+            Attributes = [new ContributedValuesAttributeSummary { AttributeId = 7, AttributeName = "employeeType", ValueCount = 1, ObjectCount = 1 }]
+        };
+        provider.InvokeAsync(() => ContributedValuesChoiceDialog.ShowForSyncRuleDeleteAsync(dialogService, summary, "Corporate AD"));
+        var impact = provider.WaitForElement("[data-testid='jim-recall-choice-impact']").TextContent;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(impact, Does.Contain("1 account in Corporate AD that stays without it"));
+            Assert.That(impact, Does.Contain("employeeType: 1 account"));
+            Assert.That(impact, Does.Not.Contain("accounts"));
+        }
+    }
+
+    [Test]
+    public void ContributedValuesChoiceDialog_ExportMappingRemoval_OneAccountReadsInTheSingular()
+    {
+        var provider = Render<MudDialogProvider>();
+        var dialogService = Services.GetRequiredService<IDialogService>();
+        provider.InvokeAsync(() => ContributedValuesChoiceDialog.ShowForMappingRemovalAsync(dialogService, "employeeType", 1, ContributedValuesHolder.ConnectedSystemObjects));
+
+        Assert.That(provider.WaitForElement("[data-testid='jim-recall-choice-impact']").TextContent,
+            Does.Contain("This Attribute Flow writes employeeType to 1 account this rule covers"));
     }
 
     #endregion

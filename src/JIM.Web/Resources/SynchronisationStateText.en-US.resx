@@ -57,10 +57,10 @@
     <value>Synchronization on.</value>
   </data>
   <data name="BarPausedBy" xml:space="preserve">
-    <value>Synchronization paused by {0}, {1}: {2}</value>
+    <value>&lt;strong&gt;Synchronization paused&lt;/strong&gt; by {0}, {1}: {2}</value>
   </data>
   <data name="BarPausedForBy" xml:space="preserve">
-    <value>Synchronization paused for {0} by {1}: {2}</value>
+    <value>&lt;strong&gt;Synchronization paused for {0}&lt;/strong&gt; by {1}: {2}</value>
   </data>
   <data name="PauseWarnAfterHelper" xml:space="preserve">
     <value>The bar turns red. JIM never resumes synchronization on its own.</value>

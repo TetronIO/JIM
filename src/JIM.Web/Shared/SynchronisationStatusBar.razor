@@ -1,4 +1,5 @@
 @using System.Globalization
+@using System.Text.RegularExpressions
 @using JIM.Models.Activities
 @using JIM.Models.Core
 @using JIM.Models.Core.DTOs
@@ -42,7 +43,7 @@
                 <span class="jim-sync-status-bar-name jim-title-accent">@onName</span>
             }
             <span class="jim-sync-status-bar-message" data-testid="synchronisation-status-bar-message">
-                <strong>@SynchronisationStateText.BarOn</strong> @RunningText() @NextScheduleText()
+                <span class="jim-sync-status-bar-dot" aria-hidden="true"></span><strong>@SynchronisationStateText.BarOn</strong> @RunningText() @NextScheduleText()
             </span>
             <MudButton Variant="Variant.Filled" Size="Size.Small" OnClick="PauseAsync" data-testid="synchronisation-status-bar-pause">@SynchronisationStateText.BarPauseButton</MudButton>
         </div>
@@ -59,12 +60,20 @@
             }
             <span class="jim-sync-status-bar-message" title="@pause.Reason" data-testid="synchronisation-status-bar-message">
                 @* Each sentence is followed by a space written as an expression: Razor drops whitespace-only text between two expressions. *@
-                @PausedText(pause, display.IsEscalated)@(" ")
+                <span class="jim-sync-status-bar-dot" aria-hidden="true"></span>@PausedText(pause, display.IsEscalated)@(" ")
                 @if (display.IsEscalated && pause.SkippedScheduleRuns > 0)
                 {
                     @Counted(pause.SkippedScheduleRuns, SynchronisationStateText.BarSkippedOne, SynchronisationStateText.BarSkippedOther)@(" ")
                 }
-                <strong>@FinishingText(display.RunsUnderWay)</strong>
+                @* Runs still finishing is the one thing here that says it is not yet safe to change anything, so it keeps its weight; "Nothing is running" is the ordinary case and reads as ordinary text. *@
+                @if (display.RunsUnderWay > 0)
+                {
+                    <strong>@FinishingText(display.RunsUnderWay)</strong>
+                }
+                else
+                {
+                    @SynchronisationStateText.BarNothingRunning
+                }
             </span>
             <span class="jim-sync-status-bar-actions">
                 <AlertButton Severity="@severity" Size="Size.Small" OnClick="ResumeAsync" data-testid="synchronisation-status-bar-resume">@SynchronisationStateText.BarResumeButton</AlertButton>
@@ -84,6 +93,18 @@
     /// the name and the name drawn as a link. Not a character any template or name contains.
     /// </summary>
     private const string NameMarker = "\u0001";
+
+    /// <summary>
+    /// Stands in for the reason in the same way. The reason is the administrator's own text, so it is put in after the
+    /// sentence has been split, where nothing in it can be read as one of the sentence's own marks.
+    /// </summary>
+    private const string ReasonMarker = "\u0002";
+
+    // The paused sentences mark the words that name the state with a strong element, so each language chooses its own.
+    private const string EmphasisStart = "<strong>";
+    private const string EmphasisEnd = "</strong>";
+
+    private static readonly Regex PausedSentenceMarks = new($"({EmphasisStart}|{EmphasisEnd}|{NameMarker}|{ReasonMarker})", RegexOptions.Compiled);
 
     /// <summary>
     /// The instance name, read once by the layout.
@@ -266,18 +287,44 @@
         // The reason closes the sentence, and arrives closed (PauseReasonText), so the templates end without a full stop.
         var reason = PauseReasonText.AsSentence(pause.Reason);
         var sentence = escalated
-            ? string.Format(CultureInfo.CurrentCulture, SynchronisationStateText.BarPausedForBy, (DateTime.UtcNow - pause.PausedAt).ToAbbreviatedString(), NameMarker, reason)
-            : string.Format(CultureInfo.CurrentCulture, SynchronisationStateText.BarPausedBy, NameMarker, pause.PausedAt.ToRelativeTime(), reason);
+            ? string.Format(CultureInfo.CurrentCulture, SynchronisationStateText.BarPausedForBy, (DateTime.UtcNow - pause.PausedAt).ToAbbreviatedString(), NameMarker, ReasonMarker)
+            : string.Format(CultureInfo.CurrentCulture, SynchronisationStateText.BarPausedBy, NameMarker, pause.PausedAt.ToRelativeTime(), ReasonMarker);
 
-        var parts = sentence.Split(NameMarker, 2);
+        // Drawn piece by piece: the template's own text and the reason as encoded text, the name as its link, and the
+        // marked words inside a strong element.
         var seq = 0;
-        builder.AddContent(seq++, parts[0]);
-        builder.OpenComponent<PausedByName>(seq++);
-        builder.AddAttribute(seq++, "Pause", pause);
-        builder.CloseComponent();
+        var emphasised = false;
+        foreach (var piece in PausedSentenceMarks.Split(sentence).Where(piece => piece.Length > 0))
+        {
+            switch (piece)
+            {
+                case EmphasisStart when !emphasised:
+                    builder.OpenElement(seq++, "strong");
+                    emphasised = true;
+                    break;
+                case EmphasisEnd when emphasised:
+                    builder.CloseElement();
+                    emphasised = false;
+                    break;
+                case EmphasisStart or EmphasisEnd:
+                    // A stray mark in a translation: draw nothing for it.
+                    break;
+                case NameMarker:
+                    builder.OpenComponent<PausedByName>(seq++);
+                    builder.AddAttribute(seq++, "Pause", pause);
+                    builder.CloseComponent();
+                    break;
+                case ReasonMarker:
+                    builder.AddContent(seq++, reason);
+                    break;
+                default:
+                    builder.AddContent(seq++, piece);
+                    break;
+            }
+        }
 
-        if (parts.Length > 1)
-            builder.AddContent(seq, parts[1]);
+        if (emphasised)
+            builder.CloseElement();
     };
 
     private string FinishingText(int runsUnderWay)

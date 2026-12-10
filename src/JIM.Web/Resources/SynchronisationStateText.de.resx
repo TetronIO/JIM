@@ -147,10 +147,10 @@
     <value>Anhalten</value>
   </data>
   <data name="BarPausedBy" xml:space="preserve">
-    <value>Synchronisierung angehalten von {0}, {1}: {2}</value>
+    <value>&lt;strong&gt;Synchronisierung angehalten&lt;/strong&gt; von {0}, {1}: {2}</value>
   </data>
   <data name="BarPausedForBy" xml:space="preserve">
-    <value>Synchronisierung seit {0} angehalten von {1}: {2}</value>
+    <value>&lt;strong&gt;Synchronisierung seit {0} angehalten&lt;/strong&gt; von {1}: {2}</value>
   </data>
   <data name="BarFinishingOne" xml:space="preserve">
     <value>{0} Lauf wird beendet.</value>

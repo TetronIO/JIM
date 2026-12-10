@@ -14,17 +14,15 @@
    while paused, because the delete queues behind runs under way either way. *@
 @if (Choice.IsOffered)
 {
-    @* Laid out as the options around it are in both hosts: the help and the reason belong to the box, so they sit
-       under its label, not under the box itself. *@
-    <MudStack Spacing="2" data-testid="pause-offer">
-        <div>
-            <MudCheckBox T="bool" Value="Choice.Ticked" ValueChanged="OnTickedChangedAsync" Color="Color.Primary"
-                         Label="@SynchronisationStateText.OfferPauseLabel" data-testid="pause-offer-checkbox" />
-            <MudText Typo="Typo.body2" Class="mud-text-secondary ms-12">@Help</MudText>
-        </div>
+    @* One option in its host's <OptionStack>: the help and the reason belong to the box, so they sit under its label,
+       not under the box itself. *@
+    <div data-testid="pause-offer">
+        <MudCheckBox T="bool" Value="Choice.Ticked" ValueChanged="OnTickedChangedAsync" Color="Color.Primary"
+                     Label="@SynchronisationStateText.OfferPauseLabel" data-testid="pause-offer-checkbox" />
+        <OptionHelp>@Help</OptionHelp>
         @if (Choice.Ticked)
         {
-            <div class="ms-12">
+            <div class="jim-option-detail">
                 <MudTextField T="string" Value="Choice.Reason" ValueChanged="OnReasonChangedAsync" Immediate="true" Required="true"
                               Variant="Variant.Outlined" Margin="Margin.Dense" Sizing="InputSizing.Auto" MaxLines="4"
                               Label="@SynchronisationStateText.PauseReasonLabel" MaxLength="SynchronisationPause.ReasonMaxLength"
@@ -32,11 +30,11 @@
                               data-testid="pause-offer-reason" />
             </div>
         }
-    </MudStack>
+    </div>
 }
 @if (ShowRunsNotice && _runs is { Count: > 0 })
 {
-    <MudAlert Severity="Severity.Info" data-testid="pause-offer-runs">@((MarkupString)RunsNoticeMarkup())</MudAlert>
+    <MudAlert Severity="Severity.Info" Class="jim-option-notice" data-testid="pause-offer-runs">@((MarkupString)RunsNoticeMarkup())</MudAlert>
 }
 
 @code {

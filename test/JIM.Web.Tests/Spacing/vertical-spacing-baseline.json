@@ -116,7 +116,7 @@
   "src/JIM.Web/Shared/ConfigurationTestGateDialog.razor": 3,
   "src/JIM.Web/Shared/ConnectedSystemObjectExchangeRecipientPanel.razor": 2,
   "src/JIM.Web/Shared/ConsequenceConfirmationDialog.razor": 7,
-  "src/JIM.Web/Shared/ContributedValuesChoiceDialog.razor": 4,
+  "src/JIM.Web/Shared/ContributedValuesChoiceDialog.razor": 1,
   "src/JIM.Web/Shared/CopyTextDialog.razor": 1,
   "src/JIM.Web/Shared/CriterionValueEditor.razor": 14,
   "src/JIM.Web/Shared/CsoDetailSkeleton.razor": 2,

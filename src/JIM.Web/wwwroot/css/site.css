@@ -2222,6 +2222,8 @@ html[lang] .jim-expression-editor-layer.jim-sql-json-layer {
 /* The administrator's bar, on: neutral, the instance bar's own colours, with the status text and one button laid out
    left to right (instance name, status, button). Not an alert: nothing is wrong. */
 .jim-instance-bar.jim-sync-status-bar-on {
+    --jim-sync-status-bar-line: var(--mud-palette-divider);
+    --jim-sync-status-bar-dot: var(--mud-palette-success);
     justify-content: flex-start;
     column-gap: 0.75rem;
     padding-inline: 1rem;
@@ -2229,13 +2231,26 @@ html[lang] .jim-expression-editor-layer.jim-sql-json-layer {
     letter-spacing: normal;
 }
 
+/* The rule between the instance name and the status is the bar's own bottom line turned upright: one colour per
+   state (--jim-sync-status-bar-line), never the text's. */
 .jim-sync-status-bar-name {
     flex: 0 0 auto;
     font-weight: 600;
     letter-spacing: 0.02em;
     white-space: nowrap;
     padding-inline-end: 0.75rem;
-    border-inline-end: 1px solid currentColor;
+    border-inline-end: 1px solid var(--jim-sync-status-bar-line);
+}
+
+/* The state at a glance, before the words that name it: success while on, the alert's own severity while paused. */
+.jim-sync-status-bar-dot {
+    display: inline-block;
+    width: 0.5rem;
+    height: 0.5rem;
+    margin-inline-end: 0.5rem;
+    border-radius: 50%;
+    background-color: var(--jim-sync-status-bar-dot);
+    vertical-align: baseline;
 }
 
 .jim-sync-status-bar-message {
@@ -2258,6 +2273,7 @@ html[lang] .jim-expression-editor-layer.jim-sql-json-layer {
     margin: 0;
     align-items: center;
     padding-block: 0;
+    border-bottom: 1px solid var(--jim-sync-status-bar-line);
 }
 
 /* Edge to edge, so square: the html[lang] qualifier and !important are what beat the container radius every alert
@@ -2270,10 +2286,14 @@ html[lang] .jim-sync-status-bar.mud-alert {
    above the page, so the page scrolls beneath it and would show through: the same wash is mixed over the page's
    background instead, which looks identical and is opaque. */
 html[lang] .jim-sync-status-bar.mud-alert-text-warning {
+    --jim-sync-status-bar-line: color-mix(in srgb, var(--mud-palette-warning) 40%, var(--mud-palette-background));
+    --jim-sync-status-bar-dot: var(--mud-palette-warning);
     background-color: color-mix(in srgb, var(--mud-palette-warning) 14%, var(--mud-palette-background)) !important;
 }
 
 html[lang] .jim-sync-status-bar.mud-alert-text-error {
+    --jim-sync-status-bar-line: color-mix(in srgb, var(--mud-palette-error) 40%, var(--mud-palette-background));
+    --jim-sync-status-bar-dot: var(--mud-palette-error);
     background-color: color-mix(in srgb, var(--mud-palette-error) 14%, var(--mud-palette-background)) !important;
 }
 
@@ -8358,6 +8378,43 @@ html[lang] .jim-section-stack > .jim-virtualised-list > * {
 
 html[lang] .jim-section-stack > .jim-section-caption {
     margin-top: calc(var(--jim-space-caption) - var(--jim-space-section)) !important;
+}
+
+/* ---------------------------------------------------------------------------
+   Options with help: <OptionStack> and <OptionHelp> (DESIGN.md > Layout > Spacing > Options with help).
+   A tick box or radio is a 42px box around a 24px line of label, so it brings 9px of its own above and below. The
+   options therefore stack with nothing added (that padding is the gap between one option's help and the next
+   option's label), and the help is pulled up into its own option's padding so it sits closer to its label than to
+   the option after it. The inset lines the help up with the label: the control's 42px and the label's 6px.
+   html[lang] because MudBlazor's typography margin and alert rules would otherwise win (src/JIM.Web/CLAUDE.md > "Custom CSS").
+   --------------------------------------------------------------------------- */
+.jim-option-stack {
+    --jim-option-inset: 3rem;
+    display: flex;
+    flex-direction: column;
+}
+
+/* A radio group lays its radios out in a wrapping row; here each option is a block of its own. */
+.jim-option-stack .mud-radio-group {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+}
+
+html[lang] .jim-option-stack .jim-option-help {
+    margin-block: calc(0px - var(--jim-space-caption)) 0;
+    margin-inline-start: var(--jim-option-inset);
+}
+
+/* Anything else belonging to one option (a field it reveals, a warning): under its help, a caption gap below it. */
+.jim-option-stack .jim-option-detail {
+    margin-block-start: var(--jim-space-caption);
+    margin-inline-start: var(--jim-option-inset);
+}
+
+/* A notice about the options as a whole, after the last of them: a field gap below, as the next field of the form would be. */
+html[lang] .jim-option-stack .jim-option-notice {
+    margin-block-start: var(--jim-space-field);
 }
 
 /* The lines of the save acknowledgement's "when this takes effect" notice: one message, so its lines sit half a caption
