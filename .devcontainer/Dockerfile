@@ -27,11 +27,11 @@ FROM mcr.microsoft.com/devcontainers/dotnet:2-10.0-noble@sha256:86b40dd4bb6d4b58
 #     Pair this with the dotnetAcquisitionExtension.existingDotnetPath setting
 #     in devcontainer.json so both ms-dotnettools.csharp and .csdevkit use this
 #     install instead of acquiring their own.
-# SDK 10.0.404 ships .NET runtime + ASP.NET Core runtime 10.0.15, matching
+# SDK 10.0.405 ships .NET runtime + ASP.NET Core runtime 10.0.16, matching
 # JIM.Web's current RuntimeFrameworkVersion.
 RUN curl -fsSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh \
     && chmod +x /tmp/dotnet-install.sh \
-    && /tmp/dotnet-install.sh --version 10.0.404 --install-dir /usr/share/dotnet --no-path \
+    && /tmp/dotnet-install.sh --version 10.0.405 --install-dir /usr/share/dotnet --no-path \
     && rm /tmp/dotnet-install.sh
 
 # Remove the PowerShell bundled in the base image (stable 7.6.x in the 2.x image

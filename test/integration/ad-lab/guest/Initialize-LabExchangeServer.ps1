@@ -12,7 +12,7 @@
       License        On evaluation media only: convert the evaluation edition to full Datacenter with the AVMA key.
       Prepare        Rename the computer, set the static IP address, resolve through the domain controller, switch
                      automatic Windows Update off, stop the machine account password changing, set Remote Registry to
-                     Automatic (Exchange requires it) and fix the page file at a quarter of memory.
+                     Automatic (Exchange requires it) and fix the page file's size (Get-LabExchangePageFileSize).
       Join           Join the domain as its Administrator.
       Prerequisites  Install the Windows features and the software Microsoft lists for a Mailbox server: the Visual
                      C++ 2012 and 2013 runtimes and IIS URL Rewrite (copied in by the host) and UCMA 4.0 (from the
@@ -151,7 +151,7 @@ function Get-NetlogonPasswordChangeSetting {
 }
 
 function Get-PageFileTarget {
-    # A quarter of the memory the VM has (static memory, so the installed modules are the whole of it).
+    # Sized from the memory the VM has (static memory, so the installed modules are the whole of it).
     $bytes = [uint64]((Get-CimInstance -ClassName Win32_PhysicalMemory | Measure-Object -Property Capacity -Sum).Sum)
     return (Get-LabExchangePageFileSize -MemoryBytes $bytes)
 }
@@ -338,7 +338,8 @@ function Invoke-PreparePhase {
         Start-Service -Name 'RemoteRegistry'
     }
 
-    # A fixed page file, a quarter of memory (Exchange's system requirements). Takes effect on restart.
+    # A fixed page file, sized by Get-LabExchangePageFileSize: a quarter of memory is Microsoft's rule only from the
+    # 128 GB it recommends, and on the lab's 12 GB it lets Exchange run out of commit. Takes effect on restart.
     $target = Get-PageFileTarget
     $state = Get-PageFileState
     if ($state.Automatic) {
@@ -355,7 +356,7 @@ function Invoke-PreparePhase {
         }
         $null = $pageFile[0] | Set-CimInstance -Property @{ InitialSize = [uint32]$target; MaximumSize = [uint32]$target } -PassThru
         $script:RebootRequired = $true
-        Set-Changed "Fixed the page file at $target MB, a quarter of memory (applies on restart)"
+        Set-Changed "Fixed the page file at $target MB (applies on restart)"
     }
 }
 
@@ -722,7 +723,7 @@ function Invoke-VerifyPhase {
         [pscustomobject]@{ Passed = ([string]$service.StartType -eq 'Automatic'); Detail = "$($service.Status), start $($service.StartType)" }
     }
 
-    Add-Check 'The page file is fixed at a quarter of memory' {
+    Add-Check 'The page file is fixed at its size for this memory' {
         $target = Get-PageFileTarget
         $state = Get-PageFileState
         $sizes = @($state.Settings | ForEach-Object { "$($_.Name) $($_.InitialSize)-$($_.MaximumSize) MB" }) -join ', '

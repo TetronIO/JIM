@@ -292,9 +292,19 @@ Describe 'Test-LabMicrosoftSignature' {
 }
 
 Describe 'Get-LabExchangePageFileSize' {
-    It 'is a quarter of the memory, in megabytes, as Microsoft recommends for a Mailbox server' {
-        Get-LabExchangePageFileSize -MemoryBytes 12GB | Should -Be 3072
-        Get-LabExchangePageFileSize -MemoryBytes 16GB | Should -Be 4096
+    It 'is the memory plus 10 MB below the 128 GB Microsoft recommends, so a 12 GB lab server does not run out of commit' {
+        Get-LabExchangePageFileSize -MemoryBytes 12GB | Should -Be 12298
+        Get-LabExchangePageFileSize -MemoryBytes 16GB | Should -Be 16394
+    }
+
+    It 'stops at 32,778 MB below 128 GB' {
+        Get-LabExchangePageFileSize -MemoryBytes 32GB | Should -Be 32778
+        Get-LabExchangePageFileSize -MemoryBytes 64GB | Should -Be 32778
+    }
+
+    It 'is a quarter of the memory from 128 GB, as Microsoft requires for Exchange Server SE' {
+        Get-LabExchangePageFileSize -MemoryBytes 128GB | Should -Be 32768
+        Get-LabExchangePageFileSize -MemoryBytes 256GB | Should -Be 65536
     }
 }
 
