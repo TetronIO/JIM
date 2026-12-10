@@ -19,8 +19,9 @@ namespace JIM.Web.Controllers.Api;
 /// </summary>
 /// <remarks>
 /// While synchronisation is paused, JIM starts no synchronisation work on its own: a Schedule that falls due is recorded
-/// as skipped, and a Run Profile or Schedule an administrator starts is refused with <c>409</c> and the error code
-/// <c>SYNCHRONISATION_PAUSED</c> unless the request says <c>runWhilePaused=true</c>. Work already running is not stopped.
+/// as skipped, and a Run Profile or Schedule requested through the REST API or PowerShell is refused with <c>409</c> and
+/// the error code <c>SYNCHRONISATION_PAUSED</c> unless the request says <c>runWhilePaused=true</c>. Work already running
+/// is not stopped.
 /// </remarks>
 [Route("api/v{version:apiVersion}/synchronisation-state")]
 [ApiController]

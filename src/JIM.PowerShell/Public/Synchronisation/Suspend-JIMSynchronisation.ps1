@@ -8,8 +8,8 @@ function Suspend-JIMSynchronisation {
 
     .DESCRIPTION
         Pauses synchronisation for the whole of JIM, so no new run starts until it is resumed. Runs already under
-        way finish. Schedule runs that come due are skipped, and a run an administrator starts is refused unless
-        it is started with -RunWhilePaused.
+        way finish. Schedule runs that come due are skipped, and a run requested through the REST API or
+        PowerShell is refused unless it is started with -RunWhilePaused.
 
         Pausing is refused if synchronisation is already paused. Resume with Resume-JIMSynchronisation.
 

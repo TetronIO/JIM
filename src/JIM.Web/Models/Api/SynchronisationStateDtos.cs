@@ -15,8 +15,8 @@ public class SynchronisationStateDto
 {
     /// <summary>
     /// True while synchronisation is paused. While it is, JIM starts no synchronisation work on its own: due Schedules are
-    /// recorded as skipped, and a Run Profile or Schedule an administrator starts is refused unless the request says to run
-    /// while paused.
+    /// recorded as skipped, and a Run Profile or Schedule requested through the REST API or PowerShell is refused unless the
+    /// request says to run while paused.
     /// </summary>
     public bool IsPaused { get; set; }
 

@@ -14,7 +14,7 @@ Every pause, resume and refused run is recorded as an Activity. Find them with `
 ```jim-diagram
 archetype: lifecycle
 title: Synchronisation, paused and resumed
-desc: "Synchronisation starts running. Suspend-JIMSynchronisation pauses it, with a reason, and Resume-JIMSynchronisation returns it to running. While it is paused, no new run starts: due Schedules are skipped and a run an administrator starts is refused unless it is started with -RunWhilePaused. Get-JIMSynchronisationState reads which state it is in at any time."
+desc: "Synchronisation starts running. Suspend-JIMSynchronisation pauses it, with a reason, and Resume-JIMSynchronisation returns it to running. While it is paused, no new run starts: due Schedules are skipped and a run requested through the REST API or PowerShell is refused unless it is started with -RunWhilePaused. Get-JIMSynchronisationState reads which state it is in at any time."
 container: { label: Synchronisation, note: "`Suspend-JIMSynchronisation` pauses, `Resume-JIMSynchronisation` resumes" }
 states:
   - { id: running, label: Running, sub: runs start as normal }
@@ -47,7 +47,7 @@ The synchronisation state. Its Pause is empty while synchronisation is running.
 
 | Property | Type | Description |
 |----------|------|-------------|
-| `IsPaused` | `bool` | True while synchronisation is paused. While it is, JIM starts no synchronisation work on its own: due Schedules are recorded as skipped, and a Run Profile or Schedule an administrator starts is refused unless the request says to run while paused. |
+| `IsPaused` | `bool` | True while synchronisation is paused. While it is, JIM starts no synchronisation work on its own: due Schedules are recorded as skipped, and a Run Profile or Schedule requested through the REST API or PowerShell is refused unless the request says to run while paused. |
 | `Pause` | `object` | The pause in force; empty when synchronisation is on. It has `PausedAt`, `PausedByType`, `PausedById`, `PausedByName`, `Reason`, `WarnAfter`, `WarningThresholdPassed`, `PauseActivityId`, `SkippedScheduleRuns` and `RunsStartedByAdministrators`. |
 | `RunsUnderWay` | `int` | How many synchronisation Worker Tasks exist in any status. Zero means nothing is running, which is when it is safe to change what synchronisation reads. |
 | `NextDueSchedule` | `object` | The enabled Schedule that will next add its steps to the queue; empty when there is none. It has `Id`, `Name` and `NextRunTime`. |
