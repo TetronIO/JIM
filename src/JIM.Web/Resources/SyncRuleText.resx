@@ -1233,10 +1233,6 @@
     <value>delete this Synchronisation Rule</value>
     <comment>Confirmation sentence fragment, lower case.</comment>
   </data>
-  <data name="SyncRuleDeletionQueued" xml:space="preserve">
-    <value>Synchronisation Rule deletion queued: recalling values from {0:N0} Metaverse Object(s).</value>
-    <comment>Snackbar when a deletion waits for a recall. {0} is the number of objects.</comment>
-  </data>
   <data name="ViewActivityAction" xml:space="preserve">
     <value>View Activity</value>
     <comment>Snackbar action opening the Activity.</comment>
@@ -2305,8 +2301,8 @@
     <comment>Dialog title. {0} is the attribute, {1} the Metaverse Object Type.</comment>
   </data>
   <data name="ContributedBreakdown" xml:space="preserve">
-    <value>{0}: {1:N0} value(s) on {2:N0} Metaverse Object(s)</value>
-    <comment>A line per attribute: its name, the values held, and the objects holding them.</comment>
+    <value>{0}: {1} on {2}</value>
+    <comment>A line per attribute. {0} is the attribute's name, shown as code; {1} is ContributedValueCountOne or ContributedValueCountOther; {2} is ContributedObjectCountOne or ContributedObjectCountOther.</comment>
   </data>
   <data name="ContributedRecall" xml:space="preserve">
     <value>Recall the attribute values (recommended)</value>
@@ -2317,8 +2313,8 @@
     <comment>Option: the values are kept, unmanaged.</comment>
   </data>
   <data name="ContributedRuleImpact" xml:space="preserve">
-    <value>This rule contributed the current values of {0:N0} attribute value(s) across {1:N0} Metaverse Objects.</value>
-    <comment>Impact of deleting a rule. {0} is the number of values, {1} the number of objects.</comment>
+    <value>This rule contributed {0} across {1}.</value>
+    <comment>Impact of deleting a rule. {0} is ContributedCurrentValueCountOne or ContributedCurrentValueCountOther; {1} is ContributedObjectCountOne or ContributedObjectCountOther.</comment>
   </data>
   <data name="ContributedRuleRecallHelp" xml:space="preserve">
     <value>JIM queues a recall operation. Where another Attribute Flow also contributes an attribute, its value takes over; otherwise the value is removed and any resulting changes are staged for export. Progress can be monitored from the Operations page.</value>
@@ -2337,8 +2333,8 @@
     <comment>Warning shown when keep is chosen for an export rule deletion.</comment>
   </data>
   <data name="ContributedFlowImpact" xml:space="preserve">
-    <value>This Attribute Flow contributed the current values of {0} on {1:N0} Metaverse Objects.</value>
-    <comment>Impact of removing an Attribute Flow. {0} is the attribute, {1} the number of objects.</comment>
+    <value>This Attribute Flow contributed the current values of {0} on {1}.</value>
+    <comment>Impact of removing an Attribute Flow. {0} is the attribute, shown as code; {1} is ContributedObjectCountOne or ContributedObjectCountOther.</comment>
   </data>
   <data name="ContributedFlowRecallHelp" xml:space="preserve">
     <value>The values are recalled at the next synchronisation of the contributing Connected System, Delta or Full, with any other contributing Attribute Flow taking over.</value>
@@ -3181,31 +3177,15 @@
     <value>This rule does not provision, so it never manages an account another rule created: it never deprovisions one. When a Metaverse Object leaves its scope, its Out-of-Scope Action (Scope tab) decides what happens to the values it wrote. The action below applies only to an account no export rule manages, such as one joined on import, once no export rule covers it any more.</value>
     <comment>Shown above the Deprovisioning options of an export rule that does not provision.</comment>
   </data>
-  <data name="ExportRuleImpact" xml:space="preserve">
-    <value>This rule writes attributes to {0:N0} account(s) in {1} that stay without it: another Synchronisation Rule manages them, or they were joined on import.</value>
-    <comment>{0}: accounts; {1}: Connected System name, shown as code</comment>
-  </data>
-  <data name="ExportBreakdown" xml:space="preserve">
-    <value>{0}: {1:N0} account(s)</value>
-    <comment>{0}: attribute name, shown as code; {1}: accounts</comment>
-  </data>
   <data name="ExportRuleRecallHelp" xml:space="preserve">
     <value>JIM disables the rule and queues a recall operation: it clears the attributes this rule wrote on those accounts, except any another rule still writes, and stages the changes for export. The rule is deleted when the recall finishes. Progress can be monitored from the Operations page.</value>
   </data>
   <data name="ExportKeepHelp" xml:space="preserve">
     <value>The values stay in the Connected System, and JIM no longer manages them. A manual edit, or another rule that writes them, would be needed to change them later.</value>
   </data>
-  <data name="ExportFlowImpact" xml:space="preserve">
-    <value>This Attribute Flow writes {0} to {1:N0} account(s) this rule covers alongside other rules.</value>
-    <comment>{0}: attribute name, shown as code; {1}: accounts</comment>
-  </data>
   <data name="ExportFlowRecallHelp" xml:space="preserve">
     <value>When you save, JIM queues a recall operation that clears {0} on those accounts, except where another rule covering the account still writes it, and stages the changes for export.</value>
     <comment>{0}: attribute name, shown as code</comment>
-  </data>
-  <data name="ExportRuleDeletionQueued" xml:space="preserve">
-    <value>Synchronisation Rule deletion queued: clearing its values from {0:N0} account(s).</value>
-    <comment>{0}: accounts</comment>
   </data>
   <data name="PreviewMatchingButton" xml:space="preserve">
     <value>Preview Matching Impact</value>
@@ -3246,5 +3226,69 @@
   <data name="AddMatchingRuleSubtitle" xml:space="preserve">
     <value>For {0} objects in {1}</value>
     <comment>Beneath the Add Matching Rule dialog's title. {0} is a Connected System Object Type's name and {1} the Connected System's name.</comment>
+  </data>
+  <data name="ContributedValueCountOne" xml:space="preserve">
+    <value>{0:N0} value</value>
+    <comment>A counted phrase placed in ContributedBreakdown: one value. {0} is the count.</comment>
+  </data>
+  <data name="ContributedValueCountOther" xml:space="preserve">
+    <value>{0:N0} values</value>
+    <comment>A counted phrase placed in ContributedBreakdown: several values. {0} is the count.</comment>
+  </data>
+  <data name="ContributedCurrentValueCountOne" xml:space="preserve">
+    <value>{0:N0} current attribute value</value>
+    <comment>A counted phrase, the object of ContributedRuleImpact's verb: one value. {0} is the count.</comment>
+  </data>
+  <data name="ContributedCurrentValueCountOther" xml:space="preserve">
+    <value>{0:N0} current attribute values</value>
+    <comment>A counted phrase, the object of ContributedRuleImpact's verb: several values. {0} is the count.</comment>
+  </data>
+  <data name="ContributedObjectCountOne" xml:space="preserve">
+    <value>{0:N0} Metaverse Object</value>
+    <comment>A counted phrase that always follows a preposition (on, across; German in, so dative): one object. {0} is the count.</comment>
+  </data>
+  <data name="ContributedObjectCountOther" xml:space="preserve">
+    <value>{0:N0} Metaverse Objects</value>
+    <comment>A counted phrase that always follows a preposition (on, across; German in, so dative): several objects. {0} is the count.</comment>
+  </data>
+  <data name="ExportRuleImpactOne" xml:space="preserve">
+    <value>This rule writes attributes to {0:N0} account in {1} that stays without it: another Synchronisation Rule manages it, or it was joined on import.</value>
+    <comment>One account. {0}: accounts; {1}: Connected System name, shown as code</comment>
+  </data>
+  <data name="ExportRuleImpactOther" xml:space="preserve">
+    <value>This rule writes attributes to {0:N0} accounts in {1} that stay without it: another Synchronisation Rule manages them, or they were joined on import.</value>
+    <comment>Several accounts. {0}: accounts; {1}: Connected System name, shown as code</comment>
+  </data>
+  <data name="ExportBreakdownOne" xml:space="preserve">
+    <value>{0}: {1:N0} account</value>
+    <comment>One account. {0}: attribute name, shown as code; {1}: accounts</comment>
+  </data>
+  <data name="ExportBreakdownOther" xml:space="preserve">
+    <value>{0}: {1:N0} accounts</value>
+    <comment>Several accounts. {0}: attribute name, shown as code; {1}: accounts</comment>
+  </data>
+  <data name="ExportFlowImpactOne" xml:space="preserve">
+    <value>This Attribute Flow writes {0} to {1:N0} account this rule covers alongside other rules.</value>
+    <comment>One account. {0}: attribute name, shown as code; {1}: accounts</comment>
+  </data>
+  <data name="ExportFlowImpactOther" xml:space="preserve">
+    <value>This Attribute Flow writes {0} to {1:N0} accounts this rule covers alongside other rules.</value>
+    <comment>Several accounts. {0}: attribute name, shown as code; {1}: accounts</comment>
+  </data>
+  <data name="SyncRuleDeletionQueuedOne" xml:space="preserve">
+    <value>Synchronisation Rule deletion queued: recalling values from {0:N0} Metaverse Object.</value>
+    <comment>Snackbar when a deletion waits for a recall, one object. {0} is the number of objects.</comment>
+  </data>
+  <data name="SyncRuleDeletionQueuedOther" xml:space="preserve">
+    <value>Synchronisation Rule deletion queued: recalling values from {0:N0} Metaverse Objects.</value>
+    <comment>Snackbar when a deletion waits for a recall, several objects. {0} is the number of objects.</comment>
+  </data>
+  <data name="ExportRuleDeletionQueuedOne" xml:space="preserve">
+    <value>Synchronisation Rule deletion queued: clearing its values from {0:N0} account.</value>
+    <comment>One account. {0}: accounts</comment>
+  </data>
+  <data name="ExportRuleDeletionQueuedOther" xml:space="preserve">
+    <value>Synchronisation Rule deletion queued: clearing its values from {0:N0} accounts.</value>
+    <comment>Several accounts. {0}: accounts</comment>
   </data>
 </root>

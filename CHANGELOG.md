@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - ✨ Deleting an export Synchronisation Rule, or removing one of its Attribute Flows, now offers Recall or Keep for what it wrote, in the portal, the REST API and PowerShell. (#2826)
 - ✨ Export runs can now carry Connector warnings too: a SCIM export that had to stop using the service provider's Bulk endpoint completes with a warning saying so. (#1468)
 - ✨ In Advanced matching mode, a Synchronisation Rule's editor can preview what its edited Object Matching Rules would join or project before you save them. (#3145)
+- ✨ Pause synchronisation for the whole of JIM while you make a change: due Schedules are skipped, runs requested by scripts are refused with who paused and why, work under way finishes, and administrators can still start runs by hand. Pause and resume from the portal's new status bar, the REST API or `Suspend-JIMSynchronisation` and `Resume-JIMSynchronisation`. (#1619)
 - ✨ Test sign-in settings before you change them: **Test sign-in settings** on **Admin > Service Settings**, `Test-JIMSsoConfiguration` and the REST API check them, client secret included, against your identity provider and the Metaverse, and change nothing. (#3151)
 
 ### Changed

@@ -1,6 +1,7 @@
 @using System.Globalization
 @using JIM.Models.Staging
 @using JIM.Models.Tasking
+@using JIM.Web.Models
 @inject IJimApplicationFactory JimFactory
 @inject ISnackbar Snackbar
 
@@ -23,6 +24,12 @@
         {
             <MudText Class="mb-4">@OperationsText.QueueDialogIntro</MudText>
             <MudStack Spacing="4">
+                @* Paused: the run goes ahead only by being queued while paused (#1619); the note says whose pause that
+                   overrides. It sits in the stack so it keeps the field gap from the first field. *@
+                @if (_pausedRun is { IsPaused: true })
+                {
+                    <PausedRunNotice Confirmation="_pausedRun" />
+                }
                 <MudSelect T="int?" ValueChanged="HandleConnectedSystemChangedAsync" Value="_selectedConnectedSystemId"
                            Label="@OperationsText.CompletedColConnectedSystem" Variant="Variant.Outlined" AnchorOrigin="Origin.BottomLeft" Required="true"
                            RequiredError="@OperationsText.QueueDialogSelectSystem">
@@ -57,7 +64,7 @@
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="@(() => MudDialog.Cancel())">@CommonText.Cancel</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="@(!CanQueue())" OnClick="QueueAsync">@OperationsText.QueueDialogQueue</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="@(!CanQueue())" OnClick="QueueAsync">@(_pausedRun is { IsWarning: true } ? SynchronisationStateText.RunWhilePausedButton : OperationsText.QueueDialogQueue)</MudButton>
     </DialogActions>
 </MudDialog>
 
@@ -81,10 +88,12 @@
     private int? _selectedConnectedSystemId;
     private ConnectedSystemRunProfile? _selectedRunProfile;
     private bool _queueing;
+    private PausedRunConfirmation? _pausedRun;
 
     protected override async Task OnInitializedAsync()
     {
         using var jim = JimFactory.Create();
+        _pausedRun = await PausedRunConfirmation.LoadAsync(jim, AuthenticationStateTask);
         _connectedSystemNames = await jim.ConnectedSystems.GetConnectedSystemNamesAsync();
 
         // A Connected System that is no longer there is simply not preselected.
@@ -120,11 +129,21 @@
         using var jim = JimFactory.Create();
         var user = await Helpers.GetUserAsync(jim, AuthenticationStateTask);
         var task = SynchronisationWorkerTask.ForUser(connectedSystemId, _selectedRunProfile.Id, user.Id, user.NameOrId);
+        task.RunWhilePaused = _pausedRun?.RunWhilePaused ?? false;
         var result = await jim.Tasking.CreateWorkerTaskAsync(task);
         _queueing = false;
 
         if (!result.Success)
         {
+            // Paused after the dialog opened: the run was not queued. Say so in the portal's words, and re-read so
+            // the note and the button now ask for what the server requires.
+            if (result.Refusal == WorkerTaskRefusal.SynchronisationPaused)
+            {
+                _pausedRun = await PausedRunConfirmation.LoadAsync(jim, AuthenticationStateTask);
+                Snackbar.Add(SynchronisationStateText.RunRefusedWhilePaused, Severity.Warning);
+                return;
+            }
+
             Snackbar.Add(result.ErrorMessage ?? OperationsText.QueueDialogFailed, Severity.Error);
             return;
         }

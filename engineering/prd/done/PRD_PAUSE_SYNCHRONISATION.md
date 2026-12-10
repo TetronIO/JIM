@@ -1,11 +1,11 @@
 # Pause Synchronisation
 
-- **Status:** Planned
+- **Status:** Done
 - **Created:** 2026-12-03
 - **Revised:** 2026-12-08 (the pause was redefined: administrators can still start work themselves, work under way finishes, and the status bar is always visible to administrators; Object Matching Rule changes joined the pause offer, which depends on [#3145](https://github.com/TetronIO/JIM/issues/3145))
 - **Author:** Jay
 - **Issue:** [#1619](https://github.com/TetronIO/JIM/issues/1619)
-- **Plan:** [PAUSE_SYNCHRONISATION.md](../plans/PAUSE_SYNCHRONISATION.md)
+- **Plan:** [PAUSE_SYNCHRONISATION.md](../../plans/done/PAUSE_SYNCHRONISATION.md)
 - **UI mock-ups:** [Pause Synchronisation (#1619) UI options](https://claude.ai/artifact/HKyKvUdWnHno8hhAmBdC9b) (canvas; the decisions below are the ones settled there)
 
 ## Problem Statement

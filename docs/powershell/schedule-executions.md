@@ -35,7 +35,7 @@ Runs a Schedule now, whatever its trigger type and whether or not it is enabled:
 ### Syntax
 
 ```powershell
-Start-JIMSchedule -Id <guid> [-Wait] [-Timeout <timespan>] [-PassThru] [-WhatIf] [-Confirm]
+Start-JIMSchedule -Id <guid> [-RunWhilePaused] [-Wait] [-Timeout <timespan>] [-PassThru] [-WhatIf] [-Confirm]
 ```
 
 ### Parameters
@@ -43,6 +43,7 @@ Start-JIMSchedule -Id <guid> [-Wait] [-Timeout <timespan>] [-PassThru] [-WhatIf]
 | Name | Type | Required | Default | Description |
 |------|------|----------|---------|-------------|
 | `Id` | `guid` | Yes |  | The unique identifier (GUID) of the Schedule to start. Accepts pipeline input by property name, `Id` or `ScheduleId`. |
+| `RunWhilePaused` | `switch` | No |  | Starts the Schedule even though synchronisation is paused. Without it, JIM refuses to start the run while synchronisation is paused. The Activities of the run record that it was started while paused. |
 | `Wait` | `switch` | No |  | Waits for the Schedule Execution to finish (Complete, CompleteWithError, Failed or Cancelled), checking every 5 seconds and showing progress, then returns it. |
 | `Timeout` | `timespan` | No | `[TimeSpan]::FromMinutes(30)` | How long `-Wait` waits before it gives up with a warning. The Schedule Execution carries on in JIM. |
 | `PassThru` | `switch` | No |  | Returns the new Schedule Execution. |
@@ -58,7 +59,7 @@ With `-PassThru`, the new Schedule Execution as it stands; with `-Wait`, the exe
 | `Id` | `guid` | The unique identifier of the execution. |
 | `ScheduleId` | `guid` | The schedule ID this execution belongs to. |
 | `ScheduleName` | `string` | The schedule name for display purposes. |
-| `Status` | `string` | The current status of the execution. One of `Queued`, `InProgress`, `Complete`, `Failed`, `Cancelled`, `Paused` or `CompleteWithError`. |
+| `Status` | `string` | The current status of the execution. One of `Queued`, `InProgress`, `Complete`, `Failed`, `Cancelled`, `Paused`, `CompleteWithError` or `Skipped`. |
 | `CurrentStepIndex` | `int` | The current step group being executed (0-based). Schedule Steps that run concurrently share an index and are one position here, not several. |
 | `TotalSteps` | `int` | The number of step groups in the Schedule, counting the same thing as CurrentStepIndex so that the two can be read together as "step X of Y". |
 | `QueuedAt` | `datetime` | When the execution was queued (UTC). |
@@ -120,7 +121,7 @@ Get-JIMScheduleExecution -Active [-ScheduleId <guid>] [-InputObject <PSCustomObj
 | `Id` | `guid` | Yes (ById) |  | The unique identifier (GUID) of a specific Schedule Execution to retrieve. Accepts pipeline input by property name, `Id` or `ExecutionId`. |
 | `ScheduleId` | `guid` | No (List, Active) |  | Returns only the executions of this Schedule. Accepts pipeline input by property name. |
 | `InputObject` | `PSCustomObject` | No (List, Active) |  | A Schedule from the pipeline, for example from `Get-JIMSchedule`. Its Id filters the executions, as `-ScheduleId` does. Accepts pipeline input. |
-| `Status` | `string` | No (List) |  | Returns only the executions with this status. Queued is waiting to start and InProgress is running. Complete finished successfully; CompleteWithError finished, but one or more steps failed and were set to let the Schedule carry on. Failed was stopped by a failed step, or failed to run, and Cancelled was stopped. One of `Queued`, `InProgress`, `Complete`, `CompleteWithError`, `Failed` or `Cancelled`. |
+| `Status` | `string` | No (List) |  | Returns only the executions with this status. Queued is waiting to start and InProgress is running. Complete finished successfully; CompleteWithError finished, but one or more steps failed and were set to let the Schedule carry on. Failed was stopped by a failed step, or failed to run, and Cancelled was stopped. Skipped is a run that never started because synchronisation was paused when it came due. One of `Queued`, `InProgress`, `Complete`, `CompleteWithError`, `Failed`, `Cancelled` or `Skipped`. |
 | `Active` | `switch` | Yes (Active) |  | Returns only the executions still under way: Queued or InProgress. |
 
 ### Output
@@ -134,7 +135,7 @@ The list and `-Active` return a summary of each Schedule Execution; `-Id` return
 | `Id` | `guid` | The unique identifier of the execution. |
 | `ScheduleId` | `guid` | The schedule ID this execution belongs to. |
 | `ScheduleName` | `string` | The schedule name for display purposes. |
-| `Status` | `string` | The current status of the execution. One of `Queued`, `InProgress`, `Complete`, `Failed`, `Cancelled`, `Paused` or `CompleteWithError`. |
+| `Status` | `string` | The current status of the execution. One of `Queued`, `InProgress`, `Complete`, `Failed`, `Cancelled`, `Paused`, `CompleteWithError` or `Skipped`. |
 | `CurrentStepIndex` | `int` | The current step group being executed (0-based). Schedule Steps that run concurrently share an index and are one position here, not several. |
 | `TotalSteps` | `int` | The number of step groups in the Schedule, counting the same thing as CurrentStepIndex so that the two can be read together as "step X of Y". |
 | `QueuedAt` | `datetime` | When the execution was queued (UTC). |

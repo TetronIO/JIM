@@ -161,7 +161,13 @@ public enum ScheduleExecutionStatus
     /// <c>ActivityStatus.Complete</c>. Finished, like <see cref="Complete"/>, everywhere except the Temporal Scope
     /// Reconciliation watermark, which only a clean run may move forward.
     /// </summary>
-    CompleteWithError = 6
+    CompleteWithError = 6,
+
+    /// <summary>
+    /// The Schedule fell due while synchronisation was paused, so it did not run (#1619). The row records that it was
+    /// skipped, with no step tasks. Unrelated to <see cref="Paused"/>, which stays unused.
+    /// </summary>
+    Skipped = 7
 }
 
 /// <summary>

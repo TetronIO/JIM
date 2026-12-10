@@ -1,9 +1,9 @@
 # Pause Synchronisation
 
-- **Status:** Planned
+- **Status:** Done
 - **Issue:** [#1619](https://github.com/TetronIO/JIM/issues/1619)
-- **PRD:** [PRD_PAUSE_SYNCHRONISATION.md](../prd/PRD_PAUSE_SYNCHRONISATION.md)
-- **Revised:** 2026-12-08, with the PRD. The earlier design held queued work until resume and needed the Worker to pass over held tasks; this one lets work under way finish, so the Worker's queue handling does not change. Object Matching Rule changes joined the pause offer the same day; that part waits for [#3145](https://github.com/TetronIO/JIM/issues/3145).
+- **PRD:** [PRD_PAUSE_SYNCHRONISATION.md](../../prd/done/PRD_PAUSE_SYNCHRONISATION.md)
+- **Revised:** 2026-12-08, with the PRD. The earlier design held queued work until resume and needed the Worker to pass over held tasks; this one lets work under way finish, so the Worker's queue handling does not change. Object Matching Rule changes joined the pause offer the same day; that part waits for [#3145](https://github.com/TetronIO/JIM/issues/3145). #3145 merged on 2026-12-09, so nothing in the plan is blocked.
 
 ## Overview
 
@@ -52,7 +52,7 @@ A new table holding at most one row:
 | `SkippedScheduleRuns` | Incremented for each Schedule skipped |
 | `RunsStartedByAdministrators` | Incremented for each run started while paused |
 
-**On** is the absence of the row. Pausing inserts it, resuming deletes it, and the history lives in Activities. Concurrent pauses and resumes are race-safe on the key, and "is it paused?" is a primary-key read. A `pg_notify` trigger on insert and delete (`jim_synchronisation_state_change`) tells the Web to refresh the bar.
+**On** is the absence of the row. Pausing inserts it, resuming deletes it, and the history lives in Activities. Concurrent pauses and resumes are race-safe on the key, and "is it paused?" is a primary-key read. A `pg_notify` trigger on insert, update and delete (`jim_synchronisation_state_change`) tells the Web to refresh the bar; an update is a counter moving, which the bar also shows.
 
 The factory reset removes the row, so a reset returns synchronisation to on. The table goes into `DeletePathForeignKeyCoverageTests`' reset surface.
 
@@ -73,16 +73,16 @@ An execution already started when the pause is applied is untouched: its remaini
 
 #### Check 2: where a run is queued by hand
 
-`SynchronisationWorkerTask` gains a transient (unmapped) `RunWhilePaused` flag, like `DeleteSyncRuleWorkerTask.ChangeReason`. In `CreateWorkerTaskAsync`, a `SynchronisationWorkerTask` that is not a Schedule step (no `ScheduleExecutionId`) is refused while paused unless the flag is set:
+`WorkerTask` gains a transient (unmapped) `RunWhilePaused` flag, like `DeleteSyncRuleWorkerTask.ChangeReason`; it sits on the base class so that every step of a Schedule run started while paused can be marked, whatever its type. In `CreateWorkerTaskAsync`, a `SynchronisationWorkerTask` that is not a Schedule step (no `ScheduleExecutionId`) is refused while paused unless the flag is set:
 
 - `WorkerTaskCreationResult.Failed(message)` with a new `Refusal = WorkerTaskRefusal.SynchronisationPaused`, so callers can tell this refusal apart without parsing text;
 - the message is localised and names who paused and why.
 
 Schedule step tasks are never refused here: whether the Schedule may run was decided when it started. No other task type is checked, so Delete All Objects, deletions, recalls, schema refreshes and previews queue as they do today (PRD Functional Requirement 9).
 
-A run that starts while paused records that on its Activity (a message detail naming who paused and why) and increments `RunsStartedByAdministrators`.
+A run that starts while paused records that on its Activity and increments `RunsStartedByAdministrators`. The record is three columns of its own on the Activity (who paused, why, and the id of the pause Activity), following the columns that record a cited preview: an Activity's message is the Worker's progress line and is cleared when the run ends, so a message detail set at queue time would not survive the run.
 
-**Refusals are recorded once, with a count.** A refused REST or PowerShell request records an Activity of the request's own target type with warning status, aggregated per pause, initiator and target using the existing `AggregationWindowStart` / `AttemptCount` fields (the window is the pause's `PausedAt`), so an outside scheduler retrying every few minutes produces one row.
+**Refusals are recorded once, with a count.** A refused request records an Activity with target type `Synchronisation` and a new operation, `RefuseRun`, with warning status, aggregated per pause, initiator and target using the existing `AggregationWindowStart` / `AttemptCount` fields (the window is the pause's `PausedAt`), so an outside scheduler retrying every few minutes produces one row. It names the Run Profile or Schedule but is never recorded under the request's own target type: readers of run history (the last completed Full Synchronisation, for one) treat every completed Run Profile execution Activity as a run that happened, and a refusal recorded that way would be read as one. Only a request someone made is recorded as a refusal: a Schedule that falls due while paused is a skipped Schedule Execution and nothing else, including when the pause lands between the Scheduler's read and the start. No unique index backs the refusal row, as with the failed-authentication summary it is modelled on, so two first refusals arriving at the same instant for the same pause, initiator and target can leave two rows that are then both counted; that costs a duplicate line in the Activity list and was judged not worth an index and conflict handling on the Activities table.
 
 #### Idle-time deletion
 
@@ -102,7 +102,7 @@ Overloads take a `MetaverseObject` or an `ApiKey`, following `ActivityServer`'s 
 #### Activities
 
 - `ActivityTargetType.Synchronisation` (appended), in the Sync Runs category.
-- `ActivityTargetOperationType.Pause` and `Resume` (appended).
+- `ActivityTargetOperationType.Pause`, `Resume` and `RefuseRun` (appended).
 - `EnumText` keys for all three and for `ScheduleExecutionStatus.Skipped`, with French and German.
 - Portal: a target icon (`PauseCircle`) where `ActivityDetail`, `OperationsCompletedSection` and `ActivityTargetChip` switch on target type; `Synchronisation` added to the hand-listed Type filter in `ActivityList`; a display mapping for the `Skipped` Schedule status.
 - Message keys in `ActivityMessages.resx` (paused, resumed, refused because paused, started while paused), added to `PublishedMessageKeys.txt`.
@@ -157,7 +157,7 @@ The run endpoints (`.../run-profiles/{id}/execute` and the Schedule run endpoint
 
 Each phase is test-first where it carries logic, builds and passes on its own, and lands as one layer of a stacked PR in this order. With no pause row, every new check is a no-op, so each phase is safe to ship before the next.
 
-### Phase 1: Model and persistence
+### Phase 1: Model and persistence ✅
 
 - `SynchronisationPause` entity, `WorkerTaskRefusal`, the appended enum members, the category mapping, `EnumText` entries with translations.
 - Migration for the table and its `pg_notify` trigger; channel constant.
@@ -165,29 +165,29 @@ Each phase is test-first where it carries logic, builds and passes on its own, a
 - Repository methods (get, insert, delete, increment counters, count runs under way) with `RequiresPostgres` round-trip tests, including the concurrent-insert refusal.
 - Factory reset removes the row; `DeletePathForeignKeyCoverageTests` updated.
 
-### Phase 2: Server, the two checks and idle-time deletion
+### Phase 2: Server, the two checks and idle-time deletion ✅
 
 - `SynchronisationStateServer` (get, pause, resume, pause-and-queue) with Activities.
 - Check 1 in `StartScheduleExecutionAsync` and `StartDueSchedulesAsync`: skipped runs recorded, next run time advanced, Run now refused without the option and allowed with it. Tests include a Schedule mid-run when the pause is applied completing every step.
 - Check 2 in `CreateWorkerTaskAsync`: refused without the flag, allowed with it, never applied to Schedule steps or other task types; the aggregated refusal Activity; the "started while paused" mark.
 - `Worker.PerformHousekeepingAsync` returns early while paused.
 
-### Phase 3: REST API and PowerShell
+### Phase 3: REST API and PowerShell ✅
 
 - `SynchronisationStateController` and DTOs; `runWhilePaused` and `409` on the run endpoints; `pauseSynchronisation` on clear. Controller tests; OpenAPI generation run locally to catch route problems.
 - The three cmdlets, `-RunWhilePaused`, `Clear-JIMConnectedSystem -PauseSynchronisation`, `Get-JIMActivity -TargetType` and the `-Operation` set, with Pester tests and manifest entries.
 - `docs/api/index.md` resource group row; `docs/powershell/` pages regenerated.
 
-### Phase 4: Status bar, dialogs and run confirmations
+### Phase 4: Status bar, dialogs and run confirmations ✅
 
 - `SynchronisationStateChanged` on `IUiNotificationService` and in `NotificationListenerService`; the five test fakes that implement the interface updated.
 - The status bar in `MainLayout`, the Pause and Resume dialogs, the Queue Run Profile and Run now confirmations, the Schedules tab chip and `Skipped` status, the Activities list and detail changes.
-- bUnit tests for the logic: which state the bar shows; an administrator sees the control and a non-administrator the name only; escalation at the threshold; the two forms of the run confirmation, by who paused. Operations demo data gains a paused state (`OperationsDemoDataTests`).
+- bUnit tests for the logic: which state the bar shows; an administrator sees the control and a non-administrator the name only; escalation at the threshold; the two forms of the run confirmation, by who paused. Operations demo data was left without a paused state: the bar lives in the layout, outside the Operations page's demo mode, and the Schedules tab's chip and caption are covered by its own tests.
 - Localisation for every string (French, German, and en-US where spelling differs).
 - `DESIGN.md`. Convention tests (button emphasis, alert buttons, vertical spacing at zero for new files) pass without exemptions.
-- Runtime verification on the light stack: pause with a Schedule mid-run and watch it finish; check the bar on several pages, with and without an instance name, as an administrator and as a non-administrator; queue a run as the pauser and as another administrator; resume.
+- Runtime verification, done in a browser against the full stack: the bar on several pages, with and without an instance name, light and dark, at 820px and 1500px; pause, queue a run as the pauser and watch the bar read "Finishing 1 run" and then "Nothing is running"; the Schedules tab, a skipped Schedule Execution and the Activity pages; another principal's pause (an API key) on the Queue Run Profile and Run now confirmations; the escalated bar; a non-administrator; resume. A Schedule caught mid-run was not reproduced by hand (the built-in Schedules finish in under a second); the bar's wording for it is covered by its component tests.
 
-### Phase 5: Offers at the point of action
+### Phase 5: Offers at the point of action ✅
 
 - Delete All Objects: the offer and `PauseAndQueueAsync`.
 - The pause panel in its three states, and the shared save confirmation.
@@ -195,8 +195,10 @@ Each phase is test-first where it carries logic, builds and passes on its own, a
 - Delete rule dialog: the optional pause box.
 - bUnit tests for the panel's states and for the save confirmation appearing only while runs are under way.
 - **Object Matching Rules, once [#3145](https://github.com/TetronIO/JIM/issues/3145) has merged:** the matching kind in the rule editor, the Connected System's Matching tab and the mode-switch dialog, each with a bUnit test that the panel shows and that saving while runs are under way asks first. This is the only part of the plan that waits for #3145; if it has not merged when the rest of this phase is ready, it becomes the last layer of the stack.
+- As built: the two destructive dialogs share `Shared/PauseSynchronisationOffer.razor` and `PauseOfferChoice`; the bar and the panel read the state through one `SynchronisationStateSnapshot`; a run under way now says whether it is being executed and how far it has got. The Delete All Objects page is too heavy to render in a component test, so its decision is tested in `PauseOfferChoice` and its wiring was checked in a browser.
+- Runtime verification, done in a browser against the full stack, in all three states (on; paused with nothing running; paused with two runs held in the queue by stopping the Worker): the panel in the rule editor, on the Matching tab and in the mode-switch dialog; the Pause dialog opening with each prefilled reason; Update, Save Changes and Switch Mode each asking "Runs are still finishing" and Keep editing leaving everything unsaved; the Delete All Objects and delete-rule offers, ticked and unticked, and their absence while paused. A run being executed (the "Running" row and its percentage) was not caught by hand; the server tests cover it.
 
-### Phase 6: Documentation, changelog and integration scenarios
+### Phase 6: Documentation, changelog and integration scenarios ✅
 
 - New page `docs/configuration/pausing-synchronisation.md` (added to `mkdocs.yml`), linked from the pages the PRD lists.
 - Changelog: one ✨ entry.

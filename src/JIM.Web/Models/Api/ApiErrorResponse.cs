@@ -95,6 +95,43 @@ public class ApiErrorResponse
     }
 
     /// <summary>
+    /// Creates a conflict error response for a request refused because synchronisation is paused. Paired with a 409; the
+    /// caller can repeat the request with <c>runWhilePaused=true</c> or wait for synchronisation to be resumed.
+    /// </summary>
+    public static ApiErrorResponse SynchronisationPaused(string message)
+    {
+        return new ApiErrorResponse
+        {
+            Code = ApiErrorCodes.SynchronisationPaused,
+            Message = message
+        };
+    }
+
+    /// <summary>
+    /// Creates a conflict error response for a request to pause synchronisation when it is already paused. Paired with a 409.
+    /// </summary>
+    public static ApiErrorResponse SynchronisationAlreadyPaused(string message)
+    {
+        return new ApiErrorResponse
+        {
+            Code = ApiErrorCodes.SynchronisationAlreadyPaused,
+            Message = message
+        };
+    }
+
+    /// <summary>
+    /// Creates a conflict error response for a request to resume synchronisation when it is not paused. Paired with a 409.
+    /// </summary>
+    public static ApiErrorResponse SynchronisationNotPaused(string message)
+    {
+        return new ApiErrorResponse
+        {
+            Code = ApiErrorCodes.SynchronisationNotPaused,
+            Message = message
+        };
+    }
+
+    /// <summary>
     /// Creates an internal server error response.
     /// </summary>
     public static ApiErrorResponse InternalError(string message, string? details = null)
@@ -165,4 +202,20 @@ public static class ApiErrorCodes
     /// </summary>
     public const string BadGateway = "BAD_GATEWAY";
     public const string TooManyRequests = "TOO_MANY_REQUESTS";
+
+    /// <summary>
+    /// A Run Profile or Schedule was not started because synchronisation is paused and the request did not say to run while
+    /// paused. Paired with a 409.
+    /// </summary>
+    public const string SynchronisationPaused = "SYNCHRONISATION_PAUSED";
+
+    /// <summary>
+    /// A request to pause synchronisation found it already paused; the message names who paused it and why. Paired with a 409.
+    /// </summary>
+    public const string SynchronisationAlreadyPaused = "SYNCHRONISATION_ALREADY_PAUSED";
+
+    /// <summary>
+    /// A request to resume synchronisation found it already on. Paired with a 409.
+    /// </summary>
+    public const string SynchronisationNotPaused = "SYNCHRONISATION_NOT_PAUSED";
 }

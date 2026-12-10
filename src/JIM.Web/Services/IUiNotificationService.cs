@@ -27,6 +27,12 @@ public interface IUiNotificationService
     event Action<Guid>? ActivityProgressChanged;
 
     /// <summary>
+    /// Raised when synchronisation is paused or resumed, or when the pause's counters move (a Schedule run skipped, a
+    /// run started while paused). It carries no data: a subscriber re-reads the state through the application layer.
+    /// </summary>
+    event Action? SynchronisationStateChanged;
+
+    /// <summary>
     /// Whether the database notification listener currently holds a connection, meaning real-time events
     /// are flowing. Consumers should poll slowly (as a reconciliation safety net) when true and fall back
     /// to fast polling when false.

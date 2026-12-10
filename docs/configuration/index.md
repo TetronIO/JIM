@@ -86,6 +86,7 @@ Scheduled runs, the record of what JIM did, and whether the services doing it ar
 
 - [Operations](operations.md): the queue, history, Schedules and Passwords tabs, with the Service Health of the Worker and Scheduler
 - [Schedules](schedules.md): automated, ordered sequences of operations
+- [Pausing Synchronisation](pausing-synchronisation.md): stopping JIM starting work on its own while you make a change
 - [Activities](activities.md): the record of every operation, with its status and outcome
     - [Execution Items](activity-execution-items.md): what a run did to each object
     - [Causality](causality.md): what caused a change, and what it went on to cause

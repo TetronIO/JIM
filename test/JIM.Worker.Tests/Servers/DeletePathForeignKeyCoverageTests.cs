@@ -108,6 +108,7 @@ public class DeletePathForeignKeyCoverageTests
             "ConnectedSystems",
             "MetaverseObjects",
             "TrustedCertificates",
+            "SynchronisationPauses",
             "ExampleDataTemplateAttributes"
         ],
         // Nothing beyond the truncate: the mixed deletes are keyed on "BuiltIn" = false and so remove only part

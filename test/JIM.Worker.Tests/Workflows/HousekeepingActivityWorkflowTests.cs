@@ -49,6 +49,7 @@ public class HousekeepingActivityWorkflowTests
     private Mock<IMetaverseRepository> _mockMetaverseRepository = null!;
     private Mock<IActivityRepository> _mockActivityRepository = null!;
     private Mock<IServiceSettingsRepository> _mockServiceSettingsRepository = null!;
+    private Mock<ITaskingRepository> _mockTaskingRepository = null!;
 
     private List<Activity> _createdActivities = null!;
     private List<ActivityRunProfileExecutionItem> _persistedRpeis = null!;
@@ -117,6 +118,11 @@ public class HousekeepingActivityWorkflowTests
         _mockRepository.Setup(r => r.Metaverse).Returns(_mockMetaverseRepository.Object);
         _mockRepository.Setup(r => r.Activity).Returns(_mockActivityRepository.Object);
         _mockRepository.Setup(r => r.ServiceSettings).Returns(_mockServiceSettingsRepository.Object);
+
+        // Synchronisation is on unless a test pauses it (#1619); housekeeping asks before it deletes anything.
+        _mockTaskingRepository = new Mock<ITaskingRepository>();
+        _mockTaskingRepository.Setup(r => r.GetSynchronisationPauseAsync()).ReturnsAsync((SynchronisationPause?)null);
+        _mockRepository.Setup(r => r.Tasking).Returns(_mockTaskingRepository.Object);
 
         SyncRepo = new SyncRepository();
         Jim = new JimApplication(_mockRepository.Object, syncRepository: SyncRepo);
@@ -199,6 +205,50 @@ public class HousekeepingActivityWorkflowTests
             "TotalPendingExports must reflect the staged recall Pending Export");
         Assert.That(activity.TotalDeleted, Is.EqualTo(1),
             "TotalDeleted must count MvoDeleted outcomes so list views show what the batch deleted");
+    }
+
+    /// <summary>
+    /// While synchronisation is paused (#1619), idle-time deletion stops: JIM deletes nothing and does not even read which
+    /// Metaverse Objects are eligible, so a change made during the pause is not acted on by a background job.
+    /// </summary>
+    [Test]
+    public async Task PerformHousekeeping_SynchronisationPaused_DeletesNothingAndReadsNothingAsync()
+    {
+        var (memberMvo, _) = SeedEligibleMemberWithTargetCso("Lena Leaver");
+        _mockMetaverseRepository
+            .Setup(r => r.GetMetaverseObjectsEligibleForDeletionAsync(It.IsAny<int>()))
+            .ReturnsAsync([memberMvo]);
+        _mockTaskingRepository.Setup(r => r.GetSynchronisationPauseAsync())
+            .ReturnsAsync(new SynchronisationPause { PausedAt = DateTime.UtcNow, PausedByName = "Alex Morgan", Reason = "Rework" });
+
+        await WorkerInstance.PerformHousekeepingAsync();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_deletedMvoIds, Is.Empty);
+            Assert.That(_createdActivities, Is.Empty);
+        }
+
+        _mockMetaverseRepository.Verify(r => r.GetMetaverseObjectsEligibleForDeletionAsync(It.IsAny<int>()), Times.Never);
+    }
+
+    /// <summary>
+    /// If whether synchronisation is paused cannot be read, nothing is deleted that tick: it cannot be known that deleting is
+    /// allowed, and the next tick asks again.
+    /// </summary>
+    [Test]
+    public async Task PerformHousekeeping_ThePauseCannotBeRead_DeletesNothingAsync()
+    {
+        var (memberMvo, _) = SeedEligibleMemberWithTargetCso("Lena Leaver");
+        _mockMetaverseRepository
+            .Setup(r => r.GetMetaverseObjectsEligibleForDeletionAsync(It.IsAny<int>()))
+            .ReturnsAsync([memberMvo]);
+        _mockTaskingRepository.Setup(r => r.GetSynchronisationPauseAsync()).ThrowsAsync(new InvalidOperationException("database unavailable"));
+
+        await WorkerInstance.PerformHousekeepingAsync();
+
+        Assert.That(_deletedMvoIds, Is.Empty);
+        _mockMetaverseRepository.Verify(r => r.GetMetaverseObjectsEligibleForDeletionAsync(It.IsAny<int>()), Times.Never);
     }
 
     /// <summary>

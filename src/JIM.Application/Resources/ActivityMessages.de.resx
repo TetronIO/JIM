@@ -1438,4 +1438,28 @@
   <data name="ConnectorThrottledOther" xml:space="preserve">
     <value>Das verbundene System hat JIM während dieses Laufs {0}-mal gedrosselt, daher hat JIM insgesamt {1} Sekunden gewartet, bevor weitere Anforderungen gesendet wurden. Nichts ist fehlgeschlagen, aber der Lauf hat länger gedauert als sonst.</value>
   </data>
+  <data name="SynchronisationTargetName" xml:space="preserve">
+    <value>Synchronisierung</value>
+  </data>
+  <data name="SynchronisationPaused" xml:space="preserve">
+    <value>Angehalten: {0}</value>
+  </data>
+  <data name="SynchronisationPausedWithThreshold" xml:space="preserve">
+    <value>Angehalten, mit Warnung, falls nach {1} noch angehalten: {0}</value>
+  </data>
+  <data name="SynchronisationResumed" xml:space="preserve">
+    <value>Fortgesetzt nach {0}. Übersprungene Zeitplanläufe: {1}. Von Administratoren gestartete Läufe: {2}.</value>
+  </data>
+  <data name="SynchronisationPausedRefusal" xml:space="preserve">
+    <value>Die Synchronisierung ist seit {1} von {0} angehalten: {2}</value>
+  </data>
+  <data name="SynchronisationPauseReasonRequired" xml:space="preserve">
+    <value>Zum Anhalten der Synchronisierung ist eine Begründung erforderlich.</value>
+  </data>
+  <data name="SynchronisationPauseReasonTooLong" xml:space="preserve">
+    <value>Die Begründung für das Anhalten der Synchronisierung darf höchstens {0} Zeichen lang sein.</value>
+  </data>
+  <data name="SynchronisationPauseWarnAfterNotPositive" xml:space="preserve">
+    <value>Die Zeit, nach der gewarnt wird, dass die Synchronisierung noch angehalten ist, muss größer als null sein.</value>
+  </data>
 </root>

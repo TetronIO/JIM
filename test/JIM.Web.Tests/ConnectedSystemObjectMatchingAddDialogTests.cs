@@ -32,6 +32,8 @@ public class ConnectedSystemObjectMatchingAddDialogTests : JimComponentTestConte
     {
         Services.AddSingleton<IJimApplicationFactory>(new FakeJimApplicationFactory(new Mock<IRepository>().Object));
         Services.AddSingleton<IUserPreferenceService>(new FakeUserPreferenceService());
+        // the Pause Synchronisation panel above the save bar subscribes to state changes (#1619)
+        Services.AddSingleton<JIM.Web.Services.IUiNotificationService>(new Mock<JIM.Web.Services.IUiNotificationService>().Object);
         Services.AddSingleton<IConfigurationChangePreviewStarter>(new Mock<IConfigurationChangePreviewStarter>().Object);
         Services.AddSingleton<IExpressionEvaluator, DynamicExpressoEvaluator>();
         ComponentFactories.AddStub<ConfigurationTestCasesPanel>();

@@ -1440,4 +1440,28 @@
   <data name="ConnectorThrottledOther" xml:space="preserve">
     <value>Le système connecté a limité le débit de JIM à {0} reprises pendant cette exécution ; JIM a donc attendu {1} secondes au total avant d’envoyer d’autres requêtes. Rien n’a échoué, mais l’exécution a pris plus de temps qu’elle n’en aurait pris autrement.</value>
   </data>
+  <data name="SynchronisationTargetName" xml:space="preserve">
+    <value>Synchronisation</value>
+  </data>
+  <data name="SynchronisationPaused" xml:space="preserve">
+    <value>Mise en pause : {0}</value>
+  </data>
+  <data name="SynchronisationPausedWithThreshold" xml:space="preserve">
+    <value>Mise en pause, avec un avertissement si la pause dure encore après {1} : {0}</value>
+  </data>
+  <data name="SynchronisationResumed" xml:space="preserve">
+    <value>Reprise après {0}. Exécutions de planification ignorées : {1}. Exécutions lancées par des administrateurs : {2}.</value>
+  </data>
+  <data name="SynchronisationPausedRefusal" xml:space="preserve">
+    <value>La synchronisation a été mise en pause par {0} le {1} : {2}</value>
+  </data>
+  <data name="SynchronisationPauseReasonRequired" xml:space="preserve">
+    <value>Un motif est requis pour mettre la synchronisation en pause.</value>
+  </data>
+  <data name="SynchronisationPauseReasonTooLong" xml:space="preserve">
+    <value>Le motif de la mise en pause de la synchronisation ne doit pas dépasser {0} caractères.</value>
+  </data>
+  <data name="SynchronisationPauseWarnAfterNotPositive" xml:space="preserve">
+    <value>Le délai après lequel avertir que la synchronisation est toujours en pause doit être supérieur à zéro.</value>
+  </data>
 </root>

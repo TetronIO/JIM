@@ -164,6 +164,14 @@ else if (_syncRule != null)
 
         @* One section gap between the save bar and each preview block below it, from the stack rather than a margin. *@
         <SectionStack>
+            @* Pause offer (#1619): above the Update button, for an existing rule only. A change to live data is pending once *@
+            @* any of the settings the previews answer for has been edited; the panel itself stays visible while paused.   *@
+            @if (_syncRule.Id > 0)
+            {
+                <PauseSynchronisationPanel @ref="_pausePanel"
+                                           HasPendingChange="@HasPendingLiveDataChange"
+                                           PrefilledReason="@string.Format(System.Globalization.CultureInfo.CurrentCulture, SynchronisationStateText.PrefillEditRule, _syncRule.Name)" />
+            }
             <MudStack Row="true" Spacing="2">
                 <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="HandleCreateOrUpdateSyncRuleAsync"
                     Disabled="@(validationIssues.Any(issue => issue.Level > ValidityStatusItemLevel.Warning))" DropShadow="false">@(_syncRule.Id == 0 ? SyncRuleText.CreateSyncRuleButton : SyncRuleText.UpdateSyncRuleButton)
@@ -392,6 +400,12 @@ else if (_syncRule != null)
     /// which cannot be previewed at all.
     /// </summary>
     private SyncRulePreviewBaseline? _previewBaseline;
+    private PauseSynchronisationPanel? _pausePanel;
+
+    /// <summary>
+    /// Whether the form holds an edit that changes what the rule does to live data, which the pause panel offers to pause for.
+    /// </summary>
+    private bool HasPendingLiveDataChange => _syncRule != null && _previewBaseline != null && _previewBaseline.AnyLiveDataEdited(_syncRule);
 
     // A single JimApplication (and its DbContext) is held for the whole edit session. The rule is loaded
     // change-tracked and every tab mutates that tracked graph, so the final save lets EF Core diff and
@@ -1019,6 +1033,11 @@ else if (_syncRule != null)
         if (cancelled)
             return;
 
+        // the last word before saving a change to a rule that already stands over live data (#1619): where synchronisation
+        // is paused with runs still finishing, they will use this change, so say so; keep editing aborts the save
+        if (!isSyncRuleNew && _pausePanel != null && !await _pausePanel.ConfirmSaveAsync())
+            return;
+
         // save on the SAME context the rule was loaded on, so EF Core's change tracker sees the edits.
         // A preview that still describes the form links the apply Activity back to it (#827: "previewed, then
         // applied" is auditable); a stale one is not claimed.
@@ -1144,6 +1163,7 @@ else if (_syncRule != null)
             return;
 
         var keepContributedValues = false;
+        PauseOfferChoice? pauseOffer = null;
         if (summary.TotalValues == 0 && dependantsConfirmed == null)
         {
             var confirmationResult = await DialogService.ShowMessageBoxAsync(SyncRuleText.WarningTitle, SyncRuleText.DeleteSyncRuleQuestion, yesText: SyncRuleText.DeleteConfirmButton, cancelText: CommonText.Cancel);
@@ -1152,7 +1172,9 @@ else if (_syncRule != null)
         }
         else
         {
-            var (choiceCancelled, keep) = await ContributedValuesChoiceDialog.ShowForSyncRuleDeleteAsync(DialogService, summary, _syncRule.ConnectedSystem?.Name);
+            pauseOffer = new PauseOfferChoice(tickedByDefault: false,
+                string.Format(System.Globalization.CultureInfo.CurrentCulture, SynchronisationStateText.PrefillDeleteRule, _syncRule.Name));
+            var (choiceCancelled, keep) = await ContributedValuesChoiceDialog.ShowForSyncRuleDeleteAsync(DialogService, summary, _syncRule.ConnectedSystem?.Name, pauseOffer);
             if (choiceCancelled)
                 return;
             keepContributedValues = keep;
@@ -1165,6 +1187,22 @@ else if (_syncRule != null)
 
         // attribute the operation to the signed-in user; use the edit session's context
         var user = await Helpers.GetUserAsync(_jim, AuthenticationStateTask);
+
+        // the administrator asked to pause synchronisation first (#1619): pause, then delete as usual. Someone else having
+        // paused already is what was asked for, so carry on; a pause that cannot be made stops the delete before it starts.
+        if (pauseOffer?.ReasonToPauseWith is { } pauseReason)
+        {
+            try
+            {
+                await _jim.SynchronisationState.PauseAsync(pauseReason, PauseSynchronisationDialog.DefaultWarnAfter, user);
+            }
+            catch (InvalidOperationException ex)
+            {
+                Snackbar.Add(string.Format(System.Globalization.CultureInfo.CurrentCulture, SynchronisationStateText.PauseFailed, ex.Message), Severity.Error);
+                return;
+            }
+        }
+
         var result = await _jim.ConnectedSystems.DeleteSyncRuleAsync(_syncRule, user, changeReason, recallContributedValues: !keepContributedValues);
 
         // when a recall queues, the rule was disabled and deletion completes in the background; say so and
@@ -1173,8 +1211,8 @@ else if (_syncRule != null)
         if (result is { RecallQueued: true, RecallActivityId: { } recallActivityId })
         {
             var queuedText = summary.Holder == JIM.Models.Core.ContributedValuesHolder.ConnectedSystemObjects
-                ? SyncRuleText.ExportRuleDeletionQueued
-                : SyncRuleText.SyncRuleDeletionQueued;
+                ? PluralRules.Choose(result.AffectedObjectCount, SyncRuleText.ExportRuleDeletionQueuedOne, SyncRuleText.ExportRuleDeletionQueuedOther)
+                : PluralRules.Choose(result.AffectedObjectCount, SyncRuleText.SyncRuleDeletionQueuedOne, SyncRuleText.SyncRuleDeletionQueuedOther);
             Snackbar.Add(string.Format(System.Globalization.CultureInfo.CurrentCulture, queuedText, result.AffectedObjectCount),
                 Severity.Success, config =>
                 {

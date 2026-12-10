@@ -77,6 +77,25 @@ public class Activity
     /// </summary>
     public string? PreviewOvertakenBy { get; set; }
 
+    /// <summary>
+    /// The name of whoever paused synchronisation, when this run was started while it was paused (#1619); null otherwise,
+    /// so a non-null value is exactly "started while paused". Recorded on the Activity itself because an Activity's message
+    /// is the Worker's progress line and is cleared when the run ends.
+    /// </summary>
+    public string? StartedWhilePausedBy { get; set; }
+
+    /// <summary>
+    /// The pause's reason at the moment this run was started while synchronisation was paused (#1619); null otherwise.
+    /// </summary>
+    public string? StartedWhilePausedReason { get; set; }
+
+    /// <summary>
+    /// The id of the pause Activity in force when this run was started while synchronisation was paused (#1619); null
+    /// otherwise. A plain column rather than a foreign key, like <see cref="PreviewActivityId"/>, so retention can remove
+    /// the pause Activity without touching this one.
+    /// </summary>
+    public Guid? StartedWhilePausedActivityId { get; set; }
+
     public DateTime Created { get; set; } = DateTime.UtcNow;
 
     /// <summary>

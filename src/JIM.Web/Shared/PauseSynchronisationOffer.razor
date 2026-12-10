@@ -1,0 +1,111 @@
+@using System.Globalization
+@using JIM.Models.Core
+@using JIM.Models.Core.DTOs
+@using JIM.Web.Models
+@inject IJimApplicationFactory JimFactory
+
+@* Copyright (c) Tetron Limited. All rights reserved. *@
+@* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
+
+@* The "Pause synchronisation until I resume it" offer inside the Clear Connector Space and Delete Synchronisation Rule
+   dialogs (#1619). It reads the synchronisation state once, tells its PauseOfferChoice whether synchronisation is on
+   (the offer shows only then), and tells its host after every change so the host can relabel and gate its confirm
+   button. Where the host asks, it also says which runs the destructive work will wait for; that notice shows even
+   while paused, because the delete queues behind runs under way either way. *@
+@if (Choice.IsOffered)
+{
+    @* One option in its host's <OptionStack>: the help and the reason belong to the box, so they sit under its label,
+       not under the box itself. *@
+    <div data-testid="pause-offer">
+        <MudCheckBox T="bool" Value="Choice.Ticked" ValueChanged="OnTickedChangedAsync" Color="Color.Primary"
+                     Label="@SynchronisationStateText.OfferPauseLabel" data-testid="pause-offer-checkbox" />
+        <OptionHelp>@Help</OptionHelp>
+        @if (Choice.Ticked)
+        {
+            <div class="jim-option-detail">
+                <MudTextField T="string" Value="Choice.Reason" ValueChanged="OnReasonChangedAsync" Immediate="true" Required="true"
+                              Variant="Variant.Outlined" Margin="Margin.Dense" Sizing="InputSizing.Auto" MaxLines="4"
+                              Label="@SynchronisationStateText.PauseReasonLabel" MaxLength="SynchronisationPause.ReasonMaxLength"
+                              Error="@(!Choice.IsReasonValid)" ErrorText="@SynchronisationStateText.PauseReasonRequired"
+                              data-testid="pause-offer-reason" />
+            </div>
+        }
+    </div>
+}
+@if (ShowRunsNotice && _runs is { Count: > 0 })
+{
+    <MudAlert Severity="Severity.Info" Class="jim-option-notice" data-testid="pause-offer-runs">@((MarkupString)RunsNoticeMarkup())</MudAlert>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public PauseOfferChoice Choice { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public string Help { get; set; } = null!;
+
+    /// <summary>
+    /// Whether to say which runs the work will wait for (the Clear dialog does; the rule delete does not).
+    /// </summary>
+    [Parameter]
+    public bool ShowRunsNotice { get; set; }
+
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    private IReadOnlyList<SynchronisationRunUnderWay>? _runs;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            using var jim = JimFactory.Create();
+            var snapshot = await SynchronisationStateSnapshot.ReadAsync(jim);
+            Choice.ApplyState(snapshot.State);
+            _runs = snapshot.Runs?.Runs;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Without a read the offer is simply not made; the host's own delete is not blocked by it.
+            Serilog.Log.Warning(ex, "The pause offer could not read the synchronisation state; it is not offered.");
+            Choice.ApplyState(null);
+        }
+
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task OnTickedChangedAsync(bool ticked)
+    {
+        Choice.Ticked = ticked;
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task OnReasonChangedAsync(string? reason)
+    {
+        Choice.Reason = reason ?? string.Empty;
+        await OnChanged.InvokeAsync();
+    }
+
+    private string RunsNoticeMarkup()
+    {
+        var runs = _runs!;
+        var first = runs[0];
+        if (first.IsProcessing)
+        {
+            var name = System.Net.WebUtility.HtmlEncode(
+                $"{first.ConnectedSystemName ?? first.Name}, {first.RunProfileName}");
+            var more = runs.Count - 1;
+            var bold = "<strong>" + name + "</strong>";
+            if (more == 0)
+                return string.Format(CultureInfo.CurrentCulture, SynchronisationStateText.OfferClearRunning, bold);
+
+            return string.Format(CultureInfo.CurrentCulture,
+                PluralRules.Choose(more, SynchronisationStateText.OfferClearRunningMoreOne, SynchronisationStateText.OfferClearRunningMoreOther),
+                bold, more);
+        }
+
+        return string.Format(CultureInfo.CurrentCulture,
+            PluralRules.Choose(runs.Count, SynchronisationStateText.OfferClearQueuedOne, SynchronisationStateText.OfferClearQueuedOther),
+            runs.Count);
+    }
+}

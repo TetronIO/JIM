@@ -1,7 +1,13 @@
 /* reference: https://github.com/MudBlazor/MudBlazor/blob/ff672a8b988fdfb1f5ab9f556813823d885118d4/src/MudBlazor.UnitTests/Components/ThemeProviderTests.cs#L92 */
 
 :root {
-    --jim-instance-bar-height: 28px;
+    /* The bar across the top (engineering/DESIGN.md > Components > Status bar). Its height depends on what it shows, so
+       MainLayout sets --jim-status-bar-height on a wrapper to one of the two below (the 28px instance name bar everyone
+       else sees, the 36px administrator bar that carries the synchronisation state and its button), or 0px when there is no bar;
+       the drawer, the drawer container and the slide-in panels all start beneath it. */
+    --jim-status-bar-name-height: 28px;
+    --jim-status-bar-admin-height: 36px;
+    --jim-status-bar-height: 0px;
 
     /* Vertical spacing by role (engineering/DESIGN.md > Layout > Spacing, #3095). A gap is chosen by what it
        separates, never by matching a neighbouring page: section between independent blocks (the tab bar and the
@@ -2139,8 +2145,8 @@ html[lang] .jim-expression-editor-layer.jim-sql-json-layer {
 }
 
 .jim-drawer.jim-drawer-with-bar {
-    top: var(--jim-instance-bar-height);
-    height: calc(100vh - var(--jim-instance-bar-height));
+    top: var(--jim-status-bar-height);
+    height: calc(100vh - var(--jim-status-bar-height));
 }
 
 
@@ -2196,16 +2202,126 @@ html[lang] .jim-expression-editor-layer.jim-sql-json-layer {
     top: 0;
     left: 0;
     right: 0;
-    z-index: 1400;
+    /* Above everything on the page, under a dialog's dimmed layer: a dialog is modal, so the bar and its button dim
+       with the rest of the page and cannot be used until the dialog closes. */
+    z-index: calc(var(--mud-zindex-dialog, 1400) - 1);
     display: flex;
     align-items: center;
     justify-content: center;
-    height: var(--jim-instance-bar-height);
+    height: var(--jim-status-bar-height);
     background-color: var(--jim-instance-bar-bg);
     border-bottom: 1px solid var(--mud-palette-divider);
     font-size: 0.78rem;
     color: var(--mud-palette-text-primary);
     letter-spacing: 0.03em;
+}
+
+/* The wrapper MainLayout puts around the page only carries --jim-status-bar-height; it takes no part in layout. */
+.jim-layout-root {
+    display: contents;
+}
+
+/* The administrator's bar, on: neutral, the instance bar's own colours, with the status text and one button laid out
+   left to right (instance name, status, button). Not an alert: nothing is wrong. */
+.jim-instance-bar.jim-sync-status-bar-on {
+    --jim-sync-status-bar-line: var(--mud-palette-divider);
+    --jim-sync-status-bar-dot: var(--mud-palette-success);
+    justify-content: flex-start;
+    column-gap: 0.75rem;
+    padding-inline: 1rem;
+    font-size: 0.8125rem;
+    letter-spacing: normal;
+}
+
+/* The rule between the instance name and the status is the bar's own bottom line turned upright: one colour per
+   state (--jim-sync-status-bar-line), never the text's. */
+.jim-sync-status-bar-name {
+    flex: 0 0 auto;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    padding-inline-end: 0.75rem;
+    border-inline-end: 1px solid var(--jim-sync-status-bar-line);
+}
+
+/* The state at a glance, before the words that name it: success while on, the alert's own severity while paused. */
+.jim-sync-status-bar-dot {
+    display: inline-block;
+    width: 0.5rem;
+    height: 0.5rem;
+    margin-inline-end: 0.5rem;
+    border-radius: 50%;
+    background-color: var(--jim-sync-status-bar-dot);
+    vertical-align: baseline;
+}
+
+.jim-sync-status-bar-message {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Synchronisation paused: an alert across the top, in the bar's place. One line, so the height is the bar's own and
+   the drawer and panels beneath can rely on it; the message truncates (the reason's full text is its tooltip) rather than wrap. */
+.jim-sync-status-bar.mud-alert {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: calc(var(--mud-zindex-dialog, 1400) - 1);
+    height: var(--jim-status-bar-height);
+    margin: 0;
+    align-items: center;
+    padding-block: 0;
+    border-bottom: 1px solid var(--jim-sync-status-bar-line);
+}
+
+/* Edge to edge, so square: the html[lang] qualifier and !important are what beat the container radius every alert
+   takes (.mud-alert above). */
+html[lang] .jim-sync-status-bar.mud-alert {
+    border-radius: 0 !important;
+}
+
+/* An alert's wash is its severity colour over transparent, which suits an alert sitting on the page. This one is fixed
+   above the page, so the page scrolls beneath it and would show through: the same wash is mixed over the page's
+   background instead, which looks identical and is opaque. */
+html[lang] .jim-sync-status-bar.mud-alert-text-warning {
+    --jim-sync-status-bar-line: color-mix(in srgb, var(--mud-palette-warning) 40%, var(--mud-palette-background));
+    --jim-sync-status-bar-dot: var(--mud-palette-warning);
+    background-color: color-mix(in srgb, var(--mud-palette-warning) 14%, var(--mud-palette-background)) !important;
+}
+
+html[lang] .jim-sync-status-bar.mud-alert-text-error {
+    --jim-sync-status-bar-line: color-mix(in srgb, var(--mud-palette-error) 40%, var(--mud-palette-background));
+    --jim-sync-status-bar-dot: var(--mud-palette-error);
+    background-color: color-mix(in srgb, var(--mud-palette-error) 14%, var(--mud-palette-background)) !important;
+}
+
+/* MudAlert wraps its icon and message in a flex row of its own. Left at its content's width, that row is as wide as
+   the untruncated message, so on a narrow window the message never truncates and the Resume button is pushed off the
+   page. Letting the row shrink is what gives the message's ellipsis something to clip against. */
+.jim-sync-status-bar .mud-alert-position {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.jim-sync-status-bar .mud-alert-message {
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    align-items: center;
+    column-gap: 1rem;
+    white-space: nowrap;
+}
+
+.jim-sync-status-bar-actions {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 0.5rem;
+    margin-inline-start: auto;
 }
 
 .jim-instance-bar .jim-title-accent {
@@ -3049,11 +3165,11 @@ html[lang] .jim-schema-change-table td {
 /* Log detail slide-out panel */
 .jim-log-panel {
     position: fixed;
-    top: 0;
+    top: var(--jim-status-bar-height);
     right: 0;
     width: 700px;
     max-width: 90vw;
-    height: 100vh;
+    height: calc(100vh - var(--jim-status-bar-height));
     background: var(--mud-palette-surface);
     box-shadow: -4px 0 20px rgba(0, 0, 0, 0.2);
     transform: translateX(100%);
@@ -3170,11 +3286,11 @@ html[lang] [data-jim-compact="2"] .jim-initiator-chip .jim-object-chip {
 /* Activity detail slide-out panel (Operations History) */
 .jim-activity-panel {
     position: fixed;
-    top: 0;
+    top: var(--jim-status-bar-height);
     right: 0;
     width: 500px;
     max-width: 90vw;
-    height: 100vh;
+    height: calc(100vh - var(--jim-status-bar-height));
     background: var(--mud-palette-surface);
     box-shadow: -4px 0 20px rgba(0, 0, 0, 0.2);
     transform: translateX(100%);
@@ -8264,6 +8380,43 @@ html[lang] .jim-section-stack > .jim-virtualised-list > * {
 
 html[lang] .jim-section-stack > .jim-section-caption {
     margin-top: calc(var(--jim-space-caption) - var(--jim-space-section)) !important;
+}
+
+/* ---------------------------------------------------------------------------
+   Options with help: <OptionStack> and <OptionHelp> (DESIGN.md > Layout > Spacing > Options with help).
+   A tick box or radio is a 42px box around a 24px line of label, so it brings 9px of its own above and below. The
+   options therefore stack with nothing added (that padding is the gap between one option's help and the next
+   option's label), and the help is pulled up into its own option's padding so it sits closer to its label than to
+   the option after it. The inset lines the help up with the label: the control's 42px and the label's 6px.
+   html[lang] because MudBlazor's typography margin and alert rules would otherwise win (src/JIM.Web/CLAUDE.md > "Custom CSS").
+   --------------------------------------------------------------------------- */
+.jim-option-stack {
+    --jim-option-inset: 3rem;
+    display: flex;
+    flex-direction: column;
+}
+
+/* A radio group lays its radios out in a wrapping row; here each option is a block of its own. */
+.jim-option-stack .mud-radio-group {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+}
+
+html[lang] .jim-option-stack .jim-option-help {
+    margin-block: calc(0px - var(--jim-space-caption)) 0;
+    margin-inline-start: var(--jim-option-inset);
+}
+
+/* Anything else belonging to one option (a field it reveals, a warning): under its help, a caption gap below it. */
+.jim-option-stack .jim-option-detail {
+    margin-block-start: var(--jim-space-caption);
+    margin-inline-start: var(--jim-option-inset);
+}
+
+/* A notice about the options as a whole, after the last of them: a field gap below, as the next field of the form would be. */
+html[lang] .jim-option-stack .jim-option-notice {
+    margin-block-start: var(--jim-space-field);
 }
 
 /* The lines of the save acknowledgement's "when this takes effect" notice: one message, so its lines sit half a caption

@@ -2,6 +2,7 @@
 @using System.Globalization
 @using System.Net
 @using JIM.Web.Localisation
+@using JIM.Web.Models
 
 @* Copyright (c) Tetron Limited. All rights reserved. *@
 @* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
@@ -22,28 +23,38 @@
                 @foreach (var attributeSummary in AttributeBreakdown)
                 {
                     <MudText Typo="Typo.body2" Class="mt-1" @key="attributeSummary.AttributeId">
-                        @WithCode(BreakdownTemplate, attributeSummary.AttributeName, attributeSummary.ValueCount, attributeSummary.ObjectCount)
+                        @BreakdownLine(attributeSummary)
                     </MudText>
                 }
             </MudAlert>
 
-            <MudRadioGroup T="bool" @bind-Value="_keepValues">
-                <div class="mt-1">
-                    <MudRadio T="bool" Value="false" Color="Color.Primary">@SyncRuleText.ContributedRecall</MudRadio>
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary ms-12">@RecallHelperText</MudText>
-                </div>
-                <div class="mt-2">
-                    <MudRadio T="bool" Value="true" Color="Color.Primary">@SyncRuleText.ContributedKeep</MudRadio>
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary ms-12">@KeepHelperText</MudText>
-                    @if (_keepValues)
-                    {
-                        <MudAlert Severity="Severity.Warning" Class="mt-2 ms-12"
-                                  data-testid="jim-recall-choice-keep-warning">
-                            @KeepWarningText
-                        </MudAlert>
-                    }
-                </div>
-            </MudRadioGroup>
+            @* The choice and, for a rule deletion, the pause offer: one list of options, each with its help under its label. *@
+            <OptionStack>
+                <MudRadioGroup T="bool" @bind-Value="_keepValues">
+                    <div>
+                        <MudRadio T="bool" Value="false" Color="Color.Primary">@SyncRuleText.ContributedRecall</MudRadio>
+                        <OptionHelp>@RecallHelperText</OptionHelp>
+                    </div>
+                    <div>
+                        <MudRadio T="bool" Value="true" Color="Color.Primary">@SyncRuleText.ContributedKeep</MudRadio>
+                        <OptionHelp>@KeepHelperText</OptionHelp>
+                        @if (_keepValues)
+                        {
+                            <div class="jim-option-detail">
+                                <MudAlert Severity="Severity.Warning" data-testid="jim-recall-choice-keep-warning">
+                                    @KeepWarningText
+                                </MudAlert>
+                            </div>
+                        }
+                    </div>
+                </MudRadioGroup>
+
+                @* Rule deletion only: the host passes a choice, and the offer shows while synchronisation is on (#1619). *@
+                @if (PauseOffer != null)
+                {
+                    <PauseSynchronisationOffer Choice="PauseOffer" Help="@SynchronisationStateText.OfferHelpDeleteRule" OnChanged="@(() => StateHasChanged())" />
+                }
+            </OptionStack>
 
             @if (!string.IsNullOrEmpty(InfoText))
             {
@@ -56,7 +67,8 @@
     <DialogActions>
         <MudButton OnClick="Cancel" data-testid="jim-recall-choice-cancel">@CommonText.Cancel</MudButton>
         <MudButton Color="Color.Error" Variant="Variant.Filled" DropShadow="false" OnClick="Confirm"
-                   data-testid="jim-recall-choice-confirm">@ConfirmButtonText</MudButton>
+                   Disabled="@(PauseOffer is { CanConfirm: false })"
+                   data-testid="jim-recall-choice-confirm">@(PauseOffer is { ShouldPause: true } ? SynchronisationStateText.OfferDeleteRuleButtonPaused : ConfirmButtonText)</MudButton>
     </DialogActions>
 </MudDialog>
 
@@ -78,11 +90,11 @@
     public IReadOnlyList<ContributedValuesAttributeSummary> AttributeBreakdown { get; set; } = [];
 
     /// <summary>
-    /// The wording of one breakdown line: {0} the attribute's name (shown as code), {1} its values, {2} the objects or
-    /// accounts holding them.
+    /// What holds the values, which decides the wording of a breakdown line: an attribute's values and the Metaverse
+    /// Objects holding them, or the accounts an export rule writes it to.
     /// </summary>
     [Parameter]
-    public string BreakdownTemplate { get; set; } = SyncRuleText.ContributedBreakdown;
+    public ContributedValuesHolder Holder { get; set; } = ContributedValuesHolder.MetaverseObjects;
 
     /// <summary>
     /// Helper text under the recall option, stating when and how the recall happens on this surface.
@@ -114,6 +126,13 @@
     [Parameter]
     public string ConfirmButtonText { get; set; } = null!;
 
+    /// <summary>
+    /// The pause offer, passed for a rule deletion only (#1619); null shows no offer, as for an Attribute Flow mapping removal.
+    /// The host reads its outcome after the dialog closes.
+    /// </summary>
+    [Parameter]
+    public PauseOfferChoice? PauseOffer { get; set; }
+
     // Recall is the default on every surface (#1537); keep is the deliberate opt-out behind the warning.
     private bool _keepValues;
 
@@ -124,22 +143,27 @@
     /// <param name="dialogService">The dialog service to show the choice with.</param>
     /// <param name="summary">The rule's contributed values, from the contributed-values summary.</param>
     /// <param name="connectedSystemName">The rule's Connected System, named in an export rule's impact statement.</param>
+    /// <param name="pauseOffer">The "Pause synchronisation until I resume it" choice to offer, or null for none.</param>
     public static Task<(bool Cancelled, bool KeepContributedValues)> ShowForSyncRuleDeleteAsync(
-        IDialogService dialogService, ContributedValuesSummary summary, string? connectedSystemName = null)
+        IDialogService dialogService, ContributedValuesSummary summary, string? connectedSystemName = null, PauseOfferChoice? pauseOffer = null)
     {
         // An export rule's values are on the accounts it covers alongside other rules (#2826).
         var export = summary.Holder == ContributedValuesHolder.ConnectedSystemObjects;
         return ShowAsync(dialogService, SyncRuleText.DeleteSyncRuleButton, new DialogParameters<ContributedValuesChoiceDialog>
         {
             { x => x.ImpactText, export
-                ? WithCode(SyncRuleText.ExportRuleImpact, summary.TotalObjects, connectedSystemName ?? SyncRuleText.TheConnectedSystem)
-                : (MarkupString)WebUtility.HtmlEncode(string.Format(CultureInfo.CurrentCulture, SyncRuleText.ContributedRuleImpact, summary.TotalValues, summary.TotalObjects)) },
+                ? WithCode(PluralRules.Choose(summary.TotalObjects, SyncRuleText.ExportRuleImpactOne, SyncRuleText.ExportRuleImpactOther),
+                    summary.TotalObjects, connectedSystemName ?? SyncRuleText.TheConnectedSystem)
+                : WithCode(SyncRuleText.ContributedRuleImpact,
+                    Counted(summary.TotalValues, SyncRuleText.ContributedCurrentValueCountOne, SyncRuleText.ContributedCurrentValueCountOther),
+                    ObjectCount(summary.TotalObjects)) },
             { x => x.AttributeBreakdown, summary.Attributes },
-            { x => x.BreakdownTemplate, export ? SyncRuleText.ExportBreakdown : SyncRuleText.ContributedBreakdown },
+            { x => x.Holder, summary.Holder },
             { x => x.RecallHelperText, (MarkupString)WebUtility.HtmlEncode(export ? SyncRuleText.ExportRuleRecallHelp : SyncRuleText.ContributedRuleRecallHelp) },
             { x => x.KeepHelperText, export ? SyncRuleText.ExportKeepHelp : SyncRuleText.ContributedKeepHelp },
             { x => x.KeepWarningText, export ? SyncRuleText.ExportRuleKeepWarning : SyncRuleText.ContributedRuleKeepWarning },
-            { x => x.ConfirmButtonText, SyncRuleText.DeleteSyncRuleButton }
+            { x => x.ConfirmButtonText, SyncRuleText.DeleteSyncRuleButton },
+            { x => x.PauseOffer, pauseOffer }
         });
     }
 
@@ -158,7 +182,9 @@
         var export = holder == ContributedValuesHolder.ConnectedSystemObjects;
         return ShowAsync(dialogService, SyncRuleText.ContributedRemoveMapping, new DialogParameters<ContributedValuesChoiceDialog>
         {
-            { x => x.ImpactText, WithCode(export ? SyncRuleText.ExportFlowImpact : SyncRuleText.ContributedFlowImpact, attributeName, totalObjects) },
+            { x => x.ImpactText, export
+                ? WithCode(PluralRules.Choose(totalObjects, SyncRuleText.ExportFlowImpactOne, SyncRuleText.ExportFlowImpactOther), attributeName, totalObjects)
+                : WithCode(SyncRuleText.ContributedFlowImpact, attributeName, ObjectCount(totalObjects)) },
             { x => x.RecallHelperText, export
                 ? WithCode(SyncRuleText.ExportFlowRecallHelp, attributeName)
                 : (MarkupString)WebUtility.HtmlEncode(SyncRuleText.ContributedFlowRecallHelp) },
@@ -186,9 +212,31 @@
     }
 
     /// <summary>
+    /// One line of the breakdown: the attribute, then its values and the Metaverse Objects holding them, or the accounts
+    /// an export rule writes it to. Each count takes its own singular or plural.
+    /// </summary>
+    private MarkupString BreakdownLine(ContributedValuesAttributeSummary attributeSummary) =>
+        Holder == ContributedValuesHolder.ConnectedSystemObjects
+            ? WithCode(PluralRules.Choose(attributeSummary.ValueCount, SyncRuleText.ExportBreakdownOne, SyncRuleText.ExportBreakdownOther),
+                attributeSummary.AttributeName, attributeSummary.ValueCount)
+            : WithCode(SyncRuleText.ContributedBreakdown, attributeSummary.AttributeName,
+                Counted(attributeSummary.ValueCount, SyncRuleText.ContributedValueCountOne, SyncRuleText.ContributedValueCountOther),
+                ObjectCount(attributeSummary.ObjectCount));
+
+    /// <summary>
+    /// A count with its noun, singular or plural by the viewer's language, ready to place in a sentence. Markup, so that
+    /// <see cref="WithCode"/> leaves it as the phrase it is; a bare string there is a name and is shown as code.
+    /// </summary>
+    private static MarkupString Counted(long count, string one, string other) =>
+        (MarkupString)WebUtility.HtmlEncode(string.Format(CultureInfo.CurrentCulture, PluralRules.Choose(count, one, other), count));
+
+    private static MarkupString ObjectCount(long count) =>
+        Counted(count, SyncRuleText.ContributedObjectCountOne, SyncRuleText.ContributedObjectCountOther);
+
+    /// <summary>
     /// <paramref name="template"/> with each of <paramref name="arguments"/> in its placeholder: a string (a name) as inline
-    /// code, anything else (a count) as it is. The template is the portal's own resource text, encoded; the names are
-    /// encoded by the code markup.
+    /// code, anything else (a count, or a counted phrase) as it is. The template is the portal's own resource text,
+    /// encoded; the names are encoded by the code markup.
     /// </summary>
     private static MarkupString WithCode(string template, params object?[] arguments) =>
         (MarkupString)string.Format(CultureInfo.CurrentCulture, WebUtility.HtmlEncode(template),

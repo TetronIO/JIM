@@ -44,6 +44,9 @@ public static class ActivityTargetTypeCategories
         { ActivityTargetType.ConnectedSystemRunProfile, ActivityTargetCategory.SyncRuns },
         { ActivityTargetType.TemporalScopeReconciliation, ActivityTargetCategory.SyncRuns },
         { ActivityTargetType.MetaverseObjectHousekeeping, ActivityTargetCategory.SyncRuns },
+        // Pausing and resuming is about runs, and the Sync Runs filter is where an administrator looks for what
+        // happened to them (#1619).
+        { ActivityTargetType.Synchronisation, ActivityTargetCategory.SyncRuns },
         { ActivityTargetType.HistoryRetentionCleanup, ActivityTargetCategory.System },
         { ActivityTargetType.System, ActivityTargetCategory.System },
         { ActivityTargetType.SystemInitialisation, ActivityTargetCategory.System },

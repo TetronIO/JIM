@@ -673,6 +673,18 @@ public interface IActivityRepository
     public Task<bool> IncrementAggregatedFailedAuthenticationAsync(string apiKeyPrefix, string clientIp, string reason, DateTime windowStart, DateTime lastSeen);
 
     /// <summary>
+    /// Atomically increments <c>AttemptCount</c> and advances <c>LastSeen</c> on the aggregated refusal Activity for a run
+    /// refused because synchronisation was paused (#1619): the row of target type Synchronisation and operation Refuse Run whose
+    /// <c>AggregationWindowStart</c> is <paramref name="pausedAt"/> (which ties it to one pause), initiated by the given
+    /// principal, for the given Run Profile or Schedule. Exactly one of <paramref name="connectedSystemRunProfileId"/> and
+    /// <paramref name="scheduleId"/> identifies the target.
+    /// </summary>
+    /// <returns>True if a matching row was found and incremented; false if none exists yet for this pause, initiator and target
+    /// (the caller must then create one).</returns>
+    public Task<bool> IncrementAggregatedSynchronisationRefusalAsync(DateTime pausedAt, ActivityInitiatorType initiatedByType, Guid? initiatedById,
+        int? connectedSystemRunProfileId, Guid? scheduleId, DateTime lastSeen);
+
+    /// <summary>
     /// Adds a SCIM request tally to its window's summary Activity, in one atomic update: the counts are added, the
     /// first and last seen times widened, the latest rejection replaced when the tally has one, and the status raised
     /// to complete-with-warning once anything has been rejected.

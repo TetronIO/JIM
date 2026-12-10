@@ -1,0 +1,20 @@
+@* Copyright (c) Tetron Limited. All rights reserved. *@
+@* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
+
+@* A list of options (tick boxes, radio buttons), each with its help under its label
+   (engineering/DESIGN.md > Layout > Spacing > Options with help). The options stack with nothing added between them:
+   a tick box or radio carries its own padding, and that is the gap. Each option's help is an <OptionHelp>; anything
+   else that belongs to one option (a field it reveals, a warning) goes in an element with the jim-option-detail class. *@
+<div class="jim-option-stack @Class">
+    @ChildContent
+</div>
+
+@code {
+    /// <summary>The options, top to bottom.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Classes for the stack itself, for horizontal or outer geometry only; never a vertical gap.</summary>
+    [Parameter]
+    public string? Class { get; set; }
+}

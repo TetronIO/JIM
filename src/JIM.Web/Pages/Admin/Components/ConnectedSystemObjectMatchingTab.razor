@@ -97,6 +97,12 @@
                 </MudTabs>
             }
 
+            @* ─── Pause offer (#1619): above the save bar; shown while changes are staged, and always while paused ─── *@
+            <PauseSynchronisationPanel @ref="_savePausePanel"
+                                       Wording="PauseSynchronisationPanelWording.Changes"
+                                       HasPendingChange="@Staging.HasChanges"
+                                       PrefilledReason="@string.Format(CultureInfo.CurrentCulture, SynchronisationStateText.PrefillEditMatching, ConnectedSystem.Name)" />
+
             @* ─── Save bar ─── *@
             <div class="jim-save-bar" data-testid="jim-matching-save-bar">
                 @if (Staging.HasChanges)
@@ -172,29 +178,37 @@
         </MudText>
     </TitleContent>
     <DialogContent>
-        @if (_switchingToAdvancedMode)
-        {
-            <MudText>
-                @((MarkupString)string.Format(CultureInfo.CurrentCulture, SchemaText.SwitchingToAdvancedBody, Strong(SchemaText.AdvancedModeName)))
-            </MudText>
-            <MudAlert Severity="Severity.Info" Class="mt-4">
-                @SchemaText.MatchingRulesCopiedNote
-            </MudAlert>
-        }
-        else
-        {
-            <MudText>
-                @((MarkupString)string.Format(CultureInfo.CurrentCulture, SchemaText.SwitchingToSimpleBody, Strong(SchemaText.SimpleModeName)))
-            </MudText>
-            <MudAlert Severity="Severity.Warning" Class="mt-4">
-                <strong>@SchemaText.MigrationLabel</strong> @SchemaText.MigrationBody
-                <ul class="mt-2 mb-0">
-                    <li>@SchemaText.MigrationSame</li>
-                    <li>@SchemaText.MigrationDifferent</li>
-                    <li>@SchemaText.MigrationCleared</li>
-                </ul>
-            </MudAlert>
-        }
+        <SectionStack>
+            @if (_switchingToAdvancedMode)
+            {
+                <MudText>
+                    @((MarkupString)string.Format(CultureInfo.CurrentCulture, SchemaText.SwitchingToAdvancedBody, Strong(SchemaText.AdvancedModeName)))
+                </MudText>
+                <MudAlert Severity="Severity.Info">
+                    @SchemaText.MatchingRulesCopiedNote
+                </MudAlert>
+            }
+            else
+            {
+                <MudText>
+                    @((MarkupString)string.Format(CultureInfo.CurrentCulture, SchemaText.SwitchingToSimpleBody, Strong(SchemaText.SimpleModeName)))
+                </MudText>
+                <MudAlert Severity="Severity.Warning">
+                    <strong>@SchemaText.MigrationLabel</strong> @SchemaText.MigrationBody
+                    <ul class="mt-2 mb-0">
+                        <li>@SchemaText.MigrationSame</li>
+                        <li>@SchemaText.MigrationDifferent</li>
+                        <li>@SchemaText.MigrationCleared</li>
+                    </ul>
+                </MudAlert>
+            }
+
+            @* The switch changes which rules apply, so it is offered the same pause as an edit (#1619); the dialog stays open after pausing. *@
+            <PauseSynchronisationPanel @ref="_modeSwitchPausePanel"
+                                       Wording="PauseSynchronisationPanelWording.ModeSwitch"
+                                       HasPendingChange="true"
+                                       PrefilledReason="@string.Format(CultureInfo.CurrentCulture, _switchingToAdvancedMode ? SynchronisationStateText.PrefillSwitchAdvanced : SynchronisationStateText.PrefillSwitchSimple, ConnectedSystem.Name)" />
+        </SectionStack>
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="@(() => _modeSwitchDialogVisible = false)" DropShadow="false" Disabled="_modeSwitchInProgress">@CommonText.Cancel</MudButton>
@@ -343,6 +357,8 @@
     private bool _modeSwitchDialogVisible;
     private bool _switchingToAdvancedMode;
     private bool _modeSwitchInProgress;
+    private PauseSynchronisationPanel? _savePausePanel;
+    private PauseSynchronisationPanel? _modeSwitchPausePanel;
 
     /// <summary>
     /// What the Simple/Advanced switch shows: the mode asked for while its confirmation is open, and the saved mode
@@ -604,6 +620,10 @@
         if (_saving || !Staging.HasChanges)
             return;
 
+        // paused with runs still finishing, they will use these changes: say so first (#1619); keep editing aborts the save
+        if (_savePausePanel != null && !await _savePausePanel.ConfirmSaveAsync())
+            return;
+
         _saving = true;
         StateHasChanged();
         try
@@ -688,6 +708,10 @@
 
     private async Task HandleModeSwitchConfirmedAsync()
     {
+        // the same confirmation as a save, in the mode switch's words: "Switch anyway" or keep the dialog open (#1619)
+        if (_modeSwitchPausePanel != null && !await _modeSwitchPausePanel.ConfirmSaveAsync())
+            return;
+
         _modeSwitchInProgress = true;
         StateHasChanged();
 

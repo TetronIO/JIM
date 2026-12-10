@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 using Serilog;
 namespace JIM.PostgresData.Repositories;
 
-public class TaskingRepository : ITaskingRepository
+public partial class TaskingRepository : ITaskingRepository
 {
     private PostgresDataRepository Repository { get; }
 
@@ -148,6 +148,7 @@ public class TaskingRepository : ITaskingRepository
                 ScheduleStepIndex = workerTask.ScheduleStepIndex,
                 ScheduleTotalSteps = workerTask.ScheduleExecution?.TotalSteps,
                 ScheduleCurrentStepIndex = workerTask.ScheduleExecution?.CurrentStepIndex,
+                IsSynchronisationWork = SynchronisationWork.Includes(workerTask),
                 Steps = workerTask.Activity != null && stepsByActivity.TryGetValue(workerTask.Activity.Id, out var steps) ? steps : null
             });
         }

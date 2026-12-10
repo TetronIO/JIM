@@ -1,0 +1,410 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) Tetron Limited. All rights reserved. -->
+<!-- Licensed under the Tetron Commercial License. See LICENSE file in the project root. -->
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="BarStatusLabel" xml:space="preserve">
+    <value>État de la synchronisation</value>
+  </data>
+  <data name="BarUnknownPrincipal" xml:space="preserve">
+    <value>un administrateur</value>
+  </data>
+  <data name="BarSkippedOne" xml:space="preserve">
+    <value>{0} exécution de planification ignorée.</value>
+  </data>
+  <data name="BarSkippedOther" xml:space="preserve">
+    <value>{0} exécutions de planification ignorées.</value>
+  </data>
+  <data name="BarResumeButton" xml:space="preserve">
+    <value>Reprendre</value>
+  </data>
+  <data name="PauseDialogTitle" xml:space="preserve">
+    <value>Mettre la synchronisation en pause</value>
+  </data>
+  <data name="PauseDialogIntro" xml:space="preserve">
+    <value>Tant que personne ne reprend la synchronisation, JIM ne démarre rien de lui-même : les planifications ne s’exécutent pas. Les exécutions en cours ou déjà en file d’attente se terminent d’abord. Les administrateurs peuvent toujours lancer eux-mêmes un profil d’exécution ou une planification.</value>
+  </data>
+  <data name="PauseReasonLabel" xml:space="preserve">
+    <value>Motif</value>
+  </data>
+  <data name="PauseReasonHelper" xml:space="preserve">
+    <value>Affiché dans la barre et consigné dans une activité.</value>
+  </data>
+  <data name="PauseReasonRequired" xml:space="preserve">
+    <value>Indiquez un motif pour la mise en pause.</value>
+  </data>
+  <data name="PauseWarnAfterLabel" xml:space="preserve">
+    <value>Avertir si elle est toujours en pause après</value>
+  </data>
+  <data name="PauseWarn8Hours" xml:space="preserve">
+    <value>8 heures</value>
+  </data>
+  <data name="PauseWarn24Hours" xml:space="preserve">
+    <value>24 heures</value>
+  </data>
+  <data name="PauseWarn3Days" xml:space="preserve">
+    <value>3 jours</value>
+  </data>
+  <data name="PauseWarnNever" xml:space="preserve">
+    <value>Jamais</value>
+  </data>
+  <data name="PauseConfirmButton" xml:space="preserve">
+    <value>Mettre la synchronisation en pause</value>
+  </data>
+  <data name="PauseSucceeded" xml:space="preserve">
+    <value>Synchronisation mise en pause.</value>
+  </data>
+  <data name="PausedByAnother" xml:space="preserve">
+    <value>{0} a mis la synchronisation en pause avant vous, elle est donc déjà en pause.</value>
+  </data>
+  <data name="PauseFailed" xml:space="preserve">
+    <value>La synchronisation n’a pas pu être mise en pause : {0}</value>
+  </data>
+  <data name="ResumeDialogTitle" xml:space="preserve">
+    <value>Reprendre la synchronisation</value>
+  </data>
+  <data name="ResumeNoteLabel" xml:space="preserve">
+    <value>Note (facultative)</value>
+  </data>
+  <data name="ResumeConfirmButton" xml:space="preserve">
+    <value>Reprendre la synchronisation</value>
+  </data>
+  <data name="ResumeSucceeded" xml:space="preserve">
+    <value>Synchronisation reprise.</value>
+  </data>
+  <data name="ResumedByAnother" xml:space="preserve">
+    <value>La synchronisation était déjà reprise.</value>
+  </data>
+  <data name="ResumeFailed" xml:space="preserve">
+    <value>La synchronisation n’a pas pu être reprise : {0}</value>
+  </data>
+  <data name="RunWhilePausedButton" xml:space="preserve">
+    <value>Mettre en file d’attente malgré la pause</value>
+  </data>
+  <data name="RunRefusedWhilePaused" xml:space="preserve">
+    <value>La synchronisation est en pause, cette exécution n’a donc pas été mise en file d’attente. Reprenez la synchronisation ou mettez-la en file d’attente malgré la pause.</value>
+  </data>
+  <data name="ScheduleSkippedReason" xml:space="preserve">
+    <value>Ignorée car la synchronisation était en pause.</value>
+  </data>
+  <data name="SchedulePausedGloballyChip" xml:space="preserve">
+    <value>En pause globalement</value>
+  </data>
+  <data name="ScheduleNextRunSkipped" xml:space="preserve">
+    <value>ignorée pendant la pause</value>
+  </data>
+  <data name="ScheduleStatusSkipped" xml:space="preserve">
+    <value>Ignorée</value>
+  </data>
+  <data name="ActivityStartedWhilePaused" xml:space="preserve">
+    <value>Démarrée pendant la pause de la synchronisation</value>
+  </data>
+  <data name="ActivityViewPauseActivity" xml:space="preserve">
+    <value>Voir la mise en pause</value>
+  </data>
+  <data name="ActivityRefusedRunsOne" xml:space="preserve">
+    <value>{0} exécution refusée</value>
+  </data>
+  <data name="ActivityRefusedRunsOther" xml:space="preserve">
+    <value>{0} exécutions refusées</value>
+  </data>
+  <data name="ActivityStartedWhilePausedDetail" xml:space="preserve">
+    <value>Mise en pause par {0} : {1}</value>
+  </data>
+  <data name="ActivityChipRefusedRuns" xml:space="preserve">
+    <value>Exécutions refusées</value>
+  </data>
+  <data name="BarOn" xml:space="preserve">
+    <value>Synchronisation active.</value>
+  </data>
+  <data name="BarRunningSingle" xml:space="preserve">
+    <value>En cours : {0}, {1}.</value>
+  </data>
+  <data name="BarRunningMoreOne" xml:space="preserve">
+    <value>En cours : {0}, {1} et {2} autre.</value>
+  </data>
+  <data name="BarRunningMoreOther" xml:space="preserve">
+    <value>En cours : {0}, {1} et {2} autres.</value>
+  </data>
+  <data name="BarNothingRunning" xml:space="preserve">
+    <value>Rien n’est en cours d’exécution.</value>
+  </data>
+  <data name="BarNextSchedule" xml:space="preserve">
+    <value>Prochaine planification : {0} à {1} ({2}).</value>
+  </data>
+  <data name="BarPauseButton" xml:space="preserve">
+    <value>Mettre en pause</value>
+  </data>
+  <data name="BarPausedBy" xml:space="preserve">
+    <value>&lt;strong&gt;Synchronisation mise en pause&lt;/strong&gt; par {0}, {1} : {2}</value>
+  </data>
+  <data name="BarPausedForBy" xml:space="preserve">
+    <value>&lt;strong&gt;Synchronisation en pause depuis {0}&lt;/strong&gt;, mise en pause par {1} : {2}</value>
+  </data>
+  <data name="BarFinishingOne" xml:space="preserve">
+    <value>{0} exécution se termine.</value>
+  </data>
+  <data name="BarFinishingOther" xml:space="preserve">
+    <value>{0} exécutions se terminent.</value>
+  </data>
+  <data name="BarFinishingScheduleOne" xml:space="preserve">
+    <value>{0} exécution se termine : {1}, étape {2} sur {3}.</value>
+  </data>
+  <data name="BarFinishingScheduleOther" xml:space="preserve">
+    <value>{0} exécutions se terminent : {1}, étape {2} sur {3}.</value>
+  </data>
+  <data name="PauseWarnAfterHelper" xml:space="preserve">
+    <value>La barre devient rouge. JIM ne reprend jamais la synchronisation de lui-même.</value>
+  </data>
+  <data name="ResumePausedByLabel" xml:space="preserve">
+    <value>Mise en pause par</value>
+  </data>
+  <data name="ResumeSinceLabel" xml:space="preserve">
+    <value>Depuis</value>
+  </data>
+  <data name="ResumeSince" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
+  <data name="ResumeReasonLabel" xml:space="preserve">
+    <value>Motif</value>
+  </data>
+  <data name="ResumeWhilePausedLabel" xml:space="preserve">
+    <value>Pendant la pause</value>
+  </data>
+  <data name="ResumeSkippedOne" xml:space="preserve">
+    <value>{0} exécution de planification ignorée</value>
+  </data>
+  <data name="ResumeSkippedOther" xml:space="preserve">
+    <value>{0} exécutions de planification ignorées</value>
+  </data>
+  <data name="ResumeStartedOne" xml:space="preserve">
+    <value>{0} exécution lancée par un administrateur</value>
+  </data>
+  <data name="ResumeStartedOther" xml:space="preserve">
+    <value>{0} exécutions lancées par des administrateurs</value>
+  </data>
+  <data name="ResumeWhilePausedJoin" xml:space="preserve">
+    <value>{0} ; {1}</value>
+  </data>
+  <data name="ResumeOnResumeLabel" xml:space="preserve">
+    <value>À la reprise</value>
+  </data>
+  <data name="ResumeOnResumeNext" xml:space="preserve">
+    <value>Les planifications reprennent à leur prochaine heure d’exécution : {0} à {1}</value>
+  </data>
+  <data name="ResumeOnResumeNone" xml:space="preserve">
+    <value>Aucune planification n’est due.</value>
+  </data>
+  <data name="RunOwnPauseTitle" xml:space="preserve">
+    <value>Vous avez mis la synchronisation en pause {0}.</value>
+  </data>
+  <data name="RunOwnPauseDetail" xml:space="preserve">
+    <value>Cette exécution démarre maintenant, et la synchronisation reste en pause.</value>
+  </data>
+  <data name="RunOtherPauseTitle" xml:space="preserve">
+    <value>La synchronisation est en pause.</value>
+  </data>
+  <data name="RunOtherPauseBy" xml:space="preserve">
+    <value>{0} l’a mise en pause {1} :</value>
+  </data>
+  <data name="RunOtherPauseDetail" xml:space="preserve">
+    <value>Vérifiez auprès de cette personne avant de lancer quoi que ce soit.</value>
+  </data>
+  <data name="RunApiKeyPauseDetail" xml:space="preserve">
+    <value>Vérifiez pourquoi avant de lancer quoi que ce soit.</value>
+  </data>
+  <data name="RunPreviewOwnPause" xml:space="preserve">
+    <value>La synchronisation est en pause. Cette exécution démarre maintenant, et la synchronisation reste en pause.</value>
+  </data>
+  <data name="ResumeSinceAt" xml:space="preserve">
+    <value>{0} à {1}</value>
+  </data>
+  <data name="SchedulePausedGloballyTooltip" xml:space="preserve">
+    <value>En pause globalement. La synchronisation est en pause : les exécutions de cette planification sont ignorées jusqu’à sa reprise.</value>
+  </data>
+  <data name="ReasonSentenceEnd" xml:space="preserve">
+    <value>.</value>
+  </data>
+  <data name="PanelOnTitleChange" xml:space="preserve">
+    <value>Cette modification prend effet à la prochaine synchronisation.</value>
+  </data>
+  <data name="PanelOnTitleChanges" xml:space="preserve">
+    <value>Ces modifications prennent effet à la prochaine synchronisation.</value>
+  </data>
+  <data name="PanelOnScheduled" xml:space="preserve">
+    <value>Actuellement planifiée à {0} ({1}, {2}).</value>
+  </data>
+  <data name="PanelOnNotScheduled" xml:space="preserve">
+    <value>Aucune synchronisation n’est actuellement planifiée.</value>
+  </data>
+  <data name="PanelPauseFirstChanges" xml:space="preserve">
+    <value>Mettez d’abord en pause si vous avez besoin de plus de temps pour terminer et vérifier vos modifications.</value>
+  </data>
+  <data name="PanelPauseFirstResult" xml:space="preserve">
+    <value>Mettez d’abord en pause si vous avez besoin de plus de temps pour vérifier le résultat.</value>
+  </data>
+  <data name="PanelPauseButton" xml:space="preserve">
+    <value>Mettre la synchronisation en pause</value>
+  </data>
+  <data name="PanelFinishingTitleOne" xml:space="preserve">
+    <value>La synchronisation est en pause, mais {0} exécution se termine encore.</value>
+  </data>
+  <data name="PanelFinishingTitleOther" xml:space="preserve">
+    <value>La synchronisation est en pause, mais {0} exécutions se terminent encore.</value>
+  </data>
+  <data name="PanelFinishingChangeNextOne" xml:space="preserve">
+    <value>Elle utilisera toute modification que vous enregistrez maintenant : {0}, {1} est la suivante. Attendez qu’aucune exécution ne soit en cours.</value>
+  </data>
+  <data name="PanelFinishingChangeNextOther" xml:space="preserve">
+    <value>Elles utiliseront toute modification que vous enregistrez maintenant : {0}, {1} est la suivante. Attendez qu’aucune exécution ne soit en cours.</value>
+  </data>
+  <data name="PanelFinishingChangeOne" xml:space="preserve">
+    <value>Elle utilisera toute modification que vous enregistrez maintenant. Attendez qu’aucune exécution ne soit en cours.</value>
+  </data>
+  <data name="PanelFinishingChangeOther" xml:space="preserve">
+    <value>Elles utiliseront toute modification que vous enregistrez maintenant. Attendez qu’aucune exécution ne soit en cours.</value>
+  </data>
+  <data name="PanelFinishingChangesNextOne" xml:space="preserve">
+    <value>Elle utilisera toutes les modifications que vous enregistrez maintenant : {0}, {1} est la suivante. Attendez qu’aucune exécution ne soit en cours.</value>
+  </data>
+  <data name="PanelFinishingChangesNextOther" xml:space="preserve">
+    <value>Elles utiliseront toutes les modifications que vous enregistrez maintenant : {0}, {1} est la suivante. Attendez qu’aucune exécution ne soit en cours.</value>
+  </data>
+  <data name="PanelFinishingChangesOne" xml:space="preserve">
+    <value>Elle utilisera toutes les modifications que vous enregistrez maintenant. Attendez qu’aucune exécution ne soit en cours.</value>
+  </data>
+  <data name="PanelFinishingChangesOther" xml:space="preserve">
+    <value>Elles utiliseront toutes les modifications que vous enregistrez maintenant. Attendez qu’aucune exécution ne soit en cours.</value>
+  </data>
+  <data name="PanelFinishingModeNextOne" xml:space="preserve">
+    <value>Elle utilisera le nouveau mode si vous changez maintenant : {0}, {1} est la suivante. Attendez qu’aucune exécution ne soit en cours.</value>
+  </data>
+  <data name="PanelFinishingModeNextOther" xml:space="preserve">
+    <value>Elles utiliseront le nouveau mode si vous changez maintenant : {0}, {1} est la suivante. Attendez qu’aucune exécution ne soit en cours.</value>
+  </data>
+  <data name="PanelFinishingModeOne" xml:space="preserve">
+    <value>Elle utilisera le nouveau mode si vous changez maintenant. Attendez qu’aucune exécution ne soit en cours.</value>
+  </data>
+  <data name="PanelFinishingModeOther" xml:space="preserve">
+    <value>Elles utiliseront le nouveau mode si vous changez maintenant. Attendez qu’aucune exécution ne soit en cours.</value>
+  </data>
+  <data name="PanelNothingRunningTitle" xml:space="preserve">
+    <value>La synchronisation est en pause et aucune exécution n’est en cours.</value>
+  </data>
+  <data name="PanelNothingRunningBody" xml:space="preserve">
+    <value>Les modifications que vous enregistrez ne prennent effet que lorsque vous lancez vous-même une synchronisation, ou après la reprise. Les aperçus restent possibles.</value>
+  </data>
+  <data name="PanelNothingRunningBodyMode" xml:space="preserve">
+    <value>Le nouveau mode prend effet lorsque vous lancez une synchronisation, ou après la reprise.</value>
+  </data>
+  <data name="RunsDialogTitle" xml:space="preserve">
+    <value>Des exécutions se terminent encore</value>
+  </data>
+  <data name="RunsDialogIntro" xml:space="preserve">
+    <value>La synchronisation est en pause, mais ces exécutions ne sont pas terminées. Si vous enregistrez maintenant, elles utiliseront votre modification.</value>
+  </data>
+  <data name="RunsDialogIntroMode" xml:space="preserve">
+    <value>La synchronisation est en pause, mais ces exécutions ne sont pas terminées. Si vous changez de mode maintenant, elles utiliseront le nouveau mode.</value>
+  </data>
+  <data name="RunsDialogHintChangeLead" xml:space="preserve">
+    <value>Le panneau au-dessus de Mettre à jour indique quand plus rien ne s’exécute. Vous pouvez aussi annuler ces exécutions depuis</value>
+  </data>
+  <data name="RunsDialogHintChangesLead" xml:space="preserve">
+    <value>Le panneau au-dessus de Enregistrer les modifications indique quand plus rien ne s’exécute. Vous pouvez aussi annuler ces exécutions depuis</value>
+  </data>
+  <data name="RunsDialogHintModeLead" xml:space="preserve">
+    <value>Le panneau au-dessus des boutons indique quand plus rien ne s’exécute. Vous pouvez aussi annuler ces exécutions depuis</value>
+  </data>
+  <data name="RunsDialogOperationsLink" xml:space="preserve">
+    <value>Opérations</value>
+  </data>
+  <data name="RunsDialogHintTrail" xml:space="preserve">
+    <value>.</value>
+  </data>
+  <data name="RunsDialogSaveAnyway" xml:space="preserve">
+    <value>Enregistrer quand même</value>
+  </data>
+  <data name="RunsDialogSwitchAnyway" xml:space="preserve">
+    <value>Changer quand même</value>
+  </data>
+  <data name="RunsDialogKeepEditing" xml:space="preserve">
+    <value>Continuer la modification</value>
+  </data>
+  <data name="RunsDialogRoleRunning" xml:space="preserve">
+    <value>En cours</value>
+  </data>
+  <data name="RunsDialogRoleNext" xml:space="preserve">
+    <value>Suivante</value>
+  </data>
+  <data name="RunsDialogRoleQueued" xml:space="preserve">
+    <value>En file d’attente</value>
+  </data>
+  <data name="RunsDialogRowProgress" xml:space="preserve">
+    <value>{0}, {1} %</value>
+  </data>
+  <data name="RunsDialogRowSchedule" xml:space="preserve">
+    <value>{0} ({1}, étape {2} sur {3})</value>
+  </data>
+  <data name="PrefillEditRule" xml:space="preserve">
+    <value>Modification de la règle de synchronisation {0}</value>
+  </data>
+  <data name="PrefillEditMatching" xml:space="preserve">
+    <value>Modification des règles de correspondance d’objets pour {0}</value>
+  </data>
+  <data name="PrefillSwitchSimple" xml:space="preserve">
+    <value>Passage de {0} à la correspondance en mode simple</value>
+  </data>
+  <data name="PrefillSwitchAdvanced" xml:space="preserve">
+    <value>Passage de {0} à la correspondance en mode avancé</value>
+  </data>
+  <data name="PrefillDeleteRule" xml:space="preserve">
+    <value>Suppression de la règle de synchronisation {0}</value>
+  </data>
+  <data name="PrefillClearConnectorSpace" xml:space="preserve">
+    <value>Vidage de l’espace connecteur {0} pour le réimporter avec le nouveau schéma.</value>
+  </data>
+  <data name="OfferPauseLabel" xml:space="preserve">
+    <value>Mettre la synchronisation en pause jusqu’à ce que je la reprenne</value>
+  </data>
+  <data name="OfferHelpClear" xml:space="preserve">
+    <value>Empêche les planifications de synchroniser un espace connecteur à moitié vide pendant que vous le reconstruisez. Vous pouvez toujours lancer vous-même l’importation complète pendant la pause.</value>
+  </data>
+  <data name="OfferHelpDeleteRule" xml:space="preserve">
+    <value>Pour le cas où cette suppression fait partie de plusieurs modifications. Les planifications s’arrêtent jusqu’à la reprise de la synchronisation. Cette suppression a bien lieu maintenant.</value>
+  </data>
+  <data name="OfferClearButtonPaused" xml:space="preserve">
+    <value>Mettre en pause et vider l’espace connecteur</value>
+  </data>
+  <data name="OfferDeleteRuleButtonPaused" xml:space="preserve">
+    <value>Mettre en pause et supprimer la règle de synchronisation</value>
+  </data>
+  <data name="OfferClearQueuedPaused" xml:space="preserve">
+    <value>Synchronisation mise en pause et objets de systèmes connectés mis en file d’attente pour suppression.</value>
+  </data>
+  <data name="OfferClearRunning" xml:space="preserve">
+    <value>{0} est en cours. La suppression démarre à la fin de cette exécution.</value>
+  </data>
+  <data name="OfferClearRunningMoreOne" xml:space="preserve">
+    <value>{0} est en cours et {1} autre exécution est en file d’attente. La suppression démarre à la fin de ces exécutions.</value>
+  </data>
+  <data name="OfferClearRunningMoreOther" xml:space="preserve">
+    <value>{0} est en cours et {1} autres exécutions sont en file d’attente. La suppression démarre à la fin de ces exécutions.</value>
+  </data>
+  <data name="OfferClearQueuedOne" xml:space="preserve">
+    <value>{0} exécution est en file d’attente. La suppression démarre à la fin de cette exécution.</value>
+  </data>
+  <data name="OfferClearQueuedOther" xml:space="preserve">
+    <value>{0} exécutions sont en file d’attente. La suppression démarre à la fin de ces exécutions.</value>
+  </data>
+</root>

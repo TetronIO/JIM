@@ -197,6 +197,40 @@ public partial class ActivityRepository : IActivityRepository
     }
 
     /// <inheritdoc />
+    public async Task<bool> IncrementAggregatedSynchronisationRefusalAsync(DateTime pausedAt, ActivityInitiatorType initiatedByType, Guid? initiatedById,
+        int? connectedSystemRunProfileId, Guid? scheduleId, DateTime lastSeen)
+    {
+        // The row is found by the pause it belongs to (the pause's start is its aggregation window), who was refused and
+        // what they tried to start. A null id on either side matches only a null, which EF translates as IS NULL.
+        var query = Repository.Database.Activities
+            .Where(a => a.TargetType == ActivityTargetType.Synchronisation
+                && a.TargetOperationType == ActivityTargetOperationType.RefuseRun
+                && a.AggregationWindowStart == pausedAt
+                && a.InitiatedByType == initiatedByType
+                && a.InitiatedById == initiatedById
+                && a.ConnectedSystemRunProfileId == connectedSystemRunProfileId
+                && a.ScheduleId == scheduleId);
+
+        if (Repository.Database.Database.IsRelational())
+        {
+            var rowsAffected = await query.ExecuteUpdateAsync(setters => setters
+                .SetProperty(a => a.AttemptCount, a => (a.AttemptCount ?? 0) + 1)
+                .SetProperty(a => a.LastSeen, lastSeen));
+            return rowsAffected > 0;
+        }
+
+        // InMemory provider (tests): ExecuteUpdateAsync not supported.
+        var existing = await query.AsTracking().SingleOrDefaultAsync();
+        if (existing == null)
+            return false;
+
+        existing.AttemptCount = (existing.AttemptCount ?? 0) + 1;
+        existing.LastSeen = lastSeen;
+        await Repository.Database.SaveChangesAsync();
+        return true;
+    }
+
+    /// <inheritdoc />
     /// <remarks>
     /// One atomic UPDATE, so concurrent flushes from several web instances add rather than overwrite; the in-memory
     /// test provider does not support <c>ExecuteUpdateAsync</c>, so it falls back to a tracked load and save.

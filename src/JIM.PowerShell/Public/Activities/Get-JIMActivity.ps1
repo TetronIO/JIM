@@ -26,7 +26,13 @@ function Get-JIMActivity {
 
     .PARAMETER Operation
         Return only the Activities that performed one of these operations, for example Execute for a Run Profile
-        execution, or Receive for the requests a SCIM client sent to a Connected System's SCIM endpoint.
+        execution, Receive for the requests a SCIM client sent to a Connected System's SCIM endpoint, or Pause,
+        Resume and RefuseRun for the Activities of pausing synchronisation, resuming it, and a run turned away
+        while it was paused.
+
+    .PARAMETER TargetType
+        Return only the Activities that acted on one of these kinds of target, for example ConnectedSystem, or
+        Synchronisation for the Activities of pausing and resuming synchronisation as a whole.
 
     .PARAMETER Outcome
         Return only the Activities that recorded at least one of these outcomes, for example Errors for runs that
@@ -135,6 +141,16 @@ function Get-JIMActivity {
         Gets the Activities the 'Nightly Sync' Schedule produced.
 
     .EXAMPLE
+        Get-JIMActivity -TargetType Synchronisation -Operation Pause, Resume
+
+        Gets the Activities that paused or resumed synchronisation.
+
+    .EXAMPLE
+        Get-JIMActivity -Operation RefuseRun -CreatedFrom (Get-Date).AddDays(-1)
+
+        Gets the runs turned away in the last day because synchronisation was paused.
+
+    .EXAMPLE
         Get-JIMActivity -InitiatedBy 'alice' -CreatedFrom (Get-Date).AddDays(-30)
 
         Gets the last 30 days of activities initiated by anyone whose name contains "alice".
@@ -187,8 +203,21 @@ function Get-JIMActivity {
 
         [Parameter(ParameterSetName = 'List')]
         [ValidateSet('Create', 'Read', 'Update', 'Delete', 'Clear', 'Execute', 'ImportHierarchy', 'ImportSchema',
-            'Revert', 'Reset', 'Authenticate', 'Preview', 'Receive')]
+            'Revert', 'Reset', 'Authenticate', 'Preview', 'SetPassword', 'SchemaRefreshRemoval',
+            'RetryPasswordDelivery', 'CancelPasswordDelivery', 'DiscoverAuxiliaryClasses', 'RecallAttributeValues',
+            'Deprovision', 'RestartGeneratedValues', 'AllowGeneratedValueRename', 'RetryGeneratedValue', 'Receive',
+            'SetExchangeRecipient', 'WithdrawExchangeRecipient', 'ReplaceExchangeRecipient',
+            'RetryExchangeRecipient', 'Pause', 'Resume', 'RefuseRun')]
         [string[]]$Operation,
+
+        [Parameter(ParameterSetName = 'List')]
+        [ValidateSet('ExampleDataTemplate', 'ConnectedSystem', 'ConnectedSystemRunProfile', 'SynchronisationRule',
+            'MetaverseObject', 'TrustedCertificate', 'ObjectMatchingRule', 'MetaverseAttribute', 'ServiceSetting',
+            'HistoryRetentionCleanup', 'MetaverseObjectType', 'System', 'Schedule', 'TemporalScopeReconciliation',
+            'ApiKey', 'Role', 'PredefinedSearch', 'ConnectorDefinition', 'ExampleDataSet', 'SystemInitialisation',
+            'DataGeneration', 'Authentication', 'MetaverseObjectHousekeeping', 'ConnectedSystemObject',
+            'PasswordSynchronisation', 'ScimRequests', 'ExchangeRecipient', 'Synchronisation')]
+        [string[]]$TargetType,
 
         [Parameter(ParameterSetName = 'List')]
         [ValidateSet('Added', 'Updated', 'Deleted', 'Projected', 'Joined', 'AttributeFlows', 'Disconnected',
@@ -336,6 +365,10 @@ function Get-JIMActivity {
 
                 if ($Search) {
                     $queryParams += "search=$([System.Uri]::EscapeDataString($Search))"
+                }
+
+                foreach ($targetTypeValue in $TargetType) {
+                    $queryParams += "targetType=$targetTypeValue"
                 }
 
                 foreach ($operationValue in $Operation) {

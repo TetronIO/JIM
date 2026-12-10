@@ -6,6 +6,7 @@ using JIM.Application;
 using JIM.Application.Interfaces;
 using JIM.Data;
 using JIM.Data.Repositories;
+using JIM.Models.Core;
 using JIM.Models.Scheduling;
 using JIM.Models.Scheduling.DTOs;
 using JIM.Models.Utility;
@@ -29,6 +30,8 @@ namespace JIM.Web.Tests;
 public class OperationsSchedulesTabTests : JimComponentTestContext
 {
     private Mock<ISchedulingRepository> _schedulingRepository = null!;
+    private Mock<ITaskingRepository> _taskingRepository = null!;
+    private SynchronisationPause? _pause;
     private NavigationManager _navigation = null!;
 
     protected override void ConfigureAdditionalServices()
@@ -36,6 +39,10 @@ public class OperationsSchedulesTabTests : JimComponentTestContext
         var repository = new Mock<IRepository>();
         _schedulingRepository = new Mock<ISchedulingRepository>();
         repository.Setup(r => r.Scheduling).Returns(_schedulingRepository.Object);
+        _taskingRepository = new Mock<ITaskingRepository>();
+        repository.Setup(r => r.Tasking).Returns(_taskingRepository.Object);
+        _taskingRepository.Setup(r => r.GetSynchronisationPauseAsync()).ReturnsAsync(() => _pause);
+        Services.AddSingleton(new Mock<JIM.Web.Services.IUiNotificationService>().Object);
 
         Services.AddSingleton<IJimApplicationFactory>(new FakeJimApplicationFactory(new JimApplication(repository.Object)));
     }
@@ -44,6 +51,7 @@ public class OperationsSchedulesTabTests : JimComponentTestContext
     public void SetUp()
     {
         _schedulingRepository.Reset();
+        _pause = null;
         _navigation = Services.GetRequiredService<NavigationManager>();
         _navigation.NavigateTo("/admin/operations?t=schedules");
     }
@@ -83,6 +91,47 @@ public class OperationsSchedulesTabTests : JimComponentTestContext
                 Assert.That(cut.Markup, Does.Contain("3 steps"));
             }
         });
+    }
+
+    [Test]
+    public void OperationsSchedulesTab_SynchronisationPaused_EnabledScheduleShowsPausedGloballyAndNextRunSkipped()
+    {
+        _pause = new SynchronisationPause { Reason = "Migration", PausedAt = DateTime.UtcNow, PausedByName = "Ada" };
+        var schedule = Schedule("Nightly Directory Synchronisation");
+        schedule.NextRunTime = DateTime.UtcNow.AddHours(3);
+        ArrangeWindow([schedule], 1);
+
+        var cut = Render<OperationsSchedulesTab>();
+
+        cut.WaitForAssertion(() => Assert.That(cut.FindAll("[data-testid='schedule-paused-globally']"), Has.Count.EqualTo(1)));
+        Assert.That(cut.FindAll("[data-testid='schedule-next-run-skipped']"), Has.Count.EqualTo(1), "the caption says the run is skipped");
+        Assert.That(cut.Find("[data-testid='schedule-next-run-skipped']").Closest("td")!.TextContent, Does.Contain("in 2 hours").Or.Contain("in 3 hours"),
+            "the next run time stays beside the caption");
+    }
+
+    [Test]
+    public void OperationsSchedulesTab_DisabledScheduleWhilePaused_DoesNotShowPausedGlobally()
+    {
+        _pause = new SynchronisationPause { Reason = "Migration", PausedAt = DateTime.UtcNow };
+        var schedule = Schedule("Nightly Directory Synchronisation");
+        schedule.IsEnabled = false;
+        ArrangeWindow([schedule], 1);
+
+        var cut = Render<OperationsSchedulesTab>();
+
+        cut.WaitForAssertion(() => Assert.That(cut.Markup, Does.Contain("Nightly Directory Synchronisation")));
+        Assert.That(cut.FindAll("[data-testid='schedule-paused-globally']"), Is.Empty);
+    }
+
+    [Test]
+    public void OperationsSchedulesTab_NotPaused_ShowsNoPausedGloballyChip()
+    {
+        ArrangeWindow([Schedule("Nightly Directory Synchronisation")], 1);
+
+        var cut = Render<OperationsSchedulesTab>();
+
+        cut.WaitForAssertion(() => Assert.That(cut.Markup, Does.Contain("Nightly Directory Synchronisation")));
+        Assert.That(cut.FindAll("[data-testid='schedule-paused-globally']"), Is.Empty);
     }
 
     [Test]

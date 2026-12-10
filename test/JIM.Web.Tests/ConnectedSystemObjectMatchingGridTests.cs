@@ -36,6 +36,8 @@ public class ConnectedSystemObjectMatchingGridTests : JimComponentTestContext
     {
         Services.AddSingleton<IJimApplicationFactory>(new UnusedJimApplicationFactory());
         Services.AddSingleton<IUserPreferenceService>(new FakeUserPreferenceService());
+        // the Pause Synchronisation panel above the save bar subscribes to state changes (#1619)
+        Services.AddSingleton<JIM.Web.Services.IUiNotificationService>(new Moq.Mock<JIM.Web.Services.IUiNotificationService>().Object);
         Services.AddSingleton<IConfigurationChangePreviewStarter>(new UnusedPreviewStarter());
         // The Add Matching Rule panel judges the rule being composed as the save would (#2052).
         Services.AddSingleton<IExpressionEvaluator, DynamicExpressoEvaluator>();

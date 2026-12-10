@@ -40,6 +40,10 @@ function Start-JIMRunProfile {
         not queued. A preview that a later run or configuration change has overtaken is still recorded, and the
         cmdlet warns what overtook it.
 
+    .PARAMETER RunWhilePaused
+        Queues the run even though synchronisation is paused. Without it, JIM refuses the run while synchronisation
+        is paused. The run's Activity records that it was started while paused.
+
     .PARAMETER PassThru
         Returns the response to queuing the run.
 
@@ -79,7 +83,13 @@ function Start-JIMRunProfile {
         Executes and waits up to 10 minutes for completion. If the timeout is exceeded,
         an error is thrown.
 
+    .EXAMPLE
+        Start-JIMRunProfile -ConnectedSystemId 1 -RunProfileId 1 -RunWhilePaused
+
+        Executes the Run Profile although synchronisation is paused, as a deliberate run by an administrator.
+
     .LINK
+        Get-JIMSynchronisationState
         Get-JIMRunProfile
         Get-JIMActivity
         Get-JIMActivityStats
@@ -110,6 +120,8 @@ function Start-JIMRunProfile {
         [int]$Timeout,
 
         [guid]$PreviewActivityId,
+
+        [switch]$RunWhilePaused,
 
         [switch]$PassThru
     )
@@ -149,8 +161,10 @@ function Start-JIMRunProfile {
         Write-Verbose "Executing Run Profile ID $RunProfileId for Connected System ID $ConnectedSystemId"
 
         try {
+            $executeEndpoint = "/api/v1/synchronisation/connected-systems/$ConnectedSystemId/run-profiles/$RunProfileId/execute"
+            if ($RunWhilePaused) { $executeEndpoint += '?runWhilePaused=true' }
             $executeParams = @{
-                Endpoint = "/api/v1/synchronisation/connected-systems/$ConnectedSystemId/run-profiles/$RunProfileId/execute"
+                Endpoint = $executeEndpoint
                 Method   = 'POST'
             }
             # The body is optional on the endpoint; send one only when there is a preview to record.

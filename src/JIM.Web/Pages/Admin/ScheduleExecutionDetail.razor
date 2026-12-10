@@ -26,8 +26,10 @@
 
 @if (_detail != null)
 {
+    @* The summary, the notices and the steps are spaced by the design system (<SectionStack>, #3095), not by margins placed here. *@
+    <SectionStack>
     @* ─── Summary ─── *@
-    <MudPaper Outlined="true" Class="pa-4 mt-2">
+    <MudPaper Outlined="true" Class="pa-4">
         <div class="d-flex justify-space-between align-center flex-wrap gap-2">
             <div class="d-flex align-center flex-wrap gap-2">
                 <MudChip T="string" Variant="Variant.Text" Class="ml-0"
@@ -120,7 +122,7 @@
     @* ─── Failure ─── *@
     @if (_detail.Execution.Status == ScheduleExecutionStatus.Failed)
     {
-        <MudAlert Severity="Severity.Error" Class="mt-6">
+        <MudAlert Severity="Severity.Error">
             <MudText Typo="Typo.body1" Style="white-space: pre-wrap; word-break: break-word;">
                 @(string.IsNullOrWhiteSpace(_detail.Execution.ErrorMessage)
                     ? OperationsText.ScheduleExecFailedNoMessage
@@ -130,12 +132,29 @@
         </MudAlert>
     }
 
+    @* ─── Skipped ─── *@
+    @* The Schedule fell due while synchronisation was paused (#1619); nothing ran. The lead is the portal's own sentence,
+       so it reads in the viewer's language; beneath it, the execution's stored message says who paused it, since when and
+       why. Nothing else on the page prints that message for a Skipped execution. *@
+    @if (_detail.Execution.Status == ScheduleExecutionStatus.Skipped)
+    {
+        <MudAlert Severity="Severity.Info" data-testid="schedule-execution-skipped">
+            <div class="jim-effect-lines">
+                <strong>@SynchronisationStateText.ScheduleSkippedReason</strong>
+                @if (!string.IsNullOrWhiteSpace(_detail.Execution.ErrorMessage))
+                {
+                    <span data-testid="schedule-execution-skipped-detail">@_detail.Execution.ErrorMessage</span>
+                }
+            </div>
+        </MudAlert>
+    }
+
     @* ─── Continued past a failure ─── *@
     @* The run reached its end, but one or more steps failed and were set to let the Schedule continue (#1787). A
        warning rather than an error: nothing stopped, but the run was not clean, and the message names the steps. *@
     @if (_detail.Execution.Status == ScheduleExecutionStatus.CompleteWithError)
     {
-        <MudAlert Severity="Severity.Warning" Class="mt-6">
+        <MudAlert Severity="Severity.Warning">
             <MudText Typo="Typo.body1" Style="white-space: pre-wrap; word-break: break-word;">
                 @ScheduleExecutionDisplay.CompleteWithErrorMessage(_detail.Execution.ErrorMessage)
             </MudText>
@@ -287,6 +306,7 @@
             }
         </EmptyContent>
     </VirtualisedDataGrid>
+    </SectionStack>
 }
 else if (_notFound)
 {

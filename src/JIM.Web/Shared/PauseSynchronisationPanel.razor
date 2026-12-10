@@ -1,0 +1,233 @@
+@using System.Globalization
+@using JIM.Web.Models
+@using JIM.Web.Services
+@implements IDisposable
+@inject IJimApplicationFactory JimFactory
+@inject IUiNotificationService UiNotifications
+@inject IDialogService DialogService
+
+@* Copyright (c) Tetron Limited. All rights reserved. *@
+@* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
+
+@* The panel above a Save or Update button wherever a change that affects live data is about to be saved (#1619): the
+   Synchronisation Rule editor, the Matching tab and the matching mode switch. Its host says whether a change is
+   pending and what reason to prefill; it reads the synchronisation state itself and re-reads as runs start and finish.
+   Three states, decided by PauseSynchronisationPanelDisplay:
+   - on, with a change pending: the change takes effect at the next synchronisation, with a Pause button that only
+     opens the Pause dialog and saves nothing in the host;
+   - paused with runs still finishing: a warning, because they will use a change saved now;
+   - paused with nothing running: saving is safe.
+   While paused the panel always shows, pending change or not. ConfirmSaveAsync is what the host asks before saving. *@
+@if (_display is { IsVisible: true } display)
+{
+    @switch (display.Kind)
+    {
+        case PauseSynchronisationPanelKind.OfferPause:
+            <MudAlert Severity="Severity.Info" data-testid="pause-panel-offer">
+                <div class="d-flex align-center flex-wrap" style="gap: 8px;">
+                    <div class="jim-effect-lines flex-grow-1">
+                        <strong>@OnTitle</strong>
+                        <span>@OnBody(display)</span>
+                    </div>
+                    <AlertButton Severity="Severity.Info" StartIcon="@Icons.Material.Filled.Pause" OnClick="PauseAsync" data-testid="pause-panel-pause">@SynchronisationStateText.PanelPauseButton</AlertButton>
+                </div>
+            </MudAlert>
+            break;
+        case PauseSynchronisationPanelKind.PausedFinishing:
+            <MudAlert Severity="Severity.Warning" data-testid="pause-panel-finishing">
+                <div class="jim-effect-lines">
+                    <strong>@Counted(display.RunsUnderWay, SynchronisationStateText.PanelFinishingTitleOne, SynchronisationStateText.PanelFinishingTitleOther)</strong>
+                    <span>@FinishingBody(display)</span>
+                </div>
+            </MudAlert>
+            break;
+        case PauseSynchronisationPanelKind.PausedNothingRunning:
+            <MudAlert Severity="Severity.Info" data-testid="pause-panel-nothing-running">
+                <div class="jim-effect-lines">
+                    <strong>@SynchronisationStateText.PanelNothingRunningTitle</strong>
+                    <span>@(Wording == PauseSynchronisationPanelWording.ModeSwitch ? SynchronisationStateText.PanelNothingRunningBodyMode : SynchronisationStateText.PanelNothingRunningBody)</span>
+                </div>
+            </MudAlert>
+            break;
+    }
+}
+
+@code {
+    /// <summary>
+    /// How often the panel re-reads the state when real time is not available. Real time carries the changes otherwise.
+    /// </summary>
+    private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(15);
+
+    /// <summary>
+    /// Whether the host has a change that affects live data waiting to be saved. While paused the panel shows regardless.
+    /// </summary>
+    [Parameter]
+    public bool HasPendingChange { get; set; }
+
+    /// <summary>
+    /// The reason the Pause dialog starts with, where the host knows what the administrator is doing.
+    /// </summary>
+    [Parameter]
+    public string? PrefilledReason { get; set; }
+
+    /// <summary>
+    /// Whose words the panel uses: "This change", "These changes", or the mode switch's.
+    /// </summary>
+    [Parameter]
+    public PauseSynchronisationPanelWording Wording { get; set; }
+
+    private SynchronisationStateSnapshot? _snapshot;
+    private PauseSynchronisationPanelDisplay? _display;
+    private Timer? _pollTimer;
+    private bool _disposed;
+
+    protected override async Task OnInitializedAsync()
+    {
+        UiNotifications.SynchronisationStateChanged += OnSynchronisationStateChanged;
+        UiNotifications.WorkerTaskChanged += OnWorkerTaskChanged;
+
+        await TryReadAsync();
+        _pollTimer = new Timer(async _ => await OnPollTimerElapsedAsync(), null, PollInterval, Timeout.InfiniteTimeSpan);
+    }
+
+    protected override void OnParametersSet() => Evaluate();
+
+    private void Evaluate() =>
+        _display = PauseSynchronisationPanelDisplay.From(_snapshot?.State, _snapshot?.Runs, HasPendingChange);
+
+    /// <summary>
+    /// Reads the state afresh. A failed read leaves what was last read in place: a panel that cannot read says nothing
+    /// new rather than something wrong, and the host's own save is not blocked by it.
+    /// </summary>
+    private async Task<bool> TryReadAsync()
+    {
+        try
+        {
+            using var jim = JimFactory.Create();
+            _snapshot = await SynchronisationStateSnapshot.ReadAsync(jim);
+            Evaluate();
+            return true;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Serilog.Log.Warning(ex, "The pause panel could not read the synchronisation state; it keeps showing the last state it read.");
+            return false;
+        }
+    }
+
+    private void OnSynchronisationStateChanged() => _ = RefreshAsync();
+
+    private void OnWorkerTaskChanged(JIM.Models.Tasking.WorkerTaskChangeNotification notification) => _ = RefreshAsync();
+
+    private async Task OnPollTimerElapsedAsync()
+    {
+        try
+        {
+            if (!UiNotifications.IsRealTimeAvailable)
+                await RefreshAsync();
+        }
+        finally
+        {
+            try
+            {
+                if (!_disposed)
+                    _pollTimer?.Change(PollInterval, Timeout.InfiniteTimeSpan);
+            }
+            catch (ObjectDisposedException)
+            {
+                // Disposed while this callback was running; nothing to re-arm.
+            }
+        }
+    }
+
+    private async Task RefreshAsync()
+    {
+        if (_disposed)
+            return;
+
+        await TryReadAsync();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task PauseAsync()
+    {
+        if (await PauseSynchronisationDialog.ShowAsync(DialogService, PrefilledReason))
+            await RefreshAsync();
+    }
+
+    /// <summary>
+    /// What the host asks before saving. True when the save may go ahead: synchronisation is on, or paused with nothing
+    /// running, or the administrator chose to save anyway after seeing which runs will use the change. False when they
+    /// chose to keep editing. The state is read afresh, because the panel on screen may be seconds behind it.
+    /// </summary>
+    public async Task<bool> ConfirmSaveAsync()
+    {
+        if (!await TryReadAsync())
+        {
+            // Without a read there is nothing to confirm against, and refusing every save over a failed read would
+            // hold the administrator's edits hostage to it. The panel above has said what it last knew.
+            return true;
+        }
+
+        await InvokeAsync(StateHasChanged);
+        var display = _display;
+        if (display is not { RequiresSaveConfirmation: true })
+            return true;
+
+        return await RunsStillFinishingDialog.ShowAsync(DialogService, display.Runs, Wording);
+    }
+
+    // ─── Words ───
+
+    private string OnTitle => Wording == PauseSynchronisationPanelWording.Changes
+        ? SynchronisationStateText.PanelOnTitleChanges
+        : SynchronisationStateText.PanelOnTitleChange;
+
+    private string OnBody(PauseSynchronisationPanelDisplay display)
+    {
+        // Each sentence is separate text, joined here with a space, so a language can order its own.
+        var when = display.NextSchedule is { } next
+            ? string.Format(CultureInfo.CurrentCulture, SynchronisationStateText.PanelOnScheduled,
+                next.NextRunTime.ToLocalTime().ToFriendlyTime(), next.Name, next.NextRunTime.ToRelativeTime())
+            : SynchronisationStateText.PanelOnNotScheduled;
+        var advice = Wording == PauseSynchronisationPanelWording.ModeSwitch
+            ? SynchronisationStateText.PanelPauseFirstResult
+            : SynchronisationStateText.PanelPauseFirstChanges;
+        return when + " " + advice;
+    }
+
+    private string FinishingBody(PauseSynchronisationPanelDisplay display)
+    {
+        var (nextOne, nextOther, one, other) = Wording switch
+        {
+            PauseSynchronisationPanelWording.Changes => (SynchronisationStateText.PanelFinishingChangesNextOne, SynchronisationStateText.PanelFinishingChangesNextOther,
+                SynchronisationStateText.PanelFinishingChangesOne, SynchronisationStateText.PanelFinishingChangesOther),
+            PauseSynchronisationPanelWording.ModeSwitch => (SynchronisationStateText.PanelFinishingModeNextOne, SynchronisationStateText.PanelFinishingModeNextOther,
+                SynchronisationStateText.PanelFinishingModeOne, SynchronisationStateText.PanelFinishingModeOther),
+            _ => (SynchronisationStateText.PanelFinishingChangeNextOne, SynchronisationStateText.PanelFinishingChangeNextOther,
+                SynchronisationStateText.PanelFinishingChangeOne, SynchronisationStateText.PanelFinishingChangeOther)
+        };
+
+        // The run named is the next one waiting. Where every run is already executing there is no next to name, and the
+        // sentence says only that they will use the change.
+        if (display.NextRun is { } nextRun)
+        {
+            return string.Format(CultureInfo.CurrentCulture, PluralRules.Choose(display.RunsUnderWay, nextOne, nextOther),
+                nextRun.ConnectedSystemName ?? nextRun.Name ?? string.Empty, nextRun.RunProfileName ?? string.Empty);
+        }
+
+        return PluralRules.Choose(display.RunsUnderWay, one, other);
+    }
+
+    private static string Counted(int count, string one, string other) =>
+        string.Format(CultureInfo.CurrentCulture, PluralRules.Choose(count, one, other), count);
+
+    public void Dispose()
+    {
+        _disposed = true;
+        UiNotifications.SynchronisationStateChanged -= OnSynchronisationStateChanged;
+        UiNotifications.WorkerTaskChanged -= OnWorkerTaskChanged;
+        _pollTimer?.Dispose();
+        _pollTimer = null;
+    }
+}

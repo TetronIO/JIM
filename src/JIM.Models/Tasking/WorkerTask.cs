@@ -1,6 +1,7 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using System.ComponentModel.DataAnnotations.Schema;
 using JIM.Models.Activities;
 using JIM.Models.Scheduling;
 namespace JIM.Models.Tasking;
@@ -38,6 +39,14 @@ public abstract class WorkerTask
 	/// The name of the security principal at the time of task creation, retained for audit trail.
 	/// </summary>
 	public string? InitiatedByName { get; set; }
+
+	/// <summary>
+	/// The request said to run even though synchronisation is paused (#1619). Transient (never persisted on the task): it is
+	/// read once, where the task is queued, to decide whether a run requested by hand is refused and to mark the task's
+	/// Activity as started while paused. It is on the base class so every step of a Schedule run started while paused can carry it.
+	/// </summary>
+	[NotMapped]
+	public bool RunWhilePaused { get; set; }
 
 	/// <summary>
 	/// Tracks the last time the worker reported progress on this task.
