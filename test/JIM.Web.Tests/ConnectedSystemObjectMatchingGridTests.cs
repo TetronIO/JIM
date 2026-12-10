@@ -201,10 +201,14 @@ public class ConnectedSystemObjectMatchingGridTests : JimComponentTestContext
         var connectedSystem = ConnectedSystemWithMatchingRules();
         var staging = StagingFor(connectedSystem);
         var component = RenderMatchingTab(connectedSystem, staging);
+        // The mode switch is drawn at once; each rule's Case Sensitive switch only once the grid has loaded its rows.
+        // Toggled before then, the last switch is the mode switch, and no rule changes.
+        component.WaitForAssertion(() => Assert.That(component.FindComponents<MudSwitch<bool>>(), Has.Count.EqualTo(3),
+            "the mode switch and one Case Sensitive switch per rule"));
 
         component.FindComponents<MudSwitch<bool>>().Last().Find("input").Change(true);
 
-        Assert.That(staging.Summarise().RulesChanged, Is.EqualTo(1));
+        component.WaitForAssertion(() => Assert.That(staging.Summarise().RulesChanged, Is.EqualTo(1)));
         WaitForStagedChangesInTheSaveBar(component);
     }
 
