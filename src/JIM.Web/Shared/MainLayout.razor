@@ -39,11 +39,13 @@ else
                 @if (!IsDrawerOpen && !string.IsNullOrEmpty(_serviceName))
                 {
                     <MudTooltip Text="@_serviceName" Arrow="true" Placement="Placement.Right">
+                        @* spacing: exempt - optical inset of the logo mark within the drawer header, not a gap between blocks *@
                         <MudImage Src="/images/jim-logo.png" Width="28" Class="mt-4 ms-4 mb-3" Alt="@LayoutText.LogoAlt"></MudImage>
                     </MudTooltip>
                 }
                 else
                 {
+                    @* spacing: exempt - optical inset of the logo mark within the drawer header, not a gap between blocks *@
                     <MudImage Src="/images/jim-logo.png" Width="28" Class="mt-4 ms-4 mb-3" Alt="@LayoutText.LogoAlt"></MudImage>
                 }
                 @if (IsDrawerOpen)
@@ -78,8 +80,10 @@ else
                                error boundary so a fault in it is contained the way a page's would be; it renders
                                nothing when all is well, so the page body sits exactly where it always has. *@
                             <AuthorizeView Roles="Administrator">
-                                <ServiceHealthBanner />
-                                <IdentityProviderTrustBanner />
+                                <SectionStack Class="jim-layout-notices">
+                                    <ServiceHealthBanner />
+                                    <IdentityProviderTrustBanner />
+                                </SectionStack>
                             </AuthorizeView>
                             @Body
                         </ChildContent>
@@ -88,7 +92,7 @@ else
                         </ErrorContent>
                     </LoggingErrorBoundary>
 
-                    <div class="jim-page-footer mt-5">
+                    <div class="jim-page-footer">
                         <MudText Typo="Typo.body2" Class="mud-text-secondary jim-page-footer-text">
                             <span>&copy; @DateTime.UtcNow.Year</span>
                             <MudLink Href="https://tetron.io" Target="_blank"

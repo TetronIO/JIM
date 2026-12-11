@@ -13,138 +13,141 @@
    so its changes appear in neither this history. Shown on both surfaces an admin managing priority would look at:
    the Metaverse Object Type's Changes tab (where the Attributes tab hosts the priority editor) and the per-attribute
    history dialog. Point them at where the changes are recorded (#91). *@
-@if (TargetType == ActivityTargetType.MetaverseAttribute || TargetType == ActivityTargetType.MetaverseObjectType)
-{
-    <MudAlert Severity="Severity.Info" Dense="true" Class="mb-4">
-        @ActivityText.ActivityConfigPriorityNoteBefore <MudLink Href="/activity">@ActivityText.ActivityPluralName</MudLink> @ActivityText.ActivityConfigPriorityNoteAfter
-    </MudAlert>
-}
-
-@if (_loading)
-{
-    <div class="d-flex justify-center my-8">
-        <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
-    </div>
-}
-else if (_items.Count == 0)
-{
-    <MudText Class="mud-text-secondary">@string.Format(System.Globalization.CultureInfo.CurrentCulture, ActivityText.ActivityConfigNoChangesYet, ObjectTypeLabel)</MudText>
-}
-else
-{
-    @* Compare any two versions. *@
-    <MudPaper Outlined="true" Class="pa-4">
-        <div class="d-flex flex-wrap align-center gap-3">
-            <MudText Typo="Typo.subtitle2">@ActivityText.ActivityConfigCompareVersions</MudText>
-            <MudSelect T="int?" @bind-Value="_compareFrom" Label="@ActivityText.ActivityConfigFrom" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" Style="min-width: 110px;">
-                @foreach (var v in _versions)
-                {
-                    <MudSelectItem T="int?" Value="@v">v@(v)</MudSelectItem>
-                }
-            </MudSelect>
-            <MudSelect T="int?" @bind-Value="_compareTo" Label="@ActivityText.ActivityConfigTo" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" Style="min-width: 110px;">
-                @foreach (var v in _versions)
-                {
-                    <MudSelectItem T="int?" Value="@v">v@(v)</MudSelectItem>
-                }
-            </MudSelect>
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" DropShadow="false" OnClick="CompareAsync"
-                       Disabled="@(_compareFrom == null || _compareTo == null || _compareFrom == _compareTo)">@ActivityText.ActivityConfigCompare</MudButton>
-            @if (_compareDiff != null)
-            {
-                <MudButton Variant="Variant.Text" OnClick="@(() => _compareDiff = null)">@ActivityText.ActivityConfigClear</MudButton>
-            }
-        </div>
-        @if (_compareLoading)
-        {
-            <div class="d-flex justify-center my-4"><MudProgressCircular Indeterminate="true" Color="Color.Primary" /></div>
-        }
-        else if (_compareDiff != null)
-        {
-            <div class="mt-4">
-                <ConfigurationChangeFieldHistory Diff="_compareDiff" />
-            </div>
-        }
-    </MudPaper>
-
-    @* Version-ordered change list (newest first), shown as a timeline to match the CSO / Metaverse Object change history. *@
-    <div class="mt-6">
-        <MudTimeline TimelinePosition="TimelinePosition.Start" TimelineOrientation="TimelineOrientation.Vertical">
-            @foreach (var item in _items)
-            {
-                <MudTimelineItem Color="@OperationColour(item.Operation)" Elevation="0">
-                    <ItemContent>
-                        <MudCard Outlined="true">
-                            <MudCardContent>
-                                @* Version header: {operation chip with icon} v{N}    {initiator}    {relative date} *@
-                                <div class="d-flex flex-wrap align-center gap-2">
-                                    <MudChip T="string" Variant="Variant.Text" Color="@OperationColour(item.Operation)" Icon="@OperationIcon(item.Operation)">@OperationLabel(item.Operation)</MudChip>
-                                    <MudText Typo="Typo.subtitle2">v@(item.Version)</MudText>
-                                    <MudText Typo="Typo.body2">
-                                        <InitiatorChip InitiatedByType="@item.InitiatedByType"
-                                                           InitiatedById="@item.InitiatedById"
-                                                           InitiatedByName="@item.InitiatedByName" />
-                                    </MudText>
-                                    <MudText Typo="Typo.body2" Class="mud-text-disabled">·</MudText>
-                                    <MudTooltip Text="@item.When.ToLocalTime().ToFriendlyDate()" Arrow="true" Placement="Placement.Top">
-                                        <MudText Typo="Typo.body2" Class="mud-text-secondary">@item.When.ToLocalTime().ToRelativeTime()</MudText>
-                                    </MudTooltip>
-                                </div>
-
-                                @if (!string.IsNullOrWhiteSpace(item.Reason))
-                                {
-                                    <MudText Typo="Typo.body2" Class="mt-1" Style="font-style: italic;">&ldquo;@item.Reason&rdquo;</MudText>
-                                }
-
-                                @* What the save gate did with this change (#2055 Phase 4b): the configuration test cases it
-                                   saved past, or whose new result it accepted, by name. *@
-                                @if (!string.IsNullOrWhiteSpace(item.ConfigurationTestGateNote))
-                                {
-                                    <div class="d-flex align-start gap-1 mt-1" data-testid="jim-configuration-change-test-gate-note">
-                                        <MudIcon Icon="@Icons.Material.Outlined.Science" Size="Size.Small" Color="Color.Warning" />
-                                        <MudText Typo="Typo.body2">@item.ConfigurationTestGateNote</MudText>
-                                    </div>
-                                }
-
-                                @* The diff is shown inline by default. A large diff is clamped to a comfortable height so it
-                                   does not dominate the timeline, with a toggle to expand it to full length. *@
-                                @if (item.Diff != null)
-                                {
-                                    var diffLines = CountDiffLines(item.Diff);
-                                    var canClamp = diffLines > MaxVisibleLines;
-                                    var clamped = canClamp && !_showFullVersions.Contains(item.Version);
-                                    <div class="mt-3 @(clamped ? "config-diff-clamp" : null)">
-                                        <ConfigurationChangeFieldHistory Diff="item.Diff" />
-                                    </div>
-                                    @if (canClamp)
-                                    {
-                                        @* mt-4 restores the gap the last diff card no longer provides (its bottom
-                                           margin is dropped so panel padding closes the layout), keeping the toggle
-                                           evenly spaced above and below. *@
-                                        <div class="mt-4">
-                                            <MudButton Variant="Variant.Text" DropShadow="false" Size="Size.Small"
-                                                       StartIcon="@(clamped ? Icons.Material.Filled.UnfoldMore : Icons.Material.Filled.UnfoldLess)"
-                                                       OnClick="@(() => ToggleShowFull(item.Version))">
-                                                @(clamped ? ActivityText.ActivityConfigShowAll : ActivityText.ActivityConfigShowLess)
-                                            </MudButton>
-                                        </div>
-                                    }
-                                }
-                            </MudCardContent>
-                        </MudCard>
-                    </ItemContent>
-                </MudTimelineItem>
-            }
-        </MudTimeline>
-    </div>
-
-    @if (_items.Count < _totalResults)
+<SectionStack>
+    @if (TargetType == ActivityTargetType.MetaverseAttribute || TargetType == ActivityTargetType.MetaverseObjectType)
     {
-        <div class="d-flex justify-center mt-3">
-            <MudButton Variant="Variant.Filled" OnClick="LoadMoreAsync" Disabled="_loadingMore">@string.Format(System.Globalization.CultureInfo.CurrentCulture, ActivityText.ActivityConfigLoadMore, _totalResults - _items.Count)</MudButton>
+        <MudAlert Severity="Severity.Info" Dense="true">
+            @ActivityText.ActivityConfigPriorityNoteBefore <MudLink Href="/activity">@ActivityText.ActivityPluralName</MudLink> @ActivityText.ActivityConfigPriorityNoteAfter
+        </MudAlert>
+    }
+
+    @if (_loading)
+    {
+        <div class="d-flex justify-center">
+            <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
         </div>
     }
-}
+    else if (_items.Count == 0)
+    {
+        <MudText Class="mud-text-secondary">@string.Format(System.Globalization.CultureInfo.CurrentCulture, ActivityText.ActivityConfigNoChangesYet, ObjectTypeLabel)</MudText>
+    }
+    else
+    {
+        @* Compare any two versions. *@
+        <MudPaper Outlined="true" Class="pa-4">
+            <SectionStack>
+                <div class="d-flex flex-wrap align-center gap-3">
+                    <MudText Typo="Typo.subtitle2">@ActivityText.ActivityConfigCompareVersions</MudText>
+                    <MudSelect T="int?" @bind-Value="_compareFrom" Label="@ActivityText.ActivityConfigFrom" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" Style="min-width: 110px;">
+                        @foreach (var v in _versions)
+                        {
+                            <MudSelectItem T="int?" Value="@v">v@(v)</MudSelectItem>
+                        }
+                    </MudSelect>
+                    <MudSelect T="int?" @bind-Value="_compareTo" Label="@ActivityText.ActivityConfigTo" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" Style="min-width: 110px;">
+                        @foreach (var v in _versions)
+                        {
+                            <MudSelectItem T="int?" Value="@v">v@(v)</MudSelectItem>
+                        }
+                    </MudSelect>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" DropShadow="false" OnClick="CompareAsync"
+                               Disabled="@(_compareFrom == null || _compareTo == null || _compareFrom == _compareTo)">@ActivityText.ActivityConfigCompare</MudButton>
+                    @if (_compareDiff != null)
+                    {
+                        <MudButton Variant="Variant.Text" OnClick="@(() => _compareDiff = null)">@ActivityText.ActivityConfigClear</MudButton>
+                    }
+                </div>
+                @if (_compareLoading)
+                {
+                    <div class="d-flex justify-center"><MudProgressCircular Indeterminate="true" Color="Color.Primary" /></div>
+                }
+                else if (_compareDiff != null)
+                {
+                    <div>
+                        <ConfigurationChangeFieldHistory Diff="_compareDiff" />
+                    </div>
+                }
+            </SectionStack>
+        </MudPaper>
+
+        @* Version-ordered change list (newest first), shown as a timeline to match the CSO / Metaverse Object change history. *@
+        <div>
+            <MudTimeline TimelinePosition="TimelinePosition.Start" TimelineOrientation="TimelineOrientation.Vertical">
+                @foreach (var item in _items)
+                {
+                    <MudTimelineItem Color="@OperationColour(item.Operation)" Elevation="0">
+                        <ItemContent>
+                            <MudCard Outlined="true">
+                                <MudCardContent>
+                                    <SectionStack>
+                                        @* Version header: {operation chip with icon} v{N}    {initiator}    {relative date} *@
+                                        <div class="d-flex flex-wrap align-center gap-2">
+                                            <MudChip T="string" Variant="Variant.Text" Color="@OperationColour(item.Operation)" Icon="@OperationIcon(item.Operation)">@OperationLabel(item.Operation)</MudChip>
+                                            <MudText Typo="Typo.subtitle2">v@(item.Version)</MudText>
+                                            <MudText Typo="Typo.body2">
+                                                <InitiatorChip InitiatedByType="@item.InitiatedByType"
+                                                                   InitiatedById="@item.InitiatedById"
+                                                                   InitiatedByName="@item.InitiatedByName" />
+                                            </MudText>
+                                            <MudText Typo="Typo.body2" Class="mud-text-disabled">·</MudText>
+                                            <MudTooltip Text="@item.When.ToLocalTime().ToFriendlyDate()" Arrow="true" Placement="Placement.Top">
+                                                <MudText Typo="Typo.body2" Class="mud-text-secondary">@item.When.ToLocalTime().ToRelativeTime()</MudText>
+                                            </MudTooltip>
+                                        </div>
+
+                                        @if (!string.IsNullOrWhiteSpace(item.Reason))
+                                        {
+                                            <MudText Typo="Typo.body2" Style="font-style: italic;">&ldquo;@item.Reason&rdquo;</MudText>
+                                        }
+
+                                        @* What the save gate did with this change (#2055 Phase 4b): the configuration test cases it
+                                           saved past, or whose new result it accepted, by name. *@
+                                        @if (!string.IsNullOrWhiteSpace(item.ConfigurationTestGateNote))
+                                        {
+                                            <div class="d-flex align-start gap-1" data-testid="jim-configuration-change-test-gate-note">
+                                                <MudIcon Icon="@Icons.Material.Outlined.Science" Size="Size.Small" Color="Color.Warning" />
+                                                <MudText Typo="Typo.body2">@item.ConfigurationTestGateNote</MudText>
+                                            </div>
+                                        }
+
+                                        @* The diff is shown inline by default. A large diff is clamped to a comfortable height so it
+                                           does not dominate the timeline, with a toggle to expand it to full length. *@
+                                        @if (item.Diff != null)
+                                        {
+                                            var diffLines = CountDiffLines(item.Diff);
+                                            var canClamp = diffLines > MaxVisibleLines;
+                                            var clamped = canClamp && !_showFullVersions.Contains(item.Version);
+                                            <div class="@(clamped ? "config-diff-clamp" : null)">
+                                                <ConfigurationChangeFieldHistory Diff="item.Diff" />
+                                            </div>
+                                            @if (canClamp)
+                                            {
+                                                <div>
+                                                    <MudButton Variant="Variant.Text" DropShadow="false" Size="Size.Small"
+                                                               StartIcon="@(clamped ? Icons.Material.Filled.UnfoldMore : Icons.Material.Filled.UnfoldLess)"
+                                                               OnClick="@(() => ToggleShowFull(item.Version))">
+                                                        @(clamped ? ActivityText.ActivityConfigShowAll : ActivityText.ActivityConfigShowLess)
+                                                    </MudButton>
+                                                </div>
+                                            }
+                                        }
+                                    </SectionStack>
+                                </MudCardContent>
+                            </MudCard>
+                        </ItemContent>
+                    </MudTimelineItem>
+                }
+            </MudTimeline>
+        </div>
+
+        @if (_items.Count < _totalResults)
+        {
+            <div class="d-flex justify-center">
+                <MudButton Variant="Variant.Filled" OnClick="LoadMoreAsync" Disabled="_loadingMore">@string.Format(System.Globalization.CultureInfo.CurrentCulture, ActivityText.ActivityConfigLoadMore, _totalResults - _items.Count)</MudButton>
+            </div>
+        }
+    }
+</SectionStack>
 
 @code {
     /// <summary>The kind of configuration object, e.g. ActivityTargetType.SynchronisationRule, ActivityTargetType.Schedule or ActivityTargetType.ServiceSetting.</summary>

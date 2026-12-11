@@ -5,23 +5,25 @@
    it concerns what JIM will do to the accounts the person has, which is administrative information, so the gate is part of
    the component rather than left to each page that places it, the way the generated value banner's is. The page also reads
    the flag only for an administrator (MetaverseObjectViewState.ApplyExportReview), so a User never has it loaded.
-   mt-2 mb-6 per the notice-between-breadcrumbs-and-tabs rule. *@
+   the notice sits in the page's section stack, which supplies its gaps. *@
 <AuthorizeView Roles="Administrator" Context="exportReviewAuth">
     @if (Pending)
     {
-        <MudAlert Severity="Severity.Info" Class="mt-2 mb-6" data-testid="jim-export-review-banner">
-            <MudText Typo="Typo.body1" Style="font-weight: 500;">@MetaverseText.ErpbTitle</MudText>
-            <MudText Typo="Typo.body2" Class="mt-1">
-                @if (ChangedAttributeNames.Count > 0)
-                {
-                    <span data-testid="jim-export-review-changed-attributes">@string.Format(System.Globalization.CultureInfo.CurrentCulture, MetaverseText.ErpbChanged, string.Join(", ", ChangedAttributeNames))</span>
-                    @MetaverseText.ErpbReviewChanged
-                }
-                else
-                {
-                    @MetaverseText.ErpbReview
-                }
-            </MudText>
+        <MudAlert Severity="Severity.Info" data-testid="jim-export-review-banner">
+            <div class="jim-line-stack">
+                <MudText Typo="Typo.body1" Style="font-weight: 500;">@MetaverseText.ErpbTitle</MudText>
+                <MudText Typo="Typo.body2">
+                    @if (ChangedAttributeNames.Count > 0)
+                    {
+                        <span data-testid="jim-export-review-changed-attributes">@string.Format(System.Globalization.CultureInfo.CurrentCulture, MetaverseText.ErpbChanged, string.Join(", ", ChangedAttributeNames))</span>
+                        @MetaverseText.ErpbReviewChanged
+                    }
+                    else
+                    {
+                        @MetaverseText.ErpbReview
+                    }
+                </MudText>
+            </div>
         </MudAlert>
     }
 </AuthorizeView>

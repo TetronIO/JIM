@@ -21,7 +21,7 @@
 @* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
 
 <PageTitle>@ActivityText.ActivityTitleLabel @_activity?.TargetOperationType.ForDisplay() @(_activity == null ? null : Helpers.GetActivityTargetTypeName(_activity.TargetType))@(ShowTargetInTitle() ? ActivityText.ActivityTitleTargetSeparator + GetTargetDisplayText() : "")</PageTitle>
-<MudText Typo="Typo.h3"><MudIcon Icon="@Icons.Material.Filled.ReceiptLong" Size="Size.Large" Class="mr-2 mb-1" Style="vertical-align: middle;" /><span class="jim-title-segment">@ActivityText.ActivityTitleLabel</span> <span class="jim-title-segment mud-primary-text">@_activity?.TargetOperationType.ForDisplay() @(_activity == null ? null : Helpers.GetActivityTargetTypeName(_activity.TargetType))</span>@if (ShowTargetInTitle()) {<span class="jim-title-segment">@ActivityText.ActivityTitleTargetSeparator<span class="jim-title-accent">@GetTargetDisplayText()</span></span>}
+<MudText Typo="Typo.h3"><MudIcon Icon="@Icons.Material.Filled.ReceiptLong" Size="Size.Large" Class="jim-title-icon" /><span class="jim-title-segment">@ActivityText.ActivityTitleLabel</span> <span class="jim-title-segment mud-primary-text">@_activity?.TargetOperationType.ForDisplay() @(_activity == null ? null : Helpers.GetActivityTargetTypeName(_activity.TargetType))</span>@if (ShowTargetInTitle()) {<span class="jim-title-segment">@ActivityText.ActivityTitleTargetSeparator<span class="jim-title-accent">@GetTargetDisplayText()</span></span>}
     <PageInfo Title="@ActivityText.ActivityPageTitle" DocsPage="configuration/activities.md">
         @ActivityText.ActivityPageDescription
     </PageInfo>
@@ -30,1282 +30,1319 @@
 
 @if (_activity != null)
 {
-    <MudPaper Class="pa-4 mt-2" Outlined="true">
-        <MudText Typo="Typo.h5" Class="mb-4">@ActivityText.ActivitySummaryHeading</MudText>
-        <MudGrid Spacing="4">
-            <MudItem xs="12" sm="6" md="4">
-                <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldId</MudText>
-                <MudText Class="jim-text-code">@_activity.Id</MudText>
-            </MudItem>
+    <SectionStack>
+        <MudPaper Class="pa-4" Outlined="true">
+            <SectionStack>
+                <MudText Typo="Typo.h5">@ActivityText.ActivitySummaryHeading</MudText>
+                <div>
+                    <MudGrid Spacing="4">
+                        <MudItem xs="12" sm="6" md="4">
+                            <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldId</MudText>
+                            <MudText Class="jim-text-code">@_activity.Id</MudText>
+                        </MudItem>
 
-            <MudItem xs="12" sm="6" md="4">
-                <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldTarget</MudText>
-                @* Anything with an object chip wears it; the switch is the fallback for settings and the like. *@
-                @* mt-1: a chip's edge is its pill, not a line of text with leading above it, so it needs the extra 4px to sit as far from its label as the Status chip does. *@
-                <MudText Class="mt-1">
-                    <ActivityTargetChip Activity="@_activity" ConnectedSystemName="@_connectedSystemHeader?.Name" MetaverseObject="@_metaverseObjectHeader">
-                    @switch (_activity.TargetType)
-                    {
-                        case ActivityTargetType.ExampleDataTemplate:
-                        case ActivityTargetType.DataGeneration:
-                            @* Both template config-changes and data-generation runs carry ExampleDataTemplateId; deep-link to the template. *@
-                            <MudLink Href="@($"/admin/example-data/templates/{_activity.ExampleDataTemplateId}")">@_activity.TargetNameForDisplay()</MudLink>
-                            break;
-                        case ActivityTargetType.TrustedCertificate:
-                            <MudLink Href="/admin/certificates">@_activity.TargetNameForDisplay()</MudLink>
-                            break;
-                        case ActivityTargetType.MetaverseAttribute:
-                            <MudLink Href="/admin/schema?t=attributes">@_activity.TargetNameForDisplay()</MudLink>
-                            break;
-                        case ActivityTargetType.MetaverseObjectType:
-                            <MudLink Href="/admin/schema">@_activity.TargetNameForDisplay()</MudLink>
-                            break;
-                        case ActivityTargetType.ServiceSetting when Helpers.GetServiceSettingActivityHref(_activity.TargetName) is { } serviceSettingHref:
-                            @* Service Settings have no page of their own; deep-link with the name pre-filled into the search box. *@
-                            <MudLink Href="@serviceSettingHref">@_activity.TargetNameForDisplay()</MudLink>
-                            break;
-                        case ActivityTargetType.HistoryRetentionCleanup:
-                            <MudIcon Icon="@Icons.Material.Filled.CleaningServices" Class="mr-1" Style="vertical-align: middle;" />
-                            @(_activity.TargetNameForDisplay() ?? ActivityText.ActivityTargetHistoryRetentionCleanup)
-                            break;
-                        case ActivityTargetType.ScimRequests:
-                            <MudLink Href="@($"/admin/connected-systems/{_activity.ConnectedSystemId}/?t=scim")">@_activity.TargetNameForDisplay()</MudLink>
-                            break;
-                        case ActivityTargetType.Authentication:
-                            <MudIcon Icon="@Icons.Material.Filled.Shield" Class="mr-1" Style="vertical-align: middle;" />
-                            @(_activity.TargetNameForDisplay() ?? ActivityText.ActivityTargetAuthentication)
-                            break;
-                        case ActivityTargetType.Synchronisation:
-                            @* Pause, Resume and a refused run (#1619): the instance-wide state, not any one object. *@
-                            <MudIcon Icon="@Icons.Material.Filled.PauseCircle" Class="mr-1" Style="vertical-align: middle;" />
-                            @(_activity.TargetNameForDisplay() ?? ActivityTargetType.Synchronisation.ForDisplay())
-                            break;
-                        case ActivityTargetType.ObjectMatchingRule when Helpers.GetObjectMatchingRuleHref(_activity.SyncRuleId, _activity.ConnectedSystemId) is { } matchingRuleHref:
-                            @* A rule has no page of its own; link to the owning object's Matching tab. *@
-                            <MudLink Href="@matchingRuleHref">@_activity.TargetNameForDisplay()</MudLink>
-                            break;
-                        case ActivityTargetType.ObjectMatchingRule:
-                        case ActivityTargetType.NotSet:
-                        default:
-                            @(_activity.TargetNameForDisplay() ?? "-")
-                            break;
-                    }
-                    </ActivityTargetChip>
-                </MudText>
-            </MudItem>
-
-            <MudItem xs="12" sm="6" md="4">
-                <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldWhen</MudText>
-                <MudText title="@_activity.Created.ToLocalTime().ToFriendlyDate()">@_activity.Created.ToLocalTime().ToRelativeTime()</MudText>
-            </MudItem>
-            <MudItem xs="12" sm="6" md="4">
-                <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldInitiatedBy</MudText>
-                <MudText Class="mt-1">
-                    <InitiatorChip InitiatedByType="@_activity.InitiatedByType"
-                                       InitiatedById="@_activity.InitiatedById"
-                                       InitiatedByName="@_activity.InitiatedByName"
-                                       UserHref="@(_initiatorMetaverseObjectHeader != null ? Utilities.GetMetaverseObjectHref(_initiatorMetaverseObjectHeader) : null)"
-                                       UserLookedUp="@(_activity.InitiatedByType == ActivityInitiatorType.User)"
-                                       ScheduleName="@_activity.ScheduledByScheduleName"
-                                       ScheduleExecutionId="@_activity.ScheduleExecutionId" />
-                </MudText>
-            </MudItem>
-            <MudItem xs="12" sm="6" md="4">
-                <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldStatus</MudText><br />
-                <MudChip T="string" Variant="Variant.Text" Color="Helpers.GetActivityMudBlazorColorForStatus(_activity.Status)" Class="ml-0">@_activity.Status.ForDisplay()</MudChip>
-            </MudItem>
-            <MudItem xs="12" sm="6" md="4">
-                <MudTooltip Arrow="true" Placement="Placement.Top">
-                    <TooltipContent><TooltipText Text="@ActivityText.ActivityTooltipExecutionTime" /></TooltipContent>
-                    <ChildContent>
-                        <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldExecutionTime</MudText>
-                    </ChildContent>
-                </MudTooltip>
-                <MudText>@(_activity.ExecutionTime?.ToAbbreviatedString() ?? "-")</MudText>
-            </MudItem>
-            <MudItem xs="12" sm="6" md="4">
-                <MudTooltip Arrow="true" Placement="Placement.Top">
-                    <TooltipContent><TooltipText Text="@ActivityText.ActivityTooltipTotalTime" /></TooltipContent>
-                    <ChildContent>
-                        <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldTotalTime</MudText>
-                    </ChildContent>
-                </MudTooltip>
-                <MudText>@(_activity.TotalActivityTime?.ToAbbreviatedString() ?? "-")</MudText>
-            </MudItem>
-
-            @if (_activity.ParentActivityId.HasValue)
-            {
-                var parentActivityId = _activity.ParentActivityId.Value;
-                var parentActivityHref = $"/activity/{parentActivityId}{(_fromOperations ? "?from=operations" : "")}";
-                <MudItem xs="12" sm="6" md="4">
-                    <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldParentActivity</MudText>
-                    <MudText>
-                        @if (_parentActivity != null)
-                        {
-                            var parentTargetName = !string.IsNullOrEmpty(_parentActivity.TargetName) ? _parentActivity.TargetNameForDisplay() : ActivityText.ActivityNoName;
-                            <ObjectChip Kind="ObjectChipKind.Activity" TypeName="@Helpers.GetActivityTargetTypeName(_parentActivity.TargetType)"
-                                        Name="@parentTargetName" Href="@parentActivityHref" Class="ma-0" />
-                        }
-                        else
-                        {
-                            <ObjectChip Kind="ObjectChipKind.Activity" Name="@ActivityText.ActivityParentActivityFallback" Href="@parentActivityHref" Class="ma-0" />
-                        }
-                    </MudText>
-                </MudItem>
-            }
-
-            @* A follow-up of a Run Profile Execution Item (#2668): the export item whose account this Activity's work is for. *@
-            @if (_activity.ParentRunProfileExecutionItemId.HasValue)
-            {
-                var parentItemId = _activity.ParentRunProfileExecutionItemId.Value;
-                <MudItem xs="12" sm="6" md="4">
-                    <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldFollowUpTo</MudText>
-                    <MudText>
-                        @if (_parentItem != null)
-                        {
-                            var itemName = ObjectDescription.ChipName(_parentItem.DisplayNameSnapshot, _parentItem.ExternalIdSnapshot);
-                            var runName = _parentItemRun?.DisplayName ?? ActivityText.ActivityExecutionItemFallback;
-                            <ObjectChip Kind="ObjectChipKind.Activity" TypeName="@runName" Name="@itemName"
-                                        Href="@($"/activity/item/{parentItemId}")" Class="ma-0" />
-                        }
-                        else
-                        {
-                            <span class="mud-text-secondary">@ActivityText.ActivityExportItemNoLongerRetained</span>
-                        }
-                    </MudText>
-                </MudItem>
-            }
-
-            @* An import's watermarks: what range a Delta Import read, or where the next Delta Import starts. *@
-            <ImportReadRangeField RunType="@_activity.ConnectedSystemRunType" WatermarkFrom="@_activity.ImportWatermarkFrom"
-                                  WatermarkTo="@_activity.ImportWatermarkTo" ReadRange="@_importReadRange"
-                                  PartitionWatermarksFrom="@_activity.ImportPartitionWatermarksFrom"
-                                  PartitionWatermarksTo="@_activity.ImportPartitionWatermarksTo" />
-
-            @* ─── Started while synchronisation was paused (#1619) ─── *@
-            @* A run an administrator chose to start through a pause says so, who paused it and why, with a link to the pause. *@
-            @if (_activity.StartedWhilePausedBy != null)
-            {
-                <MudItem xs="12" data-testid="jim-activity-started-while-paused">
-                    <MudText Typo="Typo.button" Class="mud-text-secondary">@SynchronisationStateText.ActivityStartedWhilePaused</MudText>
-                    <MudText>
-                        @* The reason is closed as a sentence and the space written as an expression, so the link never runs on from it. *@
-                        @string.Format(System.Globalization.CultureInfo.CurrentCulture, SynchronisationStateText.ActivityStartedWhilePausedDetail, _activity.StartedWhilePausedBy, PauseReasonText.AsSentence(_activity.StartedWhilePausedReason ?? string.Empty))
-                        @if (_activity.StartedWhilePausedActivityId is { } pauseActivityId)
-                        {
-                            @(" ")<MudLink Href="@($"/activity/{pauseActivityId}")">@SynchronisationStateText.ActivityViewPauseActivity</MudLink>
-                        }
-                    </MudText>
-                </MudItem>
-            }
-
-            @* ─── Refused runs (#1619) ─── *@
-            @* A refused run is aggregated per pause, who was refused and what they tried to start: one Activity says how many
-               times, and when the first and the last were. They are facts of the Summary, so they sit in its grid, where the
-               design system already spaces them. *@
-            @if (_activity.TargetType == ActivityTargetType.Synchronisation && _activity.TargetOperationType == ActivityTargetOperationType.RefuseRun)
-            {
-                @if (_activity.AttemptCount is { } refusedCount)
-                {
-                    <MudItem xs="12" sm="6" md="4" data-testid="jim-activity-refused-runs">
-                        <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldAttemptCount</MudText>
-                        <MudText>@string.Format(System.Globalization.CultureInfo.CurrentCulture, PluralRules.Choose(refusedCount, SynchronisationStateText.ActivityRefusedRunsOne, SynchronisationStateText.ActivityRefusedRunsOther), refusedCount)</MudText>
-                    </MudItem>
-                }
-                @if (_activity.FirstSeen is { } refusedFirstSeen)
-                {
-                    <MudItem xs="12" sm="6" md="4">
-                        <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldFirstSeen</MudText>
-                        <MudText title="@refusedFirstSeen.ToLocalTime().ToFriendlyDate()">@refusedFirstSeen.ToLocalTime().ToRelativeTime()</MudText>
-                    </MudItem>
-                }
-                @if (_activity.LastSeen is { } refusedLastSeen)
-                {
-                    <MudItem xs="12" sm="6" md="4">
-                        <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldLastSeen</MudText>
-                        <MudText title="@refusedLastSeen.ToLocalTime().ToFriendlyDate()">@refusedLastSeen.ToLocalTime().ToRelativeTime()</MudText>
-                    </MudItem>
-                }
-            }
-
-            @* ─── The preview behind this change (#134) ─── *@
-            @switch (ActivityPreviewProvenance.For(_activity))
-            {
-                case ActivityPreviewProvenanceKind.InformedByPreview or ActivityPreviewProvenanceKind.InformedByOutOfDatePreview
-                    when _activity.PreviewActivityId is { } informingPreviewId:
-                    <MudItem xs="12" data-testid="jim-activity-preview-provenance">
-                        <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldPreview</MudText>
-                        @if (_informingPreviewActivity is { } informingPreviewActivity)
-                        {
-                            <MudText>
-                                @ActivityText.ActivityInformedByPreviewRun
-                                <span title="@informingPreviewActivity.Created.ToLocalTime().ToFriendlyDate()">@informingPreviewActivity.Created.ToLocalTime().ToRelativeTime()</span>.
-                                <MudLink Href="@($"/activity/{informingPreviewId}")">@ActivityText.ActivityOpenPreview</MudLink>
+                        <MudItem xs="12" sm="6" md="4">
+                            <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldTarget</MudText>
+                            @* Anything with an object chip wears it; the switch is the fallback for settings and the like. *@
+                            @* spacing: exempt - optical nudge: a chip's edge is its pill, not a line of text with leading above it, so it needs the extra 4px to sit as far from its label as the Status chip does. *@
+                            <MudText Class="mt-1">
+                                <ActivityTargetChip Activity="@_activity" ConnectedSystemName="@_connectedSystemHeader?.Name" MetaverseObject="@_metaverseObjectHeader">
+                                @switch (_activity.TargetType)
+                                {
+                                    case ActivityTargetType.ExampleDataTemplate:
+                                    case ActivityTargetType.DataGeneration:
+                                        @* Both template config-changes and data-generation runs carry ExampleDataTemplateId; deep-link to the template. *@
+                                        <MudLink Href="@($"/admin/example-data/templates/{_activity.ExampleDataTemplateId}")">@_activity.TargetNameForDisplay()</MudLink>
+                                        break;
+                                    case ActivityTargetType.TrustedCertificate:
+                                        <MudLink Href="/admin/certificates">@_activity.TargetNameForDisplay()</MudLink>
+                                        break;
+                                    case ActivityTargetType.MetaverseAttribute:
+                                        <MudLink Href="/admin/schema?t=attributes">@_activity.TargetNameForDisplay()</MudLink>
+                                        break;
+                                    case ActivityTargetType.MetaverseObjectType:
+                                        <MudLink Href="/admin/schema">@_activity.TargetNameForDisplay()</MudLink>
+                                        break;
+                                    case ActivityTargetType.ServiceSetting when Helpers.GetServiceSettingActivityHref(_activity.TargetName) is { } serviceSettingHref:
+                                        @* Service Settings have no page of their own; deep-link with the name pre-filled into the search box. *@
+                                        <MudLink Href="@serviceSettingHref">@_activity.TargetNameForDisplay()</MudLink>
+                                        break;
+                                    case ActivityTargetType.HistoryRetentionCleanup:
+                                        <MudIcon Icon="@Icons.Material.Filled.CleaningServices" Class="mr-1" Style="vertical-align: middle;" />
+                                        @(_activity.TargetNameForDisplay() ?? ActivityText.ActivityTargetHistoryRetentionCleanup)
+                                        break;
+                                    case ActivityTargetType.ScimRequests:
+                                        <MudLink Href="@($"/admin/connected-systems/{_activity.ConnectedSystemId}/?t=scim")">@_activity.TargetNameForDisplay()</MudLink>
+                                        break;
+                                    case ActivityTargetType.Authentication:
+                                        <MudIcon Icon="@Icons.Material.Filled.Shield" Class="mr-1" Style="vertical-align: middle;" />
+                                        @(_activity.TargetNameForDisplay() ?? ActivityText.ActivityTargetAuthentication)
+                                        break;
+                                    case ActivityTargetType.Synchronisation:
+                                        @* Pause, Resume and a refused run (#1619): the instance-wide state, not any one object. *@
+                                        <MudIcon Icon="@Icons.Material.Filled.PauseCircle" Class="mr-1" Style="vertical-align: middle;" />
+                                        @(_activity.TargetNameForDisplay() ?? ActivityTargetType.Synchronisation.ForDisplay())
+                                        break;
+                                    case ActivityTargetType.ObjectMatchingRule when Helpers.GetObjectMatchingRuleHref(_activity.SyncRuleId, _activity.ConnectedSystemId) is { } matchingRuleHref:
+                                        @* A rule has no page of its own; link to the owning object's Matching tab. *@
+                                        <MudLink Href="@matchingRuleHref">@_activity.TargetNameForDisplay()</MudLink>
+                                        break;
+                                    case ActivityTargetType.ObjectMatchingRule:
+                                    case ActivityTargetType.NotSet:
+                                    default:
+                                        @(_activity.TargetNameForDisplay() ?? "-")
+                                        break;
+                                }
+                                </ActivityTargetChip>
                             </MudText>
-                            @if (_informingPreviewLines.Count > 0)
-                            {
-                                <MudAlert Severity="@_informingPreviewLines[0].Severity" Dense="true" Class="mt-2">
-                                    @foreach (var line in _informingPreviewLines.Take(3))
-                                    {
-                                        <MudText Typo="Typo.body2">@line.Sentence</MudText>
-                                    }
-                                </MudAlert>
-                            }
-                        }
-                        else
-                        {
-                            <MudText>@ActivityText.ActivityInformedByRemovedPreview</MudText>
-                        }
-                        @* Something had overtaken the preview by the time this change was made (#2022): the change went
-                           ahead on it, and what overtook it is stated so the preview's verdict is read in that light. *@
-                        @if (_activity.PreviewOvertakenAt is { } overtakenAt)
-                        {
-                            <MudText Typo="Typo.body2" Class="mt-2" data-testid="jim-activity-preview-out-of-date">
-                                @ActivityText.ActivityPreviewOutOfDate
-                                <span title="@overtakenAt.ToLocalTime().ToFriendlyDate()">@string.Format(System.Globalization.CultureInfo.CurrentCulture, ActivityText.ActivityPreviewOvertaken, _activity.PreviewOvertakenBy ?? ActivityText.ActivityPreviewOvertakenFallback)</span>
+                        </MudItem>
+
+                        <MudItem xs="12" sm="6" md="4">
+                            <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldWhen</MudText>
+                            <MudText title="@_activity.Created.ToLocalTime().ToFriendlyDate()">@_activity.Created.ToLocalTime().ToRelativeTime()</MudText>
+                        </MudItem>
+                        <MudItem xs="12" sm="6" md="4">
+                            <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldInitiatedBy</MudText>
+                            @* spacing: exempt - optical nudge, same as the Target chip above: a pill chip needs 4px more than a text line to sit as far from its label as the Status chip does *@
+                            <MudText Class="mt-1">
+                                <InitiatorChip InitiatedByType="@_activity.InitiatedByType"
+                                                   InitiatedById="@_activity.InitiatedById"
+                                                   InitiatedByName="@_activity.InitiatedByName"
+                                                   UserHref="@(_initiatorMetaverseObjectHeader != null ? Utilities.GetMetaverseObjectHref(_initiatorMetaverseObjectHeader) : null)"
+                                                   UserLookedUp="@(_activity.InitiatedByType == ActivityInitiatorType.User)"
+                                                   ScheduleName="@_activity.ScheduledByScheduleName"
+                                                   ScheduleExecutionId="@_activity.ScheduleExecutionId" />
                             </MudText>
-                        }
-                    </MudItem>
-                    break;
+                        </MudItem>
+                        <MudItem xs="12" sm="6" md="4">
+                            <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldStatus</MudText><br />
+                            <MudChip T="string" Variant="Variant.Text" Color="Helpers.GetActivityMudBlazorColorForStatus(_activity.Status)" Class="ml-0">@_activity.Status.ForDisplay()</MudChip>
+                        </MudItem>
+                        <MudItem xs="12" sm="6" md="4">
+                            <MudTooltip Arrow="true" Placement="Placement.Top">
+                                <TooltipContent><TooltipText Text="@ActivityText.ActivityTooltipExecutionTime" /></TooltipContent>
+                                <ChildContent>
+                                    <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldExecutionTime</MudText>
+                                </ChildContent>
+                            </MudTooltip>
+                            <MudText>@(_activity.ExecutionTime?.ToAbbreviatedString() ?? "-")</MudText>
+                        </MudItem>
+                        <MudItem xs="12" sm="6" md="4">
+                            <MudTooltip Arrow="true" Placement="Placement.Top">
+                                <TooltipContent><TooltipText Text="@ActivityText.ActivityTooltipTotalTime" /></TooltipContent>
+                                <ChildContent>
+                                    <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldTotalTime</MudText>
+                                </ChildContent>
+                            </MudTooltip>
+                            <MudText>@(_activity.TotalActivityTime?.ToAbbreviatedString() ?? "-")</MudText>
+                        </MudItem>
 
-                case ActivityPreviewProvenanceKind.WentAheadWithoutAPreview:
-                    <MudItem xs="12" data-testid="jim-activity-preview-provenance">
-                        <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldPreview</MudText>
-                        <MudText>@ActivityText.ActivityWentAheadWithoutPreview</MudText>
-                    </MudItem>
-                    break;
-            }
-
-            @* While a run is in flight the message is live progress narration, and it belongs with
-               the step it describes rather than repeated in the summary. *@
-            @if (!string.IsNullOrEmpty(_activity.Message) && _activity.Status != ActivityStatus.InProgress)
-            {
-                <MudItem xs="12">
-                    <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldMessage</MudText>
-                    <MudText Style="white-space: pre-line;">@MessageDisplay.Show(_activity.MessageDetail, _activity.Message)</MudText>
-                </MudItem>
-            }
-        </MudGrid>
-    </MudPaper>
-
-    @* Renders nothing unless a Schedule produced this Activity. Sits under the Summary panel: it is context
-       about where this Activity came from, not a notice that interrupts the page. *@
-    <ActivityScheduleContext ScheduleExecutionId="_activity.ScheduleExecutionId"
-                             ScheduleStepIndex="_activity.ScheduleStepIndex"
-                             Class="mt-6" />
-
-    @* A queued Exchange change's own Activity (#2021, Phase 6): it completed the moment the change was queued, so its
-       status says nothing about the recipient. This says where the change stands now. *@
-    @if (_exchangeOutcome is { } exchangeOutcome)
-    {
-        var (exchangeLabel, exchangeModifier, _) = ExchangeChangeOutcomeDisplay.Pill(exchangeOutcome.State);
-        <MudPaper Class="pa-4 mt-6" Outlined="true" data-testid="jim-exchange-change">
-            <MudText Typo="Typo.h5" Class="mb-3">@ActivityText.ActivityExchangeChangeHeading</MudText>
-            <div class="jim-follow-up-row">
-                <MudIcon Icon="@Icons.Material.Filled.Email" Class="jim-follow-up-icon" aria-hidden="true" />
-                <div class="jim-follow-up-what">
-                    <div class="jim-follow-up-title">
-                        <span>@ExchangeChangeOutcomeDisplay.Title(exchangeOutcome.RecipientType)</span>
-                        <span class="@($"jim-status-pill jim-status-pill--{exchangeModifier}")"><span class="jim-status-dot"></span>@exchangeLabel</span>
-                    </div>
-                    <div class="jim-follow-up-detail">@ExchangeChangeOutcomeDisplay.Words(exchangeOutcome)</div>
-                </div>
-                @* Offered while the change is parked or retrying, as on the Operations Exchange tab (#2021, Phase 6b). *@
-                @if (exchangeOutcome.CanRetry && exchangeOutcome.QueuedChangeId is { } queuedChangeId)
-                {
-                    <div class="jim-follow-up-link">
-                        <ExchangeChangeRetryButton ChangeId="queuedChangeId" OnRetried="ReloadExchangeOutcomeAsync"
-                                                   Retrying="@(exchangeOutcome.State == JIM.Models.Transactional.DTOs.ExchangeChangeState.Retrying)" />
-                    </div>
-                }
-            </div>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary mt-2">
-                @ActivityText.ActivityExchangeChildActivitiesNote
-            </MudText>
-        </MudPaper>
-    }
-
-    @* Where the run has got to: the steps (#454), and how far through the running step it is. One
-       panel, because they answer the same question at two resolutions. The steps outlive the run;
-       the counters below them only exist while it is in flight. *@
-    @if (_phases.Count > 0 || _activity.Status == ActivityStatus.InProgress)
-    {
-        <MudPaper Class="pa-4 mt-6" Outlined="true">
-            <MudText Typo="Typo.h5" Class="mb-4">@ActivityText.ActivityProgressHeading</MudText>
-
-            @if (_phases.Count > 0)
-            {
-                <RunPhaseStepper Phases="_phases" StepProgress="@StepProgressFraction" />
-            }
-
-            @if (_activity.Status == ActivityStatus.InProgress)
-            {
-                @* The gap above the figures travels with them, so that a run with no steps to
-                   separate them from does not get one. *@
-                <MudStack Spacing="2">
-                    @* Counts, rate and time remaining (issue #202), each stated once, under the
-                       step they measure and the Activity's own narration of what it is doing
-                       within it. *@
-                    <RunProgressMetrics ObjectsProcessed="@_activity.ObjectsProcessed"
-                                        ObjectsToProcess="@_activity.ObjectsToProcess"
-                                        CountUnit="@RunProfilePhaseCatalogue.GetCountUnit(_activity.ConnectedSystemRunType, RunPhaseReading.ActiveTopLevel(_phases)?.Key)"
-                                        ObjectsPerSecond="@_etaEstimate.ObjectsPerSecond"
-                                        EstimatedSecondsRemaining="@_etaEstimate.EstimatedSecondsRemaining"
-                                        Phases="_phases"
-                                        ConnectorIdentifier="@_connectedSystemHeader?.ConnectorIdentifier"
-                                        Message="@MessageDisplay.Show(_activity.MessageDetail, _activity.Message)" />
-                </MudStack>
-            }
-        </MudPaper>
-    }
-
-    @if (!string.IsNullOrEmpty(_activity.WarningMessage))
-    {
-        @* One line per warning: a synchronisation can record several, one per Connected System it couldn't probe (#242). *@
-        <MudAlert Severity="Severity.Warning" Class="mt-4">
-            <div class="jim-alert-paragraphs">
-                @foreach (var warningLine in (MessageDisplay.Show(_activity.WarningMessageDetail, _activity.WarningMessage) ?? string.Empty).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-                {
-                    <MudText Typo="Typo.body1">@warningLine</MudText>
-                }
-            </div>
-            @* A run that left references unresolved under Warn says so here, and the objects are one click away (#959):
-               the Connector Space filtered to them, which shows the references as they stand now. *@
-            @if (_hasUnresolvedReferences && _activity.ConnectedSystemId is { } unresolvedConnectedSystemId)
-            {
-                <AlertButton Severity="Severity.Warning"
-                             Href="@UnresolvedReferenceDisplay.ConnectorSpaceHref(unresolvedConnectedSystemId)"
-                             Class="mt-3">
-                    @ActivityText.ActivityViewAffectedObjects
-                </AlertButton>
-            }
-        </MudAlert>
-    }
-
-    @if (!string.IsNullOrEmpty(_activity.ErrorMessage) || !string.IsNullOrEmpty(_activity.ErrorStackTrace))
-    {
-        <MudAlert Severity="Severity.Error" Class="mt-4 jim-alert-error jim-exception-text">
-            @if (!string.IsNullOrEmpty(_activity.ErrorMessage))
-            {
-                <MudText Typo="Typo.body1" Style="font-weight: 500;">@MessageDisplay.Show(_activity.ErrorMessageDetail, _activity.ErrorMessage)</MudText>
-            }
-
-            <CollapsibleStackTrace StackTrace="@_activity.ErrorStackTrace" />
-        </MudAlert>
-
-        @* Some failures carry facts worth showing, not just a sentence. A rejected directory certificate is one:
-           what was presented, and by whom, is what tells an administrator whether to trust it, renew it, or reach
-           the directory by a different name. *@
-        @if (_serverCertificate != null)
-        {
-            @* The action is offered from a historical Activity too. It is safe to do so because the certificate is
-               read from the server again at the moment of the decision: a week-old Activity whose server has since
-               changed certificate stops the action rather than trusting the newer one unseen. *@
-            <ServerCertificateCard Diagnostic="_serverCertificate"
-                                   ConnectedSystemId="@_activity.ConnectedSystemId"
-                                   ConnectedSystemName="@_connectedSystemHeader?.Name"
-                                   OnTrusted="ReloadAfterTrustingCertificateAsync" />
-        }
-    }
-
-    @* ─── Configuration changes a synchronisation applies (#2615) ─── *@
-    @* A synchronisation run that processed Object Types in full says why and whether it applied the changes; the
-       configuration change Activity that saved them says whether a synchronisation has applied them yet. *@
-    @if (_configurationChangeSynchronisations.Count > 0)
-    {
-        @if (_activity.TargetType == ActivityTargetType.ConnectedSystemRunProfile)
-        {
-            <ActivityProcessedInFullSections Groups="_configurationChangeSynchronisations" RunStatus="_activity.Status"
-                                             RunType="_activity.ConnectedSystemRunType" />
-        }
-        else
-        {
-            <ActivityConfigurationChangeApplication Groups="_configurationChangeSynchronisations" />
-        }
-    }
-
-    @if (_configChangeDetail != null)
-    {
-        <MudText Typo="Typo.h5" Class="mt-5">@ActivityText.ActivityConfigurationChangeHeading</MudText>
-        @if (!string.IsNullOrWhiteSpace(_activity.ChangeReason))
-        {
-            <MudText Typo="Typo.body1" Class="mt-2" Style="font-style: italic;">&ldquo;@_activity.ChangeReason&rdquo;</MudText>
-        }
-        <MudPaper Class="pa-4 mt-3" Outlined="true">
-            <ConfigurationChangeFieldHistory Diff="_configChangeDetail.Diff" />
-        </MudPaper>
-    }
-    else if (ShowNoSnapshotNotice)
-    {
-        @* A configuration-target activity without a captured snapshot would otherwise render header-only, which reads
-           as a broken page. Say explicitly that no snapshot exists and why that can happen. *@
-        <MudText Typo="Typo.h5" Class="mt-5">@ActivityText.ActivityConfigurationChangeHeading</MudText>
-        @if (!string.IsNullOrWhiteSpace(_activity.ChangeReason))
-        {
-            <MudText Typo="Typo.body1" Class="mt-2" Style="font-style: italic;">&ldquo;@_activity.ChangeReason&rdquo;</MudText>
-        }
-        <MudAlert Severity="Severity.Info" Class="mt-3">
-            @ActivityText.ActivityNoSnapshotNotice
-        </MudAlert>
-    }
-
-    @if (_activity.TargetType == ActivityTargetType.HistoryRetentionCleanup)
-    {
-        var csoCount = _activity.DeletedCsoChangeCount ?? 0;
-        var mvoCount = _activity.DeletedMvoChangeCount ?? 0;
-        var activityCount = _activity.DeletedActivityCount ?? 0;
-        var totalDeleted = csoCount + mvoCount + activityCount;
-
-        <MudText Typo="Typo.h5" Class="mt-5">@ActivityText.ActivityCleanupSummaryHeading</MudText>
-        <MudText Typo="Typo.body2" Class="mud-text-secondary mt-2 mb-4">
-            @ActivityText.ActivityCleanupSummaryText
-            @ActivityText.ActivityRetentionConfiguredIn <MudLink Href="/admin/settings">@ActivityText.ActivityLinkSettings</MudLink>.
-        </MudText>
-
-        <MudStack Row="true" Class="mt-2 mb-5 flex-wrap" Spacing="3">
-            @* Total card *@
-            <MudPaper Class="pa-4" Outlined="true" Style="min-width: 120px;">
-                <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityCleanupTotalDeleted</MudText>
-                <MudText Typo="Typo.h4">@totalDeleted.ToString("N0")</MudText>
-            </MudPaper>
-
-            @* CSO Changes *@
-            <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Orange.Default}; min-width: 120px;")">
-                <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityCsoChangesTitle">@ActivityText.ActivityCsoChangesLabel</MudText>
-                <MudText Typo="Typo.h4" Color="Color.Warning">@csoCount.ToString("N0")</MudText>
-            </MudPaper>
-
-            @* MVO Changes *@
-            <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Orange.Default}; min-width: 120px;")">
-                <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityMvoChangesTitle">@ActivityText.ActivityMvoChangesLabel</MudText>
-                <MudText Typo="Typo.h4" Color="Color.Warning">@mvoCount.ToString("N0")</MudText>
-            </MudPaper>
-
-            @* Activities *@
-            <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Orange.Default}; min-width: 120px;")">
-                <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldActivities</MudText>
-                <MudText Typo="Typo.h4" Color="Color.Warning">@activityCount.ToString("N0")</MudText>
-            </MudPaper>
-
-            @* Date range card *@
-            @if (_activity.DeletedRecordsFromDate.HasValue && _activity.DeletedRecordsToDate.HasValue)
-            {
-                <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Gray.Default}; min-width: 200px;")">
-                    <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityOldestRecordDeleted</MudText>
-                    <MudText Typo="Typo.h6" title="@_activity.DeletedRecordsFromDate.Value.ToLocalTime().ToFriendlyDate()">
-                        @_activity.DeletedRecordsFromDate.Value.ToLocalTime().ToRelativeTime()
-                    </MudText>
-                    <MudText Typo="Typo.button" Class="mud-text-secondary mt-3">@ActivityText.ActivityNewestRecordDeleted</MudText>
-                    <MudText Typo="Typo.h6" title="@_activity.DeletedRecordsToDate.Value.ToLocalTime().ToFriendlyDate()">
-                        @_activity.DeletedRecordsToDate.Value.ToLocalTime().ToRelativeTime()
-                    </MudText>
-                </MudPaper>
-            }
-        </MudStack>
-    }
-
-    @if (_activity.TargetType == ActivityTargetType.Authentication)
-    {
-        var isAggregatedFailure = _activity.AggregationWindowStart.HasValue;
-
-        <MudText Typo="Typo.h5" Class="mt-5">@ActivityText.ActivitySecurityEventDetailsHeading</MudText>
-        <MudText Typo="Typo.body2" Class="mud-text-secondary mt-2 mb-4">
-            @(isAggregatedFailure
-                ? ActivityText.ActivitySecurityAggregatedDescription
-                : ActivityText.ActivitySecuritySignInDescription)
-        </MudText>
-
-        <MudPaper Class="pa-4 mt-2 mb-5" Outlined="true">
-            <MudGrid Spacing="4">
-                @if (!string.IsNullOrEmpty(_activity.SecurityEventReason))
-                {
-                    <MudItem xs="12" sm="6" md="4">
-                        <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldReason</MudText>
-                        <MudText>@_activity.SecurityEventReason</MudText>
-                    </MudItem>
-                }
-                @if (!string.IsNullOrEmpty(_activity.ApiKeyPrefix))
-                {
-                    <MudItem xs="12" sm="6" md="4">
-                        <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldApiKeyPrefix</MudText>
-                        <MudText Class="jim-text-code">@_activity.ApiKeyPrefix</MudText>
-                    </MudItem>
-                }
-                @if (!string.IsNullOrEmpty(_activity.ClientIpAddress))
-                {
-                    <MudItem xs="12" sm="6" md="4">
-                        <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldClientIpAddress</MudText>
-                        <MudText Class="jim-text-code">@_activity.ClientIpAddress</MudText>
-                    </MudItem>
-                }
-                @if (_activity.AttemptCount.HasValue)
-                {
-                    var attemptCount = _activity.AttemptCount.Value;
-                    <MudItem xs="12" sm="6" md="4">
-                        <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldAttemptCount</MudText>
-                        <MudText>@attemptCount.ToString("N0")</MudText>
-                    </MudItem>
-                }
-                @if (_activity.AggregationWindowStart.HasValue)
-                {
-                    var windowStart = _activity.AggregationWindowStart.Value;
-                    <MudItem xs="12" sm="6" md="4">
-                        <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldWindowStart</MudText>
-                        <MudText title="@windowStart.ToLocalTime().ToFriendlyDate()">@windowStart.ToLocalTime().ToRelativeTime()</MudText>
-                    </MudItem>
-                }
-                @if (_activity.FirstSeen.HasValue)
-                {
-                    var firstSeen = _activity.FirstSeen.Value;
-                    <MudItem xs="12" sm="6" md="4">
-                        <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldFirstSeen</MudText>
-                        <MudText title="@firstSeen.ToLocalTime().ToFriendlyDate()">@firstSeen.ToLocalTime().ToRelativeTime()</MudText>
-                    </MudItem>
-                }
-                @if (_activity.LastSeen.HasValue)
-                {
-                    var lastSeen = _activity.LastSeen.Value;
-                    <MudItem xs="12" sm="6" md="4">
-                        <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldLastSeen</MudText>
-                        <MudText title="@lastSeen.ToLocalTime().ToFriendlyDate()">@lastSeen.ToLocalTime().ToRelativeTime()</MudText>
-                    </MudItem>
-                }
-            </MudGrid>
-        </MudPaper>
-    }
-
-    @if (_activity.TargetType == ActivityTargetType.ScimRequests)
-    {
-        <MudText Typo="Typo.h5" Class="mt-5">@ActivityText.ActivityScimRequestsHeading</MudText>
-        <MudText Typo="Typo.body2" Class="mud-text-secondary mt-2 mb-4">
-            @ActivityText.ActivityScimRequestsDescription
-        </MudText>
-
-        <MudStack Row="true" Class="mt-2 flex-wrap" Spacing="3">
-            <MudPaper Class="pa-4" Outlined="true" Style="min-width: 120px;">
-                <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityScimCreated</MudText>
-                <MudText Typo="Typo.h4">@_activity.TotalAdded.ToString("N0")</MudText>
-            </MudPaper>
-            <MudPaper Class="pa-4" Outlined="true" Style="min-width: 120px;">
-                <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityScimUpdated</MudText>
-                <MudText Typo="Typo.h4">@_activity.TotalUpdated.ToString("N0")</MudText>
-            </MudPaper>
-            <MudPaper Class="pa-4" Outlined="true" Style="min-width: 120px;">
-                <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityScimDeleted</MudText>
-                <MudText Typo="Typo.h4">@_activity.TotalDeleted.ToString("N0")</MudText>
-            </MudPaper>
-            <MudPaper Class="pa-4" Outlined="true" Style="min-width: 120px;">
-                <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityScimRejected</MudText>
-                <MudText Typo="Typo.h4" Class="@(_activity.TotalErrors > 0 ? "mud-warning-text" : null)">@_activity.TotalErrors.ToString("N0")</MudText>
-            </MudPaper>
-        </MudStack>
-
-        <MudPaper Class="pa-4 mt-4 mb-5" Outlined="true">
-            <MudGrid Spacing="4">
-                @if (_activity.AggregationWindowStart.HasValue)
-                {
-                    var windowStart = _activity.AggregationWindowStart.Value;
-                    <MudItem xs="12" sm="6" md="4">
-                        <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldWindowStart</MudText>
-                        <MudText title="@windowStart.ToLocalTime().ToFriendlyDate()">@windowStart.ToLocalTime().ToRelativeTime()</MudText>
-                    </MudItem>
-                }
-                @if (_activity.FirstSeen.HasValue)
-                {
-                    var firstSeen = _activity.FirstSeen.Value;
-                    <MudItem xs="12" sm="6" md="4">
-                        <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityScimFirstRequest</MudText>
-                        <MudText title="@firstSeen.ToLocalTime().ToFriendlyDate()">@firstSeen.ToLocalTime().ToRelativeTime()</MudText>
-                    </MudItem>
-                }
-                @if (_activity.LastSeen.HasValue)
-                {
-                    var lastSeen = _activity.LastSeen.Value;
-                    <MudItem xs="12" sm="6" md="4">
-                        <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityScimLatestRequest</MudText>
-                        <MudText title="@lastSeen.ToLocalTime().ToFriendlyDate()">@lastSeen.ToLocalTime().ToRelativeTime()</MudText>
-                    </MudItem>
-                }
-            </MudGrid>
-        </MudPaper>
-    }
-
-    @if (_activity.TargetType == ActivityTargetType.ConnectedSystem && _activity.TargetOperationType == ActivityTargetOperationType.Clear)
-    {
-        var pendingExportCount = _activity.ClearedPendingExportCount ?? 0;
-        var csoCount = _activity.ClearedConnectedSystemObjectCount ?? 0;
-        var totalRemoved = pendingExportCount + csoCount;
-
-        <MudText Typo="Typo.h5" Class="mt-5">@ActivityText.ActivityClearSummaryHeading</MudText>
-        <MudText Typo="Typo.body2" Class="mud-text-secondary mt-2 mb-4">
-            @ActivityText.ActivityClearSummaryDescription
-        </MudText>
-
-        <MudStack Row="true" Class="mt-2 mb-5 flex-wrap" Spacing="3">
-            @* Total card *@
-            <MudPaper Class="pa-4" Outlined="true" Style="min-width: 120px;">
-                <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityClearTotalRemoved</MudText>
-                <MudText Typo="Typo.h4">@totalRemoved.ToString("N0")</MudText>
-            </MudPaper>
-
-            @* CSOs Removed *@
-            <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Red.Default}; min-width: 120px;")">
-                <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityClearCsosRemovedTitle">@ActivityText.ActivityClearCsosRemoved</MudText>
-                <MudText Typo="Typo.h4" Color="Color.Error">@csoCount.ToString("N0")</MudText>
-            </MudPaper>
-
-            @* Pending Exports Removed *@
-            <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Red.Default}; min-width: 120px;")">
-                <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityClearPendingExportsRemoved</MudText>
-                <MudText Typo="Typo.h4" Color="Color.Error">@pendingExportCount.ToString("N0")</MudText>
-            </MudPaper>
-
-            @* Tracked for Reconciliation: not a removal, so it deliberately does not add into Total Removed
-               and carries no destructive (red) styling. *@
-            @if (_activity.ClearedJoinRecordCount is > 0)
-            {
-                var joinRecordCount = _activity.ClearedJoinRecordCount!.Value;
-                <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Blue.Default}; min-width: 120px;")">
-                    <MudTooltip Text="@ActivityText.ActivityClearTrackedTooltip" Arrow="true" Placement="Placement.Top">
-                        <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityClearTrackedForReconciliation</MudText>
-                    </MudTooltip>
-                    <MudText Typo="Typo.h4" Color="Color.Info">@joinRecordCount.ToString("N0")</MudText>
-                </MudPaper>
-            }
-        </MudStack>
-    }
-
-    @* Run Profile Safeguards (#1618): only shown once something was actually withheld, so a normal,
-       uncapped Export or import run shows nothing extra here. An Activity carries either the three
-       Export counters or the one import counter (Full Import, or Delta Import since #2089), never
-       both, so the caption and the tile (or tiles) rendered below both branch on which kind of run
-       this Activity is. *@
-    @if ((_activity.ExportCreatesWithheld ?? 0) > 0 || (_activity.ExportUpdatesWithheld ?? 0) > 0 || (_activity.ExportDeletesWithheld ?? 0) > 0 || (_activity.DetectedDeletionsWithheld ?? 0) > 0)
-    {
-        var createsWithheld = _activity.ExportCreatesWithheld ?? 0;
-        var updatesWithheld = _activity.ExportUpdatesWithheld ?? 0;
-        var deletesWithheld = _activity.ExportDeletesWithheld ?? 0;
-        var detectedDeletionsWithheld = _activity.DetectedDeletionsWithheld ?? 0;
-
-        <MudText Typo="Typo.h5" Class="mt-5">@ActivityText.ActivitySafeguardsHeading</MudText>
-        <MudText Typo="Typo.body2" Class="mud-text-secondary mt-2 mb-4">
-            @if (_activity.ConnectedSystemRunType == ConnectedSystemRunType.FullImport)
-            {
-                @ActivityText.ActivitySafeguardsFullImport
-            }
-            else if (_activity.ConnectedSystemRunType == ConnectedSystemRunType.DeltaImport)
-            {
-                @ActivityText.ActivitySafeguardsDeltaImport
-            }
-            else
-            {
-                @ActivityText.ActivityWithheldExports
-            }
-        </MudText>
-
-        <MudStack Row="true" Class="mt-2 mb-5 flex-wrap" Spacing="3">
-            @if (_activity.ConnectedSystemRunType is ConnectedSystemRunType.FullImport or ConnectedSystemRunType.DeltaImport)
-            {
-                <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Orange.Default}; min-width: 120px;")">
-                    <MudText Typo="Typo.button" Class="mud-text-secondary">@(_activity.ConnectedSystemRunType == ConnectedSystemRunType.DeltaImport ? ActivityText.ActivityStatDeletionsWithheld : ActivityText.ActivityStatDetectedDeletionsWithheld)</MudText>
-                    <MudText Typo="Typo.h4" Color="Color.Warning">@detectedDeletionsWithheld.ToString("N0")</MudText>
-                </MudPaper>
-            }
-            else
-            {
-                <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {(createsWithheld > 0 ? Colors.Orange.Default : Colors.Gray.Default)}; min-width: 120px;")">
-                    <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityStatCreatesWithheld</MudText>
-                    <MudText Typo="Typo.h4" Color="@(createsWithheld > 0 ? Color.Warning : Color.Default)">@createsWithheld.ToString("N0")</MudText>
-                </MudPaper>
-                <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {(updatesWithheld > 0 ? Colors.Orange.Default : Colors.Gray.Default)}; min-width: 120px;")">
-                    <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityStatUpdatesWithheld</MudText>
-                    <MudText Typo="Typo.h4" Color="@(updatesWithheld > 0 ? Color.Warning : Color.Default)">@updatesWithheld.ToString("N0")</MudText>
-                </MudPaper>
-                <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {(deletesWithheld > 0 ? Colors.Orange.Default : Colors.Gray.Default)}; min-width: 120px;")">
-                    <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityStatDeletesWithheld</MudText>
-                    <MudText Typo="Typo.h4" Color="@(deletesWithheld > 0 ? Color.Warning : Color.Default)">@deletesWithheld.ToString("N0")</MudText>
-                </MudPaper>
-            }
-        </MudStack>
-    }
-
-    @* A Configuration Change Preview's results. The Activity *is* the preview, so this page is where an
-       administrator lands from the Activity list, from a link they kept, or from the change the preview informed;
-       without this they would find a completed Activity with nothing to say what it found. Progress is left to the
-       block above, which already renders it with throughput and an ETA. *@
-    @if (_activity.TargetOperationType == ActivityTargetOperationType.Preview)
-    {
-        <ConfigurationChangePreviewPanel ActivityId="@_activity.Id" Title="@ActivityText.ActivityPreviewResults" ShowProgress="false" Class="mt-6" />
-    }
-
-    @if (ShowsExecutionItems && _initialisationComplete)
-    {
-        @if (_activityRunProfileExecutionStats != null)
-        {
-            @* Collision Remediation on an export run (#242, release 4): what became of the generated values the target
-               rejected as already in use, before the counts. *@
-            @if (IsExportRun())
-            {
-                <GeneratedValueExportSummary Corrected="_activityRunProfileExecutionStats.TotalGeneratedValuesRemediated"
-                                             NeedingDecision="_activityRunProfileExecutionStats.TotalGeneratedValuesNeedingDecision"
-                                             ConnectedSystemId="_activity.ConnectedSystemId" ConnectedSystemName="@_connectedSystemHeader?.Name"
-                                             Class="mt-6" />
-            }
-
-            @* What the export set in motion, and where it stands now (#2021, Phase 6). *@
-            <RunFollowUpSummaryPanel Lines="_followUpLines" Class="mt-6" />
-
-            @* Summary Section *@
-            <MudText Typo="Typo.h5" Class="mt-5">@ActivityText.ActivityStatsHeading</MudText>
-            <MudStack Row="true" Class="mt-4 mb-5 flex-wrap" Spacing="3">
-                @* Housekeeping-specific cards - Metaverse Object deletion batches *@
-                @if (IsHousekeepingActivity)
-                {
-                    <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Red.Default}; min-width: 120px;")">
-                        <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatMvoDeletedTitle">@ActivityText.ActivityStatMvoDeleted</MudText>
-                        <MudText Typo="Typo.h4" Color="Color.Error">@_activityRunProfileExecutionStats.TotalMvoDeleted.ToString("N0")</MudText>
-                    </MudPaper>
-                    @if (_activityRunProfileExecutionStats.TotalPendingExports > 0)
-                    {
-                        <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Teal.Default}; min-width: 120px;")">
-                            <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityStatRecallPendingExports</MudText>
-                            <MudText Typo="Typo.h4" Color="Color.Info">@_activityRunProfileExecutionStats.TotalPendingExports.ToString("N0")</MudText>
-                        </MudPaper>
-                    }
-                }
-
-                @* Import-specific cards *@
-                @if (IsImportRun())
-                {
-                    <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Green.Default}; min-width: 120px;")">
-                        <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatCsoAddedTitle">@ActivityText.ActivityStatCsoAdded</MudText>
-                        <MudText Typo="Typo.h4" Color="Color.Success">@_activityRunProfileExecutionStats.TotalCsoAdds.ToString("N0")</MudText>
-                    </MudPaper>
-                    <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Teal.Default}; min-width: 120px;")">
-                        <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatCsoUpdatedTitle">@ActivityText.ActivityStatCsoUpdated</MudText>
-                        <MudText Typo="Typo.h4" Color="Color.Info">@_activityRunProfileExecutionStats.TotalCsoUpdates.ToString("N0")</MudText>
-                    </MudPaper>
-                    <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Red.Default}; min-width: 120px;")">
-                        <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatCsoDeletionsDetectedTitle">@ActivityText.ActivityStatCsoDeletionsDetected</MudText>
-                        <MudText Typo="Typo.h4" Color="Color.Error">@_activityRunProfileExecutionStats.TotalCsoDeletes.ToString("N0")</MudText>
-                    </MudPaper>
-
-                    @* Pending Export confirmation stats - shown during confirming import *@
-                    @if (_activityRunProfileExecutionStats.TotalPendingExportsConfirmed > 0)
-                    {
-                        <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Green.Default}; min-width: 120px;")">
-                            <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatCsoExportsConfirmedTitle">@ActivityText.ActivityStatCsoExportsConfirmed</MudText>
-                            <MudText Typo="Typo.h4" Color="Color.Success">@_activityRunProfileExecutionStats.TotalPendingExportsConfirmed.ToString("N0")</MudText>
-                        </MudPaper>
-                    }
-                    @if (_activityRunProfileExecutionStats.TotalPendingExportsRetrying > 0)
-                    {
-                        <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Orange.Default}; min-width: 120px;")">
-                            <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityStatExportsRetrying</MudText>
-                            <MudText Typo="Typo.h4" Color="Color.Warning">@_activityRunProfileExecutionStats.TotalPendingExportsRetrying.ToString("N0")</MudText>
-                        </MudPaper>
-                    }
-                    @if (_activityRunProfileExecutionStats.TotalPendingExportsFailed > 0)
-                    {
-                        <MudPaper Class="pa-4" Outlined="true" Style="@($"background-color: {Colors.Red.Default}; color: {Colors.Shades.White}; border-left: 4px solid {Colors.Red.Darken3}; min-width: 120px;")">
-                            <MudText Typo="Typo.button" Style="@($"color: {Colors.Shades.White};")" title="@ActivityText.ActivityStatCsoExportsFailedTitle">@ActivityText.ActivityStatCsoExportsFailed</MudText>
-                            <MudText Typo="Typo.h4" Style="@($"color: {Colors.Shades.White};")">@_activityRunProfileExecutionStats.TotalPendingExportsFailed.ToString("N0")</MudText>
-                        </MudPaper>
-                    }
-                }
-
-                @* Sync-specific cards *@
-                @if (IsSyncRun())
-                {
-                    <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid var(--mud-palette-secondary); min-width: 120px;")">
-                        <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatCsosJoinedTitle">@ActivityText.ActivityStatCsosJoined</MudText>
-                        <MudText Typo="Typo.h4" Color="Color.Secondary">@_activityRunProfileExecutionStats.TotalJoins.ToString("N0")</MudText>
-                    </MudPaper>
-                    <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid var(--mud-palette-primary); min-width: 120px;")">
-                        <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatMvosProjectedTitle">@ActivityText.ActivityStatMvosProjected</MudText>
-                        <MudText Typo="Typo.h4" Color="Color.Primary">@_activityRunProfileExecutionStats.TotalProjections.ToString("N0")</MudText>
-                    </MudPaper>
-                    <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid var(--mud-palette-tertiary); min-width: 120px;")">
-                        <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatMvosAttributeFlowTitle">@ActivityText.ActivityStatMvosAttributeFlow</MudText>
-                        <MudText Typo="Typo.h4" Color="Color.Tertiary">@_activityRunProfileExecutionStats.TotalAttributeFlows.ToString("N0")</MudText>
-                    </MudPaper>
-
-                    @* Values Generated - Unique Value Generation (#242) *@
-                    @if (_activityRunProfileExecutionStats.TotalGeneratedValues > 0)
-                    {
-                        <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid var(--mud-palette-primary); min-width: 120px;")">
-                            <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityStatValuesGenerated</MudText>
-                            <MudText Typo="Typo.h4" Color="Color.Primary">@_activityRunProfileExecutionStats.TotalGeneratedValues.ToString("N0")</MudText>
-                        </MudPaper>
-                    }
-
-                    @* CSOs Provisioned - new CSOs created in target systems via export evaluation *@
-                    @if (_activityRunProfileExecutionStats.TotalProvisioned > 0)
-                    {
-                        <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid var(--mud-palette-primary); min-width: 120px;")">
-                            <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatCsosProvisionedTitle">@ActivityText.ActivityStatCsosProvisioned</MudText>
-                            <MudText Typo="Typo.h4" Color="Color.Primary">@_activityRunProfileExecutionStats.TotalProvisioned.ToString("N0")</MudText>
-                        </MudPaper>
-                    }
-
-                    @* Pending Exports - surfaced during sync to show what's awaiting confirmation *@
-                    @if (_activityRunProfileExecutionStats.TotalPendingExports > 0)
-                    {
-                        <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Teal.Default}; min-width: 120px;")">
-                            <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatCsoPendingExportsTitle">@ActivityText.ActivityStatCsoPendingExports</MudText>
-                            <MudText Typo="Typo.h4" Color="Color.Info">@_activityRunProfileExecutionStats.TotalPendingExports.ToString("N0")</MudText>
-                        </MudPaper>
-                    }
-
-                    <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid var(--mud-palette-warning); min-width: 120px;")">
-                        <MudText Typo="Typo.button" Class="mud-text-secondary" title="@GetDisconnectedTileTitle(_activityRunProfileExecutionStats)">@ActivityText.ActivityStatCsosDisconnected</MudText>
-                        <MudText Typo="Typo.h4" Color="Color.Warning">@_activityRunProfileExecutionStats.TotalDisconnectionsIncludingOutOfScope.ToString("N0")</MudText>
-                    </MudPaper>
-
-                    @* CSOs Deleted - CSOs finalised as deleted during sync *@
-                    @if (_activityRunProfileExecutionStats.TotalCsoDeletes > 0)
-                    {
-                        <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Red.Default}; min-width: 120px;")">
-                            <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatCsosDeletedTitle">@ActivityText.ActivityStatCsosDeleted</MudText>
-                            <MudText Typo="Typo.h4" Color="Color.Error">@_activityRunProfileExecutionStats.TotalCsoDeletes.ToString("N0")</MudText>
-                        </MudPaper>
-                    }
-
-                    @* Drift Corrections - shown when drift was detected and corrective exports staged *@
-                    @if (_activityRunProfileExecutionStats.TotalDriftCorrections > 0)
-                    {
-                        <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Orange.Default}; min-width: 120px;")">
-                            <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatCsosDriftCorrectedTitle">@ActivityText.ActivityStatCsosDriftCorrected</MudText>
-                            <MudText Typo="Typo.h4" Color="Color.Warning">@_activityRunProfileExecutionStats.TotalDriftCorrections.ToString("N0")</MudText>
-                        </MudPaper>
-                    }
-                }
-
-                @* Export-specific cards *@
-                @if (IsExportRun())
-                {
-                    <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Teal.Default}; min-width: 120px;")">
-                        <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatCsosExportedTitle">@ActivityText.ActivityStatCsosExported</MudText>
-                        <MudText Typo="Typo.h4" Color="Color.Info">@_activityRunProfileExecutionStats.TotalExported.ToString("N0")</MudText>
-                    </MudPaper>
-                    <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Red.Default}; min-width: 120px;")">
-                        <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatCsosDeprovisionedTitle">@ActivityText.ActivityStatCsosDeprovisioned</MudText>
-                        <MudText Typo="Typo.h4" Color="Color.Error">@_activityRunProfileExecutionStats.TotalDeprovisioned.ToString("N0")</MudText>
-                    </MudPaper>
-
-                    @* Collision Remediation (#242, release 4): generated values the target rejected as already in use *@
-                    @if (_activityRunProfileExecutionStats.TotalGeneratedValuesRemediated > 0)
-                    {
-                        <MudPaper Class="pa-4" Outlined="true" Style="border-left: 4px solid var(--mud-palette-warning); min-width: 120px;">
-                            <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityStatValuesCorrected</MudText>
-                            <MudText Typo="Typo.h4" Color="Color.Warning">@_activityRunProfileExecutionStats.TotalGeneratedValuesRemediated.ToString("N0")</MudText>
-                        </MudPaper>
-                    }
-                    @if (_activityRunProfileExecutionStats.TotalGeneratedValuesNeedingDecision > 0)
-                    {
-                        <MudPaper Class="pa-4" Outlined="true" Style="border-left: 4px solid var(--mud-palette-error); min-width: 120px;">
-                            <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityStatNeedsDecision</MudText>
-                            <MudText Typo="Typo.h4" Color="Color.Error">@_activityRunProfileExecutionStats.TotalGeneratedValuesNeedingDecision.ToString("N0")</MudText>
-                        </MudPaper>
-                    }
-                }
-
-                @* Unchanged card - always show for Run Profile executions (housekeeping deletes MVOs, not CSOs) *@
-                @if (!IsHousekeepingActivity)
-                {
-                    <MudPaper Class="pa-4" Outlined="true" Style="border-left: 4px solid var(--mud-palette-grey-light); min-width: 120px;">
-                        <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatCsosUnchangedTitle">@ActivityText.ActivityStatCsosUnchanged</MudText>
-                        <MudText Typo="Typo.h4" Class="mud-text-secondary">@_activityRunProfileExecutionStats.TotalUnchanged.ToString("N0")</MudText>
-                    </MudPaper>
-                }
-
-                @* Object Types card *@
-                <MudPaper Class="pa-4" Outlined="true" Style="min-width: 120px;">
-                    <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityStatObjectTypes</MudText>
-                    <MudText Typo="Typo.h4">@_activityRunProfileExecutionStats.TotalObjectTypes.ToString("N0")</MudText>
-                </MudPaper>
-
-                @* Errors card - green border when 0, red background when > 0 *@
-                <MudPaper Class="pa-4" Outlined="true"
-                          Style="@(_activityRunProfileExecutionStats.TotalObjectErrors > 0
-                                 ? $"background-color: {Colors.Red.Default}; color: {Colors.Shades.White}; border-left: 4px solid {Colors.Red.Darken3}; min-width: 120px;"
-                                 : $"border-left: 4px solid {Colors.Green.Default}; min-width: 120px;")">
-                    <MudText Typo="Typo.button" Class="mud-text-secondary" Style="@(_activityRunProfileExecutionStats.TotalObjectErrors > 0 ? $"color: {Colors.Shades.White};" : "")">@ActivityText.ActivityStatErrors</MudText>
-                    <MudText Typo="Typo.h4" Style="@(_activityRunProfileExecutionStats.TotalObjectErrors > 0 ? $"color: {Colors.Shades.White};" : "")">@_activityRunProfileExecutionStats.TotalObjectErrors.ToString("N0")</MudText>
-                </MudPaper>
-            </MudStack>
-        }
-
-        @* ─── Container Scope exclusions (#1255) ─── *@
-        @if (DiscardedEntriesThroughAnExclusion)
-        {
-            var exclusionStats = _activityRunProfileExecutionStats!;
-            <MudPaper Class="pa-4 mt-6" Outlined="true">
-                <MudText Typo="Typo.h5">@ActivityText.ActivityDiscardedEntriesHeading</MudText>
-                <MudText Typo="Typo.body2" Class="mud-text-secondary mt-2">
-                    @ActivityText.ActivityDiscardedEntriesDescription
-                </MudText>
-                <MudSimpleTable Dense="true" Hover="true" Class="mt-4">
-                    <thead>
-                        <tr>
-                            <th>@ActivityText.ActivityColumnExcludedContainer</th>
-                            <th style="text-align: right;">@ActivityText.ActivityColumnEntriesDiscarded</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var (containerId, discarded) in exclusionStats.EntriesDiscardedByExcludedContainer.OrderByDescending(entry => entry.Value))
+                        @if (_activity.ParentActivityId.HasValue)
                         {
-                            <tr>
-                                <td>
-                                    @if (_excludedContainers.TryGetValue(containerId, out var container))
+                            var parentActivityId = _activity.ParentActivityId.Value;
+                            var parentActivityHref = $"/activity/{parentActivityId}{(_fromOperations ? "?from=operations" : "")}";
+                            <MudItem xs="12" sm="6" md="4">
+                                <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldParentActivity</MudText>
+                                <MudText>
+                                    @if (_parentActivity != null)
                                     {
-                                        <MudTooltip Arrow="true" Placement="Placement.Top" Text="@container.ExternalId">
-                                            <span>@container.Name</span>
-                                        </MudTooltip>
+                                        var parentTargetName = !string.IsNullOrEmpty(_parentActivity.TargetName) ? _parentActivity.TargetNameForDisplay() : ActivityText.ActivityNoName;
+                                        <ObjectChip Kind="ObjectChipKind.Activity" TypeName="@Helpers.GetActivityTargetTypeName(_parentActivity.TargetType)"
+                                                    Name="@parentTargetName" Href="@parentActivityHref" Class="ma-0" />
                                     }
                                     else
                                     {
-                                        @* The Container has been removed from the hierarchy since this run. Saying
-                                           so beats inventing a name for it. *@
-                                        <MudText Typo="Typo.body2" Class="mud-text-secondary">@ActivityText.ActivityContainerNoLongerInHierarchy</MudText>
+                                        <ObjectChip Kind="ObjectChipKind.Activity" Name="@ActivityText.ActivityParentActivityFallback" Href="@parentActivityHref" Class="ma-0" />
                                     }
-                                </td>
-                                <td style="text-align: right;">@discarded.ToString("N0")</td>
-                            </tr>
+                                </MudText>
+                            </MudItem>
                         }
-                    </tbody>
-                    <tfoot>
-                        <tr>
-                            <td><strong>@ActivityText.ActivityTotal</strong></td>
-                            <td style="text-align: right;"><strong>@exclusionStats.TotalEntriesDiscardedByExclusion.ToString("N0")</strong></td>
-                        </tr>
-                    </tfoot>
-                </MudSimpleTable>
+
+                        @* A follow-up of a Run Profile Execution Item (#2668): the export item whose account this Activity's work is for. *@
+                        @if (_activity.ParentRunProfileExecutionItemId.HasValue)
+                        {
+                            var parentItemId = _activity.ParentRunProfileExecutionItemId.Value;
+                            <MudItem xs="12" sm="6" md="4">
+                                <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldFollowUpTo</MudText>
+                                <MudText>
+                                    @if (_parentItem != null)
+                                    {
+                                        var itemName = ObjectDescription.ChipName(_parentItem.DisplayNameSnapshot, _parentItem.ExternalIdSnapshot);
+                                        var runName = _parentItemRun?.DisplayName ?? ActivityText.ActivityExecutionItemFallback;
+                                        <ObjectChip Kind="ObjectChipKind.Activity" TypeName="@runName" Name="@itemName"
+                                                    Href="@($"/activity/item/{parentItemId}")" Class="ma-0" />
+                                    }
+                                    else
+                                    {
+                                        <span class="mud-text-secondary">@ActivityText.ActivityExportItemNoLongerRetained</span>
+                                    }
+                                </MudText>
+                            </MudItem>
+                        }
+
+                        @* An import's watermarks: what range a Delta Import read, or where the next Delta Import starts. *@
+                        <ImportReadRangeField RunType="@_activity.ConnectedSystemRunType" WatermarkFrom="@_activity.ImportWatermarkFrom"
+                                              WatermarkTo="@_activity.ImportWatermarkTo" ReadRange="@_importReadRange"
+                                              PartitionWatermarksFrom="@_activity.ImportPartitionWatermarksFrom"
+                                              PartitionWatermarksTo="@_activity.ImportPartitionWatermarksTo" />
+
+                        @* ─── Started while synchronisation was paused (#1619) ─── *@
+                        @* A run an administrator chose to start through a pause says so, who paused it and why, with a link to the pause. *@
+                        @if (_activity.StartedWhilePausedBy != null)
+                        {
+                            <MudItem xs="12" data-testid="jim-activity-started-while-paused">
+                                <MudText Typo="Typo.button" Class="mud-text-secondary">@SynchronisationStateText.ActivityStartedWhilePaused</MudText>
+                                <MudText>
+                                    @* The reason is closed as a sentence and the space written as an expression, so the link never runs on from it. *@
+                                    @string.Format(System.Globalization.CultureInfo.CurrentCulture, SynchronisationStateText.ActivityStartedWhilePausedDetail, _activity.StartedWhilePausedBy, PauseReasonText.AsSentence(_activity.StartedWhilePausedReason ?? string.Empty))
+                                    @if (_activity.StartedWhilePausedActivityId is { } pauseActivityId)
+                                    {
+                                        @(" ")<MudLink Href="@($"/activity/{pauseActivityId}")">@SynchronisationStateText.ActivityViewPauseActivity</MudLink>
+                                    }
+                                </MudText>
+                            </MudItem>
+                        }
+
+                        @* ─── Refused runs (#1619) ─── *@
+                        @* A refused run is aggregated per pause, who was refused and what they tried to start: one Activity says how many
+                           times, and when the first and the last were. They are facts of the Summary, so they sit in its grid, where the
+                           design system already spaces them. *@
+                        @if (_activity.TargetType == ActivityTargetType.Synchronisation && _activity.TargetOperationType == ActivityTargetOperationType.RefuseRun)
+                        {
+                            @if (_activity.AttemptCount is { } refusedCount)
+                            {
+                                <MudItem xs="12" sm="6" md="4" data-testid="jim-activity-refused-runs">
+                                    <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldAttemptCount</MudText>
+                                    <MudText>@string.Format(System.Globalization.CultureInfo.CurrentCulture, PluralRules.Choose(refusedCount, SynchronisationStateText.ActivityRefusedRunsOne, SynchronisationStateText.ActivityRefusedRunsOther), refusedCount)</MudText>
+                                </MudItem>
+                            }
+                            @if (_activity.FirstSeen is { } refusedFirstSeen)
+                            {
+                                <MudItem xs="12" sm="6" md="4">
+                                    <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldFirstSeen</MudText>
+                                    <MudText title="@refusedFirstSeen.ToLocalTime().ToFriendlyDate()">@refusedFirstSeen.ToLocalTime().ToRelativeTime()</MudText>
+                                </MudItem>
+                            }
+                            @if (_activity.LastSeen is { } refusedLastSeen)
+                            {
+                                <MudItem xs="12" sm="6" md="4">
+                                    <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldLastSeen</MudText>
+                                    <MudText title="@refusedLastSeen.ToLocalTime().ToFriendlyDate()">@refusedLastSeen.ToLocalTime().ToRelativeTime()</MudText>
+                                </MudItem>
+                            }
+                        }
+
+                        @* ─── The preview behind this change (#134) ─── *@
+                        @switch (ActivityPreviewProvenance.For(_activity))
+                        {
+                            case ActivityPreviewProvenanceKind.InformedByPreview or ActivityPreviewProvenanceKind.InformedByOutOfDatePreview
+                                when _activity.PreviewActivityId is { } informingPreviewId:
+                                <MudItem xs="12" data-testid="jim-activity-preview-provenance">
+                                    <div class="jim-line-stack">
+                                        <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldPreview</MudText>
+                                        @if (_informingPreviewActivity is { } informingPreviewActivity)
+                                        {
+                                            <MudText>
+                                                @ActivityText.ActivityInformedByPreviewRun
+                                                <span title="@informingPreviewActivity.Created.ToLocalTime().ToFriendlyDate()">@informingPreviewActivity.Created.ToLocalTime().ToRelativeTime()</span>.
+                                                <MudLink Href="@($"/activity/{informingPreviewId}")">@ActivityText.ActivityOpenPreview</MudLink>
+                                            </MudText>
+                                            @if (_informingPreviewLines.Count > 0)
+                                            {
+                                                <MudAlert Severity="@_informingPreviewLines[0].Severity" Dense="true">
+                                                    @foreach (var line in _informingPreviewLines.Take(3))
+                                                    {
+                                                        <MudText Typo="Typo.body2">@line.Sentence</MudText>
+                                                    }
+                                                </MudAlert>
+                                            }
+                                        }
+                                        else
+                                        {
+                                            <MudText>@ActivityText.ActivityInformedByRemovedPreview</MudText>
+                                        }
+                                        @* Something had overtaken the preview by the time this change was made (#2022): the change went
+                                           ahead on it, and what overtook it is stated so the preview's verdict is read in that light. *@
+                                        @if (_activity.PreviewOvertakenAt is { } overtakenAt)
+                                        {
+                                            <MudText Typo="Typo.body2" data-testid="jim-activity-preview-out-of-date">
+                                                @ActivityText.ActivityPreviewOutOfDate
+                                                <span title="@overtakenAt.ToLocalTime().ToFriendlyDate()">@string.Format(System.Globalization.CultureInfo.CurrentCulture, ActivityText.ActivityPreviewOvertaken, _activity.PreviewOvertakenBy ?? ActivityText.ActivityPreviewOvertakenFallback)</span>
+                                            </MudText>
+                                        }
+                                    </div>
+                                </MudItem>
+                                break;
+
+                            case ActivityPreviewProvenanceKind.WentAheadWithoutAPreview:
+                                <MudItem xs="12" data-testid="jim-activity-preview-provenance">
+                                    <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldPreview</MudText>
+                                    <MudText>@ActivityText.ActivityWentAheadWithoutPreview</MudText>
+                                </MudItem>
+                                break;
+                        }
+
+                        @* While a run is in flight the message is live progress narration, and it belongs with
+                           the step it describes rather than repeated in the summary. *@
+                        @if (!string.IsNullOrEmpty(_activity.Message) && _activity.Status != ActivityStatus.InProgress)
+                        {
+                            <MudItem xs="12">
+                                <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldMessage</MudText>
+                                <MudText Style="white-space: pre-line;">@MessageDisplay.Show(_activity.MessageDetail, _activity.Message)</MudText>
+                            </MudItem>
+                        }
+                    </MudGrid>
+                </div>
+            </SectionStack>
+        </MudPaper>
+
+        @* Renders nothing unless a Schedule produced this Activity. Sits under the Summary panel: it is context
+           about where this Activity came from, not a notice that interrupts the page. *@
+        <ActivityScheduleContext ScheduleExecutionId="_activity.ScheduleExecutionId"
+                                 ScheduleStepIndex="_activity.ScheduleStepIndex"
+                                 />
+
+        @* A queued Exchange change's own Activity (#2021, Phase 6): it completed the moment the change was queued, so its
+           status says nothing about the recipient. This says where the change stands now. *@
+        @if (_exchangeOutcome is { } exchangeOutcome)
+        {
+            var (exchangeLabel, exchangeModifier, _) = ExchangeChangeOutcomeDisplay.Pill(exchangeOutcome.State);
+            <MudPaper Class="pa-4" Outlined="true" data-testid="jim-exchange-change">
+                <SectionStack>
+                    <MudText Typo="Typo.h5">@ActivityText.ActivityExchangeChangeHeading</MudText>
+                    <div class="jim-follow-up-row">
+                        <MudIcon Icon="@Icons.Material.Filled.Email" Class="jim-follow-up-icon" aria-hidden="true" />
+                        <div class="jim-follow-up-what">
+                            <div class="jim-follow-up-title">
+                                <span>@ExchangeChangeOutcomeDisplay.Title(exchangeOutcome.RecipientType)</span>
+                                <span class="@($"jim-status-pill jim-status-pill--{exchangeModifier}")"><span class="jim-status-dot"></span>@exchangeLabel</span>
+                            </div>
+                            <div class="jim-follow-up-detail">@ExchangeChangeOutcomeDisplay.Words(exchangeOutcome)</div>
+                        </div>
+                        @* Offered while the change is parked or retrying, as on the Operations Exchange tab (#2021, Phase 6b). *@
+                        @if (exchangeOutcome.CanRetry && exchangeOutcome.QueuedChangeId is { } queuedChangeId)
+                        {
+                            <div class="jim-follow-up-link">
+                                <ExchangeChangeRetryButton ChangeId="queuedChangeId" OnRetried="ReloadExchangeOutcomeAsync"
+                                                           Retrying="@(exchangeOutcome.State == JIM.Models.Transactional.DTOs.ExchangeChangeState.Retrying)" />
+                            </div>
+                        }
+                    </div>
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary jim-section-caption">
+                        @ActivityText.ActivityExchangeChildActivitiesNote
+                    </MudText>
+                </SectionStack>
             </MudPaper>
         }
 
-        @* Results Section with Filter and Table *@
-        <MudText Typo="Typo.h5">@(IsHousekeepingActivity ? ActivityText.ActivityDeletionResultsHeading : Helpers.GetRunTypeResultsTitle(_activity.ConnectedSystemRunType))</MudText>
-
-        @* Filter Chips Section *@
-        @if (GetAvailableOutcomeTypes().Any() || GetAvailableObjectTypes().Any() || GetAvailableErrorTypes().Any())
+        @* Where the run has got to: the steps (#454), and how far through the running step it is. One
+           panel, because they answer the same question at two resolutions. The steps outlive the run;
+           the counters below them only exist while it is in flight. *@
+        @if (_phases.Count > 0 || _activity.Status == ActivityStatus.InProgress)
         {
-            <MudStack Row="true" Spacing="6" Class="mt-3 mb-3 flex-wrap" AlignItems="AlignItems.Start">
-                @* Outcome Type Filter *@
-                @if (GetAvailableOutcomeTypes().Any())
-                {
-                    <div>
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">@ActivityText.ActivityFilterByOutcomeType</MudText>
-                        @* One wrapping flex row for the filter chips and the informational Unchanged chip: the chip
-                           set is d-contents so its chips are items of this row, letting Unchanged sit beside them
-                           rather than forcing a line of its own and pushing the table down. *@
-                        <div class="d-flex flex-wrap align-center">
-                            <MudChipSet T="ActivityRunProfileExecutionItemSyncOutcomeType"
-                                        SelectionMode="SelectionMode.MultiSelection"
-                                        SelectedValues="_selectedOutcomeTypes"
-                                        SelectedValuesChanged="OnOutcomeTypeFilterChanged"
-                                        Class="d-contents">
-                                @foreach (var (outcomeType, count) in GetAvailableOutcomeTypes())
-                                {
-                                    <MudChip Value="@outcomeType"
-                                             Color="@(IsOutcomeTypeSelected(outcomeType) ? Color.Default : Helpers.GetOutcomeTypeMudBlazorColor(outcomeType))"
-                                             Variant="@(IsOutcomeTypeSelected(outcomeType) ? Variant.Filled : Variant.Outlined)"
-                                             SelectedColor="@Helpers.GetOutcomeTypeMudBlazorColor(outcomeType)">
-                                        @Helpers.GetOutcomeTypeDisplayName(outcomeType)
-                                        <MudText Typo="Typo.caption" Class="ml-1">(@count.ToString("N0"))</MudText>
-                                    </MudChip>
-                                }
-                            </MudChipSet>
-                            @* Unchanged chip: informational, not a filter *@
-                            @if (GetUnchangedCount() > 0)
-                            {
-                                <MudChip T="string" Variant="Variant.Text" Color="Color.Default" Disabled="true">
-                                    @ActivityText.ActivityUnchangedChip
-                                    <MudText Typo="Typo.caption" Class="ml-1">(@GetUnchangedCount().ToString("N0"))</MudText>
-                                </MudChip>
-                            }
-                        </div>
+            <MudPaper Class="pa-4" Outlined="true">
+                <SectionStack>
+                    <MudText Typo="Typo.h5">@ActivityText.ActivityProgressHeading</MudText>
+
+                    @if (_phases.Count > 0)
+                    {
+                        <RunPhaseStepper Phases="_phases" StepProgress="@StepProgressFraction" />
+                    }
+
+                    @if (_activity.Status == ActivityStatus.InProgress)
+                    {
+                        @* The gap above the figures travels with them, so that a run with no steps to
+                           separate them from does not get one. *@
+                        <MudStack Spacing="2">
+                            @* Counts, rate and time remaining (issue #202), each stated once, under the
+                               step they measure and the Activity's own narration of what it is doing
+                               within it. *@
+                            <RunProgressMetrics ObjectsProcessed="@_activity.ObjectsProcessed"
+                                                ObjectsToProcess="@_activity.ObjectsToProcess"
+                                                CountUnit="@RunProfilePhaseCatalogue.GetCountUnit(_activity.ConnectedSystemRunType, RunPhaseReading.ActiveTopLevel(_phases)?.Key)"
+                                                ObjectsPerSecond="@_etaEstimate.ObjectsPerSecond"
+                                                EstimatedSecondsRemaining="@_etaEstimate.EstimatedSecondsRemaining"
+                                                Phases="_phases"
+                                                ConnectorIdentifier="@_connectedSystemHeader?.ConnectorIdentifier"
+                                                Message="@MessageDisplay.Show(_activity.MessageDetail, _activity.Message)" />
+                        </MudStack>
+                    }
+                </SectionStack>
+            </MudPaper>
+        }
+
+        @if (!string.IsNullOrEmpty(_activity.WarningMessage))
+        {
+            @* One line per warning: a synchronisation can record several, one per Connected System it couldn't probe (#242). *@
+            <MudAlert Severity="Severity.Warning">
+                <SectionStack>
+                    <div class="jim-alert-paragraphs">
+                        @foreach (var warningLine in (MessageDisplay.Show(_activity.WarningMessageDetail, _activity.WarningMessage) ?? string.Empty).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                        {
+                            <MudText Typo="Typo.body1">@warningLine</MudText>
+                        }
                     </div>
+                    @* A run that left references unresolved under Warn says so here, and the objects are one click away (#959):
+                       the Connector Space filtered to them, which shows the references as they stand now. *@
+                    @if (_hasUnresolvedReferences && _activity.ConnectedSystemId is { } unresolvedConnectedSystemId)
+                    {
+                        <AlertButton Severity="Severity.Warning"
+                                     Href="@UnresolvedReferenceDisplay.ConnectorSpaceHref(unresolvedConnectedSystemId)">
+                            @ActivityText.ActivityViewAffectedObjects
+                        </AlertButton>
+                    }
+                </SectionStack>
+            </MudAlert>
+        }
+
+        @if (!string.IsNullOrEmpty(_activity.ErrorMessage) || !string.IsNullOrEmpty(_activity.ErrorStackTrace))
+        {
+            <MudAlert Severity="Severity.Error" Class="jim-alert-error jim-exception-text">
+                @if (!string.IsNullOrEmpty(_activity.ErrorMessage))
+                {
+                    <MudText Typo="Typo.body1" Style="font-weight: 500;">@MessageDisplay.Show(_activity.ErrorMessageDetail, _activity.ErrorMessage)</MudText>
                 }
 
-                @* External Object Type Filter *@
-                @if (GetAvailableObjectTypes().Any())
-                {
-                    <div>
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">@ActivityText.ActivityFilterByExternalObjectType</MudText>
-                        <MudChipSet T="string"
-                                    SelectionMode="SelectionMode.MultiSelection"
-                                    SelectedValues="_selectedObjectTypes"
-                                    SelectedValuesChanged="OnObjectTypeFilterChanged">
-                            @foreach (var objectType in GetAvailableObjectTypes())
-                            {
-                                <MudChip Value="@objectType.Key"
-                                         Color="Color.Default"
-                                         Variant="@(IsObjectTypeSelected(objectType.Key) ? Variant.Filled : Variant.Outlined)"
-                                         SelectedColor="Color.Default">
-                                    @objectType.Key
-                                    <MudText Typo="Typo.caption" Class="ml-1">(@objectType.Value.ToString("N0"))</MudText>
-                                </MudChip>
-                            }
-                        </MudChipSet>
-                    </div>
-                }
+                <CollapsibleStackTrace StackTrace="@_activity.ErrorStackTrace" />
+            </MudAlert>
 
-                @* Error Type Filter *@
-                @if (GetAvailableErrorTypes().Any())
+            @* Some failures carry facts worth showing, not just a sentence. A rejected directory certificate is one:
+               what was presented, and by whom, is what tells an administrator whether to trust it, renew it, or reach
+               the directory by a different name. *@
+            @if (_serverCertificate != null)
+            {
+                @* The action is offered from a historical Activity too. It is safe to do so because the certificate is
+                   read from the server again at the moment of the decision: a week-old Activity whose server has since
+                   changed certificate stops the action rather than trusting the newer one unseen. *@
+                <ServerCertificateCard Diagnostic="_serverCertificate"
+                                       ConnectedSystemId="@_activity.ConnectedSystemId"
+                                       ConnectedSystemName="@_connectedSystemHeader?.Name"
+                                       OnTrusted="ReloadAfterTrustingCertificateAsync" />
+            }
+        }
+
+        @* ─── Configuration changes a synchronisation applies (#2615) ─── *@
+        @* A synchronisation run that processed Object Types in full says why and whether it applied the changes; the
+           configuration change Activity that saved them says whether a synchronisation has applied them yet. *@
+        @if (_configurationChangeSynchronisations.Count > 0)
+        {
+            @if (_activity.TargetType == ActivityTargetType.ConnectedSystemRunProfile)
+            {
+                <ActivityProcessedInFullSections Groups="_configurationChangeSynchronisations" RunStatus="_activity.Status"
+                                                 RunType="_activity.ConnectedSystemRunType" />
+            }
+            else
+            {
+                <ActivityConfigurationChangeApplication Groups="_configurationChangeSynchronisations" />
+            }
+        }
+
+        @if (_configChangeDetail != null)
+        {
+            <div class="jim-line-stack">
+                <MudText Typo="Typo.h5">@ActivityText.ActivityConfigurationChangeHeading</MudText>
+                @if (!string.IsNullOrWhiteSpace(_activity.ChangeReason))
                 {
-                    <div>
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">@ActivityText.ActivityFilterByErrorType</MudText>
-                        <MudChipSet T="ActivityRunProfileExecutionItemErrorType"
-                                    SelectionMode="SelectionMode.MultiSelection"
-                                    SelectedValues="_selectedErrorTypes"
-                                    SelectedValuesChanged="OnErrorTypeFilterChanged">
-                            @foreach (var errorType in GetAvailableErrorTypes())
-                            {
-                                <MudChip Value="@errorType.Key"
-                                         Color="@(IsErrorTypeSelected(errorType.Key) ? Color.Default : Color.Error)"
-                                         Variant="@(IsErrorTypeSelected(errorType.Key) ? Variant.Filled : Variant.Outlined)"
-                                         SelectedColor="Color.Error">
-                                    @Helpers.GetErrorTypeChipLabel(errorType.Key)
-                                    <MudText Typo="Typo.caption" Class="ml-1">(@errorType.Value.ToString("N0"))</MudText>
-                                </MudChip>
-                            }
-                        </MudChipSet>
-                    </div>
+                    <MudText Typo="Typo.body1" Style="font-style: italic;">&ldquo;@_activity.ChangeReason&rdquo;</MudText>
+                }
+            </div>
+            <MudPaper Class="pa-4" Outlined="true">
+                <ConfigurationChangeFieldHistory Diff="_configChangeDetail.Diff" />
+            </MudPaper>
+        }
+        else if (ShowNoSnapshotNotice)
+        {
+            @* A configuration-target activity without a captured snapshot would otherwise render header-only, which reads
+               as a broken page. Say explicitly that no snapshot exists and why that can happen. *@
+            <div class="jim-line-stack">
+                <MudText Typo="Typo.h5">@ActivityText.ActivityConfigurationChangeHeading</MudText>
+                @if (!string.IsNullOrWhiteSpace(_activity.ChangeReason))
+                {
+                    <MudText Typo="Typo.body1" Style="font-style: italic;">&ldquo;@_activity.ChangeReason&rdquo;</MudText>
+                }
+            </div>
+            <MudAlert Severity="Severity.Info">
+                @ActivityText.ActivityNoSnapshotNotice
+            </MudAlert>
+        }
+
+        @if (_activity.TargetType == ActivityTargetType.HistoryRetentionCleanup)
+        {
+            var csoCount = _activity.DeletedCsoChangeCount ?? 0;
+            var mvoCount = _activity.DeletedMvoChangeCount ?? 0;
+            var activityCount = _activity.DeletedActivityCount ?? 0;
+            var totalDeleted = csoCount + mvoCount + activityCount;
+
+            <div class="jim-line-stack">
+                <MudText Typo="Typo.h5">@ActivityText.ActivityCleanupSummaryHeading</MudText>
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                    @ActivityText.ActivityCleanupSummaryText
+                    @ActivityText.ActivityRetentionConfiguredIn <MudLink Href="/admin/settings">@ActivityText.ActivityLinkSettings</MudLink>.
+                </MudText>
+            </div>
+
+            <MudStack Row="true" Class="flex-wrap" Spacing="3">
+                @* Total card *@
+                <MudPaper Class="pa-4" Outlined="true" Style="min-width: 120px;">
+                    <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityCleanupTotalDeleted</MudText>
+                    <MudText Typo="Typo.h4">@totalDeleted.ToString("N0")</MudText>
+                </MudPaper>
+
+                @* CSO Changes *@
+                <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Orange.Default}; min-width: 120px;")">
+                    <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityCsoChangesTitle">@ActivityText.ActivityCsoChangesLabel</MudText>
+                    <MudText Typo="Typo.h4" Color="Color.Warning">@csoCount.ToString("N0")</MudText>
+                </MudPaper>
+
+                @* MVO Changes *@
+                <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Orange.Default}; min-width: 120px;")">
+                    <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityMvoChangesTitle">@ActivityText.ActivityMvoChangesLabel</MudText>
+                    <MudText Typo="Typo.h4" Color="Color.Warning">@mvoCount.ToString("N0")</MudText>
+                </MudPaper>
+
+                @* Activities *@
+                <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Orange.Default}; min-width: 120px;")">
+                    <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldActivities</MudText>
+                    <MudText Typo="Typo.h4" Color="Color.Warning">@activityCount.ToString("N0")</MudText>
+                </MudPaper>
+
+                @* Date range card *@
+                @if (_activity.DeletedRecordsFromDate.HasValue && _activity.DeletedRecordsToDate.HasValue)
+                {
+                    <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Gray.Default}; min-width: 200px;")">
+                        <FieldStack>
+                            <div>
+                                <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityOldestRecordDeleted</MudText>
+                                <MudText Typo="Typo.h6" title="@_activity.DeletedRecordsFromDate.Value.ToLocalTime().ToFriendlyDate()">
+                                    @_activity.DeletedRecordsFromDate.Value.ToLocalTime().ToRelativeTime()
+                                </MudText>
+                            </div>
+                            <div>
+                                <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityNewestRecordDeleted</MudText>
+                                <MudText Typo="Typo.h6" title="@_activity.DeletedRecordsToDate.Value.ToLocalTime().ToFriendlyDate()">
+                                    @_activity.DeletedRecordsToDate.Value.ToLocalTime().ToRelativeTime()
+                                </MudText>
+                            </div>
+                        </FieldStack>
+                    </MudPaper>
                 }
             </MudStack>
         }
 
-        @* The infinite-scroll machinery (URL state, scroll restore, window loading, the search box and the
-           toolbar count) lives in the shared grid; this page supplies the columns, the window loader, the chip
-           filters above and the empty states. Its URL parameters carry the rpei- prefix so the two grids on
-           this page can share the address bar without colliding. *@
-        <VirtualisedDataGrid @ref="_executionItemsGrid" T="ActivityRunProfileExecutionItemHeader"
-                             ContainerId="activity-execution-items"
-                             UrlParameterPrefix="rpei-"
-                             StateKey="@Id.ToString()"
-                             DefaultSortBy="@DefaultExecutionItemSort"
-                             LoadWindow="LoadExecutionItemWindowAsync"
-                             SingularName="@ActivityText.ActivityExecutionItemSingular"
-                             PluralName="@ActivityText.ActivityExecutionItemPlural"
-                             SearchPlaceholder="@ActivityText.ActivitySearchExecutionItems">
-            <Columns>
-                <TemplateColumn T="ActivityRunProfileExecutionItemHeader" Sortable="false">
-                    <HeaderTemplate></HeaderTemplate>
-                    <CellTemplate>
-                        <MudButton Variant="Variant.Text"
-                                   Size="Size.Small"
-                                   Color="Color.Primary"
-                                   Href="@($"/activity/item/{context.Item.Id}{(_fromOperations ? "?from=operations" : "")}")">@ActivityText.ActivityView</MudButton>
-                    </CellTemplate>
-                </TemplateColumn>
-                <TemplateColumn T="ActivityRunProfileExecutionItemHeader" Title="@ActivityText.ActivityColumnExternalId" Sortable="false">
-                    <HeaderTemplate>
-                        <VirtualisedSortHeader Title="@ActivityText.ActivityColumnExternalId" Name="externalid" />
-                    </HeaderTemplate>
-                    <CellTemplate>
-                        <span class="jim-text-code mud-text-secondary">@(!string.IsNullOrEmpty(context.Item.ExternalIdValue) ? context.Item.ExternalIdValue : "-")</span>
-                    </CellTemplate>
-                </TemplateColumn>
-                <TemplateColumn T="ActivityRunProfileExecutionItemHeader" Title="@ActivityText.ActivityColumnDisplayName" Sortable="false">
-                    <HeaderTemplate>
-                        <VirtualisedSortHeader Title="@ActivityText.ActivityColumnDisplayName" Name="displayname" />
-                    </HeaderTemplate>
-                    <CellTemplate>
-                        @if (!string.IsNullOrEmpty(context.Item.DisplayName))
-                        {
-                            @context.Item.DisplayName
-                        }
-                        else
-                        {
-                            <EmptyValue />
-                        }
-                    </CellTemplate>
-                </TemplateColumn>
-                <TemplateColumn T="ActivityRunProfileExecutionItemHeader" Title="@ActivityText.ActivityColumnExternalObjectType" Sortable="false">
-                    <HeaderTemplate>
-                        <VirtualisedSortHeader Title="@ActivityText.ActivityColumnExternalObjectType" Name="objecttype" />
-                    </HeaderTemplate>
-                    <CellTemplate>
-                        @if (!string.IsNullOrEmpty(context.Item.ConnectedSystemObjectType))
-                        {
-                            <MudChip T="string" Text="@context.Item.ConnectedSystemObjectType" Variant="Variant.Text" Color="@_typeChipColors.GetColor(context.Item.ConnectedSystemObjectType)" />
-                        }
-                        else
-                        {
-                            <EmptyValue />
-                        }
-                    </CellTemplate>
-                </TemplateColumn>
-                <TemplateColumn T="ActivityRunProfileExecutionItemHeader" Title="@ActivityText.ActivityColumnOutcomes" Sortable="false">
-                    <HeaderTemplate>
-                        <MudText Typo="Typo.button">@ActivityText.ActivityColumnOutcomes</MudText>
-                    </HeaderTemplate>
-                    <CellTemplate>
-                        <OutcomeSummaryChips OutcomeSummary="@context.Item.OutcomeSummary" ErrorType="@context.Item.ErrorType" />
-                    </CellTemplate>
-                </TemplateColumn>
-            </Columns>
-            <EmptyContent Context="grid">
-                @* An empty table means one of three different things, and the message says which: a search that
-                   matched nothing, chip filters nothing satisfies, or an Activity that recorded no items at all.
-                   The first two carry their own way out. *@
-                @if (!string.IsNullOrWhiteSpace(grid.SearchText))
-                {
-                    <TableEmptyState Icon="@Icons.Material.Filled.SearchOff"
-                                     PrimaryText="@string.Format(System.Globalization.CultureInfo.CurrentCulture, ActivityText.ActivityNoItemsMatchSearch, grid.SearchText)"
-                                     SecondaryText="@ActivityText.ActivitySearchTryAgain"
-                                     ActionText="@ActivityText.ActivityClearSearch"
-                                     OnAction="@(() => grid.ClearSearchAsync())" />
-                }
-                else if (HasActiveExecutionItemFilters)
-                {
-                    <TableEmptyState Icon="@Icons.Material.Filled.FilterAlt"
-                                     PrimaryText="@ActivityText.ActivityNoItemsMatchFilters"
-                                     SecondaryText="@ActivityText.ActivityAdjustFilters"
-                                     ActionText="@ActivityText.ActivityClearFilters"
-                                     OnAction="ClearExecutionItemFiltersAsync" />
-                }
-                else
-                {
-                    @if (_activity.Status == ActivityStatus.InProgress)
+        @if (_activity.TargetType == ActivityTargetType.Authentication)
+        {
+            var isAggregatedFailure = _activity.AggregationWindowStart.HasValue;
+
+            <div class="jim-line-stack">
+                <MudText Typo="Typo.h5">@ActivityText.ActivitySecurityEventDetailsHeading</MudText>
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                    @(isAggregatedFailure
+                        ? ActivityText.ActivitySecurityAggregatedDescription
+                        : ActivityText.ActivitySecuritySignInDescription)
+                </MudText>
+            </div>
+
+            <MudPaper Class="pa-4" Outlined="true">
+                <MudGrid Spacing="4">
+                    @if (!string.IsNullOrEmpty(_activity.SecurityEventReason))
                     {
-                        <TableEmptyState Icon="@Icons.Material.Filled.ReceiptLong"
-                                         PrimaryText="@ActivityText.ActivityNoItemsYet"
-                                         SecondaryText="@ActivityText.ActivityItemsAppearAsSaved" />
+                        <MudItem xs="12" sm="6" md="4">
+                            <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldReason</MudText>
+                            <MudText>@_activity.SecurityEventReason</MudText>
+                        </MudItem>
+                    }
+                    @if (!string.IsNullOrEmpty(_activity.ApiKeyPrefix))
+                    {
+                        <MudItem xs="12" sm="6" md="4">
+                            <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldApiKeyPrefix</MudText>
+                            <MudText Class="jim-text-code">@_activity.ApiKeyPrefix</MudText>
+                        </MudItem>
+                    }
+                    @if (!string.IsNullOrEmpty(_activity.ClientIpAddress))
+                    {
+                        <MudItem xs="12" sm="6" md="4">
+                            <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldClientIpAddress</MudText>
+                            <MudText Class="jim-text-code">@_activity.ClientIpAddress</MudText>
+                        </MudItem>
+                    }
+                    @if (_activity.AttemptCount.HasValue)
+                    {
+                        var attemptCount = _activity.AttemptCount.Value;
+                        <MudItem xs="12" sm="6" md="4">
+                            <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldAttemptCount</MudText>
+                            <MudText>@attemptCount.ToString("N0")</MudText>
+                        </MudItem>
+                    }
+                    @if (_activity.AggregationWindowStart.HasValue)
+                    {
+                        var windowStart = _activity.AggregationWindowStart.Value;
+                        <MudItem xs="12" sm="6" md="4">
+                            <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldWindowStart</MudText>
+                            <MudText title="@windowStart.ToLocalTime().ToFriendlyDate()">@windowStart.ToLocalTime().ToRelativeTime()</MudText>
+                        </MudItem>
+                    }
+                    @if (_activity.FirstSeen.HasValue)
+                    {
+                        var firstSeen = _activity.FirstSeen.Value;
+                        <MudItem xs="12" sm="6" md="4">
+                            <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldFirstSeen</MudText>
+                            <MudText title="@firstSeen.ToLocalTime().ToFriendlyDate()">@firstSeen.ToLocalTime().ToRelativeTime()</MudText>
+                        </MudItem>
+                    }
+                    @if (_activity.LastSeen.HasValue)
+                    {
+                        var lastSeen = _activity.LastSeen.Value;
+                        <MudItem xs="12" sm="6" md="4">
+                            <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldLastSeen</MudText>
+                            <MudText title="@lastSeen.ToLocalTime().ToFriendlyDate()">@lastSeen.ToLocalTime().ToRelativeTime()</MudText>
+                        </MudItem>
+                    }
+                </MudGrid>
+            </MudPaper>
+        }
+
+        @if (_activity.TargetType == ActivityTargetType.ScimRequests)
+        {
+            <div class="jim-line-stack">
+                <MudText Typo="Typo.h5">@ActivityText.ActivityScimRequestsHeading</MudText>
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                    @ActivityText.ActivityScimRequestsDescription
+                </MudText>
+            </div>
+
+            <MudStack Row="true" Class="flex-wrap" Spacing="3">
+                <MudPaper Class="pa-4" Outlined="true" Style="min-width: 120px;">
+                    <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityScimCreated</MudText>
+                    <MudText Typo="Typo.h4">@_activity.TotalAdded.ToString("N0")</MudText>
+                </MudPaper>
+                <MudPaper Class="pa-4" Outlined="true" Style="min-width: 120px;">
+                    <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityScimUpdated</MudText>
+                    <MudText Typo="Typo.h4">@_activity.TotalUpdated.ToString("N0")</MudText>
+                </MudPaper>
+                <MudPaper Class="pa-4" Outlined="true" Style="min-width: 120px;">
+                    <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityScimDeleted</MudText>
+                    <MudText Typo="Typo.h4">@_activity.TotalDeleted.ToString("N0")</MudText>
+                </MudPaper>
+                <MudPaper Class="pa-4" Outlined="true" Style="min-width: 120px;">
+                    <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityScimRejected</MudText>
+                    <MudText Typo="Typo.h4" Class="@(_activity.TotalErrors > 0 ? "mud-warning-text" : null)">@_activity.TotalErrors.ToString("N0")</MudText>
+                </MudPaper>
+            </MudStack>
+
+            <MudPaper Class="pa-4" Outlined="true">
+                <MudGrid Spacing="4">
+                    @if (_activity.AggregationWindowStart.HasValue)
+                    {
+                        var windowStart = _activity.AggregationWindowStart.Value;
+                        <MudItem xs="12" sm="6" md="4">
+                            <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldWindowStart</MudText>
+                            <MudText title="@windowStart.ToLocalTime().ToFriendlyDate()">@windowStart.ToLocalTime().ToRelativeTime()</MudText>
+                        </MudItem>
+                    }
+                    @if (_activity.FirstSeen.HasValue)
+                    {
+                        var firstSeen = _activity.FirstSeen.Value;
+                        <MudItem xs="12" sm="6" md="4">
+                            <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityScimFirstRequest</MudText>
+                            <MudText title="@firstSeen.ToLocalTime().ToFriendlyDate()">@firstSeen.ToLocalTime().ToRelativeTime()</MudText>
+                        </MudItem>
+                    }
+                    @if (_activity.LastSeen.HasValue)
+                    {
+                        var lastSeen = _activity.LastSeen.Value;
+                        <MudItem xs="12" sm="6" md="4">
+                            <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityScimLatestRequest</MudText>
+                            <MudText title="@lastSeen.ToLocalTime().ToFriendlyDate()">@lastSeen.ToLocalTime().ToRelativeTime()</MudText>
+                        </MudItem>
+                    }
+                </MudGrid>
+            </MudPaper>
+        }
+
+        @if (_activity.TargetType == ActivityTargetType.ConnectedSystem && _activity.TargetOperationType == ActivityTargetOperationType.Clear)
+        {
+            var pendingExportCount = _activity.ClearedPendingExportCount ?? 0;
+            var csoCount = _activity.ClearedConnectedSystemObjectCount ?? 0;
+            var totalRemoved = pendingExportCount + csoCount;
+
+            <div class="jim-line-stack">
+                <MudText Typo="Typo.h5">@ActivityText.ActivityClearSummaryHeading</MudText>
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                    @ActivityText.ActivityClearSummaryDescription
+                </MudText>
+            </div>
+
+            <MudStack Row="true" Class="flex-wrap" Spacing="3">
+                @* Total card *@
+                <MudPaper Class="pa-4" Outlined="true" Style="min-width: 120px;">
+                    <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityClearTotalRemoved</MudText>
+                    <MudText Typo="Typo.h4">@totalRemoved.ToString("N0")</MudText>
+                </MudPaper>
+
+                @* CSOs Removed *@
+                <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Red.Default}; min-width: 120px;")">
+                    <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityClearCsosRemovedTitle">@ActivityText.ActivityClearCsosRemoved</MudText>
+                    <MudText Typo="Typo.h4" Color="Color.Error">@csoCount.ToString("N0")</MudText>
+                </MudPaper>
+
+                @* Pending Exports Removed *@
+                <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Red.Default}; min-width: 120px;")">
+                    <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityClearPendingExportsRemoved</MudText>
+                    <MudText Typo="Typo.h4" Color="Color.Error">@pendingExportCount.ToString("N0")</MudText>
+                </MudPaper>
+
+                @* Tracked for Reconciliation: not a removal, so it deliberately does not add into Total Removed
+                   and carries no destructive (red) styling. *@
+                @if (_activity.ClearedJoinRecordCount is > 0)
+                {
+                    var joinRecordCount = _activity.ClearedJoinRecordCount!.Value;
+                    <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Blue.Default}; min-width: 120px;")">
+                        <MudTooltip Text="@ActivityText.ActivityClearTrackedTooltip" Arrow="true" Placement="Placement.Top">
+                            <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityClearTrackedForReconciliation</MudText>
+                        </MudTooltip>
+                        <MudText Typo="Typo.h4" Color="Color.Info">@joinRecordCount.ToString("N0")</MudText>
+                    </MudPaper>
+                }
+            </MudStack>
+        }
+
+        @* Run Profile Safeguards (#1618): only shown once something was actually withheld, so a normal,
+           uncapped Export or import run shows nothing extra here. An Activity carries either the three
+           Export counters or the one import counter (Full Import, or Delta Import since #2089), never
+           both, so the caption and the tile (or tiles) rendered below both branch on which kind of run
+           this Activity is. *@
+        @if ((_activity.ExportCreatesWithheld ?? 0) > 0 || (_activity.ExportUpdatesWithheld ?? 0) > 0 || (_activity.ExportDeletesWithheld ?? 0) > 0 || (_activity.DetectedDeletionsWithheld ?? 0) > 0)
+        {
+            var createsWithheld = _activity.ExportCreatesWithheld ?? 0;
+            var updatesWithheld = _activity.ExportUpdatesWithheld ?? 0;
+            var deletesWithheld = _activity.ExportDeletesWithheld ?? 0;
+            var detectedDeletionsWithheld = _activity.DetectedDeletionsWithheld ?? 0;
+
+            <div class="jim-line-stack">
+                <MudText Typo="Typo.h5">@ActivityText.ActivitySafeguardsHeading</MudText>
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                    @if (_activity.ConnectedSystemRunType == ConnectedSystemRunType.FullImport)
+                    {
+                        @ActivityText.ActivitySafeguardsFullImport
+                    }
+                    else if (_activity.ConnectedSystemRunType == ConnectedSystemRunType.DeltaImport)
+                    {
+                        @ActivityText.ActivitySafeguardsDeltaImport
                     }
                     else
                     {
-                        <TableEmptyState Icon="@Icons.Material.Filled.ReceiptLong"
-                                         PrimaryText="@ActivityText.ActivityNoItemsRecorded"
-                                         SecondaryText="@ActivityText.ActivityItemsAppearForEveryObject" />
+                        @ActivityText.ActivityWithheldExports
                     }
-                }
-            </EmptyContent>
-        </VirtualisedDataGrid>
-    }
+                </MudText>
+            </div>
 
-    @if (_childActivityCount > 0)
-    {
-        <MudText Typo="Typo.h5" Class="mt-5">@ActivityText.ActivityChildActivitiesHeading</MudText>
-        @* The second grid on this page, so its URL parameters carry their own ca- prefix. Child Activities are
-           read oldest first and the range read offers no sort of its own, so no column claims a sort key. *@
-        <VirtualisedDataGrid @ref="_childActivitiesGrid" T="Activity"
-                             ContainerId="activity-child-activities"
-                             UrlParameterPrefix="ca-"
-                             StateKey="@Id.ToString()"
-                             DefaultSortBy="@ChildActivitySort"
-                             LoadWindow="LoadChildActivityWindowAsync"
-                             SingularName="@ActivityText.ActivityChildActivitySingular"
-                             PluralName="@ActivityText.ActivityChildActivitiesHeading"
-                             SearchPlaceholder="@ActivityText.ActivitySearchChildActivities">
-            <Columns>
-                <TemplateColumn T="Activity" Sortable="false">
-                    <HeaderTemplate></HeaderTemplate>
-                    <CellTemplate>
-                        <MudButton Variant="Variant.Text"
-                                   Size="Size.Small"
-                                   Color="Color.Primary"
-                                   Href="@($"/activity/{context.Item.Id}{(_fromOperations ? "?from=operations" : "")}")">@ActivityText.ActivityView</MudButton>
-                    </CellTemplate>
-                </TemplateColumn>
-                <TemplateColumn T="Activity" Title="@ActivityText.ActivityColumnType" Sortable="false">
-                    <HeaderTemplate>
-                        <MudText Typo="Typo.button">@ActivityText.ActivityColumnType</MudText>
-                    </HeaderTemplate>
-                    <CellTemplate>
-                        @Helpers.GetActivityTargetTypeName(context.Item.TargetType)
-                    </CellTemplate>
-                </TemplateColumn>
-                <TemplateColumn T="Activity" Title="@ActivityText.ActivityColumnTarget" Sortable="false">
-                    <HeaderTemplate>
-                        <MudText Typo="Typo.button">@ActivityText.ActivityColumnTarget</MudText>
-                    </HeaderTemplate>
-                    <CellTemplate>
-                        @if (!string.IsNullOrEmpty(context.Item.TargetContext) && !string.IsNullOrEmpty(context.Item.TargetName))
-                        {
-                            <span><strong>@context.Item.TargetContext</strong> → @context.Item.TargetNameForDisplay()</span>
-                        }
-                        else if (!string.IsNullOrEmpty(context.Item.TargetContext))
-                        {
-                            <span><strong>@context.Item.TargetContext</strong></span>
-                        }
-                        else if (!string.IsNullOrEmpty(context.Item.TargetName))
-                        {
-                            <span>@context.Item.TargetNameForDisplay()</span>
-                        }
-                        else
-                        {
-                            <EmptyValue />
-                        }
-                    </CellTemplate>
-                </TemplateColumn>
-                <TemplateColumn T="Activity" Title="@ActivityText.ActivityColumnMessage" Sortable="false">
-                    <HeaderTemplate>
-                        <MudText Typo="Typo.button">@ActivityText.ActivityColumnMessage</MudText>
-                    </HeaderTemplate>
-                    <CellTemplate>
-                        @if (!string.IsNullOrEmpty(context.Item.Message))
-                        {
-                            <span>@MessageDisplay.Show(context.Item.MessageDetail, context.Item.Message)</span>
-                        }
-                        else
-                        {
-                            <EmptyValue />
-                        }
-                    </CellTemplate>
-                </TemplateColumn>
-                <TemplateColumn T="Activity" Title="@ActivityText.ActivityColumnStatus" Sortable="false">
-                    <HeaderTemplate>
-                        <MudText Typo="Typo.button">@ActivityText.ActivityColumnStatus</MudText>
-                    </HeaderTemplate>
-                    <CellTemplate>
-                        <MudChip T="string" Variant="Variant.Text" Color="Helpers.GetActivityMudBlazorColorForStatus(context.Item.Status)" Class="ml-0">@context.Item.Status.ForDisplay()</MudChip>
-                    </CellTemplate>
-                </TemplateColumn>
-                <TemplateColumn T="Activity" Title="@ActivityText.ActivityColumnStarted" Sortable="false">
-                    <HeaderTemplate>
-                        <MudText Typo="Typo.button">@ActivityText.ActivityColumnStarted</MudText>
-                    </HeaderTemplate>
-                    <CellTemplate>
-                        @if (context.Item.Executed != default)
-                        {
-                            var executedLocal = context.Item.Executed.ToLocalTime();
-                            <span title="@executedLocal.ToFriendlyDate()">@executedLocal.ToRelativeTime()</span>
-                        }
-                        else
-                        {
-                            <EmptyValue />
-                        }
-                    </CellTemplate>
-                </TemplateColumn>
-                <TemplateColumn T="Activity" Title="@ActivityText.ActivityColumnDuration" Sortable="false">
-                    <HeaderTemplate>
-                        <MudText Typo="Typo.button">@ActivityText.ActivityColumnDuration</MudText>
-                    </HeaderTemplate>
-                    <CellTemplate>
-                        @(context.Item.ExecutionTime?.ToAbbreviatedString() ?? "-")
-                    </CellTemplate>
-                </TemplateColumn>
-            </Columns>
-            <EmptyContent Context="grid">
-                @if (!string.IsNullOrWhiteSpace(grid.SearchText))
+            <MudStack Row="true" Class="flex-wrap" Spacing="3">
+                @if (_activity.ConnectedSystemRunType is ConnectedSystemRunType.FullImport or ConnectedSystemRunType.DeltaImport)
                 {
-                    <TableEmptyState Icon="@Icons.Material.Filled.SearchOff"
-                                     PrimaryText="@string.Format(System.Globalization.CultureInfo.CurrentCulture, ActivityText.ActivityNoChildActivitiesMatchSearch, grid.SearchText)"
-                                     SecondaryText="@ActivityText.ActivitySearchTryAgain"
-                                     ActionText="@ActivityText.ActivityClearSearch"
-                                     OnAction="@(() => grid.ClearSearchAsync())" />
+                    <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Orange.Default}; min-width: 120px;")">
+                        <MudText Typo="Typo.button" Class="mud-text-secondary">@(_activity.ConnectedSystemRunType == ConnectedSystemRunType.DeltaImport ? ActivityText.ActivityStatDeletionsWithheld : ActivityText.ActivityStatDetectedDeletionsWithheld)</MudText>
+                        <MudText Typo="Typo.h4" Color="Color.Warning">@detectedDeletionsWithheld.ToString("N0")</MudText>
+                    </MudPaper>
                 }
                 else
                 {
-                    <TableEmptyState Icon="@Icons.Material.Filled.AccountTree"
-                                     PrimaryText="@ActivityText.ActivityHasNoChildActivities"
-                                     SecondaryText="@ActivityText.ActivityChildActivitiesAppear" />
+                    <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {(createsWithheld > 0 ? Colors.Orange.Default : Colors.Gray.Default)}; min-width: 120px;")">
+                        <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityStatCreatesWithheld</MudText>
+                        <MudText Typo="Typo.h4" Color="@(createsWithheld > 0 ? Color.Warning : Color.Default)">@createsWithheld.ToString("N0")</MudText>
+                    </MudPaper>
+                    <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {(updatesWithheld > 0 ? Colors.Orange.Default : Colors.Gray.Default)}; min-width: 120px;")">
+                        <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityStatUpdatesWithheld</MudText>
+                        <MudText Typo="Typo.h4" Color="@(updatesWithheld > 0 ? Color.Warning : Color.Default)">@updatesWithheld.ToString("N0")</MudText>
+                    </MudPaper>
+                    <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {(deletesWithheld > 0 ? Colors.Orange.Default : Colors.Gray.Default)}; min-width: 120px;")">
+                        <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityStatDeletesWithheld</MudText>
+                        <MudText Typo="Typo.h4" Color="@(deletesWithheld > 0 ? Color.Warning : Color.Default)">@deletesWithheld.ToString("N0")</MudText>
+                    </MudPaper>
                 }
-            </EmptyContent>
-        </VirtualisedDataGrid>
-    }
+            </MudStack>
+        }
+
+        @* A Configuration Change Preview's results. The Activity *is* the preview, so this page is where an
+           administrator lands from the Activity list, from a link they kept, or from the change the preview informed;
+           without this they would find a completed Activity with nothing to say what it found. Progress is left to the
+           block above, which already renders it with throughput and an ETA. *@
+        @if (_activity.TargetOperationType == ActivityTargetOperationType.Preview)
+        {
+            <ConfigurationChangePreviewPanel ActivityId="@_activity.Id" Title="@ActivityText.ActivityPreviewResults" ShowProgress="false" />
+        }
+
+        @if (ShowsExecutionItems && _initialisationComplete)
+        {
+            @if (_activityRunProfileExecutionStats != null)
+            {
+                @* Collision Remediation on an export run (#242, release 4): what became of the generated values the target
+                   rejected as already in use, before the counts. *@
+                @if (IsExportRun())
+                {
+                    <GeneratedValueExportSummary Corrected="_activityRunProfileExecutionStats.TotalGeneratedValuesRemediated"
+                                                 NeedingDecision="_activityRunProfileExecutionStats.TotalGeneratedValuesNeedingDecision"
+                                                 ConnectedSystemId="_activity.ConnectedSystemId" ConnectedSystemName="@_connectedSystemHeader?.Name" />
+                }
+
+                @* What the export set in motion, and where it stands now (#2021, Phase 6). *@
+                <RunFollowUpSummaryPanel Lines="_followUpLines" />
+
+                @* Summary Section *@
+                <MudText Typo="Typo.h5">@ActivityText.ActivityStatsHeading</MudText>
+                <MudStack Row="true" Class="flex-wrap" Spacing="3">
+                    @* Housekeeping-specific cards - Metaverse Object deletion batches *@
+                    @if (IsHousekeepingActivity)
+                    {
+                        <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Red.Default}; min-width: 120px;")">
+                            <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatMvoDeletedTitle">@ActivityText.ActivityStatMvoDeleted</MudText>
+                            <MudText Typo="Typo.h4" Color="Color.Error">@_activityRunProfileExecutionStats.TotalMvoDeleted.ToString("N0")</MudText>
+                        </MudPaper>
+                        @if (_activityRunProfileExecutionStats.TotalPendingExports > 0)
+                        {
+                            <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Teal.Default}; min-width: 120px;")">
+                                <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityStatRecallPendingExports</MudText>
+                                <MudText Typo="Typo.h4" Color="Color.Info">@_activityRunProfileExecutionStats.TotalPendingExports.ToString("N0")</MudText>
+                            </MudPaper>
+                        }
+                    }
+
+                    @* Import-specific cards *@
+                    @if (IsImportRun())
+                    {
+                        <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Green.Default}; min-width: 120px;")">
+                            <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatCsoAddedTitle">@ActivityText.ActivityStatCsoAdded</MudText>
+                            <MudText Typo="Typo.h4" Color="Color.Success">@_activityRunProfileExecutionStats.TotalCsoAdds.ToString("N0")</MudText>
+                        </MudPaper>
+                        <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Teal.Default}; min-width: 120px;")">
+                            <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatCsoUpdatedTitle">@ActivityText.ActivityStatCsoUpdated</MudText>
+                            <MudText Typo="Typo.h4" Color="Color.Info">@_activityRunProfileExecutionStats.TotalCsoUpdates.ToString("N0")</MudText>
+                        </MudPaper>
+                        <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Red.Default}; min-width: 120px;")">
+                            <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatCsoDeletionsDetectedTitle">@ActivityText.ActivityStatCsoDeletionsDetected</MudText>
+                            <MudText Typo="Typo.h4" Color="Color.Error">@_activityRunProfileExecutionStats.TotalCsoDeletes.ToString("N0")</MudText>
+                        </MudPaper>
+
+                        @* Pending Export confirmation stats - shown during confirming import *@
+                        @if (_activityRunProfileExecutionStats.TotalPendingExportsConfirmed > 0)
+                        {
+                            <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Green.Default}; min-width: 120px;")">
+                                <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatCsoExportsConfirmedTitle">@ActivityText.ActivityStatCsoExportsConfirmed</MudText>
+                                <MudText Typo="Typo.h4" Color="Color.Success">@_activityRunProfileExecutionStats.TotalPendingExportsConfirmed.ToString("N0")</MudText>
+                            </MudPaper>
+                        }
+                        @if (_activityRunProfileExecutionStats.TotalPendingExportsRetrying > 0)
+                        {
+                            <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Orange.Default}; min-width: 120px;")">
+                                <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityStatExportsRetrying</MudText>
+                                <MudText Typo="Typo.h4" Color="Color.Warning">@_activityRunProfileExecutionStats.TotalPendingExportsRetrying.ToString("N0")</MudText>
+                            </MudPaper>
+                        }
+                        @if (_activityRunProfileExecutionStats.TotalPendingExportsFailed > 0)
+                        {
+                            <MudPaper Class="pa-4" Outlined="true" Style="@($"background-color: {Colors.Red.Default}; color: {Colors.Shades.White}; border-left: 4px solid {Colors.Red.Darken3}; min-width: 120px;")">
+                                <MudText Typo="Typo.button" Style="@($"color: {Colors.Shades.White};")" title="@ActivityText.ActivityStatCsoExportsFailedTitle">@ActivityText.ActivityStatCsoExportsFailed</MudText>
+                                <MudText Typo="Typo.h4" Style="@($"color: {Colors.Shades.White};")">@_activityRunProfileExecutionStats.TotalPendingExportsFailed.ToString("N0")</MudText>
+                            </MudPaper>
+                        }
+                    }
+
+                    @* Sync-specific cards *@
+                    @if (IsSyncRun())
+                    {
+                        <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid var(--mud-palette-secondary); min-width: 120px;")">
+                            <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatCsosJoinedTitle">@ActivityText.ActivityStatCsosJoined</MudText>
+                            <MudText Typo="Typo.h4" Color="Color.Secondary">@_activityRunProfileExecutionStats.TotalJoins.ToString("N0")</MudText>
+                        </MudPaper>
+                        <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid var(--mud-palette-primary); min-width: 120px;")">
+                            <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatMvosProjectedTitle">@ActivityText.ActivityStatMvosProjected</MudText>
+                            <MudText Typo="Typo.h4" Color="Color.Primary">@_activityRunProfileExecutionStats.TotalProjections.ToString("N0")</MudText>
+                        </MudPaper>
+                        <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid var(--mud-palette-tertiary); min-width: 120px;")">
+                            <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatMvosAttributeFlowTitle">@ActivityText.ActivityStatMvosAttributeFlow</MudText>
+                            <MudText Typo="Typo.h4" Color="Color.Tertiary">@_activityRunProfileExecutionStats.TotalAttributeFlows.ToString("N0")</MudText>
+                        </MudPaper>
+
+                        @* Values Generated - Unique Value Generation (#242) *@
+                        @if (_activityRunProfileExecutionStats.TotalGeneratedValues > 0)
+                        {
+                            <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid var(--mud-palette-primary); min-width: 120px;")">
+                                <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityStatValuesGenerated</MudText>
+                                <MudText Typo="Typo.h4" Color="Color.Primary">@_activityRunProfileExecutionStats.TotalGeneratedValues.ToString("N0")</MudText>
+                            </MudPaper>
+                        }
+
+                        @* CSOs Provisioned - new CSOs created in target systems via export evaluation *@
+                        @if (_activityRunProfileExecutionStats.TotalProvisioned > 0)
+                        {
+                            <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid var(--mud-palette-primary); min-width: 120px;")">
+                                <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatCsosProvisionedTitle">@ActivityText.ActivityStatCsosProvisioned</MudText>
+                                <MudText Typo="Typo.h4" Color="Color.Primary">@_activityRunProfileExecutionStats.TotalProvisioned.ToString("N0")</MudText>
+                            </MudPaper>
+                        }
+
+                        @* Pending Exports - surfaced during sync to show what's awaiting confirmation *@
+                        @if (_activityRunProfileExecutionStats.TotalPendingExports > 0)
+                        {
+                            <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Teal.Default}; min-width: 120px;")">
+                                <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatCsoPendingExportsTitle">@ActivityText.ActivityStatCsoPendingExports</MudText>
+                                <MudText Typo="Typo.h4" Color="Color.Info">@_activityRunProfileExecutionStats.TotalPendingExports.ToString("N0")</MudText>
+                            </MudPaper>
+                        }
+
+                        <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid var(--mud-palette-warning); min-width: 120px;")">
+                            <MudText Typo="Typo.button" Class="mud-text-secondary" title="@GetDisconnectedTileTitle(_activityRunProfileExecutionStats)">@ActivityText.ActivityStatCsosDisconnected</MudText>
+                            <MudText Typo="Typo.h4" Color="Color.Warning">@_activityRunProfileExecutionStats.TotalDisconnectionsIncludingOutOfScope.ToString("N0")</MudText>
+                        </MudPaper>
+
+                        @* CSOs Deleted - CSOs finalised as deleted during sync *@
+                        @if (_activityRunProfileExecutionStats.TotalCsoDeletes > 0)
+                        {
+                            <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Red.Default}; min-width: 120px;")">
+                                <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatCsosDeletedTitle">@ActivityText.ActivityStatCsosDeleted</MudText>
+                                <MudText Typo="Typo.h4" Color="Color.Error">@_activityRunProfileExecutionStats.TotalCsoDeletes.ToString("N0")</MudText>
+                            </MudPaper>
+                        }
+
+                        @* Drift Corrections - shown when drift was detected and corrective exports staged *@
+                        @if (_activityRunProfileExecutionStats.TotalDriftCorrections > 0)
+                        {
+                            <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Orange.Default}; min-width: 120px;")">
+                                <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatCsosDriftCorrectedTitle">@ActivityText.ActivityStatCsosDriftCorrected</MudText>
+                                <MudText Typo="Typo.h4" Color="Color.Warning">@_activityRunProfileExecutionStats.TotalDriftCorrections.ToString("N0")</MudText>
+                            </MudPaper>
+                        }
+                    }
+
+                    @* Export-specific cards *@
+                    @if (IsExportRun())
+                    {
+                        <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Teal.Default}; min-width: 120px;")">
+                            <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatCsosExportedTitle">@ActivityText.ActivityStatCsosExported</MudText>
+                            <MudText Typo="Typo.h4" Color="Color.Info">@_activityRunProfileExecutionStats.TotalExported.ToString("N0")</MudText>
+                        </MudPaper>
+                        <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Red.Default}; min-width: 120px;")">
+                            <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatCsosDeprovisionedTitle">@ActivityText.ActivityStatCsosDeprovisioned</MudText>
+                            <MudText Typo="Typo.h4" Color="Color.Error">@_activityRunProfileExecutionStats.TotalDeprovisioned.ToString("N0")</MudText>
+                        </MudPaper>
+
+                        @* Collision Remediation (#242, release 4): generated values the target rejected as already in use *@
+                        @if (_activityRunProfileExecutionStats.TotalGeneratedValuesRemediated > 0)
+                        {
+                            <MudPaper Class="pa-4" Outlined="true" Style="border-left: 4px solid var(--mud-palette-warning); min-width: 120px;">
+                                <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityStatValuesCorrected</MudText>
+                                <MudText Typo="Typo.h4" Color="Color.Warning">@_activityRunProfileExecutionStats.TotalGeneratedValuesRemediated.ToString("N0")</MudText>
+                            </MudPaper>
+                        }
+                        @if (_activityRunProfileExecutionStats.TotalGeneratedValuesNeedingDecision > 0)
+                        {
+                            <MudPaper Class="pa-4" Outlined="true" Style="border-left: 4px solid var(--mud-palette-error); min-width: 120px;">
+                                <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityStatNeedsDecision</MudText>
+                                <MudText Typo="Typo.h4" Color="Color.Error">@_activityRunProfileExecutionStats.TotalGeneratedValuesNeedingDecision.ToString("N0")</MudText>
+                            </MudPaper>
+                        }
+                    }
+
+                    @* Unchanged card - always show for Run Profile executions (housekeeping deletes MVOs, not CSOs) *@
+                    @if (!IsHousekeepingActivity)
+                    {
+                        <MudPaper Class="pa-4" Outlined="true" Style="border-left: 4px solid var(--mud-palette-grey-light); min-width: 120px;">
+                            <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatCsosUnchangedTitle">@ActivityText.ActivityStatCsosUnchanged</MudText>
+                            <MudText Typo="Typo.h4" Class="mud-text-secondary">@_activityRunProfileExecutionStats.TotalUnchanged.ToString("N0")</MudText>
+                        </MudPaper>
+                    }
+
+                    @* Object Types card *@
+                    <MudPaper Class="pa-4" Outlined="true" Style="min-width: 120px;">
+                        <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityStatObjectTypes</MudText>
+                        <MudText Typo="Typo.h4">@_activityRunProfileExecutionStats.TotalObjectTypes.ToString("N0")</MudText>
+                    </MudPaper>
+
+                    @* Errors card - green border when 0, red background when > 0 *@
+                    <MudPaper Class="pa-4" Outlined="true"
+                              Style="@(_activityRunProfileExecutionStats.TotalObjectErrors > 0
+                                     ? $"background-color: {Colors.Red.Default}; color: {Colors.Shades.White}; border-left: 4px solid {Colors.Red.Darken3}; min-width: 120px;"
+                                     : $"border-left: 4px solid {Colors.Green.Default}; min-width: 120px;")">
+                        <MudText Typo="Typo.button" Class="mud-text-secondary" Style="@(_activityRunProfileExecutionStats.TotalObjectErrors > 0 ? $"color: {Colors.Shades.White};" : "")">@ActivityText.ActivityStatErrors</MudText>
+                        <MudText Typo="Typo.h4" Style="@(_activityRunProfileExecutionStats.TotalObjectErrors > 0 ? $"color: {Colors.Shades.White};" : "")">@_activityRunProfileExecutionStats.TotalObjectErrors.ToString("N0")</MudText>
+                    </MudPaper>
+                </MudStack>
+            }
+
+            @* ─── Container Scope exclusions (#1255) ─── *@
+            @if (DiscardedEntriesThroughAnExclusion)
+            {
+                var exclusionStats = _activityRunProfileExecutionStats!;
+                <MudPaper Class="pa-4" Outlined="true">
+                    <SectionStack>
+                        <div class="jim-line-stack">
+                            <MudText Typo="Typo.h5">@ActivityText.ActivityDiscardedEntriesHeading</MudText>
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                @ActivityText.ActivityDiscardedEntriesDescription
+                            </MudText>
+                        </div>
+                        <MudSimpleTable Dense="true" Hover="true">
+                            <thead>
+                                <tr>
+                                    <th>@ActivityText.ActivityColumnExcludedContainer</th>
+                                    <th style="text-align: right;">@ActivityText.ActivityColumnEntriesDiscarded</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var (containerId, discarded) in exclusionStats.EntriesDiscardedByExcludedContainer.OrderByDescending(entry => entry.Value))
+                                {
+                                    <tr>
+                                        <td>
+                                            @if (_excludedContainers.TryGetValue(containerId, out var container))
+                                            {
+                                                <MudTooltip Arrow="true" Placement="Placement.Top" Text="@container.ExternalId">
+                                                    <span>@container.Name</span>
+                                                </MudTooltip>
+                                            }
+                                            else
+                                            {
+                                                @* The Container has been removed from the hierarchy since this run. Saying
+                                                   so beats inventing a name for it. *@
+                                                <MudText Typo="Typo.body2" Class="mud-text-secondary">@ActivityText.ActivityContainerNoLongerInHierarchy</MudText>
+                                            }
+                                        </td>
+                                        <td style="text-align: right;">@discarded.ToString("N0")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                            <tfoot>
+                                <tr>
+                                    <td><strong>@ActivityText.ActivityTotal</strong></td>
+                                    <td style="text-align: right;"><strong>@exclusionStats.TotalEntriesDiscardedByExclusion.ToString("N0")</strong></td>
+                                </tr>
+                            </tfoot>
+                        </MudSimpleTable>
+                    </SectionStack>
+                </MudPaper>
+            }
+
+            @* Results Section with Filter and Table *@
+            <MudText Typo="Typo.h5">@(IsHousekeepingActivity ? ActivityText.ActivityDeletionResultsHeading : Helpers.GetRunTypeResultsTitle(_activity.ConnectedSystemRunType))</MudText>
+
+            @* Filter Chips Section *@
+            @if (GetAvailableOutcomeTypes().Any() || GetAvailableObjectTypes().Any() || GetAvailableErrorTypes().Any())
+            {
+                <MudStack Row="true" Spacing="6" Class="flex-wrap" AlignItems="AlignItems.Start">
+                    @* Outcome Type Filter *@
+                    @if (GetAvailableOutcomeTypes().Any())
+                    {
+                        <div class="jim-line-stack">
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary">@ActivityText.ActivityFilterByOutcomeType</MudText>
+                            @* One wrapping flex row for the filter chips and the informational Unchanged chip: the chip
+                               set is d-contents so its chips are items of this row, letting Unchanged sit beside them
+                               rather than forcing a line of its own and pushing the table down. *@
+                            <div class="d-flex flex-wrap align-center">
+                                <MudChipSet T="ActivityRunProfileExecutionItemSyncOutcomeType"
+                                            SelectionMode="SelectionMode.MultiSelection"
+                                            SelectedValues="_selectedOutcomeTypes"
+                                            SelectedValuesChanged="OnOutcomeTypeFilterChanged"
+                                            Class="d-contents">
+                                    @foreach (var (outcomeType, count) in GetAvailableOutcomeTypes())
+                                    {
+                                        <MudChip Value="@outcomeType"
+                                                 Color="@(IsOutcomeTypeSelected(outcomeType) ? Color.Default : Helpers.GetOutcomeTypeMudBlazorColor(outcomeType))"
+                                                 Variant="@(IsOutcomeTypeSelected(outcomeType) ? Variant.Filled : Variant.Outlined)"
+                                                 SelectedColor="@Helpers.GetOutcomeTypeMudBlazorColor(outcomeType)">
+                                            @Helpers.GetOutcomeTypeDisplayName(outcomeType)
+                                            <MudText Typo="Typo.caption" Class="ml-1">(@count.ToString("N0"))</MudText>
+                                        </MudChip>
+                                    }
+                                </MudChipSet>
+                                @* Unchanged chip: informational, not a filter *@
+                                @if (GetUnchangedCount() > 0)
+                                {
+                                    <MudChip T="string" Variant="Variant.Text" Color="Color.Default" Disabled="true">
+                                        @ActivityText.ActivityUnchangedChip
+                                        <MudText Typo="Typo.caption" Class="ml-1">(@GetUnchangedCount().ToString("N0"))</MudText>
+                                    </MudChip>
+                                }
+                            </div>
+                        </div>
+                    }
+
+                    @* External Object Type Filter *@
+                    @if (GetAvailableObjectTypes().Any())
+                    {
+                        <div class="jim-line-stack">
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary">@ActivityText.ActivityFilterByExternalObjectType</MudText>
+                            <MudChipSet T="string"
+                                        SelectionMode="SelectionMode.MultiSelection"
+                                        SelectedValues="_selectedObjectTypes"
+                                        SelectedValuesChanged="OnObjectTypeFilterChanged">
+                                @foreach (var objectType in GetAvailableObjectTypes())
+                                {
+                                    <MudChip Value="@objectType.Key"
+                                             Color="Color.Default"
+                                             Variant="@(IsObjectTypeSelected(objectType.Key) ? Variant.Filled : Variant.Outlined)"
+                                             SelectedColor="Color.Default">
+                                        @objectType.Key
+                                        <MudText Typo="Typo.caption" Class="ml-1">(@objectType.Value.ToString("N0"))</MudText>
+                                    </MudChip>
+                                }
+                            </MudChipSet>
+                        </div>
+                    }
+
+                    @* Error Type Filter *@
+                    @if (GetAvailableErrorTypes().Any())
+                    {
+                        <div class="jim-line-stack">
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary">@ActivityText.ActivityFilterByErrorType</MudText>
+                            <MudChipSet T="ActivityRunProfileExecutionItemErrorType"
+                                        SelectionMode="SelectionMode.MultiSelection"
+                                        SelectedValues="_selectedErrorTypes"
+                                        SelectedValuesChanged="OnErrorTypeFilterChanged">
+                                @foreach (var errorType in GetAvailableErrorTypes())
+                                {
+                                    <MudChip Value="@errorType.Key"
+                                             Color="@(IsErrorTypeSelected(errorType.Key) ? Color.Default : Color.Error)"
+                                             Variant="@(IsErrorTypeSelected(errorType.Key) ? Variant.Filled : Variant.Outlined)"
+                                             SelectedColor="Color.Error">
+                                        @Helpers.GetErrorTypeChipLabel(errorType.Key)
+                                        <MudText Typo="Typo.caption" Class="ml-1">(@errorType.Value.ToString("N0"))</MudText>
+                                    </MudChip>
+                                }
+                            </MudChipSet>
+                        </div>
+                    }
+                </MudStack>
+            }
+
+            @* The infinite-scroll machinery (URL state, scroll restore, window loading, the search box and the
+               toolbar count) lives in the shared grid; this page supplies the columns, the window loader, the chip
+               filters above and the empty states. Its URL parameters carry the rpei- prefix so the two grids on
+               this page can share the address bar without colliding. *@
+            <VirtualisedDataGrid @ref="_executionItemsGrid" T="ActivityRunProfileExecutionItemHeader"
+                                 ContainerId="activity-execution-items"
+                                 UrlParameterPrefix="rpei-"
+                                 StateKey="@Id.ToString()"
+                                 DefaultSortBy="@DefaultExecutionItemSort"
+                                 LoadWindow="LoadExecutionItemWindowAsync"
+                                 SingularName="@ActivityText.ActivityExecutionItemSingular"
+                                 PluralName="@ActivityText.ActivityExecutionItemPlural"
+                                 SearchPlaceholder="@ActivityText.ActivitySearchExecutionItems">
+                <Columns>
+                    <TemplateColumn T="ActivityRunProfileExecutionItemHeader" Sortable="false">
+                        <HeaderTemplate></HeaderTemplate>
+                        <CellTemplate>
+                            <MudButton Variant="Variant.Text"
+                                       Size="Size.Small"
+                                       Color="Color.Primary"
+                                       Href="@($"/activity/item/{context.Item.Id}{(_fromOperations ? "?from=operations" : "")}")">@ActivityText.ActivityView</MudButton>
+                        </CellTemplate>
+                    </TemplateColumn>
+                    <TemplateColumn T="ActivityRunProfileExecutionItemHeader" Title="@ActivityText.ActivityColumnExternalId" Sortable="false">
+                        <HeaderTemplate>
+                            <VirtualisedSortHeader Title="@ActivityText.ActivityColumnExternalId" Name="externalid" />
+                        </HeaderTemplate>
+                        <CellTemplate>
+                            <span class="jim-text-code mud-text-secondary">@(!string.IsNullOrEmpty(context.Item.ExternalIdValue) ? context.Item.ExternalIdValue : "-")</span>
+                        </CellTemplate>
+                    </TemplateColumn>
+                    <TemplateColumn T="ActivityRunProfileExecutionItemHeader" Title="@ActivityText.ActivityColumnDisplayName" Sortable="false">
+                        <HeaderTemplate>
+                            <VirtualisedSortHeader Title="@ActivityText.ActivityColumnDisplayName" Name="displayname" />
+                        </HeaderTemplate>
+                        <CellTemplate>
+                            @if (!string.IsNullOrEmpty(context.Item.DisplayName))
+                            {
+                                @context.Item.DisplayName
+                            }
+                            else
+                            {
+                                <EmptyValue />
+                            }
+                        </CellTemplate>
+                    </TemplateColumn>
+                    <TemplateColumn T="ActivityRunProfileExecutionItemHeader" Title="@ActivityText.ActivityColumnExternalObjectType" Sortable="false">
+                        <HeaderTemplate>
+                            <VirtualisedSortHeader Title="@ActivityText.ActivityColumnExternalObjectType" Name="objecttype" />
+                        </HeaderTemplate>
+                        <CellTemplate>
+                            @if (!string.IsNullOrEmpty(context.Item.ConnectedSystemObjectType))
+                            {
+                                <MudChip T="string" Text="@context.Item.ConnectedSystemObjectType" Variant="Variant.Text" Color="@_typeChipColors.GetColor(context.Item.ConnectedSystemObjectType)" />
+                            }
+                            else
+                            {
+                                <EmptyValue />
+                            }
+                        </CellTemplate>
+                    </TemplateColumn>
+                    <TemplateColumn T="ActivityRunProfileExecutionItemHeader" Title="@ActivityText.ActivityColumnOutcomes" Sortable="false">
+                        <HeaderTemplate>
+                            <MudText Typo="Typo.button">@ActivityText.ActivityColumnOutcomes</MudText>
+                        </HeaderTemplate>
+                        <CellTemplate>
+                            <OutcomeSummaryChips OutcomeSummary="@context.Item.OutcomeSummary" ErrorType="@context.Item.ErrorType" />
+                        </CellTemplate>
+                    </TemplateColumn>
+                </Columns>
+                <EmptyContent Context="grid">
+                    @* An empty table means one of three different things, and the message says which: a search that
+                       matched nothing, chip filters nothing satisfies, or an Activity that recorded no items at all.
+                       The first two carry their own way out. *@
+                    @if (!string.IsNullOrWhiteSpace(grid.SearchText))
+                    {
+                        <TableEmptyState Icon="@Icons.Material.Filled.SearchOff"
+                                         PrimaryText="@string.Format(System.Globalization.CultureInfo.CurrentCulture, ActivityText.ActivityNoItemsMatchSearch, grid.SearchText)"
+                                         SecondaryText="@ActivityText.ActivitySearchTryAgain"
+                                         ActionText="@ActivityText.ActivityClearSearch"
+                                         OnAction="@(() => grid.ClearSearchAsync())" />
+                    }
+                    else if (HasActiveExecutionItemFilters)
+                    {
+                        <TableEmptyState Icon="@Icons.Material.Filled.FilterAlt"
+                                         PrimaryText="@ActivityText.ActivityNoItemsMatchFilters"
+                                         SecondaryText="@ActivityText.ActivityAdjustFilters"
+                                         ActionText="@ActivityText.ActivityClearFilters"
+                                         OnAction="ClearExecutionItemFiltersAsync" />
+                    }
+                    else
+                    {
+                        @if (_activity.Status == ActivityStatus.InProgress)
+                        {
+                            <TableEmptyState Icon="@Icons.Material.Filled.ReceiptLong"
+                                             PrimaryText="@ActivityText.ActivityNoItemsYet"
+                                             SecondaryText="@ActivityText.ActivityItemsAppearAsSaved" />
+                        }
+                        else
+                        {
+                            <TableEmptyState Icon="@Icons.Material.Filled.ReceiptLong"
+                                             PrimaryText="@ActivityText.ActivityNoItemsRecorded"
+                                             SecondaryText="@ActivityText.ActivityItemsAppearForEveryObject" />
+                        }
+                    }
+                </EmptyContent>
+            </VirtualisedDataGrid>
+        }
+
+        @if (_childActivityCount > 0)
+        {
+            <MudText Typo="Typo.h5">@ActivityText.ActivityChildActivitiesHeading</MudText>
+            @* The second grid on this page, so its URL parameters carry their own ca- prefix. Child Activities are
+               read oldest first and the range read offers no sort of its own, so no column claims a sort key. *@
+            <VirtualisedDataGrid @ref="_childActivitiesGrid" T="Activity"
+                                 ContainerId="activity-child-activities"
+                                 UrlParameterPrefix="ca-"
+                                 StateKey="@Id.ToString()"
+                                 DefaultSortBy="@ChildActivitySort"
+                                 LoadWindow="LoadChildActivityWindowAsync"
+                                 SingularName="@ActivityText.ActivityChildActivitySingular"
+                                 PluralName="@ActivityText.ActivityChildActivitiesHeading"
+                                 SearchPlaceholder="@ActivityText.ActivitySearchChildActivities">
+                <Columns>
+                    <TemplateColumn T="Activity" Sortable="false">
+                        <HeaderTemplate></HeaderTemplate>
+                        <CellTemplate>
+                            <MudButton Variant="Variant.Text"
+                                       Size="Size.Small"
+                                       Color="Color.Primary"
+                                       Href="@($"/activity/{context.Item.Id}{(_fromOperations ? "?from=operations" : "")}")">@ActivityText.ActivityView</MudButton>
+                        </CellTemplate>
+                    </TemplateColumn>
+                    <TemplateColumn T="Activity" Title="@ActivityText.ActivityColumnType" Sortable="false">
+                        <HeaderTemplate>
+                            <MudText Typo="Typo.button">@ActivityText.ActivityColumnType</MudText>
+                        </HeaderTemplate>
+                        <CellTemplate>
+                            @Helpers.GetActivityTargetTypeName(context.Item.TargetType)
+                        </CellTemplate>
+                    </TemplateColumn>
+                    <TemplateColumn T="Activity" Title="@ActivityText.ActivityColumnTarget" Sortable="false">
+                        <HeaderTemplate>
+                            <MudText Typo="Typo.button">@ActivityText.ActivityColumnTarget</MudText>
+                        </HeaderTemplate>
+                        <CellTemplate>
+                            @if (!string.IsNullOrEmpty(context.Item.TargetContext) && !string.IsNullOrEmpty(context.Item.TargetName))
+                            {
+                                <span><strong>@context.Item.TargetContext</strong> → @context.Item.TargetNameForDisplay()</span>
+                            }
+                            else if (!string.IsNullOrEmpty(context.Item.TargetContext))
+                            {
+                                <span><strong>@context.Item.TargetContext</strong></span>
+                            }
+                            else if (!string.IsNullOrEmpty(context.Item.TargetName))
+                            {
+                                <span>@context.Item.TargetNameForDisplay()</span>
+                            }
+                            else
+                            {
+                                <EmptyValue />
+                            }
+                        </CellTemplate>
+                    </TemplateColumn>
+                    <TemplateColumn T="Activity" Title="@ActivityText.ActivityColumnMessage" Sortable="false">
+                        <HeaderTemplate>
+                            <MudText Typo="Typo.button">@ActivityText.ActivityColumnMessage</MudText>
+                        </HeaderTemplate>
+                        <CellTemplate>
+                            @if (!string.IsNullOrEmpty(context.Item.Message))
+                            {
+                                <span>@MessageDisplay.Show(context.Item.MessageDetail, context.Item.Message)</span>
+                            }
+                            else
+                            {
+                                <EmptyValue />
+                            }
+                        </CellTemplate>
+                    </TemplateColumn>
+                    <TemplateColumn T="Activity" Title="@ActivityText.ActivityColumnStatus" Sortable="false">
+                        <HeaderTemplate>
+                            <MudText Typo="Typo.button">@ActivityText.ActivityColumnStatus</MudText>
+                        </HeaderTemplate>
+                        <CellTemplate>
+                            <MudChip T="string" Variant="Variant.Text" Color="Helpers.GetActivityMudBlazorColorForStatus(context.Item.Status)" Class="ml-0">@context.Item.Status.ForDisplay()</MudChip>
+                        </CellTemplate>
+                    </TemplateColumn>
+                    <TemplateColumn T="Activity" Title="@ActivityText.ActivityColumnStarted" Sortable="false">
+                        <HeaderTemplate>
+                            <MudText Typo="Typo.button">@ActivityText.ActivityColumnStarted</MudText>
+                        </HeaderTemplate>
+                        <CellTemplate>
+                            @if (context.Item.Executed != default)
+                            {
+                                var executedLocal = context.Item.Executed.ToLocalTime();
+                                <span title="@executedLocal.ToFriendlyDate()">@executedLocal.ToRelativeTime()</span>
+                            }
+                            else
+                            {
+                                <EmptyValue />
+                            }
+                        </CellTemplate>
+                    </TemplateColumn>
+                    <TemplateColumn T="Activity" Title="@ActivityText.ActivityColumnDuration" Sortable="false">
+                        <HeaderTemplate>
+                            <MudText Typo="Typo.button">@ActivityText.ActivityColumnDuration</MudText>
+                        </HeaderTemplate>
+                        <CellTemplate>
+                            @(context.Item.ExecutionTime?.ToAbbreviatedString() ?? "-")
+                        </CellTemplate>
+                    </TemplateColumn>
+                </Columns>
+                <EmptyContent Context="grid">
+                    @if (!string.IsNullOrWhiteSpace(grid.SearchText))
+                    {
+                        <TableEmptyState Icon="@Icons.Material.Filled.SearchOff"
+                                         PrimaryText="@string.Format(System.Globalization.CultureInfo.CurrentCulture, ActivityText.ActivityNoChildActivitiesMatchSearch, grid.SearchText)"
+                                         SecondaryText="@ActivityText.ActivitySearchTryAgain"
+                                         ActionText="@ActivityText.ActivityClearSearch"
+                                         OnAction="@(() => grid.ClearSearchAsync())" />
+                    }
+                    else
+                    {
+                        <TableEmptyState Icon="@Icons.Material.Filled.AccountTree"
+                                         PrimaryText="@ActivityText.ActivityHasNoChildActivities"
+                                         SecondaryText="@ActivityText.ActivityChildActivitiesAppear" />
+                    }
+                </EmptyContent>
+            </VirtualisedDataGrid>
+        }
+    </SectionStack>
 }
 
 @code {

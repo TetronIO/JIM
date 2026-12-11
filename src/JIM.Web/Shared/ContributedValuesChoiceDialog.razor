@@ -17,15 +17,17 @@
     <DialogContent>
         <MudStack Spacing="4">
             <MudAlert Severity="Severity.Warning" data-testid="jim-recall-choice-impact">
-                @ImpactText
-                @* Plain lines, not a MudList: a list item inside an alert paints its own surface, which reads
-                   as a rendering fault rather than as emphasis (see ConsequenceConfirmationDialog). *@
-                @foreach (var attributeSummary in AttributeBreakdown)
-                {
-                    <MudText Typo="Typo.body2" Class="mt-1" @key="attributeSummary.AttributeId">
-                        @BreakdownLine(attributeSummary)
-                    </MudText>
-                }
+                <div class="jim-line-stack">
+                    @ImpactText
+                    @* Plain lines, not a MudList: a list item inside an alert paints its own surface, which reads
+                       as a rendering fault rather than as emphasis (see ConsequenceConfirmationDialog). *@
+                    @foreach (var attributeSummary in AttributeBreakdown)
+                    {
+                        <MudText Typo="Typo.body2" @key="attributeSummary.AttributeId">
+                            @BreakdownLine(attributeSummary)
+                        </MudText>
+                    }
+                </div>
             </MudAlert>
 
             @* The choice and, for a rule deletion, the pause offer: one list of options, each with its help under its label. *@

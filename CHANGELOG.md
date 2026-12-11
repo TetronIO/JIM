@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- 🖥️ Every portal page, tab and dialog now spaces its sections, form fields and helper text by the same rules, so the gaps between them no longer vary from page to page.
 - 🔄 The LDAP Connector's **Delete Behaviour** and **Disable Attribute** settings are removed: a delete always deletes. To disable leavers instead, set the export Synchronisation Rule's Deprovisioning Action to **Disable**. (#2085)
 - 🔄 The export Synchronisation Rule that provisioned or matched an account now alone decides its fate: another rule covering it never deletes it, and only a rule that also provisions can keep it once the managing rule stops covering the person. (#2826)
 - 🔄 When an account is handed from one provisioning export rule to another, attributes only the rule it left wrote are now cleared; set that rule to **Leave the values in place** to keep them. (#2826)

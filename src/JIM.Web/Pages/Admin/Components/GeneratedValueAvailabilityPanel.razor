@@ -11,98 +11,106 @@
    (ConnectedSystemServer.GetGeneratedValueParticipantsAsync) and reloads them when the Include switch changes
    Generation.Exclusions, which saves with the rest of the generation settings. *@
 
-<div class="@(ShowHeading ? "mt-5" : null)" data-testid="generated-value-availability-panel">
-    @if (ShowHeading)
-    {
-        <MudText Typo="Typo.subtitle2" Class="mb-1">@GeneratedValueText.AvailabilityHeading</MudText>
-    }
-    <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">@GeneratedValueAvailabilityWording.PanelHelperText</MudText>
+<div data-testid="generated-value-availability-panel">
+    <SectionStack>
+        @if (ShowHeading)
+        {
+            <MudText Typo="Typo.subtitle2">@GeneratedValueText.AvailabilityHeading</MudText>
+        }
+        <MudText Typo="Typo.body2" Class="mud-text-secondary jim-section-caption">@GeneratedValueAvailabilityWording.PanelHelperText</MudText>
 
-    @if (Participants == null)
-    {
-        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-    }
-    else if (Participants.Count == 0)
-    {
-        <MudText Typo="Typo.body2" Class="mud-text-secondary" data-testid="generated-value-availability-empty">
-            @GeneratedValueAvailabilityWording.NoParticipantsText
-        </MudText>
-    }
-    else
-    {
-        <MudSimpleTable Elevation="0" Outlined="true" Class="jim-availability-table">
-            <thead>
-                <tr>
-                    <th>@GeneratedValueText.RenameColumnConnectedSystem</th>
-                    <th>@GeneratedValueText.AvailabilityColumnExported</th>
-                    <th>@GeneratedValueText.AvailabilityColumnChecked</th>
-                    <th>@GeneratedValueText.AvailabilityColumnReports</th>
-                    <th class="jim-availability-include">@GeneratedValueText.AvailabilityColumnInclude</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var participant in Participants)
-                {
-                    var excluded = IsExcluded(participant);
-                    @* Until the host reloads after the switch, a row switched back on still carries its excluded read;
-                       it says nothing rather than the exclusion it no longer has. *@
-                    var reason = GeneratedValueAvailabilityWording.ReasonText(excluded
-                        ? GeneratedValueParticipantReason.Excluded
-                        : participant.Reason == GeneratedValueParticipantReason.Excluded ? GeneratedValueParticipantReason.None : participant.Reason);
-                    var check = excluded ? GeneratedValueParticipantCheck.NotChecked : participant.Check;
-                    <tr @key="@($"{participant.ConnectedSystemId}:{participant.ConnectedSystemObjectTypeAttributeId}")"
-                        class="@(excluded ? "jim-availability-row-excluded" : null)"
-                        data-testid="generated-value-availability-row" data-excluded="@(excluded ? "true" : "false")">
-                        <td>
-                            <ObjectChip Kind="ObjectChipKind.ConnectedSystem" Name="@participant.ConnectedSystemName"
-                                        Href="@($"/admin/connected-systems/{participant.ConnectedSystemId}")" Class="ma-0" />
-                            <MudText Typo="Typo.body2" Class="mud-text-secondary mt-1">@participant.ConnectorName</MudText>
-                        </td>
-                        <td>
-                            <AttributeChip Kind="AttributeChipKind.ConnectedSystem" Name="@participant.AttributeName" />
-                        </td>
-                        <td>
-                            <MudChip T="string" Variant="Variant.Text" Class="ma-0" data-testid="generated-value-availability-check"
-                                     Color="@(check == GeneratedValueParticipantCheck.JimRecordsAndProbe ? Color.Success : Color.Default)">
-                                @GeneratedValueAvailabilityWording.CheckLabel(check)
-                            </MudChip>
-                            @if (reason != null)
-                            {
-                                <MudText Typo="Typo.body2" Class="mud-text-secondary mt-1" data-testid="generated-value-availability-reason">@reason</MudText>
-                            }
-                        </td>
-                        <td>
-                            @* Whether the Connector can say a value it was sent is already in use (release 4): only then can
-                               Collision Remediation act on a rejection here. *@
-                            <MudChip T="string" Variant="Variant.Text" Class="ma-0" data-testid="generated-value-availability-reports-collisions"
-                                     data-reports="@(participant.ReportsCollisions ? "true" : "false")"
-                                     Color="@(participant.ReportsCollisions ? Color.Success : Color.Default)">
-                                @(participant.ReportsCollisions ? CommonText.Yes : CommonText.No)
-                            </MudChip>
-                            @if (!participant.ReportsCollisions)
-                            {
-                                <MudText Typo="Typo.body2" Class="mud-text-secondary mt-1" data-testid="generated-value-availability-collision-note">
-                                    @GeneratedValueText.AvailabilityCollisionNote
-                                </MudText>
-                            }
-                        </td>
-                        <td class="jim-availability-include">
-                            @if (participant.CanBeExcluded)
-                            {
-                                <MudSwitch T="bool" Value="@(!excluded)" ValueChanged="@(include => OnIncludeChangedAsync(participant, include))"
-                                           Color="Color.Primary" Disabled="Disabled" aria-label="@string.Format(CultureInfo.CurrentCulture, GeneratedValueText.AvailabilityIncludeAria, participant.ConnectedSystemName)"
-                                           data-testid="generated-value-availability-include" />
-                            }
-                            else
-                            {
-                                <EmptyValue />
-                            }
-                        </td>
+        @if (Participants == null)
+        {
+            <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+        }
+        else if (Participants.Count == 0)
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary" data-testid="generated-value-availability-empty">
+                @GeneratedValueAvailabilityWording.NoParticipantsText
+            </MudText>
+        }
+        else
+        {
+            <MudSimpleTable Elevation="0" Outlined="true" Class="jim-availability-table">
+                <thead>
+                    <tr>
+                        <th>@GeneratedValueText.RenameColumnConnectedSystem</th>
+                        <th>@GeneratedValueText.AvailabilityColumnExported</th>
+                        <th>@GeneratedValueText.AvailabilityColumnChecked</th>
+                        <th>@GeneratedValueText.AvailabilityColumnReports</th>
+                        <th class="jim-availability-include">@GeneratedValueText.AvailabilityColumnInclude</th>
                     </tr>
-                }
-            </tbody>
-        </MudSimpleTable>
-    }
+                </thead>
+                <tbody>
+                    @foreach (var participant in Participants)
+                    {
+                        var excluded = IsExcluded(participant);
+                        @* Until the host reloads after the switch, a row switched back on still carries its excluded read;
+                           it says nothing rather than the exclusion it no longer has. *@
+                        var reason = GeneratedValueAvailabilityWording.ReasonText(excluded
+                            ? GeneratedValueParticipantReason.Excluded
+                            : participant.Reason == GeneratedValueParticipantReason.Excluded ? GeneratedValueParticipantReason.None : participant.Reason);
+                        var check = excluded ? GeneratedValueParticipantCheck.NotChecked : participant.Check;
+                        <tr @key="@($"{participant.ConnectedSystemId}:{participant.ConnectedSystemObjectTypeAttributeId}")"
+                            class="@(excluded ? "jim-availability-row-excluded" : null)"
+                            data-testid="generated-value-availability-row" data-excluded="@(excluded ? "true" : "false")">
+                            <td>
+                                <div class="jim-line-stack align-start">
+                                    <ObjectChip Kind="ObjectChipKind.ConnectedSystem" Name="@participant.ConnectedSystemName"
+                                                Href="@($"/admin/connected-systems/{participant.ConnectedSystemId}")" Class="ma-0" />
+                                    <MudText Typo="Typo.body2" Class="mud-text-secondary">@participant.ConnectorName</MudText>
+                                </div>
+                            </td>
+                            <td>
+                                <AttributeChip Kind="AttributeChipKind.ConnectedSystem" Name="@participant.AttributeName" />
+                            </td>
+                            <td>
+                                <div class="jim-line-stack align-start">
+                                    <MudChip T="string" Variant="Variant.Text" Class="ma-0" data-testid="generated-value-availability-check"
+                                             Color="@(check == GeneratedValueParticipantCheck.JimRecordsAndProbe ? Color.Success : Color.Default)">
+                                        @GeneratedValueAvailabilityWording.CheckLabel(check)
+                                    </MudChip>
+                                    @if (reason != null)
+                                    {
+                                        <MudText Typo="Typo.body2" Class="mud-text-secondary" data-testid="generated-value-availability-reason">@reason</MudText>
+                                    }
+                                </div>
+                            </td>
+                            <td>
+                                @* Whether the Connector can say a value it was sent is already in use (release 4): only then can
+                                   Collision Remediation act on a rejection here. *@
+                                <div class="jim-line-stack align-start">
+                                    <MudChip T="string" Variant="Variant.Text" Class="ma-0" data-testid="generated-value-availability-reports-collisions"
+                                             data-reports="@(participant.ReportsCollisions ? "true" : "false")"
+                                             Color="@(participant.ReportsCollisions ? Color.Success : Color.Default)">
+                                        @(participant.ReportsCollisions ? CommonText.Yes : CommonText.No)
+                                    </MudChip>
+                                    @if (!participant.ReportsCollisions)
+                                    {
+                                        <MudText Typo="Typo.body2" Class="mud-text-secondary" data-testid="generated-value-availability-collision-note">
+                                            @GeneratedValueText.AvailabilityCollisionNote
+                                        </MudText>
+                                    }
+                                </div>
+                            </td>
+                            <td class="jim-availability-include">
+                                @if (participant.CanBeExcluded)
+                                {
+                                    <MudSwitch T="bool" Value="@(!excluded)" ValueChanged="@(include => OnIncludeChangedAsync(participant, include))"
+                                               Color="Color.Primary" Disabled="Disabled" aria-label="@string.Format(CultureInfo.CurrentCulture, GeneratedValueText.AvailabilityIncludeAria, participant.ConnectedSystemName)"
+                                               data-testid="generated-value-availability-include" />
+                                }
+                                else
+                                {
+                                    <EmptyValue />
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        }
+    </SectionStack>
 </div>
 
 @code {

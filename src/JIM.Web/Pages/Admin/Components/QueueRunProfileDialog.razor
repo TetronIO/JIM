@@ -12,55 +12,57 @@
    tab; with Queue and History combined into the Activity tab it is one action among several, so it opens on demand. *@
 <MudDialog>
     <DialogContent>
-        @if (_connectedSystemNames == null)
-        {
-            <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-        }
-        else if (_connectedSystemNames.Count == 0)
-        {
-            <MudAlert Severity="Severity.Warning">@OperationsText.QueueDialogNoSystemBefore <MudLink Href="/admin/connected-systems/">@OperationsText.CompletedColConnectedSystem</MudLink> @OperationsText.QueueDialogNoSystemAfter</MudAlert>
-        }
-        else
-        {
-            <MudText Class="mb-4">@OperationsText.QueueDialogIntro</MudText>
-            <MudStack Spacing="4">
-                @* Paused: the run goes ahead only by being queued while paused (#1619); the note says whose pause that
-                   overrides. It sits in the stack so it keeps the field gap from the first field. *@
-                @if (_pausedRun is { IsPaused: true })
-                {
-                    <PausedRunNotice Confirmation="_pausedRun" />
-                }
-                <MudSelect T="int?" ValueChanged="HandleConnectedSystemChangedAsync" Value="_selectedConnectedSystemId"
-                           Label="@OperationsText.CompletedColConnectedSystem" Variant="Variant.Outlined" AnchorOrigin="Origin.BottomLeft" Required="true"
-                           RequiredError="@OperationsText.QueueDialogSelectSystem">
-                    @foreach (var (id, name) in _connectedSystemNames.OrderBy(n => n.Value))
+        <SectionStack>
+            @if (_connectedSystemNames == null)
+            {
+                <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+            }
+            else if (_connectedSystemNames.Count == 0)
+            {
+                <MudAlert Severity="Severity.Warning">@OperationsText.QueueDialogNoSystemBefore <MudLink Href="/admin/connected-systems/">@OperationsText.CompletedColConnectedSystem</MudLink> @OperationsText.QueueDialogNoSystemAfter</MudAlert>
+            }
+            else
+            {
+                <MudText>@OperationsText.QueueDialogIntro</MudText>
+                <FieldStack>
+                    @* Paused: the run goes ahead only by being queued while paused (#1619); the note says whose pause that
+                       overrides. It sits in the stack so it keeps the field gap from the first field. *@
+                    @if (_pausedRun is { IsPaused: true })
                     {
-                        <MudSelectItem T="int?" Value="@id">@name</MudSelectItem>
+                        <PausedRunNotice Confirmation="_pausedRun" />
                     }
-                </MudSelect>
-                <MudSelect T="ConnectedSystemRunProfile" @bind-Value="_selectedRunProfile"
-                           Label="@OperationsText.CompletedColRunProfile" Variant="Variant.Outlined" AnchorOrigin="Origin.BottomLeft" Required="true"
-                           RequiredError="@OperationsText.QueueDialogProfileRequired" Disabled="@(_runProfiles == null)">
-                    @if (_runProfiles != null)
-                    {
-                        @foreach (var runProfile in _runProfiles)
+                    <MudSelect T="int?" ValueChanged="HandleConnectedSystemChangedAsync" Value="_selectedConnectedSystemId"
+                               Label="@OperationsText.CompletedColConnectedSystem" Variant="Variant.Outlined" AnchorOrigin="Origin.BottomLeft" Required="true"
+                               RequiredError="@OperationsText.QueueDialogSelectSystem">
+                        @foreach (var (id, name) in _connectedSystemNames.OrderBy(n => n.Value))
                         {
-                            @* A disabled Run Profile is listed, so its absence is not a mystery, but cannot be chosen (#2740). *@
-                            @if (runProfile.Enabled)
+                            <MudSelectItem T="int?" Value="@id">@name</MudSelectItem>
+                        }
+                    </MudSelect>
+                    <MudSelect T="ConnectedSystemRunProfile" @bind-Value="_selectedRunProfile"
+                               Label="@OperationsText.CompletedColRunProfile" Variant="Variant.Outlined" AnchorOrigin="Origin.BottomLeft" Required="true"
+                               RequiredError="@OperationsText.QueueDialogProfileRequired" Disabled="@(_runProfiles == null)">
+                        @if (_runProfiles != null)
+                        {
+                            @foreach (var runProfile in _runProfiles)
                             {
-                                <MudSelectItem Value="@runProfile" />
-                            }
-                            else
-                            {
-                                <MudSelectItem Value="@runProfile" Disabled="true">
-                                    <span title="@runProfile.DescribeWhyDisabled()">@string.Format(CultureInfo.CurrentCulture, OperationsText.QueueDialogDisabled, runProfile.Name)</span>
-                                </MudSelectItem>
+                                @* A disabled Run Profile is listed, so its absence is not a mystery, but cannot be chosen (#2740). *@
+                                @if (runProfile.Enabled)
+                                {
+                                    <MudSelectItem Value="@runProfile" />
+                                }
+                                else
+                                {
+                                    <MudSelectItem Value="@runProfile" Disabled="true">
+                                        <span title="@runProfile.DescribeWhyDisabled()">@string.Format(CultureInfo.CurrentCulture, OperationsText.QueueDialogDisabled, runProfile.Name)</span>
+                                    </MudSelectItem>
+                                }
                             }
                         }
-                    }
-                </MudSelect>
-            </MudStack>
-        }
+                    </MudSelect>
+                </FieldStack>
+            }
+        </SectionStack>
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="@(() => MudDialog.Cancel())">@CommonText.Cancel</MudButton>

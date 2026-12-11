@@ -17,127 +17,131 @@
     var activeChips = _filters.ActiveChips(ScheduleNameFor);
 }
 
-@* ─── Toolbar ─── *@
-@* mt-5 rather than a tab-panel padding: the Operations page hands its tabs no top padding of their own, because
-   the Schedules tab opens straight onto a grid that already supplies this same gap. *@
-@* The filter row sits behind its button, closed on arrival even when the URL carries filters: the chips beside the
-   button say what narrows the view, each closing to put that one filter back, so the row is for changing filters
-   rather than for reading them. Which rows are shown is said by the sections themselves, in their headings. *@
-<div class="d-flex align-center flex-wrap gap-3 mt-5 mb-4">
-    <MudButton Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.Tune" OnClick="@(() => _filtersOpen = !_filtersOpen)"
-               aria-expanded="@(_filtersOpen ? "true" : "false")" aria-controls="activity-filters" data-testid="toggle-filters">
-        @OperationsText.OpsFilters
-    </MudButton>
-    @foreach (var chip in activeChips)
-    {
-        <MudChip T="string" Variant="Variant.Text" Color="Color.Primary" Class="ma-0" @key="chip.Kind"
-                 OnClose="@(_ => SetFiltersAsync(_filters.Without(chip.Kind)))" data-testid="active-filter">@chip.Label</MudChip>
-    }
-    @if (activeChips.Count > 0)
-    {
-        <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="ClearFiltersAsync" data-testid="clear-filters">@OperationsText.OpsClear</MudButton>
-    }
-    <MudSpacer />
-    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PlaylistAdd"
-               OnClick="QueueRunProfileAsync">@OperationsText.OpsQueueRunProfile</MudButton>
-</div>
+<SectionStack>
+    @* ─── Toolbar ─── *@
+    @* The filter row sits behind its button, closed on arrival even when the URL carries filters: the chips beside the
+       button say what narrows the view, each closing to put that one filter back, so the row is for changing filters
+       rather than for reading them. Which rows are shown is said by the sections themselves, in their headings. *@
+    <div class="d-flex align-center flex-wrap gap-3">
+        <MudButton Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.Tune" OnClick="@(() => _filtersOpen = !_filtersOpen)"
+                   aria-expanded="@(_filtersOpen ? "true" : "false")" aria-controls="activity-filters" data-testid="toggle-filters">
+            @OperationsText.OpsFilters
+        </MudButton>
+        @foreach (var chip in activeChips)
+        {
+            <MudChip T="string" Variant="Variant.Text" Color="Color.Primary" Class="ma-0" @key="chip.Kind"
+                     OnClose="@(_ => SetFiltersAsync(_filters.Without(chip.Kind)))" data-testid="active-filter">@chip.Label</MudChip>
+        }
+        @if (activeChips.Count > 0)
+        {
+            <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="ClearFiltersAsync" data-testid="clear-filters">@OperationsText.OpsClear</MudButton>
+        }
+        <MudSpacer />
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PlaylistAdd"
+                   OnClick="QueueRunProfileAsync">@OperationsText.OpsQueueRunProfile</MudButton>
+    </div>
 
-@* ─── Filters ─── *@
-@* They apply to every section, except Result and Has child activities, which only mean something for work that
-   has finished. *@
-@if (_filtersOpen)
-{
-    <MudPaper Outlined="true" Class="pa-4 mb-6" id="activity-filters" data-testid="activity-filters">
-        <MudStack Row="true" Spacing="3" AlignItems="AlignItems.End" Class="flex-wrap">
-            <MudItem Class="flex-grow-1">
-                <MudSelect T="string" Label="@OperationsText.CompletedColConnectedSystem" Variant="Variant.Outlined"
-                           Dense="true" Clearable="true" MultiSelection="true"
-                           SelectedValues="_filters.ConnectedSystems"
-                           SelectedValuesChanged="@(values => SetFiltersAsync(_filters with { ConnectedSystems = values.ToList() }))"
-                           MultiSelectionTextFunc="@(new Func<IReadOnlyList<string>, string>(GetMultiSelectText))">
-                    @if (_filterOptions != null)
-                    {
-                        @foreach (var cs in _filterOptions.ConnectedSystems)
+    @* ─── Filters ─── *@
+    @* They apply to every section, except Result and Has child activities, which only mean something for work that
+       has finished. *@
+    @if (_filtersOpen)
+    {
+        <MudPaper Outlined="true" Class="pa-4" id="activity-filters" data-testid="activity-filters">
+            <MudStack Row="true" Spacing="3" AlignItems="AlignItems.End" Class="flex-wrap">
+                <MudItem Class="flex-grow-1">
+                    <MudSelect T="string" Label="@OperationsText.CompletedColConnectedSystem" Variant="Variant.Outlined"
+                               Dense="true" Clearable="true" MultiSelection="true"
+                               SelectedValues="_filters.ConnectedSystems"
+                               SelectedValuesChanged="@(values => SetFiltersAsync(_filters with { ConnectedSystems = values.ToList() }))"
+                               MultiSelectionTextFunc="@(new Func<IReadOnlyList<string>, string>(GetMultiSelectText))">
+                        @if (_filterOptions != null)
                         {
-                            <MudSelectItem T="string" Value="@cs">@cs</MudSelectItem>
+                            @foreach (var cs in _filterOptions.ConnectedSystems)
+                            {
+                                <MudSelectItem T="string" Value="@cs">@cs</MudSelectItem>
+                            }
                         }
-                    }
-                </MudSelect>
-            </MudItem>
-            <MudItem Class="flex-grow-1">
-                <MudSelect T="string" Label="@OperationsText.CompletedColRunProfile" Variant="Variant.Outlined"
-                           Dense="true" Clearable="true" MultiSelection="true"
-                           SelectedValues="_filters.RunProfiles"
-                           SelectedValuesChanged="@(values => SetFiltersAsync(_filters with { RunProfiles = values.ToList() }))"
-                           MultiSelectionTextFunc="@(new Func<IReadOnlyList<string>, string>(GetMultiSelectText))">
-                    @if (_filterOptions != null)
-                    {
-                        @foreach (var rp in _filterOptions.RunProfiles)
+                    </MudSelect>
+                </MudItem>
+                <MudItem Class="flex-grow-1">
+                    <MudSelect T="string" Label="@OperationsText.CompletedColRunProfile" Variant="Variant.Outlined"
+                               Dense="true" Clearable="true" MultiSelection="true"
+                               SelectedValues="_filters.RunProfiles"
+                               SelectedValuesChanged="@(values => SetFiltersAsync(_filters with { RunProfiles = values.ToList() }))"
+                               MultiSelectionTextFunc="@(new Func<IReadOnlyList<string>, string>(GetMultiSelectText))">
+                        @if (_filterOptions != null)
                         {
-                            <MudSelectItem T="string" Value="@rp">@rp</MudSelectItem>
+                            @foreach (var rp in _filterOptions.RunProfiles)
+                            {
+                                <MudSelectItem T="string" Value="@rp">@rp</MudSelectItem>
+                            }
                         }
-                    }
-                </MudSelect>
-            </MudItem>
-            <MudItem Class="flex-grow-1">
-                <MudSelect T="Guid" Label="@OperationsText.SchedulesSingularName" Variant="Variant.Outlined"
-                           Dense="true" Clearable="true" MultiSelection="true"
-                           SelectedValues="_filters.Schedules"
-                           SelectedValuesChanged="@(values => SetFiltersAsync(_filters with { Schedules = values.ToList() }))"
-                           MultiSelectionTextFunc="@(new Func<IReadOnlyList<string>, string>(GetScheduleMultiSelectText))">
-                    @if (_filterOptions != null)
-                    {
-                        @foreach (var schedule in _filterOptions.Schedules)
+                    </MudSelect>
+                </MudItem>
+                <MudItem Class="flex-grow-1">
+                    <MudSelect T="Guid" Label="@OperationsText.SchedulesSingularName" Variant="Variant.Outlined"
+                               Dense="true" Clearable="true" MultiSelection="true"
+                               SelectedValues="_filters.Schedules"
+                               SelectedValuesChanged="@(values => SetFiltersAsync(_filters with { Schedules = values.ToList() }))"
+                               MultiSelectionTextFunc="@(new Func<IReadOnlyList<string>, string>(GetScheduleMultiSelectText))">
+                        @if (_filterOptions != null)
                         {
-                            <MudSelectItem T="Guid" Value="@schedule.Id">@schedule.Name</MudSelectItem>
+                            @foreach (var schedule in _filterOptions.Schedules)
+                            {
+                                <MudSelectItem T="Guid" Value="@schedule.Id">@schedule.Name</MudSelectItem>
+                            }
                         }
-                    }
-                </MudSelect>
-            </MudItem>
-            <MudItem Class="flex-grow-1">
-                <MudSelect T="ActivityStatus" Label="@OperationsText.CompletedColResult" Variant="Variant.Outlined"
-                           Dense="true" Clearable="true" MultiSelection="true"
-                           SelectedValues="_filters.Results"
-                           SelectedValuesChanged="@(values => SetFiltersAsync(_filters with { Results = values.ToList() }))"
-                           MultiSelectionTextFunc="@(new Func<IReadOnlyList<string>, string>(GetMultiSelectText))">
-                    <MudSelectItem T="ActivityStatus" Value="ActivityStatus.Complete">@OperationsText.CompletedStatusComplete</MudSelectItem>
-                    <MudSelectItem T="ActivityStatus" Value="ActivityStatus.CompleteWithWarning">@OperationsText.CompletedStatusCompleteWithWarning</MudSelectItem>
-                    <MudSelectItem T="ActivityStatus" Value="ActivityStatus.CompleteWithError">@OperationsText.CompletedStatusCompleteWithError</MudSelectItem>
-                    <MudSelectItem T="ActivityStatus" Value="ActivityStatus.FailedWithError">@OperationsText.CompletedStatusFailedWithError</MudSelectItem>
-                    <MudSelectItem T="ActivityStatus" Value="ActivityStatus.Cancelled">@OperationsText.CompletedStatusCancelled</MudSelectItem>
-                </MudSelect>
-            </MudItem>
-            <MudItem Class="d-flex align-end">
-                <MudCheckBox T="bool" Value="_filters.HasChildActivities"
-                             ValueChanged="@(value => SetFiltersAsync(_filters with { HasChildActivities = value }))"
-                             Label="@OperationsText.OpsHasChildren" Dense="true" Class="mb-1 mud-typography-nowrap" />
-            </MudItem>
-            <MudItem Class="d-flex align-end">
-                <MudCheckBox T="bool" Value="_filters.ScheduledOnly"
-                             ValueChanged="@(value => SetFiltersAsync(_filters with { ScheduledOnly = value }))"
-                             Label="@OperationsText.OpsScheduledOnly" Dense="true" Class="mb-1 mud-typography-nowrap" />
-            </MudItem>
-        </MudStack>
-    </MudPaper>
-}
+                    </MudSelect>
+                </MudItem>
+                <MudItem Class="flex-grow-1">
+                    <MudSelect T="ActivityStatus" Label="@OperationsText.CompletedColResult" Variant="Variant.Outlined"
+                               Dense="true" Clearable="true" MultiSelection="true"
+                               SelectedValues="_filters.Results"
+                               SelectedValuesChanged="@(values => SetFiltersAsync(_filters with { Results = values.ToList() }))"
+                               MultiSelectionTextFunc="@(new Func<IReadOnlyList<string>, string>(GetMultiSelectText))">
+                        <MudSelectItem T="ActivityStatus" Value="ActivityStatus.Complete">@OperationsText.CompletedStatusComplete</MudSelectItem>
+                        <MudSelectItem T="ActivityStatus" Value="ActivityStatus.CompleteWithWarning">@OperationsText.CompletedStatusCompleteWithWarning</MudSelectItem>
+                        <MudSelectItem T="ActivityStatus" Value="ActivityStatus.CompleteWithError">@OperationsText.CompletedStatusCompleteWithError</MudSelectItem>
+                        <MudSelectItem T="ActivityStatus" Value="ActivityStatus.FailedWithError">@OperationsText.CompletedStatusFailedWithError</MudSelectItem>
+                        <MudSelectItem T="ActivityStatus" Value="ActivityStatus.Cancelled">@OperationsText.CompletedStatusCancelled</MudSelectItem>
+                    </MudSelect>
+                </MudItem>
+                <MudItem Class="d-flex align-end">
+                    @* spacing: exempt - optical nudge lining the tick box's label up with the baseline of the selects beside it in a row *@
+                    <MudCheckBox T="bool" Value="_filters.HasChildActivities" Class="mb-1 mud-typography-nowrap"
+                                 ValueChanged="@(value => SetFiltersAsync(_filters with { HasChildActivities = value }))"
+                                 Label="@OperationsText.OpsHasChildren" Dense="true" />
+                </MudItem>
+                <MudItem Class="d-flex align-end">
+                    @* spacing: exempt - optical nudge lining the tick box's label up with the baseline of the selects beside it in a row *@
+                    <MudCheckBox T="bool" Value="_filters.ScheduledOnly" Class="mb-1 mud-typography-nowrap"
+                                 ValueChanged="@(value => SetFiltersAsync(_filters with { ScheduledOnly = value }))"
+                                 Label="@OperationsText.OpsScheduledOnly" Dense="true" />
+                </MudItem>
+            </MudStack>
+        </MudPaper>
+    }
 
-@* ─── Sections, later at the top ─── *@
-@* Every section is always on the page. The tab owns which are unfolded, because it keeps that in the URL; each
-   section's chevron asks for its own to be flipped. *@
-@* One compact state for all three tables: when the Completed grid's chips would not fit, Queued's and In Progress's
-   collapse with them (jimCompactFit marks this scope), so the three read alike. Queued and In Progress cannot decide
-   for themselves: they are fixed-layout tables, which clip rather than overflow. *@
-@* One density too: the toggle on Completed's toolbar sets all three, so a row is the same height whichever section it
-   sits in. Completed owns the toggle because its grid owns the saved preference. *@
-<div class="d-flex flex-column gap-4" data-jim-compact-scope>
-    <OperationsQueueSections QueuedExpanded="_sections.Queued" InProgressExpanded="_sections.InProgress"
-                             ToggleRequested="OnToggleSectionAsync" Dense="_dense"
-                             Filters="_filters" ScheduleName="ScheduleNameFor" />
-    <OperationsCompletedSection Expanded="_sections.Completed"
-                                ToggleRequested="@(() => OnToggleSectionAsync(ActivitySection.Completed))"
-                                DenseChanged="@(dense => _dense = dense)"
-                                Filters="_filters" OnClearFilters="ClearFiltersAsync" />
-</div>
+    @* ─── Sections, later at the top ─── *@
+    @* Every section is always on the page. The tab owns which are unfolded, because it keeps that in the URL; each
+       section's chevron asks for its own to be flipped. *@
+    @* One compact state for all three tables: when the Completed grid's chips would not fit, Queued's and In Progress's
+       collapse with them (jimCompactFit marks this scope), so the three read alike. Queued and In Progress cannot decide
+       for themselves: they are fixed-layout tables, which clip rather than overflow. *@
+    @* One density too: the toggle on Completed's toolbar sets all three, so a row is the same height whichever section it
+       sits in. Completed owns the toggle because its grid owns the saved preference. *@
+    <div data-jim-compact-scope>
+        <SectionStack>
+            <OperationsQueueSections QueuedExpanded="_sections.Queued" InProgressExpanded="_sections.InProgress"
+                                     ToggleRequested="OnToggleSectionAsync" Dense="_dense"
+                                     Filters="_filters" ScheduleName="ScheduleNameFor" />
+            <OperationsCompletedSection Expanded="_sections.Completed"
+                                        ToggleRequested="@(() => OnToggleSectionAsync(ActivitySection.Completed))"
+                                        DenseChanged="@(dense => _dense = dense)"
+                                        Filters="_filters" OnClearFilters="ClearFiltersAsync" />
+        </SectionStack>
+    </div>
+</SectionStack>
 
 @code {
     private const string SectionsQueryParameter = "s";

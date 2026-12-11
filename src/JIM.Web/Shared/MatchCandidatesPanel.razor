@@ -12,7 +12,7 @@
    repeat it. *@
 @if (Candidates.Count > 0)
 {
-    <MudTable T="MatchCandidateDetail" Items="@Candidates" Dense="@_dense" Outlined="true" Elevation="0" Class="mb-3"
+    <MudTable T="MatchCandidateDetail" Items="@Candidates" Dense="@_dense" Outlined="true" Elevation="0"
               data-testid="jim-match-candidates">
         <ToolBarContent>
             <TableDensityToggle @bind-Dense="_dense" />

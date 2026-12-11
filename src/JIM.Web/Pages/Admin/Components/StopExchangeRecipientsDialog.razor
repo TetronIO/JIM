@@ -15,13 +15,15 @@
         </MudText>
     </TitleContent>
     <DialogContent>
-        <MudText data-testid="jim-exchange-recipients-stop-intro">
-            @string.Format(CultureInfo.CurrentCulture, PluralRules.Choose(FlowCount, OperationsText.ExStopIntroOne, OperationsText.ExStopIntroOther), FlowCount)
-            <b>@(SyncRuleName ?? OperationsText.ExStopThisRule)</b>@OperationsText.ExStopIntroTail
-        </MudText>
-        <MudAlert Severity="Severity.Info" Class="mt-3">
-            <b>@OperationsText.ExStopAlertHead</b> @OperationsText.ExStopAlertBody
-        </MudAlert>
+        <SectionStack>
+            <MudText data-testid="jim-exchange-recipients-stop-intro">
+                @string.Format(CultureInfo.CurrentCulture, PluralRules.Choose(FlowCount, OperationsText.ExStopIntroOne, OperationsText.ExStopIntroOther), FlowCount)
+                <b>@(SyncRuleName ?? OperationsText.ExStopThisRule)</b>@OperationsText.ExStopIntroTail
+            </MudText>
+            <MudAlert Severity="Severity.Info">
+                <b>@OperationsText.ExStopAlertHead</b> @OperationsText.ExStopAlertBody
+            </MudAlert>
+        </SectionStack>
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="Cancel" data-testid="jim-exchange-recipients-stop-cancel">@CommonText.Cancel</MudButton>

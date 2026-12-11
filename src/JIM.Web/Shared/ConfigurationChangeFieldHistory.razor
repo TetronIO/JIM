@@ -10,15 +10,16 @@
 
 @if (Diff != null)
 {
+    <SectionStack>
     <ConfigurationDiffSummary Diff="Diff" />
 
     @if (Diff.Root.ChangeType == ConfigurationDiffChangeType.Added)
     {
-        <MudAlert Severity="Severity.Success" Dense="true" Class="mb-3">@ActivityText.ActivityHistoryCreatedAtVersion</MudAlert>
+        <MudAlert Severity="Severity.Success" Dense="true">@ActivityText.ActivityHistoryCreatedAtVersion</MudAlert>
     }
     else if (Diff.Root.ChangeType == ConfigurationDiffChangeType.Removed)
     {
-        <MudAlert Severity="Severity.Error" Dense="true" Class="mb-3">@ActivityText.ActivityHistoryDeletedAtVersion</MudAlert>
+        <MudAlert Severity="Severity.Error" Dense="true">@ActivityText.ActivityHistoryDeletedAtVersion</MudAlert>
     }
 
     @if (!Diff.HasChanges)
@@ -34,6 +35,7 @@
             }
         </div>
     }
+    </SectionStack>
 }
 
 @code {

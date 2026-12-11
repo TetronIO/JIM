@@ -47,132 +47,134 @@
         }
 
         @* ─── Deletion mode (#809): deprovision is the default; immediate is the warned opt-out ─── *@
-        <MudRadioGroup T="bool" @bind-Value="_deleteImmediately">
-            <div class="mt-1">
-                <MudRadio T="bool" Value="false" Color="Color.Primary">@string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectedSystemText.DeleteSystemDeprovisionRecommended, ConnectedSystemText.ConnectedSystemDeprovisionThroughSynchronisation)</MudRadio>
-                <MudText Typo="Typo.body2" Class="mud-text-secondary ms-12">
-                    @ConnectedSystemText.DeleteSystemDeprovisionDetail
-                </MudText>
-            </div>
-            <div class="mt-2">
-                <MudRadio T="bool" Value="true" Color="Color.Primary">@ConnectedSystemText.ConnectedSystemDeleteImmediatelyKeepData</MudRadio>
-                <MudText Typo="Typo.body2" Class="mud-text-secondary ms-12">
-                    @ConnectedSystemText.DeleteSystemImmediateDetail
-                </MudText>
-                @if (_deleteImmediately)
-                {
-                    <MudAlert Severity="Severity.Warning" Class="mt-2 ms-12"
-                              data-testid="jim-delete-cs-immediate-warning">
-                        @ConnectedSystemText.DeleteSystemImmediateWarning
-                    </MudAlert>
-                }
-            </div>
-        </MudRadioGroup>
+        <OptionStack>
+            <MudRadioGroup T="bool" @bind-Value="_deleteImmediately">
+                <div>
+                    <MudRadio T="bool" Value="false" Color="Color.Primary">@string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectedSystemText.DeleteSystemDeprovisionRecommended, ConnectedSystemText.ConnectedSystemDeprovisionThroughSynchronisation)</MudRadio>
+                    <OptionHelp>@ConnectedSystemText.DeleteSystemDeprovisionDetail</OptionHelp>
+                </div>
+                <div>
+                    <MudRadio T="bool" Value="true" Color="Color.Primary">@ConnectedSystemText.ConnectedSystemDeleteImmediatelyKeepData</MudRadio>
+                    <OptionHelp>@ConnectedSystemText.DeleteSystemImmediateDetail</OptionHelp>
+                    @if (_deleteImmediately)
+                    {
+                        <div class="jim-option-detail">
+                            <MudAlert Severity="Severity.Warning"
+                                      data-testid="jim-delete-cs-immediate-warning">
+                                @ConnectedSystemText.DeleteSystemImmediateWarning
+                            </MudAlert>
+                        </div>
+                    }
+                </div>
+            </MudRadioGroup>
+        </OptionStack>
 
         @* ─── Deletion impact preview (#134) ─── *@
         @* A fenced system is mid-deletion, so a preview of deleting it can no longer be run or trusted. *@
         @if (!_fenced)
         {
             <MudPaper Outlined="true" Class="pa-4" data-testid="jim-delete-cs-preview-slot">
-                <div class="d-flex align-center flex-wrap gap-2">
-                    <MudChip T="string" Variant="Variant.Text" Color="@PreviewChipColour" Class="ma-0">@PreviewChipLabel</MudChip>
-                    <MudText Typo="Typo.body1"><b>@ConnectedSystemText.DeleteSystemPreviewHeading</b></MudText>
-                    @if (_previewState.Started is { } previewStarted)
+                <SectionStack>
+                    <div class="d-flex align-center flex-wrap gap-2">
+                        <MudChip T="string" Variant="Variant.Text" Color="@PreviewChipColour" Class="ma-0">@PreviewChipLabel</MudChip>
+                        <MudText Typo="Typo.body1"><b>@ConnectedSystemText.DeleteSystemPreviewHeading</b></MudText>
+                        @if (_previewState.Started is { } previewStarted)
+                        {
+                            <MudTooltip Text="@previewStarted.ToLocalTime().ToFriendlyDate()" Arrow="true" Placement="Placement.Top">
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary">@previewStarted.ToLocalTime().ToRelativeTime()</MudText>
+                            </MudTooltip>
+                        }
+                    </div>
+
+                    @switch (_previewState.Status)
                     {
-                        <MudTooltip Text="@previewStarted.ToLocalTime().ToFriendlyDate()" Arrow="true" Placement="Placement.Top">
-                            <MudText Typo="Typo.body2" Class="mud-text-secondary">@previewStarted.ToLocalTime().ToRelativeTime()</MudText>
-                        </MudTooltip>
-                    }
-                </div>
-
-                @switch (_previewState.Status)
-                {
-                    case ConnectedSystemPreviewStatus.Running:
-                        @if (_previewState.PercentComplete is { } percentComplete)
-                        {
-                            <MudProgressLinear Color="Color.Primary" Value="@percentComplete" Class="mt-3" />
-                        }
-                        else
-                        {
-                            <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="mt-3" />
-                        }
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary mt-3">
-                            @ConnectedSystemText.DeleteSystemRunningPreview
-                        </MudText>
-                        <MudButton Variant="Variant.Text" Class="mt-2"
-                                   OnClick="() => CloseWith(DeleteConnectedSystemDialogOutcome.ShowPreview)">
-                            @ConnectedSystemText.DeleteSystemWaitForPreview
-                        </MudButton>
-                        break;
-
-                    case ConnectedSystemPreviewStatus.Current:
-                        @if (_deleteImmediately)
-                        {
-                            <MudAlert Severity="Severity.Info" Dense="true" Class="mt-3">
-                                @ConnectedSystemText.DeleteSystemImmediatePreviewNote
-                            </MudAlert>
-                        }
-                        else if (_previewState.Lines is not { Count: > 0 } previewLines)
-                        {
-                            <MudText Typo="Typo.body2" Class="mt-3">@ConnectedSystemText.DeleteSystemNoChange</MudText>
-                        }
-                        else
-                        {
-                            <MudAlert Severity="@previewLines[0].Severity" Dense="true" Class="mt-3">
-                                @foreach (var line in previewLines.Take(PreviewLinesShown))
-                                {
-                                    <MudText Typo="Typo.body2">@line.Sentence</MudText>
-                                }
-                                @if (previewLines.Count > PreviewLinesShown)
-                                {
-                                    <MudText Typo="Typo.body2">@string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectedSystemText.DeleteSystemMoreLines, previewLines.Count - PreviewLinesShown)</MudText>
-                                }
-                            </MudAlert>
-                        }
-                        <div class="d-flex align-center flex-wrap gap-2 mt-2">
-                            <MudButton Variant="Variant.Text"
+                        case ConnectedSystemPreviewStatus.Running:
+                            @if (_previewState.PercentComplete is { } percentComplete)
+                            {
+                                <MudProgressLinear Color="Color.Primary" Value="@percentComplete" />
+                            }
+                            else
+                            {
+                                <MudProgressLinear Color="Color.Primary" Indeterminate="true" />
+                            }
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                @ConnectedSystemText.DeleteSystemRunningPreview
+                            </MudText>
+                            <MudButton Variant="Variant.Text" Class="align-self-start"
                                        OnClick="() => CloseWith(DeleteConnectedSystemDialogOutcome.ShowPreview)">
-                                @ConnectedSystemText.DeleteSystemOpenFullPreview
+                                @ConnectedSystemText.DeleteSystemWaitForPreview
                             </MudButton>
-                            <MudSpacer />
-                            <MudText Typo="Typo.body2" Class="mud-text-secondary">@ConnectedSystemText.DeleteSystemRecordedOnActivity</MudText>
-                        </div>
-                        break;
+                            break;
 
-                    case ConnectedSystemPreviewStatus.Stale:
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary mt-3">
-                            @_previewState.StaleReason @ConnectedSystemText.DeleteSystemSinceThisPreviewRan <PreviewOvertakenBy Staleness="@_previewState.Staleness" />.
-                            @ConnectedSystemText.DeleteSystemStaleBody
-                        </MudText>
-                        <MudButton Variant="Variant.Filled" DropShadow="false" Class="mt-3"
-                                   StartIcon="@Icons.Material.Filled.Visibility"
-                                   OnClick="() => CloseWith(DeleteConnectedSystemDialogOutcome.PreviewRequested)">
-                            @ConnectedSystemText.DeleteSystemRunAgain
-                        </MudButton>
-                        break;
+                        case ConnectedSystemPreviewStatus.Current:
+                            @if (_deleteImmediately)
+                            {
+                                <MudAlert Severity="Severity.Info" Dense="true">
+                                    @ConnectedSystemText.DeleteSystemImmediatePreviewNote
+                                </MudAlert>
+                            }
+                            else if (_previewState.Lines is not { Count: > 0 } previewLines)
+                            {
+                                <MudText Typo="Typo.body2">@ConnectedSystemText.DeleteSystemNoChange</MudText>
+                            }
+                            else
+                            {
+                                <MudAlert Severity="@previewLines[0].Severity" Dense="true">
+                                    @foreach (var line in previewLines.Take(PreviewLinesShown))
+                                    {
+                                        <MudText Typo="Typo.body2">@line.Sentence</MudText>
+                                    }
+                                    @if (previewLines.Count > PreviewLinesShown)
+                                    {
+                                        <MudText Typo="Typo.body2">@string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectedSystemText.DeleteSystemMoreLines, previewLines.Count - PreviewLinesShown)</MudText>
+                                    }
+                                </MudAlert>
+                            }
+                            <div class="d-flex align-center flex-wrap gap-2">
+                                <MudButton Variant="Variant.Text"
+                                           OnClick="() => CloseWith(DeleteConnectedSystemDialogOutcome.ShowPreview)">
+                                    @ConnectedSystemText.DeleteSystemOpenFullPreview
+                                </MudButton>
+                                <MudSpacer />
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary">@ConnectedSystemText.DeleteSystemRecordedOnActivity</MudText>
+                            </div>
+                            break;
 
-                    case ConnectedSystemPreviewStatus.DidNotFinish:
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary mt-3">
-                            @ConnectedSystemText.DeleteSystemDidNotFinishBody
-                        </MudText>
-                        <MudButton Variant="Variant.Filled" DropShadow="false" Class="mt-3"
-                                   StartIcon="@Icons.Material.Filled.Visibility"
-                                   OnClick="() => CloseWith(DeleteConnectedSystemDialogOutcome.PreviewRequested)">
-                            @ConnectedSystemText.DeleteSystemPreviewAgain
-                        </MudButton>
-                        break;
+                        case ConnectedSystemPreviewStatus.Stale:
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                @_previewState.StaleReason @ConnectedSystemText.DeleteSystemSinceThisPreviewRan <PreviewOvertakenBy Staleness="@_previewState.Staleness" />.
+                                @ConnectedSystemText.DeleteSystemStaleBody
+                            </MudText>
+                            <MudButton Variant="Variant.Filled" DropShadow="false" Class="align-self-start"
+                                       StartIcon="@Icons.Material.Filled.Visibility"
+                                       OnClick="() => CloseWith(DeleteConnectedSystemDialogOutcome.PreviewRequested)">
+                                @ConnectedSystemText.DeleteSystemRunAgain
+                            </MudButton>
+                            break;
 
-                    default:
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary mt-3">
-                            @ConnectedSystemText.DeleteSystemDefaultBody
-                        </MudText>
-                        <MudButton Variant="Variant.Filled" DropShadow="false" Class="mt-3"
-                                   StartIcon="@Icons.Material.Filled.Visibility"
-                                   OnClick="() => CloseWith(DeleteConnectedSystemDialogOutcome.PreviewRequested)">
-                            @ConnectedSystemText.DeleteSystemPreviewFirst
-                        </MudButton>
-                        break;
-                }
+                        case ConnectedSystemPreviewStatus.DidNotFinish:
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                @ConnectedSystemText.DeleteSystemDidNotFinishBody
+                            </MudText>
+                            <MudButton Variant="Variant.Filled" DropShadow="false" Class="align-self-start"
+                                       StartIcon="@Icons.Material.Filled.Visibility"
+                                       OnClick="() => CloseWith(DeleteConnectedSystemDialogOutcome.PreviewRequested)">
+                                @ConnectedSystemText.DeleteSystemPreviewAgain
+                            </MudButton>
+                            break;
+
+                        default:
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                @ConnectedSystemText.DeleteSystemDefaultBody
+                            </MudText>
+                            <MudButton Variant="Variant.Filled" DropShadow="false" Class="align-self-start"
+                                       StartIcon="@Icons.Material.Filled.Visibility"
+                                       OnClick="() => CloseWith(DeleteConnectedSystemDialogOutcome.PreviewRequested)">
+                                @ConnectedSystemText.DeleteSystemPreviewFirst
+                            </MudButton>
+                            break;
+                    }
+                </SectionStack>
             </MudPaper>
         }
     </LeadingContent>

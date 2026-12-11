@@ -15,61 +15,63 @@
    characters typed while a keystroke is in flight. *@
 @* i18n: exempt - a CSS class name and a test id, not text. *@
 <div class="@($"jim-sql-json-view {Class}".Trim())" data-testid="jim-sql-json-view">
-    @if (Problems.Count > 0)
-    {
-        <MudAlert Severity="Severity.Error" Class="mb-3" data-testid="jim-sql-json-problems">
-            @if (Problems.Any(p => p.StopsReading))
-            {
-                <strong>@PluralRules.Choose(Problems.Count, SqlText.JsonProblemsFixOne, SqlText.JsonProblemsFixOther)</strong>
-            }
-            else if (Problems.Count > 1)
-            {
-                <strong>@string.Format(CultureInfo.CurrentCulture, SqlText.JsonProblemsCount, Problems.Count)</strong>
-            }
-            @if (Problems.Count == 1)
-            {
-                <div class="jim-sql-json-problem-single" data-testid="jim-sql-json-problem">@ProblemText(Problems[0])</div>
-            }
-            else
-            {
-                <ul class="jim-sql-json-problem-list">
-                    @foreach (var problem in Problems)
-                    {
-                        <li data-testid="jim-sql-json-problem">@ProblemText(problem)</li>
-                    }
-                </ul>
-            }
-        </MudAlert>
-    }
-
-    <div class="@($"jim-sql-json-editor{(Problems.Count > 0 ? " jim-sql-json-editor-invalid" : string.Empty)}")">
-        <div class="jim-sql-json-scroller" @ref="_scroller">
-            <div class="jim-sql-json-body">
-                <div class="jim-sql-json-gutter" aria-hidden="true">
-                    @for (var i = 1; i <= LineCount; i++)
-                    {
-                        var marked = _markedLines.Contains(i);
-                        <div class="@($"jim-sql-json-line-number{(marked ? " jim-sql-json-line-number-marked" : string.Empty)}")"
-                             data-testid="jim-sql-json-line" data-marked="@(marked ? "true" : "false")">@i</div>
-                    }
-                </div>
-                <div class="jim-sql-json-stack">
-                    <div class="jim-sql-json-marks" aria-hidden="true">
-                        @foreach (var line in _markedLines)
+    <SectionStack>
+        @if (Problems.Count > 0)
+        {
+            <MudAlert Severity="Severity.Error" data-testid="jim-sql-json-problems">
+                @if (Problems.Any(p => p.StopsReading))
+                {
+                    <strong>@PluralRules.Choose(Problems.Count, SqlText.JsonProblemsFixOne, SqlText.JsonProblemsFixOther)</strong>
+                }
+                else if (Problems.Count > 1)
+                {
+                    <strong>@string.Format(CultureInfo.CurrentCulture, SqlText.JsonProblemsCount, Problems.Count)</strong>
+                }
+                @if (Problems.Count == 1)
+                {
+                    <div class="jim-sql-json-problem-single" data-testid="jim-sql-json-problem">@ProblemText(Problems[0])</div>
+                }
+                else
+                {
+                    <ul class="jim-sql-json-problem-list">
+                        @foreach (var problem in Problems)
                         {
-                            <div class="jim-sql-json-mark" style="@($"--jim-sql-json-mark-line: {line - 1};")"></div>
+                            <li data-testid="jim-sql-json-problem">@ProblemText(problem)</li>
+                        }
+                    </ul>
+                }
+            </MudAlert>
+        }
+
+        <div class="@($"jim-sql-json-editor{(Problems.Count > 0 ? " jim-sql-json-editor-invalid" : string.Empty)}")">
+            <div class="jim-sql-json-scroller" @ref="_scroller">
+                <div class="jim-sql-json-body">
+                    <div class="jim-sql-json-gutter" aria-hidden="true">
+                        @for (var i = 1; i <= LineCount; i++)
+                        {
+                            var marked = _markedLines.Contains(i);
+                            <div class="@($"jim-sql-json-line-number{(marked ? " jim-sql-json-line-number-marked" : string.Empty)}")"
+                                 data-testid="jim-sql-json-line" data-marked="@(marked ? "true" : "false")">@i</div>
                         }
                     </div>
-                    <pre class="jim-expression-editor-layer jim-expression-editor-highlight jim-sql-json-layer" aria-hidden="true">@((MarkupString)OverlayMarkup)</pre>
-                    <textarea @ref="_textarea" class="jim-expression-editor-layer jim-expression-editor-input jim-sql-json-layer" rows="1" wrap="off"
-                              @bind:get="Value" @bind:set="OnTypedAsync" @bind:event="oninput"
-                              placeholder="@Placeholder" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off"
-                              aria-label="@Label" aria-invalid="@(Problems.Count > 0 ? "true" : "false")"
-                              data-testid="jim-sql-json-input"></textarea>
+                    <div class="jim-sql-json-stack">
+                        <div class="jim-sql-json-marks" aria-hidden="true">
+                            @foreach (var line in _markedLines)
+                            {
+                                <div class="jim-sql-json-mark" style="@($"--jim-sql-json-mark-line: {line - 1};")"></div>
+                            }
+                        </div>
+                        <pre class="jim-expression-editor-layer jim-expression-editor-highlight jim-sql-json-layer" aria-hidden="true">@((MarkupString)OverlayMarkup)</pre>
+                        <textarea @ref="_textarea" class="jim-expression-editor-layer jim-expression-editor-input jim-sql-json-layer" rows="1" wrap="off"
+                                  @bind:get="Value" @bind:set="OnTypedAsync" @bind:event="oninput"
+                                  placeholder="@Placeholder" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off"
+                                  aria-label="@Label" aria-invalid="@(Problems.Count > 0 ? "true" : "false")"
+                                  data-testid="jim-sql-json-input"></textarea>
+                    </div>
                 </div>
             </div>
         </div>
-    </div>
+    </SectionStack>
 </div>
 
 @code {

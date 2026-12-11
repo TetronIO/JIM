@@ -8382,6 +8382,91 @@ html[lang] .jim-section-stack > .jim-section-caption {
     margin-top: calc(var(--jim-space-caption) - var(--jim-space-section)) !important;
 }
 
+/* <FieldStack>: the fields of one form or group, a field gap apart, on the same terms as the section stack above. A
+   <SectionCaption> after a field is pulled up to the caption gap, as it is in a section stack. */
+html[lang] .jim-field-stack {
+    display: flex;
+    flex-direction: column;
+    gap: var(--jim-space-field);
+}
+
+html[lang] .jim-field-stack > * {
+    margin-block: 0 !important;
+}
+
+html[lang] .jim-field-stack > .jim-section-caption {
+    margin-top: calc(var(--jim-space-caption) - var(--jim-space-field)) !important;
+}
+
+/* Inside a panel or a dialog, blocks sit a field gap apart, not a section gap: the panel's own edge already sets its
+   content apart, and a full section gap inside it read as loose. Redefining the token here, not the stack's gap, keeps
+   everything derived from it (the caption and heading pull-ups) in step. */
+html[lang] .mud-paper,
+html[lang] .mud-dialog {
+    --jim-space-section: var(--jim-space-field);
+}
+
+/* A heading belongs to what it heads: the block after it sits a caption gap below, while the heading keeps the full
+   gap above it, so heading and content read as one group set apart from the content before. Equal gaps either side
+   left the heading floating, and reading as the end of the block above. */
+html[lang] .jim-section-stack > :is(.mud-typography-h4, .mud-typography-h5, .mud-typography-h6) + * {
+    margin-top: calc(var(--jim-space-caption) - var(--jim-space-section)) !important;
+}
+
+html[lang] .jim-field-stack > :is(.mud-typography-h4, .mud-typography-h5, .mud-typography-h6, .mud-typography-subtitle1, .mud-typography-subtitle2) + * {
+    margin-top: calc(var(--jim-space-caption) - var(--jim-space-field)) !important;
+}
+
+/* The lines of one block (a value and the note under it, a heading line and the sentence after it): half a caption gap
+   apart, as a gap on a flex column rather than a margin on each line. DESIGN.md > Layout > Spacing. */
+html[lang] .jim-line-stack {
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--jim-space-caption) / 2);
+}
+
+html[lang] .jim-line-stack > * {
+    margin-block: 0 !important;
+}
+
+/* The breadcrumbs under a page title carry 16px of padding below them; this tops it up to the section gap, so the first
+   block of every page sits one section gap below its breadcrumbs without a margin of its own. Adjacent margins
+   collapse, so a page not yet migrated that still carries mt-2 (8px) on its first block lands on the same 24px. */
+html[lang] .mud-breadcrumbs.ps-0,
+html[lang] .d-flex:has(> .mud-breadcrumbs.ps-0) {
+    margin-block-end: calc(var(--jim-space-section) - 16px);
+}
+
+/* In a header row (the breadcrumbs with the page's buttons beside them) the row carries the top-up instead, so the
+   breadcrumbs stay centred on the buttons. */
+html[lang] .d-flex > .mud-breadcrumbs.ps-0 {
+    margin-block-end: 0;
+}
+
+/* The administrators' notices above every page (service health, identity provider trust): a section gap above the page
+   when one shows, nothing when none does. The page footer: a section gap below the page. */
+html[lang] .jim-layout-notices:has(> *) {
+    margin-block-end: var(--jim-space-section);
+}
+
+html[lang] .jim-page-footer {
+    margin-block-start: var(--jim-space-section);
+}
+
+/* A stack is a flex column, which would stretch a button, chip or link placed directly in it to the full width. They
+   keep their own width, as they did in normal flow. */
+html[lang] :is(.jim-section-stack, .jim-field-stack, .jim-line-stack) > :is(.mud-button-root, .mud-chip, .mud-link, a, button) {
+    align-self: flex-start;
+}
+
+/* The icon before a page title: set on the title's middle and nudged up to sit on the text's optical centre. An
+   alignment of the icon within its line, not a gap between blocks. */
+html[lang] .jim-title-icon {
+    vertical-align: middle;
+    margin-inline-end: 8px;
+    margin-block-end: 4px;
+}
+
 /* ---------------------------------------------------------------------------
    Options with help: <OptionStack> and <OptionHelp> (DESIGN.md > Layout > Spacing > Options with help).
    A tick box or radio is a 42px box around a 24px line of label, so it brings 9px of its own above and below. The

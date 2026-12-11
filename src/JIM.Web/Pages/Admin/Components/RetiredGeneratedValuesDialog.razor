@@ -20,94 +20,95 @@
         </MudText>
     </TitleContent>
     <DialogContent>
-        <MudText Typo="Typo.body1">
-            @string.Format(CultureInfo.CurrentCulture, GeneratedValueText.RetiredIntro, AttributeName)
-        </MudText>
+        <SectionStack>
+            <MudText Typo="Typo.body1">
+                @string.Format(CultureInfo.CurrentCulture, GeneratedValueText.RetiredIntro, AttributeName)
+            </MudText>
 
-        <VirtualisedDataGrid T="RetiredGeneratedValueHeader"
-                             ContainerId="retired-generated-values"
-                             Embedded="true"
-                             TrackUrlState="false"
-                             MaxHeight="420px"
-                             GridClass="mt-3"
-                             ExpectedItemCount="@ExpectedCount"
-                             DefaultSortBy="@NewestFirstSort"
-                             LoadWindow="LoadWindowAsync"
-                             SearchPlaceholder="@GeneratedValueText.RetiredSearchPlaceholder"
-                             SingularName="@GeneratedValueText.RetiredValueSingular"
-                             PluralName="@GeneratedValueText.RetiredValuePlural">
-            <Columns>
-                <TemplateColumn Title="@GeneratedValueText.RetiredColumnValue" Sortable="false" HeaderClass="jim-fill-column" CellClass="jim-fill-column">
-                    <CellTemplate>
-                        <div class="jim-one-line" title="@context.Item.Value"><code class="jim-code-inline">@context.Item.Value</code></div>
-                    </CellTemplate>
-                </TemplateColumn>
-                <TemplateColumn Title="@GeneratedValueText.RetiredColumnRetired" Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
-                    <CellTemplate>
-                        <MudTooltip Text="@context.Item.RetiredAt.ToLocalTime().ToFriendlyDate()" Arrow="true" Placement="Placement.Top">
-                            @context.Item.RetiredAt.ToRelativeTime()
-                        </MudTooltip>
-                    </CellTemplate>
-                </TemplateColumn>
-                <TemplateColumn Title="@GeneratedValueText.RetiredColumnWhy" Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
-                    <CellTemplate>
-                        <MudTooltip Arrow="true" Placement="Placement.Top">
-                            <ChildContent>
-                                <MudChip T="string" Variant="Variant.Text" Color="@RetiredGeneratedValueReasonDisplay.Colour(context.Item.Reason)" Class="ma-0">
-                                    @RetiredGeneratedValueReasonDisplay.Label(context.Item.Reason)
-                                </MudChip>
-                            </ChildContent>
-                            <TooltipContent>
-                                <TooltipText Text="@RetiredGeneratedValueReasonDisplay.Tooltip(context.Item.Reason)" />
-                            </TooltipContent>
-                        </MudTooltip>
-                    </CellTemplate>
-                </TemplateColumn>
-                <TemplateColumn Title="@GeneratedValueText.RetiredColumnHeldBy" Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
-                    <CellTemplate>
-                        @{
-                            // Captured once, so the guards below read locals rather than chained dereferences.
-                            var item = context.Item;
-                            var holderHref = HolderHref(item);
-                        }
-                        @if (holderHref != null)
-                        {
-                            <ObjectChip Kind="@(item.MetaverseAttributeId != null ? ObjectChipKind.MetaverseObject : ObjectChipKind.ConnectedSystemObject)"
-                                        Name="@item.FromObjectDisplayName"
-                                        Href="@holderHref"
-                                        Class="ma-0" />
-                        }
-                        else if (!string.IsNullOrEmpty(item.FromObjectDisplayName))
-                        {
-                            <span class="mud-text-disabled" title="@GeneratedValueText.RetiredHeldByDeletedHint">@string.Format(CultureInfo.CurrentCulture, GeneratedValueText.RetiredHeldByDeleted, item.FromObjectDisplayName)</span>
-                        }
-                        else
-                        {
-                            <EmptyValue />
-                        }
-                    </CellTemplate>
-                </TemplateColumn>
-            </Columns>
-            <EmptyContent>
-                @if (!string.IsNullOrEmpty(context.SearchText))
-                {
-                    <TableEmptyState Icon="@Icons.Material.Outlined.SearchOff"
-                                     PrimaryText="@string.Format(CultureInfo.CurrentCulture, GeneratedValueText.RetiredNoSearchMatch, context.SearchText)"
-                                     ActionText="@CommonText.ClearSearch"
-                                     OnAction="@context.ClearSearchAsync" />
-                }
-                else
-                {
-                    <TableEmptyState Icon="@Icons.Material.Outlined.Archive"
-                                     PrimaryText="@string.Format(CultureInfo.CurrentCulture, GeneratedValueText.RetiredNoValuesForAttribute, AttributeName)"
-                                     SecondaryText="@GeneratedValueText.RetiredEmptyHint" />
-                }
-            </EmptyContent>
-        </VirtualisedDataGrid>
-
-        <MudText Typo="Typo.body2" Class="mud-text-secondary mt-3">
-            @GeneratedValueText.RetiredKeptPermanently
-        </MudText>
+            <VirtualisedDataGrid T="RetiredGeneratedValueHeader"
+                                 ContainerId="retired-generated-values"
+                                 Embedded="true"
+                                 TrackUrlState="false"
+                                 MaxHeight="420px"
+                                 GridClass="mt-0"
+                                 ExpectedItemCount="@ExpectedCount"
+                                 DefaultSortBy="@NewestFirstSort"
+                                 LoadWindow="LoadWindowAsync"
+                                 SearchPlaceholder="@GeneratedValueText.RetiredSearchPlaceholder"
+                                 SingularName="@GeneratedValueText.RetiredValueSingular"
+                                 PluralName="@GeneratedValueText.RetiredValuePlural">
+                <Columns>
+                    <TemplateColumn Title="@GeneratedValueText.RetiredColumnValue" Sortable="false" HeaderClass="jim-fill-column" CellClass="jim-fill-column">
+                        <CellTemplate>
+                            <div class="jim-one-line" title="@context.Item.Value"><code class="jim-code-inline">@context.Item.Value</code></div>
+                        </CellTemplate>
+                    </TemplateColumn>
+                    <TemplateColumn Title="@GeneratedValueText.RetiredColumnRetired" Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
+                        <CellTemplate>
+                            <MudTooltip Text="@context.Item.RetiredAt.ToLocalTime().ToFriendlyDate()" Arrow="true" Placement="Placement.Top">
+                                @context.Item.RetiredAt.ToRelativeTime()
+                            </MudTooltip>
+                        </CellTemplate>
+                    </TemplateColumn>
+                    <TemplateColumn Title="@GeneratedValueText.RetiredColumnWhy" Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
+                        <CellTemplate>
+                            <MudTooltip Arrow="true" Placement="Placement.Top">
+                                <ChildContent>
+                                    <MudChip T="string" Variant="Variant.Text" Color="@RetiredGeneratedValueReasonDisplay.Colour(context.Item.Reason)" Class="ma-0">
+                                        @RetiredGeneratedValueReasonDisplay.Label(context.Item.Reason)
+                                    </MudChip>
+                                </ChildContent>
+                                <TooltipContent>
+                                    <TooltipText Text="@RetiredGeneratedValueReasonDisplay.Tooltip(context.Item.Reason)" />
+                                </TooltipContent>
+                            </MudTooltip>
+                        </CellTemplate>
+                    </TemplateColumn>
+                    <TemplateColumn Title="@GeneratedValueText.RetiredColumnHeldBy" Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
+                        <CellTemplate>
+                            @{
+                                // Captured once, so the guards below read locals rather than chained dereferences.
+                                var item = context.Item;
+                                var holderHref = HolderHref(item);
+                            }
+                            @if (holderHref != null)
+                            {
+                                <ObjectChip Kind="@(item.MetaverseAttributeId != null ? ObjectChipKind.MetaverseObject : ObjectChipKind.ConnectedSystemObject)"
+                                            Name="@item.FromObjectDisplayName"
+                                            Href="@holderHref"
+                                            Class="ma-0" />
+                            }
+                            else if (!string.IsNullOrEmpty(item.FromObjectDisplayName))
+                            {
+                                <span class="mud-text-disabled" title="@GeneratedValueText.RetiredHeldByDeletedHint">@string.Format(CultureInfo.CurrentCulture, GeneratedValueText.RetiredHeldByDeleted, item.FromObjectDisplayName)</span>
+                            }
+                            else
+                            {
+                                <EmptyValue />
+                            }
+                        </CellTemplate>
+                    </TemplateColumn>
+                </Columns>
+                <EmptyContent>
+                    @if (!string.IsNullOrEmpty(context.SearchText))
+                    {
+                        <TableEmptyState Icon="@Icons.Material.Outlined.SearchOff"
+                                         PrimaryText="@string.Format(CultureInfo.CurrentCulture, GeneratedValueText.RetiredNoSearchMatch, context.SearchText)"
+                                         ActionText="@CommonText.ClearSearch"
+                                         OnAction="@context.ClearSearchAsync" />
+                    }
+                    else
+                    {
+                        <TableEmptyState Icon="@Icons.Material.Outlined.Archive"
+                                         PrimaryText="@string.Format(CultureInfo.CurrentCulture, GeneratedValueText.RetiredNoValuesForAttribute, AttributeName)"
+                                         SecondaryText="@GeneratedValueText.RetiredEmptyHint" />
+                    }
+                </EmptyContent>
+            </VirtualisedDataGrid>
+            <MudText Typo="Typo.body2" Class="mud-text-secondary jim-section-caption">
+                @GeneratedValueText.RetiredKeptPermanently
+            </MudText>
+        </SectionStack>
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="Close">@CommonText.Close</MudButton>

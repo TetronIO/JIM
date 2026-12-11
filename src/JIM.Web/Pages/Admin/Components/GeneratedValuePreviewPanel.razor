@@ -26,160 +26,166 @@
 
 @if (Mapping.Generation is { } generation)
 {
-    <MudPaper Outlined="true" Class="pa-3 mt-5">
-        <div class="d-flex align-center flex-wrap gap-1">
-            <MudText Typo="Typo.subtitle2">@GeneratedValueText.PreviewResult</MudText>
-            @if (!string.IsNullOrEmpty(_sampleSourceCaption))
-            {
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">&middot; @_sampleSourceCaption</MudText>
-            }
-        </div>
-
-        @if (_nothingGenerated != null)
-        {
-            <MudText Typo="Typo.body2" Class="mt-2" data-testid="jim-generated-value-nothing-generated">@_nothingGenerated</MudText>
-        }
-        else
-        {
-        @switch (generation.TokenKind)
-        {
-            case GeneratedValueTokenKind.OnlyIfTaken:
-                <div class="mt-2">
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@GeneratedValueText.PreviewFirstValue</MudText>
-                    <MudText Typo="Typo.body1" Class="jim-text-code">@(_preview?.FirstValue ?? "-")</MudText>
-                </div>
-                <div class="mt-2">
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@GeneratedValueText.PreviewIfTaken</MudText>
-                    <MudText Typo="Typo.body1" Class="jim-text-code">@CandidatesText</MudText>
-                </div>
-                break;
-
-            case GeneratedValueTokenKind.Sequence:
-                <div class="mt-2">
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@GeneratedValueText.PreviewNextValues</MudText>
-                    <MudText Typo="Typo.body1" Class="jim-text-code">@CandidatesText</MudText>
-                </div>
-                <div class="mt-2">
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@GeneratedValueText.PreviewIfNumberTaken</MudText>
-                    <MudText Typo="Typo.body1">@GeneratedValuePreviewHelpers.SequenceTakenExplanation</MudText>
-                </div>
-                break;
-
-            case GeneratedValueTokenKind.Random:
-                <div class="mt-2">
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@GeneratedValueText.PreviewExample</MudText>
-                    <MudText Typo="Typo.body1" Class="jim-text-code">@(_preview?.Example ?? "-")</MudText>
-                </div>
-                <div class="mt-2">
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@GeneratedValueText.PreviewSourceOfRandomness</MudText>
-                    <MudText Typo="Typo.body1">@GeneratedValuePreviewHelpers.RandomSourceOfRandomness</MudText>
-                </div>
-                break;
-        }
-        }
-
-        @* Generated Value Forms (#2023, mock screen 3): the values checked with each candidate, worked out from it. *@
-        @if (_builtValueRows.Count > 0)
-        {
-            <div class="mt-2" data-testid="jim-generated-value-built-values-preview">
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">@GeneratedValueText.PreviewCheckedWithEach</MudText>
-                <MudSimpleTable Dense="true" Elevation="0" Outlined="true" Class="mt-1">
-                    <thead>
-                        <tr>
-                            <th>@(TargetName ?? GeneratedValueText.PreviewValueColumn)</th>
-                            @foreach (var builtValue in _builtValueRows[0].Values)
-                            {
-                                <th @key="builtValue.Name">@builtValue.Name</th>
-                            }
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var row in _builtValueRows)
-                        {
-                            <tr @key="row.Candidate">
-                                <td class="jim-text-code">@row.Candidate</td>
-                                @foreach (var builtValue in row.Values)
-                                {
-                                    <td @key="builtValue.Name" class="jim-text-code">
-                                        @if (builtValue.Error != null)
-                                        {
-                                            <MudText Typo="Typo.body2" Class="mud-text-secondary" title="@builtValue.Error">@GeneratedValueText.PreviewCouldNotWorkOut</MudText>
-                                        }
-                                        else
-                                        {
-                                            <TextValueDisplay Value="@builtValue.Value" />
-                                        }
-                                    </td>
-                                }
-                            </tr>
-                        }
-                    </tbody>
-                </MudSimpleTable>
-            </div>
-        }
-
-        @if (_placementText != null)
-        {
-            <div class="mt-2">
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">@GeneratedValueText.PreviewWhereNumberGoes</MudText>
-                <MudText Typo="Typo.body1">@_placementText</MudText>
-            </div>
-        }
-
-        @if (_evaluationError != null)
-        {
-            <MudText Typo="Typo.caption" Class="mud-text-secondary mt-2">
-                @string.Format(CultureInfo.CurrentCulture, GeneratedValueText.PreviewEvaluationError, _evaluationError)
-            </MudText>
-        }
-    </MudPaper>
-
-    @if (ShowExistingObjectCount)
-    {
-        <MudText Typo="Typo.body2" Class="mud-text-secondary mt-3" data-testid="jim-generated-value-existing-count">
-            @if (_ioLoading && _existingObjectCountText == null)
-            {
-                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" Style="vertical-align: middle;" />
-                <span>@GeneratedValueText.PreviewCountingExisting</span>
-            }
-            else
-            {
-                @_existingObjectCountText
-            }
-        </MudText>
-    }
-
-    @if (ShowSequenceStatePanel)
-    {
-        <MudPaper Outlined="true" Class="pa-3 mt-3" data-testid="jim-generated-value-sequence-state">
-            <MudText Typo="Typo.subtitle2" Class="mb-2">@GeneratedValueText.PreviewSequenceState</MudText>
-            @if (_ioLoading && _sequenceState == null)
-            {
-                <MudProgressCircular Size="Size.Small" Indeterminate="true" />
-            }
-            else if (_sequenceState != null)
-            {
-                @if (_sequenceState.IsSeeded)
-                {
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@GeneratedValueText.PreviewNextNumber</MudText>
-                    <MudText Typo="Typo.h5" Class="jim-text-code">@_sequenceState.NextNumberFormatted</MudText>
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary mt-1">
-                        @GeneratedValuePreviewHelpers.DescribeAssignedSoFar(_sequenceState.AssignedCount, _sequenceState.AttributeName)
-                    </MudText>
-                    @if (_sequenceState.NextNumberWidthExceeded)
+    <SectionStack>
+        <MudPaper Outlined="true" Class="pa-3">
+            <FieldStack>
+                <div class="d-flex align-center flex-wrap gap-1">
+                    <MudText Typo="Typo.subtitle2">@GeneratedValueText.PreviewResult</MudText>
+                    @if (!string.IsNullOrEmpty(_sampleSourceCaption))
                     {
-                        <MudAlert Severity="Severity.Warning" Class="mt-2" Dense="true">
-                            @GeneratedValueText.PreviewWidthExceeded
-                        </MudAlert>
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">&middot; @_sampleSourceCaption</MudText>
                     }
+                </div>
+
+                @if (_nothingGenerated != null)
+                {
+                    <MudText Typo="Typo.body2" data-testid="jim-generated-value-nothing-generated">@_nothingGenerated</MudText>
                 }
                 else
                 {
-                    <MudText Typo="Typo.body2">@GeneratedValuePreviewHelpers.DescribeUnseededCounter(_sequenceState.NextNumberFormatted)</MudText>
+                @switch (generation.TokenKind)
+                {
+                    case GeneratedValueTokenKind.OnlyIfTaken:
+                        <div>
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">@GeneratedValueText.PreviewFirstValue</MudText>
+                            <MudText Typo="Typo.body1" Class="jim-text-code">@(_preview?.FirstValue ?? "-")</MudText>
+                        </div>
+                        <div>
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">@GeneratedValueText.PreviewIfTaken</MudText>
+                            <MudText Typo="Typo.body1" Class="jim-text-code">@CandidatesText</MudText>
+                        </div>
+                        break;
+
+                    case GeneratedValueTokenKind.Sequence:
+                        <div>
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">@GeneratedValueText.PreviewNextValues</MudText>
+                            <MudText Typo="Typo.body1" Class="jim-text-code">@CandidatesText</MudText>
+                        </div>
+                        <div>
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">@GeneratedValueText.PreviewIfNumberTaken</MudText>
+                            <MudText Typo="Typo.body1">@GeneratedValuePreviewHelpers.SequenceTakenExplanation</MudText>
+                        </div>
+                        break;
+
+                    case GeneratedValueTokenKind.Random:
+                        <div>
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">@GeneratedValueText.PreviewExample</MudText>
+                            <MudText Typo="Typo.body1" Class="jim-text-code">@(_preview?.Example ?? "-")</MudText>
+                        </div>
+                        <div>
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">@GeneratedValueText.PreviewSourceOfRandomness</MudText>
+                            <MudText Typo="Typo.body1">@GeneratedValuePreviewHelpers.RandomSourceOfRandomness</MudText>
+                        </div>
+                        break;
                 }
-            }
+                }
+
+                @* Generated Value Forms (#2023, mock screen 3): the values checked with each candidate, worked out from it. *@
+                @if (_builtValueRows.Count > 0)
+                {
+                    <div class="jim-line-stack" data-testid="jim-generated-value-built-values-preview">
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@GeneratedValueText.PreviewCheckedWithEach</MudText>
+                        <MudSimpleTable Dense="true" Elevation="0" Outlined="true">
+                            <thead>
+                                <tr>
+                                    <th>@(TargetName ?? GeneratedValueText.PreviewValueColumn)</th>
+                                    @foreach (var builtValue in _builtValueRows[0].Values)
+                                    {
+                                        <th @key="builtValue.Name">@builtValue.Name</th>
+                                    }
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var row in _builtValueRows)
+                                {
+                                    <tr @key="row.Candidate">
+                                        <td class="jim-text-code">@row.Candidate</td>
+                                        @foreach (var builtValue in row.Values)
+                                        {
+                                            <td @key="builtValue.Name" class="jim-text-code">
+                                                @if (builtValue.Error != null)
+                                                {
+                                                    <MudText Typo="Typo.body2" Class="mud-text-secondary" title="@builtValue.Error">@GeneratedValueText.PreviewCouldNotWorkOut</MudText>
+                                                }
+                                                else
+                                                {
+                                                    <TextValueDisplay Value="@builtValue.Value" />
+                                                }
+                                            </td>
+                                        }
+                                    </tr>
+                                }
+                            </tbody>
+                        </MudSimpleTable>
+                    </div>
+                }
+
+                @if (_placementText != null)
+                {
+                    <div>
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@GeneratedValueText.PreviewWhereNumberGoes</MudText>
+                        <MudText Typo="Typo.body1">@_placementText</MudText>
+                    </div>
+                }
+
+                @if (_evaluationError != null)
+                {
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                        @string.Format(CultureInfo.CurrentCulture, GeneratedValueText.PreviewEvaluationError, _evaluationError)
+                    </MudText>
+                }
+            </FieldStack>
         </MudPaper>
-    }
+
+        @if (ShowExistingObjectCount)
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary jim-section-caption" data-testid="jim-generated-value-existing-count">
+                @if (_ioLoading && _existingObjectCountText == null)
+                {
+                    <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" Style="vertical-align: middle;" />
+                    <span>@GeneratedValueText.PreviewCountingExisting</span>
+                }
+                else
+                {
+                    @_existingObjectCountText
+                }
+            </MudText>
+        }
+
+        @if (ShowSequenceStatePanel)
+        {
+            <MudPaper Outlined="true" Class="pa-3" data-testid="jim-generated-value-sequence-state">
+                <div class="jim-line-stack">
+                    <MudText Typo="Typo.subtitle2">@GeneratedValueText.PreviewSequenceState</MudText>
+                    @if (_ioLoading && _sequenceState == null)
+                    {
+                        <MudProgressCircular Size="Size.Small" Indeterminate="true" />
+                    }
+                    else if (_sequenceState != null)
+                    {
+                        @if (_sequenceState.IsSeeded)
+                        {
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">@GeneratedValueText.PreviewNextNumber</MudText>
+                            <MudText Typo="Typo.h5" Class="jim-text-code">@_sequenceState.NextNumberFormatted</MudText>
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                @GeneratedValuePreviewHelpers.DescribeAssignedSoFar(_sequenceState.AssignedCount, _sequenceState.AttributeName)
+                            </MudText>
+                            @if (_sequenceState.NextNumberWidthExceeded)
+                            {
+                                <MudAlert Severity="Severity.Warning" Dense="true">
+                                    @GeneratedValueText.PreviewWidthExceeded
+                                </MudAlert>
+                            }
+                        }
+                        else
+                        {
+                            <MudText Typo="Typo.body2">@GeneratedValuePreviewHelpers.DescribeUnseededCounter(_sequenceState.NextNumberFormatted)</MudText>
+                        }
+                    }
+                </div>
+            </MudPaper>
+        }
+    </SectionStack>
 }
 
 @code {

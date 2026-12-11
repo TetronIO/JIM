@@ -16,7 +16,7 @@
 @* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
 
 <PageTitle>@string.Format(CultureInfo.CurrentCulture, SearchText.DetailPageTitle, _predefinedSearch?.Name)</PageTitle>
-<MudText Typo="Typo.h3"><MudIcon Icon="@Icons.Material.Filled.SavedSearch" Size="Size.Large" Class="mr-2 mb-1" Style="vertical-align: middle;" /><span>@SearchText.DetailHeading</span> <span class="mud-primary-text">@_predefinedSearch?.Name</span>
+<MudText Typo="Typo.h3"><MudIcon Icon="@Icons.Material.Filled.SavedSearch" Size="Size.Large" Class="jim-title-icon" /><span>@SearchText.DetailHeading</span> <span class="mud-primary-text">@_predefinedSearch?.Name</span>
     <PageInfo Title="@SearchText.PredefinedSearch" DocsPage="configuration/predefined-searches.md">
         @SearchText.DetailPageInfo
     </PageInfo>
@@ -35,11 +35,14 @@
     // below) because nullable-flow narrowing on a field does not survive an intervening method call.
     var predefinedSearchBuiltIn = _predefinedSearch.BuiltIn;
 
-    <NavigableMudTabs Class="mt-2" TabPanelsClass="pt-6">
+    <NavigableMudTabs TabPanelsClass="pt-6">
 
         <MudTabPanel Text="@SearchText.Details">
+    <SectionStack>
     <MudPaper Class="pa-4" Outlined="true">
-        <MudText Typo="Typo.h5" Class="mb-3">@SearchText.Details</MudText>
+        <SectionStack>
+        <MudText Typo="Typo.h5">@SearchText.Details</MudText>
+        <div>
         <MudGrid Spacing="4">
             <MudItem xs="12" sm="6" md="4">
                 <MudField Label="@CommonText.ColumnName" Variant="Variant.Outlined">@_predefinedSearch.Name</MudField>
@@ -62,21 +65,28 @@
                 <MudText Typo="Typo.caption" Class="mud-text-secondary">@SearchText.DisabledSearchesHint</MudText>
             </MudItem>
         </MudGrid>
+        </div>
+        </SectionStack>
     </MudPaper>
 
-    <MudPaper Class="pa-4 mt-6" Outlined="true">
-        <MudText Typo="Typo.h5">@SearchText.MetaverseAttributes</MudText>
-        <MudText Typo="Typo.subtitle1" Class="mud-text-secondary mb-3">@SearchText.MetaverseAttributesIntro</MudText>
+    <MudPaper Class="pa-4" Outlined="true">
+        <SectionStack>
+        <div class="jim-line-stack">
+            <MudText Typo="Typo.h5">@SearchText.MetaverseAttributes</MudText>
+            <MudText Typo="Typo.subtitle1" Class="mud-text-secondary">@SearchText.MetaverseAttributesIntro</MudText>
+        </div>
         <div>
             @foreach (var psa in _predefinedSearch.Attributes)
             {
                 <MudChip T="string" Color="Color.Primary">@psa.MetaverseAttribute.Name</MudChip>
             }
         </div>
+        </SectionStack>
     </MudPaper>
 
-    <MudPaper Class="pa-4 mt-6" Outlined="true">
-        <div class="d-flex justify-space-between align-center mb-3">
+    <MudPaper Class="pa-4" Outlined="true">
+        <SectionStack>
+        <div class="d-flex justify-space-between align-center">
             <div>
                 <MudText Typo="Typo.h5">@SearchText.Criteria</MudText>
                 <MudText Typo="Typo.subtitle1" Class="mud-text-secondary">@SearchText.CriteriaIntro</MudText>
@@ -93,14 +103,16 @@
         }
         else
         {
-            <MudStack>
+            <SectionStack>
                 @foreach (var criteriaGroup in _predefinedSearch.CriteriaGroups.OrderBy(g => g.Position))
                 {
                     @RenderGroup(criteriaGroup, predefinedSearchBuiltIn, nested: false)
                 }
-            </MudStack>
+            </SectionStack>
         }
+        </SectionStack>
     </MudPaper>
+    </SectionStack>
         </MudTabPanel>
 
         <MudTabPanel Text="@SearchText.Changes" BadgeData="@(_changeCount > 0 ? _changeCount.ToString("N0") : null)" BadgeColor="Color.Primary">
@@ -137,13 +149,13 @@
         <DialogContent>
             @if (_newCriterion != null)
             {
+                <FieldStack>
                 <MudSelect T="MetaverseAttribute"
                            Value="_newCriterionAttribute"
                            ValueChanged="HandleAttributeSelection"
                            Label="@SearchText.MetaverseAttribute"
                            Placeholder="@SearchText.SelectMetaverseAttribute"
                            Required="true"
-                           Class="mt-5"
                            Variant="Variant.Outlined"
                            ToStringFunc="@(a => a?.Name ?? string.Empty)">
                     @foreach (var attr in _objectTypeAttributes.OrderBy(a => a.Name))
@@ -159,7 +171,6 @@
                                Label="@SearchText.ComparisonType"
                                Placeholder="@SearchText.SelectComparisonType"
                                Required="true"
-                               Class="mt-5"
                                Variant="Variant.Outlined">
                         @foreach (var op in CriterionOperatorOptions.ForType(_newCriterionAttribute.Type, CriterionContext.PredefinedSearch))
                         {
@@ -169,6 +180,7 @@
 
                     <CriterionValueEditor Criterion="_newCriterion" AttributeType="_newCriterionAttribute.Type" OnChanged="StateHasChanged" />
                 }
+                </FieldStack>
             }
         </DialogContent>
         <DialogActions>
@@ -220,11 +232,12 @@
 
     // Groups nest to any depth, as the REST API and PowerShell allow, so a group renders its own child groups through
     // this same fragment and every group offers both adds.
-    private RenderFragment RenderGroup(PredefinedSearchCriteriaGroup group, bool builtIn, bool nested) =>@<MudPaper Class="@(nested ? "pa-5 mt-4 ml-6" : "pa-5")" Outlined="true">
+    private RenderFragment RenderGroup(PredefinedSearchCriteriaGroup group, bool builtIn, bool nested) =>@<MudPaper Class="@(nested ? "pa-5 ml-6" : "pa-5")" Outlined="true">
+        <SectionStack>
         @RenderGroupHeader(group, builtIn)
         @RenderCriteria(group, builtIn)
 
-        <div class="mt-4">
+        <div>
             <MudTooltip Text="@BuiltInCriteriaTooltipText" Arrow="true" Placement="Placement.Top" Disabled="!builtIn">
                 <MudButton StartIcon="@Icons.Material.Filled.Add" Variant="Variant.Filled" Class="me-3"
                            OnClick="@(() => HandleOpenAddCriteriaDialog(group.Id))" DropShadow="false" Disabled="builtIn">@SearchText.AddCriteria</MudButton>
@@ -239,6 +252,7 @@
         {
             @RenderGroup(childGroup, builtIn, nested: true)
         }
+        </SectionStack>
     </MudPaper>;
 
     private RenderFragment RenderGroupHeader(PredefinedSearchCriteriaGroup group, bool builtIn) =>@<div class="d-flex justify-space-between align-center">
@@ -249,14 +263,14 @@
         </MudTooltip>
     </div>;
 
-    private RenderFragment RenderCriteria(PredefinedSearchCriteriaGroup group, bool builtIn) =>@<text>
+    private RenderFragment RenderCriteria(PredefinedSearchCriteriaGroup group, bool builtIn) =>@<FieldStack>
         @if (group.Criteria.Count == 0)
         {
-            <MudAlert Severity="Severity.Info" Class="mt-3">@SearchText.NoCriteriaInGroup</MudAlert>
+            <MudAlert Severity="Severity.Info">@SearchText.NoCriteriaInGroup</MudAlert>
         }
         @foreach (var criteria in group.Criteria)
         {
-            <div class="mt-3 d-flex align-center">
+            <div class="d-flex align-center">
                 <MudChip T="string">
                     <AvatarContent>
                         @* object-chip: exempt - names an Attribute, not an object; AttributeChip migration debt *@
@@ -281,7 +295,7 @@
                 </MudTooltip>
             </div>
         }
-    </text>;
+    </FieldStack>;
 
     protected override async Task OnInitializedAsync()
     {

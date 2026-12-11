@@ -10,63 +10,61 @@
    anchor. Edits a copy, so Cancel leaves the Object Type exactly as it was. *@
 <MudDialog>
     <DialogContent>
-        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">
-            @string.Format(CultureInfo.CurrentCulture, SqlText.RelatedDialogIntro, ParentName)
-        </MudText>
-
-        <MudTextField T="string" Label="@SqlText.RelatedAttributeName" Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true"
-                      @bind-Value="_relatedTable.AttributeName" Required="true" RequiredError="@SqlText.NameTheAttribute"
-                      HelperText="@SqlText.AttributeNameHelper" Class="mb-3"
-                      data-testid="jim-sql-related-attribute-name" />
-
-        <MudGrid Spacing="2" Class="mb-1">
-            <MudItem xs="12" sm="5">
-                <SqlCatalogueNameField Label="@SqlText.SchemaLabel" Value="@_relatedTable.Schema" Options="@SchemaOptions"
-                                       ValueChanged="@(v => { _relatedTable.Schema = v; return Task.CompletedTask; })" />
-            </MudItem>
-            <MudItem xs="12" sm="7">
-                <SqlCatalogueNameField Label="@SqlText.TableLabel" Value="@_relatedTable.Table" Options="@TableOptions"
-                                       ValueChanged="OnTableChangedAsync" TestId="jim-sql-related-table" />
-            </MudItem>
-        </MudGrid>
-
-        @if (_tableFailure != null)
-        {
-            <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">@_tableFailure</MudText>
-        }
-
-        <SqlCatalogueNameField Label="@SqlText.ValueColumnLabel" Value="@_relatedTable.ValueColumn" Options="@ColumnOptions"
-                               ValueChanged="@(v => { _relatedTable.ValueColumn = v; return Task.CompletedTask; })"
-                               HelperText="@SqlText.ValueColumnHelper" Class="mb-3" />
-
-        @for (var i = 0; i < ParentAnchorColumns.Count; i++)
-        {
-            var position = i;
-            <SqlCatalogueNameField Label="@string.Format(CultureInfo.CurrentCulture, SqlText.JoinColumnLabel, ParentAnchorColumns[position])"
-                                   Value="@JoinColumnAt(position)" Options="@ColumnOptions"
-                                   ValueChanged="@(v => SetJoinColumn(position, v))"
-                                   HelperText="@(position == 0 ? SqlText.JoinColumnHelper : null)"
-                                   Class="mb-3" />
-        }
-
-        <MudSelect T="string" Label="@SqlText.ValuesReferenceLabel" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3"
-                   Value="@(_relatedTable.ReferencesObjectType ?? string.Empty)"
-                   ValueChanged="@(v => _relatedTable.ReferencesObjectType = string.IsNullOrEmpty(v) ? null : v)"
-                   HelperText="@SqlText.ValuesReferenceHelper">
-            <MudSelectItem T="string" Value="@string.Empty">@SqlText.ValuesReferenceNothing</MudSelectItem>
-            @foreach (var name in ObjectTypeNames)
-            {
-                <MudSelectItem T="string" Value="@name">@name</MudSelectItem>
-            }
-        </MudSelect>
-
-        @if (ShowWatermark)
-        {
-            <SqlCatalogueNameField Label="@SqlText.WatermarkColumnLabel" Value="@_relatedTable.WatermarkColumn" Options="@ColumnOptions"
-                                   ValueChanged="@(v => { _relatedTable.WatermarkColumn = v; return Task.CompletedTask; })"
-                                   HelperText="@SqlText.WatermarkColumnHelper"
-                                   TestId="jim-sql-related-watermark-column" />
-        }
+        <SectionStack>
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                @string.Format(CultureInfo.CurrentCulture, SqlText.RelatedDialogIntro, ParentName)
+            </MudText>
+            <FieldStack>
+                <MudTextField T="string" Label="@SqlText.RelatedAttributeName" Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true"
+                              @bind-Value="_relatedTable.AttributeName" Required="true" RequiredError="@SqlText.NameTheAttribute"
+                              HelperText="@SqlText.AttributeNameHelper"
+                              data-testid="jim-sql-related-attribute-name" />
+                <div>
+                    <MudGrid Spacing="2">
+                        <MudItem xs="12" sm="5">
+                            <SqlCatalogueNameField Label="@SqlText.SchemaLabel" Value="@_relatedTable.Schema" Options="@SchemaOptions"
+                                                   ValueChanged="@(v => { _relatedTable.Schema = v; return Task.CompletedTask; })" />
+                        </MudItem>
+                        <MudItem xs="12" sm="7">
+                            <SqlCatalogueNameField Label="@SqlText.TableLabel" Value="@_relatedTable.Table" Options="@TableOptions"
+                                                   ValueChanged="OnTableChangedAsync" TestId="jim-sql-related-table" />
+                        </MudItem>
+                    </MudGrid>
+                </div>
+                @if (_tableFailure != null)
+                {
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary jim-section-caption">@_tableFailure</MudText>
+                }
+                <SqlCatalogueNameField Label="@SqlText.ValueColumnLabel" Value="@_relatedTable.ValueColumn" Options="@ColumnOptions"
+                                       ValueChanged="@(v => { _relatedTable.ValueColumn = v; return Task.CompletedTask; })"
+                                       HelperText="@SqlText.ValueColumnHelper" />
+                @for (var i = 0; i < ParentAnchorColumns.Count; i++)
+                {
+                    var position = i;
+                    <SqlCatalogueNameField Label="@string.Format(CultureInfo.CurrentCulture, SqlText.JoinColumnLabel, ParentAnchorColumns[position])"
+                                           Value="@JoinColumnAt(position)" Options="@ColumnOptions"
+                                           ValueChanged="@(v => SetJoinColumn(position, v))"
+                                           HelperText="@(position == 0 ? SqlText.JoinColumnHelper : null)" />
+                }
+                <MudSelect T="string" Label="@SqlText.ValuesReferenceLabel" Variant="Variant.Outlined" Margin="Margin.Dense"
+                           Value="@(_relatedTable.ReferencesObjectType ?? string.Empty)"
+                           ValueChanged="@(v => _relatedTable.ReferencesObjectType = string.IsNullOrEmpty(v) ? null : v)"
+                           HelperText="@SqlText.ValuesReferenceHelper">
+                    <MudSelectItem T="string" Value="@string.Empty">@SqlText.ValuesReferenceNothing</MudSelectItem>
+                    @foreach (var name in ObjectTypeNames)
+                    {
+                        <MudSelectItem T="string" Value="@name">@name</MudSelectItem>
+                    }
+                </MudSelect>
+                @if (ShowWatermark)
+                {
+                    <SqlCatalogueNameField Label="@SqlText.WatermarkColumnLabel" Value="@_relatedTable.WatermarkColumn" Options="@ColumnOptions"
+                                           ValueChanged="@(v => { _relatedTable.WatermarkColumn = v; return Task.CompletedTask; })"
+                                           HelperText="@SqlText.WatermarkColumnHelper"
+                                           TestId="jim-sql-related-watermark-column" />
+                }
+            </FieldStack>
+        </SectionStack>
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="@(() => MudDialog.Cancel())">@CommonText.Cancel</MudButton>

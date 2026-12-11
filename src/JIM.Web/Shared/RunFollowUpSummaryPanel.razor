@@ -8,31 +8,35 @@
 @if (Lines.Count > 0)
 {
     <MudPaper Class="@($"pa-4 {Class}")" Outlined="true" data-testid="jim-run-follow-up">
-        <MudText Typo="Typo.h6" Class="mb-2">@ActivityText.ActivityFollowUpLabel</MudText>
-        @foreach (var line in Lines)
-        {
-            <div class="jim-follow-up-summary-row">
-                <MudIcon Icon="@Icon(line.Kind)" Class="jim-follow-up-icon" aria-hidden="true" />
-                <span class="jim-follow-up-summary-title">@line.Title</span>
-                <span class="jim-follow-up-bar" aria-hidden="true">
-                    @foreach (var state in line.States)
-                    {
-                        <i class="@($"jim-follow-up-bar--{state.Modifier}")" style="@($"width: {Share(state.Count, line.Total)}%")"></i>
-                    }
-                </span>
-                <span class="jim-follow-up-summary-states">
-                    @foreach (var state in line.States)
-                    {
-                        <span class="@($"jim-status-pill jim-status-pill--{state.Modifier}")">
-                            <span class="jim-status-dot"></span>@state.Count.ToString("N0") @state.Label
+        <SectionStack>
+            <MudText Typo="Typo.h6">@ActivityText.ActivityFollowUpLabel</MudText>
+            <div>
+                @foreach (var line in Lines)
+                {
+                    <div class="jim-follow-up-summary-row">
+                        <MudIcon Icon="@Icon(line.Kind)" Class="jim-follow-up-icon" aria-hidden="true" />
+                        <span class="jim-follow-up-summary-title">@line.Title</span>
+                        <span class="jim-follow-up-bar" aria-hidden="true">
+                            @foreach (var state in line.States)
+                            {
+                                <i class="@($"jim-follow-up-bar--{state.Modifier}")" style="@($"width: {Share(state.Count, line.Total)}%")"></i>
+                            }
                         </span>
-                    }
-                </span>
+                        <span class="jim-follow-up-summary-states">
+                            @foreach (var state in line.States)
+                            {
+                                <span class="@($"jim-status-pill jim-status-pill--{state.Modifier}")">
+                                    <span class="jim-status-dot"></span>@state.Count.ToString("N0") @state.Label
+                                </span>
+                            }
+                        </span>
+                    </div>
+                }
             </div>
-        }
-        <MudText Typo="Typo.body2" Class="mud-text-secondary mt-2">
-            @ActivityText.ActivityFollowUpSummaryNote
-        </MudText>
+            <MudText Typo="Typo.body2" Class="mud-text-secondary jim-section-caption">
+                @ActivityText.ActivityFollowUpSummaryNote
+            </MudText>
+        </SectionStack>
     </MudPaper>
 }
 

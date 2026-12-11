@@ -7,18 +7,21 @@
 @* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
 
 <MudPaper Class="pa-4" Outlined="true">
-    @* Above the form rather than under it: what JIM knows about the target reads before what the administrator
-       named it. Renders nothing when the Connector cannot detect facts about its target; see the component. *@
-    <ConnectedSystemDetectedFacts Capabilities="_capabilities" />
+    <SectionStack>
+        @* Above the form rather than under it: what JIM knows about the target reads before what the administrator
+           named it. Renders nothing when the Connector cannot detect facts about its target; see the component. *@
+        <ConnectedSystemDetectedFacts Capabilities="_capabilities" />
 
-    <MudForm @bind-IsValid="@IsDetailsFormValid" @bind-Errors="@DetailsFormErrors">
-        <PrefilledFormValidator />
-        <MudTextField T="string" Label="@ConnectedSystemText.CsCreateConnector" @bind-Value="ConnectedSystem.ConnectorDefinition.Name" Disabled="true" Variant="Variant.Outlined" />
-        <MudTextField T="string" Label="@CommonText.FieldName" @bind-Value="ConnectedSystem.Name" Required="true" RequiredError="@ConnectedSystemText.ScimKeyNameRequired" Immediate="true" Variant="Variant.Outlined" Class="mt-5" />
-        <MudTextField T="string" Label="@CommonText.FieldDescription" Required="false" @bind-Value="ConnectedSystem.Description" Lines="5" MaxLines="10" Sizing="InputSizing.Auto" Variant="Variant.Outlined" Class="mt-5" />
-    </MudForm>
-    @* mt-3 (+ the input control's own 4px bottom margin) gives a 16px gap, matching the panel's pa-4 padding below the button so it sits symmetrically inside the panel *@
-    <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!IsDetailsFormValid)" Class="mt-3" OnClick="HandleValidDetailsSubmitAsync" DropShadow="false">@CommonText.SaveChanges</MudButton>
+        <MudForm @bind-IsValid="@IsDetailsFormValid" @bind-Errors="@DetailsFormErrors">
+            <PrefilledFormValidator />
+            <FieldStack>
+                <MudTextField T="string" Label="@ConnectedSystemText.CsCreateConnector" @bind-Value="ConnectedSystem.ConnectorDefinition.Name" Disabled="true" Variant="Variant.Outlined" />
+                <MudTextField T="string" Label="@CommonText.FieldName" @bind-Value="ConnectedSystem.Name" Required="true" RequiredError="@ConnectedSystemText.ScimKeyNameRequired" Immediate="true" Variant="Variant.Outlined" />
+                <MudTextField T="string" Label="@CommonText.FieldDescription" Required="false" @bind-Value="ConnectedSystem.Description" Lines="5" MaxLines="10" Sizing="InputSizing.Auto" Variant="Variant.Outlined" />
+            </FieldStack>
+        </MudForm>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!IsDetailsFormValid)" OnClick="HandleValidDetailsSubmitAsync" DropShadow="false">@CommonText.SaveChanges</MudButton>
+    </SectionStack>
 </MudPaper>
 
 @code {

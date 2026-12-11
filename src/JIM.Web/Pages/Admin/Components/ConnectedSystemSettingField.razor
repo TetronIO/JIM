@@ -12,7 +12,7 @@
 }
 else if (SettingValue.Setting.Type == ConnectedSystemSettingType.Divider)
 {
-    <MudDivider Class="my-4" />
+    <MudDivider />
 }
 else if (SettingValue.Setting.Type == ConnectedSystemSettingType.String && ShowDirectoryServerDiscovery)
 {
@@ -101,39 +101,43 @@ else if (SettingValue.Setting.Type == ConnectedSystemSettingType.Text)
     @* A multi-line document the administrator writes by hand (the SQL Connector's Object Types, for one), so
        the field is monospaced, grows with its content and does not spell-check what is code, not prose. *@
     <div class="@CssClass">
-        <MudTextField T="string"
-                      Label="@SettingLabel"
-                      @bind-Value="SettingValue.StringValue"
-                      @bind-Value:after="NotifyValueChangedAsync"
-                      Immediate="@Immediate"
-                      Required="@IsRequired"
-                      RequiredError="@string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectedSystemText.SettingFieldRequired, SettingLabel)"
-                      HelperText="@SettingDescription"
-                      Lines="10"
-                      Sizing="InputSizing.Auto"
-                      MaxLines="30"
-                      Variant="Variant.Outlined"
-                      Class="jim-setting-text"
-                      UserAttributes="@(new Dictionary<string, object?> { ["spellcheck"] = "false" })" />
-        @SettingExample
+        <FieldStack>
+            <MudTextField T="string"
+                          Label="@SettingLabel"
+                          @bind-Value="SettingValue.StringValue"
+                          @bind-Value:after="NotifyValueChangedAsync"
+                          Immediate="@Immediate"
+                          Required="@IsRequired"
+                          RequiredError="@string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectedSystemText.SettingFieldRequired, SettingLabel)"
+                          HelperText="@SettingDescription"
+                          Lines="10"
+                          Sizing="InputSizing.Auto"
+                          MaxLines="30"
+                          Variant="Variant.Outlined"
+                          Class="jim-setting-text"
+                          UserAttributes="@(new Dictionary<string, object?> { ["spellcheck"] = "false" })" />
+            @SettingExample
+        </FieldStack>
     </div>
 }
 else if (SettingValue.Setting is { Type: ConnectedSystemSettingType.DropDown, DropDownValues: not null })
 {
     <div class="@CssClass">
-        <MudSelect @bind-Value="SettingValue.StringValue"
-                   @bind-Value:after="NotifyValueChangedAsync"
-                   HelperText="@SettingDescription"
-                   Label="@SettingLabel"
-                   Variant="Variant.Outlined"
-                   Required="@SettingValue.Setting.Required"
-                   RequiredError="@string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectedSystemText.SettingFieldRequired, SettingLabel)">
-            @foreach (var dropDownValue in SettingValue.Setting.DropDownValues)
-            {
-                <MudSelectItem T="string" Value="@dropDownValue">@OptionText(dropDownValue)</MudSelectItem>
-            }
-        </MudSelect>
-        @SettingExample
+        <FieldStack>
+            <MudSelect @bind-Value="SettingValue.StringValue"
+                       @bind-Value:after="NotifyValueChangedAsync"
+                       HelperText="@SettingDescription"
+                       Label="@SettingLabel"
+                       Variant="Variant.Outlined"
+                       Required="@SettingValue.Setting.Required"
+                       RequiredError="@string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectedSystemText.SettingFieldRequired, SettingLabel)">
+                @foreach (var dropDownValue in SettingValue.Setting.DropDownValues)
+                {
+                    <MudSelectItem T="string" Value="@dropDownValue">@OptionText(dropDownValue)</MudSelectItem>
+                }
+            </MudSelect>
+            @SettingExample
+        </FieldStack>
     </div>
 }
 else if (SettingValue.Setting.Type == ConnectedSystemSettingType.Label)
@@ -275,7 +279,7 @@ else
         if (string.IsNullOrWhiteSpace(example))
             return;
 
-        <div class="jim-setting-example mt-2 mx-3" data-testid="jim-setting-example">
+        <div class="jim-setting-example jim-section-caption mx-3" data-testid="jim-setting-example">
             <div class="d-flex align-center justify-space-between">
                 <MudText Typo="Typo.caption" Class="mud-text-secondary">@ConnectedSystemText.SettingFieldExample</MudText>
                 <MudButton Variant="Variant.Text" Size="Size.Small" StartIcon="@Icons.Material.Filled.ContentCopy"

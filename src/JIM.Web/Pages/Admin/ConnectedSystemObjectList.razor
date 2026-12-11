@@ -18,7 +18,7 @@
 @* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
 
 <PageTitle>@string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectorSpaceText.CsoListPageTitle, _connectedSystemHeader?.Name)</PageTitle>
-<MudText Typo="Typo.h3"><MudIcon Icon="@Icons.Material.Filled.Cable" Size="Size.Large" Class="mr-2 mb-1" Style="vertical-align: middle;" /><span>@ConnectorSpaceText.CsoListHeadingLabel</span> <span class="mud-primary-text">@_connectedSystemHeader?.Name</span>
+<MudText Typo="Typo.h3"><MudIcon Icon="@Icons.Material.Filled.Cable" Size="Size.Large" Class="jim-title-icon" /><span>@ConnectorSpaceText.CsoListHeadingLabel</span> <span class="mud-primary-text">@_connectedSystemHeader?.Name</span>
     <PageInfo Title="@ConnectorSpaceText.CsoBreadcrumbConnectorSpace" DocsPage="configuration/connector-space.md" Term="Term.ConnectorSpace">
         @ConnectorSpaceText.CsoListPageInfo
     </PageInfo>
@@ -26,335 +26,337 @@
 <MudBreadcrumbs Items="_breadcrumbs" Class="ps-0"></MudBreadcrumbs>
 @if (_connectedSystemHeader != null)
 {
-    @* Filter Chips *@
-    <MudStack Row="true" Spacing="6" Class="mt-4 mb-3 flex-wrap" AlignItems="AlignItems.Start">
-        <div>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">@ConnectorSpaceText.CsoListFilterStatus</MudText>
-            <MudChipSet T="ConnectedSystemObjectStatus"
-                        SelectionMode="SelectionMode.MultiSelection"
-                        SelectedValues="_selectedStatuses"
-                        SelectedValuesChanged="OnStatusFilterChanged">
-                @foreach (var status in GetAvailableStatuses())
-                {
-                    <MudChip Value="@status"
-                             Color="@(_selectedStatuses.Contains(status) ? Color.Default : GetStatusColor(status))"
-                             Variant="@(_selectedStatuses.Contains(status) ? Variant.Filled : Variant.Outlined)"
-                             SelectedColor="@GetStatusColor(status)">
-                        @status.ForDisplay()
-                    </MudChip>
-                }
-            </MudChipSet>
-        </div>
-
-        @if (_objectTypes.Count > 1)
-        {
-            <div>
-                <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">@ConnectorSpaceText.CsoListFilterObjectType</MudText>
-                <MudChipSet T="int"
+    <SectionStack>
+        @* Filter Chips *@
+        <MudStack Row="true" Spacing="6" Class="flex-wrap" AlignItems="AlignItems.Start">
+            <div class="jim-line-stack">
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">@ConnectorSpaceText.CsoListFilterStatus</MudText>
+                <MudChipSet T="ConnectedSystemObjectStatus"
                             SelectionMode="SelectionMode.MultiSelection"
-                            SelectedValues="_selectedObjectTypeIds"
-                            SelectedValuesChanged="OnObjectTypeFilterChanged">
-                    @foreach (var type in _objectTypes)
+                            SelectedValues="_selectedStatuses"
+                            SelectedValuesChanged="OnStatusFilterChanged">
+                    @foreach (var status in GetAvailableStatuses())
                     {
-                        <MudChip Value="@type.Id"
-                                 Color="Color.Default"
-                                 Variant="@(_selectedObjectTypeIds.Contains(type.Id) ? Variant.Filled : Variant.Outlined)"
-                                 SelectedColor="Color.Default">
-                            @type.Name
+                        <MudChip Value="@status"
+                                 Color="@(_selectedStatuses.Contains(status) ? Color.Default : GetStatusColor(status))"
+                                 Variant="@(_selectedStatuses.Contains(status) ? Variant.Filled : Variant.Outlined)"
+                                 SelectedColor="@GetStatusColor(status)">
+                            @status.ForDisplay()
                         </MudChip>
                     }
                 </MudChipSet>
             </div>
+
+            @if (_objectTypes.Count > 1)
+            {
+                <div class="jim-line-stack">
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">@ConnectorSpaceText.CsoListFilterObjectType</MudText>
+                    <MudChipSet T="int"
+                                SelectionMode="SelectionMode.MultiSelection"
+                                SelectedValues="_selectedObjectTypeIds"
+                                SelectedValuesChanged="OnObjectTypeFilterChanged">
+                        @foreach (var type in _objectTypes)
+                        {
+                            <MudChip Value="@type.Id"
+                                     Color="Color.Default"
+                                     Variant="@(_selectedObjectTypeIds.Contains(type.Id) ? Variant.Filled : Variant.Outlined)"
+                                     SelectedColor="Color.Default">
+                                @type.Name
+                            </MudChip>
+                        }
+                    </MudChipSet>
+                </div>
+            }
+
+            <div class="jim-line-stack">
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">@ConnectorSpaceText.CsoListFilterJoinType</MudText>
+                <MudChipSet T="ConnectedSystemObjectJoinType"
+                            SelectionMode="SelectionMode.MultiSelection"
+                            SelectedValues="_selectedJoinTypes"
+                            SelectedValuesChanged="OnJoinTypeFilterChanged">
+                    @foreach (var joinType in GetAvailableJoinTypes())
+                    {
+                        <MudChip Value="@joinType"
+                                 Color="Color.Default"
+                                 Variant="@(_selectedJoinTypes.Contains(joinType) ? Variant.Filled : Variant.Outlined)"
+                                 SelectedColor="Color.Default">
+                            @joinType.ForDisplay()
+                        </MudChip>
+                    }
+                </MudChipSet>
+            </div>
+
+            @* Unresolved references (#959): the objects holding a reference value that could not be linked. Amber, as the
+               Connected System page's signpost that links here is. *@
+            <div class="jim-line-stack">
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">@ConnectorSpaceText.CsoListFilterReferences</MudText>
+                <MudChipSet T="string"
+                            SelectionMode="SelectionMode.MultiSelection"
+                            SelectedValues="_selectedReferenceFilters"
+                            SelectedValuesChanged="OnReferenceFilterChanged">
+                    <MudChip Value="@UnresolvedReferenceDisplay.UnresolvedReferencesFilterValue"
+                             Color="@(FilteredToUnresolvedReferences ? Color.Default : Color.Warning)"
+                             Variant="@(FilteredToUnresolvedReferences ? Variant.Filled : Variant.Outlined)"
+                             SelectedColor="Color.Warning">
+                        @ConnectorSpaceText.CsoListUnresolved
+                    </MudChip>
+                </MudChipSet>
+            </div>
+
+            <MudSpacer />
+
+            <MudButton Variant="Variant.Outlined"
+                       Color="Color.Error"
+                       StartIcon="@Icons.Material.Filled.Delete"
+                       DropShadow="false"
+                       OnClick="HandleDeleteAllObjectsClickAsync"
+                       Style="align-self: end;">
+                @ConnectorSpaceText.CsoListDeleteAll
+            </MudButton>
+        </MudStack>
+
+        @* While filtered to unresolved references, what they have in common: the changes that would resolve them. *@
+        @if (FilteredToUnresolvedReferences)
+        {
+            <UnresolvedReferencesWhereTheyPoint ConnectedSystemId="@Id" ConnectedSystemName="@_connectedSystemHeader.Name" />
         }
 
-        <div>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">@ConnectorSpaceText.CsoListFilterJoinType</MudText>
-            <MudChipSet T="ConnectedSystemObjectJoinType"
-                        SelectionMode="SelectionMode.MultiSelection"
-                        SelectedValues="_selectedJoinTypes"
-                        SelectedValuesChanged="OnJoinTypeFilterChanged">
-                @foreach (var joinType in GetAvailableJoinTypes())
-                {
-                    <MudChip Value="@joinType"
-                             Color="Color.Default"
-                             Variant="@(_selectedJoinTypes.Contains(joinType) ? Variant.Filled : Variant.Outlined)"
-                             SelectedColor="Color.Default">
-                        @joinType.ForDisplay()
-                    </MudChip>
-                }
-            </MudChipSet>
-        </div>
-
-        @* Unresolved references (#959): the objects holding a reference value that could not be linked. Amber, as the
-           Connected System page's signpost that links here is. *@
-        <div>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">@ConnectorSpaceText.CsoListFilterReferences</MudText>
-            <MudChipSet T="string"
-                        SelectionMode="SelectionMode.MultiSelection"
-                        SelectedValues="_selectedReferenceFilters"
-                        SelectedValuesChanged="OnReferenceFilterChanged">
-                <MudChip Value="@UnresolvedReferenceDisplay.UnresolvedReferencesFilterValue"
-                         Color="@(FilteredToUnresolvedReferences ? Color.Default : Color.Warning)"
-                         Variant="@(FilteredToUnresolvedReferences ? Variant.Filled : Variant.Outlined)"
-                         SelectedColor="Color.Warning">
-                    @ConnectorSpaceText.CsoListUnresolved
-                </MudChip>
-            </MudChipSet>
-        </div>
-
-        <MudSpacer />
-
-        <MudButton Variant="Variant.Outlined"
-                   Color="Color.Error"
-                   StartIcon="@Icons.Material.Filled.Delete"
-                   DropShadow="false"
-                   OnClick="HandleDeleteAllObjectsClickAsync"
-                   Style="align-self: end;">
-            @ConnectorSpaceText.CsoListDeleteAll
-        </MudButton>
-    </MudStack>
-
-    @* While filtered to unresolved references, what they have in common: the changes that would resolve them. *@
-    @if (FilteredToUnresolvedReferences)
-    {
-        <UnresolvedReferencesWhereTheyPoint ConnectedSystemId="@Id" ConnectedSystemName="@_connectedSystemHeader.Name" Class="mb-2" />
-    }
-
-    @* The infinite-scroll machinery (URL state, scroll restore, window loading, the toolbar count, density, the
-       search box) lives in the shared grid; this page supplies the columns, the window loader, the chip filters
-       above and the empty states. *@
-    <VirtualisedDataGrid @ref="_grid" T="ConnectedSystemObjectHeader"
-                         ContainerId="connector-space-list"
-                         DefaultSortBy="created"
-                         DefaultSortDescending="true"
-                         LoadWindow="LoadWindowAsync"
-                         RowClicked="HandleRowClicked"
-                         SingularName="@ConnectorSpaceText.CsoTerm"
-                         PluralName="@ConnectorSpaceText.CsoPluralName"
-                         SearchPlaceholder="@ConnectorSpaceText.CsoListSearchPlaceholder">
-        @* Which identifier an administrator reads differs by Connector (an LDAP directory's DN, a SCIM service's
-           external ID), so the two identifier columns can be hidden, remembered per Connected System in this
-           browser. Checkboxes rather than menu items, so the menu stays open while both are set. Search still
-           matches both columns whether or not they are shown. *@
-        <ToolBarExtras>
-            @* The menu's own button, not an ActivatorContent one: MudMenu wraps a custom activator in a focusable
-               role="button" div, which would give keyboard users two tab stops for one control. *@
-            <MudMenu Label="@ConnectorSpaceText.CsoListColumnsMenu" StartIcon="@Icons.Material.Filled.ViewColumn" Variant="Variant.Filled"
-                     Size="Size.Small" DropShadow="false" AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft">
-                <ChildContent>
-                    <div class="jim-column-menu">
-                        <MudText Typo="Typo.overline" Class="mud-text-secondary jim-column-menu-heading">@ConnectorSpaceText.CsoListShowColumns</MudText>
-                        <MudCheckBox T="bool" Value="_showExternalId" Dense="true" Label="@_externalIdColumnHeader"
-                                     ValueChanged="@(v => SetColumnVisibleAsync(ConnectorSpaceColumn.ExternalId, v))" />
-                        @if (_hasSecondaryExternalId)
+        @* The infinite-scroll machinery (URL state, scroll restore, window loading, the toolbar count, density, the
+           search box) lives in the shared grid; this page supplies the columns, the window loader, the chip filters
+           above and the empty states. *@
+        <VirtualisedDataGrid @ref="_grid" T="ConnectedSystemObjectHeader"
+                             ContainerId="connector-space-list"
+                             DefaultSortBy="created"
+                             DefaultSortDescending="true"
+                             LoadWindow="LoadWindowAsync"
+                             RowClicked="HandleRowClicked"
+                             SingularName="@ConnectorSpaceText.CsoTerm"
+                             PluralName="@ConnectorSpaceText.CsoPluralName"
+                             SearchPlaceholder="@ConnectorSpaceText.CsoListSearchPlaceholder">
+            @* Which identifier an administrator reads differs by Connector (an LDAP directory's DN, a SCIM service's
+               external ID), so the two identifier columns can be hidden, remembered per Connected System in this
+               browser. Checkboxes rather than menu items, so the menu stays open while both are set. Search still
+               matches both columns whether or not they are shown. *@
+            <ToolBarExtras>
+                @* The menu's own button, not an ActivatorContent one: MudMenu wraps a custom activator in a focusable
+                   role="button" div, which would give keyboard users two tab stops for one control. *@
+                <MudMenu Label="@ConnectorSpaceText.CsoListColumnsMenu" StartIcon="@Icons.Material.Filled.ViewColumn" Variant="Variant.Filled"
+                         Size="Size.Small" DropShadow="false" AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft">
+                    <ChildContent>
+                        <div class="jim-column-menu">
+                            <MudText Typo="Typo.overline" Class="mud-text-secondary jim-column-menu-heading">@ConnectorSpaceText.CsoListShowColumns</MudText>
+                            <MudCheckBox T="bool" Value="_showExternalId" Dense="true" Label="@_externalIdColumnHeader"
+                                         ValueChanged="@(v => SetColumnVisibleAsync(ConnectorSpaceColumn.ExternalId, v))" />
+                            @if (_hasSecondaryExternalId)
+                            {
+                                <MudCheckBox T="bool" Value="_showSecondaryExternalId" Dense="true" Label="@_secondaryExternalIdColumnHeader"
+                                             ValueChanged="@(v => SetColumnVisibleAsync(ConnectorSpaceColumn.SecondaryExternalId, v))" />
+                            }
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary jim-column-menu-hint">
+                                @string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectorSpaceText.CsoListColumnsHint, _connectedSystemHeader?.Name)
+                            </MudText>
+                        </div>
+                    </ChildContent>
+                </MudMenu>
+            </ToolBarExtras>
+            <Columns>
+                <TemplateColumn Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
+                    <HeaderTemplate></HeaderTemplate>
+                    <CellTemplate>
+                        @* The row navigates on click and so does this button, so without stopping the click here a
+                           reader who clicks View gets two identical navigations. The button is what offers middle-click
+                           and open-in-new-tab, which a row-click handler cannot. *@
+                        <span @onclick:stopPropagation="true">
+                            <MudButton Variant="Variant.Text"
+                                       Size="Size.Small"
+                                       Color="Color.Primary"
+                                       Href="@(Utilities.GetConnectedSystemObjectHref(context.Item))">
+                                @ConnectorSpaceText.DeletedView
+                            </MudButton>
+                        </span>
+                    </CellTemplate>
+                </TemplateColumn>
+                @* Rows are one line, so this column and the Secondary External ID beside it share the width the other
+                   columns leave, 40/60 (see .jim-fill-column in site.css): both show in full in a wide window, and in a
+                   narrow one both clip with the whole value on the title. The floor keeps a GUID's first eight
+                   characters, which tell rows apart. The header may wrap, so it stays readable within the column. *@
+                <TemplateColumn Sortable="false" Hidden="@(!_showExternalId)" HeaderClass="jim-fill-column" CellClass="jim-text-code mud-text-secondary jim-fill-column"
+                                HeaderStyle="@ExternalIdColumnStyle" CellStyle="@ExternalIdColumnStyle">
+                    <HeaderTemplate>
+                        @* The header names the Connected System's own anchor attribute once the first window reveals
+                           it, e.g. "External Id (objectGUID)". *@
+                        <VirtualisedSortHeader Title="@_externalIdColumnHeader" Name="externalid" />
+                    </HeaderTemplate>
+                    <CellTemplate>
+                        @{ var externalId = !string.IsNullOrEmpty(context.Item.PendingExternalId) ? context.Item.PendingExternalId : context.Item.ExternalIdValue; }
+                        <div class="jim-one-line" title="@externalId">
+                            @if (!string.IsNullOrEmpty(context.Item.PendingExternalId))
+                            {
+                                <PendingValue Value="@context.Item.PendingExternalId" Status="@context.Item.PendingExportStatus" Failing="@context.Item.PendingExportFailingSince.HasValue" />
+                            }
+                            else
+                            {
+                                @context.Item.ExternalIdValue
+                            }
+                        </div>
+                    </CellTemplate>
+                </TemplateColumn>
+                @* Hidden rather than omitted: MudDataGrid orders its columns by the order they register with it, not by
+                   their position in this markup, and whether the rows carry a secondary external ID is only known once
+                   the first window has loaded. Wrapping this column in an @if therefore registers it after every column
+                   below and renders it last, whatever the markup says. *@
+                @* The larger share of the fill width (see the External ID column above): every other column keeps to one
+                   line and sizes to its content. Wrapping the DN instead made each row as tall as its longest identifier
+                   (88px against the 36px of a dense row). *@
+                <TemplateColumn Sortable="false" Hidden="@(!SecondaryExternalIdColumnShown)" HeaderClass="jim-fill-column" CellClass="jim-text-code mud-text-secondary jim-fill-column"
+                                HeaderStyle="@SecondaryExternalIdColumnStyle" CellStyle="@SecondaryExternalIdColumnStyle">
+                    <HeaderTemplate>
+                        <VirtualisedSortHeader Title="@_secondaryExternalIdColumnHeader" Name="secondaryexternalid" />
+                    </HeaderTemplate>
+                    <CellTemplate>
+                        @{ var secondaryExternalId = !string.IsNullOrEmpty(context.Item.SecondaryExternalIdValue) ? context.Item.SecondaryExternalIdValue : context.Item.PendingSecondaryExternalId; }
+                        <div class="jim-one-line" title="@secondaryExternalId">
+                            @if (!string.IsNullOrEmpty(context.Item.SecondaryExternalIdValue))
+                            {
+                                @context.Item.SecondaryExternalIdValue
+                            }
+                            else if (!string.IsNullOrEmpty(context.Item.PendingSecondaryExternalId))
+                            {
+                                <PendingValue Value="@context.Item.PendingSecondaryExternalId" Status="@context.Item.PendingExportStatus" Failing="@context.Item.PendingExportFailingSince.HasValue" />
+                            }
+                        </div>
+                    </CellTemplate>
+                </TemplateColumn>
+                <TemplateColumn Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
+                    <HeaderTemplate>
+                        <VirtualisedSortHeader Title="@ConnectorSpaceText.DeletedColumnDisplayName" Name="displayname" />
+                    </HeaderTemplate>
+                    <CellTemplate>
+                        @if (!string.IsNullOrEmpty(context.Item.DisplayName))
                         {
-                            <MudCheckBox T="bool" Value="_showSecondaryExternalId" Dense="true" Label="@_secondaryExternalIdColumnHeader"
-                                         ValueChanged="@(v => SetColumnVisibleAsync(ConnectorSpaceColumn.SecondaryExternalId, v))" />
+                            @context.Item.DisplayName
                         }
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary jim-column-menu-hint">
-                            @string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectorSpaceText.CsoListColumnsHint, _connectedSystemHeader?.Name)
-                        </MudText>
-                    </div>
-                </ChildContent>
-            </MudMenu>
-        </ToolBarExtras>
-        <Columns>
-            <TemplateColumn Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
-                <HeaderTemplate></HeaderTemplate>
-                <CellTemplate>
-                    @* The row navigates on click and so does this button, so without stopping the click here a
-                       reader who clicks View gets two identical navigations. The button is what offers middle-click
-                       and open-in-new-tab, which a row-click handler cannot. *@
-                    <span @onclick:stopPropagation="true">
-                        <MudButton Variant="Variant.Text"
-                                   Size="Size.Small"
-                                   Color="Color.Primary"
-                                   Href="@(Utilities.GetConnectedSystemObjectHref(context.Item))">
-                            @ConnectorSpaceText.DeletedView
-                        </MudButton>
-                    </span>
-                </CellTemplate>
-            </TemplateColumn>
-            @* Rows are one line, so this column and the Secondary External ID beside it share the width the other
-               columns leave, 40/60 (see .jim-fill-column in site.css): both show in full in a wide window, and in a
-               narrow one both clip with the whole value on the title. The floor keeps a GUID's first eight
-               characters, which tell rows apart. The header may wrap, so it stays readable within the column. *@
-            <TemplateColumn Sortable="false" Hidden="@(!_showExternalId)" HeaderClass="jim-fill-column" CellClass="jim-text-code mud-text-secondary jim-fill-column"
-                            HeaderStyle="@ExternalIdColumnStyle" CellStyle="@ExternalIdColumnStyle">
-                <HeaderTemplate>
-                    @* The header names the Connected System's own anchor attribute once the first window reveals
-                       it, e.g. "External Id (objectGUID)". *@
-                    <VirtualisedSortHeader Title="@_externalIdColumnHeader" Name="externalid" />
-                </HeaderTemplate>
-                <CellTemplate>
-                    @{ var externalId = !string.IsNullOrEmpty(context.Item.PendingExternalId) ? context.Item.PendingExternalId : context.Item.ExternalIdValue; }
-                    <div class="jim-one-line" title="@externalId">
-                        @if (!string.IsNullOrEmpty(context.Item.PendingExternalId))
+                        else if (!string.IsNullOrEmpty(context.Item.PendingDisplayName))
                         {
-                            <PendingValue Value="@context.Item.PendingExternalId" Status="@context.Item.PendingExportStatus" Failing="@context.Item.PendingExportFailingSince.HasValue" />
+                            <PendingValue Value="@context.Item.PendingDisplayName" Status="@context.Item.PendingExportStatus" Failing="@context.Item.PendingExportFailingSince.HasValue" />
                         }
                         else
                         {
-                            @context.Item.ExternalIdValue
+                            <EmptyValue />
                         }
-                    </div>
-                </CellTemplate>
-            </TemplateColumn>
-            @* Hidden rather than omitted: MudDataGrid orders its columns by the order they register with it, not by
-               their position in this markup, and whether the rows carry a secondary external ID is only known once
-               the first window has loaded. Wrapping this column in an @if therefore registers it after every column
-               below and renders it last, whatever the markup says. *@
-            @* The larger share of the fill width (see the External ID column above): every other column keeps to one
-               line and sizes to its content. Wrapping the DN instead made each row as tall as its longest identifier
-               (88px against the 36px of a dense row). *@
-            <TemplateColumn Sortable="false" Hidden="@(!SecondaryExternalIdColumnShown)" HeaderClass="jim-fill-column" CellClass="jim-text-code mud-text-secondary jim-fill-column"
-                            HeaderStyle="@SecondaryExternalIdColumnStyle" CellStyle="@SecondaryExternalIdColumnStyle">
-                <HeaderTemplate>
-                    <VirtualisedSortHeader Title="@_secondaryExternalIdColumnHeader" Name="secondaryexternalid" />
-                </HeaderTemplate>
-                <CellTemplate>
-                    @{ var secondaryExternalId = !string.IsNullOrEmpty(context.Item.SecondaryExternalIdValue) ? context.Item.SecondaryExternalIdValue : context.Item.PendingSecondaryExternalId; }
-                    <div class="jim-one-line" title="@secondaryExternalId">
-                        @if (!string.IsNullOrEmpty(context.Item.SecondaryExternalIdValue))
-                        {
-                            @context.Item.SecondaryExternalIdValue
-                        }
-                        else if (!string.IsNullOrEmpty(context.Item.PendingSecondaryExternalId))
-                        {
-                            <PendingValue Value="@context.Item.PendingSecondaryExternalId" Status="@context.Item.PendingExportStatus" Failing="@context.Item.PendingExportFailingSince.HasValue" />
-                        }
-                    </div>
-                </CellTemplate>
-            </TemplateColumn>
-            <TemplateColumn Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
-                <HeaderTemplate>
-                    <VirtualisedSortHeader Title="@ConnectorSpaceText.DeletedColumnDisplayName" Name="displayname" />
-                </HeaderTemplate>
-                <CellTemplate>
-                    @if (!string.IsNullOrEmpty(context.Item.DisplayName))
-                    {
-                        @context.Item.DisplayName
-                    }
-                    else if (!string.IsNullOrEmpty(context.Item.PendingDisplayName))
-                    {
-                        <PendingValue Value="@context.Item.PendingDisplayName" Status="@context.Item.PendingExportStatus" Failing="@context.Item.PendingExportFailingSince.HasValue" />
-                    }
-                    else
-                    {
-                        <EmptyValue />
-                    }
-                </CellTemplate>
-            </TemplateColumn>
-            <TemplateColumn Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
-                <HeaderTemplate>
-                    <VirtualisedSortHeader Title="@CommonText.ColumnType" Name="type" />
-                </HeaderTemplate>
-                <CellTemplate>
-                    <MudChip T="string" Text="@context.Item.TypeName" Variant="Variant.Text" Color="@_typeChipColors.GetColor(context.Item.TypeName)" Class="ma-0" />
-                </CellTemplate>
-            </TemplateColumn>
-            @* Shown only while filtered to unresolved references, where it is what the list is about; Hidden rather than
-               wrapped in an @if, so the column keeps its place when the filter is turned on (see "Virtualised lists" in
-               JIM.Web/CLAUDE.md). Not sortable: the count is read per window. *@
-            <TemplateColumn Sortable="false" Hidden="@(!FilteredToUnresolvedReferences)" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
-                <HeaderTemplate>
-                    <MudText Typo="Typo.subtitle2">@ConnectorSpaceText.CsoListUnresolved</MudText>
-                </HeaderTemplate>
-                <CellTemplate>
-                    <MudChip T="string" Variant="Variant.Text" Color="Color.Warning" Class="ma-0">@context.Item.UnresolvedReferenceCount.ToString("N0")</MudChip>
-                </CellTemplate>
-            </TemplateColumn>
-            <TemplateColumn Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
-                <HeaderTemplate>
-                    <VirtualisedSortHeader Title="@CommonText.ColumnCreated" Name="created" />
-                </HeaderTemplate>
-                <CellTemplate>
-                    <MudTooltip Text="@context.Item.Created.ToLocalTime().ToFriendlyDate()" Arrow="true" Placement="Placement.Top">
-                        <MudText>@context.Item.Created.ToLocalTime().ToRelativeTime()</MudText>
-                    </MudTooltip>
-                </CellTemplate>
-            </TemplateColumn>
-            <TemplateColumn Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
-                <HeaderTemplate>
-                    <VirtualisedSortHeader Title="@ConnectorSpaceText.CsoListColumnDateJoined" Name="datejoined" />
-                </HeaderTemplate>
-                <CellTemplate>
-                    @if (context.Item.DateJoined.HasValue)
-                    {
-                        var dateJoined = context.Item.DateJoined.Value;
-                        <MudTooltip Text="@dateJoined.ToLocalTime().ToFriendlyDate()" Arrow="true" Placement="Placement.Top">
-                            <MudText>@dateJoined.ToLocalTime().ToRelativeTime()</MudText>
+                    </CellTemplate>
+                </TemplateColumn>
+                <TemplateColumn Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
+                    <HeaderTemplate>
+                        <VirtualisedSortHeader Title="@CommonText.ColumnType" Name="type" />
+                    </HeaderTemplate>
+                    <CellTemplate>
+                        <MudChip T="string" Text="@context.Item.TypeName" Variant="Variant.Text" Color="@_typeChipColors.GetColor(context.Item.TypeName)" Class="ma-0" />
+                    </CellTemplate>
+                </TemplateColumn>
+                @* Shown only while filtered to unresolved references, where it is what the list is about; Hidden rather than
+                   wrapped in an @if, so the column keeps its place when the filter is turned on (see "Virtualised lists" in
+                   JIM.Web/CLAUDE.md). Not sortable: the count is read per window. *@
+                <TemplateColumn Sortable="false" Hidden="@(!FilteredToUnresolvedReferences)" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
+                    <HeaderTemplate>
+                        <MudText Typo="Typo.subtitle2">@ConnectorSpaceText.CsoListUnresolved</MudText>
+                    </HeaderTemplate>
+                    <CellTemplate>
+                        <MudChip T="string" Variant="Variant.Text" Color="Color.Warning" Class="ma-0">@context.Item.UnresolvedReferenceCount.ToString("N0")</MudChip>
+                    </CellTemplate>
+                </TemplateColumn>
+                <TemplateColumn Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
+                    <HeaderTemplate>
+                        <VirtualisedSortHeader Title="@CommonText.ColumnCreated" Name="created" />
+                    </HeaderTemplate>
+                    <CellTemplate>
+                        <MudTooltip Text="@context.Item.Created.ToLocalTime().ToFriendlyDate()" Arrow="true" Placement="Placement.Top">
+                            <MudText>@context.Item.Created.ToLocalTime().ToRelativeTime()</MudText>
                         </MudTooltip>
-                    }
-                    else
-                    {
-                        <EmptyValue />
-                    }
-                </CellTemplate>
-            </TemplateColumn>
-            <TemplateColumn Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
-                <HeaderTemplate>
-                    <VirtualisedSortHeader Title="@CommonText.ColumnStatus" Name="status" />
-                </HeaderTemplate>
-                <CellTemplate>
-                    <MudChip T="string" Text="@context.Item.Status.ForDisplay()" Variant="Variant.Text" Class="ma-0" />
-                </CellTemplate>
-            </TemplateColumn>
-            @* The derived State, the same one the Metaverse Object's Connections tab shows (#1519, D-S7):
-               Status plus any queued Pending Export, so "Export failed" reads off the row rather than being
-               inferred from a status and a chip. Not sortable: it is resolved after the window is read, so
-               sorting by it would only order the window, not the Connector Space. *@
-            <TemplateColumn Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
-                <HeaderTemplate>
-                    <MudText Typo="Typo.subtitle2">@ConnectorSpaceText.CsoListColumnState</MudText>
-                </HeaderTemplate>
-                <CellTemplate>
-                    <ConnectionStateChip State="context.Item.State" />
-                </CellTemplate>
-            </TemplateColumn>
-            <TemplateColumn Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
-                <HeaderTemplate>
-                    <VirtualisedSortHeader Title="@ConnectorSpaceText.CsoListColumnJoinType" Name="jointype" />
-                </HeaderTemplate>
-                <CellTemplate>
-                    <MudChip T="string" Variant="Variant.Text" Color="Helpers.GetJoinTypeColor(context.Item.JoinType)" Class="ma-0">
-                        @context.Item.JoinType.ForDisplay()
-                    </MudChip>
-                </CellTemplate>
-            </TemplateColumn>
-        </Columns>
-        <EmptyContent Context="grid">
-            @* An empty list means one of three different things, and the message says which: a search that matched
-               nothing (with the way out as the action), filter chips nothing satisfies (the chips above offer their
-               own clear), or a Connector Space no import has populated yet. *@
-            @if (!string.IsNullOrWhiteSpace(grid.SearchText))
-            {
-                <TableEmptyState Icon="@Icons.Material.Filled.SearchOff"
-                                 PrimaryText="@string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectorSpaceText.CsoListNoSearchMatch, grid.SearchText)"
-                                 SecondaryText="@CommonText.TrySearchAgain"
-                                 ActionText="@CommonText.ClearSearch"
-                                 OnAction="@(() => grid.ClearSearchAsync())" />
-            }
-            else if (FilteredToUnresolvedReferences && _selectedStatuses.Count == 0 && _selectedObjectTypeIds.Count == 0 && _selectedJoinTypes.Count == 0)
-            {
-                <TableEmptyState Icon="@Icons.Material.Filled.Link"
-                                 PrimaryText="@ConnectorSpaceText.CsoListEveryReferenceResolved"
-                                 SecondaryText="@string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectorSpaceText.CsoListNoUnresolvedInSystem, _connectedSystemHeader.Name)" />
-            }
-            else if (HasActiveChipFilters)
-            {
-                <TableEmptyState Icon="@Icons.Material.Filled.FilterAlt"
-                                 PrimaryText="@ConnectorSpaceText.CsoListNoFilterMatch"
-                                 SecondaryText="@ConnectorSpaceText.CsoListClearFilterHint" />
-            }
-            else
-            {
-                <TableEmptyState Icon="@Icons.Material.Filled.Cable"
-                                 PrimaryText="@ConnectorSpaceText.CsoListNoneYet"
-                                 SecondaryText="@ConnectorSpaceText.CsoListNoneYetHint" />
-            }
-        </EmptyContent>
-    </VirtualisedDataGrid>
+                    </CellTemplate>
+                </TemplateColumn>
+                <TemplateColumn Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
+                    <HeaderTemplate>
+                        <VirtualisedSortHeader Title="@ConnectorSpaceText.CsoListColumnDateJoined" Name="datejoined" />
+                    </HeaderTemplate>
+                    <CellTemplate>
+                        @if (context.Item.DateJoined.HasValue)
+                        {
+                            var dateJoined = context.Item.DateJoined.Value;
+                            <MudTooltip Text="@dateJoined.ToLocalTime().ToFriendlyDate()" Arrow="true" Placement="Placement.Top">
+                                <MudText>@dateJoined.ToLocalTime().ToRelativeTime()</MudText>
+                            </MudTooltip>
+                        }
+                        else
+                        {
+                            <EmptyValue />
+                        }
+                    </CellTemplate>
+                </TemplateColumn>
+                <TemplateColumn Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
+                    <HeaderTemplate>
+                        <VirtualisedSortHeader Title="@CommonText.ColumnStatus" Name="status" />
+                    </HeaderTemplate>
+                    <CellTemplate>
+                        <MudChip T="string" Text="@context.Item.Status.ForDisplay()" Variant="Variant.Text" Class="ma-0" />
+                    </CellTemplate>
+                </TemplateColumn>
+                @* The derived State, the same one the Metaverse Object's Connections tab shows (#1519, D-S7):
+                   Status plus any queued Pending Export, so "Export failed" reads off the row rather than being
+                   inferred from a status and a chip. Not sortable: it is resolved after the window is read, so
+                   sorting by it would only order the window, not the Connector Space. *@
+                <TemplateColumn Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
+                    <HeaderTemplate>
+                        <MudText Typo="Typo.subtitle2">@ConnectorSpaceText.CsoListColumnState</MudText>
+                    </HeaderTemplate>
+                    <CellTemplate>
+                        <ConnectionStateChip State="context.Item.State" />
+                    </CellTemplate>
+                </TemplateColumn>
+                <TemplateColumn Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
+                    <HeaderTemplate>
+                        <VirtualisedSortHeader Title="@ConnectorSpaceText.CsoListColumnJoinType" Name="jointype" />
+                    </HeaderTemplate>
+                    <CellTemplate>
+                        <MudChip T="string" Variant="Variant.Text" Color="Helpers.GetJoinTypeColor(context.Item.JoinType)" Class="ma-0">
+                            @context.Item.JoinType.ForDisplay()
+                        </MudChip>
+                    </CellTemplate>
+                </TemplateColumn>
+            </Columns>
+            <EmptyContent Context="grid">
+                @* An empty list means one of three different things, and the message says which: a search that matched
+                   nothing (with the way out as the action), filter chips nothing satisfies (the chips above offer their
+                   own clear), or a Connector Space no import has populated yet. *@
+                @if (!string.IsNullOrWhiteSpace(grid.SearchText))
+                {
+                    <TableEmptyState Icon="@Icons.Material.Filled.SearchOff"
+                                     PrimaryText="@string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectorSpaceText.CsoListNoSearchMatch, grid.SearchText)"
+                                     SecondaryText="@CommonText.TrySearchAgain"
+                                     ActionText="@CommonText.ClearSearch"
+                                     OnAction="@(() => grid.ClearSearchAsync())" />
+                }
+                else if (FilteredToUnresolvedReferences && _selectedStatuses.Count == 0 && _selectedObjectTypeIds.Count == 0 && _selectedJoinTypes.Count == 0)
+                {
+                    <TableEmptyState Icon="@Icons.Material.Filled.Link"
+                                     PrimaryText="@ConnectorSpaceText.CsoListEveryReferenceResolved"
+                                     SecondaryText="@string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectorSpaceText.CsoListNoUnresolvedInSystem, _connectedSystemHeader.Name)" />
+                }
+                else if (HasActiveChipFilters)
+                {
+                    <TableEmptyState Icon="@Icons.Material.Filled.FilterAlt"
+                                     PrimaryText="@ConnectorSpaceText.CsoListNoFilterMatch"
+                                     SecondaryText="@ConnectorSpaceText.CsoListClearFilterHint" />
+                }
+                else
+                {
+                    <TableEmptyState Icon="@Icons.Material.Filled.Cable"
+                                     PrimaryText="@ConnectorSpaceText.CsoListNoneYet"
+                                     SecondaryText="@ConnectorSpaceText.CsoListNoneYetHint" />
+                }
+            </EmptyContent>
+        </VirtualisedDataGrid>
+    </SectionStack>
 
     <MudDialog @bind-Visible="_clearDialogVisible" Options="_clearDialogOptions">
         <TitleContent>
@@ -411,7 +413,7 @@
 }
 else
 {
-    <MudProgressCircular Color="Color.Primary" Indeterminate="true" Class="mt-5" />
+    <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
 }
 
 @code {

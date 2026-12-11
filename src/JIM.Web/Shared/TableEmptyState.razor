@@ -6,19 +6,21 @@
 @* out as the action. See JIM.Web/CLAUDE.md "Table empty states". *@
 
 <div class="jim-table-empty-state">
-    @if (!string.IsNullOrEmpty(Icon))
-    {
-        <MudIcon Icon="@Icon" Class="jim-table-empty-state-icon mb-3" />
-    }
-    <MudText Typo="Typo.h6" Class="mud-text-secondary">@PrimaryText</MudText>
-    @if (!string.IsNullOrEmpty(SecondaryText))
-    {
-        <MudText Class="mud-text-secondary mt-1">@SecondaryText</MudText>
-    }
-    @if (!string.IsNullOrEmpty(ActionText))
-    {
-        <MudButton Variant="Variant.Filled" Class="mt-4" OnClick="OnAction">@ActionText</MudButton>
-    }
+    <SectionStack Class="align-center">
+        @if (!string.IsNullOrEmpty(Icon))
+        {
+            <MudIcon Icon="@Icon" Class="jim-table-empty-state-icon" />
+        }
+        <MudText Typo="Typo.h6" Class="mud-text-secondary">@PrimaryText</MudText>
+        @if (!string.IsNullOrEmpty(SecondaryText))
+        {
+            <MudText Class="mud-text-secondary jim-section-caption">@SecondaryText</MudText>
+        }
+        @if (!string.IsNullOrEmpty(ActionText))
+        {
+            <MudButton Variant="Variant.Filled" OnClick="OnAction">@ActionText</MudButton>
+        }
+    </SectionStack>
 </div>
 
 @code {

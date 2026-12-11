@@ -9,26 +9,28 @@
 
 @* An Object Type's multi-valued attributes: one line per related table, edited in a dialog, and an action to add
    one. Shared by the card and the Add Object Type dialog. *@
-@if (ObjectType.RelatedTables != null)
-{
-    @foreach (var relatedTable in ObjectType.RelatedTables)
+<FieldStack>
+    @if (ObjectType.RelatedTables != null)
     {
-        <div class="d-flex align-center gap-2 mb-2" @key="relatedTable" data-testid="jim-sql-related-table-row">
-            <div class="flex-grow-1">
-                <MudText>@Describe(relatedTable)</MudText>
+        @foreach (var relatedTable in ObjectType.RelatedTables)
+        {
+            <div class="d-flex align-center gap-2" @key="relatedTable" data-testid="jim-sql-related-table-row">
+                <div class="flex-grow-1">
+                    <MudText>@Describe(relatedTable)</MudText>
+                </div>
+                <MudTooltip Text="@SqlText.EditMultiValuedAttribute" Arrow="true" Placement="Placement.Top">
+                    <MudIconButton Icon="@Icons.Material.Filled.Edit" aria-label="@SqlText.EditMultiValuedAttribute"
+                                   OnClick="@(() => EditAsync(relatedTable))" />
+                </MudTooltip>
+                <MudTooltip Text="@SqlText.RemoveMultiValuedAttribute" Arrow="true" Placement="Placement.Top">
+                    <MudIconButton Icon="@Icons.Material.Filled.Delete" aria-label="@SqlText.RemoveMultiValuedAttribute"
+                                   OnClick="@(() => RemoveAsync(relatedTable))" />
+                </MudTooltip>
             </div>
-            <MudTooltip Text="@SqlText.EditMultiValuedAttribute" Arrow="true" Placement="Placement.Top">
-                <MudIconButton Icon="@Icons.Material.Filled.Edit" aria-label="@SqlText.EditMultiValuedAttribute"
-                               OnClick="@(() => EditAsync(relatedTable))" />
-            </MudTooltip>
-            <MudTooltip Text="@SqlText.RemoveMultiValuedAttribute" Arrow="true" Placement="Placement.Top">
-                <MudIconButton Icon="@Icons.Material.Filled.Delete" aria-label="@SqlText.RemoveMultiValuedAttribute"
-                               OnClick="@(() => RemoveAsync(relatedTable))" />
-            </MudTooltip>
-        </div>
+        }
     }
-}
-<MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => EditAsync(null))">@SqlText.AddMultiValuedAttribute</MudButton>
+    <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => EditAsync(null))">@SqlText.AddMultiValuedAttribute</MudButton>
+</FieldStack>
 
 @code {
     [Parameter, EditorRequired]

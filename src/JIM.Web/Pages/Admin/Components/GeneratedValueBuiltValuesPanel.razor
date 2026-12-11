@@ -11,83 +11,91 @@
    or why not (Generated Value Forms, #2023). The "If a target refuses it" column follows this form's Collision
    Remediation switch as it now stands. The host loads the rows (ConnectedSystemServer.DescribeValuesBuiltFromGeneratedValueAsync). *@
 
-<div class="mt-5" data-testid="generated-value-built-values-panel">
-    <MudText Typo="Typo.subtitle2" Class="mb-1">@GeneratedValueBuiltValueWording.PanelTitle(GeneratedAttributeName)</MudText>
-    <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">@GeneratedValueBuiltValueWording.PanelHelperText(GeneratedAttributeName)</MudText>
+<div data-testid="generated-value-built-values-panel">
+    <SectionStack>
+        <MudText Typo="Typo.subtitle2">@GeneratedValueBuiltValueWording.PanelTitle(GeneratedAttributeName)</MudText>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary jim-section-caption">@GeneratedValueBuiltValueWording.PanelHelperText(GeneratedAttributeName)</MudText>
 
-    @if (BuiltValues == null)
-    {
-        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-    }
-    else if (BuiltValues.Count == 0)
-    {
-        <MudText Typo="Typo.body2" Class="mud-text-secondary" data-testid="generated-value-built-values-empty">
-            @GeneratedValueBuiltValueWording.NoBuiltValuesText(GeneratedAttributeName)
-        </MudText>
-    }
-    else
-    {
-        <MudSimpleTable Elevation="0" Outlined="true">
-            <thead>
-                <tr>
-                    <th>@GeneratedValueText.BuiltColumnValue</th>
-                    <th>@GeneratedValueText.BuiltColumnExportedTo</th>
-                    <th>@GeneratedValueText.BuiltColumnBeforeIssuing</th>
-                    <th>@GeneratedValueText.BuiltColumnRefuses</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var value in BuiltValues)
-                {
-                    var outcome = GeneratedValueBuiltValueWording.RefusalOutcome(value, CollisionRemediation);
-                    var beforeIssuing = GeneratedValueBuiltValueWording.BeforeIssuingOutcome(value);
-                    <tr @key="@($"{value.SyncRuleMappingId}:{value.GeneratedSyncRuleMappingId}")"
-                        data-testid="generated-value-built-value-row" data-outcome="@outcome.ToString()" data-before-issuing="@beforeIssuing.ToString()">
-                        <td>
-                            @if (value.MetaverseAttributeName is { } metaverseAttributeName)
-                            {
-                                <AttributeChip Kind="AttributeChipKind.Metaverse" Name="@metaverseAttributeName" />
-                            }
-                            else
-                            {
-                                <AttributeChip Kind="AttributeChipKind.ConnectedSystem" Name="@value.ConnectedSystemAttributeName" />
-                            }
-                            <MudText Typo="Typo.body2" Class="mud-text-secondary mt-1">
-                                @value.SyncRuleName · @GeneratedValueBuiltValueWording.HowBuilt(value)
-                            </MudText>
-                        </td>
-                        <td>
-                            @if (value.ExportedTo.Count == 0)
-                            {
-                                <EmptyValue />
-                            }
-                            else
-                            {
-                                @foreach (var target in value.ExportedTo)
+        @if (BuiltValues == null)
+        {
+            <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+        }
+        else if (BuiltValues.Count == 0)
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary" data-testid="generated-value-built-values-empty">
+                @GeneratedValueBuiltValueWording.NoBuiltValuesText(GeneratedAttributeName)
+            </MudText>
+        }
+        else
+        {
+            <MudSimpleTable Elevation="0" Outlined="true">
+                <thead>
+                    <tr>
+                        <th>@GeneratedValueText.BuiltColumnValue</th>
+                        <th>@GeneratedValueText.BuiltColumnExportedTo</th>
+                        <th>@GeneratedValueText.BuiltColumnBeforeIssuing</th>
+                        <th>@GeneratedValueText.BuiltColumnRefuses</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var value in BuiltValues)
+                    {
+                        var outcome = GeneratedValueBuiltValueWording.RefusalOutcome(value, CollisionRemediation);
+                        var beforeIssuing = GeneratedValueBuiltValueWording.BeforeIssuingOutcome(value);
+                        <tr @key="@($"{value.SyncRuleMappingId}:{value.GeneratedSyncRuleMappingId}")"
+                            data-testid="generated-value-built-value-row" data-outcome="@outcome.ToString()" data-before-issuing="@beforeIssuing.ToString()">
+                            <td>
+                                <div class="jim-line-stack align-start">
+                                    @if (value.MetaverseAttributeName is { } metaverseAttributeName)
+                                    {
+                                        <AttributeChip Kind="AttributeChipKind.Metaverse" Name="@metaverseAttributeName" />
+                                    }
+                                    else
+                                    {
+                                        <AttributeChip Kind="AttributeChipKind.ConnectedSystem" Name="@value.ConnectedSystemAttributeName" />
+                                    }
+                                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                        @value.SyncRuleName · @GeneratedValueBuiltValueWording.HowBuilt(value)
+                                    </MudText>
+                                </div>
+                            </td>
+                            <td>
+                                @if (value.ExportedTo.Count == 0)
                                 {
-                                    <div @key="@($"{target.ConnectedSystemId}:{target.AttributeId}")" class="mb-1">
-                                        <AttributeChip Kind="AttributeChipKind.ConnectedSystem" Name="@target.AttributeName" />
-                                        <MudText Typo="Typo.body2" Class="mud-text-secondary">@target.ConnectedSystemName</MudText>
+                                    <EmptyValue />
+                                }
+                                else
+                                {
+                                    <div class="jim-line-stack">
+                                        @foreach (var target in value.ExportedTo)
+                                        {
+                                            <div @key="@($"{target.ConnectedSystemId}:{target.AttributeId}")">
+                                                <AttributeChip Kind="AttributeChipKind.ConnectedSystem" Name="@target.AttributeName" />
+                                                <MudText Typo="Typo.body2" Class="mud-text-secondary">@target.ConnectedSystemName</MudText>
+                                            </div>
+                                        }
                                     </div>
                                 }
-                            }
-                        </td>
-                        <td>
-                            <MudChip T="string" Variant="Variant.Text" Class="ma-0" Color="@BeforeIssuingColour(beforeIssuing)">
-                                @GeneratedValueBuiltValueWording.BeforeIssuingText(beforeIssuing)
-                            </MudChip>
-                            <MudText Typo="Typo.body2" Class="mud-text-secondary mt-1">@GeneratedValueBuiltValueWording.BeforeIssuingDetail(value)</MudText>
-                        </td>
-                        <td>
-                            <MudChip T="string" Variant="Variant.Text" Class="ma-0" Color="@RefusalColour(outcome)">
-                                @GeneratedValueBuiltValueWording.RefusalText(outcome, GeneratedAttributeName)
-                            </MudChip>
-                        </td>
-                    </tr>
-                }
-            </tbody>
-        </MudSimpleTable>
-    }
+                            </td>
+                            <td>
+                                <div class="jim-line-stack align-start">
+                                    <MudChip T="string" Variant="Variant.Text" Class="ma-0" Color="@BeforeIssuingColour(beforeIssuing)">
+                                        @GeneratedValueBuiltValueWording.BeforeIssuingText(beforeIssuing)
+                                    </MudChip>
+                                    <MudText Typo="Typo.body2" Class="mud-text-secondary">@GeneratedValueBuiltValueWording.BeforeIssuingDetail(value)</MudText>
+                                </div>
+                            </td>
+                            <td>
+                                <MudChip T="string" Variant="Variant.Text" Class="ma-0" Color="@RefusalColour(outcome)">
+                                    @GeneratedValueBuiltValueWording.RefusalText(outcome, GeneratedAttributeName)
+                                </MudChip>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        }
+    </SectionStack>
 </div>
 
 @code {

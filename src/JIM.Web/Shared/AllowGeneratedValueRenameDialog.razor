@@ -63,7 +63,8 @@
                 }
 
                 <MudPaper Outlined="true" Class="pa-3">
-                    <MudText Typo="Typo.subtitle2" Class="mb-1">@GeneratedValueText.RenameNewValueHeading</MudText>
+                    <div class="jim-line-stack">
+                    <MudText Typo="Typo.subtitle2">@GeneratedValueText.RenameNewValueHeading</MudText>
                     <dl class="jim-allow-rename-value">
                         @if (!string.IsNullOrEmpty(_preview.LikelyValue))
                         {
@@ -73,6 +74,7 @@
                         <dt>@GeneratedValueText.RenameDecided</dt>
                         <dd>@GeneratedValueText.RenameDecidedAtNextExport</dd>
                     </dl>
+                    </div>
                 </MudPaper>
 
                 <MudText Typo="Typo.body2" Class="mud-text-secondary">

@@ -12,7 +12,7 @@
 @* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
 
 <PageTitle>@SearchText.PredefinedSearches</PageTitle>
-<MudText Typo="Typo.h3"><MudIcon Icon="@Icons.Material.Filled.SavedSearch" Size="Size.Large" Class="mr-2 mb-1" Style="vertical-align: middle;" />@SearchText.PredefinedSearches
+<MudText Typo="Typo.h3"><MudIcon Icon="@Icons.Material.Filled.SavedSearch" Size="Size.Large" Class="jim-title-icon" />@SearchText.PredefinedSearches
     <PageInfo Title="@SearchText.PredefinedSearches" DocsPage="configuration/predefined-searches.md">
         @SearchText.ListPageInfo
     </PageInfo>
@@ -23,7 +23,7 @@
    and the toolbar count) lives in the shared grid; this page loads the whole list once (it is a small
    configuration list) and windows it in memory. The page header already names the list, so there is no toolbar
    title and the count carries the nouns. *@
-<VirtualisedDataGrid GridClass="mt-2" T="PredefinedSearchHeader"
+<VirtualisedDataGrid T="PredefinedSearchHeader"
                      ContainerId="predefined-search-list"
                      DefaultSortBy="created"
                      DefaultSortDescending="true"
