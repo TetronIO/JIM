@@ -8398,6 +8398,17 @@ html[lang] .jim-field-stack > .jim-section-caption {
     margin-top: calc(var(--jim-space-caption) - var(--jim-space-field)) !important;
 }
 
+/* A heading belongs to what it heads: the block after it sits a caption gap below, while the heading keeps the full
+   gap above it, so heading and content read as one group set apart from the content before. Equal gaps either side
+   left the heading floating, and reading as the end of the block above. */
+html[lang] .jim-section-stack > :is(.mud-typography-h4, .mud-typography-h5, .mud-typography-h6) + * {
+    margin-top: calc(var(--jim-space-caption) - var(--jim-space-section)) !important;
+}
+
+html[lang] .jim-field-stack > :is(.mud-typography-h4, .mud-typography-h5, .mud-typography-h6, .mud-typography-subtitle1, .mud-typography-subtitle2) + * {
+    margin-top: calc(var(--jim-space-caption) - var(--jim-space-field)) !important;
+}
+
 /* The lines of one block (a value and the note under it, a heading line and the sentence after it): half a caption gap
    apart, as a gap on a flex column rather than a margin on each line. DESIGN.md > Layout > Spacing. */
 html[lang] .jim-line-stack {
