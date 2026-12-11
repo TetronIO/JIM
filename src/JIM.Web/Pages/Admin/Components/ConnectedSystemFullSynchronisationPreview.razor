@@ -30,31 +30,32 @@
 }
 else if (_previewActivityId is { } previewActivityId)
 {
-    @if (_previewState.Status == ConnectedSystemPreviewStatus.Stale)
-    {
-        <MudAlert Severity="Severity.Warning" Class="mb-6" data-testid="jim-full-sync-preview-stale">
-            @_previewState.StaleReason @ConnectedSystemText.DeleteSystemSinceThisPreviewRan <PreviewOvertakenBy Staleness="@_previewState.Staleness" />. @ConnectedSystemText.FullSyncStaleBody
-        </MudAlert>
-    }
+    <SectionStack>
+        @if (_previewState.Status == ConnectedSystemPreviewStatus.Stale)
+        {
+            <MudAlert Severity="Severity.Warning" data-testid="jim-full-sync-preview-stale">
+                @_previewState.StaleReason @ConnectedSystemText.DeleteSystemSinceThisPreviewRan <PreviewOvertakenBy Staleness="@_previewState.Staleness" />. @ConnectedSystemText.FullSyncStaleBody
+            </MudAlert>
+        }
 
-    <ConfigurationChangePreviewPanel ActivityId="@previewActivityId"
-                                     Title="@ConnectedSystemText.FullSyncPreviewTitle"
-                                     OnPreviewChanged="OnPreviewChangedAsync"
-                                     OnClose="DiscardPreview"
-                                     HeaderActions="@HeaderActions"
-                                     OnObjectSelected="ShowObjectAsync"
-                                     Class="mb-6" />
+        <ConfigurationChangePreviewPanel ActivityId="@previewActivityId"
+                                         Title="@ConnectedSystemText.FullSyncPreviewTitle"
+                                         OnPreviewChanged="OnPreviewChangedAsync"
+                                         OnClose="DiscardPreview"
+                                         HeaderActions="@HeaderActions"
+                                         OnObjectSelected="ShowObjectAsync" />
 
-    @if (_objectPreviewLoading)
-    {
-        <MudProgressLinear Indeterminate="true" Color="Color.Info" Rounded="true" Class="mb-6" />
-    }
-    else if (_objectPreview != null && _objectPreviewContext != null)
-    {
-        <div class="mb-6" data-testid="jim-full-sync-preview-object" @ref="_objectPreviewElement">
-            <SyncPreviewPanel PreviewResult="_objectPreview" Context="_objectPreviewContext" OnClose="CloseObjectPreview" />
-        </div>
-    }
+        @if (_objectPreviewLoading)
+        {
+            <MudProgressLinear Indeterminate="true" Color="Color.Info" Rounded="true" />
+        }
+        else if (_objectPreview != null && _objectPreviewContext != null)
+        {
+            <div data-testid="jim-full-sync-preview-object" @ref="_objectPreviewElement">
+                <SyncPreviewPanel PreviewResult="_objectPreview" Context="_objectPreviewContext" OnClose="CloseObjectPreview" />
+            </div>
+        }
+    </SectionStack>
 }
 
 @code {

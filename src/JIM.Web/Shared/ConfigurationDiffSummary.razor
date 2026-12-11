@@ -8,7 +8,7 @@
 
 @if (Diff != null && (Diff.HasChanges || (Diff.OldVersion.HasValue && Diff.NewVersion.HasValue)))
 {
-    <div class="d-flex flex-wrap align-center gap-2 mb-3">
+    <div class="d-flex flex-wrap align-center gap-2">
         @if (Diff.OldVersion.HasValue && Diff.NewVersion.HasValue)
         {
             <MudText Typo="Typo.body2" Class="mud-text-secondary">v@(Diff.OldVersion) → v@(Diff.NewVersion)</MudText>

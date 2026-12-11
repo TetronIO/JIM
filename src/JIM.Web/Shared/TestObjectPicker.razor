@@ -9,11 +9,11 @@
    Object Type in one Connected System, or a Metaverse Object of one type. Searches as the administrator types, offers
    the matches as object chips, and says which object the values were loaded from. The Attribute Flow, Scope and
    Object Matching testers share it, so finding an object works the same in each. *@
-<div class="@Class">
+<SectionStack Class="@Class">
     <SearchField Value="@_search" ValueChanged="SearchAsync" Label="@Label" Placeholder="@SyncRuleText.TestObjectSearchPlaceholder" />
     @if (_results.Count > 0)
     {
-        <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="1" Class="mt-2">
+        <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="1" Class="jim-section-caption">
             @foreach (var found in _results)
             {
                 var choice = found;
@@ -26,16 +26,16 @@
     }
     else if (!string.IsNullOrWhiteSpace(_search) && _searched)
     {
-        <MudText Typo="Typo.body2" Class="mud-text-secondary mt-2">@SyncRuleText.TestObjectNoMatch</MudText>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary jim-section-caption">@SyncRuleText.TestObjectNoMatch</MudText>
     }
     @if (_loadedName != null)
     {
-        <MudText Typo="Typo.body2" Class="mt-2">
+        <MudText Typo="Typo.body2" Class="jim-section-caption">
             @((MarkupString)string.Format(System.Globalization.CultureInfo.CurrentCulture, SyncRuleText.TestObjectLoadedFrom,
                 $"<strong>{System.Net.WebUtility.HtmlEncode(_loadedName)}</strong>"))
         </MudText>
     }
-</div>
+</SectionStack>
 
 @code {
     /// <summary>

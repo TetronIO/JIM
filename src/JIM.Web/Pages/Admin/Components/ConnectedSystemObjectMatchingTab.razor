@@ -173,6 +173,7 @@
 <MudDialog @bind-Visible="_modeSwitchDialogVisible" Options="_dialogOptions">
     <TitleContent>
         <MudText Typo="Typo.h6">
+            @* spacing: exempt - optical nudge of the title icon onto the text baseline, not a gap between blocks *@
             <MudIcon Icon="@Icons.Material.Filled.SwapHoriz" Class="mr-3 mb-n1" />
             @string.Format(CultureInfo.CurrentCulture, SchemaText.SwitchToMode, _switchingToAdvancedMode ? SchemaText.ScopeAdvanced : SchemaText.ScopeSimple)
         </MudText>
@@ -194,12 +195,16 @@
                     @((MarkupString)string.Format(CultureInfo.CurrentCulture, SchemaText.SwitchingToSimpleBody, Strong(SchemaText.SimpleModeName)))
                 </MudText>
                 <MudAlert Severity="Severity.Warning">
-                    <strong>@SchemaText.MigrationLabel</strong> @SchemaText.MigrationBody
-                    <ul class="mt-2 mb-0">
-                        <li>@SchemaText.MigrationSame</li>
-                        <li>@SchemaText.MigrationDifferent</li>
-                        <li>@SchemaText.MigrationCleared</li>
-                    </ul>
+                    <div class="jim-line-stack">
+                        <div>
+                            <strong>@SchemaText.MigrationLabel</strong> @SchemaText.MigrationBody
+                        </div>
+                        <ul class="mb-0">
+                            <li>@SchemaText.MigrationSame</li>
+                            <li>@SchemaText.MigrationDifferent</li>
+                            <li>@SchemaText.MigrationCleared</li>
+                        </ul>
+                    </div>
                 </MudAlert>
             }
 
@@ -787,14 +792,18 @@
             {
                 <MudAlert Severity="Severity.Error"
                           data-testid="jim-matching-rules-unworkable">
-                    <strong>@string.Format(CultureInfo.CurrentCulture, PluralRules.Choose(unworkableRules.Count, SchemaText.UnworkableOne, SchemaText.UnworkableOther), unworkableRules.Count)</strong>
-                    @PluralRules.Choose(unworkableRules.Count, SchemaText.UnworkableBodyOne, SchemaText.UnworkableBodyOther)
-                    <ul class="mt-2 mb-0">
-                        @foreach (var unworkable in unworkableRules)
-                        {
-                            <li>@string.Format(CultureInfo.CurrentCulture, SchemaText.UnworkableRuleLine, unworkable.Rule.Order + 1, unworkable.Reason)</li>
-                        }
-                    </ul>
+                    <div class="jim-line-stack">
+                        <div>
+                            <strong>@string.Format(CultureInfo.CurrentCulture, PluralRules.Choose(unworkableRules.Count, SchemaText.UnworkableOne, SchemaText.UnworkableOther), unworkableRules.Count)</strong>
+                            @PluralRules.Choose(unworkableRules.Count, SchemaText.UnworkableBodyOne, SchemaText.UnworkableBodyOther)
+                        </div>
+                        <ul class="mb-0">
+                            @foreach (var unworkable in unworkableRules)
+                            {
+                                <li>@string.Format(CultureInfo.CurrentCulture, SchemaText.UnworkableRuleLine, unworkable.Rule.Order + 1, unworkable.Reason)</li>
+                            }
+                        </ul>
+                    </div>
                 </MudAlert>
             }
 

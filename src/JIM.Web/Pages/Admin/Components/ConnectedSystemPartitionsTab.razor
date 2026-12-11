@@ -17,491 +17,501 @@
 @* Copyright (c) Tetron Limited. All rights reserved. *@
 @* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
 
-@* ─── Nothing retrieved yet: the only thing to say is how to start ─── *@
-@if (ConnectedSystem.Partitions == null || ConnectedSystem.Partitions.Count == 0)
-{
-    <MudAlert Severity="Severity.Info">
-        <MudText>@string.Format(CultureInfo.CurrentCulture, SchemaText.RetrieveHierarchyIntro, PartitionAndHierarchyText)</MudText>
-        <AlertButton Severity="Severity.Info" Disabled="@_hierarchyBeingRetrieved" OnClick="HandleImportHierarchyAsync" Class="mt-5">
-            @if (_hierarchyBeingRetrieved)
-            {
-                <MudProgressCircular Class="ms-n1" Indeterminate="true" />
-                <span class="ms-2">@SchemaText.RetrievingHierarchy</span>
-            }
-            else
-            {
-                <text>@SchemaText.RetrieveHierarchy</text>
-            }
-        </AlertButton>
-    </MudAlert>
-}
-else
-{
-    @* ─── What this system currently imports, before anything about how to change it ─── *@
-    <MudPaper Outlined="true" Class="pa-4">
-        <div class="jim-scope-summary" data-testid="jim-scope-summary">
-            <div class="jim-scope-stat">
-                <span class="jim-scope-stat-value">@string.Format(CultureInfo.CurrentCulture, SchemaText.ValueOfTotal, SelectedContainerCount, TotalContainerCount)</span>
-                <span class="jim-scope-stat-label">@SchemaText.ContainersSelected</span>
-            </div>
-            <div class="jim-scope-stat">
-                <span class="jim-scope-stat-value">@string.Format(CultureInfo.CurrentCulture, SchemaText.ValueOfTotal, SelectedPartitionCount, ConnectedSystem.Partitions.Count)</span>
-                <span class="jim-scope-stat-label">@PluralRules.Choose(ConnectedSystem.Partitions.Count, SchemaText.PartitionsManagedOne, SchemaText.PartitionsManagedOther)</span>
-            </div>
-            @* Only where there are any: a permanent "0 excluded" would sit on every Connected System that has never
-               carved anything out, which is most of them, saying nothing. Where there are exclusions the selected count
-               alone overstates what is imported, so the figure has to appear beside it. *@
-            @if (ExcludedContainerCount > 0)
-            {
-                <div class="jim-scope-stat" data-testid="jim-scope-excluded">
-                    <span class="jim-scope-stat-value">@ExcludedContainerCount</span>
-                    <span class="jim-scope-stat-label">@PluralRules.Choose(ExcludedContainerCount, SchemaText.ContainersExcludedOne, SchemaText.ContainersExcludedOther)</span>
-                </div>
-            }
-        </div>
-
-        @* ─── When the hierarchy was last read, and how to read it again; what a refresh does is in the info button ─── *@
-        <div class="jim-scope-hint mt-4" data-testid="jim-scope-hint">
-            <MudIcon Icon="@Icons.Material.Filled.Sync" Size="Size.Small" />
-            <span>
-                @if (_hierarchyRetrievedAt.HasValue)
-                {
-                    var retrievedAt = _hierarchyRetrievedAt.Value;
-                    <MudTooltip Arrow="true" Placement="Placement.Top" Text="@retrievedAt.ToLocalTime().ToFriendlyDate()">
-                        @string.Format(CultureInfo.CurrentCulture, SchemaText.HierarchyLastRetrieved, retrievedAt.ToLocalTime().ToRelativeTime())
-                    </MudTooltip>
-                }
-                else
-                {
-                    <text>@string.Format(CultureInfo.CurrentCulture, SchemaText.HierarchyAsRetrievedFrom, ConnectedSystem.Name)</text>
-                }
-            </span>
-            <InfoPopover Title="@SchemaText.RefreshingHierarchyTitle">
-                @SchemaText.RefreshHierarchyInfo
-                
-                
-                
-                
-            </InfoPopover>
-            <MudButton Variant="Variant.Filled" Size="Size.Small" Disabled="@_hierarchyBeingRetrieved"
-                       OnClick="HandleImportHierarchyAsync" DropShadow="false" Class="ms-auto" data-testid="jim-hierarchy-refresh">
-                @if (_hierarchyBeingRetrieved)
-                {
-                    <MudProgressCircular Class="ms-n1" Size="Size.Small" Indeterminate="true" />
-                    <span class="ms-2">@SchemaText.Refreshing</span>
-                }
-                else
-                {
-                    <text>@SchemaText.RefreshButton</text>
-                }
-            </MudButton>
-        </div>
-    </MudPaper>
-}
-
-@* Hierarchy Refresh Results Panel *@
-@if (_hierarchyRefreshResult != null && _hierarchyRefreshResult.HasChanges)
-{
-    <MudExpansionPanels Class="mt-4" Elevation="0">
-        <MudExpansionPanel Expanded="false">
-            <TitleContent>
-                <div class="d-flex align-center gap-3">
-                    <MudIcon Icon="@Icons.Material.Filled.Sync" />
-                    <MudText Typo="Typo.body1">
-                        @string.Format(CultureInfo.CurrentCulture, SchemaText.HierarchyRefreshedSummary, _hierarchyRefreshResult.GetSummary())
-                    </MudText>
-                    @if (_hierarchyRefreshResult.HasSelectedItemsRemoved)
-                    {
-                        <MudChip T="string" Color="Color.Warning" Variant="Variant.Filled">
-                            @SchemaText.SelectedItemsRemoved
-                        </MudChip>
-                    }
-                    @if (_hierarchyRefreshResult.AffectedRunProfiles.Count > 0)
-                    {
-                        <MudChip T="string" Color="Color.Warning" Variant="Variant.Filled">
-                            @SchemaText.RunProfilesDisabled
-                        </MudChip>
-                    }
-                    @if (_hierarchyRefreshResult.PartitionsSelectedForMovedContainers.Count > 0)
-                    {
-                        <MudChip T="string" Color="Color.Info" Variant="Variant.Text">
-                            @SchemaText.PartitionsSelected
-                        </MudChip>
-                    }
-                </div>
-            </TitleContent>
-            <ChildContent>
-                <div class="pa-4">
-                    <div class="d-flex justify-end mb-3">
-                        <MudButton StartIcon="@Icons.Material.Filled.ContentCopy"
-                                   Variant="Variant.Filled"
-
-                                   OnClick="CopyHierarchyChangesToClipboardAsync">
-                            @SchemaText.CopyChanges
-                        </MudButton>
-                    </div>
-
-                    @* Removed Items (show first if any were selected - important warning) *@
-                    @if (_hierarchyRefreshResult.AffectedRunProfiles.Count > 0)
-                    {
-                        <MudText Typo="Typo.subtitle2" Class="mb-2">
-                            <MudIcon Icon="@Icons.Material.Filled.PauseCircleOutline" Class="mr-1" Color="Color.Warning" />
-                            @SchemaText.RunProfilesDisabled
-                        </MudText>
-                        <MudSimpleTable Dense="true" Hover="true" Elevation="0" Class="mb-4" Style="background: transparent;">
-                            <thead>
-                                <tr>
-                                    <th>@SchemaText.RunProfileHeader</th>
-                                    <th>@SchemaText.PartitionRemovedHeader</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach (var runProfile in _hierarchyRefreshResult.AffectedRunProfiles)
-                                {
-                                    <tr @key="runProfile.RunProfileId">
-                                        <td>@runProfile.RunProfileName</td>
-                                        <td><span class="jim-code-inline">@runProfile.PartitionName</span></td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </MudSimpleTable>
-                    }
-
-                    @* Partitions the refresh selected: it widened what JIM imports, so it says so *@
-                    @if (_hierarchyRefreshResult.PartitionsSelectedForMovedContainers.Count > 0)
-                    {
-                        <MudText Typo="Typo.subtitle2" Class="mb-2">
-                            <MudIcon Icon="@Icons.Material.Filled.CheckBox" Class="mr-1" Color="Color.Info" />
-                            @SchemaText.PartitionsSelected
-                        </MudText>
-                        <MudText Class="mb-2">
-                            @SchemaText.PartitionsSelectedExplain
-                        </MudText>
-                        <MudSimpleTable Dense="true" Hover="true" Elevation="0" Class="mb-4" Style="background: transparent;">
-                            <thead>
-                                <tr>
-                                    <th>@SchemaText.PartitionNoun</th>
-                                    <th>@SchemaText.ContainersMovedIn</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach (var item in _hierarchyRefreshResult.PartitionsSelectedForMovedContainers)
-                                {
-                                    <tr @key="item.ExternalId">
-                                        <td>@item.Name</td>
-                                        <td style="font-family: monospace; font-size: 0.85em;">
-                                            @foreach (var containerExternalId in item.ContainerExternalIds)
-                                            {
-                                                <div>@containerExternalId</div>
-                                            }
-                                        </td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </MudSimpleTable>
-                    }
-
-                    @if (_hierarchyRefreshResult.RemovedPartitions.Count > 0 || _hierarchyRefreshResult.RemovedContainers.Count > 0)
-                    {
-                        <MudText Typo="Typo.subtitle2" Class="mb-2">
-                            <MudIcon Icon="@Icons.Material.Filled.Delete" Class="mr-1" Color="Color.Error" />
-                            @SchemaText.RemovedHeading
-                        </MudText>
-                        <MudSimpleTable Dense="true" Hover="true" Elevation="0" Class="mb-4" Style="background: transparent;">
-                            <thead>
-                                <tr>
-                                    <th>@CommonText.ColumnType</th>
-                                    <th>@CommonText.ColumnName</th>
-                                    <th>@SchemaText.ColumnExternalId</th>
-                                    <th>@SchemaText.WasSelected</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach (var item in _hierarchyRefreshResult.RemovedPartitions)
-                                {
-                                    <tr class="@(item.WasSelected ? "mud-error-text" : "")">
-                                        <td>@SchemaText.PartitionNoun</td>
-                                        <td>@item.Name</td>
-                                        <td style="font-family: monospace; font-size: 0.85em;">@item.ExternalId</td>
-                                        <td>
-                                            @if (item.WasSelected)
-                                            {
-                                                <MudIcon Icon="@Icons.Material.Filled.Warning" Color="Color.Warning" Class="mr-1" />
-                                                <text>@CommonText.Yes</text>
-                                            }
-                                            else
-                                            {
-                                                <text>@CommonText.No</text>
-                                            }
-                                        </td>
-                                    </tr>
-                                }
-                                @foreach (var item in _hierarchyRefreshResult.RemovedContainers)
-                                {
-                                    <tr class="@(item.WasSelected ? "mud-error-text" : "")">
-                                        <td>@SchemaText.ContainerNoun</td>
-                                        <td>@item.Name</td>
-                                        <td style="font-family: monospace; font-size: 0.85em;">@item.ExternalId</td>
-                                        <td>
-                                            @if (item.WasSelected)
-                                            {
-                                                <MudIcon Icon="@Icons.Material.Filled.Warning" Color="Color.Warning" Class="mr-1" />
-                                                <text>@CommonText.Yes</text>
-                                            }
-                                            else
-                                            {
-                                                <text>@CommonText.No</text>
-                                            }
-                                        </td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </MudSimpleTable>
-                    }
-
-                    @* Added Items *@
-                    @if (_hierarchyRefreshResult.AddedPartitions.Count > 0 || _hierarchyRefreshResult.AddedContainers.Count > 0)
-                    {
-                        <MudText Typo="Typo.subtitle2" Class="mb-2">
-                            <MudIcon Icon="@Icons.Material.Filled.Add" Class="mr-1" Color="Color.Success" />
-                            @SchemaText.AddedHeading
-                        </MudText>
-                        <MudSimpleTable Dense="true" Hover="true" Elevation="0" Class="mb-4" Style="background: transparent;">
-                            <thead>
-                                <tr>
-                                    <th>@CommonText.ColumnType</th>
-                                    <th>@CommonText.ColumnName</th>
-                                    <th>@SchemaText.ColumnExternalId</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach (var item in _hierarchyRefreshResult.AddedPartitions)
-                                {
-                                    <tr>
-                                        <td>@SchemaText.PartitionNoun</td>
-                                        <td>@item.Name</td>
-                                        <td style="font-family: monospace; font-size: 0.85em;">@item.ExternalId</td>
-                                    </tr>
-                                }
-                                @foreach (var item in _hierarchyRefreshResult.AddedContainers)
-                                {
-                                    <tr>
-                                        <td>@SchemaText.ContainerNoun</td>
-                                        <td>@item.Name</td>
-                                        <td style="font-family: monospace; font-size: 0.85em;">@item.ExternalId</td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </MudSimpleTable>
-                    }
-
-                    @* Renamed Items *@
-                    @if (_hierarchyRefreshResult.RenamedPartitions.Count > 0 || _hierarchyRefreshResult.RenamedContainers.Count > 0)
-                    {
-                        <MudText Typo="Typo.subtitle2" Class="mb-2">
-                            <MudIcon Icon="@Icons.Material.Filled.Edit" Class="mr-1" Color="Color.Info" />
-                            @SchemaText.RenamedHeading
-                        </MudText>
-                        <MudSimpleTable Dense="true" Hover="true" Elevation="0" Class="mb-4" Style="background: transparent;">
-                            <thead>
-                                <tr>
-                                    <th>@CommonText.ColumnType</th>
-                                    <th>@SchemaText.OldName</th>
-                                    <th>@SchemaText.NewName</th>
-                                    <th>@SchemaText.ColumnExternalId</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach (var item in _hierarchyRefreshResult.RenamedPartitions)
-                                {
-                                    <tr>
-                                        <td>@SchemaText.PartitionNoun</td>
-                                        <td>@item.OldName</td>
-                                        <td>@item.NewName</td>
-                                        <td style="font-family: monospace; font-size: 0.85em;">@item.ExternalId</td>
-                                    </tr>
-                                }
-                                @foreach (var item in _hierarchyRefreshResult.RenamedContainers)
-                                {
-                                    <tr>
-                                        <td>@SchemaText.ContainerNoun</td>
-                                        <td>@item.OldName</td>
-                                        <td>@item.NewName</td>
-                                        <td style="font-family: monospace; font-size: 0.85em;">@item.ExternalId</td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </MudSimpleTable>
-                    }
-
-                    @* Moved Containers *@
-                    @if (_hierarchyRefreshResult.MovedContainers.Count > 0)
-                    {
-                        <MudText Typo="Typo.subtitle2" Class="mb-2">
-                            <MudIcon Icon="@Icons.Material.Filled.DriveFileMove" Class="mr-1" Color="Color.Info" />
-                            @SchemaText.MovedHeading
-                        </MudText>
-                        <MudSimpleTable Dense="true" Hover="true" Elevation="0" Class="mb-4" Style="background: transparent;">
-                            <thead>
-                                <tr>
-                                    <th>@CommonText.ColumnName</th>
-                                    <th>@SchemaText.OldParent</th>
-                                    <th>@SchemaText.NewParent</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach (var item in _hierarchyRefreshResult.MovedContainers)
-                                {
-                                    <tr>
-                                        <td>@item.Name</td>
-                                        <td style="font-family: monospace; font-size: 0.85em;">@DescribeMoveEnd(item.OldParentExternalId, item.OldPartitionExternalId)</td>
-                                        <td style="font-family: monospace; font-size: 0.85em;">@DescribeMoveEnd(item.NewParentExternalId, item.NewPartitionExternalId)</td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </MudSimpleTable>
-                    }
-                </div>
-            </ChildContent>
-        </MudExpansionPanel>
-    </MudExpansionPanels>
-}
-
-@if (ConnectedSystem.Partitions is { Count: > 0 } && !ConnectedSystem.HasPartitionsOrContainersSelected())
-{
-    <MudAlert Severity="Severity.Warning" Class="mt-5">
-        <MudText>
-            <strong>@SchemaText.NoPartitionsSelectedLabel</strong> @string.Format(CultureInfo.CurrentCulture, SchemaText.NoPartitionsSelectedBody, ConnectedSystem.ConnectorDefinition.SupportsPartitionContainers ? SchemaText.AndContainerWithinPartition : string.Empty)
-        </MudText>
-    </MudAlert>
-}
-
-@* ─── Simple or Advanced: the same scope, edited as a tree or as text ─── *@
-@if (ConnectedSystem.Partitions is { Count: > 0 } && ConnectedSystem.ConnectorDefinition.SupportsPartitionContainers)
-{
-    <div class="jim-scope-mode mt-6">
-        <SegmentedToggle TValue="bool" Options="@ScopeModes" Value="@_advancedMode" ValueChanged="SetAdvancedMode"
-                         AriaLabel="@SchemaText.ContainerScopeEditorLabel" TestId="jim-scope-mode" />
-        <TermHint Term="Term.ContainerScope" />
-        <MudText Typo="Typo.body2" Class="mud-text-secondary">
-            @(_advancedMode
-                ? SchemaText.ScopeTextModeHelp
-                : SchemaText.ScopeTreeModeHelp)
-        </MudText>
-    </div>
-}
-
-@if (_advancedMode)
-{
-    <MudPaper Class="pa-4 mt-6" Outlined="true">
-        <MudTextField T="string" @bind-Value="_advancedText" Immediate="true" Variant="Variant.Outlined"
-                      Lines="10" Label="@SchemaText.ContainerScopeLabel" spellcheck="false"
-                      Class="jim-scope-text" data-testid="jim-scope-text"
-                      HelperText="@SchemaText.ScopeTextHelper" />
-
-        @if (_advancedErrors.Count > 0)
-        {
-            @* Every problem at once, each tied to its line: an administrator correcting a scope of any size one
-               round trip at a time is how a half-corrected text gets saved. *@
-            <MudAlert Severity="Severity.Error" Class="mt-4" data-testid="jim-scope-text-errors">
-                <MudText Class="mb-2"><strong>@SchemaText.ScopeNotApplied</strong> @SchemaText.NothingChanged</MudText>
-                <ul class="jim-scope-text-error-list">
-                    @foreach (var error in _advancedErrors)
-                    {
-                        <li>@string.Format(CultureInfo.CurrentCulture, SchemaText.ScopeErrorLine, error.LineNumber, error.Message)</li>
-                    }
-                </ul>
-            </MudAlert>
-        }
-
-        <div class="d-flex align-center gap-4 mt-4">
-            <MudButton Variant="Variant.Filled" DropShadow="false"
-                       OnClick="ApplyAdvancedTextWithFeedback" data-testid="jim-scope-text-apply">
-                @CommonText.Apply
-            </MudButton>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                @SchemaText.ScopeApplyingExplain
-            </MudText>
-        </div>
-    </MudPaper>
-}
-
-@if (ConnectedSystem.Partitions is { Count: > 0 })
-{
-    @foreach (var partition in VisiblePartitions)
+<SectionStack>
+    @* ─── Nothing retrieved yet: the only thing to say is how to start ─── *@
+    @if (ConnectedSystem.Partitions == null || ConnectedSystem.Partitions.Count == 0)
     {
-        <MudPaper Class="mt-6" Outlined="true">
-            <div class="jim-scope-partition-head">
-                <span class="jim-scope-partition-name">@partition.Name</span>
-                <MudSwitch T="bool" Value="@partition.Selected" ValueChanged="@(v => PartitionSelectedChanged(partition, v))"
-                           Color="Color.Primary" Label="@SchemaText.ManagePartition" Class="ms-auto" />
-            </div>
-
-            @* Where this partition's next Delta Import starts (#2715); nothing for a deselected one *@
-            <PartitionDeltaImportWatermark Partition="@partition" Watermarks="@PartitionWatermarks" />
-
-            @if (partition.Selected && ConnectedSystem.ConnectorDefinition.SupportsPartitionContainers)
-            {
-                @* px-4 pb-4, not pa-4 pt-0: MudBlazor declares pa-4 after pt-0, so the pair kept a 16px top. *@
-                <div class="px-4 pb-4">
-                    @if (partition.Containers != null)
+        <MudAlert Severity="Severity.Info">
+            <div class="jim-line-stack align-start">
+                <MudText>@string.Format(CultureInfo.CurrentCulture, SchemaText.RetrieveHierarchyIntro, PartitionAndHierarchyText)</MudText>
+                <AlertButton Severity="Severity.Info" Disabled="@_hierarchyBeingRetrieved" OnClick="HandleImportHierarchyAsync">
+                    @if (_hierarchyBeingRetrieved)
                     {
-                        <ScopedHierarchyPicker Partition="@partition" OnChanged="OnSelectionEdited" />
+                        <MudProgressCircular Class="ms-n1" Indeterminate="true" />
+                        <span class="ms-2">@SchemaText.RetrievingHierarchy</span>
+                    }
+                    else
+                    {
+                        <text>@SchemaText.RetrieveHierarchy</text>
+                    }
+                </AlertButton>
+            </div>
+        </MudAlert>
+    }
+    else
+    {
+        @* ─── What this system currently imports, before anything about how to change it ─── *@
+        <MudPaper Outlined="true" Class="pa-4">
+            <SectionStack>
+                <div class="jim-scope-summary" data-testid="jim-scope-summary">
+                    <div class="jim-scope-stat">
+                        <span class="jim-scope-stat-value">@string.Format(CultureInfo.CurrentCulture, SchemaText.ValueOfTotal, SelectedContainerCount, TotalContainerCount)</span>
+                        <span class="jim-scope-stat-label">@SchemaText.ContainersSelected</span>
+                    </div>
+                    <div class="jim-scope-stat">
+                        <span class="jim-scope-stat-value">@string.Format(CultureInfo.CurrentCulture, SchemaText.ValueOfTotal, SelectedPartitionCount, ConnectedSystem.Partitions.Count)</span>
+                        <span class="jim-scope-stat-label">@PluralRules.Choose(ConnectedSystem.Partitions.Count, SchemaText.PartitionsManagedOne, SchemaText.PartitionsManagedOther)</span>
+                    </div>
+                    @* Only where there are any: a permanent "0 excluded" would sit on every Connected System that has never
+                       carved anything out, which is most of them, saying nothing. Where there are exclusions the selected count
+                       alone overstates what is imported, so the figure has to appear beside it. *@
+                    @if (ExcludedContainerCount > 0)
+                    {
+                        <div class="jim-scope-stat" data-testid="jim-scope-excluded">
+                            <span class="jim-scope-stat-value">@ExcludedContainerCount</span>
+                            <span class="jim-scope-stat-label">@PluralRules.Choose(ExcludedContainerCount, SchemaText.ContainersExcludedOne, SchemaText.ContainersExcludedOther)</span>
+                        </div>
                     }
                 </div>
-            }
+
+                @* ─── When the hierarchy was last read, and how to read it again; what a refresh does is in the info button ─── *@
+                <div class="jim-scope-hint" data-testid="jim-scope-hint">
+                    <MudIcon Icon="@Icons.Material.Filled.Sync" Size="Size.Small" />
+                    <span>
+                        @if (_hierarchyRetrievedAt.HasValue)
+                        {
+                            var retrievedAt = _hierarchyRetrievedAt.Value;
+                            <MudTooltip Arrow="true" Placement="Placement.Top" Text="@retrievedAt.ToLocalTime().ToFriendlyDate()">
+                                @string.Format(CultureInfo.CurrentCulture, SchemaText.HierarchyLastRetrieved, retrievedAt.ToLocalTime().ToRelativeTime())
+                            </MudTooltip>
+                        }
+                        else
+                        {
+                            <text>@string.Format(CultureInfo.CurrentCulture, SchemaText.HierarchyAsRetrievedFrom, ConnectedSystem.Name)</text>
+                        }
+                    </span>
+                    <InfoPopover Title="@SchemaText.RefreshingHierarchyTitle">
+                        @SchemaText.RefreshHierarchyInfo
+                
+                
+                
+                
+                    </InfoPopover>
+                    <MudButton Variant="Variant.Filled" Size="Size.Small" Disabled="@_hierarchyBeingRetrieved"
+                               OnClick="HandleImportHierarchyAsync" DropShadow="false" Class="ms-auto" data-testid="jim-hierarchy-refresh">
+                        @if (_hierarchyBeingRetrieved)
+                        {
+                            <MudProgressCircular Class="ms-n1" Size="Size.Small" Indeterminate="true" />
+                            <span class="ms-2">@SchemaText.Refreshing</span>
+                        }
+                        else
+                        {
+                            <text>@SchemaText.RefreshButton</text>
+                        }
+                    </MudButton>
+                </div>
+            </SectionStack>
         </MudPaper>
     }
 
-    @* ─── Committing: what is pending, what it would do, and only then the button ─── *@
-    <div class="jim-save-bar mt-6">
-        @if (_selectionEdited)
-        {
-            <span class="jim-save-bar-pending" data-testid="jim-scope-pending">
-                <MudIcon Icon="@Icons.Material.Filled.EditNote" Size="Size.Small" />
-                @SchemaText.UnsavedChangesImports
-            </span>
-        }
-        else
-        {
-            <span class="jim-save-bar-pending jim-save-bar-pending-clean" data-testid="jim-scope-saved">
-                @SchemaText.NoUnsavedChanges
-            </span>
-        }
-
-        @* Preview (#1251): deselecting a container takes everything beneath it out of import scope, which obsoletes *@
-        @* those objects, disconnects whatever they were joined to, and can leave Metaverse Objects with no          *@
-        @* connectors at all. This is the count an administrator needs before saving, not afterwards.                *@
-        <MudButton data-testid="jim-preview-scope-selection" Variant="Variant.Filled"
-                   StartIcon="@Icons.Material.Filled.Visibility" OnClick="PreviewScopeSelectionAsync"
-                   Disabled="@_startingPreview" DropShadow="false">
-            @SchemaText.PreviewChanges
-        </MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="HandleHierarchySelectionSubmitAsync"
-                   DropShadow="false" data-testid="jim-scope-save">
-            @CommonText.SaveChanges
-        </MudButton>
-    </div>
-
-    @if (_previewActivityId.HasValue)
+    @* Hierarchy Refresh Results Panel *@
+    @if (_hierarchyRefreshResult != null && _hierarchyRefreshResult.HasChanges)
     {
-        var previewActivityId = _previewActivityId.Value;
+        <MudExpansionPanels Elevation="0">
+            <MudExpansionPanel Expanded="false">
+                <TitleContent>
+                    <div class="d-flex align-center gap-3">
+                        <MudIcon Icon="@Icons.Material.Filled.Sync" />
+                        <MudText Typo="Typo.body1">
+                            @string.Format(CultureInfo.CurrentCulture, SchemaText.HierarchyRefreshedSummary, _hierarchyRefreshResult.GetSummary())
+                        </MudText>
+                        @if (_hierarchyRefreshResult.HasSelectedItemsRemoved)
+                        {
+                            <MudChip T="string" Color="Color.Warning" Variant="Variant.Filled">
+                                @SchemaText.SelectedItemsRemoved
+                            </MudChip>
+                        }
+                        @if (_hierarchyRefreshResult.AffectedRunProfiles.Count > 0)
+                        {
+                            <MudChip T="string" Color="Color.Warning" Variant="Variant.Filled">
+                                @SchemaText.RunProfilesDisabled
+                            </MudChip>
+                        }
+                        @if (_hierarchyRefreshResult.PartitionsSelectedForMovedContainers.Count > 0)
+                        {
+                            <MudChip T="string" Color="Color.Info" Variant="Variant.Text">
+                                @SchemaText.PartitionsSelected
+                            </MudChip>
+                        }
+                    </div>
+                </TitleContent>
+                <ChildContent>
+                    <SectionStack Class="pa-4">
+                        <div class="d-flex justify-end">
+                            <MudButton StartIcon="@Icons.Material.Filled.ContentCopy"
+                                       Variant="Variant.Filled"
 
-        @if (ScopeSelectionPreviewIsStale)
+                                       OnClick="CopyHierarchyChangesToClipboardAsync">
+                                @SchemaText.CopyChanges
+                            </MudButton>
+                        </div>
+
+                        @* Removed Items (show first if any were selected - important warning) *@
+                        @if (_hierarchyRefreshResult.AffectedRunProfiles.Count > 0)
+                        {
+                            <MudText Typo="Typo.subtitle2">
+                                <MudIcon Icon="@Icons.Material.Filled.PauseCircleOutline" Class="mr-1" Color="Color.Warning" />
+                                @SchemaText.RunProfilesDisabled
+                            </MudText>
+                            <MudSimpleTable Dense="true" Hover="true" Elevation="0" Style="background: transparent;">
+                                <thead>
+                                    <tr>
+                                        <th>@SchemaText.RunProfileHeader</th>
+                                        <th>@SchemaText.PartitionRemovedHeader</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var runProfile in _hierarchyRefreshResult.AffectedRunProfiles)
+                                    {
+                                        <tr @key="runProfile.RunProfileId">
+                                            <td>@runProfile.RunProfileName</td>
+                                            <td><span class="jim-code-inline">@runProfile.PartitionName</span></td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </MudSimpleTable>
+                        }
+
+                        @* Partitions the refresh selected: it widened what JIM imports, so it says so *@
+                        @if (_hierarchyRefreshResult.PartitionsSelectedForMovedContainers.Count > 0)
+                        {
+                            <MudText Typo="Typo.subtitle2">
+                                <MudIcon Icon="@Icons.Material.Filled.CheckBox" Class="mr-1" Color="Color.Info" />
+                                @SchemaText.PartitionsSelected
+                            </MudText>
+                            <MudText Class="jim-section-caption">
+                                @SchemaText.PartitionsSelectedExplain
+                            </MudText>
+                            <MudSimpleTable Dense="true" Hover="true" Elevation="0" Style="background: transparent;">
+                                <thead>
+                                    <tr>
+                                        <th>@SchemaText.PartitionNoun</th>
+                                        <th>@SchemaText.ContainersMovedIn</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var item in _hierarchyRefreshResult.PartitionsSelectedForMovedContainers)
+                                    {
+                                        <tr @key="item.ExternalId">
+                                            <td>@item.Name</td>
+                                            <td style="font-family: monospace; font-size: 0.85em;">
+                                                @foreach (var containerExternalId in item.ContainerExternalIds)
+                                                {
+                                                    <div>@containerExternalId</div>
+                                                }
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </MudSimpleTable>
+                        }
+
+                        @if (_hierarchyRefreshResult.RemovedPartitions.Count > 0 || _hierarchyRefreshResult.RemovedContainers.Count > 0)
+                        {
+                            <MudText Typo="Typo.subtitle2">
+                                <MudIcon Icon="@Icons.Material.Filled.Delete" Class="mr-1" Color="Color.Error" />
+                                @SchemaText.RemovedHeading
+                            </MudText>
+                            <MudSimpleTable Dense="true" Hover="true" Elevation="0" Style="background: transparent;">
+                                <thead>
+                                    <tr>
+                                        <th>@CommonText.ColumnType</th>
+                                        <th>@CommonText.ColumnName</th>
+                                        <th>@SchemaText.ColumnExternalId</th>
+                                        <th>@SchemaText.WasSelected</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var item in _hierarchyRefreshResult.RemovedPartitions)
+                                    {
+                                        <tr class="@(item.WasSelected ? "mud-error-text" : "")">
+                                            <td>@SchemaText.PartitionNoun</td>
+                                            <td>@item.Name</td>
+                                            <td style="font-family: monospace; font-size: 0.85em;">@item.ExternalId</td>
+                                            <td>
+                                                @if (item.WasSelected)
+                                                {
+                                                    <MudIcon Icon="@Icons.Material.Filled.Warning" Color="Color.Warning" Class="mr-1" />
+                                                    <text>@CommonText.Yes</text>
+                                                }
+                                                else
+                                                {
+                                                    <text>@CommonText.No</text>
+                                                }
+                                            </td>
+                                        </tr>
+                                    }
+                                    @foreach (var item in _hierarchyRefreshResult.RemovedContainers)
+                                    {
+                                        <tr class="@(item.WasSelected ? "mud-error-text" : "")">
+                                            <td>@SchemaText.ContainerNoun</td>
+                                            <td>@item.Name</td>
+                                            <td style="font-family: monospace; font-size: 0.85em;">@item.ExternalId</td>
+                                            <td>
+                                                @if (item.WasSelected)
+                                                {
+                                                    <MudIcon Icon="@Icons.Material.Filled.Warning" Color="Color.Warning" Class="mr-1" />
+                                                    <text>@CommonText.Yes</text>
+                                                }
+                                                else
+                                                {
+                                                    <text>@CommonText.No</text>
+                                                }
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </MudSimpleTable>
+                        }
+
+                        @* Added Items *@
+                        @if (_hierarchyRefreshResult.AddedPartitions.Count > 0 || _hierarchyRefreshResult.AddedContainers.Count > 0)
+                        {
+                            <MudText Typo="Typo.subtitle2">
+                                <MudIcon Icon="@Icons.Material.Filled.Add" Class="mr-1" Color="Color.Success" />
+                                @SchemaText.AddedHeading
+                            </MudText>
+                            <MudSimpleTable Dense="true" Hover="true" Elevation="0" Style="background: transparent;">
+                                <thead>
+                                    <tr>
+                                        <th>@CommonText.ColumnType</th>
+                                        <th>@CommonText.ColumnName</th>
+                                        <th>@SchemaText.ColumnExternalId</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var item in _hierarchyRefreshResult.AddedPartitions)
+                                    {
+                                        <tr>
+                                            <td>@SchemaText.PartitionNoun</td>
+                                            <td>@item.Name</td>
+                                            <td style="font-family: monospace; font-size: 0.85em;">@item.ExternalId</td>
+                                        </tr>
+                                    }
+                                    @foreach (var item in _hierarchyRefreshResult.AddedContainers)
+                                    {
+                                        <tr>
+                                            <td>@SchemaText.ContainerNoun</td>
+                                            <td>@item.Name</td>
+                                            <td style="font-family: monospace; font-size: 0.85em;">@item.ExternalId</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </MudSimpleTable>
+                        }
+
+                        @* Renamed Items *@
+                        @if (_hierarchyRefreshResult.RenamedPartitions.Count > 0 || _hierarchyRefreshResult.RenamedContainers.Count > 0)
+                        {
+                            <MudText Typo="Typo.subtitle2">
+                                <MudIcon Icon="@Icons.Material.Filled.Edit" Class="mr-1" Color="Color.Info" />
+                                @SchemaText.RenamedHeading
+                            </MudText>
+                            <MudSimpleTable Dense="true" Hover="true" Elevation="0" Style="background: transparent;">
+                                <thead>
+                                    <tr>
+                                        <th>@CommonText.ColumnType</th>
+                                        <th>@SchemaText.OldName</th>
+                                        <th>@SchemaText.NewName</th>
+                                        <th>@SchemaText.ColumnExternalId</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var item in _hierarchyRefreshResult.RenamedPartitions)
+                                    {
+                                        <tr>
+                                            <td>@SchemaText.PartitionNoun</td>
+                                            <td>@item.OldName</td>
+                                            <td>@item.NewName</td>
+                                            <td style="font-family: monospace; font-size: 0.85em;">@item.ExternalId</td>
+                                        </tr>
+                                    }
+                                    @foreach (var item in _hierarchyRefreshResult.RenamedContainers)
+                                    {
+                                        <tr>
+                                            <td>@SchemaText.ContainerNoun</td>
+                                            <td>@item.OldName</td>
+                                            <td>@item.NewName</td>
+                                            <td style="font-family: monospace; font-size: 0.85em;">@item.ExternalId</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </MudSimpleTable>
+                        }
+
+                        @* Moved Containers *@
+                        @if (_hierarchyRefreshResult.MovedContainers.Count > 0)
+                        {
+                            <MudText Typo="Typo.subtitle2">
+                                <MudIcon Icon="@Icons.Material.Filled.DriveFileMove" Class="mr-1" Color="Color.Info" />
+                                @SchemaText.MovedHeading
+                            </MudText>
+                            <MudSimpleTable Dense="true" Hover="true" Elevation="0" Style="background: transparent;">
+                                <thead>
+                                    <tr>
+                                        <th>@CommonText.ColumnName</th>
+                                        <th>@SchemaText.OldParent</th>
+                                        <th>@SchemaText.NewParent</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var item in _hierarchyRefreshResult.MovedContainers)
+                                    {
+                                        <tr>
+                                            <td>@item.Name</td>
+                                            <td style="font-family: monospace; font-size: 0.85em;">@DescribeMoveEnd(item.OldParentExternalId, item.OldPartitionExternalId)</td>
+                                            <td style="font-family: monospace; font-size: 0.85em;">@DescribeMoveEnd(item.NewParentExternalId, item.NewPartitionExternalId)</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </MudSimpleTable>
+                        }
+                    </SectionStack>
+                </ChildContent>
+            </MudExpansionPanel>
+        </MudExpansionPanels>
+    }
+
+    @if (ConnectedSystem.Partitions is { Count: > 0 } && !ConnectedSystem.HasPartitionsOrContainersSelected())
+    {
+        <MudAlert Severity="Severity.Warning">
+            <MudText>
+                <strong>@SchemaText.NoPartitionsSelectedLabel</strong> @string.Format(CultureInfo.CurrentCulture, SchemaText.NoPartitionsSelectedBody, ConnectedSystem.ConnectorDefinition.SupportsPartitionContainers ? SchemaText.AndContainerWithinPartition : string.Empty)
+            </MudText>
+        </MudAlert>
+    }
+
+    @* ─── Simple or Advanced: the same scope, edited as a tree or as text ─── *@
+    @if (ConnectedSystem.Partitions is { Count: > 0 } && ConnectedSystem.ConnectorDefinition.SupportsPartitionContainers)
+    {
+        <div class="jim-scope-mode">
+            <SegmentedToggle TValue="bool" Options="@ScopeModes" Value="@_advancedMode" ValueChanged="SetAdvancedMode"
+                             AriaLabel="@SchemaText.ContainerScopeEditorLabel" TestId="jim-scope-mode" />
+            <TermHint Term="Term.ContainerScope" />
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                @(_advancedMode
+                    ? SchemaText.ScopeTextModeHelp
+                    : SchemaText.ScopeTreeModeHelp)
+            </MudText>
+        </div>
+    }
+
+    @if (_advancedMode)
+    {
+        <MudPaper Class="pa-4" Outlined="true">
+            <SectionStack>
+                <MudTextField T="string" @bind-Value="_advancedText" Immediate="true" Variant="Variant.Outlined"
+                              Lines="10" Label="@SchemaText.ContainerScopeLabel" spellcheck="false"
+                              Class="jim-scope-text" data-testid="jim-scope-text"
+                              HelperText="@SchemaText.ScopeTextHelper" />
+
+                @if (_advancedErrors.Count > 0)
+                {
+                    @* Every problem at once, each tied to its line: an administrator correcting a scope of any size one
+                       round trip at a time is how a half-corrected text gets saved. *@
+                    <MudAlert Severity="Severity.Error" data-testid="jim-scope-text-errors">
+                        <div class="jim-line-stack">
+                            <MudText><strong>@SchemaText.ScopeNotApplied</strong> @SchemaText.NothingChanged</MudText>
+                            <ul class="jim-scope-text-error-list">
+                                @foreach (var error in _advancedErrors)
+                                {
+                                    <li>@string.Format(CultureInfo.CurrentCulture, SchemaText.ScopeErrorLine, error.LineNumber, error.Message)</li>
+                                }
+                            </ul>
+                        </div>
+                    </MudAlert>
+                }
+
+                <div class="d-flex align-center gap-4">
+                    <MudButton Variant="Variant.Filled" DropShadow="false"
+                               OnClick="ApplyAdvancedTextWithFeedback" data-testid="jim-scope-text-apply">
+                        @CommonText.Apply
+                    </MudButton>
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                        @SchemaText.ScopeApplyingExplain
+                    </MudText>
+                </div>
+            </SectionStack>
+        </MudPaper>
+    }
+
+    @if (ConnectedSystem.Partitions is { Count: > 0 })
+    {
+        @foreach (var partition in VisiblePartitions)
         {
-            <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-6"
-                      data-testid="jim-preview-stale">
-                @SchemaText.ScopePreviewStale
-            </MudAlert>
+            <MudPaper Outlined="true">
+                <div class="jim-scope-partition-head">
+                    <span class="jim-scope-partition-name">@partition.Name</span>
+                    <MudSwitch T="bool" Value="@partition.Selected" ValueChanged="@(v => PartitionSelectedChanged(partition, v))"
+                               Color="Color.Primary" Label="@SchemaText.ManagePartition" Class="ms-auto" />
+                </div>
+
+                @* Where this partition's next Delta Import starts (#2715); nothing for a deselected one *@
+                <PartitionDeltaImportWatermark Partition="@partition" Watermarks="@PartitionWatermarks" />
+
+                @if (partition.Selected && ConnectedSystem.ConnectorDefinition.SupportsPartitionContainers)
+                {
+                    @* px-4 pb-4, not pa-4 pt-0: MudBlazor declares pa-4 after pt-0, so the pair kept a 16px top. *@
+                    <div class="px-4 pb-4">
+                        @if (partition.Containers != null)
+                        {
+                            <ScopedHierarchyPicker Partition="@partition" OnChanged="OnSelectionEdited" />
+                        }
+                    </div>
+                }
+            </MudPaper>
         }
 
-        <ConfigurationChangePreviewPanel ActivityId="@previewActivityId"
-                                         Title="@SchemaText.ScopePreviewTitle"
-                                         OnPreviewChanged="OnScopeSelectionPreviewChanged"
-                                         OnClose="DiscardScopeSelectionPreview"
-                                         Class="mt-6" />
+        @* ─── Committing: what is pending, what it would do, and only then the button ─── *@
+        <div class="jim-save-bar">
+            @if (_selectionEdited)
+            {
+                <span class="jim-save-bar-pending" data-testid="jim-scope-pending">
+                    <MudIcon Icon="@Icons.Material.Filled.EditNote" Size="Size.Small" />
+                    @SchemaText.UnsavedChangesImports
+                </span>
+            }
+            else
+            {
+                <span class="jim-save-bar-pending jim-save-bar-pending-clean" data-testid="jim-scope-saved">
+                    @SchemaText.NoUnsavedChanges
+                </span>
+            }
+
+            @* Preview (#1251): deselecting a container takes everything beneath it out of import scope, which obsoletes *@
+            @* those objects, disconnects whatever they were joined to, and can leave Metaverse Objects with no          *@
+            @* connectors at all. This is the count an administrator needs before saving, not afterwards.                *@
+            <MudButton data-testid="jim-preview-scope-selection" Variant="Variant.Filled"
+                       StartIcon="@Icons.Material.Filled.Visibility" OnClick="PreviewScopeSelectionAsync"
+                       Disabled="@_startingPreview" DropShadow="false">
+                @SchemaText.PreviewChanges
+            </MudButton>
+            <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="HandleHierarchySelectionSubmitAsync"
+                       DropShadow="false" data-testid="jim-scope-save">
+                @CommonText.SaveChanges
+            </MudButton>
+        </div>
+
+        @if (_previewActivityId.HasValue)
+        {
+            var previewActivityId = _previewActivityId.Value;
+
+            @if (ScopeSelectionPreviewIsStale)
+            {
+                <MudAlert Severity="Severity.Warning" Dense="true"
+                          data-testid="jim-preview-stale">
+                    @SchemaText.ScopePreviewStale
+                </MudAlert>
+            }
+
+            <ConfigurationChangePreviewPanel ActivityId="@previewActivityId"
+                                             Title="@SchemaText.ScopePreviewTitle"
+                                             OnPreviewChanged="OnScopeSelectionPreviewChanged"
+                                             OnClose="DiscardScopeSelectionPreview" />
+        }
     }
-}
+
+</SectionStack>
 
 @code {
     [Parameter, EditorRequired]

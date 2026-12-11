@@ -17,290 +17,297 @@
    Exchange change is stopped or corrected by changing what is declared for the account, not by cancelling it (PRD
    decision 16). *@
 
-@* mt-5 rather than a tab-panel padding, as on the Passwords tab: the Operations page hands its tabs no top padding. *@
-<MudText Typo="Typo.h6" Class="mt-5 mb-1">@OperationsText.ExchangeQueueHeading</MudText>
-<MudText Typo="Typo.subtitle1" Class="mud-text-secondary mb-4">
-    @OperationsText.ExchangeQueueIntro
-</MudText>
+<SectionStack>
+    <div class="jim-line-stack">
+        <MudText Typo="Typo.h6">@OperationsText.ExchangeQueueHeading</MudText>
+        <MudText Typo="Typo.subtitle1" Class="mud-text-secondary">
+            @OperationsText.ExchangeQueueIntro
+        </MudText>
+    </div>
 
-@* Four cards. A change being applied is counted with the queued ones, because neither needs anyone; Not made shares the
-   Refused card, because both hold until what is declared for the account changes. *@
-<MudGrid>
-    <MudItem xs="12" sm="6" md="3">
-        <MudPaper Class="pa-4" Outlined="true" Style="height:100%;">
-            <MudText Typo="Typo.subtitle2" Class="mud-text-secondary">@OperationsText.ScheduleExecQueued</MudText>
-            <MudTooltip Arrow="true" Placement="Placement.Top">
-                <TooltipContent>
-                    <TooltipText Text="@OperationsText.ExchangeQueuedTooltip" />
-                </TooltipContent>
-                <ChildContent>
-                    <MudText Typo="Typo.h4">@((_summary.QueuedCount + _summary.DeliveringCount).ToString("N0"))</MudText>
-                </ChildContent>
-            </MudTooltip>
-            @if (_summary.DeliveringCount > 0)
-            {
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">@string.Format(CultureInfo.CurrentCulture, OperationsText.ExchangeBeingApplied, _summary.DeliveringCount.ToString("N0", CultureInfo.CurrentCulture))</MudText>
-            }
-            @if (_summary.HeldCount > 0)
-            {
-                @* Inline="false": on its own line under the count, as the Refused tile's note is *@
-                <MudTooltip Arrow="true" Placement="Placement.Top" Inline="false">
-                    <TooltipContent>
-                        <TooltipText Text="@OperationsText.ExchangeHeldTooltip" />
-                    </TooltipContent>
-                    <ChildContent>
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary" data-testid="jim-exchange-held-count">
-                            @string.Format(CultureInfo.CurrentCulture, PluralRules.Choose(_summary.HeldCount, OperationsText.ExchangeHeldOne, OperationsText.ExchangeHeldOther), _summary.HeldCount.ToString("N0", CultureInfo.CurrentCulture))
-                        </MudText>
-                    </ChildContent>
-                </MudTooltip>
-            }
-        </MudPaper>
-    </MudItem>
-    <MudItem xs="12" sm="6" md="3">
-        <MudPaper Class="pa-4" Outlined="true" Style="height:100%;">
-            <MudText Typo="Typo.subtitle2" Class="mud-text-secondary">@OperationsText.ExchangeRetrying</MudText>
-            <MudTooltip Arrow="true" Placement="Placement.Top">
-                <TooltipContent>
-                    <TooltipText Text="@OperationsText.ExchangeRetryingTooltip" />
-                </TooltipContent>
-                <ChildContent>
-                    <MudText Typo="Typo.h4">@_summary.RetryingCount.ToString("N0")</MudText>
-                </ChildContent>
-            </MudTooltip>
-        </MudPaper>
-    </MudItem>
-    <MudItem xs="12" sm="6" md="3">
-        <MudPaper Class="pa-4" Outlined="true" Style="height:100%; border-left: 3px solid var(--mud-palette-warning);">
-            <MudText Typo="Typo.subtitle2" Class="mud-text-secondary">@OperationsText.PasswordsStatusParked</MudText>
-            <MudTooltip Arrow="true" Placement="Placement.Top">
-                <TooltipContent>
-                    <TooltipText Text="@OperationsText.ExchangeParkedTooltip" />
-                </TooltipContent>
-                <ChildContent>
-                    <MudText Typo="Typo.h4" Color="@(_summary.ParkedCount > 0 ? Color.Warning : Color.Default)">@_summary.ParkedCount.ToString("N0")</MudText>
-                </ChildContent>
-            </MudTooltip>
-        </MudPaper>
-    </MudItem>
-    <MudItem xs="12" sm="6" md="3">
-        <MudPaper Class="pa-4" Outlined="true" Style="height:100%; border-left: 3px solid var(--mud-palette-error);">
-            <MudText Typo="Typo.subtitle2" Class="mud-text-secondary">@OperationsText.ExchangeRefused</MudText>
-            <MudTooltip Arrow="true" Placement="Placement.Top">
-                <TooltipContent>
-                    <TooltipText Text="@OperationsText.ExchangeRefusedTooltip" />
-                </TooltipContent>
-                <ChildContent>
-                    <MudText Typo="Typo.h4" Color="@(RefusedTotal > 0 ? Color.Error : Color.Default)">@RefusedTotal.ToString("N0")</MudText>
-                </ChildContent>
-            </MudTooltip>
-            @if (_summary.NotMadeCount > 0)
-            {
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                    @string.Format(CultureInfo.CurrentCulture, PluralRules.Choose(_summary.NotMadeCount, OperationsText.ExchangeNotMadeOne, OperationsText.ExchangeNotMadeOther), _summary.NotMadeCount.ToString("N0", CultureInfo.CurrentCulture))
-                </MudText>
-            }
-        </MudPaper>
-    </MudItem>
-</MudGrid>
-
-@* Said out loud, because the cards above count the whole queue while the list below is narrowed to one person. *@
-@if (MetaverseObjectIdFilter.HasValue)
-{
-    <MudAlert Severity="Severity.Info" Class="mt-6">
-        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3">
-            <span>@OperationsText.ExchangeShowingNarrowed</span>
-            <AlertButton Severity="Severity.Info" Size="Size.Small" OnClick="ClearIdentityFilterAsync">@OperationsText.PasswordsShowWhole</AlertButton>
-        </MudStack>
-    </MudAlert>
-}
-
-@* mt-0: MudGrid pulls itself up by its items' 24px top padding, so a positive margin would stack on top of it. *@
-<MudGrid Class="mt-0">
-    <MudItem xs="12" sm="4">
-        <MudSelect T="int?" Label="@OperationsText.CompletedColConnectedSystem" Value="_connectedSystemId" ValueChanged="OnConnectedSystemFilterChangedAsync"
-                   Variant="Variant.Outlined" Clearable="true" Dense="true">
-            @foreach (var (id, name) in _connectedSystemNames.OrderBy(n => n.Value))
-            {
-                <MudSelectItem T="int?" Value="@id">@name</MudSelectItem>
-            }
-        </MudSelect>
-    </MudItem>
-    <MudItem xs="12" sm="4">
-        <MudSelect T="ExchangeChangeState?" Label="@CommonText.ColumnStatus" Value="_state" ValueChanged="OnStateFilterChangedAsync"
-                   Variant="Variant.Outlined" Clearable="true" Dense="true">
-            @foreach (var state in FilterableStates)
-            {
-                <MudSelectItem T="ExchangeChangeState?" Value="@state">@ExchangeChangeOutcomeDisplay.Pill(state).Label</MudSelectItem>
-            }
-        </MudSelect>
-    </MudItem>
-    <MudItem xs="12" sm="4">
-        <MudSelect T="ExchangeChangeFailureKind?" Label="@OperationsText.PasswordsFailureReasonLabel" Value="_failureKind" ValueChanged="OnFailureKindFilterChangedAsync"
-                   Variant="Variant.Outlined" Clearable="true" Dense="true">
-            @foreach (var kind in Enum.GetValues<ExchangeChangeFailureKind>())
-            {
-                <MudSelectItem T="ExchangeChangeFailureKind?" Value="@kind">@ExchangeChangeOutcomeDisplay.Reason(kind)</MudSelectItem>
-            }
-        </MudSelect>
-    </MudItem>
-</MudGrid>
-
-<VirtualisedDataGrid @ref="_grid" T="PendingExchangeChangeHeader"
-                     ContainerId="exchange-queue"
-                     DefaultSortBy="queued"
-                     LoadWindow="LoadWindowAsync"
-                     RowClicked="HandleRowClicked"
-                     SingularName="@OperationsText.ExchangeSingularName"
-                     PluralName="@OperationsText.ExchangePluralName"
-                     SearchPlaceholder="@OperationsText.PasswordsSearchPlaceholder">
-    <ToolBarExtras>
-        @* Acts on the filter and the search the reader is looking at, so it covers the whole match set rather than the
-           window on screen (#2725). Only the parked and retrying changes among them are retried. *@
-        <MudButton StartIcon="@Icons.Material.Filled.Replay" Size="Size.Small" Disabled="@(_busy || _grid?.TotalItems is null or 0)"
-                   OnClick="RetryShownAsync">
-            @OperationsText.PasswordsRetryShown
-        </MudButton>
-    </ToolBarExtras>
-    <Columns>
-        <TemplateColumn Sortable="false" HeaderStyle="width: 200px;" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
-            <HeaderTemplate>
-                <VirtualisedSortHeader Title="@OperationsText.CompletedMetaverseObject" Name="identity" />
-            </HeaderTemplate>
-            <CellTemplate>
-                @* The row opens the change's Activity; this link opens the person, and stopping the click keeps it to
-                   one history entry while the link keeps middle-click and open-in-new-tab. *@
-                @if (IdentityHref(context.Item) is { } identityHref)
-                {
-                    <span @onclick:stopPropagation="true" class="jim-one-line">
-                        <MudLink Href="@identityHref">@(context.Item.MetaverseObjectDisplayName ?? context.Item.MetaverseObjectId.ToString())</MudLink>
-                    </span>
-                }
-                else
-                {
-                    <EmptyValue />
-                }
-            </CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn Sortable="false" HeaderStyle="width: 170px;" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
-            <HeaderTemplate>
-                <MudText Typo="Typo.button">@OperationsText.ExchangeColChange</MudText>
-            </HeaderTemplate>
-            <CellTemplate>
-                <OneLineText Text="@ExchangeChangeOutcomeDisplay.Title(context.Item.RecipientType)" />
-            </CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn Sortable="false" HeaderStyle="width: 170px;" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
-            <HeaderTemplate>
-                <VirtualisedSortHeader Title="@OperationsText.CompletedColConnectedSystem" Name="system" />
-            </HeaderTemplate>
-            <CellTemplate>
-                <OneLineText Text="@context.Item.ConnectedSystemName" />
-            </CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
-            <HeaderTemplate>
-                <MudTooltip Arrow="true" Placement="Placement.Top">
-                    <TooltipContent>
-                        <TooltipText Text="@OperationsText.ExchangeStatusTooltip" />
-                    </TooltipContent>
-                    <ChildContent><VirtualisedSortHeader Title="@CommonText.ColumnStatus" Name="nextattempt" /></ChildContent>
-                </MudTooltip>
-            </HeaderTemplate>
-            <CellTemplate>
-                @{
-                    var (label, modifier, _) = ExchangeChangeOutcomeDisplay.Pill(context.Item.State);
-                    var detail = ExchangeChangeOutcomeDisplay.QueueDetail(context.Item);
-                }
-                @* Capped, so the detail clips here rather than taking the width the Reason column needs: Exchange's own
-                   words are what point at the remedy. *@
-                <div class="jim-column-cap" style="--jim-column-cap: 20rem;">
-                    <span class="jim-one-line-list" title="@detail">
-                        <span class="@($"jim-status-pill jim-status-pill--{modifier}")"><span class="jim-status-dot"></span>@label</span>
-                        <span class="jim-one-line-list-value mud-text-secondary">@detail</span>
-                    </span>
-                </div>
-            </CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn Sortable="false" HeaderClass="jim-fill-column" CellClass="jim-fill-column">
-            <HeaderTemplate>
-                <MudTooltip Arrow="true" Placement="Placement.Top">
-                    <TooltipContent>
-                        <TooltipText Text="@OperationsText.ExchangeReasonTooltip" />
-                    </TooltipContent>
-                    <ChildContent><MudText Typo="Typo.button">@OperationsText.ExchangeColReason</MudText></ChildContent>
-                </MudTooltip>
-            </HeaderTemplate>
-            <CellTemplate>
-                @if (ExchangeChangeOutcomeDisplay.QueueReason(context.Item) is { } reason)
-                {
-                    <OneLineText Text="@reason" />
-                }
-                else
-                {
-                    <EmptyValue />
-                }
-            </CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn Sortable="false" HeaderStyle="width: 190px;" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
-            <HeaderTemplate>
-                <VirtualisedSortHeader Title="@OperationsText.ScheduleExecQueued" Name="queued" />
-            </HeaderTemplate>
-            <CellTemplate>
-                @context.Item.CreatedAt.ToLocalTime().ToFriendlyDate()
-            </CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn Sortable="false" HeaderStyle="width: 90px;" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
-            <HeaderTemplate>
-                <MudText Typo="Typo.button">@CommonText.ColumnActions</MudText>
-            </HeaderTemplate>
-            <CellTemplate>
-                @* Offered only where a retry would act: a parked change, or one waiting out a backoff. A queued change is
-                   already due, one being applied is left to finish, and a refused one waits on a new declared state. *@
-                @if (context.Item.CanRetry)
-                {
-                    <span @onclick:stopPropagation="true" class="jim-one-line-list">
-                        <MudTooltip Arrow="true" Placement="Placement.Top">
+    @* Four cards. A change being applied is counted with the queued ones, because neither needs anyone; Not made shares the
+       Refused card, because both hold until what is declared for the account changes. *@
+    <div>
+        <MudGrid>
+            <MudItem xs="12" sm="6" md="3">
+                <MudPaper Class="pa-4" Outlined="true" Style="height:100%;">
+                    <MudText Typo="Typo.subtitle2" Class="mud-text-secondary">@OperationsText.ScheduleExecQueued</MudText>
+                    <MudTooltip Arrow="true" Placement="Placement.Top">
+                        <TooltipContent>
+                            <TooltipText Text="@OperationsText.ExchangeQueuedTooltip" />
+                        </TooltipContent>
+                        <ChildContent>
+                            <MudText Typo="Typo.h4">@((_summary.QueuedCount + _summary.DeliveringCount).ToString("N0"))</MudText>
+                        </ChildContent>
+                    </MudTooltip>
+                    @if (_summary.DeliveringCount > 0)
+                    {
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">@string.Format(CultureInfo.CurrentCulture, OperationsText.ExchangeBeingApplied, _summary.DeliveringCount.ToString("N0", CultureInfo.CurrentCulture))</MudText>
+                    }
+                    @if (_summary.HeldCount > 0)
+                    {
+                        @* Inline="false": on its own line under the count, as the Refused tile's note is *@
+                        <MudTooltip Arrow="true" Placement="Placement.Top" Inline="false">
                             <TooltipContent>
-                                <TooltipText Text="@RetryTooltip(context.Item)" />
+                                <TooltipText Text="@OperationsText.ExchangeHeldTooltip" />
                             </TooltipContent>
                             <ChildContent>
-                                <MudIconButton Icon="@Icons.Material.Filled.Replay" Size="Size.Small" Disabled="@_busy"
-                                               aria-label="@OperationsText.ExchangeRetryOneAria"
-                                               OnClick="@(() => RetryOneAsync(context.Item))" />
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary" data-testid="jim-exchange-held-count">
+                                    @string.Format(CultureInfo.CurrentCulture, PluralRules.Choose(_summary.HeldCount, OperationsText.ExchangeHeldOne, OperationsText.ExchangeHeldOther), _summary.HeldCount.ToString("N0", CultureInfo.CurrentCulture))
+                                </MudText>
                             </ChildContent>
                         </MudTooltip>
-                    </span>
-                }
-            </CellTemplate>
-        </TemplateColumn>
-    </Columns>
-    <EmptyContent Context="grid">
-        @if (!string.IsNullOrWhiteSpace(grid.SearchText))
-        {
-            <TableEmptyState Icon="@Icons.Material.Filled.SearchOff"
-                             PrimaryText="@string.Format(CultureInfo.CurrentCulture, OperationsText.ExchangeNoSearchMatch, grid.SearchText)"
-                             SecondaryText="@OperationsText.CompletedSearchHint"
-                             ActionText="@CommonText.ClearSearch"
-                             OnAction="@(() => grid.ClearSearchAsync())" />
-        }
-        else if (HasFilter)
-        {
-            <TableEmptyState Icon="@Icons.Material.Filled.FilterAlt"
-                             PrimaryText="@OperationsText.ExchangeNoFilterMatch"
-                             SecondaryText="@OperationsText.PasswordsNoFilterHint"
-                             ActionText="@OperationsText.CompletedClearFilters"
-                             OnAction="ClearFiltersAsync" />
-        }
-        else
-        {
-            @* Empty is the healthy state here, and the message says so rather than reading as a fault. *@
-            <TableEmptyState Icon="@Icons.Material.Filled.CheckCircleOutline"
-                             PrimaryText="@OperationsText.ExchangeEmptyTitle"
-                             SecondaryText="@OperationsText.ExchangeEmptyHint" />
-        }
-    </EmptyContent>
-</VirtualisedDataGrid>
+                    }
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="12" sm="6" md="3">
+                <MudPaper Class="pa-4" Outlined="true" Style="height:100%;">
+                    <MudText Typo="Typo.subtitle2" Class="mud-text-secondary">@OperationsText.ExchangeRetrying</MudText>
+                    <MudTooltip Arrow="true" Placement="Placement.Top">
+                        <TooltipContent>
+                            <TooltipText Text="@OperationsText.ExchangeRetryingTooltip" />
+                        </TooltipContent>
+                        <ChildContent>
+                            <MudText Typo="Typo.h4">@_summary.RetryingCount.ToString("N0")</MudText>
+                        </ChildContent>
+                    </MudTooltip>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="12" sm="6" md="3">
+                <MudPaper Class="pa-4" Outlined="true" Style="height:100%; border-left: 3px solid var(--mud-palette-warning);">
+                    <MudText Typo="Typo.subtitle2" Class="mud-text-secondary">@OperationsText.PasswordsStatusParked</MudText>
+                    <MudTooltip Arrow="true" Placement="Placement.Top">
+                        <TooltipContent>
+                            <TooltipText Text="@OperationsText.ExchangeParkedTooltip" />
+                        </TooltipContent>
+                        <ChildContent>
+                            <MudText Typo="Typo.h4" Color="@(_summary.ParkedCount > 0 ? Color.Warning : Color.Default)">@_summary.ParkedCount.ToString("N0")</MudText>
+                        </ChildContent>
+                    </MudTooltip>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="12" sm="6" md="3">
+                <MudPaper Class="pa-4" Outlined="true" Style="height:100%; border-left: 3px solid var(--mud-palette-error);">
+                    <MudText Typo="Typo.subtitle2" Class="mud-text-secondary">@OperationsText.ExchangeRefused</MudText>
+                    <MudTooltip Arrow="true" Placement="Placement.Top">
+                        <TooltipContent>
+                            <TooltipText Text="@OperationsText.ExchangeRefusedTooltip" />
+                        </TooltipContent>
+                        <ChildContent>
+                            <MudText Typo="Typo.h4" Color="@(RefusedTotal > 0 ? Color.Error : Color.Default)">@RefusedTotal.ToString("N0")</MudText>
+                        </ChildContent>
+                    </MudTooltip>
+                    @if (_summary.NotMadeCount > 0)
+                    {
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                            @string.Format(CultureInfo.CurrentCulture, PluralRules.Choose(_summary.NotMadeCount, OperationsText.ExchangeNotMadeOne, OperationsText.ExchangeNotMadeOther), _summary.NotMadeCount.ToString("N0", CultureInfo.CurrentCulture))
+                        </MudText>
+                    }
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+    </div>
+
+    @* Said out loud, because the cards above count the whole queue while the list below is narrowed to one person. *@
+    @if (MetaverseObjectIdFilter.HasValue)
+    {
+        <MudAlert Severity="Severity.Info">
+            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3">
+                <span>@OperationsText.ExchangeShowingNarrowed</span>
+                <AlertButton Severity="Severity.Info" Size="Size.Small" OnClick="ClearIdentityFilterAsync">@OperationsText.PasswordsShowWhole</AlertButton>
+            </MudStack>
+        </MudAlert>
+    }
+
+    <div>
+        <MudGrid>
+            <MudItem xs="12" sm="4">
+                <MudSelect T="int?" Label="@OperationsText.CompletedColConnectedSystem" Value="_connectedSystemId" ValueChanged="OnConnectedSystemFilterChangedAsync"
+                           Variant="Variant.Outlined" Clearable="true" Dense="true">
+                    @foreach (var (id, name) in _connectedSystemNames.OrderBy(n => n.Value))
+                    {
+                        <MudSelectItem T="int?" Value="@id">@name</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" sm="4">
+                <MudSelect T="ExchangeChangeState?" Label="@CommonText.ColumnStatus" Value="_state" ValueChanged="OnStateFilterChangedAsync"
+                           Variant="Variant.Outlined" Clearable="true" Dense="true">
+                    @foreach (var state in FilterableStates)
+                    {
+                        <MudSelectItem T="ExchangeChangeState?" Value="@state">@ExchangeChangeOutcomeDisplay.Pill(state).Label</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" sm="4">
+                <MudSelect T="ExchangeChangeFailureKind?" Label="@OperationsText.PasswordsFailureReasonLabel" Value="_failureKind" ValueChanged="OnFailureKindFilterChangedAsync"
+                           Variant="Variant.Outlined" Clearable="true" Dense="true">
+                    @foreach (var kind in Enum.GetValues<ExchangeChangeFailureKind>())
+                    {
+                        <MudSelectItem T="ExchangeChangeFailureKind?" Value="@kind">@ExchangeChangeOutcomeDisplay.Reason(kind)</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+        </MudGrid>
+    </div>
+
+    <VirtualisedDataGrid @ref="_grid" T="PendingExchangeChangeHeader"
+                         GridClass="mt-0"
+                         ContainerId="exchange-queue"
+                         DefaultSortBy="queued"
+                         LoadWindow="LoadWindowAsync"
+                         RowClicked="HandleRowClicked"
+                         SingularName="@OperationsText.ExchangeSingularName"
+                         PluralName="@OperationsText.ExchangePluralName"
+                         SearchPlaceholder="@OperationsText.PasswordsSearchPlaceholder">
+        <ToolBarExtras>
+            @* Acts on the filter and the search the reader is looking at, so it covers the whole match set rather than the
+               window on screen (#2725). Only the parked and retrying changes among them are retried. *@
+            <MudButton StartIcon="@Icons.Material.Filled.Replay" Size="Size.Small" Disabled="@(_busy || _grid?.TotalItems is null or 0)"
+                       OnClick="RetryShownAsync">
+                @OperationsText.PasswordsRetryShown
+            </MudButton>
+        </ToolBarExtras>
+        <Columns>
+            <TemplateColumn Sortable="false" HeaderStyle="width: 200px;" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
+                <HeaderTemplate>
+                    <VirtualisedSortHeader Title="@OperationsText.CompletedMetaverseObject" Name="identity" />
+                </HeaderTemplate>
+                <CellTemplate>
+                    @* The row opens the change's Activity; this link opens the person, and stopping the click keeps it to
+                       one history entry while the link keeps middle-click and open-in-new-tab. *@
+                    @if (IdentityHref(context.Item) is { } identityHref)
+                    {
+                        <span @onclick:stopPropagation="true" class="jim-one-line">
+                            <MudLink Href="@identityHref">@(context.Item.MetaverseObjectDisplayName ?? context.Item.MetaverseObjectId.ToString())</MudLink>
+                        </span>
+                    }
+                    else
+                    {
+                        <EmptyValue />
+                    }
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn Sortable="false" HeaderStyle="width: 170px;" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
+                <HeaderTemplate>
+                    <MudText Typo="Typo.button">@OperationsText.ExchangeColChange</MudText>
+                </HeaderTemplate>
+                <CellTemplate>
+                    <OneLineText Text="@ExchangeChangeOutcomeDisplay.Title(context.Item.RecipientType)" />
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn Sortable="false" HeaderStyle="width: 170px;" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
+                <HeaderTemplate>
+                    <VirtualisedSortHeader Title="@OperationsText.CompletedColConnectedSystem" Name="system" />
+                </HeaderTemplate>
+                <CellTemplate>
+                    <OneLineText Text="@context.Item.ConnectedSystemName" />
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
+                <HeaderTemplate>
+                    <MudTooltip Arrow="true" Placement="Placement.Top">
+                        <TooltipContent>
+                            <TooltipText Text="@OperationsText.ExchangeStatusTooltip" />
+                        </TooltipContent>
+                        <ChildContent><VirtualisedSortHeader Title="@CommonText.ColumnStatus" Name="nextattempt" /></ChildContent>
+                    </MudTooltip>
+                </HeaderTemplate>
+                <CellTemplate>
+                    @{
+                        var (label, modifier, _) = ExchangeChangeOutcomeDisplay.Pill(context.Item.State);
+                        var detail = ExchangeChangeOutcomeDisplay.QueueDetail(context.Item);
+                    }
+                    @* Capped, so the detail clips here rather than taking the width the Reason column needs: Exchange's own
+                       words are what point at the remedy. *@
+                    <div class="jim-column-cap" style="--jim-column-cap: 20rem;">
+                        <span class="jim-one-line-list" title="@detail">
+                            <span class="@($"jim-status-pill jim-status-pill--{modifier}")"><span class="jim-status-dot"></span>@label</span>
+                            <span class="jim-one-line-list-value mud-text-secondary">@detail</span>
+                        </span>
+                    </div>
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn Sortable="false" HeaderClass="jim-fill-column" CellClass="jim-fill-column">
+                <HeaderTemplate>
+                    <MudTooltip Arrow="true" Placement="Placement.Top">
+                        <TooltipContent>
+                            <TooltipText Text="@OperationsText.ExchangeReasonTooltip" />
+                        </TooltipContent>
+                        <ChildContent><MudText Typo="Typo.button">@OperationsText.ExchangeColReason</MudText></ChildContent>
+                    </MudTooltip>
+                </HeaderTemplate>
+                <CellTemplate>
+                    @if (ExchangeChangeOutcomeDisplay.QueueReason(context.Item) is { } reason)
+                    {
+                        <OneLineText Text="@reason" />
+                    }
+                    else
+                    {
+                        <EmptyValue />
+                    }
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn Sortable="false" HeaderStyle="width: 190px;" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
+                <HeaderTemplate>
+                    <VirtualisedSortHeader Title="@OperationsText.ScheduleExecQueued" Name="queued" />
+                </HeaderTemplate>
+                <CellTemplate>
+                    @context.Item.CreatedAt.ToLocalTime().ToFriendlyDate()
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn Sortable="false" HeaderStyle="width: 90px;" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
+                <HeaderTemplate>
+                    <MudText Typo="Typo.button">@CommonText.ColumnActions</MudText>
+                </HeaderTemplate>
+                <CellTemplate>
+                    @* Offered only where a retry would act: a parked change, or one waiting out a backoff. A queued change is
+                       already due, one being applied is left to finish, and a refused one waits on a new declared state. *@
+                    @if (context.Item.CanRetry)
+                    {
+                        <span @onclick:stopPropagation="true" class="jim-one-line-list">
+                            <MudTooltip Arrow="true" Placement="Placement.Top">
+                                <TooltipContent>
+                                    <TooltipText Text="@RetryTooltip(context.Item)" />
+                                </TooltipContent>
+                                <ChildContent>
+                                    <MudIconButton Icon="@Icons.Material.Filled.Replay" Size="Size.Small" Disabled="@_busy"
+                                                   aria-label="@OperationsText.ExchangeRetryOneAria"
+                                                   OnClick="@(() => RetryOneAsync(context.Item))" />
+                                </ChildContent>
+                            </MudTooltip>
+                        </span>
+                    }
+                </CellTemplate>
+            </TemplateColumn>
+        </Columns>
+        <EmptyContent Context="grid">
+            @if (!string.IsNullOrWhiteSpace(grid.SearchText))
+            {
+                <TableEmptyState Icon="@Icons.Material.Filled.SearchOff"
+                                 PrimaryText="@string.Format(CultureInfo.CurrentCulture, OperationsText.ExchangeNoSearchMatch, grid.SearchText)"
+                                 SecondaryText="@OperationsText.CompletedSearchHint"
+                                 ActionText="@CommonText.ClearSearch"
+                                 OnAction="@(() => grid.ClearSearchAsync())" />
+            }
+            else if (HasFilter)
+            {
+                <TableEmptyState Icon="@Icons.Material.Filled.FilterAlt"
+                                 PrimaryText="@OperationsText.ExchangeNoFilterMatch"
+                                 SecondaryText="@OperationsText.PasswordsNoFilterHint"
+                                 ActionText="@OperationsText.CompletedClearFilters"
+                                 OnAction="ClearFiltersAsync" />
+            }
+            else
+            {
+                @* Empty is the healthy state here, and the message says so rather than reading as a fault. *@
+                <TableEmptyState Icon="@Icons.Material.Filled.CheckCircleOutline"
+                                 PrimaryText="@OperationsText.ExchangeEmptyTitle"
+                                 SecondaryText="@OperationsText.ExchangeEmptyHint" />
+            }
+        </EmptyContent>
+    </VirtualisedDataGrid>
+</SectionStack>
 
 @code {
     /// <summary>

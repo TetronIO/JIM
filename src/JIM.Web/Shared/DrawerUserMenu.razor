@@ -49,6 +49,7 @@
                 </MudListItem>
                 @if (_languages.Count > 1)
                 {
+                    @* spacing: exempt - menu separator inside a popover list, optical inset of the rule between menu rows, not a gap between stacked blocks *@
                     <MudDivider Class="my-1" />
                     <MudListItem OnClick="ToggleLanguages">
                         <div class="d-flex align-center justify-space-between gap-6 jim-user-menu-row">
@@ -78,6 +79,7 @@
                 }
                 @if (_isDevelopment)
                 {
+                    @* spacing: exempt - menu separator inside a popover list, optical inset of the rule between menu rows, not a gap between stacked blocks *@
                     <MudDivider Class="my-1" />
                     <MudListItem OnClick="HandleViewClaims">
                         <div class="d-flex align-center gap-2">
@@ -88,6 +90,7 @@
                 }
                 @if (_showSignOut)
                 {
+                    @* spacing: exempt - menu separator inside a popover list, optical inset of the rule between menu rows, not a gap between stacked blocks *@
                     <MudDivider Class="my-1" />
                     <MudListItem OnClick="HandleSignOutAsync">
                         <div class="d-flex align-center gap-2">

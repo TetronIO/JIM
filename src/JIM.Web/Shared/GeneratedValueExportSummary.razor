@@ -11,23 +11,25 @@
 @if (Corrected + NeedingDecision > 0)
 {
     <MudPaper Outlined="true" Class="@($"pa-4 {Class}")" data-testid="generated-value-export-summary">
-        <MudText Typo="Typo.body1">
-            <ObjectChip Kind="ObjectChipKind.ConnectedSystem" Name="@ConnectedSystemName"
-                        Href="@(ConnectedSystemId.HasValue ? $"/admin/connected-systems/{ConnectedSystemId}" : null)" Class="ma-0" />
-            @RejectedSentence
-        </MudText>
-        <MudStack Row="true" Spacing="2" Class="mt-2">
-            @if (Corrected > 0)
-            {
-                <MudChip T="string" Variant="Variant.Text" Color="Color.Warning" Class="ma-0" data-testid="generated-value-export-corrected">@CorrectedChipText</MudChip>
-            }
-            @if (NeedingDecision > 0)
-            {
-                <MudChip T="string" Variant="Variant.Text" Color="Color.Error" Class="ma-0" data-testid="generated-value-export-needs-decision">
-                    @NeedsDecisionChipText
-                </MudChip>
-            }
-        </MudStack>
+        <SectionStack>
+            <MudText Typo="Typo.body1">
+                <ObjectChip Kind="ObjectChipKind.ConnectedSystem" Name="@ConnectedSystemName"
+                            Href="@(ConnectedSystemId.HasValue ? $"/admin/connected-systems/{ConnectedSystemId}" : null)" Class="ma-0" />
+                @RejectedSentence
+            </MudText>
+            <MudStack Row="true" Spacing="2" Class="jim-section-caption">
+                @if (Corrected > 0)
+                {
+                    <MudChip T="string" Variant="Variant.Text" Color="Color.Warning" Class="ma-0" data-testid="generated-value-export-corrected">@CorrectedChipText</MudChip>
+                }
+                @if (NeedingDecision > 0)
+                {
+                    <MudChip T="string" Variant="Variant.Text" Color="Color.Error" Class="ma-0" data-testid="generated-value-export-needs-decision">
+                        @NeedsDecisionChipText
+                    </MudChip>
+                }
+            </MudStack>
+        </SectionStack>
     </MudPaper>
 }
 

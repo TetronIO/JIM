@@ -9,10 +9,10 @@
    and says why. It edits the generation in place, so it saves with the other generation settings; changing it releases
    any held decisions for the flow on save, as changing how the value is generated does. *@
 
-<div class="@(ShowHeading ? "mt-5" : null)" data-testid="collision-remediation">
+<div class="jim-line-stack" data-testid="collision-remediation">
     @if (ShowHeading)
     {
-        <MudText Typo="Typo.subtitle2" Class="mb-1">@GeneratedValueText.CollisionRemediationTitle</MudText>
+        <MudText Typo="Typo.subtitle2">@GeneratedValueText.CollisionRemediationTitle</MudText>
     }
     <MudSwitch T="bool" Value="@(Available && Generation.CollisionRemediation)" ValueChanged="OnChangedAsync"
                Color="Color.Primary" Disabled="@(Disabled || !Available)">

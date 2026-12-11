@@ -69,81 +69,85 @@
         </svg>
     </div>
 
-    <div class="not-authorised-content">
+    <SectionStack Class="not-authorised-content">
         <MudText Typo="Typo.h3" Class="not-authorised-title">@SharedText.NotAuthorisedTitle</MudText>
-        <MudText Typo="Typo.h6" Color="Color.Secondary" Class="not-authorised-subtitle">
+        <MudText Typo="Typo.h6" Color="Color.Secondary" Class="not-authorised-subtitle jim-section-caption">
             @SharedText.NotAuthorisedSubtitle
         </MudText>
 
         @if (_isInUsersRole)
         {
-            <MudAlert Severity="Severity.Info" Class="mt-4">
+            <MudAlert Severity="Severity.Info">
                 <MudText>@SharedText.NotAuthorisedNoPermission</MudText>
             </MudAlert>
 
-            <MudExpansionPanels Class="mt-4" Elevation="0">
+            <MudExpansionPanels Elevation="0">
                 <MudExpansionPanel Text="@SharedText.TechnicalDetails" MaxHeight="500">
-                    <MudSimpleTable Hover="true" Dense="true" Class="mt-2" Elevation="0">
-                        <tbody>
-                            <tr>
-                                <td><strong>@SharedText.NotAuthorisedUserLabel</strong></td>
-                                <td><code>@_userName</code></td>
-                            </tr>
-                            <tr>
-                                <td><strong>@SharedText.NotAuthorisedRolesLabel</strong></td>
-                                <td><code>@_userRoles</code></td>
-                            </tr>
-                        </tbody>
-                    </MudSimpleTable>
+                    <SectionStack>
+                        <MudSimpleTable Hover="true" Dense="true" Elevation="0">
+                            <tbody>
+                                <tr>
+                                    <td><strong>@SharedText.NotAuthorisedUserLabel</strong></td>
+                                    <td><code>@_userName</code></td>
+                                </tr>
+                                <tr>
+                                    <td><strong>@SharedText.NotAuthorisedRolesLabel</strong></td>
+                                    <td><code>@_userRoles</code></td>
+                                </tr>
+                            </tbody>
+                        </MudSimpleTable>
 
-                    <MudDivider Class="my-3"/>
+                        <MudDivider/>
 
-                    <MudText Typo="Typo.body2" Color="Color.Secondary">
-                        <strong>@SharedText.NotAuthorisedAdminNote</strong> @SharedText.NotAuthorisedMissingRoleNote
-                    </MudText>
+                        <MudText Typo="Typo.body2" Color="Color.Secondary">
+                            <strong>@SharedText.NotAuthorisedAdminNote</strong> @SharedText.NotAuthorisedMissingRoleNote
+                        </MudText>
+                    </SectionStack>
                 </MudExpansionPanel>
             </MudExpansionPanels>
         }
         else
         {
-            <MudAlert Severity="Severity.Warning" Class="mt-4">
+            <MudAlert Severity="Severity.Warning">
                 <MudText>@SharedText.NotAuthorisedNotFound</MudText>
             </MudAlert>
 
-            <MudExpansionPanels Class="mt-4" Elevation="0">
+            <MudExpansionPanels Elevation="0">
                 <MudExpansionPanel Text="@SharedText.TechnicalDetails" MaxHeight="500">
-                    <MudSimpleTable Hover="true" Dense="true" Class="mt-2" Elevation="0">
-                        <tbody>
-                            <tr>
-                                <td><strong>@SharedText.NotAuthorisedTokenNameLabel</strong></td>
-                                <td><code>@_userName</code></td>
-                            </tr>
-                            <tr>
-                                <td><strong>@SharedText.NotAuthorisedClaimTypeLabel</strong></td>
-                                <td><code>@_ssoClaimType</code></td>
-                            </tr>
-                            <tr>
-                                <td><strong>@SharedText.NotAuthorisedClaimValueLabel</strong></td>
-                                <td><code>@_userUniqueIdClaimValue</code></td>
-                            </tr>
-                        </tbody>
-                    </MudSimpleTable>
+                    <SectionStack>
+                        <MudSimpleTable Hover="true" Dense="true" Elevation="0">
+                            <tbody>
+                                <tr>
+                                    <td><strong>@SharedText.NotAuthorisedTokenNameLabel</strong></td>
+                                    <td><code>@_userName</code></td>
+                                </tr>
+                                <tr>
+                                    <td><strong>@SharedText.NotAuthorisedClaimTypeLabel</strong></td>
+                                    <td><code>@_ssoClaimType</code></td>
+                                </tr>
+                                <tr>
+                                    <td><strong>@SharedText.NotAuthorisedClaimValueLabel</strong></td>
+                                    <td><code>@_userUniqueIdClaimValue</code></td>
+                                </tr>
+                            </tbody>
+                        </MudSimpleTable>
 
-                    <MudDivider Class="my-3"/>
+                        <MudDivider/>
 
-                    <MudText Typo="Typo.body2" Color="Color.Secondary">
-                        <strong>@SharedText.NotAuthorisedAdminNote</strong> @((MarkupString)string.Format(System.Globalization.CultureInfo.CurrentCulture, System.Net.WebUtility.HtmlEncode(SharedText.NotAuthorisedUnmappedClaimNote), "<code>" + System.Net.WebUtility.HtmlEncode(_ssoAttributeName ?? string.Empty) + "</code>"))
-                    </MudText>
+                        <MudText Typo="Typo.body2" Color="Color.Secondary">
+                            <strong>@SharedText.NotAuthorisedAdminNote</strong> @((MarkupString)string.Format(System.Globalization.CultureInfo.CurrentCulture, System.Net.WebUtility.HtmlEncode(SharedText.NotAuthorisedUnmappedClaimNote), "<code>" + System.Net.WebUtility.HtmlEncode(_ssoAttributeName ?? string.Empty) + "</code>"))
+                        </MudText>
+                    </SectionStack>
                 </MudExpansionPanel>
             </MudExpansionPanels>
         }
 
-        <div class="not-authorised-actions mt-5">
+        <div class="not-authorised-actions">
             <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="/" StartIcon="@Icons.Material.Filled.Home">
                 @SharedText.NotAuthorisedGoToHome
             </MudButton>
         </div>
-    </div>
+    </SectionStack>
 </div>
 
 <style>

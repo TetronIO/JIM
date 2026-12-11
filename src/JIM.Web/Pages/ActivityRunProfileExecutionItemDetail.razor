@@ -28,476 +28,482 @@
         @* Page Title - must come before breadcrumbs for consistency *@
         @* No status icon after the title: the title already says what happened ("Person Deletion Detected"),
            and the Operation field below states it again with its own icon. *@
-        <MudText Typo="Typo.h3" Class="mb-2"><MudIcon Icon="@Icons.Material.Filled.ReceiptLong" Size="Size.Large" Class="mr-2 mb-1" Style="vertical-align: middle;" />@GetStatusTitle()
+        <MudText Typo="Typo.h3"><MudIcon Icon="@Icons.Material.Filled.ReceiptLong" Size="Size.Large" Class="jim-title-icon" />@GetStatusTitle()
             <PageInfo Title="@ActivityText.ActivityItemPageTitle" DocsPage="configuration/activity-execution-items.md">
                 @ActivityText.ActivityItemPageDescription
             </PageInfo>
         </MudText>
-        <MudBreadcrumbs Items="_breadcrumbs" Class="ps-0 mb-4"></MudBreadcrumbs>
+        <MudBreadcrumbs Items="_breadcrumbs" Class="ps-0"></MudBreadcrumbs>
 
         @* The item's own story (what it did, why, and what it changed) is one subject; the Pending Export
            it created or failed on is another, with its own status, retries and attribute table. Keeping
            both inline made the page a scroll rather than an answer, so each has its own tab. The Pending
            Export tab appears only where there is one. *@
-        <NavigableMudTabs Class="mt-2" TabPanelsClass="pt-6">
+        <NavigableMudTabs TabPanelsClass="pt-6">
         <MudTabPanel Text="@ActivityText.ActivityItemTabOverview">
 
-        @* Summary Section *@
-        <MudText Typo="Typo.h6" Class="mb-2">
-            @ActivityText.ActivityItemExecutionSummary
-        </MudText>
-        <MudText Typo="Typo.body1" Class="mud-text-secondary mb-3">
-            @GetStatusDescription()
-        </MudText>
-        <MudPaper Class="pa-4 mb-5" Outlined="true">
-            <MudGrid Spacing="4">
-                @* Connected System - the system the Run Profile executed against *@
-                @if (_runConnectedSystemHeader != null)
-                {
-                    <MudItem xs="12" sm="6" md="4">
-                        <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldConnectedSystem</MudText>
-                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                            <MudIcon Icon="@Icons.Material.Filled.Storage" Class="mud-text-secondary" />
-                            <MudLink Href="@Utilities.GetConnectedSystemHref(_runConnectedSystemHeader)">
-                                @_runConnectedSystemHeader.Name
-                            </MudLink>
-                        </MudStack>
-                    </MudItem>
-                }
+        <SectionStack>
+            @* Summary Section *@
+            <div class="jim-line-stack">
+                <MudText Typo="Typo.h6">
+                    @ActivityText.ActivityItemExecutionSummary
+                </MudText>
+                <MudText Typo="Typo.body1" Class="mud-text-secondary">
+                    @GetStatusDescription()
+                </MudText>
+            </div>
+            <MudPaper Class="pa-4" Outlined="true">
+                <MudGrid Spacing="4">
+                    @* Connected System - the system the Run Profile executed against *@
+                    @if (_runConnectedSystemHeader != null)
+                    {
+                        <MudItem xs="12" sm="6" md="4">
+                            <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldConnectedSystem</MudText>
+                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                                <MudIcon Icon="@Icons.Material.Filled.Storage" Class="mud-text-secondary" />
+                                <MudLink Href="@Utilities.GetConnectedSystemHref(_runConnectedSystemHeader)">
+                                    @_runConnectedSystemHeader.Name
+                                </MudLink>
+                            </MudStack>
+                        </MudItem>
+                    }
 
-                @* Run Profile *@
-                @if (_activity != null)
-                {
-                    var executedLocal = _activity.Executed.ToLocalTime();
-
-                    <MudItem xs="12" sm="6" md="4">
-                        <MudText Typo="Typo.button" Class="mud-text-secondary">@(IsHousekeepingContext() ? ActivityText.ActivityFieldActivity : ActivityText.ActivityFieldRunProfile)</MudText>
-                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                            <MudIcon Icon="@Icons.Material.Filled.PlayCircle" Class="mud-text-secondary" />
-                            <MudText>@_activity.TargetNameForDisplay()</MudText>
-                        </MudStack>
-                    </MudItem>
-
-                    <MudItem xs="12" sm="6" md="4">
-                        <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldExecuted</MudText>
-                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                            <MudIcon Icon="@Icons.Material.Filled.Schedule" Class="mud-text-secondary" />
-                            <MudText>@executedLocal.ToFriendlyDate() (@executedLocal.ToRelativeTime())</MudText>
-                        </MudStack>
-                    </MudItem>
-                }
-
-                @* Initiated By *@
-                <MudItem xs="12" sm="6" md="4">
-                    <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityColumnInitiatedBy</MudText>
+                    @* Run Profile *@
                     @if (_activity != null)
                     {
-                        <MudText>
-                            <InitiatorChip InitiatedByType="@_activity.InitiatedByType"
-                                               InitiatedById="@_activity.InitiatedById"
-                                               InitiatedByName="@_activity.InitiatedByName"
-                                               UserHref="@(_initiatorMetaverseObjectHeader != null ? Utilities.GetMetaverseObjectHref(_initiatorMetaverseObjectHeader) : null)"
-                                               UserLookedUp="@(_activity.InitiatedByType == ActivityInitiatorType.User)"
-                                               ScheduleName="@_activity.ScheduledByScheduleName"
-                                               ScheduleExecutionId="@_activity.ScheduleExecutionId" />
-                        </MudText>
-                    }
-                    else
-                    {
-                        <EmptyValue />
-                    }
-                </MudItem>
+                        var executedLocal = _activity.Executed.ToLocalTime();
 
-                @* Change Type - hide when NotSet with error (rejected imports don't have an operation) *@
-                @if (!(_activityRunProfileExecutionItem.ObjectChangeType == ObjectChangeType.NotSet &&
-                        _activityRunProfileExecutionItem.ErrorType != ActivityRunProfileExecutionItemErrorType.NotSet))
-                {
+                        <MudItem xs="12" sm="6" md="4">
+                            <MudText Typo="Typo.button" Class="mud-text-secondary">@(IsHousekeepingContext() ? ActivityText.ActivityFieldActivity : ActivityText.ActivityFieldRunProfile)</MudText>
+                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                                <MudIcon Icon="@Icons.Material.Filled.PlayCircle" Class="mud-text-secondary" />
+                                <MudText>@_activity.TargetNameForDisplay()</MudText>
+                            </MudStack>
+                        </MudItem>
+
+                        <MudItem xs="12" sm="6" md="4">
+                            <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldExecuted</MudText>
+                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                                <MudIcon Icon="@Icons.Material.Filled.Schedule" Class="mud-text-secondary" />
+                                <MudText>@executedLocal.ToFriendlyDate() (@executedLocal.ToRelativeTime())</MudText>
+                            </MudStack>
+                        </MudItem>
+                    }
+
+                    @* Initiated By *@
                     <MudItem xs="12" sm="6" md="4">
-                        <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityColumnOperation</MudText><br />
-                        <MudTooltip Arrow="true" Placement="Placement.Top">
-                            <TooltipContent>
-                                <TooltipText Text="@Helpers.GetOperationDescription(_activityRunProfileExecutionItem.ObjectChangeType, IsSyncContext())" />
-                            </TooltipContent>
-                            <ChildContent>
-                                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="jim-explained">
-                                    <MudIcon Icon="@GetStatusIcon()" Class="mud-text-secondary" />
-                                    <MudText>@GetOperationDisplayText()</MudText>
-                                </MudStack>
-                            </ChildContent>
-                        </MudTooltip>
-                    </MudItem>
-                }
-
-                @* Connected System Object / External ID - label changes based on context *@
-                <MudItem xs="12" sm="6" md="4">
-                    <MudText Typo="Typo.button" Class="mud-text-secondary">@GetObjectFieldLabel()</MudText><br />
-                    @if (_liveRecord is { ConnectedSystemId: { } liveRecordSystemId } liveRecord)
-                    {
-                        @* The item's record while it exists, resolved from the id the item holds (#2669). *@
-                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="flex-wrap">
-                            @if (GetCsoChipName() != null)
-                            {
-                                <ObjectChip Kind="ObjectChipKind.ConnectedSystemObject"
-                                            TypeName="@liveRecord.ObjectTypeName"
-                                            Name="@GetCsoChipName()"
-                                            Tooltip="@GetCsoChipTooltip()"
-                                            Href="@(Utilities.GetConnectedSystemObjectHref(liveRecordSystemId, liveRecord.Id))" />
-                            }
-                            else
-                            {
-                                @* No display name or external ID to identify the record by yet, so the chip carries
-                                   the type alone and the link stands beside it rather than wrapping it. *@
-                                <ObjectChip Kind="ObjectChipKind.ConnectedSystemObject"
-                                            TypeName="@liveRecord.ObjectTypeName" />
-                                <MudLink
-                                    Href="@(Utilities.GetConnectedSystemObjectHref(liveRecordSystemId, liveRecord.Id))">
-                                    @ActivityText.ActivityViewObject
-                                </MudLink>
-                            }
-                        </MudStack>
-                    }
-                    else if (_activityRunProfileExecutionItem.MetaverseObjectId.HasValue)
-                    {
-                        @* The item records a Metaverse Object rather than a Connected System Object (an export scope
-                           review, #1971): link it while it exists, and say so once it has been deleted. *@
-                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="flex-wrap">
-                            @if (_identityHeader != null)
-                            {
-                                <ObjectChip Kind="ObjectChipKind.MetaverseObject"
-                                            TypeName="@_identityHeader.TypeName"
-                                            Name="@_identityHeader.NameOrId"
-                                            Href="@Utilities.GetMetaverseObjectHref(_identityHeader)" />
-                            }
-                            else
-                            {
-                                <ObjectChip Kind="ObjectChipKind.MetaverseObject"
-                                            TypeName="@(_activityRunProfileExecutionItem.ObjectTypeSnapshot ?? ActivityText.ActivityObjectFallback)"
-                                            Name="@_activityRunProfileExecutionItem.DisplayNameSnapshot" />
-                                <MudText Class="mud-text-secondary">@ActivityText.ActivityDeletedMarker</MudText>
-                            }
-                        </MudStack>
-                    }
-                    else if (!string.IsNullOrEmpty(_activityRunProfileExecutionItem.ExternalIdSnapshot))
-                    {
-                        @* CSO doesn't exist but we have an external ID snapshot - differentiate between error (rejected) vs deleted *@
-                        @if (RecordsRejection())
+                        <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityColumnInitiatedBy</MudText>
+                        @if (_activity != null)
                         {
-                            <MudTooltip Arrow="true" Placement="Placement.Top">
-                                <TooltipContent>
-                                    <TooltipText Text="@Helpers.GetExternalIdStatusDescription(ExternalIdStatus.Rejected)" />
-                                </TooltipContent>
-                                <ChildContent>
-                                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="jim-explained">
-                                        <MudIcon Icon="@Helpers.GetExternalIdStatusIcon(ExternalIdStatus.Rejected)" Class="mud-text-secondary" />
-                                        <MudText>@string.Format(System.Globalization.CultureInfo.CurrentCulture, ActivityText.ActivityRejectedWithId, _activityRunProfileExecutionItem.ExternalIdSnapshot)</MudText>
-                                    </MudStack>
-                                </ChildContent>
-                            </MudTooltip>
-                        }
-                        else if (!IsSyncContext() && _activityRunProfileExecutionItem.ObjectChangeType == ObjectChangeType.Deleted)
-                        {
-                            @* Import context: CSO detected as deleted but not yet removed *@
-                            <MudTooltip Arrow="true" Placement="Placement.Top">
-                                <TooltipContent>
-                                    <TooltipText Text="@Helpers.GetExternalIdStatusDescription(ExternalIdStatus.PendingRemoval)" />
-                                </TooltipContent>
-                                <ChildContent>
-                                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="jim-explained">
-                                        <MudIcon Icon="@Helpers.GetExternalIdStatusIcon(ExternalIdStatus.PendingRemoval)" Class="mud-text-secondary" />
-                                        <MudText>@string.Format(System.Globalization.CultureInfo.CurrentCulture, ActivityText.ActivityPendingRemovalWithId, _activityRunProfileExecutionItem.ExternalIdSnapshot)</MudText>
-                                    </MudStack>
-                                </ChildContent>
-                            </MudTooltip>
+                            <MudText>
+                                <InitiatorChip InitiatedByType="@_activity.InitiatedByType"
+                                                   InitiatedById="@_activity.InitiatedById"
+                                                   InitiatedByName="@_activity.InitiatedByName"
+                                                   UserHref="@(_initiatorMetaverseObjectHeader != null ? Utilities.GetMetaverseObjectHref(_initiatorMetaverseObjectHeader) : null)"
+                                                   UserLookedUp="@(_activity.InitiatedByType == ActivityInitiatorType.User)"
+                                                   ScheduleName="@_activity.ScheduledByScheduleName"
+                                                   ScheduleExecutionId="@_activity.ScheduleExecutionId" />
+                            </MudText>
                         }
                         else
                         {
-                            @* Sync context or disconnected: CSO has been deleted *@
+                            <EmptyValue />
+                        }
+                    </MudItem>
+
+                    @* Change Type - hide when NotSet with error (rejected imports don't have an operation) *@
+                    @if (!(_activityRunProfileExecutionItem.ObjectChangeType == ObjectChangeType.NotSet &&
+                            _activityRunProfileExecutionItem.ErrorType != ActivityRunProfileExecutionItemErrorType.NotSet))
+                    {
+                        <MudItem xs="12" sm="6" md="4">
+                            <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityColumnOperation</MudText><br />
                             <MudTooltip Arrow="true" Placement="Placement.Top">
                                 <TooltipContent>
-                                    <TooltipText Text="@Helpers.GetExternalIdStatusDescription(ExternalIdStatus.Deleted)" />
+                                    <TooltipText Text="@Helpers.GetOperationDescription(_activityRunProfileExecutionItem.ObjectChangeType, IsSyncContext())" />
                                 </TooltipContent>
                                 <ChildContent>
                                     <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="jim-explained">
-                                        <MudIcon Icon="@Helpers.GetExternalIdStatusIcon(ExternalIdStatus.Deleted)" Class="mud-text-secondary" />
-                                        <MudText>@string.Format(System.Globalization.CultureInfo.CurrentCulture, ActivityText.ActivityDeletedWithId, _activityRunProfileExecutionItem.ExternalIdSnapshot)</MudText>
+                                        <MudIcon Icon="@GetStatusIcon()" Class="mud-text-secondary" />
+                                        <MudText>@GetOperationDisplayText()</MudText>
                                     </MudStack>
                                 </ChildContent>
                             </MudTooltip>
-                        }
+                        </MudItem>
                     }
-                    else if (IsHousekeepingContext() && !string.IsNullOrEmpty(_activityRunProfileExecutionItem.DisplayNameSnapshot))
-                    {
-                        @* Housekeeping deletion: no CSO involved; show the deleted Metaverse Object's name *@
-                        <MudText Class="mud-text-secondary">@_activityRunProfileExecutionItem.DisplayNameSnapshot @ActivityText.ActivityDeletedMarker</MudText>
-                    }
-                    else
-                    {
-                        @* No CSO and no external ID snapshot - the object has been deleted *@
-                        <MudText Class="mud-text-secondary">@ActivityText.ActivityCsoDeleted</MudText>
-                    }
-                </MudItem>
 
-                @* Where the Connector read the object from, such as a file and row (#2066), where it said. *@
-                @if (!string.IsNullOrEmpty(_activityRunProfileExecutionItem.SourceLocation))
-                {
+                    @* Connected System Object / External ID - label changes based on context *@
                     <MudItem xs="12" sm="6" md="4">
-                        <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldSource</MudText>
-                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                            <MudIcon Icon="@Icons.Material.Outlined.Description" Class="mud-text-secondary" />
-                            <MudText Class="jim-text-code">@_activityRunProfileExecutionItem.SourceLocation</MudText>
-                        </MudStack>
-                    </MudItem>
-                }
-            </MudGrid>
-        </MudPaper>
-
-        @* What a detected deletion means next. Forward-looking rather than causal: the run recorded that the
-           record is gone from the source, and the Deletion Rule has not been evaluated yet. It sits at page
-           level rather than inside a Deletion Rule section because it describes what a later Synchronisation
-           will do, not what this run decided. *@
-        @if (!IsSyncContext() && !IsHousekeepingContext()
-             && _activityRunProfileExecutionItem.ObjectChangeType == ObjectChangeType.Deleted)
-        {
-            <MudAlert Severity="Severity.Info" Class="mb-5">
-                <MudText Typo="Typo.body1">
-                    @ActivityText.ActivityItemDeletionAlert
-                </MudText>
-            </MudAlert>
-        }
-
-        @* Causality - shows what the run did to this object and what it caused *@
-        @if (CausalityItemLoader.ShowsCausality(_activityRunProfileExecutionItem) && _causality is { } causality)
-        {
-            <MudText Typo="Typo.h6" Class="mb-2">
-                @ActivityText.ActivityItemCausalityHeading
-            </MudText>
-            <MudText Typo="Typo.body1" Class="mud-text-secondary mb-3">
-                @ActivityText.ActivityItemCausalityDescription
-            </MudText>
-            <div class="mb-5">
-                <CausalityPanel Item="causality.Item"
-                                Context="causality.Context"
-                                LivePendingExportIds="causality.LivePendingExportIds"
-                                Timestamp="causality.Timestamp"
-                                Chain="causality.Chain"
-                                ChangeValues="causality.ChangeValues"
-                                DeletionPolicySnapshot="causality.DeletionPolicySnapshot"
-                                IsSynchronisationRun="causality.IsSynchronisationRun"
-                                ExplorerHref="@(_isAdministrator ? $"/causality/items/{causality.Item.Id}" : null)"
-                                Consequences="_consequences"
-                                FollowUps="causality.FollowUps"
-                                ConsequencesLoading="_consequencesLoading"
-                                OnCheckConsequencesAgain="CheckConsequencesAgainAsync"
-                                LoadConsequenceMembers="LoadConsequenceMembersAsync"
-                                LoadAttributeRows="LoadAttributeRowsAsync" />
-            </div>
-
-            @* The decision-time Deletion Rule (#119), as detail behind the outcome rather than as a titled
-               section of its own. The causality panel above already says what happened to the Identity; this
-               is the rule that decided it, which most readers never need to open. *@
-            @if (_deletionPolicySnapshot != null)
-            {
-                @* `jim-expansion-panel` is the house treatment (border and the container radius token),
-                   which is what makes this sit with the causality panel above it. MudBlazor's own
-                   `Outlined` styles the inner panels rather than this container, so it produced no border
-                   at all here and left the default 4px radius against the panel above's 10px. *@
-                <MudExpansionPanels Class="mb-5 jim-expansion-panel" Elevation="0">
-                    <MudExpansionPanel Text="@ActivityText.ActivityItemDeletionRuleAtTime">
-                        <DeletionPolicySnapshotView Snapshot="_deletionPolicySnapshot"
-                                                    ObjectTypeName="@_metaverseObjectType?.Name" />
-                    </MudExpansionPanel>
-                </MudExpansionPanels>
-            }
-        }
-
-
-
-        @* ─── Follow-up ─── *@
-        @* Work this item set in motion that finishes after its run (#2668), such as the Initial Password of the account an
-           export provisioned, with where it stands now. The run's own status is final; a follow-up reports here instead. *@
-        @if (_followUps.Count > 0)
-        {
-            <MudText Typo="Typo.h6" Class="mb-2">@ActivityText.ActivityFollowUpLabel</MudText>
-            <MudPaper Outlined="true" Class="pa-4 mb-5">
-                @foreach (var followUp in _followUps)
-                {
-                    <ExecutionItemFollowUpRow @key="followUp.ActivityId" FollowUp="followUp" OnRetried="ReloadFollowUpsAsync" />
-                }
-            </MudPaper>
-        }
-
-        @* ─── What went wrong ─── *@
-        @* Before what changed: an import's attribute table can run to thousands of rows, and an error below it was
-           an error nobody scrolled to. An error is part of the item's own story, so it stays on this tab; the Pending
-           Export it produced is a separate subject and has its own tab. *@
-        @if (_activityRunProfileExecutionItem.ErrorType is { } errorType
-             and not ActivityRunProfileExecutionItemErrorType.NotSet
-             && _unresolvedReferenceTone != UnresolvedReferenceTone.Error
-             && _attributeValueErrors == null)
-        {
-            <MudText Typo="Typo.h6" Class="mb-3">
-                @ActivityText.ActivityItemErrorDetails
-            </MudText>
-
-            <MudAlert Severity="Severity.Error" Class="mb-3 jim-alert-error">
-                <MudText Typo="Typo.body1" Style="font-weight: 500;">
-                    @Helpers.GetErrorTypeChipLabel(errorType)
-                </MudText>
-                @if (!string.IsNullOrEmpty(_activityRunProfileExecutionItem.ErrorMessage))
-                {
-                    <MudText Typo="Typo.body1" Class="mt-2">@MessageDisplay.Show(_activityRunProfileExecutionItem.ErrorMessageDetail, _activityRunProfileExecutionItem.ErrorMessage)</MudText>
-                }
-            </MudAlert>
-
-            <MatchCandidatesPanel Candidates="@_matchCandidates" />
-
-            <CollapsibleStackTrace StackTrace="@_activityRunProfileExecutionItem.ErrorStackTrace" />
-        }
-
-        @* Values the Connector could not read (#2066), laid out one per row, in place of the Error Details above. An
-           item without them recorded (from before they were kept, or a Connector that reports a message alone) keeps
-           its Error Details. *@
-        @if (_attributeValueErrors is { } attributeValueErrors)
-        {
-            <AttributeValuesNotImportedSection Errors="@attributeValueErrors"
-                                               SourceLocation="@_activityRunProfileExecutionItem.SourceLocation"
-                                               ConnectedSystemId="@_connectedSystemHeader?.Id"
-                                               ObjectTypeName="@(_liveRecord?.ObjectTypeName ?? _activityRunProfileExecutionItem.ObjectTypeSnapshot)"
-                                               Class="mb-5" />
-        }
-
-        @* What the Connector returned for an object the import rejected before a Connected System Object existed for it
-           (#874): the item has no change record, so this is the only evidence of what came in. After the error, so the
-           error is read first. *@
-        @if (_importedObjectSnapshot is { } importedObjectSnapshot)
-        {
-            <ImportedObjectSection Snapshot="@importedObjectSnapshot"
-                                   SourceLocation="@_activityRunProfileExecutionItem.SourceLocation"
-                                   Class="mt-6 mb-5" />
-        }
-
-        @* References the import left unresolved (#959), listed with the likely cause of each. Red where the run
-           counted them as the item's error, in place of the Error Details above; amber where it left them unresolved
-           without doing so. Export items keep their Error Details: what an export could not resolve is a Metaverse
-           reference, which this section does not describe. *@
-        @if (_unresolvedReferenceTone != UnresolvedReferenceTone.None && _connectedSystemHeader != null)
-        {
-            <UnresolvedReferencesSection ConnectedSystemId="@_connectedSystemHeader.Id"
-                                         ConnectedSystemObjectId="@_activityRunProfileExecutionItem.ConnectedSystemObjectId"
-                                         IsRunContext="true"
-                                         Tone="@_unresolvedReferenceTone"
-                                         RunCount="@_activityRunProfileExecutionItem.UnresolvedReferenceCount"
-                                         ItemErrorType="@_activityRunProfileExecutionItem.ErrorType"
-                                         RecordedMessage="@MessageDisplay.Show(_activityRunProfileExecutionItem.ErrorMessageDetail, _activityRunProfileExecutionItem.ErrorMessage)"
-                                         ObjectTypeName="@(_liveRecord?.ObjectTypeName ?? _activityRunProfileExecutionItem.ObjectTypeSnapshot)"
-                                         Class="mb-5" />
-        }
-
-                    @* Attribute Changes Section - hide when:
-                       - deletions (no attribute changes to show)
-                       - Causality Tree is present (it already renders attribute detail inline) *@
-                    @if (_activityRunProfileExecutionItem.ConnectedSystemObjectChange != null
-                    && _activityRunProfileExecutionItem.ObjectChangeType != ObjectChangeType.Deleted
-                    && _activityRunProfileExecutionItem.SyncOutcomes.Count == 0)
-                    {
-                        <MudText Typo="Typo.h6" Class="mb-3">@ActivityText.ActivityItemAttributeChangesHeading</MudText>
-
-                        <MudText Typo="Typo.body1" Class="mud-text-secondary mb-3">
-                            @GetAttributeChangesDescription()
-                        </MudText>
-
-                        @* The change's values are read a window at a time (#2498), never with the item; the
-                           scrolling, the search box, the count and the density all belong to the shared grid. Its URL parameters carry the ac- prefix so the two grids on
-                           this page cannot overwrite each other's state. *@
-                        <VirtualisedDataGrid T="FlattenedChange"
-                                             ContainerId="rpei-attribute-changes"
-                                             UrlParameterPrefix="ac-"
-                                             StateKey="@Id.ToString()"
-                                             DefaultSortBy="attribute"
-                                             LoadWindow="LoadAttributeChangeWindowAsync"
-                                             SingularName="@ActivityText.ActivityItemAttributeChangeSingular"
-                                             PluralName="@ActivityText.ActivityItemAttributeChangesHeading"
-                                             SearchPlaceholder="@ActivityText.ActivityItemSearchAttributes">
-                            <Columns>
-                                <TemplateColumn T="FlattenedChange" Title="@ActivityText.ActivityColumnAttribute" Sortable="false" CellClass="jim-nowrap">
-                                    <HeaderTemplate>
-                                        <VirtualisedSortHeader Title="@ActivityText.ActivityColumnAttribute" Name="attribute" />
-                                    </HeaderTemplate>
-                                    <CellTemplate>
-                                        <MudText Class="mud-text-secondary">@context.Item.AttributeName</MudText>
-                                    </CellTemplate>
-                                </TemplateColumn>
-                                <TemplateColumn T="FlattenedChange" Title="@ActivityText.ActivityColumnChange" Sortable="false" CellClass="jim-nowrap">
-                                    <HeaderTemplate>
-                                        <VirtualisedSortHeader Title="@ActivityText.ActivityColumnChange" Name="change" />
-                                    </HeaderTemplate>
-                                    <CellTemplate>
-                                        <MudChip T="string" Variant="Variant.Text"
-                                                 Color="@Helpers.GetMudBlazorColorForValueChangeType(context.Item.ChangeType)" Class="ml-0">
-                                            @context.Item.ChangeType
-                                        </MudChip>
-                                    </CellTemplate>
-                                </TemplateColumn>
-                                <TemplateColumn T="FlattenedChange" Title="@ActivityText.ActivityColumnValue" Sortable="false">
-                                    <HeaderTemplate>
-                                        <MudText Typo="Typo.button">@ActivityText.ActivityColumnValue</MudText>
-                                    </HeaderTemplate>
-                                    <CellTemplate>
-                                        @if (context.Item.ReferenceValue is { } reference)
-                                        {
-                                            @* The CsoReferenceLink shape, from the change record's reference rather than the object *@
-                                            <span class="jim-attr-reference">
-                                                <MudChip T="string" Color="Color.Default" Class="mr-1">@reference.TypeName</MudChip>
-                                                <MudLink Href="@Utilities.GetConnectedSystemObjectHref(reference.ConnectedSystemId, reference.Id)">
-                                                    @(reference.DisplayName ?? reference.Id.ToString())
-                                                </MudLink>
-                                                @if (!string.IsNullOrEmpty(reference.SecondaryId))
-                                                {
-                                                    <span class="jim-attr-secondary-id mud-text-secondary jim-text-code ml-1">- @reference.SecondaryId</span>
-                                                }
-                                            </span>
-                                        }
-                                        else
-                                        {
-                                            <MudText>@context.Item.Value</MudText>
-                                        }
-                                    </CellTemplate>
-                                </TemplateColumn>
-                            </Columns>
-                            <EmptyContent Context="grid">
-                                @if (!string.IsNullOrWhiteSpace(grid.SearchText))
+                        <MudText Typo="Typo.button" Class="mud-text-secondary">@GetObjectFieldLabel()</MudText><br />
+                        @if (_liveRecord is { ConnectedSystemId: { } liveRecordSystemId } liveRecord)
+                        {
+                            @* The item's record while it exists, resolved from the id the item holds (#2669). *@
+                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="flex-wrap">
+                                @if (GetCsoChipName() != null)
                                 {
-                                    <TableEmptyState Icon="@Icons.Material.Filled.SearchOff"
-                                                     PrimaryText="@string.Format(System.Globalization.CultureInfo.CurrentCulture, ActivityText.ActivityNoAttributeChangesMatch, grid.SearchText)"
-                                                     SecondaryText="@ActivityText.ActivitySearchTryAgain"
-                                                     ActionText="@ActivityText.ActivityClearSearch"
-                                                     OnAction="@(() => grid.ClearSearchAsync())" />
+                                    <ObjectChip Kind="ObjectChipKind.ConnectedSystemObject"
+                                                TypeName="@liveRecord.ObjectTypeName"
+                                                Name="@GetCsoChipName()"
+                                                Tooltip="@GetCsoChipTooltip()"
+                                                Href="@(Utilities.GetConnectedSystemObjectHref(liveRecordSystemId, liveRecord.Id))" />
                                 }
                                 else
                                 {
-                                    <TableEmptyState Icon="@Icons.Material.Filled.EditNote"
-                                                     PrimaryText="@ActivityText.ActivityNoAttributeChangesRecorded"
-                                                     SecondaryText="@ActivityText.ActivityNoAttributeChangesDetail" />
+                                    @* No display name or external ID to identify the record by yet, so the chip carries
+                                       the type alone and the link stands beside it rather than wrapping it. *@
+                                    <ObjectChip Kind="ObjectChipKind.ConnectedSystemObject"
+                                                TypeName="@liveRecord.ObjectTypeName" />
+                                    <MudLink
+                                        Href="@(Utilities.GetConnectedSystemObjectHref(liveRecordSystemId, liveRecord.Id))">
+                                        @ActivityText.ActivityViewObject
+                                    </MudLink>
                                 }
-                            </EmptyContent>
-                        </VirtualisedDataGrid>
+                            </MudStack>
                         }
-else if (_activityRunProfileExecutionItem.ObjectChangeType == ObjectChangeType.NoChange)
+                        else if (_activityRunProfileExecutionItem.MetaverseObjectId.HasValue)
                         {
-                            <MudAlert Severity="Severity.Info" Class="mb-5">
-                                <MudText Typo="Typo.body1">@ActivityText.ActivityItemNoChangesRequired</MudText>
-                                <MudText Typo="Typo.body1">
-                                    @if (_activityRunProfileExecutionItem.NoChangeReason is { } noChangeReason)
+                            @* The item records a Metaverse Object rather than a Connected System Object (an export scope
+                               review, #1971): link it while it exists, and say so once it has been deleted. *@
+                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="flex-wrap">
+                                @if (_identityHeader != null)
+                                {
+                                    <ObjectChip Kind="ObjectChipKind.MetaverseObject"
+                                                TypeName="@_identityHeader.TypeName"
+                                                Name="@_identityHeader.NameOrId"
+                                                Href="@Utilities.GetMetaverseObjectHref(_identityHeader)" />
+                                }
+                                else
+                                {
+                                    <ObjectChip Kind="ObjectChipKind.MetaverseObject"
+                                                TypeName="@(_activityRunProfileExecutionItem.ObjectTypeSnapshot ?? ActivityText.ActivityObjectFallback)"
+                                                Name="@_activityRunProfileExecutionItem.DisplayNameSnapshot" />
+                                    <MudText Class="mud-text-secondary">@ActivityText.ActivityDeletedMarker</MudText>
+                                }
+                            </MudStack>
+                        }
+                        else if (!string.IsNullOrEmpty(_activityRunProfileExecutionItem.ExternalIdSnapshot))
+                        {
+                            @* CSO doesn't exist but we have an external ID snapshot - differentiate between error (rejected) vs deleted *@
+                            @if (RecordsRejection())
+                            {
+                                <MudTooltip Arrow="true" Placement="Placement.Top">
+                                    <TooltipContent>
+                                        <TooltipText Text="@Helpers.GetExternalIdStatusDescription(ExternalIdStatus.Rejected)" />
+                                    </TooltipContent>
+                                    <ChildContent>
+                                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="jim-explained">
+                                            <MudIcon Icon="@Helpers.GetExternalIdStatusIcon(ExternalIdStatus.Rejected)" Class="mud-text-secondary" />
+                                            <MudText>@string.Format(System.Globalization.CultureInfo.CurrentCulture, ActivityText.ActivityRejectedWithId, _activityRunProfileExecutionItem.ExternalIdSnapshot)</MudText>
+                                        </MudStack>
+                                    </ChildContent>
+                                </MudTooltip>
+                            }
+                            else if (!IsSyncContext() && _activityRunProfileExecutionItem.ObjectChangeType == ObjectChangeType.Deleted)
+                            {
+                                @* Import context: CSO detected as deleted but not yet removed *@
+                                <MudTooltip Arrow="true" Placement="Placement.Top">
+                                    <TooltipContent>
+                                        <TooltipText Text="@Helpers.GetExternalIdStatusDescription(ExternalIdStatus.PendingRemoval)" />
+                                    </TooltipContent>
+                                    <ChildContent>
+                                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="jim-explained">
+                                            <MudIcon Icon="@Helpers.GetExternalIdStatusIcon(ExternalIdStatus.PendingRemoval)" Class="mud-text-secondary" />
+                                            <MudText>@string.Format(System.Globalization.CultureInfo.CurrentCulture, ActivityText.ActivityPendingRemovalWithId, _activityRunProfileExecutionItem.ExternalIdSnapshot)</MudText>
+                                        </MudStack>
+                                    </ChildContent>
+                                </MudTooltip>
+                            }
+                            else
+                            {
+                                @* Sync context or disconnected: CSO has been deleted *@
+                                <MudTooltip Arrow="true" Placement="Placement.Top">
+                                    <TooltipContent>
+                                        <TooltipText Text="@Helpers.GetExternalIdStatusDescription(ExternalIdStatus.Deleted)" />
+                                    </TooltipContent>
+                                    <ChildContent>
+                                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="jim-explained">
+                                            <MudIcon Icon="@Helpers.GetExternalIdStatusIcon(ExternalIdStatus.Deleted)" Class="mud-text-secondary" />
+                                            <MudText>@string.Format(System.Globalization.CultureInfo.CurrentCulture, ActivityText.ActivityDeletedWithId, _activityRunProfileExecutionItem.ExternalIdSnapshot)</MudText>
+                                        </MudStack>
+                                    </ChildContent>
+                                </MudTooltip>
+                            }
+                        }
+                        else if (IsHousekeepingContext() && !string.IsNullOrEmpty(_activityRunProfileExecutionItem.DisplayNameSnapshot))
+                        {
+                            @* Housekeeping deletion: no CSO involved; show the deleted Metaverse Object's name *@
+                            <MudText Class="mud-text-secondary">@_activityRunProfileExecutionItem.DisplayNameSnapshot @ActivityText.ActivityDeletedMarker</MudText>
+                        }
+                        else
+                        {
+                            @* No CSO and no external ID snapshot - the object has been deleted *@
+                            <MudText Class="mud-text-secondary">@ActivityText.ActivityCsoDeleted</MudText>
+                        }
+                    </MudItem>
+
+                    @* Where the Connector read the object from, such as a file and row (#2066), where it said. *@
+                    @if (!string.IsNullOrEmpty(_activityRunProfileExecutionItem.SourceLocation))
+                    {
+                        <MudItem xs="12" sm="6" md="4">
+                            <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldSource</MudText>
+                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                                <MudIcon Icon="@Icons.Material.Outlined.Description" Class="mud-text-secondary" />
+                                <MudText Class="jim-text-code">@_activityRunProfileExecutionItem.SourceLocation</MudText>
+                            </MudStack>
+                        </MudItem>
+                    }
+                </MudGrid>
+            </MudPaper>
+
+            @* What a detected deletion means next. Forward-looking rather than causal: the run recorded that the
+               record is gone from the source, and the Deletion Rule has not been evaluated yet. It sits at page
+               level rather than inside a Deletion Rule section because it describes what a later Synchronisation
+               will do, not what this run decided. *@
+            @if (!IsSyncContext() && !IsHousekeepingContext()
+                 && _activityRunProfileExecutionItem.ObjectChangeType == ObjectChangeType.Deleted)
+            {
+                <MudAlert Severity="Severity.Info">
+                    <MudText Typo="Typo.body1">
+                        @ActivityText.ActivityItemDeletionAlert
+                    </MudText>
+                </MudAlert>
+            }
+
+            @* Causality - shows what the run did to this object and what it caused *@
+            @if (CausalityItemLoader.ShowsCausality(_activityRunProfileExecutionItem) && _causality is { } causality)
+            {
+                <div class="jim-line-stack">
+                    <MudText Typo="Typo.h6">
+                        @ActivityText.ActivityItemCausalityHeading
+                    </MudText>
+                    <MudText Typo="Typo.body1" Class="mud-text-secondary">
+                        @ActivityText.ActivityItemCausalityDescription
+                    </MudText>
+                </div>
+                <div>
+                    <CausalityPanel Item="causality.Item"
+                                    Context="causality.Context"
+                                    LivePendingExportIds="causality.LivePendingExportIds"
+                                    Timestamp="causality.Timestamp"
+                                    Chain="causality.Chain"
+                                    ChangeValues="causality.ChangeValues"
+                                    DeletionPolicySnapshot="causality.DeletionPolicySnapshot"
+                                    IsSynchronisationRun="causality.IsSynchronisationRun"
+                                    ExplorerHref="@(_isAdministrator ? $"/causality/items/{causality.Item.Id}" : null)"
+                                    Consequences="_consequences"
+                                    FollowUps="causality.FollowUps"
+                                    ConsequencesLoading="_consequencesLoading"
+                                    OnCheckConsequencesAgain="CheckConsequencesAgainAsync"
+                                    LoadConsequenceMembers="LoadConsequenceMembersAsync"
+                                    LoadAttributeRows="LoadAttributeRowsAsync" />
+                </div>
+
+                @* The decision-time Deletion Rule (#119), as detail behind the outcome rather than as a titled
+                   section of its own. The causality panel above already says what happened to the Identity; this
+                   is the rule that decided it, which most readers never need to open. *@
+                @if (_deletionPolicySnapshot != null)
+                {
+                    @* `jim-expansion-panel` is the house treatment (border and the container radius token),
+                       which is what makes this sit with the causality panel above it. MudBlazor's own
+                       `Outlined` styles the inner panels rather than this container, so it produced no border
+                       at all here and left the default 4px radius against the panel above's 10px. *@
+                    <MudExpansionPanels Class="jim-expansion-panel" Elevation="0">
+                        <MudExpansionPanel Text="@ActivityText.ActivityItemDeletionRuleAtTime">
+                            <DeletionPolicySnapshotView Snapshot="_deletionPolicySnapshot"
+                                                        ObjectTypeName="@_metaverseObjectType?.Name" />
+                        </MudExpansionPanel>
+                    </MudExpansionPanels>
+                }
+            }
+
+
+
+            @* ─── Follow-up ─── *@
+            @* Work this item set in motion that finishes after its run (#2668), such as the Initial Password of the account an
+               export provisioned, with where it stands now. The run's own status is final; a follow-up reports here instead. *@
+            @if (_followUps.Count > 0)
+            {
+                <MudText Typo="Typo.h6">@ActivityText.ActivityFollowUpLabel</MudText>
+                <MudPaper Outlined="true" Class="pa-4">
+                    @foreach (var followUp in _followUps)
+                    {
+                        <ExecutionItemFollowUpRow @key="followUp.ActivityId" FollowUp="followUp" OnRetried="ReloadFollowUpsAsync" />
+                    }
+                </MudPaper>
+            }
+
+            @* ─── What went wrong ─── *@
+            @* Before what changed: an import's attribute table can run to thousands of rows, and an error below it was
+               an error nobody scrolled to. An error is part of the item's own story, so it stays on this tab; the Pending
+               Export it produced is a separate subject and has its own tab. *@
+            @if (_activityRunProfileExecutionItem.ErrorType is { } errorType
+                 and not ActivityRunProfileExecutionItemErrorType.NotSet
+                 && _unresolvedReferenceTone != UnresolvedReferenceTone.Error
+                 && _attributeValueErrors == null)
+            {
+                <MudText Typo="Typo.h6">
+                    @ActivityText.ActivityItemErrorDetails
+                </MudText>
+
+                <MudAlert Severity="Severity.Error" Class="jim-alert-error">
+                    <div class="jim-line-stack">
+                        <MudText Typo="Typo.body1" Style="font-weight: 500;">
+                            @Helpers.GetErrorTypeChipLabel(errorType)
+                        </MudText>
+                        @if (!string.IsNullOrEmpty(_activityRunProfileExecutionItem.ErrorMessage))
+                        {
+                            <MudText Typo="Typo.body1">@MessageDisplay.Show(_activityRunProfileExecutionItem.ErrorMessageDetail, _activityRunProfileExecutionItem.ErrorMessage)</MudText>
+                        }
+                    </div>
+                </MudAlert>
+
+                <MatchCandidatesPanel Candidates="@_matchCandidates" />
+
+                <CollapsibleStackTrace StackTrace="@_activityRunProfileExecutionItem.ErrorStackTrace" />
+            }
+
+            @* Values the Connector could not read (#2066), laid out one per row, in place of the Error Details above. An
+               item without them recorded (from before they were kept, or a Connector that reports a message alone) keeps
+               its Error Details. *@
+            @if (_attributeValueErrors is { } attributeValueErrors)
+            {
+                <AttributeValuesNotImportedSection Errors="@attributeValueErrors"
+                                                   SourceLocation="@_activityRunProfileExecutionItem.SourceLocation"
+                                                   ConnectedSystemId="@_connectedSystemHeader?.Id"
+                                                   ObjectTypeName="@(_liveRecord?.ObjectTypeName ?? _activityRunProfileExecutionItem.ObjectTypeSnapshot)" />
+            }
+
+            @* What the Connector returned for an object the import rejected before a Connected System Object existed for it
+               (#874): the item has no change record, so this is the only evidence of what came in. After the error, so the
+               error is read first. *@
+            @if (_importedObjectSnapshot is { } importedObjectSnapshot)
+            {
+                <ImportedObjectSection Snapshot="@importedObjectSnapshot"
+                                       SourceLocation="@_activityRunProfileExecutionItem.SourceLocation" />
+            }
+
+            @* References the import left unresolved (#959), listed with the likely cause of each. Red where the run
+               counted them as the item's error, in place of the Error Details above; amber where it left them unresolved
+               without doing so. Export items keep their Error Details: what an export could not resolve is a Metaverse
+               reference, which this section does not describe. *@
+            @if (_unresolvedReferenceTone != UnresolvedReferenceTone.None && _connectedSystemHeader != null)
+            {
+                <UnresolvedReferencesSection ConnectedSystemId="@_connectedSystemHeader.Id"
+                                             ConnectedSystemObjectId="@_activityRunProfileExecutionItem.ConnectedSystemObjectId"
+                                             IsRunContext="true"
+                                             Tone="@_unresolvedReferenceTone"
+                                             RunCount="@_activityRunProfileExecutionItem.UnresolvedReferenceCount"
+                                             ItemErrorType="@_activityRunProfileExecutionItem.ErrorType"
+                                             RecordedMessage="@MessageDisplay.Show(_activityRunProfileExecutionItem.ErrorMessageDetail, _activityRunProfileExecutionItem.ErrorMessage)"
+                                             ObjectTypeName="@(_liveRecord?.ObjectTypeName ?? _activityRunProfileExecutionItem.ObjectTypeSnapshot)" />
+            }
+
+                        @* Attribute Changes Section - hide when:
+                           - deletions (no attribute changes to show)
+                           - Causality Tree is present (it already renders attribute detail inline) *@
+                        @if (_activityRunProfileExecutionItem.ConnectedSystemObjectChange != null
+                        && _activityRunProfileExecutionItem.ObjectChangeType != ObjectChangeType.Deleted
+                        && _activityRunProfileExecutionItem.SyncOutcomes.Count == 0)
+                        {
+                            <div class="jim-line-stack">
+                                <MudText Typo="Typo.h6">@ActivityText.ActivityItemAttributeChangesHeading</MudText>
+                                <MudText Typo="Typo.body1" Class="mud-text-secondary">
+                                    @GetAttributeChangesDescription()
+                                </MudText>
+                            </div>
+
+                            @* The change's values are read a window at a time (#2498), never with the item; the
+                               scrolling, the search box, the count and the density all belong to the shared grid. Its URL parameters carry the ac- prefix so the two grids on
+                               this page cannot overwrite each other's state. *@
+                            <VirtualisedDataGrid T="FlattenedChange"
+                                                 ContainerId="rpei-attribute-changes"
+                                                 UrlParameterPrefix="ac-"
+                                                 StateKey="@Id.ToString()"
+                                                 DefaultSortBy="attribute"
+                                                 LoadWindow="LoadAttributeChangeWindowAsync"
+                                                 SingularName="@ActivityText.ActivityItemAttributeChangeSingular"
+                                                 PluralName="@ActivityText.ActivityItemAttributeChangesHeading"
+                                                 SearchPlaceholder="@ActivityText.ActivityItemSearchAttributes">
+                                <Columns>
+                                    <TemplateColumn T="FlattenedChange" Title="@ActivityText.ActivityColumnAttribute" Sortable="false" CellClass="jim-nowrap">
+                                        <HeaderTemplate>
+                                            <VirtualisedSortHeader Title="@ActivityText.ActivityColumnAttribute" Name="attribute" />
+                                        </HeaderTemplate>
+                                        <CellTemplate>
+                                            <MudText Class="mud-text-secondary">@context.Item.AttributeName</MudText>
+                                        </CellTemplate>
+                                    </TemplateColumn>
+                                    <TemplateColumn T="FlattenedChange" Title="@ActivityText.ActivityColumnChange" Sortable="false" CellClass="jim-nowrap">
+                                        <HeaderTemplate>
+                                            <VirtualisedSortHeader Title="@ActivityText.ActivityColumnChange" Name="change" />
+                                        </HeaderTemplate>
+                                        <CellTemplate>
+                                            <MudChip T="string" Variant="Variant.Text"
+                                                     Color="@Helpers.GetMudBlazorColorForValueChangeType(context.Item.ChangeType)" Class="ml-0">
+                                                @context.Item.ChangeType
+                                            </MudChip>
+                                        </CellTemplate>
+                                    </TemplateColumn>
+                                    <TemplateColumn T="FlattenedChange" Title="@ActivityText.ActivityColumnValue" Sortable="false">
+                                        <HeaderTemplate>
+                                            <MudText Typo="Typo.button">@ActivityText.ActivityColumnValue</MudText>
+                                        </HeaderTemplate>
+                                        <CellTemplate>
+                                            @if (context.Item.ReferenceValue is { } reference)
+                                            {
+                                                @* The CsoReferenceLink shape, from the change record's reference rather than the object *@
+                                                <span class="jim-attr-reference">
+                                                    <MudChip T="string" Color="Color.Default" Class="mr-1">@reference.TypeName</MudChip>
+                                                    <MudLink Href="@Utilities.GetConnectedSystemObjectHref(reference.ConnectedSystemId, reference.Id)">
+                                                        @(reference.DisplayName ?? reference.Id.ToString())
+                                                    </MudLink>
+                                                    @if (!string.IsNullOrEmpty(reference.SecondaryId))
+                                                    {
+                                                        <span class="jim-attr-secondary-id mud-text-secondary jim-text-code ml-1">- @reference.SecondaryId</span>
+                                                    }
+                                                </span>
+                                            }
+                                            else
+                                            {
+                                                <MudText>@context.Item.Value</MudText>
+                                            }
+                                        </CellTemplate>
+                                    </TemplateColumn>
+                                </Columns>
+                                <EmptyContent Context="grid">
+                                    @if (!string.IsNullOrWhiteSpace(grid.SearchText))
                                     {
-                                        @NoChangeReasonText(noChangeReason)
+                                        <TableEmptyState Icon="@Icons.Material.Filled.SearchOff"
+                                                         PrimaryText="@string.Format(System.Globalization.CultureInfo.CurrentCulture, ActivityText.ActivityNoAttributeChangesMatch, grid.SearchText)"
+                                                         SecondaryText="@ActivityText.ActivitySearchTryAgain"
+                                                         ActionText="@ActivityText.ActivityClearSearch"
+                                                         OnAction="@(() => grid.ClearSearchAsync())" />
                                     }
                                     else
                                     {
-                                        <text>@ActivityText.ActivityItemAlreadyUpToDate</text>
+                                        <TableEmptyState Icon="@Icons.Material.Filled.EditNote"
+                                                         PrimaryText="@ActivityText.ActivityNoAttributeChangesRecorded"
+                                                         SecondaryText="@ActivityText.ActivityNoAttributeChangesDetail" />
                                     }
-                                </MudText>
-                            </MudAlert>
-                        }
+                                </EmptyContent>
+                            </VirtualisedDataGrid>
+                            }
+    else if (_activityRunProfileExecutionItem.ObjectChangeType == ObjectChangeType.NoChange)
+                            {
+                                <MudAlert Severity="Severity.Info">
+                                    <MudText Typo="Typo.body1">@ActivityText.ActivityItemNoChangesRequired</MudText>
+                                    <MudText Typo="Typo.body1">
+                                        @if (_activityRunProfileExecutionItem.NoChangeReason is { } noChangeReason)
+                                        {
+                                            @NoChangeReasonText(noChangeReason)
+                                        }
+                                        else
+                                        {
+                                            <text>@ActivityText.ActivityItemAlreadyUpToDate</text>
+                                        }
+                                    </MudText>
+                                </MudAlert>
+                            }
+        </SectionStack>
 
         </MudTabPanel>
 

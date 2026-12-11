@@ -10,109 +10,119 @@
 @* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
 
 <MudPaper Class="pa-4" Outlined="true">
-    <div class="d-flex align-center">
-        <MudText Typo="Typo.h6">@SyncRuleText.ObjectMatchingRulesHeading</MudText>
-        <TermHint Term="Term.ObjectMatchingRule" />
-        <TermHint Term="Term.Join" />
-    </div>
-    @if (SyncRule.ConnectedSystem?.ObjectMatchingRuleMode == ObjectMatchingRuleMode.SyncRule)
-    {
-        <div class="d-flex justify-end">
-            <MudTooltip Text="@SyncRuleText.MatchingRulesSpecific" Arrow="true" Placement="Placement.Top">
-                <MudChip T="string" Variant="Variant.Text" Text="@SyncRuleText.AdvancedMode" Color="Color.Info" />
-            </MudTooltip>
+    <SectionStack>
+        <div class="jim-line-stack">
+            <div class="d-flex align-center">
+                <MudText Typo="Typo.h6">@SyncRuleText.ObjectMatchingRulesHeading</MudText>
+                <TermHint Term="Term.ObjectMatchingRule" />
+                <TermHint Term="Term.Join" />
+            </div>
+            @if (SyncRule.ConnectedSystem?.ObjectMatchingRuleMode == ObjectMatchingRuleMode.SyncRule)
+            {
+                <div class="d-flex justify-end">
+                    <MudTooltip Text="@SyncRuleText.MatchingRulesSpecific" Arrow="true" Placement="Placement.Top">
+                        <MudChip T="string" Variant="Variant.Text" Text="@SyncRuleText.AdvancedMode" Color="Color.Info" />
+                    </MudTooltip>
+                </div>
+            }
         </div>
-    }
 
-    @if (SyncRule.ConnectedSystem?.ObjectMatchingRuleMode == ObjectMatchingRuleMode.ConnectedSystem)
-    {
-        <MudAlert Severity="Severity.Info" Class="mt-3" Icon="@Icons.Material.Outlined.Info">
-            <MudText>
-                @((MarkupString)SyncRuleText.SimpleModeExplanation)
-            </MudText>
-            <MudText Class="mt-2">
-                @((MarkupString)SyncRuleText.SwitchToAdvancedMode)
-            </MudText>
-            <MudLink Href="@($"/admin/connected-systems/{SyncRule.ConnectedSystemId}?t=matching")"
-                     Target="_blank" rel="noopener" Underline="Underline.Always" Class="d-inline-flex align-center mt-2">
-                <MudIcon Icon="@Icons.Material.Filled.OpenInNew" Class="me-1" Style="vertical-align: middle;" />@SyncRuleText.ConfigureMatchingRules
-            </MudLink>
-        </MudAlert>
-    }
-    else
-    {
-        @* Advanced Mode - matching rules are managed per Synchronisation Rule *@
-        @if (SyncRule.Direction == SyncRuleDirection.Import)
+        @if (SyncRule.ConnectedSystem?.ObjectMatchingRuleMode == ObjectMatchingRuleMode.ConnectedSystem)
         {
-            <MudText Class="mt-3">
-                @SyncRuleText.MatchingImportHelp
-            </MudText>
+            <MudAlert Severity="Severity.Info" Icon="@Icons.Material.Outlined.Info">
+                <div class="jim-line-stack">
+                    <MudText>
+                        @((MarkupString)SyncRuleText.SimpleModeExplanation)
+                    </MudText>
+                    <MudText>
+                        @((MarkupString)SyncRuleText.SwitchToAdvancedMode)
+                    </MudText>
+                    <div>
+                        <MudLink Href="@($"/admin/connected-systems/{SyncRule.ConnectedSystemId}?t=matching")"
+                                 Target="_blank" rel="noopener" Underline="Underline.Always" Class="d-inline-flex align-center">
+                            <MudIcon Icon="@Icons.Material.Filled.OpenInNew" Class="me-1" Style="vertical-align: middle;" />@SyncRuleText.ConfigureMatchingRules
+                        </MudLink>
+                    </div>
+                </div>
+            </MudAlert>
         }
-        else if (SyncRule.Direction == SyncRuleDirection.Export)
+        else
         {
-            <MudText Class="mt-3">
-                @SyncRuleText.MatchingExportHelp
-            </MudText>
-        }
+            @* Advanced Mode - matching rules are managed per Synchronisation Rule *@
+            @if (SyncRule.Direction == SyncRuleDirection.Import)
+            {
+                <MudText>
+                    @SyncRuleText.MatchingImportHelp
+                </MudText>
+            }
+            else if (SyncRule.Direction == SyncRuleDirection.Export)
+            {
+                <MudText>
+                    @SyncRuleText.MatchingExportHelp
+                </MudText>
+            }
 
-        <MudButton StartIcon="@Icons.Material.Filled.Add" Variant="Variant.Filled"
-            OnClick="HandleOpenAddMatchingRuleMappingDialog" Class="mt-5" DropShadow="false"
-            Disabled="@(SyncRule.MetaverseObjectType == null || SyncRule.ConnectedSystemObjectType == null)">@SyncRuleText.AddMatchingRule</MudButton>
+            <div>
+                <MudButton StartIcon="@Icons.Material.Filled.Add" Variant="Variant.Filled"
+                    OnClick="HandleOpenAddMatchingRuleMappingDialog" DropShadow="false"
+                    Disabled="@(SyncRule.MetaverseObjectType == null || SyncRule.ConnectedSystemObjectType == null)">@SyncRuleText.AddMatchingRule</MudButton>
+            </div>
 
-        @foreach (var objectMatchingRule in SyncRule.ObjectMatchingRules.OrderBy(omr => omr.Order))
-        {
-            var source = objectMatchingRule.Sources.FirstOrDefault();
-            <MudPaper Class="pa-4 mt-5" Outlined="true" @key="objectMatchingRule">
-                <MudGrid Spacing="0">
-                    <MudItem xs="6">
-                        <MudText Typo="Typo.overline"><span class="mud-text-secondary">@SyncRuleText.MatchOnOverline</span>
-                            @(string.IsNullOrWhiteSpace(source?.Expression) ? SyncRuleText.MatchOnAttribute : SyncRuleText.MatchOnExpression)</MudText>
-                    </MudItem>
-                    <MudItem xs="6" Class="d-flex align-center justify-end">
-                        <MudText Typo="Typo.overline">@string.Format(System.Globalization.CultureInfo.CurrentCulture, SyncRuleText.PositionOverline, objectMatchingRule.Order + 1)</MudText>
-                    </MudItem>
-                    <MudItem xs="12" Class="d-flex align-center flex-wrap gap-2">
-                        @* What the rule compares (#2052): a Connected System attribute's values, or an expression's
-                           result, with the Metaverse attribute it is compared against. *@
-                        @if (!string.IsNullOrWhiteSpace(source?.Expression))
-                        {
-                            <AttributeChip Kind="AttributeChipKind.Expression" Expression="@source.Expression" Class="ma-0" />
-                        }
-                        else if (source?.ConnectedSystemAttribute is { } sourceAttribute)
-                        {
-                            <AttributeChip Kind="AttributeChipKind.ConnectedSystem" Name="@sourceAttribute.Name" Class="ma-0" />
-                        }
-                        else
-                        {
-                            <EmptyValue />
-                        }
-                        <MudText Typo="Typo.body1" Class="mud-text-secondary">@SyncRuleText.EqualsLabel</MudText>
-                        @if (objectMatchingRule.TargetMetaverseAttribute is { } targetAttribute)
-                        {
-                            <AttributeChip Kind="AttributeChipKind.Metaverse" Name="@targetAttribute.Name" Class="ma-0" />
-                        }
-                        else
-                        {
-                            <EmptyValue />
-                        }
-                        <MudSwitch T="bool" Value="@objectMatchingRule.CaseSensitive"
-                            ValueChanged="@(value => HandleToggleMatchingRuleCaseSensitive(objectMatchingRule, value))"
-                            Label="@SyncRuleText.MatchingCaseSensitive" Color="Color.Primary" Class="ms-4" />
-                        <MudSpacer />
-                        <MudIconButton Icon="@Icons.Material.Outlined.ArrowUpward" Variant="Variant.Filled" Color="Color.Default" Size="Size.Small"
-                            Class="me-3" OnClick="@(() => HandleObjectMatchingRuleChangeOrder(objectMatchingRule, "up"))"
-                            Disabled="@DisableObjectMatchingMappingRuleOrderButton(objectMatchingRule, "up")" />
-                        <MudIconButton Icon="@Icons.Material.Outlined.ArrowDownward" Variant="Variant.Filled" Color="Color.Default" Size="Size.Small"
-                            Class="me-3" OnClick="@(() => HandleObjectMatchingRuleChangeOrder(objectMatchingRule, "down"))"
-                            Disabled="@DisableObjectMatchingMappingRuleOrderButton(objectMatchingRule, "down")" />
-                        <MudIconButton Icon="@Icons.Material.Outlined.Delete" Variant="Variant.Filled" Color="Color.Error" Size="Size.Small"
-                            aria-label="@SyncRuleText.DeleteAria" OnClick="@(() => HandleObjectMatchingRuleDeleteClickAsync(objectMatchingRule))">
-                        </MudIconButton>
-                    </MudItem>
-                </MudGrid>
-            </MudPaper>
+            @foreach (var objectMatchingRule in SyncRule.ObjectMatchingRules.OrderBy(omr => omr.Order))
+            {
+                var source = objectMatchingRule.Sources.FirstOrDefault();
+                <MudPaper Class="pa-4" Outlined="true" @key="objectMatchingRule">
+                    <MudGrid Spacing="0">
+                        <MudItem xs="6">
+                            <MudText Typo="Typo.overline"><span class="mud-text-secondary">@SyncRuleText.MatchOnOverline</span>
+                                @(string.IsNullOrWhiteSpace(source?.Expression) ? SyncRuleText.MatchOnAttribute : SyncRuleText.MatchOnExpression)</MudText>
+                        </MudItem>
+                        <MudItem xs="6" Class="d-flex align-center justify-end">
+                            <MudText Typo="Typo.overline">@string.Format(System.Globalization.CultureInfo.CurrentCulture, SyncRuleText.PositionOverline, objectMatchingRule.Order + 1)</MudText>
+                        </MudItem>
+                        <MudItem xs="12" Class="d-flex align-center flex-wrap gap-2">
+                            @* What the rule compares (#2052): a Connected System attribute's values, or an expression's
+                               result, with the Metaverse attribute it is compared against. *@
+                            @if (!string.IsNullOrWhiteSpace(source?.Expression))
+                            {
+                                <AttributeChip Kind="AttributeChipKind.Expression" Expression="@source.Expression" Class="ma-0" />
+                            }
+                            else if (source?.ConnectedSystemAttribute is { } sourceAttribute)
+                            {
+                                <AttributeChip Kind="AttributeChipKind.ConnectedSystem" Name="@sourceAttribute.Name" Class="ma-0" />
+                            }
+                            else
+                            {
+                                <EmptyValue />
+                            }
+                            <MudText Typo="Typo.body1" Class="mud-text-secondary">@SyncRuleText.EqualsLabel</MudText>
+                            @if (objectMatchingRule.TargetMetaverseAttribute is { } targetAttribute)
+                            {
+                                <AttributeChip Kind="AttributeChipKind.Metaverse" Name="@targetAttribute.Name" Class="ma-0" />
+                            }
+                            else
+                            {
+                                <EmptyValue />
+                            }
+                            <MudSwitch T="bool" Value="@objectMatchingRule.CaseSensitive"
+                                ValueChanged="@(value => HandleToggleMatchingRuleCaseSensitive(objectMatchingRule, value))"
+                                Label="@SyncRuleText.MatchingCaseSensitive" Color="Color.Primary" Class="ms-4" />
+                            <MudSpacer />
+                            <MudIconButton Icon="@Icons.Material.Outlined.ArrowUpward" Variant="Variant.Filled" Color="Color.Default" Size="Size.Small"
+                                Class="me-3" OnClick="@(() => HandleObjectMatchingRuleChangeOrder(objectMatchingRule, "up"))"
+                                Disabled="@DisableObjectMatchingMappingRuleOrderButton(objectMatchingRule, "up")" />
+                            <MudIconButton Icon="@Icons.Material.Outlined.ArrowDownward" Variant="Variant.Filled" Color="Color.Default" Size="Size.Small"
+                                Class="me-3" OnClick="@(() => HandleObjectMatchingRuleChangeOrder(objectMatchingRule, "down"))"
+                                Disabled="@DisableObjectMatchingMappingRuleOrderButton(objectMatchingRule, "down")" />
+                            <MudIconButton Icon="@Icons.Material.Outlined.Delete" Variant="Variant.Filled" Color="Color.Error" Size="Size.Small"
+                                aria-label="@SyncRuleText.DeleteAria" OnClick="@(() => HandleObjectMatchingRuleDeleteClickAsync(objectMatchingRule))">
+                            </MudIconButton>
+                        </MudItem>
+                    </MudGrid>
+                </MudPaper>
+            }
         }
-    }
+    </SectionStack>
 </MudPaper>
 
 <MudDialog @bind-Visible="_addMatchingRuleDialogVisible" Options="_dialogOptions" Class="jim-dialog-matching-rule">

@@ -17,473 +17,477 @@
 @* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
 
 <PageTitle>@_pageTitle</PageTitle>
-<MudText Typo="Typo.h3"><MudIcon Icon="@Icons.Material.Filled.ReceiptLong" Size="Size.Large" Class="mr-2 mb-1" Style="vertical-align: middle;" />@_pageTitle
+<MudText Typo="Typo.h3"><MudIcon Icon="@Icons.Material.Filled.ReceiptLong" Size="Size.Large" Class="jim-title-icon" />@_pageTitle
     <PageInfo Title="@_pageTitle" DocsPage="configuration/activities.md">
         @_pageDescription
     </PageInfo>
 </MudText>
 <MudBreadcrumbs Items="_breadcrumbs" Class="ps-0"></MudBreadcrumbs>
 
-@* ─── Category quick-filter ─── *@
-<MudStack Row="true" Spacing="2" Class="mt-2 flex-wrap" AlignItems="AlignItems.Center">
-    <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFilterCategory</MudText>
-    <MudChip T="string" OnClick="() => OnCategorySelectedAsync(null)"
-             Variant="@(IsAllCategorySelected ? Variant.Filled : Variant.Outlined)"
-             Color="@(IsAllCategorySelected ? Color.Primary : Color.Default)">@ActivityText.ActivityFilterAll</MudChip>
-    @foreach (var chipCategory in Enum.GetValues<ActivityTargetCategory>())
-    {
-        <MudChip T="string" OnClick="() => OnCategorySelectedAsync(chipCategory)"
-                 Variant="@(_selectedCategory == chipCategory ? Variant.Filled : Variant.Outlined)"
-                 Color="@(_selectedCategory == chipCategory ? Color.Primary : Color.Default)">@GetCategoryLabel(chipCategory)</MudChip>
-    }
-</MudStack>
+<SectionStack>
+    @* ─── Category quick-filter ─── *@
+    <MudStack Row="true" Spacing="2" Class="flex-wrap" AlignItems="AlignItems.Center">
+        <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFilterCategory</MudText>
+        <MudChip T="string" OnClick="() => OnCategorySelectedAsync(null)"
+                 Variant="@(IsAllCategorySelected ? Variant.Filled : Variant.Outlined)"
+                 Color="@(IsAllCategorySelected ? Color.Primary : Color.Default)">@ActivityText.ActivityFilterAll</MudChip>
+        @foreach (var chipCategory in Enum.GetValues<ActivityTargetCategory>())
+        {
+            <MudChip T="string" OnClick="() => OnCategorySelectedAsync(chipCategory)"
+                     Variant="@(_selectedCategory == chipCategory ? Variant.Filled : Variant.Outlined)"
+                     Color="@(_selectedCategory == chipCategory ? Color.Primary : Color.Default)">@GetCategoryLabel(chipCategory)</MudChip>
+        }
+    </MudStack>
 
-<MudStack Row="true" Spacing="3" Class="mt-3 flex-wrap" AlignItems="AlignItems.End">
-    <MudItem Class="flex-grow-1">
-        <MudSelect T="ActivityTargetOperationType" Label="@ActivityText.ActivityColumnOperation" Variant="Variant.Outlined"
-                   Dense="true" Clearable="true" MultiSelection="true"
-                   SelectedValues="_filterOperations"
-                   SelectedValuesChanged="OnOperationFilterChangedAsync"
-                   MultiSelectionTextFunc="@(new Func<IReadOnlyList<string>, string>(GetMultiSelectText))">
-            <MudSelectItem T="ActivityTargetOperationType" Value="ActivityTargetOperationType.Create">@ActivityText.ActivityOperationCreate</MudSelectItem>
-            <MudSelectItem T="ActivityTargetOperationType" Value="ActivityTargetOperationType.Read">@ActivityText.ActivityOperationRead</MudSelectItem>
-            <MudSelectItem T="ActivityTargetOperationType" Value="ActivityTargetOperationType.Update">@ActivityText.ActivityOperationUpdate</MudSelectItem>
-            <MudSelectItem T="ActivityTargetOperationType" Value="ActivityTargetOperationType.Delete">@ActivityText.ActivityOperationDelete</MudSelectItem>
-            <MudSelectItem T="ActivityTargetOperationType" Value="ActivityTargetOperationType.Clear">@ActivityText.ActivityOperationClear</MudSelectItem>
-            <MudSelectItem T="ActivityTargetOperationType" Value="ActivityTargetOperationType.Execute">@ActivityText.ActivityOperationExecute</MudSelectItem>
-            <MudSelectItem T="ActivityTargetOperationType" Value="ActivityTargetOperationType.ImportHierarchy">@ActivityText.ActivityOperationImportHierarchy</MudSelectItem>
-            <MudSelectItem T="ActivityTargetOperationType" Value="ActivityTargetOperationType.ImportSchema">@ActivityText.ActivityOperationImportSchema</MudSelectItem>
-            <MudSelectItem T="ActivityTargetOperationType" Value="ActivityTargetOperationType.Revert">@ActivityText.ActivityOperationRevert</MudSelectItem>
-            <MudSelectItem T="ActivityTargetOperationType" Value="ActivityTargetOperationType.Authenticate">@ActivityText.ActivityOperationAuthenticate</MudSelectItem>
-        </MudSelect>
-    </MudItem>
-    <MudItem Class="flex-grow-1">
-        <MudSelect T="ActivityOutcomeType" Label="@ActivityText.ActivityColumnOutcomes" Variant="Variant.Outlined"
-                   Dense="true" Clearable="true" MultiSelection="true"
-                   SelectedValues="_filterOutcomes"
-                   SelectedValuesChanged="OnOutcomeFilterChangedAsync"
-                   MultiSelectionTextFunc="@(new Func<IReadOnlyList<string>, string>(GetMultiSelectText))">
-            <MudSelectItem T="ActivityOutcomeType" Value="ActivityOutcomeType.Added">@ActivityText.ActivityOutcomeAdded</MudSelectItem>
-            <MudSelectItem T="ActivityOutcomeType" Value="ActivityOutcomeType.Updated">@ActivityText.ActivityOutcomeUpdated</MudSelectItem>
-            <MudSelectItem T="ActivityOutcomeType" Value="ActivityOutcomeType.Deleted">@ActivityText.ActivityOutcomeDeleted</MudSelectItem>
-            <MudSelectItem T="ActivityOutcomeType" Value="ActivityOutcomeType.Projected">@ActivityText.ActivityOutcomeProjected</MudSelectItem>
-            <MudSelectItem T="ActivityOutcomeType" Value="ActivityOutcomeType.Joined">@ActivityText.ActivityOutcomeJoined</MudSelectItem>
-            <MudSelectItem T="ActivityOutcomeType" Value="ActivityOutcomeType.AttributeFlows">@ActivityText.ActivityOutcomeAttributeFlows</MudSelectItem>
-            <MudSelectItem T="ActivityOutcomeType" Value="ActivityOutcomeType.Disconnected">@ActivityText.ActivityOutcomeDisconnected</MudSelectItem>
-            <MudSelectItem T="ActivityOutcomeType" Value="ActivityOutcomeType.DriftCorrections">@ActivityText.ActivityOutcomeDriftCorrections</MudSelectItem>
-            <MudSelectItem T="ActivityOutcomeType" Value="ActivityOutcomeType.Provisioned">@ActivityText.ActivityOutcomeProvisioned</MudSelectItem>
-            <MudSelectItem T="ActivityOutcomeType" Value="ActivityOutcomeType.Exported">@ActivityText.ActivityOutcomeExported</MudSelectItem>
-            <MudSelectItem T="ActivityOutcomeType" Value="ActivityOutcomeType.Deprovisioned">@ActivityText.ActivityOutcomeDeprovisioned</MudSelectItem>
-            <MudSelectItem T="ActivityOutcomeType" Value="ActivityOutcomeType.Created">@ActivityText.ActivityOutcomeCreated</MudSelectItem>
-            <MudSelectItem T="ActivityOutcomeType" Value="ActivityOutcomeType.PendingExports">@ActivityText.ActivityOutcomePendingExports</MudSelectItem>
-            <MudSelectItem T="ActivityOutcomeType" Value="ActivityOutcomeType.Errors">@ActivityText.ActivityOutcomeErrors</MudSelectItem>
-        </MudSelect>
-    </MudItem>
-    <MudItem Class="flex-grow-1">
-        <MudSelect T="ActivityTargetType" Label="@ActivityText.ActivityColumnType" Variant="Variant.Outlined"
-                   Dense="true" Clearable="true" MultiSelection="true"
-                   SelectedValues="_filterTypes"
-                   SelectedValuesChanged="OnTypeFilterChangedAsync"
-                   MultiSelectionTextFunc="@(new Func<IReadOnlyList<string>, string>(GetMultiSelectText))">
-            <MudSelectItem T="ActivityTargetType" Value="ActivityTargetType.ConnectedSystem">@ActivityText.ActivityTypeConnectedSystem</MudSelectItem>
-            <MudSelectItem T="ActivityTargetType" Value="ActivityTargetType.ConnectedSystemRunProfile">@ActivityText.ActivityTypeConnectedSystemRunProfile</MudSelectItem>
-            <MudSelectItem T="ActivityTargetType" Value="ActivityTargetType.SynchronisationRule">@ActivityText.ActivityTypeSynchronisationRule</MudSelectItem>
-            <MudSelectItem T="ActivityTargetType" Value="ActivityTargetType.MetaverseObject">@ActivityText.ActivityTypeMetaverseObject</MudSelectItem>
-            <MudSelectItem T="ActivityTargetType" Value="ActivityTargetType.ConnectedSystemObject">@ActivityText.ActivityTypeConnectedSystemObject</MudSelectItem>
-            <MudSelectItem T="ActivityTargetType" Value="ActivityTargetType.MetaverseAttribute">@ActivityText.ActivityTypeMetaverseAttribute</MudSelectItem>
-            <MudSelectItem T="ActivityTargetType" Value="ActivityTargetType.ExampleDataTemplate">@ActivityText.ActivityTypeExampleDataTemplate</MudSelectItem>
-            <MudSelectItem T="ActivityTargetType" Value="ActivityTargetType.DataGeneration">@ActivityText.ActivityTypeDataGeneration</MudSelectItem>
-            <MudSelectItem T="ActivityTargetType" Value="ActivityTargetType.TrustedCertificate">@ActivityText.ActivityTypeTrustedCertificate</MudSelectItem>
-            <MudSelectItem T="ActivityTargetType" Value="ActivityTargetType.ObjectMatchingRule">@ActivityText.ActivityTypeObjectMatchingRule</MudSelectItem>
-            <MudSelectItem T="ActivityTargetType" Value="ActivityTargetType.ServiceSetting">@ActivityText.ActivityTypeServiceSetting</MudSelectItem>
-            <MudSelectItem T="ActivityTargetType" Value="ActivityTargetType.HistoryRetentionCleanup">@ActivityText.ActivityTargetHistoryRetentionCleanup</MudSelectItem>
-            <MudSelectItem T="ActivityTargetType" Value="ActivityTargetType.MetaverseObjectHousekeeping">@Constants.ActivityTargetNames.ScheduledMetaverseObjectDeletion</MudSelectItem>
-            <MudSelectItem T="ActivityTargetType" Value="ActivityTargetType.Authentication">@ActivityText.ActivityTargetAuthentication</MudSelectItem>
-            <MudSelectItem T="ActivityTargetType" Value="ActivityTargetType.ScimRequests">@ActivityText.ActivityScimRequestsHeading</MudSelectItem>
-            <MudSelectItem T="ActivityTargetType" Value="ActivityTargetType.Synchronisation">@ActivityTargetType.Synchronisation.ForDisplay()</MudSelectItem>
-        </MudSelect>
-    </MudItem>
-    <MudItem Class="flex-grow-1">
-        <MudSelect T="ActivityStatus" Label="@ActivityText.ActivityColumnStatus" Variant="Variant.Outlined"
-                   Dense="true" Clearable="true" MultiSelection="true"
-                   SelectedValues="_filterStatuses"
-                   SelectedValuesChanged="OnStatusFilterChangedAsync"
-                   MultiSelectionTextFunc="@(new Func<IReadOnlyList<string>, string>(GetMultiSelectText))">
-            <MudSelectItem T="ActivityStatus" Value="ActivityStatus.InProgress">@ActivityText.ActivityStatusFilterInProgress</MudSelectItem>
-            <MudSelectItem T="ActivityStatus" Value="ActivityStatus.Complete">@ActivityText.ActivityStatusComplete</MudSelectItem>
-            <MudSelectItem T="ActivityStatus" Value="ActivityStatus.CompleteWithWarning">@ActivityText.ActivityStatusFilterCompleteWithWarning</MudSelectItem>
-            <MudSelectItem T="ActivityStatus" Value="ActivityStatus.CompleteWithError">@ActivityText.ActivityStatusFilterCompleteWithError</MudSelectItem>
-            <MudSelectItem T="ActivityStatus" Value="ActivityStatus.FailedWithError">@ActivityText.ActivityStatusFilterFailedWithError</MudSelectItem>
-            <MudSelectItem T="ActivityStatus" Value="ActivityStatus.Cancelled">@ActivityText.ActivityStatusCancelled</MudSelectItem>
-        </MudSelect>
-    </MudItem>
-    <MudItem Class="flex-grow-1">
-        @* My Activity is already scoped to one initiator (the signed-in user), so an initiator-type filter is
-           mutually exclusive with that view; the control is disabled rather than hidden so the filter row keeps
-           its shape across the two views. *@
-        <MudSelect T="ActivityInitiatorType" Label="@ActivityText.ActivityFilterInitiator" Variant="Variant.Outlined"
-                   Dense="true" Clearable="true" MultiSelection="true" Disabled="_isMyActivity"
-                   SelectedValues="_filterInitiatorTypes"
-                   SelectedValuesChanged="OnInitiatorTypeFilterChangedAsync"
-                   MultiSelectionTextFunc="@(new Func<IReadOnlyList<string>, string>(GetMultiSelectText))">
-            <MudSelectItem T="ActivityInitiatorType" Value="ActivityInitiatorType.User">@ActivityText.ActivityInitiatorUser</MudSelectItem>
-            <MudSelectItem T="ActivityInitiatorType" Value="ActivityInitiatorType.ApiKey">@ActivityText.ActivityInitiatorApiKey</MudSelectItem>
-            <MudSelectItem T="ActivityInitiatorType" Value="ActivityInitiatorType.System">@ActivityText.ActivityInitiatorSystem</MudSelectItem>
-            <MudSelectItem T="ActivityInitiatorType" Value="ActivityInitiatorType.Anonymous">@ActivityText.ActivityInitiatorAnonymous</MudSelectItem>
-        </MudSelect>
-    </MudItem>
-    <MudItem Class="flex-grow-1" Style="max-width: 280px;">
-        @* No dense margin: matches the height of the neighbouring filter selects.
-           Max-width caps MudDateRangePicker's much wider default (~2x a select),
-           which otherwise starves the trailing checkbox and pause button of row
-           space and pushes them onto their own line. *@
-        <MudDateRangePicker Label="@ActivityText.ActivityFilterCreatedBetween" Variant="Variant.Outlined"
-                            DateRange="_filterDateRange" DateRangeChanged="OnDateRangeChangedAsync"
-                            Clearable="true" AutoClose="true" />
-    </MudItem>
-    <MudItem Class="d-flex align-end">
-        <MudCheckBox T="bool" Value="_filterHasChildren" ValueChanged="OnHasChildrenFilterChangedAsync"
-                     Label="@ActivityText.ActivityFilterHasChildActivities" Dense="true" Class="mb-1 mud-typography-nowrap" />
-    </MudItem>
-    <MudItem Class="d-flex align-end mb-2">
-        <MudTooltip Text="@(_pollingPaused ? ActivityText.ActivityResumeAutoRefresh : ActivityText.ActivityPauseAutoRefresh)" Placement="Placement.Top">
-            <MudIconButton Icon="@(_pollingPaused ? Icons.Material.Filled.PlayArrow : Icons.Material.Filled.Pause)"
-                           Size="Size.Small"
-                           OnClick="@(() => _pollingPaused = !_pollingPaused)"
-                           Color="@(_pollingPaused ? Color.Warning : Color.Default)" />
-        </MudTooltip>
-    </MudItem>
-</MudStack>
+    <MudStack Row="true" Spacing="3" Class="flex-wrap" AlignItems="AlignItems.End">
+        <MudItem Class="flex-grow-1">
+            <MudSelect T="ActivityTargetOperationType" Label="@ActivityText.ActivityColumnOperation" Variant="Variant.Outlined"
+                       Dense="true" Clearable="true" MultiSelection="true"
+                       SelectedValues="_filterOperations"
+                       SelectedValuesChanged="OnOperationFilterChangedAsync"
+                       MultiSelectionTextFunc="@(new Func<IReadOnlyList<string>, string>(GetMultiSelectText))">
+                <MudSelectItem T="ActivityTargetOperationType" Value="ActivityTargetOperationType.Create">@ActivityText.ActivityOperationCreate</MudSelectItem>
+                <MudSelectItem T="ActivityTargetOperationType" Value="ActivityTargetOperationType.Read">@ActivityText.ActivityOperationRead</MudSelectItem>
+                <MudSelectItem T="ActivityTargetOperationType" Value="ActivityTargetOperationType.Update">@ActivityText.ActivityOperationUpdate</MudSelectItem>
+                <MudSelectItem T="ActivityTargetOperationType" Value="ActivityTargetOperationType.Delete">@ActivityText.ActivityOperationDelete</MudSelectItem>
+                <MudSelectItem T="ActivityTargetOperationType" Value="ActivityTargetOperationType.Clear">@ActivityText.ActivityOperationClear</MudSelectItem>
+                <MudSelectItem T="ActivityTargetOperationType" Value="ActivityTargetOperationType.Execute">@ActivityText.ActivityOperationExecute</MudSelectItem>
+                <MudSelectItem T="ActivityTargetOperationType" Value="ActivityTargetOperationType.ImportHierarchy">@ActivityText.ActivityOperationImportHierarchy</MudSelectItem>
+                <MudSelectItem T="ActivityTargetOperationType" Value="ActivityTargetOperationType.ImportSchema">@ActivityText.ActivityOperationImportSchema</MudSelectItem>
+                <MudSelectItem T="ActivityTargetOperationType" Value="ActivityTargetOperationType.Revert">@ActivityText.ActivityOperationRevert</MudSelectItem>
+                <MudSelectItem T="ActivityTargetOperationType" Value="ActivityTargetOperationType.Authenticate">@ActivityText.ActivityOperationAuthenticate</MudSelectItem>
+            </MudSelect>
+        </MudItem>
+        <MudItem Class="flex-grow-1">
+            <MudSelect T="ActivityOutcomeType" Label="@ActivityText.ActivityColumnOutcomes" Variant="Variant.Outlined"
+                       Dense="true" Clearable="true" MultiSelection="true"
+                       SelectedValues="_filterOutcomes"
+                       SelectedValuesChanged="OnOutcomeFilterChangedAsync"
+                       MultiSelectionTextFunc="@(new Func<IReadOnlyList<string>, string>(GetMultiSelectText))">
+                <MudSelectItem T="ActivityOutcomeType" Value="ActivityOutcomeType.Added">@ActivityText.ActivityOutcomeAdded</MudSelectItem>
+                <MudSelectItem T="ActivityOutcomeType" Value="ActivityOutcomeType.Updated">@ActivityText.ActivityOutcomeUpdated</MudSelectItem>
+                <MudSelectItem T="ActivityOutcomeType" Value="ActivityOutcomeType.Deleted">@ActivityText.ActivityOutcomeDeleted</MudSelectItem>
+                <MudSelectItem T="ActivityOutcomeType" Value="ActivityOutcomeType.Projected">@ActivityText.ActivityOutcomeProjected</MudSelectItem>
+                <MudSelectItem T="ActivityOutcomeType" Value="ActivityOutcomeType.Joined">@ActivityText.ActivityOutcomeJoined</MudSelectItem>
+                <MudSelectItem T="ActivityOutcomeType" Value="ActivityOutcomeType.AttributeFlows">@ActivityText.ActivityOutcomeAttributeFlows</MudSelectItem>
+                <MudSelectItem T="ActivityOutcomeType" Value="ActivityOutcomeType.Disconnected">@ActivityText.ActivityOutcomeDisconnected</MudSelectItem>
+                <MudSelectItem T="ActivityOutcomeType" Value="ActivityOutcomeType.DriftCorrections">@ActivityText.ActivityOutcomeDriftCorrections</MudSelectItem>
+                <MudSelectItem T="ActivityOutcomeType" Value="ActivityOutcomeType.Provisioned">@ActivityText.ActivityOutcomeProvisioned</MudSelectItem>
+                <MudSelectItem T="ActivityOutcomeType" Value="ActivityOutcomeType.Exported">@ActivityText.ActivityOutcomeExported</MudSelectItem>
+                <MudSelectItem T="ActivityOutcomeType" Value="ActivityOutcomeType.Deprovisioned">@ActivityText.ActivityOutcomeDeprovisioned</MudSelectItem>
+                <MudSelectItem T="ActivityOutcomeType" Value="ActivityOutcomeType.Created">@ActivityText.ActivityOutcomeCreated</MudSelectItem>
+                <MudSelectItem T="ActivityOutcomeType" Value="ActivityOutcomeType.PendingExports">@ActivityText.ActivityOutcomePendingExports</MudSelectItem>
+                <MudSelectItem T="ActivityOutcomeType" Value="ActivityOutcomeType.Errors">@ActivityText.ActivityOutcomeErrors</MudSelectItem>
+            </MudSelect>
+        </MudItem>
+        <MudItem Class="flex-grow-1">
+            <MudSelect T="ActivityTargetType" Label="@ActivityText.ActivityColumnType" Variant="Variant.Outlined"
+                       Dense="true" Clearable="true" MultiSelection="true"
+                       SelectedValues="_filterTypes"
+                       SelectedValuesChanged="OnTypeFilterChangedAsync"
+                       MultiSelectionTextFunc="@(new Func<IReadOnlyList<string>, string>(GetMultiSelectText))">
+                <MudSelectItem T="ActivityTargetType" Value="ActivityTargetType.ConnectedSystem">@ActivityText.ActivityTypeConnectedSystem</MudSelectItem>
+                <MudSelectItem T="ActivityTargetType" Value="ActivityTargetType.ConnectedSystemRunProfile">@ActivityText.ActivityTypeConnectedSystemRunProfile</MudSelectItem>
+                <MudSelectItem T="ActivityTargetType" Value="ActivityTargetType.SynchronisationRule">@ActivityText.ActivityTypeSynchronisationRule</MudSelectItem>
+                <MudSelectItem T="ActivityTargetType" Value="ActivityTargetType.MetaverseObject">@ActivityText.ActivityTypeMetaverseObject</MudSelectItem>
+                <MudSelectItem T="ActivityTargetType" Value="ActivityTargetType.ConnectedSystemObject">@ActivityText.ActivityTypeConnectedSystemObject</MudSelectItem>
+                <MudSelectItem T="ActivityTargetType" Value="ActivityTargetType.MetaverseAttribute">@ActivityText.ActivityTypeMetaverseAttribute</MudSelectItem>
+                <MudSelectItem T="ActivityTargetType" Value="ActivityTargetType.ExampleDataTemplate">@ActivityText.ActivityTypeExampleDataTemplate</MudSelectItem>
+                <MudSelectItem T="ActivityTargetType" Value="ActivityTargetType.DataGeneration">@ActivityText.ActivityTypeDataGeneration</MudSelectItem>
+                <MudSelectItem T="ActivityTargetType" Value="ActivityTargetType.TrustedCertificate">@ActivityText.ActivityTypeTrustedCertificate</MudSelectItem>
+                <MudSelectItem T="ActivityTargetType" Value="ActivityTargetType.ObjectMatchingRule">@ActivityText.ActivityTypeObjectMatchingRule</MudSelectItem>
+                <MudSelectItem T="ActivityTargetType" Value="ActivityTargetType.ServiceSetting">@ActivityText.ActivityTypeServiceSetting</MudSelectItem>
+                <MudSelectItem T="ActivityTargetType" Value="ActivityTargetType.HistoryRetentionCleanup">@ActivityText.ActivityTargetHistoryRetentionCleanup</MudSelectItem>
+                <MudSelectItem T="ActivityTargetType" Value="ActivityTargetType.MetaverseObjectHousekeeping">@Constants.ActivityTargetNames.ScheduledMetaverseObjectDeletion</MudSelectItem>
+                <MudSelectItem T="ActivityTargetType" Value="ActivityTargetType.Authentication">@ActivityText.ActivityTargetAuthentication</MudSelectItem>
+                <MudSelectItem T="ActivityTargetType" Value="ActivityTargetType.ScimRequests">@ActivityText.ActivityScimRequestsHeading</MudSelectItem>
+                <MudSelectItem T="ActivityTargetType" Value="ActivityTargetType.Synchronisation">@ActivityTargetType.Synchronisation.ForDisplay()</MudSelectItem>
+            </MudSelect>
+        </MudItem>
+        <MudItem Class="flex-grow-1">
+            <MudSelect T="ActivityStatus" Label="@ActivityText.ActivityColumnStatus" Variant="Variant.Outlined"
+                       Dense="true" Clearable="true" MultiSelection="true"
+                       SelectedValues="_filterStatuses"
+                       SelectedValuesChanged="OnStatusFilterChangedAsync"
+                       MultiSelectionTextFunc="@(new Func<IReadOnlyList<string>, string>(GetMultiSelectText))">
+                <MudSelectItem T="ActivityStatus" Value="ActivityStatus.InProgress">@ActivityText.ActivityStatusFilterInProgress</MudSelectItem>
+                <MudSelectItem T="ActivityStatus" Value="ActivityStatus.Complete">@ActivityText.ActivityStatusComplete</MudSelectItem>
+                <MudSelectItem T="ActivityStatus" Value="ActivityStatus.CompleteWithWarning">@ActivityText.ActivityStatusFilterCompleteWithWarning</MudSelectItem>
+                <MudSelectItem T="ActivityStatus" Value="ActivityStatus.CompleteWithError">@ActivityText.ActivityStatusFilterCompleteWithError</MudSelectItem>
+                <MudSelectItem T="ActivityStatus" Value="ActivityStatus.FailedWithError">@ActivityText.ActivityStatusFilterFailedWithError</MudSelectItem>
+                <MudSelectItem T="ActivityStatus" Value="ActivityStatus.Cancelled">@ActivityText.ActivityStatusCancelled</MudSelectItem>
+            </MudSelect>
+        </MudItem>
+        <MudItem Class="flex-grow-1">
+            @* My Activity is already scoped to one initiator (the signed-in user), so an initiator-type filter is
+               mutually exclusive with that view; the control is disabled rather than hidden so the filter row keeps
+               its shape across the two views. *@
+            <MudSelect T="ActivityInitiatorType" Label="@ActivityText.ActivityFilterInitiator" Variant="Variant.Outlined"
+                       Dense="true" Clearable="true" MultiSelection="true" Disabled="_isMyActivity"
+                       SelectedValues="_filterInitiatorTypes"
+                       SelectedValuesChanged="OnInitiatorTypeFilterChangedAsync"
+                       MultiSelectionTextFunc="@(new Func<IReadOnlyList<string>, string>(GetMultiSelectText))">
+                <MudSelectItem T="ActivityInitiatorType" Value="ActivityInitiatorType.User">@ActivityText.ActivityInitiatorUser</MudSelectItem>
+                <MudSelectItem T="ActivityInitiatorType" Value="ActivityInitiatorType.ApiKey">@ActivityText.ActivityInitiatorApiKey</MudSelectItem>
+                <MudSelectItem T="ActivityInitiatorType" Value="ActivityInitiatorType.System">@ActivityText.ActivityInitiatorSystem</MudSelectItem>
+                <MudSelectItem T="ActivityInitiatorType" Value="ActivityInitiatorType.Anonymous">@ActivityText.ActivityInitiatorAnonymous</MudSelectItem>
+            </MudSelect>
+        </MudItem>
+        <MudItem Class="flex-grow-1" Style="max-width: 280px;">
+            @* No dense margin: matches the height of the neighbouring filter selects.
+               Max-width caps MudDateRangePicker's much wider default (~2x a select),
+               which otherwise starves the trailing checkbox and pause button of row
+               space and pushes them onto their own line. *@
+            <MudDateRangePicker Label="@ActivityText.ActivityFilterCreatedBetween" Variant="Variant.Outlined"
+                                DateRange="_filterDateRange" DateRangeChanged="OnDateRangeChangedAsync"
+                                Clearable="true" AutoClose="true" />
+        </MudItem>
+        <MudItem Class="d-flex align-end">
+            @* spacing: exempt - optical nudge lifting the checkbox's baseline to the bottom-aligned selects beside it, not a gap between blocks *@
+            <MudCheckBox T="bool" Value="_filterHasChildren" ValueChanged="OnHasChildrenFilterChangedAsync"
+                         Label="@ActivityText.ActivityFilterHasChildActivities" Dense="true" Class="mb-1 mud-typography-nowrap" />
+        </MudItem>
+        @* spacing: exempt - optical nudge lifting the pause button to the bottom-aligned selects beside it, not a gap between blocks *@
+        <MudItem Class="d-flex align-end mb-2">
+            <MudTooltip Text="@(_pollingPaused ? ActivityText.ActivityResumeAutoRefresh : ActivityText.ActivityPauseAutoRefresh)" Placement="Placement.Top">
+                <MudIconButton Icon="@(_pollingPaused ? Icons.Material.Filled.PlayArrow : Icons.Material.Filled.Pause)"
+                               Size="Size.Small"
+                               OnClick="@(() => _pollingPaused = !_pollingPaused)"
+                               Color="@(_pollingPaused ? Color.Warning : Color.Default)" />
+            </MudTooltip>
+        </MudItem>
+    </MudStack>
 
-@* The infinite-scroll machinery (URL state, scroll restore, window loading, the search box and the toolbar
-   count) lives in the shared grid; this page supplies the columns, the window loader, the page-owned filters
-   above and the empty states. *@
-<VirtualisedDataGrid @ref="_grid" T="Activity" CompactWhenCrowded="true"
-                     ContainerId="activity-list"
-                     StateKey="@(_isMyActivity ? "/activity/mine" : "/activity")"
-                     DefaultSortBy="created"
-                     DefaultSortDescending="true"
-                     LoadWindow="LoadWindowAsync"
-                     RowClicked="HandleRowClicked"
-                     SingularName="@ActivityText.ActivitySingularName"
-                     PluralName="@ActivityText.ActivityPluralName"
-                     SearchPlaceholder="@ActivityText.ActivitySearchTargetOrInitiator">
-    <Columns>
-        <TemplateColumn T="Activity" Title="@ActivityText.ActivityColumnOperation" Sortable="false">
-            <HeaderTemplate>
-                <VirtualisedSortHeader Title="@ActivityText.ActivityColumnOperation" Name="operation" />
-            </HeaderTemplate>
-            <CellTemplate>
-                <MudChip T="string" Variant="Variant.Text"
-                         Color="Helpers.GetActivityMudBlazorColorForOperation(context.Item.TargetOperationType)">
-                    @context.Item.TargetOperationType.ForDisplay()
-                </MudChip>
-            </CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn T="Activity" Title="@ActivityText.ActivityColumnTarget" Sortable="false">
-            <HeaderTemplate>
-                <VirtualisedSortHeader Title="@ActivityText.ActivityColumnTarget" Name="target" />
-            </HeaderTemplate>
-            <CellTemplate>
-                @if (!string.IsNullOrEmpty(context.Item.TargetContext) && !string.IsNullOrEmpty(context.Item.TargetName))
-                {
-                    <span><strong>@context.Item.TargetContext</strong> → @context.Item.TargetNameForDisplay()</span>
-                }
-                else if (!string.IsNullOrEmpty(context.Item.TargetContext))
-                {
-                    <span><strong>@context.Item.TargetContext</strong></span>
-                }
-                else if (!string.IsNullOrEmpty(context.Item.TargetName))
-                {
-                    @context.Item.TargetNameForDisplay()
-                }
-                else
-                {
-                    <EmptyValue />
-                }
-            </CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn T="Activity" Title="@ActivityText.ActivityColumnOutcomes" Sortable="false">
-            <HeaderTemplate>
-                <MudText Typo="Typo.button">@ActivityText.ActivityColumnOutcomes</MudText>
-            </HeaderTemplate>
-            <CellTemplate>
-                @{
-                    var activity = context.Item;
-                }
-                @if (activity.TargetType == ActivityTargetType.ConnectedSystemRunProfile
-                     && activity.TargetOperationType == ActivityTargetOperationType.Execute
-                     && activity.Status != ActivityStatus.InProgress)
-                {
-                    @* Run Profile execution stats - run-type-aware display *@
-                    @if (HasAnyStats(activity))
+    @* The infinite-scroll machinery (URL state, scroll restore, window loading, the search box and the toolbar
+       count) lives in the shared grid; this page supplies the columns, the window loader, the page-owned filters
+       above and the empty states. *@
+    <VirtualisedDataGrid @ref="_grid" T="Activity" CompactWhenCrowded="true"
+                         ContainerId="activity-list"
+                         StateKey="@(_isMyActivity ? "/activity/mine" : "/activity")"
+                         DefaultSortBy="created"
+                         DefaultSortDescending="true"
+                         LoadWindow="LoadWindowAsync"
+                         RowClicked="HandleRowClicked"
+                         SingularName="@ActivityText.ActivitySingularName"
+                         PluralName="@ActivityText.ActivityPluralName"
+                         SearchPlaceholder="@ActivityText.ActivitySearchTargetOrInitiator">
+        <Columns>
+            <TemplateColumn T="Activity" Title="@ActivityText.ActivityColumnOperation" Sortable="false">
+                <HeaderTemplate>
+                    <VirtualisedSortHeader Title="@ActivityText.ActivityColumnOperation" Name="operation" />
+                </HeaderTemplate>
+                <CellTemplate>
+                    <MudChip T="string" Variant="Variant.Text"
+                             Color="Helpers.GetActivityMudBlazorColorForOperation(context.Item.TargetOperationType)">
+                        @context.Item.TargetOperationType.ForDisplay()
+                    </MudChip>
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn T="Activity" Title="@ActivityText.ActivityColumnTarget" Sortable="false">
+                <HeaderTemplate>
+                    <VirtualisedSortHeader Title="@ActivityText.ActivityColumnTarget" Name="target" />
+                </HeaderTemplate>
+                <CellTemplate>
+                    @if (!string.IsNullOrEmpty(context.Item.TargetContext) && !string.IsNullOrEmpty(context.Item.TargetName))
                     {
-                        var effectiveRunType = GetEffectiveRunType(activity.ConnectedSystemRunType, activity.TargetName);
-                        <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
-                            @if (effectiveRunType == "Import")
-                            {
-                                @if (activity.TotalAdded > 0)
-                                {
-                                    <StatChip Label="@ActivityText.ActivityChipAdded" Count="@activity.TotalAdded" Color="Color.Success" Icon="@Helpers.GetOperationIcon(ObjectChangeType.Added)" />
-                                }
-                                @if (activity.TotalUpdated > 0)
-                                {
-                                    <StatChip Label="@ActivityText.ActivityChipUpdated" Count="@activity.TotalUpdated" Color="Color.Info" Icon="@Helpers.GetOperationIcon(ObjectChangeType.Updated)" />
-                                }
-                                @if (activity.TotalDeleted > 0)
-                                {
-                                    <StatChip Label="@ActivityText.ActivityChipDeletionsDetected" Count="@activity.TotalDeleted" Color="Color.Error" Icon="@Helpers.GetOperationIcon(ObjectChangeType.Deleted)" />
-                                }
-                            }
-                            else if (effectiveRunType == "Sync")
-                            {
-                                @if (activity.TotalProjected > 0)
-                                {
-                                    <StatChip Label="@ActivityText.ActivityChipProjected" Count="@activity.TotalProjected" Color="Color.Primary" Icon="@Helpers.GetOperationIcon(ObjectChangeType.Projected)" />
-                                }
-                                @if (activity.TotalJoined > 0)
-                                {
-                                    <StatChip Label="@ActivityText.ActivityChipJoined" Count="@activity.TotalJoined" Color="Color.Secondary" Icon="@Helpers.GetOperationIcon(ObjectChangeType.Joined)" />
-                                }
-                                @if (activity.TotalAttributeFlows > 0)
-                                {
-                                    <StatChip Label="@ActivityText.ActivityChipAttributeFlow" Count="@activity.TotalAttributeFlows" Color="Color.Info" Icon="@Helpers.GetOperationIcon(ObjectChangeType.AttributeFlow)" />
-                                }
-                                @if (activity.TotalDisconnected > 0)
-                                {
-                                    <StatChip Label="@ActivityText.ActivityChipDisconnected" Count="@activity.TotalDisconnected" Color="Color.Warning" Icon="@Helpers.GetOperationIcon(ObjectChangeType.Disconnected)" />
-                                }
-                                @if (activity.TotalDisconnectedOutOfScope > 0)
-                                {
-                                    <StatChip Label="@ActivityText.ActivityChipDisconnectedOutOfScope" Count="@activity.TotalDisconnectedOutOfScope" Color="Color.Warning" Icon="@Helpers.GetOperationIcon(ObjectChangeType.DisconnectedOutOfScope)" />
-                                }
-                                @if (activity.TotalOutOfScopeRetainJoin > 0)
-                                {
-                                    <StatChip Label="@ActivityText.ActivityChipOutOfScopeRetainJoin" Count="@activity.TotalOutOfScopeRetainJoin" Color="Color.Info" Icon="@Helpers.GetOperationIcon(ObjectChangeType.OutOfScopeRetainJoin)" />
-                                }
-                                @if (activity.TotalDeleted > 0)
-                                {
-                                    <StatChip Label="@ActivityText.ActivityChipDeleted" Count="@activity.TotalDeleted" Color="Color.Error" Icon="@Helpers.GetOperationIcon(ObjectChangeType.Deleted)" />
-                                }
-                                @if (activity.TotalDriftCorrections > 0)
-                                {
-                                    <StatChip Label="@ActivityText.ActivityChipDriftCorrected" Count="@activity.TotalDriftCorrections" Color="Color.Warning" Icon="@Helpers.GetOperationIcon(ObjectChangeType.DriftCorrection)" />
-                                }
-                                @if (activity.TotalProvisioned > 0)
-                                {
-                                    <StatChip Label="@ActivityText.ActivityChipProvisioned" Count="@activity.TotalProvisioned" Color="Color.Primary" Icon="@Helpers.GetOutcomeTypeIcon(ActivityRunProfileExecutionItemSyncOutcomeType.Provisioned)" />
-                                }
-                                @if (activity.TotalPendingExports > 0)
-                                {
-                                    <StatChip Label="@ActivityText.ActivityChipPendingExports" Count="@activity.TotalPendingExports" Color="Color.Info" Icon="@Helpers.GetOperationIcon(ObjectChangeType.PendingExport)" />
-                                }
-                            }
-                            else if (effectiveRunType == "Export")
-                            {
-                                @if (activity.TotalExported > 0)
-                                {
-                                    <StatChip Label="@ActivityText.ActivityChipExported" Count="@activity.TotalExported" Color="Color.Info" Icon="@Helpers.GetOperationIcon(ObjectChangeType.Exported)" />
-                                }
-                                @if (activity.TotalDeprovisioned > 0)
-                                {
-                                    <StatChip Label="@ActivityText.ActivityChipDeprovisioned" Count="@activity.TotalDeprovisioned" Color="Color.Error" Icon="@Helpers.GetOperationIcon(ObjectChangeType.Deprovisioned)" />
-                                }
-                                @if (_followUpSummaries.TryGetValue(activity.Id, out var followUpLines))
-                                {
-                                    <RunFollowUpChips Lines="followUpLines" />
-                                }
-                            }
-                            @* Errors shown for all run types *@
-                            @if (activity.TotalErrors > 0)
-                            {
-                                <StatChip Label="@ActivityText.ActivityOutcomeErrors" Count="@activity.TotalErrors" Color="Color.Error" Variant="Variant.Filled" Icon="@Icons.Material.Filled.Error" />
-                            }
-                        </MudStack>
+                        <span><strong>@context.Item.TargetContext</strong> → @context.Item.TargetNameForDisplay()</span>
+                    }
+                    else if (!string.IsNullOrEmpty(context.Item.TargetContext))
+                    {
+                        <span><strong>@context.Item.TargetContext</strong></span>
+                    }
+                    else if (!string.IsNullOrEmpty(context.Item.TargetName))
+                    {
+                        @context.Item.TargetNameForDisplay()
                     }
                     else
                     {
-                        @* Run Profile execution completed with no changes *@
-                        <StatChip Label="@ActivityText.ActivityChipNoChanges" Count="0" Color="Color.Default" Icon="@Icons.Material.Outlined.CheckCircle" />
+                        <EmptyValue />
                     }
-                }
-                else if (activity.TargetType == ActivityTargetType.DataGeneration
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn T="Activity" Title="@ActivityText.ActivityColumnOutcomes" Sortable="false">
+                <HeaderTemplate>
+                    <MudText Typo="Typo.button">@ActivityText.ActivityColumnOutcomes</MudText>
+                </HeaderTemplate>
+                <CellTemplate>
+                    @{
+                        var activity = context.Item;
+                    }
+                    @if (activity.TargetType == ActivityTargetType.ConnectedSystemRunProfile
                          && activity.TargetOperationType == ActivityTargetOperationType.Execute
                          && activity.Status != ActivityStatus.InProgress)
-                {
-                    @* Data generation stats - only shows creates *@
-                    <StatChip Label="@ActivityText.ActivityChipObjectsGenerated" Count="@activity.TotalCreated" Color="Color.Success" Icon="@Icons.Material.Filled.Add" />
-                }
-                else if (activity.TargetType == ActivityTargetType.HistoryRetentionCleanup
-                         && activity.Status != ActivityStatus.InProgress)
-                {
-                    @* History retention cleanup stats *@
-                    var totalDeleted = (activity.DeletedCsoChangeCount ?? 0) + (activity.DeletedMvoChangeCount ?? 0) + (activity.DeletedActivityCount ?? 0);
-                    @if (totalDeleted > 0)
+                    {
+                        @* Run Profile execution stats - run-type-aware display *@
+                        @if (HasAnyStats(activity))
+                        {
+                            var effectiveRunType = GetEffectiveRunType(activity.ConnectedSystemRunType, activity.TargetName);
+                            <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
+                                @if (effectiveRunType == "Import")
+                                {
+                                    @if (activity.TotalAdded > 0)
+                                    {
+                                        <StatChip Label="@ActivityText.ActivityChipAdded" Count="@activity.TotalAdded" Color="Color.Success" Icon="@Helpers.GetOperationIcon(ObjectChangeType.Added)" />
+                                    }
+                                    @if (activity.TotalUpdated > 0)
+                                    {
+                                        <StatChip Label="@ActivityText.ActivityChipUpdated" Count="@activity.TotalUpdated" Color="Color.Info" Icon="@Helpers.GetOperationIcon(ObjectChangeType.Updated)" />
+                                    }
+                                    @if (activity.TotalDeleted > 0)
+                                    {
+                                        <StatChip Label="@ActivityText.ActivityChipDeletionsDetected" Count="@activity.TotalDeleted" Color="Color.Error" Icon="@Helpers.GetOperationIcon(ObjectChangeType.Deleted)" />
+                                    }
+                                }
+                                else if (effectiveRunType == "Sync")
+                                {
+                                    @if (activity.TotalProjected > 0)
+                                    {
+                                        <StatChip Label="@ActivityText.ActivityChipProjected" Count="@activity.TotalProjected" Color="Color.Primary" Icon="@Helpers.GetOperationIcon(ObjectChangeType.Projected)" />
+                                    }
+                                    @if (activity.TotalJoined > 0)
+                                    {
+                                        <StatChip Label="@ActivityText.ActivityChipJoined" Count="@activity.TotalJoined" Color="Color.Secondary" Icon="@Helpers.GetOperationIcon(ObjectChangeType.Joined)" />
+                                    }
+                                    @if (activity.TotalAttributeFlows > 0)
+                                    {
+                                        <StatChip Label="@ActivityText.ActivityChipAttributeFlow" Count="@activity.TotalAttributeFlows" Color="Color.Info" Icon="@Helpers.GetOperationIcon(ObjectChangeType.AttributeFlow)" />
+                                    }
+                                    @if (activity.TotalDisconnected > 0)
+                                    {
+                                        <StatChip Label="@ActivityText.ActivityChipDisconnected" Count="@activity.TotalDisconnected" Color="Color.Warning" Icon="@Helpers.GetOperationIcon(ObjectChangeType.Disconnected)" />
+                                    }
+                                    @if (activity.TotalDisconnectedOutOfScope > 0)
+                                    {
+                                        <StatChip Label="@ActivityText.ActivityChipDisconnectedOutOfScope" Count="@activity.TotalDisconnectedOutOfScope" Color="Color.Warning" Icon="@Helpers.GetOperationIcon(ObjectChangeType.DisconnectedOutOfScope)" />
+                                    }
+                                    @if (activity.TotalOutOfScopeRetainJoin > 0)
+                                    {
+                                        <StatChip Label="@ActivityText.ActivityChipOutOfScopeRetainJoin" Count="@activity.TotalOutOfScopeRetainJoin" Color="Color.Info" Icon="@Helpers.GetOperationIcon(ObjectChangeType.OutOfScopeRetainJoin)" />
+                                    }
+                                    @if (activity.TotalDeleted > 0)
+                                    {
+                                        <StatChip Label="@ActivityText.ActivityChipDeleted" Count="@activity.TotalDeleted" Color="Color.Error" Icon="@Helpers.GetOperationIcon(ObjectChangeType.Deleted)" />
+                                    }
+                                    @if (activity.TotalDriftCorrections > 0)
+                                    {
+                                        <StatChip Label="@ActivityText.ActivityChipDriftCorrected" Count="@activity.TotalDriftCorrections" Color="Color.Warning" Icon="@Helpers.GetOperationIcon(ObjectChangeType.DriftCorrection)" />
+                                    }
+                                    @if (activity.TotalProvisioned > 0)
+                                    {
+                                        <StatChip Label="@ActivityText.ActivityChipProvisioned" Count="@activity.TotalProvisioned" Color="Color.Primary" Icon="@Helpers.GetOutcomeTypeIcon(ActivityRunProfileExecutionItemSyncOutcomeType.Provisioned)" />
+                                    }
+                                    @if (activity.TotalPendingExports > 0)
+                                    {
+                                        <StatChip Label="@ActivityText.ActivityChipPendingExports" Count="@activity.TotalPendingExports" Color="Color.Info" Icon="@Helpers.GetOperationIcon(ObjectChangeType.PendingExport)" />
+                                    }
+                                }
+                                else if (effectiveRunType == "Export")
+                                {
+                                    @if (activity.TotalExported > 0)
+                                    {
+                                        <StatChip Label="@ActivityText.ActivityChipExported" Count="@activity.TotalExported" Color="Color.Info" Icon="@Helpers.GetOperationIcon(ObjectChangeType.Exported)" />
+                                    }
+                                    @if (activity.TotalDeprovisioned > 0)
+                                    {
+                                        <StatChip Label="@ActivityText.ActivityChipDeprovisioned" Count="@activity.TotalDeprovisioned" Color="Color.Error" Icon="@Helpers.GetOperationIcon(ObjectChangeType.Deprovisioned)" />
+                                    }
+                                    @if (_followUpSummaries.TryGetValue(activity.Id, out var followUpLines))
+                                    {
+                                        <RunFollowUpChips Lines="followUpLines" />
+                                    }
+                                }
+                                @* Errors shown for all run types *@
+                                @if (activity.TotalErrors > 0)
+                                {
+                                    <StatChip Label="@ActivityText.ActivityOutcomeErrors" Count="@activity.TotalErrors" Color="Color.Error" Variant="Variant.Filled" Icon="@Icons.Material.Filled.Error" />
+                                }
+                            </MudStack>
+                        }
+                        else
+                        {
+                            @* Run Profile execution completed with no changes *@
+                            <StatChip Label="@ActivityText.ActivityChipNoChanges" Count="0" Color="Color.Default" Icon="@Icons.Material.Outlined.CheckCircle" />
+                        }
+                    }
+                    else if (activity.TargetType == ActivityTargetType.DataGeneration
+                             && activity.TargetOperationType == ActivityTargetOperationType.Execute
+                             && activity.Status != ActivityStatus.InProgress)
+                    {
+                        @* Data generation stats - only shows creates *@
+                        <StatChip Label="@ActivityText.ActivityChipObjectsGenerated" Count="@activity.TotalCreated" Color="Color.Success" Icon="@Icons.Material.Filled.Add" />
+                    }
+                    else if (activity.TargetType == ActivityTargetType.HistoryRetentionCleanup
+                             && activity.Status != ActivityStatus.InProgress)
+                    {
+                        @* History retention cleanup stats *@
+                        var totalDeleted = (activity.DeletedCsoChangeCount ?? 0) + (activity.DeletedMvoChangeCount ?? 0) + (activity.DeletedActivityCount ?? 0);
+                        @if (totalDeleted > 0)
+                        {
+                            <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
+                                @if (activity.DeletedCsoChangeCount > 0)
+                                {
+                                    var deletedCsoChangeCount = activity.DeletedCsoChangeCount!.Value;
+                                    <StatChip Label="@ActivityText.ActivityChipCsoChangesDeleted" Count="@deletedCsoChangeCount" Color="Color.Warning" Icon="@Icons.Material.Filled.DeleteSweep" />
+                                }
+                                @if (activity.DeletedMvoChangeCount > 0)
+                                {
+                                    var deletedMvoChangeCount = activity.DeletedMvoChangeCount!.Value;
+                                    <StatChip Label="@ActivityText.ActivityChipMvoChangesDeleted" Count="@deletedMvoChangeCount" Color="Color.Warning" Icon="@Icons.Material.Filled.DeleteSweep" />
+                                }
+                                @if (activity.DeletedActivityCount > 0)
+                                {
+                                    var deletedActivityCount = activity.DeletedActivityCount!.Value;
+                                    <StatChip Label="@ActivityText.ActivityChipActivitiesDeleted" Count="@deletedActivityCount" Color="Color.Warning" Icon="@Icons.Material.Filled.CleaningServices" />
+                                }
+                            </MudStack>
+                        }
+                        else
+                        {
+                            <StatChip Label="@ActivityText.ActivityChipNoRecordsToClean" Count="0" Color="Color.Default" Icon="@Icons.Material.Outlined.CheckCircle" />
+                        }
+                    }
+                    else if (activity.TargetType == ActivityTargetType.Authentication)
+                    {
+                        @* Aggregated failure events carry an attempt count; sign-in success events do not aggregate *@
+                        @if (activity.AttemptCount is > 0)
+                        {
+                            var attemptCount = activity.AttemptCount.Value;
+                            <StatChip Label="@ActivityText.ActivityChipFailedAttempts" Count="@attemptCount" Color="Color.Error" Icon="@Icons.Material.Filled.Report" />
+                        }
+                        else
+                        {
+                            <EmptyValue />
+                        }
+                    }
+                    else if (activity.TargetType == ActivityTargetType.Synchronisation)
+                    {
+                        @* Pause and Resume have no counts; a refused run is one row for the whole pause, with how many times (#1619). *@
+                        @if (activity.TargetOperationType == ActivityTargetOperationType.RefuseRun && activity.AttemptCount is > 0)
+                        {
+                            var refusedCount = activity.AttemptCount.Value;
+                            <StatChip Label="@SynchronisationStateText.ActivityChipRefusedRuns" Count="@refusedCount" Color="Color.Warning" Icon="@Icons.Material.Filled.Block" />
+                        }
+                        else
+                        {
+                            <EmptyValue />
+                        }
+                    }
+                    else if (activity.TargetType == ActivityTargetType.ScimRequests)
                     {
                         <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
-                            @if (activity.DeletedCsoChangeCount > 0)
+                            @if (activity.TotalAdded > 0)
                             {
-                                var deletedCsoChangeCount = activity.DeletedCsoChangeCount!.Value;
-                                <StatChip Label="@ActivityText.ActivityChipCsoChangesDeleted" Count="@deletedCsoChangeCount" Color="Color.Warning" Icon="@Icons.Material.Filled.DeleteSweep" />
+                                <StatChip Label="@ActivityText.ActivityChipResourcesCreated" Count="@activity.TotalAdded" Color="Color.Success" Icon="@Icons.Material.Filled.Add" />
                             }
-                            @if (activity.DeletedMvoChangeCount > 0)
+                            @if (activity.TotalUpdated > 0)
                             {
-                                var deletedMvoChangeCount = activity.DeletedMvoChangeCount!.Value;
-                                <StatChip Label="@ActivityText.ActivityChipMvoChangesDeleted" Count="@deletedMvoChangeCount" Color="Color.Warning" Icon="@Icons.Material.Filled.DeleteSweep" />
+                                <StatChip Label="@ActivityText.ActivityChipResourcesReplaced" Count="@activity.TotalUpdated" Color="Color.Info" Icon="@Icons.Material.Filled.Edit" />
                             }
-                            @if (activity.DeletedActivityCount > 0)
+                            @if (activity.TotalDeleted > 0)
                             {
-                                var deletedActivityCount = activity.DeletedActivityCount!.Value;
-                                <StatChip Label="@ActivityText.ActivityChipActivitiesDeleted" Count="@deletedActivityCount" Color="Color.Warning" Icon="@Icons.Material.Filled.CleaningServices" />
+                                <StatChip Label="@ActivityText.ActivityChipResourcesDeleted" Count="@activity.TotalDeleted" Color="Color.Error" Icon="@Icons.Material.Filled.Delete" />
+                            }
+                            @if (activity.TotalErrors > 0)
+                            {
+                                <StatChip Label="@ActivityText.ActivityChipRequestsRejected" Count="@activity.TotalErrors" Color="Color.Warning" Icon="@Icons.Material.Filled.Block" />
                             }
                         </MudStack>
                     }
                     else
                     {
-                        <StatChip Label="@ActivityText.ActivityChipNoRecordsToClean" Count="0" Color="Color.Default" Icon="@Icons.Material.Outlined.CheckCircle" />
-                    }
-                }
-                else if (activity.TargetType == ActivityTargetType.Authentication)
-                {
-                    @* Aggregated failure events carry an attempt count; sign-in success events do not aggregate *@
-                    @if (activity.AttemptCount is > 0)
-                    {
-                        var attemptCount = activity.AttemptCount.Value;
-                        <StatChip Label="@ActivityText.ActivityChipFailedAttempts" Count="@attemptCount" Color="Color.Error" Icon="@Icons.Material.Filled.Report" />
-                    }
-                    else
-                    {
+                        @* Stats not applicable for this activity type *@
                         <EmptyValue />
                     }
-                }
-                else if (activity.TargetType == ActivityTargetType.Synchronisation)
-                {
-                    @* Pause and Resume have no counts; a refused run is one row for the whole pause, with how many times (#1619). *@
-                    @if (activity.TargetOperationType == ActivityTargetOperationType.RefuseRun && activity.AttemptCount is > 0)
-                    {
-                        var refusedCount = activity.AttemptCount.Value;
-                        <StatChip Label="@SynchronisationStateText.ActivityChipRefusedRuns" Count="@refusedCount" Color="Color.Warning" Icon="@Icons.Material.Filled.Block" />
-                    }
-                    else
-                    {
-                        <EmptyValue />
-                    }
-                }
-                else if (activity.TargetType == ActivityTargetType.ScimRequests)
-                {
-                    <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
-                        @if (activity.TotalAdded > 0)
-                        {
-                            <StatChip Label="@ActivityText.ActivityChipResourcesCreated" Count="@activity.TotalAdded" Color="Color.Success" Icon="@Icons.Material.Filled.Add" />
-                        }
-                        @if (activity.TotalUpdated > 0)
-                        {
-                            <StatChip Label="@ActivityText.ActivityChipResourcesReplaced" Count="@activity.TotalUpdated" Color="Color.Info" Icon="@Icons.Material.Filled.Edit" />
-                        }
-                        @if (activity.TotalDeleted > 0)
-                        {
-                            <StatChip Label="@ActivityText.ActivityChipResourcesDeleted" Count="@activity.TotalDeleted" Color="Color.Error" Icon="@Icons.Material.Filled.Delete" />
-                        }
-                        @if (activity.TotalErrors > 0)
-                        {
-                            <StatChip Label="@ActivityText.ActivityChipRequestsRejected" Count="@activity.TotalErrors" Color="Color.Warning" Icon="@Icons.Material.Filled.Block" />
-                        }
-                    </MudStack>
-                }
-                else
-                {
-                    @* Stats not applicable for this activity type *@
-                    <EmptyValue />
-                }
-            </CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn T="Activity" Title="@ActivityText.ActivityColumnType" Sortable="false">
-            <HeaderTemplate>
-                <VirtualisedSortHeader Title="@ActivityText.ActivityColumnType" Name="type" />
-            </HeaderTemplate>
-            <CellTemplate>
-                @Helpers.GetActivityTargetTypeName(context.Item.TargetType)
-            </CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn T="Activity" Title="@ActivityText.ActivityColumnInitiatedBy" Sortable="false">
-            <HeaderTemplate>
-                <VirtualisedSortHeader Title="@ActivityText.ActivityColumnInitiatedBy" Name="initiatedby" />
-            </HeaderTemplate>
-            <CellTemplate>
-                <InitiatorChip InitiatedByType="@context.Item.InitiatedByType"
-                                   InitiatedById="@context.Item.InitiatedById"
-                                   InitiatedByName="@context.Item.InitiatedByName"
-                                   ScheduleName="@context.Item.ScheduledByScheduleName"
-                                   ScheduleExecutionId="@context.Item.ScheduleExecutionId" />
-            </CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn T="Activity" Title="@ActivityText.ActivityColumnStatus" Sortable="false">
-            <HeaderTemplate>
-                <VirtualisedSortHeader Title="@ActivityText.ActivityColumnStatus" Name="status" />
-            </HeaderTemplate>
-            <CellTemplate>
-                <MudChip T="string" Variant="Variant.Text"
-                         Color="Helpers.GetActivityMudBlazorColorForStatus(context.Item.Status)">
-                    @context.Item.Status.ForDisplay()
-                </MudChip>
-            </CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn T="Activity" Title="@ActivityText.ActivityColumnCreated" Sortable="false">
-            <HeaderTemplate>
-                <VirtualisedSortHeader Title="@ActivityText.ActivityColumnCreated" Name="created" />
-            </HeaderTemplate>
-            <CellTemplate>
-                <MudTooltip Text="@context.Item.Created.ToLocalTime().ToFriendlyDate()" Arrow="true" Placement="Placement.Top">
-                    @context.Item.Created.ToLocalTime().ToRelativeTime()
-                </MudTooltip>
-            </CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn T="Activity" Sortable="false">
-            <HeaderTemplate></HeaderTemplate>
-            <CellTemplate>
-                @if (_childActivityCounts.TryGetValue(context.Item.Id, out var childCount) && childCount > 0)
-                {
-                    <MudTooltip Text="@string.Format(System.Globalization.CultureInfo.CurrentCulture, PluralRules.Choose(childCount, ActivityText.ActivityChildCountOne, ActivityText.ActivityChildCountOther), childCount)" Arrow="true" Placement="Placement.Top">
-                        <MudChip T="string" Variant="Variant.Text" Color="Color.Default" Icon="@Icons.Material.Filled.AccountTree" Class="jim-stat-chip">@childCount</MudChip>
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn T="Activity" Title="@ActivityText.ActivityColumnType" Sortable="false">
+                <HeaderTemplate>
+                    <VirtualisedSortHeader Title="@ActivityText.ActivityColumnType" Name="type" />
+                </HeaderTemplate>
+                <CellTemplate>
+                    @Helpers.GetActivityTargetTypeName(context.Item.TargetType)
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn T="Activity" Title="@ActivityText.ActivityColumnInitiatedBy" Sortable="false">
+                <HeaderTemplate>
+                    <VirtualisedSortHeader Title="@ActivityText.ActivityColumnInitiatedBy" Name="initiatedby" />
+                </HeaderTemplate>
+                <CellTemplate>
+                    <InitiatorChip InitiatedByType="@context.Item.InitiatedByType"
+                                       InitiatedById="@context.Item.InitiatedById"
+                                       InitiatedByName="@context.Item.InitiatedByName"
+                                       ScheduleName="@context.Item.ScheduledByScheduleName"
+                                       ScheduleExecutionId="@context.Item.ScheduleExecutionId" />
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn T="Activity" Title="@ActivityText.ActivityColumnStatus" Sortable="false">
+                <HeaderTemplate>
+                    <VirtualisedSortHeader Title="@ActivityText.ActivityColumnStatus" Name="status" />
+                </HeaderTemplate>
+                <CellTemplate>
+                    <MudChip T="string" Variant="Variant.Text"
+                             Color="Helpers.GetActivityMudBlazorColorForStatus(context.Item.Status)">
+                        @context.Item.Status.ForDisplay()
+                    </MudChip>
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn T="Activity" Title="@ActivityText.ActivityColumnCreated" Sortable="false">
+                <HeaderTemplate>
+                    <VirtualisedSortHeader Title="@ActivityText.ActivityColumnCreated" Name="created" />
+                </HeaderTemplate>
+                <CellTemplate>
+                    <MudTooltip Text="@context.Item.Created.ToLocalTime().ToFriendlyDate()" Arrow="true" Placement="Placement.Top">
+                        @context.Item.Created.ToLocalTime().ToRelativeTime()
                     </MudTooltip>
-                }
-            </CellTemplate>
-        </TemplateColumn>
-    </Columns>
-    <EmptyContent Context="grid">
-        @* An empty list means one of four different things, and the message says which: a search that matched
-           nothing (with the way out as the action), filters nothing satisfies (likewise), or no Activities at
-           all yet, phrased for whichever of the two views is showing. *@
-        @if (!string.IsNullOrWhiteSpace(grid.SearchText))
-        {
-            <TableEmptyState Icon="@Icons.Material.Filled.SearchOff"
-                             PrimaryText="@string.Format(System.Globalization.CultureInfo.CurrentCulture, ActivityText.ActivityNoActivitiesMatchSearch, grid.SearchText)"
-                             SecondaryText="@ActivityText.ActivitySearchTryAgain"
-                             ActionText="@ActivityText.ActivityClearSearch"
-                             OnAction="@(() => grid.ClearSearchAsync())" />
-        }
-        else if (HasActiveFilters)
-        {
-            <TableEmptyState Icon="@Icons.Material.Filled.FilterAlt"
-                             PrimaryText="@ActivityText.ActivityNoActivitiesMatchFilters"
-                             SecondaryText="@ActivityText.ActivityAdjustFiltersActivities"
-                             ActionText="@ActivityText.ActivityClearFilters"
-                             OnAction="ClearFiltersAsync" />
-        }
-        else if (_isMyActivity)
-        {
-            <TableEmptyState Icon="@Icons.Material.Filled.ReceiptLong"
-                             PrimaryText="@ActivityText.ActivityNoActivitiesYet"
-                             SecondaryText="@ActivityText.ActivityNoActivitiesYetMine" />
-        }
-        else
-        {
-            <TableEmptyState Icon="@Icons.Material.Filled.ReceiptLong"
-                             PrimaryText="@ActivityText.ActivityNoActivitiesYet"
-                             SecondaryText="@ActivityText.ActivityNoActivitiesYetAll" />
-        }
-    </EmptyContent>
-</VirtualisedDataGrid>
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn T="Activity" Sortable="false">
+                <HeaderTemplate></HeaderTemplate>
+                <CellTemplate>
+                    @if (_childActivityCounts.TryGetValue(context.Item.Id, out var childCount) && childCount > 0)
+                    {
+                        <MudTooltip Text="@string.Format(System.Globalization.CultureInfo.CurrentCulture, PluralRules.Choose(childCount, ActivityText.ActivityChildCountOne, ActivityText.ActivityChildCountOther), childCount)" Arrow="true" Placement="Placement.Top">
+                            <MudChip T="string" Variant="Variant.Text" Color="Color.Default" Icon="@Icons.Material.Filled.AccountTree" Class="jim-stat-chip">@childCount</MudChip>
+                        </MudTooltip>
+                    }
+                </CellTemplate>
+            </TemplateColumn>
+        </Columns>
+        <EmptyContent Context="grid">
+            @* An empty list means one of four different things, and the message says which: a search that matched
+               nothing (with the way out as the action), filters nothing satisfies (likewise), or no Activities at
+               all yet, phrased for whichever of the two views is showing. *@
+            @if (!string.IsNullOrWhiteSpace(grid.SearchText))
+            {
+                <TableEmptyState Icon="@Icons.Material.Filled.SearchOff"
+                                 PrimaryText="@string.Format(System.Globalization.CultureInfo.CurrentCulture, ActivityText.ActivityNoActivitiesMatchSearch, grid.SearchText)"
+                                 SecondaryText="@ActivityText.ActivitySearchTryAgain"
+                                 ActionText="@ActivityText.ActivityClearSearch"
+                                 OnAction="@(() => grid.ClearSearchAsync())" />
+            }
+            else if (HasActiveFilters)
+            {
+                <TableEmptyState Icon="@Icons.Material.Filled.FilterAlt"
+                                 PrimaryText="@ActivityText.ActivityNoActivitiesMatchFilters"
+                                 SecondaryText="@ActivityText.ActivityAdjustFiltersActivities"
+                                 ActionText="@ActivityText.ActivityClearFilters"
+                                 OnAction="ClearFiltersAsync" />
+            }
+            else if (_isMyActivity)
+            {
+                <TableEmptyState Icon="@Icons.Material.Filled.ReceiptLong"
+                                 PrimaryText="@ActivityText.ActivityNoActivitiesYet"
+                                 SecondaryText="@ActivityText.ActivityNoActivitiesYetMine" />
+            }
+            else
+            {
+                <TableEmptyState Icon="@Icons.Material.Filled.ReceiptLong"
+                                 PrimaryText="@ActivityText.ActivityNoActivitiesYet"
+                                 SecondaryText="@ActivityText.ActivityNoActivitiesYetAll" />
+            }
+        </EmptyContent>
+    </VirtualisedDataGrid>
+</SectionStack>
 
 @code {
     private VirtualisedDataGrid<Activity>? _grid;

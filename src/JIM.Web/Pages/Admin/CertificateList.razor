@@ -20,7 +20,7 @@
 @* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
 
 <PageTitle>@AdminText.CertificatePageTitle</PageTitle>
-<MudText Typo="Typo.h3"><MudIcon Icon="@Icons.Material.Filled.EnhancedEncryption" Size="Size.Large" Class="mr-2 mb-1" Style="vertical-align: middle;" />@AdminText.CertificatePageTitle
+<MudText Typo="Typo.h3"><MudIcon Icon="@Icons.Material.Filled.EnhancedEncryption" Size="Size.Large" Class="jim-title-icon" />@AdminText.CertificatePageTitle
     <PageInfo Title="@AdminText.CertificatePageTitle" DocsPage="configuration/certificates.md">
         @AdminText.CertificatePageInfo
     </PageInfo>
@@ -30,148 +30,150 @@
 @* The infinite-scroll machinery (URL state, scroll restore, window loading, the density toggle, the search box
    and the toolbar count) lives in the shared grid; this page loads the full list once (Trusted Certificates are
    a small configuration list) and slices windows from it in memory. *@
-<VirtualisedDataGrid GridClass="mt-2" @ref="_grid" T="TrustedCertificate"
-                     ContainerId="certificate-list"
-                     DefaultSortBy="name"
-                     LoadWindow="LoadCertificateWindowAsync"
-                     SingularName="@AdminText.CertificateNounSingular"
-                     PluralName="@AdminText.CertificateNounPlural">
-    <ToolBarExtras>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="ShowUploadDialog" StartIcon="@Icons.Material.Filled.Upload"
-                   DropShadow="false" Class="me-2">@AdminText.CertificateUploadButton</MudButton>
-        <MudButton Variant="Variant.Filled" OnClick="ShowFilePathDialog" StartIcon="@Icons.Material.Filled.Folder"
-                   DropShadow="false">@AdminText.CertificateReferenceFileButton</MudButton>
-    </ToolBarExtras>
-    <Columns>
-        <TemplateColumn Title="@CommonText.ColumnActions" Sortable="false">
-            <HeaderTemplate>
-                <MudText Typo="Typo.button">@CommonText.ColumnActions</MudText>
-            </HeaderTemplate>
-            <CellTemplate>
-                <MudMenu Icon="@Icons.Material.Filled.MoreVert" Dense="true">
-                    <MudMenuItem Icon="@Icons.Material.Filled.Visibility" OnClick="_ => ShowDetailsDialog(context.Item)">@AdminText.CertificateMenuViewDetails</MudMenuItem>
-                    <MudMenuItem Icon="@Icons.Material.Filled.Edit" OnClick="_ => ShowEditDialog(context.Item)">@CommonText.Edit
-                    </MudMenuItem>
-                    <MudMenuItem Icon="@Icons.Material.Outlined.History" OnClick="_ => ShowHistoryDialogAsync(context.Item)">@AdminText.CertificateMenuChangeHistory
-                    </MudMenuItem>
-                    <MudMenuItem Icon="@Icons.Material.Filled.Delete" OnClick="_ => HandleDeleteAsync(context.Item)">@CommonText.Delete
-                    </MudMenuItem>
-                </MudMenu>
-            </CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn Title="@CommonText.ColumnName" Sortable="false">
-            <HeaderTemplate>
-                <VirtualisedSortHeader Title="@CommonText.ColumnName" Name="name" />
-            </HeaderTemplate>
-            <CellTemplate>
-                @context.Item.Name
-            </CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn Title="@AdminText.CertificateTrustedFor" Sortable="false">
-            <HeaderTemplate>
-                <VirtualisedSortHeader Title="@AdminText.CertificateTrustedFor" Name="trustedFor" />
-            </HeaderTemplate>
-            <CellTemplate>
-                <div class="jim-one-line-list">
-                    @if (context.Item.TrustedFor.HasFlag(CertificateTrustPurpose.SignIn))
-                    {
-                        <MudChip T="string" Color="Color.Primary">@AdminText.CertificatePurposeSignIn</MudChip>
-                    }
-                    @if (context.Item.TrustedFor.HasFlag(CertificateTrustPurpose.Connectors))
-                    {
-                        <MudChip T="string" Color="Color.Default">@AdminText.CertificatePurposeConnectors</MudChip>
-                    }
-                </div>
-            </CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn Title="@AdminText.CertificateSubject" Sortable="false">
-            <HeaderTemplate>
-                <VirtualisedSortHeader Title="@AdminText.CertificateSubject" Name="subject" />
-            </HeaderTemplate>
-            <CellTemplate>
-                <MudTooltip Text="@context.Item.Subject" Arrow="true" Placement="Placement.Top">
-                    @TruncateSubject(context.Item.Subject)
-                </MudTooltip>
-            </CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn Title="@AdminText.CertificateSource" Sortable="false">
-            <HeaderTemplate>
-                <VirtualisedSortHeader Title="@AdminText.CertificateSource" Name="source" />
-            </HeaderTemplate>
-            <CellTemplate>
-                @if (context.Item.SourceType == CertificateSourceType.Uploaded)
-                {
-                    <MudChip T="string" Color="Color.Info">@AdminText.CertificateUploaded</MudChip>
-                }
-                else
-                {
-                    <MudChip T="string" Color="Color.Default">@AdminText.CertificateFilePath</MudChip>
-                }
-            </CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn Title="@AdminText.CertificateExpires" Sortable="false">
-            <HeaderTemplate>
-                <VirtualisedSortHeader Title="@AdminText.CertificateExpires" Name="expires" />
-            </HeaderTemplate>
-            <CellTemplate>
-                @if (context.Item.IsExpired)
-                {
-                    <MudChip T="string" Color="Color.Error">@AdminText.CertificateExpired</MudChip>
-                }
-                else if (context.Item.IsExpiringSoon)
-                {
-                    <MudChip T="string" Color="Color.Warning">@DescribeDaysUntilExpiry(context.Item.DaysUntilExpiry)</MudChip>
-                }
-                else
-                {
-                    @context.Item.ValidTo.ToFriendlyDate()
-                }
-            </CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn Title="@CommonText.ColumnStatus" Sortable="false">
-            <HeaderTemplate>
-                <VirtualisedSortHeader Title="@CommonText.ColumnStatus" Name="status" />
-            </HeaderTemplate>
-            <CellTemplate>
-                @if (context.Item.IsEnabled && _signInStatus.IsUsedBySignIn(context.Item.Id))
-                {
-                    <MudTooltip Arrow="true" Placement="Placement.Top">
-                        <TooltipContent>
-                            <TooltipText Text="@string.Format(CultureInfo.CurrentCulture, AdminText.CertificateInUseBySignInTooltip, _signInStatus.CheckedUtc.ToLocalTime().ToRelativeTime())" />
-                        </TooltipContent>
-                        <ChildContent>
-                            <MudChip T="string" Color="Color.Success">@AdminText.CertificateInUseBySignIn</MudChip>
-                        </ChildContent>
+<SectionStack>
+    <VirtualisedDataGrid @ref="_grid" T="TrustedCertificate"
+                         ContainerId="certificate-list"
+                         DefaultSortBy="name"
+                         LoadWindow="LoadCertificateWindowAsync"
+                         SingularName="@AdminText.CertificateNounSingular"
+                         PluralName="@AdminText.CertificateNounPlural">
+        <ToolBarExtras>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="ShowUploadDialog" StartIcon="@Icons.Material.Filled.Upload"
+                       DropShadow="false" Class="me-2">@AdminText.CertificateUploadButton</MudButton>
+            <MudButton Variant="Variant.Filled" OnClick="ShowFilePathDialog" StartIcon="@Icons.Material.Filled.Folder"
+                       DropShadow="false">@AdminText.CertificateReferenceFileButton</MudButton>
+        </ToolBarExtras>
+        <Columns>
+            <TemplateColumn Title="@CommonText.ColumnActions" Sortable="false">
+                <HeaderTemplate>
+                    <MudText Typo="Typo.button">@CommonText.ColumnActions</MudText>
+                </HeaderTemplate>
+                <CellTemplate>
+                    <MudMenu Icon="@Icons.Material.Filled.MoreVert" Dense="true">
+                        <MudMenuItem Icon="@Icons.Material.Filled.Visibility" OnClick="_ => ShowDetailsDialog(context.Item)">@AdminText.CertificateMenuViewDetails</MudMenuItem>
+                        <MudMenuItem Icon="@Icons.Material.Filled.Edit" OnClick="_ => ShowEditDialog(context.Item)">@CommonText.Edit
+                        </MudMenuItem>
+                        <MudMenuItem Icon="@Icons.Material.Outlined.History" OnClick="_ => ShowHistoryDialogAsync(context.Item)">@AdminText.CertificateMenuChangeHistory
+                        </MudMenuItem>
+                        <MudMenuItem Icon="@Icons.Material.Filled.Delete" OnClick="_ => HandleDeleteAsync(context.Item)">@CommonText.Delete
+                        </MudMenuItem>
+                    </MudMenu>
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn Title="@CommonText.ColumnName" Sortable="false">
+                <HeaderTemplate>
+                    <VirtualisedSortHeader Title="@CommonText.ColumnName" Name="name" />
+                </HeaderTemplate>
+                <CellTemplate>
+                    @context.Item.Name
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn Title="@AdminText.CertificateTrustedFor" Sortable="false">
+                <HeaderTemplate>
+                    <VirtualisedSortHeader Title="@AdminText.CertificateTrustedFor" Name="trustedFor" />
+                </HeaderTemplate>
+                <CellTemplate>
+                    <div class="jim-one-line-list">
+                        @if (context.Item.TrustedFor.HasFlag(CertificateTrustPurpose.SignIn))
+                        {
+                            <MudChip T="string" Color="Color.Primary">@AdminText.CertificatePurposeSignIn</MudChip>
+                        }
+                        @if (context.Item.TrustedFor.HasFlag(CertificateTrustPurpose.Connectors))
+                        {
+                            <MudChip T="string" Color="Color.Default">@AdminText.CertificatePurposeConnectors</MudChip>
+                        }
+                    </div>
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn Title="@AdminText.CertificateSubject" Sortable="false">
+                <HeaderTemplate>
+                    <VirtualisedSortHeader Title="@AdminText.CertificateSubject" Name="subject" />
+                </HeaderTemplate>
+                <CellTemplate>
+                    <MudTooltip Text="@context.Item.Subject" Arrow="true" Placement="Placement.Top">
+                        @TruncateSubject(context.Item.Subject)
                     </MudTooltip>
-                }
-                else if (context.Item.IsEnabled)
-                {
-                    <MudChip T="string" Color="Color.Success">@CommonText.Enabled</MudChip>
-                }
-                else
-                {
-                    <MudChip T="string" Color="Color.Default">@CommonText.Disabled</MudChip>
-                }
-            </CellTemplate>
-        </TemplateColumn>
-    </Columns>
-    <EmptyContent Context="grid">
-        @if (!string.IsNullOrWhiteSpace(grid.SearchText))
-        {
-            <TableEmptyState Icon="@Icons.Material.Filled.SearchOff"
-                             PrimaryText="@string.Format(CultureInfo.CurrentCulture, AdminText.CertificateEmptySearch, grid.SearchText)"
-                             SecondaryText="@CommonText.TrySearchAgain"
-                             ActionText="@CommonText.ClearSearch"
-                             OnAction="@(() => grid.ClearSearchAsync())" />
-        }
-        else
-        {
-            <TableEmptyState Icon="@Icons.Material.Filled.EnhancedEncryption"
-                             PrimaryText="@AdminText.CertificateEmptyNone"
-                             SecondaryText="@AdminText.CertificateEmptyNoneHint" />
-        }
-    </EmptyContent>
-</VirtualisedDataGrid>
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn Title="@AdminText.CertificateSource" Sortable="false">
+                <HeaderTemplate>
+                    <VirtualisedSortHeader Title="@AdminText.CertificateSource" Name="source" />
+                </HeaderTemplate>
+                <CellTemplate>
+                    @if (context.Item.SourceType == CertificateSourceType.Uploaded)
+                    {
+                        <MudChip T="string" Color="Color.Info">@AdminText.CertificateUploaded</MudChip>
+                    }
+                    else
+                    {
+                        <MudChip T="string" Color="Color.Default">@AdminText.CertificateFilePath</MudChip>
+                    }
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn Title="@AdminText.CertificateExpires" Sortable="false">
+                <HeaderTemplate>
+                    <VirtualisedSortHeader Title="@AdminText.CertificateExpires" Name="expires" />
+                </HeaderTemplate>
+                <CellTemplate>
+                    @if (context.Item.IsExpired)
+                    {
+                        <MudChip T="string" Color="Color.Error">@AdminText.CertificateExpired</MudChip>
+                    }
+                    else if (context.Item.IsExpiringSoon)
+                    {
+                        <MudChip T="string" Color="Color.Warning">@DescribeDaysUntilExpiry(context.Item.DaysUntilExpiry)</MudChip>
+                    }
+                    else
+                    {
+                        @context.Item.ValidTo.ToFriendlyDate()
+                    }
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn Title="@CommonText.ColumnStatus" Sortable="false">
+                <HeaderTemplate>
+                    <VirtualisedSortHeader Title="@CommonText.ColumnStatus" Name="status" />
+                </HeaderTemplate>
+                <CellTemplate>
+                    @if (context.Item.IsEnabled && _signInStatus.IsUsedBySignIn(context.Item.Id))
+                    {
+                        <MudTooltip Arrow="true" Placement="Placement.Top">
+                            <TooltipContent>
+                                <TooltipText Text="@string.Format(CultureInfo.CurrentCulture, AdminText.CertificateInUseBySignInTooltip, _signInStatus.CheckedUtc.ToLocalTime().ToRelativeTime())" />
+                            </TooltipContent>
+                            <ChildContent>
+                                <MudChip T="string" Color="Color.Success">@AdminText.CertificateInUseBySignIn</MudChip>
+                            </ChildContent>
+                        </MudTooltip>
+                    }
+                    else if (context.Item.IsEnabled)
+                    {
+                        <MudChip T="string" Color="Color.Success">@CommonText.Enabled</MudChip>
+                    }
+                    else
+                    {
+                        <MudChip T="string" Color="Color.Default">@CommonText.Disabled</MudChip>
+                    }
+                </CellTemplate>
+            </TemplateColumn>
+        </Columns>
+        <EmptyContent Context="grid">
+            @if (!string.IsNullOrWhiteSpace(grid.SearchText))
+            {
+                <TableEmptyState Icon="@Icons.Material.Filled.SearchOff"
+                                 PrimaryText="@string.Format(CultureInfo.CurrentCulture, AdminText.CertificateEmptySearch, grid.SearchText)"
+                                 SecondaryText="@CommonText.TrySearchAgain"
+                                 ActionText="@CommonText.ClearSearch"
+                                 OnAction="@(() => grid.ClearSearchAsync())" />
+            }
+            else
+            {
+                <TableEmptyState Icon="@Icons.Material.Filled.EnhancedEncryption"
+                                 PrimaryText="@AdminText.CertificateEmptyNone"
+                                 SecondaryText="@AdminText.CertificateEmptyNoneHint" />
+            }
+        </EmptyContent>
+    </VirtualisedDataGrid>
+</SectionStack>
 
 @* Upload Certificate Dialog *@
 <MudDialog @bind-Visible="_uploadDialogVisible" Options="_dialogOptions">
@@ -181,24 +183,26 @@
         </MudText>
     </TitleContent>
     <DialogContent>
-        <MudTextField T="string" @bind-Value="_uploadName" Label="@CommonText.FieldName" Required="true"
-            RequiredError="@AdminText.CertificateNameRequired" Immediate="true" Variant="Variant.Outlined" Class="mt-3"
-            HelperText="@AdminText.CertificateNameHelper" />
-        <MudFileUpload T="IBrowserFile" FilesChanged="HandleFileSelected" Accept=".pem,.crt,.cer,.der">
-            <CustomContent>
-                <MudButton Variant="Variant.Filled"
-                    StartIcon="@Icons.Material.Filled.AttachFile" Class="mt-5"
-                    OnClick="@context.OpenFilePickerAsync">
-                    @(_uploadFile != null ? _uploadFile.Name : AdminText.CertificateSelectFile)
-                </MudButton>
-            </CustomContent>
-        </MudFileUpload>
-        <MudText Typo="Typo.caption" Class="mud-text-secondary mt-2">
-            @AdminText.CertificateFormats
-        </MudText>
-        <TrustedForField @bind-SignIn="_uploadForSignIn" @bind-Connectors="_uploadForConnectors" Class="mt-5" />
-        <MudTextField T="string" @bind-Value="_uploadNotes" Label="@AdminText.CertificateNotes" Lines="3" MaxLines="8" Sizing="InputSizing.Auto" Variant="Variant.Outlined"
-            Class="mt-5" HelperText="@AdminText.CertificateNotesHelper" />
+        <FieldStack>
+            <MudTextField T="string" @bind-Value="_uploadName" Label="@CommonText.FieldName" Required="true"
+                RequiredError="@AdminText.CertificateNameRequired" Immediate="true" Variant="Variant.Outlined"
+                HelperText="@AdminText.CertificateNameHelper" />
+            <MudFileUpload T="IBrowserFile" FilesChanged="HandleFileSelected" Accept=".pem,.crt,.cer,.der">
+                <CustomContent>
+                    <MudButton Variant="Variant.Filled"
+                        StartIcon="@Icons.Material.Filled.AttachFile"
+                        OnClick="@context.OpenFilePickerAsync">
+                        @(_uploadFile != null ? _uploadFile.Name : AdminText.CertificateSelectFile)
+                    </MudButton>
+                </CustomContent>
+            </MudFileUpload>
+            <MudText Typo="Typo.caption" Class="mud-text-secondary jim-section-caption">
+                @AdminText.CertificateFormats
+            </MudText>
+            <TrustedForField @bind-SignIn="_uploadForSignIn" @bind-Connectors="_uploadForConnectors" />
+            <MudTextField T="string" @bind-Value="_uploadNotes" Label="@AdminText.CertificateNotes" Lines="3" MaxLines="8" Sizing="InputSizing.Auto" Variant="Variant.Outlined"
+                HelperText="@AdminText.CertificateNotesHelper" />
+        </FieldStack>
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="() => _uploadDialogVisible = false" DropShadow="false">@CommonText.Cancel</MudButton>
@@ -226,15 +230,17 @@
         </MudText>
     </TitleContent>
     <DialogContent>
-        <MudTextField T="string" @bind-Value="_filePathName" Label="@CommonText.FieldName" Required="true"
-            RequiredError="@AdminText.CertificateNameRequired" Immediate="true" Variant="Variant.Outlined" Class="mt-3"
-            HelperText="@AdminText.CertificateReferenceNameHelper" />
-        <MudTextField T="string" @bind-Value="_filePath" Label="@AdminText.CertificateFilePath" Required="true"
-            RequiredError="@AdminText.CertificateFilePathRequired" Immediate="true" Variant="Variant.Outlined" Class="mt-5"
-            HelperText="@AdminText.CertificateFilePathHelper" />
-        <TrustedForField @bind-SignIn="_filePathForSignIn" @bind-Connectors="_filePathForConnectors" Class="mt-5" />
-        <MudTextField T="string" @bind-Value="_filePathNotes" Label="@AdminText.CertificateNotes" Lines="3" MaxLines="8" Sizing="InputSizing.Auto" Variant="Variant.Outlined"
-            Class="mt-5" HelperText="@AdminText.CertificateNotesHelper" />
+        <FieldStack>
+            <MudTextField T="string" @bind-Value="_filePathName" Label="@CommonText.FieldName" Required="true"
+                RequiredError="@AdminText.CertificateNameRequired" Immediate="true" Variant="Variant.Outlined"
+                HelperText="@AdminText.CertificateReferenceNameHelper" />
+            <MudTextField T="string" @bind-Value="_filePath" Label="@AdminText.CertificateFilePath" Required="true"
+                RequiredError="@AdminText.CertificateFilePathRequired" Immediate="true" Variant="Variant.Outlined"
+                HelperText="@AdminText.CertificateFilePathHelper" />
+            <TrustedForField @bind-SignIn="_filePathForSignIn" @bind-Connectors="_filePathForConnectors" />
+            <MudTextField T="string" @bind-Value="_filePathNotes" Label="@AdminText.CertificateNotes" Lines="3" MaxLines="8" Sizing="InputSizing.Auto" Variant="Variant.Outlined"
+                HelperText="@AdminText.CertificateNotesHelper" />
+        </FieldStack>
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="() => _filePathDialogVisible = false" DropShadow="false">@CommonText.Cancel</MudButton>
@@ -328,12 +334,13 @@
         </MudText>
     </TitleContent>
     <DialogContent>
-        <MudTextField T="string" @bind-Value="_editName" Label="@CommonText.FieldName" Required="true" RequiredError="@AdminText.CertificateNameRequired"
-            Immediate="true" Variant="Variant.Outlined" Class="mt-3" />
-        <MudTextField T="string" @bind-Value="_editNotes" Label="@AdminText.CertificateNotes" Lines="3" MaxLines="8" Sizing="InputSizing.Auto" Variant="Variant.Outlined"
-            Class="mt-5" />
-        <TrustedForField @bind-SignIn="_editForSignIn" @bind-Connectors="_editForConnectors" Class="mt-5" />
-        <MudSwitch @bind-Value="_editEnabled" Color="Color.Primary" Label="@CommonText.Enabled" Class="mt-5" />
+        <FieldStack>
+            <MudTextField T="string" @bind-Value="_editName" Label="@CommonText.FieldName" Required="true" RequiredError="@AdminText.CertificateNameRequired"
+                Immediate="true" Variant="Variant.Outlined" />
+            <MudTextField T="string" @bind-Value="_editNotes" Label="@AdminText.CertificateNotes" Lines="3" MaxLines="8" Sizing="InputSizing.Auto" Variant="Variant.Outlined" />
+            <TrustedForField @bind-SignIn="_editForSignIn" @bind-Connectors="_editForConnectors" />
+            <MudSwitch @bind-Value="_editEnabled" Color="Color.Primary" Label="@CommonText.Enabled" />
+        </FieldStack>
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="() => _editDialogVisible = false" DropShadow="false">@CommonText.Cancel</MudButton>

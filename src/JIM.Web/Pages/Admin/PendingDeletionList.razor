@@ -19,220 +19,226 @@
 </MudText>
 <MudBreadcrumbs Items="_breadcrumbs" Class="ps-0"></MudBreadcrumbs>
 
-@* Summary cards *@
-<MudGrid Class="mt-3">
-    <MudItem xs="12" sm="6" md="3">
-        <MudPaper Class="pa-4" Outlined="true">
-            <MudText Typo="Typo.subtitle2" Class="mud-text-secondary">@ConnectorSpaceText.PdlTotalPending</MudText>
-            <MudText Typo="Typo.h4">@_totalCount.ToString("N0")</MudText>
-        </MudPaper>
-    </MudItem>
-    <MudItem xs="12" sm="6" md="3">
-        <MudPaper Class="pa-4" Outlined="true" Style="border-left: 3px solid var(--mud-palette-warning);">
-            <MudText Typo="Typo.subtitle2" Class="mud-text-secondary">@ConnectorSpaceText.PdlDeprovisioning</MudText>
-            <MudTooltip Text="@ConnectorSpaceText.PdlTipDeprovisioning" Arrow="true" Placement="Placement.Top">
-                <MudText Typo="Typo.h4" Color="@(_deprovisioningCount > 0 ? Color.Warning : Color.Default)">@_deprovisioningCount.ToString("N0")</MudText>
-            </MudTooltip>
-        </MudPaper>
-    </MudItem>
-    <MudItem xs="12" sm="6" md="3">
-        <MudPaper Class="pa-4" Outlined="true" Style="border-left: 3px solid var(--mud-palette-info);">
-            <MudText Typo="Typo.subtitle2" Class="mud-text-secondary">@ConnectorSpaceText.PdlAwaitingGrace</MudText>
-            <MudTooltip Text="@ConnectorSpaceText.PdlTipAwaitingGrace" Arrow="true" Placement="Placement.Top">
-                <MudText Typo="Typo.h4">@_awaitingGracePeriodCount.ToString("N0")</MudText>
-            </MudTooltip>
-        </MudPaper>
-    </MudItem>
-    <MudItem xs="12" sm="6" md="3">
-        <MudPaper Class="pa-4" Outlined="true" Style="border-left: 3px solid var(--mud-palette-error);">
-            <MudText Typo="Typo.subtitle2" Class="mud-text-secondary">@ConnectorSpaceText.PdlReady</MudText>
-            <MudTooltip Text="@ConnectorSpaceText.PdlTipReady" Arrow="true" Placement="Placement.Top">
-                <MudText Typo="Typo.h4" Color="@(_readyForDeletionCount > 0 ? Color.Error : Color.Default)">@_readyForDeletionCount.ToString("N0")</MudText>
-            </MudTooltip>
-        </MudPaper>
-    </MudItem>
-</MudGrid>
+<SectionStack>
+    @* Summary cards *@
+    <div>
+        <MudGrid>
+            <MudItem xs="12" sm="6" md="3">
+                <MudPaper Class="pa-4" Outlined="true">
+                    <MudText Typo="Typo.subtitle2" Class="mud-text-secondary">@ConnectorSpaceText.PdlTotalPending</MudText>
+                    <MudText Typo="Typo.h4">@_totalCount.ToString("N0")</MudText>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="12" sm="6" md="3">
+                <MudPaper Class="pa-4" Outlined="true" Style="border-left: 3px solid var(--mud-palette-warning);">
+                    <MudText Typo="Typo.subtitle2" Class="mud-text-secondary">@ConnectorSpaceText.PdlDeprovisioning</MudText>
+                    <MudTooltip Text="@ConnectorSpaceText.PdlTipDeprovisioning" Arrow="true" Placement="Placement.Top">
+                        <MudText Typo="Typo.h4" Color="@(_deprovisioningCount > 0 ? Color.Warning : Color.Default)">@_deprovisioningCount.ToString("N0")</MudText>
+                    </MudTooltip>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="12" sm="6" md="3">
+                <MudPaper Class="pa-4" Outlined="true" Style="border-left: 3px solid var(--mud-palette-info);">
+                    <MudText Typo="Typo.subtitle2" Class="mud-text-secondary">@ConnectorSpaceText.PdlAwaitingGrace</MudText>
+                    <MudTooltip Text="@ConnectorSpaceText.PdlTipAwaitingGrace" Arrow="true" Placement="Placement.Top">
+                        <MudText Typo="Typo.h4">@_awaitingGracePeriodCount.ToString("N0")</MudText>
+                    </MudTooltip>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="12" sm="6" md="3">
+                <MudPaper Class="pa-4" Outlined="true" Style="border-left: 3px solid var(--mud-palette-error);">
+                    <MudText Typo="Typo.subtitle2" Class="mud-text-secondary">@ConnectorSpaceText.PdlReady</MudText>
+                    <MudTooltip Text="@ConnectorSpaceText.PdlTipReady" Arrow="true" Placement="Placement.Top">
+                        <MudText Typo="Typo.h4" Color="@(_readyForDeletionCount > 0 ? Color.Error : Color.Default)">@_readyForDeletionCount.ToString("N0")</MudText>
+                    </MudTooltip>
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+    </div>
 
-@* Object type filter *@
-<MudGrid Class="mt-5">
-    <MudItem xs="6">
-        <MudSelect T="int?" Label="@ConnectorSpaceText.PdlFilterObjectType" Value="_selectedObjectTypeId"
-                   ValueChanged="OnObjectTypeFilterChanged"
-                   Variant="Variant.Outlined" Clearable="true" Dense="true" Style="max-width: 350px;">
-            @foreach (var objectType in _objectTypes)
-            {
-                <MudSelectItem T="int?" Value="@objectType.Id">@objectType.Name</MudSelectItem>
-            }
-        </MudSelect>
-    </MudItem>
-</MudGrid>
-
-@* The infinite-scroll machinery (URL state, scroll restore, window loading, the toolbar count, density, the
-   search box) lives in the shared grid; this page supplies the columns, the window loader, the object type
-   filter above and the empty states. *@
-<VirtualisedDataGrid @ref="_grid" T="PendingDeletionItem"
-                     ContainerId="pending-deletion-list"
-                     DefaultSortBy="disconnected"
-                     LoadWindow="LoadWindowAsync"
-                     RowClicked="HandleRowClicked"
-                     SingularName="@ConnectorSpaceText.PdlSingular"
-                     PluralName="@ConnectorSpaceText.PdlPageTitle">
-    <Columns>
-        <TemplateColumn Sortable="false">
-            <HeaderTemplate>
-                <VirtualisedSortHeader Title="@ConnectorSpaceText.DeletedColumnDisplayName" Name="displayname" />
-            </HeaderTemplate>
-            <CellTemplate>
-                @* The row navigates on click and so does this link; stopping the click here keeps a link click
-                   to one history entry, while the link keeps middle-click and open-in-new-tab. *@
-                <span @onclick:stopPropagation="true">
-                    <MudLink Href="@GetMvoDetailHref(context.Item)">
-                        @(context.Item.DisplayName ?? context.Item.Id.ToString())
-                    </MudLink>
-                </span>
-            </CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn Sortable="false">
-            <HeaderTemplate>
-                <VirtualisedSortHeader Title="@CommonText.ColumnType" Name="type" />
-            </HeaderTemplate>
-            <CellTemplate>
-                @context.Item.TypeName
-            </CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn Sortable="false">
-            <HeaderTemplate>
-                <MudText Typo="Typo.button">@CommonText.ColumnStatus</MudText>
-            </HeaderTemplate>
-            <CellTemplate>
-                @if (context.Item.ConnectorCount > 0)
-                {
-                    <MudChip T="string" Variant="Variant.Text" Color="Color.Warning">
-                        @ConnectorSpaceText.PdlDeprovisioning
-                    </MudChip>
-                }
-                else if (context.Item.DaysUntilDeletion.HasValue && context.Item.DaysUntilDeletion.Value > 0)
-                {
-                    <MudChip T="string" Variant="Variant.Text" Color="Color.Info">
-                        @ConnectorSpaceText.PdlStatusGrace
-                    </MudChip>
-                }
-                else
-                {
-                    <MudChip T="string" Variant="Variant.Text" Color="Color.Error">
-                        @ConnectorSpaceText.PdlStatusReady
-                    </MudChip>
-                }
-            </CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn Sortable="false">
-            <HeaderTemplate>
-                <MudTooltip Text="@ConnectorSpaceText.PdlTipTriggeredBy" Arrow="true" Placement="Placement.Top">
-                    <MudText Typo="Typo.button">@ConnectorSpaceText.PdlColumnTriggeredBy</MudText>
-                </MudTooltip>
-            </HeaderTemplate>
-            <CellTemplate>
-                @if (context.Item.NoConnectorRemains)
-                {
-                    <MudText Class="mud-text-secondary">@ConnectorSpaceText.PdlNoConnectorRemains</MudText>
-                }
-                else if (string.IsNullOrEmpty(context.Item.TriggeredBySystemName))
-                {
-                    <EmptyValue />
-                }
-                else
-                {
-                    @context.Item.TriggeredBySystemName
-                }
-            </CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn Sortable="false">
-            <HeaderTemplate>
-                <VirtualisedSortHeader Title="@ConnectorSpaceText.PdlColumnDisconnected" Name="disconnected" />
-            </HeaderTemplate>
-            <CellTemplate>
-                @context.Item.LastConnectorDisconnectedDate.ToFriendlyDate()
-            </CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn Sortable="false">
-            <HeaderTemplate>
-                <VirtualisedSortHeader Title="@ConnectorSpaceText.PdlColumnEligible" Name="eligible" />
-            </HeaderTemplate>
-            <CellTemplate>
-                @if (context.Item.DeletionEligibleDate.HasValue)
-                {
-                    if (context.Item.DaysUntilDeletion.HasValue)
+    @* Object type filter *@
+    <div>
+        <MudGrid>
+            <MudItem xs="6">
+                <MudSelect T="int?" Label="@ConnectorSpaceText.PdlFilterObjectType" Value="_selectedObjectTypeId"
+                           ValueChanged="OnObjectTypeFilterChanged"
+                           Variant="Variant.Outlined" Clearable="true" Dense="true" Style="max-width: 350px;">
+                    @foreach (var objectType in _objectTypes)
                     {
-                        var daysUntilDeletion = context.Item.DaysUntilDeletion.Value;
-                        var deletionEligibleDate = context.Item.DeletionEligibleDate.Value;
-                        if (daysUntilDeletion <= 0)
+                        <MudSelectItem T="int?" Value="@objectType.Id">@objectType.Name</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+        </MudGrid>
+    </div>
+
+    @* The infinite-scroll machinery (URL state, scroll restore, window loading, the toolbar count, density, the
+       search box) lives in the shared grid; this page supplies the columns, the window loader, the object type
+       filter above and the empty states. *@
+    <VirtualisedDataGrid @ref="_grid" T="PendingDeletionItem"
+                         ContainerId="pending-deletion-list"
+                         DefaultSortBy="disconnected"
+                         LoadWindow="LoadWindowAsync"
+                         RowClicked="HandleRowClicked"
+                         SingularName="@ConnectorSpaceText.PdlSingular"
+                         PluralName="@ConnectorSpaceText.PdlPageTitle">
+        <Columns>
+            <TemplateColumn Sortable="false">
+                <HeaderTemplate>
+                    <VirtualisedSortHeader Title="@ConnectorSpaceText.DeletedColumnDisplayName" Name="displayname" />
+                </HeaderTemplate>
+                <CellTemplate>
+                    @* The row navigates on click and so does this link; stopping the click here keeps a link click
+                       to one history entry, while the link keeps middle-click and open-in-new-tab. *@
+                    <span @onclick:stopPropagation="true">
+                        <MudLink Href="@GetMvoDetailHref(context.Item)">
+                            @(context.Item.DisplayName ?? context.Item.Id.ToString())
+                        </MudLink>
+                    </span>
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn Sortable="false">
+                <HeaderTemplate>
+                    <VirtualisedSortHeader Title="@CommonText.ColumnType" Name="type" />
+                </HeaderTemplate>
+                <CellTemplate>
+                    @context.Item.TypeName
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn Sortable="false">
+                <HeaderTemplate>
+                    <MudText Typo="Typo.button">@CommonText.ColumnStatus</MudText>
+                </HeaderTemplate>
+                <CellTemplate>
+                    @if (context.Item.ConnectorCount > 0)
+                    {
+                        <MudChip T="string" Variant="Variant.Text" Color="Color.Warning">
+                            @ConnectorSpaceText.PdlDeprovisioning
+                        </MudChip>
+                    }
+                    else if (context.Item.DaysUntilDeletion.HasValue && context.Item.DaysUntilDeletion.Value > 0)
+                    {
+                        <MudChip T="string" Variant="Variant.Text" Color="Color.Info">
+                            @ConnectorSpaceText.PdlStatusGrace
+                        </MudChip>
+                    }
+                    else
+                    {
+                        <MudChip T="string" Variant="Variant.Text" Color="Color.Error">
+                            @ConnectorSpaceText.PdlStatusReady
+                        </MudChip>
+                    }
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn Sortable="false">
+                <HeaderTemplate>
+                    <MudTooltip Text="@ConnectorSpaceText.PdlTipTriggeredBy" Arrow="true" Placement="Placement.Top">
+                        <MudText Typo="Typo.button">@ConnectorSpaceText.PdlColumnTriggeredBy</MudText>
+                    </MudTooltip>
+                </HeaderTemplate>
+                <CellTemplate>
+                    @if (context.Item.NoConnectorRemains)
+                    {
+                        <MudText Class="mud-text-secondary">@ConnectorSpaceText.PdlNoConnectorRemains</MudText>
+                    }
+                    else if (string.IsNullOrEmpty(context.Item.TriggeredBySystemName))
+                    {
+                        <EmptyValue />
+                    }
+                    else
+                    {
+                        @context.Item.TriggeredBySystemName
+                    }
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn Sortable="false">
+                <HeaderTemplate>
+                    <VirtualisedSortHeader Title="@ConnectorSpaceText.PdlColumnDisconnected" Name="disconnected" />
+                </HeaderTemplate>
+                <CellTemplate>
+                    @context.Item.LastConnectorDisconnectedDate.ToFriendlyDate()
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn Sortable="false">
+                <HeaderTemplate>
+                    <VirtualisedSortHeader Title="@ConnectorSpaceText.PdlColumnEligible" Name="eligible" />
+                </HeaderTemplate>
+                <CellTemplate>
+                    @if (context.Item.DeletionEligibleDate.HasValue)
+                    {
+                        if (context.Item.DaysUntilDeletion.HasValue)
                         {
-                            <MudTooltip Text="@deletionEligibleDate.ToString("g")" Arrow="true" Placement="Placement.Top">
-                                <MudText Color="Color.Error">@string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectorSpaceText.PdlOverdueBy, FormatDayCount(Math.Abs(daysUntilDeletion)))</MudText>
-                            </MudTooltip>
-                        }
-                        else
-                        {
-                            <MudTooltip Text="@deletionEligibleDate.ToString("g")" Arrow="true" Placement="Placement.Top">
-                                <span>@FormatDayCount(daysUntilDeletion)</span>
-                            </MudTooltip>
+                            var daysUntilDeletion = context.Item.DaysUntilDeletion.Value;
+                            var deletionEligibleDate = context.Item.DeletionEligibleDate.Value;
+                            if (daysUntilDeletion <= 0)
+                            {
+                                <MudTooltip Text="@deletionEligibleDate.ToString("g")" Arrow="true" Placement="Placement.Top">
+                                    <MudText Color="Color.Error">@string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectorSpaceText.PdlOverdueBy, FormatDayCount(Math.Abs(daysUntilDeletion)))</MudText>
+                                </MudTooltip>
+                            }
+                            else
+                            {
+                                <MudTooltip Text="@deletionEligibleDate.ToString("g")" Arrow="true" Placement="Placement.Top">
+                                    <span>@FormatDayCount(daysUntilDeletion)</span>
+                                </MudTooltip>
+                            }
                         }
                     }
-                }
-                else
-                {
-                    <span class="mud-text-secondary">@ConnectorSpaceText.PdlImmediate</span>
-                }
-            </CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn Sortable="false">
-            <HeaderTemplate>
-                <MudText Typo="Typo.button">@ConnectorSpaceText.PdlColumnConnectors</MudText>
-            </HeaderTemplate>
-            <CellTemplate>
-                @if (context.Item.ConnectorCount > 0)
-                {
-                    <MudTooltip Text="@string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectorSpaceText.PdlConnectorsRemaining, context.Item.ConnectorCount)" Arrow="true" Placement="Placement.Top">
-                        <MudBadge Content="@context.Item.ConnectorCount.ToString()" Color="Color.Warning" Overlap="false">
-                            <MudIcon Icon="@Icons.Material.Filled.Link" />
-                        </MudBadge>
-                    </MudTooltip>
-                }
-                else
-                {
-                    <MudIcon Icon="@Icons.Material.Filled.LinkOff" Class="mud-text-secondary" />
-                }
-            </CellTemplate>
-        </TemplateColumn>
-    </Columns>
-    <EmptyContent Context="grid">
-        @* An empty list means one of three things, and the message says which: a search that matched nothing,
-           an Object Type filter nothing satisfies (each with the way out as the action), or no objects in the
-           deletion pipeline at all. *@
-        @if (!string.IsNullOrWhiteSpace(grid.SearchText))
-        {
-            <TableEmptyState Icon="@Icons.Material.Filled.SearchOff"
-                             PrimaryText="@string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectorSpaceText.PdlNoSearchMatch, grid.SearchText)"
-                             SecondaryText="@CommonText.TrySearchAgain"
-                             ActionText="@CommonText.ClearSearch"
-                             OnAction="@(() => grid.ClearSearchAsync())" />
-        }
-        else if (_selectedObjectTypeId.HasValue)
-        {
-            <TableEmptyState Icon="@Icons.Material.Filled.FilterAlt"
-                             PrimaryText="@ConnectorSpaceText.PdlNoneOfType"
-                             SecondaryText="@ConnectorSpaceText.PdlNoneOfTypeHint"
-                             ActionText="@ConnectorSpaceText.PdlClearFilter"
-                             OnAction="ClearObjectTypeFilterAsync" />
-        }
-        else
-        {
-            <TableEmptyState Icon="@Icons.Material.Filled.AutoDelete"
-                             PrimaryText="@ConnectorSpaceText.PdlNone"
-                             SecondaryText="@ConnectorSpaceText.PdlNoneHint" />
-        }
-    </EmptyContent>
-</VirtualisedDataGrid>
+                    else
+                    {
+                        <span class="mud-text-secondary">@ConnectorSpaceText.PdlImmediate</span>
+                    }
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn Sortable="false">
+                <HeaderTemplate>
+                    <MudText Typo="Typo.button">@ConnectorSpaceText.PdlColumnConnectors</MudText>
+                </HeaderTemplate>
+                <CellTemplate>
+                    @if (context.Item.ConnectorCount > 0)
+                    {
+                        <MudTooltip Text="@string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectorSpaceText.PdlConnectorsRemaining, context.Item.ConnectorCount)" Arrow="true" Placement="Placement.Top">
+                            <MudBadge Content="@context.Item.ConnectorCount.ToString()" Color="Color.Warning" Overlap="false">
+                                <MudIcon Icon="@Icons.Material.Filled.Link" />
+                            </MudBadge>
+                        </MudTooltip>
+                    }
+                    else
+                    {
+                        <MudIcon Icon="@Icons.Material.Filled.LinkOff" Class="mud-text-secondary" />
+                    }
+                </CellTemplate>
+            </TemplateColumn>
+        </Columns>
+        <EmptyContent Context="grid">
+            @* An empty list means one of three things, and the message says which: a search that matched nothing,
+               an Object Type filter nothing satisfies (each with the way out as the action), or no objects in the
+               deletion pipeline at all. *@
+            @if (!string.IsNullOrWhiteSpace(grid.SearchText))
+            {
+                <TableEmptyState Icon="@Icons.Material.Filled.SearchOff"
+                                 PrimaryText="@string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectorSpaceText.PdlNoSearchMatch, grid.SearchText)"
+                                 SecondaryText="@CommonText.TrySearchAgain"
+                                 ActionText="@CommonText.ClearSearch"
+                                 OnAction="@(() => grid.ClearSearchAsync())" />
+            }
+            else if (_selectedObjectTypeId.HasValue)
+            {
+                <TableEmptyState Icon="@Icons.Material.Filled.FilterAlt"
+                                 PrimaryText="@ConnectorSpaceText.PdlNoneOfType"
+                                 SecondaryText="@ConnectorSpaceText.PdlNoneOfTypeHint"
+                                 ActionText="@ConnectorSpaceText.PdlClearFilter"
+                                 OnAction="ClearObjectTypeFilterAsync" />
+            }
+            else
+            {
+                <TableEmptyState Icon="@Icons.Material.Filled.AutoDelete"
+                                 PrimaryText="@ConnectorSpaceText.PdlNone"
+                                 SecondaryText="@ConnectorSpaceText.PdlNoneHint" />
+            }
+        </EmptyContent>
+    </VirtualisedDataGrid>
+</SectionStack>
 
 @code {
     private VirtualisedDataGrid<PendingDeletionItem>? _grid;

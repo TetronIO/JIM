@@ -17,290 +17,302 @@
 @* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
 
 <PageTitle>@ConnectorSpaceText.DeletedObjectsPageTitle</PageTitle>
-<MudText Typo="Typo.h3"><MudIcon Icon="@Icons.Material.Filled.Delete" Size="Size.Large" Class="mr-2 mb-1" Style="vertical-align: middle;" />@ConnectorSpaceText.DeletedObjectsPageTitle
+<MudText Typo="Typo.h3"><MudIcon Icon="@Icons.Material.Filled.Delete" Size="Size.Large" Class="jim-title-icon" />@ConnectorSpaceText.DeletedObjectsPageTitle
     <PageInfo Title="@ConnectorSpaceText.DeletedObjectsPageTitle" DocsPage="configuration/deleted-objects.md">
         @ConnectorSpaceText.DeletedInfoLead <strong>@ConnectorSpaceText.DeletedView</strong> @ConnectorSpaceText.DeletedInfoTrail
     </PageInfo>
 </MudText>
 <MudBreadcrumbs Items="_breadcrumbs" Class="ps-0"></MudBreadcrumbs>
 
-<NavigableMudTabs TabPanelsClass="pa-0 mt-4" Class="mt-2" @bind-ActivePanelIndex="_activeTabIndex">
+<NavigableMudTabs TabPanelsClass="pt-6" @bind-ActivePanelIndex="_activeTabIndex">
     <MudTabPanel Text="@ConnectorSpaceText.DeletedCsoTab">
-        <MudPaper Class="pa-5" Outlined="true">
-            <!-- Query criteria, applied by the Search button. The free-text External ID search lives in the
-                 grid's own search box below, where it filters live as the reader types. -->
-            <MudGrid>
-                <MudItem xs="12" sm="6" md="4">
-                    <MudSelect T="int?"
-                               @bind-Value="_csoFilterConnectedSystemId"
-                               Label="@ConnectorSpaceText.DeletedConnectedSystem"
-                               Variant="Variant.Outlined"
-                               Dense="true"
-                               Clearable="true">
-                        @if (_connectedSystemNames != null)
-                        {
-                            @foreach (var (id, name) in _connectedSystemNames.OrderBy(n => n.Value))
-                            {
-                                <MudSelectItem T="int?" Value="@id">@name</MudSelectItem>
-                            }
-                        }
-                    </MudSelect>
-                </MudItem>
-                <MudItem xs="6" sm="3" md="4">
-                    <MudDatePicker @bind-Date="_csoFromDate"
-                                   Label="@ConnectorSpaceText.DeletedFromDate"
-                                   Variant="Variant.Outlined"
-                                   Clearable="true" />
-                </MudItem>
-                <MudItem xs="6" sm="3" md="4">
-                    <MudDatePicker @bind-Date="_csoToDate"
-                                   Label="@ConnectorSpaceText.DeletedToDate"
-                                   Variant="Variant.Outlined"
-                                   Clearable="true" />
-                </MudItem>
-            </MudGrid>
-            <div class="d-flex align-center gap-3 mt-4">
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SearchCsosAsync" DropShadow="false">
-                    @CommonText.Search
-                </MudButton>
-            </div>
-        </MudPaper>
+        <SectionStack>
+            <MudPaper Class="pa-5" Outlined="true">
+                <SectionStack>
+                    <!-- Query criteria, applied by the Search button. The free-text External ID search lives in the
+                         grid's own search box below, where it filters live as the reader types. -->
+                    <div>
+                        <MudGrid>
+                            <MudItem xs="12" sm="6" md="4">
+                                <MudSelect T="int?"
+                                           @bind-Value="_csoFilterConnectedSystemId"
+                                           Label="@ConnectorSpaceText.DeletedConnectedSystem"
+                                           Variant="Variant.Outlined"
+                                           Dense="true"
+                                           Clearable="true">
+                                    @if (_connectedSystemNames != null)
+                                    {
+                                        @foreach (var (id, name) in _connectedSystemNames.OrderBy(n => n.Value))
+                                        {
+                                            <MudSelectItem T="int?" Value="@id">@name</MudSelectItem>
+                                        }
+                                    }
+                                </MudSelect>
+                            </MudItem>
+                            <MudItem xs="6" sm="3" md="4">
+                                <MudDatePicker @bind-Date="_csoFromDate"
+                                               Label="@ConnectorSpaceText.DeletedFromDate"
+                                               Variant="Variant.Outlined"
+                                               Clearable="true" />
+                            </MudItem>
+                            <MudItem xs="6" sm="3" md="4">
+                                <MudDatePicker @bind-Date="_csoToDate"
+                                               Label="@ConnectorSpaceText.DeletedToDate"
+                                               Variant="Variant.Outlined"
+                                               Clearable="true" />
+                            </MudItem>
+                        </MudGrid>
+                    </div>
+                    <div class="d-flex align-center gap-3">
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SearchCsosAsync" DropShadow="false">
+                            @CommonText.Search
+                        </MudButton>
+                    </div>
+                </SectionStack>
+            </MudPaper>
 
-        @* The infinite-scroll machinery (URL state, scroll restore, window loading, the toolbar count, density,
-           the search box) lives in the shared grid; this tab supplies the columns, the window loader, the query
-           form above and the empty states. Its URL parameters carry the cso- prefix so the two grids on this
-           page can share the address bar without colliding. *@
-        <VirtualisedDataGrid @ref="_csoGrid" T="ConnectedSystemObjectChange"
-                             ContainerId="deleted-cso-list"
-                             UrlParameterPrefix="cso-"
-                             DefaultSortBy="deleted"
-                             DefaultSortDescending="true"
-                             LoadWindow="LoadCsoWindowAsync"
-                             RowClicked="ViewCsoHistoryAsync"
-                             SingularName="@ConnectorSpaceText.DeletedCsoSingular"
-                             PluralName="@ConnectorSpaceText.DeletedCsoPlural"
-                             SearchPlaceholder="@ConnectorSpaceText.DeletedSearchExternalId">
-            <Columns>
-                <TemplateColumn Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
-                    <HeaderTemplate></HeaderTemplate>
-                    <CellTemplate>
-                        @* The row opens the history dialog on click and so does this button; stopping the click
-                           here keeps a button click to one dialog open. *@
-                        <span @onclick:stopPropagation="true">
-                            <MudButton Variant="Variant.Text"
-                                       Size="Size.Small"
-                                       Color="Color.Primary"
-                                       OnClick="() => ViewCsoHistoryAsync(context.Item)">
-                                @ConnectorSpaceText.DeletedView
-                            </MudButton>
-                        </span>
-                    </CellTemplate>
-                </TemplateColumn>
-                <TemplateColumn Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
-                    <HeaderTemplate>
-                        <MudText Typo="Typo.button">@ConnectorSpaceText.DeletedColumnExternalId</MudText>
-                    </HeaderTemplate>
-                    <CellTemplate>
-                        <span class="jim-text-code">@(context.Item.DeletedObjectExternalId ?? ConnectorSpaceText.DeletedNotAvailable)</span>
-                    </CellTemplate>
-                </TemplateColumn>
-                <TemplateColumn Sortable="false" HeaderClass="jim-fill-column" CellClass="jim-fill-column">
-                    <HeaderTemplate>
-                        <MudText Typo="Typo.button">@ConnectorSpaceText.DeletedColumnDisplayName</MudText>
-                    </HeaderTemplate>
-                    <CellTemplate>
-                        @* Names what the object is and where it lives beneath its name, so the type is no
-                           longer a separate column a reader has to line up against this one (#1669). *@
-                        <OneLineText Text="@context.Item.DeletedObjectDisplayName"
-                                     Secondary="@GetCsoPlace(context.Item)" />
-                    </CellTemplate>
-                </TemplateColumn>
-                <TemplateColumn Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
-                    <HeaderTemplate>
-                        <MudText Typo="Typo.button">@ConnectorSpaceText.DeletedConnectedSystem</MudText>
-                    </HeaderTemplate>
-                    <CellTemplate>
-                        @{
-                            var csName = GetConnectedSystemName(context.Item.ConnectedSystemId) ?? string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectorSpaceText.DeletedConnectedSystemIdFallback, context.Item.ConnectedSystemId);
-                        }
-                        <span @onclick:stopPropagation="true">
-                            <MudLink Href="@($"/admin/connected-systems/{context.Item.ConnectedSystemId}")">@csName</MudLink>
-                        </span>
-                    </CellTemplate>
-                </TemplateColumn>
-                <TemplateColumn Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
-                    <HeaderTemplate>
-                        <MudText Typo="Typo.button">@ConnectorSpaceText.DeletedColumnDeleted</MudText>
-                    </HeaderTemplate>
-                    <CellTemplate>
-                        <MudTooltip Text="@context.Item.ChangeTime.ToLocalTime().ToFriendlyDate()" Arrow="true" Placement="Placement.Top">
-                            @context.Item.ChangeTime.ToLocalTime().Humanize()
-                        </MudTooltip>
-                    </CellTemplate>
-                </TemplateColumn>
-            </Columns>
-            <EmptyContent Context="grid">
-                @* An empty list means one of three things, and the message says which: a live search that matched
-                   nothing, applied criteria that matched nothing (each with the way out as the action), or no
-                   deletions recorded at all. *@
-                @if (!string.IsNullOrWhiteSpace(grid.SearchText))
-                {
-                    <TableEmptyState Icon="@Icons.Material.Filled.SearchOff"
-                                     PrimaryText="@string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectorSpaceText.DeletedCsoNoSearchMatch, grid.SearchText)"
-                                     SecondaryText="@CommonText.TrySearchAgain"
-                                     ActionText="@CommonText.ClearSearch"
-                                     OnAction="@(() => grid.ClearSearchAsync())" />
-                }
-                else if (CsoAppliedCriteriaActive)
-                {
-                    <TableEmptyState Icon="@Icons.Material.Filled.SearchOff"
-                                     PrimaryText="@ConnectorSpaceText.DeletedCsoNoQueryMatch"
-                                     SecondaryText="@ConnectorSpaceText.DeletedAdjustCriteria"
-                                     ActionText="@ConnectorSpaceText.DeletedClearCriteria"
-                                     OnAction="ClearCsoCriteriaAsync" />
-                }
-                else
-                {
-                    <TableEmptyState Icon="@Icons.Material.Filled.AutoDelete"
-                                     PrimaryText="@ConnectorSpaceText.DeletedCsoNoneRecorded"
-                                     SecondaryText="@ConnectorSpaceText.DeletedCsoNoneRecordedHint" />
-                }
-            </EmptyContent>
-        </VirtualisedDataGrid>
+            @* The infinite-scroll machinery (URL state, scroll restore, window loading, the toolbar count, density,
+               the search box) lives in the shared grid; this tab supplies the columns, the window loader, the query
+               form above and the empty states. Its URL parameters carry the cso- prefix so the two grids on this
+               page can share the address bar without colliding. *@
+            <VirtualisedDataGrid @ref="_csoGrid" T="ConnectedSystemObjectChange"
+                                 ContainerId="deleted-cso-list"
+                                 UrlParameterPrefix="cso-"
+                                 DefaultSortBy="deleted"
+                                 DefaultSortDescending="true"
+                                 LoadWindow="LoadCsoWindowAsync"
+                                 RowClicked="ViewCsoHistoryAsync"
+                                 SingularName="@ConnectorSpaceText.DeletedCsoSingular"
+                                 PluralName="@ConnectorSpaceText.DeletedCsoPlural"
+                                 SearchPlaceholder="@ConnectorSpaceText.DeletedSearchExternalId">
+                <Columns>
+                    <TemplateColumn Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
+                        <HeaderTemplate></HeaderTemplate>
+                        <CellTemplate>
+                            @* The row opens the history dialog on click and so does this button; stopping the click
+                               here keeps a button click to one dialog open. *@
+                            <span @onclick:stopPropagation="true">
+                                <MudButton Variant="Variant.Text"
+                                           Size="Size.Small"
+                                           Color="Color.Primary"
+                                           OnClick="() => ViewCsoHistoryAsync(context.Item)">
+                                    @ConnectorSpaceText.DeletedView
+                                </MudButton>
+                            </span>
+                        </CellTemplate>
+                    </TemplateColumn>
+                    <TemplateColumn Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
+                        <HeaderTemplate>
+                            <MudText Typo="Typo.button">@ConnectorSpaceText.DeletedColumnExternalId</MudText>
+                        </HeaderTemplate>
+                        <CellTemplate>
+                            <span class="jim-text-code">@(context.Item.DeletedObjectExternalId ?? ConnectorSpaceText.DeletedNotAvailable)</span>
+                        </CellTemplate>
+                    </TemplateColumn>
+                    <TemplateColumn Sortable="false" HeaderClass="jim-fill-column" CellClass="jim-fill-column">
+                        <HeaderTemplate>
+                            <MudText Typo="Typo.button">@ConnectorSpaceText.DeletedColumnDisplayName</MudText>
+                        </HeaderTemplate>
+                        <CellTemplate>
+                            @* Names what the object is and where it lives beneath its name, so the type is no
+                               longer a separate column a reader has to line up against this one (#1669). *@
+                            <OneLineText Text="@context.Item.DeletedObjectDisplayName"
+                                         Secondary="@GetCsoPlace(context.Item)" />
+                        </CellTemplate>
+                    </TemplateColumn>
+                    <TemplateColumn Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
+                        <HeaderTemplate>
+                            <MudText Typo="Typo.button">@ConnectorSpaceText.DeletedConnectedSystem</MudText>
+                        </HeaderTemplate>
+                        <CellTemplate>
+                            @{
+                                var csName = GetConnectedSystemName(context.Item.ConnectedSystemId) ?? string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectorSpaceText.DeletedConnectedSystemIdFallback, context.Item.ConnectedSystemId);
+                            }
+                            <span @onclick:stopPropagation="true">
+                                <MudLink Href="@($"/admin/connected-systems/{context.Item.ConnectedSystemId}")">@csName</MudLink>
+                            </span>
+                        </CellTemplate>
+                    </TemplateColumn>
+                    <TemplateColumn Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
+                        <HeaderTemplate>
+                            <MudText Typo="Typo.button">@ConnectorSpaceText.DeletedColumnDeleted</MudText>
+                        </HeaderTemplate>
+                        <CellTemplate>
+                            <MudTooltip Text="@context.Item.ChangeTime.ToLocalTime().ToFriendlyDate()" Arrow="true" Placement="Placement.Top">
+                                @context.Item.ChangeTime.ToLocalTime().Humanize()
+                            </MudTooltip>
+                        </CellTemplate>
+                    </TemplateColumn>
+                </Columns>
+                <EmptyContent Context="grid">
+                    @* An empty list means one of three things, and the message says which: a live search that matched
+                       nothing, applied criteria that matched nothing (each with the way out as the action), or no
+                       deletions recorded at all. *@
+                    @if (!string.IsNullOrWhiteSpace(grid.SearchText))
+                    {
+                        <TableEmptyState Icon="@Icons.Material.Filled.SearchOff"
+                                         PrimaryText="@string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectorSpaceText.DeletedCsoNoSearchMatch, grid.SearchText)"
+                                         SecondaryText="@CommonText.TrySearchAgain"
+                                         ActionText="@CommonText.ClearSearch"
+                                         OnAction="@(() => grid.ClearSearchAsync())" />
+                    }
+                    else if (CsoAppliedCriteriaActive)
+                    {
+                        <TableEmptyState Icon="@Icons.Material.Filled.SearchOff"
+                                         PrimaryText="@ConnectorSpaceText.DeletedCsoNoQueryMatch"
+                                         SecondaryText="@ConnectorSpaceText.DeletedAdjustCriteria"
+                                         ActionText="@ConnectorSpaceText.DeletedClearCriteria"
+                                         OnAction="ClearCsoCriteriaAsync" />
+                    }
+                    else
+                    {
+                        <TableEmptyState Icon="@Icons.Material.Filled.AutoDelete"
+                                         PrimaryText="@ConnectorSpaceText.DeletedCsoNoneRecorded"
+                                         SecondaryText="@ConnectorSpaceText.DeletedCsoNoneRecordedHint" />
+                    }
+                </EmptyContent>
+            </VirtualisedDataGrid>
+        </SectionStack>
     </MudTabPanel>
 
     <MudTabPanel Text="@ConnectorSpaceText.DeletedMvoTab">
-        <MudPaper Class="pa-5" Outlined="true">
-            <!-- Query criteria, applied by the Search button. The free-text Display Name search lives in the
-                 grid's own search box below, where it filters live as the reader types. -->
-            <MudGrid>
-                <MudItem xs="12" sm="6" md="4">
-                    <MudSelect T="int?"
-                               @bind-Value="_mvoFilterObjectTypeId"
-                               Label="@ConnectorSpaceText.DeletedObjectType"
-                               Variant="Variant.Outlined"
-                               Dense="true"
-                               Clearable="true">
-                        @if (_objectTypes != null)
-                        {
-                            @foreach (var ot in _objectTypes)
-                            {
-                                <MudSelectItem T="int?" Value="@ot.Id">@ot.Name</MudSelectItem>
-                            }
-                        }
-                    </MudSelect>
-                </MudItem>
-                <MudItem xs="6" sm="3" md="4">
-                    <MudDatePicker @bind-Date="_mvoFromDate"
-                                   Label="@ConnectorSpaceText.DeletedFromDate"
-                                   Variant="Variant.Outlined"
-                                   Clearable="true" />
-                </MudItem>
-                <MudItem xs="6" sm="3" md="4">
-                    <MudDatePicker @bind-Date="_mvoToDate"
-                                   Label="@ConnectorSpaceText.DeletedToDate"
-                                   Variant="Variant.Outlined"
-                                   Clearable="true" />
-                </MudItem>
-            </MudGrid>
-            <div class="d-flex align-center gap-3 mt-4">
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SearchMvosAsync" DropShadow="false">
-                    @CommonText.Search
-                </MudButton>
-            </div>
-        </MudPaper>
+        <SectionStack>
+            <MudPaper Class="pa-5" Outlined="true">
+                <SectionStack>
+                    <!-- Query criteria, applied by the Search button. The free-text Display Name search lives in the
+                         grid's own search box below, where it filters live as the reader types. -->
+                    <div>
+                        <MudGrid>
+                            <MudItem xs="12" sm="6" md="4">
+                                <MudSelect T="int?"
+                                           @bind-Value="_mvoFilterObjectTypeId"
+                                           Label="@ConnectorSpaceText.DeletedObjectType"
+                                           Variant="Variant.Outlined"
+                                           Dense="true"
+                                           Clearable="true">
+                                    @if (_objectTypes != null)
+                                    {
+                                        @foreach (var ot in _objectTypes)
+                                        {
+                                            <MudSelectItem T="int?" Value="@ot.Id">@ot.Name</MudSelectItem>
+                                        }
+                                    }
+                                </MudSelect>
+                            </MudItem>
+                            <MudItem xs="6" sm="3" md="4">
+                                <MudDatePicker @bind-Date="_mvoFromDate"
+                                               Label="@ConnectorSpaceText.DeletedFromDate"
+                                               Variant="Variant.Outlined"
+                                               Clearable="true" />
+                            </MudItem>
+                            <MudItem xs="6" sm="3" md="4">
+                                <MudDatePicker @bind-Date="_mvoToDate"
+                                               Label="@ConnectorSpaceText.DeletedToDate"
+                                               Variant="Variant.Outlined"
+                                               Clearable="true" />
+                            </MudItem>
+                        </MudGrid>
+                    </div>
+                    <div class="d-flex align-center gap-3">
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SearchMvosAsync" DropShadow="false">
+                            @CommonText.Search
+                        </MudButton>
+                    </div>
+                </SectionStack>
+            </MudPaper>
 
-        @* The Metaverse Object counterpart of the grid above; its URL parameters carry the mvo- prefix so the
-           two grids on this page can share the address bar without colliding. *@
-        <VirtualisedDataGrid @ref="_mvoGrid" T="MetaverseObjectChange"
-                             ContainerId="deleted-mvo-list"
-                             UrlParameterPrefix="mvo-"
-                             DefaultSortBy="deleted"
-                             DefaultSortDescending="true"
-                             LoadWindow="LoadMvoWindowAsync"
-                             RowClicked="ViewMvoHistoryAsync"
-                             SingularName="@ConnectorSpaceText.DeletedMvoSingular"
-                             PluralName="@ConnectorSpaceText.DeletedMvoPlural"
-                             SearchPlaceholder="@ConnectorSpaceText.DeletedSearchDisplayName">
-            <Columns>
-                <TemplateColumn Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
-                    <HeaderTemplate></HeaderTemplate>
-                    <CellTemplate>
-                        @* The row opens the history dialog on click and so does this button; stopping the click
-                           here keeps a button click to one dialog open. *@
-                        <span @onclick:stopPropagation="true">
-                            <MudButton Variant="Variant.Text"
-                                       Size="Size.Small"
-                                       Color="Color.Primary"
-                                       OnClick="() => ViewMvoHistoryAsync(context.Item)">
-                                @ConnectorSpaceText.DeletedView
-                            </MudButton>
-                        </span>
-                    </CellTemplate>
-                </TemplateColumn>
-                <TemplateColumn Sortable="false" HeaderClass="jim-fill-column" CellClass="jim-fill-column">
-                    <HeaderTemplate>
-                        <MudText Typo="Typo.button">@ConnectorSpaceText.DeletedColumnDisplayName</MudText>
-                    </HeaderTemplate>
-                    <CellTemplate>
-                        @* Names the object's type beneath its name, so the type is no longer a separate
-                           column a reader has to line up against this one (#1669). *@
-                        <OneLineText Text="@context.Item.DeletedObjectDisplayName"
-                                     Secondary="@ObjectDescription.ForMetaverseObjectPlace(context.Item.DeletedObjectType?.Name)" />
-                    </CellTemplate>
-                </TemplateColumn>
-                <TemplateColumn Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
-                    <HeaderTemplate>
-                        <MudText Typo="Typo.button">@ConnectorSpaceText.DeletedColumnDeleted</MudText>
-                    </HeaderTemplate>
-                    <CellTemplate>
-                        <MudTooltip Text="@context.Item.ChangeTime.ToLocalTime().ToFriendlyDate()" Arrow="true" Placement="Placement.Top">
-                            @context.Item.ChangeTime.ToLocalTime().Humanize()
-                        </MudTooltip>
-                    </CellTemplate>
-                </TemplateColumn>
-                <TemplateColumn Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
-                    <HeaderTemplate>
-                        <MudText Typo="Typo.button">@ConnectorSpaceText.DeletedColumnDeletedBy</MudText>
-                    </HeaderTemplate>
-                    <CellTemplate>
-                        @* Drawn as Initiated By is everywhere else (#2066); the row opens the deleted object, so a
-                           click on the principal's link stays with the link. *@
-                        <span @onclick:stopPropagation="true">
-                            <InitiatorChip InitiatedByType="@context.Item.InitiatedByType"
-                                               InitiatedById="@context.Item.InitiatedById"
-                                               InitiatedByName="@context.Item.InitiatedByName" />
-                        </span>
-                    </CellTemplate>
-                </TemplateColumn>
-            </Columns>
-            <EmptyContent Context="grid">
-                @* Branches as per the Connected System Object grid above: the live search first, then the applied
-                   criteria, then genuinely no deletions recorded. *@
-                @if (!string.IsNullOrWhiteSpace(grid.SearchText))
-                {
-                    <TableEmptyState Icon="@Icons.Material.Filled.SearchOff"
-                                     PrimaryText="@string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectorSpaceText.DeletedMvoNoSearchMatch, grid.SearchText)"
-                                     SecondaryText="@CommonText.TrySearchAgain"
-                                     ActionText="@CommonText.ClearSearch"
-                                     OnAction="@(() => grid.ClearSearchAsync())" />
-                }
-                else if (MvoAppliedCriteriaActive)
-                {
-                    <TableEmptyState Icon="@Icons.Material.Filled.SearchOff"
-                                     PrimaryText="@ConnectorSpaceText.DeletedMvoNoQueryMatch"
-                                     SecondaryText="@ConnectorSpaceText.DeletedAdjustCriteria"
-                                     ActionText="@ConnectorSpaceText.DeletedClearCriteria"
-                                     OnAction="ClearMvoCriteriaAsync" />
-                }
-                else
-                {
-                    <TableEmptyState Icon="@Icons.Material.Filled.AutoDelete"
-                                     PrimaryText="@ConnectorSpaceText.DeletedMvoNoneRecorded"
-                                     SecondaryText="@ConnectorSpaceText.DeletedMvoNoneRecordedHint" />
-                }
-            </EmptyContent>
-        </VirtualisedDataGrid>
+            @* The Metaverse Object counterpart of the grid above; its URL parameters carry the mvo- prefix so the
+               two grids on this page can share the address bar without colliding. *@
+            <VirtualisedDataGrid @ref="_mvoGrid" T="MetaverseObjectChange"
+                                 ContainerId="deleted-mvo-list"
+                                 UrlParameterPrefix="mvo-"
+                                 DefaultSortBy="deleted"
+                                 DefaultSortDescending="true"
+                                 LoadWindow="LoadMvoWindowAsync"
+                                 RowClicked="ViewMvoHistoryAsync"
+                                 SingularName="@ConnectorSpaceText.DeletedMvoSingular"
+                                 PluralName="@ConnectorSpaceText.DeletedMvoPlural"
+                                 SearchPlaceholder="@ConnectorSpaceText.DeletedSearchDisplayName">
+                <Columns>
+                    <TemplateColumn Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
+                        <HeaderTemplate></HeaderTemplate>
+                        <CellTemplate>
+                            @* The row opens the history dialog on click and so does this button; stopping the click
+                               here keeps a button click to one dialog open. *@
+                            <span @onclick:stopPropagation="true">
+                                <MudButton Variant="Variant.Text"
+                                           Size="Size.Small"
+                                           Color="Color.Primary"
+                                           OnClick="() => ViewMvoHistoryAsync(context.Item)">
+                                    @ConnectorSpaceText.DeletedView
+                                </MudButton>
+                            </span>
+                        </CellTemplate>
+                    </TemplateColumn>
+                    <TemplateColumn Sortable="false" HeaderClass="jim-fill-column" CellClass="jim-fill-column">
+                        <HeaderTemplate>
+                            <MudText Typo="Typo.button">@ConnectorSpaceText.DeletedColumnDisplayName</MudText>
+                        </HeaderTemplate>
+                        <CellTemplate>
+                            @* Names the object's type beneath its name, so the type is no longer a separate
+                               column a reader has to line up against this one (#1669). *@
+                            <OneLineText Text="@context.Item.DeletedObjectDisplayName"
+                                         Secondary="@ObjectDescription.ForMetaverseObjectPlace(context.Item.DeletedObjectType?.Name)" />
+                        </CellTemplate>
+                    </TemplateColumn>
+                    <TemplateColumn Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
+                        <HeaderTemplate>
+                            <MudText Typo="Typo.button">@ConnectorSpaceText.DeletedColumnDeleted</MudText>
+                        </HeaderTemplate>
+                        <CellTemplate>
+                            <MudTooltip Text="@context.Item.ChangeTime.ToLocalTime().ToFriendlyDate()" Arrow="true" Placement="Placement.Top">
+                                @context.Item.ChangeTime.ToLocalTime().Humanize()
+                            </MudTooltip>
+                        </CellTemplate>
+                    </TemplateColumn>
+                    <TemplateColumn Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
+                        <HeaderTemplate>
+                            <MudText Typo="Typo.button">@ConnectorSpaceText.DeletedColumnDeletedBy</MudText>
+                        </HeaderTemplate>
+                        <CellTemplate>
+                            @* Drawn as Initiated By is everywhere else (#2066); the row opens the deleted object, so a
+                               click on the principal's link stays with the link. *@
+                            <span @onclick:stopPropagation="true">
+                                <InitiatorChip InitiatedByType="@context.Item.InitiatedByType"
+                                                   InitiatedById="@context.Item.InitiatedById"
+                                                   InitiatedByName="@context.Item.InitiatedByName" />
+                            </span>
+                        </CellTemplate>
+                    </TemplateColumn>
+                </Columns>
+                <EmptyContent Context="grid">
+                    @* Branches as per the Connected System Object grid above: the live search first, then the applied
+                       criteria, then genuinely no deletions recorded. *@
+                    @if (!string.IsNullOrWhiteSpace(grid.SearchText))
+                    {
+                        <TableEmptyState Icon="@Icons.Material.Filled.SearchOff"
+                                         PrimaryText="@string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectorSpaceText.DeletedMvoNoSearchMatch, grid.SearchText)"
+                                         SecondaryText="@CommonText.TrySearchAgain"
+                                         ActionText="@CommonText.ClearSearch"
+                                         OnAction="@(() => grid.ClearSearchAsync())" />
+                    }
+                    else if (MvoAppliedCriteriaActive)
+                    {
+                        <TableEmptyState Icon="@Icons.Material.Filled.SearchOff"
+                                         PrimaryText="@ConnectorSpaceText.DeletedMvoNoQueryMatch"
+                                         SecondaryText="@ConnectorSpaceText.DeletedAdjustCriteria"
+                                         ActionText="@ConnectorSpaceText.DeletedClearCriteria"
+                                         OnAction="ClearMvoCriteriaAsync" />
+                    }
+                    else
+                    {
+                        <TableEmptyState Icon="@Icons.Material.Filled.AutoDelete"
+                                         PrimaryText="@ConnectorSpaceText.DeletedMvoNoneRecorded"
+                                         SecondaryText="@ConnectorSpaceText.DeletedMvoNoneRecordedHint" />
+                    }
+                </EmptyContent>
+            </VirtualisedDataGrid>
+        </SectionStack>
     </MudTabPanel>
 </NavigableMudTabs>
 

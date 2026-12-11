@@ -20,25 +20,27 @@
 
 <PageTitle>@(_focus == null ? CausalityText.ExplorerTitle : string.Format(System.Globalization.CultureInfo.CurrentCulture, CausalityText.ExplorerTitleWithFocus, CausalityFocusLabel.For(_focus, _labels)))</PageTitle>
 
-<MudText Typo="Typo.h3" Class="mb-2">
-    <MudIcon Icon="@Icons.Material.Filled.Hub" Size="Size.Large" Class="mr-2 mb-1" Style="vertical-align: middle;" />@CausalityText.ExplorerTitle
+<MudText Typo="Typo.h3">
+    <MudIcon Icon="@Icons.Material.Filled.Hub" Size="Size.Large" Class="jim-title-icon" />@CausalityText.ExplorerTitle
     <PageInfo Title="@CausalityText.ExplorerTitle" DocsPage="configuration/causality.md">
         @CausalityText.ExplorerPageInfo
     </PageInfo>
 </MudText>
 
-<MudBreadcrumbs Items="Breadcrumbs" Class="pl-0" />
+<MudBreadcrumbs Items="Breadcrumbs" Class="ps-0" />
 
 @if (_focus is not { } focus)
 {
-    <MudPaper Outlined="true" Class="pa-4 mt-2 jim-causality-start">
-        <MudText Typo="Typo.h6" Class="mb-2">@CausalityText.ExplorerStartTitle</MudText>
-        <MudText>@StartText()</MudText>
+    <MudPaper Outlined="true" Class="pa-4 jim-causality-start">
+        <div class="jim-line-stack">
+            <MudText Typo="Typo.h6">@CausalityText.ExplorerStartTitle</MudText>
+            <MudText>@StartText()</MudText>
+        </div>
     </MudPaper>
 }
 else
 {
-    <div class="causality-explorer mt-2">
+    <div class="causality-explorer">
         <CausalityTrailBar Trail="_trail" Current="focus" Labels="_labels" />
         <CausalityFocusHeader Focus="focus" Labels="_labels" />
 

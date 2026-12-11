@@ -20,7 +20,7 @@
 @* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
 
 <PageTitle>@string.Format(CultureInfo.CurrentCulture, MetaverseText.MvotPageTitle, _metaverseObjectType?.Name)</PageTitle>
-<MudText Typo="Typo.h3"><MudIcon Icon="@Helpers.ResolveObjectTypeIcon(_metaverseObjectType?.Icon)" Size="Size.Large" Class="mr-2 mb-1" Style="vertical-align: middle;" /><span>@MetaverseText.MvotHeading</span> <span class="mud-primary-text">@_metaverseObjectType?.Name</span>
+<MudText Typo="Typo.h3"><MudIcon Icon="@Helpers.ResolveObjectTypeIcon(_metaverseObjectType?.Icon)" Size="Size.Large" Class="jim-title-icon" /><span>@MetaverseText.MvotHeading</span> <span class="mud-primary-text">@_metaverseObjectType?.Name</span>
     <PageInfo Title="@MetaverseText.MetaverseObjectTypeNoun" DocsPage="configuration/metaverse.md#object-types">
         @MetaverseText.MvotPageInfo
     </PageInfo>
@@ -39,509 +39,531 @@
 
 @if (_metaverseObjectType != null)
 {
-    <NavigableMudTabs TabPanelsClass="pt-6" Class="mt-2">
+    <NavigableMudTabs TabPanelsClass="pt-6">
 
         <MudTabPanel Text="@MetaverseText.DetailsTab">
-            <MudPaper Class="pa-4" Outlined="true">
-                <div class="d-flex justify-space-between align-center mb-4">
-                    <MudText Typo="Typo.h5">@MetaverseText.DetailsTab</MudText>
-                    @if (!_metaverseObjectType.BuiltIn)
-                    {
-                        <MudTooltip Text="@MetaverseText.MvotEditObjectType" Arrow="true" Placement="Placement.Top">
-                            <MudIconButton Icon="@Icons.Material.Outlined.Edit" Class="my-n3" aria-label="@MetaverseText.MvotEditObjectTypeAria" OnClick="OpenEditObjectTypeDialogAsync" />
-                        </MudTooltip>
-                    }
-                    else
-                    {
-                        <MudTooltip Text="@MetaverseText.MvotBuiltInCannotRename" Arrow="true" Placement="Placement.Top">
-                            <MudIcon Icon="@Icons.Material.Filled.Lock" Class="mud-text-secondary" />
-                        </MudTooltip>
-                    }
-                </div>
-                <MudGrid Spacing="4">
-                    <MudItem xs="12" sm="6" md="4">
-                        <MudField Label="@CommonText.ColumnName" Variant="Variant.Outlined">@_metaverseObjectType.Name</MudField>
-                    </MudItem>
-                    <MudItem xs="12" sm="6" md="4">
-                        <MudField Label="@MetaverseText.MvotPluralName" Variant="Variant.Outlined">@_metaverseObjectType.PluralName</MudField>
-                    </MudItem>
-                    <MudItem xs="12" sm="6" md="4">
-                        <MudField Label="@MetaverseText.MvotBuiltInQuestion" Variant="Variant.Outlined">@(_metaverseObjectType.BuiltIn ? CommonText.Yes : CommonText.No)</MudField>
-                    </MudItem>
-                    <MudItem xs="12" sm="6" md="4">
-                        <MudField Label="@MetaverseText.MvotIcon" Variant="Variant.Outlined" Adornment="Adornment.Start" AdornmentIcon="@Helpers.ResolveObjectTypeIcon(_metaverseObjectType.Icon)">
-                            @(_metaverseObjectType.Icon ?? CommonText.None)
-                        </MudField>
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary mt-1">
-                            @((MarkupString)MetaverseText.MvotIconHelp)
-                        </MudText>
-                    </MudItem>
-                </MudGrid>
-            </MudPaper>
-
-            <MudPaper Class="pa-4 mt-6" Outlined="true">
-                @* The link sits in the header, apart from Save, Preview and Reset below: it navigates rather than edits. *@
-                <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Start" Wrap="Wrap.Wrap" Spacing="2">
-                    <div>
-                        <MudText Typo="Typo.h5" Class="mb-2">@MetaverseText.MvotDeletionRules</MudText>
-                        <MudText Typo="Typo.subtitle1" Class="mud-text-secondary mb-4">@MetaverseText.MvotDeletionRulesIntro</MudText>
-                    </div>
-                    <MudButton Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.AutoDelete"
-                               Href="@Utilities.GetPendingDeletionsHref(_metaverseObjectType.PluralName)">
-                        @MetaverseText.MvotViewPendingDeletions
-                    </MudButton>
-                </MudStack>
-                <MudGrid>
-                    <MudItem xs="12" sm="6" md="4">
-                        <MudSelect T="MetaverseObjectDeletionRule" Label="@MetaverseText.MvotDeletionRule" @bind-Value="_deletionRule"
-                            Variant="Variant.Outlined" HelperText="@GetDeletionRuleHelperText()">
-                            <MudSelectItem Value="MetaverseObjectDeletionRule.Manual">@MetaverseText.MvotRuleManual</MudSelectItem>
-                            <MudSelectItem Value="MetaverseObjectDeletionRule.WhenLastConnectorDisconnected">@MetaverseText.MvotRuleWhenLastConnectorDisconnected</MudSelectItem>
-                            <MudSelectItem Value="MetaverseObjectDeletionRule.WhenAuthoritativeSourceDisconnected">@MetaverseText.MvotRuleWhenAuthoritativeSourceDisconnected</MudSelectItem>
-                        </MudSelect>
-                    </MudItem>
-                    <MudItem xs="4" sm="2" md="2">
-                        <MudNumericField T="int" Label="@MetaverseText.MvotDays" @bind-Value="_gracePeriodDays"
-                            Variant="Variant.Outlined" Min="0" Max="3650" Immediate="true"
-                            HelperText="@MetaverseText.MvotGracePeriod" />
-                    </MudItem>
-                    <MudItem xs="4" sm="2" md="2">
-                        <MudNumericField T="int" Label="@MetaverseText.MvotHours" @bind-Value="_gracePeriodHours"
-                            Variant="Variant.Outlined" Min="0" Max="23" Immediate="true" />
-                    </MudItem>
-                    <MudItem xs="4" sm="2" md="2">
-                        <MudNumericField T="int" Label="@MetaverseText.MvotMinutes" @bind-Value="_gracePeriodMinutes"
-                            Variant="Variant.Outlined" Min="0" Max="59" Immediate="true" />
-                    </MudItem>
-                </MudGrid>
-
-                @* Configuration advisory (#1570): provisioned targets count as connectors under When Last
-                   Connector Disconnected, so objects outlive their last source and keep its values. Reacts
-                   to the selected rule, so the advice appears while the administrator is still deciding. *@
-                @if (GetDeletionRuleAdvisory() is { } deletionRuleAdvisory)
-                {
-                    <MudAlert Severity="Severity.Info" Class="mt-4">@deletionRuleAdvisory</MudAlert>
-                }
-
-                @if (_deletionRule == MetaverseObjectDeletionRule.WhenAuthoritativeSourceDisconnected)
-                {
-                    @* Deletion Trigger mode (#119): whether every selected source must disconnect, or any one *@
-                    <div class="mt-4">
-                        <MudText Typo="Typo.subtitle2" Class="mb-2">@MetaverseText.MvotDeletionTrigger</MudText>
-                        <MudRadioGroup T="AuthoritativeSourceTriggerMode" @bind-Value="_deletionTriggerMode">
-                            <MudStack Spacing="1">
-                                <MudRadio Value="AuthoritativeSourceTriggerMode.AllSourcesDisconnect" Color="Color.Primary">
-                                    <MudText Typo="Typo.body1">@MetaverseText.MvotAllSourcesDisconnect</MudText>
-                                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                                        @MetaverseText.MvotAllSourcesDisconnectHint
-                                    </MudText>
-                                </MudRadio>
-                                <MudRadio Value="AuthoritativeSourceTriggerMode.SpecificSourcesDisconnect" Color="Color.Primary">
-                                    <MudText Typo="Typo.body1">@MetaverseText.MvotSpecificSourcesDisconnect</MudText>
-                                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                                        @MetaverseText.MvotSpecificSourcesDisconnectHint
-                                    </MudText>
-                                </MudRadio>
-                            </MudStack>
-                        </MudRadioGroup>
-                    </div>
-
-                    <div class="mt-4">
-                        <MudText Typo="Typo.subtitle2" Class="mb-2">@MetaverseText.MvotAuthoritativeSources</MudText>
-                        @if (_contributingSystems.Any())
-                        {
-                            <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
-                                @MetaverseText.MvotSelectAuthoritativeSources
-                            </MudText>
-                            @foreach (var system in _contributingSystems)
+            <SectionStack>
+                <MudPaper Class="pa-4" Outlined="true">
+                    <SectionStack>
+                        <div class="d-flex justify-space-between align-center">
+                            <MudText Typo="Typo.h5">@MetaverseText.DetailsTab</MudText>
+                            @if (!_metaverseObjectType.BuiltIn)
                             {
-                                @* Projects / Joins only (#1256): why a system is or is not flagged below. Leaving a
-                                   join-only system unselected is the normal way to add an attribute-only contributor. *@
-                                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Wrap="Wrap.Wrap">
-                                    <MudCheckBox T="bool" Value="@_selectedAuthoritativeSources.Contains(system.Id)"
-                                        ValueChanged="@((bool val) => ToggleAuthoritativeSource(system.Id, val))"
-                                        Label="@system.Name" Color="Color.Primary" />
-                                    <MudChip T="string" Variant="Variant.Text" Color="Color.Default">
-                                        @(system.Projects ? MetaverseText.MvotProjects : MetaverseText.MvotJoinsOnly)
-                                    </MudChip>
-                                    @if (system.Projects && !_selectedAuthoritativeSources.Contains(system.Id))
-                                    {
-                                        <MudChip T="string" Variant="Variant.Text" Color="Color.Warning">@MetaverseText.MvotProjectsNotAuthoritative</MudChip>
-                                    }
-                                </MudStack>
+                                <MudTooltip Text="@MetaverseText.MvotEditObjectType" Arrow="true" Placement="Placement.Top">
+                                    @* spacing: exempt - negative inset that stops the icon button's padding growing the header row; an alignment trick, not a gap between blocks *@
+                                    <MudIconButton Icon="@Icons.Material.Outlined.Edit" Class="my-n3" aria-label="@MetaverseText.MvotEditObjectTypeAria" OnClick="OpenEditObjectTypeDialogAsync" />
+                                </MudTooltip>
                             }
-                        }
-                        else
-                        {
-                            <MudAlert Severity="Severity.Warning" Dense="true">
-                                @MetaverseText.MvotNoContributingSystems
-                            </MudAlert>
-                        }
-                    </div>
-
-                    @* Projecting systems left out of the authoritative sources (#1256), from the edited selection so the
-                       warning follows the checkboxes. *@
-                    <DeletionSourceWarningAlert SystemNames="@GetDeletionSourceGapNames()"
-                        ObjectTypeName="@_metaverseObjectType.Name"
-                        NoGracePeriod="@(GetEditedGracePeriod() == null)" />
-                    @if (_contributingSystems.Any())
-                    {
-                        @* Live summary (#119): restates trigger mode, sources by name and grace period before Save *@
-                        <div class="mt-4">
-                            <DeletionTriggerSummary ObjectTypeName="@_metaverseObjectType.Name"
-                                TriggerMode="_deletionTriggerMode"
-                                SourceNames="@GetSelectedSourceNames()"
-                                GracePeriod="@GetEditedGracePeriod()" />
-                        </div>
-                    }
-                }
-
-                <MudStack Row="true" Class="mt-5" Spacing="2">
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveDeletionRulesAsync"
-                        Disabled="@(!CanSave())">
-                        @CommonText.SaveChanges
-                    </MudButton>
-                    @* Preview (#1114): the one change in JIM that can make existing Metaverse Objects eligible for *@
-                    @* deletion the moment it is saved, so it is the one that most needs answering beforehand.      *@
-                    <MudButton data-testid="jim-preview-deletion-settings" Variant="Variant.Filled"
-                        StartIcon="@Icons.Material.Filled.Visibility" OnClick="PreviewDeletionRulesAsync"
-                        Disabled="@(!CanSave() || _startingPreview)">
-                        @MetaverseText.MvotPreviewChanges
-                    </MudButton>
-                    <MudButton Variant="Variant.Text" OnClick="ResetDeletionRules">@MetaverseText.Reset</MudButton>
-                </MudStack>
-
-                @if (_previewActivityId.HasValue)
-                {
-                    var previewActivityId = _previewActivityId.Value;
-
-                    @if (DeletionSettingsPreviewIsStale)
-                    {
-                        <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-6"
-                                  data-testid="jim-preview-stale">
-                            @MetaverseText.MvotPreviewStale
-                        </MudAlert>
-                    }
-
-                    <ConfigurationChangePreviewPanel ActivityId="@previewActivityId"
-                                                     Title="@MetaverseText.MvotPreviewDeletionRules"
-                                                     OnPreviewChanged="OnDeletionSettingsPreviewChanged"
-                                                     OnClose="DiscardDeletionSettingsPreview"
-                                                     Class="mt-6" />
-                }
-            </MudPaper>
-
-            <MudPaper Class="pa-4 mt-6" Outlined="true">
-                <MudText Typo="Typo.h5" Class="mb-2">@MetaverseText.MvotDownstreamDeprovisioning</MudText>
-                <MudText Typo="Typo.subtitle1" Class="mud-text-secondary mb-4">@MetaverseText.MvotDeprovisioningIntro</MudText>
-
-                @* The export Synchronisation Rules targeting this type are a handful even on a large deployment, and
-                   are already loaded, so the grid slices its windows from memory rather than reading a range. *@
-                <VirtualisedDataGrid @ref="_deprovisioningGrid" T="SyncRuleHeader"
-                                     ContainerId="mvot-deprovisioning-list"
-                                     UrlParameterPrefix="dp-"
-                                     DefaultSortBy="connectedsystem"
-                                     LoadWindow="LoadExportRuleWindowAsync"
-                                     SingularName="@MetaverseText.SynchronisationRuleNoun"
-                                     PluralName="@MetaverseText.SynchronisationRulesNoun"
-                                     SearchPlaceholder="@MetaverseText.MvotSearchRules">
-                    <Columns>
-                        <TemplateColumn Title="@MetaverseText.ConnectedSystemNoun" Sortable="false">
-                            <HeaderTemplate>
-                                <VirtualisedSortHeader Title="@MetaverseText.ConnectedSystemNoun" Name="connectedsystem" />
-                            </HeaderTemplate>
-                            <CellTemplate>
-                                <MudLink Href="@($"/admin/connected-systems/{context.Item.ConnectedSystemId}")">@context.Item.ConnectedSystemName</MudLink>
-                            </CellTemplate>
-                        </TemplateColumn>
-                        <TemplateColumn Title="@MetaverseText.SynchronisationRuleNoun" Sortable="false">
-                            <HeaderTemplate>
-                                <VirtualisedSortHeader Title="@MetaverseText.SynchronisationRuleNoun" Name="name" />
-                            </HeaderTemplate>
-                            <CellTemplate>
-                                <MudLink Href="@($"/admin/sync-rules/{context.Item.Id}")">@context.Item.Name</MudLink>
-                            </CellTemplate>
-                        </TemplateColumn>
-                        <TemplateColumn Title="@CommonText.ColumnStatus" Sortable="false">
-                            <HeaderTemplate>
-                                <VirtualisedSortHeader Title="@CommonText.ColumnStatus" Name="status" />
-                            </HeaderTemplate>
-                            <CellTemplate>
-                                @if (context.Item.Enabled)
-                                {
-                                    <MudChip T="string" Variant="Variant.Text" Color="Color.Success">@CommonText.Enabled</MudChip>
-                                }
-                                else
-                                {
-                                    <MudChip T="string" Variant="Variant.Text" Color="Color.Default">@CommonText.Disabled</MudChip>
-                                }
-                            </CellTemplate>
-                        </TemplateColumn>
-                        <TemplateColumn Title="@MetaverseText.MvotDeprovisioningAction" Sortable="false">
-                            <HeaderTemplate>
-                                <VirtualisedSortHeader Title="@MetaverseText.MvotDeprovisioningAction" Name="deprovisioningaction" />
-                            </HeaderTemplate>
-                            <CellTemplate>
-                                @{
-                                    var header = context.Item;
-                                }
-                                <MudSelect T="OutboundDeprovisionAction" Value="@header.OutboundDeprovisionAction"
-                                           ValueChanged="@((OutboundDeprovisionAction newAction) => OnDeprovisionActionChangedAsync(header, newAction))"
-                                           Variant="Variant.Outlined" Margin="Margin.Dense" Class="mt-0" Style="max-width: 200px;">
-                                    <MudSelectItem Value="OutboundDeprovisionAction.Disconnect">@MetaverseText.MvotDeprovisionDisconnect</MudSelectItem>
-                                    @* Only where the Connector can disable an account (#2085). *@
-                                    <MudSelectItem Value="OutboundDeprovisionAction.Disable" Disabled="@(!header.ConnectorSupportsDisable)">@(header.ConnectorSupportsDisable ? MetaverseText.MvotDeprovisionDisable : MetaverseText.MvotDeprovisionDisableUnsupported)</MudSelectItem>
-                                    <MudSelectItem Value="OutboundDeprovisionAction.Delete">@MetaverseText.MvotDeprovisionDelete</MudSelectItem>
-                                </MudSelect>
-                            </CellTemplate>
-                        </TemplateColumn>
-                    </Columns>
-                    <EmptyContent Context="grid">
-                        @if (!string.IsNullOrWhiteSpace(grid.SearchText))
-                        {
-                            <TableEmptyState Icon="@Icons.Material.Filled.SearchOff"
-                                             PrimaryText="@string.Format(CultureInfo.CurrentCulture, MetaverseText.MvotNoExportRulesMatch, grid.SearchText)"
-                                             SecondaryText="@CommonText.TrySearchAgain"
-                                             ActionText="@CommonText.ClearSearch"
-                                             OnAction="@(() => grid.ClearSearchAsync())" />
-                        }
-                        else
-                        {
-                            <TableEmptyState Icon="@Icons.Material.Filled.Output"
-                                             PrimaryText="@MetaverseText.MvotNoExportRulesForType"
-                                             SecondaryText="@MetaverseText.MvotNoExportRulesForTypeHint" />
-                        }
-                    </EmptyContent>
-                </VirtualisedDataGrid>
-            </MudPaper>
-        </MudTabPanel>
-
-        <MudTabPanel Text="@MetaverseText.AttributesNoun">
-            <MudPaper Class="pa-4" Outlined="true">
-                <MudText Typo="Typo.h5" Class="mb-2">@MetaverseText.AttributesNoun</MudText>
-                <MudText Typo="Typo.subtitle1" Class="mud-text-secondary mb-4">@MetaverseText.MvotAttributesIntro</MudText>
-
-            @* Filter Chips Section *@
-            <MudStack Row="true" Spacing="6" Class="mb-3 flex-wrap" AlignItems="AlignItems.Start">
-                @* Type Filter *@
-                <div>
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">@MetaverseText.MvotFilterByType</MudText>
-                    <MudChipSet T="AttributeDataType"
-                                SelectionMode="SelectionMode.MultiSelection"
-                                SelectedValues="_selectedTypes"
-                                SelectedValuesChanged="OnTypeFilterChanged">
-                        @foreach (var type in GetAvailableTypes())
-                        {
-                            <MudChip Value="@type.Key"
-                                     Color="@(_selectedTypes.Contains(type.Key) ? Color.Default : Color.Primary)"
-                                     Variant="@(_selectedTypes.Contains(type.Key) ? Variant.Filled : Variant.Outlined)"
-                                     SelectedColor="Color.Primary">
-                                @type.Key.ForDisplay()
-                                <MudText Typo="Typo.caption" Class="ml-1">(@type.Value)</MudText>
-                            </MudChip>
-                        }
-                    </MudChipSet>
-                </div>
-
-                @* Plurality Filter *@
-                <div>
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">@MetaverseText.MvotFilterByPlurality</MudText>
-                    <MudChipSet T="AttributePlurality"
-                                SelectionMode="SelectionMode.MultiSelection"
-                                SelectedValues="_selectedPluralities"
-                                SelectedValuesChanged="OnPluralityFilterChanged">
-                        @foreach (var plurality in GetAvailablePluralities())
-                        {
-                            <MudChip Value="@plurality.Key"
-                                     Color="@(_selectedPluralities.Contains(plurality.Key) ? Color.Default : Color.Info)"
-                                     Variant="@(_selectedPluralities.Contains(plurality.Key) ? Variant.Filled : Variant.Outlined)"
-                                     SelectedColor="Color.Info">
-                                @(plurality.Key == AttributePlurality.SingleValued ? MetaverseText.MvotSingleValued : MetaverseText.MvotMultiValued)
-                                <MudText Typo="Typo.caption" Class="ml-1">(@plurality.Value)</MudText>
-                            </MudChip>
-                        }
-                    </MudChipSet>
-                </div>
-
-                @* Built-in Filter *@
-                <div>
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">@MetaverseText.MvotFilterByBuiltIn</MudText>
-                    <MudChipSet T="bool"
-                                SelectionMode="SelectionMode.MultiSelection"
-                                SelectedValues="_selectedBuiltIn"
-                                SelectedValuesChanged="OnBuiltInFilterChanged">
-                        @foreach (var builtIn in GetAvailableBuiltIn())
-                        {
-                            <MudChip Value="@builtIn.Key"
-                                     Color="Color.Default"
-                                     Variant="@(_selectedBuiltIn.Contains(builtIn.Key) ? Variant.Filled : Variant.Outlined)"
-                                     SelectedColor="Color.Default">
-                                @(builtIn.Key ? CommonText.Yes : CommonText.No)
-                                <MudText Typo="Typo.caption" Class="ml-1">(@builtIn.Value)</MudText>
-                            </MudChip>
-                        }
-                    </MudChipSet>
-                </div>
-            </MudStack>
-
-            @* The attributes bound to an Object Type run to a few hundred on a well-modelled deployment, and are
-               already loaded with it, so the grid slices its windows from memory. The chip filters above stay the
-               page's own: they change which attributes match, so each one re-counts and returns the reader to the
-               top rather than leaving a total and a scroll position describing a match set that has gone. *@
-            <VirtualisedDataGrid @ref="_attributeGrid" T="MetaverseAttribute"
-                                 ContainerId="mvot-attribute-list"
-                                 UrlParameterPrefix="at-"
-                                 DefaultSortBy="name"
-                                 LoadWindow="LoadAttributeWindowAsync"
-                                 SingularName="@MetaverseText.AttributeNoun"
-                                 PluralName="@MetaverseText.AttributesNoun"
-                                 SearchPlaceholder="@MetaverseText.MvotSearchAttributes">
-                <ToolBarExtras>
-                    <MudButton StartIcon="@Icons.Material.Filled.Add" Color="Color.Primary" Variant="Variant.Filled"
-                               DropShadow="false" OnClick="OpenAddAttributeBindingDialogAsync">@MetaverseText.MvotAddAttribute</MudButton>
-                </ToolBarExtras>
-                <Columns>
-                    <TemplateColumn Title="@CommonText.ColumnName" Sortable="false">
-                        <HeaderTemplate>
-                            <VirtualisedSortHeader Title="@CommonText.ColumnName" Name="name" />
-                        </HeaderTemplate>
-                        <CellTemplate>
-                            @context.Item.Name
-                        </CellTemplate>
-                    </TemplateColumn>
-                    <TemplateColumn Title="@CommonText.ColumnType" Sortable="false">
-                        <HeaderTemplate>
-                            <VirtualisedSortHeader Title="@CommonText.ColumnType" Name="type" />
-                        </HeaderTemplate>
-                        <CellTemplate>
-                            <MudChip T="string" Color="@Helpers.GetAttributeTypeChipColour(context.Item.Type)" Variant="Variant.Outlined">
-                                @context.Item.Type.ForDisplay()
-                            </MudChip>
-                        </CellTemplate>
-                    </TemplateColumn>
-                    <TemplateColumn Title="@MetaverseText.MvotPlurality" Sortable="false">
-                        <HeaderTemplate>
-                            <VirtualisedSortHeader Title="@MetaverseText.MvotPlurality" Name="plurality" />
-                        </HeaderTemplate>
-                        <CellTemplate>
-                            <MudChip T="string" Color="@Helpers.GetAttributePluralityChipColour(context.Item.AttributePlurality)" Variant="Variant.Text">
-                                @(context.Item.AttributePlurality == AttributePlurality.SingleValued ? MetaverseText.MvotSingleValued : MetaverseText.MvotMultiValued)
-                            </MudChip>
-                        </CellTemplate>
-                    </TemplateColumn>
-                    <TemplateColumn Title="@MetaverseText.MvotBuiltInQuestion" Sortable="false">
-                        <HeaderTemplate>
-                            <VirtualisedSortHeader Title="@MetaverseText.MvotBuiltInQuestion" Name="builtin" />
-                        </HeaderTemplate>
-                        <CellTemplate>
-                            @if (context.Item.BuiltIn)
+                            else
                             {
-                                <MudTooltip Text="@MetaverseText.MvotBuiltInAttribute" Arrow="true" Placement="Placement.Top">
+                                <MudTooltip Text="@MetaverseText.MvotBuiltInCannotRename" Arrow="true" Placement="Placement.Top">
                                     <MudIcon Icon="@Icons.Material.Filled.Lock" Class="mud-text-secondary" />
                                 </MudTooltip>
                             }
-                            else
-                            {
-                                <MudText Typo="Typo.body2" Class="mud-text-secondary">@MetaverseText.MvotCustom</MudText>
-                            }
-                        </CellTemplate>
-                    </TemplateColumn>
-                    <TemplateColumn Title="@CommonText.ColumnCreated" Sortable="false">
-                        <HeaderTemplate>
-                            <VirtualisedSortHeader Title="@CommonText.ColumnCreated" Name="created" />
-                        </HeaderTemplate>
-                        <CellTemplate>
-                            @{
-                                var created = context.Item.Created.ToLocalTime();
-                            }
-                            <MudTooltip Text="@created.ToFriendlyDate()" Arrow="true" Placement="Placement.Top">
-                                @created.ToRelativeTime()
-                            </MudTooltip>
-                        </CellTemplate>
-                    </TemplateColumn>
-                    <TemplateColumn Title="@MetaverseText.MvotContributors" Sortable="false">
-                        <HeaderTemplate>
-                            <MudTooltip Text="@MetaverseText.MvotContributorsTooltip" Arrow="true" Placement="Placement.Top">
-                                <VirtualisedSortHeader Title="@MetaverseText.MvotContributors" Name="contributors" />
-                            </MudTooltip>
-                        </HeaderTemplate>
-                        <CellTemplate>
-                            @{
-                                var attribute = context.Item;
-                                var contributorCount = _contributorCounts.GetValueOrDefault(attribute.Id, 0);
-                            }
-                            @if (contributorCount > 1)
-                            {
-                                <MudTooltip Text="@MetaverseText.MvotMultipleContributors" Arrow="true" Placement="Placement.Top">
-                                    <MudButton Variant="Variant.Text" Size="Size.Small" Color="Color.Primary"
-                                               EndIcon="@Icons.Material.Filled.OpenInNew"
-                                               OnClick="@(() => OpenAttributePriorityDialog(attribute))">
-                                        @string.Format(CultureInfo.CurrentCulture, PluralRules.Choose(contributorCount, MetaverseText.MvotContributorCountOne, MetaverseText.MvotContributorCountOther), contributorCount)
-                                    </MudButton>
-                                </MudTooltip>
-                            }
-                            else if (contributorCount == 1)
-                            {
-                                <MudText Typo="Typo.body2" Class="mud-text-secondary">1</MudText>
-                            }
-                            else
-                            {
-                                <EmptyValue />
-                            }
-                        </CellTemplate>
-                    </TemplateColumn>
-                    <TemplateColumn Sortable="false">
-                        <HeaderTemplate></HeaderTemplate>
-                        <CellTemplate>
-                            @{
-                                var rowAttribute = context.Item;
-                            }
-                            <div class="d-flex justify-end">
-                                <MudTooltip Text="@MetaverseText.MvotChangeHistory" Arrow="true" Placement="Placement.Top">
-                                    <MudIconButton Icon="@Icons.Material.Outlined.History" OnClick="@(() => ShowAttributeHistoryDialogAsync(rowAttribute))" />
-                                </MudTooltip>
-                                @if (rowAttribute.BuiltIn)
+                        </div>
+                        <div>
+                            <MudGrid Spacing="4">
+                                <MudItem xs="12" sm="6" md="4">
+                                    <MudField Label="@CommonText.ColumnName" Variant="Variant.Outlined">@_metaverseObjectType.Name</MudField>
+                                </MudItem>
+                                <MudItem xs="12" sm="6" md="4">
+                                    <MudField Label="@MetaverseText.MvotPluralName" Variant="Variant.Outlined">@_metaverseObjectType.PluralName</MudField>
+                                </MudItem>
+                                <MudItem xs="12" sm="6" md="4">
+                                    <MudField Label="@MetaverseText.MvotBuiltInQuestion" Variant="Variant.Outlined">@(_metaverseObjectType.BuiltIn ? CommonText.Yes : CommonText.No)</MudField>
+                                </MudItem>
+                                <MudItem xs="12" sm="6" md="4">
+                                    <div class="jim-line-stack">
+                                        <MudField Label="@MetaverseText.MvotIcon" Variant="Variant.Outlined" Adornment="Adornment.Start" AdornmentIcon="@Helpers.ResolveObjectTypeIcon(_metaverseObjectType.Icon)">
+                                            @(_metaverseObjectType.Icon ?? CommonText.None)
+                                        </MudField>
+                                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                            @((MarkupString)MetaverseText.MvotIconHelp)
+                                        </MudText>
+                                    </div>
+                                </MudItem>
+                            </MudGrid>
+                        </div>
+                    </SectionStack>
+                </MudPaper>
+
+                <MudPaper Class="pa-4" Outlined="true">
+                    <SectionStack>
+                        @* The link sits in the header, apart from Save, Preview and Reset below: it navigates rather than edits. *@
+                        <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Start" Wrap="Wrap.Wrap" Spacing="2">
+                            <div class="jim-line-stack">
+                                <MudText Typo="Typo.h5">@MetaverseText.MvotDeletionRules</MudText>
+                                <MudText Typo="Typo.subtitle1" Class="mud-text-secondary">@MetaverseText.MvotDeletionRulesIntro</MudText>
+                            </div>
+                            <MudButton Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.AutoDelete"
+                                       Href="@Utilities.GetPendingDeletionsHref(_metaverseObjectType.PluralName)">
+                                @MetaverseText.MvotViewPendingDeletions
+                            </MudButton>
+                        </MudStack>
+                        <div>
+                            <MudGrid>
+                                <MudItem xs="12" sm="6" md="4">
+                                    <MudSelect T="MetaverseObjectDeletionRule" Label="@MetaverseText.MvotDeletionRule" @bind-Value="_deletionRule"
+                                        Variant="Variant.Outlined" HelperText="@GetDeletionRuleHelperText()">
+                                        <MudSelectItem Value="MetaverseObjectDeletionRule.Manual">@MetaverseText.MvotRuleManual</MudSelectItem>
+                                        <MudSelectItem Value="MetaverseObjectDeletionRule.WhenLastConnectorDisconnected">@MetaverseText.MvotRuleWhenLastConnectorDisconnected</MudSelectItem>
+                                        <MudSelectItem Value="MetaverseObjectDeletionRule.WhenAuthoritativeSourceDisconnected">@MetaverseText.MvotRuleWhenAuthoritativeSourceDisconnected</MudSelectItem>
+                                    </MudSelect>
+                                </MudItem>
+                                <MudItem xs="4" sm="2" md="2">
+                                    <MudNumericField T="int" Label="@MetaverseText.MvotDays" @bind-Value="_gracePeriodDays"
+                                        Variant="Variant.Outlined" Min="0" Max="3650" Immediate="true"
+                                        HelperText="@MetaverseText.MvotGracePeriod" />
+                                </MudItem>
+                                <MudItem xs="4" sm="2" md="2">
+                                    <MudNumericField T="int" Label="@MetaverseText.MvotHours" @bind-Value="_gracePeriodHours"
+                                        Variant="Variant.Outlined" Min="0" Max="23" Immediate="true" />
+                                </MudItem>
+                                <MudItem xs="4" sm="2" md="2">
+                                    <MudNumericField T="int" Label="@MetaverseText.MvotMinutes" @bind-Value="_gracePeriodMinutes"
+                                        Variant="Variant.Outlined" Min="0" Max="59" Immediate="true" />
+                                </MudItem>
+                            </MudGrid>
+                        </div>
+
+                        @* Configuration advisory (#1570): provisioned targets count as connectors under When Last
+                           Connector Disconnected, so objects outlive their last source and keep its values. Reacts
+                           to the selected rule, so the advice appears while the administrator is still deciding. *@
+                        @if (GetDeletionRuleAdvisory() is { } deletionRuleAdvisory)
+                        {
+                            <MudAlert Severity="Severity.Info">@deletionRuleAdvisory</MudAlert>
+                        }
+
+                        @if (_deletionRule == MetaverseObjectDeletionRule.WhenAuthoritativeSourceDisconnected)
+                        {
+                            @* Deletion Trigger mode (#119): whether every selected source must disconnect, or any one *@
+                            <div class="jim-line-stack">
+                                <MudText Typo="Typo.subtitle2">@MetaverseText.MvotDeletionTrigger</MudText>
+                                <MudRadioGroup T="AuthoritativeSourceTriggerMode" @bind-Value="_deletionTriggerMode">
+                                    <MudStack Spacing="1">
+                                        <MudRadio Value="AuthoritativeSourceTriggerMode.AllSourcesDisconnect" Color="Color.Primary">
+                                            <MudText Typo="Typo.body1">@MetaverseText.MvotAllSourcesDisconnect</MudText>
+                                            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                                @MetaverseText.MvotAllSourcesDisconnectHint
+                                            </MudText>
+                                        </MudRadio>
+                                        <MudRadio Value="AuthoritativeSourceTriggerMode.SpecificSourcesDisconnect" Color="Color.Primary">
+                                            <MudText Typo="Typo.body1">@MetaverseText.MvotSpecificSourcesDisconnect</MudText>
+                                            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                                @MetaverseText.MvotSpecificSourcesDisconnectHint
+                                            </MudText>
+                                        </MudRadio>
+                                    </MudStack>
+                                </MudRadioGroup>
+                            </div>
+
+                            <div class="jim-line-stack">
+                                <MudText Typo="Typo.subtitle2">@MetaverseText.MvotAuthoritativeSources</MudText>
+                                @if (_contributingSystems.Any())
                                 {
-                                    <MudTooltip Text="@MetaverseText.MvotBuiltInAttributesCannotUnbind" Arrow="true" Placement="Placement.Top">
-                                        <MudIcon Icon="@Icons.Material.Filled.Lock" Class="mud-text-secondary ml-2" />
-                                    </MudTooltip>
+                                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                        @MetaverseText.MvotSelectAuthoritativeSources
+                                    </MudText>
+                                    @foreach (var system in _contributingSystems)
+                                    {
+                                        @* Projects / Joins only (#1256): why a system is or is not flagged below. Leaving a
+                                           join-only system unselected is the normal way to add an attribute-only contributor. *@
+                                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Wrap="Wrap.Wrap">
+                                            <MudCheckBox T="bool" Value="@_selectedAuthoritativeSources.Contains(system.Id)"
+                                                ValueChanged="@((bool val) => ToggleAuthoritativeSource(system.Id, val))"
+                                                Label="@system.Name" Color="Color.Primary" />
+                                            <MudChip T="string" Variant="Variant.Text" Color="Color.Default">
+                                                @(system.Projects ? MetaverseText.MvotProjects : MetaverseText.MvotJoinsOnly)
+                                            </MudChip>
+                                            @if (system.Projects && !_selectedAuthoritativeSources.Contains(system.Id))
+                                            {
+                                                <MudChip T="string" Variant="Variant.Text" Color="Color.Warning">@MetaverseText.MvotProjectsNotAuthoritative</MudChip>
+                                            }
+                                        </MudStack>
+                                    }
                                 }
                                 else
                                 {
-                                    <MudTooltip Text="@MetaverseText.MvotRemoveAttributeBinding" Arrow="true" Placement="Placement.Top">
-                                        <MudIconButton Icon="@Icons.Material.Outlined.Close" Color="Color.Error" OnClick="@(() => OpenRemoveAttributeBindingDialogAsync(rowAttribute))" />
-                                    </MudTooltip>
+                                    <MudAlert Severity="Severity.Warning" Dense="true">
+                                        @MetaverseText.MvotNoContributingSystems
+                                    </MudAlert>
                                 }
                             </div>
-                        </CellTemplate>
-                    </TemplateColumn>
-                </Columns>
-                <EmptyContent Context="grid">
-                    @if (!string.IsNullOrWhiteSpace(grid.SearchText))
-                    {
-                        <TableEmptyState Icon="@Icons.Material.Filled.SearchOff"
-                                         PrimaryText="@string.Format(CultureInfo.CurrentCulture, MetaverseText.MvotNoAttributesMatch, grid.SearchText)"
-                                         SecondaryText="@CommonText.TrySearchAgain"
-                                         ActionText="@CommonText.ClearSearch"
-                                         OnAction="@(() => grid.ClearSearchAsync())" />
-                    }
-                    else if (HasAttributeChipFilters)
-                    {
-                        <TableEmptyState Icon="@Icons.Material.Filled.FilterAltOff"
-                                         PrimaryText="@MetaverseText.MvotNoAttributesMatchFilters"
-                                         SecondaryText="@MetaverseText.MvotNoAttributesMatchFiltersHint"
-                                         ActionText="@MetaverseText.MvotClearFilters"
-                                         OnAction="ClearAttributeFiltersAsync" />
-                    }
-                    else
-                    {
-                        <TableEmptyState Icon="@Icons.Material.Filled.ListAlt"
-                                         PrimaryText="@MetaverseText.MvotNoAttributesBound"
-                                         SecondaryText="@MetaverseText.MvotNoAttributesBoundHint" />
-                    }
-                </EmptyContent>
-            </VirtualisedDataGrid>
-            </MudPaper>
+
+                            @* Projecting systems left out of the authoritative sources (#1256), from the edited selection so the
+                               warning follows the checkboxes. *@
+                            <DeletionSourceWarningAlert SystemNames="@GetDeletionSourceGapNames()"
+                                ObjectTypeName="@_metaverseObjectType.Name"
+                                NoGracePeriod="@(GetEditedGracePeriod() == null)" />
+                            @if (_contributingSystems.Any())
+                            {
+                                @* Live summary (#119): restates trigger mode, sources by name and grace period before Save *@
+                                <div>
+                                    <DeletionTriggerSummary ObjectTypeName="@_metaverseObjectType.Name"
+                                        TriggerMode="_deletionTriggerMode"
+                                        SourceNames="@GetSelectedSourceNames()"
+                                        GracePeriod="@GetEditedGracePeriod()" />
+                                </div>
+                            }
+                        }
+
+                        <MudStack Row="true" Spacing="2">
+                            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveDeletionRulesAsync"
+                                Disabled="@(!CanSave())">
+                                @CommonText.SaveChanges
+                            </MudButton>
+                            @* Preview (#1114): the one change in JIM that can make existing Metaverse Objects eligible for *@
+                            @* deletion the moment it is saved, so it is the one that most needs answering beforehand.      *@
+                            <MudButton data-testid="jim-preview-deletion-settings" Variant="Variant.Filled"
+                                StartIcon="@Icons.Material.Filled.Visibility" OnClick="PreviewDeletionRulesAsync"
+                                Disabled="@(!CanSave() || _startingPreview)">
+                                @MetaverseText.MvotPreviewChanges
+                            </MudButton>
+                            <MudButton Variant="Variant.Text" OnClick="ResetDeletionRules">@MetaverseText.Reset</MudButton>
+                        </MudStack>
+
+                        @if (_previewActivityId.HasValue)
+                        {
+                            var previewActivityId = _previewActivityId.Value;
+
+                            @if (DeletionSettingsPreviewIsStale)
+                            {
+                                <MudAlert Severity="Severity.Warning" Dense="true"
+                                          data-testid="jim-preview-stale">
+                                    @MetaverseText.MvotPreviewStale
+                                </MudAlert>
+                            }
+
+                            <ConfigurationChangePreviewPanel ActivityId="@previewActivityId"
+                                                             Title="@MetaverseText.MvotPreviewDeletionRules"
+                                                             OnPreviewChanged="OnDeletionSettingsPreviewChanged"
+                                                             OnClose="DiscardDeletionSettingsPreview" />
+                        }
+                    </SectionStack>
+                </MudPaper>
+
+                <MudPaper Class="pa-4" Outlined="true">
+                    <SectionStack>
+                        <div class="jim-line-stack">
+                            <MudText Typo="Typo.h5">@MetaverseText.MvotDownstreamDeprovisioning</MudText>
+                            <MudText Typo="Typo.subtitle1" Class="mud-text-secondary">@MetaverseText.MvotDeprovisioningIntro</MudText>
+                        </div>
+
+                        @* The export Synchronisation Rules targeting this type are a handful even on a large deployment, and
+                           are already loaded, so the grid slices its windows from memory rather than reading a range. *@
+                        <VirtualisedDataGrid @ref="_deprovisioningGrid" T="SyncRuleHeader"
+                                             ContainerId="mvot-deprovisioning-list"
+                                             UrlParameterPrefix="dp-"
+                                             DefaultSortBy="connectedsystem"
+                                             LoadWindow="LoadExportRuleWindowAsync"
+                                             SingularName="@MetaverseText.SynchronisationRuleNoun"
+                                             PluralName="@MetaverseText.SynchronisationRulesNoun"
+                                             SearchPlaceholder="@MetaverseText.MvotSearchRules">
+                            <Columns>
+                                <TemplateColumn Title="@MetaverseText.ConnectedSystemNoun" Sortable="false">
+                                    <HeaderTemplate>
+                                        <VirtualisedSortHeader Title="@MetaverseText.ConnectedSystemNoun" Name="connectedsystem" />
+                                    </HeaderTemplate>
+                                    <CellTemplate>
+                                        <MudLink Href="@($"/admin/connected-systems/{context.Item.ConnectedSystemId}")">@context.Item.ConnectedSystemName</MudLink>
+                                    </CellTemplate>
+                                </TemplateColumn>
+                                <TemplateColumn Title="@MetaverseText.SynchronisationRuleNoun" Sortable="false">
+                                    <HeaderTemplate>
+                                        <VirtualisedSortHeader Title="@MetaverseText.SynchronisationRuleNoun" Name="name" />
+                                    </HeaderTemplate>
+                                    <CellTemplate>
+                                        <MudLink Href="@($"/admin/sync-rules/{context.Item.Id}")">@context.Item.Name</MudLink>
+                                    </CellTemplate>
+                                </TemplateColumn>
+                                <TemplateColumn Title="@CommonText.ColumnStatus" Sortable="false">
+                                    <HeaderTemplate>
+                                        <VirtualisedSortHeader Title="@CommonText.ColumnStatus" Name="status" />
+                                    </HeaderTemplate>
+                                    <CellTemplate>
+                                        @if (context.Item.Enabled)
+                                        {
+                                            <MudChip T="string" Variant="Variant.Text" Color="Color.Success">@CommonText.Enabled</MudChip>
+                                        }
+                                        else
+                                        {
+                                            <MudChip T="string" Variant="Variant.Text" Color="Color.Default">@CommonText.Disabled</MudChip>
+                                        }
+                                    </CellTemplate>
+                                </TemplateColumn>
+                                <TemplateColumn Title="@MetaverseText.MvotDeprovisioningAction" Sortable="false">
+                                    <HeaderTemplate>
+                                        <VirtualisedSortHeader Title="@MetaverseText.MvotDeprovisioningAction" Name="deprovisioningaction" />
+                                    </HeaderTemplate>
+                                    <CellTemplate>
+                                        @{
+                                            var header = context.Item;
+                                        }
+                                        <MudSelect T="OutboundDeprovisionAction" Value="@header.OutboundDeprovisionAction"
+                                                   ValueChanged="@((OutboundDeprovisionAction newAction) => OnDeprovisionActionChangedAsync(header, newAction))"
+                                                   Variant="Variant.Outlined" Margin="Margin.Dense" Class="mt-0" Style="max-width: 200px;">
+                                            <MudSelectItem Value="OutboundDeprovisionAction.Disconnect">@MetaverseText.MvotDeprovisionDisconnect</MudSelectItem>
+                                            @* Only where the Connector can disable an account (#2085). *@
+                                            <MudSelectItem Value="OutboundDeprovisionAction.Disable" Disabled="@(!header.ConnectorSupportsDisable)">@(header.ConnectorSupportsDisable ? MetaverseText.MvotDeprovisionDisable : MetaverseText.MvotDeprovisionDisableUnsupported)</MudSelectItem>
+                                            <MudSelectItem Value="OutboundDeprovisionAction.Delete">@MetaverseText.MvotDeprovisionDelete</MudSelectItem>
+                                        </MudSelect>
+                                    </CellTemplate>
+                                </TemplateColumn>
+                            </Columns>
+                            <EmptyContent Context="grid">
+                                @if (!string.IsNullOrWhiteSpace(grid.SearchText))
+                                {
+                                    <TableEmptyState Icon="@Icons.Material.Filled.SearchOff"
+                                                     PrimaryText="@string.Format(CultureInfo.CurrentCulture, MetaverseText.MvotNoExportRulesMatch, grid.SearchText)"
+                                                     SecondaryText="@CommonText.TrySearchAgain"
+                                                     ActionText="@CommonText.ClearSearch"
+                                                     OnAction="@(() => grid.ClearSearchAsync())" />
+                                }
+                                else
+                                {
+                                    <TableEmptyState Icon="@Icons.Material.Filled.Output"
+                                                     PrimaryText="@MetaverseText.MvotNoExportRulesForType"
+                                                     SecondaryText="@MetaverseText.MvotNoExportRulesForTypeHint" />
+                                }
+                            </EmptyContent>
+                        </VirtualisedDataGrid>
+                    </SectionStack>
+                </MudPaper>
+            </SectionStack>
+        </MudTabPanel>
+
+        <MudTabPanel Text="@MetaverseText.AttributesNoun">
+            <SectionStack>
+                <MudPaper Class="pa-4" Outlined="true">
+                    <SectionStack>
+                        <div class="jim-line-stack">
+                            <MudText Typo="Typo.h5">@MetaverseText.AttributesNoun</MudText>
+                            <MudText Typo="Typo.subtitle1" Class="mud-text-secondary">@MetaverseText.MvotAttributesIntro</MudText>
+                        </div>
+
+                        @* Filter Chips Section *@
+                        <MudStack Row="true" Spacing="6" Class="flex-wrap" AlignItems="AlignItems.Start">
+                            @* Type Filter *@
+                            <div class="jim-line-stack">
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary">@MetaverseText.MvotFilterByType</MudText>
+                                <MudChipSet T="AttributeDataType"
+                                            SelectionMode="SelectionMode.MultiSelection"
+                                            SelectedValues="_selectedTypes"
+                                            SelectedValuesChanged="OnTypeFilterChanged">
+                                    @foreach (var type in GetAvailableTypes())
+                                    {
+                                        <MudChip Value="@type.Key"
+                                                 Color="@(_selectedTypes.Contains(type.Key) ? Color.Default : Color.Primary)"
+                                                 Variant="@(_selectedTypes.Contains(type.Key) ? Variant.Filled : Variant.Outlined)"
+                                                 SelectedColor="Color.Primary">
+                                            @type.Key.ForDisplay()
+                                            <MudText Typo="Typo.caption" Class="ml-1">(@type.Value)</MudText>
+                                        </MudChip>
+                                    }
+                                </MudChipSet>
+                            </div>
+
+                            @* Plurality Filter *@
+                            <div class="jim-line-stack">
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary">@MetaverseText.MvotFilterByPlurality</MudText>
+                                <MudChipSet T="AttributePlurality"
+                                            SelectionMode="SelectionMode.MultiSelection"
+                                            SelectedValues="_selectedPluralities"
+                                            SelectedValuesChanged="OnPluralityFilterChanged">
+                                    @foreach (var plurality in GetAvailablePluralities())
+                                    {
+                                        <MudChip Value="@plurality.Key"
+                                                 Color="@(_selectedPluralities.Contains(plurality.Key) ? Color.Default : Color.Info)"
+                                                 Variant="@(_selectedPluralities.Contains(plurality.Key) ? Variant.Filled : Variant.Outlined)"
+                                                 SelectedColor="Color.Info">
+                                            @(plurality.Key == AttributePlurality.SingleValued ? MetaverseText.MvotSingleValued : MetaverseText.MvotMultiValued)
+                                            <MudText Typo="Typo.caption" Class="ml-1">(@plurality.Value)</MudText>
+                                        </MudChip>
+                                    }
+                                </MudChipSet>
+                            </div>
+
+                            @* Built-in Filter *@
+                            <div class="jim-line-stack">
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary">@MetaverseText.MvotFilterByBuiltIn</MudText>
+                                <MudChipSet T="bool"
+                                            SelectionMode="SelectionMode.MultiSelection"
+                                            SelectedValues="_selectedBuiltIn"
+                                            SelectedValuesChanged="OnBuiltInFilterChanged">
+                                    @foreach (var builtIn in GetAvailableBuiltIn())
+                                    {
+                                        <MudChip Value="@builtIn.Key"
+                                                 Color="Color.Default"
+                                                 Variant="@(_selectedBuiltIn.Contains(builtIn.Key) ? Variant.Filled : Variant.Outlined)"
+                                                 SelectedColor="Color.Default">
+                                            @(builtIn.Key ? CommonText.Yes : CommonText.No)
+                                            <MudText Typo="Typo.caption" Class="ml-1">(@builtIn.Value)</MudText>
+                                        </MudChip>
+                                    }
+                                </MudChipSet>
+                            </div>
+                        </MudStack>
+
+                        @* The attributes bound to an Object Type run to a few hundred on a well-modelled deployment, and are
+                           already loaded with it, so the grid slices its windows from memory. The chip filters above stay the
+                           page's own: they change which attributes match, so each one re-counts and returns the reader to the
+                           top rather than leaving a total and a scroll position describing a match set that has gone. *@
+                        <VirtualisedDataGrid @ref="_attributeGrid" T="MetaverseAttribute"
+                                             ContainerId="mvot-attribute-list"
+                                             UrlParameterPrefix="at-"
+                                             DefaultSortBy="name"
+                                             LoadWindow="LoadAttributeWindowAsync"
+                                             SingularName="@MetaverseText.AttributeNoun"
+                                             PluralName="@MetaverseText.AttributesNoun"
+                                             SearchPlaceholder="@MetaverseText.MvotSearchAttributes">
+                            <ToolBarExtras>
+                                <MudButton StartIcon="@Icons.Material.Filled.Add" Color="Color.Primary" Variant="Variant.Filled"
+                                           DropShadow="false" OnClick="OpenAddAttributeBindingDialogAsync">@MetaverseText.MvotAddAttribute</MudButton>
+                            </ToolBarExtras>
+                            <Columns>
+                                <TemplateColumn Title="@CommonText.ColumnName" Sortable="false">
+                                    <HeaderTemplate>
+                                        <VirtualisedSortHeader Title="@CommonText.ColumnName" Name="name" />
+                                    </HeaderTemplate>
+                                    <CellTemplate>
+                                        @context.Item.Name
+                                    </CellTemplate>
+                                </TemplateColumn>
+                                <TemplateColumn Title="@CommonText.ColumnType" Sortable="false">
+                                    <HeaderTemplate>
+                                        <VirtualisedSortHeader Title="@CommonText.ColumnType" Name="type" />
+                                    </HeaderTemplate>
+                                    <CellTemplate>
+                                        <MudChip T="string" Color="@Helpers.GetAttributeTypeChipColour(context.Item.Type)" Variant="Variant.Outlined">
+                                            @context.Item.Type.ForDisplay()
+                                        </MudChip>
+                                    </CellTemplate>
+                                </TemplateColumn>
+                                <TemplateColumn Title="@MetaverseText.MvotPlurality" Sortable="false">
+                                    <HeaderTemplate>
+                                        <VirtualisedSortHeader Title="@MetaverseText.MvotPlurality" Name="plurality" />
+                                    </HeaderTemplate>
+                                    <CellTemplate>
+                                        <MudChip T="string" Color="@Helpers.GetAttributePluralityChipColour(context.Item.AttributePlurality)" Variant="Variant.Text">
+                                            @(context.Item.AttributePlurality == AttributePlurality.SingleValued ? MetaverseText.MvotSingleValued : MetaverseText.MvotMultiValued)
+                                        </MudChip>
+                                    </CellTemplate>
+                                </TemplateColumn>
+                                <TemplateColumn Title="@MetaverseText.MvotBuiltInQuestion" Sortable="false">
+                                    <HeaderTemplate>
+                                        <VirtualisedSortHeader Title="@MetaverseText.MvotBuiltInQuestion" Name="builtin" />
+                                    </HeaderTemplate>
+                                    <CellTemplate>
+                                        @if (context.Item.BuiltIn)
+                                        {
+                                            <MudTooltip Text="@MetaverseText.MvotBuiltInAttribute" Arrow="true" Placement="Placement.Top">
+                                                <MudIcon Icon="@Icons.Material.Filled.Lock" Class="mud-text-secondary" />
+                                            </MudTooltip>
+                                        }
+                                        else
+                                        {
+                                            <MudText Typo="Typo.body2" Class="mud-text-secondary">@MetaverseText.MvotCustom</MudText>
+                                        }
+                                    </CellTemplate>
+                                </TemplateColumn>
+                                <TemplateColumn Title="@CommonText.ColumnCreated" Sortable="false">
+                                    <HeaderTemplate>
+                                        <VirtualisedSortHeader Title="@CommonText.ColumnCreated" Name="created" />
+                                    </HeaderTemplate>
+                                    <CellTemplate>
+                                        @{
+                                            var created = context.Item.Created.ToLocalTime();
+                                        }
+                                        <MudTooltip Text="@created.ToFriendlyDate()" Arrow="true" Placement="Placement.Top">
+                                            @created.ToRelativeTime()
+                                        </MudTooltip>
+                                    </CellTemplate>
+                                </TemplateColumn>
+                                <TemplateColumn Title="@MetaverseText.MvotContributors" Sortable="false">
+                                    <HeaderTemplate>
+                                        <MudTooltip Text="@MetaverseText.MvotContributorsTooltip" Arrow="true" Placement="Placement.Top">
+                                            <VirtualisedSortHeader Title="@MetaverseText.MvotContributors" Name="contributors" />
+                                        </MudTooltip>
+                                    </HeaderTemplate>
+                                    <CellTemplate>
+                                        @{
+                                            var attribute = context.Item;
+                                            var contributorCount = _contributorCounts.GetValueOrDefault(attribute.Id, 0);
+                                        }
+                                        @if (contributorCount > 1)
+                                        {
+                                            <MudTooltip Text="@MetaverseText.MvotMultipleContributors" Arrow="true" Placement="Placement.Top">
+                                                <MudButton Variant="Variant.Text" Size="Size.Small" Color="Color.Primary"
+                                                           EndIcon="@Icons.Material.Filled.OpenInNew"
+                                                           OnClick="@(() => OpenAttributePriorityDialog(attribute))">
+                                                    @string.Format(CultureInfo.CurrentCulture, PluralRules.Choose(contributorCount, MetaverseText.MvotContributorCountOne, MetaverseText.MvotContributorCountOther), contributorCount)
+                                                </MudButton>
+                                            </MudTooltip>
+                                        }
+                                        else if (contributorCount == 1)
+                                        {
+                                            <MudText Typo="Typo.body2" Class="mud-text-secondary">1</MudText>
+                                        }
+                                        else
+                                        {
+                                            <EmptyValue />
+                                        }
+                                    </CellTemplate>
+                                </TemplateColumn>
+                                <TemplateColumn Sortable="false">
+                                    <HeaderTemplate></HeaderTemplate>
+                                    <CellTemplate>
+                                        @{
+                                            var rowAttribute = context.Item;
+                                        }
+                                        <div class="d-flex justify-end">
+                                            <MudTooltip Text="@MetaverseText.MvotChangeHistory" Arrow="true" Placement="Placement.Top">
+                                                <MudIconButton Icon="@Icons.Material.Outlined.History" OnClick="@(() => ShowAttributeHistoryDialogAsync(rowAttribute))" />
+                                            </MudTooltip>
+                                            @if (rowAttribute.BuiltIn)
+                                            {
+                                                <MudTooltip Text="@MetaverseText.MvotBuiltInAttributesCannotUnbind" Arrow="true" Placement="Placement.Top">
+                                                    <MudIcon Icon="@Icons.Material.Filled.Lock" Class="mud-text-secondary ml-2" />
+                                                </MudTooltip>
+                                            }
+                                            else
+                                            {
+                                                <MudTooltip Text="@MetaverseText.MvotRemoveAttributeBinding" Arrow="true" Placement="Placement.Top">
+                                                    <MudIconButton Icon="@Icons.Material.Outlined.Close" Color="Color.Error" OnClick="@(() => OpenRemoveAttributeBindingDialogAsync(rowAttribute))" />
+                                                </MudTooltip>
+                                            }
+                                        </div>
+                                    </CellTemplate>
+                                </TemplateColumn>
+                            </Columns>
+                            <EmptyContent Context="grid">
+                                @if (!string.IsNullOrWhiteSpace(grid.SearchText))
+                                {
+                                    <TableEmptyState Icon="@Icons.Material.Filled.SearchOff"
+                                                     PrimaryText="@string.Format(CultureInfo.CurrentCulture, MetaverseText.MvotNoAttributesMatch, grid.SearchText)"
+                                                     SecondaryText="@CommonText.TrySearchAgain"
+                                                     ActionText="@CommonText.ClearSearch"
+                                                     OnAction="@(() => grid.ClearSearchAsync())" />
+                                }
+                                else if (HasAttributeChipFilters)
+                                {
+                                    <TableEmptyState Icon="@Icons.Material.Filled.FilterAltOff"
+                                                     PrimaryText="@MetaverseText.MvotNoAttributesMatchFilters"
+                                                     SecondaryText="@MetaverseText.MvotNoAttributesMatchFiltersHint"
+                                                     ActionText="@MetaverseText.MvotClearFilters"
+                                                     OnAction="ClearAttributeFiltersAsync" />
+                                }
+                                else
+                                {
+                                    <TableEmptyState Icon="@Icons.Material.Filled.ListAlt"
+                                                     PrimaryText="@MetaverseText.MvotNoAttributesBound"
+                                                     SecondaryText="@MetaverseText.MvotNoAttributesBoundHint" />
+                                }
+                            </EmptyContent>
+                        </VirtualisedDataGrid>
+                    </SectionStack>
+                </MudPaper>
+            </SectionStack>
         </MudTabPanel>
 
         <MudTabPanel Text="@MetaverseText.MvotChanges" BadgeData="@(_changeCount > 0 ? _changeCount.ToString("N0") : null)" BadgeColor="Color.Primary">
@@ -562,14 +584,16 @@
             </MudText>
         </TitleContent>
         <DialogContent>
-            @if (_priorityAttribute != null)
-            {
-                var priorityAttribute = _priorityAttribute;
-                <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
-                    @((MarkupString)string.Format(CultureInfo.CurrentCulture, MetaverseText.MvotAttributePriorityIntro, MetaverseText.MvotNullIsAValue))
-                </MudText>
-                <AttributePriorityList MetaverseObjectTypeId="Id" MetaverseAttributeId="priorityAttribute.Id" MetaverseAttributeName="@priorityAttribute.Name" />
-            }
+            <SectionStack>
+                @if (_priorityAttribute != null)
+                {
+                    var priorityAttribute = _priorityAttribute;
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                        @((MarkupString)string.Format(CultureInfo.CurrentCulture, MetaverseText.MvotAttributePriorityIntro, MetaverseText.MvotNullIsAValue))
+                    </MudText>
+                    <AttributePriorityList MetaverseObjectTypeId="Id" MetaverseAttributeId="priorityAttribute.Id" MetaverseAttributeName="@priorityAttribute.Name" />
+                }
+            </SectionStack>
         </DialogContent>
         <DialogActions>
             <MudButton OnClick="CloseAttributePriorityDialog" DropShadow="false">@CommonText.Close</MudButton>

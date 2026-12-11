@@ -22,11 +22,13 @@
         @* Panel-section treatment, matching the sibling sections of the Operations History side panel. *@
         var contextText = BuildCompactContextText(execution);
         <MudPaper Elevation="0" Class="@CompactClass" Outlined="true">
-            <MudText Typo="Typo.subtitle2" Class="mb-2" Color="Color.Primary">@ActivityText.ActivityScheduleHeading</MudText>
+            <div class="jim-line-stack">
+            <MudText Typo="Typo.subtitle2" Color="Color.Primary">@ActivityText.ActivityScheduleHeading</MudText>
             <div class="d-flex align-center flex-wrap gap-2">
                 <MudIcon Icon="@Icons.Material.Filled.Schedule" />
                 <MudLink Href="@href">@contextText</MudLink>
                 <MudChip T="string" Variant="Variant.Text" Class="ml-0" Color="@statusColour">@statusText</MudChip>
+            </div>
             </div>
         </MudPaper>
     }
@@ -38,7 +40,9 @@
            chip especially so, because the Activity carries a status chip of its own and an unlabelled second
            chip describing the whole run reads as a contradiction. *@
         <MudPaper Outlined="true" Class="@PanelClass">
-            <MudText Typo="Typo.h5" Class="mb-4">@ActivityText.ActivityScheduleHeadingPanel</MudText>
+            <SectionStack>
+            <MudText Typo="Typo.h5">@ActivityText.ActivityScheduleHeadingPanel</MudText>
+            <div>
             <MudGrid Spacing="4">
                 <MudItem xs="12" sm="6" md="4">
                     <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityScheduleFieldSchedule</MudText><br />
@@ -65,6 +69,8 @@
                     </div>
                 </MudItem>
             </MudGrid>
+            </div>
+            </SectionStack>
         </MudPaper>
     }
 }

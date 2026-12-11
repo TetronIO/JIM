@@ -305,8 +305,11 @@ Vertical gaps are chosen by **role**, never by size and never by matching a neig
 
 **How they are applied: by components, not by margins.**
 
-- `<SectionStack>` lays out the blocks of a page, tab or panel one section gap apart. Its children's own vertical margins are neutralised, so a utility class left on a child, or a component's built-in margin, cannot change the gap.
-- `<SectionCaption>` placed straight after a block inside a `<SectionStack>` sits one caption gap below it, so it reads as part of that block.
+- `<SectionStack>` lays out the blocks of a page, tab, panel or dialog one section gap apart. Its children's own vertical margins are neutralised, so a utility class left on a child, or a component's built-in margin, cannot change the gap. A heading is a block like any other. A `MudGrid` inside a stack is wrapped in a plain `<div>`, so the grid's own negative margins survive.
+- `<FieldStack>` lays out the fields of one form or group one field gap apart, on the same terms.
+- `<SectionCaption>` placed straight after a block inside a `<SectionStack>` or a field inside a `<FieldStack>` sits one caption gap below it, so it reads as part of that block. To keep a caption's own typography (a `Typo.caption` line), give its `MudText` the `jim-section-caption` class instead; the gap is the same.
+- The lines of one block that are not an alert (a value and the note under it, a heading line and the sentence after it, the lines of a table cell) sit half a caption gap (4px) apart in an element with the `jim-line-stack` class.
+- The page shell needs nothing: `site.css` tops a page's breadcrumbs (`Class="ps-0"`) up to the section gap, so the page's first block, a `<SectionStack>` of the page's body, carries no margin of its own. The icon before a page title takes the `jim-title-icon` class, which aligns it within the title's line.
 - A tab bar's panels take `TabPanelsClass="pt-6"` (the section gap) when their content is a `<SectionStack>`.
 - The lines of one message inside an alert (a heading line and the sentences under it) sit half a caption gap (4px) apart, set as a `gap` on a flex column wrapping them, never as a margin on each line. They are one block, so they sit closer than a caption does to the block it describes. `.jim-effect-lines` in `site.css` is the worked example.
 - Separate messages in one alert (an Activity's warnings, one paragraph each) sit a caption gap (8px) apart, as a `gap` on a flex column wrapping them: wider than the lines of one message, because each is a message of its own. `.jim-alert-paragraphs` in `site.css` is the worked example. They are set at the body weight; the heavier weight is for a heading line, and a stack of paragraphs set in it reads as a block of shouting.
@@ -315,7 +318,7 @@ Vertical gaps are chosen by **role**, never by size and never by matching a neig
 
 **Enforced.** `VerticalSpacingConventionTests` (`test/JIM.Web.Tests/Spacing/`) counts the vertical margin utilities (`mt-`, `mb-`, `my-`, `ma-`, non-zero) placed by hand in every `.razor` file against a baseline that may only fall. A new file starts at zero. A genuine exception carries a `spacing: exempt - <why>` comment on its line or one of the two above.
 
-**Migration** ([#3095](https://github.com/TetronIO/JIM/issues/3095)). The portal predates these roles, so most pages still place margins by hand; each page moves to `<SectionStack>` as it is touched, and the baseline records the progress. The Schema page's three tabs are the worked example.
+**Migration** ([#3095](https://github.com/TetronIO/JIM/issues/3095)) is complete: every portal page is laid out with the stacks, and the baseline is empty, so any hand-placed vertical margin fails the build. The Schema page's three tabs are the worked example.
 
 ### Docs site
 

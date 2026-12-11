@@ -16,41 +16,43 @@
 {
     var several = described.Kind == GeneratedValueBuiltValueKind.BuiltFromSeveralGeneratedValues;
     var notInEffect = !several && !described.CollisionRemediation;
-    <MudPaper Outlined="true" Class="@($"pa-3 mt-3 jim-built-from-generated-value{(notInEffect || several ? " jim-built-from-generated-value-inactive" : string.Empty)}")"
+    <MudPaper Outlined="true" Class="@($"pa-3 jim-built-from-generated-value{(notInEffect || several ? " jim-built-from-generated-value-inactive" : string.Empty)}")"
               data-testid="built-from-generated-value">
-        <div class="d-flex align-center flex-wrap gap-2">
+        <FieldStack>
+            <div class="d-flex align-center flex-wrap gap-2">
+                @if (several)
+                {
+                    <MudText Typo="Typo.subtitle2">@GeneratedValueText.BeforeIssuingBuiltFromSeveral</MudText>
+                }
+                else
+                {
+                    <MudText Typo="Typo.subtitle2">@GeneratedValueText.BuiltFromHeading</MudText>
+                    <AttributeChip Kind="AttributeChipKind.Metaverse" Name="@described.GeneratedAttributeName" />
+                    @if (notInEffect)
+                    {
+                        <MudChip T="string" Variant="Variant.Text" Color="Color.Default" data-testid="built-from-generated-value-not-in-effect">@GeneratedValueText.BuiltFromNotInEffect</MudChip>
+                    }
+                }
+            </div>
+
             @if (several)
             {
-                <MudText Typo="Typo.subtitle2">@GeneratedValueText.BeforeIssuingBuiltFromSeveral</MudText>
+                <MudText Typo="Typo.body2" Class="mud-text-secondary jim-section-caption">
+                    @GeneratedValueBuiltValueWording.BuiltFromSeveralText(described.BuiltFromAttributeNames)
+                </MudText>
             }
             else
             {
-                <MudText Typo="Typo.subtitle2">@GeneratedValueText.BuiltFromHeading</MudText>
-                <AttributeChip Kind="AttributeChipKind.Metaverse" Name="@described.GeneratedAttributeName" />
-                @if (notInEffect)
-                {
-                    <MudChip T="string" Variant="Variant.Text" Color="Color.Default" data-testid="built-from-generated-value-not-in-effect">@GeneratedValueText.BuiltFromNotInEffect</MudChip>
-                }
+                <MudSwitch T="bool" Value="@Mapping.KeepUnique" ValueChanged="OnKeepUniqueChangedAsync" Color="Color.Primary"
+                           Label="@GeneratedValueBuiltValueWording.SwitchLabel(described.GeneratedAttributeName)" Disabled="Disabled"
+                           data-testid="built-from-generated-value-keep-unique" />
+                <MudText Typo="Typo.body2" Class="mud-text-secondary jim-section-caption">
+                    @(notInEffect
+                        ? GeneratedValueBuiltValueWording.NotInEffectText(described.GeneratedAttributeName)
+                        : GeneratedValueBuiltValueWording.SwitchHelpText(described, Mapping.KeepUnique))
+                </MudText>
             }
-        </div>
-
-        @if (several)
-        {
-            <MudText Typo="Typo.body2" Class="mud-text-secondary mt-2">
-                @GeneratedValueBuiltValueWording.BuiltFromSeveralText(described.BuiltFromAttributeNames)
-            </MudText>
-        }
-        else
-        {
-            <MudSwitch T="bool" Value="@Mapping.KeepUnique" ValueChanged="OnKeepUniqueChangedAsync" Color="Color.Primary" Class="mt-2"
-                       Label="@GeneratedValueBuiltValueWording.SwitchLabel(described.GeneratedAttributeName)" Disabled="Disabled"
-                       data-testid="built-from-generated-value-keep-unique" />
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                @(notInEffect
-                    ? GeneratedValueBuiltValueWording.NotInEffectText(described.GeneratedAttributeName)
-                    : GeneratedValueBuiltValueWording.SwitchHelpText(described, Mapping.KeepUnique))
-            </MudText>
-        }
+        </FieldStack>
     </MudPaper>
 }
 

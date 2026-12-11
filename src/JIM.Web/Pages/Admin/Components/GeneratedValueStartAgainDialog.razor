@@ -23,28 +23,30 @@
                                DisableConfirm="@_isNoOp"
                                OnConfirmAsync="RestartAsync">
     <LeadingContent>
-        <MudText Typo="Typo.body1">
-            @string.Format(CultureInfo.CurrentCulture, GeneratedValueText.StartAgainLeading, AttributeName)
-        </MudText>
-        @if (_isNoOp)
-        {
-            <MudText Typo="Typo.body1" Class="mt-2">@NoOpMessage</MudText>
-        }
-        else if (_currentNext is { } currentNext)
-        {
-            <MudText Typo="Typo.body1" Class="mt-2">
-                @CounterLine(currentNext)
+        <div class="jim-line-stack">
+            <MudText Typo="Typo.body1">
+                @string.Format(CultureInfo.CurrentCulture, GeneratedValueText.StartAgainLeading, AttributeName)
             </MudText>
-        }
-        @if (_retiredValueCount > 0)
-        {
-            <MudText Typo="Typo.body1" Class="mt-2" data-testid="jim-start-again-forgotten">
-                @string.Format(CultureInfo.CurrentCulture,
-                    PluralRules.Choose(_retiredValueCount, GeneratedValueText.StartAgainForgottenOne, GeneratedValueText.StartAgainForgottenOther),
-                    _retiredValueCount.ToString("N0", CultureInfo.CurrentCulture))
-                <MudLink Typo="Typo.body1" OnClick="ViewRetiredValuesAsync" data-testid="jim-start-again-view-retired">@GeneratedValueText.StartAgainViewRetired</MudLink>
-            </MudText>
-        }
+            @if (_isNoOp)
+            {
+                <MudText Typo="Typo.body1">@NoOpMessage</MudText>
+            }
+            else if (_currentNext is { } currentNext)
+            {
+                <MudText Typo="Typo.body1">
+                    @CounterLine(currentNext)
+                </MudText>
+            }
+            @if (_retiredValueCount > 0)
+            {
+                <MudText Typo="Typo.body1" data-testid="jim-start-again-forgotten">
+                    @string.Format(CultureInfo.CurrentCulture,
+                        PluralRules.Choose(_retiredValueCount, GeneratedValueText.StartAgainForgottenOne, GeneratedValueText.StartAgainForgottenOther),
+                        _retiredValueCount.ToString("N0", CultureInfo.CurrentCulture))
+                    <MudLink Typo="Typo.body1" OnClick="ViewRetiredValuesAsync" data-testid="jim-start-again-view-retired">@GeneratedValueText.StartAgainViewRetired</MudLink>
+                </MudText>
+            }
+        </div>
     </LeadingContent>
     <AdditionalContent>
         <MudAlert Severity="Severity.Info" Dense="true">

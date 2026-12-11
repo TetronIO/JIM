@@ -23,170 +23,177 @@
    the attention indicators on the Synchronisation Rules and Connected Systems lists land here filtered
    (?syncRuleId=, ?connectedSystemId=). *@
 
-@* mt-5 for the same reason as the Passwords tab: the Operations page hands its tabs no top padding of their own. *@
-<MudText Typo="Typo.h6" Class="mt-5 mb-1">@OperationsText.GenValTitle</MudText>
-<MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">
-    @OperationsText.GenValIntro
-</MudText>
+<SectionStack>
+    <div class="jim-line-stack">
+        <MudText Typo="Typo.h6">@OperationsText.GenValTitle</MudText>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+            @OperationsText.GenValIntro
+        </MudText>
+    </div>
 
-<MudGrid>
-    <MudItem xs="12" sm="4">
-        <MudPaper Class="pa-4" Outlined="true" Style="height:100%; border-left: 3px solid var(--mud-palette-warning);" data-testid="generated-values-tile-needs-decision">
-            <MudText Typo="Typo.subtitle2" Class="mud-text-secondary">@OperationsText.GenValNeedsDecision</MudText>
-            <MudText Typo="Typo.h4" Color="@(_summary.NeedsDecisionCount > 0 ? Color.Warning : Color.Default)" data-testid="generated-values-tile-count">@_summary.NeedsDecisionCount.ToString("N0")</MudText>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">@OperationsText.GenValExportsHeld</MudText>
-        </MudPaper>
-    </MudItem>
-    <MudItem xs="12" sm="4">
-        <MudPaper Class="pa-4" Outlined="true" Style="height:100%;" data-testid="generated-values-tile-rename-allowed">
-            <MudText Typo="Typo.subtitle2" Class="mud-text-secondary">@OperationsText.GenValRenameAllowed</MudText>
-            <MudText Typo="Typo.h4" data-testid="generated-values-tile-count">@_summary.RenameAllowedCount.ToString("N0")</MudText>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">@OperationsText.GenValRenamedNext</MudText>
-        </MudPaper>
-    </MudItem>
-    <MudItem xs="12" sm="4">
-        <MudPaper Class="pa-4" Outlined="true" Style="height:100%;" data-testid="generated-values-tile-corrected">
-            <MudText Typo="Typo.subtitle2" Class="mud-text-secondary">@OperationsText.GenValCorrectedTitle</MudText>
-            <MudTooltip Arrow="true" Placement="Placement.Top">
-                <TooltipContent>
-                    <TooltipText Text="@CorrectedTooltip" />
-                </TooltipContent>
-                <ChildContent>
-                    <MudText Typo="Typo.h4" data-testid="generated-values-tile-count">@_summary.CorrectedRecentlyCount.ToString("N0")</MudText>
-                </ChildContent>
-            </MudTooltip>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">@OperationsText.GenValNoAction</MudText>
-        </MudPaper>
-    </MudItem>
-</MudGrid>
-
-@* mt-0: MudGrid pulls itself up by its items' 24px top padding, so a margin would stack on it (see the Passwords tab). *@
-<MudGrid Class="mt-0">
-    <MudItem xs="12" sm="4">
-        <MudSelect T="int?" Label="@OperationsText.CompletedColConnectedSystem" Value="_connectedSystemId" ValueChanged="OnConnectedSystemFilterChangedAsync"
-                   Variant="Variant.Outlined" Clearable="true" Dense="true" Placeholder="@OperationsText.GenValAll">
-            @foreach (var (id, name) in _connectedSystemNames.OrderBy(n => n.Value))
-            {
-                <MudSelectItem T="int?" Value="@id">@name</MudSelectItem>
-            }
-        </MudSelect>
-    </MudItem>
-    <MudItem xs="12" sm="4">
-        <MudSelect T="int?" Label="@OperationsText.CompletedSyncRule" Value="_syncRuleId" ValueChanged="OnSyncRuleFilterChangedAsync"
-                   Variant="Variant.Outlined" Clearable="true" Dense="true" Placeholder="@OperationsText.GenValAll">
-            @foreach (var rule in _syncRules)
-            {
-                <MudSelectItem T="int?" Value="@rule.Id">@rule.Name</MudSelectItem>
-            }
-        </MudSelect>
-    </MudItem>
-    <MudItem xs="12" sm="4">
-        <MudSelect T="GeneratedValueDecisionStatus?" Label="@CommonText.ColumnStatus" Value="_status" ValueChanged="OnStatusFilterChangedAsync"
-                   Variant="Variant.Outlined" Clearable="true" Dense="true" Placeholder="@OperationsText.GenValAll">
-            <MudSelectItem T="GeneratedValueDecisionStatus?" Value="@GeneratedValueDecisionStatus.NeedsDecision">@OperationsText.GenValNeedsDecision</MudSelectItem>
-            <MudSelectItem T="GeneratedValueDecisionStatus?" Value="@GeneratedValueDecisionStatus.RenameAllowed">@OperationsText.GenValRenameAllowed</MudSelectItem>
-        </MudSelect>
-    </MudItem>
-</MudGrid>
-
-<VirtualisedDataGrid @ref="_grid" T="GeneratedValueDecisionHeader"
-                     ContainerId="generated-value-decisions"
-                     DefaultSortBy="since"
-                     LoadWindow="LoadWindowAsync"
-                     ShowSearch="false"
-                     SingularName="@OperationsText.GenValSingular"
-                     PluralName="@OperationsText.GenValPlural">
-    <ToolBarExtras>
-        @* Acts on the filter shown, not on a selection: every held value matching the Connected System and Synchronisation
-           Rule filters. An allowed rename is never released by Try again, so it is not counted. *@
-        <MudButton StartIcon="@Icons.Material.Filled.Replay" Size="Size.Small" Variant="Variant.Filled"
-                   Disabled="@(_busy || _summary.NeedsDecisionCount == 0)" OnClick="TryAgainAllAsync"
-                   data-testid="generated-values-try-again-all">
-            @string.Format(CultureInfo.CurrentCulture, OperationsText.GenValTryAllCount, _summary.NeedsDecisionCount.ToString("N0", CultureInfo.CurrentCulture))
-        </MudButton>
-    </ToolBarExtras>
-    <Columns>
-        <TemplateColumn Sortable="false" HeaderStyle="width: 190px;" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
-            <HeaderTemplate><MudText Typo="Typo.button">@OperationsText.CompletedMetaverseObject</MudText></HeaderTemplate>
-            <CellTemplate>
-                @if (context.Item.MetaverseObjectId is { } metaverseObjectId)
-                {
-                    <ObjectChip Kind="ObjectChipKind.MetaverseObject" Name="@(context.Item.MetaverseObjectDisplayName ?? metaverseObjectId.ToString())"
-                                Href="@MetaverseObjectHref(context.Item, metaverseObjectId)" Class="ma-0"
-                                Tooltip="@ObjectDescription.ForMetaverseObjectChipTooltip(context.Item.MetaverseObjectTypeName, context.Item.MetaverseObjectDisplayName)" />
-                }
-                else if (context.Item is { ConnectedSystemObjectId: { } csoId, ConnectedSystemObjectConnectedSystemId: { } csId })
-                {
-                    <ObjectChip Kind="ObjectChipKind.ConnectedSystemObject" Href="@JIM.Utilities.Utilities.GetConnectedSystemObjectHref(csId, csoId)" Class="ma-0" />
-                }
-            </CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn Sortable="false" HeaderStyle="width: 140px;" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
-            <HeaderTemplate><MudText Typo="Typo.button">@OperationsText.GenValColAttribute</MudText></HeaderTemplate>
-            <CellTemplate><OneLineText Text="@context.Item.AttributeName" /></CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn Sortable="false" HeaderStyle="width: 130px;" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
-            <HeaderTemplate><MudText Typo="Typo.button">@OperationsText.GenValColValue</MudText></HeaderTemplate>
-            <CellTemplate><code class="jim-code-inline" title="@context.Item.Value">@context.Item.Value</code></CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn Sortable="false" HeaderClass="jim-fill-column" CellClass="jim-fill-column">
-            <HeaderTemplate><MudText Typo="Typo.button">@OperationsText.GenValColWhy</MudText></HeaderTemplate>
-            <CellTemplate><GeneratedValueDecisionWhy Decision="@context.Item" OneLine="true" /></CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn Sortable="false" HeaderStyle="width: 110px;" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
-            <HeaderTemplate><MudText Typo="Typo.button">@OperationsText.GenValColSince</MudText></HeaderTemplate>
-            <CellTemplate>
-                @if (context.Item.Since is { } since)
-                {
-                    <MudTooltip Text="@since.ToLocalTime().ToFriendlyDate()" Arrow="true" Placement="Placement.Top">
-                        <span>@since.ToLocalTime().ToRelativeTime()</span>
+    <div>
+        <MudGrid>
+            <MudItem xs="12" sm="4">
+                <MudPaper Class="pa-4" Outlined="true" Style="height:100%; border-left: 3px solid var(--mud-palette-warning);" data-testid="generated-values-tile-needs-decision">
+                    <MudText Typo="Typo.subtitle2" Class="mud-text-secondary">@OperationsText.GenValNeedsDecision</MudText>
+                    <MudText Typo="Typo.h4" Color="@(_summary.NeedsDecisionCount > 0 ? Color.Warning : Color.Default)" data-testid="generated-values-tile-count">@_summary.NeedsDecisionCount.ToString("N0")</MudText>
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">@OperationsText.GenValExportsHeld</MudText>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="12" sm="4">
+                <MudPaper Class="pa-4" Outlined="true" Style="height:100%;" data-testid="generated-values-tile-rename-allowed">
+                    <MudText Typo="Typo.subtitle2" Class="mud-text-secondary">@OperationsText.GenValRenameAllowed</MudText>
+                    <MudText Typo="Typo.h4" data-testid="generated-values-tile-count">@_summary.RenameAllowedCount.ToString("N0")</MudText>
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">@OperationsText.GenValRenamedNext</MudText>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="12" sm="4">
+                <MudPaper Class="pa-4" Outlined="true" Style="height:100%;" data-testid="generated-values-tile-corrected">
+                    <MudText Typo="Typo.subtitle2" Class="mud-text-secondary">@OperationsText.GenValCorrectedTitle</MudText>
+                    <MudTooltip Arrow="true" Placement="Placement.Top">
+                        <TooltipContent>
+                            <TooltipText Text="@CorrectedTooltip" />
+                        </TooltipContent>
+                        <ChildContent>
+                            <MudText Typo="Typo.h4" data-testid="generated-values-tile-count">@_summary.CorrectedRecentlyCount.ToString("N0")</MudText>
+                        </ChildContent>
                     </MudTooltip>
-                }
-                else
-                {
-                    <EmptyValue />
-                }
-            </CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn Sortable="false" HeaderStyle="width: 250px;" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
-            <HeaderTemplate><MudText Typo="Typo.button">@CommonText.ColumnActions</MudText></HeaderTemplate>
-            <CellTemplate>
-                @if (GeneratedValueDecisionDisplay.OffersActions(context.Item))
-                {
-                    <span class="jim-one-line-list" style="gap: 8px;">
-                        <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" DropShadow="false" Disabled="@_busy"
-                                   OnClick="@(() => AllowRenameAsync(context.Item))" data-testid="generated-value-allow-rename">
-                            @OperationsText.GenValAllowRename
-                        </MudButton>
-                        <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" DropShadow="false" Disabled="@_busy"
-                                   OnClick="@(() => TryAgainAsync(context.Item))" data-testid="generated-value-try-again">
-                            @OperationsText.GenValTryAgain
-                        </MudButton>
-                    </span>
-                }
-            </CellTemplate>
-        </TemplateColumn>
-    </Columns>
-    <EmptyContent Context="grid">
-        @if (HasFilter)
-        {
-            <TableEmptyState Icon="@Icons.Material.Filled.FilterAlt"
-                             PrimaryText="@OperationsText.GenValNoFilterMatch"
-                             SecondaryText="@OperationsText.GenValNoFilterHint"
-                             ActionText="@OperationsText.CompletedClearFilters"
-                             OnAction="ClearFiltersAsync" />
-        }
-        else
-        {
-            @* Empty is the healthy state, and says so rather than reading as a fault. *@
-            <div data-testid="generated-values-empty">
-                <TableEmptyState Icon="@Icons.Material.Filled.CheckCircleOutline"
-                                 PrimaryText="@OperationsText.GenValEmptyTitle"
-                                 SecondaryText="@OperationsText.GenValEmptyHint" />
-            </div>
-        }
-    </EmptyContent>
-</VirtualisedDataGrid>
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">@OperationsText.GenValNoAction</MudText>
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+    </div>
+
+    <div>
+        <MudGrid>
+            <MudItem xs="12" sm="4">
+                <MudSelect T="int?" Label="@OperationsText.CompletedColConnectedSystem" Value="_connectedSystemId" ValueChanged="OnConnectedSystemFilterChangedAsync"
+                           Variant="Variant.Outlined" Clearable="true" Dense="true" Placeholder="@OperationsText.GenValAll">
+                    @foreach (var (id, name) in _connectedSystemNames.OrderBy(n => n.Value))
+                    {
+                        <MudSelectItem T="int?" Value="@id">@name</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" sm="4">
+                <MudSelect T="int?" Label="@OperationsText.CompletedSyncRule" Value="_syncRuleId" ValueChanged="OnSyncRuleFilterChangedAsync"
+                           Variant="Variant.Outlined" Clearable="true" Dense="true" Placeholder="@OperationsText.GenValAll">
+                    @foreach (var rule in _syncRules)
+                    {
+                        <MudSelectItem T="int?" Value="@rule.Id">@rule.Name</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" sm="4">
+                <MudSelect T="GeneratedValueDecisionStatus?" Label="@CommonText.ColumnStatus" Value="_status" ValueChanged="OnStatusFilterChangedAsync"
+                           Variant="Variant.Outlined" Clearable="true" Dense="true" Placeholder="@OperationsText.GenValAll">
+                    <MudSelectItem T="GeneratedValueDecisionStatus?" Value="@GeneratedValueDecisionStatus.NeedsDecision">@OperationsText.GenValNeedsDecision</MudSelectItem>
+                    <MudSelectItem T="GeneratedValueDecisionStatus?" Value="@GeneratedValueDecisionStatus.RenameAllowed">@OperationsText.GenValRenameAllowed</MudSelectItem>
+                </MudSelect>
+            </MudItem>
+        </MudGrid>
+    </div>
+
+    <VirtualisedDataGrid @ref="_grid" T="GeneratedValueDecisionHeader"
+                         GridClass="mt-0"
+                         ContainerId="generated-value-decisions"
+                         DefaultSortBy="since"
+                         LoadWindow="LoadWindowAsync"
+                         ShowSearch="false"
+                         SingularName="@OperationsText.GenValSingular"
+                         PluralName="@OperationsText.GenValPlural">
+        <ToolBarExtras>
+            @* Acts on the filter shown, not on a selection: every held value matching the Connected System and Synchronisation
+               Rule filters. An allowed rename is never released by Try again, so it is not counted. *@
+            <MudButton StartIcon="@Icons.Material.Filled.Replay" Size="Size.Small" Variant="Variant.Filled"
+                       Disabled="@(_busy || _summary.NeedsDecisionCount == 0)" OnClick="TryAgainAllAsync"
+                       data-testid="generated-values-try-again-all">
+                @string.Format(CultureInfo.CurrentCulture, OperationsText.GenValTryAllCount, _summary.NeedsDecisionCount.ToString("N0", CultureInfo.CurrentCulture))
+            </MudButton>
+        </ToolBarExtras>
+        <Columns>
+            <TemplateColumn Sortable="false" HeaderStyle="width: 190px;" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
+                <HeaderTemplate><MudText Typo="Typo.button">@OperationsText.CompletedMetaverseObject</MudText></HeaderTemplate>
+                <CellTemplate>
+                    @if (context.Item.MetaverseObjectId is { } metaverseObjectId)
+                    {
+                        <ObjectChip Kind="ObjectChipKind.MetaverseObject" Name="@(context.Item.MetaverseObjectDisplayName ?? metaverseObjectId.ToString())"
+                                    Href="@MetaverseObjectHref(context.Item, metaverseObjectId)" Class="ma-0"
+                                    Tooltip="@ObjectDescription.ForMetaverseObjectChipTooltip(context.Item.MetaverseObjectTypeName, context.Item.MetaverseObjectDisplayName)" />
+                    }
+                    else if (context.Item is { ConnectedSystemObjectId: { } csoId, ConnectedSystemObjectConnectedSystemId: { } csId })
+                    {
+                        <ObjectChip Kind="ObjectChipKind.ConnectedSystemObject" Href="@JIM.Utilities.Utilities.GetConnectedSystemObjectHref(csId, csoId)" Class="ma-0" />
+                    }
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn Sortable="false" HeaderStyle="width: 140px;" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
+                <HeaderTemplate><MudText Typo="Typo.button">@OperationsText.GenValColAttribute</MudText></HeaderTemplate>
+                <CellTemplate><OneLineText Text="@context.Item.AttributeName" /></CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn Sortable="false" HeaderStyle="width: 130px;" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
+                <HeaderTemplate><MudText Typo="Typo.button">@OperationsText.GenValColValue</MudText></HeaderTemplate>
+                <CellTemplate><code class="jim-code-inline" title="@context.Item.Value">@context.Item.Value</code></CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn Sortable="false" HeaderClass="jim-fill-column" CellClass="jim-fill-column">
+                <HeaderTemplate><MudText Typo="Typo.button">@OperationsText.GenValColWhy</MudText></HeaderTemplate>
+                <CellTemplate><GeneratedValueDecisionWhy Decision="@context.Item" OneLine="true" /></CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn Sortable="false" HeaderStyle="width: 110px;" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
+                <HeaderTemplate><MudText Typo="Typo.button">@OperationsText.GenValColSince</MudText></HeaderTemplate>
+                <CellTemplate>
+                    @if (context.Item.Since is { } since)
+                    {
+                        <MudTooltip Text="@since.ToLocalTime().ToFriendlyDate()" Arrow="true" Placement="Placement.Top">
+                            <span>@since.ToLocalTime().ToRelativeTime()</span>
+                        </MudTooltip>
+                    }
+                    else
+                    {
+                        <EmptyValue />
+                    }
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn Sortable="false" HeaderStyle="width: 250px;" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
+                <HeaderTemplate><MudText Typo="Typo.button">@CommonText.ColumnActions</MudText></HeaderTemplate>
+                <CellTemplate>
+                    @if (GeneratedValueDecisionDisplay.OffersActions(context.Item))
+                    {
+                        <span class="jim-one-line-list" style="gap: 8px;">
+                            <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" DropShadow="false" Disabled="@_busy"
+                                       OnClick="@(() => AllowRenameAsync(context.Item))" data-testid="generated-value-allow-rename">
+                                @OperationsText.GenValAllowRename
+                            </MudButton>
+                            <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" DropShadow="false" Disabled="@_busy"
+                                       OnClick="@(() => TryAgainAsync(context.Item))" data-testid="generated-value-try-again">
+                                @OperationsText.GenValTryAgain
+                            </MudButton>
+                        </span>
+                    }
+                </CellTemplate>
+            </TemplateColumn>
+        </Columns>
+        <EmptyContent Context="grid">
+            @if (HasFilter)
+            {
+                <TableEmptyState Icon="@Icons.Material.Filled.FilterAlt"
+                                 PrimaryText="@OperationsText.GenValNoFilterMatch"
+                                 SecondaryText="@OperationsText.GenValNoFilterHint"
+                                 ActionText="@OperationsText.CompletedClearFilters"
+                                 OnAction="ClearFiltersAsync" />
+            }
+            else
+            {
+                @* Empty is the healthy state, and says so rather than reading as a fault. *@
+                <div data-testid="generated-values-empty">
+                    <TableEmptyState Icon="@Icons.Material.Filled.CheckCircleOutline"
+                                     PrimaryText="@OperationsText.GenValEmptyTitle"
+                                     SecondaryText="@OperationsText.GenValEmptyHint" />
+                </div>
+            }
+        </EmptyContent>
+    </VirtualisedDataGrid>
+</SectionStack>
 
 @code {
     private VirtualisedDataGrid<GeneratedValueDecisionHeader>? _grid;

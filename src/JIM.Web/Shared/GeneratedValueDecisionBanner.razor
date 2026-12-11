@@ -17,28 +17,30 @@
     var waiting = GeneratedValueDecisionDisplay.OffersActions(decision);
     var severity = waiting ? Severity.Warning : Severity.Info;
     <MudAlert @key="decision.AssignmentId" Severity="@severity" Class="@Class" data-testid="generated-value-banner">
-        <MudText Typo="Typo.subtitle2">
-            @(waiting
-                ? string.Format(CultureInfo.CurrentCulture, GeneratedValueText.BannerNeedsDecision, decision.AttributeName)
-                : string.Format(CultureInfo.CurrentCulture, GeneratedValueText.BannerWillRename, decision.AttributeName))
-            <code class="jim-code-inline ml-1">@decision.Value</code>
-        </MudText>
-        <div class="mt-1">
-            <GeneratedValueDecisionWhy Decision="decision" />
+        <div class="jim-alert-paragraphs">
+            <div class="jim-line-stack">
+                <MudText Typo="Typo.subtitle2">
+                    @(waiting
+                        ? string.Format(CultureInfo.CurrentCulture, GeneratedValueText.BannerNeedsDecision, decision.AttributeName)
+                        : string.Format(CultureInfo.CurrentCulture, GeneratedValueText.BannerWillRename, decision.AttributeName))
+                    <code class="jim-code-inline ml-1">@decision.Value</code>
+                </MudText>
+                <GeneratedValueDecisionWhy Decision="decision" />
+            </div>
+            @if (waiting)
+            {
+                <MudStack Row="true" Spacing="2">
+                    <AlertButton Severity="@severity" Size="Size.Small" Disabled="Busy"
+                               OnClick="@(() => OnAllowRename.InvokeAsync(decision))" data-testid="generated-value-allow-rename">
+                        @GeneratedValueText.BannerAllowRename
+                    </AlertButton>
+                    <AlertButton Severity="@severity" Secondary="true" Size="Size.Small" Disabled="Busy"
+                               OnClick="@(() => OnTryAgain.InvokeAsync(decision))" data-testid="generated-value-try-again">
+                        @GeneratedValueText.TryAgainTitle
+                    </AlertButton>
+                </MudStack>
+            }
         </div>
-        @if (waiting)
-        {
-            <MudStack Row="true" Spacing="2" Class="mt-2">
-                <AlertButton Severity="@severity" Size="Size.Small" Disabled="Busy"
-                           OnClick="@(() => OnAllowRename.InvokeAsync(decision))" data-testid="generated-value-allow-rename">
-                    @GeneratedValueText.BannerAllowRename
-                </AlertButton>
-                <AlertButton Severity="@severity" Secondary="true" Size="Size.Small" Disabled="Busy"
-                           OnClick="@(() => OnTryAgain.InvokeAsync(decision))" data-testid="generated-value-try-again">
-                    @GeneratedValueText.TryAgainTitle
-                </AlertButton>
-            </MudStack>
-        }
     </MudAlert>
 }
 

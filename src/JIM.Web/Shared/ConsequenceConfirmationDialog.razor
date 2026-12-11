@@ -21,32 +21,34 @@
         }
         else
         {
-            <MudStack Spacing="4">
+            <SectionStack>
                 @if (Blocked)
                 {
                     @foreach (var blocker in Blockers)
                     {
                         <MudAlert Severity="Severity.Error">
-                            <MudText Typo="Typo.subtitle2">@blocker.Headline</MudText>
-                            @if (blocker.Items.Count > 0)
-                            {
-                                <MudList T="string" Dense="true" Class="mt-1">
-                                    @foreach (var item in blocker.Items)
-                                    {
-                                        <MudListItem T="string" Icon="@item.Icon" Href="@item.Href" Gutters="false">@item.Text</MudListItem>
-                                    }
-                                </MudList>
-                            }
-                            @if (!string.IsNullOrEmpty(blocker.Body))
-                            {
-                                <MudText Typo="Typo.body2" Class="mt-1">@blocker.Body</MudText>
-                            }
-                            @if (!string.IsNullOrEmpty(blocker.LinkHref))
-                            {
-                                <MudLink Href="@blocker.LinkHref" Class="mt-1 d-inline-flex align-center">
-                                    <MudIcon Icon="@Icons.Material.Filled.OpenInNew" Size="Size.Small" Class="mr-1" />@blocker.LinkText
-                                </MudLink>
-                            }
+                            <div class="jim-line-stack">
+                                <MudText Typo="Typo.subtitle2">@blocker.Headline</MudText>
+                                @if (blocker.Items.Count > 0)
+                                {
+                                    <MudList T="string" Dense="true">
+                                        @foreach (var item in blocker.Items)
+                                        {
+                                            <MudListItem T="string" Icon="@item.Icon" Href="@item.Href" Gutters="false">@item.Text</MudListItem>
+                                        }
+                                    </MudList>
+                                }
+                                @if (!string.IsNullOrEmpty(blocker.Body))
+                                {
+                                    <MudText Typo="Typo.body2">@blocker.Body</MudText>
+                                }
+                                @if (!string.IsNullOrEmpty(blocker.LinkHref))
+                                {
+                                    <MudLink Href="@blocker.LinkHref" Class="align-self-start d-inline-flex align-center">
+                                        <MudIcon Icon="@Icons.Material.Filled.OpenInNew" Size="Size.Small" Class="mr-1" />@blocker.LinkText
+                                    </MudLink>
+                                }
+                            </div>
                         </MudAlert>
                     }
                 }
@@ -116,27 +118,29 @@
                     @if (Consequences is { } consequences)
                     {
                         <MudAlert Severity="Severity.Warning">
-                            <MudText Typo="Typo.subtitle2">@consequences.Headline</MudText>
-                            @if (!string.IsNullOrEmpty(consequences.Note))
-                            {
-                                <MudText Typo="Typo.body2" Class="mt-1 mb-1">@consequences.Note</MudText>
-                            }
-                            @* Plain lines, not a MudList. A list item inside an alert paints its own surface, so *@
-                            @* the consequence arrived as a differently-tinted box nested inside the alert's box,  *@
-                            @* which reads as a rendering fault rather than as emphasis.                          *@
-                            @foreach (var item in consequences.Items)
-                            {
-                                <MudText Typo="Typo.body2" Class="mt-1">
-                                    @if (!string.IsNullOrEmpty(item.Href))
-                                    {
-                                        <MudLink Href="@item.Href" Color="Color.Inherit" Underline="Underline.Always">@item.Text</MudLink>
-                                    }
-                                    else
-                                    {
-                                        @item.Text
-                                    }
-                                </MudText>
-                            }
+                            <div class="jim-line-stack">
+                                <MudText Typo="Typo.subtitle2">@consequences.Headline</MudText>
+                                @if (!string.IsNullOrEmpty(consequences.Note))
+                                {
+                                    <MudText Typo="Typo.body2">@consequences.Note</MudText>
+                                }
+                                @* Plain lines, not a MudList. A list item inside an alert paints its own surface, so *@
+                                @* the consequence arrived as a differently-tinted box nested inside the alert's box,  *@
+                                @* which reads as a rendering fault rather than as emphasis.                          *@
+                                @foreach (var item in consequences.Items)
+                                {
+                                    <MudText Typo="Typo.body2">
+                                        @if (!string.IsNullOrEmpty(item.Href))
+                                        {
+                                            <MudLink Href="@item.Href" Color="Color.Inherit" Underline="Underline.Always">@item.Text</MudLink>
+                                        }
+                                        else
+                                        {
+                                            @item.Text
+                                        }
+                                    </MudText>
+                                }
+                            </div>
                         </MudAlert>
                     }
 
@@ -156,8 +160,8 @@
 
                     @if (PhraseRequired)
                     {
-                        <div data-testid="jim-consequence-phrase">
-                            <MudText Typo="Typo.body2" Class="mb-1">@((MarkupString)string.Format(CultureInfo.CurrentCulture, System.Net.WebUtility.HtmlEncode(SharedText.ConsequenceTypeToConfirm), "<b>" + System.Net.WebUtility.HtmlEncode(ConfirmationPhrase) + "</b>"))</MudText>
+                        <div class="jim-line-stack" data-testid="jim-consequence-phrase">
+                            <MudText Typo="Typo.body2">@((MarkupString)string.Format(CultureInfo.CurrentCulture, System.Net.WebUtility.HtmlEncode(SharedText.ConsequenceTypeToConfirm), "<b>" + System.Net.WebUtility.HtmlEncode(ConfirmationPhrase) + "</b>"))</MudText>
                             <MudTextField @bind-Value="_typedPhrase" Variant="Variant.Outlined" Immediate="true"
                                           Placeholder="@ConfirmationPhrase" AutoFocus="true"
                                           Adornment="Adornment.End"
@@ -165,7 +169,7 @@
                         </div>
                     }
                 }
-            </MudStack>
+            </SectionStack>
         }
     </DialogContent>
     <DialogActions>

@@ -26,7 +26,7 @@
 @* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
 
 <PageTitle>@string.Format(System.Globalization.CultureInfo.CurrentCulture, SyncRuleText.SyncRuleTitle, _syncRuleNameOrCreate)</PageTitle>
-<MudText Typo="Typo.h3"><MudIcon Icon="@Icons.Material.Filled.Sync" Size="Size.Large" Class="mr-2 mb-1" Style="vertical-align: middle;" /><span>@SyncRuleText.SyncRuleLabel</span> <span class="mud-primary-text">@_syncRuleNameOrCreate</span>
+<MudText Typo="Typo.h3"><MudIcon Icon="@Icons.Material.Filled.Sync" Size="Size.Large" Class="jim-title-icon" /><span>@SyncRuleText.SyncRuleLabel</span> <span class="mud-primary-text">@_syncRuleNameOrCreate</span>
     <PageInfo Title="@SyncRuleText.SingularSyncRule" DocsPage="configuration/synchronisation-rules.md">
         @SyncRuleText.SyncRuleInfo
     </PageInfo>
@@ -41,20 +41,20 @@
 
 @if (_isLoading)
 {
-    <div class="d-flex flex-column align-center justify-center mt-16">
+    <div class="d-flex flex-column align-center justify-center">
         <MudProgressCircular Color="Color.Primary" Indeterminate="true" Size="Size.Large" />
-        <MudText Typo="Typo.body2" Class="mt-4 mud-text-secondary">@SyncRuleText.LoadingSyncRule</MudText>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">@SyncRuleText.LoadingSyncRule</MudText>
     </div>
 }
 else if (_syncRule != null)
 {
     @* The rule's identity (its Connected System, direction and object types) sits beneath the breadcrumbs rather
-       than among the Details tab's fields, so every tab reads against it. mt-2 pairs with the breadcrumbs' own
-       padding for the uniform 24px gap, as on the Connected System page; the gap below it belongs to the tabs
-       (see their Class), per the Panel spacing rules in JIM.Web/CLAUDE.md. *@
+       than among the Details tab's fields, so every tab reads against it. The strip, the tabs and the save bar are
+       spaced by the design system (<SectionStack>, #3095), not by margins placed here. *@
+    <SectionStack>
     @if (ShowIdentityStrip)
     {
-        <div class="mt-2">
+        <div>
             <SyncRuleIdentityStrip Direction="@_syncRule.Direction"
                                    MetaverseObjectTypeName="@_syncRule.MetaverseObjectType?.Name"
                                    ConnectedSystemObjectTypeName="@_syncRule.ConnectedSystemObjectType?.Name"
@@ -69,9 +69,7 @@ else if (_syncRule != null)
        than by their position in this markup: a panel that appears later (Passwords, when provisioning is
        switched on) is appended to the end, landing after Attribute Flow instead of before it. Changing the key
        rebuilds the component, so registration order becomes markup order again. *@
-    @* mt-6 after the identity strip, which is a plain block with no padding of its own; mt-2 when the tabs follow
-       the breadcrumbs directly (a new rule), whose own 16px padding makes up the rest of the 24px. *@
-    <NavigableMudTabs @key="TabSetKey" TabPanelsClass="pt-6" Class="@(ShowIdentityStrip ? "mt-6" : "mt-2")" @bind-ActivePanelIndex="_activeTabIndex">
+    <NavigableMudTabs @key="TabSetKey" TabPanelsClass="pt-6" @bind-ActivePanelIndex="_activeTabIndex">
 
         <MudTabPanel Text="@SyncRuleText.TabDetails">
             <SyncRuleDetailsTab SyncRule="_syncRule"
@@ -128,12 +126,14 @@ else if (_syncRule != null)
         {
             <MudTabPanel Text="@SyncRuleText.TabDangerZone" Icon="@Icons.Material.Filled.Warning" BadgeColor="Color.Error" ID="@("danger-zone")">
                 <MudPaper Class="pa-4 jim-paper-danger-zone" Outlined="false">
-                    <MudText Typo="Typo.h5" Class="mb-3">@SyncRuleText.TabDangerZone</MudText>
-                    <MudText Class="mud-text-secondary mb-4">
+                    <SectionStack>
+                    <MudText Typo="Typo.h5">@SyncRuleText.TabDangerZone</MudText>
+                    <MudText Class="mud-text-secondary">
                         @SyncRuleText.DangerDeleteText
                     </MudText>
                     <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Delete" OnClick="HandleDeleteSyncRuleAsync"
                         DropShadow="false" Color="Color.Error">@SyncRuleText.DeleteSyncRuleButton</MudButton>
+                    </SectionStack>
                 </MudPaper>
             </MudTabPanel>
         }
@@ -146,19 +146,21 @@ else if (_syncRule != null)
     @* Computed once per render: the same list gates the button below, and calling it twice would let the
        alert and the button disagree if anything about the rule changed between the two calls. *@
     var validationIssues = ValidationIssues();
-    <div class="mt-6">
+    <SectionStack>
         @if (validationIssues.Count > 0)
         {
-            <MudAlert Severity="Severity.Warning" NoIcon="true" Class="mb-4">
-                <MudText Class="mb-3">@SyncRuleText.IssuesHeading</MudText>
+            <MudAlert Severity="Severity.Warning" NoIcon="true">
+                <div class="jim-line-stack">
+                <MudText>@SyncRuleText.IssuesHeading</MudText>
                 @foreach (var item in validationIssues)
                 {
-                    <div class="d-flex align-center mb-2">
+                    <div class="d-flex align-center">
                         <MudIcon Class="mr-2" Color="@(item.Level == ValidityStatusItemLevel.Warning ? Color.Warning : Color.Error)"
                             Icon="@(item.Level == ValidityStatusItemLevel.Warning ? @Icons.Material.Filled.Warning : @Icons.Material.Filled.Error)" />
                         <MudText>@MessageDisplay.Show(item.Detail, item.Message)</MudText>
                     </div>
                 }
+                </div>
             </MudAlert>
         }
 
@@ -330,8 +332,9 @@ else if (_syncRule != null)
                                                  OnClose="CloseAttributeFlowPreview" />
             }
         </SectionStack>
-    </div>
+    </SectionStack>
     }
+    </SectionStack>
 }
 
 @code {

@@ -9,92 +9,94 @@
 @* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
 
 <PageTitle>@ConnectorText.Connectors</PageTitle>
-<MudText Typo="Typo.h3"><MudIcon Icon="@Icons.Material.Filled.Power" Size="Size.Large" Class="mr-2 mb-1" Style="vertical-align: middle;" />@ConnectorText.Connectors
+<MudText Typo="Typo.h3"><MudIcon Icon="@Icons.Material.Filled.Power" Size="Size.Large" Class="jim-title-icon" />@ConnectorText.Connectors
     <PageInfo Title="@ConnectorText.Connectors" DocsPage="connectors/index.md">
         @ConnectorText.ListPageInfo
     </PageInfo>
 </MudText>
 <MudBreadcrumbs Items="_breadcrumbs" Class="ps-0"></MudBreadcrumbs>
 
-<SegmentedToggle TValue="string" Options="@SiblingPages.ConnectedSystems" Value="@("connectors")"
-                 AriaLabel="@ConnectorText.SiblingPagesAriaLabel" Class="mt-3" />
+<SectionStack>
+    <SegmentedToggle TValue="string" Options="@SiblingPages.ConnectedSystems" Value="@("connectors")"
+                     AriaLabel="@ConnectorText.SiblingPagesAriaLabel" />
 
-@* The infinite-scroll machinery (URL state, scroll restore, window loading, the toolbar count, the search box)
-   lives in the shared grid; this page loads the small configuration list once and windows it in memory. *@
-<VirtualisedDataGrid T="ConnectorDefinitionHeader"
-                     ContainerId="connector-list"
-                     DefaultSortBy="name"
-                     LoadWindow="LoadWindowAsync"
-                     SingularName="@ConnectorText.Connector"
-                     PluralName="@ConnectorText.Connectors">
-    <Columns>
-        <TemplateColumn Title="@CommonText.ColumnName" Sortable="false">
-            <HeaderTemplate>
-                <VirtualisedSortHeader Title="@CommonText.ColumnName" Name="name" />
-            </HeaderTemplate>
-            <CellTemplate>
-                <span class="jim-nowrap"><MudLink Href="@("/admin/connected-systems/connectors/"+context.Item.Id)">@context.Item.Name</MudLink></span>
-            </CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn Title="@ConnectorText.ColumnDescription" Sortable="false" HeaderClass="jim-fill-column" CellClass="jim-fill-column">
-            <HeaderTemplate>
-                <VirtualisedSortHeader Title="@ConnectorText.ColumnDescription" Name="description" />
-            </HeaderTemplate>
-            <CellTemplate>
-                @* A row in a virtualised grid is one line, so a long description is clipped rather than wrapped;
-                   it is available in full on hover, and on the Connector's own page. *@
-                <OneLineText Text="@ConnectorSettingDisplay.ConnectorDescription(context.Item.Identifier, context.Item.Description)" />
-            </CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn Title="@ConnectorText.ColumnBuiltIn" Sortable="false" HeaderClass="jim-nowrap" HeaderStyle="width: 90px;">
-            <HeaderTemplate>
-                <VirtualisedSortHeader Title="@ConnectorText.ColumnBuiltIn" Name="builtin" />
-            </HeaderTemplate>
-            <CellTemplate>
-                @(context.Item.BuiltIn ? ConnectorText.Yes : ConnectorText.No)
-            </CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn Title="@ConnectorText.ColumnInUse" Sortable="false" HeaderClass="jim-nowrap" HeaderStyle="width: 90px;">
-            <HeaderTemplate>
-                <VirtualisedSortHeader Title="@ConnectorText.ColumnInUse" Name="inuse" />
-            </HeaderTemplate>
-            <CellTemplate>
-                @(context.Item.InUse ? ConnectorText.Yes : ConnectorText.No)
-            </CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn Title="@ConnectorText.ColumnVersion" Sortable="false" HeaderClass="jim-nowrap" HeaderStyle="width: 110px;">
-            <HeaderTemplate>
-                <VirtualisedSortHeader Title="@ConnectorText.ColumnVersion" Name="versions" />
-            </HeaderTemplate>
-            <CellTemplate>
-                @if (string.IsNullOrEmpty(context.Item.Versions))
-                {
-                    <EmptyValue />
-                }
-                else
-                {
-                    @context.Item.Versions
-                }
-            </CellTemplate>
-        </TemplateColumn>
-    </Columns>
-    <EmptyContent Context="grid">
-        @if (!string.IsNullOrWhiteSpace(grid.SearchText))
-        {
-            <TableEmptyState Icon="@Icons.Material.Filled.SearchOff"
-                             PrimaryText="@string.Format(CultureInfo.CurrentCulture, ConnectorText.NoConnectorsMatch, grid.SearchText)"
-                             SecondaryText="@CommonText.TrySearchAgain"
-                             ActionText="@CommonText.ClearSearch"
-                             OnAction="@(() => grid.ClearSearchAsync())" />
-        }
-        else
-        {
-            <TableEmptyState Icon="@Icons.Material.Filled.Power"
-                             PrimaryText="@ConnectorText.NoConnectorsInstalled"
-                             SecondaryText="@ConnectorText.NoConnectorsInstalledHint" />
-        }
-    </EmptyContent>
-</VirtualisedDataGrid>
+    @* The infinite-scroll machinery (URL state, scroll restore, window loading, the toolbar count, the search box)
+       lives in the shared grid; this page loads the small configuration list once and windows it in memory. *@
+    <VirtualisedDataGrid T="ConnectorDefinitionHeader"
+                         ContainerId="connector-list"
+                         DefaultSortBy="name"
+                         LoadWindow="LoadWindowAsync"
+                         SingularName="@ConnectorText.Connector"
+                         PluralName="@ConnectorText.Connectors">
+        <Columns>
+            <TemplateColumn Title="@CommonText.ColumnName" Sortable="false">
+                <HeaderTemplate>
+                    <VirtualisedSortHeader Title="@CommonText.ColumnName" Name="name" />
+                </HeaderTemplate>
+                <CellTemplate>
+                    <span class="jim-nowrap"><MudLink Href="@("/admin/connected-systems/connectors/"+context.Item.Id)">@context.Item.Name</MudLink></span>
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn Title="@ConnectorText.ColumnDescription" Sortable="false" HeaderClass="jim-fill-column" CellClass="jim-fill-column">
+                <HeaderTemplate>
+                    <VirtualisedSortHeader Title="@ConnectorText.ColumnDescription" Name="description" />
+                </HeaderTemplate>
+                <CellTemplate>
+                    @* A row in a virtualised grid is one line, so a long description is clipped rather than wrapped;
+                       it is available in full on hover, and on the Connector's own page. *@
+                    <OneLineText Text="@ConnectorSettingDisplay.ConnectorDescription(context.Item.Identifier, context.Item.Description)" />
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn Title="@ConnectorText.ColumnBuiltIn" Sortable="false" HeaderClass="jim-nowrap" HeaderStyle="width: 90px;">
+                <HeaderTemplate>
+                    <VirtualisedSortHeader Title="@ConnectorText.ColumnBuiltIn" Name="builtin" />
+                </HeaderTemplate>
+                <CellTemplate>
+                    @(context.Item.BuiltIn ? ConnectorText.Yes : ConnectorText.No)
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn Title="@ConnectorText.ColumnInUse" Sortable="false" HeaderClass="jim-nowrap" HeaderStyle="width: 90px;">
+                <HeaderTemplate>
+                    <VirtualisedSortHeader Title="@ConnectorText.ColumnInUse" Name="inuse" />
+                </HeaderTemplate>
+                <CellTemplate>
+                    @(context.Item.InUse ? ConnectorText.Yes : ConnectorText.No)
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn Title="@ConnectorText.ColumnVersion" Sortable="false" HeaderClass="jim-nowrap" HeaderStyle="width: 110px;">
+                <HeaderTemplate>
+                    <VirtualisedSortHeader Title="@ConnectorText.ColumnVersion" Name="versions" />
+                </HeaderTemplate>
+                <CellTemplate>
+                    @if (string.IsNullOrEmpty(context.Item.Versions))
+                    {
+                        <EmptyValue />
+                    }
+                    else
+                    {
+                        @context.Item.Versions
+                    }
+                </CellTemplate>
+            </TemplateColumn>
+        </Columns>
+        <EmptyContent Context="grid">
+            @if (!string.IsNullOrWhiteSpace(grid.SearchText))
+            {
+                <TableEmptyState Icon="@Icons.Material.Filled.SearchOff"
+                                 PrimaryText="@string.Format(CultureInfo.CurrentCulture, ConnectorText.NoConnectorsMatch, grid.SearchText)"
+                                 SecondaryText="@CommonText.TrySearchAgain"
+                                 ActionText="@CommonText.ClearSearch"
+                                 OnAction="@(() => grid.ClearSearchAsync())" />
+            }
+            else
+            {
+                <TableEmptyState Icon="@Icons.Material.Filled.Power"
+                                 PrimaryText="@ConnectorText.NoConnectorsInstalled"
+                                 SecondaryText="@ConnectorText.NoConnectorsInstalledHint" />
+            }
+        </EmptyContent>
+    </VirtualisedDataGrid>
+</SectionStack>
 
 @code {
     private Task? _loading;

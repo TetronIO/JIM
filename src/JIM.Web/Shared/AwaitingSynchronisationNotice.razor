@@ -11,25 +11,28 @@
    because the run is the only thing the administrator is waiting for. Which Run Profile it queues is
    AwaitingSynchronisationRunProfile's choice, which the caption names and the dialog preselects. *@
 <MudAlert Severity="Severity.Info" Class="@Class" data-testid="jim-awaiting-synchronisation-notice">
+    <SectionStack>
+    <div class="jim-line-stack">
     <MudText Typo="Typo.body1" Style="font-weight: 500;">@string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectorSpaceText.AwsTitle, Entry.ObjectTypeName)</MudText>
-    <MudText Typo="Typo.body2" Class="mt-1">
+    <MudText Typo="Typo.body2">
         @(Entry.ObjectCount is { } objectCount
             ? string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectorSpaceText.AwsBodyCounted, Entry.ObjectTypeName, objectCount.ToString("N0"))
             : string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectorSpaceText.AwsBodyPlain, Entry.ObjectTypeName))
         @ConnectorSpaceText.AwsOtherTypes
     </MudText>
+    </div>
 
-    <AwaitingSynchronisationChangesTable Changes="@Entry.Changes" Class="mt-3" />
+    <AwaitingSynchronisationChangesTable Changes="@Entry.Changes" />
 
     @if (Entry.ChangeCount > Entry.Changes.Count)
     {
         @* The list is capped so a system saved to a great many times stays light; the count is the true number. *@
-        <MudText Typo="Typo.caption" Class="mt-1" data-testid="jim-awaiting-synchronisation-truncated">
+        <MudText Typo="Typo.caption" Class="jim-section-caption" data-testid="jim-awaiting-synchronisation-truncated">
             @string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectorSpaceText.AwsTruncated, Entry.Changes.Count.ToString("N0"), Entry.ChangeCount.ToString("N0"))
         </MudText>
     }
 
-    <div class="d-flex align-center flex-wrap gap-3 mt-3">
+    <div class="d-flex align-center flex-wrap gap-3">
         @if (RunProfile != null)
         {
             <AlertButton Severity="Severity.Info" StartIcon="@Icons.Material.Filled.PlayArrow" OnClick="@(() => OnRunNow.InvokeAsync())"
@@ -47,6 +50,7 @@
             </MudText>
         }
     </div>
+    </SectionStack>
 </MudAlert>
 
 @code {

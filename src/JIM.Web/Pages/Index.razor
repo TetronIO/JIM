@@ -14,6 +14,8 @@
 <PageTitle>@HomeText.PageTitle</PageTitle>
 
 <MudText Typo="Typo.h3">@HomeText.Welcome</MudText>
+@* The page's blocks are spaced by the design system (<SectionStack>, #3095), not by margins placed here. *@
+<SectionStack>
 @* page-description: exempt - the Home page's job is to orient a first-time visitor; the welcome line is
    part of that greeting, not a description of the page for a reader who goes looking. *@
 <MudText Typo="Typo.subtitle1" Class="mud-text-secondary">
@@ -24,14 +26,17 @@
 <AuthorizeView Roles="Administrator">
     @if (_dataLoaded && !_checklist.AllComplete)
     {
-        <MudPaper Class="pa-5 mt-5" Outlined="true">
-            <MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-3">
+        <MudPaper Class="pa-5" Outlined="true">
+            <SectionStack>
+            <div class="jim-line-stack">
+            <MudStack Row="true" AlignItems="AlignItems.Center">
                 <MudIcon Icon="@Icons.Material.Filled.Checklist" />
                 <MudText Typo="Typo.h5">@HomeText.GettingStarted</MudText>
             </MudStack>
-            <MudText Typo="Typo.body1" Class="mud-text-secondary mb-4">
+            <MudText Typo="Typo.body1" Class="mud-text-secondary">
                 @HomeText.GettingStartedIntro
             </MudText>
+            </div>
             <MudStack Spacing="2">
                 <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
                     @if (_checklist.ConnectedSystemCreated)
@@ -82,15 +87,18 @@
                     }
                 </MudStack>
             </MudStack>
+            </SectionStack>
         </MudPaper>
     }
 </AuthorizeView>
 
 @* ─── Summary Stat Cards ─── *@
-<MudGrid Class="mt-5" Spacing="4">
+<div>
+<MudGrid Spacing="4">
     <MudItem xs="6" md="3">
         <MudPaper Class="pa-4 cursor-pointer jim-quick-link" Outlined="true" @onclick="@(() => NavManager.NavigateTo("/t/users"))">
-            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-2">
+            <div class="jim-line-stack">
+            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
                 <MudIcon Icon="@Helpers.ResolveObjectTypeIcon(_userIcon)" Color="Color.Primary" />
                 <MudText Typo="Typo.button" Class="mud-text-secondary">@HomeText.StatUsers</MudText>
             </MudStack>
@@ -102,11 +110,13 @@
             {
                 <MudProgressCircular Size="Size.Small" Indeterminate="true" />
             }
+            </div>
         </MudPaper>
     </MudItem>
     <MudItem xs="6" md="3">
         <MudPaper Class="pa-4 cursor-pointer jim-quick-link" Outlined="true" @onclick="@(() => NavManager.NavigateTo("/t/groups"))">
-            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-2">
+            <div class="jim-line-stack">
+            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
                 <MudIcon Icon="@Helpers.ResolveObjectTypeIcon(_groupIcon)" Color="Color.Primary" />
                 <MudText Typo="Typo.button" Class="mud-text-secondary">@HomeText.StatGroups</MudText>
             </MudStack>
@@ -118,12 +128,14 @@
             {
                 <MudProgressCircular Size="Size.Small" Indeterminate="true" />
             }
+            </div>
         </MudPaper>
     </MudItem>
     <AuthorizeView Roles="Administrator">
         <MudItem xs="6" md="3">
             <MudPaper Class="pa-4 cursor-pointer jim-quick-link" Outlined="true" @onclick="@(() => NavManager.NavigateTo("/admin/connected-systems"))">
-                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-2">
+                <div class="jim-line-stack">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
                     <MudIcon Icon="@Icons.Material.Filled.Storage" Color="Color.Primary" />
                     <MudText Typo="Typo.button" Class="mud-text-secondary">@HomeText.StatConnectedSystems</MudText>
                 </MudStack>
@@ -135,11 +147,13 @@
                 {
                     <MudProgressCircular Size="Size.Small" Indeterminate="true" />
                 }
+                </div>
             </MudPaper>
         </MudItem>
         <MudItem xs="6" md="3">
             <MudPaper Class="pa-4 cursor-pointer jim-quick-link" Outlined="true" @onclick="@(() => NavManager.NavigateTo("/admin/sync-rules"))">
-                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-2">
+                <div class="jim-line-stack">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
                     <MudIcon Icon="@Icons.Material.Filled.SyncAlt" Color="Color.Primary" />
                     <MudText Typo="Typo.button" Class="mud-text-secondary">@HomeText.StatSynchronisationRules</MudText>
                 </MudStack>
@@ -151,16 +165,19 @@
                 {
                     <MudProgressCircular Size="Size.Small" Indeterminate="true" />
                 }
+                </div>
             </MudPaper>
         </MudItem>
     </AuthorizeView>
 </MudGrid>
+</div>
 
 @* ─── Schedule Summary (admin-only) ─── *@
 @* Context is renamed because the grid's own cell templates use "context"; AuthorizeView would otherwise claim
    the name for the authentication state and the two would collide. *@
 <AuthorizeView Roles="Administrator" Context="auth">
-    <MudText Typo="Typo.h5" Class="mt-8">@HomeText.SchedulesHeading</MudText>
+    <SectionStack>
+    <MudText Typo="Typo.h5">@HomeText.SchedulesHeading</MudText>
     @if (_dataLoaded)
     {
         @* Schedules are a small configuration list, already loaded whole for the Getting Started checklist above,
@@ -276,11 +293,14 @@
             </EmptyContent>
         </VirtualisedDataGrid>
     }
+    </SectionStack>
 </AuthorizeView>
 
 @* ─── Quick Links ─── *@
-<MudText Typo="Typo.h5" Class="mt-8">@HomeText.QuickLinks</MudText>
-<MudGrid Class="mt-3" Spacing="4">
+<SectionStack>
+<MudText Typo="Typo.h5">@HomeText.QuickLinks</MudText>
+<div>
+<MudGrid Spacing="4">
     <MudItem xs="6" sm="4" md="3">
         <MudPaper Class="pa-4 cursor-pointer jim-quick-link" Outlined="true" @onclick="@(() => NavManager.NavigateTo("/t/users"))">
             <MudStack AlignItems="AlignItems.Center" Spacing="2">
@@ -340,6 +360,9 @@
         </MudItem>
     </AuthorizeView>
 </MudGrid>
+</div>
+</SectionStack>
+</SectionStack>
 
 @code {
     private bool _dataLoaded;

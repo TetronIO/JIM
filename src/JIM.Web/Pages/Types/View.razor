@@ -37,7 +37,7 @@
         </MudAlert>
     </LongLoadMessage>
     <Loaded>
-<MudText Typo="Typo.h3"><MudIcon Icon="@Helpers.ResolveObjectTypeIcon(MetaverseObjectType?.Icon)" Size="Size.Large" Class="mr-2 mb-1" Style="vertical-align: middle;" /><span>@string.Format(CultureInfo.CurrentCulture, MetaverseText.TvTypeNameHeading, MetaverseObjectType?.Name)</span> <span class="mud-primary-text">@_displayName</span>
+<MudText Typo="Typo.h3"><MudIcon Icon="@Helpers.ResolveObjectTypeIcon(MetaverseObjectType?.Icon)" Size="Size.Large" Class="jim-title-icon" /><span>@string.Format(CultureInfo.CurrentCulture, MetaverseText.TvTypeNameHeading, MetaverseObjectType?.Name)</span> <span class="mud-primary-text">@_displayName</span>
     <PageInfo Title="@MetaverseText.MetaverseObjectNoun" DocsPage="configuration/metaverse-objects.md">
         @MetaverseText.TvPageInfo
     </PageInfo>
@@ -48,10 +48,12 @@
    doing for this person and must be seen without opening anything. Administrators only: it names the systems the
    person has accounts in, and both actions are administrative. mt-2 mb-6 per the notice-between-breadcrumbs-and-tabs
    rule. *@
+@* The banners and the tabs are spaced by the design system (<SectionStack>, #3095), not by margins placed here. *@
+<SectionStack>
 <AuthorizeView Roles="Administrator" Context="generatedValueAuth">
     @if (_object.GeneratedValueDecisions.Count > 0)
     {
-        <div class="d-flex flex-column gap-3 mt-2 mb-6">
+        <div class="d-flex flex-column gap-3">
             <GeneratedValueDecisionBanner Decisions="_object.GeneratedValueDecisions" Busy="_object.GeneratedValueActionRunning"
                                           OnAllowRename="AllowGeneratedValueRenameAsync" OnTryAgain="TryGeneratedValueAgainAsync" />
         </div>
@@ -66,7 +68,7 @@
 @if (MetaverseObject != null)
 {
     <NavigableMudTabs ActivePanelIndex="_activeTabIndex" ActivePanelIndexChanged="OnActiveTabIndexChanged"
-                      ActivePanelSlugChanged="OnActiveTabSlugChangedAsync" Class="mt-2" TabPanelsClass="pt-6">
+                      ActivePanelSlugChanged="OnActiveTabSlugChangedAsync" TabPanelsClass="pt-6">
         <Header Context="headerContext">
             <MudSpacer />
             @if (_activeTabIndex == 0)
@@ -102,7 +104,7 @@
         </MudTabPanel>
 
         <MudTabPanel Text="@MetaverseText.MvotChanges" Icon="@Icons.Material.Filled.History" BadgeData="@GetChangeBadge()" BadgeColor="Color.Primary">
-            <div>
+            <SectionStack>
                 @if (_object.ChangeHistoryLoading && _object.ChangeHistoryRows.Count == 0)
                 {
                     <div class="d-flex justify-center pa-4">
@@ -121,7 +123,7 @@
                                            HistoryComplete="@(_object.ChangeHistoryRows.Count >= _object.ChangeHistoryTotal)" />
                     @if (_object.ChangeHistoryRows.Count < _object.ChangeHistoryTotal)
                     {
-                        <div class="d-flex justify-center mt-3">
+                        <div class="d-flex justify-center">
                             <MudButton Variant="Variant.Filled"
                                        Disabled="@_object.ChangeHistoryLoading"
                                        OnClick="LoadMoreChangeHistoryAsync">
@@ -134,7 +136,7 @@
                         </div>
                     }
                 }
-            </div>
+            </SectionStack>
         </MudTabPanel>
 
         <MudTabPanel Text="@MetaverseText.TvProperties" Icon="@Icons.Material.Filled.Assignment">
@@ -219,7 +221,7 @@
         <AuthorizeView Roles="Administrator" Context="connectionsAuth">
             <MudTabPanel Text="@MetaverseText.TvConnections" Icon="@Icons.Material.Filled.Hub" BadgeColor="Color.Primary"
                          BadgeData="@(_object.ConnectorCount > 0 ? _object.ConnectorCount.ToString("N0") : null)">
-                <div>
+                <SectionStack>
                     <MetaverseObjectConnectionsTable IsLoading="_object.ConnectionsLoading" IsLoaded="_object.ConnectionsLoaded"
                                                       Connections="_object.Connections" PreviewLoading="_object.ConnectionPreviewLoading"
                                                       OnPreview="PreviewConnectionAsync" EvaluatedAt="_object.ConnectionsEvaluatedAt"
@@ -227,7 +229,7 @@
 
                     @if (_object.ConnectionPreviewResult != null)
                     {
-                        <div class="mt-6">
+                        <div>
                             <SyncPreviewPanel PreviewResult="_object.ConnectionPreviewResult" Context="_object.ConnectionPreviewContext!" OnClose="CloseConnectionPreview" />
                         </div>
                     }
@@ -236,7 +238,7 @@
                        Rule targets (#348): below the joined connections, collapsed, because most visits are about those. *@
                     @if (_object.ConnectionsLoaded)
                     {
-                        <div class="mt-6">
+                        <div>
                             <MetaverseObjectNotConnectedSection Entries="_object.NotConnected" EvaluatedAt="_object.ConnectionsEvaluatedAt"
                                                                 @bind-Open="_object.NotConnectedOpen"
                                                                 ExpandedRuleIds="_object.ExpandedNotConnectedRuleIds" Dense="_connectionsDense" />
@@ -247,8 +249,9 @@
                        export Synchronisation Rule would do, with no inbound step (#1519, D-S6). Below the
                        per-object table because the table's Preview Sync is the primary preview; this one answers
                        a narrower question, and lives on this tab because it is this object's synchronisation tab. *@
-                    <MudPaper Class="pa-4 mt-6" Outlined="true">
+                    <MudPaper Class="pa-4" Outlined="true">
                         <MudStack Row="true" AlignItems="AlignItems.Start" Spacing="4" data-testid="jim-mvo-action-preview-outbound">
+                            @* spacing: exempt - optical nudge aligning the icon with the first line of the heading beside it, not a gap between stacked blocks *@
                             <MudIcon Icon="@Icons.Material.Filled.Visibility" Color="Color.Primary" Class="mt-1" />
                             <MudStack Spacing="1" Class="flex-grow-1">
                                 <MudText Typo="Typo.h6">@MetaverseText.TvPreviewExports</MudText>
@@ -271,11 +274,11 @@
 
                     @if (_object.OutboundPreviewResult != null)
                     {
-                        <div class="mt-6">
+                        <div>
                             <SyncPreviewPanel PreviewResult="_object.OutboundPreviewResult" Context="BuildOutboundPreviewContext()" OnClose="CloseOutboundPreview" />
                         </div>
                     }
-                </div>
+                </SectionStack>
             </MudTabPanel>
         </AuthorizeView>
 
@@ -304,6 +307,7 @@
         </ChildContent>
     </NavigableMudTabs>
 }
+</SectionStack>
     </Loaded>
 </LoadingGate>
 

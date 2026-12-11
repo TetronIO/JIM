@@ -328,13 +328,12 @@ else if (ReservesHeight)
     public int? ExpectedItemCount { get; set; }
 
     /// <summary>
-    /// Classes for the grid itself. The default is the standing gap between a grid and whatever page chrome sits
-    /// above it, which is nearly always what a list page wants. A grid that is joined to the block directly above
-    /// it (each Schedule Execution's header in the Operations queue) replaces it, so the two read as one box
-    /// rather than as a header floating over a table.
+    /// Classes for the grid itself, for anything but a vertical gap: the gap above a grid comes from the
+    /// <c>SectionStack</c> it sits in (engineering/DESIGN.md > Layout > Spacing, #3095). A grid joined to the block
+    /// directly above it (each Schedule Execution's header in the Operations queue) passes the class that joins them.
     /// </summary>
     [Parameter]
-    public string GridClass { get; set; } = "mt-5";
+    public string GridClass { get; set; } = string.Empty;
 
     /// <summary>
     /// An explicit height ceiling (any CSS length, e.g. "400px"), for a grid whose container is not the page: a

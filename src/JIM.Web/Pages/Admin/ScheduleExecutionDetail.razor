@@ -16,7 +16,7 @@
 
 <PageTitle>@(_detail != null ? string.Format(CultureInfo.CurrentCulture, OperationsText.ScheduleExecTitleNamed, _detail.Execution.ScheduleName) : OperationsText.ScheduleExecTitle)</PageTitle>
 <MudText Typo="Typo.h3">
-    <MudIcon Icon="@Icons.Material.Filled.Schedule" Size="Size.Large" Class="mr-2 mb-1" Style="vertical-align: middle;" />
+    <MudIcon Icon="@Icons.Material.Filled.Schedule" Size="Size.Large" Class="jim-title-icon" />
     <span>@OperationsText.ScheduleExecLabel</span> <span class="mud-primary-text">@(_detail?.Execution.ScheduleName ?? OperationsText.ScheduleExecNotFoundName)</span>
     <PageInfo Title="@OperationsText.ScheduleExecTitle" DocsPage="configuration/schedules.md#the-schedule-execution-view">
         @OperationsText.ScheduleExecInfo
@@ -30,6 +30,7 @@
     <SectionStack>
     @* ─── Summary ─── *@
     <MudPaper Outlined="true" Class="pa-4">
+        <SectionStack>
         <div class="d-flex justify-space-between align-center flex-wrap gap-2">
             <div class="d-flex align-center flex-wrap gap-2">
                 <MudChip T="string" Variant="Variant.Text" Class="ml-0"
@@ -52,7 +53,8 @@
             }
         </div>
 
-        <MudGrid Spacing="4" Class="mt-1">
+        <div>
+        <MudGrid Spacing="4">
             <MudItem xs="12" sm="6" md="4">
                 <MudText Typo="Typo.button" Class="mud-text-secondary">@OperationsText.ScheduleExecSchedule</MudText><br />
                 <MudLink Href="/admin/operations?t=schedules">@_detail.Execution.ScheduleName</MudLink>
@@ -117,6 +119,8 @@
                                     PrincipalName="@_detail.Execution.InitiatedByName" />
             </MudItem>
         </MudGrid>
+        </div>
+        </SectionStack>
     </MudPaper>
 
     @* ─── Failure ─── *@
@@ -310,15 +314,17 @@
 }
 else if (_notFound)
 {
-    <MudAlert Severity="Severity.Warning" Class="mt-2">@OperationsText.ScheduleExecNotFound</MudAlert>
-    <MudButton Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.ArrowBack"
-               Href="/admin/operations?t=schedules" Class="mt-4">
-        @OperationsText.ScheduleExecBackToOps
-    </MudButton>
+    <SectionStack>
+        <MudAlert Severity="Severity.Warning">@OperationsText.ScheduleExecNotFound</MudAlert>
+        <MudButton Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.ArrowBack"
+                   Href="/admin/operations?t=schedules">
+            @OperationsText.ScheduleExecBackToOps
+        </MudButton>
+    </SectionStack>
 }
 else
 {
-    <MudProgressCircular Color="Color.Primary" Indeterminate="true" Class="mt-5" />
+    <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
 }
 
 @code {

@@ -18,7 +18,7 @@
 @* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
 
 <PageTitle>@AdminText.ServiceSettingNounPlural</PageTitle>
-<MudText Typo="Typo.h3"><MudIcon Icon="@Icons.Material.Filled.DisplaySettings" Size="Size.Large" Class="mr-2 mb-1" Style="vertical-align: middle;" />@AdminText.ServiceSettingNounPlural
+<MudText Typo="Typo.h3"><MudIcon Icon="@Icons.Material.Filled.DisplaySettings" Size="Size.Large" Class="jim-title-icon" />@AdminText.ServiceSettingNounPlural
     <PageInfo Title="@AdminText.ServiceSettingNounPlural" DocsPage="configuration/service-settings.md">
         @AdminText.SettingsPageInfo
     </PageInfo>
@@ -34,7 +34,7 @@
    In Development-tier flags only on a Development host (see LoadSettingsAsync), so a Production administrator
    never sees one. Editing and reverting a flag row still go through FeatureFlagServer, which enforces the tier
    rules; see ShowEditDialog and HandleRevertAsync. *@
-<VirtualisedDataGrid GridClass="mt-2" @ref="_grid" T="ServiceSetting"
+<VirtualisedDataGrid @ref="_grid" T="ServiceSetting"
                      ContainerId="service-setting-list"
                      DefaultSortBy="category"
                      LoadWindow="LoadSettingWindowAsync"

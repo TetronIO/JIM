@@ -13,7 +13,8 @@
    because "staged for deletion", "awaiting export", "exported but unconfirmed" and "failed after retries"
    look identical in the table beneath and mean entirely different things. *@
 
-<MudText Typo="Typo.body1" Class="mud-text-secondary mb-3">
+<SectionStack>
+<MudText Typo="Typo.body1" Class="mud-text-secondary">
     @if (PendingExport.ChangeType == PendingExportChangeType.Delete
          && ItemErrorType == ActivityRunProfileExecutionItemErrorType.NotSet)
     {
@@ -34,7 +35,7 @@
     }
 </MudText>
 
-<MudPaper Class="pa-4 mb-4" Outlined="true">
+<MudPaper Class="pa-4" Outlined="true">
     <MudGrid Spacing="3">
         <MudItem xs="12" sm="6" md="3">
             <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityFieldConnectedSystem</MudText>
@@ -96,11 +97,10 @@
 
 @if (PendingExport.AttributeValueChanges.Count > 0)
 {
-    <MudText Typo="Typo.subtitle1" Class="mb-2">
+    <MudText Typo="Typo.subtitle1">
         @string.Format(System.Globalization.CultureInfo.CurrentCulture, ActivityText.ActivityPendingAttributeChangesHeading, PendingExport.AttributeValueChanges.Count.ToString("N0", System.Globalization.CultureInfo.CurrentCulture))
     </MudText>
-    <MudTable Items="@PendingExport.AttributeValueChanges" Hover="true" Dense="true" Outlined="true" Elevation="0"
-              Class="mb-5">
+    <MudTable Items="@PendingExport.AttributeValueChanges" Hover="true" Dense="true" Outlined="true" Elevation="0">
         <HeaderContent>
             <MudTh Style="width: 1%; white-space: nowrap;">
                 <MudText Typo="Typo.button">@ActivityText.ActivityColumnAttribute</MudText>
@@ -142,11 +142,14 @@
 @* Link to full Pending Export details *@
 @if (ConnectedSystemId is { } connectedSystemId)
 {
-    <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.OpenInNew"
-               Href="@($"/admin/connected-systems/{connectedSystemId}/pending-exports/{PendingExport.Id}")">
-        @ActivityText.ActivityPendingViewDetails
-    </MudButton>
+    <div>
+        <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.OpenInNew"
+                   Href="@($"/admin/connected-systems/{connectedSystemId}/pending-exports/{PendingExport.Id}")">
+            @ActivityText.ActivityPendingViewDetails
+        </MudButton>
+    </div>
 }
+</SectionStack>
 
 @code {
     /// <summary>
