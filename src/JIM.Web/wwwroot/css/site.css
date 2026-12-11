@@ -8398,6 +8398,14 @@ html[lang] .jim-field-stack > .jim-section-caption {
     margin-top: calc(var(--jim-space-caption) - var(--jim-space-field)) !important;
 }
 
+/* Inside a panel or a dialog, blocks sit a field gap apart, not a section gap: the panel's own edge already sets its
+   content apart, and a full section gap inside it read as loose. Redefining the token here, not the stack's gap, keeps
+   everything derived from it (the caption and heading pull-ups) in step. */
+html[lang] .mud-paper,
+html[lang] .mud-dialog {
+    --jim-space-section: var(--jim-space-field);
+}
+
 /* A heading belongs to what it heads: the block after it sits a caption gap below, while the heading keeps the full
    gap above it, so heading and content read as one group set apart from the content before. Equal gaps either side
    left the heading floating, and reading as the end of the block above. */
