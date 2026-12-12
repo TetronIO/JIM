@@ -200,17 +200,21 @@ fi
 # PowerShell is installed as a NuGet global tool under ~/.dotnet/tools (added to
 # PATH after the EF tools install above) rather than relying on the copy bundled
 # in the base image, which is a preview (7.6.0-preview.4) and is stripped by the
-# Dockerfile. `dotnet tool install`/`update` resolves the latest *stable* release
-# by default (prereleases need an explicit --prerelease flag) and is
-# architecture-independent. The current stable (7.6.x) targets .NET 10, matching
-# the SDK in the Dockerfile; it stays runtime-compatible as long as it targets the
-# SDK's .NET major. Update a running container in place with:
-#   dotnet tool update --global PowerShell
-print_step "Installing PowerShell (.NET global tool)..."
-if dotnet tool install --global PowerShell 2>/dev/null || dotnet tool update --global PowerShell 2>/dev/null; then
+# Dockerfile. The tool package only installs on an SDK of the .NET major it
+# targets, so the version is held to the PowerShell line built on the SDK in the
+# Dockerfile: 7.6.x targets .NET 10. Left unpinned, `dotnet tool install` picks
+# the latest stable release, and 7.7 (December 2026) targets .NET 11, which fails
+# on the .NET 10 SDK with "Settings file 'DotnetToolSettings.xml' was not found in
+# the package". Move PWSH_VERSION_RANGE forward together with the SDK major.
+# Update a running container in place with:
+#   dotnet tool update --global PowerShell --version '7.6.*'
+PWSH_VERSION_RANGE='7.6.*'
+print_step "Installing PowerShell ${PWSH_VERSION_RANGE} (.NET global tool)..."
+if dotnet tool install --global PowerShell --version "$PWSH_VERSION_RANGE" \
+    || dotnet tool update --global PowerShell --version "$PWSH_VERSION_RANGE"; then
     print_success "PowerShell installed ($(pwsh -NoProfile -Command '$PSVersionTable.PSVersion.ToString()' 2>/dev/null))"
 else
-    print_warning "PowerShell installation failed - install manually: dotnet tool install --global PowerShell"
+    print_warning "PowerShell installation failed (see the error above) - install manually: dotnet tool install --global PowerShell --version '${PWSH_VERSION_RANGE}'"
 fi
 
 # 5a. Install PowerShell Pester module for testing (socat is in the Dockerfile)
