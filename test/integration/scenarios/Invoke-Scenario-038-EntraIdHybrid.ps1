@@ -25,8 +25,11 @@
                           ID, and reported on each, in Entra ID's words and the Connector's.
       3  SwitchToCloud    A user and a group switched to cloud management read as cloud after a Delta Import, which
                           reads every object to see it; the others still read onPremisesDirectory.
-      4  SwitchBack       Switched back, they read as onPremisesDirectory again. What Entra ID reports for
-                          onPremisesSyncEnabled at each stage is printed, which answers the plan's open question.
+      4  SwitchBack       Switched back, and taken over by Cloud Sync again, they read as onPremisesDirectory again.
+                          Until Cloud Sync takes them over Entra ID reports them as cloud objects, so the step waits
+                          for it, changing them in Active Directory if it has not come within six minutes. What Entra
+                          ID reports for onPremisesSyncEnabled at each stage is printed, which answers the plan's open
+                          question.
 
     Entra ID refuses to switch a user back while the tenant's blockCloudObjectTakeoverThroughHardMatchEnabled is on,
     which is its default. The tenant is left at that default: as Microsoft's procedure for a switch back has it, step
@@ -552,25 +555,34 @@ try {
     }
     $observations.Add("Switched back: onPremisesSyncEnabled reads $(Get-OnPremisesSyncEnabled -Kind users -Id $entraIds[$switchedUser.DisplayName]) on the user, $(Get-OnPremisesSyncEnabled -Kind groups -Id $entraIds[$switchedGroup.DisplayName]) on the group")
 
-    $rounds = Invoke-EntraImportUntil -Kind Delta -Label "switched back" -Check { Get-AuthorityMismatch -Expected $allOnPremises }
-
-    Add-StepResult -Name "SwitchBack" -Passed $true -Detail "The user and the group read as onPremisesDirectory again after $rounds Delta Import round(s)"
-    Write-Host "  OK The user and the group read as onPremisesDirectory again" -ForegroundColor Green
-
-    # A switch back is finished only once the synchronisation client has taken the object over again, and Microsoft's
-    # procedure turns the block on after that. Cloud Sync runs every two minutes; not seeing it is reported, not failed,
-    # since what JIM reads is already proven above.
+    # A switch back is finished only once the synchronisation client has taken the object over again. Until then Entra ID
+    # reports it as it does a cloud object (isCloudManaged false, onPremisesSyncEnabled null) and accepts writes to it, so
+    # JIM rightly reads it as cloud (the second live run, 2026-12-13, and Microsoft's table of the two properties). So
+    # the step waits for Cloud Sync before it imports. Cloud Sync reads changes, and a switch back changes nothing in
+    # Active Directory, so where it has not taken them over of its own accord the objects are changed there to bring it.
+    $takenOver = {
+        if ((Get-OnPremisesSyncEnabled -Kind users -Id $entraIds[$switchedUser.DisplayName]) -ne 'true') { "$($switchedUser.DisplayName) is not yet synchronised again" }
+        if ((Get-OnPremisesSyncEnabled -Kind groups -Id $entraIds[$switchedGroup.DisplayName]) -ne 'true') { "$($switchedGroup.DisplayName) is not yet synchronised again" }
+    }
+    $takeoverStarted = [DateTime]::UtcNow
     try {
-        Wait-EntraState -Description "Cloud Sync to take the user and the group over again" -TimeoutSeconds 360 -IntervalSeconds 30 -Check {
-            if ((Get-OnPremisesSyncEnabled -Kind users -Id $entraIds[$switchedUser.DisplayName]) -ne 'true') { "$($switchedUser.DisplayName) is not yet synchronised again" }
-            if ((Get-OnPremisesSyncEnabled -Kind groups -Id $entraIds[$switchedGroup.DisplayName]) -ne 'true') { "$($switchedGroup.DisplayName) is not yet synchronised again" }
-        }
-        $observations.Add("Taken over by Cloud Sync again: onPremisesSyncEnabled reads true on the user and on the group")
+        Wait-EntraState -Description "Cloud Sync to take the user and the group over again" -TimeoutSeconds 360 -IntervalSeconds 30 -Check $takenOver
+        $observations.Add("Taken over by Cloud Sync again, of its own accord, in $([int]([DateTime]::UtcNow - $takeoverStarted).TotalSeconds)s: onPremisesSyncEnabled reads true on the user and on the group")
     }
     catch {
-        $observations.Add("Not taken over by Cloud Sync within six minutes: onPremisesSyncEnabled reads $(Get-OnPremisesSyncEnabled -Kind users -Id $entraIds[$switchedUser.DisplayName]) on the user, $(Get-OnPremisesSyncEnabled -Kind groups -Id $entraIds[$switchedGroup.DisplayName]) on the group")
-        Write-Host "  WARNING $($_.Exception.Message)" -ForegroundColor Yellow
+        $observations.Add("Not taken over by Cloud Sync of its own accord within six minutes: onPremisesSyncEnabled reads $(Get-OnPremisesSyncEnabled -Kind users -Id $entraIds[$switchedUser.DisplayName]) on the user, $(Get-OnPremisesSyncEnabled -Kind groups -Id $entraIds[$switchedGroup.DisplayName]) on the group")
+        Write-Host "  Not taken over within six minutes; changing both in Active Directory" -ForegroundColor Gray
+        $changed = Invoke-DirectoryLdif -DirectoryConfig $hybrid -Operation modify `
+            -Ldif (Get-Scenario038ChangeLdif -Dn @($switchedUser.Dn, $switchedGroup.Dn) -Description "Switched back by JIM integration Scenario 038")
+        if (-not $changed.Success) { throw "Could not change the switched-back user and group in the hybrid forest: $($changed.Output)" }
+        Wait-EntraState -Description "Cloud Sync to take the user and the group over again, once changed in Active Directory" -TimeoutSeconds 1200 -IntervalSeconds 30 -Check $takenOver
+        $observations.Add("Taken over by Cloud Sync again once changed in Active Directory, $([int]([DateTime]::UtcNow - $takeoverStarted).TotalSeconds)s after the switch back")
     }
+
+    $rounds = Invoke-EntraImportUntil -Kind Delta -Label "switched back" -Check { Get-AuthorityMismatch -Expected $allOnPremises }
+
+    Add-StepResult -Name "SwitchBack" -Passed $true -Detail "Taken over by Cloud Sync again, the user and the group read as onPremisesDirectory after $rounds Delta Import round(s)"
+    Write-Host "  OK The user and the group read as onPremisesDirectory again" -ForegroundColor Green
 
     $testResults.Success = $true
 }
