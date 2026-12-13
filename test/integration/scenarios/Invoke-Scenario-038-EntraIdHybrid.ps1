@@ -21,8 +21,8 @@
 
       1  Synchronised     A Full Import and Full Synchronisation project every user and group, each reading
                           sourceOfAuthority onPremisesDirectory.
-      2  ExportRefused    An export of a job title to a person Active Directory owns is refused by Entra ID, and
-                          reported on the person, in Entra ID's words and the Connector's.
+      2  ExportRefused    An export of a job title to each person, all owned by Active Directory, is refused by Entra
+                          ID, and reported on each, in Entra ID's words and the Connector's.
       3  SwitchToCloud    A user and a group switched to cloud management read as cloud after a Delta Import, which
                           reads every object to see it; the others still read onPremisesDirectory.
       4  SwitchBack       Switched back, they read as onPremisesDirectory again. What Entra ID reports for
@@ -474,11 +474,10 @@ try {
     $copiedIn = [int]([DateTime]::UtcNow - $started).TotalSeconds
     Write-Host "  OK Cloud Sync copied every user, group and membership in ${copiedIn}s" -ForegroundColor Green
 
-    $exported = $people | Where-Object Key -eq 'p01'
     $switchedUser = $people | Where-Object Key -eq 'p02'
     $switchedGroup = $groups | Where-Object Key -eq 'switched'
     & "$PSScriptRoot/../Setup-Scenario-038.ps1" -JIMUrl $JIMUrl -ApiKey $ApiKey -ConnectedSystemId $registration.ConnectedSystemId `
-        -Prefix $prefix -ExportedDisplayName $exported.DisplayName
+        -Prefix $prefix
     $entraSystem = Get-JIMConnectedSystem -Id $registration.ConnectedSystemId
 
     $allOnPremises = @{}
@@ -497,21 +496,27 @@ try {
     Write-Host "  OK Every object projected, reading onPremisesDirectory" -ForegroundColor Green
 
     # --- 2: ExportRefused ---
-    Write-TestStep "ExportRefused" "An export to a person Active Directory owns is refused, and reported"
+    Write-TestStep "ExportRefused" "An export to people Active Directory owns is refused, and reported"
 
+    # The outbound rule covers every projected person (Setup-Scenario-038.ps1 says why), and Active Directory still owns
+    # them all here, so each one's export is refused.
     $result = Start-JIMRunProfile -ConnectedSystemId $entraSystem.id -RunProfileName "Export" -Wait -PassThru
     $items = @(Get-JIMActivity -Id $result.activityId -ExecutionItems)
     $errored = @($items | Where-Object { $_.errorType -and $_.errorType -ne 'NotSet' })
-    Assert-Equal -Actual $errored.Count -Expected 1 -Message "Export items in error (expected the one for $($exported.DisplayName))"
-    $item = Get-JIMActivityExecutionItem -Id $errored[0].id
-    Assert-Equal -Actual ([string]$item.errorType) -Expected 'RejectedByConnectedSystem' -Message "The refused export's error type"
-    $message = [string](Get-EntraIdConnectorLabValue -Object $item -Name 'errorMessage')
-    Assert-Condition -Condition ($message -match 'on-premises mastered') -Message "The error carries Entra ID's own words ('on-premises mastered'): $message"
-    Assert-Condition -Condition ($message -match 'synchronised from on-premises Active Directory') -Message "The error carries the Connector's explanation: $message"
-    $jobTitle = Get-EntraIdConnectorLabValue -Object (Get-GraphObject -Path "/users/$($entraIds[$exported.DisplayName])?`$select=jobTitle") -Name 'jobTitle'
-    Assert-Condition -Condition ($jobTitle -ne $script:Scenario038ExportedJobTitle) -Message "Entra ID did not take the job title (it reads '$jobTitle')"
+    Assert-Equal -Actual $errored.Count -Expected $people.Count -Message "Export items in error (expected one for each of the $($people.Count) people)"
+    foreach ($erroredItem in $errored) {
+        $item = Get-JIMActivityExecutionItem -Id $erroredItem.id
+        Assert-Equal -Actual ([string]$item.errorType) -Expected 'RejectedByConnectedSystem' -Message "The refused export's error type"
+        $message = [string](Get-EntraIdConnectorLabValue -Object $item -Name 'errorMessage')
+        Assert-Condition -Condition ($message -match 'on-premises mastered') -Message "The error carries Entra ID's own words ('on-premises mastered'): $message"
+        Assert-Condition -Condition ($message -match 'synchronised from on-premises Active Directory') -Message "The error carries the Connector's explanation: $message"
+    }
+    foreach ($person in $people) {
+        $jobTitle = Get-EntraIdConnectorLabValue -Object (Get-GraphObject -Path "/users/$($entraIds[$person.DisplayName])?`$select=jobTitle") -Name 'jobTitle'
+        Assert-Condition -Condition ($jobTitle -ne $script:Scenario038ExportedJobTitle) -Message "Entra ID did not take the job title for $($person.DisplayName) (it reads '$jobTitle')"
+    }
 
-    Add-StepResult -Name "ExportRefused" -Passed $true -Detail "Refused by Entra ID and reported on $($exported.DisplayName) as RejectedByConnectedSystem, in Entra ID's words and the Connector's"
+    Add-StepResult -Name "ExportRefused" -Passed $true -Detail "Refused by Entra ID and reported on each of the $($people.Count) people as RejectedByConnectedSystem, in Entra ID's words and the Connector's"
     Write-Host "  OK The export was refused and reported: $message" -ForegroundColor Green
 
     # --- 3: SwitchToCloud ---
