@@ -5184,6 +5184,44 @@ function Get-LabHybridSyncOuDn {
     return "OU=CloudSync,$DomainDn"
 }
 
+function Get-LabHybridVmSettingChange {
+    <#
+    .SYNOPSIS
+        The Hyper-V settings (parameters of Set-VM) that the hybrid forest's domain controller, dc-hybrid, needs and
+        does not have: only those that differ, so an empty hashtable means the VM is right.
+
+    .DESCRIPTION
+        The build leaves every lab VM with AutomaticStartAction Nothing, because the runner starts what a run needs
+        and reverts it first. Nothing starts dc-hybrid (JIM#3029): it is not in settings.json, and no run reverts it.
+        Left at Nothing it stays off after the host restarts, misses its Sunday updates, and Microsoft Entra Cloud
+        Sync stops synchronising. So it starts with the host, whatever its state was when the host went down (Start,
+        not StartIfRunning), and is shut down cleanly when the host stops (ShutDown), as the build already sets.
+
+    .PARAMETER Current
+        The VM, as Get-VM returns it.
+    #>
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param(
+        [Parameter(Mandatory)]
+        [object]$Current
+    )
+
+    $wanted = [ordered]@{
+        AutomaticStartAction = 'Start'
+        AutomaticStopAction  = 'ShutDown'
+    }
+    $change = [ordered]@{}
+    foreach ($name in $wanted.Keys) {
+        # Hyper-V returns enumeration values; compare by name.
+        $value = if ($Current.PSObject.Properties[$name]) { [string]$Current.$name } else { $null }
+        if ($value -ne $wanted[$name]) {
+            $change[$name] = $wanted[$name]
+        }
+    }
+    return [hashtable]$change
+}
+
 function Get-LabPasswordTemplateChange {
     <#
     .SYNOPSIS
@@ -5307,7 +5345,7 @@ Export-ModuleMember -Function @(
     'Get-LabGroupSid', 'Get-LabDelegatedContainerDn', 'Wait-LabActiveDirectory', 'Sync-LabDelegation', 'Grant-LabContainerDelegation', 'Grant-LabTombstoneRead', 'Get-LabTombstoneDescriptor',
     'Get-LabCertificateDnsName', 'Test-LabLdapsEndpoint', 'New-LabLdapConnection',
     'Test-LabServiceAccountDelegation', 'Test-LabPlainLdapRefused', 'Set-LabOldPasswordAllowedPeriod', 'Get-LabOldPasswordAllowedPeriod',
-    'Get-LabDomainPasswordPolicyChange', 'Get-LabPasswordTemplateChange', 'Get-LabHybridUpdatePolicyChange', 'Get-LabHybridSyncOuDn',
+    'Get-LabDomainPasswordPolicyChange', 'Get-LabPasswordTemplateChange', 'Get-LabHybridUpdatePolicyChange', 'Get-LabHybridSyncOuDn', 'Get-LabHybridVmSettingChange',
     'Get-LabRebuildVmName', 'Get-LabRebuildGenerationName', 'ConvertFrom-LabRebuildSetting', 'Get-LabNewestCumulativeUpdate',
     'Get-LabRebuildBuildAction', 'Get-LabRebuildBuildChain', 'Get-LabRebuildExclusiveRole', 'Get-LabPromotePlan', 'Get-LabRollbackPlan', 'Get-LabPrunePlan',
     'Get-LabVmNoteValue', 'Set-LabVmNoteValue', 'ConvertTo-LabChildArgument', 'Test-LabOwnedVmFolder',

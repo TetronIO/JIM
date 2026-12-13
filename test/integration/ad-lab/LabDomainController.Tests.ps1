@@ -1772,6 +1772,34 @@ Describe 'Get-LabHybridSyncOuDn' {
     }
 }
 
+Describe 'Get-LabHybridVmSettingChange' {
+    It 'makes a VM as the build leaves it start with the host' {
+        $change = Get-LabHybridVmSettingChange -Current ([pscustomobject]@{ AutomaticStartAction = 'Nothing'; AutomaticStopAction = 'ShutDown' })
+        @($change.Keys) | Should -Be @('AutomaticStartAction')
+        $change.AutomaticStartAction | Should -Be 'Start'
+    }
+
+    It 'starts the VM whatever its state was when the host went down, not only if it was running' {
+        $change = Get-LabHybridVmSettingChange -Current ([pscustomobject]@{ AutomaticStartAction = 'StartIfRunning'; AutomaticStopAction = 'ShutDown' })
+        $change.AutomaticStartAction | Should -Be 'Start'
+    }
+
+    It 'shuts the guest down cleanly when the host stops, rather than saving or turning it off' {
+        $change = Get-LabHybridVmSettingChange -Current ([pscustomobject]@{ AutomaticStartAction = 'Start'; AutomaticStopAction = 'Save' })
+        @($change.Keys) | Should -Be @('AutomaticStopAction')
+        $change.AutomaticStopAction | Should -Be 'ShutDown'
+    }
+
+    It 'changes nothing on a VM already set up' {
+        (Get-LabHybridVmSettingChange -Current ([pscustomobject]@{ AutomaticStartAction = 'Start'; AutomaticStopAction = 'ShutDown' })).Count | Should -Be 0
+    }
+
+    It 'reads the settings as Hyper-V returns them, as enumeration values' {
+        $current = [pscustomobject]@{ AutomaticStartAction = [System.DayOfWeek]::Monday; AutomaticStopAction = 'ShutDown' }
+        (Get-LabHybridVmSettingChange -Current $current).AutomaticStartAction | Should -Be 'Start'
+    }
+}
+
 Describe 'Module surface' {
     It 'imports without Hyper-V or the ActiveDirectory module' {
         { Import-Module $script:ModulePath -Force } | Should -Not -Throw

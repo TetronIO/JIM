@@ -7,8 +7,11 @@
 
 .DESCRIPTION
     dc-hybrid (JIM#3029) is built like any lab domain controller (New-LabDomainController.ps1, with -DnsForwarder and
-    -SkipBaselineCheckpoint), and then differs from the others in two ways this script sets, through PowerShell Direct:
+    -SkipBaselineCheckpoint), and then differs from the others in three ways this script sets, the first on the host
+    and the other two through PowerShell Direct:
 
+      - It starts with the host (Get-LabHybridVmSettingChange). The build leaves every VM to be started by the
+        runner, and no run starts dc-hybrid, so without this it stays off after the host restarts.
       - OU=CloudSync directly under the domain (Get-LabHybridSyncOuDn), the organisational unit the Cloud Sync
         configuration is scoped to. Scenario 038 creates each run's objects in an organisational unit of its own
         inside it. It is protected from accidental deletion.
@@ -68,7 +71,18 @@ try {
     if (-not (Test-LabVmNote -Notes $vm.Notes)) {
         throw "'$Name' was not created by this lab (its Notes carry no lab marker); refusing to touch it."
     }
-    if ($vm.State -ne 'Running') { throw "'$Name' is not running (state $($vm.State))." }
+
+    # Before the check that it is running: a VM found off after a host restart is still made to start with the host.
+    $vmChange = Get-LabHybridVmSettingChange -Current $vm
+    if ($vmChange.Count -gt 0) {
+        Set-VM -Name $Name @vmChange
+        foreach ($settingName in $vmChange.Keys) { Write-Host "  Set $settingName=$($vmChange[$settingName])" }
+    }
+    $vm = Get-VM -Name $Name
+    Write-Host "  Hyper-V: AutomaticStartAction=$($vm.AutomaticStartAction), AutomaticStopAction=$($vm.AutomaticStopAction)"
+    if ((Get-LabHybridVmSettingChange -Current $vm).Count -ne 0) { throw "'$Name' still does not start with the host after setting it." }
+
+    if ($vm.State -ne 'Running') { throw "'$Name' is not running (state $($vm.State)); start it (Start-VM $Name) and run this again." }
     $meta = ConvertFrom-LabVmNote -Notes $vm.Notes
     if ([string]::IsNullOrEmpty($meta.NetBiosName)) { throw "'$Name' has no NetBIOS name in its Notes." }
 
