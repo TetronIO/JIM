@@ -114,3 +114,31 @@ Describe 'Get-Scenario038TakeoverBlockBody' {
         (Get-Scenario038TakeoverBlockBody -Enabled $true).features.blockCloudObjectTakeoverThroughHardMatchEnabled | Should -BeTrue
     }
 }
+
+Describe 'Get-Scenario038ChangeLdif' {
+
+    It 'replaces the description of each object, and nothing else' {
+        $ldif = Get-Scenario038ChangeLdif -Dn @('CN=jimit-a1b2c3-Person 02,OU=jimit-a1b2c3,OU=CloudSync,DC=meridian,DC=local', 'CN=jimit-a1b2c3-Switched,OU=jimit-a1b2c3,OU=CloudSync,DC=meridian,DC=local') -Description 'Switched back'
+
+        ($ldif -replace "`r`n", "`n") | Should -Be (@(
+                'dn: CN=jimit-a1b2c3-Person 02,OU=jimit-a1b2c3,OU=CloudSync,DC=meridian,DC=local'
+                'changetype: modify'
+                'replace: description'
+                'description: Switched back'
+                '-'
+                ''
+                'dn: CN=jimit-a1b2c3-Switched,OU=jimit-a1b2c3,OU=CloudSync,DC=meridian,DC=local'
+                'changetype: modify'
+                'replace: description'
+                'description: Switched back'
+                '-'
+                ''
+            ) -join "`n")
+    }
+
+    It 'refuses a name or a description LDIF would need to encode' {
+        { Get-Scenario038ChangeLdif -Dn @('CN=Zoë,OU=CloudSync,DC=meridian,DC=local') -Description 'Switched back' } | Should -Throw '*plain ASCII*'
+        { Get-Scenario038ChangeLdif -Dn @('CN=p01,OU=CloudSync,DC=meridian,DC=local') -Description " leading space" } | Should -Throw '*plain ASCII*'
+        { Get-Scenario038ChangeLdif -Dn @('CN=p01,OU=CloudSync,DC=meridian,DC=local') -Description "two`nlines" } | Should -Throw '*plain ASCII*'
+    }
+}
