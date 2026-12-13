@@ -5184,6 +5184,48 @@ function Get-LabHybridSyncOuDn {
     return "OU=CloudSync,$DomainDn"
 }
 
+function Get-LabHybridBrowserSecurityKey {
+    <#
+    .SYNOPSIS
+        The registry key that holds Internet Explorer Enhanced Security Configuration for administrators. The key for
+        other users ({A509B1A8-...}) is left alone: only an administrator installs the provisioning agent.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param()
+
+    return 'HKLM:\SOFTWARE\Microsoft\Active Setup\Installed Components\{A509B1A7-37EF-4b3f-8CFC-4F3A74704073}'
+}
+
+function Get-LabHybridBrowserSecurityChange {
+    <#
+    .SYNOPSIS
+        The value under Get-LabHybridBrowserSecurityKey that dc-hybrid needs and does not have: IsInstalled=0, which
+        turns Internet Explorer Enhanced Security Configuration off for administrators. An empty hashtable means there
+        is nothing to change.
+
+    .DESCRIPTION
+        Windows Server turns Enhanced Security on, and it blocks the sign-in to Microsoft Entra ID in the Microsoft
+        Entra provisioning agent's installation wizard (JIM#3029), which Microsoft's instructions say to turn off
+        first. The agent is installed, and upgraded, on dc-hybrid by an administrator at its console, so it is off
+        there, for administrators only. No other lab machine has a reason to change it.
+
+    .PARAMETER Current
+        The key's current values, as Get-ItemProperty returns them, or $null when the key does not exist (a server
+        without the component has nothing to turn off).
+    #>
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param(
+        [AllowNull()]
+        [object]$Current
+    )
+
+    if (($null -eq $Current) -or -not $Current.PSObject.Properties['IsInstalled']) { return @{} }
+    if ($Current.IsInstalled -ne 0) { return @{ IsInstalled = 0 } }
+    return @{}
+}
+
 function Get-LabHybridVmSettingChange {
     <#
     .SYNOPSIS
@@ -5345,7 +5387,7 @@ Export-ModuleMember -Function @(
     'Get-LabGroupSid', 'Get-LabDelegatedContainerDn', 'Wait-LabActiveDirectory', 'Sync-LabDelegation', 'Grant-LabContainerDelegation', 'Grant-LabTombstoneRead', 'Get-LabTombstoneDescriptor',
     'Get-LabCertificateDnsName', 'Test-LabLdapsEndpoint', 'New-LabLdapConnection',
     'Test-LabServiceAccountDelegation', 'Test-LabPlainLdapRefused', 'Set-LabOldPasswordAllowedPeriod', 'Get-LabOldPasswordAllowedPeriod',
-    'Get-LabDomainPasswordPolicyChange', 'Get-LabPasswordTemplateChange', 'Get-LabHybridUpdatePolicyChange', 'Get-LabHybridSyncOuDn', 'Get-LabHybridVmSettingChange',
+    'Get-LabDomainPasswordPolicyChange', 'Get-LabPasswordTemplateChange', 'Get-LabHybridUpdatePolicyChange', 'Get-LabHybridSyncOuDn', 'Get-LabHybridVmSettingChange', 'Get-LabHybridBrowserSecurityKey', 'Get-LabHybridBrowserSecurityChange',
     'Get-LabRebuildVmName', 'Get-LabRebuildGenerationName', 'ConvertFrom-LabRebuildSetting', 'Get-LabNewestCumulativeUpdate',
     'Get-LabRebuildBuildAction', 'Get-LabRebuildBuildChain', 'Get-LabRebuildExclusiveRole', 'Get-LabPromotePlan', 'Get-LabRollbackPlan', 'Get-LabPrunePlan',
     'Get-LabVmNoteValue', 'Set-LabVmNoteValue', 'ConvertTo-LabChildArgument', 'Test-LabOwnedVmFolder',

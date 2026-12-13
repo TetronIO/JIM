@@ -1800,6 +1800,26 @@ Describe 'Get-LabHybridVmSettingChange' {
     }
 }
 
+Describe 'Get-LabHybridBrowserSecurityChange' {
+    It 'turns Internet Explorer Enhanced Security off for administrators on a server as Windows installs it' {
+        $change = Get-LabHybridBrowserSecurityChange -Current ([pscustomobject]@{ IsInstalled = 1 })
+        @($change.Keys) | Should -Be @('IsInstalled')
+        $change.IsInstalled | Should -Be 0
+    }
+
+    It 'changes nothing once it is off' {
+        (Get-LabHybridBrowserSecurityChange -Current ([pscustomobject]@{ IsInstalled = 0 })).Count | Should -Be 0
+    }
+
+    It 'changes nothing on a server without the component, where there is nothing to block the sign-in' {
+        (Get-LabHybridBrowserSecurityChange -Current $null).Count | Should -Be 0
+    }
+
+    It 'names the administrators'' key, and leaves the one for other users alone' {
+        Get-LabHybridBrowserSecurityKey | Should -BeLike '*{A509B1A7-37EF-4b3f-8CFC-4F3A74704073}'
+    }
+}
+
 Describe 'Module surface' {
     It 'imports without Hyper-V or the ActiveDirectory module' {
         { Import-Module $script:ModulePath -Force } | Should -Not -Throw
