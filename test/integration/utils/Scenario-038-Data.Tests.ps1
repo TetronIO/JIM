@@ -78,3 +78,39 @@ Describe 'New-Scenario038People and New-Scenario038Groups' {
         $script:Groups | ForEach-Object { $_.Members | ForEach-Object { $_ | Should -BeIn $keys } }
     }
 }
+
+Describe 'Test-Scenario038TakeoverBlocked' {
+
+    It 'is true for a tenant as Entra ID makes it, with the block on' {
+        $synchronisation = [pscustomobject]@{ id = 'tenant'; features = [pscustomobject]@{ blockCloudObjectTakeoverThroughHardMatchEnabled = $true } }
+
+        Test-Scenario038TakeoverBlocked -Synchronisation $synchronisation | Should -BeTrue
+    }
+
+    It 'is false once the block is off, so the scenario leaves a tenant an administrator changed as it found it' {
+        $synchronisation = [pscustomobject]@{ id = 'tenant'; features = [pscustomobject]@{ blockCloudObjectTakeoverThroughHardMatchEnabled = $false } }
+
+        Test-Scenario038TakeoverBlocked -Synchronisation $synchronisation | Should -BeFalse
+    }
+
+    It 'is false when Graph leaves the feature out, or returns nothing' {
+        Test-Scenario038TakeoverBlocked -Synchronisation ([pscustomobject]@{ id = 'tenant'; features = [pscustomobject]@{ } }) | Should -BeFalse
+        Test-Scenario038TakeoverBlocked -Synchronisation ([pscustomobject]@{ id = 'tenant' }) | Should -BeFalse
+        Test-Scenario038TakeoverBlocked -Synchronisation $null | Should -BeFalse
+    }
+}
+
+Describe 'Get-Scenario038TakeoverBlockBody' {
+
+    It 'changes the one feature and nothing else' {
+        $body = Get-Scenario038TakeoverBlockBody -Enabled $false
+
+        @($body.Keys) | Should -Be @('features')
+        @($body.features.Keys) | Should -Be @('blockCloudObjectTakeoverThroughHardMatchEnabled')
+        $body.features.blockCloudObjectTakeoverThroughHardMatchEnabled | Should -BeFalse
+    }
+
+    It 'turns the block back on' {
+        (Get-Scenario038TakeoverBlockBody -Enabled $true).features.blockCloudObjectTakeoverThroughHardMatchEnabled | Should -BeTrue
+    }
+}

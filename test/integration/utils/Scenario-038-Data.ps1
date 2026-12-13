@@ -41,6 +41,46 @@ $script:Scenario038UserExportRuleName = "Entra ID Users Export (MV -> Entra ID)"
 # The job title the export rule writes to p01, which Entra ID must refuse because Active Directory owns it.
 $script:Scenario038ExportedJobTitle = "Written by JIM integration Scenario 038"
 
+# The tenant's directory synchronisation settings, which hold the block below. Microsoft documents the feature on the
+# beta endpoint only.
+$script:Scenario038SynchronisationPath = 'https://graph.microsoft.com/beta/directory/onPremisesSynchronization'
+# On by default, and it stops a synchronisation client taking over an object Entra ID manages, so it also stops a user's
+# Source of Authority being switched back to Active Directory. Microsoft's procedure for a switch back is to turn it
+# off, switch, and turn it on again once the client has the object:
+# https://learn.microsoft.com/entra/identity/hybrid/how-to-user-source-of-authority-configure#roll-back-soa-update
+$script:Scenario038TakeoverBlockFeature = 'blockCloudObjectTakeoverThroughHardMatchEnabled'
+
+function Test-Scenario038TakeoverBlocked {
+    <#
+    .SYNOPSIS
+        Whether the tenant blocks a synchronisation client taking over a cloud-managed object, from its directory
+        synchronisation settings as Graph returns them. False when the feature is off, left out, or nothing was read:
+        the scenario turns the block off, and on again, only where it found it on.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param(
+        [AllowNull()][object]$Synchronisation
+    )
+
+    $features = Get-EntraIdConnectorLabValue -Object $Synchronisation -Name 'features'
+    return [bool](Get-EntraIdConnectorLabValue -Object $features -Name $script:Scenario038TakeoverBlockFeature)
+}
+
+function Get-Scenario038TakeoverBlockBody {
+    <#
+    .SYNOPSIS
+        The body that turns the tenant's takeover block on or off, and changes no other synchronisation feature.
+    #>
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param(
+        [Parameter(Mandatory)][bool]$Enabled
+    )
+
+    return @{ features = @{ $script:Scenario038TakeoverBlockFeature = $Enabled } }
+}
+
 function Get-Scenario038AccountTag {
     <#
     .SYNOPSIS

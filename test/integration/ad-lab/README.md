@@ -52,7 +52,7 @@ Products that extend a forest are listed in `settings.json` `directoryExtensions
 | `host/Get-LabDomainController.ps1` | Hyper-V host | State, checkpoints and guest OS build (`-AsJson` for the runner) |
 | `host/Remove-LabDomainController.ps1` | Hyper-V host | Stops and removes the VM, its checkpoints and its disk (needs `-Force`) |
 | `host/Grant-LabDelegation.ps1` | Hyper-V host | Applies the delegation to a container created at run time (`-Tombstones` for Deleted Objects) |
-| `host/Initialize-LabHybridForest.ps1` | Hyper-V host | Prepares `dc-hybrid` after its build: creates `OU=CloudSync` and turns Windows Update on, Sundays at 10:00 UTC; see [The hybrid forest](#the-hybrid-forest) |
+| `host/Initialize-LabHybridForest.ps1` | Hyper-V host | Prepares `dc-hybrid` after its build: makes it start with the host, creates `OU=CloudSync` and turns Windows Update on, Sundays at 10:00 UTC; see [The hybrid forest](#the-hybrid-forest) |
 | `host/Invoke-LabRebuild.ps1` | Hyper-V host | One phase of the monthly rebuild (`Prune`, `Build`, `Stage`, `Promote`, `Rollback`, `Status`): builds a candidate set beside the live one and swaps names only when the suite passes; see [Monthly rebuild](#monthly-rebuild) |
 | `host/Install-LabScripts.ps1` | Hyper-V host or the repository clone | Copies the host and guest scripts into `C:\jim-ad-lab` in the layout above, and does what `jim-lab` is refused (Host access); see [Deploying to the host](#deploying-to-the-host) |
 | `guest/autounattend.xml` | Guest (via ISO) | Template for the unattended install; rendered by the module |
@@ -637,7 +637,7 @@ fourth forest, `dc-hybrid` (`MERIDIAN.LOCAL`, `dc1.meridian.local`), synchronise
 differs from the other three in three ways:
 
 - **It is never reverted.** A revert would roll back what Cloud Sync has already copied, and the agent's own
-  credentials with it. It has no checkpoint the runner uses, is not stopped by the power plan, and is left out of the
+  credentials with it. It has no checkpoint the runner uses, is not stopped by the power plan, starts with the host, and is left out of the
   monthly rebuild (it is not in `settings.json`'s `domainControllers`); it is patched in place, by Windows Update on
   Sundays at 10:00 UTC, clear of the nightly (which starts at 01:23 UTC and is cut off after six hours). Each run creates its objects in an organisational unit of its own under
   `OU=CloudSync` and deletes that unit at the end, and a run first deletes any unit a failed run left.
@@ -658,8 +658,9 @@ not a verified domain is given the tenant's `onmicrosoft.com` suffix, which the 
 1. **The forest.** Build it as any domain controller (see Building a domain controller), with `-Name dc-hybrid -Domain
    MERIDIAN.LOCAL` and its own address (`10.99.0.14` on the lab host), at least 4 GB of memory, `-SkipBaselineCheckpoint`,
    and `-DnsForwarder` set to a public resolver (`1.1.1.1`). Nothing uses its `svc-jim`, so a random password nobody
-   keeps will do for `-ServiceAccountPassword`. Then run `host/Initialize-LabHybridForest.ps1`, which creates
-   `OU=CloudSync,DC=meridian,DC=local` and turns Windows Update back on for this machine alone. Re-running the build's
+   keeps will do for `-ServiceAccountPassword`. Then run `host/Initialize-LabHybridForest.ps1`, which makes the VM
+   start with the host (nothing else starts it), creates `OU=CloudSync,DC=meridian,DC=local` and turns Windows Update
+   back on for this machine alone. Re-running the build's
    `Verify` phase on `dc-hybrid` afterwards reports updates as on; that is expected here.
 2. **Its route to Microsoft.** Confirm the host's NAT is in place (host prerequisite 2), then from `dc-hybrid`:
    `Test-NetConnection login.microsoftonline.com -Port 443`.
@@ -668,13 +669,24 @@ not a verified domain is given the tenant's `onmicrosoft.com` suffix, which the 
 4. **The agent.** On `dc-hybrid`, install the Microsoft Entra provisioning agent (version 1.1.1370.0 or later, which
    honours a Source of Authority switch) and register it with the tenant. In the Entra admin center, create a Cloud Sync
    configuration for `meridian.local`, scoped to `OU=CloudSync`, and enable it.
-5. **Switching users back.** Entra ID refuses to switch a user's Source of Authority back to Active Directory while
-   the tenant's `blockCloudObjectTakeoverThroughHardMatchEnabled` is on, which it is by default. Turn it off once, with
-   `PATCH https://graph.microsoft.com/beta/directory/onPremisesSynchronization/{id}` and
-   `{"features":{"blockCloudObjectTakeoverThroughHardMatchEnabled":false}}`.
+5. **Switching users back: nothing to set.** Entra ID refuses to switch a user's Source of Authority back to Active
+   Directory while the tenant's `blockCloudObjectTakeoverThroughHardMatchEnabled` is on, which it is by default.
+   Leave it on, so the tenant stays a default hybrid tenant. As
+   [Microsoft's procedure for a switch back](https://learn.microsoft.com/entra/identity/hybrid/how-to-user-source-of-authority-configure#roll-back-soa-update)
+   has it, the scenario turns the block off for its last step, only if it finds it on, and turns it on again in its
+   cleanup, whatever happened; a block it could not turn on again fails the run and says so. It does that as the CI
+   app (step 6).
 6. **The CI app**, as for the JIM test tenant (Scenario 036 in `engineering/INTEGRATION_TESTING.md`): an app
    registration with a federated credential for this repository's `jim-ad-lab` environment, holding
-   `Application.ReadWrite.OwnedBy`.
+   `Application.ReadWrite.OwnedBy` and, for step 5, `OnPremDirectorySynchronization.ReadWrite.All`.
+
+   Not yet proven (2026-12-13): Microsoft's permissions reference lists that application permission, but its page for
+   the call says only a signed-in Global Administrator may make it. The first live run settles it, and prints what the
+   CI app could do under "The tenant's block on taking over a cloud-managed object". If the app is refused, the
+   fallback is to turn the block off by hand for a run, signed in as a Global Administrator, and on again after:
+   `PATCH https://graph.microsoft.com/beta/directory/onPremisesSynchronization/{id}` with
+   `{"features":{"blockCloudObjectTakeoverThroughHardMatchEnabled":false}}`. The scenario leaves a block it finds off
+   as it found it.
 7. **The Connector app.** As a Global Administrator, run `Register-JIMEntraIdConnector -TenantId <tenant>
    -Name 'JIM Entra ID Connector (CI)' -TrackSourceOfAuthority` against any JIM, then make the CI app an owner of the
    app registration and its service principal. The scenario replaces its certificate on every run.

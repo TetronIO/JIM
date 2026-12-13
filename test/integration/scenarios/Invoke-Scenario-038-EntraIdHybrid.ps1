@@ -28,6 +28,11 @@
       4  SwitchBack       Switched back, they read as onPremisesDirectory again. What Entra ID reports for
                           onPremisesSyncEnabled at each stage is printed, which answers the plan's open question.
 
+    Entra ID refuses to switch a user back while the tenant's blockCloudObjectTakeoverThroughHardMatchEnabled is on,
+    which is its default. The tenant is left at that default: as Microsoft's procedure for a switch back has it, step
+    4 turns the block off as the CI app, only if it finds it on, and the cleanup turns it on again, whatever happened.
+    A block the run could not turn on again fails the run.
+
     Everything the run made is deleted at the end, whatever happened: its organisational unit in Active Directory, which
     Cloud Sync then deletes from Entra ID, and anything still managed in Entra ID, which the harness deletes itself. The
     snapshot is then compared, and a difference fails the run. The harness's certificate is removed as the CI app.
@@ -201,10 +206,49 @@ function Set-CloudManaged {
     }
     catch {
         $hint = if (-not $Value -and $Kind -eq 'users') {
-            " Switching a user back to Active Directory is refused while the tenant's blockCloudObjectTakeoverThroughHardMatchEnabled is on; the one-time setup turns it off (test/integration/ad-lab/README.md, The hybrid forest)."
+            " Switching a user back to Active Directory is refused while the tenant's $($script:Scenario038TakeoverBlockFeature) is on. The scenario turns it off for this step as the CI app, which needs OnPremDirectorySynchronization.ReadWrite.All (test/integration/ad-lab/README.md, The hybrid forest); see what it reported about the block below."
         } else { '' }
         throw "Switching $Name's Source of Authority to $(if ($Value) { 'Entra ID' } else { 'Active Directory' }) failed: $($_.Exception.Message)$hint"
     }
+}
+
+# Turns the tenant's takeover block off, as the CI app, if it is on. Returns the id of the tenant's synchronisation
+# settings when it turned the block off, for Enable-TakeoverBlock, and $null when it changed nothing: the block was off
+# already (an administrator's doing, left as found), or the CI app could not read it, in which case the switch back
+# that follows says what is missing if Entra ID refuses it.
+function Disable-TakeoverBlock {
+    try {
+        $token = Get-EntraIdLabGraphToken -TenantId $tenantId -ClientId $ciClientId
+        $listed = Invoke-EntraIdConnectorLabGraph -Token $token -Path $script:Scenario038SynchronisationPath
+        $synchronisation = @(Get-EntraIdConnectorLabValue -Object $listed -Name 'value') | Select-Object -First 1
+    }
+    catch {
+        $tenantNotes.Add("The CI app could not read the takeover block, so the run left it alone: $($_.Exception.Message)")
+        return $null
+    }
+    if (-not (Test-Scenario038TakeoverBlocked -Synchronisation $synchronisation)) {
+        $tenantNotes.Add("The takeover block was already off, which is not the tenant's default; the run left it as it found it")
+        return $null
+    }
+    $id = [string]$synchronisation.id
+    try {
+        $null = Invoke-EntraIdConnectorLabGraph -Token $token -Method Patch -Path "$($script:Scenario038SynchronisationPath)/$id" -Body (Get-Scenario038TakeoverBlockBody -Enabled $false)
+    }
+    catch {
+        throw "Turning the tenant's $($script:Scenario038TakeoverBlockFeature) off for the switch back failed: $($_.Exception.Message) The CI app needs OnPremDirectorySynchronization.ReadWrite.All (test/integration/ad-lab/README.md, The hybrid forest)."
+    }
+    $tenantNotes.Add("The takeover block was on; the run turned it off for the switch back")
+    return $id
+}
+
+# Turns the takeover block on again and reads it back; throws if it is not on.
+function Enable-TakeoverBlock {
+    param([Parameter(Mandatory)][string]$Id)
+    $token = Get-EntraIdLabGraphToken -TenantId $tenantId -ClientId $ciClientId
+    $null = Invoke-EntraIdConnectorLabGraph -Token $token -Method Patch -Path "$($script:Scenario038SynchronisationPath)/$Id" -Body (Get-Scenario038TakeoverBlockBody -Enabled $true)
+    $listed = Invoke-EntraIdConnectorLabGraph -Token $token -Path $script:Scenario038SynchronisationPath
+    $synchronisation = @(Get-EntraIdConnectorLabValue -Object $listed -Name 'value') | Select-Object -First 1
+    if (-not (Test-Scenario038TakeoverBlocked -Synchronisation $synchronisation)) { throw "Entra ID accepted the change but still reports the block as off." }
 }
 
 # Deletes the run's objects (by prefix) that Entra ID itself manages, which Cloud Sync never deletes; returns how many.
@@ -337,6 +381,8 @@ $snapshotBefore = $null
 $runOuCreated = $false
 $cleanupProblems = [System.Collections.Generic.List[string]]::new()
 $observations = [System.Collections.Generic.List[string]]::new()
+$tenantNotes = [System.Collections.Generic.List[string]]::new()
+$takeoverBlockId = $null
 
 try {
     Write-TestStep "Tenant" "Registering the Connector and signing the harness in"
@@ -492,6 +538,7 @@ try {
     # --- 4: SwitchBack ---
     Write-TestStep "SwitchBack" "Switched back, they read as onPremisesDirectory again"
 
+    $takeoverBlockId = Disable-TakeoverBlock
     Set-CloudManaged -Kind users -Id $entraIds[$switchedUser.DisplayName] -Value $false -Name $switchedUser.DisplayName
     Set-CloudManaged -Kind groups -Id $entraIds[$switchedGroup.DisplayName] -Value $false -Name $switchedGroup.DisplayName
     Wait-EntraState -Description "Entra ID to report both switched back" -Check {
@@ -505,6 +552,21 @@ try {
     Add-StepResult -Name "SwitchBack" -Passed $true -Detail "The user and the group read as onPremisesDirectory again after $rounds Delta Import round(s)"
     Write-Host "  OK The user and the group read as onPremisesDirectory again" -ForegroundColor Green
 
+    # A switch back is finished only once the synchronisation client has taken the object over again, and Microsoft's
+    # procedure turns the block on after that. Cloud Sync runs every two minutes; not seeing it is reported, not failed,
+    # since what JIM reads is already proven above.
+    try {
+        Wait-EntraState -Description "Cloud Sync to take the user and the group over again" -TimeoutSeconds 360 -IntervalSeconds 30 -Check {
+            if ((Get-OnPremisesSyncEnabled -Kind users -Id $entraIds[$switchedUser.DisplayName]) -ne 'true') { "$($switchedUser.DisplayName) is not yet synchronised again" }
+            if ((Get-OnPremisesSyncEnabled -Kind groups -Id $entraIds[$switchedGroup.DisplayName]) -ne 'true') { "$($switchedGroup.DisplayName) is not yet synchronised again" }
+        }
+        $observations.Add("Taken over by Cloud Sync again: onPremisesSyncEnabled reads true on the user and on the group")
+    }
+    catch {
+        $observations.Add("Not taken over by Cloud Sync within six minutes: onPremisesSyncEnabled reads $(Get-OnPremisesSyncEnabled -Kind users -Id $entraIds[$switchedUser.DisplayName]) on the user, $(Get-OnPremisesSyncEnabled -Kind groups -Id $entraIds[$switchedGroup.DisplayName]) on the group")
+        Write-Host "  WARNING $($_.Exception.Message)" -ForegroundColor Yellow
+    }
+
     $testResults.Success = $true
 }
 catch {
@@ -513,6 +575,18 @@ catch {
 }
 finally {
     Write-TestStep "Cleanup" "Deleting what the run made, comparing the snapshot, removing the harness's certificate"
+
+    # First, so nothing below can stop it: the tenant goes back to its default.
+    if ($takeoverBlockId) {
+        try {
+            Enable-TakeoverBlock -Id $takeoverBlockId
+            $tenantNotes.Add("The run turned the takeover block on again")
+            Write-Host "  Turned the tenant's takeover block on again" -ForegroundColor Gray
+        }
+        catch {
+            $cleanupProblems.Add("The tenant's $($script:Scenario038TakeoverBlockFeature) is still OFF: turning it on again failed ($($_.Exception.Message)). Turn it on by hand; see test/integration/ad-lab/README.md, The hybrid forest.")
+        }
+    }
 
     if ($runOuCreated) {
         try {
@@ -580,6 +654,11 @@ if ($observations.Count -gt 0) {
     Write-Host ""
     Write-Host "What Entra ID reported for onPremisesSyncEnabled:" -ForegroundColor Cyan
     foreach ($observation in $observations) { Write-Host "  $observation" -ForegroundColor Cyan }
+}
+if ($tenantNotes.Count -gt 0) {
+    Write-Host ""
+    Write-Host "The tenant's block on taking over a cloud-managed object ($($script:Scenario038TakeoverBlockFeature)):" -ForegroundColor Cyan
+    foreach ($note in $tenantNotes) { Write-Host "  $note" -ForegroundColor Cyan }
 }
 
 return $testResults
