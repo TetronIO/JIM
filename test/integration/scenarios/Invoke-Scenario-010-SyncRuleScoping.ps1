@@ -502,6 +502,8 @@ function Get-CoverageMvoId {
     return $found[0].id
 }
 
+# Callers wrap the two list helpers below in @(...): PowerShell unrolls a returned array, so no match arrives as
+# $null and one match as a bare object, neither of which has a Count under strict mode.
 function Get-CoveragePendingExports {
     param([int]$LdapSystemId, [string]$DisplayName)
     return @(Get-JIMPendingExport -ConnectedSystemId $LdapSystemId -Search $DisplayName -All -ErrorAction SilentlyContinue)
@@ -1256,7 +1258,7 @@ try {
                 Write-HRCsv -Users @($mia, $nora, $cole, $jo, $kay)
                 $null = Invoke-FullImportAndSync -SystemId $hrId -Label "T13 (people)"
                 foreach ($person in $joinedPeople) {
-                    $before = Get-CoveragePendingExports -LdapSystemId $ldapId -DisplayName $person.displayName
+                    $before = @(Get-CoveragePendingExports -LdapSystemId $ldapId -DisplayName $person.displayName)
                     Assert-Equal -Expected 0 -Actual $before.Count -Message "Pending Exports for $($person.displayName) before the account is joined (the export rule does not provision)"
                 }
                 $join = Invoke-FullImportAndSync -SystemId $ldapId -Label "T13 (join)"
@@ -1274,7 +1276,7 @@ try {
                     $csoIds[$person.displayName] = $detail.id
                     Assert-Equal -Expected "Joined" -Actual "$($detail.joinType)" -Message "$($person.displayName)'s account was joined by the import rule"
                     Assert-Equal -Expected "$($mvoIds[$person.displayName])" -Actual "$($detail.metaverseObjectId)" -Message "$($person.displayName)'s account is joined to the person's Metaverse Object"
-                    $pending = Get-CoveragePendingExports -LdapSystemId $ldapId -DisplayName $person.displayName
+                    $pending = @(Get-CoveragePendingExports -LdapSystemId $ldapId -DisplayName $person.displayName)
                     Assert-Equal -Expected 0 -Actual $pending.Count -Message "Pending Exports for $($person.displayName) once the account is joined and settled"
                 }
 
@@ -1294,9 +1296,9 @@ try {
                 $nora.department = "Marketing"
                 Write-HRCsv -Users @($mia, $nora, $cole, $jo, $kay)
                 $evaluation = Invoke-FullImportAndSync -SystemId $hrId -Label "T13 (Nora changes department)"
-                $noraPending = Get-CoveragePendingExports -LdapSystemId $ldapId -DisplayName $nora.displayName
+                $noraPending = @(Get-CoveragePendingExports -LdapSystemId $ldapId -DisplayName $nora.displayName)
                 Assert-Equal -Expected 0 -Actual $noraPending.Count -Message "Pending Exports for Nora, whom the export rule never covered (Deprovisioning Action Delete)"
-                $noraOutcomes = Get-CoverageOutcomeItems -ActivityId $evaluation.Sync.activityId -Types "DeprovisionQueued|TargetDisconnected|DisconnectedOutOfScope|ExportJoinKept"
+                $noraOutcomes = @(Get-CoverageOutcomeItems -ActivityId $evaluation.Sync.activityId -Types "DeprovisionQueued|TargetDisconnected|DisconnectedOutOfScope|ExportJoinKept")
                 Assert-Equal -Expected 0 -Actual $noraOutcomes.Count -Message "Synchronisation items recording a deprovisioning, disconnection or kept join for Nora (outcomes: $(($noraOutcomes | ForEach-Object { $_.outcomeSummary }) -join '; '))"
                 $noraDetail = Get-CoverageCsoDetail -LdapSystemId $ldapId -DisplayName $nora.displayName
                 Assert-Equal -Expected "$($mvoIds[$nora.displayName])" -Actual "$($noraDetail.metaverseObjectId)" -Message "Nora's account is still joined to her Metaverse Object"
@@ -1318,7 +1320,7 @@ try {
                 Assert-Equal -Expected "" -Actual "$($noraAfter.metaverseObjectId)" -Message "Nora's account is disconnected from the deleted Metaverse Object"
                 $noraDeletes = @(Get-CoveragePendingExports -LdapSystemId $ldapId -DisplayName $nora.displayName | Where-Object { "$($_.ChangeType)" -eq "Delete" })
                 Assert-Equal -Expected 0 -Actual $noraDeletes.Count -Message "Delete Pending Exports for Nora's account after her Metaverse Object was deleted"
-                $deprovisioned = Get-CoverageOutcomeItems -ActivityId $deletion.Sync.activityId -Types "DeprovisionQueued"
+                $deprovisioned = @(Get-CoverageOutcomeItems -ActivityId $deletion.Sync.activityId -Types "DeprovisionQueued")
                 Assert-Equal -Expected 0 -Actual $deprovisioned.Count -Message "Synchronisation items recording a queued deprovisioning when Nora's Metaverse Object was deleted"
                 $null = Invoke-Export -SystemId $ldapId -Label "T13 (Nora deleted)"
                 Assert-Condition -Condition (Test-LDAPUserExists -UserIdentifier $nora.samAccountName -DirectoryConfig $DirectoryConfig) -Message "Nora's account is still in the directory after her Metaverse Object was deleted"
@@ -1339,14 +1341,14 @@ try {
                 $jo.department = "Sales"
                 Write-HRCsv -Users @($mia, $cole, $jo, $kay)
                 $kept = Invoke-FullImportAndSync -SystemId $hrId -Label "T13 (Jo leaves scope, import rule enabled)"
-                $keptItems = Get-CoverageOutcomeItems -ActivityId $kept.Sync.activityId -Types "ExportJoinKept"
+                $keptItems = @(Get-CoverageOutcomeItems -ActivityId $kept.Sync.activityId -Types "ExportJoinKept")
                 Assert-Equal -Expected 1 -Actual $keptItems.Count -Message "Synchronisation items with the outcome ExportJoinKept (Left export scope, join kept) for Jo"
-                $keptOther = Get-CoverageOutcomeItems -ActivityId $kept.Sync.activityId -Types "DeprovisionQueued|TargetDisconnected"
+                $keptOther = @(Get-CoverageOutcomeItems -ActivityId $kept.Sync.activityId -Types "DeprovisionQueued|TargetDisconnected")
                 Assert-Equal -Expected 0 -Actual $keptOther.Count -Message "Synchronisation items disconnecting or deprovisioning Jo's account"
                 $joDetail = Get-CoverageCsoDetail -LdapSystemId $ldapId -DisplayName $jo.displayName
                 Assert-Equal -Expected "Joined" -Actual "$($joDetail.joinType)" -Message "Jo's account is still joined"
                 Assert-Equal -Expected "$($mvoIds[$jo.displayName])" -Actual "$($joDetail.metaverseObjectId)" -Message "Jo's account is still joined to the same Metaverse Object"
-                $joPending = Get-CoveragePendingExports -LdapSystemId $ldapId -DisplayName $jo.displayName
+                $joPending = @(Get-CoveragePendingExports -LdapSystemId $ldapId -DisplayName $jo.displayName)
                 Assert-Equal -Expected 0 -Actual $joPending.Count -Message "Pending Exports for Jo, whose join was kept"
                 $null = Invoke-Export -SystemId $ldapId -Label "T13 (Jo)"
                 $joAccount = Get-LDAPUser -UserIdentifier $jo.samAccountName -DirectoryConfig $DirectoryConfig
@@ -1358,11 +1360,11 @@ try {
                 $kay.department = "Sales"
                 Write-HRCsv -Users @($mia, $cole, $jo, $kay)
                 $broken = Invoke-FullImportAndSync -SystemId $hrId -Label "T13 (Kay leaves scope, import rule disabled)"
-                $brokenKept = Get-CoverageOutcomeItems -ActivityId $broken.Sync.activityId -Types "ExportJoinKept"
+                $brokenKept = @(Get-CoverageOutcomeItems -ActivityId $broken.Sync.activityId -Types "ExportJoinKept")
                 Assert-Equal -Expected 0 -Actual $brokenKept.Count -Message "Synchronisation items with the outcome ExportJoinKept for Kay (the import rule is disabled)"
                 $kayAccount = Get-CoverageCsoHeader -LdapSystemId $ldapId -DisplayName $kay.displayName
                 Assert-Equal -Expected "NotJoined" -Actual "$($kayAccount.joinType)" -Message "Kay's account was disconnected by the Disconnect action"
-                $kayPending = Get-CoveragePendingExports -LdapSystemId $ldapId -DisplayName $kay.displayName
+                $kayPending = @(Get-CoveragePendingExports -LdapSystemId $ldapId -DisplayName $kay.displayName)
                 Assert-Equal -Expected 0 -Actual $kayPending.Count -Message "Pending Exports for Kay (Disconnect exports nothing)"
                 Assert-Condition -Condition (Test-LDAPUserExists -UserIdentifier $kay.samAccountName -DirectoryConfig $DirectoryConfig) -Message "Kay's account is still in the directory"
 
