@@ -769,8 +769,8 @@
       },
       "MudBlazor": {
         "type": "Transitive",
-        "resolved": "9.14.0",
-        "contentHash": "VmMM/u4upqpc0lJoXmo30Zj1d/Zq3BjdS11+q/eB/+p20pV1WXbLS0C17WbV4xqLM1i9Kpco6emt6M4s2R/BUA==",
+        "resolved": "9.15.0",
+        "contentHash": "deUniKGLhJYGtR+atp9iL4ZG9oJU8q8pmg92cvY5gDMRBQWWa+uIYbyQN2bGgzdriN1uYv46o7UY1h6XuplJkg==",
         "dependencies": {
           "Microsoft.AspNetCore.Components": "10.0.1",
           "Microsoft.AspNetCore.Components.Web": "10.0.1",
@@ -1111,7 +1111,7 @@
           "Microsoft.Bcl.Cryptography": "[10.0.16, )",
           "Microsoft.OpenApi": "[2.13.1, )",
           "Microsoft.VisualStudio.Azure.Containers.Tools.Targets": "[1.23.0, )",
-          "MudBlazor": "[9.14.0, )",
+          "MudBlazor": "[9.15.0, )",
           "Scalar.AspNetCore": "[2.21.0, )",
           "Serilog.AspNetCore": "[10.0.0, )",
           "Serilog.Sinks.Console": "[6.1.2, )"
