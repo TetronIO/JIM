@@ -188,6 +188,14 @@ A Connected System Object's page has an **Export rules for this object** panel l
 
 The REST API and the PowerShell module return the same information for a Connected System Object. Check it before changing a rule's action, to see which accounts the change would reach.
 
+## :material-update: After upgrading from v1.0.0 or earlier {#after-upgrading}
+
+The first synchronisation, or scheduled Metaverse Object deletion, after the upgrade first finishes recording which accounts each existing export Synchronisation Rule already covers. A synchronisation shows it in its Activity as a step named **Recording export rule coverage**; it runs once per rule, and on a large deployment it adds time to that first run. If it cannot be completed, the synchronisation fails, and a scheduled deletion waits and tries again. The worker also records it in the background while idle, so it may already be complete.
+
+Until a rule's coverage is recorded, a rule starting to cover an account sends only changed attributes, not [everything it writes](scoping-criteria.md#several-rules-for-the-same-objects). Accounts in a rule's scope when it is recorded count as covered, so a leaver in the first synchronisation after the upgrade is still deprovisioned.
+
+Deletes and disables queued before the upgrade still export. Wherever a scoped export rule targets a Connected System that JIM also imports from, review the queued Pending Exports of type Delete before the first export after upgrading: an earlier release may have queued deletes for accounts the rule never covered.
+
 ## :material-broom: Removing accounts no rule ever covered
 
 Accounts that no export rule ever managed or covered are not cleaned up automatically, by design: JIM cannot tell a stale account from one it was never meant to touch. To deprovision such accounts, make a rule cover them first, then take them out of its scope:

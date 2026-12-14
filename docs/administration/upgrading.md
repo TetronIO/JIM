@@ -209,9 +209,7 @@ Most database upgrades are near-instant; one that rewrites a large table scales 
 
 ## :material-sync: After the upgrade: export rule coverage
 
-The first synchronisation, or scheduled Metaverse Object deletion, after upgrading from a release that does not record it first finishes recording which accounts each existing export Synchronisation Rule already covers. A synchronisation shows it in its Activity as a step named **Recording export rule coverage**; it runs once per rule, and on a large deployment it adds time to that first run. If it cannot be completed, the synchronisation fails, and a scheduled deletion waits and tries again. The worker also records it in the background while idle, so it may already be complete. Until a rule's coverage is recorded, a rule starting to cover an account sends only changed attributes, not [everything it writes](../configuration/scoping-criteria.md#several-rules-for-the-same-objects). Accounts in a rule's scope when it is recorded count as covered, so a leaver in the first synchronisation after the upgrade is still deprovisioned.
-
-Deletes and disables queued before the upgrade still export. Wherever a scoped export rule targets a Connected System that JIM also imports from, review the queued Pending Exports of type Delete before the first export after upgrading: an earlier release may have queued deletes for accounts the rule never covered. See [Deprovisioning](../configuration/deprovisioning.md).
+From v1.0.0 or earlier, the first synchronisation records which accounts each export Synchronisation Rule already covers, and deletes queued before the upgrade still export. Review them first: see [After upgrading](../configuration/deprovisioning.md#after-upgrading).
 
 ## :material-check-decagram-outline: Check it worked {#verifying}
 
