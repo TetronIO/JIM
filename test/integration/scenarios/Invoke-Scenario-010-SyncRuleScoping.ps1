@@ -53,6 +53,19 @@
                                  was; -SaveAnyway saves it, -FailOnUnsuccessful then fails the
                                  run, and Configuration History names the cases saved past
 
+    Export rule coverage (export rule, LDAP target, accounts an import rule joined; OpenLDAP only, #3170):
+      - ExportCoverage:          a Deprovisioning Action applies only to accounts the export rule
+                                 manages or has covered. An account an import rule joined for a person
+                                 who was never in the rule's scope is left alone (no Pending Export, no
+                                 deprovisioning outcome, join kept, and never deleted from the
+                                 directory when the person's Metaverse Object is deleted); one whose
+                                 person was in scope while joined is deprovisioned per the action
+                                 (Delete exports); under Disconnect an enabled import rule that still
+                                 has the account in scope keeps the join (ExportJoinKept, nothing
+                                 exported), and a disabled one does not. The Connected System Object's
+                                 exportRuleRelationships read Manages, Covers and NeverCovered.
+                                 Runs last: it resets JIM first and leaves it reset.
+
     Coverage that lives in other scenarios (referenced, not duplicated here):
       - WhenAuthoritativeSourceDisconnected leaver cascade -> Scenario 001, Scenario 004
       - MVO deletion rule trigger from CSO disconnect      -> Scenario 004
@@ -89,7 +102,7 @@ param(
         "InboundEnterScope", "InboundInScopeUpdate",
         "InboundExitDisconnect", "InboundExitRemainJoined",
         "OutboundEnterScope", "OutboundExitDisconnect", "OutboundExitDelete",
-        "CrossSystemCascade", "CriteriaOperators", "ExpressionCriterion", "ConfigurationTests", "All")]
+        "CrossSystemCascade", "CriteriaOperators", "ExpressionCriterion", "ConfigurationTests", "ExportCoverage", "All")]
     [string]$Step = "All",
 
     [Parameter(Mandatory=$false)]
@@ -410,6 +423,95 @@ function Add-StepResult {
     if ($Note) { $entry.Note = $Note }
     if ($ErrorMsg) { $entry.Error = $ErrorMsg }
     $testResults.Steps += $entry
+}
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Helpers for the ExportCoverage step (#3170)
+# ─────────────────────────────────────────────────────────────────────────────
+
+# An HR row in the shape of $baseUsers; the Metaverse Display Name is derived from the first and last names.
+function New-CoverageUser {
+    param([string]$EmployeeId, [string]$First, [string]$Last, [string]$Department, [string]$Account)
+    return [PSCustomObject]@{
+        employeeId        = $EmployeeId
+        firstName         = $First
+        lastName          = $Last
+        email             = "$Account@panoply.local"
+        department        = $Department
+        title             = "Analyst"
+        company           = "Panoply"
+        pronouns          = ""
+        samAccountName    = $Account
+        displayName       = "$First $Last"
+        status            = "Active"
+        userPrincipalName = "$Account@panoply.local"
+        employeeType      = "Employee"
+        employeeEndDate   = "2099-12-31T00:00:00Z"
+    }
+}
+
+# Create an account the directory already holds before JIM knows the person: nothing JIM provisioned. cn and
+# displayName carry the person's name, which is what the Connected System Object is listed under.
+function New-CoverageDirectoryAccount {
+    param([PSCustomObject]$User, [hashtable]$DirectoryConfig)
+    $dn = "uid=$($User.samAccountName),$($DirectoryConfig.UserContainer)"
+    $ldif = @(
+        "dn: $dn", "objectClass: inetOrgPerson", "uid: $($User.samAccountName)", "cn: $($User.displayName)",
+        "sn: $($User.lastName)", "givenName: $($User.firstName)", "displayName: $($User.displayName)",
+        "mail: $($User.email)", "employeeNumber: $($User.employeeId)", "departmentNumber: $($User.department)"
+    ) -join "`n"
+    $added = Invoke-DirectoryLdif -DirectoryConfig $DirectoryConfig -Ldif $ldif -Operation add
+    if ($added.Outcome -ne 'Created') { throw "Could not create $dn : $($added.Output)" }
+}
+
+# The account's Connected System Object header, found by the person's name.
+function Get-CoverageCsoHeader {
+    param([int]$LdapSystemId, [string]$DisplayName)
+    $found = @(Get-JIMConnectedSystemObject -ConnectedSystemId $LdapSystemId -Search $DisplayName -PageSize 10 |
+        Where-Object { "$($_.displayName)" -eq $DisplayName })
+    if ($found.Count -ne 1) { throw "Expected one LDAP Connected System Object named '$DisplayName', found $($found.Count)" }
+    return $found[0]
+}
+
+# The account's detail: join, Metaverse Object, and how each export rule relates to it.
+function Get-CoverageCsoDetail {
+    param([int]$LdapSystemId, [string]$DisplayName)
+    $header = Get-CoverageCsoHeader -LdapSystemId $LdapSystemId -DisplayName $DisplayName
+    $detail = Get-JIMConnectedSystemObject -ConnectedSystemId $LdapSystemId -Id $header.id
+    if (-not $detail.PSObject.Properties['exportRuleRelationships']) {
+        throw "The detail of '$DisplayName' carries no exportRuleRelationships"
+    }
+    return $detail
+}
+
+# The one relationship the named export rule has with the account; throws when there is not exactly one.
+function Get-CoverageRelationship {
+    param([PSCustomObject]$Detail, [int]$ExportRuleId, [string]$DisplayName)
+    $matching = @($Detail.exportRuleRelationships | Where-Object { [int]$_.syncRuleId -eq $ExportRuleId })
+    if ($matching.Count -ne 1) {
+        throw "Expected one relationship between export rule $ExportRuleId and '$DisplayName', found $($matching.Count) (of $(@($Detail.exportRuleRelationships).Count) listed)"
+    }
+    return $matching[0]
+}
+
+function Get-CoverageMvoId {
+    param([string]$DisplayName)
+    $found = @(Get-JIMMetaverseObject -ObjectTypeName "User" -Search $DisplayName -PageSize 10 |
+        Where-Object { "$($_.displayName)" -eq $DisplayName })
+    if ($found.Count -ne 1) { throw "Expected one Metaverse Object named '$DisplayName', found $($found.Count)" }
+    return $found[0].id
+}
+
+function Get-CoveragePendingExports {
+    param([int]$LdapSystemId, [string]$DisplayName)
+    return @(Get-JIMPendingExport -ConnectedSystemId $LdapSystemId -Search $DisplayName -All -ErrorAction SilentlyContinue)
+}
+
+# The execution items of a synchronisation whose outcome summary (a list of OutcomeType:count) names any of the types.
+function Get-CoverageOutcomeItems {
+    param([string]$ActivityId, [string]$Types)
+    return @(Get-JIMActivity -Id $ActivityId -ExecutionItems | Where-Object {
+        $_.PSObject.Properties['outcomeSummary'] -and "$($_.outcomeSummary)" -match "(^|,)($Types):" })
 }
 
 # Helper: should we run this step?
@@ -1083,6 +1185,193 @@ try {
             catch {
                 Write-Host "  WARN could not restore the import rule's scope or remove the test cases: $_" -ForegroundColor Yellow
             }
+        }
+    }
+
+    # ─────────────────────────────────────────────────────────────────────────
+    # T13 (ExportCoverage, #3170): an export rule's Deprovisioning Action applies only to accounts the rule manages
+    # (it provisioned them) or has covered (an import rule joined the account while the person was in the rule's
+    # scope). Accounts an import rule joined for people who were never in scope are left alone.
+    #
+    # Topology: the HR import rule projects people; an LDAP import rule (no projection) joins accounts the directory
+    # already held, on employeeNumber = Employee ID (the matching rule Setup-Scenario-010 created); the export rule
+    # (Department = Finance) is switched to flow-only after the one account it provisions is confirmed, so it
+    # provisions nothing and only ever meets the accounts the import rule joined.
+    #
+    #   Mia  (Finance)  provisioned by the export rule          -> Manages
+    #   Nora (Sales)    joined, never in scope                  -> NeverCovered, left alone, even when deleted
+    #   Cole (Finance)  joined while in scope                   -> Covers; leaves scope under Delete: exported delete
+    #   Jo   (Finance)  joined while in scope                   -> leaves scope under Disconnect, import rule on:
+    #                                                              join kept (ExportJoinKept), nothing exported
+    #   Kay  (Finance)  joined while in scope                   -> leaves scope under Disconnect, import rule off:
+    #                                                              join broken
+    #
+    # Not covered here: the import rule's own scope excluding the account (a criterion on the account's attributes)
+    # has the same effect as disabling it and is pinned by the Worker tests.
+    #
+    # Runs last: it resets JIM first (as the cascade steps do) and leaves it reset.
+    # ─────────────────────────────────────────────────────────────────────────
+    if (Test-StepEnabled "ExportCoverage") {
+        Write-TestSection "Test 13: Export rule coverage of accounts an import rule joined"
+        try {
+            if ($DirectoryConfig.DirectoryType -ne "OpenLDAP") {
+                Add-StepResult -Name "ExportCoverage" -Success $true -Note "Not applicable on $($DirectoryConfig.DirectoryType): the step creates inetOrgPerson accounts by LDIF and runs on OpenLDAP only"
+                Write-Host "  SKIP ExportCoverage runs on OpenLDAP only" -ForegroundColor Yellow
+            }
+            else {
+                $mia  = New-CoverageUser -EmployeeId "EMP000030" -First "Mia"  -Last "Managed"  -Department "Finance" -Account "mia.managed30"
+                $nora = New-CoverageUser -EmployeeId "EMP000031" -First "Nora" -Last "Never"    -Department "Sales"   -Account "nora.never31"
+                $cole = New-CoverageUser -EmployeeId "EMP000032" -First "Cole" -Last "Covered"  -Department "Finance" -Account "cole.covered32"
+                $jo   = New-CoverageUser -EmployeeId "EMP000033" -First "Jo"   -Last "Joinkept" -Department "Finance" -Account "jo.joinkept33"
+                $kay  = New-CoverageUser -EmployeeId "EMP000034" -First "Kay"  -Last "Broken"   -Department "Finance" -Account "kay.broken34"
+                $joinedPeople = @($nora, $cole, $jo, $kay)
+
+                # Phase A: Mia alone is provisioned by the export rule, exported and confirmed (a fresh JIM).
+                Remove-LDAPTestUsers -Users $joinedPeople -DirectoryConfig $DirectoryConfig
+                $ids = Reset-JIMForCascadeTest -BaseUsers @($mia) -DirectoryConfig $DirectoryConfig
+                $ldapId = [int]$ids.LDAPSystemId
+                $hrId = [int]$ids.HRSystemId
+                $exportRuleId = [int]$ids.ExportRuleId
+
+                $miaDetail = Get-CoverageCsoDetail -LdapSystemId $ldapId -DisplayName "Mia Managed"
+                $miaRelationship = Get-CoverageRelationship -Detail $miaDetail -ExportRuleId $exportRuleId -DisplayName "Mia Managed"
+                Assert-Equal -Expected "Manages" -Actual "$($miaRelationship.relationship)" -Message "The rule that provisioned Mia's account manages it"
+                Assert-Equal -Expected "Provisioned" -Actual "$($miaDetail.joinType)" -Message "Mia's account was provisioned by JIM"
+
+                # From here the export rule provisions nothing, so it only meets accounts an import rule joins. Delete is
+                # the destructive action: the one that must not reach an account the rule never covered.
+                Set-JIMSyncRule -Id $exportRuleId -ProvisionToConnectedSystem $false -OutboundDeprovisionAction Delete | Out-Null
+
+                # An import rule for the directory's accounts that only joins: it projects nothing and flows nothing.
+                $ldapUserType = @(Get-JIMConnectedSystem -Id $ldapId -ObjectTypes) | Where-Object { $_.name -eq $DirectoryConfig.UserObjectClass } | Select-Object -First 1
+                $mvUserType = Get-JIMMetaverseObjectType | Where-Object { $_.name -eq "User" } | Select-Object -First 1
+                if (-not $ldapUserType -or -not $mvUserType) { throw "The LDAP '$($DirectoryConfig.UserObjectClass)' Object Type or the Metaverse 'User' Object Type was not found" }
+                $joinRule = New-JIMSyncRule -Name "Scoping Import (LDAP -> MV, join only)" -ConnectedSystemId $ldapId `
+                    -ConnectedSystemObjectTypeId $ldapUserType.id -MetaverseObjectTypeId $mvUserType.id -Direction Import -PassThru
+                $joinRuleId = [int]$joinRule.id
+
+                # Phase B: the directory already holds the accounts; the people arrive from HR, then the accounts are
+                # imported and synchronised, which is when the import rule joins them.
+                foreach ($person in $joinedPeople) { New-CoverageDirectoryAccount -User $person -DirectoryConfig $DirectoryConfig }
+                Write-HRCsv -Users @($mia, $nora, $cole, $jo, $kay)
+                $null = Invoke-FullImportAndSync -SystemId $hrId -Label "T13 (people)"
+                foreach ($person in $joinedPeople) {
+                    $before = Get-CoveragePendingExports -LdapSystemId $ldapId -DisplayName $person.displayName
+                    Assert-Equal -Expected 0 -Actual $before.Count -Message "Pending Exports for $($person.displayName) before the account is joined (the export rule does not provision)"
+                }
+                $join = Invoke-FullImportAndSync -SystemId $ldapId -Label "T13 (join)"
+                $null = $join
+
+                # Settle: export whatever the join staged and confirm it, so what follows starts from an empty queue.
+                $null = Invoke-Export -SystemId $ldapId -Label "T13 (settle)"
+                $null = Invoke-FullImportAndSync -SystemId $ldapId -Label "T13 (settle confirm)"
+
+                $mvoIds = @{}
+                $csoIds = @{}
+                foreach ($person in $joinedPeople) {
+                    $detail = Get-CoverageCsoDetail -LdapSystemId $ldapId -DisplayName $person.displayName
+                    $mvoIds[$person.displayName] = Get-CoverageMvoId -DisplayName $person.displayName
+                    $csoIds[$person.displayName] = $detail.id
+                    Assert-Equal -Expected "Joined" -Actual "$($detail.joinType)" -Message "$($person.displayName)'s account was joined by the import rule"
+                    Assert-Equal -Expected "$($mvoIds[$person.displayName])" -Actual "$($detail.metaverseObjectId)" -Message "$($person.displayName)'s account is joined to the person's Metaverse Object"
+                    $pending = Get-CoveragePendingExports -LdapSystemId $ldapId -DisplayName $person.displayName
+                    Assert-Equal -Expected 0 -Actual $pending.Count -Message "Pending Exports for $($person.displayName) once the account is joined and settled"
+                }
+
+                # Point 4 and 5: the relationships, straight after the synchronisation that joined the accounts.
+                $noraRelationship = Get-CoverageRelationship -Detail (Get-CoverageCsoDetail -LdapSystemId $ldapId -DisplayName $nora.displayName) -ExportRuleId $exportRuleId -DisplayName $nora.displayName
+                Assert-Equal -Expected "NeverCovered" -Actual "$($noraRelationship.relationship)" -Message "The rule has never covered Nora's account (she was never in its scope)"
+                Assert-Equal -Expected "Delete" -Actual "$($noraRelationship.deprovisioningAction)" -Message "The Deprovisioning Action is reported for Nora's account"
+                foreach ($person in @($cole, $jo, $kay)) {
+                    $relationship = Get-CoverageRelationship -Detail (Get-CoverageCsoDetail -LdapSystemId $ldapId -DisplayName $person.displayName) -ExportRuleId $exportRuleId -DisplayName $person.displayName
+                    Assert-Equal -Expected "Covers" -Actual "$($relationship.relationship)" -Message "The rule covers $($person.displayName)'s account from the synchronisation that joined it (she was in scope when joined)"
+                    Assert-Condition -Condition ($relationship.PSObject.Properties['since'] -and $null -ne $relationship.since) -Message "$($person.displayName)'s relationship records when coverage began"
+                    Assert-Condition -Condition (-not $relationship.PSObject.Properties['queuedDeprovisioning'] -or $null -eq $relationship.queuedDeprovisioning) -Message "Nothing is queued for $($person.displayName)'s account while the person is in scope"
+                }
+
+                # Phase C, point 1: Nora, never in scope, under Delete. A change that makes the rule evaluate her (her
+                # Department, the scope attribute) queues nothing and records no deprovisioning.
+                $nora.department = "Marketing"
+                Write-HRCsv -Users @($mia, $nora, $cole, $jo, $kay)
+                $evaluation = Invoke-FullImportAndSync -SystemId $hrId -Label "T13 (Nora changes department)"
+                $noraPending = Get-CoveragePendingExports -LdapSystemId $ldapId -DisplayName $nora.displayName
+                Assert-Equal -Expected 0 -Actual $noraPending.Count -Message "Pending Exports for Nora, whom the export rule never covered (Deprovisioning Action Delete)"
+                $noraOutcomes = Get-CoverageOutcomeItems -ActivityId $evaluation.Sync.activityId -Types "DeprovisionQueued|TargetDisconnected|DisconnectedOutOfScope|ExportJoinKept"
+                Assert-Equal -Expected 0 -Actual $noraOutcomes.Count -Message "Synchronisation items recording a deprovisioning, disconnection or kept join for Nora (outcomes: $(($noraOutcomes | ForEach-Object { $_.outcomeSummary }) -join '; '))"
+                $noraDetail = Get-CoverageCsoDetail -LdapSystemId $ldapId -DisplayName $nora.displayName
+                Assert-Equal -Expected "$($mvoIds[$nora.displayName])" -Actual "$($noraDetail.metaverseObjectId)" -Message "Nora's account is still joined to her Metaverse Object"
+                Assert-Equal -Expected "NeverCovered" -Actual "$((Get-CoverageRelationship -Detail $noraDetail -ExportRuleId $exportRuleId -DisplayName $nora.displayName).relationship)" -Message "The rule still has never covered Nora's account"
+                $null = Invoke-Export -SystemId $ldapId -Label "T13 (Nora)"
+                Assert-Condition -Condition (Test-LDAPUserExists -UserIdentifier $nora.samAccountName -DirectoryConfig $DirectoryConfig) -Message "Nora's account is still in the directory"
+
+                # Point 1, second half: her Metaverse Object is deleted (HR is the authoritative source and she leaves it).
+                # The account is disconnected from it, and never deleted from the directory.
+                Set-JIMMetaverseObjectType -Id $mvUserType.id -DeletionRule WhenAuthoritativeSourceDisconnected `
+                    -DeletionGracePeriod ([TimeSpan]::Zero) -DeletionTriggerConnectedSystemIds $hrId -DeletionTriggerMode SpecificSourcesDisconnect | Out-Null
+                Write-HRCsv -Users @($mia, $cole, $jo, $kay)
+                $deletion = Invoke-FullImportAndSync -SystemId $hrId -Label "T13 (Nora leaves HR)"
+                $noraMvo = @(Get-JIMMetaverseObject -ObjectTypeName "User" -Search $nora.displayName -PageSize 10 | Where-Object { "$($_.displayName)" -eq $nora.displayName })
+                Assert-Equal -Expected 0 -Actual $noraMvo.Count -Message "Nora's Metaverse Object was deleted when she left HR"
+                # Deleting a Metaverse Object clears the join itself and leaves the object's join type as it was, so the
+                # Metaverse Object id is what says the account is no longer joined.
+                $noraAfter = Get-CoverageCsoDetail -LdapSystemId $ldapId -DisplayName $nora.displayName
+                Assert-Equal -Expected "" -Actual "$($noraAfter.metaverseObjectId)" -Message "Nora's account is disconnected from the deleted Metaverse Object"
+                $noraDeletes = @(Get-CoveragePendingExports -LdapSystemId $ldapId -DisplayName $nora.displayName | Where-Object { "$($_.ChangeType)" -eq "Delete" })
+                Assert-Equal -Expected 0 -Actual $noraDeletes.Count -Message "Delete Pending Exports for Nora's account after her Metaverse Object was deleted"
+                $deprovisioned = Get-CoverageOutcomeItems -ActivityId $deletion.Sync.activityId -Types "DeprovisionQueued"
+                Assert-Equal -Expected 0 -Actual $deprovisioned.Count -Message "Synchronisation items recording a queued deprovisioning when Nora's Metaverse Object was deleted"
+                $null = Invoke-Export -SystemId $ldapId -Label "T13 (Nora deleted)"
+                Assert-Condition -Condition (Test-LDAPUserExists -UserIdentifier $nora.samAccountName -DirectoryConfig $DirectoryConfig) -Message "Nora's account is still in the directory after her Metaverse Object was deleted"
+
+                # Phase D, point 2: Cole, covered while in scope, leaves it under Delete.
+                $cole.department = "Sales"
+                Write-HRCsv -Users @($mia, $cole, $jo, $kay)
+                $null = Invoke-FullImportAndSync -SystemId $hrId -Label "T13 (Cole leaves scope)"
+                $coleDeletes = @(Get-CoveragePendingExports -LdapSystemId $ldapId -DisplayName $cole.displayName | Where-Object { "$($_.ChangeType)" -eq "Delete" })
+                Assert-Equal -Expected 1 -Actual $coleDeletes.Count -Message "Delete Pending Exports queued for Cole's account, which the rule covered"
+                $coleRelationship = Get-CoverageRelationship -Detail (Get-CoverageCsoDetail -LdapSystemId $ldapId -DisplayName $cole.displayName) -ExportRuleId $exportRuleId -DisplayName $cole.displayName
+                Assert-Equal -Expected "Delete" -Actual "$($coleRelationship.queuedDeprovisioning)" -Message "Cole's relationship reports the queued deprovisioning"
+                $null = Invoke-Export -SystemId $ldapId -Label "T13 (Cole)"
+                Assert-Condition -Condition (-not (Test-LDAPUserExists -UserIdentifier $cole.samAccountName -DirectoryConfig $DirectoryConfig)) -Message "Cole's account was deleted from the directory"
+
+                # Phase E, point 3: Jo, covered, leaves scope under Disconnect while the import rule still has the account in scope.
+                Set-JIMSyncRule -Id $exportRuleId -OutboundDeprovisionAction Disconnect | Out-Null
+                $jo.department = "Sales"
+                Write-HRCsv -Users @($mia, $cole, $jo, $kay)
+                $kept = Invoke-FullImportAndSync -SystemId $hrId -Label "T13 (Jo leaves scope, import rule enabled)"
+                $keptItems = Get-CoverageOutcomeItems -ActivityId $kept.Sync.activityId -Types "ExportJoinKept"
+                Assert-Equal -Expected 1 -Actual $keptItems.Count -Message "Synchronisation items with the outcome ExportJoinKept (Left export scope, join kept) for Jo"
+                $keptOther = Get-CoverageOutcomeItems -ActivityId $kept.Sync.activityId -Types "DeprovisionQueued|TargetDisconnected"
+                Assert-Equal -Expected 0 -Actual $keptOther.Count -Message "Synchronisation items disconnecting or deprovisioning Jo's account"
+                $joDetail = Get-CoverageCsoDetail -LdapSystemId $ldapId -DisplayName $jo.displayName
+                Assert-Equal -Expected "Joined" -Actual "$($joDetail.joinType)" -Message "Jo's account is still joined"
+                Assert-Equal -Expected "$($mvoIds[$jo.displayName])" -Actual "$($joDetail.metaverseObjectId)" -Message "Jo's account is still joined to the same Metaverse Object"
+                $joPending = Get-CoveragePendingExports -LdapSystemId $ldapId -DisplayName $jo.displayName
+                Assert-Equal -Expected 0 -Actual $joPending.Count -Message "Pending Exports for Jo, whose join was kept"
+                $null = Invoke-Export -SystemId $ldapId -Label "T13 (Jo)"
+                $joAccount = Get-LDAPUser -UserIdentifier $jo.samAccountName -DirectoryConfig $DirectoryConfig
+                Assert-Condition -Condition ($null -ne $joAccount) -Message "Jo's account is still in the directory"
+                Assert-Equal -Expected "Finance" -Actual "$($joAccount['departmentNumber'])" -Message "Jo's departmentNumber in the directory (nothing was exported)"
+
+                # Point 3, the other half: the import rule is disabled, so it no longer holds the account and Disconnect breaks the join.
+                Set-JIMSyncRule -Id $joinRuleId -Disable | Out-Null
+                $kay.department = "Sales"
+                Write-HRCsv -Users @($mia, $cole, $jo, $kay)
+                $broken = Invoke-FullImportAndSync -SystemId $hrId -Label "T13 (Kay leaves scope, import rule disabled)"
+                $brokenKept = Get-CoverageOutcomeItems -ActivityId $broken.Sync.activityId -Types "ExportJoinKept"
+                Assert-Equal -Expected 0 -Actual $brokenKept.Count -Message "Synchronisation items with the outcome ExportJoinKept for Kay (the import rule is disabled)"
+                $kayAccount = Get-CoverageCsoHeader -LdapSystemId $ldapId -DisplayName $kay.displayName
+                Assert-Equal -Expected "NotJoined" -Actual "$($kayAccount.joinType)" -Message "Kay's account was disconnected by the Disconnect action"
+                $kayPending = Get-CoveragePendingExports -LdapSystemId $ldapId -DisplayName $kay.displayName
+                Assert-Equal -Expected 0 -Actual $kayPending.Count -Message "Pending Exports for Kay (Disconnect exports nothing)"
+                Assert-Condition -Condition (Test-LDAPUserExists -UserIdentifier $kay.samAccountName -DirectoryConfig $DirectoryConfig) -Message "Kay's account is still in the directory"
+
+                Add-StepResult -Name "ExportCoverage" -Success $true -Note "Manages/Covers/NeverCovered read as expected; never-covered account untouched (and kept when its Metaverse Object was deleted); covered account deleted under Delete; under Disconnect the join was kept while the import rule held the account (ExportJoinKept) and broken once it was disabled"
+            }
+        }
+        catch {
+            Add-StepResult -Name "ExportCoverage" -Success $false -ErrorMsg $_.Exception.Message
+            Write-Host "  FAIL $_" -ForegroundColor Red
         }
     }
 
