@@ -14,10 +14,9 @@
         External ID and sourceOfAuthority read;
       - inbound rules projecting users and groups into the Metaverse, each scoped to display names carrying the run's
         prefix, so the tenant's own accounts are imported and never projected;
-      - an outbound rule writing a fixed job title to every person the inbound rule projects, all still synchronised
-        from Active Directory when the export runs, so Entra ID refuses each write and the Connector reports it. The
-        rule has no scope of its own: JIM deprovisions what falls outside an outbound rule's scope, and here that
-        would disconnect the very people the inbound rule projects;
+      - an outbound rule writing a fixed job title to the one person p01, who stays synchronised from Active Directory,
+        so the export is refused by Entra ID and reported. The other projected people are outside its scope, and JIM
+        leaves them alone: they stay joined to their Metaverse Objects, since the rule never covered their accounts;
       - Run Profiles for Full and Delta Import, Synchronisation and Export.
 
     Nothing here writes to Entra ID or Active Directory: the scenario creates its objects in Active Directory itself.
@@ -34,6 +33,9 @@
 .PARAMETER Prefix
     The run prefix (jimit-<run id>-) every user and group is named with.
 
+.PARAMETER ExportedDisplayName
+    The display name of the one person the outbound rule writes to.
+
 .PARAMETER Template
     Accepted for runner compatibility. This scenario creates its own data.
 
@@ -41,7 +43,7 @@
     Accepted for runner compatibility. This scenario uses the hybrid forest, which it resolves itself.
 
 .EXAMPLE
-    ./Setup-Scenario-038.ps1 -ApiKey "jim_abc123..." -ConnectedSystemId 1 -Prefix "jimit-a1b2c3-"
+    ./Setup-Scenario-038.ps1 -ApiKey "jim_abc123..." -ConnectedSystemId 1 -Prefix "jimit-a1b2c3-" -ExportedDisplayName "jimit-a1b2c3-Person 01"
 #>
 
 param(
@@ -56,6 +58,9 @@ param(
 
     [Parameter(Mandatory=$true)]
     [string]$Prefix,
+
+    [Parameter(Mandatory=$true)]
+    [string]$ExportedDisplayName,
 
     [Parameter(Mandatory=$false)]
     [string]$Template = "Nano",
@@ -188,17 +193,19 @@ New-JIMScopingCriterion -SyncRuleId $groupRule.id -GroupId $groupScope.id -Conne
 Write-Host "  OK Inbound rules created (users and groups named '$Prefix...' project into the Metaverse)" -ForegroundColor Green
 
 # Step 5: The outbound rule Entra ID must refuse
-Write-TestStep "Step 5" "Creating an outbound rule that writes to objects Active Directory owns"
+Write-TestStep "Step 5" "Creating an outbound rule that writes to an object Active Directory owns"
 
-# Joined, not provisioned: the people are already in Entra ID, synchronised from Active Directory, which owns their job
-# titles. No scoping criteria: the Metaverse holds only the run's people (the inbound rule's scope sees to that), and a
-# scope naming one of them had JIM disconnect the others from the Metaverse as out of scope, for the next
-# synchronisation to project again as duplicates (the first live run, 2026-12-13).
+# Joined, not provisioned: p01 is already in Entra ID, synchronised from Active Directory, which owns its job title.
+# The scope names p01 alone, so the other projected people are outside it. The rule never covered their accounts, so
+# JIM leaves them joined to their Metaverse Objects.
 $exportRule = New-JIMSyncRule -Name $script:Scenario038UserExportRuleName -ConnectedSystemId $entraSystem.id `
     -ConnectedSystemObjectTypeId $entraUserType.id -MetaverseObjectTypeId $mvUserType.id -Direction Export -PassThru
 New-JIMSyncRuleMapping -SyncRuleId $exportRule.id -TargetConnectedSystemAttributeId (Get-CsAttribute $entraUserType "jobTitle").id `
     -Expression "`"$($script:Scenario038ExportedJobTitle)`"" | Out-Null
-Write-Host "  OK Outbound rule created (a job title for every projected person)" -ForegroundColor Green
+$exportScope = New-JIMScopingCriteriaGroup -SyncRuleId $exportRule.id -Type All -PassThru
+New-JIMScopingCriterion -SyncRuleId $exportRule.id -GroupId $exportScope.id `
+    -MetaverseAttributeId (Get-MvAttribute "Display Name").id -ComparisonType Equals -StringValue $ExportedDisplayName | Out-Null
+Write-Host "  OK Outbound rule created (a job title for '$ExportedDisplayName' alone)" -ForegroundColor Green
 
 # Step 6: Run Profiles
 Write-TestStep "Step 6" "Creating Run Profiles"
