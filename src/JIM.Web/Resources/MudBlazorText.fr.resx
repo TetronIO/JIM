@@ -71,6 +71,9 @@
   <data name="MudBaseDatePicker_PrevYear" xml:space="preserve">
     <value>Année précédente {0}</value>
   </data>
+  <data name="MudBaseDatePicker_Year" xml:space="preserve">
+    <value>Année</value>
+  </data>
   <data name="MudBreadcrumbs_Label" xml:space="preserve">
     <value>Fil d’Ariane</value>
   </data>
@@ -397,6 +400,12 @@
   </data>
   <data name="MudSplitPanel_ResizePanels" xml:space="preserve">
     <value>Redimensionner les panneaux</value>
+  </data>
+  <data name="MudSplitButton_ToggleMenu" xml:space="preserve">
+    <value>Plus d’options</value>
+  </data>
+  <data name="MudSplitButton_ToggleMenuFor" xml:space="preserve">
+    <value>Plus d’options pour {0}</value>
   </data>
   <data name="MudStepper_Complete" xml:space="preserve">
     <value>Terminer</value>
