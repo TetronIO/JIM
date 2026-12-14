@@ -194,7 +194,7 @@ Accounts that no export rule ever managed or covered are not cleaned up automati
 
 1. Create an export Synchronisation Rule for the Connected System and Object Type, with **Provision to Connected System** off, or temporarily widen an existing one. Set its scope to include the Metaverse Objects of the stale accounts, and set its **Deprovisioning Action** to the one you want (Delete, Disable or Disconnect).
 2. Run a synchronisation, so the rule covers those accounts.
-3. Check [Sync Preview](sync-preview.md) for a few of the accounts: each should read **Covered since** a date.
+3. Open a few of the accounts' Connected System Objects: the **Export rules for this object** panel should list the rule as **Covers**, with the date it began.
 4. Change the rule's scope to exclude those Metaverse Objects, and synchronise again. The rule deprovisions each account with its action.
 5. Review the queued Pending Exports before the next export, then disable or delete the temporary rule.
 
