@@ -645,6 +645,15 @@ public interface IConnectedSystemRepository
         Guid connectedSystemObjectId);
 
     /// <summary>
+    /// Reads what is needed to show how each export Synchronisation Rule relates to one Connected System Object: its system,
+    /// Object Type and joined Metaverse Object Type, its join record, the rules recorded as covering it, and the change type
+    /// of any Pending Export queued for it. A read for display: untracked, and one projected query.
+    /// </summary>
+    /// <param name="connectedSystemObjectId">The unique identifier of the Connected System Object.</param>
+    /// <returns>The source facts, or null when the object does not exist.</returns>
+    public Task<ConnectedSystemObjectExportRuleSource?> GetConnectedSystemObjectExportRuleSourceAsync(Guid connectedSystemObjectId);
+
+    /// <summary>
     /// Retrieves the Pending Export for a specific Connected System Object.
     /// There should only be one PendingExport per CSO at any time.
     /// </summary>

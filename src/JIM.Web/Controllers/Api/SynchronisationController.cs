@@ -828,6 +828,10 @@ public class SynchronisationController(
         if (await _application.ExchangeDelivery.GetRecipientStateAsync(id) is { } recipient)
             dto.ExchangeRecipient = ExchangeRecipientStateDto.FromModel(recipient);
 
+        dto.ExportRuleRelationships = (await _application.ConnectedSystems.GetConnectedSystemObjectExportRuleRelationshipsAsync(id))
+            .Select(ConnectedSystemObjectExportRuleRelationshipDto.FromModel)
+            .ToList();
+
         return Ok(dto);
     }
 

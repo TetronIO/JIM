@@ -97,6 +97,70 @@ public class CsoDetailAndPaginationTests
         };
     }
 
+    #region GetConnectedSystemObjectAsync: export rule relationships
+
+    [Test]
+    public async Task GetConnectedSystemObjectAsync_ObjectHasExportRuleRelationships_ReturnsThemOnTheDtoAsync()
+    {
+        const int csId = 1;
+        var cso = CreateTestCso(Guid.NewGuid(), csId);
+        _mockConnectedSystemRepo
+            .Setup(r => r.GetConnectedSystemObjectDetailAsync(csId, cso.Id, CsoAttributeLoadStrategy.CappedMva))
+            .ReturnsAsync(new CsoDetailResult { ConnectedSystemObject = cso, AttributeValueTotalCounts = new Dictionary<string, int>() });
+        var recorded = new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc);
+        _mockConnectedSystemRepo
+            .Setup(r => r.GetConnectedSystemObjectExportRuleSourceAsync(cso.Id))
+            .ReturnsAsync(new ConnectedSystemObjectExportRuleSource
+            {
+                ConnectedSystemId = csId, ConnectedSystemObjectTypeId = 5, MetaverseObjectTypeId = 2,
+                Coverage = [new ExportRuleCoverageEntry(9, recorded)], QueuedChangeType = PendingExportChangeType.Delete
+            });
+        _mockConnectedSystemRepo
+            .Setup(r => r.GetSyncRuleHeadersAsync(2, JIM.Models.Logic.SyncRuleDirection.Export))
+            .ReturnsAsync(new List<JIM.Models.Logic.DTOs.SyncRuleHeader>
+            {
+                new()
+                {
+                    Id = 9, Name = "Add attributes", Direction = JIM.Models.Logic.SyncRuleDirection.Export, Enabled = true,
+                    ConnectedSystemId = csId, ConnectedSystemObjectTypeId = 5, MetaverseObjectTypeId = 2,
+                    OutboundDeprovisionAction = OutboundDeprovisionAction.Delete
+                }
+            });
+
+        var result = await _controller.GetConnectedSystemObjectAsync(csId, cso.Id) as OkObjectResult;
+
+        var relationships = (result?.Value as ConnectedSystemObjectDetailDto)?.ExportRuleRelationships;
+        Assert.That(relationships, Has.Count.EqualTo(1));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(relationships![0].SyncRuleId, Is.EqualTo(9));
+            Assert.That(relationships[0].SyncRuleName, Is.EqualTo("Add attributes"));
+            Assert.That(relationships[0].Relationship, Is.EqualTo(ExportRuleRelationship.Covers));
+            Assert.That(relationships[0].Since, Is.EqualTo(recorded));
+            Assert.That(relationships[0].DeprovisioningAction, Is.EqualTo(OutboundDeprovisionAction.Delete));
+            Assert.That(relationships[0].QueuedDeprovisioning, Is.EqualTo(PendingExportChangeType.Delete));
+        }
+    }
+
+    [Test]
+    public async Task GetConnectedSystemObjectAsync_ObjectNotJoined_ReturnsEmptyExportRuleRelationshipsAsync()
+    {
+        const int csId = 1;
+        var cso = CreateTestCso(Guid.NewGuid(), csId);
+        _mockConnectedSystemRepo
+            .Setup(r => r.GetConnectedSystemObjectDetailAsync(csId, cso.Id, CsoAttributeLoadStrategy.CappedMva))
+            .ReturnsAsync(new CsoDetailResult { ConnectedSystemObject = cso, AttributeValueTotalCounts = new Dictionary<string, int>() });
+        _mockConnectedSystemRepo
+            .Setup(r => r.GetConnectedSystemObjectExportRuleSourceAsync(cso.Id))
+            .ReturnsAsync(new ConnectedSystemObjectExportRuleSource { ConnectedSystemId = csId, ConnectedSystemObjectTypeId = 5 });
+
+        var result = await _controller.GetConnectedSystemObjectAsync(csId, cso.Id) as OkObjectResult;
+
+        Assert.That((result?.Value as ConnectedSystemObjectDetailDto)?.ExportRuleRelationships, Is.Empty);
+    }
+
+    #endregion
+
     #region GetConnectedSystemObjectAsync: the Exchange recipient (#2021, Phase 6)
 
     [Test]

@@ -7500,6 +7500,41 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
         return (pendingExport, changeCount);
     }
 
+    public async Task<ConnectedSystemObjectExportRuleSource?> GetConnectedSystemObjectExportRuleSourceAsync(Guid connectedSystemObjectId)
+    {
+        var source = await Repository.Database.ConnectedSystemObjects
+            .AsNoTracking()
+            .Where(cso => cso.Id == connectedSystemObjectId)
+            .Select(cso => new ConnectedSystemObjectExportRuleSource
+            {
+                ConnectedSystemId = cso.ConnectedSystemId,
+                ConnectedSystemObjectTypeId = cso.TypeId,
+                MetaverseObjectTypeId = cso.MetaverseObject == null ? null : cso.MetaverseObject.Type.Id,
+                JoinType = cso.JoinType,
+                JoinMethod = cso.JoinMethod,
+                JoinSyncRuleId = cso.JoinSyncRuleId,
+                DateJoined = cso.DateJoined
+            })
+            .SingleOrDefaultAsync();
+
+        if (source == null)
+            return null;
+
+        source.Coverage = await Repository.Database.ExportRuleCoverages
+            .AsNoTracking()
+            .Where(coverage => coverage.ConnectedSystemObjectId == connectedSystemObjectId)
+            .Select(coverage => new ExportRuleCoverageEntry(coverage.SyncRuleId, coverage.Recorded))
+            .ToListAsync();
+
+        source.QueuedChangeType = await Repository.Database.PendingExports
+            .AsNoTracking()
+            .Where(pe => pe.ConnectedSystemObjectId == connectedSystemObjectId)
+            .Select(pe => (PendingExportChangeType?)pe.ChangeType)
+            .FirstOrDefaultAsync();
+
+        return source;
+    }
+
     public async Task<PendingExport?> GetPendingExportByConnectedSystemObjectIdAsync(Guid connectedSystemObjectId)
     {
         return await Repository.Database.PendingExports

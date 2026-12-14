@@ -192,6 +192,35 @@ Describe 'Get-JIMConnectedSystemObject' {
         }
     }
 
+    Context 'Export rule relationships' {
+
+        AfterEach {
+            InModuleScope JIM { $script:JIMConnection = $null }
+        }
+
+        # How each export Synchronisation Rule relates to the object reaches the caller with the rest of the object.
+        It 'Returns the object''s export rule relationships' {
+            InModuleScope JIM {
+                $script:JIMConnection = [PSCustomObject]@{ Url = 'https://jim.example.com'; AuthMethod = 'ApiKey' }
+                $csoId = [guid]::NewGuid()
+                Mock Invoke-JIMApi {
+                    [PSCustomObject]@{
+                        id                    = $csoId
+                        exportRuleRelationships = @(
+                            [PSCustomObject]@{ syncRuleId = 4; syncRuleName = 'Provision accounts'; relationship = 'Manages'; queuedDeprovisioning = 'Delete' }
+                        )
+                    }
+                }
+
+                $cso = Get-JIMConnectedSystemObject -ConnectedSystemId 3 -Id $csoId
+
+                $cso.exportRuleRelationships | Should -HaveCount 1
+                $cso.exportRuleRelationships[0].relationship | Should -Be 'Manages'
+                $cso.exportRuleRelationships[0].queuedDeprovisioning | Should -Be 'Delete'
+            }
+        }
+    }
+
     Context 'Exchange recipient' {
 
         AfterEach {
