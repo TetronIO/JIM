@@ -188,3 +188,38 @@ function New-Scenario038Groups {
             }
         })
 }
+
+function Get-Scenario038ChangeLdif {
+    <#
+    .SYNOPSIS
+        The LDIF that changes one attribute, description, on each object in Active Directory.
+
+    .DESCRIPTION
+        Cloud Sync reads changes. An object switched back to Active Directory has not changed there, so the scenario
+        changes it, to give Cloud Sync a reason to visit it and take it over again.
+
+        The names and the description are the harness's own and plain ASCII, which LDIF carries as written; anything
+        else is refused rather than encoded.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)][string[]]$Dn,
+        [Parameter(Mandatory)][string]$Description
+    )
+
+    $plain = '^[\x21-\x39\x3B\x3D-\x7E]([\x20-\x7E]*[\x21-\x7E])?$'
+    foreach ($value in @($Dn) + $Description) {
+        if ($value -notmatch $plain) { throw "'$value' is not plain ASCII that LDIF carries as written." }
+    }
+
+    $lines = foreach ($name in $Dn) {
+        "dn: $name"
+        'changetype: modify'
+        'replace: description'
+        "description: $Description"
+        '-'
+        ''
+    }
+    return $lines -join "`n"
+}
