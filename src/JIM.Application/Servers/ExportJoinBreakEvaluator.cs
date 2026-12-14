@@ -170,9 +170,8 @@ internal sealed class ExportJoinBreakEvaluator(ISyncRepository syncRepo, Scoping
 
     private static bool TryListCriteriaAttributeIds(SyncRuleScopingCriteriaGroup group, HashSet<int> attributeIds)
     {
-        foreach (var criterion in group.Criteria)
+        foreach (var id in group.Criteria.Select(criterion => criterion.ConnectedSystemAttributeId ?? criterion.ConnectedSystemAttribute?.Id))
         {
-            var id = criterion.ConnectedSystemAttributeId ?? criterion.ConnectedSystemAttribute?.Id;
             if (!id.HasValue)
                 return false;
             attributeIds.Add(id.Value);

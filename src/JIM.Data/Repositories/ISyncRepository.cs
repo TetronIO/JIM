@@ -1725,6 +1725,13 @@ public interface ISyncRepository
     Task<Dictionary<Guid, HashSet<int>>> GetExportRuleCoveragesAsync(IReadOnlyCollection<Guid> connectedSystemObjectIds);
 
     /// <summary>
+    /// When <paramref name="syncRuleId"/> was first recorded as covering the Connected System Object (#3170), for a preview that
+    /// says since when a rule has had a say over an account. Null when the rule is not recorded as covering it. One row by its
+    /// key; read only for an account a rule is about to deprovision, never per object for a page.
+    /// </summary>
+    Task<DateTime?> GetExportRuleCoverageRecordedAsync(Guid connectedSystemObjectId, int syncRuleId);
+
+    /// <summary>
     /// How many values of each of <paramref name="attributeIds"/> the accounts <paramref name="syncRuleId"/> is recorded as
     /// covering hold, and how many of those accounts hold any (#2826). Count queries only, for stating what deleting an
     /// export rule or one of its mappings with Recall would clear.

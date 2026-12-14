@@ -129,4 +129,21 @@ public class OutboundPreviewEntry
     /// The out-of-scope deprovisioning verdict, for a Deprovisioning entry.
     /// </summary>
     public OutOfScopeDeprovisioningDecision? DeprovisioningDecision { get; init; }
+
+    /// <summary>
+    /// The kept join, for a JoinKept entry: what the run records as an Export Join Kept outcome (#3170).
+    /// </summary>
+    public ExportJoinKept? JoinKept { get; init; }
+
+    /// <summary>
+    /// Why the rule has a say over the account it would deprovision, for a Deprovisioning entry: Manages when the rule made
+    /// the join, Covers when JIM recorded the rule as covering the account (#3170). Null otherwise.
+    /// </summary>
+    public ExportRuleRelationship? RuleRelationship { get; init; }
+
+    /// <summary>
+    /// When <see cref="RuleRelationship"/> began (UTC): the account's join date for Manages, when the rule was first recorded
+    /// as covering the account for Covers. Null when unknown. Carried apart from anything the fidelity comparison reads.
+    /// </summary>
+    public DateTime? RuleRelationshipSince { get; init; }
 }

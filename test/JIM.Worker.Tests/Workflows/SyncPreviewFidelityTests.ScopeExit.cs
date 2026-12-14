@@ -49,7 +49,7 @@ public partial class SyncPreviewFidelityTests
             "the preview's tree records the recall's export where the run records it");
     }
 
-    private sealed record ScopeExitContext(ConnectedSystem Source, ConnectedSystem Target, ConnectedSystemObject SourceObject);
+    private sealed record ScopeExitContext(ConnectedSystem Source, ConnectedSystem Target, ConnectedSystemObject SourceObject, SyncRule TargetImportRule, SyncRule TargetExportRule);
 
     /// <summary>
     /// HR projects John Smith with his display name and employee ID, and Active Directory, which imports too, joins
@@ -57,9 +57,10 @@ public partial class SyncPreviewFidelityTests
     /// rule. Active Directory keeps the Metaverse Object alive and is still an import source, so the display name
     /// HR contributed is recalled rather than kept (unless <paramref name="recall"/> is off). With
     /// <paramref name="scopeExportToPeopleInHr"/>, Active Directory's export rule takes only people with an HR account
-    /// (#2021) and deletes the accounts of those who leave it.
+    /// (#2021) and applies <paramref name="scopedExportAction"/> to the accounts of those who leave it.
     /// </summary>
-    private async Task<ScopeExitContext> SetUpScopeExitWithRecallAsync(bool scopeExportToPeopleInHr = false, bool recall = true)
+    private async Task<ScopeExitContext> SetUpScopeExitWithRecallAsync(bool scopeExportToPeopleInHr = false, bool recall = true,
+        OutboundDeprovisionAction scopedExportAction = OutboundDeprovisionAction.Delete)
     {
         var source = await CreateConnectedSystemAsync("HR Source");
         var sourceType = await CreateCsoTypeAsync(source.Id, "User");
@@ -88,7 +89,7 @@ public partial class SyncPreviewFidelityTests
             Sources = [new ObjectMatchingRuleSource { Order = 0, ConnectedSystemAttribute = adEmployeeId, ConnectedSystemAttributeId = adEmployeeId.Id }]
         });
         var adExport = await CreateExportSyncRuleAsync(target.Id, targetType, mvType, "AD Export", enableProvisioning: false,
-            deprovisionAction: scopeExportToPeopleInHr ? OutboundDeprovisionAction.Delete : OutboundDeprovisionAction.Disconnect);
+            deprovisionAction: scopeExportToPeopleInHr ? scopedExportAction : OutboundDeprovisionAction.Disconnect);
         FlowToAttribute(adExport, targetType.Attributes.First(a => a.Name == "DisplayName"), mvDisplayName);
         if (scopeExportToPeopleInHr)
         {
@@ -117,6 +118,6 @@ public partial class SyncPreviewFidelityTests
         sourceObject.AttributeValues.Single(av => av.Attribute?.Name == "EmployeeId").StringValue = "OUT_OF_SCOPE";
         sourceObject.LastUpdated = DateTime.UtcNow;
 
-        return new ScopeExitContext(source, target, sourceObject);
+        return new ScopeExitContext(source, target, sourceObject, adImport, adExport);
     }
 }

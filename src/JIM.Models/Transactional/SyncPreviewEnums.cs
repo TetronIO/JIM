@@ -85,7 +85,20 @@ public enum SyncPreviewMessageCode
     /// Connector Space holds only part of it and the real Full or Delta Synchronisation is refused until a Full Import
     /// completes (#2951). The preview still evaluates the object, against the same half-saved Connector Space. The detail
     /// says when the import began writing and what clears it.</summary>
-    ImportIncomplete
+    ImportIncomplete,
+    /// <summary>An export Synchronisation Rule the object has left the scope of has never covered the joined account and does
+    /// not manage it, so its Deprovisioning Action does not apply and the account is left alone (#3170). Informational: the
+    /// real run records no outcome for it (for a scoped write-back rule it is the normal state of most objects).</summary>
+    ExportRuleNeverCovered,
+    /// <summary>JIM has not finished recording which accounts an export Synchronisation Rule covers (#3170); the real run
+    /// records that first, so this preview may leave out a deprovisioning the run would make.</summary>
+    ExportRuleCoverageNotRecorded,
+    /// <summary>The export Synchronisation Rule that would deprovision the account manages it, and since when (#3170).
+    /// Informational: it says why the rule has a say over the account.</summary>
+    ExportRuleManagedSince,
+    /// <summary>The export Synchronisation Rule that would deprovision the account has covered it, and since when (#3170).
+    /// Informational: it says why the rule has a say over the account.</summary>
+    ExportRuleCoveredSince
 }
 
 /// <summary>

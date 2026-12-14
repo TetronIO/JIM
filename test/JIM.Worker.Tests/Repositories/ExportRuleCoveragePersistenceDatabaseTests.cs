@@ -79,6 +79,26 @@ public class ExportRuleCoveragePersistenceDatabaseTests
     }
 
     [Test]
+    public async Task GetExportRuleCoverageRecordedAsync_ForACoveredPair_ReturnsWhenItWasFirstRecordedAsync()
+    {
+        var (csoIds, ruleIds) = await SeedAsync(objects: 1, rules: 2);
+        var recorded = new DateTime(2026, 11, 26, 9, 30, 15, DateTimeKind.Utc);
+        await using (var write = NewContext())
+        {
+            await new PostgresDataRepository(write).Sync.AddExportRuleCoveragesAsync(
+                [new ExportRuleCoverage { ConnectedSystemObjectId = csoIds[0], SyncRuleId = ruleIds[0], Recorded = recorded }]);
+        }
+
+        await using var read = NewContext();
+        var sync = new PostgresDataRepository(read).Sync;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That((await sync.GetExportRuleCoverageRecordedAsync(csoIds[0], ruleIds[0]))?.ToUniversalTime(), Is.EqualTo(recorded));
+            Assert.That(await sync.GetExportRuleCoverageRecordedAsync(csoIds[0], ruleIds[1]), Is.Null, "a rule that does not cover the object has no date");
+        }
+    }
+
+    [Test]
     public async Task AddExportRuleCoveragesAsync_RowAlreadyHeld_KeepsTheFirstRecordAsync()
     {
         var (csoIds, ruleIds) = await SeedAsync(objects: 1, rules: 1);

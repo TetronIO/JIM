@@ -158,7 +158,26 @@ public enum OutboundPreviewEntryKind
     /// real run would cancel it outright rather than deprovisioning it: nothing would be staged and nothing
     /// exists in the target system to remove.
     /// </summary>
-    ProvisioningCancelled
+    ProvisioningCancelled,
+    /// <summary>
+    /// An export rule set to Disconnect left the object's scope, but the account's join was made by an import rule that is
+    /// enabled and still has the account in scope (or whose scope could not be decided), so the run keeps the join and stages
+    /// nothing (#3170). Carries the same <c>ExportJoinKept</c> record the run's outcome is described from.
+    /// </summary>
+    JoinKept
+}
+
+/// <summary>
+/// Why a preview says an export rule leaving a Metaverse Object's scope does nothing to a joined account (#3170). Neither is
+/// an outcome the run records: for a scoped write-back rule it is the normal state of most objects.
+/// </summary>
+public enum ExportRuleScopeExitNoteKind
+{
+    /// <summary>The rule has never covered the account and does not manage it, so its Deprovisioning Action does not apply.</summary>
+    NeverCovered,
+    /// <summary>JIM has not finished recording which accounts the rule covers, so the run records that first and the preview
+    /// may leave out a deprovisioning.</summary>
+    CoverageNotRecorded
 }
 
 /// <summary>

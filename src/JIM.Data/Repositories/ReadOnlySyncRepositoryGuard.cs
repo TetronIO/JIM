@@ -334,6 +334,9 @@ public sealed class ReadOnlySyncRepositoryGuard(ISyncRepository inner) : ISyncRe
     public Task<Dictionary<Guid, HashSet<int>>> GetExportRuleCoveragesAsync(IReadOnlyCollection<Guid> connectedSystemObjectIds)
         => _inner.GetExportRuleCoveragesAsync(connectedSystemObjectIds);
 
+    public Task<DateTime?> GetExportRuleCoverageRecordedAsync(Guid connectedSystemObjectId, int syncRuleId)
+        => _inner.GetExportRuleCoverageRecordedAsync(connectedSystemObjectId, syncRuleId);
+
     public Task<JIM.Models.Logic.DTOs.ExportRuleCoveredValueCounts> GetExportRuleCoveredValueCountsAsync(int syncRuleId, IReadOnlyCollection<int> attributeIds)
         => _inner.GetExportRuleCoveredValueCountsAsync(syncRuleId, attributeIds);
 

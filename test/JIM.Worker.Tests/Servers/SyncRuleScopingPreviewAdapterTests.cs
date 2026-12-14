@@ -112,6 +112,8 @@ public class SyncRuleScopingPreviewAdapterTests
         var coverageRepo = new Mock<ISyncRepository>();
         coverageRepo.Setup(r => r.GetExportRuleCoveragesAsync(It.IsAny<IReadOnlyCollection<Guid>>()))
             .ReturnsAsync((IReadOnlyCollection<Guid> ids) => ids.ToDictionary(id => id, _ => new HashSet<int> { RuleId }));
+        // The import rules that can hold a join an export rule's Disconnect would break (#3170) are read from the same store.
+        coverageRepo.Setup(r => r.GetSyncRulesAsync(It.IsAny<int>(), It.IsAny<bool>(), It.IsAny<bool>())).ReturnsAsync(() => _rules);
         _repo.Setup(r => r.Sync).Returns(coverageRepo.Object);
 
         _jim = new JimApplication(_repo.Object);
@@ -673,6 +675,44 @@ public class SyncRuleScopingPreviewAdapterTests
 
         Assert.That(deltas.Select(d => d.TransitionType),
             Does.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.WouldDisconnectFromMetaverseObject));
+    }
+
+    [Test]
+    public async Task EvaluateDeltasAsync_ExportNarrowingWithDisconnectWhileAnImportRuleHoldsTheJoin_ReportsTheJoinKeptNotADisconnectionAsync()
+    {
+        // The run asks the join-break evaluator before it disconnects (#3170): an import rule that still has the account in
+        // scope holds the join, so the export rule leaving scope cannot end it, and the preview must not count a disconnection.
+        GivenExportRule();
+        GivenRuleScopedToSales(_rule);
+        _rule.OutboundDeprovisionAction = OutboundDeprovisionAction.Disconnect;
+        GivenCatchAllSibling();
+        var kept = GivenMvoWithTargetObject("Sales");
+
+        var deltas = await EvaluateAsync(ProposalScopedTo("Marketing"));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(deltas.Select(d => d.TransitionType), Does.Not.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.WouldDisconnectFromMetaverseObject));
+            Assert.That(deltas.Where(d => d.TransitionType == ActivityRunProfileExecutionItemSyncOutcomeType.ExportJoinKept)
+                .Select(d => d.MetaverseObjectId), Is.EqualTo(new Guid?[] { kept.Id }));
+        }
+    }
+
+    [Test]
+    public async Task EvaluateDeltasAsync_ExportNarrowingWithDisconnectWhileTheImportRuleIsNotInScope_StillReportsADisconnectionAsync()
+    {
+        GivenExportRule();
+        GivenRuleScopedToSales(_rule);
+        _rule.OutboundDeprovisionAction = OutboundDeprovisionAction.Disconnect;
+        GivenMvoWithTargetObject("Sales");
+
+        var deltas = await EvaluateAsync(ProposalScopedTo("Marketing"));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(deltas.Select(d => d.TransitionType), Does.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.WouldDisconnectFromMetaverseObject));
+            Assert.That(deltas.Select(d => d.TransitionType), Does.Not.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.ExportJoinKept));
+        }
     }
 
     [Test]

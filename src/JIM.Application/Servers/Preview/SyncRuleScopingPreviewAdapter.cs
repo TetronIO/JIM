@@ -403,6 +403,8 @@ public class SyncRuleScopingPreviewAdapter : IConfigurationChangePreviewAdapter
                               sibling.MetaverseObjectTypeId == rule.MetaverseObjectTypeId)
             .ToList();
 
+        var joinBreakEvaluator = new ExportJoinBreakEvaluator(_application.SyncRepository, _application.ScopingEvaluation);
+
         // The stream is read in batches so the export rules recorded as covering each batch's accounts (#3170) are read in one
         // statement, not one per object.
         await foreach (var batch in InBatchesAsync(
@@ -418,6 +420,14 @@ public class SyncRuleScopingPreviewAdapter : IConfigurationChangePreviewAdapter
                     .Select(cso => cso.Id)
                     .Distinct()
                     .ToList());
+
+            // A Disconnect ends a join only where no import rule still holds it (#3170), as in the run. The answer for the
+            // batch's accounts is read together, so the walk costs a statement per batch and not one per object.
+            var joinBreakByCsoId = rule.OutboundDeprovisionAction == OutboundDeprovisionAction.Disconnect
+                ? await joinBreakEvaluator.DecideAsync([.. batch
+                    .SelectMany(batched => batched.ConnectedSystemObjects)
+                    .Where(cso => cso.ConnectedSystemId == rule.ConnectedSystemId)])
+                : [];
 
             foreach (var mvo in batch)
             {
@@ -486,6 +496,14 @@ public class SyncRuleScopingPreviewAdapter : IConfigurationChangePreviewAdapter
                         yield return MetaverseScopeDelta(rule.OutboundDeprovisionAction == OutboundDeprovisionAction.Disable
                                 ? ActivityRunProfileExecutionItemSyncOutcomeType.WouldStageDisableExport
                                 : ActivityRunProfileExecutionItemSyncOutcomeType.WouldStageDeleteExport,
+                            rule, mvo, targetObject, InScopeValue, OutOfScopeValue);
+                        continue;
+                    }
+
+                    // An import rule holds the join: nothing disconnects, so the identity does not edge towards deletion either.
+                    if (joinBreakByCsoId.TryGetValue(targetObject.Id, out var joinBreak) && joinBreak.Outcome != ExportJoinBreakOutcome.BreakJoin)
+                    {
+                        yield return MetaverseScopeDelta(ActivityRunProfileExecutionItemSyncOutcomeType.ExportJoinKept,
                             rule, mvo, targetObject, InScopeValue, OutOfScopeValue);
                         continue;
                     }

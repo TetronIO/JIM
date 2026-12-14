@@ -684,6 +684,36 @@ public class SyncRuleDestructiveTogglePreviewAdapterTests
         }
     }
 
+    [Test]
+    public async Task EvaluateDeltasAsync_OutboundDeleteToDisconnectWhileAnImportRuleHoldsTheJoin_ReportsTheJoinKeptNotADisconnectionAsync()
+    {
+        // The run keeps a join an import rule still holds (#3170), so switching to Disconnect disconnects nothing there.
+        GivenExportRule();
+        _rule.OutboundDeprovisionAction = OutboundDeprovisionAction.Delete;
+        GivenRuleScopedToSales(_rule);
+        var leaving = GivenJoinedCso("Engineering");
+        _syncRepo.SeedSyncRule(new SyncRule
+        {
+            Id = RuleId + 1,
+            Name = "Catch-all Import",
+            ConnectedSystemId = SystemId,
+            ConnectedSystemObjectTypeId = CsoTypeId,
+            MetaverseObjectTypeId = MvoTypeId,
+            Direction = SyncRuleDirection.Import,
+            Enabled = true
+        });
+
+        var deltas = await EvaluateAsync(UnchangedProposal() with { OutboundDeprovisionAction = OutboundDeprovisionAction.Disconnect });
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(deltas.Select(d => d.TransitionType),
+                Does.Not.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.WouldDisconnectFromMetaverseObject));
+            Assert.That(deltas.Where(d => d.TransitionType == ActivityRunProfileExecutionItemSyncOutcomeType.ExportJoinKept)
+                .Select(d => d.ConnectedSystemObjectId), Is.EqualTo(new Guid?[] { leaving.Id }));
+        }
+    }
+
     [TestCase(PendingExportStatus.Pending, true)]
     [TestCase(PendingExportStatus.Exported, false)]
     public async Task EvaluateDeltasAsync_OutboundDeleteToDisconnectWithADeleteQueued_ReportsTheDisconnectionOnlyUntilTheDeleteIsSentAsync(

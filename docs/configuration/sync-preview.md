@@ -81,11 +81,12 @@ The same goes for a downstream object whose provisioning was **never exported**:
 
 ## :material-export-variant: Objects outside an export rule's scope
 
-For an object outside an export Synchronisation Rule's scope, the preview says which of these applies, so you can see why a rule would or would not deprovision it:
+For an object outside an export Synchronisation Rule's scope, the preview says why the rule would or would not deprovision it. What a synchronisation would do is an outcome in the tree; what it would not do, and why, is a note above the tree:
 
-- **Outside the scope of** the rule **: left alone**<br /> The rule never managed or covered the account, so nothing is disconnected, disabled, deleted or exported.
-- **Would leave the scope of** the rule **and keep its join**<br /> An enabled import rule that still has the object in scope holds the join, so the rule's Disconnect (or an exported Disable) leaves it in place; see [When an import rule holds the join](deprovisioning.md#when-an-import-rule-holds-the-join).
-- **Covered since** a date<br /> Shown on the deprovisioning prediction for an account the rule covers, with the date the rule began covering it.
+- **Outside the scope of** the rule **: left alone** (note)<br /> The rule never managed or covered the account, so its Deprovisioning Action does not apply: nothing is disconnected, disabled, deleted or exported. A synchronisation records nothing for such an account either, which is why this is a note and not an outcome.
+- **Left export scope, join kept** (outcome)<br /> An enabled import rule that still has the object in scope holds the join, so the rule's Disconnect (or an exported Disable) leaves it in place; see [When an import rule holds the join](deprovisioning.md#when-an-import-rule-holds-the-join).
+- **Managed since** or **Covered since** a date (note)<br /> Beside a deprovisioning outcome: the rule created or matched the account, or has had it in scope since that date, so its Deprovisioning Action applies.
+- **Has not finished recording which accounts it covers** (note)<br /> Straight after an upgrade, or after a rule is first enabled, the rule's coverage is not yet recorded. The next synchronisation records it before it evaluates anything, so until then the preview may leave out a deprovisioning.
 
 ## :material-hub-outline: Export-only preview from a Metaverse Object
 

@@ -410,4 +410,28 @@
   <data name="SyncPreviewFlowNotEvaluated" xml:space="preserve">
     <value>L’expression ciblant '{0}' n’a pas été évaluée : une entrée requise n’a aucune valeur.</value>
   </data>
+  <data name="ExportRuleNeverCovered" xml:space="preserve">
+    <value>Hors du périmètre de {0} : laissé tel quel. La règle n’a jamais couvert cet objet ; son action de déprovisionnement ({1}) ne s’applique donc pas. Rien n’est exporté.</value>
+  </data>
+  <data name="ExportRuleCoverageNotRecorded" xml:space="preserve">
+    <value>{0} n’a pas fini d’enregistrer les comptes qu’elle couvre. La prochaine synchronisation l’enregistre d’abord ; cet aperçu peut donc omettre un déprovisionnement.</value>
+  </data>
+  <data name="ExportRuleManagedSince" xml:space="preserve">
+    <value>Géré depuis {1} : {0} a créé ou fait correspondre cet objet, son action de déprovisionnement s’applique donc lorsque l’objet Metaverse quitte son périmètre.</value>
+  </data>
+  <data name="ExportRuleCoveredSince" xml:space="preserve">
+    <value>Couvert depuis {1} : {0} a cet objet dans son périmètre depuis cette date ; son action de déprovisionnement s’applique donc lorsque l’objet Metaverse quitte son périmètre.</value>
+  </data>
+  <data name="ExportDeprovisionActionDisconnect" xml:space="preserve">
+    <value>Déconnecter</value>
+  </data>
+  <data name="ExportDeprovisionActionDelete" xml:space="preserve">
+    <value>Supprimer</value>
+  </data>
+  <data name="ExportDeprovisionActionDisable" xml:space="preserve">
+    <value>Désactiver</value>
+  </data>
+  <data name="SyncPreviewDownstreamDisconnectOnlyNoCoverage" xml:space="preserve">
+    <value>La suppression de l’objet Metaverse déconnecterait son objet de système connecté dans « {0} » sans le déprovisionner (la règle de synchronisation d’export correspondante n’a jamais couvert ce compte ; son action de déprovisionnement ne s’applique donc pas).</value>
+  </data>
 </root>

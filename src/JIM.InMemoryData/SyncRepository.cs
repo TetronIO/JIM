@@ -2938,6 +2938,9 @@ public partial class SyncRepository : ISyncRepository
         return Task.FromResult(result);
     }
 
+    public Task<DateTime?> GetExportRuleCoverageRecordedAsync(Guid connectedSystemObjectId, int syncRuleId) =>
+        Task.FromResult(_exportRuleCoverages.TryGetValue((connectedSystemObjectId, syncRuleId), out var coverage) ? (DateTime?)coverage.Recorded : null);
+
     public Task<JIM.Models.Logic.DTOs.ExportRuleCoveredValueCounts> GetExportRuleCoveredValueCountsAsync(int syncRuleId, IReadOnlyCollection<int> attributeIds)
     {
         var wanted = attributeIds.ToHashSet();

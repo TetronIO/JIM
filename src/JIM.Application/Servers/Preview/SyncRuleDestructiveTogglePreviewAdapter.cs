@@ -324,6 +324,13 @@ public class SyncRuleDestructiveTogglePreviewAdapter : IConfigurationChangePrevi
             ? new Dictionary<Guid, HashSet<int>>()
             : await _application.SyncRepository.GetExportRuleCoveragesAsync(leavingIds);
 
+        // A Disconnect ends a join only where no import rule still holds it (#3170), as in the run: asked for the batch's
+        // leaving accounts together, and only when the proposal disconnects.
+        var joinBreakByCsoId = proposedRule.OutboundDeprovisionAction == OutboundDeprovisionAction.Disconnect && leavingIds.Count > 0
+            ? await new ExportJoinBreakEvaluator(_application.SyncRepository, _application.ScopingEvaluation)
+                .DecideAsync([.. governed.Where(g => leavingIds.Contains(g.Cso.Id)).Select(g => g.Cso)])
+            : [];
+
         foreach (var (cso, mvo, scope) in governed)
         {
             // An object whose export scope cannot be decided is one the run stops with an error (#2264): it is neither
@@ -365,6 +372,15 @@ public class SyncRuleDestructiveTogglePreviewAdapter : IConfigurationChangePrevi
                 // A Delete or Disable already sent goes ahead whichever action the rule carries, so the proposal changes nothing.
                 if (fate == OutOfScopeDeprovisioningAction.DeprovisioningAlreadySent)
                     continue;
+
+                // An import rule holds the join: the Disconnect leaves it in place.
+                if (fate == OutOfScopeDeprovisioningAction.Disconnect &&
+                    joinBreakByCsoId.TryGetValue(cso.Id, out var joinBreak) && joinBreak.Outcome != ExportJoinBreakOutcome.BreakJoin)
+                {
+                    deltas.Add(OutboundDelta(ActivityRunProfileExecutionItemSyncOutcomeType.ExportJoinKept, rule, cso, mvo,
+                        DeprovisioningActionAttributeName, oldValue, newValue));
+                    continue;
+                }
 
                 transition = fate != OutOfScopeDeprovisioningAction.StageDeprovisioningExport
                     ? ActivityRunProfileExecutionItemSyncOutcomeType.WouldDisconnectFromMetaverseObject

@@ -822,6 +822,16 @@ public partial class SyncRepository : ISyncRepository
         return result;
     }
 
+    public async Task<DateTime?> GetExportRuleCoverageRecordedAsync(Guid connectedSystemObjectId, int syncRuleId)
+    {
+        // One row by the composite key, read only for an account a rule is about to deprovision in a preview (#3170).
+        var recorded = await _context.ExportRuleCoverages.AsNoTracking()
+            .Where(coverage => coverage.ConnectedSystemObjectId == connectedSystemObjectId && coverage.SyncRuleId == syncRuleId)
+            .Select(coverage => (DateTime?)coverage.Recorded)
+            .SingleOrDefaultAsync();
+        return recorded.HasValue ? DateTime.SpecifyKind(recorded.Value, DateTimeKind.Utc) : null;
+    }
+
     public async Task<JIM.Models.Logic.DTOs.ExportRuleCoveredValueCounts> GetExportRuleCoveredValueCountsAsync(int syncRuleId, IReadOnlyCollection<int> attributeIds)
     {
         var counts = new JIM.Models.Logic.DTOs.ExportRuleCoveredValueCounts();
