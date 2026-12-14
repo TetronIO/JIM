@@ -102,6 +102,21 @@ public class ExportEvaluationWorkingSet
     /// </summary>
     public IReadOnlyList<OutboundDisconnection> Disconnections => _disconnections;
 
+    private readonly List<NeverCoveredAccount> _neverCoveredAccounts = [];
+
+    /// <summary>
+    /// Records an account an export Synchronisation Rule left alone because it never covered it (#3170): no rule manages the
+    /// account and the rule holds no coverage record for it, so a scope exit or a Metaverse Object deletion deprovisions nothing.
+    /// </summary>
+    public void RecordNeverCoveredAccount(NeverCoveredAccount account) =>
+        _neverCoveredAccounts.Add(account);
+
+    /// <summary>
+    /// The accounts export rules have left alone so far because they never covered them, for the run to count per rule and
+    /// log once at the end.
+    /// </summary>
+    public IReadOnlyList<NeverCoveredAccount> NeverCoveredAccounts => _neverCoveredAccounts;
+
     /// <summary>
     /// Adds everything <paramref name="other"/> recorded to this working set, its entries replacing any this one holds for
     /// the same Connected System Object. For an evaluation whose writes may yet be rolled back (one object's deletion inside
@@ -118,5 +133,6 @@ public class ExportEvaluationWorkingSet
             _deprovisioningRulesByCsoId[csoId] = syncRule;
         _cancelledProvisionings.AddRange(other._cancelledProvisionings);
         _disconnections.AddRange(other._disconnections);
+        _neverCoveredAccounts.AddRange(other._neverCoveredAccounts);
     }
 }

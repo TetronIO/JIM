@@ -14,6 +14,8 @@ using JIM.Worker.Processors;
 using Microsoft.EntityFrameworkCore;
 using NUnit.Framework;
 
+using JIM.Worker.Tests.Support;
+
 namespace JIM.Worker.Tests.Workflows;
 
 /// <summary>
@@ -649,6 +651,8 @@ public class ExportRuleConfigurationChangeWorkflowTests : WorkflowTestBase
             exportRule = await CreateExportSyncRuleAsync(directory.Id, directoryType, mvType, "Directory Export",
                 enableProvisioning: provisioning, deprovisionAction: deprovisionAction);
             exportRule.Enabled = ruleEnabled;
+            // A rule created since JIM began recording coverage (#2826); the synchronisations below record the accounts it covers (#3170)
+            exportRule.CoverageRecordedAt = DateTime.UtcNow;
             AddExportFlow(exportRule, directoryType, "EmployeeId", mvEmployeeId);
             AddExportFlow(exportRule, directoryType, "DisplayName", mvDisplayName);
         }
@@ -679,6 +683,11 @@ public class ExportRuleConfigurationChangeWorkflowTests : WorkflowTestBase
         }
 
         var administrator = await NewAdministratorAsync();
+
+        // The export rule has covered every account that was joined to its objects when it was created, as a rule that has
+        // evaluated them in scope records; an account no export rule manages is only deprovisioned by a rule that covered it (#3170).
+        if (exportRule != null && directoryAccounts)
+            SyncRepo.RecordCoverage(exportRule, [.. SyncRepo.ConnectedSystemObjects.Values.Where(c => c.ConnectedSystemId == directory.Id)]);
 
         // The harness detaches what the synchronisations modified, the export rule included, so the DbContext and the
         // in-memory synchronisation store would each hold their own copy. Load it back through the configuration side

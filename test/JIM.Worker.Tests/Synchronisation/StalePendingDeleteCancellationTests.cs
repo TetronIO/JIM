@@ -11,6 +11,8 @@ using JIM.Worker.Processors;
 using JIM.Worker.Tests.Workflows;
 using Microsoft.EntityFrameworkCore;
 
+using JIM.Worker.Tests.Support;
+
 namespace JIM.Worker.Tests.Synchronisation;
 
 /// <summary>
@@ -293,6 +295,8 @@ public class StalePendingDeleteCancellationTests : WorkflowTestBase
         targetCso.Status = ConnectedSystemObjectStatus.Normal;
         targetCso.DateJoined = DateTime.UtcNow;
         SyncRepo.RefreshCsoMvoIndex(targetCso);
+        // The export rule has covered the account it exported to, so its Delete applies once the object leaves scope (#3170)
+        SyncRepo.RecordCoverage(exportRule, targetCso);
 
         return new ScopedExportScenario(
             sourceSystem, sourceCso, sourceStatusValue, targetSystem, targetType, targetCso, mvType, mvoId);

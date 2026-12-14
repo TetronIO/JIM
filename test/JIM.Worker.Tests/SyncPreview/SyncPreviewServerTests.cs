@@ -19,6 +19,8 @@ using MockQueryable.Moq;
 using Moq;
 using SyncRepository = JIM.InMemoryData.SyncRepository;
 
+using JIM.Worker.Tests.Support;
+
 namespace JIM.Worker.Tests.SyncPreview;
 
 /// <summary>
@@ -191,6 +193,8 @@ public class SyncPreviewServerTests
             JoinType = ConnectedSystemObjectJoinType.Joined
         };
         SyncRepo.SeedConnectedSystemObject(cso);
+        // The export rule has covered the account joined to the object (#3170), so its Deprovisioning Action applies when it leaves scope
+        SyncRepo.RecordCoverage(exportRule, cso);
 
         if (csoStoredEmployeeId != null)
         {
@@ -989,6 +993,7 @@ public class SyncPreviewServerTests
             JoinType = ConnectedSystemObjectJoinType.Provisioned
         };
         SyncRepo.SeedConnectedSystemObject(targetCso);
+        SyncRepo.RecordCoverage(exportRule, targetCso); // the rule has covered the account it exported to (#3170)
 
         // Act
         var result = await Jim.SyncPreview.PreviewSyncForCsoAsync(cso.ConnectedSystemId, cso.Id);
@@ -1045,6 +1050,7 @@ public class SyncPreviewServerTests
             JoinType = ConnectedSystemObjectJoinType.Provisioned
         };
         SyncRepo.SeedConnectedSystemObject(targetCso);
+        SyncRepo.RecordCoverage(exportRule, targetCso); // the rule has covered the account it exported to (#3170)
 
         // Act
         var result = await Jim.SyncPreview.PreviewSyncForCsoAsync(cso.ConnectedSystemId, cso.Id);

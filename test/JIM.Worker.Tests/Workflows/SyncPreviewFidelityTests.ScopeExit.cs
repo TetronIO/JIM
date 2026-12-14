@@ -9,6 +9,8 @@ using JIM.Models.Staging;
 using JIM.Models.Transactional;
 using NUnit.Framework;
 
+using JIM.Worker.Tests.Support;
+
 namespace JIM.Worker.Tests.Workflows;
 
 /// <summary>
@@ -96,6 +98,7 @@ public partial class SyncPreviewFidelityTests
                 Criteria = [new SyncRuleScopingCriteria { ConnectedObjectType = sourceType, ConnectedObjectTypeId = sourceType.Id, ComparisonType = SearchComparisonType.HasValue }]
             });
         }
+        adExport.CoverageRecordedAt = DateTime.UtcNow; // a rule created since the coverage record began (#2826)
         await DbContext.SaveChangesAsync();
 
         var sourceObject = await CreateCsoAsync(source.Id, sourceType, "John Smith", "EMP001");
@@ -105,6 +108,10 @@ public partial class SyncPreviewFidelityTests
         Assert.That(SyncRepo.ConnectedSystemObjects.Values.Where(c => c.ConnectedSystemId == target.Id).Select(c => c.MetaverseObjectId),
             Is.EqualTo(new[] { (await ReloadEntityAsync(sourceObject)).MetaverseObjectId }), "arrange: Active Directory joins John Smith");
         SyncRepo.ClearAllPendingExports();
+
+        // The export rule has covered the account Active Directory joined to John Smith (#3170), so its Deprovisioning Action
+        // applies when he leaves its scope.
+        SyncRepo.RecordCoverage(adExport, [.. SyncRepo.ConnectedSystemObjects.Values.Where(c => c.ConnectedSystemId == target.Id)]);
 
         sourceObject = await ReloadEntityAsync(sourceObject);
         sourceObject.AttributeValues.Single(av => av.Attribute?.Name == "EmployeeId").StringValue = "OUT_OF_SCOPE";

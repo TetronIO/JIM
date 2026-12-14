@@ -193,6 +193,10 @@ public abstract class SyncTaskProcessorBase
     private readonly List<ExportRuleCoverage> _provisionedAccountCoverageStarted = [];
     private readonly List<(Guid ConnectedSystemObjectId, int SyncRuleId)> _exportRuleCoverageEnded = [];
 
+    // The accounts each export rule left alone this run because it never covered them and no export rule manages them
+    // (#3170), by rule: summarised once per rule at the end of the run, never per object.
+    private readonly Dictionary<int, (string Name, HashSet<Guid> AccountIds)> _neverCoveredAccountsByRule = [];
+
     // Batch collection for deferred CSO deletions (avoid per-CSO database calls)
     protected readonly List<(ConnectedSystemObject Cso, ActivityRunProfileExecutionItem ExecutionItem)> _obsoleteCsosToDelete = [];
 
@@ -4513,6 +4517,8 @@ public abstract class SyncTaskProcessorBase
                 return;
             }
 
+            CountNeverCoveredAccounts(outOfScopeWorkingSet);
+
             // Track CSOs deprovisioned this page (newly staged or reused Delete Pending Exports; they
             // always reference a CSO) so the stale Delete Pending Export cancellation at the page flush
             // does not cancel a same-page scope-out (#1018).
@@ -6895,6 +6901,7 @@ public abstract class SyncTaskProcessorBase
         // Accounts left in place: a Disconnect Deprovisioning Action broke the join and exported nothing, so this is
         // the only record that the deletion did anything to them (#1811).
         ReportDeletionDisconnections(exportEvaluationWorkingSet);
+        CountNeverCoveredAccounts(exportEvaluationWorkingSet);
 
         // Reference recall (#908): stage membership-removal Pending Exports for Metaverse Objects
         // that referenced the deleted objects. Without this, referencing groups' target CSOs never
@@ -7231,6 +7238,33 @@ public abstract class SyncTaskProcessorBase
     /// </summary>
     /// <param name="workingSet">The flush's working set, carrying every disconnection the bulk evaluation and (where
     /// it ran) the per-MVO fallback made.</param>
+    /// <summary>
+    /// Adds the accounts an export rule left alone because it never covered them (#3170) to the run's tally, once per account
+    /// and rule however many pages or evaluations reached it.
+    /// </summary>
+    private void CountNeverCoveredAccounts(ExportEvaluationWorkingSet workingSet)
+    {
+        foreach (var neverCovered in workingSet.NeverCoveredAccounts)
+        {
+            if (!_neverCoveredAccountsByRule.TryGetValue(neverCovered.SyncRuleId, out var tally))
+                _neverCoveredAccountsByRule[neverCovered.SyncRuleId] = tally = (neverCovered.SyncRuleName, []);
+            tally.AccountIds.Add(neverCovered.ConnectedSystemObjectId);
+        }
+    }
+
+    /// <summary>
+    /// One line per export rule that left accounts alone this run because it never covered them (#3170); nothing when there
+    /// were none. The accounts are not reported individually: each is a Debug line when it is decided.
+    /// </summary>
+    protected void LogNeverCoveredSummary()
+    {
+        foreach (var (ruleId, (name, accountIds)) in _neverCoveredAccountsByRule.OrderBy(entry => entry.Key))
+            Log.Information("Synchronisation: export Synchronisation Rule {SyncRuleName} ({SyncRuleId}) left {Count} account(s) in " +
+                "{ConnectedSystemName} alone, because it has never covered them and no export Synchronisation Rule manages them",
+                LogSanitiser.Sanitise(name), ruleId, accountIds.Count, _connectedSystem.Name);
+        _neverCoveredAccountsByRule.Clear();
+    }
+
     private void ReportDeletionDisconnections(ExportEvaluationWorkingSet workingSet)
     {
         if (workingSet.Disconnections.Count == 0)

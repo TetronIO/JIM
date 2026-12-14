@@ -2566,6 +2566,11 @@ public class SyncPreviewServer
             ? await context.GuardedRepository.GetPendingExportsLightweightByConnectedSystemObjectIdsAsync(pendingProvisioningCsoIds)
             : [];
 
+        // The export rules recorded as covering each downstream object (#3170), in one read for the Metaverse Object's objects:
+        // where no export rule manages an object, only a rule that has covered it decides its fate.
+        var coverageByCsoId = await context.GuardedRepository.GetExportRuleCoveragesAsync(
+            [.. joinedCsos.Where(c => c.Id != disconnectingCsoId).Select(c => c.Id)]);
+
         foreach (var downstreamCso in joinedCsos.Where(c => c.Id != disconnectingCsoId))
         {
             if (_syncEngine.IsProvisioningNeverExported(downstreamCso, existingPesByCsoId.GetValueOrDefault(downstreamCso.Id)))
@@ -2582,7 +2587,8 @@ public class SyncPreviewServer
             }
 
             var exportDecision = _syncEngine.DecideMvoDeletionExport(
-                downstreamCso, mvoTypeId, exportRulesByMvoTypeId, existingPendingExport: null);
+                downstreamCso, mvoTypeId, exportRulesByMvoTypeId, existingPendingExport: null,
+                coverageByCsoId.TryGetValue(downstreamCso.Id, out var coveringRuleIds) ? coveringRuleIds : []);
             context.SystemNames.TryGetValue(downstreamCso.ConnectedSystemId, out var targetSystemName);
 
             if (!exportDecision.ShouldStageDeprovisioningExport)

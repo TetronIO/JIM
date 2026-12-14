@@ -256,15 +256,20 @@ public partial class SyncEngine
     /// whatever its Deprovisioning Action says. The managing rule's own scope decides.</item>
     /// <item>The departing rule manages the account: another covering rule keeps it only if it provisions, by taking it
     /// over. A rule that only adds attributes never keeps an account alive.</item>
-    /// <item>No export rule manages the account (an import rule joined it): any covering rule keeps it, as before.</item>
+    /// <item>No export rule manages the account (an import rule joined it) and the departing rule never covered it: the rule has
+    /// no say over an account it never had anything to do with, so nothing is deprovisioned
+    /// (<see cref="ExportScopeExitOutcome.NeverCovered"/>), whether or not a sibling covers it.</item>
+    /// <item>No export rule manages the account and the departing rule covered it: any covering rule keeps it, as before.</item>
     /// </list>
     /// Otherwise the departing rule's Deprovisioning Action applies.
     /// </summary>
     /// <param name="coveringCandidates">The export rules that still cover the Metaverse Object (in scope, or whose scope a
     /// preview cannot decide). Rules for another Connected System or Object Type, and the departing rule, are ignored.</param>
+    /// <param name="coveredByDepartingRule">Whether the departing rule has covered the account (it holds a coverage record for
+    /// it). Required, so every caller decides it from real coverage; it matters only for an account no export rule manages.</param>
     public static ExportScopeExitDecision DecideExportScopeExit(SyncRule departingRule, ConnectedSystemObject account,
-        IReadOnlyList<SyncRule> coveringCandidates) =>
-        DecideExportScopeExit(departingRule, ManagingExportRuleId(account), coveringCandidates);
+        IReadOnlyList<SyncRule> coveringCandidates, bool coveredByDepartingRule) =>
+        DecideExportScopeExit(departingRule, ManagingExportRuleId(account), coveringCandidates, coveredByDepartingRule);
 
     /// <summary>
     /// The changes that recall what <paramref name="departingRule"/> wrote to an account it stops covering while the account
@@ -315,15 +320,20 @@ public partial class SyncEngine
         mapping.FlowsOnUpdateExport();
 
     /// <summary>
-    /// <see cref="DecideExportScopeExit(SyncRule, ConnectedSystemObject, IReadOnlyList{SyncRule})"/>, given the account's
+    /// <see cref="DecideExportScopeExit(SyncRule, ConnectedSystemObject, IReadOnlyList{SyncRule}, bool)"/>, given the account's
     /// managing rule as it stood before anything acted on it. Several rules can leave in one evaluation, and the first to
     /// disconnect the account clears its join record; every one of them must still be judged against the rule that managed it.
     /// </summary>
     public static ExportScopeExitDecision DecideExportScopeExit(SyncRule departingRule, int? managingRuleId,
-        IReadOnlyList<SyncRule> coveringCandidates)
+        IReadOnlyList<SyncRule> coveringCandidates, bool coveredByDepartingRule)
     {
         if (managingRuleId.HasValue && managingRuleId.Value != departingRule.Id)
             return new ExportScopeExitDecision(ExportScopeExitOutcome.ManagedByAnotherRule);
+
+        // An export rule has a say over an account only if it manages it or has covered it. Checked before looking for a
+        // covering sibling: a rule that never had the account has nothing to deprovision, and nothing for a sibling to keep.
+        if (!managingRuleId.HasValue && !coveredByDepartingRule)
+            return new ExportScopeExitDecision(ExportScopeExitOutcome.NeverCovered);
 
         var coveringRule = coveringCandidates.FirstOrDefault(rule =>
             rule.Id != departingRule.Id &&
@@ -355,7 +365,8 @@ public partial class SyncEngine
         if (managingRule == null || inScopeExportRules.Any(rule => rule.Id == managingRuleId))
             return false;
 
-        return DecideExportScopeExit(managingRule, account, inScopeExportRules).Outcome == ExportScopeExitOutcome.Deprovision;
+        // The account is managed (checked above), so the departing rule's coverage does not enter into the decision.
+        return DecideExportScopeExit(managingRule, account, inScopeExportRules, coveredByDepartingRule: false).Outcome == ExportScopeExitOutcome.Deprovision;
     }
 
     /// <summary>

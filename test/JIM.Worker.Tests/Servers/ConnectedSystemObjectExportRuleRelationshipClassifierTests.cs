@@ -108,6 +108,21 @@ public class ConnectedSystemObjectExportRuleRelationshipClassifierTests
     }
 
     [Test]
+    public void Classify_CoveringRuleBesideAManagingRuleWithDeleteQueued_ReportsTheDeleteOnTheManagingRuleOnly()
+    {
+        var recorded = new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc);
+        var result = ConnectedSystemObjectExportRuleRelationshipClassifier.Classify(
+            Source(PendingExportChangeType.Delete, coverage: new ExportRuleCoverageEntry(2, recorded)), 1,
+            [Rule(1, "Provision accounts"), Rule(2, "Add attributes")]);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Single(r => r.SyncRuleId == 1).QueuedDeprovisioning, Is.EqualTo(PendingExportChangeType.Delete));
+            Assert.That(result.Single(r => r.SyncRuleId == 2).QueuedDeprovisioning, Is.Null);
+        }
+    }
+
+    [Test]
     public void Classify_NeverCoveredRuleWithDeleteQueued_LeavesQueuedDeprovisioningNull()
     {
         var result = ConnectedSystemObjectExportRuleRelationshipClassifier.Classify(

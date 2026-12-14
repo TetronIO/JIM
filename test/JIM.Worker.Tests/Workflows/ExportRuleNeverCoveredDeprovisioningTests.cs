@@ -9,6 +9,7 @@ using JIM.Models.Search;
 using JIM.Models.Staging;
 using JIM.Models.Transactional;
 using JIM.Worker.Processors;
+using JIM.Worker.Tests.Support;
 using NUnit.Framework;
 
 namespace JIM.Worker.Tests.Workflows;
@@ -113,6 +114,93 @@ public class ExportRuleNeverCoveredDeprovisioningTests : WorkflowTestBase
             Assert.That(arrangement.Account.MetaverseObjectId, Is.EqualTo(arrangement.JaneMvoId),
                 "the join stays until the confirming import finishes the Delete");
         }
+    }
+
+    // -- Deleting the Metaverse Object (#3170) -------------------------------------------------------------------------
+
+    [Test]
+    public async Task FullSync_MetaverseObjectDeletedWhileAnImportJoinedAccountWasNeverCoveredByADeleteRule_StagesNoDeleteAndLeavesTheAccountUnjoinedAsync()
+    {
+        var arrangement = await ArrangeDeletionOfAnImportJoinedAccountAsync(OutboundDeprovisionAction.Delete, ruleCoveredTheAccount: false);
+
+        await DeleteTheMetaverseObjectAsync(arrangement);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(SyncRepo.MetaverseObjects.ContainsKey(arrangement.MvoId), Is.False, "arrange: the deletion rule deleted the Metaverse Object");
+            Assert.That(PendingDeletesFor(arrangement.Account), Is.Empty,
+                "the export rule never covered the account and no export rule manages it, so its Delete does not reach it");
+            Assert.That(SyncRepo.ConnectedSystemObjects.ContainsKey(arrangement.Account.Id), Is.True, "the account stays in the Connected System");
+            Assert.That(arrangement.Account.MetaverseObjectId, Is.Null, "the account is left unjoined, as for a Disconnect");
+        }
+    }
+
+    [Test]
+    public async Task FullSync_MetaverseObjectDeletedWhileAnImportJoinedAccountWasCoveredByADeleteRule_StagesTheDeleteAsync()
+    {
+        var arrangement = await ArrangeDeletionOfAnImportJoinedAccountAsync(OutboundDeprovisionAction.Delete, ruleCoveredTheAccount: true);
+
+        await DeleteTheMetaverseObjectAsync(arrangement);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(SyncRepo.MetaverseObjects.ContainsKey(arrangement.MvoId), Is.False, "arrange: the deletion rule deleted the Metaverse Object");
+            Assert.That(PendingDeletesFor(arrangement.Account), Has.Count.EqualTo(1), "the rule covered the account, so its Delete applies");
+        }
+    }
+
+    private sealed record DeletionArrangement(ConnectedSystem Hr, ConnectedSystemObject HrObject, ConnectedSystemObject Account, Guid MvoId);
+
+    /// <summary>
+    /// HR is the authoritative source for a Person whose Metaverse Object is deleted at once when HR lets go of it. AD holds an
+    /// account an import rule joined to the person, so no export rule manages it, and an export rule on AD carries the given
+    /// Deprovisioning Action. The rule has, or has not, covered the account.
+    /// </summary>
+    private async Task<DeletionArrangement> ArrangeDeletionOfAnImportJoinedAccountAsync(OutboundDeprovisionAction deprovisionAction, bool ruleCoveredTheAccount)
+    {
+        var hr = await CreateConnectedSystemAsync("HR");
+        var hrType = await CreateCsoTypeAsync(hr.Id, "User");
+        var ad = await CreateConnectedSystemAsync("AD");
+        var adType = await CreateCsoTypeAsync(ad.Id, "user");
+        var mvType = await CreateMvObjectTypeAsync("Person");
+        mvType.DeletionRule = MetaverseObjectDeletionRule.WhenAuthoritativeSourceDisconnected;
+        mvType.DeletionGracePeriod = TimeSpan.Zero;
+        mvType.DeletionTriggerConnectedSystemIds = [hr.Id];
+        await DbContext.SaveChangesAsync();
+
+        await CreateImportSyncRuleAsync(hr.Id, hrType, mvType, "HR Import");
+        var exportRule = await CreateExportSyncRuleAsync(ad.Id, adType, mvType, "AD Accounts", enableProvisioning: false,
+            deprovisionAction: deprovisionAction);
+        exportRule.CoverageRecordedAt = DateTime.UtcNow; // a rule created since the coverage record began (#2826)
+        await DbContext.SaveChangesAsync();
+
+        var hrObject = await CreateCsoAsync(hr.Id, hrType, "Jane Smith", AliceEmployeeId);
+        await RunFullSyncAsync(hr, "HR Joiner");
+        hrObject = await ReloadEntityAsync(hrObject);
+        var mvoId = hrObject.MetaverseObjectId ?? throw new InvalidOperationException("arrange: HR projects Jane");
+
+        // AD's import rule joined the account: no export rule manages it
+        var account = await CreateCsoAsync(ad.Id, adType, "Jane Smith", AliceEmployeeId);
+        account.MetaverseObjectId = mvoId;
+        account.JoinType = ConnectedSystemObjectJoinType.Joined;
+        account.DateJoined = DateTime.UtcNow;
+        SyncRepo.RefreshCsoMvoIndex(account);
+        if (ruleCoveredTheAccount)
+            SyncRepo.RecordCoverage(exportRule, account);
+        Assert.That(SyncEngine.ManagingExportRuleId(account), Is.Null, "arrange: no export rule manages the account");
+
+        return new DeletionArrangement(hr, hrObject, account, mvoId);
+    }
+
+    private async Task DeleteTheMetaverseObjectAsync(DeletionArrangement arrangement)
+    {
+        arrangement.HrObject.Status = ConnectedSystemObjectStatus.Obsolete;
+        arrangement.HrObject.LastUpdated = DateTime.UtcNow;
+        var profile = await CreateRunProfileAsync(arrangement.Hr.Id, "HR Delta Sync", ConnectedSystemRunType.DeltaSynchronisation);
+        var system = await ReloadEntityAsync(arrangement.Hr);
+        var activity = await CreateActivityAsync(system.Id, profile, ConnectedSystemRunType.DeltaSynchronisation);
+        await new SyncDeltaSyncTaskProcessor(new SyncEngine(), new SyncServer(Jim), SyncRepo, system, profile, activity, new CancellationTokenSource())
+            .PerformDeltaSyncAsync();
     }
 
     // -- Arrangements ---------------------------------------------------------------------------------------------------

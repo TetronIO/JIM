@@ -107,6 +107,13 @@ public class SyncRuleScopingPreviewAdapterTests
         _metaverseRepo.Setup(r => r.GetMetaverseObjectDisconnectionCandidatesAsync(It.IsAny<IReadOnlyCollection<Guid>>()))
             .ReturnsAsync((IReadOnlyCollection<Guid> ids) => _disconnectionCandidates.Where(c => ids.Contains(c.Id)).ToList());
 
+        // An export rule only has a say over the accounts it covered or manages (#3170): by default the rule under edit has
+        // covered every account asked about. A test that arranges coverage itself replaces this.
+        var coverageRepo = new Mock<ISyncRepository>();
+        coverageRepo.Setup(r => r.GetExportRuleCoveragesAsync(It.IsAny<IReadOnlyCollection<Guid>>()))
+            .ReturnsAsync((IReadOnlyCollection<Guid> ids) => ids.ToDictionary(id => id, _ => new HashSet<int> { RuleId }));
+        _repo.Setup(r => r.Sync).Returns(coverageRepo.Object);
+
         _jim = new JimApplication(_repo.Object);
     }
 
@@ -869,7 +876,13 @@ public class SyncRuleScopingPreviewAdapterTests
 
     #region helpers
 
-    private SyncRuleScopingPreviewAdapter NewAdapter() => new(_jim, new SyncEngine());
+    private SyncRuleScopingPreviewAdapter NewAdapter()
+    {
+        if (_rule.Direction == SyncRuleDirection.Export)
+            _rule.CoverageRecordedAt ??= DateTime.UtcNow; // JIM has finished recording the rule's coverage (#2826)
+
+        return new(_jim, new SyncEngine());
+    }
 
     private PreviewContext Context(SyncRuleScopingProposal proposal) => new()
     {

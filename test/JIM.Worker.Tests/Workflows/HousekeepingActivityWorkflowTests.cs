@@ -18,6 +18,8 @@ using Microsoft.EntityFrameworkCore;
 using Moq;
 using SyncRepository = JIM.InMemoryData.SyncRepository;
 
+using JIM.Worker.Tests.Support;
+
 namespace JIM.Worker.Tests.Workflows;
 
 /// <summary>
@@ -1006,6 +1008,12 @@ public class HousekeepingActivityWorkflowTests
             StringValue = dn
         });
         into.SeedConnectedSystemObject(targetCso);
+
+        // Every export rule already seeded for the account's system and type has covered it, so its Deprovisioning Action
+        // applies when the Metaverse Object goes (#3170).
+        foreach (var rule in into.SyncRules.Values.Where(r => r.Direction == SyncRuleDirection.Export &&
+                     r.ConnectedSystemId == TargetSystemId && r.ConnectedSystemObjectTypeId == CsUserTypeId).ToList())
+            into.RecordCoverage(rule, targetCso);
         return targetCso;
     }
 

@@ -319,6 +319,9 @@ public class StalePendingExportLifecycleWorkflowTests : WorkflowTestBase
 
         var exportRule = await CreateExportSyncRuleAsync(directory.Id, directoryType, mvType, "Directory Export",
             enableProvisioning: false, deprovisionAction: OutboundDeprovisionAction.Disconnect);
+        // A rule created since JIM began recording coverage (#2826): the run that sends the account its change records the rule
+        // as covering it, which is what lets the rule disconnect the account when it leaves scope (#3170).
+        exportRule.CoverageRecordedAt = DateTime.UtcNow;
         var directoryDisplayName = directoryType.Attributes.Single(a => a.Name == "DisplayName");
         var displayNameMapping = new SyncRuleMapping
         {

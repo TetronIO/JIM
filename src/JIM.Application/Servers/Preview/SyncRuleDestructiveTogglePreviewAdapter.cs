@@ -317,6 +317,13 @@ public class SyncRuleDestructiveTogglePreviewAdapter : IConfigurationChangePrevi
             ? []
             : await _application.ConnectedSystems.GetPendingExportsLightweightByConnectedSystemObjectIdsAsync(leavingIds);
 
+        // The export rules recorded as covering the objects leaving scope (#3170), in one read for the batch: a rule that never
+        // covered an account no export rule manages has no say over it, so the toggle changes nothing for it. A rule whose
+        // coverage JIM has not finished recording is not known to cover anything, and deprovisions nothing, as in the run.
+        var coverageByCsoId = leavingIds.Count == 0 || rule.CoverageRecordedAt == null
+            ? new Dictionary<Guid, HashSet<int>>()
+            : await _application.SyncRepository.GetExportRuleCoveragesAsync(leavingIds);
+
         foreach (var (cso, mvo, scope) in governed)
         {
             // An object whose export scope cannot be decided is one the run stops with an error (#2264): it is neither
@@ -348,7 +355,8 @@ public class SyncRuleDestructiveTogglePreviewAdapter : IConfigurationChangePrevi
                         _application.ScopingEvaluation.IsMvoInScopeForExportRule(mvo, sibling, asAt, connections)) is var answer &&
                         (answer.Undecided || answer.InScope))
                     .ToList();
-                if (SyncEngine.DecideExportScopeExit(rule, cso, coveringSiblings).Outcome != ExportScopeExitOutcome.Deprovision)
+                var coveredByRule = coverageByCsoId.TryGetValue(cso.Id, out var coveringRuleIds) && coveringRuleIds.Contains(rule.Id);
+                if (SyncEngine.DecideExportScopeExit(rule, cso, coveringSiblings, coveredByRule).Outcome != ExportScopeExitOutcome.Deprovision)
                     continue;
 
                 var fateDecision = _syncEngine.DecideOutOfScopeDeprovisioning(proposedRule, queuedByCsoId.GetValueOrDefault(cso.Id));

@@ -1326,6 +1326,9 @@ public class Worker : BackgroundService
             // instead of the bare name or id, matching the sync engine's own naming.
             var typeNames = ExportTargetTypeNames.From(exportEvaluationCache);
 
+            // The accounts each export rule left alone because it never covered them (#3170), by rule, for one line per rule
+            var neverCoveredAccountsByRule = new Dictionary<int, (string Name, HashSet<Guid> AccountIds)>();
+
             foreach (var mvo in mvosToDelete)
             {
                 try
@@ -1341,6 +1344,12 @@ public class Worker : BackgroundService
                     // below alongside the delete exports.
                     var mvoWorkingSet = new ExportEvaluationWorkingSet();
                     var deletePendingExports = await jim.ExportEvaluation.EvaluateMvoDeletionAsync(mvo, exportEvaluationCache, mvoWorkingSet);
+                    foreach (var neverCovered in mvoWorkingSet.NeverCoveredAccounts)
+                    {
+                        if (!neverCoveredAccountsByRule.TryGetValue(neverCovered.SyncRuleId, out var tally))
+                            neverCoveredAccountsByRule[neverCovered.SyncRuleId] = tally = (neverCovered.SyncRuleName, []);
+                        tally.AccountIds.Add(neverCovered.ConnectedSystemObjectId);
+                    }
 
                     // The item recording this deletion is created after it, but its id is fixed now so the Deleted
                     // change record can name it (#2460).
@@ -1485,6 +1494,11 @@ public class Worker : BackgroundService
                     });
                 }
             }
+
+            foreach (var (ruleId, (ruleName, accountIds)) in neverCoveredAccountsByRule.OrderBy(entry => entry.Key))
+                Log.Information("PerformMetaverseObjectHousekeepingAsync: Export Synchronisation Rule {SyncRuleName} ({SyncRuleId}) left {Count} account(s) alone, " +
+                    "because it has never covered them and no export Synchronisation Rule manages them",
+                    LogSanitiser.Sanitise(ruleName), ruleId, accountIds.Count);
 
             // Reference recall (#908): stage membership-removal Pending Exports for objects that
             // referenced the deleted MVOs, so targets without referential integrity converge too.

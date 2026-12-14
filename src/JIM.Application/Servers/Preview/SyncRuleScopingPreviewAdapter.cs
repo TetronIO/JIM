@@ -403,92 +403,108 @@ public class SyncRuleScopingPreviewAdapter : IConfigurationChangePreviewAdapter
                               sibling.MetaverseObjectTypeId == rule.MetaverseObjectTypeId)
             .ToList();
 
-        await foreach (var mvo in _application.Metaverse
-            .StreamMetaverseObjectsOfType(rule.MetaverseObjectTypeId)
-            .WithCancellation(cancellationToken))
+        // The stream is read in batches so the export rules recorded as covering each batch's accounts (#3170) are read in one
+        // statement, not one per object.
+        await foreach (var batch in InBatchesAsync(
+            _application.Metaverse.StreamMetaverseObjectsOfType(rule.MetaverseObjectTypeId), OutboundBatchSize, cancellationToken))
         {
-            cancellationToken.ThrowIfCancellationRequested();
+            // A rule whose coverage JIM has not finished recording is not known to cover anything, so it has no say over an
+            // account no export rule manages, as in the run.
+            var coverageByCsoId = rule.CoverageRecordedAt == null
+                ? new Dictionary<Guid, HashSet<int>>()
+                : await _application.SyncRepository.GetExportRuleCoveragesAsync(batch
+                    .SelectMany(batched => batched.ConnectedSystemObjects)
+                    .Where(cso => cso.ConnectedSystemId == rule.ConnectedSystemId)
+                    .Select(cso => cso.Id)
+                    .Distinct()
+                    .ToList());
 
-            PreviewMetaverseObjectAttributes.Attach(mvo, metaverseAttributesById);
-
-            var targetObject = mvo.ConnectedSystemObjects
-                .FirstOrDefault(cso => cso.ConnectedSystemId == rule.ConnectedSystemId);
-
-            // The stream carries every join, so connection criteria (#2021) need no further read.
-            var connections = MetaverseObjectConnections.From(mvo);
-            var now = Decide(() => _application.ScopingEvaluation.IsMvoInScopeForExportRule(mvo, rule, asAt, connections));
-            var proposed = Decide(() => _application.ScopingEvaluation.IsMvoInScopeForExportRule(mvo, standIn, asAt, connections));
-            if (proposed.Failure != null)
+            foreach (var mvo in batch)
             {
-                if (now.Failure == null)
-                    yield return MetaverseScopeDelta(ActivityRunProfileExecutionItemSyncOutcomeType.WouldFail, rule, mvo,
-                        targetObject, now.Describe(), proposed.Describe());
-                continue;
-            }
+                cancellationToken.ThrowIfCancellationRequested();
 
-            // As inbound: an identity whose scope cannot be decided today is left as it is, so one with a target
-            // object stands as in scope.
-            var inScopeNow = now.Failure == null ? now.InScope : targetObject != null;
-            var inScopeProposed = proposed.InScope;
-            if (inScopeNow == inScopeProposed)
-                continue;
+                PreviewMetaverseObjectAttributes.Attach(mvo, metaverseAttributesById);
 
-            if (inScopeNow)
-            {
-                if (targetObject == null)
+                var targetObject = mvo.ConnectedSystemObjects
+                    .FirstOrDefault(cso => cso.ConnectedSystemId == rule.ConnectedSystemId);
+
+                // The stream carries every join, so connection criteria (#2021) need no further read.
+                var connections = MetaverseObjectConnections.From(mvo);
+                var now = Decide(() => _application.ScopingEvaluation.IsMvoInScopeForExportRule(mvo, rule, asAt, connections));
+                var proposed = Decide(() => _application.ScopingEvaluation.IsMvoInScopeForExportRule(mvo, standIn, asAt, connections));
+                if (proposed.Failure != null)
                 {
-                    // Nothing to deprovision: the rule never got as far as creating anything for this identity. What
-                    // the exit costs is the Connected System Object a provisioning rule would have created and now
-                    // will not; under a rule that does not provision it costs nothing at all. Either way this is a Metaverse Object
-                    // leaving an EXPORT rule's scope, so the import-side transition, which the panel labels "Leaves
-                    // import scope", would name a direction the rule does not have.
-                    var exit = rule.ProvisionToConnectedSystem == true
-                        ? ActivityRunProfileExecutionItemSyncOutcomeType.WouldStopProvisioning
-                        : ActivityRunProfileExecutionItemSyncOutcomeType.WouldLeaveExportScope;
-                    yield return MetaverseScopeDelta(exit, rule, mvo, null, InScopeValue, OutOfScopeValue);
+                    if (now.Failure == null)
+                        yield return MetaverseScopeDelta(ActivityRunProfileExecutionItemSyncOutcomeType.WouldFail, rule, mvo,
+                            targetObject, now.Describe(), proposed.Describe());
                     continue;
                 }
 
-                // Another rule manages the account, or keeps it by taking it over (#2822, #2826): a scope exit and nothing
-                // more, as in the run. A sibling whose scope cannot be decided leaves the account untouched too.
-                var coveringSiblings = siblingExportRules
-                    .Where(sibling => Decide(() =>
-                        _application.ScopingEvaluation.IsMvoInScopeForExportRule(mvo, sibling, asAt, connections)) is var answer &&
-                        (answer.Failure != null || answer.InScope))
-                    .ToList();
-                if (SyncEngine.DecideExportScopeExit(rule, targetObject, coveringSiblings).Outcome != ExportScopeExitOutcome.Deprovision)
-                {
-                    // The account stays; a rule set to Recall its values clears what it wrote there (#2826).
-                    var exitOutcome = await WouldRecallAsync(rule, standIn, targetObject, coveringSiblings)
-                        ? ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled
-                        : ActivityRunProfileExecutionItemSyncOutcomeType.WouldLeaveExportScope;
-                    yield return MetaverseScopeDelta(exitOutcome, rule, mvo, targetObject, InScopeValue, OutOfScopeValue);
+                // As inbound: an identity whose scope cannot be decided today is left as it is, so one with a target
+                // object stands as in scope.
+                var inScopeNow = now.Failure == null ? now.InScope : targetObject != null;
+                var inScopeProposed = proposed.InScope;
+                if (inScopeNow == inScopeProposed)
                     continue;
-                }
 
-                if (rule.OutboundDeprovisionAction is OutboundDeprovisionAction.Delete or OutboundDeprovisionAction.Disable)
+                if (inScopeNow)
                 {
-                    yield return MetaverseScopeDelta(rule.OutboundDeprovisionAction == OutboundDeprovisionAction.Disable
-                            ? ActivityRunProfileExecutionItemSyncOutcomeType.WouldStageDisableExport
-                            : ActivityRunProfileExecutionItemSyncOutcomeType.WouldStageDeleteExport,
+                    if (targetObject == null)
+                    {
+                        // Nothing to deprovision: the rule never got as far as creating anything for this identity. What
+                        // the exit costs is the Connected System Object a provisioning rule would have created and now
+                        // will not; under a rule that does not provision it costs nothing at all. Either way this is a Metaverse Object
+                        // leaving an EXPORT rule's scope, so the import-side transition, which the panel labels "Leaves
+                        // import scope", would name a direction the rule does not have.
+                        var exit = rule.ProvisionToConnectedSystem == true
+                            ? ActivityRunProfileExecutionItemSyncOutcomeType.WouldStopProvisioning
+                            : ActivityRunProfileExecutionItemSyncOutcomeType.WouldLeaveExportScope;
+                        yield return MetaverseScopeDelta(exit, rule, mvo, null, InScopeValue, OutOfScopeValue);
+                        continue;
+                    }
+
+                    // Another rule manages the account, or keeps it by taking it over (#2822, #2826): a scope exit and nothing
+                    // more, as in the run. A sibling whose scope cannot be decided leaves the account untouched too.
+                    var coveringSiblings = siblingExportRules
+                        .Where(sibling => Decide(() =>
+                            _application.ScopingEvaluation.IsMvoInScopeForExportRule(mvo, sibling, asAt, connections)) is var answer &&
+                            (answer.Failure != null || answer.InScope))
+                        .ToList();
+                    var coveredByRule = coverageByCsoId.TryGetValue(targetObject.Id, out var coveringRuleIds) && coveringRuleIds.Contains(rule.Id);
+                    if (SyncEngine.DecideExportScopeExit(rule, targetObject, coveringSiblings, coveredByRule).Outcome != ExportScopeExitOutcome.Deprovision)
+                    {
+                        // The account stays; a rule set to Recall its values clears what it wrote there (#2826).
+                        var exitOutcome = await WouldRecallAsync(rule, standIn, targetObject, coveringSiblings)
+                            ? ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled
+                            : ActivityRunProfileExecutionItemSyncOutcomeType.WouldLeaveExportScope;
+                        yield return MetaverseScopeDelta(exitOutcome, rule, mvo, targetObject, InScopeValue, OutOfScopeValue);
+                        continue;
+                    }
+
+                    if (rule.OutboundDeprovisionAction is OutboundDeprovisionAction.Delete or OutboundDeprovisionAction.Disable)
+                    {
+                        yield return MetaverseScopeDelta(rule.OutboundDeprovisionAction == OutboundDeprovisionAction.Disable
+                                ? ActivityRunProfileExecutionItemSyncOutcomeType.WouldStageDisableExport
+                                : ActivityRunProfileExecutionItemSyncOutcomeType.WouldStageDeleteExport,
+                            rule, mvo, targetObject, InScopeValue, OutOfScopeValue);
+                        continue;
+                    }
+
+                    disconnectionsByMetaverseObject[mvo.Id] = disconnectionsByMetaverseObject.GetValueOrDefault(mvo.Id) + 1;
+                    yield return MetaverseScopeDelta(ActivityRunProfileExecutionItemSyncOutcomeType.WouldDisconnectFromMetaverseObject,
                         rule, mvo, targetObject, InScopeValue, OutOfScopeValue);
                     continue;
                 }
 
-                disconnectionsByMetaverseObject[mvo.Id] = disconnectionsByMetaverseObject.GetValueOrDefault(mvo.Id) + 1;
-                yield return MetaverseScopeDelta(ActivityRunProfileExecutionItemSyncOutcomeType.WouldDisconnectFromMetaverseObject,
-                    rule, mvo, targetObject, InScopeValue, OutOfScopeValue);
-                continue;
+                // Entering scope. A rule that provisions creates the target object; one that does not simply begins
+                // flowing attributes to an object that must already exist, so reporting a provisioning would overstate
+                // what the change does. The export-side entry rather than the import-side one, for the reason above.
+                var transition = targetObject == null && rule.ProvisionToConnectedSystem == true
+                    ? ActivityRunProfileExecutionItemSyncOutcomeType.Provisioned
+                    : ActivityRunProfileExecutionItemSyncOutcomeType.WouldEnterExportScope;
+
+                yield return MetaverseScopeDelta(transition, rule, mvo, targetObject, OutOfScopeValue, InScopeValue);
             }
-
-            // Entering scope. A rule that provisions creates the target object; one that does not simply begins
-            // flowing attributes to an object that must already exist, so reporting a provisioning would overstate
-            // what the change does. The export-side entry rather than the import-side one, for the reason above.
-            var transition = targetObject == null && rule.ProvisionToConnectedSystem == true
-                ? ActivityRunProfileExecutionItemSyncOutcomeType.Provisioned
-                : ActivityRunProfileExecutionItemSyncOutcomeType.WouldEnterExportScope;
-
-            yield return MetaverseScopeDelta(transition, rule, mvo, targetObject, OutOfScopeValue, InScopeValue);
         }
 
         await foreach (var delta in PreviewDeletionEligibilityEvaluator.EvaluateAsync(
@@ -521,6 +537,27 @@ public class SyncRuleScopingPreviewAdapter : IConfigurationChangePreviewAdapter
     }
 
     #region helpers
+
+    /// <summary>The Metaverse Objects the outbound walk reads together, so per-object lookups become one read per batch.</summary>
+    private const int OutboundBatchSize = 500;
+
+    private static async IAsyncEnumerable<List<T>> InBatchesAsync<T>(IAsyncEnumerable<T> source, int size,
+        [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        var batch = new List<T>(size);
+        await foreach (var item in source.WithCancellation(cancellationToken))
+        {
+            batch.Add(item);
+            if (batch.Count < size)
+                continue;
+
+            yield return batch;
+            batch = new List<T>(size);
+        }
+
+        if (batch.Count > 0)
+            yield return batch;
+    }
 
     private static PreviewScopeAnswer Decide(Func<bool> isInScope) => PreviewScopeAnswer.Decide(isInScope);
 

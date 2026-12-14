@@ -18,6 +18,7 @@ using JIM.Models.Transactional;
 using JIM.Models.Utility;
 using Moq;
 using NUnit.Framework;
+using JIM.Worker.Tests.Support;
 
 namespace JIM.Worker.Tests.Servers;
 
@@ -120,13 +121,26 @@ public class SyncRuleDestructiveTogglePreviewAdapterTests
             .ReturnsAsync((IEnumerable<Guid> ids) => _pendingExports.Where(pe => ids.Contains(pe.Key)).ToDictionary(pe => pe.Key, pe => pe.Value));
 
         _syncRepo = new JIM.InMemoryData.SyncRepository();
+        _repo.Setup(r => r.Sync).Returns(_syncRepo);
         _jim = new JimApplication(_repo.Object, syncRepository: _syncRepo);
     }
 
     [TearDown]
     public void TearDown() => _jim?.Dispose();
 
-    private SyncRuleDestructiveTogglePreviewAdapter NewAdapter() => new(_jim, new SyncEngine());
+    private SyncRuleDestructiveTogglePreviewAdapter NewAdapter()
+    {
+        // An export rule only has a say over the accounts it covered or manages (#3170), so the rule under edit has covered
+        // every account the test has joined to it.
+        if (_rule.Direction == SyncRuleDirection.Export)
+        {
+            foreach (var cso in _csos.Where(cso => !_syncRepo.ConnectedSystemObjects.ContainsKey(cso.Id)))
+                _syncRepo.SeedConnectedSystemObject(cso);
+            _syncRepo.RecordCoverage(_rule, [.. _csos]);
+        }
+
+        return new(_jim, new SyncEngine());
+    }
 
     private PreviewContext Context(SyncRuleDestructiveToggleProposal proposal) => new()
     {

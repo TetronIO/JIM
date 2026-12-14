@@ -35,7 +35,10 @@ public enum MvoDeletionExportReason
     /// <summary>A matching rule with OutboundDeprovisionAction.Delete won; Delete beats Disable and Disconnect when rules conflict (#655).</summary>
     DeleteRuleWon,
     /// <summary>A matching rule with OutboundDeprovisionAction.Disable won, no matching rule saying Delete; Disable beats Disconnect (#2085).</summary>
-    DisableRuleWon
+    DisableRuleWon,
+    /// <summary>No export rule manages the CSO and none of the matching export rules has covered it, so no rule has a say over
+    /// it: the Metaverse Object's deletion only disconnects the account, whatever the rules' Deprovisioning Actions say.</summary>
+    NoCoveringExportRule
 }
 
 /// <summary>
@@ -52,7 +55,10 @@ public enum ExportScopeExitOutcome
     KeptByCoveringRule,
     /// <summary>Another export rule manages the account. A rule that only adds attributes to it never deprovisions it; the
     /// managing rule's own scope decides.</summary>
-    ManagedByAnotherRule
+    ManagedByAnotherRule,
+    /// <summary>No export rule manages the account and the departing rule never covered it, so the rule has no say over it:
+    /// nothing is deprovisioned, whatever its Deprovisioning Action says, and whether or not a sibling rule covers the account.</summary>
+    NeverCovered
 }
 
 /// <summary>

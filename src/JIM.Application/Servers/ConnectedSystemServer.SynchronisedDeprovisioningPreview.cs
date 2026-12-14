@@ -434,11 +434,15 @@ public partial class ConnectedSystemServer
             ? await pass.Guard.GetPendingExportsLightweightByConnectedSystemObjectIdsAsync(pendingProvisioningIds)
             : [];
 
+        // The export rules recorded as covering each downstream object (#3170), in one read for the Metaverse Object's objects:
+        // where no export rule manages an object, only a rule that has covered it decides its fate.
+        var coverageByCsoId = await pass.Guard.GetExportRuleCoveragesAsync([.. downstream.Select(cso => cso.Id)]);
+
         foreach (var cso in downstream)
         {
             var transition = pass.SyncEngine.IsProvisioningNeverExported(cso, existingPendingExports.GetValueOrDefault(cso.Id))
                 ? ActivityRunProfileExecutionItemSyncOutcomeType.ProvisioningCancelled
-                : DeletionCascadeExportTransition(pass, cso, mvo);
+                : DeletionCascadeExportTransition(pass, cso, mvo, coverageByCsoId.TryGetValue(cso.Id, out var coveringRuleIds) ? coveringRuleIds : []);
 
             deltas.Add(new PreviewDelta(transition,
                 ObjectDisplayName: objectName,
@@ -457,9 +461,10 @@ public partial class ConnectedSystemServer
     /// decision: a delete export, or a disconnection that leaves the object where it is.
     /// </summary>
     private static ActivityRunProfileExecutionItemSyncOutcomeType DeletionCascadeExportTransition(
-        DeprovisioningPreviewPass pass, ConnectedSystemObject cso, MetaverseObject mvo)
+        DeprovisioningPreviewPass pass, ConnectedSystemObject cso, MetaverseObject mvo, IReadOnlyCollection<int> coveringRuleIds)
     {
-        var decision = pass.SyncEngine.DecideMvoDeletionExport(cso, mvo.Type?.Id, pass.ExportEvaluationCache.ExportRulesByMvoTypeId, existingPendingExport: null);
+        var decision = pass.SyncEngine.DecideMvoDeletionExport(cso, mvo.Type?.Id, pass.ExportEvaluationCache.ExportRulesByMvoTypeId,
+            existingPendingExport: null, coveringRuleIds);
         if (!decision.ShouldStageDeprovisioningExport)
             return ActivityRunProfileExecutionItemSyncOutcomeType.WouldDisconnectFromMetaverseObject;
         return decision.ExportChangeType == PendingExportChangeType.Disable

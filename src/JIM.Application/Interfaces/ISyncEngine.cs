@@ -312,11 +312,14 @@ public interface ISyncEngine
     /// <param name="metaverseObjectTypeId">The deleted Metaverse Object's type id, or null when it carries none.</param>
     /// <param name="exportRulesByMetaverseObjectTypeId">Enabled export Synchronisation Rules grouped by Metaverse Object Type id.</param>
     /// <param name="existingPendingExport">The Pending Export already attached to the CSO, if any, from the caller's pre-read or working set.</param>
+    /// <param name="coveringRuleIds">The ids of the export rules that have covered the CSO (hold a coverage record for it). Where no
+    /// export rule manages the account only these rules have a say; with none, the deletion only disconnects it.</param>
     MvoDeletionExportDecision DecideMvoDeletionExport(
         ConnectedSystemObject cso,
         int? metaverseObjectTypeId,
         IReadOnlyDictionary<int, List<SyncRule>> exportRulesByMetaverseObjectTypeId,
-        PendingExport? existingPendingExport);
+        PendingExport? existingPendingExport,
+        IReadOnlyCollection<int> coveringRuleIds);
 
     /// <summary>
     /// Decides what an export Synchronisation Rule's OutboundDeprovisionAction means for a CSO that has fallen

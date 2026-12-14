@@ -69,7 +69,9 @@ public static class ConnectedSystemObjectExportRuleRelationshipClassifier
             {
                 relationship.Relationship = ExportRuleRelationship.Covers;
                 relationship.Since = recorded;
-                relationship.QueuedDeprovisioning = queuedDeprovisioning;
+                // Where an export rule manages the object, that rule alone decides its deprovisioning: a rule that only
+                // covers it queued nothing.
+                relationship.QueuedDeprovisioning = managingRuleId.HasValue ? null : queuedDeprovisioning;
             }
             else
             {

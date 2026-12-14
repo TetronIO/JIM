@@ -23,9 +23,21 @@ namespace JIM.Worker.Tests.SyncEngineTests;
 public class SyncEngineExportEvaluationTests
 {
     private SyncEngine _engine = null!;
+    private static readonly List<int> RuleIdsBuiltInThisTest = [];
+    private static int _nextGeneratedRuleId = 1000;
 
     [SetUp]
-    public void SetUp() => _engine = new SyncEngine();
+    public void SetUp()
+    {
+        _engine = new SyncEngine();
+        RuleIdsBuiltInThisTest.Clear();
+    }
+
+    /// <summary>
+    /// Coverage for tests about everything except coverage: every export rule the test built has covered the account, so the
+    /// verdict is the one the rules' Deprovisioning Actions give. Tests of coverage itself pass their own ids.
+    /// </summary>
+    private static IReadOnlyCollection<int> CoveredByEveryRuleBuilt => RuleIdsBuiltInThisTest.ToList();
 
     [Test]
     public void DecideMvoDeletionExport_NoRuleMatchesTheCso_DisconnectsOnly()
@@ -33,7 +45,7 @@ public class SyncEngineExportEvaluationTests
         var cso = Cso();
         var rules = RulesByMvoType(100, ExportRule(connectedSystemId: 99, csoTypeId: 5, OutboundDeprovisionAction.Delete));
 
-        var decision = _engine.DecideMvoDeletionExport(cso, 100, rules, existingPendingExport: null);
+        var decision = _engine.DecideMvoDeletionExport(cso, 100, rules, existingPendingExport: null, coveringRuleIds: CoveredByEveryRuleBuilt);
 
         using (Assert.EnterMultipleScope())
         {
@@ -48,7 +60,7 @@ public class SyncEngineExportEvaluationTests
         // An MVO with no Type cannot be matched to any export Synchronisation Rule; the braided code logged a
         // warning and disconnected only. The reason is distinct from "no matching rule" because the remedy is
         // different: fix the object, not the rules.
-        var decision = _engine.DecideMvoDeletionExport(Cso(), null, RulesByMvoType(100), existingPendingExport: null);
+        var decision = _engine.DecideMvoDeletionExport(Cso(), null, RulesByMvoType(100), existingPendingExport: null, coveringRuleIds: CoveredByEveryRuleBuilt);
 
         using (Assert.EnterMultipleScope())
         {
@@ -62,7 +74,7 @@ public class SyncEngineExportEvaluationTests
     {
         var rules = RulesByMvoType(100, ExportRule(1, 5, OutboundDeprovisionAction.Disconnect));
 
-        var decision = _engine.DecideMvoDeletionExport(Cso(), 100, rules, existingPendingExport: null);
+        var decision = _engine.DecideMvoDeletionExport(Cso(), 100, rules, existingPendingExport: null, coveringRuleIds: CoveredByEveryRuleBuilt);
 
         using (Assert.EnterMultipleScope())
         {
@@ -80,7 +92,7 @@ public class SyncEngineExportEvaluationTests
         var disconnectRule = ExportRule(1, 5, OutboundDeprovisionAction.Disconnect);
         var rules = RulesByMvoType(100, disconnectRule, ExportRule(1, 5, OutboundDeprovisionAction.Disconnect));
 
-        var decision = _engine.DecideMvoDeletionExport(Cso(), 100, rules, existingPendingExport: null);
+        var decision = _engine.DecideMvoDeletionExport(Cso(), 100, rules, existingPendingExport: null, coveringRuleIds: CoveredByEveryRuleBuilt);
 
         Assert.That(decision.WinningRule, Is.SameAs(disconnectRule));
     }
@@ -90,7 +102,7 @@ public class SyncEngineExportEvaluationTests
     {
         var rules = RulesByMvoType(100, ExportRule(connectedSystemId: 99, csoTypeId: 5, OutboundDeprovisionAction.Disconnect));
 
-        var decision = _engine.DecideMvoDeletionExport(Cso(), 100, rules, existingPendingExport: null);
+        var decision = _engine.DecideMvoDeletionExport(Cso(), 100, rules, existingPendingExport: null, coveringRuleIds: CoveredByEveryRuleBuilt);
 
         Assert.That(decision.WinningRule, Is.Null);
     }
@@ -104,7 +116,7 @@ public class SyncEngineExportEvaluationTests
         var deleteRule = ExportRule(1, 5, OutboundDeprovisionAction.Delete);
         var cso = Cso(secondaryExternalId: "cn=alice,ou=People,dc=corp");
 
-        var decision = _engine.DecideMvoDeletionExport(cso, 100, RulesByMvoType(100, deleteRule), existingPendingExport: null);
+        var decision = _engine.DecideMvoDeletionExport(cso, 100, RulesByMvoType(100, deleteRule), existingPendingExport: null, coveringRuleIds: CoveredByEveryRuleBuilt);
 
         using (Assert.EnterMultipleScope())
         {
@@ -128,7 +140,7 @@ public class SyncEngineExportEvaluationTests
         var disconnectRule = ExportRule(1, 5, OutboundDeprovisionAction.Disconnect);
 
         var decision = _engine.DecideMvoDeletionExport(
-            Cso(), 100, RulesByMvoType(100, disconnectRule, deleteRule), existingPendingExport: null);
+            Cso(), 100, RulesByMvoType(100, disconnectRule, deleteRule), existingPendingExport: null, coveringRuleIds: CoveredByEveryRuleBuilt);
 
         using (Assert.EnterMultipleScope())
         {
@@ -149,7 +161,7 @@ public class SyncEngineExportEvaluationTests
         var cso = Cso();
         cso.RecordJoin(ConnectedSystemObjectJoinMethod.Provisioning, managingRule, DateTime.UtcNow);
 
-        var decision = _engine.DecideMvoDeletionExport(cso, 100, RulesByMvoType(100, managingRule, addOnRule), existingPendingExport: null);
+        var decision = _engine.DecideMvoDeletionExport(cso, 100, RulesByMvoType(100, managingRule, addOnRule), existingPendingExport: null, coveringRuleIds: CoveredByEveryRuleBuilt);
 
         using (Assert.EnterMultipleScope())
         {
@@ -168,7 +180,7 @@ public class SyncEngineExportEvaluationTests
         var cso = Cso();
         cso.RecordJoin(ConnectedSystemObjectJoinMethod.ExportMatching, managingRule, DateTime.UtcNow);
 
-        var decision = _engine.DecideMvoDeletionExport(cso, 100, RulesByMvoType(100, addOnRule, managingRule), existingPendingExport: null);
+        var decision = _engine.DecideMvoDeletionExport(cso, 100, RulesByMvoType(100, addOnRule, managingRule), existingPendingExport: null, coveringRuleIds: CoveredByEveryRuleBuilt);
 
         using (Assert.EnterMultipleScope())
         {
@@ -189,7 +201,7 @@ public class SyncEngineExportEvaluationTests
         var cso = Cso();
         cso.RecordJoin(ConnectedSystemObjectJoinMethod.Provisioning, disabledManagingRule, DateTime.UtcNow);
 
-        var decision = _engine.DecideMvoDeletionExport(cso, 100, RulesByMvoType(100, addOnRule), existingPendingExport: null);
+        var decision = _engine.DecideMvoDeletionExport(cso, 100, RulesByMvoType(100, addOnRule), existingPendingExport: null, coveringRuleIds: CoveredByEveryRuleBuilt);
 
         using (Assert.EnterMultipleScope())
         {
@@ -203,7 +215,7 @@ public class SyncEngineExportEvaluationTests
     {
         var disableRule = ExportRule(1, 5, OutboundDeprovisionAction.Disable);
 
-        var decision = _engine.DecideMvoDeletionExport(Cso(), 100, RulesByMvoType(100, disableRule), existingPendingExport: null);
+        var decision = _engine.DecideMvoDeletionExport(Cso(), 100, RulesByMvoType(100, disableRule), existingPendingExport: null, coveringRuleIds: CoveredByEveryRuleBuilt);
 
         using (Assert.EnterMultipleScope())
         {
@@ -220,7 +232,7 @@ public class SyncEngineExportEvaluationTests
         var deleteRule = ExportRule(1, 5, OutboundDeprovisionAction.Delete);
         var disableRule = ExportRule(1, 5, OutboundDeprovisionAction.Disable);
 
-        var decision = _engine.DecideMvoDeletionExport(Cso(), 100, RulesByMvoType(100, disableRule, deleteRule), existingPendingExport: null);
+        var decision = _engine.DecideMvoDeletionExport(Cso(), 100, RulesByMvoType(100, disableRule, deleteRule), existingPendingExport: null, coveringRuleIds: CoveredByEveryRuleBuilt);
 
         using (Assert.EnterMultipleScope())
         {
@@ -238,7 +250,7 @@ public class SyncEngineExportEvaluationTests
         var disconnectRule = ExportRule(1, 5, OutboundDeprovisionAction.Disconnect);
         var disableRule = ExportRule(1, 5, OutboundDeprovisionAction.Disable);
 
-        var decision = _engine.DecideMvoDeletionExport(Cso(), 100, RulesByMvoType(100, disconnectRule, disableRule), existingPendingExport: null);
+        var decision = _engine.DecideMvoDeletionExport(Cso(), 100, RulesByMvoType(100, disconnectRule, disableRule), existingPendingExport: null, coveringRuleIds: CoveredByEveryRuleBuilt);
 
         using (Assert.EnterMultipleScope())
         {
@@ -255,7 +267,7 @@ public class SyncEngineExportEvaluationTests
         var existing = new PendingExport { Id = Guid.NewGuid(), ChangeType = PendingExportChangeType.Delete };
 
         var decision = _engine.DecideMvoDeletionExport(
-            Cso(), 100, RulesByMvoType(100, ExportRule(1, 5, OutboundDeprovisionAction.Disable)), existing);
+            Cso(), 100, RulesByMvoType(100, ExportRule(1, 5, OutboundDeprovisionAction.Disable)), existing, CoveredByEveryRuleBuilt);
 
         using (Assert.EnterMultipleScope())
         {
@@ -272,7 +284,7 @@ public class SyncEngineExportEvaluationTests
         var existing = new PendingExport { Id = Guid.NewGuid(), ChangeType = PendingExportChangeType.Delete };
 
         var decision = _engine.DecideMvoDeletionExport(
-            Cso(), 100, RulesByMvoType(100, ExportRule(1, 5, OutboundDeprovisionAction.Delete)), existing);
+            Cso(), 100, RulesByMvoType(100, ExportRule(1, 5, OutboundDeprovisionAction.Delete)), existing, CoveredByEveryRuleBuilt);
 
         using (Assert.EnterMultipleScope())
         {
@@ -288,7 +300,7 @@ public class SyncEngineExportEvaluationTests
         var existing = new PendingExport { Id = Guid.NewGuid(), ChangeType = PendingExportChangeType.Update };
 
         var decision = _engine.DecideMvoDeletionExport(
-            Cso(), 100, RulesByMvoType(100, ExportRule(1, 5, OutboundDeprovisionAction.Delete)), existing);
+            Cso(), 100, RulesByMvoType(100, ExportRule(1, 5, OutboundDeprovisionAction.Delete)), existing, CoveredByEveryRuleBuilt);
 
         using (Assert.EnterMultipleScope())
         {
@@ -305,7 +317,7 @@ public class SyncEngineExportEvaluationTests
         // while the CSO row survives, and refusing to stage would leave the object undeleted silently.
         var decision = _engine.DecideMvoDeletionExport(
             Cso(secondaryExternalId: null), 100,
-            RulesByMvoType(100, ExportRule(1, 5, OutboundDeprovisionAction.Delete)), existingPendingExport: null);
+            RulesByMvoType(100, ExportRule(1, 5, OutboundDeprovisionAction.Delete)), existingPendingExport: null, coveringRuleIds: CoveredByEveryRuleBuilt);
 
         using (Assert.EnterMultipleScope())
         {
@@ -316,13 +328,83 @@ public class SyncEngineExportEvaluationTests
     }
 
     [Test]
+    public void DecideMvoDeletionExport_UnmanagedAccountAndTheDeleteRuleNeverCoveredIt_DisconnectsOnlyAndStagesNothing()
+    {
+        var deleteRule = ExportRule(1, 5, OutboundDeprovisionAction.Delete, id: 20);
+
+        var decision = _engine.DecideMvoDeletionExport(
+            Cso(), 100, RulesByMvoType(100, deleteRule), existingPendingExport: null, coveringRuleIds: []);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(decision.ShouldStageDeprovisioningExport, Is.False);
+            Assert.That(decision.Reason, Is.EqualTo(MvoDeletionExportReason.NoCoveringExportRule));
+            Assert.That(decision.WinningRule, Is.Null);
+            Assert.That(decision.MatchingRuleCount, Is.Zero);
+        }
+    }
+
+    [Test]
+    public void DecideMvoDeletionExport_UnmanagedAccountAndTheDeleteRuleCoveredIt_StagesTheDelete()
+    {
+        var deleteRule = ExportRule(1, 5, OutboundDeprovisionAction.Delete, id: 20);
+
+        var decision = _engine.DecideMvoDeletionExport(
+            Cso(), 100, RulesByMvoType(100, deleteRule), existingPendingExport: null, coveringRuleIds: [20]);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(decision.ShouldStageDeprovisioningExport, Is.True);
+            Assert.That(decision.Reason, Is.EqualTo(MvoDeletionExportReason.DeleteRuleWon));
+            Assert.That(decision.WinningRule, Is.SameAs(deleteRule));
+        }
+    }
+
+    [Test]
+    public void DecideMvoDeletionExport_UnmanagedAccountAndOnlyTheDisconnectRuleCoveredIt_DisconnectsAndTheDeleteRuleHasNoSay()
+    {
+        var disconnectRule = ExportRule(1, 5, OutboundDeprovisionAction.Disconnect, id: 20);
+        var deleteRule = ExportRule(1, 5, OutboundDeprovisionAction.Delete, id: 21);
+
+        var decision = _engine.DecideMvoDeletionExport(
+            Cso(), 100, RulesByMvoType(100, deleteRule, disconnectRule), existingPendingExport: null, coveringRuleIds: [20]);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(decision.ShouldStageDeprovisioningExport, Is.False);
+            Assert.That(decision.Reason, Is.EqualTo(MvoDeletionExportReason.MatchingRulesDeclineDeletion));
+            Assert.That(decision.WinningRule, Is.SameAs(disconnectRule));
+            Assert.That(decision.MatchingRuleCount, Is.EqualTo(1));
+            Assert.That(decision.RulesConflicted, Is.False);
+        }
+    }
+
+    [Test]
+    public void DecideMvoDeletionExport_ManagedAccountAndTheManagingRuleHasNoCoverageRow_StillDecidesByTheManagingRule()
+    {
+        // Coverage is for accounts no export rule manages; the managing rule decides by managing.
+        var managingRule = ExportRule(1, 5, OutboundDeprovisionAction.Delete, id: 10);
+        var cso = Cso();
+        cso.RecordJoin(ConnectedSystemObjectJoinMethod.Provisioning, managingRule, DateTime.UtcNow);
+
+        var decision = _engine.DecideMvoDeletionExport(
+            cso, 100, RulesByMvoType(100, managingRule), existingPendingExport: null, coveringRuleIds: []);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(decision.ShouldStageDeprovisioningExport, Is.True);
+            Assert.That(decision.WinningRule, Is.SameAs(managingRule));
+        }
+    }
+
+    [Test]
     public void DecideMvoDeletionExport_RuleMatchingIsOnSystemAndObjectTypeTogether_NotSystemAlone()
     {
         // A rule for the right system but the wrong Connected System Object Type must not match; the braided
         // filter was on the (system, object type) pair and the extraction must not widen it.
         var wrongTypeRule = ExportRule(connectedSystemId: 1, csoTypeId: 6, OutboundDeprovisionAction.Delete);
 
-        var decision = _engine.DecideMvoDeletionExport(Cso(), 100, RulesByMvoType(100, wrongTypeRule), existingPendingExport: null);
+        var decision = _engine.DecideMvoDeletionExport(Cso(), 100, RulesByMvoType(100, wrongTypeRule), existingPendingExport: null, coveringRuleIds: CoveredByEveryRuleBuilt);
 
         Assert.That(decision.ShouldStageDeprovisioningExport, Is.False);
     }
@@ -536,7 +618,15 @@ public class SyncEngineExportEvaluationTests
         return cso;
     }
 
-    private static SyncRule ExportRule(int connectedSystemId, int csoTypeId, OutboundDeprovisionAction action, int id = 0) => new()
+    private static SyncRule ExportRule(int connectedSystemId, int csoTypeId, OutboundDeprovisionAction action, int id = 0)
+    {
+        // Rules built without an id get a unique one, so coverage can name each of them.
+        var ruleId = id != 0 ? id : Interlocked.Increment(ref _nextGeneratedRuleId);
+        RuleIdsBuiltInThisTest.Add(ruleId);
+        return NewExportRule(connectedSystemId, csoTypeId, action, ruleId);
+    }
+
+    private static SyncRule NewExportRule(int connectedSystemId, int csoTypeId, OutboundDeprovisionAction action, int id) => new()
     {
         Id = id,
         Name = $"Export rule ({action})",
