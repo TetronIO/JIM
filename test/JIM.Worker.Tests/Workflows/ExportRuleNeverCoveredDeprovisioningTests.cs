@@ -1,0 +1,317 @@
+// Copyright (c) Tetron Limited. All rights reserved.
+// Licensed under the Tetron Commercial License. See LICENSE file in the project root.
+
+using JIM.Application.Servers;
+using JIM.Models.Activities;
+using JIM.Models.Core;
+using JIM.Models.Logic;
+using JIM.Models.Search;
+using JIM.Models.Staging;
+using JIM.Models.Transactional;
+using JIM.Worker.Processors;
+using NUnit.Framework;
+
+namespace JIM.Worker.Tests.Workflows;
+
+/// <summary>
+/// An export Synchronisation Rule deprovisions only the accounts it covered or manages (#3170). An account an import rule
+/// joined or projected is managed by no export rule, so an export rule on its Connected System whose scope its Metaverse
+/// Object was never in has no claim on it: the rule's Deprovisioning Action must not apply. An account the rule did cover
+/// (its Export Rule Coverage record lists the rule) is still deprovisioned when its Metaverse Object leaves the rule's scope.
+/// </summary>
+[TestFixture]
+public class ExportRuleNeverCoveredDeprovisioningTests : WorkflowTestBase
+{
+    private const string Staff = "Staff";
+    private const string Intern = "Intern";
+    private const string AliceEmployeeId = "EMP001";
+    private const string BobEmployeeId = "EMP002";
+    private const string CarolEmployeeId = "EMP003";
+
+    // -- Never covered: the rule's Deprovisioning Action does not apply (#3170) ----------------------------------------
+
+    [Test]
+    public async Task FullSync_ObjectsAnImportRuleProjectedOutsideASameSystemExportRulesScope_StayJoinedToTheirMetaverseObjectsAsync()
+    {
+        // One Connected System projects Alice, Bob and Carol; an export rule on the same system covers Alice only, does
+        // not provision, and is set to Disconnect. It never had Bob or Carol in scope, so it must leave their joins alone.
+        var arrangement = await ArrangeSameSystemAsync(OutboundDeprovisionAction.Disconnect);
+
+        await RunFullSyncAsync(arrangement.Directory, "Full Sync 1");
+        var projected = PeopleByEmployeeId();
+        await RunFullSyncAsync(arrangement.Directory, "Full Sync 2");
+
+        var people = PeopleByEmployeeId();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(projected[BobEmployeeId], Has.Count.EqualTo(1), "arrange: the first synchronisation projects Bob once");
+            Assert.That(projected[CarolEmployeeId], Has.Count.EqualTo(1), "arrange: the first synchronisation projects Carol once");
+            Assert.That(arrangement.Alice.MetaverseObjectId, Is.EqualTo(projected[AliceEmployeeId].Single()), "Alice is in the rule's scope and stays joined");
+            Assert.That(arrangement.Bob.MetaverseObjectId, Is.EqualTo(projected[BobEmployeeId].Single()),
+                "the export rule never had Bob in scope, so its Disconnect does not break the join the import rule made");
+            Assert.That(arrangement.Carol.MetaverseObjectId, Is.EqualTo(projected[CarolEmployeeId].Single()),
+                "the export rule never had Carol in scope, so its Disconnect does not break the join the import rule made");
+            Assert.That(people[BobEmployeeId], Has.Count.EqualTo(1), "Bob is not projected a second time as a new Metaverse Object");
+            Assert.That(people[CarolEmployeeId], Has.Count.EqualTo(1), "Carol is not projected a second time as a new Metaverse Object");
+            Assert.That(SyncRepo.MetaverseObjects, Has.Count.EqualTo(3), "three people, three Metaverse Objects");
+            Assert.That(CoverageOf(arrangement.Bob).Concat(CoverageOf(arrangement.Carol)), Is.Empty, "the rule is never recorded as covering them");
+        }
+    }
+
+    [Test]
+    public async Task FullSync_ObjectsAnImportRuleProjectedOutsideASameSystemExportRulesScopeSetToDelete_StageNoDeleteAsync()
+    {
+        var arrangement = await ArrangeSameSystemAsync(OutboundDeprovisionAction.Delete);
+
+        await RunFullSyncAsync(arrangement.Directory, "Full Sync 1");
+        await RunFullSyncAsync(arrangement.Directory, "Full Sync 2");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(PendingDeletesFor(arrangement.Bob), Is.Empty,
+                "the export rule never had Bob in scope, so its Delete is not staged for the object the import rule projected");
+            Assert.That(PendingDeletesFor(arrangement.Carol), Is.Empty,
+                "the export rule never had Carol in scope, so its Delete is not staged for the object the import rule projected");
+            Assert.That(PendingDeletesFor(arrangement.Alice), Is.Empty, "Alice is in the rule's scope");
+            Assert.That(CoverageOf(arrangement.Bob).Concat(CoverageOf(arrangement.Carol)), Is.Empty, "the rule is never recorded as covering them");
+        }
+    }
+
+    // -- Covered, then leaves: the rule's Deprovisioning Action still applies (guards against over-fixing #3170) -------
+
+    [TestCase(true, TestName = "FullSync_AnImportJoinedAccountLeavesTheScopeOfAProvisioningRuleThatCoveredIt_IsDisconnectedAsync")]
+    [TestCase(false, TestName = "FullSync_AnImportJoinedAccountLeavesTheScopeOfANonProvisioningRuleThatCoveredIt_IsDisconnectedAsync")]
+    public async Task FullSync_AnImportJoinedAccountLeavesTheScopeOfARuleThatCoveredIt_IsDisconnectedAsync(bool ruleProvisions)
+    {
+        var arrangement = await ArrangeCoveredImportJoinedAccountAsync(OutboundDeprovisionAction.Disconnect, ruleProvisions);
+
+        await MoveJaneToAsync(arrangement, Intern);
+        await RunFullSyncAsync(arrangement.Hr, "Out of the rule's scope");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(arrangement.Account.MetaverseObjectId, Is.Null,
+                "the rule covered the account, so its Disconnect applies once Jane leaves its scope");
+            Assert.That(PendingDeletesFor(arrangement.Account), Is.Empty, "Disconnect leaves the account in the Connected System");
+            Assert.That(arrangement.JaneHrObject.MetaverseObjectId, Is.EqualTo(arrangement.JaneMvoId), "Jane stays joined to HR");
+        }
+    }
+
+    [TestCase(true, TestName = "FullSync_AnImportJoinedAccountLeavesTheScopeOfAProvisioningRuleSetToDeleteThatCoveredIt_StagesADeleteAsync")]
+    [TestCase(false, TestName = "FullSync_AnImportJoinedAccountLeavesTheScopeOfANonProvisioningRuleSetToDeleteThatCoveredIt_StagesADeleteAsync")]
+    public async Task FullSync_AnImportJoinedAccountLeavesTheScopeOfARuleSetToDeleteThatCoveredIt_StagesADeleteAsync(bool ruleProvisions)
+    {
+        var arrangement = await ArrangeCoveredImportJoinedAccountAsync(OutboundDeprovisionAction.Delete, ruleProvisions);
+
+        await MoveJaneToAsync(arrangement, Intern);
+        await RunFullSyncAsync(arrangement.Hr, "Out of the rule's scope");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(PendingDeletesFor(arrangement.Account), Has.Count.EqualTo(1),
+                "the rule covered the account, so its Delete is staged once Jane leaves its scope");
+            Assert.That(arrangement.Account.MetaverseObjectId, Is.EqualTo(arrangement.JaneMvoId),
+                "the join stays until the confirming import finishes the Delete");
+        }
+    }
+
+    // -- Arrangements ---------------------------------------------------------------------------------------------------
+
+    private sealed record SameSystemArrangement(ConnectedSystem Directory, SyncRule ExportRule, ConnectedSystemObject Alice,
+        ConnectedSystemObject Bob, ConnectedSystemObject Carol);
+
+    /// <summary>
+    /// The shape #3170 was found in: one Connected System whose import rule projects Alice, Bob and Carol, and an export rule
+    /// on the same system and Object Type that covers Alice only and does not provision. The export rule writes DisplayName
+    /// back, which every object already holds, so it stages nothing and the tests are about scope alone.
+    /// </summary>
+    private async Task<SameSystemArrangement> ArrangeSameSystemAsync(OutboundDeprovisionAction deprovisionAction)
+    {
+        var mvType = await CreateMvObjectTypeAsync("Person");
+        var mvDisplayName = mvType.Attributes.First(a => a.Name == "DisplayName");
+        var mvEmployeeId = mvType.Attributes.First(a => a.Name == "EmployeeId");
+
+        var directory = await CreateConnectedSystemAsync("Directory");
+        var directoryType = await CreateCsoTypeAsync(directory.Id, "user");
+        var importRule = await CreateImportSyncRuleAsync(directory.Id, directoryType, mvType, "Directory Import");
+        AddImportFlow(importRule, directoryType, "DisplayName", mvDisplayName);
+        AddImportFlow(importRule, directoryType, "EmployeeId", mvEmployeeId);
+
+        var exportRule = await CreateExportSyncRuleAsync(directory.Id, directoryType, mvType, "Directory Writeback", enableProvisioning: false,
+            deprovisionAction: deprovisionAction);
+        AddExportFlow(exportRule, directoryType, "DisplayName", mvDisplayName);
+        ScopeTo(exportRule, mvEmployeeId, AliceEmployeeId);
+        exportRule.CoverageRecordedAt = DateTime.UtcNow; // a rule created since the coverage record began (#2826)
+        await DbContext.SaveChangesAsync();
+
+        var alice = await CreateCsoAsync(directory.Id, directoryType, "Alice Adams", AliceEmployeeId);
+        var bob = await CreateCsoAsync(directory.Id, directoryType, "Bob Brown", BobEmployeeId);
+        var carol = await CreateCsoAsync(directory.Id, directoryType, "Carol Clark", CarolEmployeeId);
+
+        return new SameSystemArrangement(directory, exportRule, alice, bob, carol);
+    }
+
+    private sealed record CoveredAccountArrangement(ConnectedSystem Hr, ConnectedSystemObject JaneHrObject, ConnectedSystem Ad,
+        SyncRule ExportRule, ConnectedSystemObject Account, Guid JaneMvoId);
+
+    /// <summary>
+    /// HR projects Jane as an Intern. Her AD <c>user</c> already exists and AD's import rule joins it to her on Employee ID,
+    /// so no export rule manages it. "AD Accounts" covers Staff: Jane is then made Staff, and the synchronisation that
+    /// evaluates her in the rule's scope records the rule as covering the account. The arrangement ends there, with the
+    /// coverage asserted, so each test is about an account the rule covered and then stops covering.
+    /// </summary>
+    private async Task<CoveredAccountArrangement> ArrangeCoveredImportJoinedAccountAsync(OutboundDeprovisionAction deprovisionAction, bool ruleProvisions)
+    {
+        var mvType = await CreateMvObjectTypeAsync("Person");
+        var mvDisplayName = mvType.Attributes.First(a => a.Name == "DisplayName");
+        var mvEmployeeId = mvType.Attributes.First(a => a.Name == "EmployeeId");
+        var mvTypeAttribute = mvType.Attributes.First(a => a.Name == "Type");
+
+        var hr = await CreateConnectedSystemAsync("HR");
+        var hrType = await CreateCsoTypeAsync(hr.Id, "User",
+        [
+            new ConnectedSystemObjectTypeAttribute { Name = "ExternalId", Type = AttributeDataType.Guid, IsExternalId = true, Selected = true },
+            new ConnectedSystemObjectTypeAttribute { Name = "DisplayName", Type = AttributeDataType.Text, Selected = true },
+            new ConnectedSystemObjectTypeAttribute { Name = "EmployeeId", Type = AttributeDataType.Text, Selected = true },
+            new ConnectedSystemObjectTypeAttribute { Name = "EmployeeType", Type = AttributeDataType.Text, Selected = true }
+        ]);
+        var hrImport = await CreateImportSyncRuleAsync(hr.Id, hrType, mvType, "HR Import");
+        AddImportFlow(hrImport, hrType, "DisplayName", mvDisplayName);
+        AddImportFlow(hrImport, hrType, "EmployeeId", mvEmployeeId);
+        AddImportFlow(hrImport, hrType, "EmployeeType", mvTypeAttribute);
+        var jane = await CreateCsoAsync(hr.Id, hrType, "Jane Smith", AliceEmployeeId);
+        var employeeType = hrType.Attributes.Single(a => a.Name == "EmployeeType");
+        jane.AttributeValues.Add(new ConnectedSystemObjectAttributeValue
+        {
+            Id = Guid.NewGuid(), AttributeId = employeeType.Id, Attribute = employeeType, StringValue = Intern, ConnectedSystemObject = jane
+        });
+
+        var ad = await CreateConnectedSystemAsync("AD");
+        var adType = await CreateCsoTypeAsync(ad.Id, "user");
+        var adImport = await CreateImportSyncRuleAsync(ad.Id, adType, mvType, "AD Import", enableProjection: false);
+        var adEmployeeId = adType.Attributes.Single(a => a.Name == "EmployeeId");
+        adImport.ObjectMatchingRules.Add(new ObjectMatchingRule
+        {
+            Order = 0,
+            CaseSensitive = true,
+            SyncRule = adImport,
+            MetaverseObjectType = mvType,
+            MetaverseObjectTypeId = mvType.Id,
+            TargetMetaverseAttribute = mvEmployeeId,
+            TargetMetaverseAttributeId = mvEmployeeId.Id,
+            Sources = [new ObjectMatchingRuleSource { Order = 0, ConnectedSystemAttribute = adEmployeeId, ConnectedSystemAttributeId = adEmployeeId.Id }]
+        });
+
+        var exportRule = await CreateExportSyncRuleAsync(ad.Id, adType, mvType, "AD Accounts", enableProvisioning: ruleProvisions,
+            deprovisionAction: deprovisionAction);
+        AddExportFlow(exportRule, adType, "DisplayName", mvDisplayName);
+        ScopeTo(exportRule, mvTypeAttribute, Staff);
+        exportRule.CoverageRecordedAt = DateTime.UtcNow; // a rule created since the coverage record began (#2826)
+        await DbContext.SaveChangesAsync();
+
+        var account = await CreateCsoAsync(ad.Id, adType, "Jane Smith", AliceEmployeeId);
+
+        await RunFullSyncAsync(hr, "HR Joiner");
+        await RunFullSyncAsync(ad, "AD Join");
+        var janeMvoId = PeopleByEmployeeId()[AliceEmployeeId].Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(account.MetaverseObjectId, Is.EqualTo(janeMvoId), "arrange: AD's import rule joined the account to Jane");
+            Assert.That(account.JoinMethod, Is.EqualTo(ConnectedSystemObjectJoinMethod.InboundMatching), "arrange: an import rule made the join");
+            Assert.That(SyncEngine.ManagingExportRuleId(account), Is.Null, "arrange: no export rule manages the account");
+            Assert.That(CoverageOf(account), Is.Empty, "arrange: Jane has not been in the rule's scope yet");
+        }
+
+        var arrangement = new CoveredAccountArrangement(hr, jane, ad, exportRule, account, janeMvoId);
+        await MoveJaneToAsync(arrangement, Staff);
+        await RunFullSyncAsync(hr, "Into the rule's scope");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(CoverageOf(account), Is.EquivalentTo(new[] { exportRule.Id }),
+                "arrange: the synchronisation that evaluated Jane in the rule's scope recorded the rule as covering the account");
+            Assert.That(account.MetaverseObjectId, Is.EqualTo(janeMvoId), "arrange: the account is still joined to Jane");
+            Assert.That(SyncRepo.ConnectedSystemObjects.Values.Count(c => c.ConnectedSystemId == ad.Id), Is.EqualTo(1),
+                "arrange: the rule provisioned no second account");
+            Assert.That(SyncRepo.PendingExports.Values.Where(pe => pe.ConnectedSystemId == ad.Id), Is.Empty,
+                "arrange: the account already holds what the rule writes, so nothing is queued for it");
+        }
+
+        return arrangement;
+    }
+
+    private async Task MoveJaneToAsync(CoveredAccountArrangement arrangement, string type)
+    {
+        arrangement.JaneHrObject.AttributeValues.Single(v => v.Attribute?.Name == "EmployeeType").StringValue = type;
+        await ModifyCsoAsync(arrangement.JaneHrObject);
+    }
+
+    // -- Helpers --------------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// The ids of the Metaverse Objects holding each Employee ID: more than one for a person projected a second time.
+    /// </summary>
+    private Dictionary<string, List<Guid>> PeopleByEmployeeId() =>
+        SyncRepo.MetaverseObjects.Values
+            .Select(mvo => (mvo.Id, EmployeeId: mvo.AttributeValues.FirstOrDefault(v => v.Attribute?.Name == "EmployeeId")?.StringValue))
+            .Where(person => person.EmployeeId != null)
+            .GroupBy(person => person.EmployeeId!)
+            .ToDictionary(group => group.Key, group => group.Select(person => person.Id).ToList());
+
+    private HashSet<int> CoverageOf(ConnectedSystemObject account) =>
+        SyncRepo.ExportRuleCoverages.Where(c => c.ConnectedSystemObjectId == account.Id).Select(c => c.SyncRuleId).ToHashSet();
+
+    private List<PendingExport> PendingDeletesFor(ConnectedSystemObject account) =>
+        SyncRepo.PendingExports.Values.Where(pe => pe.ConnectedSystemObjectId == account.Id && pe.ChangeType == PendingExportChangeType.Delete).ToList();
+
+    private static void ScopeTo(SyncRule rule, MetaverseAttribute attribute, string value) =>
+        rule.ObjectScopingCriteriaGroups.Add(new SyncRuleScopingCriteriaGroup
+        {
+            Type = SearchGroupType.All,
+            Criteria =
+            [
+                new SyncRuleScopingCriteria
+                {
+                    MetaverseAttribute = attribute,
+                    ComparisonType = SearchComparisonType.Equals,
+                    StringValue = value,
+                    CaseSensitive = true
+                }
+            ]
+        });
+
+    private static void AddImportFlow(SyncRule rule, ConnectedSystemObjectType csoType, string csAttributeName, MetaverseAttribute target)
+    {
+        var source = csoType.Attributes.Single(a => a.Name == csAttributeName);
+        rule.AttributeFlowRules.Add(new SyncRuleMapping
+        {
+            SyncRule = rule,
+            SyncRuleId = rule.Id,
+            TargetMetaverseAttribute = target,
+            TargetMetaverseAttributeId = target.Id,
+            Sources = { new SyncRuleMappingSource { Order = 0, ConnectedSystemAttribute = source, ConnectedSystemAttributeId = source.Id } }
+        });
+    }
+
+    private static void AddExportFlow(SyncRule rule, ConnectedSystemObjectType csoType, string csAttributeName, MetaverseAttribute source)
+    {
+        var target = csoType.Attributes.Single(a => a.Name == csAttributeName);
+        rule.AttributeFlowRules.Add(new SyncRuleMapping
+        {
+            SyncRule = rule,
+            SyncRuleId = rule.Id,
+            TargetConnectedSystemAttribute = target,
+            TargetConnectedSystemAttributeId = target.Id,
+            Sources = { new SyncRuleMappingSource { Order = 0, MetaverseAttribute = source, MetaverseAttributeId = source.Id } }
+        });
+    }
+
+    private async Task<Activity> RunFullSyncAsync(ConnectedSystem connectedSystem, string profileName)
+    {
+        var profile = await CreateRunProfileAsync(connectedSystem.Id, profileName, ConnectedSystemRunType.FullSynchronisation);
+        var system = await ReloadEntityAsync(connectedSystem);
+        var activity = await CreateActivityAsync(system.Id, profile, ConnectedSystemRunType.FullSynchronisation);
+        await new SyncFullSyncTaskProcessor(new SyncEngine(), new SyncServer(Jim), SyncRepo, system, profile, activity, new CancellationTokenSource())
+            .PerformFullSyncAsync();
+        return activity;
+    }
+}
