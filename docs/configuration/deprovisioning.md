@@ -28,17 +28,21 @@ What happens on leaving depends first on whether the rule manages or has covered
 ```jim-diagram
 archetype: decision
 title: What happens when a Metaverse Object leaves an export rule's scope
-desc: 'When a Metaverse Object leaves an export rule''s scope or is deleted, it matters first whether the rule managed or covered the account, and then whether a Create was ever sent for its Connected System Object. An account the rule never covered is left alone. If not, JIM cancels the provisioning: the unsent Create Pending Export and the Connected System Object are removed, and nothing is exported. If it was, the Deprovisioning Action decides: that of the export rule that manages the account, or, for an account no export rule manages, the strongest of the rules that covered it: Delete, then Disable, then Disconnect. Disconnect, the default, breaks the join and leaves the object in place in the Connected System; Disable queues a disable, and once the next export run has disabled the object JIM breaks the join; Delete queues a delete that removes it on the next export run.'
+desc: 'When a Metaverse Object leaves an export rule''s scope or is deleted, it matters first whether the rule managed or covered the account, and then whether a Create was ever sent for its Connected System Object. An account the rule never managed or covered is left alone: nothing is exported and the account stays as it is. For an account it did manage or cover, if no Create was sent, JIM cancels the provisioning: the unsent Create Pending Export and the Connected System Object are removed, and nothing is exported. If a Create was sent, the Deprovisioning Action decides: that of the export rule that manages the account, or, for an account no export rule manages, the strongest of the rules that covered it: Delete, then Disable, then Disconnect. Disconnect, the default, breaks the join and leaves the object in place in the Connected System; Disable queues a disable, and once the next export run has disabled the object JIM breaks the join; Delete queues a delete that removes it on the next export run.'
 start: {label: Leaves scope or is deleted}
 questions:
+- {id: covered, label: 'Managed or covered?', sub: by this export rule}
 - {id: sent, label: 'Create sent?', sub: confirmed or not}
 - {id: action, label: Deprovisioning Action, sub: "the managing rule's, else the strongest"}
 outcomes:
+- {id: left, label: Left alone, sub: nothing exported; account stays}
 - {id: cancelled, label: Provisioning cancelled, sub: unsent Create and object removed}
 - {id: disconnected, label: Disconnected, sub: join broken; object left in place}
 - {id: disabled, label: Disable queued, sub: disabled next export run; then disconnected}
 - {id: deleted, label: Delete queued, sub: removed on the next export run}
 answers:
+- {from: covered, to: left, label: 'no: never covered'}
+- {from: covered, to: sent, label: 'yes'}
 - {from: sent, to: cancelled, label: 'no: Pending Provisioning'}
 - {from: sent, to: action, label: 'yes'}
 - {from: action, to: disconnected, label: Disconnect (default)}
