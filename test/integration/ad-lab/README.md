@@ -675,32 +675,92 @@ not a verified domain is given the tenant's `onmicrosoft.com` suffix, which the 
    Then, in the Entra admin center, create a Cloud Sync configuration for `meridian.local`, scoped to `OU=CloudSync`,
    and enable it.
 5. **Switching users back: nothing to set.** Entra ID refuses to switch a user's Source of Authority back to Active
-   Directory while the tenant's `blockCloudObjectTakeoverThroughHardMatchEnabled` is on, which it is by default.
-   Leave it on, so the tenant stays a default hybrid tenant. As
+   Directory while the tenant's `blockCloudObjectTakeoverThroughHardMatchEnabled` is on, which Microsoft documents as
+   the default. Leave it as the tenant has it, so the tenant stays a default hybrid tenant. As
    [Microsoft's procedure for a switch back](https://learn.microsoft.com/entra/identity/hybrid/how-to-user-source-of-authority-configure#roll-back-soa-update)
    has it, the scenario turns the block off for its last step, only if it finds it on, and turns it on again in its
    cleanup, whatever happened; a block it could not turn on again fails the run and says so. It does that as the CI
    app (step 6).
 6. **The CI app**, as for the JIM test tenant (Scenario 036 in `engineering/INTEGRATION_TESTING.md`): an app
    registration with a federated credential for this repository's `jim-ad-lab` environment, holding
-   `Application.ReadWrite.OwnedBy` and, for step 5, `OnPremDirectorySynchronization.ReadWrite.All`.
+   `Application.ReadWrite.OwnedBy` and, for step 5, `OnPremDirectorySynchronization.ReadWrite.All`. In the Entra admin
+   center (as done for the lab's tenant, 2026-12-13):
 
-   Not yet proven (2026-12-13): Microsoft's permissions reference lists that application permission, but its page for
-   the call says only a signed-in Global Administrator may make it. The first live run settles it, and prints what the
-   CI app could do under "The tenant's block on taking over a cloud-managed object". If the app is refused, the
-   fallback is to turn the block off by hand for a run, signed in as a Global Administrator, and on again after:
+   - **App registrations**, **New registration**, single tenant, no redirect URI.
+   - **Certificates & secrets**, **Federated credentials**, **Add credential**, scenario **GitHub Actions deploying
+     Azure resources**. The form insists on an Organization ID and a Repository ID
+     (`gh api orgs/TetronIO --jq .id` and `gh api repos/TetronIO/JIM --jq .id`) and builds a subject from them that
+     GitHub does not issue for this repository. Choose **Edit (optional)** beside the subject identifier and set it to
+     exactly `repo:TetronIO/JIM:environment:jim-ad-lab`. The first live run's sign-in proved that subject.
+   - **API permissions**: add the two Microsoft Graph **application** permissions and **Grant admin consent**.
+
+   Not yet proven (2026-12-14): Microsoft's permissions reference lists `OnPremDirectorySynchronization.ReadWrite.All`
+   as an application permission, but its page for the call says only a signed-in Global Administrator may make it.
+   The lab's tenant was found with the block already off on its first live runs, so the scenario has never had to turn
+   it off, and whether the CI app may is still open. A run prints what it found and did under "The tenant's block on
+   taking over a cloud-managed object". If the app is ever refused, the fallback is to turn the block off by hand for a
+   run, signed in as a Global Administrator, and on again after:
    `PATCH https://graph.microsoft.com/beta/directory/onPremisesSynchronization/{id}` with
    `{"features":{"blockCloudObjectTakeoverThroughHardMatchEnabled":false}}`. The scenario leaves a block it finds off
    as it found it.
-7. **The Connector app.** As a Global Administrator, run `Register-JIMEntraIdConnector -TenantId <tenant>
-   -Name 'JIM Entra ID Connector (CI)' -TrackSourceOfAuthority` against any JIM, then make the CI app an owner of the
-   app registration and its service principal. The scenario replaces its certificate on every run.
+7. **The Connector app.** An app registration named `JIM Entra ID Connector (CI)`, holding five Microsoft Graph
+   application permissions, with the CI app as an owner of the app registration and of its service principal. The
+   scenario replaces its certificate on every run, as the CI app.
+
+   Where a JIM and a Global Administrator's sign-in are to hand, `Register-JIMEntraIdConnector -TenantId <tenant>
+   -Name 'JIM Entra ID Connector (CI)' -TrackSourceOfAuthority` creates the app and grants the permissions; the two
+   owners are then added as below. The lab's tenant was set up by hand instead (2026-12-13):
+
+   - **App registrations**, **New registration**, the name above, single tenant, no redirect URI. Under **API
+     permissions**, add the five as **application** permissions, so the list matches what is granted.
+   - **Grant admin consent** failed for this app ("Your organization does not have a subscription (or service
+     principal) for the following API(s): Microsoft Graph"), although it had worked for the CI app minutes earlier;
+     the cause was never found. The permissions were granted through Graph instead, which is what
+     `Register-JIMEntraIdConnector` does itself.
+   - In [Graph Explorer](https://developer.microsoft.com/graph/graph-explorer?tenant=<tenant>.onmicrosoft.com) (the
+     `tenant` parameter stops it signing in to another tenant), as a Global Administrator, consent to
+     `AppRoleAssignment.ReadWrite.All` and `Application.ReadWrite.All` from the profile menu's **Consent to
+     permissions** (the **Modify permissions** tab does not list the first), then `POST
+     https://graph.microsoft.com/v1.0/$batch` with one request per line below. Four object IDs are needed, all **Object
+     IDs**, not Application (client) IDs: `{ci}`, the CI app's under Enterprise applications; `{app}`, the Connector
+     app's under App registrations; `{sp}`, the Connector app's under Enterprise applications; and `{graph}`, Microsoft
+     Graph's under Enterprise applications with the Application type filter cleared.
+
+     | Request | Body |
+     |---|---|
+     | `POST /servicePrincipals/{sp}/appRoleAssignments`, once per permission | `{"principalId":"{sp}","resourceId":"{graph}","appRoleId":"<id>"}` |
+     | `POST /applications/{app}/owners/$ref` | `{"@odata.id":"https://graph.microsoft.com/v1.0/directoryObjects/{ci}"}` |
+     | `POST /servicePrincipals/{sp}/owners/$ref` | the same |
+
+     | Permission | `appRoleId` |
+     |---|---|
+     | `User.ReadWrite.All` | `741f803b-c850-494e-b5df-cde7c675a1ca` |
+     | `Group.ReadWrite.All` | `62a82d76-70ea-41e2-9197-370581804d09` |
+     | `Member.Read.Hidden` | `658aa5d8-239f-45c4-aa12-864f4fc7e490` |
+     | `User-OnPremisesSyncBehavior.ReadWrite.All` | `a94a502d-0281-4d15-8cd2-682ac9362c4c` |
+     | `Group-OnPremisesSyncBehavior.ReadWrite.All` | `2d9bd318-b883-40be-9df7-63ec4fcdc424` |
+
+     Each grant answers 201 and each owner 204. The batch itself answers 200 whatever its entries did.
 8. **The `jim-ad-lab` environment.** Set the variables `JIM_AD_LAB_HYBRID_ADDRESS`, `JIM_ENTRA_HYBRID_TENANT_ID` and
    `JIM_ENTRA_HYBRID_CI_CLIENT_ID`. Until all three are set, the nightly leaves Scenario 038 out.
    `JIM_AD_LAB_HYBRID_HOST`, `JIM_AD_LAB_HYBRID_VM` and `JIM_AD_LAB_HYBRID_DOMAIN` are optional.
 
 The scenario writes to the forest as its Administrator, over LDAPS through the LDAP toolbox, with the password the other
 forests share. It reports as the commit status `jim-entra-hybrid`.
+
+**What the first live runs showed** (2026-12-13 and 14; the scenario passed on its third run):
+
+- Cloud Sync copied a run's three users, two groups and their memberships into the tenant in between three and a half
+  and ten minutes, and deleted them from it within thirteen minutes of the run deleting its unit.
+- `onPremisesSyncEnabled` reads `true` on a synchronised object, `null` once it is switched to Entra ID, and still
+  `null` after a switch back, until Cloud Sync takes the object over again. Until then Entra ID treats it as a cloud
+  object and JIM reads it as `cloud`, as
+  [Microsoft's table of the two properties](https://learn.microsoft.com/entra/identity/hybrid/how-to-user-source-of-authority-configure#status-of-attributes-after-you-transfer-soa)
+  has it.
+- Cloud Sync had not taken the switched-back user and group over six and a half minutes after the switch back. It had
+  within seconds of the scenario then changing both in Active Directory. One run cannot say whether the change brought
+  it or it was about to come anyway; each run prints which happened.
+- The tenant's `blockCloudObjectTakeoverThroughHardMatchEnabled` was already off (step 6).
 
 ## Monthly rebuild
 
