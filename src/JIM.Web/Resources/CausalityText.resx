@@ -2195,4 +2195,15 @@
   <data name="OutcomeExportRuleValuesRecalledSpeculative" xml:space="preserve">
     <value>An export rule it would leave would have its values cleared</value>
   </data>
+  <data name="OutcomeExportJoinKeptLabel" xml:space="preserve">
+    <value>Left export scope, join kept</value>
+    <comment>Label of this sync outcome in the causality views and Activity lists.</comment>
+  </data>
+  <data name="OutcomeExportJoinKeptClause" xml:space="preserve">
+    <value>keep their join, because an import rule still has them in scope</value>
+    <comment>Bare infinitive: completes "2 objects would ..."</comment>
+  </data>
+  <data name="OutcomeExportJoinKeptSpeculative" xml:space="preserve">
+    <value>Its join would be kept, because an import rule still has it in scope</value>
+  </data>
 </root>

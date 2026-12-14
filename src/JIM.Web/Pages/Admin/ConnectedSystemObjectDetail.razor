@@ -163,6 +163,74 @@
                                                          OnRetried="ReloadExchangeRecipientAsync" />
         }
 
+        @* How each export Synchronisation Rule relates to this object: which one manages it, which cover it, which never have.
+           Shown for a joined object, since a rule can only manage or cover an account through its Metaverse Object. *@
+        @if (ConnectedSystemObject.MetaverseObjectId.HasValue)
+        {
+            <MudPaper Class="pa-4" Outlined="true" data-testid="jim-cso-export-rules">
+                <SectionStack>
+                    <div class="jim-line-stack">
+                        <MudText Typo="Typo.h6">@ConnectorSpaceText.CsoExportRulesTitle</MudText>
+                        <MudText Typo="Typo.subtitle1">@ConnectorSpaceText.CsoExportRulesIntro</MudText>
+                    </div>
+                    @if (_exportRuleRelationships.Count == 0)
+                    {
+                        <MudText Typo="Typo.body1" Class="mud-text-secondary">@ConnectorSpaceText.CsoExportRulesEmpty</MudText>
+                    }
+                    else
+                    {
+                        <MudSimpleTable Hover="true" Dense="true" Elevation="0">
+                            <thead>
+                                <tr>
+                                    <th>@ConnectorSpaceText.CsoExportRulesColumnRule</th>
+                                    <th>@ConnectorSpaceText.CsoExportRulesColumnRelationship</th>
+                                    <th>@ConnectorSpaceText.CsoExportRulesColumnSince</th>
+                                    <th>@ConnectorSpaceText.CsoExportRulesColumnAction</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var relationship in _exportRuleRelationships)
+                                {
+                                    <tr @key="relationship.SyncRuleId">
+                                        <td>
+                                            <MudLink Typo="Typo.body1" Href="@($"/admin/sync-rules/{relationship.SyncRuleId}")">@relationship.SyncRuleName</MudLink>
+                                        </td>
+                                        <td>
+                                            <MudChip T="string" Variant="Variant.Text" Color="GetExportRuleRelationshipColor(relationship)">
+                                                @GetExportRuleRelationshipLabel(relationship)
+                                            </MudChip>
+                                        </td>
+                                        <td>
+                                            @if (relationship.Since is { } since)
+                                            {
+                                                <MudTooltip Text="@since.ToFriendlyDate()" Arrow="true" Placement="Placement.Top">
+                                                    <MudText Typo="Typo.body1">@since.ToRelativeTime()</MudText>
+                                                </MudTooltip>
+                                            }
+                                            else
+                                            {
+                                                <EmptyValue />
+                                            }
+                                        </td>
+                                        <td>
+                                            @if (relationship.Relationship == ExportRuleRelationship.NeverCovered)
+                                            {
+                                                <MudText Typo="Typo.body1" Class="mud-text-secondary">@string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectorSpaceText.CsoExportRuleActionNotApplicable, GetDeprovisioningActionLabel(relationship.DeprovisioningAction))</MudText>
+                                            }
+                                            else
+                                            {
+                                                <MudText Typo="Typo.body1">@GetDeprovisioningActionLabel(relationship.DeprovisioningAction)</MudText>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </MudSimpleTable>
+                    }
+                </SectionStack>
+            </MudPaper>
+        }
+
         @if (PendingExport != null && _pendingExportTotalCount > 0)
         {
             <MudPaper Class="pa-4" Outlined="true">
@@ -661,6 +729,8 @@
 
         _exchangeRecipient = await jim.ExchangeDelivery.GetRecipientStateAsync(connectedSystemObjectId);
 
+        _exportRuleRelationships = await jim.ConnectedSystems.GetConnectedSystemObjectExportRuleRelationshipsAsync(connectedSystemObjectId);
+
         // Derive which attributes are unmanaged via Initial Export Only mappings (#223)
         _unmanagedAttributeIds = await ComputeUnmanagedAttributeIdsAsync(jim);
 
@@ -727,6 +797,9 @@
     // Built only for an object holding unresolved references (#959): it reads the Connected System's scope, which an
     // object with none has no use for. Shared by the Unresolved References panel and the attribute table's cause chips.
     private ConnectedSystemObjectUnresolvedReferenceContext? _unresolvedReferenceContext;
+
+    // How each export Synchronisation Rule relates to this object; empty when it is not joined.
+    private List<ConnectedSystemObjectExportRuleRelationship> _exportRuleRelationships = new();
     private JIM.Models.Exchange.ExchangeRecipientState? _exchangeRecipient;
 
     /// <summary>
@@ -919,6 +992,41 @@
             _ => MudBlazor.Color.Default,
         };
     }
+
+    private static MudBlazor.Color GetExportRuleRelationshipColor(ConnectedSystemObjectExportRuleRelationship relationship)
+    {
+        if (relationship.QueuedDeprovisioning.HasValue)
+            return MudBlazor.Color.Warning;
+
+        return relationship.Relationship switch
+        {
+            ExportRuleRelationship.Manages => MudBlazor.Color.Primary,
+            ExportRuleRelationship.Covers => MudBlazor.Color.Success,
+            _ => MudBlazor.Color.Default,
+        };
+    }
+
+    private static string GetExportRuleRelationshipLabel(ConnectedSystemObjectExportRuleRelationship relationship)
+    {
+        if (relationship.QueuedDeprovisioning == PendingExportChangeType.Disable)
+            return ConnectorSpaceText.CsoExportRuleLeavingDisable;
+        if (relationship.QueuedDeprovisioning == PendingExportChangeType.Delete)
+            return ConnectorSpaceText.CsoExportRuleLeavingDelete;
+
+        return relationship.Relationship switch
+        {
+            ExportRuleRelationship.Manages => ConnectorSpaceText.CsoExportRuleManages,
+            ExportRuleRelationship.Covers => ConnectorSpaceText.CsoExportRuleCovers,
+            _ => ConnectorSpaceText.CsoExportRuleNeverCovered,
+        };
+    }
+
+    private static string GetDeprovisioningActionLabel(OutboundDeprovisionAction action) => action switch
+    {
+        OutboundDeprovisionAction.Delete => MetaverseText.MvotDeprovisionDelete,
+        OutboundDeprovisionAction.Disable => MetaverseText.MvotDeprovisionDisable,
+        _ => MetaverseText.MvotDeprovisionDisconnect,
+    };
 
     private static MudBlazor.Color GetJoinTypeColor(ConnectedSystemObjectJoinType joinType)
     {

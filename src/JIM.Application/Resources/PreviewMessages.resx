@@ -486,4 +486,36 @@
   <data name="SyncPreviewFlowNotEvaluated" xml:space="preserve">
     <value>The Expression targeting '{0}' was not evaluated: a required input has no value.</value>
   </data>
+  <data name="ExportRuleNeverCovered" xml:space="preserve">
+    <value>Outside the scope of {0}: left alone. The rule has never covered this object, so its Deprovisioning Action ({1}) does not apply. Nothing is exported.</value>
+    <comment>Preview note: an export rule the object left but never covered. {0} rule name, {1} its Deprovisioning Action.</comment>
+  </data>
+  <data name="ExportRuleCoverageNotRecorded" xml:space="preserve">
+    <value>{0} has not finished recording which accounts it covers. The next synchronisation records that first, so this preview may leave out a deprovisioning.</value>
+    <comment>Preview warning: coverage of an export rule is not yet recorded. {0} rule name.</comment>
+  </data>
+  <data name="ExportRuleManagedSince" xml:space="preserve">
+    <value>Managed since {1}: {0} created or matched this object, so its Deprovisioning Action applies as the Metaverse Object leaves its scope.</value>
+    <comment>Preview note on a deprovisioned account. {0} rule name, {1} the date the rule joined the account.</comment>
+  </data>
+  <data name="ExportRuleCoveredSince" xml:space="preserve">
+    <value>Covered since {1}: {0} has had this object in scope since then, so its Deprovisioning Action applies as the Metaverse Object leaves its scope.</value>
+    <comment>Preview note on a deprovisioned account. {0} rule name, {1} the date the rule's coverage was first recorded.</comment>
+  </data>
+  <data name="ExportDeprovisionActionDisconnect" xml:space="preserve">
+    <value>Disconnect</value>
+    <comment>Name of a Deprovisioning Action, used inside a preview note.</comment>
+  </data>
+  <data name="ExportDeprovisionActionDelete" xml:space="preserve">
+    <value>Delete</value>
+    <comment>Name of a Deprovisioning Action, used inside a preview note.</comment>
+  </data>
+  <data name="ExportDeprovisionActionDisable" xml:space="preserve">
+    <value>Disable</value>
+    <comment>Name of a Deprovisioning Action, used inside a preview note.</comment>
+  </data>
+  <data name="SyncPreviewDownstreamDisconnectOnlyNoCoverage" xml:space="preserve">
+    <value>The Metaverse Object's deletion would disconnect its Connected System Object in '{0}' without deprovisioning it (the matching export Synchronisation Rule has never covered this account, so its Deprovisioning Action does not apply).</value>
+    <comment>{0} is a Connected System's name, or its id where the name is not known. Used when a matching export rule exists but has never covered the account.</comment>
+  </data>
 </root>

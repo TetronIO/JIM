@@ -42,6 +42,10 @@ public static class RunProfilePhaseCatalogue
 
     private static readonly IReadOnlyList<RunProfilePhase> SynchronisationPhases =
     [
+        // Declared only for a run that starts with an export rule waiting to have its existing coverage recorded (the
+        // first synchronisation after an upgrade, or after a rule is switched to the export direction); every other run
+        // leaves it out, so it is not shown skipped on every run for ever (#3170).
+        new(RunPhaseKeys.SyncRecordCoverage, "Recording export rule coverage"),
         new(RunPhaseKeys.SyncPrepare, "Preparing"),
         new(RunPhaseKeys.SyncProcessObjects, "Processing Connected System Objects"),
         new(RunPhaseKeys.SyncResolveCrossPageReferences, "Resolving cross-page references", CountUnit: RunPhaseCountUnit.ReferenceValues),

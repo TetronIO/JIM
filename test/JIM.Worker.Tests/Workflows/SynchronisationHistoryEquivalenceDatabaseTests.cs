@@ -343,6 +343,18 @@ public class SynchronisationHistoryEquivalenceDatabaseTests
 
         seed.SyncRules.Add(rule);
         await seed.SaveChangesAsync();
+
+        // The accounts it provisioned earlier are managed by it (#3170); an account no export rule manages is left alone
+        // when its person is deleted, unless a rule is recorded as having covered it.
+        await ExecuteAsync(
+            """
+            UPDATE "ConnectedSystemObjects" SET "JoinSyncRuleId" = @ruleId, "JoinSyncRuleName" = @ruleName
+            WHERE "ConnectedSystemId" = @systemId AND "JoinType" = @provisioned
+            """,
+            new NpgsqlParameter("ruleId", NpgsqlDbType.Integer) { Value = rule.Id },
+            new NpgsqlParameter("ruleName", NpgsqlDbType.Text) { Value = rule.Name },
+            new NpgsqlParameter("systemId", NpgsqlDbType.Integer) { Value = _directoryId },
+            new NpgsqlParameter("provisioned", NpgsqlDbType.Integer) { Value = (int)ConnectedSystemObjectJoinType.Provisioned });
     }
 
     /// <summary>People in HR, created through the import's own create writer, each with the manager named by number.</summary>

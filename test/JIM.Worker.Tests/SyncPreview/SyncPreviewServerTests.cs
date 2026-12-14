@@ -1,6 +1,7 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using JIM.Application.Resources;
 using JIM.Application;
 using JIM.Models.Activities;
 using JIM.Models.Core;
@@ -18,6 +19,8 @@ using Microsoft.EntityFrameworkCore;
 using MockQueryable.Moq;
 using Moq;
 using SyncRepository = JIM.InMemoryData.SyncRepository;
+
+using JIM.Worker.Tests.Support;
 
 namespace JIM.Worker.Tests.SyncPreview;
 
@@ -191,6 +194,8 @@ public class SyncPreviewServerTests
             JoinType = ConnectedSystemObjectJoinType.Joined
         };
         SyncRepo.SeedConnectedSystemObject(cso);
+        // The export rule has covered the account joined to the object (#3170), so its Deprovisioning Action applies when it leaves scope
+        SyncRepo.RecordCoverage(exportRule, cso);
 
         if (csoStoredEmployeeId != null)
         {
@@ -989,6 +994,7 @@ public class SyncPreviewServerTests
             JoinType = ConnectedSystemObjectJoinType.Provisioned
         };
         SyncRepo.SeedConnectedSystemObject(targetCso);
+        SyncRepo.RecordCoverage(exportRule, targetCso); // the rule has covered the account it exported to (#3170)
 
         // Act
         var result = await Jim.SyncPreview.PreviewSyncForCsoAsync(cso.ConnectedSystemId, cso.Id);
@@ -1007,6 +1013,58 @@ public class SyncPreviewServerTests
                 && w.ConnectedSystemId == targetSystem.Id), Is.True,
                 "The disconnect-only downstream object is still warned about, which the Full Synchronisation preview counts");
             Assert.That(result.Outbound.ProposedExports, Is.Empty);
+        }
+    }
+
+    [Test]
+    public async Task PreviewSyncForCsoAsync_ScopeExitWithDownstreamAccountNoRuleManagedOrCovered_LeavesItInPlaceAndSaysWhyAsync()
+    {
+        // Arrange - the downstream account's export rule says Delete, but it never covered the account and does not manage it,
+        // so it has no say (#3170): the Metaverse Object's deletion only disconnects the account, as the run does. The rule
+        // matches, so the warning must not claim that no export rule matches.
+        var (cso, mvo, _, _) = ArrangeOutOfScopeCascadeFixture(MetaverseObjectDeletionRule.WhenAuthoritativeSourceDisconnected);
+        mvo.Type!.DeletionTriggerConnectedSystemIds = [cso.ConnectedSystemId];
+
+        var targetSystem = ConnectedSystemsData.First(s => s.Id != cso.ConnectedSystemId);
+        var targetUserType = ConnectedSystemObjectTypesData.Single(t => t.Name == "TARGET_USER");
+        var exportRule = SyncRulesData.Single(sr => sr.Name == "Dummy User Export Synchronisation Rule 1");
+        exportRule.Enabled = true;
+        exportRule.Direction = SyncRuleDirection.Export;
+        exportRule.MetaverseObjectTypeId = mvo.Type!.Id;
+        exportRule.ConnectedSystemId = targetSystem.Id;
+        exportRule.ConnectedSystem = targetSystem;
+        exportRule.ConnectedSystemObjectTypeId = targetUserType.Id;
+        exportRule.ConnectedSystemObjectType = targetUserType;
+        exportRule.OutboundDeprovisionAction = OutboundDeprovisionAction.Delete;
+        exportRule.CoverageRecordedAt = DateTime.UtcNow;
+        exportRule.ObjectScopingCriteriaGroups.Clear();
+        exportRule.ObjectMatchingRules = new List<ObjectMatchingRule>();
+
+        var targetCso = new ConnectedSystemObject
+        {
+            Id = Guid.NewGuid(),
+            ConnectedSystemId = targetSystem.Id,
+            ConnectedSystem = targetSystem,
+            Type = targetUserType,
+            TypeId = targetUserType.Id,
+            Status = ConnectedSystemObjectStatus.Normal,
+            MetaverseObjectId = mvo.Id
+        };
+        SyncRepo.SeedConnectedSystemObject(targetCso);
+
+        // Act
+        var result = await Jim.SyncPreview.PreviewSyncForCsoAsync(cso.ConnectedSystemId, cso.Id);
+
+        // Assert
+        var deletionNode = result.OutcomeTree[0].Children.Single(c => c.OutcomeType == ActivityRunProfileExecutionItemSyncOutcomeType.MvoDeleted);
+        var warning = result.Warnings.SingleOrDefault(w => w.Code == SyncPreviewMessageCode.DownstreamDisconnectOnly && w.ConnectedSystemId == targetSystem.Id);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(deletionNode.Children, Is.Empty, "the run records no outcome for an account no rule has a say over");
+            Assert.That(result.Outbound.ProposedExports, Is.Empty);
+            Assert.That(warning, Is.Not.Null);
+            Assert.That(warning?.LocalisedDetail?.Key, Is.EqualTo(nameof(PreviewMessages.SyncPreviewDownstreamDisconnectOnlyNoCoverage)),
+                "a rule matches but never covered the account, which is not 'no matching rule'");
         }
     }
 
@@ -1045,6 +1103,7 @@ public class SyncPreviewServerTests
             JoinType = ConnectedSystemObjectJoinType.Provisioned
         };
         SyncRepo.SeedConnectedSystemObject(targetCso);
+        SyncRepo.RecordCoverage(exportRule, targetCso); // the rule has covered the account it exported to (#3170)
 
         // Act
         var result = await Jim.SyncPreview.PreviewSyncForCsoAsync(cso.ConnectedSystemId, cso.Id);

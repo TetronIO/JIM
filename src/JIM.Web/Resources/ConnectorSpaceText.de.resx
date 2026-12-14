@@ -1242,4 +1242,43 @@
   <data name="PevBinary" xml:space="preserve">
     <value>[Binärdaten: {0} Bytes]</value>
   </data>
+  <data name="CsoExportRulesTitle" xml:space="preserve">
+    <value>Exportregeln für dieses Objekt</value>
+  </data>
+  <data name="CsoExportRulesIntro" xml:space="preserve">
+    <value>Eine Regel deprovisioniert nur ein Objekt, das sie verwaltet oder abgedeckt hat.</value>
+  </data>
+  <data name="CsoExportRulesColumnRule" xml:space="preserve">
+    <value>Synchronisierungsregel</value>
+  </data>
+  <data name="CsoExportRulesColumnRelationship" xml:space="preserve">
+    <value>Beziehung</value>
+  </data>
+  <data name="CsoExportRulesColumnSince" xml:space="preserve">
+    <value>Seit</value>
+  </data>
+  <data name="CsoExportRulesColumnAction" xml:space="preserve">
+    <value>Deprovisionierungsaktion</value>
+  </data>
+  <data name="CsoExportRuleManages" xml:space="preserve">
+    <value>Verwaltet</value>
+  </data>
+  <data name="CsoExportRuleCovers" xml:space="preserve">
+    <value>Deckt ab</value>
+  </data>
+  <data name="CsoExportRuleNeverCovered" xml:space="preserve">
+    <value>Nie abgedeckt</value>
+  </data>
+  <data name="CsoExportRuleLeavingDelete" xml:space="preserve">
+    <value>Wird entfernt: Löschen in der Warteschlange</value>
+  </data>
+  <data name="CsoExportRuleLeavingDisable" xml:space="preserve">
+    <value>Wird entfernt: Deaktivieren in der Warteschlange</value>
+  </data>
+  <data name="CsoExportRuleActionNotApplicable" xml:space="preserve">
+    <value>{0} (gilt nicht)</value>
+  </data>
+  <data name="CsoExportRulesEmpty" xml:space="preserve">
+    <value>Keine Exportsynchronisierungsregel zielt auf den Typ dieses Objekts.</value>
+  </data>
 </root>

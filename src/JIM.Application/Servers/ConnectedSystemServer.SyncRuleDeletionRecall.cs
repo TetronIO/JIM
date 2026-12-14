@@ -508,7 +508,15 @@ public partial class ConnectedSystemServer
     {
         var workingSet = new ExportEvaluationWorkingSet();
         var deprovisioningExports = await Application.ExportEvaluation.EvaluateOutOfScopeExportsAsync(mvo, exportEvaluationCache, workingSet);
-        if (deprovisioningExports.Count == 0 && workingSet.CancelledProvisionings.Count == 0 && workingSet.Disconnections.Count == 0)
+
+        // The coverage a sibling's keeping of an account ended (#3170): persisted here, as the worker's page flush does on the
+        // synchronisation path, or the departing rule would keep a say over an account another rule now keeps.
+        var endedCoverage = workingSet.CoverageEnds.Where(end => end.SyncRuleId.HasValue)
+            .Select(end => (end.ConnectedSystemObjectId, end.SyncRuleId!.Value)).ToList();
+        if (endedCoverage.Count > 0)
+            await Application.SyncRepo.DeleteExportRuleCoveragesAsync(endedCoverage);
+
+        if (deprovisioningExports.Count == 0 && workingSet.CancelledProvisionings.Count == 0 && workingSet.Disconnections.Count == 0 && workingSet.JoinsKept.Count == 0)
             return 0;
 
         Log.Information(
@@ -563,6 +571,18 @@ public partial class ConnectedSystemServer
                         typeNames.Resolve(disconnection.ConnectedSystemId, syncRuleId: disconnection.SyncRuleId)),
                     syncRuleId: disconnection.SyncRuleId,
                     syncRuleName: disconnection.SyncRuleName);
+            }
+
+            // A join an import rule holds, left in place by the export rule's deprovisioning (#3170).
+            foreach (var joinKept in workingSet.JoinsKept)
+            {
+                SyncOutcomeBuilder.AddRootOutcome(executionItem,
+                    ActivityRunProfileExecutionItemSyncOutcomeType.ExportJoinKept,
+                    targetEntityId: joinKept.ConnectedSystemObjectId,
+                    targetEntityDescription: SystemName(joinKept.ConnectedSystemId),
+                    detailMessage: joinKept.DescribeForAdministrator(),
+                    syncRuleId: joinKept.ExportSyncRuleId,
+                    syncRuleName: joinKept.ExportSyncRuleName);
             }
 
             SyncOutcomeBuilder.BuildOutcomeSummary(executionItem);

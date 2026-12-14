@@ -89,8 +89,18 @@ public sealed class ActivityPhaseReporter
     {
         var log = logger ?? Log.ForContext<ActivityPhaseReporter>();
         var connectorPhases = GetConnectorPhases(connector, connectedSystem, runProfile, log);
+        var inapplicable = GetInapplicablePhaseKeys(connector);
+
+        // The coverage step exists only for a synchronisation that starts with an export rule waiting to have its existing
+        // coverage recorded (#3170); with nothing waiting it would show as skipped on every run for ever.
+        if (runProfile.RunType is ConnectedSystemRunType.FullSynchronisation or ConnectedSystemRunType.DeltaSynchronisation &&
+            await syncRepo.CountExportRulesAwaitingCoverageAsync() == 0)
+        {
+            inapplicable = new HashSet<string>(inapplicable, StringComparer.Ordinal) { RunPhaseKeys.SyncRecordCoverage };
+        }
+
         var phases = ActivityPhaseSet.Declare(
-            activity.Id, runProfile.RunType, connectorPhases, GetInapplicablePhaseKeys(connector));
+            activity.Id, runProfile.RunType, connectorPhases, inapplicable);
         var reporter = new ActivityPhaseReporter(syncRepo, activity, phases, log);
 
         if (phases.Phases.Count > 0)

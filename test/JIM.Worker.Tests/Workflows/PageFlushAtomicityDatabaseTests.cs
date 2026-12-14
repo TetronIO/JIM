@@ -41,6 +41,7 @@ public class PageFlushAtomicityDatabaseTests
     private int _externalIdAttributeId;
     private int _displayNameAttributeId;
     private int _directorySystemId;
+    private int _exportRuleId;
     private int _directoryTypeId;
     private int _directoryExternalIdAttributeId;
 
@@ -263,6 +264,76 @@ public class PageFlushAtomicityDatabaseTests
 
     private sealed record Counts(int Mvos, int DirectoryObjects, int PendingExports);
 
+    /// <summary>
+    /// Finishing the export rule coverage record (#3170) must happen on a JimApplication of its own, before the run reads its
+    /// rules: the Worker's context tracks every rule it reads and never refreshes a tracked entity from a later query, so
+    /// a rule read first would still say its coverage was unrecorded for the whole run, and a leaver's account would be
+    /// left alone. Run on its own context first, the rule is recorded in the database and a tracking context that reads
+    /// it afterwards sees that.
+    /// </summary>
+    [Test]
+    public async Task EnsureExportRuleCoverageRecorded_OnItsOwnContextBeforeARunReadsTheRules_TheTrackingRunSeesTheRuleRecordedAsync()
+    {
+        await SeedConfigurationAsync(provisionToDirectory: false);
+        await using (var reset = NewContext())
+            await reset.Database.ExecuteSqlRawAsync("UPDATE \"SyncRules\" SET \"CoverageRecordedAt\" = NULL WHERE \"Id\" = {0}", _exportRuleId);
+
+        await using var runContext = NewContext(trackAll: true);
+        using var run = NewJim(runContext);
+        Assert.That(await run.SyncRepository.CountExportRulesAwaitingCoverageAsync(), Is.EqualTo(1), "arrange: the rule is waiting");
+
+        // The recording runs on a context of its own, not the run's.
+        await using (var recordingContext = NewContext(trackAll: true))
+        {
+            using var recording = NewJim(recordingContext);
+            var result = await recording.ExportEvaluation.EnsureExportRuleCoverageRecordedAsync();
+            Assert.That(result.RulesRecorded, Is.EqualTo(1));
+        }
+
+        var rules = await run.SyncRepository.GetAllSyncRulesAsync(withChangeTracking: true);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(rules.Single(r => r.Id == _exportRuleId).CoverageRecordedAt, Is.Not.Null,
+                "the rule the run reads, tracked, carries the recorded state");
+            Assert.That(await run.SyncRepository.CountExportRulesAwaitingCoverageAsync(), Is.Zero, "and nothing is waiting any longer");
+        }
+    }
+
+    /// <summary>
+    /// The case the ordering above prevents, shown for what it is: a rule a tracking context read before the recording
+    /// finished keeps saying it is unrecorded, because the later query does not refresh it.
+    /// </summary>
+    [Test]
+    public async Task EnsureExportRuleCoverageRecorded_AfterATrackingContextReadTheRule_ThatContextKeepsTheStaleStateAsync()
+    {
+        await SeedConfigurationAsync(provisionToDirectory: false);
+        await using (var reset = NewContext())
+            await reset.Database.ExecuteSqlRawAsync("UPDATE \"SyncRules\" SET \"CoverageRecordedAt\" = NULL WHERE \"Id\" = {0}", _exportRuleId);
+
+        await using var runContext = NewContext(trackAll: true);
+        using var run = NewJim(runContext);
+        var rulesReadFirst = await run.SyncRepository.GetAllSyncRulesAsync(withChangeTracking: true);
+
+        await using (var recordingContext = NewContext(trackAll: true))
+        {
+            using var recording = NewJim(recordingContext);
+            await recording.ExportEvaluation.EnsureExportRuleCoverageRecordedAsync();
+        }
+
+        var rulesReadAgain = await run.SyncRepository.GetAllSyncRulesAsync(withChangeTracking: true);
+
+        Assert.That(rulesReadAgain.Single(r => r.Id == _exportRuleId).CoverageRecordedAt, Is.Null,
+            "a tracked rule is not refreshed from a later query, which is why the recording must come before the first read");
+        Assert.That(rulesReadFirst.Single(r => r.Id == _exportRuleId), Is.SameAs(rulesReadAgain.Single(r => r.Id == _exportRuleId)));
+    }
+
+    private static JimApplication NewJim(JimDbContext context)
+    {
+        var repository = new PostgresDataRepository(context);
+        return new JimApplication(repository, syncRepository: repository.Sync);
+    }
+
     private async Task<Counts> CountAsync()
     {
         await using var ctx = NewContext();
@@ -424,7 +495,9 @@ public class PageFlushAtomicityDatabaseTests
         {
             Name = "Directory Export", ConnectedSystem = directory, Direction = SyncRuleDirection.Export, Enabled = true,
             ConnectedSystemObjectType = directoryType, MetaverseObjectType = mvType, ProvisionToConnectedSystem = provisionToDirectory,
-            OutboundDeprovisionAction = OutboundDeprovisionAction.Delete
+            OutboundDeprovisionAction = OutboundDeprovisionAction.Delete,
+            // A rule that has finished recording which accounts it covers (#3170): one that has not leaves an account no rule manages alone.
+            CoverageRecordedAt = DateTime.UtcNow
         };
         exportRule.AttributeFlowRules.Add(new SyncRuleMapping
         {
@@ -434,6 +507,7 @@ public class PageFlushAtomicityDatabaseTests
         seed.SyncRules.AddRange(importRule, exportRule);
         await seed.SaveChangesAsync();
 
+        _exportRuleId = exportRule.Id;
         _systemId = system.Id;
         _typeId = type.Id;
         _externalIdAttributeId = externalId.Id;
@@ -493,7 +567,12 @@ public class PageFlushAtomicityDatabaseTests
             account.RecordJoin(ConnectedSystemObjectJoinMethod.Provisioning, null, DateTime.UtcNow);
             account.AttributeValues.Add(new ConnectedSystemObjectAttributeValue { Id = Guid.NewGuid(), AttributeId = _directoryExternalIdAttributeId, StringValue = $"A{n}" });
             await using var write = NewContext();
-            await new PostgresDataRepository(write).Sync.CreateConnectedSystemObjectsAsync([account]);
+            var sync = new PostgresDataRepository(write).Sync;
+            await sync.CreateConnectedSystemObjectsAsync([account]);
+
+            // The export rule covers the account it was evaluated with in scope: coverage is what lets it deprovision an
+            // account no rule manages when the person leaves (#3170).
+            await sync.AddExportRuleCoveragesAsync([new ExportRuleCoverage { ConnectedSystemObjectId = account.Id, SyncRuleId = _exportRuleId, Recorded = DateTime.UtcNow }]);
         }
 
         return mvoIds;

@@ -319,6 +319,9 @@ public class StalePendingExportLifecycleWorkflowTests : WorkflowTestBase
 
         var exportRule = await CreateExportSyncRuleAsync(directory.Id, directoryType, mvType, "Directory Export",
             enableProvisioning: false, deprovisionAction: OutboundDeprovisionAction.Disconnect);
+        // A rule created since JIM began recording coverage (#2826): the run that sends the account its change records the rule
+        // as covering it, which is what lets the rule disconnect the account when it leaves scope (#3170).
+        exportRule.CoverageRecordedAt = DateTime.UtcNow;
         var directoryDisplayName = directoryType.Attributes.Single(a => a.Name == "DisplayName");
         var displayNameMapping = new SyncRuleMapping
         {
@@ -371,6 +374,14 @@ public class StalePendingExportLifecycleWorkflowTests : WorkflowTestBase
             ?? throw new InvalidOperationException("arrange: the export rule reloads");
         SyncRepo.SeedSyncRule(trackedExportRule);
         var trackedDisplayNameMapping = trackedExportRule.AttributeFlowRules.Single(m => m.Id == displayNameMapping.Id);
+
+        // The Directory's import rule has done its job (it joined the account). Switched off, no import rule holds the account in
+        // scope, so an export rule disconnecting it on leaving scope breaks the join (#3170; an import rule that still held it
+        // would keep the join, which the Never Covered tests cover).
+        var trackedDirectoryImport = await Jim.ConnectedSystems.GetSyncRuleAsync(directoryImport.Id)
+            ?? throw new InvalidOperationException("arrange: the Directory import rule reloads");
+        trackedDirectoryImport.Enabled = false;
+        SyncRepo.SeedSyncRule(trackedDirectoryImport);
 
         return new Context(hr, directory, hrCso, directoryCso, trackedExportRule, trackedDisplayNameMapping, administrator);
     }

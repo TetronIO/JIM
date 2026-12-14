@@ -323,6 +323,12 @@ function Save-Diagnostics {
                 Set-Content (Join-Path $OutputPath "$leg-journal.log")
         }
         Save-KernelLog
+        # Every listening TCP port and the process holding it: the installer refuses a port something else holds, and
+        # says only that it is held. Elevated, since ss names another account's process only for root.
+        $listening = Invoke-Native -AllowFailure ($elevate + @('ss', '-ltnpH'))
+        $listening | Set-Content (Join-Path $OutputPath "$leg-listening.txt")
+        Write-Host "    Listening TCP ports:"
+        $listening -split "`n" | ForEach-Object { Write-Host "      $_" }
     }
     catch {
         Write-Warning "Could not save the containers' logs: $_"

@@ -2,9 +2,11 @@
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
 using JIM.Models.Activities.DTOs;
+using JIM.Models.Core;
 using JIM.Models.Logic.DTOs;
 using JIM.Models.Staging;
 using JIM.Models.Staging.DTOs;
+using JIM.Models.Transactional;
 using JIM.Models.Transactional.DTOs;
 using JIM.Utilities;
 
@@ -851,6 +853,13 @@ public class ConnectedSystemObjectDetailDto
     /// </summary>
     public ExchangeRecipientStateDto? ExchangeRecipient { get; set; }
 
+    /// <summary>
+    /// How each export Synchronisation Rule that targets the object's Connected System and Object Type relates to the object:
+    /// the rule that manages it first, then the rules that cover it, then the rules that have never covered it. Empty when
+    /// the object is not joined to a Metaverse Object or no enabled export rule targets it.
+    /// </summary>
+    public List<ConnectedSystemObjectExportRuleRelationshipDto> ExportRuleRelationships { get; set; } = new();
+
     public static ConnectedSystemObjectDetailDto FromEntity(ConnectedSystemObject entity)
     {
         return new ConnectedSystemObjectDetailDto
@@ -898,6 +907,56 @@ public class ConnectedSystemObjectDetailDto
 
         return dto;
     }
+}
+
+/// <summary>
+/// How one export Synchronisation Rule relates to a Connected System Object.
+/// </summary>
+public class ConnectedSystemObjectExportRuleRelationshipDto
+{
+    /// <summary>
+    /// The ID of the export Synchronisation Rule.
+    /// </summary>
+    public int SyncRuleId { get; set; }
+
+    /// <summary>
+    /// The name of the export Synchronisation Rule.
+    /// </summary>
+    public string SyncRuleName { get; set; } = null!;
+
+    /// <summary>
+    /// Manages when the rule provisioned the account or matched it on export, and so decides whether it exists; Covers
+    /// when the object's Metaverse Object is in the rule's scope and the rule writes attributes to it without managing it;
+    /// NeverCovered when the rule targets the object's Connected System and Object Type but has neither managed nor covered it.
+    /// </summary>
+    public ExportRuleRelationship Relationship { get; set; }
+
+    /// <summary>
+    /// When the relationship began (UTC): when the rule was first recorded as covering the object (Covers), or when the
+    /// object was joined (Manages). Null for NeverCovered, and when no date is recorded.
+    /// </summary>
+    public DateTime? Since { get; set; }
+
+    /// <summary>
+    /// What the rule does to the object when its Metaverse Object leaves the rule's scope: Disconnect, Delete or Disable.
+    /// </summary>
+    public OutboundDeprovisionAction DeprovisioningAction { get; set; }
+
+    /// <summary>
+    /// The deprovisioning change (Delete or Disable) waiting to be exported for the object, when the rule manages or covers
+    /// it; null when none is queued, and always null for NeverCovered.
+    /// </summary>
+    public PendingExportChangeType? QueuedDeprovisioning { get; set; }
+
+    public static ConnectedSystemObjectExportRuleRelationshipDto FromModel(ConnectedSystemObjectExportRuleRelationship model) => new()
+    {
+        SyncRuleId = model.SyncRuleId,
+        SyncRuleName = model.SyncRuleName,
+        Relationship = model.Relationship,
+        Since = model.Since,
+        DeprovisioningAction = model.DeprovisioningAction,
+        QueuedDeprovisioning = model.QueuedDeprovisioning
+    };
 }
 
 /// <summary>

@@ -240,6 +240,18 @@ public partial class SyncEngine
             .ToList();
 
     /// <summary>
+    /// Whether a join or projection of an account of the given Object Type puts its Metaverse Object through export
+    /// evaluation although no attribute changed (#3170): true when an enabled export rule writes to that type. Evaluating
+    /// is what lets the rule record that it covers the account, and send it everything the rule writes (#2826), so a
+    /// rule can later deprovision an account an import rule joined. The run and the preview both call this, so they
+    /// cannot disagree. A join LOST is not covered here: breaking a join clears its coverage already.
+    /// </summary>
+    /// <param name="connectedSystemObjectTypeId">The Object Type of the account that was joined or projected.</param>
+    /// <param name="exportTargetObjectTypeIds">The Object Types the enabled export rules write to.</param>
+    public static bool JoinNeedsExportEvaluation(int connectedSystemObjectTypeId, IReadOnlySet<int> exportTargetObjectTypeIds) =>
+        exportTargetObjectTypeIds.Contains(connectedSystemObjectTypeId);
+
+    /// <summary>
     /// The export rule that manages a Connected System Object: the one recorded on its join, when an export rule made the
     /// join by provisioning the object or matching it on export (#2826). Only that rule decides whether the account exists;
     /// every other export rule covering it only adds attributes. Null for a join an import rule made, and for one whose
@@ -256,15 +268,20 @@ public partial class SyncEngine
     /// whatever its Deprovisioning Action says. The managing rule's own scope decides.</item>
     /// <item>The departing rule manages the account: another covering rule keeps it only if it provisions, by taking it
     /// over. A rule that only adds attributes never keeps an account alive.</item>
-    /// <item>No export rule manages the account (an import rule joined it): any covering rule keeps it, as before.</item>
+    /// <item>No export rule manages the account (an import rule joined it) and the departing rule never covered it: the rule has
+    /// no say over an account it never had anything to do with, so nothing is deprovisioned
+    /// (<see cref="ExportScopeExitOutcome.NeverCovered"/>), whether or not a sibling covers it.</item>
+    /// <item>No export rule manages the account and the departing rule covered it: any covering rule keeps it, as before.</item>
     /// </list>
     /// Otherwise the departing rule's Deprovisioning Action applies.
     /// </summary>
     /// <param name="coveringCandidates">The export rules that still cover the Metaverse Object (in scope, or whose scope a
     /// preview cannot decide). Rules for another Connected System or Object Type, and the departing rule, are ignored.</param>
+    /// <param name="coveredByDepartingRule">Whether the departing rule has covered the account (it holds a coverage record for
+    /// it). Required, so every caller decides it from real coverage; it matters only for an account no export rule manages.</param>
     public static ExportScopeExitDecision DecideExportScopeExit(SyncRule departingRule, ConnectedSystemObject account,
-        IReadOnlyList<SyncRule> coveringCandidates) =>
-        DecideExportScopeExit(departingRule, ManagingExportRuleId(account), coveringCandidates);
+        IReadOnlyList<SyncRule> coveringCandidates, bool coveredByDepartingRule) =>
+        DecideExportScopeExit(departingRule, ManagingExportRuleId(account), coveringCandidates, coveredByDepartingRule);
 
     /// <summary>
     /// The changes that recall what <paramref name="departingRule"/> wrote to an account it stops covering while the account
@@ -315,15 +332,50 @@ public partial class SyncEngine
         mapping.FlowsOnUpdateExport();
 
     /// <summary>
-    /// <see cref="DecideExportScopeExit(SyncRule, ConnectedSystemObject, IReadOnlyList{SyncRule})"/>, given the account's
+    /// Whether an export rule's deprovisioning may break the join of <paramref name="account"/> (#3170). A join an export rule
+    /// made is the export rules' to end. A join an import rule made is the import rule's: while an enabled import rule for the
+    /// account's Connected System and Object Type still has the account in scope, the join is kept. When no rule is known to
+    /// hold it but the scope of one could not be decided, the join is kept too, to be decided again next time.
+    /// </summary>
+    /// <param name="importRuleScopes">The import rules to consider, each with whether it has the account in scope (null when that
+    /// could not be decided). Rules that are disabled, not import rules, or for another Connected System or Object Type are ignored.</param>
+    public static ExportJoinBreakDecision DecideExportJoinBreak(ConnectedSystemObject account,
+        IReadOnlyList<(SyncRule ImportRule, bool? InScope)> importRuleScopes)
+    {
+        if (IsJoinMadeByExportRule(account))
+            return new ExportJoinBreakDecision(ExportJoinBreakOutcome.BreakJoin);
+
+        var relevant = importRuleScopes
+            .Where(entry => entry.ImportRule.Enabled &&
+                            entry.ImportRule.Direction == SyncRuleDirection.Import &&
+                            entry.ImportRule.ConnectedSystemId == account.ConnectedSystemId &&
+                            entry.ImportRule.ConnectedSystemObjectTypeId == account.TypeId)
+            .ToList();
+
+        var holding = relevant.Where(entry => entry.InScope == true).OrderBy(entry => entry.ImportRule.Id).Select(entry => entry.ImportRule).FirstOrDefault();
+        if (holding != null)
+            return new ExportJoinBreakDecision(ExportJoinBreakOutcome.KeptByImportRule, holding);
+
+        return relevant.Any(entry => entry.InScope == null)
+            ? new ExportJoinBreakDecision(ExportJoinBreakOutcome.KeptScopeUndecided)
+            : new ExportJoinBreakDecision(ExportJoinBreakOutcome.BreakJoin);
+    }
+
+    /// <summary>
+    /// <see cref="DecideExportScopeExit(SyncRule, ConnectedSystemObject, IReadOnlyList{SyncRule}, bool)"/>, given the account's
     /// managing rule as it stood before anything acted on it. Several rules can leave in one evaluation, and the first to
     /// disconnect the account clears its join record; every one of them must still be judged against the rule that managed it.
     /// </summary>
     public static ExportScopeExitDecision DecideExportScopeExit(SyncRule departingRule, int? managingRuleId,
-        IReadOnlyList<SyncRule> coveringCandidates)
+        IReadOnlyList<SyncRule> coveringCandidates, bool coveredByDepartingRule)
     {
         if (managingRuleId.HasValue && managingRuleId.Value != departingRule.Id)
             return new ExportScopeExitDecision(ExportScopeExitOutcome.ManagedByAnotherRule);
+
+        // An export rule has a say over an account only if it manages it or has covered it. Checked before looking for a
+        // covering sibling: a rule that never had the account has nothing to deprovision, and nothing for a sibling to keep.
+        if (!managingRuleId.HasValue && !coveredByDepartingRule)
+            return new ExportScopeExitDecision(ExportScopeExitOutcome.NeverCovered);
 
         var coveringRule = coveringCandidates.FirstOrDefault(rule =>
             rule.Id != departingRule.Id &&
@@ -355,7 +407,8 @@ public partial class SyncEngine
         if (managingRule == null || inScopeExportRules.Any(rule => rule.Id == managingRuleId))
             return false;
 
-        return DecideExportScopeExit(managingRule, account, inScopeExportRules).Outcome == ExportScopeExitOutcome.Deprovision;
+        // The account is managed (checked above), so the departing rule's coverage does not enter into the decision.
+        return DecideExportScopeExit(managingRule, account, inScopeExportRules, coveredByDepartingRule: false).Outcome == ExportScopeExitOutcome.Deprovision;
     }
 
     /// <summary>

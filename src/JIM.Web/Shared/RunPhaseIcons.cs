@@ -31,6 +31,7 @@ public static class RunPhaseIcons
         [RunPhaseKeys.ImportRecordResults] = Icons.Material.Filled.Assignment,
 
         // Synchronisation
+        [RunPhaseKeys.SyncRecordCoverage] = Icons.Material.Filled.PlaylistAddCheck,
         [RunPhaseKeys.SyncPrepare] = Icons.Material.Filled.Rule,
         [RunPhaseKeys.SyncProcessObjects] = Icons.Material.Filled.Sync,
         [RunPhaseKeys.SyncResolveCrossPageReferences] = Icons.Material.Filled.Link,

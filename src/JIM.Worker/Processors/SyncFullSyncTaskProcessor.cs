@@ -452,6 +452,7 @@ public class SyncFullSyncTaskProcessor : SyncTaskProcessorBase
         }
 
         LogMarkSummary();
+        LogNeverCoveredSummary();
         syncSpan.SetSuccess();
     }
 }

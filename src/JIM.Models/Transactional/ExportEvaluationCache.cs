@@ -35,6 +35,13 @@ public class ExportEvaluationCache
     public IReadOnlySet<int> ConnectionCriteriaObjectTypeIds { get; init; } = new HashSet<int>();
 
     /// <summary>
+    /// The Connected System Object Types the cached enabled export rules write to (#3170). A join to an object of one of
+    /// these types puts its Metaverse Object through export evaluation although no attribute changed, so the rule can
+    /// record that it covers the account and make the full send. Stable across pages.
+    /// </summary>
+    public IReadOnlySet<int> ExportTargetObjectTypeIds { get; init; } = new HashSet<int>();
+
+    /// <summary>
     /// Per-page: which of <see cref="ConnectionCriteriaObjectTypeIds"/> each of the page's Metaverse Objects is joined to,
     /// read in one statement. Null when no rule needs it. Rebuilt each page via RefreshForPageAsync.
     /// </summary>

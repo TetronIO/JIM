@@ -108,7 +108,7 @@ Deprovisioning is removing or releasing an identity's accounts in target systems
 | **Disable** | Disables the account in the target system, then unlinks it and leaves it in place, so it can be kept for audit and re-enabled for a rehire |
 | **Delete** | Removes the account from the target system entirely |
 
-The action applies however JIM came to manage the account: accounts JIM provisioned, and existing accounts it matched (joined), are treated the same. So what happens when someone leaves is set per target system.
+The action applies to accounts the rule manages or has covered, however JIM came to manage them: accounts JIM provisioned, and existing accounts it matched (joined), are treated the same. An account the rule never had in scope is left alone. So what happens when someone leaves is set per target system. See [Deprovisioning](../configuration/deprovisioning.md).
 
 The Deprovisioning Action is set on each export Synchronisation Rule, and can be reviewed and changed for all of a Metaverse Object Type's export rules at once on its **Downstream Deprovisioning** panel.
 

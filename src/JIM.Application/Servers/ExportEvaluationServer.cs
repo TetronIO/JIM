@@ -116,7 +116,8 @@ public class ExportEvaluationServer
         return new ExportEvaluationCache(exportRulesByMvoTypeId, emptyCsoLookup, emptyCsoAttributeValues, targetSystemIds)
         {
             ExportRulesReadWatermark = exportRulesReadWatermark,
-            ConnectionCriteriaObjectTypeIds = exportRules.SelectMany(ScopingEvaluationServer.ConnectedObjectTypeIds).ToHashSet()
+            ConnectionCriteriaObjectTypeIds = exportRules.SelectMany(ScopingEvaluationServer.ConnectedObjectTypeIds).ToHashSet(),
+            ExportTargetObjectTypeIds = exportRules.Select(sr => sr.ConnectedSystemObjectTypeId).ToHashSet()
         };
     }
 
@@ -411,6 +412,7 @@ public class ExportEvaluationServer
         // Scope is decided for every rule first, as the cached evaluation decides it (#2822).
         var inScopeExportRules = exportRules.Where(exportRule => IsMvoInScopeForExportRule(mvo, exportRule, connections)).ToList();
         var managingRuleIdsBeforeExit = new Dictionary<Guid, int?>();
+        var coverageReadForAccounts = new Dictionary<Guid, HashSet<int>>();
 
         foreach (var exportRule in exportRules.Except(inScopeExportRules))
         {
@@ -447,7 +449,8 @@ public class ExportEvaluationServer
             // The rule that manages the account decides whether it exists (#2826): an add-on rule leaving deprovisions nothing,
             // and the managing rule's exit is kept only by a rule that provisions, which takes the account over (#2822). An
             // account no export rule manages is kept by any rule still covering it.
-            if (SkipsDeprovisioningOnScopeExit(mvo, exportRule, existingCso, inScopeExportRules, managingRuleIdBeforeExit))
+            var coveringRuleIds = await GetCoveringRuleIdsAsync(null, existingCso, managingRuleIdBeforeExit, coverageReadForAccounts);
+            if (SkipsDeprovisioningOnScopeExit(mvo, exportRule, existingCso, inScopeExportRules, managingRuleIdBeforeExit, coveringRuleIds, workingSet))
                 continue;
 
             Log.Information("EvaluateOutOfScopeExportsAsync: MVO {MvoId} is out of scope for export rule {RuleName}. Handling deprovisioning for CSO {CsoId}",
@@ -795,8 +798,13 @@ public class ExportEvaluationServer
                 account.Status == ConnectedSystemObjectStatus.Normal)
                 fullSends.Add((account.Id, takenOverBy.Id));
 
+            // An account no export rule manages keeps each rule's row until that rule's deprovisioning of it is settled (#3170):
+            // a rule leaving the Metaverse Object's scope has not stopped being the rule that decides what becomes of the
+            // account (a queued Delete may yet be switched to a Disconnect), so the scope-exit evaluation ends the row, and a
+            // join break clears them all. Only a rule that has become the account's managing rule has its row ended here.
             result.CoverageEnded.AddRange(recorded
-                .Where(ruleId => ruleIdsForAccount.Contains(ruleId) && covering.All(rule => rule.Id != ruleId))
+                .Where(ruleId => ruleIdsForAccount.Contains(ruleId) && covering.All(rule => rule.Id != ruleId) &&
+                                 managingRuleId.HasValue)
                 .Select(ruleId => (account.Id, ruleId)));
         }
 
@@ -910,6 +918,60 @@ public class ExportEvaluationServer
     /// repeated after a restart is harmless.
     /// </remarks>
     public async Task<bool> AdvanceExportRuleCoverageBaselineAsync(ExportRuleCoverageBaselineCursor cursor, int pageSize)
+        => (await AdvanceExportRuleCoverageBaselineStepAsync(cursor, pageSize)).Worked;
+
+    /// <summary>
+    /// Accounts the baseline looks at per step when it is finished in one go (#3170): a synchronisation page's worth, the
+    /// size the Worker's idle-time recording uses, so a step reads and writes no more than a page of a run does and the
+    /// progress callback is called about as often as a page of a run reports.
+    /// </summary>
+    public const int ExportRuleCoverageEnsurePageSize = 500;
+
+    /// <summary>
+    /// Finishes recording the existing coverage of every enabled export rule still waiting (#3170), before anything
+    /// evaluates a scope exit or a Metaverse Object deletion. While a rule is waiting, an account no rule manages is left
+    /// alone on scope exit, and on deletion it is left behind for good, because nothing records that the rule ever
+    /// covered it. A no-op, costing one small count, when nothing is waiting.
+    /// </summary>
+    /// <remarks>
+    /// It runs on this server's own repository, so a caller that has already read the rules on a context that tracks them
+    /// (the Worker's) must call it on a JimApplication of its own, before reading them: a tracked rule is not refreshed
+    /// from a later query, so the caller would still see <c>CoverageRecordedAt</c> null.
+    /// </remarks>
+    /// <param name="cancellationToken">Stops between pages.</param>
+    /// <param name="onProgress">Called after each page with the accounts looked at so far; optional.</param>
+    /// <param name="pageSize">Accounts per step.</param>
+    public async Task<ExportRuleCoverageRecording> EnsureExportRuleCoverageRecordedAsync(CancellationToken cancellationToken = default,
+        Func<int, Task>? onProgress = null, int pageSize = ExportRuleCoverageEnsurePageSize)
+    {
+        if (await SyncRepo.CountExportRulesAwaitingCoverageAsync() == 0)
+            return default;
+
+        var cursor = new ExportRuleCoverageBaselineCursor();
+        var rulesRecorded = 0;
+        var accountsLookedAt = 0;
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var step = await AdvanceExportRuleCoverageBaselineStepAsync(cursor, pageSize);
+            if (!step.Worked)
+                break;
+
+            accountsLookedAt += step.AccountsLookedAt;
+            if (step.RuleCompleted)
+                rulesRecorded++;
+            if (onProgress != null)
+                await onProgress(accountsLookedAt);
+        }
+
+        Log.Information("EnsureExportRuleCoverageRecordedAsync: Recorded the existing coverage of {RuleCount} export rule(s) from {AccountCount} account(s)",
+            rulesRecorded, accountsLookedAt);
+        return new ExportRuleCoverageRecording(rulesRecorded, accountsLookedAt);
+    }
+
+    private readonly record struct CoverageBaselineStep(bool Worked, int AccountsLookedAt, bool RuleCompleted);
+
+    private async Task<CoverageBaselineStep> AdvanceExportRuleCoverageBaselineStepAsync(ExportRuleCoverageBaselineCursor cursor, int pageSize)
     {
         var allSyncRules = await SyncRepo.GetAllSyncRulesAsync();
         var awaiting = allSyncRules
@@ -919,7 +981,7 @@ public class ExportEvaluationServer
         if (awaiting.Count == 0)
         {
             cursor.SyncRuleId = null;
-            return false;
+            return new CoverageBaselineStep(false, 0, false);
         }
 
         var rule = awaiting.FirstOrDefault(candidate => candidate.Id == cursor.SyncRuleId) ?? awaiting[0];
@@ -941,7 +1003,8 @@ public class ExportEvaluationServer
                 LogSanitiser.Sanitise(rule.Name), coverages.Count, page.Count);
         }
 
-        if (page.Count < pageSize)
+        var ruleCompleted = page.Count < pageSize;
+        if (ruleCompleted)
         {
             await SyncRepo.MarkSyncRuleCoverageRecordedAsync(rule.Id, DateTime.UtcNow);
             cursor.SyncRuleId = null;
@@ -949,7 +1012,7 @@ public class ExportEvaluationServer
                 "covering from now on is sent every attribute it writes", LogSanitiser.Sanitise(rule.Name));
         }
 
-        return true;
+        return new CoverageBaselineStep(true, page.Count, ruleCompleted);
     }
 
     /// <summary>
@@ -1055,6 +1118,7 @@ public class ExportEvaluationServer
         // on the same system and Object Type still covers the object (#2822), which takes it over.
         var inScopeExportRules = exportRules.Where(exportRule => IsMvoInScopeForExportRule(mvo, exportRule, cache.Connections)).ToList();
         var managingRuleIdsBeforeExit = new Dictionary<Guid, int?>();
+        var coverageReadForAccounts = new Dictionary<Guid, HashSet<int>>();
 
         foreach (var exportRule in exportRules.Except(inScopeExportRules))
         {
@@ -1092,7 +1156,8 @@ public class ExportEvaluationServer
             // The rule that manages the account decides whether it exists (#2826): an add-on rule leaving deprovisions nothing,
             // and the managing rule's exit is kept only by a rule that provisions, which takes the account over (#2822). An
             // account no export rule manages is kept by any rule still covering it.
-            if (SkipsDeprovisioningOnScopeExit(mvo, exportRule, existingCso, inScopeExportRules, managingRuleIdBeforeExit))
+            var coveringRuleIds = await GetCoveringRuleIdsAsync(cache, existingCso, managingRuleIdBeforeExit, coverageReadForAccounts);
+            if (SkipsDeprovisioningOnScopeExit(mvo, exportRule, existingCso, inScopeExportRules, managingRuleIdBeforeExit, coveringRuleIds, workingSet))
                 continue;
 
             Log.Information("EvaluateOutOfScopeExportsAsync: MVO {MvoId} is out of scope for export rule {RuleName}. Handling deprovisioning for CSO {CsoId}",
@@ -1166,6 +1231,15 @@ public class ExportEvaluationServer
                         deleteToWithdraw.Id, deleteToWithdraw.Status, cso.Id, exportRule.Name);
                 }
 
+                // A join an import rule made is the import rule's: while an enabled import rule still has the account in scope,
+                // an export rule leaving scope cannot end it (#3170). Nothing is staged and no value is touched.
+                var joinBreak = await JoinBreakEvaluator.DecideAsync(cso);
+                if (joinBreak.Outcome != ExportJoinBreakOutcome.BreakJoin)
+                {
+                    RecordJoinKept(workingSet, cso, mvo, exportRule, joinBreak);
+                    return null;
+                }
+
                 // Break the join
                 cso.MetaverseObject = null;
                 cso.MetaverseObjectId = null;
@@ -1207,6 +1281,36 @@ public class ExportEvaluationServer
                     exportRule.OutboundDeprovisionAction, exportRule.Name);
                 return null;
         }
+    }
+
+    private ExportJoinBreakEvaluator? _joinBreakEvaluator;
+
+    private ExportJoinBreakEvaluator JoinBreakEvaluator => _joinBreakEvaluator ??= new ExportJoinBreakEvaluator(SyncRepo, Application.ScopingEvaluation);
+
+    /// <summary>
+    /// Records that an export rule's deprovisioning left an import rule's join in place (#3170). When an import rule holds the
+    /// account, the departing rule's coverage of it ends (its next evaluation finds the rule never covered it and does nothing);
+    /// when JIM could not decide, the coverage stays so the next evaluation decides again.
+    /// </summary>
+    private static void RecordJoinKept(ExportEvaluationWorkingSet workingSet, ConnectedSystemObject account, MetaverseObject mvo,
+        SyncRule exportRule, ExportJoinBreakDecision decision)
+    {
+        if (decision.Outcome == ExportJoinBreakOutcome.KeptByImportRule)
+        {
+            workingSet.RecordCoverageEnded(new ExportRuleCoverageEnd(account.Id, exportRule.Id));
+            Log.Information("HandleOutboundDeprovisioningAsync: Keeping the join of CSO {CsoId} to MVO {MvoId}: import rule {ImportRuleName} still has it in scope, " +
+                "so export rule {RuleName} leaving scope does not disconnect it", account.Id, mvo.Id,
+                LogSanitiser.Sanitise(decision.HoldingImportRule!.Name), LogSanitiser.Sanitise(exportRule.Name));
+        }
+        else
+        {
+            Log.Warning("HandleOutboundDeprovisioningAsync: Keeping the join of CSO {CsoId} to MVO {MvoId}: JIM could not decide whether an import rule still has it " +
+                "in scope, so export rule {RuleName} leaving scope does not disconnect it; the next evaluation decides again", account.Id, mvo.Id,
+                LogSanitiser.Sanitise(exportRule.Name));
+        }
+
+        workingSet.RecordJoinKept(new ExportJoinKept(account.Id, account.ConnectedSystemId, mvo.Id, exportRule.Id, exportRule.Name,
+            decision.HoldingImportRule?.Id, decision.HoldingImportRule?.Name));
     }
 
     /// <summary>
@@ -1402,6 +1506,14 @@ public class ExportEvaluationServer
         // the CSOs into their fates. The engine is called here without the existing Pending Export (verdict
         // only) and again below with it once the batch pre-read has run; it is a pure function, so the second
         // call costs nothing and keeps one implementation of the semantics.
+        // An export rule has a say over an account no rule manages only if it has covered it (#3170): the coverage record of
+        // every account concerned, in one statement for the batch. The deleted Metaverse Objects are not in a synchronisation
+        // page's cache, so it is read here rather than from there.
+        var coverageByCsoId = await SyncRepo.GetExportRuleCoveragesAsync(
+            csosByMvo.Values.SelectMany(joined => joined).Select(cso => cso.Id).Distinct().ToList());
+        IReadOnlyCollection<int> CoveringRuleIdsOf(ConnectedSystemObject cso) =>
+            coverageByCsoId.TryGetValue(cso.Id, out var ruleIds) ? ruleIds : [];
+
         var csoIdsToDisconnect = new List<Guid>();
         var csosToDelete = new List<(ConnectedSystemObject Cso, Guid MvoId)>();
         // Accounts a Disconnect action leaves in place. Recorded on the working set only once the broken joins are
@@ -1431,7 +1543,7 @@ public class ExportEvaluationServer
             {
                 csoIdsToDisconnect.Add(cso.Id);
 
-                var verdict = _syncEngine.DecideMvoDeletionExport(cso, mvoTypeId, exportRulesByMvoTypeId, existingPendingExport: null);
+                var verdict = _syncEngine.DecideMvoDeletionExport(cso, mvoTypeId, exportRulesByMvoTypeId, existingPendingExport: null, CoveringRuleIdsOf(cso));
                 switch (verdict.Reason)
                 {
                     case MvoDeletionExportReason.NoMetaverseObjectType:
@@ -1439,6 +1551,20 @@ public class ExportEvaluationServer
                         noMatchingRuleCount++;
                         workingSet.RecordDeleteDecision(cso.Id, verdict);
                         Log.Debug("EvaluateMvoDeletionsAsync: No export Synchronisation Rule matches CSO {CsoId} (system {SystemId}, object type {TypeId}); disconnecting only",
+                            cso.Id, cso.ConnectedSystemId, cso.TypeId);
+                        continue;
+                    case MvoDeletionExportReason.NoCoveringExportRule:
+                        // No rule manages the account and none that matches it has covered it, so none has a say: the account is
+                        // only disconnected. A rule whose Deprovisioning Action would have deleted or disabled it is recorded as
+                        // having left it alone, for the run's summary.
+                        noMatchingRuleCount++;
+                        workingSet.RecordDeleteDecision(cso.Id, verdict);
+                        foreach (var rule in exportRulesByMvoTypeId[mvoTypeId!.Value].Where(rule =>
+                                     rule.ConnectedSystemId == cso.ConnectedSystemId && rule.ConnectedSystemObjectTypeId == cso.TypeId &&
+                                     rule.OutboundDeprovisionAction is OutboundDeprovisionAction.Delete or OutboundDeprovisionAction.Disable))
+                            workingSet.RecordNeverCoveredAccount(new NeverCoveredAccount(cso.Id, rule.Id, rule.Name));
+                        Log.Debug("EvaluateMvoDeletionsAsync: No export Synchronisation Rule that matches CSO {CsoId} (system {SystemId}, object type {TypeId}) has covered it, " +
+                            "and none manages it; none has a say over it, so disconnecting only",
                             cso.Id, cso.ConnectedSystemId, cso.TypeId);
                         continue;
                     case MvoDeletionExportReason.MatchingRulesDeclineDeletion:
@@ -1484,7 +1610,7 @@ public class ExportEvaluationServer
                     ? stagedPe
                     : existingPesByCsoId.GetValueOrDefault(cso.Id);
                 var decision = _syncEngine.DecideMvoDeletionExport(
-                    cso, mvoTypeIdsByMvoId[mvoId], exportRulesByMvoTypeId, existingPe);
+                    cso, mvoTypeIdsByMvoId[mvoId], exportRulesByMvoTypeId, existingPe, CoveringRuleIdsOf(cso));
                 workingSet.RecordDeleteDecision(cso.Id, decision);
 
                 if (decision.ExistingPendingExportToReuse is { } reusedPe)
@@ -2640,6 +2766,55 @@ public class ExportEvaluationServer
         return true;
     }
 
+    /// <summary>
+    /// Puts an account a preview joins or projects only in memory in front of the export evaluation as the account it
+    /// would be (#3170). The run evaluates the Metaverse Object of every join to an Object Type an enabled export rule
+    /// writes to (<see cref="SyncEngine.JoinNeedsExportEvaluation"/>), and by then the account is joined in the database.
+    /// The cache read cannot see the join a preview has not made, so without this the evaluation would find no account and
+    /// propose creating one. The joined copy carries the join, its values are read as the cache reads them, and it holds
+    /// no coverage (a join starts none). Nothing is written. Returns whether the object is to be evaluated.
+    /// </summary>
+    internal async Task<bool> RecordPreviewedAccountJoinAsync(ExportEvaluationCache cache, ConnectedSystemObject account,
+        Guid metaverseObjectId, ConnectedSystemObjectJoinMethod method)
+    {
+        if (!SyncEngine.JoinNeedsExportEvaluation(account.TypeId, cache.ExportTargetObjectTypeIds))
+            return false;
+
+        var key = (metaverseObjectId, account.ConnectedSystemId);
+        if (cache.CsoLookup.ContainsKey(key))
+            return true;
+
+        var joined = new ConnectedSystemObject
+        {
+            Id = account.Id,
+            Created = account.Created,
+            LastUpdated = account.LastUpdated,
+            Type = account.Type,
+            TypeId = account.TypeId,
+            ConnectedSystem = account.ConnectedSystem,
+            ConnectedSystemId = account.ConnectedSystemId,
+            PartitionId = account.PartitionId,
+            ExternalIdAttributeId = account.ExternalIdAttributeId,
+            SecondaryExternalIdAttributeId = account.SecondaryExternalIdAttributeId,
+            Status = account.Status,
+            MetaverseObjectId = metaverseObjectId
+        };
+        joined.RecordJoin(method, null, DateTime.UtcNow);
+        cache.CsoLookup[key] = joined;
+
+        var values = await SyncRepo.GetCsoAttributeValuesByCsoIdsAsync([account.Id]);
+        // Appended to, not rebuilt: a page can join hundreds of accounts, and rebuilding the lookup for each would cost the whole
+        // page's values every time. The first join converts it once; later joins add only their own values.
+        if (cache.CsoAttributeValues is not AppendableLookup<(Guid CsoId, int AttributeId), ConnectedSystemObjectAttributeValue> appendable)
+            cache.CsoAttributeValues = appendable = AppendableLookup<(Guid CsoId, int AttributeId), ConnectedSystemObjectAttributeValue>.From(cache.CsoAttributeValues);
+        foreach (var value in values)
+            appendable.Append((value.ConnectedSystemObject.Id, value.AttributeId), value);
+        if (cache.CsoIdsWithPersistedPendingExports != null &&
+            (await SyncRepo.GetConnectedSystemObjectIdsWithPendingExportsAsync([account.Id])).Contains(account.Id))
+            cache.CsoIdsWithPersistedPendingExports.Add(account.Id);
+        return true;
+    }
+
     private Task<MetaverseObjectConnections?> ReadConnectionsAsync(Guid metaverseObjectId, IEnumerable<SyncRule> exportRules) =>
         ReadConnectionsAsync([metaverseObjectId], exportRules);
 
@@ -3002,13 +3177,30 @@ public class ExportEvaluationServer
 
     /// <summary>
     /// Whether an export rule leaving the Metaverse Object's scope leaves <paramref name="account"/> in place: another rule
-    /// manages it, or another rule keeps it (#2822, #2826). Logs which, at Debug, as the decision is the configuration's
-    /// normal state for every object that moves between rules.
+    /// manages it, another rule keeps it (#2822, #2826), or the rule never covered it and so has no say over it (#3170). Logs
+    /// which, at Debug, as the decision is the configuration's normal state for every object that moves between rules.
     /// </summary>
+    /// <param name="coveringRuleIds">The export rules recorded as covering <paramref name="account"/>.</param>
+    /// <param name="workingSet">Records an account left alone because the rule never covered it, for the run's summary.</param>
     private static bool SkipsDeprovisioningOnScopeExit(MetaverseObject mvo, SyncRule exportRule, ConnectedSystemObject account,
-        IReadOnlyList<SyncRule> inScopeExportRules, int? managingRuleIdBeforeExit)
+        IReadOnlyList<SyncRule> inScopeExportRules, int? managingRuleIdBeforeExit, IReadOnlySet<int> coveringRuleIds,
+        ExportEvaluationWorkingSet workingSet)
     {
-        var scopeExit = SyncEngine.DecideExportScopeExit(exportRule, managingRuleIdBeforeExit, inScopeExportRules);
+        // Until JIM has finished recording which accounts the rule covers it cannot say the rule covered this one, and a
+        // rule that does not know what it covers deprovisions nothing: that would delete accounts the rule never had.
+        var coverageKnown = exportRule.CoverageRecordedAt != null;
+        if (!managingRuleIdBeforeExit.HasValue && !coverageKnown)
+        {
+            // Warned once per rule per run from the run's tally, not per object.
+            Log.Debug("EvaluateOutOfScopeExportsAsync: MVO {MvoId} is out of scope for export rule {RuleName}, but JIM has not finished " +
+                "recording which accounts that rule covers, so CSO {CsoId} is not deprovisioned.",
+                mvo.Id, LogSanitiser.Sanitise(exportRule.Name), account.Id);
+            workingSet.RecordUnrecordedCoverageRule(new UnrecordedCoverageRule(exportRule.Id, exportRule.Name));
+            return true;
+        }
+
+        var coveredByDepartingRule = coverageKnown && coveringRuleIds.Contains(exportRule.Id);
+        var scopeExit = SyncEngine.DecideExportScopeExit(exportRule, managingRuleIdBeforeExit, inScopeExportRules, coveredByDepartingRule);
         switch (scopeExit.Outcome)
         {
             case ExportScopeExitOutcome.ManagedByAnotherRule:
@@ -3021,12 +3213,54 @@ public class ExportEvaluationServer
                 Log.Debug("EvaluateOutOfScopeExportsAsync: MVO {MvoId} is out of scope for export rule {RuleName}, but {CoveringRule} " +
                     "still covers it, so CSO {CsoId} is not deprovisioned.",
                     mvo.Id, LogSanitiser.Sanitise(exportRule.Name), LogSanitiser.Sanitise(scopeExit.CoveringRule!.Name), account.Id);
+                // The rule no longer has a say over an account no rule manages: a sibling keeps it (#3170).
+                if (!managingRuleIdBeforeExit.HasValue)
+                    workingSet.RecordCoverageEnded(new ExportRuleCoverageEnd(account.Id, exportRule.Id));
+                return true;
+
+            case ExportScopeExitOutcome.NeverCovered:
+                Log.Debug("EvaluateOutOfScopeExportsAsync: MVO {MvoId} is out of scope for export rule {RuleName}, but the rule never covered " +
+                    "CSO {CsoId} and no export rule manages it, so the rule has no say over it and does not deprovision it.",
+                    mvo.Id, LogSanitiser.Sanitise(exportRule.Name), account.Id);
+                workingSet.RecordNeverCoveredAccount(new NeverCoveredAccount(account.Id, exportRule.Id, exportRule.Name));
                 return true;
 
             default:
                 return false;
         }
     }
+
+    /// <summary>
+    /// The export rules recorded as covering <paramref name="account"/> (#3170). Read from the page's loaded coverage where it
+    /// has one; otherwise (a cache built outside synchronisation, or no cache) read from the repository, once per account for the
+    /// evaluation, in <paramref name="readForAccounts"/>. Only an account no export rule manages needs it, so a managed
+    /// account reads nothing.
+    /// </summary>
+    private async Task<IReadOnlySet<int>> GetCoveringRuleIdsAsync(ExportEvaluationCache? cache, ConnectedSystemObject account,
+        int? managingRuleId, Dictionary<Guid, HashSet<int>> readForAccounts)
+    {
+        if (managingRuleId.HasValue)
+            return new HashSet<int>();
+
+        if (cache?.Coverage != null)
+            return cache.Coverage.TryGetValue(account.Id, out var held) ? held : new HashSet<int>();
+
+        if (!readForAccounts.TryGetValue(account.Id, out var read))
+        {
+            var rows = await SyncRepo.GetExportRuleCoveragesAsync([account.Id]);
+            readForAccounts[account.Id] = read = rows.TryGetValue(account.Id, out var ruleIds) ? ruleIds : [];
+        }
+
+        return read;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="exportRule"/> cannot know it covered <paramref name="account"/>, because JIM has not finished
+    /// recording which accounts the rule covers and no export rule manages the account (#3170). Such a rule deprovisions
+    /// nothing, as the run decides in <see cref="SkipsDeprovisioningOnScopeExit"/>.
+    /// </summary>
+    private static bool SyncRuleLacksSayOverAccount(SyncRule exportRule, ConnectedSystemObject account) =>
+        exportRule.CoverageRecordedAt == null && SyncEngine.ManagingExportRuleId(account) == null;
 
     /// <summary>
     /// The export rule that managed <paramref name="account"/> when the scope-exit evaluation first saw it (#2826), so a rule
@@ -4210,6 +4444,12 @@ public class ExportEvaluationServer
                 }
             }
 
+            // What the run would read for the scope exits below: the export rules recorded as covering each of the Metaverse
+            // Object's accounts (#3170), from the loaded page where it holds them, otherwise in one statement for the accounts.
+            var coverageByCsoId = cache.Coverage ?? await SyncRepo.GetExportRuleCoveragesAsync(
+                exportRules.Select(rule => cache.CsoLookup.GetValueOrDefault((mvo.Id, rule.ConnectedSystemId)))
+                    .OfType<ConnectedSystemObject>().Select(account => account.Id).Distinct().ToList());
+
             foreach (var exportRule in exportRules)
             {
                 cache.CsoLookup.TryGetValue((mvo.Id, exportRule.ConnectedSystemId), out var existingCso);
@@ -4228,7 +4468,25 @@ public class ExportEvaluationServer
                     continue;
 
                 // Another rule manages the account, or keeps it (#2822, #2826): nothing is deprovisioned, as in the run.
-                if (SyncEngine.DecideExportScopeExit(exportRule, existingCso, inScopeExportRules).Outcome != ExportScopeExitOutcome.Deprovision)
+                // A rule whose coverage JIM has not finished recording deprovisions nothing, as in the run, and neither does a
+                // rule that has never covered the account (#3170); the run records nothing for either, so the preview says why
+                // in a note rather than as an outcome.
+                if (SyncRuleLacksSayOverAccount(exportRule, existingCso))
+                {
+                    result.ScopeExitNotes.Add(DescribeScopeExitNote(ExportRuleScopeExitNoteKind.CoverageNotRecorded, mvo, exportRule, existingCso));
+                    continue;
+                }
+
+                var coveredByExitingRule = exportRule.CoverageRecordedAt != null &&
+                                           coverageByCsoId.TryGetValue(existingCso.Id, out var coveringRuleIds) && coveringRuleIds.Contains(exportRule.Id);
+                var scopeExit = SyncEngine.DecideExportScopeExit(exportRule, existingCso, inScopeExportRules, coveredByExitingRule);
+                if (scopeExit.Outcome == ExportScopeExitOutcome.NeverCovered)
+                {
+                    result.ScopeExitNotes.Add(DescribeScopeExitNote(ExportRuleScopeExitNoteKind.NeverCovered, mvo, exportRule, existingCso));
+                    continue;
+                }
+
+                if (scopeExit.Outcome != ExportScopeExitOutcome.Deprovision)
                     continue;
 
                 var existingPe = await SyncRepo.GetPendingExportLightweightByConnectedSystemObjectIdAsync(existingCso.Id);
@@ -4250,6 +4508,34 @@ public class ExportEvaluationServer
                     continue;
                 }
 
+                var deprovisioningDecision = _syncEngine.DecideOutOfScopeDeprovisioning(exportRule, existingPe);
+
+                // A join an import rule made is the import rule's: while an enabled import rule still has the account in scope, the
+                // run keeps the join and stages nothing (#3170), so the preview proposes the same kept join, decided by the same
+                // read-only evaluation, and no disconnection.
+                if (deprovisioningDecision.Action == OutOfScopeDeprovisioningAction.Disconnect)
+                {
+                    var joinBreak = await JoinBreakEvaluator.DecideAsync(existingCso);
+                    if (joinBreak.Outcome != ExportJoinBreakOutcome.BreakJoin)
+                    {
+                        result.Entries.Add(new OutboundPreviewEntry
+                        {
+                            Kind = OutboundPreviewEntryKind.JoinKept,
+                            MetaverseObjectId = mvo.Id,
+                            SyncRuleId = exportRule.Id,
+                            SyncRuleName = exportRule.Name,
+                            ConnectedSystemId = exportRule.ConnectedSystemId,
+                            ExistingTargetCsoId = existingCso.Id,
+                            JoinKept = new ExportJoinKept(existingCso.Id, existingCso.ConnectedSystemId, mvo.Id, exportRule.Id, exportRule.Name,
+                                joinBreak.HoldingImportRule?.Id, joinBreak.HoldingImportRule?.Name)
+                        });
+                        continue;
+                    }
+                }
+
+                // Why the rule has a say over the account, and since when: read only for an account that is about to be deprovisioned,
+                // which is rare, never per object for a page (#3170).
+                var managesAccount = SyncEngine.ManagingExportRuleId(existingCso) == exportRule.Id;
                 result.Entries.Add(new OutboundPreviewEntry
                 {
                     Kind = OutboundPreviewEntryKind.Deprovisioning,
@@ -4258,13 +4544,29 @@ public class ExportEvaluationServer
                     SyncRuleName = exportRule.Name,
                     ConnectedSystemId = exportRule.ConnectedSystemId,
                     ExistingTargetCsoId = existingCso.Id,
-                    DeprovisioningDecision = _syncEngine.DecideOutOfScopeDeprovisioning(exportRule, existingPe)
+                    DeprovisioningDecision = deprovisioningDecision,
+                    RuleRelationship = managesAccount ? ExportRuleRelationship.Manages : ExportRuleRelationship.Covers,
+                    RuleRelationshipSince = managesAccount
+                        ? existingCso.DateJoined
+                        : await SyncRepo.GetExportRuleCoverageRecordedAsync(existingCso.Id, exportRule.Id)
                 });
             }
         }
 
         return result;
     }
+
+    private static ExportRuleScopeExitNote DescribeScopeExitNote(ExportRuleScopeExitNoteKind kind, MetaverseObject mvo, SyncRule exportRule,
+        ConnectedSystemObject account) => new()
+    {
+        Kind = kind,
+        SyncRuleId = exportRule.Id,
+        SyncRuleName = exportRule.Name,
+        ConnectedSystemId = exportRule.ConnectedSystemId,
+        MetaverseObjectId = mvo.Id,
+        ConnectedSystemObjectId = account.Id,
+        DeprovisionAction = exportRule.OutboundDeprovisionAction
+    };
 
     /// <summary>
     /// Builds the staging decision record for one in-scope (Metaverse Object, export Synchronisation Rule)

@@ -17,6 +17,8 @@ using JIM.Worker.Processors;
 using Moq;
 using SyncRepository = JIM.InMemoryData.SyncRepository;
 
+using JIM.Worker.Tests.Support;
+
 namespace JIM.Worker.Tests.OutboundSync;
 
 /// <summary>
@@ -406,7 +408,7 @@ public class DeletionCascadeExportReportingTests
     /// </summary>
     private void SeedExportSyncRule(OutboundDeprovisionAction outboundDeprovisionAction)
     {
-        SyncRepo.SeedSyncRule(new SyncRule
+        _exportRule = new SyncRule
         {
             Id = 900,
             Name = "Target Export Users",
@@ -417,8 +419,13 @@ public class DeletionCascadeExportReportingTests
             ConnectedSystemObjectTypeId = CsUserTypeId,
             MetaverseObjectTypeId = MvPersonTypeId,
             OutboundDeprovisionAction = outboundDeprovisionAction
-        });
+        };
+        SyncRepo.SeedSyncRule(_exportRule);
     }
+
+    // The seeded export rule; the accounts the candidates own are recorded as covered by it, because a rule
+    // only has a say over an account it manages or has covered (#3170).
+    private SyncRule? _exportRule;
 
     /// <summary>
     /// Seeds a Metaverse Object about to be deleted inline by the run, joined to a provisioned target
@@ -467,6 +474,8 @@ public class DeletionCascadeExportReportingTests
 
         SyncRepo.SeedMetaverseObject(mvo);
         SyncRepo.SeedConnectedSystemObject(targetCso);
+        if (_exportRule != null)
+            SyncRepo.RecordCoverage(_exportRule, targetCso);
         return (mvo, targetCso);
     }
 

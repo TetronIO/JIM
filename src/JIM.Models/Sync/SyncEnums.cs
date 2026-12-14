@@ -35,7 +35,10 @@ public enum MvoDeletionExportReason
     /// <summary>A matching rule with OutboundDeprovisionAction.Delete won; Delete beats Disable and Disconnect when rules conflict (#655).</summary>
     DeleteRuleWon,
     /// <summary>A matching rule with OutboundDeprovisionAction.Disable won, no matching rule saying Delete; Disable beats Disconnect (#2085).</summary>
-    DisableRuleWon
+    DisableRuleWon,
+    /// <summary>No export rule manages the CSO and none of the matching export rules has covered it, so no rule has a say over
+    /// it: the Metaverse Object's deletion only disconnects the account, whatever the rules' Deprovisioning Actions say.</summary>
+    NoCoveringExportRule
 }
 
 /// <summary>
@@ -52,7 +55,25 @@ public enum ExportScopeExitOutcome
     KeptByCoveringRule,
     /// <summary>Another export rule manages the account. A rule that only adds attributes to it never deprovisions it; the
     /// managing rule's own scope decides.</summary>
-    ManagedByAnotherRule
+    ManagedByAnotherRule,
+    /// <summary>No export rule manages the account and the departing rule never covered it, so the rule has no say over it:
+    /// nothing is deprovisioned, whatever its Deprovisioning Action says, and whether or not a sibling rule covers the account.</summary>
+    NeverCovered
+}
+
+/// <summary>
+/// Whether an export Synchronisation Rule's deprovisioning may break a join an import rule made (#3170). The join is the
+/// import rule's: while an import rule still has the account in scope, an export rule leaving scope cannot end it.
+/// </summary>
+public enum ExportJoinBreakOutcome
+{
+    /// <summary>No import rule holds the account (or an export rule made the join): the join is broken.</summary>
+    BreakJoin,
+    /// <summary>An enabled import rule for the account's Connected System and Object Type still has it in scope: the join is kept.</summary>
+    KeptByImportRule,
+    /// <summary>No import rule is known to hold the account, but the scope of at least one could not be decided: the join is
+    /// kept and the decision retried, since a broken join cannot be undone on a guess.</summary>
+    KeptScopeUndecided
 }
 
 /// <summary>
@@ -137,7 +158,26 @@ public enum OutboundPreviewEntryKind
     /// real run would cancel it outright rather than deprovisioning it: nothing would be staged and nothing
     /// exists in the target system to remove.
     /// </summary>
-    ProvisioningCancelled
+    ProvisioningCancelled,
+    /// <summary>
+    /// An export rule set to Disconnect left the object's scope, but the account's join was made by an import rule that is
+    /// enabled and still has the account in scope (or whose scope could not be decided), so the run keeps the join and stages
+    /// nothing (#3170). Carries the same <c>ExportJoinKept</c> record the run's outcome is described from.
+    /// </summary>
+    JoinKept
+}
+
+/// <summary>
+/// Why a preview says an export rule leaving a Metaverse Object's scope does nothing to a joined account (#3170). Neither is
+/// an outcome the run records: for a scoped write-back rule it is the normal state of most objects.
+/// </summary>
+public enum ExportRuleScopeExitNoteKind
+{
+    /// <summary>The rule has never covered the account and does not manage it, so its Deprovisioning Action does not apply.</summary>
+    NeverCovered,
+    /// <summary>JIM has not finished recording which accounts the rule covers, so the run records that first and the preview
+    /// may leave out a deprovisioning.</summary>
+    CoverageNotRecorded
 }
 
 /// <summary>

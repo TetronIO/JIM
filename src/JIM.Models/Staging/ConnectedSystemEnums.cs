@@ -673,3 +673,26 @@ public enum SynchronisationValueLoadFallbackReason
     /// Detection compares it.</summary>
     ReferencesObjectOnPage = 11
 }
+
+/// <summary>
+/// How an export Synchronisation Rule relates to one Connected System Object.
+/// </summary>
+public enum ExportRuleRelationship
+{
+    /// <summary>
+    /// The rule manages the object: it provisioned the account, or matched it on export. Only the managing rule decides
+    /// whether the account exists.
+    /// </summary>
+    Manages = 0,
+
+    /// <summary>
+    /// The rule covers the object: the object's Metaverse Object is in the rule's scope and the rule writes attributes to
+    /// it, but it does not manage the account.
+    /// </summary>
+    Covers = 1,
+
+    /// <summary>
+    /// The rule targets the object's Connected System and Object Type, but has neither managed nor covered the object.
+    /// </summary>
+    NeverCovered = 2
+}

@@ -862,7 +862,9 @@ public class SyncPreviewServer
                     {
                         if (refreshCacheForWorkingMvo)
                             await previewServer.RefreshExportEvaluationCacheForPageAsync(context.Cache, [typeMatchedMvo.Id]);
-                        if (await previewServer.RecordPreviewedJoinAsync(context.Cache, typeMatchedMvo.Id, cso.TypeId, joined: true))
+                        var movesConnectionScope = await previewServer.RecordPreviewedJoinAsync(context.Cache, typeMatchedMvo.Id, cso.TypeId, joined: true);
+                        var coversAccount = await previewServer.RecordPreviewedAccountJoinAsync(context.Cache, cso, typeMatchedMvo.Id, ConnectedSystemObjectJoinMethod.InboundMatching);
+                        if (movesConnectionScope || coversAccount)
                         {
                             var outboundForJoin = await previewServer.EvaluateOutboundPreviewForMaterialisedMvosAsync(
                                 [CloneForPreview(typeMatchedMvo)], context.Cache, synchronisationChanges: ([], null));
@@ -1226,13 +1228,19 @@ public class SyncPreviewServer
         var joinMovesConnectionScope = (inbound.WouldProject || inbound.WouldJoinMetaverseObjectId.HasValue) &&
             await previewServer.RecordPreviewedJoinAsync(context.Cache, workingMvo.Id, cso.TypeId, joined: true);
 
+        // The same join to an Object Type an export rule writes to is evaluated too (#3170), so the rule covers the account
+        // and sends it everything it writes. The account is joined only in memory, so it is put in front of the evaluation.
+        var joinCoversAccount = asTheRunWould && (inbound.WouldProject || inbound.WouldJoinMetaverseObjectId.HasValue) &&
+            await previewServer.RecordPreviewedAccountJoinAsync(context.Cache, cso, workingMvo.Id,
+                inbound.WouldProject ? ConnectedSystemObjectJoinMethod.Projection : ConnectedSystemObjectJoinMethod.InboundMatching);
+
         OutboundPreviewResult outbound;
         if (!asTheRunWould)
             outbound = await previewServer.EvaluateOutboundPreviewForMaterialisedMvosAsync([workingMvo], context.Cache);
         else if (changedAttributes.Count > 0)
             outbound = await previewServer.EvaluateOutboundPreviewForMaterialisedMvosAsync([workingMvo], context.Cache,
                 synchronisationChanges: (changedAttributes, removedAttributes));
-        else if (flaggedForScopeReview || joinMovesConnectionScope)
+        else if (flaggedForScopeReview || joinMovesConnectionScope || joinCoversAccount)
             outbound = await previewServer.EvaluateOutboundPreviewForMaterialisedMvosAsync([workingMvo], context.Cache,
                 synchronisationChanges: ([], null));
         else
@@ -2566,6 +2574,11 @@ public class SyncPreviewServer
             ? await context.GuardedRepository.GetPendingExportsLightweightByConnectedSystemObjectIdsAsync(pendingProvisioningCsoIds)
             : [];
 
+        // The export rules recorded as covering each downstream object (#3170), in one read for the Metaverse Object's objects:
+        // where no export rule manages an object, only a rule that has covered it decides its fate.
+        var coverageByCsoId = await context.GuardedRepository.GetExportRuleCoveragesAsync(
+            [.. joinedCsos.Where(c => c.Id != disconnectingCsoId).Select(c => c.Id)]);
+
         foreach (var downstreamCso in joinedCsos.Where(c => c.Id != disconnectingCsoId))
         {
             if (_syncEngine.IsProvisioningNeverExported(downstreamCso, existingPesByCsoId.GetValueOrDefault(downstreamCso.Id)))
@@ -2582,7 +2595,8 @@ public class SyncPreviewServer
             }
 
             var exportDecision = _syncEngine.DecideMvoDeletionExport(
-                downstreamCso, mvoTypeId, exportRulesByMvoTypeId, existingPendingExport: null);
+                downstreamCso, mvoTypeId, exportRulesByMvoTypeId, existingPendingExport: null,
+                coverageByCsoId.TryGetValue(downstreamCso.Id, out var coveringRuleIds) ? coveringRuleIds : []);
             context.SystemNames.TryGetValue(downstreamCso.ConnectedSystemId, out var targetSystemName);
 
             if (!exportDecision.ShouldStageDeprovisioningExport)
@@ -2609,7 +2623,12 @@ public class SyncPreviewServer
                 result.Warnings.Add(new SyncPreviewMessage
                 {
                     Code = SyncPreviewMessageCode.DownstreamDisconnectOnly,
-                    LocalisedDetail = JimMessage.Create(ApplicationMessageCatalogues.Preview, nameof(PreviewMessages.SyncPreviewDownstreamDisconnectOnly), targetSystemName ?? downstreamCso.ConnectedSystemId.ToString()),
+                    // A rule that matches but never covered the account has no say over it (#3170), which is not the same as no rule matching.
+                    LocalisedDetail = JimMessage.Create(ApplicationMessageCatalogues.Preview,
+                        exportDecision.Reason == MvoDeletionExportReason.NoCoveringExportRule
+                            ? nameof(PreviewMessages.SyncPreviewDownstreamDisconnectOnlyNoCoverage)
+                            : nameof(PreviewMessages.SyncPreviewDownstreamDisconnectOnly),
+                        targetSystemName ?? downstreamCso.ConnectedSystemId.ToString()),
                     ConnectedSystemId = downstreamCso.ConnectedSystemId
                 });
                 continue;
@@ -2900,6 +2919,64 @@ public class SyncPreviewServer
         });
     }
 
+    /// <summary>
+    /// Explains what the preview leaves alone, and since when a rule has had a say over an account it deprovisions (#3170).
+    /// None of these is an outcome (the run records nothing for them), and none changes how the preview is categorised or
+    /// counted: a rule that never covered an account is a notice, an unfinished coverage record is a warning because the
+    /// preview may then be missing a deprovisioning.
+    /// </summary>
+    private static void AddScopeExitNotices(SyncPreviewResult result, OutboundPreviewResult outbound)
+    {
+        foreach (var note in outbound.ScopeExitNotes)
+        {
+            var neverCovered = note.Kind == ExportRuleScopeExitNoteKind.NeverCovered;
+            var message = new SyncPreviewMessage
+            {
+                Code = neverCovered ? SyncPreviewMessageCode.ExportRuleNeverCovered : SyncPreviewMessageCode.ExportRuleCoverageNotRecorded,
+                SyncRuleId = note.SyncRuleId,
+                SyncRuleName = note.SyncRuleName,
+                ConnectedSystemId = note.ConnectedSystemId,
+                LocalisedDetail = neverCovered
+                    ? JimMessage.Create(ApplicationMessageCatalogues.Preview, nameof(PreviewMessages.ExportRuleNeverCovered),
+                        note.SyncRuleName, DescribeDeprovisionAction(note.DeprovisionAction))
+                    : JimMessage.Create(ApplicationMessageCatalogues.Preview, nameof(PreviewMessages.ExportRuleCoverageNotRecorded),
+                        note.SyncRuleName)
+            };
+            var list = neverCovered ? result.Notices : result.Warnings;
+            if (!list.Exists(m => m.Code == message.Code && m.SyncRuleId == message.SyncRuleId && m.ConnectedSystemId == message.ConnectedSystemId))
+                list.Add(message);
+        }
+
+        // When the rule came to have its say over each account it deprovisions: managed (it created or matched the account)
+        // or covered (it has had the account in scope since the coverage was recorded). Said only beside an outcome: where
+        // a Delete or Disable sent under an earlier action already finishes the deprovisioning, nothing more is done and
+        // the preview shows nothing, so a note saying the action applies would stand alone.
+        foreach (var entry in outbound.Entries.Where(e => e is { Kind: OutboundPreviewEntryKind.Deprovisioning, RuleRelationshipSince: not null }
+                     && e.DeprovisioningDecision?.Action is OutOfScopeDeprovisioningAction.Disconnect or OutOfScopeDeprovisioningAction.StageDeprovisioningExport))
+        {
+            var managed = entry.RuleRelationship == ExportRuleRelationship.Manages;
+            var since = entry.RuleRelationshipSince!.Value;
+            var notice = new SyncPreviewMessage
+            {
+                Code = managed ? SyncPreviewMessageCode.ExportRuleManagedSince : SyncPreviewMessageCode.ExportRuleCoveredSince,
+                SyncRuleId = entry.SyncRuleId,
+                SyncRuleName = entry.SyncRuleName,
+                ConnectedSystemId = entry.ConnectedSystemId,
+                LocalisedDetail = JimMessage.Create(ApplicationMessageCatalogues.Preview,
+                    managed ? nameof(PreviewMessages.ExportRuleManagedSince) : nameof(PreviewMessages.ExportRuleCoveredSince),
+                    entry.SyncRuleName, since)
+            };
+            result.Notices.Add(notice);
+        }
+    }
+
+    private static JimMessage DescribeDeprovisionAction(OutboundDeprovisionAction action) => action switch
+    {
+        OutboundDeprovisionAction.Delete => JimMessage.Create(ApplicationMessageCatalogues.Preview, nameof(PreviewMessages.ExportDeprovisionActionDelete)),
+        OutboundDeprovisionAction.Disable => JimMessage.Create(ApplicationMessageCatalogues.Preview, nameof(PreviewMessages.ExportDeprovisionActionDisable)),
+        _ => JimMessage.Create(ApplicationMessageCatalogues.Preview, nameof(PreviewMessages.ExportDeprovisionActionDisconnect))
+    };
+
     private static void ComposeOutbound(SyncPreviewResult result, OutboundPreviewResult outbound)
     {
         result.OutboundDecisions = outbound;
@@ -2908,6 +2985,8 @@ public class SyncPreviewServer
         // records the clash, so the preview reports it; everything else they write is proposed below.
         foreach (var overlap in outbound.RuleOverlaps)
             AddExportRuleOverlapError(result, overlap);
+
+        AddScopeExitNotices(result, outbound);
 
         foreach (var entry in outbound.Entries)
         {
@@ -3058,6 +3137,21 @@ public class SyncPreviewServer
                         DetailCount = 0,
                         DetailMessage = entry.ConnectedSystemId.ToString(),
                         StagedChangeType = entry.DeprovisioningDecision.Value.ExportChangeType,
+                        Ordinal = siblings.Count
+                    });
+                    break;
+
+                // The run leaves a join an import rule holds in place and records why, on the same item (#3170); the preview
+                // proposes the same node, attributed to the same rule, and no export.
+                case OutboundPreviewEntryKind.JoinKept when entry.JoinKept is { } joinKept:
+                    siblings.Add(new SyncOutcomeNode
+                    {
+                        OutcomeType = ActivityRunProfileExecutionItemSyncOutcomeType.ExportJoinKept,
+                        TargetEntityId = joinKept.ConnectedSystemObjectId,
+                        TargetEntityDescription = systemName,
+                        SyncRuleId = joinKept.ExportSyncRuleId ?? joinKept.HoldingImportSyncRuleId,
+                        SyncRuleName = joinKept.ExportSyncRuleName ?? joinKept.HoldingImportSyncRuleName,
+                        DetailMessage = joinKept.DescribeForAdministrator(),
                         Ordinal = siblings.Count
                     });
                     break;

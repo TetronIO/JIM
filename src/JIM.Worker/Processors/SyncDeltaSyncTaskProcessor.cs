@@ -487,6 +487,7 @@ public class SyncDeltaSyncTaskProcessor : SyncTaskProcessorBase
         }
 
         LogMarkSummary();
+        LogNeverCoveredSummary();
         syncSpan.SetSuccess();
     }
 }

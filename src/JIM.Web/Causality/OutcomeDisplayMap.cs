@@ -129,6 +129,12 @@ public static class OutcomeDisplayMap
             () => new OutcomeDisplay(CausalityText.OutcomeExportRuleValuesRecalledLabel, CausalityTone.Info, Icons.Material.Filled.SettingsBackupRestore,
                 CausalityText.OutcomeExportRuleValuesRecalledClause,
                 SpeculativeLabel: CausalityText.OutcomeExportRuleValuesRecalledSpeculative),
+        // An import rule still has the account in scope, so leaving an export rule's scope did not break its join (#3170).
+        // Info: nothing is lost; it explains why a scope exit disconnected nothing.
+        [ActivityRunProfileExecutionItemSyncOutcomeType.ExportJoinKept] =
+            () => new OutcomeDisplay(CausalityText.OutcomeExportJoinKeptLabel, CausalityTone.Info, Icons.Material.Filled.Link,
+                CausalityText.OutcomeExportJoinKeptClause,
+                SpeculativeLabel: CausalityText.OutcomeExportJoinKeptSpeculative),
         [ActivityRunProfileExecutionItemSyncOutcomeType.PendingExportChangesWithdrawn] =
             () => new OutcomeDisplay(CausalityText.OutcomePendingExportChangesWithdrawnLabel, CausalityTone.Info, Icons.Material.Filled.PlaylistRemove,
                 CausalityText.OutcomePendingExportChangesWithdrawnClause,

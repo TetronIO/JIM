@@ -45,6 +45,7 @@ public class ObsoleteCsoDeletionExecutionItemDatabaseTests
     private int _externalIdAttributeId;
     private int _displayNameAttributeId;
     private int _directorySystemId;
+    private int _exportRuleId;
     private int _directoryTypeId;
     private int _directoryExternalIdAttributeId;
 
@@ -203,12 +204,16 @@ public class ObsoleteCsoDeletionExecutionItemDatabaseTests
             Sources = { new SyncRuleMappingSource { Order = 0, ConnectedSystemAttribute = displayName } }
         });
         seed.SyncRules.Add(rule);
-        seed.SyncRules.Add(new SyncRule
+        var exportRule = new SyncRule
         {
             Name = "Directory Export", ConnectedSystem = directory, Direction = SyncRuleDirection.Export, Enabled = true,
-            ConnectedSystemObjectType = directoryType, MetaverseObjectType = mvType, OutboundDeprovisionAction = OutboundDeprovisionAction.Delete
-        });
+            ConnectedSystemObjectType = directoryType, MetaverseObjectType = mvType, OutboundDeprovisionAction = OutboundDeprovisionAction.Delete,
+            // A rule that has finished recording which accounts it covers (#3170): one that has not leaves an account no rule manages alone.
+            CoverageRecordedAt = DateTime.UtcNow
+        };
+        seed.SyncRules.Add(exportRule);
         await seed.SaveChangesAsync();
+        _exportRuleId = exportRule.Id;
 
         _systemId = system.Id;
         _typeId = type.Id;
@@ -251,7 +256,12 @@ public class ObsoleteCsoDeletionExecutionItemDatabaseTests
         };
         cso.RecordJoin(ConnectedSystemObjectJoinMethod.Provisioning, null, DateTime.UtcNow);
         cso.AttributeValues.Add(new ConnectedSystemObjectAttributeValue { Id = Guid.NewGuid(), AttributeId = _directoryExternalIdAttributeId, StringValue = "A1" });
-        await new PostgresDataRepository(ctx).Sync.CreateConnectedSystemObjectsAsync([cso]);
+        var sync = new PostgresDataRepository(ctx).Sync;
+        await sync.CreateConnectedSystemObjectsAsync([cso]);
+
+        // The export rule covers the account it was evaluated with in scope: coverage is what lets it deprovision an account
+        // no rule manages when the person leaves (#3170).
+        await sync.AddExportRuleCoveragesAsync([new ExportRuleCoverage { ConnectedSystemObjectId = cso.Id, SyncRuleId = _exportRuleId, Recorded = DateTime.UtcNow }]);
     }
 
     /// <summary>An import finding the HR object gone: obsolete, and pending synchronisation.</summary>

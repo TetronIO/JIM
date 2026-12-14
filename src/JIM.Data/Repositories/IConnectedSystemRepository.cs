@@ -645,6 +645,15 @@ public interface IConnectedSystemRepository
         Guid connectedSystemObjectId);
 
     /// <summary>
+    /// Reads what is needed to show how each export Synchronisation Rule relates to one Connected System Object: its system,
+    /// Object Type and joined Metaverse Object Type, its join record, the rules recorded as covering it, and the change type
+    /// of any Pending Export queued for it. A read for display: untracked, and one projected query.
+    /// </summary>
+    /// <param name="connectedSystemObjectId">The unique identifier of the Connected System Object.</param>
+    /// <returns>The source facts, or null when the object does not exist.</returns>
+    public Task<ConnectedSystemObjectExportRuleSource?> GetConnectedSystemObjectExportRuleSourceAsync(Guid connectedSystemObjectId);
+
+    /// <summary>
     /// Retrieves the Pending Export for a specific Connected System Object.
     /// There should only be one PendingExport per CSO at any time.
     /// </summary>
@@ -754,10 +763,11 @@ public interface IConnectedSystemRepository
     /// <summary>
     /// Gets every value the given Connected System Objects hold for the given attributes (#348), uncapped, so scoping
     /// can be explained against exactly the values synchronisation compares. Values carry their scalar fields and
-    /// attribute id only.
+    /// attribute id only. A null <paramref name="attributeIds"/> reads every attribute the objects hold (for a rule whose
+    /// criteria cannot list the attributes they read, such as an expression); an empty one reads none. Never tracked.
     /// </summary>
     public Task<List<ConnectedSystemObjectAttributeValue>> GetConnectedSystemObjectAttributeValuesAsync(
-        IReadOnlyCollection<Guid> connectedSystemObjectIds, IReadOnlyCollection<int> attributeIds);
+        IReadOnlyCollection<Guid> connectedSystemObjectIds, IReadOnlyCollection<int>? attributeIds);
 
     /// <summary>
     /// Gets the Activity history still retained that evidences how the given Connected System Objects were joined

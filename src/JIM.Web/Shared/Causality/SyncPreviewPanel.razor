@@ -38,6 +38,17 @@
             </div>
         </MudAlert>
     }
+    @if (PreviewResult.Notices.Count > 0)
+    {
+        <MudAlert Severity="Severity.Info" data-testid="jim-sync-preview-notices">
+            <div class="d-flex flex-column">
+                @foreach (var notice in PreviewResult.Notices)
+                {
+                    <span>@MessageDisplay.Show(notice.LocalisedDetail, notice.Detail)</span>
+                }
+            </div>
+        </MudAlert>
+    }
     @if (PreviewResult.GeneratedValueProbes.Count > 0)
     {
         @* Release 3 (#242): the synchronisation also probes these targets, which the preview, a dry run, never does.

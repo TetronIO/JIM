@@ -30,7 +30,7 @@ public class SyncEngineExportScopeExitTests
         var contractor = Rule(10, "Contractor accounts", provisions: true);
         var staff = Rule(11, "Staff accounts", provisions: true);
 
-        var decision = SyncEngine.DecideExportScopeExit(contractor, AccountManagedBy(contractor), [staff]);
+        var decision = SyncEngine.DecideExportScopeExit(contractor, AccountManagedBy(contractor), [staff], coveredByDepartingRule: false);
 
         using (Assert.EnterMultipleScope())
         {
@@ -46,7 +46,7 @@ public class SyncEngineExportScopeExitTests
         var baseAccount = Rule(10, "Base account", provisions: true);
         var managerAttributes = Rule(11, "Manager attributes", provisions: false);
 
-        var decision = SyncEngine.DecideExportScopeExit(baseAccount, AccountManagedBy(baseAccount), [managerAttributes]);
+        var decision = SyncEngine.DecideExportScopeExit(baseAccount, AccountManagedBy(baseAccount), [managerAttributes], coveredByDepartingRule: false);
 
         using (Assert.EnterMultipleScope())
         {
@@ -62,7 +62,7 @@ public class SyncEngineExportScopeExitTests
         var baseAccount = Rule(10, "Base account", provisions: true);
         var managerAttributes = Rule(11, "Manager attributes", provisions: false, OutboundDeprovisionAction.Delete);
 
-        var decision = SyncEngine.DecideExportScopeExit(managerAttributes, AccountManagedBy(baseAccount), []);
+        var decision = SyncEngine.DecideExportScopeExit(managerAttributes, AccountManagedBy(baseAccount), [], coveredByDepartingRule: false);
 
         Assert.That(decision.Outcome, Is.EqualTo(ExportScopeExitOutcome.ManagedByAnotherRule));
     }
@@ -73,7 +73,7 @@ public class SyncEngineExportScopeExitTests
         var leaving = Rule(10, "Leaving rule", provisions: false);
         var covering = Rule(11, "Covering rule", provisions: false);
 
-        var decision = SyncEngine.DecideExportScopeExit(leaving, AccountJoinedByImport(), [covering]);
+        var decision = SyncEngine.DecideExportScopeExit(leaving, AccountJoinedByImport(), [covering], coveredByDepartingRule: true);
 
         using (Assert.EnterMultipleScope())
         {
@@ -85,7 +85,7 @@ public class SyncEngineExportScopeExitTests
     [Test]
     public void DecideExportScopeExit_AccountJoinedByAnImportRuleAndNothingCovers_Deprovisions()
     {
-        var decision = SyncEngine.DecideExportScopeExit(Rule(10, "Leaving rule", provisions: false), AccountJoinedByImport(), []);
+        var decision = SyncEngine.DecideExportScopeExit(Rule(10, "Leaving rule", provisions: false), AccountJoinedByImport(), [], coveredByDepartingRule: true);
 
         Assert.That(decision.Outcome, Is.EqualTo(ExportScopeExitOutcome.Deprovision));
     }
@@ -99,7 +99,7 @@ public class SyncEngineExportScopeExitTests
         var account = AccountManagedBy(leaving);
         account.JoinSyncRuleId = null;
 
-        var decision = SyncEngine.DecideExportScopeExit(leaving, account, [covering]);
+        var decision = SyncEngine.DecideExportScopeExit(leaving, account, [covering], coveredByDepartingRule: true);
 
         Assert.That(decision.Outcome, Is.EqualTo(ExportScopeExitOutcome.KeptByCoveringRule));
     }
@@ -110,7 +110,7 @@ public class SyncEngineExportScopeExitTests
         var leaving = Rule(10, "Leaving rule", provisions: true);
         var contacts = Rule(11, "Contacts", provisions: true, csoTypeId: ContactTypeId);
 
-        var decision = SyncEngine.DecideExportScopeExit(leaving, AccountManagedBy(leaving), [contacts]);
+        var decision = SyncEngine.DecideExportScopeExit(leaving, AccountManagedBy(leaving), [contacts], coveredByDepartingRule: false);
 
         Assert.That(decision.Outcome, Is.EqualTo(ExportScopeExitOutcome.Deprovision));
     }
@@ -120,7 +120,73 @@ public class SyncEngineExportScopeExitTests
     {
         var leaving = Rule(10, "Leaving rule", provisions: true);
 
-        var decision = SyncEngine.DecideExportScopeExit(leaving, AccountManagedBy(leaving), [leaving]);
+        var decision = SyncEngine.DecideExportScopeExit(leaving, AccountManagedBy(leaving), [leaving], coveredByDepartingRule: false);
+
+        Assert.That(decision.Outcome, Is.EqualTo(ExportScopeExitOutcome.Deprovision));
+    }
+
+    [Test]
+    public void DecideExportScopeExit_UnmanagedAccountTheRuleNeverCovered_IsNeverCovered()
+    {
+        var leaving = Rule(10, "Leaving rule", provisions: false, OutboundDeprovisionAction.Delete);
+
+        var decision = SyncEngine.DecideExportScopeExit(leaving, AccountJoinedByImport(), [], coveredByDepartingRule: false);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(decision.Outcome, Is.EqualTo(ExportScopeExitOutcome.NeverCovered));
+            Assert.That(decision.CoveringRule, Is.Null);
+        }
+    }
+
+    [Test]
+    public void DecideExportScopeExit_UnmanagedAccountTheRuleNeverCoveredWhileASiblingCovers_IsStillNeverCovered()
+    {
+        // The departing rule has no say over the account, so a sibling covering it is beside the point.
+        var leaving = Rule(10, "Leaving rule", provisions: false, OutboundDeprovisionAction.Delete);
+        var sibling = Rule(11, "Sibling rule", provisions: false);
+
+        var decision = SyncEngine.DecideExportScopeExit(leaving, AccountJoinedByImport(), [sibling], coveredByDepartingRule: false);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(decision.Outcome, Is.EqualTo(ExportScopeExitOutcome.NeverCovered));
+            Assert.That(decision.CoveringRule, Is.Null);
+        }
+    }
+
+    [Test]
+    public void DecideExportScopeExit_UnmanagedAccountTheRuleCoveredAndNothingElseCovers_Deprovisions()
+    {
+        var leaving = Rule(10, "Leaving rule", provisions: false, OutboundDeprovisionAction.Delete);
+
+        var decision = SyncEngine.DecideExportScopeExit(leaving, AccountJoinedByImport(), [], coveredByDepartingRule: true);
+
+        Assert.That(decision.Outcome, Is.EqualTo(ExportScopeExitOutcome.Deprovision));
+    }
+
+    [Test]
+    public void DecideExportScopeExit_UnmanagedAccountTheRuleCoveredWhileASiblingCovers_KeptByCoveringRule()
+    {
+        var leaving = Rule(10, "Leaving rule", provisions: false, OutboundDeprovisionAction.Delete);
+        var sibling = Rule(11, "Sibling rule", provisions: false);
+
+        var decision = SyncEngine.DecideExportScopeExit(leaving, AccountJoinedByImport(), [sibling], coveredByDepartingRule: true);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(decision.Outcome, Is.EqualTo(ExportScopeExitOutcome.KeptByCoveringRule));
+            Assert.That(decision.CoveringRule, Is.SameAs(sibling));
+        }
+    }
+
+    [Test]
+    public void DecideExportScopeExit_ManagedByTheDepartingRuleWithNoRecordedCoverage_StillDeprovisions()
+    {
+        // The managing rule has a say by managing the account; coverage rows are for accounts it does not manage.
+        var leaving = Rule(10, "Leaving rule", provisions: true, OutboundDeprovisionAction.Delete);
+
+        var decision = SyncEngine.DecideExportScopeExit(leaving, AccountManagedBy(leaving), [], coveredByDepartingRule: false);
 
         Assert.That(decision.Outcome, Is.EqualTo(ExportScopeExitOutcome.Deprovision));
     }

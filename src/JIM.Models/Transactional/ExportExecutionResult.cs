@@ -520,4 +520,11 @@ public class ProcessedExportItem
     /// </para>
     /// </summary>
     public bool ConnectedSystemObjectRemoved { get; set; }
+
+    /// <summary>
+    /// Set on a completed Disable whose account was not disconnected because an import rule holds its join (#3170), or because
+    /// JIM could not decide whether one does. The account stays disabled and joined; the Run Profile Execution Item records
+    /// the join being kept.
+    /// </summary>
+    public ExportJoinKept? JoinKept { get; set; }
 }

@@ -74,4 +74,16 @@
   <data name="ExportRuleValuesRecalledOnMappingRemoval" xml:space="preserve">
     <value>Un flux d’attributs de « {0} » a été supprimé avec rappel de ses valeurs. Effacé : {1}.</value>
   </data>
+  <data name="ExportJoinKept" xml:space="preserve">
+    <value>Est sorti du périmètre de « {0} », mais la jointure du compte a été conservée : la règle d’importation « {1} » couvre toujours l’objet.</value>
+  </data>
+  <data name="ExportJoinKeptScopeUndecided" xml:space="preserve">
+    <value>Est sorti du périmètre de « {0} », mais la jointure du compte a été conservée : JIM n’a pas pu déterminer si une règle d’importation couvre toujours l’objet. Il se prononcera à nouveau lors de la prochaine synchronisation.</value>
+  </data>
+  <data name="ExportJoinKeptAfterDisable" xml:space="preserve">
+    <value>Le compte a été désactivé, mais sa jointure a été conservée : la règle d’importation « {0} » couvre toujours l’objet.</value>
+  </data>
+  <data name="ExportJoinKeptAfterDisableScopeUndecided" xml:space="preserve">
+    <value>Le compte a été désactivé, mais sa jointure a été conservée : JIM n’a pas pu déterminer si une règle d’importation couvre toujours l’objet.</value>
+  </data>
 </root>

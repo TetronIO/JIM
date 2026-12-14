@@ -19,14 +19,12 @@
 
     The seed is small and shaped by what it proves:
 
-      p01        stays synchronised from Active Directory throughout.
+      p01        stays synchronised from Active Directory throughout. The export rule writes its job title, which
+                 Entra ID refuses.
       p02        has its Source of Authority switched to Entra ID, and back.
       p03        a member of both groups.
       Staff      a security group of p01, p02 and p03, synchronised throughout.
       Switched   a security group of p03, whose Source of Authority is switched to Entra ID, and back.
-
-    The export rule writes a job title to all three people while Active Directory still owns them, which Entra ID
-    refuses for each.
 
     Dot-source after utils/EntraIdConnectorLab-Helpers.ps1.
 #>
@@ -40,7 +38,7 @@ $script:Scenario038UserImportRuleName = "Entra ID Users Import (Entra ID -> MV)"
 $script:Scenario038GroupImportRuleName = "Entra ID Groups Import (Entra ID -> MV)"
 $script:Scenario038UserExportRuleName = "Entra ID Users Export (MV -> Entra ID)"
 
-# The job title the export rule writes to every person, which Entra ID must refuse because Active Directory owns them.
+# The job title the export rule writes to p01, which Entra ID must refuse because Active Directory owns it.
 $script:Scenario038ExportedJobTitle = "Written by JIM integration Scenario 038"
 
 # The tenant's directory synchronisation settings, which hold the block below. Microsoft documents the feature on the

@@ -970,6 +970,10 @@ public partial class SyncRepository
         // JoinType and DateJoined are left as they always have been here.
         using (var detachSpan = MvoActivitySource.StartActivity("Mvo.Delete.DetachJoins"))
         {
+            // A coverage row never outlives the join it was recorded under (#3170): cleared before the joins are broken.
+            await _context.Database.ExecuteSqlRawAsync(
+                @"DELETE FROM ""ExportRuleCoverages"" WHERE ""ConnectedSystemObjectId"" IN (SELECT ""Id"" FROM ""ConnectedSystemObjects"" WHERE ""MetaverseObjectId"" = ANY({0}))",
+                mvoIds);
             var rowsAffected = await _context.Database.ExecuteSqlRawAsync(
                 @"UPDATE ""ConnectedSystemObjects"" SET ""MetaverseObjectId"" = NULL, ""JoinMethod"" = NULL, ""JoinSyncRuleId"" = NULL, ""JoinSyncRuleName"" = NULL, ""JoinObjectMatchingRuleId"" = NULL, ""JoinMatchValue"" = NULL WHERE ""MetaverseObjectId"" = ANY({0})",
                 mvoIds);

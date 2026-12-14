@@ -334,6 +334,9 @@ public sealed class ReadOnlySyncRepositoryGuard(ISyncRepository inner) : ISyncRe
     public Task<Dictionary<Guid, HashSet<int>>> GetExportRuleCoveragesAsync(IReadOnlyCollection<Guid> connectedSystemObjectIds)
         => _inner.GetExportRuleCoveragesAsync(connectedSystemObjectIds);
 
+    public Task<DateTime?> GetExportRuleCoverageRecordedAsync(Guid connectedSystemObjectId, int syncRuleId)
+        => _inner.GetExportRuleCoverageRecordedAsync(connectedSystemObjectId, syncRuleId);
+
     public Task<JIM.Models.Logic.DTOs.ExportRuleCoveredValueCounts> GetExportRuleCoveredValueCountsAsync(int syncRuleId, IReadOnlyCollection<int> attributeIds)
         => _inner.GetExportRuleCoveredValueCountsAsync(syncRuleId, attributeIds);
 
@@ -349,6 +352,9 @@ public sealed class ReadOnlySyncRepositoryGuard(ISyncRepository inner) : ISyncRe
     public Task<List<(Guid ConnectedSystemObjectId, Guid MetaverseObjectId)>> GetJoinedConnectedSystemObjectPageAsync(
         int connectedSystemId, int connectedSystemObjectTypeId, Guid afterId, int take)
         => _inner.GetJoinedConnectedSystemObjectPageAsync(connectedSystemId, connectedSystemObjectTypeId, afterId, take);
+
+    public Task<int> CountExportRulesAwaitingCoverageAsync()
+        => _inner.CountExportRulesAwaitingCoverageAsync();
 
     public Task MarkSyncRuleCoverageRecordedAsync(int syncRuleId, DateTime recordedAt)
         => throw new PreviewWriteAttemptedException(nameof(MarkSyncRuleCoverageRecordedAsync));
@@ -480,6 +486,10 @@ public sealed class ReadOnlySyncRepositoryGuard(ISyncRepository inner) : ISyncRe
 
     public Task<List<ConnectedSystemObjectAttributeValue>> GetCsoAttributeValuesByCsoIdsAsync(IEnumerable<Guid> csoIds)
         => _inner.GetCsoAttributeValuesByCsoIdsAsync(csoIds);
+
+    public Task<List<ConnectedSystemObjectAttributeValue>> GetConnectedSystemObjectAttributeValuesAsync(
+        IReadOnlyCollection<Guid> connectedSystemObjectIds, IReadOnlyCollection<int>? attributeIds)
+        => _inner.GetConnectedSystemObjectAttributeValuesAsync(connectedSystemObjectIds, attributeIds);
 
     public Task<List<ConnectedSystemObjectAttributeValue>> GetCsoAttributeValuesForExportEvaluationAsync(
         IReadOnlyCollection<Guid> csoIds, IReadOnlyCollection<ExportEvaluationMemberQuestion> memberQuestions)

@@ -10449,6 +10449,32 @@ public partial class ConnectedSystemServer
     }
 
     /// <summary>
+    /// How each export Synchronisation Rule that targets a Connected System Object's system and types relates to it: which
+    /// rule manages it, which cover it, and which have never covered it, with the deprovisioning each would do and any
+    /// deprovisioning already queued. Empty when the object is not joined to a Metaverse Object, or does not exist.
+    /// </summary>
+    /// <param name="connectedSystemObjectId">The unique identifier of the Connected System Object.</param>
+    public async Task<List<ConnectedSystemObjectExportRuleRelationship>> GetConnectedSystemObjectExportRuleRelationshipsAsync(
+        Guid connectedSystemObjectId)
+    {
+        var source = await Application.Repository.ConnectedSystems.GetConnectedSystemObjectExportRuleSourceAsync(connectedSystemObjectId);
+        if (source?.MetaverseObjectTypeId == null)
+            return [];
+
+        var exportRules = await Application.Repository.ConnectedSystems.GetSyncRuleHeadersAsync(
+            source.MetaverseObjectTypeId, SyncRuleDirection.Export);
+
+        var managingRuleId = SyncEngine.ManagingExportRuleId(new ConnectedSystemObject
+        {
+            JoinType = source.JoinType,
+            JoinMethod = source.JoinMethod,
+            JoinSyncRuleId = source.JoinSyncRuleId
+        });
+
+        return ConnectedSystemObjectExportRuleRelationshipClassifier.Classify(source, managingRuleId, exportRules);
+    }
+
+    /// <summary>
     /// Returns a page of change-history rows for a Connected System Object, projected into a flat DTO.
     /// Ordered by change time descending. <paramref name="pageSize"/> is clamped to [1, 100].
     /// </summary>

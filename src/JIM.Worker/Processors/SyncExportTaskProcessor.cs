@@ -545,6 +545,17 @@ public class SyncExportTaskProcessor
                     stagedChangeType: exportItem.ChangeType.IsDeprovisioning() ? exportItem.ChangeType : null);
             }
 
+            // A Disable carried out on an account an import rule holds: the join is kept, and the item says so (#3170).
+            if (exportItem.JoinKept is { } joinKept && _syncOutcomeTrackingLevel != ActivityRunProfileExecutionItemSyncOutcomeTrackingLevel.None)
+            {
+                SyncOutcomeBuilder.AddRootOutcome(executionItem, ActivityRunProfileExecutionItemSyncOutcomeType.ExportJoinKept,
+                    targetEntityId: joinKept.ConnectedSystemObjectId,
+                    targetEntityDescription: _connectedSystem.Name,
+                    detailMessage: joinKept.DescribeForAdministrator(),
+                    syncRuleId: joinKept.HoldingImportSyncRuleId,
+                    syncRuleName: joinKept.HoldingImportSyncRuleName);
+            }
+
             // Record why this export happened (#1223). An export run knows only that it had a queue of changes
             // to make; the synchronisation that put this one in the queue ran in a different Activity, and the
             // Pending Export carrying the link is deleted moments from now.

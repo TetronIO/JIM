@@ -39,6 +39,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 🔄 A SCIM 2.0 Client or Microsoft Entra ID import or export slowed by rate limiting, by at least a tenth of the run and ten seconds, now completes with a warning saying how often JIM waited and for how long; lighter throttling is still only logged. (#1468)
 - 🔄 `Register-JIMIdentityProvider -Provider EntraId` signs you in through your browser, so it works in tenants whose Conditional Access blocks device code sign-in, as Microsoft recommends; add `-UseDeviceCode` on a computer with no browser. (#3021)
 - 🔄 A Connected System's Matching tab now holds Object Matching Rule changes until you select **Save Changes**: add, remove and reorder rules, preview them together, then save them as one change, or **Reset** to put them back. (#3145)
+- 🔄 A join an import Synchronisation Rule made is now protected from an export rule's Disconnect, and from Disable once exported: JIM keeps the join, exports nothing more and records **Left export scope, join kept**. Switching an action from Disconnect to Delete or Disable no longer reaches objects that left the rule's scope earlier. The first run after upgrading finishes a one-off **Recording export rule coverage** step, and queued deletes should be reviewed before the first export wherever a scoped export rule targets a system JIM also imports from; each Connected System Object gains an **Export rules for this object** panel, and Sync Preview says when a rule leaves an account alone. (#3170)
+- 🔄 An account an import Synchronisation Rule joins is now evaluated by export rules at the join: a rule with the person in scope starts covering the account there and sends every attribute it writes whose value differs, not at the person's next change. (#3170)
 
 ### Fixed
 
@@ -55,6 +57,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 🐛 An import that hits more than one problem worth a warning, such as a Delta Import that had to read everything and an attribute value JIM could not hold, now reports every one on its Activity, each in its own paragraph, rather than only the first. (#1468)
 - 🐛 An Exchange mailbox JIM could not make because Exchange briefly had no mailbox database available, or could not start the command, is now retried until Exchange recovers, rather than parked at once to wait for someone to retry it.
 - 🐛 The SCIM 2.0 Client Connector's **Maximum Retries** now retries as many times as it says: set to 3, a throttled or briefly unavailable request was retried only twice. (#3023)
+- 🐛 An export Synchronisation Rule no longer disconnects, disables or deletes accounts it never managed or covered, including when a Metaverse Object is deleted: joined objects were being disconnected and projected a second time, and deletes were queued for accounts on a source system. (#3170)
 
 ### Security
 

@@ -1613,8 +1613,23 @@ public partial class SyncRepository : ISyncRepository
                 _csos[cso.Id] = cso;
                 UpdateMvoIndex(cso);
             }
+
+            ClearCoverageIfUnjoined(cso.Id);
         }
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// A coverage row never outlives the join it was recorded under (#3170): once the stored object has no Metaverse Object
+    /// its coverage rows go, as the PostgreSQL repository deletes them in the same write that breaks the join.
+    /// </summary>
+    private void ClearCoverageIfUnjoined(Guid connectedSystemObjectId)
+    {
+        if (_exportRuleCoverages.Count == 0 || !_csos.TryGetValue(connectedSystemObjectId, out var stored) || stored.MetaverseObjectId.HasValue)
+            return;
+
+        foreach (var key in _exportRuleCoverages.Keys.Where(key => key.ConnectedSystemObjectId == connectedSystemObjectId).ToList())
+            _exportRuleCoverages.Remove(key);
     }
 
     public Task UpdateConnectedSystemObjectsAsync(
@@ -1691,6 +1706,7 @@ public partial class SyncRepository : ISyncRepository
                 }
                 BumpRowVersion(stored);
                 UpdateMvoIndex(stored);
+                ClearCoverageIfUnjoined(stored.Id);
             }
         }
         return Task.FromResult(cleared);
@@ -2605,6 +2621,15 @@ public partial class SyncRepository : ISyncRepository
             _csosByMvo.Remove(metaverseObject.Id);
         }
         NullReferencesToDeletedMvos(ids);
+
+        // Deleting a Metaverse Object breaks every join to it, so coverage recorded under those joins goes too (#3170)
+        if (_exportRuleCoverages.Count > 0)
+        {
+            var disconnected = _csos.Values.Where(cso => cso.MetaverseObjectId.HasValue && ids.Contains(cso.MetaverseObjectId.Value)).Select(cso => cso.Id).ToHashSet();
+            foreach (var key in _exportRuleCoverages.Keys.Where(key => disconnected.Contains(key.ConnectedSystemObjectId)).ToList())
+                _exportRuleCoverages.Remove(key);
+        }
+
         return Task.FromResult(retirements);
     }
 
@@ -2913,6 +2938,9 @@ public partial class SyncRepository : ISyncRepository
         return Task.FromResult(result);
     }
 
+    public Task<DateTime?> GetExportRuleCoverageRecordedAsync(Guid connectedSystemObjectId, int syncRuleId) =>
+        Task.FromResult(_exportRuleCoverages.TryGetValue((connectedSystemObjectId, syncRuleId), out var coverage) ? (DateTime?)coverage.Recorded : null);
+
     public Task<JIM.Models.Logic.DTOs.ExportRuleCoveredValueCounts> GetExportRuleCoveredValueCountsAsync(int syncRuleId, IReadOnlyCollection<int> attributeIds)
     {
         var wanted = attributeIds.ToHashSet();
@@ -2957,7 +2985,7 @@ public partial class SyncRepository : ISyncRepository
         return Task.CompletedTask;
     }
 
-    public Task<List<(Guid ConnectedSystemObjectId, Guid MetaverseObjectId)>> GetJoinedConnectedSystemObjectPageAsync(
+    public virtual Task<List<(Guid ConnectedSystemObjectId, Guid MetaverseObjectId)>> GetJoinedConnectedSystemObjectPageAsync(
         int connectedSystemId, int connectedSystemObjectTypeId, Guid afterId, int take)
     {
         var page = _csos.Values
@@ -2969,6 +2997,9 @@ public partial class SyncRepository : ISyncRepository
             .ToList();
         return Task.FromResult(page);
     }
+
+    public Task<int> CountExportRulesAwaitingCoverageAsync()
+        => Task.FromResult(_syncRules.Values.Count(rule => rule.Enabled && rule.Direction == SyncRuleDirection.Export && rule.CoverageRecordedAt == null));
 
     public Task MarkSyncRuleCoverageRecordedAsync(int syncRuleId, DateTime recordedAt)
     {
@@ -4221,6 +4252,7 @@ public partial class SyncRepository : ISyncRepository
             cso.ClearJoinRecord();
             BumpRowVersion(cso);
             UpdateMvoIndex(cso);
+            ClearCoverageIfUnjoined(cso.Id);
         }
         return Task.CompletedTask;
     }
@@ -4302,6 +4334,37 @@ public partial class SyncRepository : ISyncRepository
             return !av.ReferenceValueId.HasValue && av.UnresolvedReferenceValue != null &&
                    metaverseObjectIds.Any(id => string.Equals(av.UnresolvedReferenceValue, id.ToString(), StringComparison.OrdinalIgnoreCase));
         }
+    }
+
+    public Task<List<ConnectedSystemObjectAttributeValue>> GetConnectedSystemObjectAttributeValuesAsync(
+        IReadOnlyCollection<Guid> connectedSystemObjectIds, IReadOnlyCollection<int>? attributeIds)
+    {
+        var ids = connectedSystemObjectIds.ToHashSet();
+        var result = new List<ConnectedSystemObjectAttributeValue>();
+        if (attributeIds is { Count: 0 })
+            return Task.FromResult(result);
+
+        foreach (var cso in _csos.Values.Where(cso => ids.Contains(cso.Id) && cso.AttributeValues != null))
+        {
+            // As the database read returns them: scalar copies naming a shell of the object, never the stored instances.
+            result.AddRange(cso.AttributeValues
+                .Where(av => attributeIds == null || attributeIds.Contains(av.AttributeId))
+                .Select(av => new ConnectedSystemObjectAttributeValue
+                {
+                    Id = av.Id,
+                    ConnectedSystemObject = new ConnectedSystemObject { Id = cso.Id },
+                    AttributeId = av.AttributeId,
+                    StringValue = av.StringValue,
+                    IntValue = av.IntValue,
+                    LongValue = av.LongValue,
+                    DecimalValue = av.DecimalValue,
+                    DateTimeValue = av.DateTimeValue,
+                    BoolValue = av.BoolValue,
+                    GuidValue = av.GuidValue
+                }));
+        }
+
+        return Task.FromResult(result);
     }
 
     public Task<List<ConnectedSystemObjectAttributeValue>> GetCsoAttributeValuesByCsoIdsAsync(IEnumerable<Guid> csoIds)
