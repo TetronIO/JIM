@@ -277,6 +277,8 @@ public class ConnectedSystemFullSynchronisationPreviewDatabaseTests
         {
             Id = Guid.NewGuid(), ConnectedSystemId = ad.Id, TypeId = adType.Id, Status = ConnectedSystemObjectStatus.Normal,
             MetaverseObject = john, JoinType = ConnectedSystemObjectJoinType.Provisioned, DateJoined = DateTime.UtcNow,
+            // Provisioned by the export rule, which manages it (#3170)
+            JoinSyncRuleId = exportRule.Id, JoinSyncRuleName = exportRule.Name,
             ExternalIdAttributeId = adType.Attributes.Single(a => a.IsExternalId).Id
         };
         johnAd.AttributeValues.Add(new ConnectedSystemObjectAttributeValue { Id = Guid.NewGuid(), Attribute = adType.Attributes.Single(a => a.IsExternalId), GuidValue = Guid.NewGuid() });
@@ -289,6 +291,8 @@ public class ConnectedSystemFullSynchronisationPreviewDatabaseTests
         {
             Id = Guid.NewGuid(), ConnectedSystemId = ad.Id, TypeId = adType.Id, Status = ConnectedSystemObjectStatus.Normal,
             MetaverseObject = jane, JoinType = ConnectedSystemObjectJoinType.Provisioned, DateJoined = DateTime.UtcNow,
+            // Provisioned by the export rule, which manages it (#3170)
+            JoinSyncRuleId = exportRule.Id, JoinSyncRuleName = exportRule.Name,
             ExternalIdAttributeId = adType.Attributes.Single(a => a.IsExternalId).Id
         };
         janeAd.AttributeValues.Add(new ConnectedSystemObjectAttributeValue { Id = Guid.NewGuid(), Attribute = adType.Attributes.Single(a => a.IsExternalId), GuidValue = Guid.NewGuid() });

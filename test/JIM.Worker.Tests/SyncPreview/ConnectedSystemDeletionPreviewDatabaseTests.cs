@@ -429,6 +429,8 @@ public class ConnectedSystemDeletionPreviewDatabaseTests
         {
             Id = Guid.NewGuid(), ConnectedSystemId = ad.Id, TypeId = adType.Id, Status = ConnectedSystemObjectStatus.Normal,
             MetaverseObject = mvo, JoinType = ConnectedSystemObjectJoinType.Provisioned, DateJoined = DateTime.UtcNow,
+            // Provisioned by the export rule, as the account it stands for was: the rule manages it (#3170)
+            JoinSyncRuleId = exportRule.Id, JoinSyncRuleName = exportRule.Name,
             ExternalIdAttributeId = adType.Attributes.Single(a => a.IsExternalId).Id
         };
         adCso.AttributeValues.Add(new ConnectedSystemObjectAttributeValue { Id = Guid.NewGuid(), Attribute = adType.Attributes.Single(a => a.IsExternalId), GuidValue = Guid.NewGuid() });

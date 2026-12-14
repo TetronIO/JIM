@@ -46,6 +46,10 @@
     <value>Recording results</value>
     <comment>Run Profile phase: recording the per-object results of the Activity.</comment>
   </data>
+  <data name="Sync_Coverage" xml:space="preserve">
+    <value>Recording export rule coverage</value>
+    <comment>Run Profile phase: recording which accounts each export rule already covers, before synchronisation evaluates scope exits.</comment>
+  </data>
   <data name="Sync_Prepare" xml:space="preserve">
     <value>Preparing</value>
     <comment>Run Profile phase: loading Synchronisation Rules and counting the work.</comment>

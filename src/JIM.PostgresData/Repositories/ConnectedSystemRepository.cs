@@ -7897,19 +7897,20 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
 
     /// <inheritdoc />
     public async Task<List<ConnectedSystemObjectAttributeValue>> GetConnectedSystemObjectAttributeValuesAsync(
-        IReadOnlyCollection<Guid> connectedSystemObjectIds, IReadOnlyCollection<int> attributeIds)
+        IReadOnlyCollection<Guid> connectedSystemObjectIds, IReadOnlyCollection<int>? attributeIds)
     {
-        if (connectedSystemObjectIds.Count == 0 || attributeIds.Count == 0)
+        if (connectedSystemObjectIds.Count == 0 || attributeIds is { Count: 0 })
             return [];
 
         var csoIds = connectedSystemObjectIds.ToList();
-        var attributeIdList = attributeIds.ToList();
+        var allAttributes = attributeIds == null;
+        var attributeIdList = attributeIds?.ToList() ?? [];
 
         // Unordered, as synchronisation's own loads are: scoping compares an attribute's first value as the database
         // returns it (#1923).
         var rows = await Repository.Database.ConnectedSystemObjectAttributeValues
             .AsNoTracking()
-            .Where(av => csoIds.Contains(av.ConnectedSystemObject.Id) && attributeIdList.Contains(av.AttributeId))
+            .Where(av => csoIds.Contains(av.ConnectedSystemObject.Id) && (allAttributes || attributeIdList.Contains(av.AttributeId)))
             .Select(av => new
             {
                 av.Id,

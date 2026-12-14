@@ -862,7 +862,9 @@ public class SyncPreviewServer
                     {
                         if (refreshCacheForWorkingMvo)
                             await previewServer.RefreshExportEvaluationCacheForPageAsync(context.Cache, [typeMatchedMvo.Id]);
-                        if (await previewServer.RecordPreviewedJoinAsync(context.Cache, typeMatchedMvo.Id, cso.TypeId, joined: true))
+                        var movesConnectionScope = await previewServer.RecordPreviewedJoinAsync(context.Cache, typeMatchedMvo.Id, cso.TypeId, joined: true);
+                        var coversAccount = await previewServer.RecordPreviewedAccountJoinAsync(context.Cache, cso, typeMatchedMvo.Id, ConnectedSystemObjectJoinMethod.InboundMatching);
+                        if (movesConnectionScope || coversAccount)
                         {
                             var outboundForJoin = await previewServer.EvaluateOutboundPreviewForMaterialisedMvosAsync(
                                 [CloneForPreview(typeMatchedMvo)], context.Cache, synchronisationChanges: ([], null));
@@ -1226,13 +1228,19 @@ public class SyncPreviewServer
         var joinMovesConnectionScope = (inbound.WouldProject || inbound.WouldJoinMetaverseObjectId.HasValue) &&
             await previewServer.RecordPreviewedJoinAsync(context.Cache, workingMvo.Id, cso.TypeId, joined: true);
 
+        // The same join to an Object Type an export rule writes to is evaluated too (#3170), so the rule covers the account
+        // and sends it everything it writes. The account is joined only in memory, so it is put in front of the evaluation.
+        var joinCoversAccount = asTheRunWould && (inbound.WouldProject || inbound.WouldJoinMetaverseObjectId.HasValue) &&
+            await previewServer.RecordPreviewedAccountJoinAsync(context.Cache, cso, workingMvo.Id,
+                inbound.WouldProject ? ConnectedSystemObjectJoinMethod.Projection : ConnectedSystemObjectJoinMethod.InboundMatching);
+
         OutboundPreviewResult outbound;
         if (!asTheRunWould)
             outbound = await previewServer.EvaluateOutboundPreviewForMaterialisedMvosAsync([workingMvo], context.Cache);
         else if (changedAttributes.Count > 0)
             outbound = await previewServer.EvaluateOutboundPreviewForMaterialisedMvosAsync([workingMvo], context.Cache,
                 synchronisationChanges: (changedAttributes, removedAttributes));
-        else if (flaggedForScopeReview || joinMovesConnectionScope)
+        else if (flaggedForScopeReview || joinMovesConnectionScope || joinCoversAccount)
             outbound = await previewServer.EvaluateOutboundPreviewForMaterialisedMvosAsync([workingMvo], context.Cache,
                 synchronisationChanges: ([], null));
         else

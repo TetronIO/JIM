@@ -3219,7 +3219,10 @@ public abstract class SyncTaskProcessorBase
                 }
 
                 if (wasProjected || wasJoined)
+                {
                     QueueConnectionScopeEvaluation(connectedSystemObject, connectedSystemObject.MetaverseObject);
+                    QueueJoinCoverageEvaluation(connectedSystemObject, connectedSystemObject.MetaverseObject);
+                }
             }
 
             // Queue drift detection for the page flush, AFTER Metaverse Objects are persisted.
@@ -8096,6 +8099,21 @@ public abstract class SyncTaskProcessorBase
     {
         if (metaverseObject == null || _exportEvaluationCache == null ||
             !_exportEvaluationCache.ConnectionCriteriaObjectTypeIds.Contains(connectedSystemObject.TypeId))
+            return;
+
+        MergeOrAddPendingExportEvaluation(metaverseObject, [], null);
+    }
+
+    /// <summary>
+    /// Queues the Metaverse Object for export evaluation when it has just gained a join to an Object Type an enabled export
+    /// rule writes to (#3170), even though no attribute changed. The evaluation records coverage for the rule and makes the
+    /// full send, so the rule can deprovision the account when the person later leaves its scope. See
+    /// <see cref="SyncEngine.JoinNeedsExportEvaluation"/>.
+    /// </summary>
+    private void QueueJoinCoverageEvaluation(ConnectedSystemObject connectedSystemObject, MetaverseObject? metaverseObject)
+    {
+        if (metaverseObject == null || _exportEvaluationCache == null ||
+            !SyncEngine.JoinNeedsExportEvaluation(connectedSystemObject.TypeId, _exportEvaluationCache.ExportTargetObjectTypeIds))
             return;
 
         MergeOrAddPendingExportEvaluation(metaverseObject, [], null);

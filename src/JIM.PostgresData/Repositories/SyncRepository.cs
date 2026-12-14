@@ -953,6 +953,10 @@ public partial class SyncRepository : ISyncRepository
         return page;
     }
 
+    public async Task<int> CountExportRulesAwaitingCoverageAsync()
+        => await _context.SyncRules.AsNoTracking()
+            .CountAsync(rule => rule.Enabled && rule.Direction == SyncRuleDirection.Export && rule.CoverageRecordedAt == null);
+
     public async Task MarkSyncRuleCoverageRecordedAsync(int syncRuleId, DateTime recordedAt)
     {
         // A targeted mark, not the rule's write path: no Activity, no change history, and LastUpdated is left alone, since
@@ -1384,6 +1388,10 @@ public partial class SyncRepository : ISyncRepository
 
     public Task<List<ConnectedSystemObjectAttributeValue>> GetCsoAttributeValuesByCsoIdsAsync(IEnumerable<Guid> csoIds)
         => _repo.ConnectedSystems.GetCsoAttributeValuesByCsoIdsAsync(csoIds);
+
+    public Task<List<ConnectedSystemObjectAttributeValue>> GetConnectedSystemObjectAttributeValuesAsync(
+        IReadOnlyCollection<Guid> connectedSystemObjectIds, IReadOnlyCollection<int>? attributeIds)
+        => _repo.ConnectedSystems.GetConnectedSystemObjectAttributeValuesAsync(connectedSystemObjectIds, attributeIds);
 
     public Task<List<ConnectedSystemObjectAttributeValue>> GetCsoAttributeValuesForExportEvaluationAsync(
         IReadOnlyCollection<Guid> csoIds, IReadOnlyCollection<ExportEvaluationMemberQuestion> memberQuestions)

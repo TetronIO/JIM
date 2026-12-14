@@ -116,7 +116,8 @@ public class ExportEvaluationServer
         return new ExportEvaluationCache(exportRulesByMvoTypeId, emptyCsoLookup, emptyCsoAttributeValues, targetSystemIds)
         {
             ExportRulesReadWatermark = exportRulesReadWatermark,
-            ConnectionCriteriaObjectTypeIds = exportRules.SelectMany(ScopingEvaluationServer.ConnectedObjectTypeIds).ToHashSet()
+            ConnectionCriteriaObjectTypeIds = exportRules.SelectMany(ScopingEvaluationServer.ConnectedObjectTypeIds).ToHashSet(),
+            ExportTargetObjectTypeIds = exportRules.Select(sr => sr.ConnectedSystemObjectTypeId).ToHashSet()
         };
     }
 
@@ -917,6 +918,60 @@ public class ExportEvaluationServer
     /// repeated after a restart is harmless.
     /// </remarks>
     public async Task<bool> AdvanceExportRuleCoverageBaselineAsync(ExportRuleCoverageBaselineCursor cursor, int pageSize)
+        => (await AdvanceExportRuleCoverageBaselineStepAsync(cursor, pageSize)).Worked;
+
+    /// <summary>
+    /// Accounts the baseline looks at per step when it is finished in one go (#3170): a synchronisation page's worth, the
+    /// size the Worker's idle-time recording uses, so a step reads and writes no more than a page of a run does and the
+    /// progress callback is called about as often as a page of a run reports.
+    /// </summary>
+    public const int ExportRuleCoverageEnsurePageSize = 500;
+
+    /// <summary>
+    /// Finishes recording the existing coverage of every enabled export rule still waiting (#3170), before anything
+    /// evaluates a scope exit or a Metaverse Object deletion. While a rule is waiting, an account no rule manages is left
+    /// alone on scope exit, and on deletion it is left behind for good, because nothing records that the rule ever
+    /// covered it. A no-op, costing one small count, when nothing is waiting.
+    /// </summary>
+    /// <remarks>
+    /// It runs on this server's own repository, so a caller that has already read the rules on a context that tracks them
+    /// (the Worker's) must call it on a JimApplication of its own, before reading them: a tracked rule is not refreshed
+    /// from a later query, so the caller would still see <c>CoverageRecordedAt</c> null.
+    /// </remarks>
+    /// <param name="cancellationToken">Stops between pages.</param>
+    /// <param name="onProgress">Called after each page with the accounts looked at so far; optional.</param>
+    /// <param name="pageSize">Accounts per step.</param>
+    public async Task<ExportRuleCoverageRecording> EnsureExportRuleCoverageRecordedAsync(CancellationToken cancellationToken = default,
+        Func<int, Task>? onProgress = null, int pageSize = ExportRuleCoverageEnsurePageSize)
+    {
+        if (await SyncRepo.CountExportRulesAwaitingCoverageAsync() == 0)
+            return default;
+
+        var cursor = new ExportRuleCoverageBaselineCursor();
+        var rulesRecorded = 0;
+        var accountsLookedAt = 0;
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var step = await AdvanceExportRuleCoverageBaselineStepAsync(cursor, pageSize);
+            if (!step.Worked)
+                break;
+
+            accountsLookedAt += step.AccountsLookedAt;
+            if (step.RuleCompleted)
+                rulesRecorded++;
+            if (onProgress != null)
+                await onProgress(accountsLookedAt);
+        }
+
+        Log.Information("EnsureExportRuleCoverageRecordedAsync: Recorded the existing coverage of {RuleCount} export rule(s) from {AccountCount} account(s)",
+            rulesRecorded, accountsLookedAt);
+        return new ExportRuleCoverageRecording(rulesRecorded, accountsLookedAt);
+    }
+
+    private readonly record struct CoverageBaselineStep(bool Worked, int AccountsLookedAt, bool RuleCompleted);
+
+    private async Task<CoverageBaselineStep> AdvanceExportRuleCoverageBaselineStepAsync(ExportRuleCoverageBaselineCursor cursor, int pageSize)
     {
         var allSyncRules = await SyncRepo.GetAllSyncRulesAsync();
         var awaiting = allSyncRules
@@ -926,7 +981,7 @@ public class ExportEvaluationServer
         if (awaiting.Count == 0)
         {
             cursor.SyncRuleId = null;
-            return false;
+            return new CoverageBaselineStep(false, 0, false);
         }
 
         var rule = awaiting.FirstOrDefault(candidate => candidate.Id == cursor.SyncRuleId) ?? awaiting[0];
@@ -948,7 +1003,8 @@ public class ExportEvaluationServer
                 LogSanitiser.Sanitise(rule.Name), coverages.Count, page.Count);
         }
 
-        if (page.Count < pageSize)
+        var ruleCompleted = page.Count < pageSize;
+        if (ruleCompleted)
         {
             await SyncRepo.MarkSyncRuleCoverageRecordedAsync(rule.Id, DateTime.UtcNow);
             cursor.SyncRuleId = null;
@@ -956,7 +1012,7 @@ public class ExportEvaluationServer
                 "covering from now on is sent every attribute it writes", LogSanitiser.Sanitise(rule.Name));
         }
 
-        return true;
+        return new CoverageBaselineStep(true, page.Count, ruleCompleted);
     }
 
     /// <summary>
@@ -2707,6 +2763,52 @@ public class ExportEvaluationServer
             current.Remove(connectedSystemObjectTypeId);
 
         cache.Connections = (cache.Connections ?? new MetaverseObjectConnections([], [], typeIds)).WithObject(metaverseObjectId, current);
+        return true;
+    }
+
+    /// <summary>
+    /// Puts an account a preview joins or projects only in memory in front of the export evaluation as the account it
+    /// would be (#3170). The run evaluates the Metaverse Object of every join to an Object Type an enabled export rule
+    /// writes to (<see cref="SyncEngine.JoinNeedsExportEvaluation"/>), and by then the account is joined in the database.
+    /// The cache read cannot see the join a preview has not made, so without this the evaluation would find no account and
+    /// propose creating one. The joined copy carries the join, its values are read as the cache reads them, and it holds
+    /// no coverage (a join starts none). Nothing is written. Returns whether the object is to be evaluated.
+    /// </summary>
+    internal async Task<bool> RecordPreviewedAccountJoinAsync(ExportEvaluationCache cache, ConnectedSystemObject account,
+        Guid metaverseObjectId, ConnectedSystemObjectJoinMethod method)
+    {
+        if (!SyncEngine.JoinNeedsExportEvaluation(account.TypeId, cache.ExportTargetObjectTypeIds))
+            return false;
+
+        var key = (metaverseObjectId, account.ConnectedSystemId);
+        if (cache.CsoLookup.ContainsKey(key))
+            return true;
+
+        var joined = new ConnectedSystemObject
+        {
+            Id = account.Id,
+            Created = account.Created,
+            LastUpdated = account.LastUpdated,
+            Type = account.Type,
+            TypeId = account.TypeId,
+            ConnectedSystem = account.ConnectedSystem,
+            ConnectedSystemId = account.ConnectedSystemId,
+            PartitionId = account.PartitionId,
+            ExternalIdAttributeId = account.ExternalIdAttributeId,
+            SecondaryExternalIdAttributeId = account.SecondaryExternalIdAttributeId,
+            Status = account.Status,
+            MetaverseObjectId = metaverseObjectId
+        };
+        joined.RecordJoin(method, null, DateTime.UtcNow);
+        cache.CsoLookup[key] = joined;
+
+        var values = await SyncRepo.GetCsoAttributeValuesByCsoIdsAsync([account.Id]);
+        cache.CsoAttributeValues = cache.CsoAttributeValues.SelectMany(group => group)
+            .Concat(values)
+            .ToLookup(av => (av.ConnectedSystemObject.Id, av.AttributeId));
+        if (cache.CsoIdsWithPersistedPendingExports != null &&
+            (await SyncRepo.GetConnectedSystemObjectIdsWithPendingExportsAsync([account.Id])).Contains(account.Id))
+            cache.CsoIdsWithPersistedPendingExports.Add(account.Id);
         return true;
     }
 

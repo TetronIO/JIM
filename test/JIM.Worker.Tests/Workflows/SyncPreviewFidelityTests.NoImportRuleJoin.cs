@@ -84,6 +84,39 @@ public partial class SyncPreviewFidelityTests
         }
     }
 
+    [Test]
+    public async Task PreviewSyncForCsoAsync_JoinOfAnAccountAnExportRuleWritesTo_PredictsTheFullSendTheRunMakesAsync()
+    {
+        // #3170: the join contributes no attribute change, but the export rule writing to the joined account's own type
+        // covers it and sends everything it writes. The account is joined only in memory in the preview, so the preview
+        // must put it in front of the evaluation as the account it is, not as a missing one to provision.
+        var (target, targetCso, _) = await ArrangeDirectoryAccountMatchedByItsTypeAsync(simpleMode: true, importRule: false,
+            configureBeforeSync: async (mvType, directoryType) =>
+            {
+                var adExport = await CreateExportSyncRuleAsync(directoryType.ConnectedSystemId, directoryType, mvType, "AD Export", enableProvisioning: false);
+                adExport.CoverageRecordedAt = DateTime.UtcNow;
+                FlowToAttribute(adExport, directoryType.Attributes.First(a => a.Name == "DisplayName"),
+                    mvType.Attributes.First(a => a.Name == Constants.BuiltInAttributes.DisplayName));
+                await DbContext.SaveChangesAsync();
+            });
+
+        var preview = await Jim.SyncPreview.PreviewSyncForCsoAsync(target.Id, targetCso.Id);
+        var activity = await RunFullSyncAsync(await ReloadEntityAsync(target));
+
+        var realTree = MapRealOutcomeTree(activity);
+        var staged = SyncRepo.PendingExports.Values.Where(pe => pe.ConnectedSystemObjectId == targetCso.Id).ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(staged.SelectMany(pe => pe.AttributeValueChanges).Select(c => c.StringValue), Does.Contain("Jane Smith"),
+                "precondition: the run sends the account the display name the rule writes");
+            Assert.That(DescribeTree(preview.OutcomeTree), Is.EqualTo(DescribeTree(realTree)),
+                "The preview's outcome tree must have the same shape as the tree the real synchronisation recorded (PRD requirement 9)");
+            Assert.That(preview.OutboundDecisions!.Entries.Where(e => e.SyncRuleName == "AD Export").Select(e => e.EffectiveChangeType),
+                Is.EqualTo(new PendingExportChangeType?[] { PendingExportChangeType.Update }),
+                "the preview proposes the Update the run stages for the account it joins, not a Create for a missing one");
+        }
+    }
+
     /// <summary>
     /// HR projects Jane Smith with her Employee ID and display name; a directory holds an unjoined account for her,
     /// "Edited in AD", which its Object Type's own Object Matching Rule matches on Employee ID. Nothing in the directory

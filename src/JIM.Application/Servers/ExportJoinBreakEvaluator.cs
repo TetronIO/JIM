@@ -66,7 +66,7 @@ internal sealed class ExportJoinBreakEvaluator(ISyncRepository syncRepo, Scoping
                 needingValues.Add((account, scoped));
         }
 
-        var values = await LoadValuesAsync(needingValues.Select(entry => entry.Account.Id).ToList());
+        var values = await LoadValuesAsync(needingValues);
         foreach (var (account, scopedRules) in needingValues)
         {
             foreach (var rule in scopedRules)
@@ -106,23 +106,79 @@ internal sealed class ExportJoinBreakEvaluator(ISyncRepository syncRepo, Scoping
         }
     }
 
-    private async Task<Dictionary<Guid, List<ConnectedSystemObjectAttributeValue>>?> LoadValuesAsync(List<Guid> accountIds)
+    /// <summary>
+    /// Reads what the scoped rules compare, and only that: the values of the attributes their criteria name, in one
+    /// statement for every account that needs them. An account any of whose rules cannot list the attributes it reads (an
+    /// expression, or a criterion naming none) is read whole instead, in a second statement. Both reads are untracked
+    /// scalar projections, so nothing is attached to the account the caller holds or to anything the context tracks.
+    /// Null when a read failed, so the accounts' joins are kept.
+    /// </summary>
+    private async Task<Dictionary<Guid, List<ConnectedSystemObjectAttributeValue>>?> LoadValuesAsync(
+        List<(ConnectedSystemObject Account, List<SyncRule> Rules)> needing)
     {
-        if (accountIds.Count == 0)
+        if (needing.Count == 0)
             return [];
+
+        var narrow = new List<Guid>();
+        var whole = new List<Guid>();
+        var attributeIds = new HashSet<int>();
+        foreach (var (account, rules) in needing)
+        {
+            var listed = new HashSet<int>();
+            if (rules.All(rule => TryListCriteriaAttributeIds(rule, listed)))
+            {
+                narrow.Add(account.Id);
+                attributeIds.UnionWith(listed);
+            }
+            else
+            {
+                whole.Add(account.Id);
+            }
+        }
 
         try
         {
-            var loaded = await syncRepo.GetCsoAttributeValuesByCsoIdsAsync(accountIds);
+            var loaded = new List<ConnectedSystemObjectAttributeValue>();
+            if (narrow.Count > 0)
+                loaded.AddRange(await syncRepo.GetConnectedSystemObjectAttributeValuesAsync(narrow, attributeIds));
+            if (whole.Count > 0)
+                loaded.AddRange(await syncRepo.GetConnectedSystemObjectAttributeValuesAsync(whole, null));
+
             return loaded.GroupBy(value => value.ConnectedSystemObject.Id)
                 .ToDictionary(group => group.Key, group => group.ToList());
         }
         catch (Exception ex) when (ex is DbException or InvalidOperationException)
         {
             Log.Warning(ex, "ExportJoinBreakEvaluator: Could not read the attribute values of {Count} Connected System Object(s) to decide whether an import " +
-                "rule still has them in scope, so their joins are kept", accountIds.Count);
+                "rule still has them in scope, so their joins are kept", needing.Count);
             return null;
         }
+    }
+
+    /// <summary>
+    /// Adds every attribute the rule's criteria compare to <paramref name="attributeIds"/>, at any depth. False when the
+    /// criteria cannot be listed in advance: an expression reads whatever attributes it names, and a criterion with no
+    /// attribute leaves nothing to list.
+    /// </summary>
+    private static bool TryListCriteriaAttributeIds(SyncRule rule, HashSet<int> attributeIds)
+    {
+        if (ScopingEvaluationServer.HasExpressionCriteria(rule))
+            return false;
+
+        return rule.ObjectScopingCriteriaGroups.All(group => TryListCriteriaAttributeIds(group, attributeIds));
+    }
+
+    private static bool TryListCriteriaAttributeIds(SyncRuleScopingCriteriaGroup group, HashSet<int> attributeIds)
+    {
+        foreach (var criterion in group.Criteria)
+        {
+            var id = criterion.ConnectedSystemAttributeId ?? criterion.ConnectedSystemAttribute?.Id;
+            if (!id.HasValue)
+                return false;
+            attributeIds.Add(id.Value);
+        }
+
+        return group.ChildGroups.All(child => TryListCriteriaAttributeIds(child, attributeIds));
     }
 
     private async Task<List<SyncRule>> GetImportRulesAsync(int connectedSystemId)

@@ -36,6 +36,9 @@
   <data name="Import_Record" xml:space="preserve">
     <value>Ergebnisse werden aufgezeichnet</value>
   </data>
+  <data name="Sync_Coverage" xml:space="preserve">
+    <value>Erfassung der Abdeckung der Exportregeln</value>
+  </data>
   <data name="Sync_Prepare" xml:space="preserve">
     <value>Vorbereitung</value>
   </data>

@@ -2982,7 +2982,7 @@ public partial class SyncRepository : ISyncRepository
         return Task.CompletedTask;
     }
 
-    public Task<List<(Guid ConnectedSystemObjectId, Guid MetaverseObjectId)>> GetJoinedConnectedSystemObjectPageAsync(
+    public virtual Task<List<(Guid ConnectedSystemObjectId, Guid MetaverseObjectId)>> GetJoinedConnectedSystemObjectPageAsync(
         int connectedSystemId, int connectedSystemObjectTypeId, Guid afterId, int take)
     {
         var page = _csos.Values
@@ -2994,6 +2994,9 @@ public partial class SyncRepository : ISyncRepository
             .ToList();
         return Task.FromResult(page);
     }
+
+    public Task<int> CountExportRulesAwaitingCoverageAsync()
+        => Task.FromResult(_syncRules.Values.Count(rule => rule.Enabled && rule.Direction == SyncRuleDirection.Export && rule.CoverageRecordedAt == null));
 
     public Task MarkSyncRuleCoverageRecordedAsync(int syncRuleId, DateTime recordedAt)
     {
@@ -4328,6 +4331,37 @@ public partial class SyncRepository : ISyncRepository
             return !av.ReferenceValueId.HasValue && av.UnresolvedReferenceValue != null &&
                    metaverseObjectIds.Any(id => string.Equals(av.UnresolvedReferenceValue, id.ToString(), StringComparison.OrdinalIgnoreCase));
         }
+    }
+
+    public Task<List<ConnectedSystemObjectAttributeValue>> GetConnectedSystemObjectAttributeValuesAsync(
+        IReadOnlyCollection<Guid> connectedSystemObjectIds, IReadOnlyCollection<int>? attributeIds)
+    {
+        var ids = connectedSystemObjectIds.ToHashSet();
+        var result = new List<ConnectedSystemObjectAttributeValue>();
+        if (attributeIds is { Count: 0 })
+            return Task.FromResult(result);
+
+        foreach (var cso in _csos.Values.Where(cso => ids.Contains(cso.Id) && cso.AttributeValues != null))
+        {
+            // As the database read returns them: scalar copies naming a shell of the object, never the stored instances.
+            result.AddRange(cso.AttributeValues
+                .Where(av => attributeIds == null || attributeIds.Contains(av.AttributeId))
+                .Select(av => new ConnectedSystemObjectAttributeValue
+                {
+                    Id = av.Id,
+                    ConnectedSystemObject = new ConnectedSystemObject { Id = cso.Id },
+                    AttributeId = av.AttributeId,
+                    StringValue = av.StringValue,
+                    IntValue = av.IntValue,
+                    LongValue = av.LongValue,
+                    DecimalValue = av.DecimalValue,
+                    DateTimeValue = av.DateTimeValue,
+                    BoolValue = av.BoolValue,
+                    GuidValue = av.GuidValue
+                }));
+        }
+
+        return Task.FromResult(result);
     }
 
     public Task<List<ConnectedSystemObjectAttributeValue>> GetCsoAttributeValuesByCsoIdsAsync(IEnumerable<Guid> csoIds)

@@ -34,7 +34,12 @@ public class RunPhaseCallSiteTests
         var processors = Path.Join(repositoryRoot, "src", "JIM.Worker", "Processors");
         Assert.That(Directory.Exists(processors), Is.True, $"Could not find the worker's processors at '{processors}'.");
 
-        return string.Join("\n", Directory.EnumerateFiles(processors, "*.cs", SearchOption.AllDirectories).Select(File.ReadAllText));
+        // Worker.cs too: the step that finishes recording export rule coverage (#3170) is entered by the Worker, which runs it
+        // before a synchronisation processor exists, on a JimApplication of its own.
+        var worker = Path.Join(repositoryRoot, "src", "JIM.Worker", "Worker.cs");
+        Assert.That(File.Exists(worker), Is.True, $"Could not find the worker at '{worker}'.");
+
+        return string.Join("\n", Directory.EnumerateFiles(processors, "*.cs", SearchOption.AllDirectories).Append(worker).Select(File.ReadAllText));
     }
 
     private static string FindRepositoryRoot()

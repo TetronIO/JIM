@@ -48,6 +48,12 @@ public static class RunPhaseKeys
 
     // ─── Synchronisation (Full and Delta) ───
 
+    /// <summary>
+    /// Finishing the record of which accounts each export rule already covers (#3170), before synchronisation evaluates
+    /// anything that leaves an account behind. Declared only when an enabled export rule is waiting for it.
+    /// </summary>
+    public const string SyncRecordCoverage = "sync.coverage";
+
     /// <summary>Loading Synchronisation Rules and counting the work before synchronisation starts.</summary>
     public const string SyncPrepare = "sync.prepare";
 

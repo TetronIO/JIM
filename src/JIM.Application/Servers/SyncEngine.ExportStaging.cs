@@ -240,6 +240,18 @@ public partial class SyncEngine
             .ToList();
 
     /// <summary>
+    /// Whether a join or projection of an account of the given Object Type puts its Metaverse Object through export
+    /// evaluation although no attribute changed (#3170): true when an enabled export rule writes to that type. Evaluating
+    /// is what lets the rule record that it covers the account, and send it everything the rule writes (#2826), so a
+    /// rule can later deprovision an account an import rule joined. The run and the preview both call this, so they
+    /// cannot disagree. A join LOST is not covered here: breaking a join clears its coverage already.
+    /// </summary>
+    /// <param name="connectedSystemObjectTypeId">The Object Type of the account that was joined or projected.</param>
+    /// <param name="exportTargetObjectTypeIds">The Object Types the enabled export rules write to.</param>
+    public static bool JoinNeedsExportEvaluation(int connectedSystemObjectTypeId, IReadOnlySet<int> exportTargetObjectTypeIds) =>
+        exportTargetObjectTypeIds.Contains(connectedSystemObjectTypeId);
+
+    /// <summary>
     /// The export rule that manages a Connected System Object: the one recorded on its join, when an export rule made the
     /// join by provisioning the object or matching it on export (#2826). Only that rule decides whether the account exists;
     /// every other export rule covering it only adds attributes. Null for a join an import rule made, and for one whose

@@ -308,8 +308,6 @@ public class ExportRuleConfigurationChangeWorkflowTests : WorkflowTestBase
     }
 
     [Test]
-    [Ignore("#3170 open question: a join that contributes no attribute change does not queue export evaluation "
-        + "(SyncTaskProcessorBase.QueuePendingExportEvaluation gates on changedAttributes.Count > 0, and QueueConnectionScopeEvaluation only for connection-criteria types), so the rule never covers the account. Held for the coordinator's decision.")]
     public async Task FullSync_AfterAnImportRuleJoinsAnExistingAccount_TheExportRuleCoversItAndDeprovisionsItOnScopeExitAsync()
     {
         // #3170, join-only coverage: the Directory Import rule joins each pre-existing account to the person HR projected and
@@ -324,6 +322,48 @@ public class ExportRuleConfigurationChangeWorkflowTests : WorkflowTestBase
         await RunFullSyncAsync(ctx.Hr);
 
         Assert.That(DeletesFor(ctx), Is.EqualTo(new[] { "Carol" }), "the covered account is deprovisioned when she leaves scope");
+    }
+
+    [Test]
+    public async Task FullSync_AfterAnImportRuleJoinsAnAccountTheRuleDoesNotHaveInScope_RecordsNoCoverageForItAsync()
+    {
+        var ctx = await SetUpAsync(directoryAccounts: true, provisioning: false, scopedToEmployees: true, recordCoverageByHand: false, keepDirectoryImportRuleEnabled: true);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(CoverageRowsOf(ctx, DirectoryAccountOf(ctx, "Alice")), Is.EqualTo(1), "an account of someone in scope is covered");
+            Assert.That(CoverageRowsOf(ctx, DirectoryAccountOf(ctx, "Bob")), Is.EqualTo(1), "an account of someone in scope is covered");
+            Assert.That(CoverageRowsOf(ctx, DirectoryAccountOf(ctx, "Carol")), Is.Zero, "Carol is not in the rule's scope, so it does not cover her account");
+        }
+    }
+
+    [Test]
+    public async Task FullSync_AfterAnImportRuleJoinsAnAccountWhoseValuesDiffer_TheRuleSendsTheFullSetAsync()
+    {
+        var ctx = await SetUpAsync(directoryAccounts: true, provisioning: false, recordCoverageByHand: false, keepDirectoryImportRuleEnabled: true, directoryDisplayNamesDiffer: true);
+
+        var changes = PendingExportsFor(ctx.Directory)
+            .SelectMany(pe => pe.AttributeValueChanges.Select(c => (Account: pe.ConnectedSystemObjectId, Attribute: c.Attribute?.Name, Value: c.StringValue)))
+            .ToList();
+        var alice = DirectoryAccountOf(ctx, "Alice (old)");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(CoverageRowsOf(ctx, alice), Is.EqualTo(1), "the join covered the account");
+            Assert.That(changes.Where(c => c.Account == alice.Id && c.Attribute == "DisplayName").Select(c => c.Value), Is.EqualTo(new[] { "Alice" }),
+                "the rule sends the value it writes, which differs from the account's");
+        }
+    }
+
+    [Test]
+    public async Task FullSync_AfterAnImportRuleJoinsAnAccountWhoseValuesMatch_TheRuleCoversItWithoutSendingAnythingAsync()
+    {
+        var ctx = await SetUpAsync(directoryAccounts: true, provisioning: false, recordCoverageByHand: false, keepDirectoryImportRuleEnabled: true);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(PendingExportsFor(ctx.Directory), Is.Empty, "the accounts already hold what the rule writes");
+            Assert.That(new[] { "Alice", "Bob", "Carol" }.Select(n => CoverageRowsOf(ctx, DirectoryAccountOf(ctx, n))), Has.All.EqualTo(1), "yet every account is covered");
+        }
     }
 
     [Test]
@@ -347,11 +387,11 @@ public class ExportRuleConfigurationChangeWorkflowTests : WorkflowTestBase
     }
 
     [Test]
-    public async Task FullSync_WhenAnAccountWasDisconnectedByAnotherRouteAndRejoins_StaleCoverageDoesNotLetTheRuleDeprovisionItAsync()
+    public async Task FullSync_WhenAnAccountWasDisconnectedByAnotherRouteAndRejoinsOutOfScope_TheRuleNeverCoveredItAndStagesNothingAsync()
     {
         // #3170: the rule covered Carol's account in an earlier life of the join. The account was disconnected by another
-        // route (not by this rule), then rejoined without the rule covering it; when she leaves the rule's scope the rule has
-        // no say over the account, so it stays untouched.
+        // route (not by this rule); while it was unjoined, Carol left the rule's scope. The account then rejoins her: the rule
+        // does not have her in scope, so it never covers the rejoined account and has no say over it.
         var ctx = await SetUpAsync(directoryAccounts: true, provisioning: false, keepDirectoryImportRuleEnabled: true);
         var carolsAccount = DirectoryAccountOf(ctx, "Carol");
         Assert.That(CoverageRowsOf(ctx, carolsAccount), Is.EqualTo(1), "arrange: the rule covers Carol's account");
@@ -363,19 +403,46 @@ public class ExportRuleConfigurationChangeWorkflowTests : WorkflowTestBase
         await SyncRepo.UpdateConnectedSystemObjectJoinStatesAsync([carolsAccount]);
         Assert.That(CoverageRowsOf(ctx, carolsAccount), Is.Zero, "the break took the coverage with it");
 
-        // The account rejoins Carol (the Directory Import rule matches her on EmployeeId), and she then leaves the rule's scope.
+        // Carol leaves the rule's scope while her account is unjoined, then the account rejoins her.
+        ctx.ExportRule.ObjectScopingCriteriaGroups.Add(EmployeesOnly(ctx));
+        await Jim.ConnectedSystems.CreateOrUpdateSyncRuleAsync(ctx.ExportRule, ctx.Administrator);
+        await RunFullSyncAsync(ctx.Hr);
+        SettleSynchronisationChanges();
         await RunFullSyncAsync(ctx.Directory);
         Assert.That(carolsAccount.MetaverseObjectId, Is.Not.Null, "arrange: the account rejoined");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(CoverageRowsOf(ctx, carolsAccount), Is.Zero, "the rule does not have Carol in scope, so it does not cover the account");
+            Assert.That(DeletesFor(ctx), Is.Empty, "and stages nothing for it");
+            Assert.That(carolsAccount.MetaverseObjectId, Is.Not.Null, "the account stays joined");
+        }
+    }
+
+    [Test]
+    public async Task FullSync_WhenAnAccountWasDisconnectedByAnotherRouteAndRejoinsInScope_TheRuleCoversItAndDeprovisionsItOnScopeExitAsync()
+    {
+        // The mirror: the account rejoins Carol while she is in the rule's scope, so the rule covers the rejoined account and
+        // deprovisions it when she leaves.
+        var ctx = await SetUpAsync(directoryAccounts: true, provisioning: false, keepDirectoryImportRuleEnabled: true);
+        var carolsAccount = DirectoryAccountOf(ctx, "Carol");
+
+        carolsAccount.MetaverseObjectId = null;
+        carolsAccount.MetaverseObject = null;
+        carolsAccount.ClearJoinRecord();
+        await SyncRepo.UpdateConnectedSystemObjectJoinStatesAsync([carolsAccount]);
+        Assert.That(CoverageRowsOf(ctx, carolsAccount), Is.Zero, "arrange: the break took the coverage with it");
+
+        await RunFullSyncAsync(ctx.Directory);
+        Assert.That(carolsAccount.MetaverseObjectId, Is.Not.Null, "arrange: the account rejoined");
+        Assert.That(CoverageRowsOf(ctx, carolsAccount), Is.EqualTo(1), "the rejoin, with Carol in scope, covered the account again");
+
         SettleSynchronisationChanges();
         ctx.ExportRule.ObjectScopingCriteriaGroups.Add(EmployeesOnly(ctx));
         await Jim.ConnectedSystems.CreateOrUpdateSyncRuleAsync(ctx.ExportRule, ctx.Administrator);
         await RunFullSyncAsync(ctx.Hr);
 
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(DeletesFor(ctx), Is.Empty, "the rule never covered the rejoined account, so it stages nothing");
-            Assert.That(carolsAccount.MetaverseObjectId, Is.Not.Null, "and the account stays joined");
-        }
+        Assert.That(DeletesFor(ctx), Is.EqualTo(new[] { "Carol" }), "the rule covered the rejoined account, so it deprovisions it");
     }
 
     [Test]
@@ -390,6 +457,210 @@ public class ExportRuleConfigurationChangeWorkflowTests : WorkflowTestBase
 
         Assert.That(PendingExportsFor(ctx.Directory), Is.Empty);
     }
+
+
+    #region Finishing the coverage record before a scope exit (#3170)
+
+    /// <summary>A Worker over the fixture's JimApplication, as a synchronisation run's coverage step uses.</summary>
+    private Worker WorkerOver(JimApplication jim)
+    {
+        // Each Create is a JimApplication of its own over the same stores, as in the Worker, and disposing one leaves the
+        // fixture's context alone.
+        var factory = new Moq.Mock<JIM.Application.Interfaces.IJimApplicationFactory>();
+        factory.Setup(f => f.Create()).Returns(() => new JimApplication(new NonDisposingRepository(Repository), syncRepository: SyncRepo));
+        return new Worker(factory.Object, new Moq.Mock<JIM.Connectors.IConnectorFactory>().Object,
+            new Moq.Mock<IDbContextFactory<JIM.PostgresData.JimDbContext>>().Object);
+    }
+
+    /// <summary>
+    /// A deployment upgraded from before coverage was recorded: the export rule is scoped to Employees, has not recorded the
+    /// accounts it covers, and no coverage row exists. Carol is an Employee when the baseline looks, and has become a
+    /// Contractor in HR by the time the first Full Synchronisation reads her.
+    /// </summary>
+    private async Task<Context> SetUpUpgradedDeploymentAsync(OutboundDeprovisionAction action = OutboundDeprovisionAction.Delete)
+    {
+        var ctx = await SetUpAsync(directoryAccounts: true, provisioning: false, scopedToEmployees: true, recordCoverageByHand: false,
+            keepDirectoryImportRuleEnabled: true, exportRuleCoverageRecorded: false, deprovisionAction: action);
+
+        // Carol is an Employee, so the rule has her account in scope; then the coverage the synchronisations recorded is
+        // taken away, as it never existed before the upgrade.
+        SetHrTitle(ctx, "Carol", "Employee");
+        await RunFullSyncAsync(ctx.Hr);
+        await SyncRepo.DeleteExportRuleCoveragesAsync([.. SyncRepo.ExportRuleCoverages.Select(c => (c.ConnectedSystemObjectId, c.SyncRuleId))]);
+        ctx.ExportRule.CoverageRecordedAt = null;
+        SetHrTitle(ctx, "Carol", "Contractor");
+        Assert.That(SyncRepo.ExportRuleCoverages, Is.Empty, "arrange: nothing is recorded, as before the upgrade");
+        return ctx;
+    }
+
+    private void SetHrTitle(Context ctx, string displayName, string title) =>
+        HrObjectOf(ctx, displayName).AttributeValues.Single(av => av.Attribute?.Name == "Title").StringValue = title;
+
+    [Test]
+    public async Task FullSync_FirstRunAfterUpgrade_RecordsTheCoverageFirstSoTheLeaverIsDeprovisionedAsync()
+    {
+        var ctx = await SetUpUpgradedDeploymentAsync();
+        var worker = WorkerOver(Jim);
+        var hr = await ReloadEntityAsync(ctx.Hr);
+        var profile = await CreateRunProfileAsync(hr.Id, "HR Full Sync", ConnectedSystemRunType.FullSynchronisation);
+        var activity = await CreateActivityAsync(hr.Id, profile, ConnectedSystemRunType.FullSynchronisation);
+        var phases = await JIM.Worker.ActivityPhaseReporter.StartAsync(SyncRepo, activity, null, hr, profile);
+
+        var sink = new LogSink();
+        var original = Serilog.Log.Logger;
+        Serilog.Log.Logger = new Serilog.LoggerConfiguration().MinimumLevel.Verbose().WriteTo.Sink(sink).CreateLogger();
+        try
+        {
+            await worker.EnsureExportRuleCoverageForSynchronisationAsync(SyncRepo, activity, phases, CancellationToken.None);
+            await RunFullSyncAsync(ctx.Hr);
+        }
+        finally
+        {
+            Serilog.Log.Logger = original;
+        }
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(phases.Phases!.Select(p => p.Key), Does.Contain(RunPhaseKeys.SyncRecordCoverage), "the step was declared, because a rule was waiting");
+            Assert.That(ctx.ExportRule.CoverageRecordedAt, Is.Not.Null, "the rule ends the run having recorded its coverage");
+            Assert.That(DeletesFor(ctx), Is.EqualTo(new[] { "Carol" }), "Carol left scope in the first run, and her account is deprovisioned");
+            Assert.That(sink.Warnings.Where(w => w.Contains("not finished recording")), Is.Empty, "no rule is reported as unrecorded");
+        }
+    }
+
+    [Test]
+    public async Task FullSync_FirstRunAfterUpgrade_AnAccountTheRuleDoesNotHaveInScopeIsStillLeftAloneAsync()
+    {
+        // Carol is a Contractor when the baseline looks, so the rule never had her account in scope and records nothing for it.
+        var ctx = await SetUpUpgradedDeploymentAsync();
+        SetHrTitle(ctx, "Carol", "Contractor");
+        var carolsAccount = DirectoryAccountOf(ctx, "Carol");
+        var carolsPerson = MetaverseObjectOf(ctx, "Carol");
+        carolsPerson.AttributeValues.Single(av => av.AttributeId == ctx.MvTitle.Id).StringValue = "Contractor";
+
+        await WorkerOver(Jim).EnsureExportRuleCoverageForSynchronisationAsync(SyncRepo, new Activity(), JIM.Worker.ActivityPhaseReporter.None, CancellationToken.None);
+        await RunFullSyncAsync(ctx.Hr);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ctx.ExportRule.CoverageRecordedAt, Is.Not.Null);
+            Assert.That(CoverageRowsOf(ctx, carolsAccount), Is.Zero, "the rule did not have Carol in scope when it recorded");
+            Assert.That(DeletesFor(ctx), Is.Empty, "so her account is left alone");
+        }
+    }
+
+    [Test]
+    public async Task Ensure_NothingWaiting_RecordsNothingAndDeclaresNoStepAsync()
+    {
+        var ctx = await SetUpAsync(directoryAccounts: true, provisioning: false);
+        var hr = await ReloadEntityAsync(ctx.Hr);
+        var profile = await CreateRunProfileAsync(hr.Id, "HR Full Sync", ConnectedSystemRunType.FullSynchronisation);
+        var activity = await CreateActivityAsync(hr.Id, profile, ConnectedSystemRunType.FullSynchronisation);
+        var coverageRowsBefore = SyncRepo.ExportRuleCoverages.Count();
+        var phases = await JIM.Worker.ActivityPhaseReporter.StartAsync(SyncRepo, activity, null, hr, profile);
+
+        var recording = await Jim.ExportEvaluation.EnsureExportRuleCoverageRecordedAsync();
+        await WorkerOver(Jim).EnsureExportRuleCoverageForSynchronisationAsync(SyncRepo, activity, phases, CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(recording.NothingRecorded, Is.True);
+            Assert.That(phases.Phases!.Select(p => p.Key), Does.Not.Contain(RunPhaseKeys.SyncRecordCoverage), "no step is shown when nothing is waiting");
+            Assert.That(SyncRepo.ExportRuleCoverages.Count(), Is.EqualTo(coverageRowsBefore), "and no page of accounts was recorded");
+        }
+    }
+
+    [Test]
+    public async Task Ensure_WhenTheRecordingFails_FailsTheCallerAndLeavesTheRuleUnrecordedAsync()
+    {
+        var failing = new FailingJoinedPageSyncRepository();
+        SyncRepo = failing;
+        Jim = new JimApplication(Repository, syncRepository: SyncRepo);
+        var ctx = await SetUpUpgradedDeploymentAsync();
+        failing.Fail = true;
+
+        Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await WorkerOver(Jim).EnsureExportRuleCoverageForSynchronisationAsync(SyncRepo, new Activity(), JIM.Worker.ActivityPhaseReporter.None, CancellationToken.None),
+            "the synchronisation's Activity fails with the error rather than running on with the record unfinished");
+        Assert.That(ctx.ExportRule.CoverageRecordedAt, Is.Null);
+    }
+
+    /// <summary>
+    /// Shares the fixture's repository with a second JimApplication without letting that one's disposal dispose the
+    /// DbContext underneath both, as a Worker unit of work created per call would.
+    /// </summary>
+    private sealed class NonDisposingRepository(JIM.Data.IRepository inner) : JIM.Data.IRepository
+    {
+        public JIM.Data.Repositories.IActivityRepository Activity => inner.Activity;
+        public JIM.Data.Repositories.IApiKeyRepository ApiKeys => inner.ApiKeys;
+        public JIM.Data.Repositories.IChangeHistoryRepository ChangeHistory => inner.ChangeHistory;
+        public JIM.Data.Repositories.IConfigurationChangePreviewRepository ConfigurationChangePreviews => inner.ConfigurationChangePreviews;
+        public JIM.Data.Repositories.IConfigurationTestRepository ConfigurationTests => inner.ConfigurationTests;
+        public JIM.Data.Repositories.IConnectedSystemRepository ConnectedSystems => inner.ConnectedSystems;
+        public JIM.Data.Repositories.IExampleDataRepository ExampleData => inner.ExampleData;
+        public JIM.Data.Repositories.IMetaverseRepository Metaverse => inner.Metaverse;
+        public JIM.Data.Repositories.ISchedulingRepository Scheduling => inner.Scheduling;
+        public JIM.Data.Repositories.IScimStoreRepository ScimStore => inner.ScimStore;
+        public JIM.Data.Repositories.ISearchRepository Search => inner.Search;
+        public JIM.Data.Repositories.ISecurityRepository Security => inner.Security;
+        public JIM.Data.Repositories.ISeedingRepository Seeding => inner.Seeding;
+        public JIM.Data.Repositories.IServiceSettingsRepository ServiceSettings => inner.ServiceSettings;
+        public JIM.Data.Repositories.ISystemRepository System => inner.System;
+        public JIM.Data.Repositories.ITaskingRepository Tasking => inner.Tasking;
+        public JIM.Data.Repositories.ITrustedCertificateRepository TrustedCertificates => inner.TrustedCertificates;
+        public JIM.Data.Repositories.ISyncRepository Sync => inner.Sync;
+
+        public Task<JIM.Models.Operations.DatabaseConnectionResult> TryConnectAsync(CancellationToken cancellationToken) => inner.TryConnectAsync(cancellationToken);
+
+        public Task InitialiseDatabaseAsync() => inner.InitialiseDatabaseAsync();
+
+        public Task InitialisationCompleteAsync() => inner.InitialisationCompleteAsync();
+
+        public Task<bool> HasPendingMigrationsAsync() => inner.HasPendingMigrationsAsync();
+
+        public void ClearChangeTracker() => inner.ClearChangeTracker();
+
+        public void SetAutoDetectChangesEnabled(bool enabled) => inner.SetAutoDetectChangesEnabled(enabled);
+
+        public void Dispose()
+        {
+        }
+    }
+
+    private sealed class FailingJoinedPageSyncRepository : JIM.InMemoryData.SyncRepository
+    {
+        public bool Fail { get; set; }
+
+        public override Task<List<(Guid ConnectedSystemObjectId, Guid MetaverseObjectId)>> GetJoinedConnectedSystemObjectPageAsync(
+            int connectedSystemId, int connectedSystemObjectTypeId, Guid afterId, int take) =>
+            Fail ? throw new InvalidOperationException("the page could not be read")
+                : base.GetJoinedConnectedSystemObjectPageAsync(connectedSystemId, connectedSystemObjectTypeId, afterId, take);
+    }
+
+    private sealed class LogSink : Serilog.Core.ILogEventSink
+    {
+        private readonly List<string> _warnings = [];
+
+        public List<string> Warnings
+        {
+            get
+            {
+                lock (_warnings)
+                    return [.. _warnings];
+            }
+        }
+
+        public void Emit(Serilog.Events.LogEvent logEvent)
+        {
+            if (logEvent.Level < Serilog.Events.LogEventLevel.Warning)
+                return;
+            lock (_warnings)
+                _warnings.Add(logEvent.RenderMessage());
+        }
+    }
+
+    #endregion
+
 
     #endregion
 
@@ -736,10 +1007,11 @@ public class ExportRuleConfigurationChangeWorkflowTests : WorkflowTestBase
     /// <param name="keepDirectoryImportRuleEnabled">The Directory's import rule exists to join the seeded accounts. By default it is
     /// disabled once they are joined, so no import rule holds them and an export rule's Disconnect breaks the join (#3170); true
     /// leaves it enabled, as a deployment that keeps importing the Directory has it.</param>
+    /// <param name="exportRuleCoverageRecorded">False for a rule from before JIM recorded coverage, which has not yet recorded the accounts it covers (#3170).</param>
     /// <param name="recordCoverageByHand">False to leave the rule's coverage of the seeded accounts to whatever the synchronisations recorded.</param>
     private async Task<Context> SetUpAsync(bool directoryAccounts, bool provisioning, bool ruleEnabled = true,
         bool scopedToEmployees = false, bool withExportRule = true, OutboundDeprovisionAction deprovisionAction = OutboundDeprovisionAction.Delete,
-        bool recordCoverageByHand = true, bool keepDirectoryImportRuleEnabled = false)
+        bool recordCoverageByHand = true, bool keepDirectoryImportRuleEnabled = false, bool directoryDisplayNamesDiffer = false, bool exportRuleCoverageRecorded = true)
     {
         var mvType = await CreateMvObjectTypeAsync("Person");
         var mvEmployeeId = mvType.Attributes.First(a => a.Name == "EmployeeId");
@@ -789,7 +1061,7 @@ public class ExportRuleConfigurationChangeWorkflowTests : WorkflowTestBase
                 enableProvisioning: provisioning, deprovisionAction: deprovisionAction);
             exportRule.Enabled = ruleEnabled;
             // A rule created since JIM began recording coverage (#2826); the synchronisations below record the accounts it covers (#3170)
-            exportRule.CoverageRecordedAt = DateTime.UtcNow;
+            exportRule.CoverageRecordedAt = exportRuleCoverageRecorded ? DateTime.UtcNow : null;
             AddExportFlow(exportRule, directoryType, "EmployeeId", mvEmployeeId);
             AddExportFlow(exportRule, directoryType, "DisplayName", mvDisplayName);
         }
@@ -801,9 +1073,9 @@ public class ExportRuleConfigurationChangeWorkflowTests : WorkflowTestBase
         SeedCso(hr, hrType, "E3", "Carol", "Contractor", "Finance");
         if (directoryAccounts)
         {
-            SeedCso(directory, directoryType, "E1", "Alice", "Employee", "Sales");
-            SeedCso(directory, directoryType, "E2", "Bob", "Employee", "Sales");
-            SeedCso(directory, directoryType, "E3", "Carol", "Contractor", "Sales");
+            SeedCso(directory, directoryType, "E1", directoryDisplayNamesDiffer ? "Alice (old)" : "Alice", "Employee", "Sales");
+            SeedCso(directory, directoryType, "E2", directoryDisplayNamesDiffer ? "Bob (old)" : "Bob", "Employee", "Sales");
+            SeedCso(directory, directoryType, "E3", directoryDisplayNamesDiffer ? "Carol (old)" : "Carol", "Contractor", "Sales");
         }
 
         var context = new Context(hr, directory, directoryType, mvType, mvEmployeeId, mvDisplayName, mvTitle, mvDepartment, null!, null!);

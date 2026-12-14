@@ -1763,6 +1763,12 @@ public interface ISyncRepository
     Task MarkSyncRuleCoverageRecordedAsync(int syncRuleId, DateTime recordedAt);
 
     /// <summary>
+    /// How many enabled export rules have not yet had their existing coverage recorded (#3170): one small count, with no
+    /// rule loaded. Read before every scope exit or Metaverse Object deletion is evaluated, so it must stay cheap.
+    /// </summary>
+    Task<int> CountExportRulesAwaitingCoverageAsync();
+
+    /// <summary>
     /// Gets CSO IDs that have Pending Exports for a Connected System.
     /// Used during import reconciliation to identify which CSOs have outstanding exports.
     /// </summary>
@@ -2469,6 +2475,16 @@ public interface ISyncRepository
     /// Used to pre-load target CSO attribute values for no-net-change detection during export evaluation.
     /// </summary>
     Task<List<ConnectedSystemObjectAttributeValue>> GetCsoAttributeValuesByCsoIdsAsync(IEnumerable<Guid> csoIds);
+
+    /// <summary>
+    /// Reads the scalar values the given Connected System Objects hold for the given attributes only, never tracked and
+    /// attached to nothing the context holds (#3170): what scoping compares, without the rest of an object's values (every
+    /// member of a large group). A null <paramref name="attributeIds"/> reads every attribute, for a caller whose
+    /// criteria cannot list the attributes they read; an empty one reads none. Values carry their scalar fields, attribute
+    /// id and a shell of their object holding its id.
+    /// </summary>
+    Task<List<ConnectedSystemObjectAttributeValue>> GetConnectedSystemObjectAttributeValuesAsync(
+        IReadOnlyCollection<Guid> connectedSystemObjectIds, IReadOnlyCollection<int>? attributeIds);
 
     /// <summary>
     /// The target Connected System Objects' attribute values for export evaluation's no-net-change detection, as

@@ -763,10 +763,11 @@ public interface IConnectedSystemRepository
     /// <summary>
     /// Gets every value the given Connected System Objects hold for the given attributes (#348), uncapped, so scoping
     /// can be explained against exactly the values synchronisation compares. Values carry their scalar fields and
-    /// attribute id only.
+    /// attribute id only. A null <paramref name="attributeIds"/> reads every attribute the objects hold (for a rule whose
+    /// criteria cannot list the attributes they read, such as an expression); an empty one reads none. Never tracked.
     /// </summary>
     public Task<List<ConnectedSystemObjectAttributeValue>> GetConnectedSystemObjectAttributeValuesAsync(
-        IReadOnlyCollection<Guid> connectedSystemObjectIds, IReadOnlyCollection<int> attributeIds);
+        IReadOnlyCollection<Guid> connectedSystemObjectIds, IReadOnlyCollection<int>? attributeIds);
 
     /// <summary>
     /// Gets the Activity history still retained that evidences how the given Connected System Objects were joined
