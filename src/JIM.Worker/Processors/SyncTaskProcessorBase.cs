@@ -197,6 +197,9 @@ public abstract class SyncTaskProcessorBase
     // (#3170), by rule: summarised once per rule at the end of the run, never per object.
     private readonly Dictionary<int, (string Name, HashSet<Guid> AccountIds)> _neverCoveredAccountsByRule = [];
 
+    // The export rules met this run whose coverage JIM has not finished recording (#3170): warned about once per rule per run.
+    private readonly Dictionary<int, string> _rulesWithUnrecordedCoverage = [];
+
     // Batch collection for deferred CSO deletions (avoid per-CSO database calls)
     protected readonly List<(ConnectedSystemObject Cso, ActivityRunProfileExecutionItem ExecutionItem)> _obsoleteCsosToDelete = [];
 
@@ -4518,6 +4521,8 @@ public abstract class SyncTaskProcessorBase
             }
 
             CountNeverCoveredAccounts(outOfScopeWorkingSet);
+            _exportRuleCoverageEnded.AddRange(outOfScopeWorkingSet.CoverageEnds.Where(end => end.SyncRuleId.HasValue)
+                .Select(end => (end.ConnectedSystemObjectId, end.SyncRuleId!.Value)));
 
             // Track CSOs deprovisioned this page (newly staged or reused Delete Pending Exports; they
             // always reference a CSO) so the stale Delete Pending Export cancellation at the page flush
@@ -4533,7 +4538,7 @@ public abstract class SyncTaskProcessorBase
                 _mvoIdsChangedByExportEvaluation.Add(mvo.Id);
             }
 
-            if ((deprovisionPendingExports.Count > 0 || outOfScopeWorkingSet.Disconnections.Count > 0) && objectItem != null)
+            if ((deprovisionPendingExports.Count > 0 || outOfScopeWorkingSet.Disconnections.Count > 0 || outOfScopeWorkingSet.JoinsKept.Count > 0) && objectItem != null)
                 await ReportScopeExitDeprovisioningAsync(objectItem, exportOutcomeParent, deprovisionPendingExports, outOfScopeWorkingSet);
 
             // Provisioning cancellations: a never-exported Pending Provisioning CSO this
@@ -4651,6 +4656,27 @@ public abstract class SyncTaskProcessorBase
                     stagedChangeType: delete.ChangeType);
 
             await SnapshotPendingExportChangesAsync(outcome, delete);
+        }
+
+        foreach (var joinKept in workingSet.JoinsKept)
+        {
+            exportRuleBySystem.TryGetValue(joinKept.ConnectedSystemId, out var keptExportRule);
+            var keptSystemName = keptExportRule?.ConnectedSystem?.Name;
+            var keptMessage = joinKept.DescribeForAdministrator();
+            if (_syncOutcomeTrackingLevel == ActivityRunProfileExecutionItemSyncOutcomeTrackingLevel.Detailed && detailedParent != null)
+                SyncOutcomeBuilder.AddChildOutcome(item, detailedParent, ActivityRunProfileExecutionItemSyncOutcomeType.ExportJoinKept,
+                    targetEntityId: joinKept.ConnectedSystemObjectId,
+                    targetEntityDescription: keptSystemName,
+                    detailMessage: keptMessage,
+                    syncRuleId: joinKept.ExportSyncRuleId ?? joinKept.HoldingImportSyncRuleId,
+                    syncRuleName: joinKept.ExportSyncRuleName ?? joinKept.HoldingImportSyncRuleName);
+            else
+                SyncOutcomeBuilder.AddRootOutcome(item, ActivityRunProfileExecutionItemSyncOutcomeType.ExportJoinKept,
+                    targetEntityId: joinKept.ConnectedSystemObjectId,
+                    targetEntityDescription: keptSystemName,
+                    detailMessage: keptMessage,
+                    syncRuleId: joinKept.ExportSyncRuleId ?? joinKept.HoldingImportSyncRuleId,
+                    syncRuleName: joinKept.ExportSyncRuleName ?? joinKept.HoldingImportSyncRuleName);
         }
 
         foreach (var disconnection in disconnections)
@@ -7244,6 +7270,9 @@ public abstract class SyncTaskProcessorBase
     /// </summary>
     private void CountNeverCoveredAccounts(ExportEvaluationWorkingSet workingSet)
     {
+        foreach (var rule in workingSet.UnrecordedCoverageRules)
+            _rulesWithUnrecordedCoverage[rule.SyncRuleId] = rule.SyncRuleName;
+
         foreach (var neverCovered in workingSet.NeverCoveredAccounts)
         {
             if (!_neverCoveredAccountsByRule.TryGetValue(neverCovered.SyncRuleId, out var tally))
@@ -7258,6 +7287,12 @@ public abstract class SyncTaskProcessorBase
     /// </summary>
     protected void LogNeverCoveredSummary()
     {
+        foreach (var (ruleId, name) in _rulesWithUnrecordedCoverage.OrderBy(entry => entry.Key))
+            Log.Warning("Synchronisation: export Synchronisation Rule {SyncRuleName} ({SyncRuleId}) deprovisioned nothing in {ConnectedSystemName} " +
+                "for accounts no export Synchronisation Rule manages, because JIM has not finished recording which accounts the rule covers",
+                LogSanitiser.Sanitise(name), ruleId, _connectedSystem.Name);
+        _rulesWithUnrecordedCoverage.Clear();
+
         foreach (var (ruleId, (name, accountIds)) in _neverCoveredAccountsByRule.OrderBy(entry => entry.Key))
             Log.Information("Synchronisation: export Synchronisation Rule {SyncRuleName} ({SyncRuleId}) left {Count} account(s) in " +
                 "{ConnectedSystemName} alone, because it has never covered them and no export Synchronisation Rule manages them",

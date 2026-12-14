@@ -117,6 +117,47 @@ public class ExportEvaluationWorkingSet
     /// </summary>
     public IReadOnlyList<NeverCoveredAccount> NeverCoveredAccounts => _neverCoveredAccounts;
 
+    private readonly List<ExportJoinKept> _joinsKept = [];
+
+    /// <summary>
+    /// Records a join an import rule holds that an export rule's deprovisioning left in place (#3170). Once per account and
+    /// export rule in one evaluation.
+    /// </summary>
+    public void RecordJoinKept(ExportJoinKept joinKept)
+    {
+        if (!_joinsKept.Any(existing => existing.ConnectedSystemObjectId == joinKept.ConnectedSystemObjectId && existing.ExportSyncRuleId == joinKept.ExportSyncRuleId))
+            _joinsKept.Add(joinKept);
+    }
+
+    /// <summary>The joins this evaluation left in place because an import rule holds them (#3170).</summary>
+    public IReadOnlyList<ExportJoinKept> JoinsKept => _joinsKept;
+
+    private readonly List<ExportRuleCoverageEnd> _coverageEnds = [];
+
+    /// <summary>
+    /// Records that an export rule's coverage of an account has ended (#3170), for the run's page flush to delete the row.
+    /// </summary>
+    public void RecordCoverageEnded(ExportRuleCoverageEnd end) =>
+        _coverageEnds.Add(end);
+
+    /// <summary>
+    /// The coverage that ended during the evaluation, to be deleted wherever the evaluation's other writes are persisted.
+    /// </summary>
+    public IReadOnlyList<ExportRuleCoverageEnd> CoverageEnds => _coverageEnds;
+
+    private readonly Dictionary<int, UnrecordedCoverageRule> _unrecordedCoverageRules = [];
+
+    /// <summary>
+    /// Records an export rule whose coverage JIM has not finished recording, met for an account no rule manages (#3170).
+    /// </summary>
+    public void RecordUnrecordedCoverageRule(UnrecordedCoverageRule rule) =>
+        _unrecordedCoverageRules[rule.SyncRuleId] = rule;
+
+    /// <summary>
+    /// The rules met so far whose coverage is not yet recorded, for the run to warn about once per rule.
+    /// </summary>
+    public IReadOnlyCollection<UnrecordedCoverageRule> UnrecordedCoverageRules => _unrecordedCoverageRules.Values;
+
     /// <summary>
     /// Adds everything <paramref name="other"/> recorded to this working set, its entries replacing any this one holds for
     /// the same Connected System Object. For an evaluation whose writes may yet be rolled back (one object's deletion inside
@@ -134,5 +175,10 @@ public class ExportEvaluationWorkingSet
         _cancelledProvisionings.AddRange(other._cancelledProvisionings);
         _disconnections.AddRange(other._disconnections);
         _neverCoveredAccounts.AddRange(other._neverCoveredAccounts);
+        _coverageEnds.AddRange(other._coverageEnds);
+        foreach (var joinKept in other._joinsKept)
+            RecordJoinKept(joinKept);
+        foreach (var (ruleId, rule) in other._unrecordedCoverageRules)
+            _unrecordedCoverageRules[ruleId] = rule;
     }
 }

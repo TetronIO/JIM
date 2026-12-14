@@ -797,8 +797,13 @@ public class ExportEvaluationServer
                 account.Status == ConnectedSystemObjectStatus.Normal)
                 fullSends.Add((account.Id, takenOverBy.Id));
 
+            // An account no export rule manages keeps each rule's row until that rule's deprovisioning of it is settled (#3170):
+            // a rule leaving the Metaverse Object's scope has not stopped being the rule that decides what becomes of the
+            // account (a queued Delete may yet be switched to a Disconnect), so the scope-exit evaluation ends the row, and a
+            // join break clears them all. Only a rule that has become the account's managing rule has its row ended here.
             result.CoverageEnded.AddRange(recorded
-                .Where(ruleId => ruleIdsForAccount.Contains(ruleId) && covering.All(rule => rule.Id != ruleId))
+                .Where(ruleId => ruleIdsForAccount.Contains(ruleId) && covering.All(rule => rule.Id != ruleId) &&
+                                 managingRuleId.HasValue)
                 .Select(ruleId => (account.Id, ruleId)));
         }
 
@@ -1170,6 +1175,15 @@ public class ExportEvaluationServer
                         deleteToWithdraw.Id, deleteToWithdraw.Status, cso.Id, exportRule.Name);
                 }
 
+                // A join an import rule made is the import rule's: while an enabled import rule still has the account in scope,
+                // an export rule leaving scope cannot end it (#3170). Nothing is staged and no value is touched.
+                var joinBreak = await JoinBreakEvaluator.DecideAsync(cso);
+                if (joinBreak.Outcome != ExportJoinBreakOutcome.BreakJoin)
+                {
+                    RecordJoinKept(workingSet, cso, mvo, exportRule, joinBreak);
+                    return null;
+                }
+
                 // Break the join
                 cso.MetaverseObject = null;
                 cso.MetaverseObjectId = null;
@@ -1211,6 +1225,36 @@ public class ExportEvaluationServer
                     exportRule.OutboundDeprovisionAction, exportRule.Name);
                 return null;
         }
+    }
+
+    private ExportJoinBreakEvaluator? _joinBreakEvaluator;
+
+    private ExportJoinBreakEvaluator JoinBreakEvaluator => _joinBreakEvaluator ??= new ExportJoinBreakEvaluator(SyncRepo, Application.ScopingEvaluation);
+
+    /// <summary>
+    /// Records that an export rule's deprovisioning left an import rule's join in place (#3170). When an import rule holds the
+    /// account, the departing rule's coverage of it ends (its next evaluation finds the rule never covered it and does nothing);
+    /// when JIM could not decide, the coverage stays so the next evaluation decides again.
+    /// </summary>
+    private static void RecordJoinKept(ExportEvaluationWorkingSet workingSet, ConnectedSystemObject account, MetaverseObject mvo,
+        SyncRule exportRule, ExportJoinBreakDecision decision)
+    {
+        if (decision.Outcome == ExportJoinBreakOutcome.KeptByImportRule)
+        {
+            workingSet.RecordCoverageEnded(new ExportRuleCoverageEnd(account.Id, exportRule.Id));
+            Log.Information("HandleOutboundDeprovisioningAsync: Keeping the join of CSO {CsoId} to MVO {MvoId}: import rule {ImportRuleName} still has it in scope, " +
+                "so export rule {RuleName} leaving scope does not disconnect it", account.Id, mvo.Id,
+                LogSanitiser.Sanitise(decision.HoldingImportRule!.Name), LogSanitiser.Sanitise(exportRule.Name));
+        }
+        else
+        {
+            Log.Warning("HandleOutboundDeprovisioningAsync: Keeping the join of CSO {CsoId} to MVO {MvoId}: JIM could not decide whether an import rule still has it " +
+                "in scope, so export rule {RuleName} leaving scope does not disconnect it; the next evaluation decides again", account.Id, mvo.Id,
+                LogSanitiser.Sanitise(exportRule.Name));
+        }
+
+        workingSet.RecordJoinKept(new ExportJoinKept(account.Id, account.ConnectedSystemId, mvo.Id, exportRule.Id, exportRule.Name,
+            decision.HoldingImportRule?.Id, decision.HoldingImportRule?.Name));
     }
 
     /// <summary>
@@ -3042,9 +3086,11 @@ public class ExportEvaluationServer
         var coverageKnown = exportRule.CoverageRecordedAt != null;
         if (!managingRuleIdBeforeExit.HasValue && !coverageKnown)
         {
-            Log.Warning("EvaluateOutOfScopeExportsAsync: MVO {MvoId} is out of scope for export rule {RuleName}, but JIM has not finished " +
+            // Warned once per rule per run from the run's tally, not per object.
+            Log.Debug("EvaluateOutOfScopeExportsAsync: MVO {MvoId} is out of scope for export rule {RuleName}, but JIM has not finished " +
                 "recording which accounts that rule covers, so CSO {CsoId} is not deprovisioned.",
                 mvo.Id, LogSanitiser.Sanitise(exportRule.Name), account.Id);
+            workingSet.RecordUnrecordedCoverageRule(new UnrecordedCoverageRule(exportRule.Id, exportRule.Name));
             return true;
         }
 
@@ -3062,6 +3108,9 @@ public class ExportEvaluationServer
                 Log.Debug("EvaluateOutOfScopeExportsAsync: MVO {MvoId} is out of scope for export rule {RuleName}, but {CoveringRule} " +
                     "still covers it, so CSO {CsoId} is not deprovisioned.",
                     mvo.Id, LogSanitiser.Sanitise(exportRule.Name), LogSanitiser.Sanitise(scopeExit.CoveringRule!.Name), account.Id);
+                // The rule no longer has a say over an account no rule manages: a sibling keeps it (#3170).
+                if (!managingRuleIdBeforeExit.HasValue)
+                    workingSet.RecordCoverageEnded(new ExportRuleCoverageEnd(account.Id, exportRule.Id));
                 return true;
 
             case ExportScopeExitOutcome.NeverCovered:

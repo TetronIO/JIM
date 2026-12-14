@@ -72,4 +72,16 @@
   <data name="ExportRuleValuesRecalledOnMappingRemoval" xml:space="preserve">
     <value>Ein Attributfluss von „{0}“ wurde entfernt, und seine Werte werden zurückgenommen. Geleert: {1}.</value>
   </data>
+  <data name="ExportJoinKept" xml:space="preserve">
+    <value>Hat den Geltungsbereich von „{0}“ verlassen, aber die Verknüpfung des Kontos blieb erhalten: Die Importregel „{1}“ deckt das Objekt weiterhin ab.</value>
+  </data>
+  <data name="ExportJoinKeptScopeUndecided" xml:space="preserve">
+    <value>Hat den Geltungsbereich von „{0}“ verlassen, aber die Verknüpfung des Kontos blieb erhalten: JIM konnte nicht entscheiden, ob eine Importregel das Objekt weiterhin abdeckt. Die Entscheidung fällt bei der nächsten Synchronisation erneut.</value>
+  </data>
+  <data name="ExportJoinKeptAfterDisable" xml:space="preserve">
+    <value>Das Konto wurde deaktiviert, aber seine Verknüpfung blieb erhalten: Die Importregel „{0}“ deckt das Objekt weiterhin ab.</value>
+  </data>
+  <data name="ExportJoinKeptAfterDisableScopeUndecided" xml:space="preserve">
+    <value>Das Konto wurde deaktiviert, aber seine Verknüpfung blieb erhalten: JIM konnte nicht entscheiden, ob eine Importregel das Objekt weiterhin abdeckt.</value>
+  </data>
 </root>

@@ -91,4 +91,19 @@
     <value>An Attribute Flow of '{0}' was removed with its values recalled. Cleared: {1}.</value>
     <comment>{0} is the rule, {1} the attribute cleared</comment>
   </data>
+  <data name="ExportJoinKept" xml:space="preserve">
+    <value>Left the scope of '{0}', but the account's join was kept: the import rule '{1}' still has the object in scope.</value>
+    <comment>{0} is the export rule the object left, {1} the import rule that holds the join.</comment>
+  </data>
+  <data name="ExportJoinKeptScopeUndecided" xml:space="preserve">
+    <value>Left the scope of '{0}', but the account's join was kept: JIM could not decide whether an import rule still has the object in scope. It will decide again at the next synchronisation.</value>
+    <comment>{0} is the export rule the object left.</comment>
+  </data>
+  <data name="ExportJoinKeptAfterDisable" xml:space="preserve">
+    <value>The account was disabled, but its join was kept: the import rule '{0}' still has the object in scope.</value>
+    <comment>{0} is the import rule that holds the join.</comment>
+  </data>
+  <data name="ExportJoinKeptAfterDisableScopeUndecided" xml:space="preserve">
+    <value>The account was disabled, but its join was kept: JIM could not decide whether an import rule still has the object in scope.</value>
+  </data>
 </root>

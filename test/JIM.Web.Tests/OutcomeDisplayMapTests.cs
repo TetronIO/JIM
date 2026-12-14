@@ -78,6 +78,7 @@ public class OutcomeDisplayMapTests
         (ActivityRunProfileExecutionItemSyncOutcomeType.PendingExportChangesWithdrawn, "Pending Export changes withdrawn", CausalityTone.Info, Icons.Material.Filled.PlaylistRemove),
         (ActivityRunProfileExecutionItemSyncOutcomeType.HandedToAnotherExportRule, "Handed to another rule", CausalityTone.Info, Icons.Material.Filled.SwapHoriz),
         (ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled, "Values recalled", CausalityTone.Info, Icons.Material.Filled.SettingsBackupRestore),
+        (ActivityRunProfileExecutionItemSyncOutcomeType.ExportJoinKept, "Left export scope, join kept", CausalityTone.Info, Icons.Material.Filled.Link),
 
         // Unique Value Generation (#242): generation, retirement and Collision Remediation outcomes (Adopted is retired but still rendered).
         (ActivityRunProfileExecutionItemSyncOutcomeType.GeneratedValueAssigned, "Value generated", CausalityTone.Primary, Icons.Material.Filled.Fingerprint),

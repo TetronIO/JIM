@@ -234,7 +234,8 @@ public class HelpersOutcomeDelegationTests
             [ActivityRunProfileExecutionItemSyncOutcomeType.WouldFail] = Icons.Material.Filled.ErrorOutline,
             [ActivityRunProfileExecutionItemSyncOutcomeType.PendingExportChangesWithdrawn] = Icons.Material.Filled.PlaylistRemove,
             [ActivityRunProfileExecutionItemSyncOutcomeType.HandedToAnotherExportRule] = Icons.Material.Filled.SwapHoriz,
-            [ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled] = Icons.Material.Filled.SettingsBackupRestore
+            [ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled] = Icons.Material.Filled.SettingsBackupRestore,
+            [ActivityRunProfileExecutionItemSyncOutcomeType.ExportJoinKept] = Icons.Material.Filled.Link
         };
 
         Assert.That(expectedIcons.Keys, Is.EquivalentTo(Enum.GetValues<ActivityRunProfileExecutionItemSyncOutcomeType>()),

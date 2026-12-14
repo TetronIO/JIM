@@ -62,6 +62,21 @@ public enum ExportScopeExitOutcome
 }
 
 /// <summary>
+/// Whether an export Synchronisation Rule's deprovisioning may break a join an import rule made (#3170). The join is the
+/// import rule's: while an import rule still has the account in scope, an export rule leaving scope cannot end it.
+/// </summary>
+public enum ExportJoinBreakOutcome
+{
+    /// <summary>No import rule holds the account (or an export rule made the join): the join is broken.</summary>
+    BreakJoin,
+    /// <summary>An enabled import rule for the account's Connected System and Object Type still has it in scope: the join is kept.</summary>
+    KeptByImportRule,
+    /// <summary>No import rule is known to hold the account, but the scope of at least one could not be decided: the join is
+    /// kept and the decision retried, since a broken join cannot be undone on a guess.</summary>
+    KeptScopeUndecided
+}
+
+/// <summary>
 /// What an export Synchronisation Rule's OutboundDeprovisionAction means for a CSO that has fallen out of the
 /// rule's scope (#288 outbound extraction). Unlike an MVO deletion, where disconnection is unconditional, here
 /// the action decides everything: an unrecognised action does nothing at all rather than guessing.

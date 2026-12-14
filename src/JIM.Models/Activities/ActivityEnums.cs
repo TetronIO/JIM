@@ -477,7 +477,16 @@ public enum ActivityRunProfileExecutionItemSyncOutcomeType
     /// names the rule and the attributes; the clearing changes travel on the object's Pending Export. Recorded beside it,
     /// and in a preview for what the next synchronisation would recall.
     /// </summary>
-    ExportRuleValuesRecalled
+    ExportRuleValuesRecalled,
+
+    /// <summary>
+    /// The Metaverse Object left an export Synchronisation Rule's scope (or the rule's Disable was carried out) but the
+    /// account's join was kept (#3170): an import rule made the join and still has the account in scope, so an export rule
+    /// cannot end it. The detail message names the export rule and the import rule holding the join; when JIM could not
+    /// decide whether an import rule still has the object in scope it says so, and the join is kept to be decided again.
+    /// Nothing is queued and no attribute value is touched.
+    /// </summary>
+    ExportJoinKept
 }
 
 /// <summary>

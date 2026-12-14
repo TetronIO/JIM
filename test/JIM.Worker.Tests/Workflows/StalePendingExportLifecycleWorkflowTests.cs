@@ -375,6 +375,14 @@ public class StalePendingExportLifecycleWorkflowTests : WorkflowTestBase
         SyncRepo.SeedSyncRule(trackedExportRule);
         var trackedDisplayNameMapping = trackedExportRule.AttributeFlowRules.Single(m => m.Id == displayNameMapping.Id);
 
+        // The Directory's import rule has done its job (it joined the account). Switched off, no import rule holds the account in
+        // scope, so an export rule disconnecting it on leaving scope breaks the join (#3170; an import rule that still held it
+        // would keep the join, which the Never Covered tests cover).
+        var trackedDirectoryImport = await Jim.ConnectedSystems.GetSyncRuleAsync(directoryImport.Id)
+            ?? throw new InvalidOperationException("arrange: the Directory import rule reloads");
+        trackedDirectoryImport.Enabled = false;
+        SyncRepo.SeedSyncRule(trackedDirectoryImport);
+
         return new Context(hr, directory, hrCso, directoryCso, trackedExportRule, trackedDisplayNameMapping, administrator);
     }
 

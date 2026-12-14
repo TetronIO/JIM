@@ -1613,8 +1613,23 @@ public partial class SyncRepository : ISyncRepository
                 _csos[cso.Id] = cso;
                 UpdateMvoIndex(cso);
             }
+
+            ClearCoverageIfUnjoined(cso.Id);
         }
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// A coverage row never outlives the join it was recorded under (#3170): once the stored object has no Metaverse Object
+    /// its coverage rows go, as the PostgreSQL repository deletes them in the same write that breaks the join.
+    /// </summary>
+    private void ClearCoverageIfUnjoined(Guid connectedSystemObjectId)
+    {
+        if (_exportRuleCoverages.Count == 0 || !_csos.TryGetValue(connectedSystemObjectId, out var stored) || stored.MetaverseObjectId.HasValue)
+            return;
+
+        foreach (var key in _exportRuleCoverages.Keys.Where(key => key.ConnectedSystemObjectId == connectedSystemObjectId).ToList())
+            _exportRuleCoverages.Remove(key);
     }
 
     public Task UpdateConnectedSystemObjectsAsync(
@@ -1691,6 +1706,7 @@ public partial class SyncRepository : ISyncRepository
                 }
                 BumpRowVersion(stored);
                 UpdateMvoIndex(stored);
+                ClearCoverageIfUnjoined(stored.Id);
             }
         }
         return Task.FromResult(cleared);
@@ -2605,6 +2621,15 @@ public partial class SyncRepository : ISyncRepository
             _csosByMvo.Remove(metaverseObject.Id);
         }
         NullReferencesToDeletedMvos(ids);
+
+        // Deleting a Metaverse Object breaks every join to it, so coverage recorded under those joins goes too (#3170)
+        if (_exportRuleCoverages.Count > 0)
+        {
+            var disconnected = _csos.Values.Where(cso => cso.MetaverseObjectId.HasValue && ids.Contains(cso.MetaverseObjectId.Value)).Select(cso => cso.Id).ToHashSet();
+            foreach (var key in _exportRuleCoverages.Keys.Where(key => disconnected.Contains(key.ConnectedSystemObjectId)).ToList())
+                _exportRuleCoverages.Remove(key);
+        }
+
         return Task.FromResult(retirements);
     }
 
@@ -4221,6 +4246,7 @@ public partial class SyncRepository : ISyncRepository
             cso.ClearJoinRecord();
             BumpRowVersion(cso);
             UpdateMvoIndex(cso);
+            ClearCoverageIfUnjoined(cso.Id);
         }
         return Task.CompletedTask;
     }

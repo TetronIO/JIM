@@ -80,22 +80,82 @@ public class ExportRuleNeverCoveredDeprovisioningTests : WorkflowTestBase
 
     // -- Covered, then leaves: the rule's Deprovisioning Action still applies (guards against over-fixing #3170) -------
 
-    [TestCase(true, TestName = "FullSync_AnImportJoinedAccountLeavesTheScopeOfAProvisioningRuleThatCoveredIt_IsDisconnectedAsync")]
-    [TestCase(false, TestName = "FullSync_AnImportJoinedAccountLeavesTheScopeOfANonProvisioningRuleThatCoveredIt_IsDisconnectedAsync")]
-    public async Task FullSync_AnImportJoinedAccountLeavesTheScopeOfARuleThatCoveredIt_IsDisconnectedAsync(bool ruleProvisions)
+    [TestCase(true, TestName = "FullSync_AnImportJoinedAccountLeavesTheScopeOfAProvisioningRuleThatCoveredIt_WhileAnImportRuleHoldsIt_KeepsTheJoinAsync")]
+    [TestCase(false, TestName = "FullSync_AnImportJoinedAccountLeavesTheScopeOfANonProvisioningRuleThatCoveredIt_WhileAnImportRuleHoldsIt_KeepsTheJoinAsync")]
+    public async Task FullSync_AnImportJoinedAccountLeavesTheScopeOfARuleThatCoveredIt_WhileAnImportRuleHoldsIt_KeepsTheJoinAsync(bool ruleProvisions)
     {
+        // #3170: AD's import rule made the join and still has the account in scope, so the export rule's Disconnect cannot end
+        // it. (These two tests were guards that the Disconnect applied; their arrangement has an enabled import rule holding
+        // the account, which since #3170 keeps the join.)
+        SyncRepo.SetSyncOutcomeTrackingLevel(ActivityRunProfileExecutionItemSyncOutcomeTrackingLevel.Detailed);
         var arrangement = await ArrangeCoveredImportJoinedAccountAsync(OutboundDeprovisionAction.Disconnect, ruleProvisions);
+
+        await MoveJaneToAsync(arrangement, Intern);
+        var activity = await RunFullSyncAsync(arrangement.Hr, "Out of the rule's scope");
+        var kept = activity.RunProfileExecutionItems.SelectMany(i => i.SyncOutcomes)
+            .Where(o => o.OutcomeType == ActivityRunProfileExecutionItemSyncOutcomeType.ExportJoinKept).ToList();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(arrangement.Account.MetaverseObjectId, Is.EqualTo(arrangement.JaneMvoId), "the import rule still holds the join");
+            Assert.That(PendingDeletesFor(arrangement.Account), Is.Empty, "nothing is staged");
+            Assert.That(SyncRepo.PendingExports.Values.Where(pe => pe.ConnectedSystemId == arrangement.Ad.Id), Is.Empty, "no Pending Export of any kind");
+            Assert.That(CoverageOf(arrangement.Account), Is.Empty, "the rule's coverage of the account has ended");
+            Assert.That(kept, Has.Count.EqualTo(1), "the kept join is recorded once");
+            Assert.That(kept.SingleOrDefault()?.SyncRuleId, Is.EqualTo(arrangement.ExportRule.Id), "naming the export rule");
+            Assert.That(kept.SingleOrDefault()?.DetailMessage, Does.Contain("AD Import"), "and the import rule that holds the join");
+            Assert.That(arrangement.JaneHrObject.MetaverseObjectId, Is.EqualTo(arrangement.JaneMvoId), "Jane stays joined to HR");
+        }
+
+        var further = await RunFullSyncAsync(arrangement.Hr, "A further synchronisation");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(further.RunProfileExecutionItems.SelectMany(i => i.SyncOutcomes)
+                .Where(o => o.OutcomeType == ActivityRunProfileExecutionItemSyncOutcomeType.ExportJoinKept), Is.Empty,
+                "the rule no longer covers the account, so a further synchronisation records nothing more");
+            Assert.That(arrangement.Account.MetaverseObjectId, Is.EqualTo(arrangement.JaneMvoId));
+        }
+    }
+
+    [Test]
+    public async Task FullSync_AnImportJoinedAccountLeavesTheScopeOfADisconnectRuleThatCoveredIt_WhileTheImportRuleHasItOutOfScope_BreaksTheJoinAsync()
+    {
+        var arrangement = await ArrangeCoveredImportJoinedAccountAsync(OutboundDeprovisionAction.Disconnect, ruleProvisions: false);
+        ScopeAdImportRuleOutOfTheAccount(arrangement);
 
         await MoveJaneToAsync(arrangement, Intern);
         await RunFullSyncAsync(arrangement.Hr, "Out of the rule's scope");
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(arrangement.Account.MetaverseObjectId, Is.Null,
-                "the rule covered the account, so its Disconnect applies once Jane leaves its scope");
-            Assert.That(PendingDeletesFor(arrangement.Account), Is.Empty, "Disconnect leaves the account in the Connected System");
-            Assert.That(arrangement.JaneHrObject.MetaverseObjectId, Is.EqualTo(arrangement.JaneMvoId), "Jane stays joined to HR");
+            Assert.That(arrangement.Account.MetaverseObjectId, Is.Null, "no import rule has the account in scope, so the Disconnect applies");
+            Assert.That(CoverageOf(arrangement.Account), Is.Empty, "and the join takes the coverage with it");
         }
+    }
+
+    [Test]
+    public async Task FullSync_AnImportJoinedAccountLeavesTheScopeOfADisconnectRuleThatCoveredIt_WhileTheImportRuleIsDisabled_BreaksTheJoinAsync()
+    {
+        var arrangement = await ArrangeCoveredImportJoinedAccountAsync(OutboundDeprovisionAction.Disconnect, ruleProvisions: false);
+        DisableAdImportRule(arrangement);
+
+        await MoveJaneToAsync(arrangement, Intern);
+        await RunFullSyncAsync(arrangement.Hr, "Out of the rule's scope");
+
+        Assert.That(arrangement.Account.MetaverseObjectId, Is.Null, "a disabled import rule holds nothing, so the Disconnect applies");
+    }
+
+    [Test]
+    public async Task FullSync_AnAccountTheDepartingRuleProvisionedLeavesTheScopeOfADisconnectRule_BreaksTheJoinWhateverImportRulesExistAsync()
+    {
+        // The join is the export rule's (it created the account), so no import rule's scope can keep it.
+        var arrangement = await ArrangeCoveredImportJoinedAccountAsync(OutboundDeprovisionAction.Disconnect, ruleProvisions: true);
+        arrangement.Account.RecordJoin(ConnectedSystemObjectJoinMethod.Provisioning, arrangement.ExportRule, DateTime.UtcNow);
+
+        await MoveJaneToAsync(arrangement, Intern);
+        await RunFullSyncAsync(arrangement.Hr, "Out of the rule's scope");
+
+        Assert.That(arrangement.Account.MetaverseObjectId, Is.Null, "the export rule made the join, so only export rules decide it");
     }
 
     [TestCase(true, TestName = "FullSync_AnImportJoinedAccountLeavesTheScopeOfAProvisioningRuleSetToDeleteThatCoveredIt_StagesADeleteAsync")]
@@ -240,7 +300,7 @@ public class ExportRuleNeverCoveredDeprovisioningTests : WorkflowTestBase
     }
 
     private sealed record CoveredAccountArrangement(ConnectedSystem Hr, ConnectedSystemObject JaneHrObject, ConnectedSystem Ad,
-        SyncRule ExportRule, ConnectedSystemObject Account, Guid JaneMvoId);
+        SyncRule ExportRule, ConnectedSystemObject Account, Guid JaneMvoId, int AdImportRuleId);
 
     /// <summary>
     /// HR projects Jane as an Intern. Her AD <c>user</c> already exists and AD's import rule joins it to her on Employee ID,
@@ -310,7 +370,7 @@ public class ExportRuleNeverCoveredDeprovisioningTests : WorkflowTestBase
             Assert.That(CoverageOf(account), Is.Empty, "arrange: Jane has not been in the rule's scope yet");
         }
 
-        var arrangement = new CoveredAccountArrangement(hr, jane, ad, exportRule, account, janeMvoId);
+        var arrangement = new CoveredAccountArrangement(hr, jane, ad, exportRule, account, janeMvoId, adImport.Id);
         await MoveJaneToAsync(arrangement, Staff);
         await RunFullSyncAsync(hr, "Into the rule's scope");
         using (Assert.EnterMultipleScope())
@@ -325,6 +385,31 @@ public class ExportRuleNeverCoveredDeprovisioningTests : WorkflowTestBase
         }
 
         return arrangement;
+    }
+
+    /// <summary>AD's import rule now takes only accounts whose EmployeeId is "NOBODY": it joined this account before it was scoped.</summary>
+    private void ScopeAdImportRuleOutOfTheAccount(CoveredAccountArrangement arrangement)
+    {
+        var rule = SyncRepo.SyncRules.Values.Single(r => r.Id == arrangement.AdImportRuleId);
+        var employeeId = rule.ConnectedSystemObjectType!.Attributes.Single(a => a.Name == "EmployeeId");
+        rule.ObjectScopingCriteriaGroups.Add(new SyncRuleScopingCriteriaGroup
+        {
+            Type = SearchGroupType.All,
+            Criteria =
+            [
+                new SyncRuleScopingCriteria
+                {
+                    ConnectedSystemAttribute = employeeId, ConnectedSystemAttributeId = employeeId.Id,
+                    ComparisonType = SearchComparisonType.Equals, StringValue = "NOBODY", CaseSensitive = true
+                }
+            ]
+        });
+    }
+
+    private void DisableAdImportRule(CoveredAccountArrangement arrangement)
+    {
+        var rule = SyncRepo.SyncRules.Values.Single(r => r.Id == arrangement.AdImportRuleId);
+        rule.Enabled = false;
     }
 
     private async Task MoveJaneToAsync(CoveredAccountArrangement arrangement, string type)

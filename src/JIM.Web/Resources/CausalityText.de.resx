@@ -1803,4 +1803,13 @@
   <data name="OutcomeExportRuleValuesRecalledSpeculative" xml:space="preserve">
     <value>Die Werte einer Exportregel, die es verlassen würde, würden geleert</value>
   </data>
+  <data name="OutcomeExportJoinKeptLabel" xml:space="preserve">
+    <value>Exportbereich verlassen, Verknüpfung erhalten</value>
+  </data>
+  <data name="OutcomeExportJoinKeptClause" xml:space="preserve">
+    <value>ihre Verknüpfung behalten, weil eine Importregel sie weiterhin abdeckt</value>
+  </data>
+  <data name="OutcomeExportJoinKeptSpeculative" xml:space="preserve">
+    <value>Seine Verknüpfung bliebe erhalten, weil eine Importregel es weiterhin abdeckt</value>
+  </data>
 </root>

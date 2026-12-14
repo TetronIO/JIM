@@ -2694,6 +2694,10 @@ public partial class SyncRepository
               WHERE ""Id"" = ANY({0})",
             csoIds, (int)ConnectedSystemObjectJoinType.NotJoined);
 
+        // A coverage row never outlives the join it was recorded under (#3170)
+        if (_context.Database.IsRelational())
+            await ClearCoverageOfUnjoinedByIdAsync(csoIds);
+
         var csoIdSet = csoIds.ToHashSet();
         foreach (var trackedCso in _context.ChangeTracker.Entries<ConnectedSystemObject>()
             .Where(e => csoIdSet.Contains(e.Entity.Id)))

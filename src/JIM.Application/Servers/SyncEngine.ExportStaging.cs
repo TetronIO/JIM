@@ -320,6 +320,36 @@ public partial class SyncEngine
         mapping.FlowsOnUpdateExport();
 
     /// <summary>
+    /// Whether an export rule's deprovisioning may break the join of <paramref name="account"/> (#3170). A join an export rule
+    /// made is the export rules' to end. A join an import rule made is the import rule's: while an enabled import rule for the
+    /// account's Connected System and Object Type still has the account in scope, the join is kept. When no rule is known to
+    /// hold it but the scope of one could not be decided, the join is kept too, to be decided again next time.
+    /// </summary>
+    /// <param name="importRuleScopes">The import rules to consider, each with whether it has the account in scope (null when that
+    /// could not be decided). Rules that are disabled, not import rules, or for another Connected System or Object Type are ignored.</param>
+    public static ExportJoinBreakDecision DecideExportJoinBreak(ConnectedSystemObject account,
+        IReadOnlyList<(SyncRule ImportRule, bool? InScope)> importRuleScopes)
+    {
+        if (IsJoinMadeByExportRule(account))
+            return new ExportJoinBreakDecision(ExportJoinBreakOutcome.BreakJoin);
+
+        var relevant = importRuleScopes
+            .Where(entry => entry.ImportRule.Enabled &&
+                            entry.ImportRule.Direction == SyncRuleDirection.Import &&
+                            entry.ImportRule.ConnectedSystemId == account.ConnectedSystemId &&
+                            entry.ImportRule.ConnectedSystemObjectTypeId == account.TypeId)
+            .ToList();
+
+        var holding = relevant.Where(entry => entry.InScope == true).OrderBy(entry => entry.ImportRule.Id).Select(entry => entry.ImportRule).FirstOrDefault();
+        if (holding != null)
+            return new ExportJoinBreakDecision(ExportJoinBreakOutcome.KeptByImportRule, holding);
+
+        return relevant.Any(entry => entry.InScope == null)
+            ? new ExportJoinBreakDecision(ExportJoinBreakOutcome.KeptScopeUndecided)
+            : new ExportJoinBreakDecision(ExportJoinBreakOutcome.BreakJoin);
+    }
+
+    /// <summary>
     /// <see cref="DecideExportScopeExit(SyncRule, ConnectedSystemObject, IReadOnlyList{SyncRule}, bool)"/>, given the account's
     /// managing rule as it stood before anything acted on it. Several rules can leave in one evaluation, and the first to
     /// disconnect the account clears its join record; every one of them must still be judged against the rule that managed it.

@@ -3854,6 +3854,10 @@ public partial class MetaverseRepository : IMetaverseRepository
         // The join record (#348) goes with the join; JoinType and DateJoined are left as they always have been here.
         using (var detachSpan = ActivitySource.StartActivity("Mvo.Delete.DetachJoins"))
         {
+            // A coverage row never outlives the join it was recorded under (#3170): cleared before the join is broken.
+            await Repository.Database.Database.ExecuteSqlRawAsync(
+                @"DELETE FROM ""ExportRuleCoverages"" WHERE ""ConnectedSystemObjectId"" IN (SELECT ""Id"" FROM ""ConnectedSystemObjects"" WHERE ""MetaverseObjectId"" = {0})",
+                metaverseObject.Id);
             var rowsAffected = await Repository.Database.Database.ExecuteSqlRawAsync(
                 @"UPDATE ""ConnectedSystemObjects"" SET ""MetaverseObjectId"" = NULL, ""JoinMethod"" = NULL, ""JoinSyncRuleId"" = NULL, ""JoinSyncRuleName"" = NULL, ""JoinObjectMatchingRuleId"" = NULL, ""JoinMatchValue"" = NULL WHERE ""MetaverseObjectId"" = {0}",
                 metaverseObject.Id);
