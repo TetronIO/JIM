@@ -149,6 +149,33 @@ public partial class SyncPreviewFidelityTests
     }
 
     [Test]
+    public async Task PreviewSyncForCsoAsync_DeleteAlreadySentForTheCoveredAccount_SaysNothingAboutCoverageBecauseNothingMoreIsDoneAsync()
+    {
+        var ctx = await SetUpExportScopeExitOfAnImportJoinedAccountAsync();
+        ctx.TargetImportRule.Enabled = false;
+        var account = SyncRepo.ConnectedSystemObjects.Values.Single(c => c.ConnectedSystemId == ctx.Target.Id);
+        SyncRepo.SeedPendingExport(new PendingExport
+        {
+            Id = Guid.NewGuid(),
+            ConnectedSystemId = ctx.Target.Id,
+            ConnectedSystemObjectId = account.Id,
+            SourceMetaverseObjectId = account.MetaverseObjectId,
+            ChangeType = PendingExportChangeType.Delete,
+            Status = PendingExportStatus.Exported
+        });
+
+        var preview = await Jim.SyncPreview.PreviewSyncForCsoAsync(ctx.Source.Id, ctx.SourceObject.Id);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Flatten(preview.OutcomeTree).Select(n => n.OutcomeType), Does.Not.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.TargetDisconnected),
+                "arrange: the Delete sent under an earlier action finishes the deprovisioning, so nothing more would be done");
+            Assert.That(preview.Notices.Select(n => n.Code), Does.Not.Contain(SyncPreviewMessageCode.ExportRuleCoveredSince),
+                "a note saying the Deprovisioning Action applies belongs beside an outcome, never on its own");
+        }
+    }
+
+    [Test]
     public async Task PreviewSyncForCsoAsync_ExportRuleThatManagesTheAccountAndNowDisconnectsIt_SaysSinceWhenItWasJoinedAsync()
     {
         var sourceSystem = await CreateConnectedSystemAsync("HR Source");

@@ -2948,8 +2948,11 @@ public class SyncPreviewServer
         }
 
         // When the rule came to have its say over each account it deprovisions: managed (it created or matched the account)
-        // or covered (it has had the account in scope since the coverage was recorded).
-        foreach (var entry in outbound.Entries.Where(e => e is { Kind: OutboundPreviewEntryKind.Deprovisioning, RuleRelationshipSince: not null }))
+        // or covered (it has had the account in scope since the coverage was recorded). Said only beside an outcome: where
+        // a Delete or Disable sent under an earlier action already finishes the deprovisioning, nothing more is done and
+        // the preview shows nothing, so a note saying the action applies would stand alone.
+        foreach (var entry in outbound.Entries.Where(e => e is { Kind: OutboundPreviewEntryKind.Deprovisioning, RuleRelationshipSince: not null }
+                     && e.DeprovisioningDecision?.Action is OutOfScopeDeprovisioningAction.Disconnect or OutOfScopeDeprovisioningAction.StageDeprovisioningExport))
         {
             var managed = entry.RuleRelationship == ExportRuleRelationship.Manages;
             var since = entry.RuleRelationshipSince!.Value;
