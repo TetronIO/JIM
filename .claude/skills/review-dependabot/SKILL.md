@@ -87,6 +87,11 @@ Categorise each PR into one of four ecosystems:
   2. If the regeneration workflow itself failed (check its run log) and no lock-file commit landed, regenerate manually from a local checkout of the branch: `dotnet restore JIM.sln --force-evaluate -p:Configuration=Release`, review the diff, commit, and push. Keep `Configuration=Release`: a Debug regeneration stamps a per-minute `dev.*` version into every project entry, so the real change drowns in churn. If files outside the bumped project's dependency chain still show only project-version changes, revert those to keep the diff to what actually moved.
   3. The failure to expect is `NU1004: The project references jim.web whose dependencies has changed` on `JIM.Web.Api.Tests` / `JIM.Web.Tests`. Dependabot updates the bumped project's own lock file but never its consumers'.
   4. See `engineering/DEPENDENCY_PINNING.md` for the full policy and mechanism.
+- **MudBlazor (and any other UI library) bumps: verify them yourself; never hand the check to the user.** The user expects these resolved end to end, scheduled runs included. A breaking-changes list in the release notes is a reason to verify, not to hold.
+  1. **New component strings.** A release that adds text fails `MudBlazorText_CarriesEveryKeyMudBlazorAsksFor` in `JIM.Web.Tests`, and the failure names the keys. Read their English values from the new `MudBlazor.dll`'s embedded `LanguageResource` (download the `.nupkg` from `api.nuget.org/v3-flatcontainer/mudblazor/<v>/mudblazor.<v>.nupkg` if no SDK is to hand), add each to `src/JIM.Web/Resources/MudBlazorText.resx`, `.fr.resx` and `.de.resx` next to its neighbours, then commit and push to the PR branch.
+  2. **Breaking changes.** For each component the notes name, grep `src/JIM.Web` for how JIM uses it and narrow the change down to the usages it can actually affect (for example, 9.15.0's chip change applied only to chips that are both clickable and closable, and JIM had none).
+  3. **Runtime check.** For whatever is left, boot the stack on the PR head (`engineering/SANDBOX_RUNTIME_VERIFICATION.md`), drive the affected flows with Playwright (open the picker, pick values, load a deep link that sets the value), screenshot them, then do the same on `main` and compare. Show the user the before/after image, then merge. Hold only for a regression you actually saw, and fix it on the branch if the fix is small.
+  4. **Sandbox snags seen so far.** `builds.dotnet.microsoft.com` can be blocked: copy the SDK out of `mcr.microsoft.com/dotnet/sdk:<version from session-start.sh>` (`docker create`, then `docker cp <id>:/usr/share/dotnet ~/.dotnet`). `quay.io` can be blocked: `docker pull keycloak/keycloak:<tag>` from Docker Hub and `docker tag` it as `quay.io/keycloak/keycloak:<tag>`. Docker Hub `429`s clear with retries.
 
 ### GitHub Actions
 - Check: Is this a patch or minor update within the same major version tag?
@@ -121,7 +126,7 @@ Recommendations should be one of:
 - **Merge** - All checks pass
 - **Merge (security)** - Addresses a CVE, prioritise
 - **Merge (no-op re-tag)** - Layer-identical upstream manifest refresh, safe to merge without further investigation
-- **Hold** - Needs investigation (explain why)
+- **Hold** - Needs investigation (explain why). Only for something you could not resolve after investigating: a check you can run yourself (build, tests, a runtime or visual check in the sandbox) is not a reason to hold, and neither is "the user should look at it". Do the check, then merge or fix.
 - **Reject** - Fails assessment (explain why)
 
 ## Step 6: Merge (arm the whole batch)
