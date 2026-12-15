@@ -1658,30 +1658,67 @@ public partial class SyncEngine
 
     /// <summary>
     /// The changes a rule that has stopped covering an account that stays leaves behind on the account's Pending Export, which
-    /// the evaluation withdraws (#3192): everything <see cref="SelectQueuedChangesOfDepartingRule"/> selects, less the changes
-    /// the same evaluation's <paramref name="incomingChanges"/> (the rule's own recall clears) replace, which are superseded
-    /// by the merge rather than withdrawn. Under either Out-of-Scope Action: the rule no longer covers the object, so it has
-    /// no say over what is exported for it, and a first-time value would otherwise be written after the rule left and, as
-    /// Recall never clears what the account does not hold, never recalled. Pure; mutates nothing.
+    /// the evaluation withdraws (#3192, #3195): everything <see cref="SelectQueuedChangesOfDepartingRule"/> selects, less the
+    /// changes the same evaluation's <paramref name="incomingChanges"/> (the rule's own recall clears) replace, which are
+    /// superseded by the merge rather than withdrawn. Under either Out-of-Scope Action: the rule no longer covers the object, so it
+    /// has no say over what is exported for it, and a first-time value would otherwise be written after the rule left and, as
+    /// Recall never clears what the account does not hold, never recalled.
+    /// <para>
+    /// An account that does not exist yet has a Create: from one still unsent (<see cref="IsUnsentCreate"/>) the rule's changes
+    /// still waiting to be sent are withdrawn the same way, so the account is created without them. Never the changes of the rule
+    /// creating the account (<see cref="PendingExport.ProvisioningSyncRuleId"/>), which the Create cannot do without; a Create that
+    /// names no creating rule, or that the withdrawal would empty, is left whole. A Create a connector has sent, or has
+    /// attempted, may already have written its values, so it is left alone. Pure; mutates nothing.
+    /// </para>
     /// </summary>
     /// <param name="pendingExport">The account's Pending Export, with its attribute changes loaded.</param>
     /// <param name="departedRuleId">The id of the export Synchronisation Rule that has stopped covering the account.</param>
     /// <param name="incomingChanges">The changes the evaluation merges into the Pending Export in the same step (the rule's
     /// recall clears); empty when it stages none.</param>
-    /// <returns>The changes to withdraw, in their queued order; empty for a Create or Delete export or one a connector is executing.</returns>
+    /// <returns>The changes to withdraw, in their queued order; empty for a Delete export, one a connector is executing, and a
+    /// Create that has been attempted or sent or that the departed rule creates.</returns>
     internal static IReadOnlyList<PendingExportAttributeValueChange> SelectQueuedChangesWithdrawnForDepartedRule(
         PendingExport pendingExport, int departedRuleId, IReadOnlyCollection<PendingExportAttributeValueChange> incomingChanges)
     {
         ArgumentNullException.ThrowIfNull(pendingExport);
         ArgumentNullException.ThrowIfNull(incomingChanges);
 
-        var queued = QueuedChangesOfRule(pendingExport, departedRuleId);
+        var queued = pendingExport.ChangeType == PendingExportChangeType.Create
+            ? QueuedChangesOfRuleInUnsentCreate(pendingExport, departedRuleId)
+            : QueuedChangesOfRule(pendingExport, departedRuleId);
         if (queued.Count == 0 || incomingChanges.Count == 0)
             return queued;
 
         var survivors = SelectSurvivingDriftChanges(incomingChanges, pendingExport.AttributeValueChanges).ToHashSet();
         return [.. queued.Where(survivors.Contains)];
     }
+
+    private static IReadOnlyList<PendingExportAttributeValueChange> QueuedChangesOfRuleInUnsentCreate(PendingExport create, int departedRuleId)
+    {
+        if (!IsUnsentCreate(create) || create.ProvisioningSyncRuleId is not { } creatingRuleId || creatingRuleId == departedRuleId)
+            return [];
+
+        var selected = create.AttributeValueChanges
+            .Where(c => c.SyncRuleId == departedRuleId && c.Status == PendingExportAttributeChangeStatus.Pending)
+            .ToList();
+
+        // A Create left with nothing would be removed, and an account still Pending Provisioning with no Pending Export reads as
+        // one whose Create was already sent. The creating rule always contributes to a Create, so this only guards a malformed one.
+        return selected.Count == create.AttributeValueChanges.Count ? [] : selected;
+    }
+
+    /// <summary>
+    /// Whether a Pending Export is a Create no connector has ever attempted: still Pending, never attempted, no failed
+    /// attempt. Only then has nothing in it reached the target system.
+    /// </summary>
+    internal static bool IsUnsentCreate(PendingExport pendingExport) =>
+        pendingExport is
+        {
+            ChangeType: PendingExportChangeType.Create,
+            Status: PendingExportStatus.Pending,
+            LastAttemptedAt: null,
+            ErrorCount: 0
+        };
 
     private static int? MappingTargetAttributeId(SyncRuleMapping mapping) =>
         mapping.TargetConnectedSystemAttributeId ?? mapping.TargetConnectedSystemAttribute?.Id;

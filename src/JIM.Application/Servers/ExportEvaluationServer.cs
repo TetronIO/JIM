@@ -825,6 +825,16 @@ public class ExportEvaluationServer
     {
         foreach (var planned in PlanExportRuleRecalls(mvo, cache, exportRules, groups, result.HandOvers))
         {
+            // An account that does not exist yet has a Create, which stages nothing for a rule that no longer covers the object:
+            // what the rule queued in it is withdrawn from the Pending Export the evaluation already holds or reads (#3195).
+            if (planned.Account.Status == ConnectedSystemObjectStatus.PendingProvisioning)
+            {
+                RecordWithdrawal(result.Withdrawals, planned.Account.Id, planned.Rule, mvo.Id,
+                    await WithdrawQueuedChangesOfDepartedRuleAsync(planned.Account.Id, planned.Rule.Id, planned.Rule,
+                        stagedForAccount.GetValueOrDefault(planned.Account.Id), cache, existingPendingExports, mvo.Id));
+                continue;
+            }
+
             // The clears and the withdrawal of what the rule queued are one merge into the account's one Pending Export (#3192).
             var (pendingExport, mergedExistingPendingExport, _, _) = await CreateOrUpdatePendingExportWithNoNetChangeAsync(
                 mvo, planned.Rule, changedAttributes: [], cache, deferSave, existingPendingExports: existingPendingExports,
@@ -887,7 +897,8 @@ public class ExportEvaluationServer
 
         var accountsThatStay = groups
             .Select(group => (Group: group, Account: cache.CsoLookup.TryGetValue((mvo.Id, group.ConnectedSystemId), out var account) ? account : null))
-            .Where(pair => pair.Account is { Status: ConnectedSystemObjectStatus.Normal } && pair.Account.TypeId == pair.Group.ConnectedSystemObjectTypeId)
+            .Where(pair => pair.Account is { Status: ConnectedSystemObjectStatus.Normal or ConnectedSystemObjectStatus.PendingProvisioning } &&
+                           pair.Account.TypeId == pair.Group.ConnectedSystemObjectTypeId)
             .Select(pair => (pair.Group, Account: pair.Account!));
 
         var planned = new List<PlannedExportRuleRecall>();
@@ -895,8 +906,12 @@ public class ExportEvaluationServer
         {
             var recorded = cache.Coverage.TryGetValue(account.Id, out var held) ? held : [];
             var departedAddOns = exportRules.Where(rule => recorded.Contains(rule.Id) && rule.CoverageRecordedAt != null);
+
+            // An account not created yet has no managing rule to hand over from, and holds nothing for a rule to recall (#3195):
+            // only an add-on rule's queued changes in its unsent Create are withdrawn, and no clears are planned for it.
+            var accountExists = account.Status == ConnectedSystemObjectStatus.Normal;
             var handedOverFrom = handOvers
-                .Where(handOver => handOver.MetaverseObjectId == mvo.Id && handOver.ConnectedSystemObjectId == account.Id)
+                .Where(handOver => accountExists && handOver.MetaverseObjectId == mvo.Id && handOver.ConnectedSystemObjectId == account.Id)
                 .Select(handOver => exportRules.FirstOrDefault(rule => rule.Id == handOver.DepartedSyncRuleId))
                 .OfType<SyncRule>();
 
@@ -906,7 +921,7 @@ public class ExportEvaluationServer
                 .DistinctBy(rule => rule.Id)
                 .Where(rule => rule.ConnectedSystemId == account.ConnectedSystemId && rule.ConnectedSystemObjectTypeId == account.TypeId &&
                                group.OrderedRules.All(covering => covering.Id != rule.Id))
-                .Select(rule => new PlannedExportRuleRecall(account, rule, rule.OutboundOutOfScopeAction != OutboundOutOfScopeAction.RecallValues
+                .Select(rule => new PlannedExportRuleRecall(account, rule, !accountExists || rule.OutboundOutOfScopeAction != OutboundOutOfScopeAction.RecallValues
                     ? []
                     : SyncEngine.PlanExportRuleRecall(rule, group.OrderedRules, attributeId =>
                         cache.CsoAttributeValues[(account.Id, attributeId)].Any() ||
