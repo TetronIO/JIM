@@ -462,6 +462,120 @@ public class GraphConnectorDeltaImportTests : GraphImportTestBase
     }
 
     [Test]
+    public async Task DeltaImport_MembersReadAnswersFromBeforeAMemberWasAddedAndAnotherRemoved_IsReadAgainUntilItAgreesAsync()
+    {
+        // A group's members are read by a request of their own, which can be answered from before a change as a read
+        // of the group can. A round reports who was added and who removed, so the members read must hold the one and
+        // not the other.
+        Tenant.AddGroup("g1", "Finance");
+        Tenant.Members["g1"] = [("user", "u1"), ("user", "u2")];
+        var system = ConnectedSystem(Groups("displayName", "members"));
+        var state = await FullImportStateAsync(system);
+
+        Tenant.AnswerMembersAsTheyStandNow("g1", reads: 2);
+        Tenant.Members["g1"].Remove("u1");
+        Tenant.Members["g1"].Add(("user", "u3"));
+        Tenant.RecordRelationshipChange("groups", "g1", "members", added: [("user", "u3")], removed: [("user", "u1")]);
+        var results = await DeltaAsync(system, state);
+
+        var group = results.SelectMany(r => r.ImportObjects).Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(group.Attributes.Single(a => a.Name == "members").ReferenceValues, Is.EquivalentTo(new[] { "u2", "u3" }));
+            Assert.That(ReadAgain(results), Is.Empty);
+        }
+    }
+
+    [Test]
+    public async Task DeltaImport_MembersReadNeverAgreesWithTheChange_IsStagedAsReadAndReadAgainByTheNextDeltaImportAsync()
+    {
+        Tenant.AddGroup("g1", "Finance");
+        Tenant.Members["g1"] = [("user", "u1")];
+        var system = ConnectedSystem(Groups("displayName", "members"));
+        var state = await FullImportStateAsync(system);
+
+        Tenant.AnswerMembersAsTheyStandNow("g1", reads: 100);
+        Tenant.Members["g1"].Add(("user", "u2"));
+        Tenant.RecordRelationshipChange("groups", "g1", "members", added: [("user", "u2")]);
+        var first = await DeltaAsync(system, state);
+
+        Tenant.AnswerMembersAsTheyStandNow("g1", reads: 0);
+        var second = await DeltaAsync(system, first.Last().PersistedConnectorData);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(first.SelectMany(r => r.ImportObjects).Single().Attributes.Single(a => a.Name == "members").ReferenceValues, Is.EqualTo(new[] { "u1" }));
+            Assert.That(ReadAgain(first), Is.EqualTo(new[] { "group:g1" }));
+            Assert.That(second.SelectMany(r => r.ImportObjects).Single().Attributes.Single(a => a.Name == "members").ReferenceValues, Is.EquivalentTo(new[] { "u1", "u2" }));
+            Assert.That(ReadAgain(second), Is.Empty);
+        }
+    }
+
+    [Test]
+    public async Task DeltaImport_MemberJimDoesNotImportWasAdded_IsNotExpectedAmongTheMembersReadAsync()
+    {
+        // Devices, contacts and service principals are left out of what is read of a group's members.
+        Tenant.AddGroup("g1", "Finance");
+        Tenant.Members["g1"] = [("user", "u1")];
+        var system = ConnectedSystem(Groups("displayName", "members"));
+        var state = await FullImportStateAsync(system);
+
+        Tenant.Members["g1"].Add(("device", "d1"));
+        Tenant.RecordRelationshipChange("groups", "g1", "members", added: [("device", "d1")]);
+        var results = await DeltaAsync(system, state);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(results.SelectMany(r => r.ImportObjects).Single().Attributes.Single(a => a.Name == "members").ReferenceValues, Is.EqualTo(new[] { "u1" }));
+            Assert.That(ReadAgain(results), Is.Empty);
+            Assert.That(Tenant.MembersRequested.Skip(_membersRequestedByTheFullImport), Is.EqualTo(new[] { "g1" }), "Nothing disagreed, so the members are read once.");
+        }
+    }
+
+    [Test]
+    public async Task DeltaImport_MembersCannotBeRead_IsNotComparedWithTheChangeAsync()
+    {
+        // JIM keeps the members it holds of a group whose members could not be read, so there is nothing to compare.
+        Tenant.AddGroup("g1", "Finance");
+        Tenant.Members["g1"] = [("user", "u1")];
+        var system = ConnectedSystem(Groups("displayName", "members"));
+        var state = await FullImportStateAsync(system);
+
+        Tenant.Members["g1"].Add(("user", "u2"));
+        Tenant.RecordRelationshipChange("groups", "g1", "members", added: [("user", "u2")]);
+        Tenant.MembersFailures["g1"] = HttpStatusCode.Forbidden;
+        var results = await DeltaAsync(system, state);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(results.SelectMany(r => r.ImportObjects).Single().AttributeValueErrors!.Select(e => e.AttributeName), Is.EqualTo(new[] { "members" }));
+            Assert.That(ReadAgain(results), Is.Empty);
+            Assert.That(Tenant.MembersRequested.Skip(_membersRequestedByTheFullImport), Is.EqualTo(new[] { "g1" }));
+        }
+    }
+
+    [Test]
+    public async Task DeltaImport_UserReadAnswersWithTheManagerFromBeforeTheChange_IsReadAgainUntilItAgreesAsync()
+    {
+        Tenant.AddUser("old", "Grace");
+        Tenant.AddUser("new", "Edsger");
+        Tenant.AddUser("u1", "Ada", u => u["managerId"] = "old");
+        var system = ConnectedSystem(Users("displayName", "manager"));
+        var state = await FullImportStateAsync(system);
+
+        Tenant.AnswerReadsAsItStandsNow("users", "u1", reads: 2);
+        Tenant.Users.Single(u => (string)u["id"]! == "u1")["managerId"] = "new";
+        Tenant.RecordRelationshipChange("users", "u1", "manager", added: [("user", "new")], removed: [("user", "old")]);
+        var results = await DeltaAsync(system, state);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(results.SelectMany(r => r.ImportObjects).Single().Attributes.Single(a => a.Name == "manager").ReferenceValues, Is.EqualTo(new[] { "new" }));
+            Assert.That(ReadAgain(results), Is.Empty);
+        }
+    }
+
+    [Test]
     public async Task DeltaImport_ObjectCarriedFromTheLastRunHasSinceGone_IsLeftForGraphToReportAsRemovedAsync()
     {
         // An object read again because the last run could not settle it was not reported by this round. If Graph can no

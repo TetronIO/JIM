@@ -26,7 +26,8 @@ namespace JIM.TestGraphService;
 /// is reported separately, so an object recorded twice appears twice, as a group whose member changes span pages does.
 /// A changed object is reported with the properties the round's first request selected, as it holds them when the round
 /// is read, while <see cref="AnswerReadsAsItStandsNow"/> makes a read of it by id answer from before the change.
-/// With <see cref="RecordsWrites"/> on, the tenant records its own writes, as Graph does.
+/// With <see cref="RecordsWrites"/> on, the tenant records its own writes, as Graph does, though not who was added to or
+/// removed from a relationship: only <see cref="RecordRelationshipChange"/> reports a <c>members@delta</c>.
 /// </remarks>
 public partial class MockGraphTenant
 {
@@ -87,6 +88,7 @@ public partial class MockGraphTenant
     private readonly Dictionary<string, List<JsonObject>> _deltaEntries = new() { ["users"] = [], ["groups"] = [] };
     private readonly Dictionary<string, string> _deltaSelects = [];
     private readonly Dictionary<string, (JsonObject AsItWas, int Reads)> _staleReads = [];
+    private readonly Dictionary<string, (MemberList AsTheyWere, int Reads)> _staleMembers = [];
     private readonly Dictionary<string, int> _deltaTokenPositions = [];
     private int _deltaTokenCount;
 
@@ -113,6 +115,40 @@ public partial class MockGraphTenant
     /// </summary>
     public void RecordChange(string collection, string id) =>
         _deltaEntries[collection].Add(new JsonObject { ["id"] = id });
+
+    /// <summary>
+    /// Records that a relationship of an object changed (a group's <c>members</c> or <c>owners</c>, a user's
+    /// <c>manager</c>), so the next delta round that selected the relationship reports the object with those added and
+    /// removed in a <c>{relationship}@delta</c> annotation, as Graph does. It does not change the relationship itself.
+    /// </summary>
+    public void RecordRelationshipChange(string collection, string id, string relationship,
+        IEnumerable<(string Type, string Id)>? added = null, IEnumerable<(string Type, string Id)>? removed = null)
+    {
+        var changes = new JsonArray();
+        foreach (var (type, relatedId) in added ?? [])
+            changes.Add(new JsonObject { ["@odata.type"] = $"#microsoft.graph.{type}", ["id"] = relatedId });
+        foreach (var (type, relatedId) in removed ?? [])
+            changes.Add(new JsonObject { ["@odata.type"] = $"#microsoft.graph.{type}", ["id"] = relatedId, ["@removed"] = new JsonObject { ["reason"] = "deleted" } });
+        _deltaEntries[collection].Add(new JsonObject { ["id"] = id, [$"{relationship}@delta"] = changes });
+    }
+
+    /// <summary>
+    /// Answers the next <paramref name="reads"/> reads of a group's members with its members as they stand now, whatever
+    /// is changed afterwards, as a replica that has not yet received a change answers. Zero reads stops it.
+    /// </summary>
+    public void AnswerMembersAsTheyStandNow(string groupId, int reads)
+    {
+        if (reads <= 0)
+        {
+            _staleMembers.Remove(groupId);
+            return;
+        }
+
+        var asTheyWere = new MemberList();
+        foreach (var member in Members.GetValueOrDefault(groupId) ?? [])
+            asTheyWere.Add(member);
+        _staleMembers[groupId] = (asTheyWere, reads);
+    }
 
     /// <summary>
     /// Answers the next <paramref name="reads"/> reads of one object by its id with the object as it stands now, whatever
@@ -232,6 +268,19 @@ public partial class MockGraphTenant
 
             var top = Math.Min(int.Parse(query["$top"] ?? "100"), MembersPageSize);
             var members = Members.GetValueOrDefault(groupId) ?? [];
+
+            // A read answered from before a change: counted once a read, on its first page.
+            if (_staleMembers.TryGetValue(groupId, out var stale))
+            {
+                members = stale.AsTheyWere;
+                if (query["$skiptoken"] == null)
+                {
+                    if (stale.Reads <= 1)
+                        _staleMembers.Remove(groupId);
+                    else
+                        _staleMembers[groupId] = (stale.AsTheyWere, stale.Reads - 1);
+                }
+            }
             var page = PageOf($"groups/{groupId}/members", members, top, query,
                 m => new JsonObject { ["@odata.type"] = $"#microsoft.graph.{m.Type}", ["id"] = m.Id });
             if (query["$count"] == "true")
@@ -352,6 +401,13 @@ public partial class MockGraphTenant
         foreach (var (name, value) in graphObject)
         {
             if (name == "id" || selected.Contains(name))
+                entry[name] = value?.DeepClone();
+        }
+
+        // A relationship's changes are reported only to a round that selected it.
+        foreach (var (name, value) in recorded)
+        {
+            if (name.EndsWith("@delta", StringComparison.Ordinal) && selected.Contains(name[..^"@delta".Length]))
                 entry[name] = value?.DeepClone();
         }
 

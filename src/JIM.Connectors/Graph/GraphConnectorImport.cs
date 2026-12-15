@@ -266,7 +266,11 @@ internal sealed class GraphConnectorImport
                     if (change.Removed)
                         change.Reported = null;
                     else
-                        (change.Reported ??= new GraphReportedChange(target.Compared.Count)).Add(entry, target.Compared);
+                    {
+                        change.Reported ??= new GraphReportedChange(target.Compared.Count);
+                        change.Reported.Add(entry, target.Compared);
+                        AddRelated(change.Reported, entry, target);
+                    }
                     changes[id!] = change;
                 }
 
@@ -326,13 +330,17 @@ internal sealed class GraphConnectorImport
 
         result.ImportObjects.AddRange(page.Where(c => c.Removed).Select(c => Deletion(target, c.Id)));
         var read = await ReadCurrentStateAsync(target, page.Where(c => c is { Removed: false, CarriedOver: false }).Select(c => c.Id).ToList(), mustExist: true, cancellationToken);
-        read = HoldThoseThatDisagree(target, read, page);
+        read = HoldThoseThatDisagree(target, read, page, Disagreements);
 
         // An object the last run could not settle was not reported by this round. If Graph can no longer find it, its
         // removal is on its way in a later round, so it is neither a failure nor a deletion to stage.
         read.AddRange(await ReadCurrentStateAsync(target, page.Where(c => c is { Removed: false, CarriedOver: true }).Select(c => c.Id).ToList(), mustExist: false, cancellationToken));
         if (target.Members || target.Owners)
+        {
             await ReadRelationshipsAsync(read, target, cancellationToken);
+            read = HoldThoseThatDisagree(target, read, page, RelationshipDisagreements);
+        }
+
         result.ImportObjects.AddRange(read.Select(s => s.ImportObject));
         await progress.ReportObjectsReadAsync(result.ImportObjects.Count);
 
@@ -353,7 +361,9 @@ internal sealed class GraphConnectorImport
     /// read again at the end of the run. Once <see cref="MaximumReadAgain"/> are held, any more are staged as read.
     /// </summary>
     /// <returns>The reads to stage now.</returns>
-    private List<StagedObject> HoldThoseThatDisagree(GraphImportTarget target, List<StagedObject> read, List<GraphChange> page)
+    /// <param name="disagreementsOf">What of a read is compared: the object itself, or the relationships read after it.</param>
+    private List<StagedObject> HoldThoseThatDisagree(GraphImportTarget target, List<StagedObject> read, List<GraphChange> page,
+        Func<GraphImportTarget, GraphChange, StagedObject, List<string>> disagreementsOf)
     {
         var changes = page.ToDictionary(c => c.Id, StringComparer.OrdinalIgnoreCase);
         var agreeing = new List<StagedObject>(read.Count);
@@ -363,7 +373,7 @@ internal sealed class GraphConnectorImport
         foreach (var staged in read)
         {
             if (staged.Id == null || !changes.TryGetValue(staged.Id, out var change)
-                                  || change.Reported?.Disagreements(staged.Source, target.Compared) is not { Count: > 0 } disagreements)
+                                  || disagreementsOf(target, change, staged) is not { Count: > 0 } disagreements)
             {
                 agreeing.Add(staged);
                 continue;
@@ -393,6 +403,81 @@ internal sealed class GraphConnectorImport
     }
 
     /// <summary>
+    /// Adds what an entry reported of the relationships the run reads: who was added to each and who removed. An object
+    /// of a type JIM does not import is never in what is read of a relationship, so one added is not expected there.
+    /// </summary>
+    private static void AddRelated(GraphReportedChange reported, JsonElement entry, GraphImportTarget target)
+    {
+        if (entry.ValueKind != JsonValueKind.Object)
+            return;
+
+        foreach (var (relationship, imported) in Relationships(target))
+        {
+            if (!entry.TryGetProperty(relationship + "@delta", out var changes) || changes.ValueKind != JsonValueKind.Array)
+                continue;
+
+            foreach (var related in changes.EnumerateArray())
+            {
+                if (ReadId(related) is not { } id)
+                    continue;
+
+                var removed = related.TryGetProperty("@removed", out _);
+                if (removed || imported.Contains(ReadString(related, "@odata.type")))
+                    reported.AddRelated(relationship, id, added: !removed);
+            }
+        }
+    }
+
+    /// <summary>The relationships a target reads, each with the types of object JIM imports from it.</summary>
+    private static IEnumerable<(string Relationship, string[] Imported)> Relationships(GraphImportTarget target)
+    {
+        if (target.Manager)
+            yield return (GraphSchemaCatalogue.Manager, [UserType]);
+        if (target.Members)
+            yield return (GraphSchemaCatalogue.Members, [UserType, GroupType]);
+        if (target.Owners)
+            yield return (GraphSchemaCatalogue.Owners, [UserType]);
+    }
+
+    /// <summary>
+    /// What an object as read holds differently from how the round reported it: its properties and, read with them, its
+    /// manager. None for an object this round did not report.
+    /// </summary>
+    private static List<string> Disagreements(GraphImportTarget target, GraphChange change, StagedObject staged)
+    {
+        if (change.Reported is not { } reported)
+            return [];
+
+        var disagreements = reported.Disagreements(staged.Source, target.Compared);
+        if (target.Manager && reported.DisagreesOn(GraphSchemaCatalogue.Manager, References(staged, GraphSchemaCatalogue.Manager)))
+            disagreements.Add(GraphSchemaCatalogue.Manager);
+        return disagreements;
+    }
+
+    /// <summary>
+    /// Which of a group's members and owners, read by requests of their own, disagree with what the round reported of
+    /// them. One that could not be read is not compared: JIM keeps what it holds of it.
+    /// </summary>
+    private static List<string> RelationshipDisagreements(GraphImportTarget target, GraphChange change, StagedObject staged)
+    {
+        var disagreements = new List<string>();
+        if (change.Reported is not { } reported)
+            return disagreements;
+
+        foreach (var (relationship, _) in Relationships(target).Where(r => r.Relationship != GraphSchemaCatalogue.Manager))
+        {
+            var unreadable = staged.ImportObject.AttributeValueErrors?.Any(e => e.AttributeName == relationship) == true;
+            if (!unreadable && reported.DisagreesOn(relationship, References(staged, relationship)))
+                disagreements.Add(relationship);
+        }
+
+        return disagreements;
+    }
+
+    private static List<string> References(StagedObject staged, string name) =>
+        staged.ImportObject.Attributes.FirstOrDefault(a => a.Name == name)?.ReferenceValues ?? [];
+
+    /// <summary>
     /// The run's last pages: the objects held back because their read disagreed with their change, read again and paged
     /// out like any others.
     /// </summary>
@@ -420,27 +505,45 @@ internal sealed class GraphConnectorImport
         var objects = new List<ConnectedSystemImportObject>(_held.Count);
         foreach (var target in plan.Targets)
         {
-            var reported = _held.Where(h => h.Target == target).ToDictionary(h => h.Change.Id, h => h.Change.Reported!, StringComparer.OrdinalIgnoreCase);
-            if (reported.Count == 0)
+            var held = _held.Where(h => h.Target == target).ToDictionary(h => h.Change.Id, h => h.Change, StringComparer.OrdinalIgnoreCase);
+            if (held.Count == 0)
                 continue;
 
             await progress.EnterPhaseAsync(GraphConnectorPhases.Fetch, GraphText.Of(nameof(GraphConnectorMessages.Import_FetchingChanged), GraphText.Collection(target.IsUser)));
-            var settled = new List<StagedObject>(reported.Count);
-            var outstanding = reported.Keys.ToList();
+            var settled = new List<StagedObject>(held.Count);
+            var outstanding = held.Keys.ToList();
             for (var attempt = 0; ; attempt++)
             {
                 var read = await ReadCurrentStateAsync(target, outstanding, mustExist: true, cancellationToken);
+                var lastRead = attempt >= ReadAgainDelays.Length;
                 var disagreeing = new List<StagedObject>();
+                var agreeing = new List<StagedObject>();
                 foreach (var staged in read)
                 {
-                    var disagrees = staged.Id != null && reported.TryGetValue(staged.Id, out var change) && change.Disagreements(staged.Source, target.Compared).Count > 0;
-                    (disagrees ? disagreeing : settled).Add(staged);
+                    var disagrees = staged.Id != null && held.TryGetValue(staged.Id, out var change) && Disagreements(target, change, staged).Count > 0;
+                    (disagrees ? disagreeing : agreeing).Add(staged);
+                }
+
+                // A relationship is read once its object agrees, and on the last read whatever the object holds, since
+                // it is then staged as read.
+                if (target.Members || target.Owners)
+                {
+                    await ReadRelationshipsAsync(lastRead ? read : agreeing, target, cancellationToken);
+                    foreach (var staged in agreeing)
+                    {
+                        var disagrees = staged.Id != null && held.TryGetValue(staged.Id, out var change) && RelationshipDisagreements(target, change, staged).Count > 0;
+                        (disagrees ? disagreeing : settled).Add(staged);
+                    }
+                }
+                else
+                {
+                    settled.AddRange(agreeing);
                 }
 
                 if (disagreeing.Count == 0)
                     break;
 
-                if (attempt >= ReadAgainDelays.Length)
+                if (lastRead)
                 {
                     settled.AddRange(disagreeing);
                     _readAgain[target.Name] = disagreeing.Select(s => s.Id!).ToList();
@@ -455,8 +558,6 @@ internal sealed class GraphConnectorImport
                 outstanding = disagreeing.Select(s => s.Id!).ToList();
             }
 
-            if (target.Members || target.Owners)
-                await ReadRelationshipsAsync(settled, target, cancellationToken);
             objects.AddRange(settled.Select(s => s.ImportObject));
         }
 

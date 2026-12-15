@@ -128,6 +128,51 @@ public class GraphReportedChangeTests
         Assert.That(Disagreements(reported, """{"department":"Marketing","displayName":"Grace"}"""), Is.EqualTo(new[] { "displayName" }));
     }
 
+    [Test]
+    public void DisagreesOn_ReadHoldsThoseAddedAndNotThoseRemoved_Agrees()
+    {
+        var reported = new GraphReportedChange(0);
+        reported.AddRelated("members", "u3", added: true);
+        reported.AddRelated("members", "u1", added: false);
+
+        Assert.That(reported.DisagreesOn("members", ["u2", "U3"]), Is.False);
+    }
+
+    [TestCase("u1,u2", Description = "The one added is missing")]
+    [TestCase("u1,u2,u3", Description = "The one removed is still there")]
+    public void DisagreesOn_ReadLacksOneAddedOrHoldsOneRemoved_Disagrees(string read)
+    {
+        var reported = new GraphReportedChange(0);
+        reported.AddRelated("members", "u3", added: true);
+        reported.AddRelated("members", "u1", added: false);
+
+        Assert.That(reported.DisagreesOn("members", read.Split(',')), Is.True);
+    }
+
+    [Test]
+    public void DisagreesOn_RelationshipTheRoundSaidNothingOf_Agrees()
+    {
+        var reported = new GraphReportedChange(0);
+        reported.AddRelated("members", "u3", added: true);
+
+        Assert.That(reported.DisagreesOn("owners", []), Is.False);
+    }
+
+    [Test]
+    public void DisagreesOn_RoundReportedOneBothAddedAndRemoved_DoesNotCompareIt()
+    {
+        // Graph does not say which came last.
+        var reported = new GraphReportedChange(0);
+        reported.AddRelated("members", "u3", added: true);
+        reported.AddRelated("members", "u3", added: false);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(reported.DisagreesOn("members", ["u3"]), Is.False);
+            Assert.That(reported.DisagreesOn("members", []), Is.False);
+        }
+    }
+
     private static GraphReportedChange Reported(params string[] entries)
     {
         var reported = new GraphReportedChange(Properties.Length);
