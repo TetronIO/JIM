@@ -36,7 +36,8 @@
       5  SwitchBack       The first user and the group are switched back, with tracking off again. Until Cloud Sync
                           takes them over Entra ID reports them as cloud objects, so the step waits for it, changing
                           them in Active Directory if it has not come within six minutes. What JIM reads for them
-                          then is recorded, as in step 3; with tracking on again they must read as
+                          then is recorded, as in step 3, over up to eight Delta Imports, beside what Microsoft
+                          Graph's changes and reads by id give for them; with tracking on again they must read as
                           onPremisesDirectory. They leave the outbound rules' scope and are left in place: still
                           joined, one Metaverse Object each, nothing staged for them. What Entra ID reports for
                           onPremisesSyncEnabled at each stage is printed.
@@ -206,6 +207,50 @@ function Get-OnPremisesSyncEnabled {
     $object = Get-GraphObject -Path "/$Kind/$Id`?`$select=onPremisesSyncEnabled"
     $value = Get-EntraIdConnectorLabValue -Object $object -Name 'onPremisesSyncEnabled'
     return $(if ($null -eq $value) { 'null' } else { "$value".ToLowerInvariant() })
+}
+
+# A delta link of the harness's own for the tenant's users or groups, reporting changes from now on: the round a Delta
+# Import reads, kept beside it so that a run shows what Microsoft Graph reported, and when.
+function Get-GraphChangeLink {
+    param([Parameter(Mandatory)][ValidateSet('users', 'groups')][string]$Kind)
+    $page = Invoke-EntraIdConnectorLabGraph -Token $script:HarnessToken -Path "/$Kind/delta?`$select=displayName,description,onPremisesSyncEnabled&`$deltatoken=latest"
+    $link = Get-EntraIdConnectorLabValue -Object $page -Name '@odata.deltaLink'
+    if (-not $link) { throw "Microsoft Graph returned no delta link for $Kind." }
+    return [string]$link
+}
+
+# What Graph's changes since $Link give for one object's onPremisesSyncEnabled ('true', 'false', 'null', 'left out', or
+# 'not reported' when the object is not among them), and the link for the changes after these.
+function Read-GraphChange {
+    param([Parameter(Mandatory)][string]$Link, [Parameter(Mandatory)][string]$Id)
+    $reported = 'not reported'
+    $next = $Link
+    while ($true) {
+        $page = Invoke-EntraIdConnectorLabGraph -Token $script:HarnessToken -Path $next
+        foreach ($entry in @(Get-EntraIdConnectorLabValue -Object $page -Name 'value')) {
+            if ($null -eq $entry -or [string](Get-EntraIdConnectorLabValue -Object $entry -Name 'id') -ne $Id) { continue }
+            $property = $entry.PSObject.Properties['onPremisesSyncEnabled']
+            $reported = if (-not $property) { 'left out' } elseif ($null -eq $property.Value) { 'null' } else { "$($property.Value)".ToLowerInvariant() }
+        }
+        $further = Get-EntraIdConnectorLabValue -Object $page -Name '@odata.nextLink'
+        if ($further) { $next = [string]$further; continue }
+        return @{ Reported = $reported; Link = [string](Get-EntraIdConnectorLabValue -Object $page -Name '@odata.deltaLink') }
+    }
+}
+
+# How many of $Times reads of a user and a group by id returned onPremisesSyncEnabled true. They go through $batch, as
+# a Delta Import reads a changed object. Entra ID answers from replicas, and one that is behind gives the old value.
+function Get-SynchronisedReadCount {
+    param([Parameter(Mandatory)][string]$UserId, [Parameter(Mandatory)][string]$GroupId, [int]$Times = 5)
+    $count = @{ User = 0; Group = 0 }
+    for ($read = 1; $read -le $Times; $read++) {
+        $answers = Invoke-EntraIdConnectorLabGraphBatch -Token $script:HarnessToken -Requests @(
+            @{ method = 'GET'; url = "/users/$UserId`?`$select=id,onPremisesSyncEnabled" },
+            @{ method = 'GET'; url = "/groups/$GroupId`?`$select=id,onPremisesSyncEnabled" })
+        if ((Get-EntraIdConnectorLabValue -Object $answers[0].Body -Name 'onPremisesSyncEnabled') -eq $true) { $count.User++ }
+        if ((Get-EntraIdConnectorLabValue -Object $answers[1].Body -Name 'onPremisesSyncEnabled') -eq $true) { $count.Group++ }
+    }
+    return $count
 }
 
 function Set-CloudManaged {
@@ -446,9 +491,9 @@ function Invoke-EntraImportUntil {
 # Imports, and whether one of them read every object; failing those, after Full Imports. A finding to record, and not
 # asserted: the rounds that find JIM still different are the finding.
 function Get-UntrackedReading {
-    param([Parameter(Mandatory)][hashtable]$Expected, [Parameter(Mandatory)][string]$Label)
+    param([Parameter(Mandatory)][hashtable]$Expected, [Parameter(Mandatory)][string]$Label, [int]$DeltaRounds = 3)
     try {
-        $rounds = Invoke-EntraImportUntil -Kind Delta -Label $Label -MaximumRounds 3 -Check { Get-AuthorityMismatch -Expected $Expected }
+        $rounds = Invoke-EntraImportUntil -Kind Delta -Label $Label -MaximumRounds $DeltaRounds -Check { Get-AuthorityMismatch -Expected $Expected }
         $how = if (@($script:ImportWarnings).Count -gt 0) { "which read every object ($(@($script:ImportWarnings) -join ' '))" } else { "from Microsoft Graph's changes alone" }
         return "as Entra ID has them after $rounds Delta Import round(s), $how"
     }
@@ -458,12 +503,12 @@ function Get-UntrackedReading {
     }
     try {
         $rounds = Invoke-EntraImportUntil -Kind Full -Label $Label -MaximumRounds 2 -Check { Get-AuthorityMismatch -Expected $Expected }
-        return "differently from Entra ID after 3 Delta Import rounds ($stale), then as Entra ID has them after $rounds Full Import round(s)"
+        return "differently from Entra ID after $DeltaRounds Delta Import rounds ($stale), then as Entra ID has them after $rounds Full Import round(s)"
     }
     catch {
         if ("$_" -notmatch 'JIM still differs from Entra ID') { throw }
         $stale = ("$_" -replace '^.*?\): ', '')
-        return "differently from Entra ID after 3 Delta Import rounds and 2 Full Import rounds ($stale)"
+        return "differently from Entra ID after $DeltaRounds Delta Import rounds and 2 Full Import rounds ($stale)"
     }
 }
 
@@ -776,6 +821,15 @@ try {
         if ((Get-OnPremisesSyncEnabled -Kind users -Id $entraIds[$switchedUser.DisplayName]) -ne 'true') { "$($switchedUser.DisplayName) is not yet synchronised again" }
         if ((Get-OnPremisesSyncEnabled -Kind groups -Id $entraIds[$switchedGroup.DisplayName]) -ne 'true') { "$($switchedGroup.DisplayName) is not yet synchronised again" }
     }
+    # Microsoft Graph's own account of the takeover is kept beside JIM's: its changes, from a delta round of the
+    # harness's own started here, and the two objects read by id. On 2026-12-15 Graph reported both objects as changed
+    # to the first Delta Import after a takeover, the Connector's read of each then returned what JIM already held, and
+    # no later Delta Import was told of them again. It is evidence, so failing to read it is recorded and not thrown.
+    $changeLinks = $null
+    try { $changeLinks = @{ users = Get-GraphChangeLink -Kind users; groups = Get-GraphChangeLink -Kind groups } }
+    catch { $observations.Add("Microsoft Graph's changes could not be followed through the takeover: $_") }
+
+    $takeoverDescription = "Switched back by JIM integration Scenario 038"
     $takeoverStarted = [DateTime]::UtcNow
     try {
         Wait-EntraState -Description "Cloud Sync to take the user and the group over again" -TimeoutSeconds 360 -IntervalSeconds 30 -Check $takenOver
@@ -785,14 +839,38 @@ try {
         $observations.Add("Not taken over by Cloud Sync of its own accord within six minutes: onPremisesSyncEnabled reads $(Get-OnPremisesSyncEnabled -Kind users -Id $entraIds[$switchedUser.DisplayName]) on the user, $(Get-OnPremisesSyncEnabled -Kind groups -Id $entraIds[$switchedGroup.DisplayName]) on the group")
         Write-Host "  Not taken over within six minutes; changing both in Active Directory" -ForegroundColor Gray
         $changed = Invoke-DirectoryLdif -DirectoryConfig $hybrid -Operation modify `
-            -Ldif (Get-Scenario038ChangeLdif -Dn @($switchedUser.Dn, $switchedGroup.Dn) -Description "Switched back by JIM integration Scenario 038")
+            -Ldif (Get-Scenario038ChangeLdif -Dn @($switchedUser.Dn, $switchedGroup.Dn) -Description $takeoverDescription)
         if (-not $changed.Success) { throw "Could not change the switched-back user and group in the hybrid forest: $($changed.Output)" }
         Wait-EntraState -Description "Cloud Sync to take the user and the group over again, once changed in Active Directory" -TimeoutSeconds 1200 -IntervalSeconds 30 -Check $takenOver
         $observations.Add("Taken over by Cloud Sync again once changed in Active Directory, $([int]([DateTime]::UtcNow - $takeoverStarted).TotalSeconds)s after the switch back")
     }
 
-    $takenOverReading = Get-UntrackedReading -Expected $backExpected -Label "taken over with tracking off"
+    $takeoverSeen = [DateTime]::UtcNow
+    if ($changeLinks) {
+        try {
+            $userChange = Read-GraphChange -Link $changeLinks.users -Id $entraIds[$switchedUser.DisplayName]
+            $groupChange = Read-GraphChange -Link $changeLinks.groups -Id $entraIds[$switchedGroup.DisplayName]
+            $changeLinks = @{ users = $userChange.Link; groups = $groupChange.Link }
+            $reads = Get-SynchronisedReadCount -UserId $entraIds[$switchedUser.DisplayName] -GroupId $entraIds[$switchedGroup.DisplayName]
+            $observations.Add("Straight after the takeover was seen, Microsoft Graph's changes give onPremisesSyncEnabled as: user $($userChange.Reported), group $($groupChange.Reported). Read by id five times, it read true $($reads.User) time(s) on the user and $($reads.Group) time(s) on the group")
+        }
+        catch {
+            $observations.Add("Microsoft Graph's account of the takeover could not be read: $_")
+            $changeLinks = $null
+        }
+    }
+
+    # Eight rounds, thirty seconds apart: long enough to tell a change Graph reports late from one it never reports again.
+    $takenOverReading = Get-UntrackedReading -Expected $backExpected -Label "taken over with tracking off" -DeltaRounds 8
     $observations.Add("With tracking off, JIM read the user and group Cloud Sync took over again $takenOverReading")
+    if ($changeLinks) {
+        try {
+            $userChange = Read-GraphChange -Link $changeLinks.users -Id $entraIds[$switchedUser.DisplayName]
+            $groupChange = Read-GraphChange -Link $changeLinks.groups -Id $entraIds[$switchedGroup.DisplayName]
+            $observations.Add("In the $([int]([DateTime]::UtcNow - $takeoverSeen).TotalSeconds)s of imports that followed, Microsoft Graph's further changes give onPremisesSyncEnabled as: user $($userChange.Reported), group $($groupChange.Reported)")
+        }
+        catch { $observations.Add("Microsoft Graph's changes after the takeover could not be read: $_") }
+    }
 
     # Tracking on again, both must read as onPremisesDirectory.
     Set-SourceOfAuthorityTracking -Enabled $true
@@ -829,7 +907,7 @@ try {
     # The user that stayed with Entra ID is still JIM's to write, and still holds what JIM wrote.
     $department = Get-EntraProperty -Kind users -Id $entraIds[$trackedUser.DisplayName] -Name 'department'
     Assert-Condition -Condition ($department -ceq $script:Scenario038CloudDepartment) -Message "$($trackedUser.DisplayName), still cloud-managed, still holds the department JIM wrote (it reads '$department')"
-    $observations.Add("After Cloud Sync took them over again, Entra ID holds department '$(Get-EntraProperty -Kind users -Id $entraIds[$switchedUser.DisplayName] -Name 'department')' on the user and description '$(Get-EntraProperty -Kind groups -Id $entraIds[$switchedGroup.DisplayName] -Name 'description')' on the group, which JIM wrote while Entra ID managed them")
+    $observations.Add("After Cloud Sync took them over again, Entra ID holds department '$(Get-EntraProperty -Kind users -Id $entraIds[$switchedUser.DisplayName] -Name 'department')' on the user and description '$(Get-EntraProperty -Kind groups -Id $entraIds[$switchedGroup.DisplayName] -Name 'description')' on the group. While Entra ID managed them JIM wrote department '$script:Scenario038CloudDepartment' and description '$script:Scenario038CloudDescription'; the run writes description '$takeoverDescription' to both in Active Directory when it has to bring Cloud Sync")
 
     Add-StepResult -Name "SwitchBack" -Passed $true -Detail "Taken over by Cloud Sync again, with tracking off JIM read the user and the group $takenOverReading; with tracking on again, as onPremisesDirectory after $rounds Delta Import round(s). Out of the cloud-managed rules' scope they stayed joined, one Metaverse Object each, with nothing staged and nothing refused"
     Write-Host "  OK Out of the cloud-managed rules' scope, the user and the group were left in place with nothing staged" -ForegroundColor Green
