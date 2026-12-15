@@ -22,6 +22,11 @@ namespace JIM.Connectors.Graph;
 /// would otherwise be held twice. A round leaves out a property that has never been set and need not carry one that did
 /// not change, so a property it did not carry is not compared.
 /// </para>
+/// <para>
+/// A relationship (a group's members and owners, a user's manager) is read by a request of its own, which can lag in
+/// the same way. A round reports only who was added to it and removed from it, so that is what its read is compared
+/// with: everyone the round reported added must be there, and no one it reported removed.
+/// </para>
 /// </remarks>
 internal sealed partial class GraphReportedChange
 {
@@ -32,6 +37,7 @@ internal sealed partial class GraphReportedChange
 
     private readonly int[] _fingerprints;
     private readonly byte[] _reported;
+    private Dictionary<string, Dictionary<string, bool?>>? _related;
 
     /// <param name="propertyCount">How many properties are compared: the length of the list every call is given.</param>
     public GraphReportedChange(int propertyCount)
@@ -84,6 +90,33 @@ internal sealed partial class GraphReportedChange
         }
 
         return disagreements;
+    }
+
+    /// <summary>
+    /// Adds what one of the object's entries reported of a relationship (<c>members@delta</c>, <c>owners@delta</c>,
+    /// <c>manager@delta</c>): that an object was added to it or removed from it. One the round reported both ways is not
+    /// compared, since Graph does not say which came last.
+    /// </summary>
+    public void AddRelated(string relationship, string id, bool added)
+    {
+        _related ??= new Dictionary<string, Dictionary<string, bool?>>(StringComparer.Ordinal);
+        if (!_related.TryGetValue(relationship, out var related))
+            _related[relationship] = related = new Dictionary<string, bool?>(StringComparer.OrdinalIgnoreCase);
+
+        related[id] = related.TryGetValue(id, out var reported) && reported != added ? null : added;
+    }
+
+    /// <summary>
+    /// Whether a relationship as read disagrees with what the round reported of it: it lacks an object the round
+    /// reported added, or holds one the round reported removed.
+    /// </summary>
+    public bool DisagreesOn(string relationship, IReadOnlyCollection<string> read)
+    {
+        if (_related == null || !_related.TryGetValue(relationship, out var related))
+            return false;
+
+        var held = read as HashSet<string> ?? new HashSet<string>(read, StringComparer.OrdinalIgnoreCase);
+        return related.Any(r => r.Value is { } added && added != held.Contains(r.Key));
     }
 
     private static int? Fingerprint(JsonElement value) => Canonical(value)?.GetHashCode(StringComparison.Ordinal);

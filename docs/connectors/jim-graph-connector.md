@@ -103,7 +103,7 @@ A Delta Import reads every object instead, and says why on its Activity, when:
 - Microsoft Graph no longer accepts where it was to start from. That happens after **seven days** without a Delta Import, so run one at least weekly;
 - the selected attributes have changed since the last import, since Microsoft Graph reports changes only to what was read then.
 
-Microsoft Graph reports a change once, and for a short while afterwards it can still answer a read of the object with the values from before the change. So a Delta Import compares each object it reads with the change Microsoft Graph reported. Where they differ, it reads the object again at the end of the run, waiting up to seventeen seconds for users and as long again for groups while the two still differ. If they still differ, it stages what it read, and the next Delta Import reads the object again whether or not Microsoft Graph reports it again. A run holds up to 200 objects this way; the worker log names the attributes that differed.
+Microsoft Graph reports a change once, and for a short while afterwards it can still answer a read of the object with the values from before the change. So a Delta Import compares each object it reads with the change Microsoft Graph reported, including a group's members and owners and a user's manager. Where they differ, it reads the object again at the end of the run, waiting up to seventeen seconds for users and as long again for groups while the two still differ. If they still differ, it stages what it read, and the next Delta Import reads the object again whether or not Microsoft Graph reports it again. A run holds up to 200 objects this way; the worker log names the attributes that differed.
 
 ### Hidden membership
 
