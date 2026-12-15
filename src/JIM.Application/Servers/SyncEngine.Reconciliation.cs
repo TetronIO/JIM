@@ -1642,7 +1642,10 @@ public partial class SyncEngine
     }
 
     /// <inheritdoc />
-    public IReadOnlyList<PendingExportAttributeValueChange> SelectQueuedChangesOfDepartingRule(PendingExport pendingExport, int departingRuleId)
+    public IReadOnlyList<PendingExportAttributeValueChange> SelectQueuedChangesOfDepartingRule(PendingExport pendingExport, int departingRuleId) =>
+        QueuedChangesOfRule(pendingExport, departingRuleId);
+
+    private static IReadOnlyList<PendingExportAttributeValueChange> QueuedChangesOfRule(PendingExport pendingExport, int departingRuleId)
     {
         if (pendingExport.ChangeType != PendingExportChangeType.Update || pendingExport.Status == PendingExportStatus.Executing)
             return [];
@@ -1651,6 +1654,33 @@ public partial class SyncEngine
             .Where(c => c.SyncRuleId == departingRuleId &&
                         c.Status is PendingExportAttributeChangeStatus.Pending or PendingExportAttributeChangeStatus.ExportedNotConfirmed)
             .ToList();
+    }
+
+    /// <summary>
+    /// The changes a rule that has stopped covering an account that stays leaves behind on the account's Pending Export, which
+    /// the evaluation withdraws (#3192): everything <see cref="SelectQueuedChangesOfDepartingRule"/> selects, less the changes
+    /// the same evaluation's <paramref name="incomingChanges"/> (the rule's own recall clears) replace, which are superseded
+    /// by the merge rather than withdrawn. Under either Out-of-Scope Action: the rule no longer covers the object, so it has
+    /// no say over what is exported for it, and a first-time value would otherwise be written after the rule left and, as
+    /// Recall never clears what the account does not hold, never recalled. Pure; mutates nothing.
+    /// </summary>
+    /// <param name="pendingExport">The account's Pending Export, with its attribute changes loaded.</param>
+    /// <param name="departedRuleId">The id of the export Synchronisation Rule that has stopped covering the account.</param>
+    /// <param name="incomingChanges">The changes the evaluation merges into the Pending Export in the same step (the rule's
+    /// recall clears); empty when it stages none.</param>
+    /// <returns>The changes to withdraw, in their queued order; empty for a Create or Delete export or one a connector is executing.</returns>
+    internal static IReadOnlyList<PendingExportAttributeValueChange> SelectQueuedChangesWithdrawnForDepartedRule(
+        PendingExport pendingExport, int departedRuleId, IReadOnlyCollection<PendingExportAttributeValueChange> incomingChanges)
+    {
+        ArgumentNullException.ThrowIfNull(pendingExport);
+        ArgumentNullException.ThrowIfNull(incomingChanges);
+
+        var queued = QueuedChangesOfRule(pendingExport, departedRuleId);
+        if (queued.Count == 0 || incomingChanges.Count == 0)
+            return queued;
+
+        var survivors = SelectSurvivingDriftChanges(incomingChanges, pendingExport.AttributeValueChanges).ToHashSet();
+        return [.. queued.Where(survivors.Contains)];
     }
 
     private static int? MappingTargetAttributeId(SyncRuleMapping mapping) =>

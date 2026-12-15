@@ -208,6 +208,18 @@ public class SyncRuleDestructiveTogglePreviewAdapterTests
     /// A joined Connected System Object carrying the given department, joined to a Metaverse Object carrying the
     /// same department (so import scope and export scope agree about which side of Sales it sits on).
     /// </summary>
+    private void GivenCatchAllImportRule() =>
+        _syncRepo.SeedSyncRule(new SyncRule
+        {
+            Id = RuleId + 1,
+            Name = "Catch-all Import",
+            ConnectedSystemId = SystemId,
+            ConnectedSystemObjectTypeId = CsoTypeId,
+            MetaverseObjectTypeId = MvoTypeId,
+            Direction = SyncRuleDirection.Import,
+            Enabled = true
+        });
+
     private ConnectedSystemObject GivenJoinedCso(string department,
         ConnectedSystemObjectStatus status = ConnectedSystemObjectStatus.Normal)
     {
@@ -711,6 +723,40 @@ public class SyncRuleDestructiveTogglePreviewAdapterTests
                 Does.Not.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.WouldDisconnectFromMetaverseObject));
             Assert.That(deltas.Where(d => d.TransitionType == ActivityRunProfileExecutionItemSyncOutcomeType.ExportJoinKept)
                 .Select(d => d.ConnectedSystemObjectId), Is.EqualTo(new Guid?[] { leaving.Id }));
+        }
+    }
+
+    [Test]
+    public async Task EvaluateDeltasAsync_OutboundDeleteToDisconnectWhileAnImportRuleHoldsTheJoin_ReportsTheQueuedChangesTheKeptJoinWithdrawsAsync()
+    {
+        // The run withdraws what the departing rule queued for an account whose join it keeps, and records it beside the kept join (#3191).
+        GivenExportRule();
+        _rule.OutboundDeprovisionAction = OutboundDeprovisionAction.Delete;
+        GivenRuleScopedToSales(_rule);
+        var leaving = GivenJoinedCso("Engineering");
+        GivenCatchAllImportRule();
+        _pendingExports[leaving.Id] = new PendingExport
+        {
+            Id = Guid.CreateVersion7(), ConnectedSystemObjectId = leaving.Id, ChangeType = PendingExportChangeType.Update, Status = PendingExportStatus.Pending,
+            AttributeValueChanges =
+            [
+                new PendingExportAttributeValueChange
+                {
+                    Id = Guid.CreateVersion7(), AttributeId = _csoDeptAttribute.Id, Attribute = _csoDeptAttribute, StringValue = "Queued value",
+                    ChangeType = PendingExportAttributeChangeType.Update, SyncRuleId = RuleId, Status = PendingExportAttributeChangeStatus.Pending
+                }
+            ]
+        };
+
+        var deltas = await EvaluateAsync(UnchangedProposal() with { OutboundDeprovisionAction = OutboundDeprovisionAction.Disconnect });
+
+        var withdrawn = deltas.Where(d => d.TransitionType == ActivityRunProfileExecutionItemSyncOutcomeType.PendingExportChangesWithdrawn).ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(deltas.Where(d => d.TransitionType == ActivityRunProfileExecutionItemSyncOutcomeType.ExportJoinKept)
+                .Select(d => d.ConnectedSystemObjectId), Is.EqualTo(new Guid?[] { leaving.Id }));
+            Assert.That(withdrawn.Select(d => (d.ConnectedSystemObjectId, d.OldValue)),
+                Is.EqualTo(new[] { ((Guid?)leaving.Id, (string?)"Queued value") }));
         }
     }
 

@@ -473,6 +473,8 @@ public class ConnectedSystemDeletionPreviewWorkflowTests : SynchronisedDeprovisi
 
         Assert.That(facts, Has.Some.Matches<string>(f => f.StartsWith("withdrawn|", StringComparison.Ordinal)),
             "precondition: the scenario must actually withdraw the queued change");
+        Assert.That(facts, Has.Some.Matches<string>(f => f.StartsWith("join-kept|", StringComparison.Ordinal)),
+            "precondition: the scenario must actually keep the import-held join");
     }
 
     [TestCase(true, TestName = "PreviewEqualsExecution_ReferenceTakenOverByAnotherContributor_ExportsTheNewReferenceAsync")]
@@ -553,6 +555,9 @@ public class ConnectedSystemDeletionPreviewWorkflowTests : SynchronisedDeprovisi
                 case ActivityRunProfileExecutionItemSyncOutcomeType.PendingExportChangesWithdrawn:
                     facts.Add($"withdrawn|{delta.ConnectedSystemObjectId}|{delta.AttributeName}|{delta.OldValue}");
                     break;
+                case ActivityRunProfileExecutionItemSyncOutcomeType.ExportJoinKept:
+                    facts.Add($"join-kept|{delta.ConnectedSystemObjectId}");
+                    break;
                 default:
                     facts.Add($"unexpected|{delta.TransitionType}|{delta.MetaverseObjectId}|{delta.AttributeName}");
                     break;
@@ -577,6 +582,13 @@ public class ConnectedSystemDeletionPreviewWorkflowTests : SynchronisedDeprovisi
                 facts.Add($"withdrawn|{withdrawal.TargetEntityId}|{attributeChange.AttributeName}|{value}");
             }
         }
+
+        // A join an import rule holds, left in place when the departing export rule's scope is lost (#3170, #3191): the run
+        // records it as an outcome naming the account, and changes no state, so it is read from the outcome as well.
+        foreach (var joinKept in activity.RunProfileExecutionItems
+                     .SelectMany(item => item.SyncOutcomes)
+                     .Where(o => o.OutcomeType == ActivityRunProfileExecutionItemSyncOutcomeType.ExportJoinKept))
+            facts.Add($"join-kept|{joinKept.TargetEntityId}");
 
         foreach (var (mvoId, beforeObject) in before.MetaverseObjects)
         {

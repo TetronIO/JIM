@@ -583,6 +583,12 @@ public partial class ConnectedSystemServer
                     yield return OutboundDelta(ActivityRunProfileExecutionItemSyncOutcomeType.WouldDisconnectFromMetaverseObject, mvo, objectName, entry, entry.ExistingTargetCsoId);
                     break;
 
+                // A join an import rule holds is left in place and nothing is exported (#3170); the run records the kept join on
+                // the object beside the withdrawn changes above, naming the account, so the preview states it too (#3191).
+                case OutboundPreviewEntryKind.JoinKept when entry.JoinKept is { } joinKept:
+                    yield return OutboundDelta(ActivityRunProfileExecutionItemSyncOutcomeType.ExportJoinKept, mvo, objectName, entry, joinKept.ConnectedSystemObjectId);
+                    break;
+
                 case OutboundPreviewEntryKind.ProvisioningCancelled:
                     yield return OutboundDelta(ActivityRunProfileExecutionItemSyncOutcomeType.ProvisioningCancelled, mvo, objectName, entry, entry.ExistingTargetCsoId);
                     break;

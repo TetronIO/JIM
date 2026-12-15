@@ -44,6 +44,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- 🐛 When a person leaves an export Synchronisation Rule's scope while another export rule keeps their account, the changes the rule had queued and not yet exported are now withdrawn, not sent after it has left; the Activity records **Pending Export changes withdrawn**. (#3192)
+- 🐛 Previews of a Connected System's deletion, a Synchronisation Rule's scope change and a Deprovisioning Action change now list **Left export scope, join kept** for an account whose join an import rule holds, with the queued changes the run withdraws for it, as the run records them. (#3191)
 - 🐛 An export Synchronisation Rule that starts covering an account, because the person moves into its scope or the rule is created or switched on, now sends every attribute it writes, not only those that changed since. (#2826)
 - 🐛 Object Matching on a text attribute that respects case no longer risks reading every value the attribute holds for each object it matches, which could stall a first Full Synchronisation for minutes per page of objects. (#3100)
 - 🐛 Example data no longer repeats values JIM already holds: `[UniqueInt]` patterns, Example Data Set patterns and numbers counting up now give each new object its own value, even when a template runs twice. (#1789)

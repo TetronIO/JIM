@@ -391,15 +391,27 @@ try {
     if ($Step -in "Leave", "All", "DeleteAddOn") {
         Write-TestSection "Leave: with Leave the values in place, nothing is recalled"
         Set-JIMSyncRule -Id $addOnRule.id -OutboundOutOfScopeAction LeaveValues | Out-Null
-        Set-HrValue -AccountName $people.Cat.AccountName -Values @{ department = 'Information Technology' }
-        Invoke-HrCycle -Config $config -Label "Leave" | Out-Null
 
+        # #3192: the add-on rule queues a change for Cat's employeeType (synchronised, not exported) while she is still in its
+        # scope. Assumes Cat's HR employeeType is not already 'Contractor', so the change differs from what the directory holds.
+        Set-HrValue -AccountName $people.Cat.AccountName -Values @{ employeeType = 'Contractor' }
+        Invoke-HrCycle -Config $config -Label "Leave (change queued)" | Out-Null
         Assert-OneExport -Staged (Get-StagedExports -Config $config -DisplayName $people.Cat.DisplayName) -ChangeType 'Update' `
-            -Includes @('departmentNumber') -Excludes @('employeeType') -Label "Cat's Update"
+            -Includes @('employeeType') -Label "Cat's queued Update before she leaves the add-on's scope"
+
+        Set-HrValue -AccountName $people.Cat.AccountName -Values @{ department = 'Information Technology' }
+        $leaveActivityId = Invoke-HrCycle -Config $config -Label "Leave"
+
+        # Under either Out-of-Scope Action, what the add-on rule had queued and not yet exported is withdrawn, not sent.
+        $withdrawn = @(Get-JIMActivity -Id $leaveActivityId -ExecutionItems |
+            Where-Object { $_.PSObject.Properties['outcomeSummary'] -and "$($_.outcomeSummary)" -match 'PendingExportChangesWithdrawn' })
+        Assert-Equal -Expected 1 -Actual $withdrawn.Count -Message "One execution item records Pending Export changes withdrawn for Cat"
+        Assert-OneExport -Staged (Get-StagedExports -Config $config -DisplayName $people.Cat.DisplayName) -ChangeType 'Update' `
+            -Includes @('departmentNumber') -Excludes @('employeeType') -Label "Cat's Update (the add-on's queued change is withdrawn)"
 
         Invoke-ExportAndConfirm -Config $config -Label "Leave"
         Assert-Equal -Expected 'Employee' -Actual (Get-DirectoryValue -AccountName $people.Cat.AccountName -AttributeName 'employeeType') `
-            -Message "Cat keeps employeeType"
+            -Message "Cat keeps employeeType as the directory held it (the queued change was never exported)"
         Set-JIMSyncRule -Id $addOnRule.id -OutboundOutOfScopeAction RecallValues | Out-Null
         $testResults.Steps += @{ Name = "Leave"; Success = $true }
     }

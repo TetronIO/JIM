@@ -825,9 +825,12 @@ public class ExportEvaluationServer
     {
         foreach (var planned in PlanExportRuleRecalls(mvo, cache, exportRules, groups, result.HandOvers))
         {
+            // The clears and the withdrawal of what the rule queued are one merge into the account's one Pending Export (#3192).
             var (pendingExport, mergedExistingPendingExport, _, _) = await CreateOrUpdatePendingExportWithNoNetChangeAsync(
                 mvo, planned.Rule, changedAttributes: [], cache, deferSave, existingPendingExports: existingPendingExports,
-                groupPendingExport: stagedForAccount.GetValueOrDefault(planned.Account.Id), recallChanges: planned.Changes);
+                withdrawals: result.Withdrawals,
+                groupPendingExport: stagedForAccount.GetValueOrDefault(planned.Account.Id), recallChanges: planned.Changes,
+                withdrawQueuedChangesOfRuleId: planned.Rule.Id);
 
             if (pendingExport != null)
             {
@@ -838,6 +841,9 @@ public class ExportEvaluationServer
             if (mergedExistingPendingExport != null && !result.PendingExports.Contains(mergedExistingPendingExport) &&
                 !result.MergedExistingPendingExports.Contains(mergedExistingPendingExport))
                 result.MergedExistingPendingExports.Add(mergedExistingPendingExport);
+
+            if (planned.Changes.Count == 0)
+                continue;
 
             result.Recalls.Add(planned.Describe(mvo.Id));
             Log.Information("Export evaluation: Recalled {Count} attribute value(s) export rule {RuleName} wrote to Connected System Object {CsoId} " +
@@ -860,9 +866,11 @@ public class ExportEvaluationServer
     }
 
     /// <summary>
-    /// What each rule set to Recall its values would clear from an account the Metaverse Object holds that stays, having
-    /// stopped covering it (#2826): an add-on rule the account's coverage record lists that no longer covers it, or the
-    /// managing rule an account is handed over from. The run stages these; the preview proposes them.
+    /// What each rule that has stopped covering an account the Metaverse Object holds that stays would clear from it, and
+    /// have withdrawn from its Pending Export (#2826, #3192): an add-on rule the account's coverage record lists that no longer
+    /// covers it, or the managing rule an account is handed over from. A rule set to Recall its values plans the clears; every
+    /// such rule, whatever its Out-of-Scope Action, plans the withdrawal of what it queued and had not exported. The run stages
+    /// both in one merge; the preview proposes them.
     /// </summary>
     /// <remarks>
     /// Ownership decides, never the account's values: an add-on rule recalls only from an account its coverage record lists,
@@ -892,15 +900,17 @@ public class ExportEvaluationServer
                 .Select(handOver => exportRules.FirstOrDefault(rule => rule.Id == handOver.DepartedSyncRuleId))
                 .OfType<SyncRule>();
 
+            // Every rule that has stopped covering the account is planned, whatever its Out-of-Scope Action (#3192): what it queued
+            // for the account and had not exported is withdrawn under either. Only a rule set to Recall has clears to stage.
             planned.AddRange(departedAddOns.Concat(handedOverFrom)
                 .DistinctBy(rule => rule.Id)
-                .Where(rule => rule.OutboundOutOfScopeAction == OutboundOutOfScopeAction.RecallValues &&
-                               rule.ConnectedSystemId == account.ConnectedSystemId && rule.ConnectedSystemObjectTypeId == account.TypeId &&
+                .Where(rule => rule.ConnectedSystemId == account.ConnectedSystemId && rule.ConnectedSystemObjectTypeId == account.TypeId &&
                                group.OrderedRules.All(covering => covering.Id != rule.Id))
-                .Select(rule => new PlannedExportRuleRecall(account, rule, SyncEngine.PlanExportRuleRecall(rule, group.OrderedRules, attributeId =>
-                    cache.CsoAttributeValues[(account.Id, attributeId)].Any() ||
-                    cache.PartiallyLoadedCsoAttributeValues.ContainsKey((account.Id, attributeId)))))
-                .Where(recall => recall.Changes.Count > 0));
+                .Select(rule => new PlannedExportRuleRecall(account, rule, rule.OutboundOutOfScopeAction != OutboundOutOfScopeAction.RecallValues
+                    ? []
+                    : SyncEngine.PlanExportRuleRecall(rule, group.OrderedRules, attributeId =>
+                        cache.CsoAttributeValues[(account.Id, attributeId)].Any() ||
+                        cache.PartiallyLoadedCsoAttributeValues.ContainsKey((account.Id, attributeId))))));
         }
 
         return planned;
@@ -3436,7 +3446,8 @@ public class ExportEvaluationServer
         PendingExport? groupPendingExport = null,
         IReadOnlySet<int>? clashedAttributeIds = null,
         bool stageEveryMapping = false,
-        List<PendingExportAttributeValueChange>? recallChanges = null)
+        List<PendingExportAttributeValueChange>? recallChanges = null,
+        int? withdrawQueuedChangesOfRuleId = null)
     {
         // Find existing CSO using cached lookup instead of database query
         var lookupKey = (mvo.Id, exportRule.ConnectedSystemId);
@@ -3669,6 +3680,14 @@ public class ExportEvaluationServer
             {
                 var withdrawn = await WithdrawQueuedChangesAlreadyCurrentAsync(existingCso.Id, alreadyCurrentChanges, exportRule.ConnectedSystemObjectType, cache, existingPendingExports, mvo.Id);
                 RecordWithdrawal(withdrawals, existingCso.Id, exportRule, mvo.Id, withdrawn);
+
+                // A rule that has stopped covering the account has nothing to recall here, but what it queued while it covered the
+                // account is withdrawn all the same (#3192); with no incoming change there is no merge to do it in.
+                if (withdrawQueuedChangesOfRuleId is { } departedRuleId)
+                {
+                    var departedWithdrawn = await WithdrawQueuedChangesOfDepartedRuleAsync(existingCso.Id, departedRuleId, exportRule, groupPendingExportForCso, cache, existingPendingExports, mvo.Id);
+                    RecordWithdrawal(withdrawals, existingCso.Id, exportRule, mvo.Id, departedWithdrawn);
+                }
             }
 
             return (null, null, null, csoAlreadyCurrentCount);
@@ -3720,6 +3739,18 @@ public class ExportEvaluationServer
                 // A Pending Export rebuilt earlier on this page can carry a held change (#2039); a restatement of it is
                 // dropped here exactly as in the merge-replace branch below.
                 var changesToMergeInMemory = DropChangesRestatingAHeldChange(attributeChanges, existingPendingExport, csoId.Value);
+
+                // What a rule that has stopped covering the account queued is withdrawn in the same merge as its recall's clears
+                // (#3192), selected before the merge changes the list: a queued change its own clear replaces is superseded, not withdrawn.
+                if (withdrawQueuedChangesOfRuleId is { } departedFromInMemory)
+                {
+                    var withdrawnFromInMemory = SyncEngine.SelectQueuedChangesWithdrawnForDepartedRule(existingPendingExport, departedFromInMemory, changesToMergeInMemory);
+                    foreach (var change in withdrawnFromInMemory)
+                        existingPendingExport.AttributeValueChanges.Remove(change);
+                    RecordWithdrawal(withdrawals, csoId.Value, exportRule, mvo.Id, [.. withdrawnFromInMemory]);
+                    LogDepartedRuleWithdrawal(withdrawnFromInMemory, existingPendingExport.Id, csoId.Value, exportRule, mvo.Id, inMemory: true);
+                }
+
                 var mergeResult = _syncEngine.MergeAttributeChangesIntoPendingExport(existingPendingExport, changesToMergeInMemory);
                 var withdrawnInMemory = _syncEngine.WithdrawChangesAlreadyCurrent(existingPendingExport, alreadyCurrentChanges, exportRule.ConnectedSystemObjectType);
                 RecordWithdrawal(withdrawals, csoId.Value, exportRule, mvo.Id, withdrawnInMemory);
@@ -3884,6 +3915,12 @@ public class ExportEvaluationServer
                 var withdrawnFromPersisted = SyncEngine.SelectChangesWithdrawnAsAlreadyCurrent(
                     attributeChanges, dbPendingExport.AttributeValueChanges, alreadyCurrentChanges, exportRule.ConnectedSystemObjectType);
 
+                // And what a rule that has stopped covering the account queued (#3192), withdrawn by the same replacement: it is
+                // left out of the survivors below, so it is never carried into the new Pending Export.
+                var departedWithdrawnFromPersisted = withdrawQueuedChangesOfRuleId is { } departedFromPersisted
+                    ? SyncEngine.SelectQueuedChangesWithdrawnForDepartedRule(dbPendingExport, departedFromPersisted, attributeChanges)
+                    : [];
+
                 // Every incoming change restated a held change: the evaluation stages nothing new, so the persisted
                 // Pending Export is kept, as the no-change path above keeps it. Anything the target no longer needs is
                 // withdrawn from it in place, and otherwise it is left exactly as it is. Rebuilding it would re-stamp the
@@ -3891,10 +3928,15 @@ public class ExportEvaluationServer
                 // synchronisation until the Initial Password arrives (#2039).
                 if (evaluatedChangeCount > 0 && attributeChanges.Count == 0)
                 {
-                    if (withdrawnFromPersisted.Count > 0)
+                    var withdrawnInPlace = withdrawnFromPersisted.Concat(departedWithdrawnFromPersisted).Distinct().ToList();
+                    if (withdrawnInPlace.Count > 0)
                     {
-                        await RemoveWithdrawnChangesFromPersistedPendingExportAsync(dbPendingExport, withdrawnFromPersisted, cache, csoId.Value, mvo.Id);
+                        await RemoveWithdrawnChangesFromPersistedPendingExportAsync(dbPendingExport, withdrawnInPlace, cache, csoId.Value, mvo.Id,
+                            departedWithdrawnFromPersisted.Count > 0
+                                ? $"rule {LogSanitiser.Sanitise(exportRule.Name)} no longer covers the object and another rule keeps the account, so nothing it queued is exported"
+                                : "the target already holds the values the Metaverse now wants");
                         RecordWithdrawal(withdrawals, csoId.Value, exportRule, mvo.Id, withdrawnFromPersisted);
+                        RecordWithdrawal(withdrawals, csoId.Value, exportRule, mvo.Id, [.. departedWithdrawnFromPersisted]);
                     }
 
                     Log.Debug("CreateOrUpdatePendingExportWithNoNetChangeAsync: Nothing to stage for CSO {CsoId}; Pending Export {PendingExportId} " +
@@ -3904,6 +3946,8 @@ public class ExportEvaluationServer
                 }
 
                 RecordWithdrawal(withdrawals, csoId.Value, exportRule, mvo.Id, withdrawnFromPersisted);
+                RecordWithdrawal(withdrawals, csoId.Value, exportRule, mvo.Id, [.. departedWithdrawnFromPersisted]);
+                LogDepartedRuleWithdrawal(departedWithdrawnFromPersisted, dbPendingExport.Id, csoId.Value, exportRule, mvo.Id, inMemory: false);
 
                 // Build merged attribute changes: start with export eval changes (takes precedence),
                 // then add any drift-only changes not superseded by export eval (see
@@ -3917,7 +3961,9 @@ public class ExportEvaluationServer
                 // than sent again with its attempt count restarted (SelectSurvivingDriftChanges keeps such a
                 // change on purpose). The rebuilt Pending Export is reconciled while any change awaits
                 // confirmation, whatever its own status (see SyncEngine.ReconcileCsoAgainstPendingExport).
+                var departedWithdrawnSet = departedWithdrawnFromPersisted.ToHashSet();
                 var driftOnlyChanges = SelectSurvivingDriftChanges(attributeChanges, dbPendingExport.AttributeValueChanges, alreadyCurrentChanges)
+                    .Where(change => !departedWithdrawnSet.Contains(change))
                     .Select(SyncEngine.CarryOverSurvivingChange)
                     .ToList();
 
@@ -4276,7 +4322,8 @@ public class ExportEvaluationServer
         List<PendingExportAttributeValueChange> withdrawnChanges,
         ExportEvaluationCache cache,
         Guid csoId,
-        Guid mvoId)
+        Guid mvoId,
+        string reason = "the target already holds the values the Metaverse now wants")
     {
         // Read before the writes below, which detach the persisted rows from the change tracker.
         var withdrawnIds = withdrawnChanges.Select(c => c.Id).ToHashSet();
@@ -4292,10 +4339,85 @@ public class ExportEvaluationServer
             await SyncRepo.AppendAttributeChangesToPendingExportAsync(persisted.Id, [], [.. withdrawnIds]);
         }
 
-        Log.Information("RemoveWithdrawnChangesFromPersistedPendingExportAsync: Withdrew {Count} queued change(s) from Pending Export {PendingExportId} for CSO {CsoId}; " +
-            "the target already holds the values the Metaverse now wants{Removed}. Source: MVO {MvoId}",
-            withdrawnIds.Count, persisted.Id, csoId,
+        Log.Information("RemoveWithdrawnChangesFromPersistedPendingExportAsync: Withdrew {Count} queued change(s) ({ChangeIds}) from Pending Export {PendingExportId} for CSO {CsoId}; " +
+            "{Reason}{Removed}. Source: MVO {MvoId}",
+            withdrawnIds.Count, string.Join(", ", withdrawnIds), persisted.Id, csoId, reason,
             removed ? " (Pending Export removed)" : string.Empty, mvoId);
+    }
+
+    /// <summary>
+    /// Withdraws the changes <paramref name="departedRule"/> queued for the account before the Metaverse Object left its scope
+    /// while another rule keeps the account (#3192), when the evaluation has no change of its own to merge them out in: from
+    /// the Pending Export this evaluation staged for the account (<paramref name="groupPendingExport"/>), from one staged
+    /// earlier on the page (<paramref name="existingPendingExports"/>), and from a persisted one. The last is read only for
+    /// an object the page's cache says has one, and a persisted Pending Export a merge in this evaluation replaced reads as
+    /// already deleted, so it is never touched twice: what it carried is on the replacement, which is where the first two
+    /// look. A Pending Export left with no changes is removed, and the page's cache told so.
+    /// </summary>
+    /// <returns>Every change withdrawn, for the run to report.</returns>
+    private async Task<List<PendingExportAttributeValueChange>> WithdrawQueuedChangesOfDepartedRuleAsync(
+        Guid csoId,
+        int departedRuleId,
+        SyncRule departedRule,
+        PendingExport? groupPendingExport,
+        ExportEvaluationCache cache,
+        List<PendingExport>? existingPendingExports,
+        Guid mvoId)
+    {
+        var withdrawn = new List<PendingExportAttributeValueChange>();
+
+        var stagedInMemory = new[] { groupPendingExport, existingPendingExports?.FirstOrDefault(pe => pe.ConnectedSystemObjectId == csoId) }
+            .OfType<PendingExport>()
+            .Where(pe => pe.ConnectedSystemObjectId == csoId)
+            .Distinct();
+        foreach (var inMemory in stagedInMemory)
+        {
+            var selected = SyncEngine.SelectQueuedChangesWithdrawnForDepartedRule(inMemory, departedRuleId, []);
+            if (selected.Count == 0)
+                continue;
+
+            foreach (var change in selected)
+                inMemory.AttributeValueChanges.Remove(change);
+            withdrawn.AddRange(selected);
+
+            // An in-memory Pending Export left empty is dropped from the page's batch; one this evaluation staged is dropped
+            // from the result by the processor, which removes every empty Update export before the flush.
+            if (inMemory.AttributeValueChanges.Count == 0)
+                existingPendingExports?.Remove(inMemory);
+
+            LogDepartedRuleWithdrawal(selected, inMemory.Id, csoId, departedRule, mvoId, inMemory: true);
+        }
+
+        if (cache.CsoIdsWithPersistedPendingExports != null && !cache.CsoIdsWithPersistedPendingExports.Contains(csoId))
+            return withdrawn;
+
+        var persisted = await SyncRepo.GetPendingExportLightweightByConnectedSystemObjectIdAsync(csoId);
+        if (persisted == null)
+            return withdrawn;
+
+        var selectedFromPersisted = SyncEngine.SelectQueuedChangesWithdrawnForDepartedRule(persisted, departedRuleId, []);
+        if (selectedFromPersisted.Count == 0)
+            return withdrawn;
+
+        withdrawn.AddRange(selectedFromPersisted);
+        await RemoveWithdrawnChangesFromPersistedPendingExportAsync(persisted, [.. selectedFromPersisted], cache, csoId, mvoId,
+            $"rule {LogSanitiser.Sanitise(departedRule.Name)} no longer covers the object and another rule keeps the account, so nothing it queued is exported");
+        return withdrawn;
+    }
+
+    /// <summary>
+    /// Logs what a merge withdrew of a departed rule's queued changes (#3192), when it withdrew anything.
+    /// </summary>
+    private static void LogDepartedRuleWithdrawal(IReadOnlyCollection<PendingExportAttributeValueChange> withdrawn, Guid pendingExportId,
+        Guid csoId, SyncRule departedRule, Guid mvoId, bool inMemory)
+    {
+        if (withdrawn.Count == 0)
+            return;
+
+        Log.Information("WithdrawQueuedChangesOfDepartedRule: Withdrew {Count} queued change(s) ({ChangeIds}) from {Where} Pending Export {PendingExportId} " +
+            "for CSO {CsoId}, queued by rule {RuleName}; MVO {MvoId} left its scope and another rule keeps the account, so nothing it queued is exported",
+            withdrawn.Count, string.Join(", ", withdrawn.Select(c => c.Id)), inMemory ? "the staged" : "the persisted", pendingExportId, csoId,
+            LogSanitiser.Sanitise(departedRule.Name), mvoId);
     }
 
     /// <summary>
@@ -4513,6 +4635,19 @@ public class ExportEvaluationServer
             {
                 foreach (var planned in PlanExportRuleRecalls(mvo, cache, exportRules, groups, result.HandOvers))
                 {
+                    // What the rule queued for the account is withdrawn, as the run withdraws it (#3192), read-only here: the
+                    // same selection, from the Pending Export the run would merge into, less what its own clears replace.
+                    // Not read for an account the page's load found no persisted Pending Export for, as the run's withdrawal skips it.
+                    var queuedPendingExport = cache.CsoIdsWithPersistedPendingExports != null &&
+                                              !cache.CsoIdsWithPersistedPendingExports.Contains(planned.Account.Id)
+                        ? null
+                        : await SyncRepo.GetPendingExportLightweightByConnectedSystemObjectIdAsync(planned.Account.Id);
+                    var wouldWithdraw = queuedPendingExport == null
+                        ? []
+                        : SyncEngine.SelectQueuedChangesWithdrawnForDepartedRule(queuedPendingExport, planned.Rule.Id, planned.Changes);
+                    if (planned.Changes.Count == 0 && wouldWithdraw.Count == 0)
+                        continue;
+
                     result.Entries.Add(new OutboundPreviewEntry
                     {
                         Kind = OutboundPreviewEntryKind.Staging,
@@ -4521,10 +4656,19 @@ public class ExportEvaluationServer
                         SyncRuleName = planned.Rule.Name,
                         ConnectedSystemId = planned.Rule.ConnectedSystemId,
                         StagingOutcome = OutboundStagingOutcome.UpdateExistingCso,
-                        EffectiveChangeType = PendingExportChangeType.Update,
+                        EffectiveChangeType = planned.Changes.Count > 0 ? PendingExportChangeType.Update : null,
                         ExistingTargetCsoId = planned.Account.Id,
-                        AttributeChanges = planned.Changes
+                        AttributeChanges = planned.Changes,
+                        WithdrawnChanges = [.. wouldWithdraw],
+                        CurrentTargetValues = [.. wouldWithdraw
+                            .Select(change => change.AttributeId)
+                            .Distinct()
+                            .SelectMany(attributeId => cache.CsoAttributeValues[(planned.Account.Id, attributeId)])]
                     });
+
+                    if (planned.Changes.Count == 0)
+                        continue;
+
                     result.Recalls.Add(planned.Describe(mvo.Id));
                 }
             }

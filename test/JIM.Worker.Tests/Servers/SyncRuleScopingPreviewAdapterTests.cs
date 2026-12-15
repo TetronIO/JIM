@@ -14,6 +14,7 @@ using JIM.Models.Logic;
 using JIM.Models.Preview;
 using JIM.Models.Search;
 using JIM.Models.Staging;
+using JIM.Models.Transactional;
 using Moq;
 using NUnit.Framework;
 
@@ -627,6 +628,160 @@ public class SyncRuleScopingPreviewAdapterTests
         Assert.That(deltas.Select(d => d.TransitionType), Is.EqualTo(new[] { expected }));
     }
 
+    [Test]
+    public async Task EvaluateDeltasAsync_ExportNarrowingOfAnAddOnRuleSetToLeaveValuesWithAChangeQueued_ReportsTheQueuedChangeAsWithdrawnAsync()
+    {
+        // #3192: a rule that stops covering an account another rule keeps has what it queued withdrawn, under either Out-of-Scope Action.
+        var account = GivenAddOnRuleThatCoveredAnAccountThatStays(OutboundOutOfScopeAction.LeaveValues);
+        GivenQueuedChanges(account, QueuedChange(RuleId, "Queued value"));
+
+        var deltas = await EvaluateAsync(ProposalScopedTo("Marketing"));
+
+        var withdrawn = deltas.Where(d => d.TransitionType == ActivityRunProfileExecutionItemSyncOutcomeType.PendingExportChangesWithdrawn).ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(deltas.Select(d => d.TransitionType), Does.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.WouldLeaveExportScope));
+            Assert.That(withdrawn.Select(d => (d.ConnectedSystemObjectId, d.OldValue)),
+                Is.EqualTo(new[] { ((Guid?)account.Id, (string?)"Queued value") }));
+        }
+    }
+
+    [Test]
+    public async Task EvaluateDeltasAsync_ExportNarrowingOfAnAddOnRuleSetToRecallWhoseClearReplacesTheQueuedChange_ReportsTheRecallAndNoWithdrawalAsync()
+    {
+        // The rule's own clear replaces the queued change in the merge, so the change is superseded, not withdrawn.
+        var account = GivenAddOnRuleThatCoveredAnAccountThatStays(OutboundOutOfScopeAction.RecallValues);
+        GivenAccountHolds(account, _csoDeptAttribute);
+        GivenQueuedChanges(account, QueuedChange(RuleId, "Queued value"));
+
+        var deltas = await EvaluateAsync(ProposalScopedTo("Marketing"));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(deltas.Select(d => d.TransitionType), Does.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled));
+            Assert.That(deltas.Select(d => d.TransitionType), Does.Not.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.PendingExportChangesWithdrawn));
+        }
+    }
+
+    [Test]
+    public async Task EvaluateDeltasAsync_ExportNarrowingOfAnAddOnRuleSetToRecallWithAFirstTimeValueQueuedTheAccountDoesNotHold_ReportsTheQueuedChangeAsWithdrawnAsync()
+    {
+        // Recall never clears what the account does not hold, so nothing replaces the queued first-time value and it is withdrawn.
+        var account = GivenAddOnRuleThatCoveredAnAccountThatStays(OutboundOutOfScopeAction.RecallValues);
+        GivenAccountHolds(account);
+        GivenQueuedChanges(account, QueuedChange(RuleId, "First value"));
+
+        var deltas = await EvaluateAsync(ProposalScopedTo("Marketing"));
+
+        var withdrawn = deltas.Where(d => d.TransitionType == ActivityRunProfileExecutionItemSyncOutcomeType.PendingExportChangesWithdrawn).ToList();
+        Assert.That(withdrawn.Select(d => (d.ConnectedSystemObjectId, d.OldValue)),
+            Is.EqualTo(new[] { ((Guid?)account.Id, (string?)"First value") }));
+    }
+
+    [TestCase(OutboundOutOfScopeAction.LeaveValues, TestName = "EvaluateDeltasAsync_ExportNarrowingWithAnotherRulesChangeQueuedUnderLeave_NeverReportsItAsWithdrawnAsync")]
+    [TestCase(OutboundOutOfScopeAction.RecallValues, TestName = "EvaluateDeltasAsync_ExportNarrowingWithAnotherRulesChangeQueuedUnderRecall_NeverReportsItAsWithdrawnAsync")]
+    public async Task EvaluateDeltasAsync_ExportNarrowingWithAnotherRulesChangeQueued_NeverReportsItAsWithdrawnAsync(OutboundOutOfScopeAction action)
+    {
+        var account = GivenAddOnRuleThatCoveredAnAccountThatStays(action);
+        GivenAccountHolds(account);
+        GivenQueuedChanges(account, QueuedChange(SiblingRuleId, "Another rule's value"));
+
+        var deltas = await EvaluateAsync(ProposalScopedTo("Marketing"));
+
+        Assert.That(deltas.Select(d => d.TransitionType), Does.Not.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.PendingExportChangesWithdrawn));
+    }
+
+    [Test]
+    public async Task EvaluateDeltasAsync_ExportNarrowingOfAnAddOnRuleThatNeverCoveredTheAccount_DoesNotReportItsQueuedChangesAsWithdrawnAsync()
+    {
+        // The run withdraws only for a rule that covered the account; one that never did has no say over it.
+        var account = GivenAddOnRuleThatCoveredAnAccountThatStays(OutboundOutOfScopeAction.LeaveValues, coverageRecorded: false);
+        GivenQueuedChanges(account, QueuedChange(RuleId, "Queued value"));
+
+        var deltas = await EvaluateAsync(ProposalScopedTo("Marketing"));
+
+        Assert.That(deltas.Select(d => d.TransitionType), Does.Not.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.PendingExportChangesWithdrawn));
+    }
+
+    [Test]
+    public async Task EvaluateDeltasAsync_ExportNarrowingOfTheManagingRuleHandingTheAccountOver_ReportsTheQueuedChangeAsWithdrawnAsync()
+    {
+        // A hand-over withdraws what the managing rule queued, whether or not its coverage record lists the account.
+        GivenExportRule();
+        GivenRuleScopedToSales(_rule);
+        _rule.OutboundOutOfScopeAction = OutboundOutOfScopeAction.LeaveValues;
+        _rule.OutboundDeprovisionAction = OutboundDeprovisionAction.Delete;
+        var successor = AddOnSibling();
+        successor.ProvisionToConnectedSystem = true;
+        _rules.Add(successor);
+        var account = GivenMvoWithTargetObject("Sales").ConnectedSystemObjects.Single();
+        account.RecordJoin(ConnectedSystemObjectJoinMethod.Provisioning, _rule, DateTime.UtcNow);
+        var syncRepo = new Mock<ISyncRepository>();
+        syncRepo.Setup(r => r.GetExportRuleCoveragesAsync(It.IsAny<IReadOnlyCollection<Guid>>())).ReturnsAsync(() => []);
+        _repo.Setup(r => r.Sync).Returns(syncRepo.Object);
+        GivenQueuedChanges(account, QueuedChange(RuleId, "Queued value"));
+
+        var deltas = await EvaluateAsync(ProposalScopedTo("Marketing"));
+
+        Assert.That(deltas.Where(d => d.TransitionType == ActivityRunProfileExecutionItemSyncOutcomeType.PendingExportChangesWithdrawn)
+            .Select(d => d.OldValue), Is.EqualTo(new[] { "Queued value" }));
+    }
+
+    /// <summary>An add-on rule (the rule under edit) whose coverage record lists an account another rule manages and keeps.</summary>
+    private ConnectedSystemObject GivenAddOnRuleThatCoveredAnAccountThatStays(OutboundOutOfScopeAction action, bool coverageRecorded = true)
+    {
+        GivenExportRule();
+        GivenRuleScopedToSales(_rule);
+        _rule.OutboundOutOfScopeAction = action;
+        _rule.CoverageRecordedAt = DateTime.UtcNow;
+        _rule.AttributeFlowRules.Add(new SyncRuleMapping
+        {
+            Id = 2,
+            SyncRuleId = RuleId,
+            TargetConnectedSystemAttribute = _csoDeptAttribute,
+            TargetConnectedSystemAttributeId = CsoDeptAttributeId
+        });
+        var manager = AddOnSibling();
+        manager.ProvisionToConnectedSystem = true;
+        _rules.Add(manager);
+        var account = GivenMvoWithTargetObject("Sales").ConnectedSystemObjects.Single();
+        account.RecordJoin(ConnectedSystemObjectJoinMethod.Provisioning, manager, DateTime.UtcNow);
+        _syncRepo = new Mock<ISyncRepository>();
+        _syncRepo.Setup(r => r.GetExportRuleCoveragesAsync(It.IsAny<IReadOnlyCollection<Guid>>()))
+            .ReturnsAsync(() => coverageRecorded ? new Dictionary<Guid, HashSet<int>> { [account.Id] = [RuleId] } : []);
+        _repo.Setup(r => r.Sync).Returns(_syncRepo.Object);
+        return account;
+    }
+
+    private Mock<ISyncRepository> _syncRepo = null!;
+
+    /// <summary>The attributes the account holds a value for, as the repository reads them.</summary>
+    private void GivenAccountHolds(ConnectedSystemObject account, params ConnectedSystemObjectTypeAttribute[] attributes) =>
+        _syncRepo.Setup(r => r.GetCsoAttributeValuesByCsoIdsAsync(It.IsAny<IEnumerable<Guid>>()))
+            .ReturnsAsync((IEnumerable<Guid> ids) => ids.Contains(account.Id)
+                ? [.. attributes.Select(attribute => new ConnectedSystemObjectAttributeValue
+                {
+                    Id = Guid.CreateVersion7(), ConnectedSystemObject = account, Attribute = attribute, AttributeId = attribute.Id, StringValue = "Held"
+                })]
+                : []);
+
+    private void GivenQueuedChanges(ConnectedSystemObject account, params PendingExportAttributeValueChange[] changes)
+    {
+        var queued = new PendingExport
+        {
+            Id = Guid.CreateVersion7(), ConnectedSystemObjectId = account.Id, ChangeType = PendingExportChangeType.Update,
+            Status = PendingExportStatus.Pending, AttributeValueChanges = [.. changes]
+        };
+        _connectedSystemRepo.Setup(r => r.GetPendingExportsLightweightByConnectedSystemObjectIdsAsync(It.IsAny<IEnumerable<Guid>>()))
+            .ReturnsAsync((IEnumerable<Guid> ids) => ids.Contains(account.Id) ? new Dictionary<Guid, PendingExport> { [account.Id] = queued } : []);
+    }
+
+    private PendingExportAttributeValueChange QueuedChange(int syncRuleId, string value) => new()
+    {
+        Id = Guid.CreateVersion7(), AttributeId = _csoDeptAttribute.Id, Attribute = _csoDeptAttribute, StringValue = value,
+        ChangeType = PendingExportAttributeChangeType.Update, SyncRuleId = syncRuleId, Status = PendingExportAttributeChangeStatus.Pending
+    };
+
     private static SyncRule AddOnSibling() => new()
     {
         Id = SiblingRuleId,
@@ -695,6 +850,43 @@ public class SyncRuleScopingPreviewAdapterTests
             Assert.That(deltas.Select(d => d.TransitionType), Does.Not.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.WouldDisconnectFromMetaverseObject));
             Assert.That(deltas.Where(d => d.TransitionType == ActivityRunProfileExecutionItemSyncOutcomeType.ExportJoinKept)
                 .Select(d => d.MetaverseObjectId), Is.EqualTo(new Guid?[] { kept.Id }));
+        }
+    }
+
+    [Test]
+    public async Task EvaluateDeltasAsync_ExportNarrowingWithDisconnectWhileAnImportRuleHoldsTheJoin_ReportsTheQueuedChangesTheKeptJoinWithdrawsAsync()
+    {
+        // The run withdraws what the departing rule queued for an account whose join it keeps, and records it beside the kept join (#3191).
+        GivenExportRule();
+        GivenRuleScopedToSales(_rule);
+        _rule.OutboundDeprovisionAction = OutboundDeprovisionAction.Disconnect;
+        GivenCatchAllSibling();
+        var kept = GivenMvoWithTargetObject("Sales");
+        var account = kept.ConnectedSystemObjects.Single();
+        var queued = new PendingExport
+        {
+            Id = Guid.CreateVersion7(), ConnectedSystemObjectId = account.Id, ChangeType = PendingExportChangeType.Update, Status = PendingExportStatus.Pending,
+            AttributeValueChanges =
+            [
+                new PendingExportAttributeValueChange
+                {
+                    Id = Guid.CreateVersion7(), AttributeId = _csoDeptAttribute.Id, Attribute = _csoDeptAttribute, StringValue = "Queued value",
+                    ChangeType = PendingExportAttributeChangeType.Update, SyncRuleId = RuleId, Status = PendingExportAttributeChangeStatus.Pending
+                }
+            ]
+        };
+        _connectedSystemRepo.Setup(r => r.GetPendingExportsLightweightByConnectedSystemObjectIdsAsync(It.IsAny<IEnumerable<Guid>>()))
+            .ReturnsAsync((IEnumerable<Guid> ids) => ids.Contains(account.Id) ? new Dictionary<Guid, PendingExport> { [account.Id] = queued } : []);
+
+        var deltas = await EvaluateAsync(ProposalScopedTo("Marketing"));
+
+        var withdrawn = deltas.Where(d => d.TransitionType == ActivityRunProfileExecutionItemSyncOutcomeType.PendingExportChangesWithdrawn).ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(deltas.Where(d => d.TransitionType == ActivityRunProfileExecutionItemSyncOutcomeType.ExportJoinKept)
+                .Select(d => d.ConnectedSystemObjectId), Is.EqualTo(new Guid?[] { account.Id }));
+            Assert.That(withdrawn.Select(d => (d.ConnectedSystemObjectId, d.OldValue)),
+                Is.EqualTo(new[] { ((Guid?)account.Id, (string?)"Queued value") }));
         }
     }
 

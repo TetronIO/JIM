@@ -379,6 +379,11 @@ public class SyncRuleDestructiveTogglePreviewAdapter : IConfigurationChangePrevi
                 {
                     deltas.Add(OutboundDelta(ActivityRunProfileExecutionItemSyncOutcomeType.ExportJoinKept, rule, cso, mvo,
                         DeprovisioningActionAttributeName, oldValue, newValue));
+
+                    // A kept join exports nothing, so the run also withdraws what the rule had queued for the account (#3191).
+                    deltas.AddRange(PreviewQueuedChangeWithdrawals.Describe(_syncEngine, rule, cso, queuedByCsoId.GetValueOrDefault(cso.Id),
+                        (attributeName, withdrawn, kept) => OutboundDelta(ActivityRunProfileExecutionItemSyncOutcomeType.PendingExportChangesWithdrawn,
+                            rule, cso, mvo, attributeName, withdrawn, kept)));
                     continue;
                 }
 
@@ -396,7 +401,7 @@ public class SyncRuleDestructiveTogglePreviewAdapter : IConfigurationChangePrevi
     }
 
     private static PreviewDelta OutboundDelta(ActivityRunProfileExecutionItemSyncOutcomeType transition, SyncRule rule,
-        ConnectedSystemObject cso, MetaverseObject mvo, string attributeName, string? oldValue, string newValue) =>
+        ConnectedSystemObject cso, MetaverseObject mvo, string attributeName, string? oldValue, string? newValue) =>
         new(transition,
             ObjectDisplayName: cso.NameOrId,
             ObjectTypeName: cso.Type?.Name,
