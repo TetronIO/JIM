@@ -3,8 +3,6 @@
 
 using System.Globalization;
 using System.Net;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using JIM.Connectors.Resources;
 using JIM.Models.Activities;
@@ -53,8 +51,6 @@ internal sealed class GraphConnectorImport
     private readonly GraphHttpClient _client;
     private readonly ILogger _logger;
     private readonly Dictionary<string, string> _deltaLinks = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, HashSet<string>> _cloudManaged = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, string?> _cloudManagedHashes = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, List<GraphChange>> _changes = new(StringComparer.OrdinalIgnoreCase);
     private readonly DateTimeOffset _startedAt = DateTimeOffset.UtcNow;
     private GraphImportPlan? _plan;
@@ -106,35 +102,17 @@ internal sealed class GraphConnectorImport
         var roles = GraphAccessToken.ReadRoles(await _client.GetAccessTokenAsync(cancellationToken));
         var targets = GraphImportTarget.For(connectedSystem, GraphPermissions.CanReadHiddenMembership(roles));
 
-        // Which synchronised objects have had their Source of Authority switched is read only when tracking is on: the
-        // only permission that reads it also allows changing it. Off, the set is empty and no warning is given.
-        var warnings = new List<JimMessage>();
-        var tracksSourceOfAuthority = GraphConnector.TracksSourceOfAuthority(connectedSystem.SettingValues);
-        foreach (var target in targets)
-        {
-            if (!tracksSourceOfAuthority)
-            {
-                _cloudManaged[target.Name] = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                _cloudManagedHashes[target.Name] = null;
-            }
-            else if (await LoadCloudManagedAsync(target, cancellationToken) is { } warning)
-            {
-                warnings.Add(warning);
-            }
-        }
-
         if (runProfile.RunType != ConnectedSystemRunType.DeltaImport)
-            return new GraphImportPlan(targets, ReadsEverything: true, FellBack: false, warnings);
+            return new GraphImportPlan(targets, ReadsEverything: true, FellBack: false, []);
 
         var fallback = await ReadAllChangesAsync(targets, GraphImportState.Read(persistedConnectorData, _logger), progress, cancellationToken);
         if (fallback == null)
-            return new GraphImportPlan(targets, ReadsEverything: false, FellBack: false, warnings);
+            return new GraphImportPlan(targets, ReadsEverything: false, FellBack: false, []);
 
         _logger.Warning("Microsoft Graph Delta Import: {Reason} Reading every object instead.", fallback.ToEnglish());
         _deltaLinks.Clear();
         _changes.Clear();
-        warnings.Insert(0, GraphText.Of(nameof(GraphConnectorMessages.Import_FellBack), fallback));
-        return new GraphImportPlan(targets, ReadsEverything: true, FellBack: true, warnings);
+        return new GraphImportPlan(targets, ReadsEverything: true, FellBack: true, [GraphText.Of(nameof(GraphConnectorMessages.Import_FellBack), fallback)]);
     }
 
     #region Reading every object
@@ -217,9 +195,6 @@ internal sealed class GraphConnectorImport
 
             if (!state.Signatures.TryGetValue(target.Name, out var signature) || signature != target.Signature)
                 return GraphText.Of(nameof(GraphConnectorMessages.Import_SelectionChanged), GraphText.Collection(target.IsUser));
-
-            if (!state.CloudManagedHashes.TryGetValue(target.Name, out var hash) || hash != _cloudManagedHashes.GetValueOrDefault(target.Name))
-                return GraphText.Of(nameof(GraphConnectorMessages.Import_SourceOfAuthoritySwitched), GraphText.Collection(target.IsUser));
         }
 
         foreach (var target in targets)
@@ -405,57 +380,14 @@ internal sealed class GraphConnectorImport
         {
             DeltaLinks = new Dictionary<string, string>(_deltaLinks, StringComparer.OrdinalIgnoreCase),
             CapturedAt = _startedAt,
-            Signatures = plan.Targets.ToDictionary(t => t.Name, t => t.Signature, StringComparer.OrdinalIgnoreCase),
-            CloudManagedHashes = new Dictionary<string, string?>(_cloudManagedHashes, StringComparer.OrdinalIgnoreCase)
+            Signatures = plan.Targets.ToDictionary(t => t.Name, t => t.Signature, StringComparer.OrdinalIgnoreCase)
         }.Serialise();
         return result;
     }
 
-    /// <summary>
-    /// Asks which synchronised objects have had their Source of Authority switched to Entra ID, which Graph cannot report
-    /// per object in a list: such an object still reads <c>onPremisesSyncEnabled</c> as true. Only with tracking on. One paged query per Object Type,
-    /// selecting only ids. Refused (the permission is missing, or the cloud does not offer the filter), the run carries
-    /// on deriving from synchronisation alone, and says so.
-    /// </summary>
-    /// <returns>A warning for the run, or null.</returns>
-    private async Task<JimMessage?> LoadCloudManagedAsync(GraphImportTarget target, CancellationToken cancellationToken)
-    {
-        var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        _cloudManaged[target.Name] = ids;
-        _cloudManagedHashes[target.Name] = null;
-
-        var filter = Uri.EscapeDataString("onPremisesSyncBehavior/isCloudManaged eq true");
-        string? url = $"{target.Collection}?$filter={filter}&$count=true&$select=id&$top={MaximumPageSize}";
-        try
-        {
-            while (url != null)
-            {
-                var page = await _client.SendJsonAsync<GraphCollectionPage<JsonElement>>(HttpMethod.Get, url, null,
-                    new GraphRequestOptions { EventualConsistency = true }, cancellationToken);
-                ids.UnionWith((page?.Value ?? []).Select(ReadId).Where(id => id != null)!);
-                url = page?.NextLink;
-            }
-
-            _cloudManagedHashes[target.Name] = Hash(ids);
-            return null;
-        }
-        catch (GraphRequestException ex) when (ex.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Forbidden)
-        {
-            _logger.Warning(ex, "Microsoft Graph refused the query for cloud-managed {Collection}.", target.Collection);
-            var permission = target.IsUser ? GraphPermissions.UserSourceOfAuthority : GraphPermissions.GroupSourceOfAuthority;
-            return GraphText.Of(nameof(GraphConnectorMessages.Import_SourceOfAuthorityUnreadable), GraphText.Of(nameof(GraphConnectorMessages.Setting_Track_Source_of_Authority_Changes_Label)),
-                GraphText.Collection(target.IsUser), ex.ErrorCode ?? $"HTTP {(int)ex.StatusCode}", permission);
-        }
-    }
-
-    /// <summary>The set as a short, order-independent value, so the persisted state stays small however many objects it holds.</summary>
-    private static string Hash(HashSet<string> ids) =>
-        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', ids.Select(id => id.ToLowerInvariant()).Order(StringComparer.Ordinal)))));
-
     private StagedObject Stage(JsonElement graphObject, GraphImportTarget target, ObjectChangeType changeType)
     {
         var read = GraphObjectReader.Read(graphObject, target.Attributes);
-        var cloudManaged = _cloudManaged.GetValueOrDefault(target.Name);
         var importObject = new ConnectedSystemImportObject
         {
             ObjectType = target.Name,
@@ -467,7 +399,7 @@ internal sealed class GraphConnectorImport
         {
             Name = GraphSchemaCatalogue.SourceOfAuthority,
             Type = Models.Core.AttributeDataType.Text,
-            StringValues = [GraphSourceOfAuthority.Derive(graphObject, target.IsUser, read.Id != null && cloudManaged?.Contains(read.Id) == true)]
+            StringValues = [GraphSourceOfAuthority.Derive(graphObject, target.IsUser)]
         });
 
         if (target.Manager && graphObject.TryGetProperty(GraphSchemaCatalogue.Manager, out var manager) && ReadId(manager) is { } managerId)

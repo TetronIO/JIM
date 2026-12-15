@@ -59,19 +59,7 @@ public class GraphHttpClientTests
             Assert.That(headers.GetValues("x-ms-throttle-priority").Single(), Is.EqualTo("Low"));
             Assert.That(Guid.TryParse(headers.GetValues("client-request-id").Single(), out _), Is.True);
             Assert.That(headers.Authorization?.Parameter, Is.EqualTo("token-1"));
-            Assert.That(headers.Contains("ConsistencyLevel"), Is.False);
         }
-    }
-
-    [Test]
-    public async Task SendAsync_EventualConsistency_SendsTheConsistencyLevelHeaderAsync()
-    {
-        var handler = Respond(HttpStatusCode.OK);
-        using var client = CreateClient(handler);
-
-        using var sent = await client.SendAsync(HttpMethod.Get, "users/$count", null, new GraphRequestOptions { EventualConsistency = true }, CancellationToken.None);
-
-        Assert.That(handler.Requests.Single().Headers.GetValues("ConsistencyLevel").Single(), Is.EqualTo("eventual"));
     }
 
     [Test]

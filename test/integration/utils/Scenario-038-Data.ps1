@@ -21,12 +21,12 @@
 
       p01        stays synchronised from Active Directory throughout. An export rule naming it writes its job title,
                  which Entra ID refuses.
-      p02        has its Source of Authority switched to Entra ID, and back, each while the Connected System is not
-                 tracking switches, as it is not by default: what JIM reads for it then is recorded. While Entra ID
-                 manages it, the export rule scoped to cloud-managed users writes its department.
+      p02        has its Source of Authority switched to Entra ID, and back: it must read as cloud, then as
+                 onPremisesDirectory again once Cloud Sync has taken it over. While Entra ID manages it, the export
+                 rule scoped to cloud-managed users writes its department.
       p03        a member of both groups.
-      p04        has its Source of Authority switched to Entra ID while the Connected System is tracking switches,
-                 and stays there: the Delta Import that follows must read every object, and say why.
+      p04        has its Source of Authority switched to Entra ID with p02, and stays there: it is still JIM's to
+                 write at the end, and still holds what JIM wrote.
       Staff      a security group of p01, p02 and p03, synchronised throughout.
       Switched   a security group of p03, whose Source of Authority is switched to Entra ID, and back, with p02. While
                  Entra ID manages it, the export rule scoped to cloud-managed groups writes its description.
@@ -35,8 +35,8 @@
 #>
 
 $script:Scenario038EntraSystemName = "Entra ID (Scenario 038)"
-# The permanent app registration in the hybrid test tenant, made once by its administrator with
-# Register-JIMEntraIdConnector -TrackSourceOfAuthority (test/integration/ad-lab/README.md, The hybrid forest).
+# The permanent app registration in the hybrid test tenant, made once by its administrator as
+# Register-JIMEntraIdConnector makes it (test/integration/ad-lab/README.md, The hybrid forest).
 $script:Scenario038ApplicationName = "JIM Entra ID Connector (CI)"
 
 $script:Scenario038UserImportRuleName = "Entra ID Users Import (Entra ID -> MV)"
@@ -55,9 +55,6 @@ $script:Scenario038CloudAuthority = "cloud"
 # What those rules write to a user and to a group Entra ID manages.
 $script:Scenario038CloudDepartment = "Managed by JIM integration Scenario 038"
 $script:Scenario038CloudDescription = "Managed by JIM integration Scenario 038"
-
-# The Connected System setting that has the Connector ask Microsoft Graph which objects are switched.
-$script:Scenario038TrackingSettingName = "Track Source of Authority Changes"
 
 # The tenant's directory synchronisation settings, which hold the block below. Microsoft documents the feature on the
 # beta endpoint only.
@@ -186,7 +183,7 @@ function New-Scenario038People {
         [Parameter(Mandatory)][string]$RunOuDn
     )
 
-    $roles = @('Stays synchronised', 'Switched and back', 'Member of both', 'Switched while tracked')
+    $roles = @('Stays synchronised', 'Switched and back', 'Member of both', 'Switched and stays')
     $people = @()
     for ($number = 1; $number -le $roles.Count; $number++) {
         $displayName = "{0}Person {1:D2}" -f $Prefix, $number

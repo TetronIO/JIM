@@ -46,17 +46,10 @@ public class GraphConnectorMessageTests
         yield return Case(Graph(nameof(GraphConnectorMessages.Import_SelectionChanged), Groups),
             "The selected attributes of groups, or the Connector's permission to read hidden group membership, have changed since the last Full Import, " +
             "and Microsoft Graph reports changes only to what was read then.");
-        yield return Case(Graph(nameof(GraphConnectorMessages.Import_SourceOfAuthoritySwitched), Users),
-            "The Source of Authority of some users has been switched between Active Directory and Entra ID since the last import, or tracking it was turned on or off, " +
-            "which Microsoft Graph's changes do not report, so every one is read to bring its sourceOfAuthority up to date.");
         yield return Case(Graph(nameof(GraphConnectorMessages.Import_DeltaLinkRefused), Users, "syncStateNotFound"),
             "Microsoft Graph no longer honours the delta link for users (syncStateNotFound). " +
             "A link expires after seven days without use, and Graph can also ask for every object to be read again after maintenance on the tenant; " +
             "run a Delta Import at least weekly to keep the link alive.");
-        yield return Case(Graph(nameof(GraphConnectorMessages.Import_SourceOfAuthorityUnreadable),
-                Graph(nameof(GraphConnectorMessages.Setting_Track_Source_of_Authority_Changes_Label)), Groups, "HTTP 403", "Group-OnPremisesSyncBehavior.ReadWrite.All"),
-            "Track Source of Authority Changes is on, but Microsoft Graph would not say which synchronised groups have had their Source of Authority switched to Entra ID (HTTP 403), " +
-            "so a switched one reads as onPremisesDirectory. Grant the Group-OnPremisesSyncBehavior.ReadWrite.All application permission, or turn the setting off.");
         yield return Case(GraphText.Joined(GraphText.Verbatim("One."), GraphText.Verbatim("Two.")), "One. Two.");
 
         // Export failures before anything is sent.

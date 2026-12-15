@@ -71,19 +71,6 @@ public class GraphPermissionsTests
     }
 
     [Test]
-    public void Check_DirectoryReadWriteWithSourceOfAuthorityTracked_CoversEverything()
-    {
-        var result = GraphPermissions.Check(["Directory.ReadWrite.All", "User-OnPremisesSyncBehavior.ReadWrite.All", "Group-OnPremisesSyncBehavior.ReadWrite.All", "Member.Read.Hidden"],
-            tracksSourceOfAuthority: true);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(result.Error, Is.Null);
-            Assert.That(result.Warning, Is.Null);
-        }
-    }
-
-    [Test]
     public void Check_ReadOnly_WarnsNamingWhatExportNeeds()
     {
         var result = GraphPermissions.Check(["User.Read.All", "Group.Read.All", "Member.Read.Hidden"]);
@@ -97,27 +84,13 @@ public class GraphPermissionsTests
     }
 
     [Test]
-    public void Check_SourceOfAuthorityNotTracked_NeverAsksForItsPermissions()
+    public void Check_EverythingTheConnectorUses_NeverAsksForTheSourceOfAuthorityPermissions()
     {
-        // Tracking is off by default: its permission also allows changing an object's Source of Authority, so it is
-        // never asked for unless tracking is turned on.
+        // The permissions that read onPremisesSyncBehavior also allow changing an object's Source of Authority, and
+        // the Connector derives sourceOfAuthority without them, so it must never ask for them.
         var result = GraphPermissions.Check(["User.ReadWrite.All", "Group.ReadWrite.All", "Member.Read.Hidden"]);
 
         Assert.That(result.Warning, Is.Null);
-    }
-
-    [Test]
-    public void Check_SourceOfAuthorityTrackedWithoutItsPermissions_WarnsNamingTheReadWritePermissions()
-    {
-        // Microsoft offers no read-only permission for it.
-        var result = GraphPermissions.Check(["User.ReadWrite.All", "Group.ReadWrite.All", "Member.Read.Hidden"], tracksSourceOfAuthority: true);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(result.Warning, Does.Contain("User-OnPremisesSyncBehavior.ReadWrite.All"));
-            Assert.That(result.Warning, Does.Contain("Group-OnPremisesSyncBehavior.ReadWrite.All"));
-            Assert.That(result.Warning, Does.Contain("Track Source of Authority Changes"));
-        }
     }
 
     [Test]
@@ -138,8 +111,7 @@ public class GraphPermissionsTests
     [Test]
     public void Check_RoleNames_AreMatchedWhateverTheirCase()
     {
-        var result = GraphPermissions.Check(["user.readwrite.all", "GROUP.READWRITE.ALL", "user-onpremisessyncbehavior.readwrite.all", "group-onpremisessyncbehavior.readwrite.all", "member.read.hidden"],
-            tracksSourceOfAuthority: true);
+        var result = GraphPermissions.Check(["user.readwrite.all", "GROUP.READWRITE.ALL", "member.read.hidden"]);
 
         Assert.That(result.Warning, Is.Null);
     }

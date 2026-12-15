@@ -10,22 +10,21 @@ namespace JIM.Worker.Tests.Connectors;
 [TestFixture]
 public class GraphSourceOfAuthorityTests
 {
-    [TestCase("""{"onPremisesSyncEnabled":null,"userType":"Member"}""", true, false, GraphSourceOfAuthority.Cloud)]
-    [TestCase("""{"onPremisesSyncEnabled":false,"userType":"Member"}""", true, false, GraphSourceOfAuthority.Cloud)]
-    [TestCase("""{"onPremisesSyncEnabled":true,"userType":"Member"}""", true, false, GraphSourceOfAuthority.OnPremisesDirectory)]
-    [TestCase("""{"onPremisesSyncEnabled":true,"userType":"Member"}""", true, true, GraphSourceOfAuthority.Cloud)]
-    [TestCase("""{"onPremisesSyncEnabled":null,"userType":"Guest"}""", true, false, GraphSourceOfAuthority.ExternalEntraDirectory)]
-    [TestCase("""{"onPremisesSyncEnabled":null,"userType":"Member","creationType":"Invitation"}""", true, false, GraphSourceOfAuthority.ExternalEntraDirectory)]
-    [TestCase("""{"onPremisesSyncEnabled":null,"userType":"Member","externalUserState":"Accepted"}""", true, false, GraphSourceOfAuthority.ExternalEntraDirectory)]
-    [TestCase("""{"onPremisesSyncEnabled":true,"userType":"Guest"}""", true, false, GraphSourceOfAuthority.ExternalEntraDirectory)]
-    [TestCase("""{"onPremisesSyncEnabled":true}""", false, false, GraphSourceOfAuthority.OnPremisesDirectory)]
-    [TestCase("""{"onPremisesSyncEnabled":true}""", false, true, GraphSourceOfAuthority.Cloud)]
-    [TestCase("""{"onPremisesSyncEnabled":null}""", false, false, GraphSourceOfAuthority.Cloud)]
-    [TestCase("""{"userType":"Guest"}""", false, false, GraphSourceOfAuthority.Cloud)]
-    public void Derive_AppliesTheRulesInOrder(string json, bool isUser, bool isCloudManaged, string expected)
+    [TestCase("""{"onPremisesSyncEnabled":null,"userType":"Member"}""", true, GraphSourceOfAuthority.Cloud)]
+    [TestCase("""{"onPremisesSyncEnabled":false,"userType":"Member"}""", true, GraphSourceOfAuthority.Cloud)]
+    [TestCase("""{"userType":"Member"}""", true, GraphSourceOfAuthority.Cloud)]
+    [TestCase("""{"onPremisesSyncEnabled":true,"userType":"Member"}""", true, GraphSourceOfAuthority.OnPremisesDirectory)]
+    [TestCase("""{"onPremisesSyncEnabled":null,"userType":"Guest"}""", true, GraphSourceOfAuthority.ExternalEntraDirectory)]
+    [TestCase("""{"onPremisesSyncEnabled":null,"userType":"Member","creationType":"Invitation"}""", true, GraphSourceOfAuthority.ExternalEntraDirectory)]
+    [TestCase("""{"onPremisesSyncEnabled":null,"userType":"Member","externalUserState":"Accepted"}""", true, GraphSourceOfAuthority.ExternalEntraDirectory)]
+    [TestCase("""{"onPremisesSyncEnabled":true,"userType":"Guest"}""", true, GraphSourceOfAuthority.ExternalEntraDirectory)]
+    [TestCase("""{"onPremisesSyncEnabled":true}""", false, GraphSourceOfAuthority.OnPremisesDirectory)]
+    [TestCase("""{"onPremisesSyncEnabled":null}""", false, GraphSourceOfAuthority.Cloud)]
+    [TestCase("""{"userType":"Guest"}""", false, GraphSourceOfAuthority.Cloud)]
+    public void Derive_AppliesTheRulesInOrder(string json, bool isUser, string expected)
     {
         using var document = JsonDocument.Parse(json);
 
-        Assert.That(GraphSourceOfAuthority.Derive(document.RootElement, isUser, isCloudManaged), Is.EqualTo(expected));
+        Assert.That(GraphSourceOfAuthority.Derive(document.RootElement, isUser), Is.EqualTo(expected));
     }
 }
