@@ -61,6 +61,12 @@
     Accept the installer's offer to open JIM's port in the host's firewall, as a customer reaching JIM from other
     machines does. Left out, the port stays closed, which the checks here, all made on the host itself, do not need.
 
+.PARAMETER Port
+    The port JIM serves HTTPS on. Defaults to 443, the installer's own default. CI passes another, because a
+    GitHub-hosted runner can hold 443 itself (its outbound-proxy process, on 127.0.0.2), and the installer
+    rightly refuses a port something else on the host listens on. A port below 1024 keeps the rootless Podman
+    leg proving that the installer lowers the kernel's unprivileged-port threshold.
+
 .EXAMPLE
     ./test/ci/deployment/Invoke-DeploymentBoot.ps1 -BundlePath ./release-output/jim-release-ci -Runtime podman -Rootless -Authority $authority -OutputPath ./deployment-boot
 #>
@@ -85,7 +91,10 @@ param(
 
     [string]$HostName = 'jim.ci.test',
 
-    [switch]$OpenFirewall
+    [switch]$OpenFirewall,
+
+    [ValidateRange(1, 65535)]
+    [int]$Port = 443
 )
 
 $ErrorActionPreference = 'Stop'
@@ -103,6 +112,8 @@ $containers = if ($Runtime -eq 'docker') {
 else {
     [ordered]@{ web = 'jim-web'; worker = 'jim-worker'; scheduler = 'jim-scheduler'; database = 'jim-database-postgres' }
 }
+# Where the checks reach JIM: at the certificate's name, with the port only when it is not the HTTPS default.
+$jimUrl = if ($Port -eq 443) { "https://$HostName" } else { "https://${HostName}:$Port" }
 $composeFiles = @('-f', 'docker-compose.yml', '-f', 'docker-compose.production.yml', '--profile', 'with-db')
 
 $BundlePath = (Resolve-Path $BundlePath).Path
@@ -241,15 +252,15 @@ function Get-ApiKeyStatus {
     param([string]$Key)
     Invoke-Native -AllowFailure -Command @(
         'curl', '-s', '-o', '/dev/null', '-w', '%{http_code}', '--max-time', '10', '--noproxy', $hostName,
-        '--cacert', $caPath, '--resolve', "${hostName}:443:127.0.0.1", '-H', "Authorization: Bearer $Key",
-        "https://${hostName}/api/v1/userinfo")
+        '--cacert', $caPath, '--resolve', "${hostName}:${Port}:127.0.0.1", '-H', "Authorization: Bearer $Key",
+        "$jimUrl/api/v1/userinfo")
 }
 
 # Ready over HTTPS, at the certificate's name, trusting only the certificate authority the installer created.
 function Test-ReadyOverHttps {
     $code = Invoke-Native -AllowFailure -Command @(
         'curl', '-s', '-o', '/dev/null', '-w', '%{http_code}', '--max-time', '10', '--noproxy', $hostName,
-        '--cacert', $caPath, '--resolve', "${hostName}:443:127.0.0.1", "https://${hostName}/api/v1/health/ready")
+        '--cacert', $caPath, '--resolve', "${hostName}:${Port}:127.0.0.1", "$jimUrl/api/v1/health/ready")
     $code -eq '200'
 }
 
@@ -358,7 +369,7 @@ try {
         'JIM_SSO_CLAIM_TYPE=sub'
         'JIM_SSO_MV_ATTRIBUTE=Subject Identifier'
         'JIM_SSO_INITIAL_ADMIN=00000000-0000-0000-0000-000000000001'
-        'JIM_WEB_PORT=443'
+        "JIM_WEB_PORT=$Port"
         'JIM_SETUP_TLS_MODE=generate'
         "JIM_INFRASTRUCTURE_API_KEY=$infrastructureKey"
         "JIM_SETUP_TLS_NAMES=$hostName"
