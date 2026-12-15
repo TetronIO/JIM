@@ -38,7 +38,8 @@ public class ConnectedSystemDeletionPreviewAdapter : IConfigurationChangePreview
         ActivityRunProfileExecutionItemSyncOutcomeType.WouldStageDisableExport,
         ActivityRunProfileExecutionItemSyncOutcomeType.WouldDisconnectFromMetaverseObject,
         ActivityRunProfileExecutionItemSyncOutcomeType.ProvisioningCancelled,
-        ActivityRunProfileExecutionItemSyncOutcomeType.PendingExportChangesWithdrawn
+        ActivityRunProfileExecutionItemSyncOutcomeType.PendingExportChangesWithdrawn,
+        ActivityRunProfileExecutionItemSyncOutcomeType.ExportJoinKept
     ];
 
     private readonly JimApplication _application;

@@ -94,6 +94,8 @@ answers:
 - **Recall this rule's values** (the default): the same synchronisation clears each attribute the rule wrote, on the account's Pending Export. The object's execution item records **Values recalled**, naming the rule and the attributes.
 - **Leave the values in place**: nothing is staged. The values stay as they are, and JIM no longer manages them.
 
+Under either action, a change the rule had queued for the account and not yet exported is withdrawn when the object leaves its scope, so the rule sends nothing after it has left. The object's execution item records **Pending Export changes withdrawn**, and [Sync Preview](sync-preview.md) and the scope-change preview list it beforehand. Changes other rules queued are untouched, and a change a Connector is already exporting is left to finish.
+
 Recall never clears:
 
 - an attribute another rule covering the account still writes; that rule's value stands
@@ -178,7 +180,7 @@ Where several import rules cover the same object type, an object that leaves the
 
 Saving with a current preview on screen states its counts on the confirmation and records the preview against the change's [Activity](activities.md); edit either toggle afterwards and the preview is marked stale and contributes nothing. Automation gets the same evaluation through [`New-JIMConfigurationChangePreview -SyncRuleId`](../powershell/previews.md) and the REST API's `POST sync-rules/{id}/destructive-toggles/preview` endpoint.
 
-[Sync Preview](sync-preview.md#objects-outside-an-export-rules-scope) explains an object outside an export rule's scope: a note reading **Outside the scope of** the rule **: left alone** when the rule never covered it; the outcome **Left export scope, join kept** when an import rule holds the join; and, beside a deprovisioning outcome, a note reading **Managed since** or **Covered since** a date. The scope-change preview and the Deprovisioning Action change preview count only accounts the rule manages or covers. Each run also logs one summary line per rule counting the accounts it left alone.
+[Sync Preview](sync-preview.md#objects-outside-an-export-rules-scope) explains an object outside an export rule's scope: a note reading **Outside the scope of** the rule **: left alone** when the rule never covered it; the outcome **Left export scope, join kept** when an import rule holds the join; and, beside a deprovisioning outcome, a note reading **Managed since** or **Covered since** a date. The scope-change preview and the Deprovisioning Action change preview count only accounts the rule manages or covers. Those previews, and the preview of deleting a Connected System, list **Left export scope, join kept** for an account whose join an import rule holds, with any queued changes the run would withdraw for it. Each run also logs one summary line per rule counting the accounts it left alone.
 
 ## :material-table-search: Which export rules hold an account
 

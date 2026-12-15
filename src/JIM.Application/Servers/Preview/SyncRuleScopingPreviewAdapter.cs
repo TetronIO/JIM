@@ -429,6 +429,32 @@ public class SyncRuleScopingPreviewAdapter : IConfigurationChangePreviewAdapter
                     .Where(cso => cso.ConnectedSystemId == rule.ConnectedSystemId)])
                 : [];
 
+            // What the export rule has queued for the accounts it may have to withdraw it from, in one statement for the batch (#3191,
+            // #3192): the accounts whose joins an import rule holds, since a kept join exports nothing, and the accounts the rule
+            // covers or manages, since the run withdraws what a rule queued once another rule keeps the account.
+            var withdrawalCandidateIds = joinBreakByCsoId
+                .Where(pair => pair.Value.Outcome != ExportJoinBreakOutcome.BreakJoin)
+                .Select(pair => pair.Key)
+                .Concat(batch
+                    .SelectMany(batched => batched.ConnectedSystemObjects)
+                    .Where(cso => cso.ConnectedSystemId == rule.ConnectedSystemId &&
+                                  RuleHasASayOver(rule, cso, coverageByCsoId.TryGetValue(cso.Id, out var covering) && covering.Contains(rule.Id)))
+                    .Select(cso => cso.Id))
+                .Distinct()
+                .ToList();
+            var queuedByCsoId = withdrawalCandidateIds.Count == 0
+                ? []
+                : await _application.ConnectedSystems.GetPendingExportsLightweightByConnectedSystemObjectIdsAsync(withdrawalCandidateIds) ?? [];
+
+            // Under Recall the run's own clears replace some of what is queued, and it clears only what the account holds, so the
+            // values the accounts hold are read, in one statement for the batch and only for an account the rule has queued
+            // something on.
+            var heldAttributeIdsByCsoId = standIn.OutboundOutOfScopeAction != OutboundOutOfScopeAction.RecallValues
+                ? []
+                : await ReadHeldAttributeIdsAsync([.. queuedByCsoId
+                    .Where(pair => _syncEngine.SelectQueuedChangesOfDepartingRule(pair.Value, rule.Id).Count > 0)
+                    .Select(pair => pair.Key)]);
+
             foreach (var mvo in batch)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -484,10 +510,16 @@ public class SyncRuleScopingPreviewAdapter : IConfigurationChangePreviewAdapter
                     if (SyncEngine.DecideExportScopeExit(rule, targetObject, coveringSiblings, coveredByRule).Outcome != ExportScopeExitOutcome.Deprovision)
                     {
                         // The account stays; a rule set to Recall its values clears what it wrote there (#2826).
-                        var exitOutcome = await WouldRecallAsync(rule, standIn, targetObject, coveringSiblings)
+                        var exitOutcome = WouldRecall(rule, standIn, targetObject, coveringSiblings, coveredByRule)
                             ? ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled
                             : ActivityRunProfileExecutionItemSyncOutcomeType.WouldLeaveExportScope;
                         yield return MetaverseScopeDelta(exitOutcome, rule, mvo, targetObject, InScopeValue, OutOfScopeValue);
+
+                        // A rule that covered the account stops having a say over it: what it queued and had not exported is
+                        // withdrawn under either Out-of-Scope Action, less what its own clears replace (#3192).
+                        foreach (var withdrawal in DescribeWithdrawalsOnAccountThatStays(rule, standIn, mvo, targetObject, coveringSiblings,
+                                     coveredByRule, queuedByCsoId, heldAttributeIdsByCsoId))
+                            yield return withdrawal;
                         continue;
                     }
 
@@ -505,6 +537,12 @@ public class SyncRuleScopingPreviewAdapter : IConfigurationChangePreviewAdapter
                     {
                         yield return MetaverseScopeDelta(ActivityRunProfileExecutionItemSyncOutcomeType.ExportJoinKept,
                             rule, mvo, targetObject, InScopeValue, OutOfScopeValue);
+
+                        // A kept join exports nothing, so the run also withdraws what the rule had queued for the account (#3191).
+                        foreach (var withdrawal in PreviewQueuedChangeWithdrawals.Describe(_syncEngine, rule, targetObject,
+                                     queuedByCsoId.GetValueOrDefault(targetObject.Id),
+                                     (attributeName, withdrawn, kept) => MetaverseWithdrawalDelta(rule, mvo, targetObject, attributeName, withdrawn, kept)))
+                            yield return withdrawal;
                         continue;
                     }
 
@@ -538,20 +576,51 @@ public class SyncRuleScopingPreviewAdapter : IConfigurationChangePreviewAdapter
     /// it owns the account, by managing it (a hand-over) or by the coverage record listing it, once that record is complete.
     /// The account's own values are not read, so an attribute it holds no value for still counts.
     /// </summary>
-    private async Task<bool> WouldRecallAsync(SyncRule rule, SyncRule standIn, ConnectedSystemObject account, IReadOnlyList<SyncRule> coveringSiblings)
+    private static bool WouldRecall(SyncRule rule, SyncRule standIn, ConnectedSystemObject account, IReadOnlyList<SyncRule> coveringSiblings,
+        bool coveredByRule) =>
+        standIn.OutboundOutOfScopeAction == OutboundOutOfScopeAction.RecallValues &&
+        SyncEngine.PlanExportRuleRecall(rule, coveringSiblings, _ => true).Count > 0 &&
+        (SyncEngine.ManagingExportRuleId(account) == rule.Id || coveredByRule);
+
+    /// <summary>
+    /// Whether the rule is one the run withdraws queued changes for on an account that stays (#3192): it manages the account, so a
+    /// covering rule takes it over, or its complete coverage record lists the account. Never a rule that never covered it.
+    /// </summary>
+    private static bool RuleHasASayOver(SyncRule rule, ConnectedSystemObject account, bool coveredByRule) =>
+        account.Status == ConnectedSystemObjectStatus.Normal && account.TypeId == rule.ConnectedSystemObjectTypeId &&
+        (SyncEngine.ManagingExportRuleId(account) == rule.Id || coveredByRule);
+
+    /// <summary>
+    /// One Pending Export Changes Withdrawn delta per attribute for what the rule queued on an account that stays (#3192), selected
+    /// exactly as the run selects it: the changes the rule queued and had not exported, less those its own recall clears replace.
+    /// </summary>
+    private IEnumerable<PreviewDelta> DescribeWithdrawalsOnAccountThatStays(SyncRule rule, SyncRule standIn, MetaverseObject mvo,
+        ConnectedSystemObject account, IReadOnlyList<SyncRule> coveringSiblings, bool coveredByRule,
+        IReadOnlyDictionary<Guid, PendingExport> queuedByCsoId, IReadOnlyDictionary<Guid, HashSet<int>> heldAttributeIdsByCsoId)
     {
-        if (standIn.OutboundOutOfScopeAction != OutboundOutOfScopeAction.RecallValues ||
-            SyncEngine.PlanExportRuleRecall(rule, coveringSiblings, _ => true).Count == 0)
-            return false;
+        if (!RuleHasASayOver(rule, account, coveredByRule) || !queuedByCsoId.TryGetValue(account.Id, out var queued))
+            return [];
 
-        if (SyncEngine.ManagingExportRuleId(account) == rule.Id)
-            return true;
+        var held = heldAttributeIdsByCsoId.GetValueOrDefault(account.Id) ?? [];
+        var ownClears = standIn.OutboundOutOfScopeAction == OutboundOutOfScopeAction.RecallValues
+            ? SyncEngine.PlanExportRuleRecall(rule, coveringSiblings, held.Contains)
+            : [];
 
-        if (rule.CoverageRecordedAt == null)
-            return false;
+        return PreviewQueuedChangeWithdrawals.Describe(
+            SyncEngine.SelectQueuedChangesWithdrawnForDepartedRule(queued, rule.Id, ownClears), account,
+            (attributeName, withdrawn, kept) => MetaverseWithdrawalDelta(rule, mvo, account, attributeName, withdrawn, kept));
+    }
 
-        var coverage = await _application.SyncRepository.GetExportRuleCoveragesAsync([account.Id]);
-        return coverage.TryGetValue(account.Id, out var coveringRuleIds) && coveringRuleIds.Contains(rule.Id);
+    /// <summary>The attribute ids each account holds a value for, read for the accounts together.</summary>
+    private async Task<Dictionary<Guid, HashSet<int>>> ReadHeldAttributeIdsAsync(List<Guid> accountIds)
+    {
+        if (accountIds.Count == 0)
+            return [];
+
+        var values = await _application.SyncRepository.GetCsoAttributeValuesByCsoIdsAsync(accountIds) ?? [];
+        return values
+            .GroupBy(value => value.ConnectedSystemObject.Id)
+            .ToDictionary(group => group.Key, group => group.Select(value => value.AttributeId).ToHashSet());
     }
 
     #region helpers
@@ -615,6 +684,19 @@ public class SyncRuleScopingPreviewAdapter : IConfigurationChangePreviewAdapter
             AttributeName: ScopeAttributeName,
             OldValue: oldValue,
             NewValue: newValue);
+
+    private static PreviewDelta MetaverseWithdrawalDelta(SyncRule rule, MetaverseObject mvo, ConnectedSystemObject targetObject,
+        string attributeName, string? withdrawn, string? kept) =>
+        new(ActivityRunProfileExecutionItemSyncOutcomeType.PendingExportChangesWithdrawn,
+            ObjectDisplayName: mvo.NameOrId,
+            ObjectTypeName: mvo.Type?.Name,
+            MetaverseObjectTypeId: rule.MetaverseObjectTypeId,
+            MetaverseObjectId: mvo.Id,
+            ConnectedSystemObjectId: targetObject.Id,
+            ConnectedSystemId: rule.ConnectedSystemId,
+            AttributeName: attributeName,
+            OldValue: withdrawn,
+            NewValue: kept);
 
     /// <summary>
     /// The proposal as a rule the evaluator can be asked about, with every criterion's attribute entity attached.
