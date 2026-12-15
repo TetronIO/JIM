@@ -11,10 +11,11 @@
     core attributes (the base rule, Enforce State on). This scenario adds an "Operations Attributes" rule beside it:
     no provisioning, Enforce State off, scoped to the Operations department, writing employeeType.
 
-    Three people, from Scenario 041's own HR file over Scenario 001's configuration:
-        Ana Base   (Information Technology) - covered by the base rule only
-        Ben Lead   (Operations)             - covered by both rules from the start
-        Cat Mover  (Information Technology) - moves into Operations
+    Three people, from Scenario 041's own HR file over Scenario 001's configuration, and a fourth who joins later:
+        Ana Base    (Information Technology) - covered by the base rule only
+        Ben Lead    (Operations)             - covered by both rules from the start
+        Cat Mover   (Information Technology) - moves into Operations
+        Dee Starter (Operations)             - joins in the NewStarter step and leaves Operations before her account exists
 
     Steps (the PRD's scenarios):
         Joiner     (PRD 2) - Ben's one Create carries the base rule's attributes and the add-on's employeeType
@@ -28,6 +29,8 @@
         StepDown   (PRD 4) - Ben leaves Operations: the add-on, set to Recall its values, clears his employeeType; Ana,
                              whom it never covered, keeps a hand-typed employeeType
         Leave      (PRD 4) - with the add-on set to Leave the values in place, Cat leaves Operations and keeps hers
+        NewStarter (#3195) - Dee joins in Operations and leaves it before her account is created: the add-on's
+                             employeeType is withdrawn from her unsent Create, and the account is created without it
         DeleteAddOn (PRD 10) - Cat back in Operations, the add-on rule is deleted with Recall: a queued operation clears
                              her employeeType and then deletes the rule
 
@@ -37,7 +40,7 @@
     OpenLDAP only: the behaviour is directory-independent, and one directory covers it. Always Nano-sized data.
 
 .PARAMETER Step
-    Which test step to execute (Joiner, Promotion, BothCover, Clash, Drift, StepDown, Leave, DeleteAddOn, All). Each
+    Which test step to execute (Joiner, Promotion, BothCover, Clash, Drift, StepDown, Leave, NewStarter, DeleteAddOn, All). Each
     step builds on the ones before it.
 
 .PARAMETER Template
@@ -61,7 +64,7 @@
 
 param(
     [Parameter(Mandatory=$false)]
-    [ValidateSet("Joiner", "Promotion", "BothCover", "Clash", "Drift", "StepDown", "Leave", "DeleteAddOn", "All")]
+    [ValidateSet("Joiner", "Promotion", "BothCover", "Clash", "Drift", "StepDown", "Leave", "NewStarter", "DeleteAddOn", "All")]
     [string]$Step = "All",
 
     [Parameter(Mandatory=$false)]
@@ -98,6 +101,7 @@ $people = @{
     Ana = @{ AccountName = "ana.base";  DisplayName = "Ana Base" }
     Ben = @{ AccountName = "ben.lead";  DisplayName = "Ben Lead" }
     Cat = @{ AccountName = "cat.mover"; DisplayName = "Cat Mover" }
+    Dee = @{ AccountName = "dee.starter"; DisplayName = "Dee Starter" }
 }
 $addOnRuleName = "$($DirectoryConfig.ConnectedSystemName) Operations Attributes"
 
@@ -256,7 +260,7 @@ try {
     Write-Host "  ✓ '$addOnRuleName': no provisioning, Enforce State off, Operations only, writes employeeType" -ForegroundColor Green
 
     # --- Joiner (PRD Scenario 2) ---
-    if ($Step -in "Joiner", "All", "Promotion", "BothCover", "Clash", "Drift", "StepDown", "Leave", "DeleteAddOn") {
+    if ($Step -in "Joiner", "All", "Promotion", "BothCover", "Clash", "Drift", "StepDown", "Leave", "NewStarter", "DeleteAddOn") {
         Write-TestSection "Joiner: one Create carries both rules' attributes"
         Invoke-HrCycle -Config $config -Label "Joiner" | Out-Null
 
@@ -275,7 +279,7 @@ try {
     }
 
     # --- Promotion (PRD Scenario 1) ---
-    if ($Step -in "Promotion", "All", "BothCover", "Clash", "Drift", "StepDown", "Leave", "DeleteAddOn") {
+    if ($Step -in "Promotion", "All", "BothCover", "Clash", "Drift", "StepDown", "Leave", "NewStarter", "DeleteAddOn") {
         Write-TestSection "Promotion: an add-on rule starting to cover an account sends everything it writes"
         Set-HrValue -AccountName $people.Cat.AccountName -Values @{ department = 'Operations' }
         Invoke-HrCycle -Config $config -Label "Promotion" | Out-Null
@@ -290,7 +294,7 @@ try {
     }
 
     # --- BothCover (PRD Scenario 3) ---
-    if ($Step -in "BothCover", "All", "Clash", "Drift", "StepDown", "Leave", "DeleteAddOn") {
+    if ($Step -in "BothCover", "All", "Clash", "Drift", "StepDown", "Leave", "NewStarter", "DeleteAddOn") {
         Write-TestSection "Both cover: a change to the base rule's attribute stages only that"
         Set-HrValue -AccountName $people.Ben.AccountName -Values @{ title = 'Operations Director' }
         Invoke-HrCycle -Config $config -Label "BothCover" | Out-Null
@@ -305,7 +309,7 @@ try {
     }
 
     # --- Clash (PRD Scenario 5) ---
-    if ($Step -in "Clash", "All", "Drift", "StepDown", "Leave", "DeleteAddOn") {
+    if ($Step -in "Clash", "All", "Drift", "StepDown", "Leave", "NewStarter", "DeleteAddOn") {
         Write-TestSection "Clash: an attribute both rules write is exported by neither"
         $saveWarnings = @()
         New-JIMSyncRuleMapping -SyncRuleId $addOnRule.id -TargetConnectedSystemAttributeId $titleAttribute.id `
@@ -335,7 +339,7 @@ try {
     }
 
     # --- Drift (PRD Scenario 9) ---
-    if ($Step -in "Drift", "All", "StepDown", "Leave", "DeleteAddOn") {
+    if ($Step -in "Drift", "All", "StepDown", "Leave", "NewStarter", "DeleteAddOn") {
         Write-TestSection "Drift: each rule enforces only what it writes, by its own Enforce State"
         $benDn = (Get-LDAPUser -UserIdentifier $people.Ben.AccountName -DirectoryConfig $DirectoryConfig).dn
         $expectedMail = Get-DirectoryValue -AccountName $people.Ben.AccountName -AttributeName 'mail'
@@ -359,7 +363,7 @@ try {
     }
 
     # --- StepDown (PRD Scenario 4, Recall) ---
-    if ($Step -in "StepDown", "All", "Leave", "DeleteAddOn") {
+    if ($Step -in "StepDown", "All", "Leave", "NewStarter", "DeleteAddOn") {
         Write-TestSection "Step down: the add-on rule recalls what it wrote; an account it never covered is untouched"
         # Bob's part: Ana was never in the add-on's scope, and someone types an employeeType onto her account.
         $anaDn = (Get-LDAPUser -UserIdentifier $people.Ana.AccountName -DirectoryConfig $DirectoryConfig).dn
@@ -388,7 +392,7 @@ try {
     }
 
     # --- Leave (PRD Scenario 4, Leave) ---
-    if ($Step -in "Leave", "All", "DeleteAddOn") {
+    if ($Step -in "Leave", "All", "NewStarter", "DeleteAddOn") {
         Write-TestSection "Leave: with Leave the values in place, nothing is recalled"
         Set-JIMSyncRule -Id $addOnRule.id -OutboundOutOfScopeAction LeaveValues | Out-Null
 
@@ -414,6 +418,45 @@ try {
             -Message "Cat keeps employeeType as the directory held it (the queued change was never exported)"
         Set-JIMSyncRule -Id $addOnRule.id -OutboundOutOfScopeAction RecallValues | Out-Null
         $testResults.Steps += @{ Name = "Leave"; Success = $true }
+    }
+
+    # --- NewStarter (#3195) ---
+    if ($Step -in "NewStarter", "All", "DeleteAddOn") {
+        Write-TestSection "New starter: leaving the add-on's scope before the account exists withdraws its value from the Create"
+        $csvPath = "$(Get-IntegrationTestDataPath)/hr-users.csv"
+        $rows = @(Import-Csv $csvPath)
+        $dee = $rows[0].PSObject.Copy()
+        $dee.employeeId = 'EMP041004'
+        $dee.firstName = 'Dee'
+        $dee.lastName = 'Starter'
+        $dee.email = 'dee.starter@panoply.local'
+        $dee.department = 'Operations'
+        $dee.title = 'Coordinator'
+        $dee.samAccountName = $people.Dee.AccountName
+        $dee.displayName = $people.Dee.DisplayName
+        $dee.userPrincipalName = 'dee.starter@panoply.local'
+        $dee.employeeType = 'Contractor'
+        @($rows) + $dee | Export-Csv -Path $csvPath -NoTypeInformation -Encoding UTF8
+        Copy-CsvToConnectorFiles -SourcePath $csvPath
+
+        Invoke-HrCycle -Config $config -Label "NewStarter (joins)" | Out-Null
+        Assert-OneExport -Staged (Get-StagedExports -Config $config -DisplayName $people.Dee.DisplayName) -ChangeType 'Create' `
+            -Includes @('uid', 'mail', 'employeeType') -Label "Dee's Create"
+
+        # She leaves the add-on rule's scope while the Create is still unsent: its value is withdrawn from the Create.
+        Set-HrValue -AccountName $people.Dee.AccountName -Values @{ department = 'Information Technology' }
+        $newStarterActivityId = Invoke-HrCycle -Config $config -Label "NewStarter (leaves Operations)"
+        $withdrawnFromCreate = @(Get-JIMActivity -Id $newStarterActivityId -ExecutionItems |
+            Where-Object { $_.PSObject.Properties['outcomeSummary'] -and "$($_.outcomeSummary)" -match 'PendingExportChangesWithdrawn' })
+        Assert-Equal -Expected 1 -Actual $withdrawnFromCreate.Count -Message "One execution item records Pending Export changes withdrawn for Dee"
+        Assert-OneExport -Staged (Get-StagedExports -Config $config -DisplayName $people.Dee.DisplayName) -ChangeType 'Create' `
+            -Includes @('uid', 'mail') -Excludes @('employeeType') -Label "Dee's Create (the add-on's value is withdrawn)"
+
+        Invoke-ExportAndConfirm -Config $config -Label "NewStarter"
+        $deeEmployeeType = Get-DirectoryValue -AccountName $people.Dee.AccountName -AttributeName 'employeeType'
+        Assert-Condition -Condition ($null -eq $deeEmployeeType) `
+            -Message "Dee's account is created without employeeType (found '$deeEmployeeType')"
+        $testResults.Steps += @{ Name = "NewStarter"; Success = $true }
     }
 
     # --- DeleteAddOn (PRD Scenario 10) ---
