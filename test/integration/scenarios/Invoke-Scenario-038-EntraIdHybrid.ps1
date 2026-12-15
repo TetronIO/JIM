@@ -220,7 +220,8 @@ function Get-GraphChangeLink {
 }
 
 # What Graph's changes since $Link give for one object's onPremisesSyncEnabled ('true', 'false', 'null', 'left out', or
-# 'not reported' when the object is not among them), and the link for the changes after these.
+# 'not reported' when the object is not among them), and the link for the changes after these. Each entry for the
+# object is printed whole: it shows which properties a round carries for a changed object, changed or not.
 function Read-GraphChange {
     param([Parameter(Mandatory)][string]$Link, [Parameter(Mandatory)][string]$Id)
     $reported = 'not reported'
@@ -231,6 +232,7 @@ function Read-GraphChange {
             if ($null -eq $entry -or [string](Get-EntraIdConnectorLabValue -Object $entry -Name 'id') -ne $Id) { continue }
             $property = $entry.PSObject.Properties['onPremisesSyncEnabled']
             $reported = if (-not $property) { 'left out' } elseif ($null -eq $property.Value) { 'null' } else { "$($property.Value)".ToLowerInvariant() }
+            Write-Host "    Microsoft Graph's change entry at $([DateTime]::UtcNow.ToString('HH:mm:ss')): $(ConvertTo-Json -InputObject $entry -Depth 5 -Compress)" -ForegroundColor DarkGray
         }
         $further = Get-EntraIdConnectorLabValue -Object $page -Name '@odata.nextLink'
         if ($further) { $next = [string]$further; continue }
@@ -249,6 +251,7 @@ function Get-SynchronisedReadCount {
             @{ method = 'GET'; url = "/groups/$GroupId`?`$select=id,onPremisesSyncEnabled" })
         if ((Get-EntraIdConnectorLabValue -Object $answers[0].Body -Name 'onPremisesSyncEnabled') -eq $true) { $count.User++ }
         if ((Get-EntraIdConnectorLabValue -Object $answers[1].Body -Name 'onPremisesSyncEnabled') -eq $true) { $count.Group++ }
+        Write-Host "    Read by id at $([DateTime]::UtcNow.ToString('HH:mm:ss.fff')): user $(ConvertTo-Json -InputObject $answers[0].Body -Depth 3 -Compress), group $(ConvertTo-Json -InputObject $answers[1].Body -Depth 3 -Compress)" -ForegroundColor DarkGray
     }
     return $count
 }
