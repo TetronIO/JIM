@@ -175,7 +175,7 @@ function Get-ComposeBuildServiceName {
     }
 
     $services = $config['services']
-    return @($services.Keys | Where-Object { $services[$_] -is [System.Collections.IDictionary] -and $services[$_].Contains('build') })
+    return [string[]]@($services.Keys | Where-Object { $services[$_] -is [System.Collections.IDictionary] -and $services[$_].Contains('build') })
 }
 
 function Get-IntegrationComposeArgs {
