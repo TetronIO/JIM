@@ -1697,7 +1697,9 @@ public interface ISyncRepository
 
     /// <summary>
     /// Gets Pending Exports for multiple CSOs in a single lightweight query, keyed by CSO ID.
-    /// Only AttributeValueChanges (with Attribute) are loaded; entities are untracked.
+    /// Only AttributeValueChanges (with Attribute) are loaded; entities are untracked. A pure read:
+    /// throws <see cref="JIM.Models.Exceptions.DuplicatePendingExportException"/> if more than one Pending Export
+    /// exists for a CSO, and deletes nothing.
     /// </summary>
     Task<Dictionary<Guid, PendingExport>> GetPendingExportsLightweightByConnectedSystemObjectIdsAsync(IEnumerable<Guid> connectedSystemObjectIds);
 
@@ -1785,6 +1787,8 @@ public interface ISyncRepository
     /// Loads all Pending Exports for a Connected System, keyed by CSO ID. More efficient than
     /// per-page loading for large-scale reconciliation. Loads in bounded keyset-paginated chunks
     /// so each statement stays inside the database's statement timeout regardless of backlog size.
+    /// A pure read: throws <see cref="JIM.Models.Exceptions.DuplicatePendingExportException"/> if more than one Pending
+    /// Export exists for a CSO (even across chunks), and deletes nothing.
     /// </summary>
     /// <param name="connectedSystemId">The Connected System whose Pending Exports to load.</param>
     /// <param name="chunkSize">Pending Exports loaded per statement; null uses the implementation default.</param>

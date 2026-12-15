@@ -14,9 +14,9 @@ namespace JIM.Worker.Tests.Repositories;
 /// <summary>
 /// Tests for GetPendingExportsLightweightByConnectedSystemObjectIdsAsync in ConnectedSystemRepository:
 /// batching, keying by the ConnectedSystemObjectId FK, and exclusion of unrequested CSOs.
-/// The duplicate self-heal behaviour deletes rows via raw SQL, which a mocked DbContext cannot
-/// execute, so it is covered by the RequiresPostgres fixture
-/// <see cref="PendingExportSelfHealDatabaseTests"/> instead.
+/// Duplicate Pending Exports for one CSO throw and leave the rows alone; that needs the unique
+/// index dropped to arrange, which a mocked DbContext cannot do, so it is covered by the
+/// RequiresPostgres fixture <see cref="PendingExportDuplicateReadDatabaseTests"/> instead.
 /// </summary>
 [TestFixture]
 public class ConnectedSystemRepositoryPendingExportTests

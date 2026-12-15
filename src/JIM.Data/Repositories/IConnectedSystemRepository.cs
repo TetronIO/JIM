@@ -692,7 +692,9 @@ public interface IConnectedSystemRepository
     /// <param name="connectedSystemObjectIds">The CSO IDs to retrieve Pending Exports for.</param>
     /// <returns>A dictionary mapping CSO ID to its Pending Export (if any).</returns>
     /// <exception cref="JIM.Models.Exceptions.DuplicatePendingExportException">
-    /// Thrown when duplicate Pending Exports are found for the same CSO, indicating a data integrity violation.
+    /// Thrown when more than one Pending Export is found for the same CSO, a data integrity violation the unique
+    /// index normally prevents. The method only reads: it deletes nothing, and the message names the CSO and both
+    /// Pending Exports.
     /// </exception>
     public Task<Dictionary<Guid, PendingExport>> GetPendingExportsLightweightByConnectedSystemObjectIdsAsync(IEnumerable<Guid> connectedSystemObjectIds);
 
@@ -712,9 +714,14 @@ public interface IConnectedSystemRepository
     /// per-page loading for large-scale reconciliation. Loads in bounded keyset-paginated chunks
     /// so each statement stays inside the database's statement timeout regardless of backlog size
     /// (a Scale500k25kGroups run holds 525K Pending Exports with 9.8M attribute value changes).
+    /// A pure read: it deletes nothing.
     /// </summary>
     /// <param name="connectedSystemId">The Connected System whose Pending Exports to load.</param>
     /// <param name="chunkSize">Pending Exports loaded per statement; null uses the implementation default.</param>
+    /// <exception cref="JIM.Models.Exceptions.DuplicatePendingExportException">
+    /// Thrown when more than one Pending Export is found for the same CSO (even across chunks), a data integrity
+    /// violation the unique index normally prevents. The message names the CSO and both Pending Exports.
+    /// </exception>
     public Task<Dictionary<Guid, PendingExport>> GetPendingExportsLightweightByConnectedSystemIdAsync(int connectedSystemId, int? chunkSize = null);
 
     /// <summary>
