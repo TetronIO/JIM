@@ -1641,6 +1641,18 @@ public partial class SyncEngine
         return withdrawn;
     }
 
+    /// <inheritdoc />
+    public IReadOnlyList<PendingExportAttributeValueChange> SelectQueuedChangesOfDepartingRule(PendingExport pendingExport, int departingRuleId)
+    {
+        if (pendingExport.ChangeType != PendingExportChangeType.Update || pendingExport.Status == PendingExportStatus.Executing)
+            return [];
+
+        return pendingExport.AttributeValueChanges
+            .Where(c => c.SyncRuleId == departingRuleId &&
+                        c.Status is PendingExportAttributeChangeStatus.Pending or PendingExportAttributeChangeStatus.ExportedNotConfirmed)
+            .ToList();
+    }
+
     private static int? MappingTargetAttributeId(SyncRuleMapping mapping) =>
         mapping.TargetConnectedSystemAttributeId ?? mapping.TargetConnectedSystemAttribute?.Id;
 }

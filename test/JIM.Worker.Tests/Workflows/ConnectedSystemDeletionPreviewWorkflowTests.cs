@@ -462,6 +462,19 @@ public class ConnectedSystemDeletionPreviewWorkflowTests : SynchronisedDeprovisi
             "precondition: the scenario must actually withdraw the queued change");
     }
 
+    [Test]
+    public async Task PreviewEqualsExecution_KeptJoinWhileTheDepartingRuleHasAQueuedChangeAsync()
+    {
+        // The recall takes the object out of the export rule's scope, an import rule holds the account's join (#3170), and the
+        // rule's queued change is withdrawn because a kept join exports nothing. The preview must state the withdrawal.
+        var (ctx, _, _) = await ArrangeImportJoinedAccountWithAQueuedChangeAsync();
+
+        var facts = await AssertPreviewEqualsExecutionAsync(ctx.Hr, keepQueuedExports: true);
+
+        Assert.That(facts, Has.Some.Matches<string>(f => f.StartsWith("withdrawn|", StringComparison.Ordinal)),
+            "precondition: the scenario must actually withdraw the queued change");
+    }
+
     [TestCase(true, TestName = "PreviewEqualsExecution_ReferenceTakenOverByAnotherContributor_ExportsTheNewReferenceAsync")]
     [TestCase(false, TestName = "PreviewEqualsExecution_ReferenceWithNoOtherContributor_ExportsItsRemovalAsync")]
     public async Task PreviewEqualsExecution_ReferenceRecallAsync(bool trainingMentorsJohn)

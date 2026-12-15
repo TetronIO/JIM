@@ -130,7 +130,8 @@ public partial class SyncEngine
                 // A Delete queued while the rule said Delete (#1970). Once sent, the object is gone or going from the
                 // Connected System, so there is nothing left to disconnect and the confirming import finishes it. Until
                 // then it is withdrawn: the account stays, so exporting the Delete would remove an account the run
-                // reports keeping. A queued Update needs nothing here; the export withdraws an unjoined account's changes.
+                // reports keeping. A queued Update is not touched here: when the join is broken the export withdraws an unjoined account's changes,
+                // and when it is kept (#3170) the caller withdraws the departing rule's changes (SelectQueuedChangesOfDepartingRule).
                 if (existingPendingExport != null && existingPendingExport.ChangeType.IsDeprovisioning())
                 {
                     return existingPendingExport.Status is PendingExportStatus.Executing or PendingExportStatus.Exported

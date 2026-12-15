@@ -546,4 +546,16 @@ public interface ISyncEngine
         bool connectedSystemObjectIsJoined,
         IReadOnlyDictionary<int, SyncRule> syncRulesById,
         IReadOnlySet<int> classMembershipAttributeIds);
+
+    /// <summary>
+    /// Selects the queued changes an export Synchronisation Rule left on an Update Pending Export when its account left the
+    /// rule's scope and the join was kept (#3170): the rule stops covering the account and a kept join exports nothing, so
+    /// the changes it queued while the object was in scope are withdrawn. Only changes attributed to
+    /// <paramref name="departingRuleId"/> and awaiting a send (Pending or ExportedNotConfirmed) are selected; another rule's
+    /// changes, changes with no rule attribution, Create and Delete exports, and exports a connector is executing never are.
+    /// Pure; mutates nothing.
+    /// </summary>
+    /// <param name="pendingExport">The account's Pending Export, with its attribute changes loaded.</param>
+    /// <param name="departingRuleId">The id of the export Synchronisation Rule the object left the scope of.</param>
+    IReadOnlyList<PendingExportAttributeValueChange> SelectQueuedChangesOfDepartingRule(PendingExport pendingExport, int departingRuleId);
 }

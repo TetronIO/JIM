@@ -119,6 +119,7 @@ Removing an export Attribute Flow offers the same choice for its attribute; with
 A join an import Synchronisation Rule made is protected from an export rule's Deprovisioning Action. When an export rule set to **Disconnect** (or set to **Disable**, once the disable has been exported) would break the join of an account, and the join was made by an import rule that is enabled and still has the object in scope, JIM keeps the join instead:
 
 - under Disconnect nothing is exported; under Disable only the disable is, and the attribute values stay as they are
+- a change the export rule queued for the account while the object was in scope, and not yet exported, is withdrawn
 - the import rule's Out-of-Scope Action is not triggered
 - the export rule stops covering the account
 - the Activity records it once as **Left export scope, join kept**, naming the export rule and the import rule that holds the join

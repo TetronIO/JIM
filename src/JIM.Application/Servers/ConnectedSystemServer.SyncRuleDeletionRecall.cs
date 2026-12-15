@@ -372,8 +372,12 @@ public partial class ConnectedSystemServer
             // order (persist the page's objects, then evaluate exports): the evaluation saves what it decides as it
             // goes, and must neither flush a half-applied object nor have its Delete replaced by the staging above.
             foreach (var (scopeExitMvo, scopeExitItem) in scopeExitCandidates)
-                result.PendingExportsStaged += await DeprovisionRecallScopeExitsAsync(
-                    scopeExitMvo, exportEvaluationCache, scopeExitItem, recordOutcomes: true);
+            {
+                var scopeExit = await DeprovisionRecallScopeExitsAsync(
+                    scopeExitMvo, exportEvaluationCache, scopeExitItem, activity, recordOutcomes: true, snapshotChanges: csoChangeTrackingEnabled);
+                result.PendingExportsStaged += scopeExit.PendingExportsStaged;
+                result.PendingExportChangesWithdrawn += scopeExit.PendingExportChangesWithdrawn;
+            }
 
             // The batch's Metaverse changes are persisted; mark their hosting systems in one bulk update. Marking
             // after the write means a hosting system's run that clears a mark has seen the values that caused it.
@@ -499,12 +503,17 @@ public partial class ConnectedSystemServer
     /// </remarks>
     /// <param name="executionItem">The object's execution item; each staged deprovisioning and cancelled
     /// provisioning is recorded on it, as synchronisation records them.</param>
-    /// <returns>The number of Delete Pending Exports staged or reused.</returns>
-    private async Task<int> DeprovisionRecallScopeExitsAsync(
+    /// <param name="activity">The recall's Activity, whose initiator the withdrawn-change snapshots carry.</param>
+    /// <param name="snapshotChanges">Whether Connected System Object change tracking is on, as for every export snapshot.</param>
+    /// <returns>The number of Delete Pending Exports staged or reused, and the number of queued changes withdrawn because a
+    /// kept join (#3170) exports nothing, whether or not outcomes are recorded.</returns>
+    private async Task<(int PendingExportsStaged, int PendingExportChangesWithdrawn)> DeprovisionRecallScopeExitsAsync(
         MetaverseObject mvo,
         ExportEvaluationCache exportEvaluationCache,
         ActivityRunProfileExecutionItem executionItem,
-        bool recordOutcomes)
+        Activity activity,
+        bool recordOutcomes,
+        bool snapshotChanges)
     {
         var workingSet = new ExportEvaluationWorkingSet();
         var deprovisioningExports = await Application.ExportEvaluation.EvaluateOutOfScopeExportsAsync(mvo, exportEvaluationCache, workingSet);
@@ -516,15 +525,18 @@ public partial class ConnectedSystemServer
         if (endedCoverage.Count > 0)
             await Application.SyncRepo.DeleteExportRuleCoveragesAsync(endedCoverage);
 
-        if (deprovisioningExports.Count == 0 && workingSet.CancelledProvisionings.Count == 0 && workingSet.Disconnections.Count == 0 && workingSet.JoinsKept.Count == 0)
-            return 0;
+        if (deprovisioningExports.Count == 0 && workingSet.CancelledProvisionings.Count == 0 && workingSet.Disconnections.Count == 0 && workingSet.JoinsKept.Count == 0 &&
+            workingSet.Withdrawals.Count == 0)
+            return (0, 0);
 
         Log.Information(
             "DeprovisionRecallScopeExitsAsync: Metaverse Object {MvoId} left the scope of {ExportRuleCount} export rule(s) when its values were recalled: " +
             "{DeleteCount} deprovisioning Pending Export(s) staged, {DisconnectedCount} target object(s) disconnected, " +
-            "{CancelledCount} never-exported provisioning(s) cancelled.",
+            "{CancelledCount} never-exported provisioning(s) cancelled, {JoinsKeptCount} join(s) kept by an import rule, " +
+            "{WithdrawnCount} queued change(s) withdrawn from kept joins.",
             mvo.Id, deprovisioningExports.Count + workingSet.Disconnections.Count + workingSet.CancelledProvisionings.Count,
-            deprovisioningExports.Count, workingSet.Disconnections.Count, workingSet.CancelledProvisionings.Count);
+            deprovisioningExports.Count, workingSet.Disconnections.Count, workingSet.CancelledProvisionings.Count,
+            workingSet.JoinsKept.Count, workingSet.Withdrawals.Sum(withdrawal => withdrawal.Changes.Count));
 
         if (recordOutcomes)
         {
@@ -588,12 +600,17 @@ public partial class ConnectedSystemServer
             SyncOutcomeBuilder.BuildOutcomeSummary(executionItem);
         }
 
-        return deprovisioningExports.Count;
+        // What a kept join withdrew from the departing rule's queued changes (#3170), reported by the one reporter every recall
+        // path uses, beside the kept join recorded above. It rebuilds the item's outcome summary itself, so nothing is counted twice.
+        var withdrawn = await RecordRecallWithdrawalsAsync(executionItem, workingSet.Withdrawals, exportEvaluationCache, activity,
+            recordOutcomes, snapshotChanges);
+
+        return (deprovisioningExports.Count, withdrawn);
     }
 
     /// <summary>
     /// Reports the changes a recall's export evaluation withdrew from target objects' Pending Exports, because the targets
-    /// already hold the values the Metaverse now has (#2011): one Pending Export Changes Withdrawn outcome per target
+    /// already hold the values the Metaverse now has (#2011), or because a kept join exports nothing (#3170): one Pending Export Changes Withdrawn outcome per target
     /// object on the recalled object's execution item, with the same count, snapshot of the withdrawn values and
     /// Synchronisation Rule attribution a synchronisation records for the same withdrawal
     /// (<c>SyncTaskProcessorBase.ReportPendingExportChangeWithdrawalsAsync</c>, #2001). Placed at root level, where the
