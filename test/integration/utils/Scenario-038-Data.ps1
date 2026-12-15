@@ -21,15 +21,15 @@
 
       p01        stays synchronised from Active Directory throughout. An export rule naming it writes its job title,
                  which Entra ID refuses.
-      p02        has its Source of Authority switched to Entra ID, and back. While Entra ID manages it, the export
-                 rule scoped to cloud-managed users writes its department.
+      p02        has its Source of Authority switched to Entra ID, and back, each while the Connected System is not
+                 tracking switches, as it is not by default: what JIM reads for it then is recorded. While Entra ID
+                 manages it, the export rule scoped to cloud-managed users writes its department.
       p03        a member of both groups.
-      p04        has its Source of Authority switched to Entra ID while the Connected System is not tracking
-                 switches, and stays there: what JIM reads for it then is the scenario's record of what the setting
-                 is needed for.
+      p04        has its Source of Authority switched to Entra ID while the Connected System is tracking switches,
+                 and stays there: the Delta Import that follows must read every object, and say why.
       Staff      a security group of p01, p02 and p03, synchronised throughout.
-      Switched   a security group of p03, whose Source of Authority is switched to Entra ID, and back. While Entra ID
-                 manages it, the export rule scoped to cloud-managed groups writes its description.
+      Switched   a security group of p03, whose Source of Authority is switched to Entra ID, and back, with p02. While
+                 Entra ID manages it, the export rule scoped to cloud-managed groups writes its description.
 
     Dot-source after utils/EntraIdConnectorLab-Helpers.ps1.
 #>
@@ -186,7 +186,7 @@ function New-Scenario038People {
         [Parameter(Mandatory)][string]$RunOuDn
     )
 
-    $roles = @('Stays synchronised', 'Switched and back', 'Member of both', 'Switched without tracking')
+    $roles = @('Stays synchronised', 'Switched and back', 'Member of both', 'Switched while tracked')
     $people = @()
     for ($number = 1; $number -le $roles.Count; $number++) {
         $displayName = "{0}Person {1:D2}" -f $Prefix, $number
