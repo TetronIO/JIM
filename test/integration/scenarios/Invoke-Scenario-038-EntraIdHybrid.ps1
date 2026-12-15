@@ -228,7 +228,10 @@ function Get-OnPremisesSyncEnabled {
 # Import reads, kept beside it so that a run shows what Microsoft Graph reported, and when.
 function Get-GraphChangeLink {
     param([Parameter(Mandatory)][ValidateSet('users', 'groups')][string]$Kind)
-    $page = Invoke-EntraIdConnectorLabGraph -Token $script:HarnessToken -Path "/$Kind/delta?`$select=displayName,description,onPremisesSyncEnabled&`$deltatoken=latest"
+    # Graph refuses a property the type does not have ("Invalid property: description" for a user, run 49548587136),
+    # so each type names the attribute the scenario writes to it.
+    $written = if ($Kind -eq 'users') { 'department' } else { 'description' }
+    $page = Invoke-EntraIdConnectorLabGraph -Token $script:HarnessToken -Path "/$Kind/delta?`$select=displayName,$written,onPremisesSyncEnabled&`$deltatoken=latest"
     $link = Get-EntraIdConnectorLabValue -Object $page -Name '@odata.deltaLink'
     if (-not $link) { throw "Microsoft Graph returned no delta link for $Kind." }
     return [string]$link

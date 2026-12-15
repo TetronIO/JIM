@@ -96,7 +96,7 @@ Scenario 038 runs against a dedicated tenant that Entra Cloud Sync synchronises 
 | Stage | `onPremisesSyncEnabled` read directly | JIM, with the setting **off** |
 |---|---|---|
 | Synchronised | `true`, user and group | `onPremisesDirectory` |
-| Switched to Entra ID | `null` on the group at once; on the user `true` for a short while, then `null` | `cloud` after one Delta Import, from Graph's changes alone |
+| Switched to Entra ID | `null`, user and group. In one run the user still read `true` straight after the switch, and `null` soon after | `cloud` after one Delta Import, from Graph's changes alone |
 | Switched back, not yet taken over | `null`, user and group | `cloud` |
 | Taken over by Cloud Sync again | `true`, user and group | `onPremisesDirectory` (see Open items for how soon) |
 
@@ -136,7 +136,7 @@ sequenceDiagram
 
 In the scenario, "tracking on again" appeared to fix the reading after a takeover. It did not: turning the setting on or off forced a full read, and the full read picked up `onPremisesSyncEnabled`.
 
-**3. A takeover does not happen by itself in minutes.** In each run that recorded it, Cloud Sync had not taken a switched-back user and group over six minutes after the switch back, and had within about a minute of the scenario then changing both in Active Directory (428 seconds after the switch back in run 49530099216). Cloud Sync reads changes, and a switch back changes nothing in Active Directory. Whether it would have come unprompted on a longer wait is not known. After the takeover, Active Directory's value won wherever it held one: the group's description, which the scenario had changed in Active Directory, replaced the one JIM wrote while Entra ID managed the group. The user's department, which Active Directory did not hold, was still as JIM wrote it. [Microsoft documents](https://learn.microsoft.com/entra/identity/hybrid/concept-group-source-of-authority-how-it-works) that changes made in the cloud are overridden once the object is taken over.
+**3. A takeover does not happen by itself in minutes.** In each run that recorded it, Cloud Sync had not taken a switched-back user and group over six minutes after the switch back, and did so only after the scenario then changed both in Active Directory: about a minute after the change in run 49530099216 (428 seconds after the switch back), and about twelve minutes after it in run 49548587136 (1,069 seconds). Cloud Sync reads changes, and a switch back changes nothing in Active Directory. Whether it would have come unprompted on a longer wait is not known. After the takeover, Active Directory's value won wherever it held one: the group's description, which the scenario had changed in Active Directory, replaced the one JIM wrote while Entra ID managed the group. The user's department, which Active Directory did not hold, was still as JIM wrote it. [Microsoft documents](https://learn.microsoft.com/entra/identity/hybrid/concept-group-source-of-authority-how-it-works) that changes made in the cloud are overridden once the object is taken over.
 
 ## Why it was retired
 
@@ -162,7 +162,7 @@ Scenario 038 proves it live on every nightly. From this change on, the Connector
 
 ## Open items at the time of writing
 
-- **How soon a Delta Import reads a takeover.** In run 49530099216, three Delta Imports after the takeover still read the user and the group as `cloud`, and a Full Import then read both correctly. The derivation is not at fault. A Delta Import reads again, by id, each object Graph's delta reports, and either that read returned the object as it was before the takeover or Graph's delta had not reported it yet. Which of the two, and the fix, is being settled under #3029. It applies to any attribute changed in Entra ID, and tracking would not have helped.
+- **How soon a Delta Import reads a takeover.** It is not dependable yet. In run 49530099216, where the import ran about a minute after the objects were changed in Active Directory, three Delta Imports after the takeover still read the user and the group as `cloud`, and a Full Import then read both correctly. In run 49548587136, where Cloud Sync took some twelve minutes to take them over, the first Delta Import read both correctly. The derivation is not at fault. A Delta Import reads again, by id, each object Graph's delta reports, and either that read returned the object as it was before the takeover or Graph's delta had not reported it yet. Which of the two, and the fix, is being settled under #3029. It applies to any attribute changed in Entra ID, and tracking would not have helped.
 - **Entra Connect Sync.** The lab uses Cloud Sync. Microsoft's documentation describes the same properties for Connect Sync, and nothing suggests a difference, but it has not been run.
 - **The takeover block.** Microsoft's procedure for switching a user back first turns the tenant's `blockCloudObjectTakeoverThroughHardMatchEnabled` off, saying it blocks a switch back by default. The lab's tenant has had it off on every run, though nobody changed it, so a tenant where it is on has never been tested. Nothing in JIM depends on it.
 
