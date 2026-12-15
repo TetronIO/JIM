@@ -42,6 +42,12 @@ internal sealed class GraphImportTarget
     public List<string> Select { get; } = [];
 
     /// <summary>
+    /// The properties a changed object's read is compared on with the change Graph reported: every property read but
+    /// the id the two were matched by.
+    /// </summary>
+    public List<string> Compared { get; } = [];
+
+    /// <summary>
     /// What the delta baseline selects: the same properties plus the relationships whose changes a Delta Import reads,
     /// since a delta round tracks only what its first request selected.
     /// </summary>
@@ -117,6 +123,7 @@ internal sealed class GraphImportTarget
         if (target.Members)
             select.Add(GraphSchemaCatalogue.Visibility);
         target.Select.AddRange(select.Distinct(StringComparer.Ordinal));
+        target.Compared.AddRange(target.Select.Where(property => property != GraphSchemaCatalogue.Id));
         return target;
     }
 }

@@ -25,6 +25,14 @@ internal sealed class GraphImportState
     [JsonPropertyName("signatures")]
     public Dictionary<string, string> Signatures { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// Each Object Type's ids the next Delta Import reads again whether or not Graph reports them again: objects whose
+    /// read still disagreed with the change Graph reported when the run that took the links ended. Bounded by
+    /// <see cref="GraphConnectorImport.MaximumReadAgain"/>.
+    /// </summary>
+    [JsonPropertyName("readAgain")]
+    public Dictionary<string, List<string>> ReadAgain { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
     public string Serialise() => JsonSerializer.Serialize(this);
 
     /// <summary>The state persisted, or null where there is none or it cannot be read, which means no watermark.</summary>
@@ -40,6 +48,7 @@ internal sealed class GraphImportState
             {
                 state.DeltaLinks = new Dictionary<string, string>(state.DeltaLinks ?? [], StringComparer.OrdinalIgnoreCase);
                 state.Signatures = new Dictionary<string, string>(state.Signatures ?? [], StringComparer.OrdinalIgnoreCase);
+                state.ReadAgain = new Dictionary<string, List<string>>(state.ReadAgain ?? [], StringComparer.OrdinalIgnoreCase);
             }
             return state;
         }

@@ -425,6 +425,13 @@ function Get-StagedExports {
     return @(Get-JIMPendingExport -ConnectedSystemId $entraSystem.id -Search $DisplayName -All)
 }
 
+# Whether a reading Get-ImportReading returned is one Delta Imports reached from Microsoft Graph's changes alone: not by
+# reading every object, and not only once a Full Import had run. A change that needs a Full Import is a change lost.
+function Test-ReadFromChangesAlone {
+    param([Parameter(Mandatory)][string]$Reading)
+    return $Reading -match "^as Entra ID has them after \d+ Delta Import round\(s\), from Microsoft Graph's changes alone$"
+}
+
 # The export items in error, each with its message, for a failure to quote.
 function Get-ExportErrors {
     param([Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Items)
@@ -709,13 +716,14 @@ try {
     $observations.Add("Switched to Entra ID: straight afterwards, onPremisesSyncEnabled reads $(Get-OnPremisesSyncEnabled -Kind users -Id $entraIds[$switchedUser.DisplayName]) on a user, $(Get-OnPremisesSyncEnabled -Kind groups -Id $entraIds[$switchedGroup.DisplayName]) on the group")
 
     # Entra ID clears onPremisesSyncEnabled on a switched object, which is all the Connector reads, so the three must
-    # come to read as cloud. How (after which Delta Import, or only after a Full Import) is recorded.
+    # come to read as cloud, and from Graph's changes: after which Delta Import is recorded.
     $cloudExpected = $allOnPremises.Clone()
     foreach ($entry in $switched) { $cloudExpected[$entry.Object.DisplayName] = 'cloud' }
     $switchedReading = Get-ImportReading -Expected $cloudExpected -Label "switched to Entra ID"
     $observations.Add("JIM read the switched users and group $switchedReading")
     $stillDifferent = @(Get-AuthorityMismatch -Expected $cloudExpected)
     Assert-Equal -Actual $stillDifferent.Count -Expected 0 -Message "Objects JIM reads differently from Entra ID after the switch ($($stillDifferent -join '; '))"
+    Assert-Equal -Actual (Test-ReadFromChangesAlone -Reading $switchedReading) -Expected $true -Message "The switch was read by Delta Imports, from Microsoft Graph's changes alone (JIM read it $switchedReading)"
 
     Add-StepResult -Name "SwitchToCloud" -Passed $true -Detail "JIM read the two switched users and the group $switchedReading; the rest unchanged"
     Write-Host "  OK The switched users and the group read as cloud: $switchedReading" -ForegroundColor Green
@@ -843,9 +851,12 @@ try {
         catch { $observations.Add("Microsoft Graph's changes after the takeover could not be read: $_") }
     }
 
-    # Entra ID sets onPremisesSyncEnabled again at the takeover, so both must come to read as onPremisesDirectory.
+    # Entra ID sets onPremisesSyncEnabled again at the takeover, so both must come to read as onPremisesDirectory, and
+    # from Graph's changes: on 2026-12-15 only a Full Import read a takeover, which is the defect the Connector's check
+    # of each read against its change closes.
     $stillDifferent = @(Get-AuthorityMismatch -Expected $backExpected)
     Assert-Equal -Actual $stillDifferent.Count -Expected 0 -Message "Objects JIM reads differently from Entra ID after the takeover ($($stillDifferent -join '; '))"
+    Assert-Equal -Actual (Test-ReadFromChangesAlone -Reading $takenOverReading) -Expected $true -Message "The takeover was read by Delta Imports, from Microsoft Graph's changes alone (JIM read it $takenOverReading)"
     Write-Host "  OK The user and the group read as onPremisesDirectory again: $takenOverReading" -ForegroundColor Green
 
     # Active Directory owns them again, so they have left the scope of the outbound rules for cloud-managed objects.

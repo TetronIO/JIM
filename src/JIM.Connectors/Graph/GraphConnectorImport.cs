@@ -32,6 +32,15 @@ namespace JIM.Connectors.Graph;
 /// object, whichever run reads it. The whole round is read before any object is, so each object is read once however
 /// many times the round reports it, and as it stands after the round's link was issued.
 /// </para>
+/// <para>
+/// Graph reports a change once, and the read that follows can be answered from before it (replication delay), which
+/// would lose the change until the next Full Import. Each read is therefore compared with what the round reported of
+/// the object (<see cref="GraphReportedChange"/>). An object whose read disagrees is held back and read again once
+/// every other change has been staged, with pauses while it still disagrees; one that never agrees is staged as last
+/// read and named in the persisted state, so the next Delta Import reads it again whether or not Graph reports it
+/// again. Which of the read and the report is the later cannot be known, since the object may have changed again
+/// since the round was read, so the report's values are never staged in place of the read's.
+/// </para>
 /// </remarks>
 internal sealed class GraphConnectorImport
 {
@@ -44,6 +53,18 @@ internal sealed class GraphConnectorImport
     /// </summary>
     internal static readonly TimeSpan[] NotFoundRetryDelays = [TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10)];
 
+    /// <summary>
+    /// How long to wait before reading again an object whose read still disagrees with the change a delta round
+    /// reported of it, once every other change has been staged.
+    /// </summary>
+    internal static readonly TimeSpan[] ReadAgainDelays = NotFoundRetryDelays;
+
+    /// <summary>
+    /// How many objects whose read disagrees with their change a run holds back to read again, and so how many it can
+    /// name for the next Delta Import. Bounds what the run waits for and what it persists; any more are staged as read.
+    /// </summary>
+    internal const int MaximumReadAgain = 200;
+
     private const string UserType = "#microsoft.graph.user";
     private const string GroupType = "#microsoft.graph.group";
 
@@ -51,6 +72,9 @@ internal sealed class GraphConnectorImport
     private readonly ILogger _logger;
     private readonly Dictionary<string, string> _deltaLinks = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, List<GraphChange>> _changes = new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<(GraphImportTarget Target, GraphChange Change)> _held = [];
+    private readonly Dictionary<string, List<string>> _readAgain = new(StringComparer.OrdinalIgnoreCase);
+    private List<ConnectedSystemImportObject>? _heldAsReadAgain;
     private readonly DateTimeOffset _startedAt = DateTimeOffset.UtcNow;
     private GraphImportPlan? _plan;
 
@@ -198,7 +222,8 @@ internal sealed class GraphConnectorImport
 
         foreach (var target in targets)
         {
-            if (await ReadChangesAsync(target, state!.DeltaLinks[target.Name], progress, cancellationToken) is { } refused)
+            var readAgain = state!.ReadAgain.GetValueOrDefault(target.Name) ?? [];
+            if (await ReadChangesAsync(target, state.DeltaLinks[target.Name], readAgain, progress, cancellationToken) is { } refused)
                 return refused;
         }
 
@@ -207,13 +232,16 @@ internal sealed class GraphConnectorImport
 
     /// <summary>
     /// Reads one Object Type's delta round to its end. Each object's last appearance in the round decides whether it
-    /// was removed: one removed and restored within the round is read as it now stands.
+    /// was removed: one removed and restored within the round is read as it now stands. What the round reported of each
+    /// changed object is kept to compare its read with.
     /// </summary>
+    /// <param name="readAgain">Objects the last run could not settle, read again whether or not the round reports them.</param>
     /// <returns>Why the round cannot be read; null when it was.</returns>
-    private async Task<JimMessage?> ReadChangesAsync(GraphImportTarget target, string deltaLink, IConnectorProgress progress, CancellationToken cancellationToken)
+    private async Task<JimMessage?> ReadChangesAsync(GraphImportTarget target, string deltaLink, List<string> readAgain, IConnectorProgress progress,
+        CancellationToken cancellationToken)
     {
         await progress.EnterPhaseAsync(GraphConnectorPhases.Prepare, GraphText.Of(nameof(GraphConnectorMessages.Import_ReadingChanges), GraphText.Collection(target.IsUser)));
-        var removedById = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        var changes = new Dictionary<string, GraphChange>(StringComparer.OrdinalIgnoreCase);
         var url = deltaLink;
         var pageNumber = 0;
         try
@@ -230,8 +258,16 @@ internal sealed class GraphConnectorImport
                 foreach (var (entry, id) in page.Value.Select(e => (Entry: e, Id: ReadId(e))).Where(e => e.Id != null))
                 {
                     // Removed then re-added, so the dictionary's order is each object's last appearance.
-                    removedById.Remove(id!);
-                    removedById[id!] = entry.ValueKind == JsonValueKind.Object && entry.TryGetProperty("@removed", out _);
+                    changes.Remove(id!, out var change);
+                    change ??= new GraphChange(id!);
+                    change.Removed = entry.ValueKind == JsonValueKind.Object && entry.TryGetProperty("@removed", out _);
+
+                    // What was reported of an object before it was removed says nothing of it once it is restored.
+                    if (change.Removed)
+                        change.Reported = null;
+                    else
+                        (change.Reported ??= new GraphReportedChange(target.Compared.Count)).Add(entry, target.Compared);
+                    changes[id!] = change;
                 }
 
                 if (page.NextLink != null)
@@ -251,9 +287,16 @@ internal sealed class GraphConnectorImport
             return GraphText.Of(nameof(GraphConnectorMessages.Import_DeltaLinkRefused), GraphText.Collection(target.IsUser), ex.ErrorCode ?? $"HTTP {(int)ex.StatusCode}");
         }
 
-        _changes[target.Name] = removedById.Select(c => new GraphChange(c.Key, c.Value)).ToList();
+        var reported = changes.Count;
+        foreach (var id in readAgain.Where(id => !changes.ContainsKey(id)))
+            changes[id] = new GraphChange(id) { CarriedOver = true };
+
+        _changes[target.Name] = changes.Values.ToList();
         _logger.Information("Microsoft Graph Delta Import: {Changed} {Collection} changed and {Removed} removed.",
-            removedById.Count(c => !c.Value), target.Collection, removedById.Count(c => c.Value));
+            changes.Values.Count(c => c is { Removed: false, CarriedOver: false }), target.Collection, changes.Values.Count(c => c.Removed));
+        if (changes.Count > reported)
+            _logger.Information("Microsoft Graph Delta Import: reading {Count} {Collection} again that the last run read differently from the change Graph reported of them.",
+                changes.Count - reported, target.Collection);
         return null;
     }
 
@@ -271,30 +314,153 @@ internal sealed class GraphConnectorImport
         GraphImportPosition position, IConnectorProgress progress, CancellationToken cancellationToken)
     {
         var result = new ConnectedSystemImportResult();
+        var pageSize = Math.Clamp(runProfile.PageSize, 1, MaximumPageSize);
         var (targetIndex, staged) = NextChange(plan, position.TargetIndex, position.ChangesStaged);
         if (targetIndex >= plan.Targets.Count)
-            return Finish(result, plan);
+            return _held.Count > 0 ? await ReadAgainPageAsync(result, plan, pageSize, staged, progress, cancellationToken) : Finish(result, plan);
 
         var target = plan.Targets[targetIndex];
         var changes = _changes[target.Name];
-        var page = changes.Skip(staged).Take(Math.Clamp(runProfile.PageSize, 1, MaximumPageSize)).ToList();
+        var page = changes.Skip(staged).Take(pageSize).ToList();
         await progress.EnterPhaseAsync(GraphConnectorPhases.Fetch, GraphText.Of(nameof(GraphConnectorMessages.Import_FetchingChanged), GraphText.Collection(target.IsUser)));
 
         result.ImportObjects.AddRange(page.Where(c => c.Removed).Select(c => Deletion(target, c.Id)));
-        var read = await ReadCurrentStateAsync(target, page.Where(c => !c.Removed).Select(c => c.Id).ToList(), cancellationToken);
+        var read = await ReadCurrentStateAsync(target, page.Where(c => c is { Removed: false, CarriedOver: false }).Select(c => c.Id).ToList(), mustExist: true, cancellationToken);
+        read = HoldThoseThatDisagree(target, read, page);
+
+        // An object the last run could not settle was not reported by this round. If Graph can no longer find it, its
+        // removal is on its way in a later round, so it is neither a failure nor a deletion to stage.
+        read.AddRange(await ReadCurrentStateAsync(target, page.Where(c => c is { Removed: false, CarriedOver: true }).Select(c => c.Id).ToList(), mustExist: false, cancellationToken));
         if (target.Members || target.Owners)
             await ReadRelationshipsAsync(read, target, cancellationToken);
         result.ImportObjects.AddRange(read.Select(s => s.ImportObject));
         await progress.ReportObjectsReadAsync(result.ImportObjects.Count);
 
+        // Objects held back are read again once every other change has been staged, which is also the longest the run
+        // can leave them without waiting.
         var next = NextChange(plan, targetIndex, staged + page.Count);
-        if (next.TargetIndex < plan.Targets.Count)
+        if (next.TargetIndex < plan.Targets.Count || _held.Count > 0)
             result.PaginationTokens.Add(new GraphImportPosition(next.TargetIndex, null, next.ChangesStaged).ToToken());
         else
             Finish(result, plan);
 
         _logger.Debug("Microsoft Graph Delta Import: staged {Count} changed {ObjectType} object(s).", result.ImportObjects.Count, target.Name);
         return result;
+    }
+
+    /// <summary>
+    /// Takes out of a page's reads those that disagree with what the round reported of the object, holding them to be
+    /// read again at the end of the run. Once <see cref="MaximumReadAgain"/> are held, any more are staged as read.
+    /// </summary>
+    /// <returns>The reads to stage now.</returns>
+    private List<StagedObject> HoldThoseThatDisagree(GraphImportTarget target, List<StagedObject> read, List<GraphChange> page)
+    {
+        var changes = page.ToDictionary(c => c.Id, StringComparer.OrdinalIgnoreCase);
+        var agreeing = new List<StagedObject>(read.Count);
+        var properties = new SortedSet<string>(StringComparer.Ordinal);
+        var held = 0;
+        var stagedAsRead = 0;
+        foreach (var staged in read)
+        {
+            if (staged.Id == null || !changes.TryGetValue(staged.Id, out var change)
+                                  || change.Reported?.Disagreements(staged.Source, target.Compared) is not { Count: > 0 } disagreements)
+            {
+                agreeing.Add(staged);
+                continue;
+            }
+
+            properties.UnionWith(disagreements);
+            if (_held.Count < MaximumReadAgain)
+            {
+                _held.Add((target, change));
+                held++;
+            }
+            else
+            {
+                agreeing.Add(staged);
+                stagedAsRead++;
+            }
+        }
+
+        if (held > 0)
+            _logger.Information("Microsoft Graph Delta Import: the read of {Count} changed {Collection} disagrees with the change Graph reported of them ({Properties}). " +
+                                "Reading them again once the run's other changes are staged.", held, target.Collection, string.Join(", ", properties));
+        if (stagedAsRead > 0)
+            _logger.Warning("Microsoft Graph Delta Import: the read of {Count} more changed {Collection} disagrees with the change Graph reported of them ({Properties}), " +
+                            "and the run already holds the {Maximum} it reads again. They are staged as read; if they then differ from Entra ID, a Full Import reads them.",
+                stagedAsRead, target.Collection, string.Join(", ", properties), MaximumReadAgain);
+        return agreeing;
+    }
+
+    /// <summary>
+    /// The run's last pages: the objects held back because their read disagreed with their change, read again and paged
+    /// out like any others.
+    /// </summary>
+    private async Task<ConnectedSystemImportResult> ReadAgainPageAsync(ConnectedSystemImportResult result, GraphImportPlan plan, int pageSize, int staged,
+        IConnectorProgress progress, CancellationToken cancellationToken)
+    {
+        _heldAsReadAgain ??= await ReadHeldAgainAsync(plan, progress, cancellationToken);
+        result.ImportObjects.AddRange(_heldAsReadAgain.Skip(staged).Take(pageSize));
+        await progress.ReportObjectsReadAsync(result.ImportObjects.Count);
+
+        if (staged + result.ImportObjects.Count < _heldAsReadAgain.Count)
+            result.PaginationTokens.Add(new GraphImportPosition(plan.Targets.Count, null, staged + result.ImportObjects.Count).ToToken());
+        else
+            Finish(result, plan);
+
+        return result;
+    }
+
+    /// <summary>
+    /// Reads every held object again, pausing and reading once more while any still disagrees with its change. Those
+    /// that never agree are staged as last read and named for the next Delta Import to read again.
+    /// </summary>
+    private async Task<List<ConnectedSystemImportObject>> ReadHeldAgainAsync(GraphImportPlan plan, IConnectorProgress progress, CancellationToken cancellationToken)
+    {
+        var objects = new List<ConnectedSystemImportObject>(_held.Count);
+        foreach (var target in plan.Targets)
+        {
+            var reported = _held.Where(h => h.Target == target).ToDictionary(h => h.Change.Id, h => h.Change.Reported!, StringComparer.OrdinalIgnoreCase);
+            if (reported.Count == 0)
+                continue;
+
+            await progress.EnterPhaseAsync(GraphConnectorPhases.Fetch, GraphText.Of(nameof(GraphConnectorMessages.Import_FetchingChanged), GraphText.Collection(target.IsUser)));
+            var settled = new List<StagedObject>(reported.Count);
+            var outstanding = reported.Keys.ToList();
+            for (var attempt = 0; ; attempt++)
+            {
+                var read = await ReadCurrentStateAsync(target, outstanding, mustExist: true, cancellationToken);
+                var disagreeing = new List<StagedObject>();
+                foreach (var staged in read)
+                {
+                    var disagrees = staged.Id != null && reported.TryGetValue(staged.Id, out var change) && change.Disagreements(staged.Source, target.Compared).Count > 0;
+                    (disagrees ? disagreeing : settled).Add(staged);
+                }
+
+                if (disagreeing.Count == 0)
+                    break;
+
+                if (attempt >= ReadAgainDelays.Length)
+                {
+                    settled.AddRange(disagreeing);
+                    _readAgain[target.Name] = disagreeing.Select(s => s.Id!).ToList();
+                    _logger.Warning("Microsoft Graph Delta Import: the read of {Count} changed {Collection} still disagrees with the change Graph reported of them. " +
+                                    "They are staged as read, and the next Delta Import reads them again.", disagreeing.Count, target.Collection);
+                    break;
+                }
+
+                _logger.Information("Microsoft Graph Delta Import: the read of {Count} changed {Collection} still disagrees with the change Graph reported of them. Reading them again in {Delay}.",
+                    disagreeing.Count, target.Collection, ReadAgainDelays[attempt]);
+                await _client.DelayAsync(ReadAgainDelays[attempt], cancellationToken);
+                outstanding = disagreeing.Select(s => s.Id!).ToList();
+            }
+
+            if (target.Members || target.Owners)
+                await ReadRelationshipsAsync(settled, target, cancellationToken);
+            objects.AddRange(settled.Select(s => s.ImportObject));
+        }
+
+        return objects;
     }
 
     /// <summary>Where the next change to stage is, passing over Object Types with none left; past the last type when none remain.</summary>
@@ -312,7 +478,11 @@ internal sealed class GraphConnectorImport
     /// Staged as deleted it could delete an object that exists, and left out its change would be lost when the link
     /// advanced. Failing keeps the old link, and the next run either reads it or is told it was removed.
     /// </summary>
-    private async Task<List<StagedObject>> ReadCurrentStateAsync(GraphImportTarget target, List<string> ids, CancellationToken cancellationToken)
+    /// <param name="mustExist">
+    /// False for objects this round did not report, read again from the last run: one Graph cannot find is left out,
+    /// neither read again nor a failure.
+    /// </param>
+    private async Task<List<StagedObject>> ReadCurrentStateAsync(GraphImportTarget target, List<string> ids, bool mustExist, CancellationToken cancellationToken)
     {
         var staged = new List<StagedObject>(ids.Count);
         var outstanding = ids;
@@ -339,6 +509,13 @@ internal sealed class GraphConnectorImport
 
             if (notFound.Count == 0)
                 break;
+
+            if (!mustExist)
+            {
+                _logger.Information("Microsoft Graph Delta Import: {Count} {Collection} the last run named to read again can no longer be found. " +
+                                    "Graph reports their removal in a later round.", notFound.Count, target.Collection);
+                break;
+            }
 
             if (attempt >= NotFoundRetryDelays.Length)
                 throw new GraphRequestException(
@@ -379,7 +556,8 @@ internal sealed class GraphConnectorImport
         {
             DeltaLinks = new Dictionary<string, string>(_deltaLinks, StringComparer.OrdinalIgnoreCase),
             CapturedAt = _startedAt,
-            Signatures = plan.Targets.ToDictionary(t => t.Name, t => t.Signature, StringComparer.OrdinalIgnoreCase)
+            Signatures = plan.Targets.ToDictionary(t => t.Name, t => t.Signature, StringComparer.OrdinalIgnoreCase),
+            ReadAgain = new Dictionary<string, List<string>>(_readAgain, StringComparer.OrdinalIgnoreCase)
         }.Serialise();
         return result;
     }
@@ -409,7 +587,7 @@ internal sealed class GraphConnectorImport
             importObject.AddAttributeValueError(unreadable.AttributeName, unreadable.Value, unreadable.Reason);
 
         var hiddenMembership = string.Equals(ReadString(graphObject, GraphSchemaCatalogue.Visibility), GraphSchemaCatalogue.HiddenMembership, StringComparison.OrdinalIgnoreCase);
-        return new StagedObject(read.Id, importObject, hiddenMembership);
+        return new StagedObject(read.Id, importObject, hiddenMembership, graphObject);
     }
 
     /// <summary>
@@ -498,10 +676,23 @@ internal sealed class GraphConnectorImport
             ? value.GetString()
             : null;
 
-    private sealed record StagedObject(string? Id, ConnectedSystemImportObject ImportObject, bool HiddenMembership);
+    /// <param name="Source">The object as Graph answered, for comparing with the change a delta round reported of it.</param>
+    private sealed record StagedObject(string? Id, ConnectedSystemImportObject ImportObject, bool HiddenMembership, JsonElement Source);
 
-    /// <summary>An object a delta round reported, by its last appearance in the round.</summary>
-    private sealed record GraphChange(string Id, bool Removed);
+    /// <summary>An object a Delta Import reads: one a delta round reported, or one the last run named to read again.</summary>
+    private sealed class GraphChange(string id)
+    {
+        public string Id { get; } = id;
+
+        /// <summary>Whether the object's last appearance in the round was its removal.</summary>
+        public bool Removed { get; set; }
+
+        /// <summary>What the round reported of the object; null when it was removed, or was not reported by this round.</summary>
+        public GraphReportedChange? Reported { get; set; }
+
+        /// <summary>Whether the last run named the object to read again and this round did not report it.</summary>
+        public bool CarriedOver { get; init; }
+    }
 
     /// <summary>How the run reads, settled before its first page.</summary>
     /// <param name="FellBack">A Delta Import reading every object because it could not read the changes.</param>

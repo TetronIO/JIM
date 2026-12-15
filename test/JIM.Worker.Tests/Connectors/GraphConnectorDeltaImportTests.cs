@@ -362,6 +362,157 @@ public class GraphConnectorDeltaImportTests : GraphImportTestBase
     }
 
     [Test]
+    public async Task DeltaImport_ReadAnswersWithTheObjectAsItWasBeforeTheChange_IsReadAgainUntilItAgreesWithTheChangeAsync()
+    {
+        // Graph reports a change once, and the read of the object that follows can be answered by a replica the change
+        // has not reached (#3029): a user Cloud Sync had just taken over was reported, read as still managed in Entra ID,
+        // and never reported again. The change itself says what the object now holds, so a read that disagrees with it
+        // is read again.
+        Tenant.AddUser("u1", "Ada", u => u["jobTitle"] = "Analyst");
+        Tenant.AddUser("u2", "Grace");
+        var system = ConnectedSystem(Users("displayName", "jobTitle"));
+        var state = await FullImportStateAsync(system);
+
+        Tenant.AnswerReadsAsItStandsNow("users", "u1", reads: 3);
+        var ada = Tenant.Users.Single(u => (string)u["id"]! == "u1");
+        ada["onPremisesSyncEnabled"] = true;
+        ada["jobTitle"] = "Engineer";
+        Tenant.RecordChange("users", "u1");
+        Tenant.RecordChange("users", "u2");
+        var results = await DeltaAsync(system, state);
+
+        var objects = results.SelectMany(r => r.ImportObjects).ToList();
+        var staged = objects.Single(o => Values(o, "id").Single() == "u1");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(objects, Has.Count.EqualTo(2), "Each object is staged once, however many times it is read.");
+            Assert.That(Values(staged, "sourceOfAuthority"), Is.EqualTo(new[] { "onPremisesDirectory" }));
+            Assert.That(Values(staged, "jobTitle"), Is.EqualTo(new[] { "Engineer" }));
+            Assert.That(ReadAgain(results), Is.Empty);
+            Assert.That(results.Select(r => r.WarningMessage), Is.All.Null);
+        }
+    }
+
+    [Test]
+    public async Task DeltaImport_ReadNeverAgreesWithTheChange_IsStagedAsReadAndReadAgainByTheNextDeltaImportAsync()
+    {
+        // Which of the two is the later cannot be known: the read may be behind the change, or the object may have
+        // changed again since the round was read. What was read is staged, and the next Delta Import reads the object
+        // again whether or not Graph reports it again, so a change is not lost until the next Full Import.
+        Tenant.AddUser("u1", "Ada", u => u["jobTitle"] = "Analyst");
+        var system = ConnectedSystem(Users("displayName", "jobTitle"));
+        var state = await FullImportStateAsync(system);
+
+        Tenant.AnswerReadsAsItStandsNow("users", "u1", reads: 100);
+        Tenant.Users.Single(u => (string)u["id"]! == "u1")["jobTitle"] = "Engineer";
+        Tenant.RecordChange("users", "u1");
+        var first = await DeltaAsync(system, state);
+
+        Tenant.AnswerReadsAsItStandsNow("users", "u1", reads: 0);
+        var second = await DeltaAsync(system, first.Last().PersistedConnectorData);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Values(first.SelectMany(r => r.ImportObjects).Single(), "jobTitle"), Is.EqualTo(new[] { "Analyst" }));
+            Assert.That(ReadAgain(first), Is.EqualTo(new[] { "user:u1" }));
+            Assert.That(Values(second.SelectMany(r => r.ImportObjects).Single(), "jobTitle"), Is.EqualTo(new[] { "Engineer" }));
+            Assert.That(second.SelectMany(r => r.ImportObjects).Single().ChangeType, Is.EqualTo(ObjectChangeType.Updated));
+            Assert.That(ReadAgain(second), Is.Empty, "An object is carried to the next Delta Import once, not until it agrees.");
+            Assert.That(second.Select(r => r.CompleteRead), Is.All.False);
+        }
+    }
+
+    [Test]
+    public async Task DeltaImport_ValueClearedButReadAnswersWithIt_IsReadAgainAsync()
+    {
+        // A change that clears a value reports it as null, which a read that still answers with the value disagrees with.
+        Tenant.AddUser("u1", "Ada", u => u["jobTitle"] = "Analyst");
+        var system = ConnectedSystem(Users("displayName", "jobTitle"));
+        var state = await FullImportStateAsync(system);
+
+        Tenant.AnswerReadsAsItStandsNow("users", "u1", reads: 2);
+        Tenant.Users.Single(u => (string)u["id"]! == "u1")["jobTitle"] = null;
+        Tenant.RecordChange("users", "u1");
+        var results = await DeltaAsync(system, state);
+
+        Assert.That(Values(results.SelectMany(r => r.ImportObjects).Single(), "jobTitle"), Is.Empty);
+    }
+
+    [Test]
+    public async Task DeltaImport_GroupReadAnswersAsItWasBeforeTheChange_IsStagedOnceWithItsMembershipAsync()
+    {
+        Tenant.AddGroup("g1", "Finance");
+        Tenant.Members["g1"] = [("user", "u1"), ("user", "u2")];
+        var system = ConnectedSystem(Groups("displayName", "description", "members"));
+        var state = await FullImportStateAsync(system);
+
+        Tenant.AnswerReadsAsItStandsNow("groups", "g1", reads: 2);
+        Tenant.Groups.Single(g => (string)g["id"]! == "g1")["description"] = "The finance team";
+        Tenant.RecordChange("groups", "g1");
+        var results = await DeltaAsync(system, state);
+
+        var group = results.SelectMany(r => r.ImportObjects).Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Values(group, "description"), Is.EqualTo(new[] { "The finance team" }));
+            Assert.That(group.Attributes.Single(a => a.Name == "members").ReferenceValues, Is.EquivalentTo(new[] { "u1", "u2" }));
+            Assert.That(Tenant.MembersRequested.Skip(_membersRequestedByTheFullImport), Is.EqualTo(new[] { "g1" }),
+                "A group whose read disagrees with its change has its membership read once, when it is staged.");
+        }
+    }
+
+    [Test]
+    public async Task DeltaImport_ObjectCarriedFromTheLastRunHasSinceGone_IsLeftForGraphToReportAsRemovedAsync()
+    {
+        // An object read again because the last run could not settle it was not reported by this round. If Graph can no
+        // longer find it, its removal is on its way in a later round, so the run neither fails nor stages a deletion.
+        Tenant.AddUser("u1", "Ada", u => u["jobTitle"] = "Analyst");
+        var system = ConnectedSystem(Users("displayName", "jobTitle"));
+        var state = await FullImportStateAsync(system);
+
+        Tenant.AnswerReadsAsItStandsNow("users", "u1", reads: 100);
+        Tenant.Users.Single(u => (string)u["id"]! == "u1")["jobTitle"] = "Engineer";
+        Tenant.RecordChange("users", "u1");
+        var first = await DeltaAsync(system, state);
+
+        Tenant.Users.Remove("u1");
+        var second = await DeltaAsync(system, first.Last().PersistedConnectorData);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(second.SelectMany(r => r.ImportObjects), Is.Empty);
+            Assert.That(ReadAgain(second), Is.Empty);
+        }
+    }
+
+    [Test]
+    public async Task DeltaImport_ManyReadsDisagreeWithTheirChanges_HoldsOnlySoManyToReadAgainAsync()
+    {
+        // Reading again is bounded, so a tenant where many reads disagree costs a run one short wait, not one per object.
+        var count = GraphConnectorImport.MaximumReadAgain + 5;
+        for (var i = 0; i < count; i++)
+            Tenant.AddUser($"u{i:000}", $"User {i}", u => u["jobTitle"] = "Analyst");
+        var system = ConnectedSystem(Users("displayName", "jobTitle"));
+        var state = await FullImportStateAsync(system, pageSize: 500);
+
+        for (var i = 0; i < count; i++)
+        {
+            Tenant.AnswerReadsAsItStandsNow("users", $"u{i:000}", reads: 100);
+            Tenant.Users.Single(u => (string)u["id"]! == $"u{i:000}")["jobTitle"] = "Engineer";
+            Tenant.RecordChange("users", $"u{i:000}");
+        }
+
+        var results = await DeltaAsync(system, state, pageSize: 100);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(results.SelectMany(r => r.ImportObjects).Select(o => Values(o, "id").Single()).ToList(), Is.Unique.And.Count.EqualTo(count));
+            Assert.That(results.Select(r => r.ImportObjects.Count), Is.All.LessThanOrEqualTo(100), "Objects read again are paged like any others.");
+            Assert.That(ReadAgain(results), Has.Count.EqualTo(GraphConnectorImport.MaximumReadAgain));
+        }
+    }
+
+    [Test]
     public void GetPhases_DeltaImport_DeclaresPreparingAndFetching()
     {
         var phases = new GraphConnector().GetPhases(ConnectedSystem(Users("displayName")), new ConnectedSystemRunProfile { Name = "Delta Import", RunType = ConnectedSystemRunType.DeltaImport });
@@ -401,11 +552,20 @@ public class GraphConnectorDeltaImportTests : GraphImportTestBase
         Assert.That(new GraphConnector().RemoveImportWatermark("""{"deltaLinks":{"user":"x"}}""", Logger), Is.Null);
     }
 
-    private async Task<string> FullImportStateAsync(ConnectedSystem connectedSystem)
+    private async Task<string> FullImportStateAsync(ConnectedSystem connectedSystem, int pageSize = 100)
     {
-        var results = await RunAsync(connectedSystem);
+        var results = await RunAsync(connectedSystem, pageSize);
+        _membersRequestedByTheFullImport = Tenant.MembersRequested.Count;
         return results.Last().PersistedConnectorData ?? throw new AssertionException("The Full Import persisted no state.");
     }
+
+    private int _membersRequestedByTheFullImport;
+
+    /// <summary>The objects a run's persisted state names for the next Delta Import to read again, each as <c>type:id</c>.</summary>
+    private List<string> ReadAgain(List<ConnectedSystemImportResult> results) =>
+        GraphImportState.Read(results.Last().PersistedConnectorData, Logger)!.ReadAgain
+            .SelectMany(t => t.Value.Select(id => $"{t.Key}:{id}"))
+            .ToList();
 
     private async Task<List<ConnectedSystemImportResult>> DeltaAsync(ConnectedSystem connectedSystem, string? persistedConnectorData, int pageSize = 100)
     {
