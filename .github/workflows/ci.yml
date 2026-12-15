@@ -799,8 +799,8 @@ jobs:
     # Hub on every run, so an outage at either blocks merges while it lasts.
     #
     # Always on a GitHub-hosted runner, pushes to main included: a fresh VM with systemd, Docker and Podman,
-    # where the check can create an account, change a sysctl and take port 443. The self-hosted runners are
-    # not assumed to allow any of that.
+    # where the check can create an account, change a sysctl and take a port below 1024. The self-hosted
+    # runners are not assumed to allow any of that.
     if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -928,21 +928,27 @@ jobs:
         "JIM_CI_AUTHORITY=$authority" >> $env:GITHUB_ENV
         "## Deployment boot" >> $env:GITHUB_STEP_SUMMARY
 
-    # One leg at a time, since each takes port 443; each stops JIM when it finishes, pass or fail. A failed
-    # leg does not stop the next, so that one run reports every runtime.
+    # One leg at a time, since each takes the same port; each stops JIM when it finishes, pass or fail. A
+    # failed leg does not stop the next, so that one run reports every runtime.
+    #
+    # On port 444, not the installer's default of 443: some GitHub-hosted runners hold 443 themselves (a
+    # process named outbound-proxy listens on 127.0.0.2:443 before the job starts), and the installer rightly
+    # refuses a port something else on the host listens on, which failed all three legs at random (#3178,
+    # #3189). Still below 1024, so the rootless leg proves the installer lowers the unprivileged-port
+    # threshold. The deployment lab, on its own VMs, keeps 443.
     - name: Docker
       shell: pwsh
-      run: ./test/ci/deployment/Invoke-DeploymentBoot.ps1 -BundlePath "$env:RUNNER_TEMP/bundle/jim-release-ci" -Runtime docker -Authority $env:JIM_CI_AUTHORITY -OutputPath "$env:RUNNER_TEMP/deployment-boot"
+      run: ./test/ci/deployment/Invoke-DeploymentBoot.ps1 -BundlePath "$env:RUNNER_TEMP/bundle/jim-release-ci" -Runtime docker -Authority $env:JIM_CI_AUTHORITY -OutputPath "$env:RUNNER_TEMP/deployment-boot" -Port 444
 
     - name: Podman, rootful
       if: ${{ !cancelled() && steps.idp.outcome == 'success' }}
       shell: pwsh
-      run: ./test/ci/deployment/Invoke-DeploymentBoot.ps1 -BundlePath "$env:RUNNER_TEMP/bundle/jim-release-ci" -Runtime podman -Authority $env:JIM_CI_AUTHORITY -OutputPath "$env:RUNNER_TEMP/deployment-boot"
+      run: ./test/ci/deployment/Invoke-DeploymentBoot.ps1 -BundlePath "$env:RUNNER_TEMP/bundle/jim-release-ci" -Runtime podman -Authority $env:JIM_CI_AUTHORITY -OutputPath "$env:RUNNER_TEMP/deployment-boot" -Port 444
 
     - name: Podman, rootless
       if: ${{ !cancelled() && steps.idp.outcome == 'success' }}
       shell: pwsh
-      run: ./test/ci/deployment/Invoke-DeploymentBoot.ps1 -BundlePath "$env:RUNNER_TEMP/bundle/jim-release-ci" -Runtime podman -Rootless -Authority $env:JIM_CI_AUTHORITY -OutputPath "$env:RUNNER_TEMP/deployment-boot"
+      run: ./test/ci/deployment/Invoke-DeploymentBoot.ps1 -BundlePath "$env:RUNNER_TEMP/bundle/jim-release-ci" -Runtime podman -Rootless -Authority $env:JIM_CI_AUTHORITY -OutputPath "$env:RUNNER_TEMP/deployment-boot" -Port 444
 
     - name: Compare what the runtimes run
       if: ${{ !cancelled() && steps.idp.outcome == 'success' }}
