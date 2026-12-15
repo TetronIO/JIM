@@ -78,12 +78,12 @@ Describe 'New-Scenario038People and New-Scenario038Groups' {
         $script:Groups | ForEach-Object { $_.Members | ForEach-Object { $_ | Should -BeIn $keys } }
     }
 
-    It 'makes four people, the fourth switched while the Connected System is not tracking' {
+    It 'makes four people, the fourth switched while the Connected System is tracking' {
         @($script:People | ForEach-Object { $_.Key }) | Should -Be @('p01', 'p02', 'p03', 'p04')
-        ($script:People | Where-Object Key -eq 'p04').Role | Should -Be 'Switched without tracking'
+        ($script:People | Where-Object Key -eq 'p04').Role | Should -Be 'Switched while tracked'
     }
 
-    It 'keeps the person switched without tracking out of both groups, so no group changes with it' {
+    It 'keeps the person switched while tracked out of both groups, so no group changes with it' {
         $script:Groups | ForEach-Object { $_.Members | Should -Not -Contain 'p04' }
     }
 }
