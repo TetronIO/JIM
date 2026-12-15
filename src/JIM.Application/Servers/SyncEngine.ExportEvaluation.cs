@@ -185,13 +185,7 @@ public partial class SyncEngine
     /// Export is one whose Create has been exported.</param>
     public bool IsProvisioningNeverExported(ConnectedSystemObject cso, PendingExport? existingPendingExport) =>
         cso.Status == ConnectedSystemObjectStatus.PendingProvisioning &&
-        existingPendingExport is
-        {
-            ChangeType: PendingExportChangeType.Create,
-            Status: PendingExportStatus.Pending,
-            LastAttemptedAt: null,
-            ErrorCount: 0
-        };
+        existingPendingExport != null && IsUnsentCreate(existingPendingExport);
 
     /// <summary>
     /// Decides whether an exported Create Pending Export, for a Pending Provisioning CSO absent from an

@@ -579,16 +579,19 @@ public class SyncRuleScopingPreviewAdapter : IConfigurationChangePreviewAdapter
     private static bool WouldRecall(SyncRule rule, SyncRule standIn, ConnectedSystemObject account, IReadOnlyList<SyncRule> coveringSiblings,
         bool coveredByRule) =>
         standIn.OutboundOutOfScopeAction == OutboundOutOfScopeAction.RecallValues &&
+        account.Status == ConnectedSystemObjectStatus.Normal &&
         SyncEngine.PlanExportRuleRecall(rule, coveringSiblings, _ => true).Count > 0 &&
         (SyncEngine.ManagingExportRuleId(account) == rule.Id || coveredByRule);
 
     /// <summary>
     /// Whether the rule is one the run withdraws queued changes for on an account that stays (#3192): it manages the account, so a
-    /// covering rule takes it over, or its complete coverage record lists the account. Never a rule that never covered it.
+    /// covering rule takes it over, or its complete coverage record lists the account. Never a rule that never covered it. An
+    /// account not created yet (#3195) has no managing rule to hand over from, so only its coverage record counts.
     /// </summary>
     private static bool RuleHasASayOver(SyncRule rule, ConnectedSystemObject account, bool coveredByRule) =>
-        account.Status == ConnectedSystemObjectStatus.Normal && account.TypeId == rule.ConnectedSystemObjectTypeId &&
-        (SyncEngine.ManagingExportRuleId(account) == rule.Id || coveredByRule);
+        account.TypeId == rule.ConnectedSystemObjectTypeId &&
+        ((account.Status == ConnectedSystemObjectStatus.Normal && SyncEngine.ManagingExportRuleId(account) == rule.Id) ||
+         (account.Status is ConnectedSystemObjectStatus.Normal or ConnectedSystemObjectStatus.PendingProvisioning && coveredByRule));
 
     /// <summary>
     /// One Pending Export Changes Withdrawn delta per attribute for what the rule queued on an account that stays (#3192), selected

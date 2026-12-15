@@ -9,7 +9,8 @@ namespace JIM.Worker.Tests.SyncEngineTests;
 
 /// <summary>
 /// Which queued changes are withdrawn when an export Synchronisation Rule stops covering an account while another rule keeps
-/// it (#3192): the rule's own awaiting changes, less any that the rule's own recall clear replaces on the same attribute.
+/// it (#3192): the rule's own awaiting changes, less any that the rule's own recall clear replaces on the same attribute. From
+/// an account's Create that has not been sent, the rule's own changes too, never the creating rule's (#3195).
 /// </summary>
 [TestFixture]
 public class SyncEngineQueuedChangesWithdrawnForDepartedRuleTests
@@ -58,10 +59,9 @@ public class SyncEngineQueuedChangesWithdrawnForDepartedRuleTests
         Assert.That(SyncEngine.SelectQueuedChangesWithdrawnForDepartedRule(export, DepartedRuleId, []), Is.Empty);
     }
 
-    [TestCase(PendingExportChangeType.Create, PendingExportStatus.Pending)]
     [TestCase(PendingExportChangeType.Delete, PendingExportStatus.Pending)]
     [TestCase(PendingExportChangeType.Update, PendingExportStatus.Executing)]
-    public void SelectQueuedChangesWithdrawnForDepartedRule_CreateDeleteOrExecutingExport_SelectsNothing(PendingExportChangeType changeType, PendingExportStatus status)
+    public void SelectQueuedChangesWithdrawnForDepartedRule_DeleteOrExecutingExport_SelectsNothing(PendingExportChangeType changeType, PendingExportStatus status)
     {
         var export = Export(changeType, status, Change(DepartedRuleId, EmployeeIdAttribute, "a", PendingExportAttributeChangeStatus.Pending));
 
@@ -106,6 +106,88 @@ public class SyncEngineQueuedChangesWithdrawnForDepartedRuleTests
         Assert.Throws<ArgumentNullException>(() => SyncEngine.SelectQueuedChangesWithdrawnForDepartedRule(null!, DepartedRuleId, []));
         Assert.Throws<ArgumentNullException>(() => SyncEngine.SelectQueuedChangesWithdrawnForDepartedRule(
             Export(PendingExportChangeType.Update, PendingExportStatus.Pending), DepartedRuleId, null!));
+    }
+
+    // -- A Create that has not been sent (#3195) ---------------------------------------------------------------------------
+
+    private const int CreatingRuleId = 12;
+
+    [Test]
+    public void SelectQueuedChangesWithdrawnForDepartedRule_UnsentCreate_SelectsOnlyTheDepartedRulesChanges()
+    {
+        var departed = Change(DepartedRuleId, EmployeeIdAttribute, "a", PendingExportAttributeChangeStatus.Pending);
+        var departedToo = Change(DepartedRuleId, DepartmentAttribute, "b", PendingExportAttributeChangeStatus.Pending);
+        var creating = Change(CreatingRuleId, 3, "c", PendingExportAttributeChangeStatus.Pending);
+        var other = Change(OtherRuleId, 4, "d", PendingExportAttributeChangeStatus.Pending);
+        var create = Create(CreatingRuleId, departed, creating, departedToo, other);
+
+        Assert.That(SyncEngine.SelectQueuedChangesWithdrawnForDepartedRule(create, DepartedRuleId, []), Is.EqualTo(new[] { departed, departedToo }));
+    }
+
+    [Test]
+    public void SelectQueuedChangesWithdrawnForDepartedRule_UnsentCreateTheDepartedRuleCreates_SelectsNothing()
+    {
+        var create = Create(DepartedRuleId,
+            Change(DepartedRuleId, EmployeeIdAttribute, "a", PendingExportAttributeChangeStatus.Pending),
+            Change(OtherRuleId, 3, "b", PendingExportAttributeChangeStatus.Pending));
+
+        Assert.That(SyncEngine.SelectQueuedChangesWithdrawnForDepartedRule(create, DepartedRuleId, []), Is.Empty,
+            "the Create cannot create the account without what its creating rule writes");
+    }
+
+    [Test]
+    public void SelectQueuedChangesWithdrawnForDepartedRule_UnsentCreateNamingNoCreatingRule_SelectsNothing()
+    {
+        var create = Create(null,
+            Change(DepartedRuleId, EmployeeIdAttribute, "a", PendingExportAttributeChangeStatus.Pending),
+            Change(OtherRuleId, 3, "b", PendingExportAttributeChangeStatus.Pending));
+
+        Assert.That(SyncEngine.SelectQueuedChangesWithdrawnForDepartedRule(create, DepartedRuleId, []), Is.Empty);
+    }
+
+    [Test]
+    public void SelectQueuedChangesWithdrawnForDepartedRule_UnsentCreateWhoseOnlyChangesAreTheDepartedRules_SelectsNothing()
+    {
+        var create = Create(CreatingRuleId, Change(DepartedRuleId, EmployeeIdAttribute, "a", PendingExportAttributeChangeStatus.Pending));
+
+        Assert.That(SyncEngine.SelectQueuedChangesWithdrawnForDepartedRule(create, DepartedRuleId, []), Is.Empty,
+            "a Create left with nothing would be removed, and the account would then read as one whose Create was already sent");
+    }
+
+    [TestCase(PendingExportStatus.Executing, 0, false)]
+    [TestCase(PendingExportStatus.Exported, 0, false)]
+    [TestCase(PendingExportStatus.ExportNotConfirmed, 0, false)]
+    [TestCase(PendingExportStatus.Parked, 0, false)]
+    [TestCase(PendingExportStatus.Pending, 1, false)]
+    [TestCase(PendingExportStatus.Pending, 0, true)]
+    public void SelectQueuedChangesWithdrawnForDepartedRule_CreateASenderHasTouched_SelectsNothing(PendingExportStatus status, int errorCount, bool attempted)
+    {
+        var create = Create(CreatingRuleId,
+            Change(DepartedRuleId, EmployeeIdAttribute, "a", PendingExportAttributeChangeStatus.Pending),
+            Change(CreatingRuleId, 3, "b", PendingExportAttributeChangeStatus.Pending));
+        create.Status = status;
+        create.ErrorCount = errorCount;
+        create.LastAttemptedAt = attempted ? DateTime.UtcNow : null;
+
+        Assert.That(SyncEngine.SelectQueuedChangesWithdrawnForDepartedRule(create, DepartedRuleId, []), Is.Empty);
+    }
+
+    [TestCase(PendingExportAttributeChangeStatus.ExportedPendingConfirmation)]
+    [TestCase(PendingExportAttributeChangeStatus.ExportedNotConfirmed)]
+    public void SelectQueuedChangesWithdrawnForDepartedRule_UnsentCreateChangeAlreadySent_IsNotSelected(PendingExportAttributeChangeStatus status)
+    {
+        var create = Create(CreatingRuleId,
+            Change(DepartedRuleId, EmployeeIdAttribute, "a", status),
+            Change(CreatingRuleId, 3, "b", PendingExportAttributeChangeStatus.Pending));
+
+        Assert.That(SyncEngine.SelectQueuedChangesWithdrawnForDepartedRule(create, DepartedRuleId, []), Is.Empty);
+    }
+
+    private static PendingExport Create(int? creatingRuleId, params PendingExportAttributeValueChange[] changes)
+    {
+        var create = Export(PendingExportChangeType.Create, PendingExportStatus.Pending, changes);
+        create.ProvisioningSyncRuleId = creatingRuleId;
+        return create;
     }
 
     private static PendingExport Export(PendingExportChangeType changeType, PendingExportStatus status, params PendingExportAttributeValueChange[] changes)

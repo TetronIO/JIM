@@ -107,7 +107,7 @@ public class SyncRepositoryPendingExportUniquenessTests
     public void SeedPendingExport_RemainsPermissive_ForDuplicateRepairFixtures()
     {
         // Seeding is how a fixture reproduces a database that already holds duplicates, which is exactly
-        // what the self-heal path exists to repair. Its database-side equivalent drops the index to do
+        // what the duplicate-detection paths must cope with. Its database-side equivalent drops the index to do
         // the same thing, so seeding must not enforce what the write path enforces.
         var csoId = Guid.NewGuid();
 

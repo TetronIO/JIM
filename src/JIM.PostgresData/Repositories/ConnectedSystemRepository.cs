@@ -7583,10 +7583,10 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
 
         // Lightweight query: only load AttributeValueChanges with Attribute (needed for reconciliation comparison).
         // Skip ConnectedSystemObject (caller already has CSOs in memory), ConnectedSystem, and SourceMetaverseObject.
-        // AsNoTracking: every caller treats these as read-only snapshots (the duplicate self-heal
-        // below and the deferred-export reconciliation both already assume it), and tracked
-        // Pending Exports on the worker's long-lived context become a hazard once raw SQL
-        // deletes their rows (see DeletePendingExportsByConnectedSystemObjectIdsAsync).
+        // AsNoTracking: every caller treats these as read-only snapshots (the deferred-export
+        // reconciliation assumes it), and tracked Pending Exports on the worker's long-lived context
+        // become a hazard once raw SQL deletes their rows (see DeletePendingExportsByConnectedSystemObjectIdsAsync).
+        // This method only reads: previews call it, and a preview must change nothing.
         // The changes and their attributes are read on their own (GetPendingExportChangesAsync, #2884) rather than
         // Included through a join the planner answers by reading every change in the table once its statistics say the
         // table is empty, as they do after every Export. Asked once per synchronisation page, so that whole-table read was
@@ -7601,59 +7601,8 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
             AttachPendingExportChanges(pendingExports, changes);
         }
 
-        // Build dictionary mapping CSO ID to Pending Export using the FK property (no navigation needed).
-        // If duplicates are found (indicating a previous data integrity issue), self-heal by keeping
-        // the newest PE and deleting the older one(s) via raw SQL (since these are AsNoTracking entities).
-        var result = new Dictionary<Guid, PendingExport>();
-        var duplicateIdsToDelete = new List<Guid>();
-
-        foreach (var pe in pendingExports.Where(pe => pe.ConnectedSystemObjectId != null))
-        {
-            var csoId = pe.ConnectedSystemObjectId!.Value;
-            if (result.ContainsKey(csoId))
-            {
-                // Duplicate detected — keep the newer PE (by CreatedAt), queue the older one for deletion
-                var existing = result[csoId];
-                PendingExport keeper, discard;
-
-                if (pe.CreatedAt >= existing.CreatedAt)
-                {
-                    keeper = pe;
-                    discard = existing;
-                }
-                else
-                {
-                    keeper = existing;
-                    discard = pe;
-                }
-
-                Log.Warning("GetPendingExportsLightweightByConnectedSystemObjectIdsAsync: DUPLICATE PENDING EXPORT detected for CSO {CsoId}. " +
-                    "Keeping PE {KeeperId} (created {KeeperDate}), deleting stale PE {DiscardId} (created {DiscardDate}). " +
-                    "This indicates a previous data integrity issue that has been self-healed.",
-                    csoId, keeper.Id, keeper.CreatedAt, discard.Id, discard.CreatedAt);
-
-                duplicateIdsToDelete.Add(discard.Id);
-                result[csoId] = keeper;
-            }
-            else
-            {
-                result[csoId] = pe;
-            }
-        }
-
-        // Delete any duplicate PEs found. Use raw SQL since entities are AsNoTracking.
-        if (duplicateIdsToDelete.Count > 0)
-        {
-            await Repository.Database.Database.ExecuteSqlRawAsync(
-                @"DELETE FROM ""PendingExportAttributeValueChanges"" WHERE ""PendingExportId"" = ANY({0})",
-                duplicateIdsToDelete.ToArray());
-            await Repository.Database.Database.ExecuteSqlRawAsync(
-                @"DELETE FROM ""PendingExports"" WHERE ""Id"" = ANY({0})",
-                duplicateIdsToDelete.ToArray());
-
-            Log.Information("GetPendingExportsLightweightByConnectedSystemObjectIdsAsync: Self-healed {Count} duplicate Pending Export(s)",
-                duplicateIdsToDelete.Count);
-        }
+        // Keyed by the FK property (no navigation needed); throws if two Pending Exports share a CSO.
+        var result = BuildPendingExportsByCsoId(pendingExports, nameof(GetPendingExportsLightweightByConnectedSystemObjectIdsAsync));
 
         return result;
     }
@@ -7681,7 +7630,7 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
         //
         // AsNoTracking throughout: callers only read the results (the reconciliation pre-load runs
         // on a background context that is disposed immediately, which already detached these
-        // entities), and the duplicate self-heal below deletes via raw SQL, not SaveChanges.
+        // entities), and this method only reads (it never deletes, so nothing here needs detaching).
         var effectiveChunkSize = chunkSize ?? PendingExportPreloadChunkSize;
         if (effectiveChunkSize <= 0)
             throw new ArgumentOutOfRangeException(nameof(chunkSize), chunkSize, "Chunk size must be positive.");
@@ -7741,54 +7690,38 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
             pendingExports.AddRange(page);
         }
 
-        // Build dictionary mapping CSO ID to Pending Export, with duplicate self-healing.
-        var result = new Dictionary<Guid, PendingExport>();
-        var duplicateIdsToDelete = new List<Guid>();
+        // Checked across the whole accumulated result, not per chunk: a duplicate may span two chunks.
+        var result = BuildPendingExportsByCsoId(pendingExports, nameof(GetPendingExportsLightweightByConnectedSystemIdAsync));
 
-        foreach (var pe in pendingExports)
+        return result;
+    }
+
+    /// <summary>
+    /// Keys Pending Exports by their Connected System Object. The unique index on ConnectedSystemObjectId means two
+    /// Pending Exports for one object cannot exist in a healthy database; if they do, the data integrity is already
+    /// broken and choosing one silently would hide it, so this logs an error and throws, leaving the rows for an
+    /// administrator to inspect (#3196). Never writes: the callers are reads, which previews use.
+    /// </summary>
+    /// <param name="pendingExports">Every Pending Export fetched, across all chunks.</param>
+    /// <param name="callerName">The calling method, named in the log and the exception message.</param>
+    /// <exception cref="DuplicatePendingExportException">Two Pending Exports share a Connected System Object.</exception>
+    private static Dictionary<Guid, PendingExport> BuildPendingExportsByCsoId(IEnumerable<PendingExport> pendingExports, string callerName)
+    {
+        var result = new Dictionary<Guid, PendingExport>();
+
+        foreach (var pe in pendingExports.Where(pe => pe.ConnectedSystemObjectId != null))
         {
             var csoId = pe.ConnectedSystemObjectId!.Value;
-            if (result.ContainsKey(csoId))
+            if (result.TryGetValue(csoId, out var existing))
             {
-                var existing = result[csoId];
-                PendingExport keeper, discard;
-
-                if (pe.CreatedAt >= existing.CreatedAt)
-                {
-                    keeper = pe;
-                    discard = existing;
-                }
-                else
-                {
-                    keeper = existing;
-                    discard = pe;
-                }
-
-                Log.Warning("GetPendingExportsLightweightByConnectedSystemIdAsync: DUPLICATE PENDING EXPORT detected for CSO {CsoId}. " +
-                    "Keeping PE {KeeperId} (created {KeeperDate}), deleting stale PE {DiscardId} (created {DiscardDate}). " +
-                    "This indicates a previous data integrity issue that has been self-healed.",
-                    csoId, keeper.Id, keeper.CreatedAt, discard.Id, discard.CreatedAt);
-
-                duplicateIdsToDelete.Add(discard.Id);
-                result[csoId] = keeper;
+                Log.Error("{Method}: duplicate Pending Exports for Connected System Object {CsoId}: {FirstId} and {SecondId}",
+                    callerName, csoId, existing.Id, pe.Id);
+                throw new DuplicatePendingExportException(
+                    $"{callerName}: more than one Pending Export exists for Connected System Object {csoId} (Pending Exports {existing.Id} and {pe.Id}). " +
+                    "At most one is allowed; the database has been left unchanged.");
             }
-            else
-            {
-                result[csoId] = pe;
-            }
-        }
 
-        if (duplicateIdsToDelete.Count > 0)
-        {
-            await Repository.Database.Database.ExecuteSqlRawAsync(
-                @"DELETE FROM ""PendingExportAttributeValueChanges"" WHERE ""PendingExportId"" = ANY({0})",
-                duplicateIdsToDelete.ToArray());
-            await Repository.Database.Database.ExecuteSqlRawAsync(
-                @"DELETE FROM ""PendingExports"" WHERE ""Id"" = ANY({0})",
-                duplicateIdsToDelete.ToArray());
-
-            Log.Information("GetPendingExportsLightweightByConnectedSystemIdAsync: Self-healed {Count} duplicate Pending Export(s)",
-                duplicateIdsToDelete.Count);
+            result[csoId] = pe;
         }
 
         return result;

@@ -2,6 +2,7 @@
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
 using JIM.Models.Core;
+using JIM.Models.Exceptions;
 using JIM.Models.Staging;
 using JIM.Models.Transactional;
 using JIM.PostgresData;
@@ -23,7 +24,7 @@ namespace JIM.Worker.Tests.Repositories;
 /// with detached (AsNoTracking) entities and stitches Attribute navigations from a shared lookup.
 /// These tests lock in the chunked implementation's semantics: completeness across chunk
 /// boundaries, value change and Attribute stitching, Connected System and null-CSO scoping, and
-/// duplicate self-healing across chunks. The timeout itself is only reproducible at multi-million
+/// duplicate detection across chunks. The timeout itself is only reproducible at multi-million
 /// row volume, so the at-scale proof lives in the integration suite; opt-in via the same
 /// <c>JIM_TEST_RESET_*</c> environment variables as the other <c>RequiresPostgres</c> fixtures.
 /// </remarks>
@@ -63,6 +64,21 @@ public class PendingExportPreloadDatabaseTests
     public async Task SetUp()
     {
         await PostgresTestDatabase.ResetAsync(_connectionString);
+    }
+
+    /// <summary>
+    /// Restores the unique index a test may have dropped to create duplicate Pending Exports. The method under
+    /// test leaves duplicates in place, so the tables are emptied first (the index cannot be recreated while
+    /// duplicates exist); every test reseeds in SetUp.
+    /// </summary>
+    [TearDown]
+    public async Task TearDown()
+    {
+        await PostgresTestDatabase.ResetAsync(_connectionString);
+        await using var ctx = NewContext();
+        await ctx.Database.ExecuteSqlRawAsync(
+            @"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_PendingExports_ConnectedSystemObjectId_Unique""
+              ON ""PendingExports"" (""ConnectedSystemObjectId"") WHERE ""ConnectedSystemObjectId"" IS NOT NULL");
     }
 
     private sealed record PreloadSeed(
@@ -245,26 +261,26 @@ public class PendingExportPreloadDatabaseTests
     }
 
     /// <summary>
-    /// Duplicate Pending Exports for the same CSO must self-heal (keep newest, delete stale) even
-    /// when the duplicates land in different keyset chunks; chunk size 1 guarantees separation.
+    /// Duplicate Pending Exports for the same CSO must throw and delete nothing, even when the duplicates
+    /// land in different keyset chunks; chunk size 1 guarantees separation. The row-level checks live in
+    /// PendingExportDuplicateReadDatabaseTests; this proves the check spans chunks.
     /// </summary>
     [Test]
-    public async Task GetPendingExportsLightweightByConnectedSystemIdAsync_DuplicatesAcrossChunks_SelfHealsKeepingNewestAsync()
+    public async Task GetPendingExportsLightweightByConnectedSystemIdAsync_DuplicatesAcrossChunks_ThrowsAndDeletesNothingAsync()
     {
         var preloadSeed = await SeedPendingExportsAsync(csoCount: 2);
 
-        // Add a second, newer Pending Export for the first CSO. The schema now prevents this with a
-        // unique index; drop it to simulate legacy data from before the index existed, which is the
-        // state the self-heal exists to repair (same approach as PendingExportSelfHealDatabaseTests).
+        // Add a second Pending Export for the first CSO. The schema prevents this with a unique index;
+        // drop it to create the broken state (same approach as PendingExportDuplicateReadDatabaseTests).
         var duplicatedCsoId = preloadSeed.PendingExportIdsByCsoId.Keys.First();
-        var staleId = preloadSeed.PendingExportIdsByCsoId[duplicatedCsoId];
-        var newerId = Guid.NewGuid();
+        var firstId = preloadSeed.PendingExportIdsByCsoId[duplicatedCsoId];
+        var secondId = Guid.NewGuid();
         await using (var seed = NewContext())
         {
             await seed.Database.ExecuteSqlRawAsync(@"DROP INDEX IF EXISTS ""IX_PendingExports_ConnectedSystemObjectId_Unique""");
             seed.Add(new PendingExport
             {
-                Id = newerId,
+                Id = secondId,
                 ConnectedSystemId = preloadSeed.TargetSystemId,
                 ConnectedSystemObjectId = duplicatedCsoId,
                 ChangeType = PendingExportChangeType.Update,
@@ -277,15 +293,12 @@ public class PendingExportPreloadDatabaseTests
         await using var ctx = NewContext();
         var repository = new PostgresDataRepository(ctx);
 
-        var result = await repository.Sync.GetPendingExportsLightweightByConnectedSystemIdAsync(
-            preloadSeed.TargetSystemId, chunkSize: 1);
-
-        Assert.That(result, Has.Count.EqualTo(2));
-        Assert.That(result[duplicatedCsoId].Id, Is.EqualTo(newerId), "The newest duplicate must be kept.");
+        Assert.ThrowsAsync<DuplicatePendingExportException>(async () =>
+            await repository.Sync.GetPendingExportsLightweightByConnectedSystemIdAsync(preloadSeed.TargetSystemId, chunkSize: 1));
 
         await using var verify = NewContext();
-        Assert.That(await verify.PendingExports.AnyAsync(pe => pe.Id == staleId), Is.False,
-            "The stale duplicate must be deleted from the database by the self-heal.");
+        Assert.That(await verify.PendingExports.CountAsync(pe => pe.Id == firstId || pe.Id == secondId), Is.EqualTo(2),
+            "Both duplicate rows must remain.");
     }
 
     /// <summary>

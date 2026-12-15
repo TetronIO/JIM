@@ -14,7 +14,8 @@ namespace JIM.Worker.Tests.Workflows;
 /// <summary>
 /// An add-on export Synchronisation Rule stops covering an account while another rule keeps it (#3192). The run withdraws the
 /// add-on rule's queued, unsent changes and records a Pending Export changes withdrawn outcome; the preview must propose the
-/// same tree and must itself withdraw nothing.
+/// same tree and must itself withdraw nothing. The same holds when the account has not been created yet and the add-on rule's
+/// value is in its unsent Create (#3195).
 /// </summary>
 public partial class SyncPreviewFidelityTests
 {
@@ -44,8 +45,35 @@ public partial class SyncPreviewFidelityTests
         }
     }
 
+    [TestCase(OutboundOutOfScopeAction.LeaveValues)]
+    [TestCase(OutboundOutOfScopeAction.RecallValues)]
+    public async Task PreviewSyncForCsoAsync_AddOnExportRuleStopsCoveringWhileTheAccountIsAnUnsentCreate_TreeMatchesTheRealSyncAndWritesNothingAsync(OutboundOutOfScopeAction action)
+    {
+        var (source, sourceObject, _, addOnRule, create) = await SetUpAddOnRuleLeavingWithAQueuedChangeAsync(action, unsentCreate: true);
+        var changesBefore = create.AttributeValueChanges.Select(c => c.Id).ToList();
+        Assert.That(create.ChangeType, Is.EqualTo(PendingExportChangeType.Create), "arrange: the account's first export is an unsent Create");
+        Assert.That(create.AttributeValueChanges.Count(c => c.SyncRuleId == addOnRule.Id), Is.EqualTo(1), "arrange: carrying the add-on rule's value");
+
+        var preview = await Jim.SyncPreview.PreviewSyncForCsoAsync(source.Id, sourceObject.Id);
+        var changesAfterPreview = SyncRepo.PendingExports.Values.Single().AttributeValueChanges.Select(c => c.Id).ToList();
+        var activity = await RunFullSyncAsync(await ReloadEntityAsync(source));
+
+        var previewed = Flatten(preview.OutcomeTree).Where(n => n.OutcomeType == ActivityRunProfileExecutionItemSyncOutcomeType.PendingExportChangesWithdrawn).ToList();
+        var real = Flatten(MapRealOutcomeTree(activity)).Where(n => n.OutcomeType == ActivityRunProfileExecutionItemSyncOutcomeType.PendingExportChangesWithdrawn).ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(real, Has.Count.EqualTo(1), "arrange: the run withdraws the add-on rule's value from the Create");
+            Assert.That(real.Single().SyncRuleId, Is.EqualTo(addOnRule.Id), "arrange: naming the rule that left");
+            Assert.That(changesAfterPreview, Is.EqualTo(changesBefore), "a preview withdraws nothing");
+            Assert.That(previewed, Has.Count.EqualTo(1), "the preview proposes the withdrawal once");
+            Assert.That(previewed.Single().SyncRuleId, Is.EqualTo(real.Single().SyncRuleId));
+            Assert.That(previewed.Single().DetailCount, Is.EqualTo(real.Single().DetailCount));
+            Assert.That(DescribeTree(preview.OutcomeTree), Is.EqualTo(DescribeTree(MapRealOutcomeTree(activity))), "and the tree is the real run's");
+        }
+    }
+
     private async Task<(ConnectedSystem Source, ConnectedSystemObject SourceObject, ConnectedSystem Target, SyncRule AddOnRule, PendingExport Queued)>
-        SetUpAddOnRuleLeavingWithAQueuedChangeAsync(OutboundOutOfScopeAction action)
+        SetUpAddOnRuleLeavingWithAQueuedChangeAsync(OutboundOutOfScopeAction action, bool unsentCreate = false)
     {
         var source = await CreateConnectedSystemAsync("HR Source");
         var sourceType = await CreateCsoTypeAsync(source.Id, "User");
@@ -87,6 +115,16 @@ public partial class SyncPreviewFidelityTests
         var sourceObject = await CreateCsoAsync(source.Id, sourceType, "John Smith", "EMP001");
         await RunFullSyncAsync(source);
         var account = SyncRepo.ConnectedSystemObjects.Values.Single(c => c.ConnectedSystemId == target.Id);
+        if (unsentCreate)
+        {
+            // The account is still Pending Provisioning: its Create is the queued Pending Export, as the first run left it.
+            var create = SyncRepo.PendingExports.Values.Single(pe => pe.ConnectedSystemObjectId == account.Id);
+            sourceObject = await ReloadEntityAsync(sourceObject);
+            sourceObject.AttributeValues.Single(av => av.Attribute?.Name == "EmployeeId").StringValue = "EMP009";
+            sourceObject.LastUpdated = DateTime.UtcNow;
+            return (source, sourceObject, target, addOnRule, create);
+        }
+
         account.Status = ConnectedSystemObjectStatus.Normal;
         SyncRepo.ClearAllPendingExports();
 
