@@ -389,10 +389,13 @@ public class ExportEvaluationServer
     /// <param name="mvo">The Metaverse Object that changed</param>
     /// <param name="workingSet">Optional working set accumulating this run's staging decisions (#288 Phase 1a);
     /// when omitted, a local instance records for this call only.</param>
+    /// <param name="existingPendingExports">Optional list of Pending Exports already staged for batch save this page (e.g. by
+    /// drift detection), which a kept join's withdrawal looks in as well as the database (#3170).</param>
     /// <returns>List of PendingExports for deprovisioning actions</returns>
     public async Task<List<PendingExport>> EvaluateOutOfScopeExportsAsync(
         MetaverseObject mvo,
-        ExportEvaluationWorkingSet? workingSet = null)
+        ExportEvaluationWorkingSet? workingSet = null,
+        List<PendingExport>? existingPendingExports = null)
     {
         workingSet ??= new ExportEvaluationWorkingSet();
         var pendingExports = new List<PendingExport>();
@@ -463,7 +466,7 @@ public class ExportEvaluationServer
                 continue;
 
             // Handle based on OutboundDeprovisionAction
-            var pendingExport = await HandleOutboundDeprovisioningAsync(mvo, existingCso, exportRule, workingSet);
+            var pendingExport = await HandleOutboundDeprovisioningAsync(mvo, existingCso, exportRule, workingSet, cache: null, existingPendingExports);
             if (pendingExport != null)
             {
                 pendingExports.Add(pendingExport);
@@ -1090,11 +1093,14 @@ public class ExportEvaluationServer
     /// <param name="cache">The pre-loaded cache from BuildExportEvaluationCacheAsync.</param>
     /// <param name="workingSet">Optional working set accumulating this run's staging decisions (#288 Phase 1a);
     /// when omitted, a local instance records for this call only.</param>
+    /// <param name="existingPendingExports">Optional list of Pending Exports already staged for batch save this page (e.g. by
+    /// drift detection), which a kept join's withdrawal looks in as well as the database (#3170).</param>
     /// <returns>List of PendingExports for deprovisioning actions.</returns>
     public async Task<List<PendingExport>> EvaluateOutOfScopeExportsAsync(
         MetaverseObject mvo,
         ExportEvaluationCache cache,
-        ExportEvaluationWorkingSet? workingSet = null)
+        ExportEvaluationWorkingSet? workingSet = null,
+        List<PendingExport>? existingPendingExports = null)
     {
         workingSet ??= new ExportEvaluationWorkingSet();
         var pendingExports = new List<PendingExport>();
@@ -1174,7 +1180,7 @@ public class ExportEvaluationServer
             }
 
             // Handle based on OutboundDeprovisionAction
-            var pendingExport = await HandleOutboundDeprovisioningAsync(mvo, existingCso, exportRule, workingSet);
+            var pendingExport = await HandleOutboundDeprovisioningAsync(mvo, existingCso, exportRule, workingSet, cache, existingPendingExports);
             if (pendingExport != null)
             {
                 pendingExports.Add(pendingExport);
@@ -1194,7 +1200,9 @@ public class ExportEvaluationServer
         MetaverseObject mvo,
         ConnectedSystemObject cso,
         SyncRule exportRule,
-        ExportEvaluationWorkingSet workingSet)
+        ExportEvaluationWorkingSet workingSet,
+        ExportEvaluationCache? cache = null,
+        List<PendingExport>? existingPendingExports = null)
     {
         // A Disconnect needs the Pending Export already attached to the CSO: a Delete queued under an earlier Delete
         // action must be withdrawn, or left alone once sent (#1970). A Delete staged earlier in this run, for another
@@ -1236,6 +1244,9 @@ public class ExportEvaluationServer
                 var joinBreak = await JoinBreakEvaluator.DecideAsync(cso);
                 if (joinBreak.Outcome != ExportJoinBreakOutcome.BreakJoin)
                 {
+                    // A kept join exports nothing: the rule stops covering the account, so what it queued while the object was in
+                    // scope goes too. The export's sweep would keep it (the account is still joined and the rule still enabled).
+                    await WithdrawDepartingRulesQueuedChangesAsync(cso, mvo, exportRule, workingSet, cache, existingPendingExports);
                     RecordJoinKept(workingSet, cso, mvo, exportRule, joinBreak);
                     return null;
                 }
@@ -1281,6 +1292,80 @@ public class ExportEvaluationServer
                     exportRule.OutboundDeprovisionAction, exportRule.Name);
                 return null;
         }
+    }
+
+    /// <summary>
+    /// Withdraws the changes <paramref name="exportRule"/> queued for the account while the object was in its scope, now the
+    /// object has left it and the join is kept (#3170), and records the withdrawal on <paramref name="workingSet"/> for the run
+    /// to report. First from the page's staged Pending Exports (one drift detection staged earlier in the same page can
+    /// carry the rule's change), then from a persisted one, whose lookup is skipped when the page's cache says the account
+    /// has none. A Pending Export left with no changes is
+    /// removed; only Update exports are touched, and never one a connector is executing right now.
+    /// </summary>
+    private async Task WithdrawDepartingRulesQueuedChangesAsync(
+        ConnectedSystemObject cso,
+        MetaverseObject mvo,
+        SyncRule exportRule,
+        ExportEvaluationWorkingSet workingSet,
+        ExportEvaluationCache? cache,
+        List<PendingExport>? existingPendingExports)
+    {
+        var withdrawn = new List<PendingExportAttributeValueChange>();
+
+        var inMemory = existingPendingExports?.FirstOrDefault(pe => pe.ConnectedSystemObjectId == cso.Id);
+        if (inMemory != null)
+        {
+            var selected = _syncEngine.SelectQueuedChangesOfDepartingRule(inMemory, exportRule.Id);
+            if (selected.Count > 0)
+            {
+                var selectedIds = selected.Select(c => c.Id).ToHashSet();
+                inMemory.AttributeValueChanges.RemoveAll(c => selectedIds.Contains(c.Id));
+                withdrawn.AddRange(selected);
+
+                var inMemoryRemoved = inMemory.AttributeValueChanges.Count == 0;
+                if (inMemoryRemoved)
+                    existingPendingExports!.Remove(inMemory);
+
+                Log.Information("WithdrawDepartingRulesQueuedChangesAsync: Withdrew {Count} staged change(s) from the in-memory Pending Export for CSO {CsoId}, " +
+                    "queued by rule {RuleName}; MVO {MvoId} left its scope and the join is kept, so nothing is exported for it{Removed}",
+                    selected.Count, cso.Id, LogSanitiser.Sanitise(exportRule.Name), mvo.Id, inMemoryRemoved ? " (Pending Export removed)" : string.Empty);
+            }
+        }
+
+        if (cache?.CsoIdsWithPersistedPendingExports == null || cache.CsoIdsWithPersistedPendingExports.Contains(cso.Id))
+        {
+            var persisted = await SyncRepo.GetPendingExportLightweightByConnectedSystemObjectIdAsync(cso.Id);
+            if (persisted != null)
+            {
+                var selected = _syncEngine.SelectQueuedChangesOfDepartingRule(persisted, exportRule.Id);
+                if (selected.Count > 0)
+                {
+                    // Read before the writes below, which detach the persisted rows from the change tracker.
+                    var selectedIds = selected.Select(c => c.Id).ToHashSet();
+                    var removed = persisted.AttributeValueChanges.All(c => selectedIds.Contains(c.Id));
+                    var pendingExportId = persisted.Id;
+
+                    if (removed)
+                    {
+                        await SyncRepo.DeletePendingExportAsync(persisted);
+                        cache?.CsoIdsWithPersistedPendingExports?.Remove(cso.Id);
+                    }
+                    else
+                    {
+                        await SyncRepo.AppendAttributeChangesToPendingExportAsync(pendingExportId, [], [.. selectedIds]);
+                    }
+
+                    withdrawn.AddRange(selected);
+                    Log.Information("WithdrawDepartingRulesQueuedChangesAsync: Withdrew {Count} queued change(s) from Pending Export {PendingExportId} for CSO {CsoId}, " +
+                        "queued by rule {RuleName}; MVO {MvoId} left its scope and the join is kept, so nothing is exported for it{Removed}",
+                        selectedIds.Count, pendingExportId, cso.Id, LogSanitiser.Sanitise(exportRule.Name), mvo.Id,
+                        removed ? " (Pending Export removed)" : string.Empty);
+                }
+            }
+        }
+
+        if (withdrawn.Count > 0)
+            workingSet.RecordWithdrawal(new PendingExportChangesWithdrawal(cso.Id, exportRule.ConnectedSystemId, exportRule.Id, exportRule.Name, mvo.Id, withdrawn));
     }
 
     private ExportJoinBreakEvaluator? _joinBreakEvaluator;
@@ -4526,6 +4611,8 @@ public class ExportEvaluationServer
                             SyncRuleName = exportRule.Name,
                             ConnectedSystemId = exportRule.ConnectedSystemId,
                             ExistingTargetCsoId = existingCso.Id,
+                            // What the run withdraws from the account's queued export, since a kept join exports nothing; read-only here.
+                            WithdrawnChanges = existingPe == null ? [] : [.. _syncEngine.SelectQueuedChangesOfDepartingRule(existingPe, exportRule.Id)],
                             JoinKept = new ExportJoinKept(existingCso.Id, existingCso.ConnectedSystemId, mvo.Id, exportRule.Id, exportRule.Name,
                                 joinBreak.HoldingImportRule?.Id, joinBreak.HoldingImportRule?.Name)
                         });

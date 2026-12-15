@@ -4513,7 +4513,8 @@ public abstract class SyncTaskProcessorBase
                 deprovisionPendingExports = await _syncServer.EvaluateOutOfScopeExportsAsync(
                     mvo,
                     _exportEvaluationCache!,
-                    outOfScopeWorkingSet);
+                    outOfScopeWorkingSet,
+                    existingPendingExports: _pendingExportsToCreate);
             }
             catch (ScopingCriterionFailedException scopingEx)
             {
@@ -4543,6 +4544,13 @@ public abstract class SyncTaskProcessorBase
 
             if ((deprovisionPendingExports.Count > 0 || outOfScopeWorkingSet.Disconnections.Count > 0 || outOfScopeWorkingSet.JoinsKept.Count > 0) && objectItem != null)
                 await ReportScopeExitDeprovisioningAsync(objectItem, exportOutcomeParent, deprovisionPendingExports, outOfScopeWorkingSet);
+
+            // A kept join exports nothing, so what the departing rule had queued for the account was withdrawn (#3170).
+            if (outOfScopeWorkingSet.Withdrawals.Count > 0)
+            {
+                _mvoIdsChangedByExportEvaluation.Add(mvo.Id);
+                await ReportPendingExportChangeWithdrawalsAsync(mvo.Id, objectItem, exportOutcomeParent, outOfScopeWorkingSet.Withdrawals);
+            }
 
             // Provisioning cancellations: a never-exported Pending Provisioning CSO this
             // object fell out of scope for. There is no deletion outcome to nest under here (the Metaverse
@@ -4798,7 +4806,7 @@ public abstract class SyncTaskProcessorBase
 
     /// <summary>
     /// Reports the changes an object's export evaluation withdrew from its Pending Exports, because the targets already
-    /// hold the values the Metaverse now wants (#2001), as one Pending Export Changes Withdrawn outcome per target
+    /// hold the values the Metaverse now wants (#2001) or because a kept join exports nothing (#3170), as one Pending Export Changes Withdrawn outcome per target
     /// object on the object's execution item. Placed where the evaluation's staged exports go (nested under the
     /// object's export parent in Detailed mode, else at root level), and carrying a snapshot of the withdrawn values so
     /// the Activity shows what will no longer be exported. The Sync Preview and the Full Synchronisation preview

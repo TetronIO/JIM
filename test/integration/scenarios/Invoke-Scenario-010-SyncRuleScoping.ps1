@@ -1204,7 +1204,8 @@ try {
     #   Nora (Sales)    joined, never in scope                  -> NeverCovered, left alone, even when deleted
     #   Cole (Finance)  joined while in scope                   -> Covers; leaves scope under Delete: exported delete
     #   Jo   (Finance)  joined while in scope                   -> leaves scope under Disconnect, import rule on:
-    #                                                              join kept (ExportJoinKept), nothing exported
+    #                                                              join kept (ExportJoinKept), nothing exported, and
+    #                                                              a change already queued for her account withdrawn
     #   Kay  (Finance)  joined while in scope                   -> leaves scope under Disconnect, import rule off:
     #                                                              join broken
     #
@@ -1337,12 +1338,21 @@ try {
                 Assert-Condition -Condition (-not (Test-LDAPUserExists -UserIdentifier $cole.samAccountName -DirectoryConfig $DirectoryConfig)) -Message "Cole's account was deleted from the directory"
 
                 # Phase E, point 3: Jo, covered, leaves scope under Disconnect while the import rule still has the account in scope.
+                # A change is queued for her account first and left unexported: a kept join exports nothing, so it must be withdrawn.
                 Set-JIMSyncRule -Id $exportRuleId -OutboundDeprovisionAction Disconnect | Out-Null
+                $joOriginalEmail = $jo.email
+                $jo.email = "jo.renamed33@panoply.local"
+                Write-HRCsv -Users @($mia, $cole, $jo, $kay)
+                $null = Invoke-FullImportAndSync -SystemId $hrId -Label "T13 (Jo's email changes, not exported)"
+                $joQueued = @(Get-CoveragePendingExports -LdapSystemId $ldapId -DisplayName $jo.displayName)
+                Assert-Equal -Expected 1 -Actual $joQueued.Count -Message "Pending Exports queued for Jo's account by her email change, before she leaves scope"
                 $jo.department = "Sales"
                 Write-HRCsv -Users @($mia, $cole, $jo, $kay)
                 $kept = Invoke-FullImportAndSync -SystemId $hrId -Label "T13 (Jo leaves scope, import rule enabled)"
                 $keptItems = @(Get-CoverageOutcomeItems -ActivityId $kept.Sync.activityId -Types "ExportJoinKept")
                 Assert-Equal -Expected 1 -Actual $keptItems.Count -Message "Synchronisation items with the outcome ExportJoinKept (Left export scope, join kept) for Jo"
+                $keptWithdrawn = @(Get-CoverageOutcomeItems -ActivityId $kept.Sync.activityId -Types "PendingExportChangesWithdrawn")
+                Assert-Equal -Expected 1 -Actual $keptWithdrawn.Count -Message "Synchronisation items with the outcome PendingExportChangesWithdrawn for the change queued for Jo's account"
                 $keptOther = @(Get-CoverageOutcomeItems -ActivityId $kept.Sync.activityId -Types "DeprovisionQueued|TargetDisconnected")
                 Assert-Equal -Expected 0 -Actual $keptOther.Count -Message "Synchronisation items disconnecting or deprovisioning Jo's account"
                 $joDetail = Get-CoverageCsoDetail -LdapSystemId $ldapId -DisplayName $jo.displayName
@@ -1354,6 +1364,7 @@ try {
                 $joAccount = Get-LDAPUser -UserIdentifier $jo.samAccountName -DirectoryConfig $DirectoryConfig
                 Assert-Condition -Condition ($null -ne $joAccount) -Message "Jo's account is still in the directory"
                 Assert-Equal -Expected "Finance" -Actual "$($joAccount['departmentNumber'])" -Message "Jo's departmentNumber in the directory (nothing was exported)"
+                Assert-Equal -Expected $joOriginalEmail -Actual "$($joAccount['mail'])" -Message "Jo's mail in the directory (the change queued before she left scope was withdrawn, not exported)"
 
                 # Point 3, the other half: the import rule is disabled, so it no longer holds the account and Disconnect breaks the join.
                 Set-JIMSyncRule -Id $joinRuleId -Disable | Out-Null

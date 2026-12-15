@@ -318,7 +318,8 @@ public interface ISyncServer
     Task<List<PendingExport>> EvaluateOutOfScopeExportsAsync(
         MetaverseObject mvo,
         ExportEvaluationCache cache,
-        ExportEvaluationWorkingSet? workingSet = null);
+        ExportEvaluationWorkingSet? workingSet = null,
+        List<PendingExport>? existingPendingExports = null);
 
     /// <summary>
     /// Evaluates export rules for an MVO being deleted. Creates delete exports for CSOs matched by

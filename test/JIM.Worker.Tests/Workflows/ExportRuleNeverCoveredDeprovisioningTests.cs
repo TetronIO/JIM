@@ -117,6 +117,158 @@ public class ExportRuleNeverCoveredDeprovisioningTests : WorkflowTestBase
         }
     }
 
+    // -- A kept join exports nothing: the departing rule's queued changes are withdrawn (#3170) -------------------------
+
+    [Test]
+    public async Task FullSync_KeptJoinWhileTheDepartingRuleHasAQueuedUpdate_WithdrawsItAndRemovesThePendingExportAsync()
+    {
+        var arrangement = await ArrangeCoveredImportJoinedAccountAsync(OutboundDeprovisionAction.Disconnect, ruleProvisions: false);
+        var queued = SeedQueuedUpdate(arrangement, PendingExportStatus.Pending, (arrangement.ExportRule.Id, "DisplayName"));
+
+        await MoveJaneToAsync(arrangement, Intern);
+        await RunFullSyncAsync(arrangement.Hr, "Out of the rule's scope");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(arrangement.Account.MetaverseObjectId, Is.EqualTo(arrangement.JaneMvoId), "the join is kept");
+            Assert.That(SyncRepo.PendingExports.ContainsKey(queued.Id), Is.False,
+                "a kept join exports nothing: the change the departing rule queued while Jane was in scope is withdrawn, and the Pending Export with it");
+        }
+    }
+
+    [Test]
+    public async Task FullSync_KeptJoinWhileTheDepartingRuleHasAQueuedUpdate_WithdrawsAChangeAwaitingARetryTooAsync()
+    {
+        var arrangement = await ArrangeCoveredImportJoinedAccountAsync(OutboundDeprovisionAction.Disconnect, ruleProvisions: false);
+        var queued = SeedQueuedUpdate(arrangement, PendingExportStatus.Exported, (arrangement.ExportRule.Id, "DisplayName"));
+        queued.AttributeValueChanges.Single().Status = PendingExportAttributeChangeStatus.ExportedNotConfirmed;
+
+        await MoveJaneToAsync(arrangement, Intern);
+        await RunFullSyncAsync(arrangement.Hr, "Out of the rule's scope");
+
+        Assert.That(SyncRepo.PendingExports.ContainsKey(queued.Id), Is.False, "an unconfirmed change is queued work too");
+    }
+
+    [Test]
+    public async Task FullSync_KeptJoinWhileThePendingExportAlsoHoldsOtherRulesChanges_WithdrawsOnlyTheDepartingRulesChangeAsync()
+    {
+        var arrangement = await ArrangeCoveredImportJoinedAccountAsync(OutboundDeprovisionAction.Disconnect, ruleProvisions: false);
+        var queued = SeedQueuedUpdate(arrangement, PendingExportStatus.Pending,
+            (arrangement.ExportRule.Id, "DisplayName"), (arrangement.ExportRule.Id + 1000, "EmployeeId"), (null, "ExternalId"));
+        var ownedByOtherRule = queued.AttributeValueChanges.Single(c => c.SyncRuleId == arrangement.ExportRule.Id + 1000);
+        var unattributed = queued.AttributeValueChanges.Single(c => c.SyncRuleId == null);
+
+        await MoveJaneToAsync(arrangement, Intern);
+        await RunFullSyncAsync(arrangement.Hr, "Out of the rule's scope");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(arrangement.Account.MetaverseObjectId, Is.EqualTo(arrangement.JaneMvoId), "the join is kept");
+            Assert.That(SyncRepo.PendingExports.ContainsKey(queued.Id), Is.True, "the Pending Export survives with the other changes");
+            Assert.That(SyncRepo.PendingExports[queued.Id].AttributeValueChanges.Select(c => c.Id),
+                Is.EquivalentTo(new[] { ownedByOtherRule.Id, unattributed.Id }), "only the departing rule's change went");
+        }
+    }
+
+    [Test]
+    public async Task EvaluateOutOfScopeExportsAsync_KeptJoinWhileTheDepartingRulesChangeSitsOnAStagedInMemoryPendingExport_WithdrawsItAndRecordsItAsync()
+    {
+        // The page's staged Pending Exports (a drift correction, or a merge replacement) are not in the database yet, so a lookup
+        // there cannot find the change. A sibling rule on the same system and Object Type cannot stage in the same evaluation: its
+        // being in scope keeps the account before the departing rule's Disconnect is reached.
+        var arrangement = await ArrangeCoveredImportJoinedAccountAsync(OutboundDeprovisionAction.Disconnect, ruleProvisions: false);
+        var mvo = SyncRepo.MetaverseObjects[arrangement.JaneMvoId];
+        mvo.AttributeValues.Single(v => v.Attribute?.Name == "Type").StringValue = Intern;
+        var staged = SeedQueuedUpdate(arrangement, PendingExportStatus.Pending,
+            (arrangement.ExportRule.Id, "DisplayName"), (arrangement.ExportRule.Id + 1000, "EmployeeId"));
+        SyncRepo.ClearAllPendingExports();
+        var stagedList = new List<PendingExport> { staged };
+        var workingSet = new ExportEvaluationWorkingSet();
+
+        await Jim.ExportEvaluation.EvaluateOutOfScopeExportsAsync(mvo, workingSet, stagedList);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(workingSet.JoinsKept, Has.Count.EqualTo(1), "arrange: the join is kept");
+            Assert.That(staged.AttributeValueChanges.Select(c => c.SyncRuleId), Is.EqualTo(new int?[] { arrangement.ExportRule.Id + 1000 }),
+                "only the departing rule's staged change went");
+            Assert.That(stagedList, Does.Contain(staged), "the staged Pending Export survives with the other rule's change");
+            Assert.That(workingSet.Withdrawals.SingleOrDefault()?.Changes, Has.Count.EqualTo(1), "and the withdrawal is recorded for the run to report");
+            Assert.That(workingSet.Withdrawals.SingleOrDefault()?.SyncRuleId, Is.EqualTo(arrangement.ExportRule.Id));
+        }
+    }
+
+    [Test]
+    public async Task EvaluateOutOfScopeExportsAsync_KeptJoinWhileTheStagedInMemoryPendingExportHoldsOnlyTheDepartingRulesChange_RemovesItFromTheListAsync()
+    {
+        var arrangement = await ArrangeCoveredImportJoinedAccountAsync(OutboundDeprovisionAction.Disconnect, ruleProvisions: false);
+        var mvo = SyncRepo.MetaverseObjects[arrangement.JaneMvoId];
+        mvo.AttributeValues.Single(v => v.Attribute?.Name == "Type").StringValue = Intern;
+        var staged = SeedQueuedUpdate(arrangement, PendingExportStatus.Pending, (arrangement.ExportRule.Id, "DisplayName"));
+        SyncRepo.ClearAllPendingExports();
+        var stagedList = new List<PendingExport> { staged };
+
+        await Jim.ExportEvaluation.EvaluateOutOfScopeExportsAsync(mvo, new ExportEvaluationWorkingSet(), stagedList);
+
+        Assert.That(stagedList, Is.Empty, "a staged Pending Export left with no changes is not persisted at the page flush");
+    }
+
+    [Test]
+    public async Task FullSync_KeptJoinWhileTheDepartingRuleHasAQueuedUpdate_ReportsTheWithdrawalBesideTheKeptJoinAsync()
+    {
+        SyncRepo.SetSyncOutcomeTrackingLevel(ActivityRunProfileExecutionItemSyncOutcomeTrackingLevel.Detailed);
+        var arrangement = await ArrangeCoveredImportJoinedAccountAsync(OutboundDeprovisionAction.Disconnect, ruleProvisions: false);
+        SeedQueuedUpdate(arrangement, PendingExportStatus.Pending, (arrangement.ExportRule.Id, "DisplayName"));
+
+        await MoveJaneToAsync(arrangement, Intern);
+        var activity = await RunFullSyncAsync(arrangement.Hr, "Out of the rule's scope");
+        var outcomes = activity.RunProfileExecutionItems.SelectMany(i => i.SyncOutcomes).ToList();
+        var withdrawn = outcomes.Where(o => o.OutcomeType == ActivityRunProfileExecutionItemSyncOutcomeType.PendingExportChangesWithdrawn).ToList();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcomes.Count(o => o.OutcomeType == ActivityRunProfileExecutionItemSyncOutcomeType.ExportJoinKept), Is.EqualTo(1), "the kept join is recorded");
+            Assert.That(withdrawn, Has.Count.EqualTo(1), "and so is the withdrawal");
+            Assert.That(withdrawn.SingleOrDefault()?.SyncRuleId, Is.EqualTo(arrangement.ExportRule.Id), "naming the departing rule");
+            Assert.That(withdrawn.SingleOrDefault()?.DetailCount, Is.EqualTo(1), "counting the change");
+            Assert.That(withdrawn.SingleOrDefault()?.TargetEntityId, Is.EqualTo(arrangement.Account.Id), "for the account");
+        }
+    }
+
+    [Test]
+    public async Task FullSync_KeptJoinWhoseImportRuleScopeCannotBeDecided_WithdrawsTheDepartingRulesQueuedChangeAsync()
+    {
+        var arrangement = await ArrangeCoveredImportJoinedAccountAsync(OutboundDeprovisionAction.Disconnect, ruleProvisions: false);
+        MakeAdImportRuleScopeUndecidable(arrangement);
+        var queued = SeedQueuedUpdate(arrangement, PendingExportStatus.Pending, (arrangement.ExportRule.Id, "DisplayName"));
+
+        await MoveJaneToAsync(arrangement, Intern);
+        await RunFullSyncAsync(arrangement.Hr, "Out of the rule's scope");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(arrangement.Account.MetaverseObjectId, Is.EqualTo(arrangement.JaneMvoId), "arrange: an undecided scope keeps the join");
+            Assert.That(SyncRepo.PendingExports.ContainsKey(queued.Id), Is.False,
+                "a later break unjoins the account and a later keep is the kept-join case, so the change is exported in neither");
+        }
+    }
+
+    [Test]
+    public async Task FullSync_KeptJoinWhileAConnectorIsExecutingTheDepartingRulesUpdate_LeavesItAloneAsync()
+    {
+        var arrangement = await ArrangeCoveredImportJoinedAccountAsync(OutboundDeprovisionAction.Disconnect, ruleProvisions: false);
+        var queued = SeedQueuedUpdate(arrangement, PendingExportStatus.Executing, (arrangement.ExportRule.Id, "DisplayName"));
+
+        await MoveJaneToAsync(arrangement, Intern);
+        await RunFullSyncAsync(arrangement.Hr, "Out of the rule's scope");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(SyncRepo.PendingExports.ContainsKey(queued.Id), Is.True, "an export in flight is never touched");
+            Assert.That(SyncRepo.PendingExports[queued.Id].AttributeValueChanges, Has.Count.EqualTo(1));
+        }
+    }
+
     [Test]
     public async Task FullSync_AnImportJoinedAccountLeavesTheScopeOfADisconnectRuleThatCoveredIt_WhileTheImportRuleHasItOutOfScope_BreaksTheJoinAsync()
     {
@@ -355,6 +507,7 @@ public class ExportRuleNeverCoveredDeprovisioningTests : WorkflowTestBase
         AddExportFlow(exportRule, adType, "DisplayName", mvDisplayName);
         ScopeTo(exportRule, mvTypeAttribute, Staff);
         exportRule.CoverageRecordedAt = DateTime.UtcNow; // a rule created since the coverage record began (#2826)
+
         await DbContext.SaveChangesAsync();
 
         var account = await CreateCsoAsync(ad.Id, adType, "Jane Smith", AliceEmployeeId);
@@ -404,6 +557,62 @@ public class ExportRuleNeverCoveredDeprovisioningTests : WorkflowTestBase
                 }
             ]
         });
+    }
+
+    /// <summary>AD's import rule compares a text attribute with an operator that cannot apply to it, so its scope cannot be decided.</summary>
+    private void MakeAdImportRuleScopeUndecidable(CoveredAccountArrangement arrangement)
+    {
+        var rule = SyncRepo.SyncRules.Values.Single(r => r.Id == arrangement.AdImportRuleId);
+        var employeeId = rule.ConnectedSystemObjectType!.Attributes.Single(a => a.Name == "EmployeeId");
+        rule.ObjectScopingCriteriaGroups.Add(new SyncRuleScopingCriteriaGroup
+        {
+            Type = SearchGroupType.All,
+            Criteria =
+            [
+                new SyncRuleScopingCriteria
+                {
+                    ConnectedSystemAttribute = employeeId, ConnectedSystemAttributeId = employeeId.Id,
+                    ComparisonType = SearchComparisonType.LessThan, StringValue = "NOBODY", CaseSensitive = true
+                }
+            ]
+        });
+    }
+
+    /// <summary>
+    /// An Update Pending Export for the account holding one queued change per (rule id, AD attribute name) pair, as the
+    /// departing rule queued them while the object was in scope. A null rule id is a change attributed to no rule.
+    /// </summary>
+    private PendingExport SeedQueuedUpdate(CoveredAccountArrangement arrangement, PendingExportStatus status,
+        params (int? SyncRuleId, string AttributeName)[] changes)
+    {
+        var pendingExport = new PendingExport
+        {
+            Id = Guid.NewGuid(),
+            ConnectedSystemId = arrangement.Ad.Id,
+            ConnectedSystemObjectId = arrangement.Account.Id,
+            ConnectedSystemObject = arrangement.Account,
+            ChangeType = PendingExportChangeType.Update,
+            Status = status,
+            SourceMetaverseObjectId = arrangement.JaneMvoId
+        };
+        foreach (var (syncRuleId, attributeName) in changes)
+        {
+            var attribute = arrangement.Account.Type.Attributes.Single(a => a.Name == attributeName);
+            pendingExport.AttributeValueChanges.Add(new PendingExportAttributeValueChange
+            {
+                Id = Guid.NewGuid(),
+                PendingExportId = pendingExport.Id,
+                Attribute = attribute,
+                AttributeId = attribute.Id,
+                StringValue = "Queued value",
+                ChangeType = PendingExportAttributeChangeType.Update,
+                SyncRuleId = syncRuleId,
+                Status = PendingExportAttributeChangeStatus.Pending
+            });
+        }
+
+        SyncRepo.SeedPendingExport(pendingExport);
+        return pendingExport;
     }
 
     private void DisableAdImportRule(CoveredAccountArrangement arrangement)

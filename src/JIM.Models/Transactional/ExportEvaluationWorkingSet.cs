@@ -132,6 +132,18 @@ public class ExportEvaluationWorkingSet
     /// <summary>The joins this evaluation left in place because an import rule holds them (#3170).</summary>
     public IReadOnlyList<ExportJoinKept> JoinsKept => _joinsKept;
 
+    private readonly List<PendingExportChangesWithdrawal> _withdrawals = [];
+
+    /// <summary>
+    /// Records the queued changes an export rule's scope exit withdrew from an account's Pending Export because the join is
+    /// kept (#3170), for the run to report on the object's execution item. One per account and rule in one evaluation.
+    /// </summary>
+    public void RecordWithdrawal(PendingExportChangesWithdrawal withdrawal) =>
+        _withdrawals.Add(withdrawal);
+
+    /// <summary>The withdrawals this evaluation made because a join was kept (#3170).</summary>
+    public IReadOnlyList<PendingExportChangesWithdrawal> Withdrawals => _withdrawals;
+
     private readonly List<ExportRuleCoverageEnd> _coverageEnds = [];
 
     /// <summary>
@@ -176,6 +188,7 @@ public class ExportEvaluationWorkingSet
         _disconnections.AddRange(other._disconnections);
         _neverCoveredAccounts.AddRange(other._neverCoveredAccounts);
         _coverageEnds.AddRange(other._coverageEnds);
+        _withdrawals.AddRange(other._withdrawals);
         foreach (var joinKept in other._joinsKept)
             RecordJoinKept(joinKept);
         foreach (var (ruleId, rule) in other._unrecordedCoverageRules)

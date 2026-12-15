@@ -53,6 +53,39 @@ public partial class SyncPreviewFidelityTests
     }
 
     [Test]
+    public async Task PreviewSyncForCsoAsync_ExportRuleLeavingScopeWhileAnImportRuleHoldsTheJoinAndAChangeIsQueued_TreeMatchesTheRealSyncAndWritesNothingAsync()
+    {
+        var ctx = await SetUpExportScopeExitOfAnImportJoinedAccountAsync();
+        var account = SyncRepo.ConnectedSystemObjects.Values.Single(c => c.ConnectedSystemId == ctx.Target.Id);
+        var displayName = account.Type.Attributes.First(a => a.Name == "DisplayName");
+        var queued = new PendingExport
+        {
+            Id = Guid.NewGuid(), ConnectedSystemId = ctx.Target.Id, ConnectedSystemObjectId = account.Id, ConnectedSystemObject = account,
+            ChangeType = PendingExportChangeType.Update, Status = PendingExportStatus.Pending, SourceMetaverseObjectId = account.MetaverseObjectId
+        };
+        queued.AttributeValueChanges.Add(new PendingExportAttributeValueChange
+        {
+            Id = Guid.NewGuid(), PendingExportId = queued.Id, Attribute = displayName, AttributeId = displayName.Id, StringValue = "Queued value",
+            ChangeType = PendingExportAttributeChangeType.Update, SyncRuleId = ctx.TargetExportRule.Id, Status = PendingExportAttributeChangeStatus.Pending
+        });
+        SyncRepo.SeedPendingExport(queued);
+
+        var preview = await Jim.SyncPreview.PreviewSyncForCsoAsync(ctx.Source.Id, ctx.SourceObject.Id);
+        var stillQueuedAfterPreview = SyncRepo.PendingExports.ContainsKey(queued.Id) && queued.AttributeValueChanges.Count == 1;
+        var activity = await RunFullSyncAsync(await ReloadEntityAsync(ctx.Source));
+
+        var previewed = Flatten(preview.OutcomeTree).Where(n => n.OutcomeType == ActivityRunProfileExecutionItemSyncOutcomeType.PendingExportChangesWithdrawn).ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(stillQueuedAfterPreview, Is.True, "a preview withdraws nothing");
+            Assert.That(previewed, Has.Count.EqualTo(1), "the preview proposes the withdrawal");
+            Assert.That(previewed.SingleOrDefault()?.DetailCount, Is.EqualTo(1));
+            Assert.That(DescribeTree(preview.OutcomeTree), Is.EqualTo(DescribeTree(MapRealOutcomeTree(activity))), "and the tree is the real run's");
+            Assert.That(SyncRepo.PendingExports.ContainsKey(queued.Id), Is.False, "the real run withdrew it");
+        }
+    }
+
+    [Test]
     public async Task PreviewSyncForCsoAsync_ExportRuleLeavingScopeWhileTheImportRuleIsDisabled_TreeMatchesTheRealSyncOutcomeTreeAsync()
     {
         var ctx = await SetUpExportScopeExitOfAnImportJoinedAccountAsync();

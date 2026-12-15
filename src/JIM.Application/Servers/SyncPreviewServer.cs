@@ -3172,7 +3172,7 @@ public class SyncPreviewServer
             // Changes queued on the target's Pending Export that the run would withdraw, because the target already
             // holds the values (#2001). The run records them after what it stages for the object, whether or not it
             // stages anything new, so the node follows the entry's own export node.
-            if (entry is { Kind: OutboundPreviewEntryKind.Staging, WithdrawnChanges.Count: > 0 })
+            if (entry is { Kind: OutboundPreviewEntryKind.Staging or OutboundPreviewEntryKind.JoinKept, WithdrawnChanges.Count: > 0 })
             {
                 siblings.Add(new SyncOutcomeNode
                 {
