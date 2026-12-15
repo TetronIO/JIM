@@ -539,8 +539,9 @@ public partial class ConnectedSystemServer
         {
             // Changes queued on the target's Pending Export that the deletion would withdraw, because the target already
             // holds the values (#2011), by attribute as the Full Synchronisation preview states them: what was queued
-            // against what the target keeps. Independent of whether anything new is staged.
-            if (entry is { Kind: OutboundPreviewEntryKind.Staging, ExistingTargetCsoId: { } withdrawnFromCsoId })
+            // against what the target keeps. Independent of whether anything new is staged. A kept join (#3170) withdraws the
+            // departing rule's queued changes too, since it exports nothing.
+            if (entry is { Kind: OutboundPreviewEntryKind.Staging or OutboundPreviewEntryKind.JoinKept, ExistingTargetCsoId: { } withdrawnFromCsoId })
             {
                 foreach (var withdrawnForAttribute in entry.WithdrawnChanges.GroupBy(change => change.AttributeId))
                 {

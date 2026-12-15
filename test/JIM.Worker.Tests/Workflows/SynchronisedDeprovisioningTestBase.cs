@@ -402,6 +402,55 @@ public abstract class SynchronisedDeprovisioningTestBase : WorkflowTestBase
         SyncRepo.ClearAllPendingExports();
     }
 
+    /// <summary>
+    /// An export rule scoped on Description with a Disconnect action, covering an account an enabled import rule on the target
+    /// holds the join of (#3170), with one Pending change queued by the export rule while the account was in scope. Recalling HR's
+    /// Description takes the Metaverse Object out of the rule's scope, so the join is kept and the queued change withdrawn.
+    /// </summary>
+    protected async Task<(DeprovisioningContext Ctx, ConnectedSystemObject Account, PendingExport Queued)> ArrangeImportJoinedAccountWithAQueuedChangeAsync()
+    {
+        var ctx = await SetUpSoleContributorWithExportTargetAsync(exportScopedOnDescription: true,
+            scopeExitAction: OutboundDeprovisionAction.Disconnect);
+        await RunFullSyncAsync(ctx.Hr);
+        var targetCso = SimulateTargetExportExecuted(ctx, "John Smith", HrDescription);
+
+        // The synchronisation left entities Modified in the context that the store has not seen; drop them so the rule can be added.
+        foreach (var entry in DbContext.ChangeTracker.Entries().Where(e => e.State == Microsoft.EntityFrameworkCore.EntityState.Modified).ToList())
+            entry.State = Microsoft.EntityFrameworkCore.EntityState.Detached;
+
+        var exportRule = SyncRepo.SyncRules.Values.Single(r => r.Name == "AD Export");
+        exportRule.CoverageRecordedAt = DateTime.UtcNow; // a rule created since the coverage record began (#2826)
+        await CreateImportSyncRuleAsync(ctx.Target.Id, targetCso.Type, exportRule.MetaverseObjectType, "AD Import", enableProjection: false);
+        targetCso.RecordJoin(ConnectedSystemObjectJoinMethod.InboundMatching, null, DateTime.UtcNow);
+        // An import-joined account is not managed by the export rule, which covers it instead.
+        await SyncRepo.AddExportRuleCoveragesAsync([new ExportRuleCoverage
+            { ConnectedSystemObjectId = targetCso.Id, SyncRuleId = exportRule.Id, Recorded = DateTime.UtcNow }]);
+
+        var queued = new PendingExport
+        {
+            Id = Guid.NewGuid(),
+            ConnectedSystemId = ctx.Target.Id,
+            ConnectedSystemObjectId = targetCso.Id,
+            ConnectedSystemObject = targetCso,
+            ChangeType = PendingExportChangeType.Update,
+            Status = PendingExportStatus.Pending,
+            SourceMetaverseObjectId = targetCso.MetaverseObjectId
+        };
+        queued.AttributeValueChanges.Add(new PendingExportAttributeValueChange
+        {
+            Id = Guid.NewGuid(),
+            PendingExportId = queued.Id,
+            Attribute = ctx.TargetDisplayNameAttribute,
+            AttributeId = ctx.TargetDisplayNameAttribute.Id,
+            StringValue = "Queued value",
+            ChangeType = PendingExportAttributeChangeType.Update,
+            SyncRuleId = exportRule.Id,
+            Status = PendingExportAttributeChangeStatus.Pending
+        });
+        SyncRepo.SeedPendingExport(queued);
+        return (ctx, targetCso, queued);
+    }
+
     protected const string RevisedHrDescription = "HR Description, revised";
 
     /// <summary>
