@@ -11,8 +11,8 @@ namespace JIM.TestGraphService;
 
 /// <summary>
 /// An in-memory Microsoft Entra ID tenant answering the Microsoft Graph requests the Connector makes: the token
-/// endpoint, paged user and group lists, single objects, group members (directly and through <c>$batch</c>), the
-/// cloud-managed query, delta baselines and delta rounds. Pages honour <c>$top</c> and continue through
+/// endpoint, paged user and group lists, single objects, group members (directly and through <c>$batch</c>), delta
+/// baselines and delta rounds. Pages honour <c>$top</c> and continue through
 /// <c>$skiptoken</c>, as Graph's do.
 /// <para>
 /// The unit suite drives it in process, and the integration stack serves it over HTTPS as a stand-in for Microsoft

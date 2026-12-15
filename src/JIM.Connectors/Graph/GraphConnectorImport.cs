@@ -17,8 +17,7 @@ namespace JIM.Connectors.Graph;
 
 /// <summary>
 /// Reads Microsoft Entra ID users and groups, a page at a time, for a Full Import or a Delta Import. Held for the length
-/// of the run, so what is learned once (the token's permissions, which objects are cloud-managed, a Delta Import's
-/// changes) is learned once.
+/// of the run, so what is learned once (the token's permissions, a Delta Import's changes) is learned once.
 /// </summary>
 /// <remarks>
 /// <para>

@@ -262,8 +262,8 @@ public class GraphConnector : IConnector, IConnectorCapabilities, IConnectorSett
 
     #region IConnectorPhases members
     /// <summary>
-    /// An import prepares each Object Type (the delta baseline, and which synchronised objects are cloud-managed) and then
-    /// fetches it, both round trips to a service that may be slow or throttling. Export declares nothing: JIM already
+    /// An import prepares each Object Type (the delta baseline, or a Delta Import's round of changes) and then fetches
+    /// it, both round trips to a service that may be slow or throttling. Export declares nothing: JIM already
     /// reports accurate per-batch counts around the call.
     /// </summary>
     public IReadOnlyList<ConnectorPhase> GetPhases(ConnectedSystem connectedSystem, ConnectedSystemRunProfile runProfile) => runProfile.RunType switch

@@ -274,8 +274,7 @@ public class GraphConnectorImportTests : GraphImportTestBase
 
         await RunAsync(ConnectedSystem(Users("displayName"), Groups("displayName", "members")));
 
-        // The cloud-managed query shares the list's path, so it is told apart by its filter.
-        var paths = Tenant.GraphRequests.Where(r => Query(r, "$filter") == null).Select(r => r.RequestUri!.AbsolutePath).ToList();
+        var paths = Tenant.GraphRequests.Select(r => r.RequestUri!.AbsolutePath).ToList();
         var userBaseline = Tenant.GraphRequests.Single(r => r.RequestUri!.AbsolutePath == "/v1.0/users/delta");
         using (Assert.EnterMultipleScope())
         {
