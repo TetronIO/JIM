@@ -23,20 +23,28 @@
                           sourceOfAuthority onPremisesDirectory.
       2  ExportRefused    An export of a job title to a person Active Directory owns is refused by Entra ID, and
                           reported on the person, in Entra ID's words and the Connector's. The other projected people
-                          are outside the outbound rule's scope and are left alone: each still has its one Metaverse
+                          are outside every outbound rule's scope and are left alone: each still has its one Metaverse
                           Object, with nothing staged to delete or disconnect it.
-      3  SwitchToCloud    A user and a group switched to cloud management read as cloud after a Delta Import, which
-                          reads every object to see it; the others still read onPremisesDirectory.
-      4  SwitchBack       Switched back, and taken over by Cloud Sync again, they read as onPremisesDirectory again.
+      3  Untracked        With Track Source of Authority Changes turned off, a user is switched to cloud management.
+                          What JIM then reads for it, after Delta Imports and if need be a Full Import, is recorded:
+                          it is what the setting, and the permissions it needs, are for. Turned on again, the user
+                          reads as cloud.
+      4  SwitchToCloud    A user and a group switched to cloud management read as cloud after a Delta Import, which
+                          reads every object to see it; the others still read onPremisesDirectory. They enter the
+                          scope of the outbound rules for cloud-managed objects, and an export writes the user's
+                          department and the group's description, which Entra ID now accepts.
+      5  SwitchBack       Switched back, and taken over by Cloud Sync again, they read as onPremisesDirectory again.
                           Until Cloud Sync takes them over Entra ID reports them as cloud objects, so the step waits
-                          for it, changing them in Active Directory if it has not come within six minutes. What Entra
-                          ID reports for onPremisesSyncEnabled at each stage is printed, which answers the plan's open
-                          question.
+                          for it, changing them in Active Directory if it has not come within six minutes. They leave
+                          the outbound rules' scope and are left in place: still joined, one Metaverse Object each,
+                          nothing staged for them. What Entra ID reports for onPremisesSyncEnabled at each stage is
+                          printed, which answers the plan's open question.
 
-    Entra ID refuses to switch a user back while the tenant's blockCloudObjectTakeoverThroughHardMatchEnabled is on,
-    which is its default. The tenant is left at that default: as Microsoft's procedure for a switch back has it, step
-    4 turns the block off as the CI app, only if it finds it on, and the cleanup turns it on again, whatever happened.
-    A block the run could not turn on again fails the run.
+    Microsoft's procedure for a switch back turns the tenant's blockCloudObjectTakeoverThroughHardMatchEnabled off
+    first. The lab's tenant, new and never changed, has been found with it off on every run, and switches back
+    without it being touched. Step 5 records what Graph returns for it, and only if it finds it on turns it off as the
+    CI app, the cleanup turning it on again whatever happened; a block the run could not turn on again fails the run.
+    That path has never run in the lab.
 
     Everything the run made is deleted at the end, whatever happened: its organisational unit in Active Directory, which
     Cloud Sync then deletes from Entra ID, and anything still managed in Entra ID, which the harness deletes itself. The
@@ -211,16 +219,16 @@ function Set-CloudManaged {
     }
     catch {
         $hint = if (-not $Value -and $Kind -eq 'users') {
-            " Switching a user back to Active Directory is refused while the tenant's $($script:Scenario038TakeoverBlockFeature) is on. The scenario turns it off for this step as the CI app, which needs OnPremDirectorySynchronization.ReadWrite.All (test/integration/ad-lab/README.md, The hybrid forest); see what it reported about the block below."
+            " Microsoft's documentation has Entra ID refusing a switch back while the tenant's $($script:Scenario038TakeoverBlockFeature) is on. The scenario turns it off for this step as the CI app where it finds it on, which needs OnPremDirectorySynchronization.ReadWrite.All (test/integration/ad-lab/README.md, The hybrid forest); see what it reported about the block below."
         } else { '' }
         throw "Switching $Name's Source of Authority to $(if ($Value) { 'Entra ID' } else { 'Active Directory' }) failed: $($_.Exception.Message)$hint"
     }
 }
 
 # Turns the tenant's takeover block off, as the CI app, if it is on. Returns the id of the tenant's synchronisation
-# settings when it turned the block off, for Enable-TakeoverBlock, and $null when it changed nothing: the block was off
-# already (an administrator's doing, left as found), or the CI app could not read it, in which case the switch back
-# that follows says what is missing if Entra ID refuses it.
+# settings when it turned the block off, for Enable-TakeoverBlock, and $null when it changed nothing: the block was not
+# on (as the lab's tenant has always been found), or the CI app could not read it, in which case the switch back that
+# follows says what is missing if Entra ID refuses it.
 function Disable-TakeoverBlock {
     try {
         $token = Get-EntraIdLabGraphToken -TenantId $tenantId -ClientId $ciClientId
@@ -231,8 +239,9 @@ function Disable-TakeoverBlock {
         $tenantNotes.Add("The CI app could not read the takeover block, so the run left it alone: $($_.Exception.Message)")
         return $null
     }
+    $tenantNotes.Add("Graph returned '$(Get-Scenario038TakeoverBlockReading -Synchronisation $synchronisation)' for it")
     if (-not (Test-Scenario038TakeoverBlocked -Synchronisation $synchronisation)) {
-        $tenantNotes.Add("The takeover block was already off, which is not the tenant's default; the run left it as it found it")
+        $tenantNotes.Add("The takeover block was not on, so the run changed nothing")
         return $null
     }
     $id = [string]$synchronisation.id
@@ -333,6 +342,64 @@ function Get-AuthorityMismatch {
     return $mismatches
 }
 
+# Turns the Connected System's Track Source of Authority Changes on or off, as an administrator would on its page. The
+# Connector checks the settings as they are saved, signing in to Entra ID to do it, so a refusal is tried again.
+function Set-SourceOfAuthorityTracking {
+    param([Parameter(Mandatory)][bool]$Enabled)
+    if (-not $script:TrackingSettingId) {
+        foreach ($definition in @(Get-JIMConnectorDefinition)) {
+            $setting = @((Get-JIMConnectorDefinition -Id $definition.id).settings) |
+                Where-Object { $_.name -eq $script:Scenario038TrackingSettingName } | Select-Object -First 1
+            if ($setting) { $script:TrackingSettingId = [int]$setting.id; break }
+        }
+        if (-not $script:TrackingSettingId) { throw "No Connector has a setting called '$($script:Scenario038TrackingSettingName)'." }
+    }
+    for ($attempt = 1; ; $attempt++) {
+        try {
+            Set-JIMConnectedSystem -Id $entraSystem.id -SettingValues @{ $script:TrackingSettingId = @{ checkboxValue = $Enabled } } `
+                -ChangeReason "Scenario 038: tracking $(if ($Enabled) { 'on' } else { 'off' })" | Out-Null
+            break
+        }
+        catch {
+            if ($attempt -ge 3) { throw "Turning '$($script:Scenario038TrackingSettingName)' $(if ($Enabled) { 'on' } else { 'off' }) failed: $($_.Exception.Message)" }
+            Start-Sleep -Seconds 20
+        }
+    }
+    # A save that names a setting the Connected System holds no value for changes nothing and says nothing, and the
+    # step after would then record tracking's own reading as the reading without it.
+    $saved = Get-JIMConnectedSystem -Id $entraSystem.id
+    $value = @(Get-EntraIdConnectorLabValue -Object $saved -Name 'settingValues') | Where-Object { $_ -and "$(Get-EntraIdConnectorLabValue -Object $_ -Name 'settingId')" -eq "$($script:TrackingSettingId)" } | Select-Object -First 1
+    if (-not $value) { throw "The Connected System returns no value for '$($script:Scenario038TrackingSettingName)', so the run cannot tell whether it is $(if ($Enabled) { 'on' } else { 'off' })." }
+    if ([bool](Get-EntraIdConnectorLabValue -Object $value -Name 'checkboxValue') -ne $Enabled) {
+        throw "'$($script:Scenario038TrackingSettingName)' was saved as $(if ($Enabled) { 'on' } else { 'off' }) but reads $(Get-EntraIdConnectorLabValue -Object $value -Name 'checkboxValue')."
+    }
+}
+
+# One property of a user or group, as Entra ID holds it now; $null when it has none.
+function Get-EntraProperty {
+    param(
+        [Parameter(Mandatory)][ValidateSet('users', 'groups')][string]$Kind,
+        [Parameter(Mandatory)][string]$Id,
+        [Parameter(Mandatory)][string]$Name
+    )
+    return Get-EntraIdConnectorLabValue -Object (Get-GraphObject -Path "/$Kind/$Id`?`$select=$Name") -Name $Name
+}
+
+# The Pending Exports staged for an object of the run's, found by its display name.
+function Get-StagedExports {
+    param([Parameter(Mandatory)][string]$DisplayName)
+    return @(Get-JIMPendingExport -ConnectedSystemId $entraSystem.id -Search $DisplayName -All)
+}
+
+# The export items in error, each with its message, for a failure to quote.
+function Get-ExportErrors {
+    param([Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Items)
+    return @($Items | Where-Object { $_.errorType -and $_.errorType -ne 'NotSet' } | ForEach-Object {
+        $detail = Get-JIMActivityExecutionItem -Id $_.id
+        [PSCustomObject]@{ ErrorType = [string]$detail.errorType; Message = [string](Get-EntraIdConnectorLabValue -Object $detail -Name 'errorMessage') }
+    })
+}
+
 # Runs an import and a synchronisation of the given kind, then again a few times while $Check still finds differences:
 # Graph's lists and its delta rounds lag its writes, so one run straight after a change can miss part of it.
 function Invoke-EntraImportUntil {
@@ -340,15 +407,19 @@ function Invoke-EntraImportUntil {
         [Parameter(Mandatory)][ValidateSet('Full', 'Delta')][string]$Kind,
         [Parameter(Mandatory)][string]$Label,
         [Parameter(Mandatory)][scriptblock]$Check,
-        [int]$MaximumRounds = 4
+        [int]$MaximumRounds = 4,
+        # An import that reads an object before Graph shows what JIM just exported to it reports ExportNotConfirmed;
+        # only the import confirming an export allows that, and tries again.
+        [string[]]$AllowedWarningTypes = @('DeltaImportFallbackToFullImport')
     )
     $synchronisation = if ($Kind -eq 'Full') { 'Full Synchronisation' } else { 'Delta Synchronisation' }
     $script:ImportWarnings = @()
+    $script:SynchronisationActivityIds = @()
     for ($round = 1; $round -le $MaximumRounds; $round++) {
         $result = Start-JIMRunProfile -ConnectedSystemId $entraSystem.id -RunProfileName "$Kind Import" -Wait -PassThru
         # A Delta Import after a switch reads every object, since Graph's changes do not report a switch, and says why.
         Assert-ActivitySuccess -ActivityId $result.activityId -Name "Entra ID $Kind Import ($Label, round $round)" `
-            -AllowWarnings -AllowedWarningTypes @('DeltaImportFallbackToFullImport')
+            -AllowWarnings -AllowedWarningTypes $AllowedWarningTypes
         $activity = Get-JIMActivity -Id $result.activityId
         $warning = Get-EntraIdConnectorLabValue -Object $activity -Name 'warningMessage'
         if ($warning) { $script:ImportWarnings += [string]$warning }
@@ -359,6 +430,7 @@ function Invoke-EntraImportUntil {
         }
         $result = Start-JIMRunProfile -ConnectedSystemId $entraSystem.id -RunProfileName $synchronisation -Wait -PassThru
         $script:LastSynchronisationActivityId = $result.activityId
+        $script:SynchronisationActivityIds += $result.activityId
         Assert-ActivitySuccess -ActivityId $result.activityId -Name "Entra ID $synchronisation ($Label, round $round)"
 
         $script:EntraObjects = @(Get-JIMConnectedSystemObject -ConnectedSystemId $entraSystem.id -All)
@@ -382,6 +454,8 @@ $script:HarnessToken = $null
 $script:EntraObjects = @()
 $script:ImportWarnings = @()
 $script:LastSynchronisationActivityId = $null
+$script:TrackingSettingId = $null
+$script:SynchronisationActivityIds = @()
 $applicationObjectId = $null
 $harnessKeyId = $null
 $snapshotBefore = $null
@@ -483,6 +557,7 @@ try {
 
     $exported = $people | Where-Object Key -eq 'p01'
     $switchedUser = $people | Where-Object Key -eq 'p02'
+    $untrackedUser = $people | Where-Object Key -eq 'p04'
     $switchedGroup = $groups | Where-Object Key -eq 'switched'
     & "$PSScriptRoot/../Setup-Scenario-038.ps1" -JIMUrl $JIMUrl -ApiKey $ApiKey -ConnectedSystemId $registration.ConnectedSystemId `
         -Prefix $prefix -ExportedDisplayName $exported.DisplayName
@@ -552,8 +627,53 @@ try {
     Write-Host "  OK The export was refused and reported: $message" -ForegroundColor Green
     Write-Host "  OK $($others.Count) people outside the outbound rule's scope were left alone" -ForegroundColor Green
 
-    # --- 3: SwitchToCloud ---
-    Write-TestStep "SwitchToCloud" "A user and a group switched to cloud management read as cloud"
+    # --- 3: Untracked ---
+    Write-TestStep "Untracked" "What a switched user reads as while Track Source of Authority Changes is off"
+
+    # The setting, and the two permissions it needs, exist because the Connector could not tell a switched object from
+    # a synchronised one without asking for the set of switched objects. This records what it reads without it.
+    Set-SourceOfAuthorityTracking -Enabled $false
+    # Turning the setting off makes the next Delta Import read every object. This one takes that, so the rounds after the
+    # switch are Delta Imports proper.
+    $null = Invoke-EntraImportUntil -Kind Delta -Label "tracking turned off" -Check { Get-AuthorityMismatch -Expected $allOnPremises }
+
+    Set-CloudManaged -Kind users -Id $entraIds[$untrackedUser.DisplayName] -Value $true -Name $untrackedUser.DisplayName
+    Wait-EntraState -Description "Entra ID to report the user switched" -Check {
+        if (-not (Get-CloudManaged -Kind users -Id $entraIds[$untrackedUser.DisplayName])) { "$($untrackedUser.DisplayName) is not yet cloud-managed" }
+    }
+    $observations.Add("Switched to Entra ID with tracking off: onPremisesSyncEnabled reads $(Get-OnPremisesSyncEnabled -Kind users -Id $entraIds[$untrackedUser.DisplayName]) on the user")
+
+    $authorityNow = $allOnPremises.Clone()
+    $authorityNow[$untrackedUser.DisplayName] = 'cloud'
+    $untrackedReading = $null
+    try {
+        $rounds = Invoke-EntraImportUntil -Kind Delta -Label "switched with tracking off" -MaximumRounds 3 -Check { Get-AuthorityMismatch -Expected $authorityNow }
+        $how = if (@($script:ImportWarnings).Count -gt 0) { "which read every object ($(@($script:ImportWarnings) -join ' '))" } else { "from Microsoft Graph's changes alone" }
+        $untrackedReading = "cloud after $rounds Delta Import round(s), $how"
+    }
+    catch {
+        if ("$_" -notmatch 'JIM still differs from Entra ID') { throw }
+        try {
+            $rounds = Invoke-EntraImportUntil -Kind Full -Label "switched with tracking off" -MaximumRounds 2 -Check { Get-AuthorityMismatch -Expected $authorityNow }
+            $untrackedReading = "onPremisesDirectory after 3 Delta Import rounds, then cloud after $rounds Full Import round(s)"
+        }
+        catch {
+            if ("$_" -notmatch 'JIM still differs from Entra ID') { throw }
+            $untrackedReading = "onPremisesDirectory after 3 Delta Import rounds and 2 Full Import rounds"
+        }
+    }
+    $observations.Add("With tracking off, JIM read the switched user as $untrackedReading")
+
+    # Tracking on again, the Connector asks which objects are switched, and the user must read as cloud.
+    Set-SourceOfAuthorityTracking -Enabled $true
+    $rounds = Invoke-EntraImportUntil -Kind Delta -Label "tracking turned on" -Check { Get-AuthorityMismatch -Expected $authorityNow }
+
+    Add-StepResult -Name "Untracked" -Passed $true -Detail "With tracking off, JIM read the switched user as $untrackedReading; with tracking on again, as cloud after $rounds Delta Import round(s)"
+    Write-Host "  OK With tracking off: $untrackedReading" -ForegroundColor Green
+    Write-Host "  OK With tracking on again, the user reads as cloud" -ForegroundColor Green
+
+    # --- 4: SwitchToCloud ---
+    Write-TestStep "SwitchToCloud" "A user and a group switched to cloud management read as cloud, and JIM writes to them"
 
     Set-CloudManaged -Kind users -Id $entraIds[$switchedUser.DisplayName] -Value $true -Name $switchedUser.DisplayName
     Set-CloudManaged -Kind groups -Id $entraIds[$switchedGroup.DisplayName] -Value $true -Name $switchedGroup.DisplayName
@@ -563,17 +683,52 @@ try {
     }
     $observations.Add("Switched to Entra ID: onPremisesSyncEnabled reads $(Get-OnPremisesSyncEnabled -Kind users -Id $entraIds[$switchedUser.DisplayName]) on the user, $(Get-OnPremisesSyncEnabled -Kind groups -Id $entraIds[$switchedGroup.DisplayName]) on the group")
 
-    $cloudExpected = $allOnPremises.Clone()
+    $cloudExpected = $authorityNow.Clone()
     $cloudExpected[$switchedUser.DisplayName] = 'cloud'
     $cloudExpected[$switchedGroup.DisplayName] = 'cloud'
     $rounds = Invoke-EntraImportUntil -Kind Delta -Label "switched to Entra ID" -Check { Get-AuthorityMismatch -Expected $cloudExpected }
     $readEverything = @($script:ImportWarnings | Where-Object { $_ -match 'Source of Authority of some' }).Count -gt 0
     Assert-Condition -Condition $readEverything -Message "A Delta Import read every object to see the switch, and said why"
 
-    Add-StepResult -Name "SwitchToCloud" -Passed $true -Detail "The user and the group read as cloud after $rounds Delta Import round(s), which read every object to see the switch; the rest still onPremisesDirectory"
     Write-Host "  OK The switched user and group read as cloud; the rest still onPremisesDirectory" -ForegroundColor Green
 
-    # --- 4: SwitchBack ---
+    # Entra ID manages them now, so they are in the scope of the outbound rules for cloud-managed objects, as is the
+    # user switched in the step before. An export writes each, and Entra ID accepts it.
+    $result = Start-JIMRunProfile -ConnectedSystemId $entraSystem.id -RunProfileName "Export" -Wait -PassThru
+    $exportErrors = @(Get-ExportErrors -Items @(Get-JIMActivity -Id $result.activityId -ExecutionItems))
+    try {
+        Wait-EntraState -Description "Entra ID to hold what JIM exported to the cloud-managed objects" -TimeoutSeconds 120 -Check {
+            foreach ($person in @($switchedUser, $untrackedUser)) {
+                $department = Get-EntraProperty -Kind users -Id $entraIds[$person.DisplayName] -Name 'department'
+                if ($department -cne $script:Scenario038CloudDepartment) { "$($person.DisplayName) has department '$department'" }
+            }
+            $description = Get-EntraProperty -Kind groups -Id $entraIds[$switchedGroup.DisplayName] -Name 'description'
+            if ($description -cne $script:Scenario038CloudDescription) { "$($switchedGroup.DisplayName) has description '$description'" }
+        }
+    }
+    catch {
+        throw "$($_.Exception.Message) The export reported $($exportErrors.Count) error(s): $(($exportErrors | ForEach-Object { "$($_.ErrorType): $($_.Message)" }) -join ' | ')"
+    }
+    # p01's job title is still refused on each export; nothing else may be.
+    $unexpectedErrors = @($exportErrors | Where-Object { $_.Message -notmatch 'on-premises mastered' })
+    Assert-Equal -Actual $unexpectedErrors.Count -Expected 0 -Message "Export errors other than the refusal for $($exported.DisplayName): $(($unexpectedErrors | ForEach-Object { "$($_.ErrorType): $($_.Message)" }) -join ' | ')"
+    Assert-Condition -Condition ($exportErrors.Count -le 1) -Message "At most the one refused export, for $($exported.DisplayName) ($($exportErrors.Count) reported)"
+    $jobTitle = Get-EntraProperty -Kind users -Id $entraIds[$switchedUser.DisplayName] -Name 'jobTitle'
+    Assert-Condition -Condition ($jobTitle -ne $script:Scenario038ExportedJobTitle) -Message "$($switchedUser.DisplayName) is outside the rule naming $($exported.DisplayName), and has no job title from it (it reads '$jobTitle')"
+
+    # A Delta Import confirms what was exported, leaving nothing staged for them.
+    $confirmRounds = Invoke-EntraImportUntil -Kind Delta -Label "confirming the export" -AllowedWarningTypes @('DeltaImportFallbackToFullImport', 'ExportNotConfirmed') -Check {
+        Get-AuthorityMismatch -Expected $cloudExpected
+        foreach ($object in @($switchedUser, $untrackedUser, $switchedGroup)) {
+            $staged = @(Get-StagedExports -DisplayName $object.DisplayName)
+            if ($staged.Count -gt 0) { "$($object.DisplayName) still has $($staged.Count) Pending Export(s)" }
+        }
+    }
+
+    Add-StepResult -Name "SwitchToCloud" -Passed $true -Detail "The user and the group read as cloud after $rounds Delta Import round(s), which read every object to see the switch; the rest unchanged. In scope of the cloud-managed outbound rules, JIM wrote two users' department and the group's description, Entra ID accepted them, and $confirmRounds Delta Import round(s) confirmed them"
+    Write-Host "  OK JIM wrote the cloud-managed users' department and the group's description, and Entra ID accepted them" -ForegroundColor Green
+
+    # --- 5: SwitchBack ---
     Write-TestStep "SwitchBack" "Switched back, they read as onPremisesDirectory again"
 
     $takeoverBlockId = Disable-TakeoverBlock
@@ -609,10 +764,42 @@ try {
         $observations.Add("Taken over by Cloud Sync again once changed in Active Directory, $([int]([DateTime]::UtcNow - $takeoverStarted).TotalSeconds)s after the switch back")
     }
 
-    $rounds = Invoke-EntraImportUntil -Kind Delta -Label "switched back" -Check { Get-AuthorityMismatch -Expected $allOnPremises }
-
-    Add-StepResult -Name "SwitchBack" -Passed $true -Detail "Taken over by Cloud Sync again, the user and the group read as onPremisesDirectory after $rounds Delta Import round(s)"
+    $rounds = Invoke-EntraImportUntil -Kind Delta -Label "switched back" -Check { Get-AuthorityMismatch -Expected $authorityNow }
     Write-Host "  OK The user and the group read as onPremisesDirectory again" -ForegroundColor Green
+
+    # Active Directory owns them again, so they have left the scope of the outbound rules for cloud-managed objects.
+    # The inbound rules joined them and still have them in scope, so JIM leaves them in place: joined, one Metaverse
+    # Object each (Get-ProjectedObject throws on a second), with nothing staged, so nothing for Entra ID to refuse.
+    foreach ($object in @($switchedUser, $switchedGroup)) {
+        $projected = Get-ProjectedObject -DisplayName $object.DisplayName
+        Assert-Condition -Condition ($null -ne $projected) -Message "$($object.DisplayName) still has its Metaverse Object after leaving the cloud-managed rule's scope"
+        $staged = @(Get-StagedExports -DisplayName $object.DisplayName)
+        Assert-Equal -Actual $staged.Count -Expected 0 -Message "Pending Exports staged for $($object.DisplayName), which Active Directory owns again ($(($staged | ForEach-Object { "$($_.ChangeType)" }) -join ', '))"
+    }
+    # No synchronisation of the step disconnected or deprovisioned them, whichever round they left scope in.
+    foreach ($activityId in @($script:SynchronisationActivityIds)) {
+        $leaving = @(Get-JIMActivity -Id $activityId -ExecutionItems | Where-Object {
+            $_.PSObject.Properties['displayName'] -and "$($_.displayName)" -in @($switchedUser.DisplayName, $switchedGroup.DisplayName) })
+        foreach ($item in $leaving) {
+            $outcome = if ($item.PSObject.Properties['outcomeSummary']) { "$($item.outcomeSummary)" } else { '' }
+            $observations.Add("Leaving the cloud-managed rule's scope, the synchronisation reported for $($item.displayName): $(if ($outcome) { $outcome } else { '(no outcome summary)' })")
+            Assert-Condition -Condition ($outcome -notmatch 'Disconnect|Deprovision') -Message "$($item.displayName) was not disconnected or deprovisioned on leaving the cloud-managed rule's scope (outcomes: $outcome)"
+        }
+    }
+
+    $result = Start-JIMRunProfile -ConnectedSystemId $entraSystem.id -RunProfileName "Export" -Wait -PassThru
+    $exportErrors = @(Get-ExportErrors -Items @(Get-JIMActivity -Id $result.activityId -ExecutionItems))
+    $unexpectedErrors = @($exportErrors | Where-Object { $_.Message -notmatch 'on-premises mastered' })
+    Assert-Equal -Actual $unexpectedErrors.Count -Expected 0 -Message "Export errors after the switch back, other than the refusal for $($exported.DisplayName): $(($unexpectedErrors | ForEach-Object { "$($_.ErrorType): $($_.Message)" }) -join ' | ')"
+    Assert-Condition -Condition ($exportErrors.Count -le 1) -Message "At most the one refused export after the switch back, for $($exported.DisplayName) ($($exportErrors.Count) reported)"
+
+    # The user that stayed with Entra ID is still JIM's to write, and still holds what JIM wrote.
+    $department = Get-EntraProperty -Kind users -Id $entraIds[$untrackedUser.DisplayName] -Name 'department'
+    Assert-Condition -Condition ($department -ceq $script:Scenario038CloudDepartment) -Message "$($untrackedUser.DisplayName), still cloud-managed, still holds the department JIM wrote (it reads '$department')"
+    $observations.Add("After Cloud Sync took them over again, Entra ID holds department '$(Get-EntraProperty -Kind users -Id $entraIds[$switchedUser.DisplayName] -Name 'department')' on the user and description '$(Get-EntraProperty -Kind groups -Id $entraIds[$switchedGroup.DisplayName] -Name 'description')' on the group, which JIM wrote while Entra ID managed them")
+
+    Add-StepResult -Name "SwitchBack" -Passed $true -Detail "Taken over by Cloud Sync again, the user and the group read as onPremisesDirectory after $rounds Delta Import round(s); out of the cloud-managed rules' scope they stayed joined, one Metaverse Object each, with nothing staged and nothing refused"
+    Write-Host "  OK Out of the cloud-managed rules' scope, the user and the group were left in place with nothing staged" -ForegroundColor Green
 
     $testResults.Success = $true
 }
@@ -699,7 +886,7 @@ foreach ($stepResult in $testResults.Steps) {
 }
 if ($observations.Count -gt 0) {
     Write-Host ""
-    Write-Host "What Entra ID reported for onPremisesSyncEnabled:" -ForegroundColor Cyan
+    Write-Host "What the run observed:" -ForegroundColor Cyan
     foreach ($observation in $observations) { Write-Host "  $observation" -ForegroundColor Cyan }
 }
 if ($tenantNotes.Count -gt 0) {
