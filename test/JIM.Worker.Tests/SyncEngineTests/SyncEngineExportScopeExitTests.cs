@@ -6,6 +6,7 @@ using JIM.Models.Core;
 using JIM.Models.Logic;
 using JIM.Models.Staging;
 using JIM.Models.Sync;
+using JIM.Models.Transactional;
 using NUnit.Framework;
 
 namespace JIM.Worker.Tests.SyncEngineTests;
@@ -221,6 +222,97 @@ public class SyncEngineExportScopeExitTests
             Assert.That(handOver?.CoveringSyncRuleId, Is.EqualTo(staff.Id));
         }
     }
+
+    // -- Hand over, or provision afresh (#3197) ---------------------------------------------------------------------------------
+
+    [Test]
+    public void DecideExportRuleHandOver_AccountNotCreatedYetAndItsCreateIsUnsent_ProvisionsAfresh()
+    {
+        // Nothing of the account exists: there is nothing to hand over, and the covering rule provisions it with its own values.
+        var (handOver, account) = HandOverOfAnAccountNotCreatedYet();
+
+        var verdict = SyncEngine.DecideExportRuleHandOver(handOver, account, UnsentCreateFor(account));
+
+        Assert.That(verdict, Is.EqualTo(ExportRuleHandOverVerdict.ProvisionAfresh));
+    }
+
+    [Test]
+    public void DecideExportRuleHandOver_AccountThatExists_HandsOverWhateverIsQueued()
+    {
+        var contractor = Rule(10, "Contractor accounts", provisions: true);
+        var staff = Rule(11, "Staff accounts", provisions: true);
+        var mvo = new MetaverseObject { Id = Guid.NewGuid() };
+        var account = AccountManagedBy(contractor, mvo.Id);
+        account.Status = ConnectedSystemObjectStatus.Normal;
+        var handOver = SyncEngine.FindExportRuleHandOver(mvo, staff, account, [contractor, staff], [staff])!;
+
+        var verdict = SyncEngine.DecideExportRuleHandOver(handOver, account, UnsentCreateFor(account));
+
+        Assert.That(verdict, Is.EqualTo(ExportRuleHandOverVerdict.HandOver));
+    }
+
+    [Test]
+    public void DecideExportRuleHandOver_AccountNotCreatedYetButNoPendingExportWasRead_HandsOver()
+    {
+        // A Pending Provisioning account with no persisted Pending Export is one created earlier on the same page and deferred, or
+        // one whose Create was sent and auto-confirmed away: neither is provably unsent.
+        var (handOver, account) = HandOverOfAnAccountNotCreatedYet();
+
+        var verdict = SyncEngine.DecideExportRuleHandOver(handOver, account, existingPendingExport: null);
+
+        Assert.That(verdict, Is.EqualTo(ExportRuleHandOverVerdict.HandOver));
+    }
+
+    [TestCase(PendingExportStatus.Executing, false, 0, TestName = "DecideExportRuleHandOver_CreateAConnectorIsExecuting_HandsOver")]
+    [TestCase(PendingExportStatus.Exported, false, 0, TestName = "DecideExportRuleHandOver_CreateExportedAndAwaitingConfirmation_HandsOver")]
+    [TestCase(PendingExportStatus.ExportNotConfirmed, false, 0, TestName = "DecideExportRuleHandOver_CreateExportedButNotConfirmed_HandsOver")]
+    [TestCase(PendingExportStatus.Pending, true, 0, TestName = "DecideExportRuleHandOver_CreateAttemptedAndPending_HandsOver")]
+    [TestCase(PendingExportStatus.Pending, false, 2, TestName = "DecideExportRuleHandOver_CreateThatHasFailedBefore_HandsOver")]
+    public void DecideExportRuleHandOver_CreateThatMayHaveReachedTheTarget_HandsOver(PendingExportStatus status, bool attempted, int errorCount)
+    {
+        var (handOver, account) = HandOverOfAnAccountNotCreatedYet();
+        var create = UnsentCreateFor(account);
+        create.Status = status;
+        create.LastAttemptedAt = attempted ? DateTime.UtcNow : null;
+        create.ErrorCount = errorCount;
+
+        var verdict = SyncEngine.DecideExportRuleHandOver(handOver, account, create);
+
+        Assert.That(verdict, Is.EqualTo(ExportRuleHandOverVerdict.HandOver));
+    }
+
+    [Test]
+    public void DecideExportRuleHandOver_PendingExportThatIsNotACreate_HandsOver()
+    {
+        var (handOver, account) = HandOverOfAnAccountNotCreatedYet();
+        var update = UnsentCreateFor(account);
+        update.ChangeType = PendingExportChangeType.Update;
+
+        var verdict = SyncEngine.DecideExportRuleHandOver(handOver, account, update);
+
+        Assert.That(verdict, Is.EqualTo(ExportRuleHandOverVerdict.HandOver));
+    }
+
+    private static (ExportRuleHandOver HandOver, ConnectedSystemObject Account) HandOverOfAnAccountNotCreatedYet()
+    {
+        var contractor = Rule(10, "Contractor accounts", provisions: true);
+        var staff = Rule(11, "Staff accounts", provisions: true);
+        var mvo = new MetaverseObject { Id = Guid.NewGuid() };
+        var account = AccountManagedBy(contractor, mvo.Id);
+        account.Status = ConnectedSystemObjectStatus.PendingProvisioning;
+        var handOver = SyncEngine.FindExportRuleHandOver(mvo, staff, account, [contractor, staff], [staff]);
+        Assert.That(handOver, Is.Not.Null, "arrange: the covering rule would take the account over");
+        return (handOver!, account);
+    }
+
+    private static PendingExport UnsentCreateFor(ConnectedSystemObject account) => new()
+    {
+        Id = Guid.NewGuid(),
+        ConnectedSystemId = account.ConnectedSystemId,
+        ConnectedSystemObjectId = account.Id,
+        ChangeType = PendingExportChangeType.Create,
+        Status = PendingExportStatus.Pending
+    };
 
     [Test]
     public void IsLeavingWithItsManagingRule_ManagingRuleOutOfScopeAndOnlyAnAddOnCovers_IsTrue()

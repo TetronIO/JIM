@@ -1356,7 +1356,7 @@ public class SyncPreviewServer
             // is exported is caused by what flowed in. Fidelity (PRD requirement 9, the paired test)
             // mirrors what a real run RECORDS rather than what its comments intend, so this line follows
             // the real builder in SyncTaskProcessorBase; keep the two moving together (#1428).
-            BuildOutboundOutcomeNodes(attributeFlowChild?.Children ?? root.Children, outbound, context.SystemNames);
+            BuildOutboundOutcomeNodes(attributeFlowChild?.Children ?? root.Children, outbound, context.SystemNames, rootSiblings: result.OutcomeTree);
         }
         else
         {
@@ -3062,10 +3062,13 @@ public class SyncPreviewServer
     /// node where it would update one, a Deprovision Queued node where an out-of-scope object would
     /// have a Delete staged, and a Target Disconnected node where it would be disconnected instead.
     /// </summary>
+    /// <param name="rootSiblings">Where the run records a cancelled provisioning when the other nodes nest under an Attribute
+    /// Flow child: at root level, beside it, as the run records it on the object's own item. Null puts it with the others.</param>
     private static void BuildOutboundOutcomeNodes(
         List<SyncOutcomeNode> siblings,
         OutboundPreviewResult outbound,
-        IReadOnlyDictionary<int, string> connectedSystemNames)
+        IReadOnlyDictionary<int, string> connectedSystemNames,
+        List<SyncOutcomeNode>? rootSiblings = null)
     {
         foreach (var entry in outbound.Entries)
         {
@@ -3157,14 +3160,15 @@ public class SyncPreviewServer
                     break;
 
                 case OutboundPreviewEntryKind.ProvisioningCancelled:
-                    siblings.Add(new SyncOutcomeNode
+                    var cancelledSiblings = rootSiblings ?? siblings;
+                    cancelledSiblings.Add(new SyncOutcomeNode
                     {
                         OutcomeType = ActivityRunProfileExecutionItemSyncOutcomeType.ProvisioningCancelled,
                         TargetEntityDescription = systemName,
                         SyncRuleId = entry.SyncRuleId,
                         SyncRuleName = entry.SyncRuleName,
                         DetailMessage = entry.ConnectedSystemId.ToString(),
-                        Ordinal = siblings.Count
+                        Ordinal = cancelledSiblings.Count
                     });
                     break;
             }

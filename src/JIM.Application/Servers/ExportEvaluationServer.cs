@@ -649,7 +649,7 @@ public class ExportEvaluationServer
         // for any account it manages. Only each group's lead can take it over: the first rule there that provisions, since
         // the managing rule has left. Not on a recall, which asserts nothing about who manages an object.
         if (!recallSemantics)
-            await AdoptHandedOverObjectsAsync(mvo, cache, exportRules, inScopeExportRules, groups.Select(group => group.OrderedRules[0]).ToList(), result);
+            await AdoptHandedOverObjectsAsync(mvo, cache, exportRules, inScopeExportRules, groups.Select(group => group.OrderedRules[0]).ToList(), existingPendingExports, result);
 
         // Which rules cover each of the object's accounts besides the one managing it (#2826): a rule starting to cover one
         // sends every attribute it writes, once. Not on a recall, and not where the page did not load the record (a caller
@@ -740,6 +740,19 @@ public class ExportEvaluationServer
         // changes all join the Create, so nothing needs sending later.
         if (fullSends != null)
             RecordProvisionedAccountsCoverage(groups, result);
+
+        // A cancelled provisioning is normally followed by the remaining rule's new account in the same evaluation. Where none
+        // followed (a provisioning match error, an Object Type conflict), the cancellation may have left the Metaverse Object
+        // with no connector, which the scope-out cancellation would have recorded, so record it here the same way (#3197).
+        foreach (var cancelled in result.CancelledProvisionings.Where(c => !cache.CsoLookup.ContainsKey((mvo.Id, c.ConnectedSystemId))))
+        {
+            if (_syncEngine.ShouldMarkLastConnectorDisconnected(mvo, await CountRemainingConnectorsAsync(mvo)))
+            {
+                mvo.LastConnectorDisconnectedDate = DateTime.UtcNow;
+                Log.Information("EvaluateExportRulesWithNoNetChangeDetectionAsync: MVO {MvoId} has no more connectors after cancelling the " +
+                    "provisioning of CSO {CsoId}. LastConnectorDisconnectedDate set to {Date}", mvo.Id, cancelled.ConnectedSystemObjectId, mvo.LastConnectorDisconnectedDate);
+            }
+        }
 
         loopSpan.SetTag("skippedDueToScope", skippedDueToScope);
         loopSpan.SetTag("pendingExportsCreated", result.PendingExports.Count);
@@ -890,7 +903,8 @@ public class ExportEvaluationServer
     /// disabled rule is not among <paramref name="exportRules"/>, so it recalls nothing. Needs the coverage record loaded.
     /// </remarks>
     internal static List<PlannedExportRuleRecall> PlanExportRuleRecalls(MetaverseObject mvo, ExportEvaluationCache cache,
-        IReadOnlyList<SyncRule> exportRules, IReadOnlyList<ExportGroupPlan> groups, IEnumerable<ExportRuleHandOver> handOvers)
+        IReadOnlyList<SyncRule> exportRules, IReadOnlyList<ExportGroupPlan> groups, IEnumerable<ExportRuleHandOver> handOvers,
+        IReadOnlySet<Guid>? cancelledAccountIds = null)
     {
         if (cache.Coverage == null)
             return [];
@@ -898,7 +912,8 @@ public class ExportEvaluationServer
         var accountsThatStay = groups
             .Select(group => (Group: group, Account: cache.CsoLookup.TryGetValue((mvo.Id, group.ConnectedSystemId), out var account) ? account : null))
             .Where(pair => pair.Account is { Status: ConnectedSystemObjectStatus.Normal or ConnectedSystemObjectStatus.PendingProvisioning } &&
-                           pair.Account.TypeId == pair.Group.ConnectedSystemObjectTypeId)
+                           pair.Account.TypeId == pair.Group.ConnectedSystemObjectTypeId &&
+                           cancelledAccountIds?.Contains(pair.Account.Id) != true)
             .Select(pair => (pair.Group, Account: pair.Account!));
 
         var planned = new List<PlannedExportRuleRecall>();
@@ -907,8 +922,9 @@ public class ExportEvaluationServer
             var recorded = cache.Coverage.TryGetValue(account.Id, out var held) ? held : [];
             var departedAddOns = exportRules.Where(rule => recorded.Contains(rule.Id) && rule.CoverageRecordedAt != null);
 
-            // An account not created yet has no managing rule to hand over from, and holds nothing for a rule to recall (#3195):
-            // only an add-on rule's queued changes in its unsent Create are withdrawn, and no clears are planned for it.
+            // An account not created yet holds nothing for a rule to recall (#3195): only an add-on rule's queued changes in its
+            // unsent Create are withdrawn, and no clears are planned for it. A hand-over never names one that is withdrawn
+            // rather than taken over (#3197), so there is no managing rule to hand over from here.
             var accountExists = account.Status == ConnectedSystemObjectStatus.Normal;
             var handedOverFrom = handOvers
                 .Where(handOver => accountExists && handOver.MetaverseObjectId == mvo.Id && handOver.ConnectedSystemObjectId == account.Id)
@@ -1455,10 +1471,7 @@ public class ExportEvaluationServer
         if (existingPe == null || !ScopeOutCancelsNeverExportedProvisioning(cso, exportRule, existingPe))
             return false;
 
-        await SyncRepo.DeletePendingExportsByConnectedSystemObjectIdsAsync([cso.Id]);
-        mvo.ConnectedSystemObjects.Remove(cso);
-        cso.MetaverseObject = null;
-        await SyncRepo.DeleteConnectedSystemObjectsAsync([cso]);
+        await DeleteNeverExportedProvisioningAsync(mvo, cso);
 
         // Recorded only after both deletes succeed, so a failed batch write cannot leave the working set
         // claiming a cancellation that never happened.
@@ -1476,6 +1489,20 @@ public class ExportEvaluationServer
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Removes a never-exported provisioning: its unsent Create Pending Export, the Connected System Object's place on
+    /// the Metaverse Object, and the Connected System Object itself. Shared by the scope-out cancellation and the
+    /// in-scope one (the creating rule leaving while another provisioning rule still covers the object), so the two
+    /// cannot drift.
+    /// </summary>
+    private async Task DeleteNeverExportedProvisioningAsync(MetaverseObject mvo, ConnectedSystemObject cso)
+    {
+        await SyncRepo.DeletePendingExportsByConnectedSystemObjectIdsAsync([cso.Id]);
+        mvo.ConnectedSystemObjects.Remove(cso);
+        cso.MetaverseObject = null;
+        await SyncRepo.DeleteConnectedSystemObjectsAsync([cso]);
     }
 
     /// <summary>
@@ -3244,25 +3271,55 @@ public class ExportEvaluationServer
     }
 
     /// <summary>
-    /// Re-points the join of each Connected System Object a covering export Synchronisation Rule takes over (#2822), persists
-    /// it, and records the hand-over for the worker to report.
+    /// Settles each Connected System Object a covering export Synchronisation Rule would take over (#2822). An account that
+    /// exists has its join re-pointed, persisted, and the hand-over recorded for the worker to report. An account not created
+    /// yet, whose Create is provably unsent, is instead withdrawn (#3197): the Create carries the departed rule's values and
+    /// provisioning rule, so the covering rule provisions afresh as it would for an object it had never covered, and the
+    /// evaluation caches forget the cancelled account so it does.
     /// </summary>
     private async Task AdoptHandedOverObjectsAsync(MetaverseObject mvo, ExportEvaluationCache cache, IReadOnlyList<SyncRule> exportRules,
-        IReadOnlyList<SyncRule> inScopeExportRules, IReadOnlyList<SyncRule> standaloneExportRules, ExportEvaluationResult result)
+        IReadOnlyList<SyncRule> inScopeExportRules, IReadOnlyList<SyncRule> standaloneExportRules,
+        List<PendingExport>? existingPendingExports, ExportEvaluationResult result)
     {
-        var adoptions = standaloneExportRules
+        var handOvers = standaloneExportRules
             .Select(rule => (Rule: rule, Cso: cache.CsoLookup.TryGetValue((mvo.Id, rule.ConnectedSystemId), out var cso) ? cso : null))
             .Select(pair => (pair.Rule, pair.Cso, HandOver: SyncEngine.FindExportRuleHandOver(mvo, pair.Rule, pair.Cso, exportRules, inScopeExportRules)))
             .Where(adoption => adoption.HandOver != null)
             .ToList();
+        if (handOvers.Count == 0)
+            return;
+
+        var adoptions = new List<(SyncRule Rule, ConnectedSystemObject Cso, ExportRuleHandOver HandOver)>();
+        foreach (var (rule, cso, handOver) in handOvers)
+        {
+            var account = cso!;
+            var persistedCreate = await ReadPersistedPendingExportForHandOverAsync(account, cache);
+            if (SyncEngine.DecideExportRuleHandOver(handOver!, account, persistedCreate) == ExportRuleHandOverVerdict.HandOver)
+            {
+                adoptions.Add((rule, account, handOver!));
+                continue;
+            }
+
+            await DeleteNeverExportedProvisioningAsync(mvo, account);
+            cache.CsoLookup.Remove((mvo.Id, account.ConnectedSystemId));
+            cache.Coverage?.Remove(account.Id);
+            cache.CsoIdsWithPersistedPendingExports?.Remove(account.Id);
+            existingPendingExports?.RemoveAll(pe => pe.ConnectedSystemObjectId == account.Id);
+            result.CancelledProvisionings.Add(new CancelledProvisioning(account.Id, account.ConnectedSystemId, mvo.Id, account.TypeId));
+
+            Log.Information("Export evaluation: Connected System Object {CsoId} for Metaverse Object {MvoId} was not created yet when export rule " +
+                "{DepartedRule} left its scope; its queued Create was withdrawn and {CoveringRule} provisions the object afresh.",
+                account.Id, mvo.Id, LogSanitiser.Sanitise(handOver!.DepartedSyncRuleName), LogSanitiser.Sanitise(handOver.CoveringSyncRuleName));
+        }
+
         if (adoptions.Count == 0)
             return;
 
         foreach (var (rule, cso, _) in adoptions)
-            cso!.RecordJoinAdoption(rule);
-        await SyncRepo.UpdateConnectedSystemObjectJoinStatesAsync([.. adoptions.Select(adoption => adoption.Cso!)]);
+            cso.RecordJoinAdoption(rule);
+        await SyncRepo.UpdateConnectedSystemObjectJoinStatesAsync([.. adoptions.Select(adoption => adoption.Cso)]);
 
-        foreach (var handOver in adoptions.Select(adoption => adoption.HandOver!))
+        foreach (var handOver in adoptions.Select(adoption => adoption.HandOver))
         {
             Log.Information("Export evaluation: Connected System Object {CsoId} for Metaverse Object {MvoId} left the scope of export rule " +
                 "{DepartedRule}; {CoveringRule} still covers it and now manages it.",
@@ -3270,6 +3327,20 @@ public class ExportEvaluationServer
                 LogSanitiser.Sanitise(handOver.CoveringSyncRuleName));
             result.HandOvers.Add(handOver);
         }
+    }
+
+    /// <summary>
+    /// The persisted Pending Export of an account not created yet, for the hand-over verdict. Only a persisted one counts: a
+    /// Create held only in the page's batch is deferred to the page flush with its account, which unwinds it itself. Read
+    /// only for an account still pending provisioning, and not at all where the page already knows it has none.
+    /// </summary>
+    private async Task<PendingExport?> ReadPersistedPendingExportForHandOverAsync(ConnectedSystemObject account, ExportEvaluationCache cache)
+    {
+        if (account.Status != ConnectedSystemObjectStatus.PendingProvisioning)
+            return null;
+        if (cache.CsoIdsWithPersistedPendingExports != null && !cache.CsoIdsWithPersistedPendingExports.Contains(account.Id))
+            return null;
+        return await SyncRepo.GetPendingExportLightweightByConnectedSystemObjectIdAsync(account.Id);
     }
 
     /// <summary>
@@ -4619,13 +4690,35 @@ public class ExportEvaluationServer
 
             // The accounts a covering rule would take over (#2822), as the run's adoption finds them. A recall asserts
             // nothing about who manages an object, so it takes none over.
+            // An account not created yet, whose queued Create is provably unsent, is not taken over: the run withdraws the Create and
+            // the covering rule provisions afresh (#3197), so the preview reports the cancellation and stages as for no account. It
+            // forgets nothing in the shared cache (previews are read-only); the account is set aside here instead.
+            var cancelledAccountIds = new HashSet<Guid>();
             if (recall == null)
             {
-                result.HandOvers.AddRange(standaloneExportRules
-                    .Select(rule => SyncEngine.FindExportRuleHandOver(mvo, rule,
-                        cache.CsoLookup.TryGetValue((mvo.Id, rule.ConnectedSystemId), out var cso) ? cso : null, exportRules, inScopeExportRules))
-                    .Where(handOver => handOver != null)
-                    .Select(handOver => handOver!));
+                foreach (var (rule, account, handOver) in standaloneExportRules
+                    .Select(rule => (Rule: rule, Account: cache.CsoLookup.TryGetValue((mvo.Id, rule.ConnectedSystemId), out var cso) ? cso : null))
+                    .Select(pair => (pair.Rule, pair.Account, HandOver: SyncEngine.FindExportRuleHandOver(mvo, pair.Rule, pair.Account, exportRules, inScopeExportRules)))
+                    .Where(pair => pair.HandOver != null))
+                {
+                    var persistedCreate = await ReadPersistedPendingExportForHandOverAsync(account!, cache);
+                    if (SyncEngine.DecideExportRuleHandOver(handOver!, account!, persistedCreate) == ExportRuleHandOverVerdict.HandOver)
+                    {
+                        result.HandOvers.Add(handOver!);
+                        continue;
+                    }
+
+                    cancelledAccountIds.Add(account!.Id);
+                    result.Entries.Add(new OutboundPreviewEntry
+                    {
+                        Kind = OutboundPreviewEntryKind.ProvisioningCancelled,
+                        MetaverseObjectId = mvo.Id,
+                        SyncRuleId = handOver!.DepartedSyncRuleId,
+                        SyncRuleName = handOver.DepartedSyncRuleName,
+                        ConnectedSystemId = handOver.ConnectedSystemId,
+                        ExistingTargetCsoId = account.Id
+                    });
+                }
             }
 
             // Staged group by group, as the run stages them (#2826): the lead first, then each other rule, which adds its
@@ -4634,6 +4727,8 @@ public class ExportEvaluationServer
             foreach (var group in groups)
             {
                 cache.CsoLookup.TryGetValue((mvo.Id, group.ConnectedSystemId), out var groupCso);
+                if (groupCso != null && cancelledAccountIds.Contains(groupCso.Id))
+                    groupCso = null;
                 var groupCreate = false;
                 foreach (var exportRule in group.OrderedRules)
                 {
@@ -4648,7 +4743,7 @@ public class ExportEvaluationServer
             // stages it: its clears join the account's proposed Update. Not on a recall, as in the run.
             if (recall == null)
             {
-                foreach (var planned in PlanExportRuleRecalls(mvo, cache, exportRules, groups, result.HandOvers))
+                foreach (var planned in PlanExportRuleRecalls(mvo, cache, exportRules, groups, result.HandOvers, cancelledAccountIds))
                 {
                     // What the rule queued for the account is withdrawn, as the run withdraws it (#3192), read-only here: the
                     // same selection, from the Pending Export the run would merge into, less what its own clears replace.
@@ -4709,6 +4804,10 @@ public class ExportEvaluationServer
                 if (existingCso is not { MetaverseObjectId: not null })
                     continue;
                 if (DetectObjectTypeConflict(mvo, exportRule, existingCso) != null)
+                    continue;
+
+                // Cancelled above, as the run has already deleted it before this rule's scope exit is evaluated (#3197).
+                if (cancelledAccountIds.Contains(existingCso.Id))
                     continue;
 
                 // Another rule manages the account, or keeps it (#2822, #2826): nothing is deprovisioned, as in the run.

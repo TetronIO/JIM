@@ -86,6 +86,14 @@ public class ExportEvaluationResult
     public List<ExportRuleHandOver> HandOvers { get; set; } = [];
 
     /// <summary>
+    /// Accounts that were never created, whose managing export rule left the Metaverse Object's scope while another rule that
+    /// provisions still covers it (#3197): there was nothing to hand over, so the unsent Create and the placeholder Connected
+    /// System Object were cancelled in this evaluation, and the covering rule provisions the account afresh. The deletes have
+    /// succeeded by the time one is listed; the worker records each as a <c>ProvisioningCancelled</c> outcome.
+    /// </summary>
+    public List<CancelledProvisioning> CancelledProvisionings { get; set; } = [];
+
+    /// <summary>
     /// The values export rules set to Recall its values cleared from accounts they stopped covering while the accounts
     /// stayed (#2826), for the worker to report on the object's execution item.
     /// </summary>

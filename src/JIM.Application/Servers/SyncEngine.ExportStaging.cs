@@ -449,6 +449,36 @@ public partial class SyncEngine
     }
 
     /// <summary>
+    /// What becomes of an account <paramref name="handOver"/> says a covering rule would take over (#2822, #3197). The one verdict
+    /// the run and both previews share, so they cannot drift.
+    /// <para>
+    /// An account that has not been created yet, whose Create was provably never sent (<see cref="IsProvisioningNeverExported"/>),
+    /// has nothing to hand over: the Create carries the departed rule's values, and the placeholder account its identifier, and
+    /// neither is the covering rule's. It is provisioned afresh instead, which is what the covering rule would have done had the
+    /// object been in its scope from the start. Anything a Connector may have sent, and anything not provably unsent (no
+    /// persisted Pending Export, which is an account created earlier on the same page or one whose Create was sent and
+    /// auto-confirmed away), is handed over as it always was.
+    /// </para>
+    /// </summary>
+    /// <param name="handOver">The hand-over <see cref="FindExportRuleHandOver"/> found.</param>
+    /// <param name="account">The account the covering rule would take over.</param>
+    /// <param name="existingPendingExport">The Pending Export persisted for <paramref name="account"/>, if any; read only for an
+    /// account that is Pending Provisioning, as no other account's verdict depends on it.</param>
+    internal static ExportRuleHandOverVerdict DecideExportRuleHandOver(ExportRuleHandOver handOver, ConnectedSystemObject account,
+        PendingExport? existingPendingExport)
+    {
+        ArgumentNullException.ThrowIfNull(handOver);
+        ArgumentNullException.ThrowIfNull(account);
+
+        return account.Status == ConnectedSystemObjectStatus.PendingProvisioning &&
+               account.Id == handOver.ConnectedSystemObjectId &&
+               existingPendingExport?.ConnectedSystemObjectId == account.Id &&
+               IsUnsentCreate(existingPendingExport)
+            ? ExportRuleHandOverVerdict.ProvisionAfresh
+            : ExportRuleHandOverVerdict.HandOver;
+    }
+
+    /// <summary>
     /// Groups the export rules covering a Metaverse Object by Connected System and Connected System Object Type, the one
     /// account they share there, and plans how they stage into it together (#2826): which rule goes first, and which target
     /// attributes more than one of them writes. A Metaverse Object holds one Connected System Object per Connected System,
