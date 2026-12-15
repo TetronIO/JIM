@@ -1,6 +1,6 @@
 # Microsoft Entra ID Connector Integration Scenarios
 
-- **Status:** Doing (Phases 1 to 3 complete; Scenario 038, hybrid, passed live on 2026-12-14 under #3029 and is being extended to the configuration customers run)
+- **Status:** Doing (Phases 1 to 3 complete; Scenario 038, hybrid, passes live under #3029 in the configuration customers run; #3029 stays open until it has passed several nights running)
 - **Issue:** [#361](https://github.com/TetronIO/JIM/issues/361) (Phase 9 of the Connector's design plan)
 - **Related Issues:** [#3028](https://github.com/TetronIO/JIM/issues/3028) (import limited to Administrative Units, a possible later add-on), [#3029](https://github.com/TetronIO/JIM/issues/3029) (Scenario 038)
 - **Related Plans:** [`MICROSOFT_GRAPH_CONNECTOR_DESIGN.md`](MICROSOFT_GRAPH_CONNECTOR_DESIGN.md), whose Testing Strategy this replaces in detail
@@ -85,12 +85,12 @@ The harness seeds, through Graph: member users, a guest, security groups (one ne
 
 1. **Full Import and projection:** a Full Import, then synchronisation projects the run's objects into the Metaverse. The check covers attributes, `sourceOfAuthority` (`cloud`, and `externalEntraDirectory` for the guest), memberships, the nested group, and the hidden-membership group's members read through `Member.Read.Hidden`.
 2. **Scoping:** projection is scoped to the run's prefix, and the tenant's own accounts never project.
-3. **Delta Import:** the harness changes an attribute, adds and removes a member, and deletes a user and a group. A Delta Import picks each up, and the Metaverse follows its deletion rules.
+3. **Delta Import:** the harness changes an attribute, adds and removes a member, and deletes a user and a group. A Delta Import picks each up, and the Metaverse follows its deletion rules. The harness then reads Graph's own changes for the group, which must name the member added and the member removed (`members@delta`), since a Delta Import compares the members it reads with them.
 4. **Delta integrity:** a Delta Import with nothing changed reads nothing, with the delta link reused (`readEveryObjectInScope=False`).
 
 A true invited guest (`creationType` `Invitation`) needs `User.Invite.All`, which the Connector app does not hold, so the guest case uses a user created with `userType` `Guest`; the Connector reads either as `externalEntraDirectory`.
 
-### Scenario 038: hybrid and Source of Authority (later)
+### Scenario 038: hybrid and Source of Authority
 
 In a second tenant, with the Entra Cloud Sync agent on the AD lab's Windows domain controller (outbound connections only):
 
@@ -128,6 +128,10 @@ Extended on 2026-12-15, since the first pass stopped short of what a customer's 
 - **Without Track Source of Authority Changes.** The Connector's code, tests and documentation say a switched object still reads as `onPremisesDirectory` unless the setting is on, because Graph does not show a switch on the object. Live, with the setting off, a switched user read as `cloud` after one Delta Import, from Graph's changes alone: Graph clears `onPremisesSyncEnabled` on a switch, as Microsoft's table of the two properties says, and reports that as a change. The same was then recorded for a group. Settled the same day: the setting, its switch on the setup command and the two permissions were retired, the Connector being unreleased, and the documentation, comments, tests and fake tenant corrected. The evidence is in [`engineering/notes/ENTRA_ID_SOURCE_OF_AUTHORITY_TRACKING.md`](../../notes/ENTRA_ID_SOURCE_OF_AUTHORITY_TRACKING.md). The harness now switches Source of Authority as the CI app, so the Connector's app holds only what a customer's does.
 - **The takeover block.** Microsoft's procedure for a switch back turns the tenant's `blockCloudObjectTakeoverThroughHardMatchEnabled` off first. The lab's tenant, new and never changed, has had it off on every run and switches back without it being touched, so the scenario's path for turning it off (and on again in its cleanup) has never run. Nothing in JIM depends on it: the Connector never switches an object.
 
+- **A Delta Import answered from before the change.** One run of four on 2026-12-15 passed only because the scenario then ran a Full Import: Graph reported the takeover of a user and a group to a Delta Import once, the Connector's read of each by its id was answered as it was before the takeover, JIM staged them still as `cloud`, and no later Delta Import was told of them again. A customer running Delta Imports would have kept the wrong Source of Authority until the next Full Import. Fixed the same day ([#3198](https://github.com/TetronIO/JIM/pull/3198), [#3200](https://github.com/TetronIO/JIM/pull/3200); decision 22 of the Connector's design): a Delta Import compares what it reads of each changed object, its members, owners and manager included, with the change Graph reported, reads again those that disagree, and carries to the next Delta Import any that never agree. The scenario now fails if the switch or the takeover is read by anything but Delta Imports from Graph's changes alone. Live on the fix, Scenario 038 read both after one Delta Import and Scenario 037 a member added and one removed, with no read disagreeing: Graph's changes and its reads write every selected property alike, so the comparison costs a run nothing when Graph does not lag. Graph did not lag on those runs, so the reading again is proven by the unit suite, whose fake tenant answers a read from before a change, and not yet live.
+
+**Not tested.** Microsoft Entra Connect Sync (the lab runs Cloud Sync; what the Connector reads of an object is the same Graph properties either way), and a tenant whose takeover block is on (above).
+
 Checked against Microsoft's documentation (2026-11-24): Cloud Sync from Active Directory and the Source of Authority switch both need only Entra ID Free, and no custom domain is needed (an unverified UPN suffix becomes the tenant's `onmicrosoft.com`). The agent runs on a domain-joined Windows Server with Desktop Experience, a domain controller included, and needs outbound HTTPS to Microsoft, which the lab's `Lab` switch does not give. The forest, `dc-hybrid`, is never reverted, since a revert would undo what Cloud Sync has copied and the agent's credentials. The setup is in `test/integration/ad-lab/README.md`, The hybrid forest; the scenario reports as `jim-entra-hybrid`.
 
 ### Phase 5: scale ([#3053](https://github.com/TetronIO/JIM/issues/3053))
@@ -152,6 +156,7 @@ Decided 2026-11-23: test up to the tenant's limit, in two parts.
 ## Success Criteria
 
 - Scenarios 036 and 037 pass three nights running in the AD lab, and their failures name the step and the Graph response.
+- Scenario 038 passes three nights running as `jim-entra-hybrid`, each reading the switch and the takeover by Delta Imports alone.
 - No run changes an object it did not create (the snapshot comparison).
 - No run leaves objects behind for more than 24 hours.
 - No credential is stored for the Connector app.
@@ -165,7 +170,7 @@ Decided 2026-11-23: test up to the tenant's limit, in two parts.
 
 | Risk | Mitigation |
 |---|---|
-| Graph lag makes the scenarios flaky | Poll for visible state with timeouts; one bounded Delta retry, with the lag logged |
+| Graph lag makes the scenarios flaky | Poll for visible state with timeouts; one bounded Delta retry, with the lag logged. A read that lags the change it was reported with is the Connector's to handle, and it does (Phase 4) |
 | A run corrupts the shared tenant | Per-run prefix; snapshot comparison of everything else; cleanup and a leftover sweep |
 | A Graph or tenant outage fails the lab | Its own status, outside the suite, as Scenario 035 does |
 | Throttling | The Connector's write pacing; the scenarios stay small |
