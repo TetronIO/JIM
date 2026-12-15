@@ -780,6 +780,10 @@ forests share. It reports as the commit status `jim-entra-hybrid`.
   it or it was about to come anyway; each run prints which happened.
 - The tenant's `blockCloudObjectTakeoverThroughHardMatchEnabled` was off, though the tenant is new and nobody had
   changed it (step 5).
+- On one run of four (2026-12-15), Graph reported the takeover to a Delta Import and then answered the Connector's
+  read of the user and the group as they were before it, so JIM kept them as `cloud` until a Full Import. The
+  Connector now compares each read with the change Graph reported and reads again when they disagree, and the
+  scenario fails unless Delta Imports alone read the switch and the takeover.
 
 ## Monthly rebuild
 
