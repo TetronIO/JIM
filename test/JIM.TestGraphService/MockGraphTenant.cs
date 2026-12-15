@@ -24,6 +24,8 @@ namespace JIM.TestGraphService;
 /// A delta round returns what was recorded through <see cref="RecordChange"/> and <see cref="RecordRemoval"/> since the
 /// round's link was issued, in the order recorded, and issues a new link at its end, as Graph does. Each recorded entry
 /// is reported separately, so an object recorded twice appears twice, as a group whose member changes span pages does.
+/// A changed object is reported with the properties the round's first request selected, as it holds them when the round
+/// is read, while <see cref="AnswerReadsAsItStandsNow"/> makes a read of it by id answer from before the change.
 /// With <see cref="RecordsWrites"/> on, the tenant records its own writes, as Graph does.
 /// </remarks>
 public partial class MockGraphTenant
@@ -83,6 +85,8 @@ public partial class MockGraphTenant
     public List<string> MembersRequested { get; } = [];
 
     private readonly Dictionary<string, List<JsonObject>> _deltaEntries = new() { ["users"] = [], ["groups"] = [] };
+    private readonly Dictionary<string, string> _deltaSelects = [];
+    private readonly Dictionary<string, (JsonObject AsItWas, int Reads)> _staleReads = [];
     private readonly Dictionary<string, int> _deltaTokenPositions = [];
     private int _deltaTokenCount;
 
@@ -103,9 +107,25 @@ public partial class MockGraphTenant
         return group;
     }
 
-    /// <summary>Records that an object changed, so the next delta round reports it.</summary>
+    /// <summary>
+    /// Records that an object changed, so the next delta round reports it, with the properties the round's first request
+    /// selected as the object holds them when the round is read.
+    /// </summary>
     public void RecordChange(string collection, string id) =>
         _deltaEntries[collection].Add(new JsonObject { ["id"] = id });
+
+    /// <summary>
+    /// Answers the next <paramref name="reads"/> reads of one object by its id with the object as it stands now, whatever
+    /// is changed afterwards, as a replica that has not yet received a change answers. A delta round still reports the
+    /// object as changed, with its new values. Zero reads stops it.
+    /// </summary>
+    public void AnswerReadsAsItStandsNow(string collection, string id, int reads)
+    {
+        if (reads > 0 && Collection(collection).TryGet(id, out var graphObject))
+            _staleReads[id] = ((JsonObject)graphObject.DeepClone(), reads);
+        else
+            _staleReads.Remove(id);
+    }
 
     /// <summary>Records that an object was removed, so the next delta round reports it with an <c>@removed</c> annotation.</summary>
     public void RecordRemoval(string collection, string id, string reason = "deleted")
@@ -295,8 +315,12 @@ public partial class MockGraphTenant
             return (400, new JsonObject { ["error"] = new JsonObject { ["code"] = "badRequest", ["message"] = "This tenant only starts rounds from a token." } });
         }
 
+        // A round tracks what its first request selected, and its links carry that selection for it.
+        if (query["$select"] is { } select)
+            _deltaSelects[collection] = select;
+
         var count = deltaToken == "latest" ? 0 : Math.Min(DeltaPageSize, entries.Count - start);
-        var page = entries.GetRange(start, count).Select(e => (JsonNode)e.DeepClone()).ToArray();
+        var page = entries.GetRange(start, count).Select(e => ChangeEntry(collection, e)).ToArray();
         var result = new JsonObject { ["value"] = new JsonArray(page) };
         var next = start + page.Length;
         if (deltaToken != "latest" && next < entries.Count)
@@ -312,9 +336,39 @@ public partial class MockGraphTenant
         return (200, result);
     }
 
+    /// <summary>
+    /// A changed object as a round reports it: its id with the selected properties it holds as the round is read, as
+    /// Graph reports a change with the object's latest state. A removal, or an object the tenant does not hold, is
+    /// reported as it was recorded.
+    /// </summary>
+    private JsonNode ChangeEntry(string collection, JsonObject recorded)
+    {
+        if (recorded.ContainsKey("@removed") || !_deltaSelects.TryGetValue(collection, out var select)
+                                             || !Collection(collection).TryGet((string)recorded["id"]!, out var graphObject))
+            return recorded.DeepClone();
+
+        var selected = select.Split(',', StringSplitOptions.RemoveEmptyEntries).ToHashSet();
+        var entry = new JsonObject();
+        foreach (var (name, value) in graphObject)
+        {
+            if (name == "id" || selected.Contains(name))
+                entry[name] = value?.DeepClone();
+        }
+
+        return entry;
+    }
+
     private (int Status, JsonNode? Body) ReadOne(string collection, string id, NameValueCollection query)
     {
         var found = Collection(collection).TryGet(id, out var graphObject);
+        if (found && _staleReads.TryGetValue(id, out var stale))
+        {
+            graphObject = stale.AsItWas;
+            if (stale.Reads <= 1)
+                _staleReads.Remove(id);
+            else
+                _staleReads[id] = (stale.AsItWas, stale.Reads - 1);
+        }
 
         // Graph also finds a user by their user principal name.
         if (!found && collection == "users" && id.Contains('@') && UserPrincipalNameTaken(id))
