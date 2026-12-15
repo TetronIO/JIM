@@ -674,13 +674,14 @@ not a verified domain is given the tenant's `onmicrosoft.com` suffix, which the 
    account from step 3, choose **Create gMSA** with the forest Administrator's credentials, and add `meridian.local`.
    Then, in the Entra admin center, create a Cloud Sync configuration for `meridian.local`, scoped to `OU=CloudSync`,
    and enable it.
-5. **Switching users back: nothing to set.** Entra ID refuses to switch a user's Source of Authority back to Active
-   Directory while the tenant's `blockCloudObjectTakeoverThroughHardMatchEnabled` is on, which Microsoft documents as
-   the default. Leave it as the tenant has it, so the tenant stays a default hybrid tenant. As
+5. **Switching users back: nothing to set.**
    [Microsoft's procedure for a switch back](https://learn.microsoft.com/entra/identity/hybrid/how-to-user-source-of-authority-configure#roll-back-soa-update)
-   has it, the scenario turns the block off for its last step, only if it finds it on, and turns it on again in its
-   cleanup, whatever happened; a block it could not turn on again fails the run and says so. It does that as the CI
-   app (step 6).
+   first turns the tenant's `blockCloudObjectTakeoverThroughHardMatchEnabled` off, saying it blocks a switch back by
+   default. The lab's tenant, new and never changed, has been found with it off on every run, and switches back
+   without it being touched. Leave it as the tenant has it, so the tenant stays a default hybrid tenant. The scenario
+   prints what Graph returns for it, turns it off for its last step only if it finds it on, and then turns it on
+   again in its cleanup, whatever happened; a block it could not turn on again fails the run and says so. It does that
+   as the CI app (step 6).
 6. **The CI app**, as for the JIM test tenant (Scenario 036 in `engineering/INTEGRATION_TESTING.md`): an app
    registration with a federated credential for this repository's `jim-ad-lab` environment, holding
    `Application.ReadWrite.OwnedBy` and, for step 5, `OnPremDirectorySynchronization.ReadWrite.All`. In the Entra admin
@@ -694,12 +695,13 @@ not a verified domain is given the tenant's `onmicrosoft.com` suffix, which the 
      exactly `repo:TetronIO/JIM:environment:jim-ad-lab`. The first live run's sign-in proved that subject.
    - **API permissions**: add the two Microsoft Graph **application** permissions and **Grant admin consent**.
 
-   Not yet proven (2026-12-14): Microsoft's permissions reference lists `OnPremDirectorySynchronization.ReadWrite.All`
+   Never exercised (2026-12-15): Microsoft's permissions reference lists `OnPremDirectorySynchronization.ReadWrite.All`
    as an application permission, but its page for the call says only a signed-in Global Administrator may make it.
-   The lab's tenant was found with the block already off on its first live runs, so the scenario has never had to turn
-   it off, and whether the CI app may is still open. A run prints what it found and did under "The tenant's block on
-   taking over a cloud-managed object". If the app is ever refused, the fallback is to turn the block off by hand for a
-   run, signed in as a Global Administrator, and on again after:
+   The lab's tenant has had the block off on every run, though nobody turned it off, so the scenario has never had to,
+   and whether the CI app may is unknown. Nothing in JIM depends on it: the Connector never switches an object. A run
+   prints what Graph returned and what it did under "The tenant's block on taking over a cloud-managed object". If the
+   block is ever on and the app is refused, the fallback is to turn the block off by hand for a run, signed in as a
+   Global Administrator, and on again after:
    `PATCH https://graph.microsoft.com/beta/directory/onPremisesSynchronization/{id}` with
    `{"features":{"blockCloudObjectTakeoverThroughHardMatchEnabled":false}}`. The scenario leaves a block it finds off
    as it found it.
@@ -760,7 +762,8 @@ forests share. It reports as the commit status `jim-entra-hybrid`.
 - Cloud Sync had not taken the switched-back user and group over six and a half minutes after the switch back. It had
   within seconds of the scenario then changing both in Active Directory. One run cannot say whether the change brought
   it or it was about to come anyway; each run prints which happened.
-- The tenant's `blockCloudObjectTakeoverThroughHardMatchEnabled` was already off (step 6).
+- The tenant's `blockCloudObjectTakeoverThroughHardMatchEnabled` was off, though the tenant is new and nobody had
+  changed it (step 5).
 
 ## Monthly rebuild
 

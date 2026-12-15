@@ -22,7 +22,7 @@ BeforeAll {
 Describe 'Get-Scenario038SamAccountName' {
 
     It 'fits Active Directory''s 20 characters for every object the scenario makes, from a GitHub run prefix' {
-        $names = @('p01', 'p02', 'p03', 'staff', 'switched') | ForEach-Object { Get-Scenario038SamAccountName -Prefix $script:ActionsPrefix -Name $_ }
+        $names = @('p01', 'p02', 'p03', 'p04', 'staff', 'switched') | ForEach-Object { Get-Scenario038SamAccountName -Prefix $script:ActionsPrefix -Name $_ }
 
         $names | ForEach-Object { $_.Length | Should -BeLessOrEqual 20 }
     }
@@ -77,17 +77,26 @@ Describe 'New-Scenario038People and New-Scenario038Groups' {
 
         $script:Groups | ForEach-Object { $_.Members | ForEach-Object { $_ | Should -BeIn $keys } }
     }
+
+    It 'makes four people, the fourth switched while the Connected System is not tracking' {
+        @($script:People | ForEach-Object { $_.Key }) | Should -Be @('p01', 'p02', 'p03', 'p04')
+        ($script:People | Where-Object Key -eq 'p04').Role | Should -Be 'Switched without tracking'
+    }
+
+    It 'keeps the person switched without tracking out of both groups, so no group changes with it' {
+        $script:Groups | ForEach-Object { $_.Members | Should -Not -Contain 'p04' }
+    }
 }
 
 Describe 'Test-Scenario038TakeoverBlocked' {
 
-    It 'is true for a tenant as Entra ID makes it, with the block on' {
+    It 'is true for a tenant with the block on' {
         $synchronisation = [pscustomobject]@{ id = 'tenant'; features = [pscustomobject]@{ blockCloudObjectTakeoverThroughHardMatchEnabled = $true } }
 
         Test-Scenario038TakeoverBlocked -Synchronisation $synchronisation | Should -BeTrue
     }
 
-    It 'is false once the block is off, so the scenario leaves a tenant an administrator changed as it found it' {
+    It 'is false for a tenant with the block off, as the lab''s new tenant was found' {
         $synchronisation = [pscustomobject]@{ id = 'tenant'; features = [pscustomobject]@{ blockCloudObjectTakeoverThroughHardMatchEnabled = $false } }
 
         Test-Scenario038TakeoverBlocked -Synchronisation $synchronisation | Should -BeFalse
@@ -97,6 +106,23 @@ Describe 'Test-Scenario038TakeoverBlocked' {
         Test-Scenario038TakeoverBlocked -Synchronisation ([pscustomobject]@{ id = 'tenant'; features = [pscustomobject]@{ } }) | Should -BeFalse
         Test-Scenario038TakeoverBlocked -Synchronisation ([pscustomobject]@{ id = 'tenant' }) | Should -BeFalse
         Test-Scenario038TakeoverBlocked -Synchronisation $null | Should -BeFalse
+    }
+}
+
+Describe 'Get-Scenario038TakeoverBlockReading' {
+
+    It 'says what Graph returned for the feature, so a run records the tenant as it found it' {
+        $on = [pscustomobject]@{ id = 'tenant'; features = [pscustomobject]@{ blockCloudObjectTakeoverThroughHardMatchEnabled = $true } }
+        $off = [pscustomobject]@{ id = 'tenant'; features = [pscustomobject]@{ blockCloudObjectTakeoverThroughHardMatchEnabled = $false } }
+
+        Get-Scenario038TakeoverBlockReading -Synchronisation $on | Should -Be 'true'
+        Get-Scenario038TakeoverBlockReading -Synchronisation $off | Should -Be 'false'
+    }
+
+    It 'tells a feature Graph left out from one that is off' {
+        Get-Scenario038TakeoverBlockReading -Synchronisation ([pscustomobject]@{ id = 'tenant'; features = [pscustomobject]@{ } }) | Should -Be 'not returned'
+        Get-Scenario038TakeoverBlockReading -Synchronisation ([pscustomobject]@{ id = 'tenant' }) | Should -Be 'not returned'
+        Get-Scenario038TakeoverBlockReading -Synchronisation $null | Should -Be 'not returned'
     }
 }
 
