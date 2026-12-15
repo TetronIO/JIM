@@ -1587,8 +1587,6 @@ connector:jim.entraid/Messages.Import_PreparingCollection
 connector:jim.entraid/Messages.Import_ReadingChanges
 connector:jim.entraid/Messages.Import_ReadingChangesPage
 connector:jim.entraid/Messages.Import_SelectionChanged
-connector:jim.entraid/Messages.Import_SourceOfAuthoritySwitched
-connector:jim.entraid/Messages.Import_SourceOfAuthorityUnreadable
 connector:jim.entraid/Messages.Joined
 connector:jim.entraid/Messages.Verbatim
 connector:jim.file/Messages.Export_CreateWithoutExternalIdValue

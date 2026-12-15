@@ -7,8 +7,7 @@
 
 .DESCRIPTION
     Configures JIM for the scenario (#3029), around a Connected System that Register-JIMEntraIdConnector has already
-    created with Track Source of Authority Changes on (the scenario script does that, as the hybrid tenant's CI app,
-    before calling this):
+    created (the scenario script does that, as the hybrid tenant's CI app, before calling this):
 
       - the Entra ID Connected System's schema imported, and users and groups selected, with Entra ID's id as the
         External ID and sourceOfAuthority read;

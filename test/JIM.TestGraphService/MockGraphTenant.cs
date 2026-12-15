@@ -11,8 +11,8 @@ namespace JIM.TestGraphService;
 
 /// <summary>
 /// An in-memory Microsoft Entra ID tenant answering the Microsoft Graph requests the Connector makes: the token
-/// endpoint, paged user and group lists, single objects, group members (directly and through <c>$batch</c>), the
-/// cloud-managed query, delta baselines and delta rounds. Pages honour <c>$top</c> and continue through
+/// endpoint, paged user and group lists, single objects, group members (directly and through <c>$batch</c>), delta
+/// baselines and delta rounds. Pages honour <c>$top</c> and continue through
 /// <c>$skiptoken</c>, as Graph's do.
 /// <para>
 /// The unit suite drives it in process, and the integration stack serves it over HTTPS as a stand-in for Microsoft
@@ -42,12 +42,6 @@ public partial class MockGraphTenant
     public Dictionary<string, MemberList> Members { get; } = [];
 
     public Dictionary<string, OwnerList> Owners { get; } = [];
-
-    /// <summary>Ids the cloud-managed query reports for users and for groups.</summary>
-    public HashSet<string> CloudManaged { get; } = [];
-
-    /// <summary>When set, the cloud-managed query answers with this status instead.</summary>
-    public HttpStatusCode? CloudManagedQueryStatus { get; set; }
 
     /// <summary>Group ids whose members request fails with this status.</summary>
     public Dictionary<string, HttpStatusCode> MembersFailures { get; } = [];
@@ -183,16 +177,6 @@ public partial class MockGraphTenant
 
         if (path is "users/$count" or "groups/$count")
             return (200, JsonValue.Create(Collection(path.Split('/')[0]).Count));
-
-        if ((path is "users" or "groups") && query["$filter"]?.Contains("onPremisesSyncBehavior/isCloudManaged", StringComparison.Ordinal) == true)
-        {
-            if (CloudManagedQueryStatus is { } status)
-                return ((int)status, new JsonObject { ["error"] = new JsonObject { ["code"] = "Request_UnsupportedQuery", ["message"] = "Unsupported query." } });
-
-            var source = Collection(path);
-            var ids = CloudManaged.Where(source.Contains).Select(id => (JsonNode)new JsonObject { ["id"] = id });
-            return (200, new JsonObject { ["value"] = new JsonArray(ids.ToArray()) });
-        }
 
         if (path is "users" or "groups")
         {

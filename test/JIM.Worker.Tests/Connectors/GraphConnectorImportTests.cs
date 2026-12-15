@@ -231,77 +231,38 @@ public class GraphConnectorImportTests : GraphImportTestBase
     [Test]
     public async Task FullImport_SourceOfAuthority_IsDerivedForEveryObjectAsync()
     {
+        // Entra ID clears onPremisesSyncEnabled when an object's Source of Authority is switched to Entra ID, so a
+        // switched object reads as cloud from that property alone.
         Tenant.AddUser("cloud", "Cloud");
         Tenant.AddUser("synced", "Synced", u => u["onPremisesSyncEnabled"] = true);
-        Tenant.AddUser("converted", "Converted", u => u["onPremisesSyncEnabled"] = true);
+        Tenant.AddUser("switched", "Switched", u => u["onPremisesSyncEnabled"] = null);
         Tenant.AddUser("guest", "Guest", u => u["userType"] = "Guest");
-        Tenant.CloudManaged.Add("converted");
 
-        var objects = (await RunAsync(Tracked(ConnectedSystem(Users("displayName"))))).SelectMany(r => r.ImportObjects).ToList();
+        var objects = (await RunAsync(ConnectedSystem(Users("displayName")))).SelectMany(r => r.ImportObjects).ToList();
 
         Assert.That(objects.ToDictionary(o => Values(o, "id").Single(), o => Values(o, "sourceOfAuthority").Single()), Is.EqualTo(new Dictionary<string, string>
         {
             ["cloud"] = "cloud",
             ["synced"] = "onPremisesDirectory",
-            ["converted"] = "cloud",
+            ["switched"] = "cloud",
             ["guest"] = "externalEntraDirectory"
         }));
     }
 
     [Test]
-    public async Task FullImport_SourceOfAuthorityNotTracked_DerivesFromSynchronisationWithoutAskingOrWarningAsync()
+    public async Task FullImport_SourceOfAuthority_NeverReadsOnPremisesSyncBehaviourAsync()
     {
-        // Tracking is off by default, since its permission also allows changing Source of Authority. A synchronised
-        // object switched to cloud management then still reads as onPremisesDirectory, which the docs say plainly.
-        Tenant.AddUser("cloud", "Cloud");
-        Tenant.AddUser("converted", "Converted", u => u["onPremisesSyncEnabled"] = true);
-        Tenant.CloudManaged.Add("converted");
-
-        var results = await RunAsync(ConnectedSystem(Users("displayName")));
-
-        var objects = results.SelectMany(r => r.ImportObjects).ToList();
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(objects.ToDictionary(o => Values(o, "id").Single(), o => Values(o, "sourceOfAuthority").Single()), Is.EqualTo(new Dictionary<string, string>
-            {
-                ["cloud"] = "cloud",
-                ["converted"] = "onPremisesDirectory"
-            }));
-            Assert.That(Tenant.GraphRequests.Where(r => Query(r, "$filter")?.Contains("isCloudManaged", StringComparison.Ordinal) == true), Is.Empty);
-            Assert.That(results.Select(r => r.WarningMessage), Is.All.Null);
-        }
-    }
-
-    [Test]
-    public async Task FullImport_CloudManagedQuery_UsesEventualConsistencyAndAsksOnlyForIdsAsync()
-    {
-        Tenant.AddUser("u1", "Ada");
-
-        await RunAsync(Tracked(ConnectedSystem(Users("displayName"))));
-
-        var request = Tenant.GraphRequests.Single(r => Query(r, "$filter")?.Contains("isCloudManaged", StringComparison.Ordinal) == true);
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(request.Headers.GetValues("ConsistencyLevel").Single(), Is.EqualTo("eventual"));
-            Assert.That(Query(request, "$select"), Is.EqualTo("id"));
-            Assert.That(Query(request, "$count"), Is.EqualTo("true"));
-        }
-    }
-
-    [TestCase(HttpStatusCode.BadRequest)]
-    [TestCase(HttpStatusCode.Forbidden)]
-    public async Task FullImport_CloudManagedQueryRefused_WarnsAndDerivesFromSynchronisationAloneAsync(HttpStatusCode refusal)
-    {
-        Tenant.CloudManagedQueryStatus = refusal;
+        // The only permissions that read onPremisesSyncBehavior also allow changing it, so the Connector must never
+        // need them: see engineering/notes/ENTRA_ID_SOURCE_OF_AUTHORITY_TRACKING.md.
         Tenant.AddUser("synced", "Synced", u => u["onPremisesSyncEnabled"] = true);
+        Tenant.AddGroup("g1", "Engineering");
 
-        var results = await RunAsync(Tracked(ConnectedSystem(Users("displayName"))));
+        var results = await RunAsync(ConnectedSystem(Users("displayName"), Groups("displayName", "members")));
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(Values(results.SelectMany(r => r.ImportObjects).Single(), "sourceOfAuthority"), Is.EqualTo(new[] { "onPremisesDirectory" }));
-            Assert.That(results.First().WarningMessage, Does.Contain("Source of Authority"));
-            Assert.That(results.First().WarningMessage, Does.Contain("User-OnPremisesSyncBehavior.ReadWrite.All"));
+            Assert.That(Tenant.GraphRequests.Where(r => (r.RequestUri!.OriginalString + r.Body).Contains("onPremisesSyncBehavior", StringComparison.OrdinalIgnoreCase)), Is.Empty);
+            Assert.That(results.Select(r => r.WarningMessage), Is.All.Null);
         }
     }
 
@@ -313,8 +274,7 @@ public class GraphConnectorImportTests : GraphImportTestBase
 
         await RunAsync(ConnectedSystem(Users("displayName"), Groups("displayName", "members")));
 
-        // The cloud-managed query shares the list's path, so it is told apart by its filter.
-        var paths = Tenant.GraphRequests.Where(r => Query(r, "$filter") == null).Select(r => r.RequestUri!.AbsolutePath).ToList();
+        var paths = Tenant.GraphRequests.Select(r => r.RequestUri!.AbsolutePath).ToList();
         var userBaseline = Tenant.GraphRequests.Single(r => r.RequestUri!.AbsolutePath == "/v1.0/users/delta");
         using (Assert.EnterMultipleScope())
         {

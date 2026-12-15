@@ -119,15 +119,6 @@
   <data name="Setting_Maximum_Retries_Description" xml:space="preserve">
     <value>Combien de fois réessayer une requête qui a échoué pour une raison temporaire, comme la limitation (HTTP 429) ou une brève indisponibilité de Graph, de 0 à 10. JIM attend aussi longtemps que Graph le demande avant chaque nouvelle tentative.</value>
   </data>
-  <data name="Setting_Source_of_Authority_Label" xml:space="preserve">
-    <value>Source faisant autorité</value>
-  </data>
-  <data name="Setting_Track_Source_of_Authority_Changes_Label" xml:space="preserve">
-    <value>Suivre les changements de source faisant autorité</value>
-  </data>
-  <data name="Setting_Track_Source_of_Authority_Changes_Description" xml:space="preserve">
-    <value>Indique s’il faut lire, pour chaque objet synchronisé depuis Active Directory, si sa source faisant autorité a été basculée vers Entra ID, ou rebasculée, de sorte que sourceOfAuthority indique où il est géré à présent. Activez cette option dans un locataire hybride dont les objets ont leur source faisant autorité basculée. Elle requiert les autorisations User-OnPremisesSyncBehavior.ReadWrite.All et Group-OnPremisesSyncBehavior.ReadWrite.All, les seules que Microsoft propose pour la lire, et qui permettent aussi de la modifier. Désactivée, un objet synchronisé depuis Active Directory est toujours lu comme onPremisesDirectory.</value>
-  </data>
   <data name="Schema_user_id_Description" xml:space="preserve">
     <value>L’identifiant de l’objet, attribué par Entra ID et jamais modifié. L’ID externe.</value>
   </data>
@@ -291,7 +282,7 @@
     <value>Attribut personnalisé Exchange 15. Pour un utilisateur synchronisé, il est écrit dans Active Directory en local à la place.</value>
   </data>
   <data name="Schema_user_sourceOfAuthority_Description" xml:space="preserve">
-    <value>Où l’utilisateur est géré, déterminé par JIM : cloud (dans Entra ID, JIM peut donc y écrire via Microsoft Graph), onPremisesDirectory (synchronisé depuis Active Directory, la plupart des attributs étant donc écrits à cet endroit) ou externalEntraDirectory (un invité d’un autre locataire). Un objet dont la source faisant autorité a été basculée vers Entra ID n’est lu comme cloud que si l’option Suivre les changements de source faisant autorité est activée. Faites-le alimenter un attribut Metaverse pour délimiter par son biais le périmètre des règles de synchronisation d’exportation.</value>
+    <value>Où l’utilisateur est géré, déterminé par JIM : cloud (dans Entra ID, JIM peut donc y écrire via Microsoft Graph), onPremisesDirectory (synchronisé depuis Active Directory, la plupart des attributs étant donc écrits à cet endroit) ou externalEntraDirectory (un invité d’un autre locataire). Un objet dont la source faisant autorité a été basculée vers Entra ID est lu comme cloud. Faites-le alimenter un attribut Metaverse pour délimiter par son biais le périmètre des règles de synchronisation d’exportation.</value>
   </data>
   <data name="Schema_group_id_Description" xml:space="preserve">
     <value>L’identifiant de l’objet, attribué par Entra ID et jamais modifié. L’ID externe.</value>
@@ -357,7 +348,7 @@
     <value>Le domaine Active Directory local dont provient l’objet.</value>
   </data>
   <data name="Schema_group_sourceOfAuthority_Description" xml:space="preserve">
-    <value>Où le groupe est géré, déterminé par JIM : cloud (dans Entra ID, JIM peut donc y écrire via Microsoft Graph), onPremisesDirectory (synchronisé depuis Active Directory, la plupart des attributs étant donc écrits à cet endroit) ou externalEntraDirectory (un invité d’un autre locataire). Un objet dont la source faisant autorité a été basculée vers Entra ID n’est lu comme cloud que si l’option Suivre les changements de source faisant autorité est activée. Faites-le alimenter un attribut Metaverse pour délimiter par son biais le périmètre des règles de synchronisation d’exportation.</value>
+    <value>Où le groupe est géré, déterminé par JIM : cloud (dans Entra ID, JIM peut donc y écrire via Microsoft Graph), onPremisesDirectory (synchronisé depuis Active Directory, la plupart des attributs étant donc écrits à cet endroit) ou externalEntraDirectory (un invité d’un autre locataire). Un objet dont la source faisant autorité a été basculée vers Entra ID est lu comme cloud. Faites-le alimenter un attribut Metaverse pour délimiter par son biais le périmètre des règles de synchronisation d’exportation.</value>
   </data>
   <data name="Phase_graph_prepare" xml:space="preserve">
     <value>Préparation</value>
@@ -404,14 +395,8 @@
   <data name="Import_SelectionChanged" xml:space="preserve">
     <value>Les attributs sélectionnés des {0}, ou l’autorisation du connecteur de lire les appartenances masquées aux groupes, ont changé depuis la dernière importation complète, et Microsoft Graph ne signale les changements que pour ce qui a été lu alors.</value>
   </data>
-  <data name="Import_SourceOfAuthoritySwitched" xml:space="preserve">
-    <value>La source faisant autorité de certains {0} a été basculée entre Active Directory et Entra ID depuis la dernière importation, ou son suivi a été activé ou désactivé, ce que les changements de Microsoft Graph ne signalent pas : chacun est donc lu pour mettre à jour son sourceOfAuthority.</value>
-  </data>
   <data name="Import_DeltaLinkRefused" xml:space="preserve">
     <value>Microsoft Graph n’accepte plus le lien delta des {0} ({1}). Un lien expire après sept jours sans utilisation, et Graph peut aussi demander que tous les objets soient relus après une maintenance du locataire ; exécutez une importation delta au moins une fois par semaine pour garder le lien actif.</value>
-  </data>
-  <data name="Import_SourceOfAuthorityUnreadable" xml:space="preserve">
-    <value>Le paramètre « {0} » est activé, mais Microsoft Graph n’a pas indiqué quels {1} synchronisés ont vu leur source faisant autorité basculer vers Entra ID ({2}) : un objet basculé se lit donc comme onPremisesDirectory. Accordez l’autorisation d’application {3}, ou désactivez le paramètre.</value>
   </data>
   <data name="Export_NotUserOrGroup" xml:space="preserve">
     <value>Le connecteur Microsoft Entra ID écrit des utilisateurs et des groupes ; ce changement concerne « {0} ».</value>

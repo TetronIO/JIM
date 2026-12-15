@@ -684,8 +684,12 @@ not a verified domain is given the tenant's `onmicrosoft.com` suffix, which the 
    as the CI app (step 6).
 6. **The CI app**, as for the JIM test tenant (Scenario 036 in `engineering/INTEGRATION_TESTING.md`): an app
    registration with a federated credential for this repository's `jim-ad-lab` environment, holding
-   `Application.ReadWrite.OwnedBy` and, for step 5, `OnPremDirectorySynchronization.ReadWrite.All`. In the Entra admin
-   center (as done for the lab's tenant, 2026-12-13):
+   `Application.ReadWrite.OwnedBy`; for step 5, `OnPremDirectorySynchronization.ReadWrite.All`; and
+   `User-OnPremisesSyncBehavior.ReadWrite.All` and `Group-OnPremisesSyncBehavior.ReadWrite.All`, with which the
+   harness reads and switches an object's Source of Authority. Those two belong here and not on the Connector app
+   (step 7): the Connector never reads or switches Source of Authority that way, and its app is to hold only what a
+   customer's does. In the Entra admin center (as done for the lab's tenant, 2026-12-13; the last two permissions
+   moved here from the Connector app in December 2026, when the Connector stopped asking for them):
 
    - **App registrations**, **New registration**, single tenant, no redirect URI.
    - **Certificates & secrets**, **Federated credentials**, **Add credential**, scenario **GitHub Actions deploying
@@ -693,7 +697,11 @@ not a verified domain is given the tenant's `onmicrosoft.com` suffix, which the 
      (`gh api orgs/TetronIO --jq .id` and `gh api repos/TetronIO/JIM --jq .id`) and builds a subject from them that
      GitHub does not issue for this repository. Choose **Edit (optional)** beside the subject identifier and set it to
      exactly `repo:TetronIO/JIM:environment:jim-ad-lab`. The first live run's sign-in proved that subject.
-   - **API permissions**: add the two Microsoft Graph **application** permissions and **Grant admin consent**.
+   - **API permissions**: add the four Microsoft Graph **application** permissions and **Grant admin consent**. Should
+     the consent fail, as it did for the Connector app, grant them through Graph as step 7 does, with the CI app's
+     Object ID under Enterprise applications as `{sp}`: `User-OnPremisesSyncBehavior.ReadWrite.All` is `appRoleId`
+     `a94a502d-0281-4d15-8cd2-682ac9362c4c`, and `Group-OnPremisesSyncBehavior.ReadWrite.All` is
+     `2d9bd318-b883-40be-9df7-63ec4fcdc424`.
 
    Never exercised (2026-12-15): Microsoft's permissions reference lists `OnPremDirectorySynchronization.ReadWrite.All`
    as an application permission, but its page for the call says only a signed-in Global Administrator may make it.
@@ -705,16 +713,26 @@ not a verified domain is given the tenant's `onmicrosoft.com` suffix, which the 
    `PATCH https://graph.microsoft.com/beta/directory/onPremisesSynchronization/{id}` with
    `{"features":{"blockCloudObjectTakeoverThroughHardMatchEnabled":false}}`. The scenario leaves a block it finds off
    as it found it.
-7. **The Connector app.** An app registration named `JIM Entra ID Connector (CI)`, holding five Microsoft Graph
-   application permissions, with the CI app as an owner of the app registration and of its service principal. The
-   scenario replaces its certificate on every run, as the CI app.
+7. **The Connector app.** An app registration named `JIM Entra ID Connector (CI)`, holding the three Microsoft Graph
+   application permissions `Register-JIMEntraIdConnector` asks for by default, with the CI app as an owner of the app
+   registration and of its service principal. The scenario replaces its certificate on every run, as the CI app.
+
+   The scenario runs `Register-JIMEntraIdConnector` against this app on every run, as the CI app, which may change
+   the app but cannot grant or revoke a permission. So the app must hold exactly the three below: one more or one
+   fewer and the run fails at its first step, until an administrator sets it right. To revoke one, under **App
+   registrations**, the app, **API permissions**, open the permission's menu and choose **Revoke admin consent**, then
+   **Remove permission**. Or, in Graph Explorer signed in as below, `GET
+   https://graph.microsoft.com/v1.0/servicePrincipals/{sp}/appRoleAssignments`, find the entry with the permission's
+   `appRoleId`, and `DELETE https://graph.microsoft.com/v1.0/servicePrincipals/{sp}/appRoleAssignments/{id}` with that
+   entry's `id`, which answers 204.
 
    Where a JIM and a Global Administrator's sign-in are to hand, `Register-JIMEntraIdConnector -TenantId <tenant>
-   -Name 'JIM Entra ID Connector (CI)' -TrackSourceOfAuthority` creates the app and grants the permissions; the two
-   owners are then added as below. The lab's tenant was set up by hand instead (2026-12-13):
+   -Name 'JIM Entra ID Connector (CI)'` creates the app and grants the permissions; the two owners are then added as
+   below. The lab's tenant was set up by hand instead (2026-12-13, when the app also held the two Source of Authority
+   permissions the Connector then asked for):
 
    - **App registrations**, **New registration**, the name above, single tenant, no redirect URI. Under **API
-     permissions**, add the five as **application** permissions, so the list matches what is granted.
+     permissions**, add the three as **application** permissions, so the list matches what is granted.
    - **Grant admin consent** failed for this app ("Your organization does not have a subscription (or service
      principal) for the following API(s): Microsoft Graph"), although it had worked for the CI app minutes earlier;
      the cause was never found. The permissions were granted through Graph instead, which is what
@@ -739,8 +757,6 @@ not a verified domain is given the tenant's `onmicrosoft.com` suffix, which the 
      | `User.ReadWrite.All` | `741f803b-c850-494e-b5df-cde7c675a1ca` |
      | `Group.ReadWrite.All` | `62a82d76-70ea-41e2-9197-370581804d09` |
      | `Member.Read.Hidden` | `658aa5d8-239f-45c4-aa12-864f4fc7e490` |
-     | `User-OnPremisesSyncBehavior.ReadWrite.All` | `a94a502d-0281-4d15-8cd2-682ac9362c4c` |
-     | `Group-OnPremisesSyncBehavior.ReadWrite.All` | `2d9bd318-b883-40be-9df7-63ec4fcdc424` |
 
      Each grant answers 201 and each owner 204. The batch itself answers 200 whatever its entries did.
 8. **The `jim-ad-lab` environment.** Set the variables `JIM_AD_LAB_HYBRID_ADDRESS`, `JIM_ENTRA_HYBRID_TENANT_ID` and

@@ -49,7 +49,6 @@ Then, in JIM, create a Connected System with this Connector, and give it the ten
 | `Member.Read.Hidden` | Reading the members of groups whose membership is hidden. See [Hidden membership](#hidden-membership). |
 | `Directory.Read.All` | Optional: offering the tenant's directory extensions in the schema. |
 | `User-PasswordProfile.ReadWrite.All` | Optional: setting passwords. See [Passwords](#passwords). |
-| `User-OnPremisesSyncBehavior.ReadWrite.All`, `Group-OnPremisesSyncBehavior.ReadWrite.All` | Optional: **Track Source of Authority Changes**. See [Source of Authority](#source-of-authority). |
 
 Only import and export need the first two; the Connector warns about the others when it tests the connection, and carries on without them. Without `Directory.Read.All` the schema is the Connector's own list of user and group attributes, without the tenant's directory extensions.
 
@@ -82,9 +81,17 @@ So there are two routes for JIM to manage an object in Entra ID:
 | Entra ID | This Connector | Straight away |
 | Active Directory | The [JIM LDAP Connector](jim-ldap-connector.md), to Active Directory | From Microsoft's directory synchronisation, on its next cycle |
 
-**Scoping on it.** Export Synchronisation Rules scope on Metaverse Attributes, so flow `sourceOfAuthority` into one with an import Attribute Flow from this Connected System, then scope this Connected System's export rule on that attribute equalling `cloud`. Keep its [Deprovisioning Action](../configuration/deprovisioning.md) as **Disconnect**, the default, so an object that leaves scope because it moved back to Active Directory is left in place rather than deleted. An export refused because Active Directory owns the attribute says so, and names `sourceOfAuthority`.
+**Scoping on it.** Export Synchronisation Rules scope on Metaverse Attributes, so flow `sourceOfAuthority` into one with an import Attribute Flow from this Connected System, then scope this Connected System's export rule on that attribute equalling `cloud`. Keep its [Deprovisioning Action](../configuration/deprovisioning.md) as **Disconnect**, the default: an object that leaves scope because it moved back to Active Directory is then left in place, still joined through the import rule (see [When an import rule holds the join](../configuration/deprovisioning.md#when-an-import-rule-holds-the-join)). An export refused because Active Directory owns the attribute says so, and names `sourceOfAuthority`.
 
-**Objects whose Source of Authority is switched.** Entra ID lets an administrator switch a synchronised object's Source of Authority to Entra ID, and back again. Microsoft Graph does not show the switch on the object itself, so without help a switched object still reads as `onPremisesDirectory`. Turn on **Track Source of Authority Changes** and the Connector asks Microsoft Graph which objects are switched, in either direction, so `sourceOfAuthority` shows where each is managed now, and the object moves into or out of an export rule's scope on the next import. It needs `User-OnPremisesSyncBehavior.ReadWrite.All` and `Group-OnPremisesSyncBehavior.ReadWrite.All`. Microsoft offers no read-only form of them, and they also allow switching an object's Source of Authority, which JIM never does, so they are not granted by default. `Register-JIMEntraIdConnector -TrackSourceOfAuthority` turns on the setting and grants both. If you tick the setting on the Connected System instead, run `Register-JIMEntraIdConnector` again to grant them.
+**Objects whose Source of Authority is switched.** Entra ID lets an administrator switch a synchronised object's Source of Authority to Entra ID, and back again. The Connector follows a switch with no setting to turn on and no extra permission:
+
+| The object | Reads as |
+|------------|----------|
+| Is switched to Entra ID | `cloud` |
+| Is switched back, and Microsoft's directory synchronisation has not yet taken it over | `cloud`. Until the takeover Entra ID still manages the object, and accepts what JIM writes to it. |
+| Is switched back, and taken over again | `onPremisesDirectory` |
+
+The object moves into or out of an export rule's scope on the import that reads the change. After a takeover, Microsoft's directory synchronisation writes Active Directory's values over what JIM wrote while Entra ID managed the object. JIM never switches an object's Source of Authority, and the Connector does not ask for the permissions that would let it (`User-OnPremisesSyncBehavior.ReadWrite.All` and `Group-OnPremisesSyncBehavior.ReadWrite.All`).
 
 ### Full and Delta Import
 
@@ -94,8 +101,7 @@ A Delta Import reads every object instead, and says why on its Activity, when:
 
 - there is nothing to start from, as before the first Full Import, or for an Object Type selected since;
 - Microsoft Graph no longer accepts where it was to start from. That happens after **seven days** without a Delta Import, so run one at least weekly;
-- the selected attributes have changed since the last import, since Microsoft Graph reports changes only to what was read then;
-- with **Track Source of Authority Changes** on, the Source of Authority of some objects has been switched, which Microsoft Graph's changes do not report; or the setting has been turned on or off.
+- the selected attributes have changed since the last import, since Microsoft Graph reports changes only to what was read then.
 
 ### Hidden membership
 
@@ -157,12 +163,6 @@ The **Cloud** setting reaches a tenant in the US Government L4 (GCC High), US Go
 
 Throttling never fails a run. When the waits Microsoft Graph asks for cost a real share of an import or export, at least a tenth of the run and at least ten seconds in all, the Activity completes with a warning that says how many times Graph made JIM wait and for how long. Lighter throttling is only logged. The Connector's own spacing of writes, set by **Maximum Writes Per Second**, is not counted as throttling.
 
-### Source of Authority
-
-| Setting | Required | Description |
-|---------|----------|-------------|
-| Track Source of Authority Changes | No | Whether to read which synchronised objects have had their Source of Authority switched between Active Directory and Entra ID, so `sourceOfAuthority` shows where each is managed now. Needs the two Source of Authority permissions. Default off. |
-
 ## :material-shield-lock-outline: Security Considerations
 
 - **The Connector needs internet access.** JIM must reach `login.microsoftonline.com` and `graph.microsoft.com` on HTTPS (port 443), or the hosts of the tenant's national cloud. Every other part of JIM works without internet access; this Connector cannot, since the tenant is a Microsoft cloud service.
@@ -186,8 +186,7 @@ Where JIM reaches the internet through a proxy, set `HTTPS_PROXY`, and `NO_PROXY
 | `AADSTS700213`, `AADSTS70021` | No federated credential matches the managed identity: add one for the identity in **Managed Identity Client ID**. |
 | A Delta Import read every object | Its Activity says why; see [Full and Delta Import](#full-and-delta-import). |
 | An export refused because the object is synchronised from Active Directory | Scope the export Synchronisation Rule on the Metaverse Attribute that holds `sourceOfAuthority`, or write the attribute in Active Directory. See [Source of Authority](#source-of-authority). |
-| An object switched to Entra ID still reads as `onPremisesDirectory` | Turn on **Track Source of Authority Changes**, with its permissions. |
-| Testing the connection warns that a Source of Authority permission is missing | Run `Register-JIMEntraIdConnector -TrackSourceOfAuthority`, or turn the setting off. |
+| An object switched back to Active Directory still reads as `cloud` | Microsoft's directory synchronisation has not taken it over yet, and until it does Entra ID manages the object. See [Source of Authority](#source-of-authority). |
 
 ## :material-book-open-variant-outline: Related
 

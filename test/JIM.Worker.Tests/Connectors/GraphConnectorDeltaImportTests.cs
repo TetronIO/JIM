@@ -289,72 +289,29 @@ public class GraphConnectorDeltaImportTests : GraphImportTestBase
         AssertReadEveryObject(results, "u1", "g1");
     }
 
-    [Test]
-    public async Task DeltaImport_ObjectSwitchedToCloudManagement_ReadsEveryObjectSoItsSourceOfAuthorityChangesAsync()
+    [TestCase(true, false, "cloud")]
+    [TestCase(false, true, "onPremisesDirectory")]
+    public async Task DeltaImport_SourceOfAuthorityChanged_IsReadFromTheObjectsChangeAsync(bool synchronisedBefore, bool synchronisedAfter, string expected)
     {
-        // Switching an object's Source of Authority changes nothing a delta round reports, so the change is seen in the set
-        // of cloud-managed objects instead.
-        Tenant.AddUser("u1", "Ada", u => u["onPremisesSyncEnabled"] = true);
-        var system = Tracked(ConnectedSystem(Users("displayName")));
-        var state = await FullImportStateAsync(system);
-
-        Tenant.CloudManaged.Add("u1");
-        var results = await DeltaAsync(system, state);
-
-        AssertReadEveryObject(results, "u1");
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(Values(results.SelectMany(r => r.ImportObjects).Single(), "sourceOfAuthority"), Is.EqualTo(new[] { "cloud" }));
-            Assert.That(results.First().WarningMessage, Does.Contain("Source of Authority"));
-        }
-    }
-
-    [Test]
-    public async Task DeltaImport_ObjectSwitchedBackToActiveDirectory_ReadsEveryObjectSoItsSourceOfAuthorityChangesBackAsync()
-    {
-        // The switch goes both ways: rolled back, Active Directory owns the object again.
-        Tenant.AddUser("u1", "Ada", u => u["onPremisesSyncEnabled"] = true);
-        Tenant.CloudManaged.Add("u1");
-        var system = Tracked(ConnectedSystem(Users("displayName")));
-        var state = await FullImportStateAsync(system);
-
-        Tenant.CloudManaged.Remove("u1");
-        var results = await DeltaAsync(system, state);
-
-        AssertReadEveryObject(results, "u1");
-        Assert.That(Values(results.SelectMany(r => r.ImportObjects).Single(), "sourceOfAuthority"), Is.EqualTo(new[] { "onPremisesDirectory" }));
-    }
-
-    [Test]
-    public async Task DeltaImport_SourceOfAuthorityTrackingTurnedOnSinceTheBaseline_ReadsEveryObjectAsync()
-    {
-        // Objects switched before tracking began were never seen as switched, so every object is read once.
-        Tenant.AddUser("u1", "Ada", u => u["onPremisesSyncEnabled"] = true);
-        Tenant.CloudManaged.Add("u1");
-        var state = await FullImportStateAsync(ConnectedSystem(Users("displayName")));
-
-        var results = await DeltaAsync(Tracked(ConnectedSystem(Users("displayName"))), state);
-
-        AssertReadEveryObject(results, "u1");
-        Assert.That(Values(results.SelectMany(r => r.ImportObjects).Single(), "sourceOfAuthority"), Is.EqualTo(new[] { "cloud" }));
-    }
-
-    [Test]
-    public async Task DeltaImport_CloudManagedSetUnchanged_ReadsOnlyTheChangesAsync()
-    {
-        Tenant.AddUser("u1", "Ada", u => u["onPremisesSyncEnabled"] = true);
+        // Entra ID clears onPremisesSyncEnabled when an object's Source of Authority is switched to Entra ID, and sets it
+        // again when Cloud Sync takes the object back over. Graph's changes report both like any other change, so a
+        // Delta Import needs no other signal and never reads every object for it.
+        Tenant.AddUser("u1", "Ada", u => u["onPremisesSyncEnabled"] = synchronisedBefore ? true : null);
         Tenant.AddUser("u2", "Grace");
-        Tenant.CloudManaged.Add("u1");
-        var system = Tracked(ConnectedSystem(Users("displayName")));
+        var system = ConnectedSystem(Users("displayName"));
         var state = await FullImportStateAsync(system);
 
-        Tenant.RecordChange("users", "u2");
+        Tenant.Users.Single(u => (string)u["id"]! == "u1")["onPremisesSyncEnabled"] = synchronisedAfter ? true : null;
+        Tenant.RecordChange("users", "u1");
         var results = await DeltaAsync(system, state);
 
+        var ada = results.SelectMany(r => r.ImportObjects).Single();
         using (Assert.EnterMultipleScope())
         {
+            Assert.That(Values(ada, "id"), Is.EqualTo(new[] { "u1" }));
+            Assert.That(Values(ada, "sourceOfAuthority"), Is.EqualTo(new[] { expected }));
             Assert.That(results.Select(r => r.CompleteRead), Is.All.False);
-            Assert.That(results.SelectMany(r => r.ImportObjects).Select(o => Values(o, "id").Single()), Is.EqualTo(new[] { "u2" }));
+            Assert.That(results.Select(r => r.WarningMessage), Is.All.Null);
         }
     }
 

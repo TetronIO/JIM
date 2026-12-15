@@ -386,9 +386,6 @@ internal sealed class GraphHttpClient : IDisposable
         // random-id: a correlation id for support, not a row id; Graph echoes it in its logs.
         request.Headers.Add("client-request-id", Guid.NewGuid().ToString());
 
-        if (options.EventualConsistency)
-            request.Headers.Add("ConsistencyLevel", "eventual");
-
         if (body != null)
             request.Content = new StringContent(JsonSerializer.Serialize(body, JsonOptions), Encoding.UTF8, JsonMediaType);
 

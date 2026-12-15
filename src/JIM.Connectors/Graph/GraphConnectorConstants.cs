@@ -70,10 +70,4 @@ public static class GraphConnectorConstants
     /// that expires mid-schedule stops every import and export, so the warning gives an administrator time to act.
     /// </summary>
     public const int CertificateExpiryWarningDays = 30;
-
-    /// <summary>
-    /// Whether the Connector reads which synchronised objects have had their Source of Authority switched between Active
-    /// Directory and Entra ID. Off by default: the only permission that reads it also allows changing it.
-    /// </summary>
-    public const string SettingTrackSourceOfAuthority = "Track Source of Authority Changes";
 }
