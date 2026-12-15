@@ -2928,11 +2928,30 @@ if (-not $SkipBuild -and -not $SkipReset) {
     $now = (Get-Date).ToUniversalTime()
     $minutesSinceMidnight = $now.Hour * 60 + $now.Minute
     $env:VERSION_SUFFIX = "dev.$($now.ToString('yyyyMMdd')).$minutesSinceMidnight"
-    $buildOutput = docker compose @script:JimComposeArgs build 2>&1
+    # One image at a time. Built together, each image's publish runs its own C# compiler server, and the three held
+    # about 11 GB between them at their peak (measured on the AD lab's 16 GB runner, 2026-12-15): the night before,
+    # with the Scenario 016 databases still resident, the kernel ran out of memory 30 minutes into this step and
+    # killed the build and the SQL Server fixture (run 49437737218).
+    $configJson = (docker compose @script:JimComposeArgs config --format json 2>$null | Out-String)
     if ($LASTEXITCODE -ne 0) {
-        Write-Failure "Failed to build JIM stack"
-        Write-Host "${GRAY}$buildOutput${NC}"
+        Write-Failure "Failed to read the JIM stack's Compose configuration"
+        Write-Host "${GRAY}$(docker compose @script:JimComposeArgs config --quiet 2>&1 | Out-String)${NC}"
         exit 1
+    }
+    $buildServices = @(Get-ComposeBuildServiceName -ConfigJson $configJson)
+    if ($buildServices.Count -eq 0) {
+        Write-Failure "The JIM stack's Compose configuration builds no image"
+        exit 1
+    }
+    foreach ($buildService in $buildServices) {
+        $imageStart = Get-Date
+        $buildOutput = docker compose @script:JimComposeArgs build $buildService 2>&1
+        if ($LASTEXITCODE -ne 0) {
+            Write-Failure "Failed to build JIM stack ($buildService)"
+            Write-Host "${GRAY}$buildOutput${NC}"
+            exit 1
+        }
+        Write-Host ("${GRAY}  $buildService built in {0:N0}s${NC}" -f ((Get-Date) - $imageStart).TotalSeconds)
     }
     Write-Success "JIM stack built successfully"
     # Records the commit these images were built from, so a later run of this script in the same CI job can pass

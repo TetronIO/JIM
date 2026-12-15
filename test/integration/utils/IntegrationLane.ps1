@@ -151,6 +151,33 @@ function Get-JimComposeArgs {
     return $composeArgs
 }
 
+function Get-ComposeBuildServiceName {
+    <#
+    .SYNOPSIS
+        The services a Compose project builds, from `docker compose config --format json`: those with a build
+        section, in the order Compose lists them. A service that only pulls an image is left out.
+
+    .DESCRIPTION
+        The runner builds JIM's images one at a time (see "Building JIM stack" in Run-IntegrationTests.ps1), so it
+        needs their names. Output that is not a Compose configuration is refused: building nothing would leave the
+        run on stale images, or none.
+    #>
+    [CmdletBinding()]
+    [OutputType([string[]])]
+    param(
+        [Parameter(Mandatory)][AllowEmptyString()][string]$ConfigJson
+    )
+
+    try { $config = $ConfigJson | ConvertFrom-Json -AsHashtable -ErrorAction Stop }
+    catch { throw "This is not the JSON 'docker compose config --format json' prints: $ConfigJson" }
+    if ($config -isnot [System.Collections.IDictionary] -or $config['services'] -isnot [System.Collections.IDictionary]) {
+        throw "The Compose configuration lists no services: $ConfigJson"
+    }
+
+    $services = $config['services']
+    return @($services.Keys | Where-Object { $services[$_] -is [System.Collections.IDictionary] -and $services[$_].Contains('build') })
+}
+
 function Get-IntegrationComposeArgs {
     <#
     .SYNOPSIS

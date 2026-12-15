@@ -149,3 +149,31 @@ Describe 'Get-IntegrationTempPath' {
         Split-Path -Parent $dirsrvPath | Should -Not -Be (Split-Path -Parent $openLdapPath)
     }
 }
+
+Describe 'Get-ComposeBuildServiceName' {
+    It 'names the services that are built, and leaves out those that only pull an image' {
+        $config = @{
+            name     = 'jim'
+            services = [ordered]@{
+                'jim.database'  = @{ image = 'postgres:18' }
+                'jim.scheduler' = @{ build = @{ context = '/repo/src'; dockerfile = 'JIM.Scheduler/Dockerfile' } }
+                'jim.web'       = @{ build = @{ context = '/repo/src'; dockerfile = 'JIM.Web/Dockerfile' }; image = 'jim-web' }
+                'jim.worker'    = @{ build = @{ context = '/repo/src'; dockerfile = 'JIM.Worker/Dockerfile' } }
+            }
+        } | ConvertTo-Json -Depth 6
+
+        Get-ComposeBuildServiceName -ConfigJson $config | Should -Be @('jim.scheduler', 'jim.web', 'jim.worker')
+    }
+
+    It 'returns nothing when no service is built' {
+        $config = @{ services = @{ 'jim.database' = @{ image = 'postgres:18' } } } | ConvertTo-Json -Depth 6
+
+        @(Get-ComposeBuildServiceName -ConfigJson $config).Count | Should -Be 0
+    }
+
+    It 'refuses output that is not a Compose configuration, rather than building nothing' {
+        { Get-ComposeBuildServiceName -ConfigJson 'time="2026-12-15" level=warning msg="variable is not set"' } |
+            Should -Throw '*not the JSON*'
+        { Get-ComposeBuildServiceName -ConfigJson '{"name":"jim"}' } | Should -Throw '*no services*'
+    }
+}
