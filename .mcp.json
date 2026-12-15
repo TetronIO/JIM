@@ -5,7 +5,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "@playwright/mcp@0.0.86",
+        "@playwright/mcp@0.0.87",
         "--browser",
         "chromium",
         "--headless",
