@@ -359,6 +359,8 @@ New-JIMRunProfile -ConnectedSystemId $hrSystem.id -Name "Full Import" -RunType F
 New-JIMRunProfile -ConnectedSystemId $hrSystem.id -Name "Full Synchronisation" -RunType FullSynchronisation | Out-Null
 New-JIMRunProfile -ConnectedSystemId $entraSystem.id -Name "Full Import" -RunType FullImport | Out-Null
 New-JIMRunProfile -ConnectedSystemId $entraSystem.id -Name "Full Synchronisation" -RunType FullSynchronisation | Out-Null
+New-JIMRunProfile -ConnectedSystemId $entraSystem.id -Name "Delta Import" -RunType DeltaImport | Out-Null
+New-JIMRunProfile -ConnectedSystemId $entraSystem.id -Name "Delta Synchronisation" -RunType DeltaSynchronisation | Out-Null
 New-JIMRunProfile -ConnectedSystemId $entraSystem.id -Name "Export" -RunType Export | Out-Null
 Write-Host "  OK Run Profiles created" -ForegroundColor Green
 
