@@ -42,7 +42,8 @@ EXPOSE 8443 8080
 # with the stale layer underneath. See engineering/DEPENDENCY_PINNING.md.
 ARG APT_REFRESH
 RUN echo "apt refresh: ${APT_REFRESH}" \
-    && apt-get update \
+    && attempt=0 \
+    && until ( apt-get update \
     && apt-get upgrade -y \
     && apt-get install -y --no-install-recommends \
         libldap-common=2.6.10+dfsg-0ubuntu0.24.04.1 \
@@ -51,6 +52,7 @@ RUN echo "apt refresh: ${APT_REFRESH}" \
     && apt-get install -y --no-install-recommends \
         iputils-ping \
         curl \
+    ); do attempt=$((attempt + 1)); if [ "$attempt" -ge 5 ]; then exit 1; fi; echo "apt: attempt $attempt of 5 failed; trying again in 20 seconds"; sleep 20; done \
     && rm -rf /var/lib/apt/lists/* \
     # Symlink for System.DirectoryServices.Protocols compatibility
     # .NET 10 managed LDAP code loads libldap-2.5.so.0 by name; Noble ships libldap.so.2

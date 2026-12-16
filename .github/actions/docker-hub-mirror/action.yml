@@ -1,0 +1,65 @@
+# Copyright (c) Tetron Limited. All rights reserved.
+# Licensed under the Tetron Commercial License. See LICENSE file in the project root.
+
+# Docker Hub refuses anonymous requests from GitHub-hosted runners' shared addresses whenever those addresses are
+# over its limits, and the refusal comes from its token endpoint (auth.docker.io, 429), so no pull of any Hub image
+# gets as far as a manifest. On 2026-12-16 that lasted 47 minutes, failed every job that pulls from the Hub, and
+# removed a green pull request from main's merge queue three times. A three-attempt retry does not outlast it.
+#
+# This points the Docker daemon, and BuildKit builders created after it, at Google's public pull-through cache of
+# Docker Hub (mirror.gcr.io) first. It is a registry mirror, not a change of source: every image reference and
+# digest pin in the repository stays as written, Docker still verifies a digest-pinned image's content against its
+# digest, and anything the mirror cannot serve is fetched from Docker Hub as before. No credentials are involved,
+# so pull requests from forks and from Dependabot get it too.
+#
+# GitHub-hosted runners only. The self-hosted runners that take push events have their own address and a Docker
+# daemon other jobs are using, which a job must not reconfigure or restart.
+#
+# Run it straight after checkout and before anything that starts a container or a builder: it restarts Docker.
+# See engineering/DEPENDENCY_PINNING.md, "Docker Hub pulls in CI go through a mirror".
+name: Pull Docker Hub images through a mirror
+description: >-
+  On a GitHub-hosted runner, makes mirror.gcr.io the first source for Docker Hub images, for the Docker daemon and
+  for BuildKit, with Docker Hub itself as the fallback.
+
+outputs:
+  buildkitd-config:
+    description: >-
+      Path of a BuildKit configuration file naming the mirror, for docker/setup-buildx-action's buildkitd-config
+      input. Empty on a self-hosted runner, which that input reads as no configuration.
+    value: ${{ steps.configure.outputs.buildkitd-config }}
+
+runs:
+  using: composite
+  steps:
+    - name: Configure the Docker Hub mirror
+      id: configure
+      shell: bash
+      env:
+        MIRROR_HOST: mirror.gcr.io
+        RUNNER_ENVIRONMENT: ${{ runner.environment }}
+      run: |
+        if [ "$RUNNER_ENVIRONMENT" != "github-hosted" ]; then
+          echo "Not a GitHub-hosted runner; leaving Docker as it is."
+          echo "buildkitd-config=" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+
+        # The daemon: docker pull, docker run, compose, and the BuildKit image a docker-container builder runs from.
+        config=/etc/docker/daemon.json
+        if [ ! -s "$config" ]; then echo '{}' | sudo tee "$config" > /dev/null; fi
+        sudo jq --arg mirror "https://$MIRROR_HOST" '."registry-mirrors" = [$mirror]' "$config" | sudo tee "$config.new" > /dev/null
+        sudo mv "$config.new" "$config"
+        sudo systemctl restart docker
+
+        mirrors=$(docker info --format '{{json .RegistryConfig.Mirrors}}')
+        echo "Docker registry mirrors: $mirrors"
+        if ! printf '%s' "$mirrors" | grep -q "$MIRROR_HOST"; then
+          echo "::error::Docker did not take $MIRROR_HOST as a registry mirror"
+          exit 1
+        fi
+
+        # BuildKit resolves a Dockerfile's `# syntax=` frontend and its FROM images itself, without the daemon.
+        buildkitd_config="$RUNNER_TEMP/buildkitd-docker-hub-mirror.toml"
+        printf '[registry."docker.io"]\n  mirrors = ["%s"]\n' "$MIRROR_HOST" > "$buildkitd_config"
+        echo "buildkitd-config=$buildkitd_config" >> "$GITHUB_OUTPUT"
