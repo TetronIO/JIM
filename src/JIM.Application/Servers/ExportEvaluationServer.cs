@@ -797,12 +797,16 @@ public class ExportEvaluationServer
     /// unsent, and behind it once it may have been sent, exactly as for an account that exists.
     /// </summary>
     /// <remarks>
+    /// <paramref name="accountsToIgnore"/> names accounts the evaluation has set aside (a preview's cancelled Creates, which the
+    /// run has already removed from its cache). The preview calls this with a throwaway result to learn the full sends and discards
+    /// what it records.
     /// An account joined by an import rule has no managing export rule, so every export rule covering it is recorded. A
     /// disabled rule is not among <paramref name="exportRules"/>, so its record is left alone: switching a rule off pauses it.
     /// An account whose managing rule is deprovisioning it has no group left, so every recorded rule ends.
     /// </remarks>
     private static HashSet<(Guid ConnectedSystemObjectId, int SyncRuleId)> RecordExportRuleCoverage(MetaverseObject mvo,
-        ExportEvaluationCache cache, IReadOnlyList<SyncRule> exportRules, IReadOnlyList<ExportGroupPlan> groups, ExportEvaluationResult result)
+        ExportEvaluationCache cache, IReadOnlyList<SyncRule> exportRules, IReadOnlyList<ExportGroupPlan> groups, ExportEvaluationResult result,
+        IReadOnlySet<Guid>? accountsToIgnore = null)
     {
         var fullSends = new HashSet<(Guid ConnectedSystemObjectId, int SyncRuleId)>();
         var recordedAt = DateTime.UtcNow;
@@ -810,7 +814,8 @@ public class ExportEvaluationServer
             .Select(rule => rule.ConnectedSystemId)
             .Distinct()
             .Select(systemId => cache.CsoLookup.TryGetValue((mvo.Id, systemId), out var account) ? account : null)
-            .OfType<ConnectedSystemObject>();
+            .OfType<ConnectedSystemObject>()
+            .Where(account => accountsToIgnore == null || !accountsToIgnore.Contains(account.Id));
 
         foreach (var account in accounts)
         {
@@ -822,7 +827,10 @@ public class ExportEvaluationServer
                 continue;
 
             var group = groups.FirstOrDefault(g => g.ConnectedSystemId == account.ConnectedSystemId && g.ConnectedSystemObjectTypeId == account.TypeId);
-            var managingRuleId = SyncEngine.ManagingExportRuleId(account);
+            // The rule managing the account once this evaluation's hand-overs are applied: the run has already re-pointed the
+            // account at the rule taking it over by now, whereas a preview mutates nothing, so both read it from the hand-overs.
+            var managingRuleId = result.HandOvers.FirstOrDefault(handOver => handOver.ConnectedSystemObjectId == account.Id)?.CoveringSyncRuleId
+                                 ?? SyncEngine.ManagingExportRuleId(account);
             var covering = group?.OrderedRules.Where(rule => rule.Id != managingRuleId).ToList() ?? [];
             var recorded = cache.Coverage!.TryGetValue(account.Id, out var held) ? held : [];
 
@@ -4860,6 +4868,12 @@ public class ExportEvaluationServer
                 }
             }
 
+            // The (account, rule) pairs that start covering an account and so send everything they write (#2826, #3214), worked out
+            // as the run works them out but recorded nowhere: the throwaway result takes what the run would write to its page.
+            var fullSends = recall != null || cache.Coverage == null
+                ? null
+                : RecordExportRuleCoverage(mvo, cache, exportRules, groups, new ExportEvaluationResult { HandOvers = [.. result.HandOvers] }, cancelledAccountIds);
+
             // Staged group by group, as the run stages them (#2826): the lead first, then each other rule, which adds its
             // attributes to the lead's Create where the lead would create the account. An attribute two of them write is
             // staged by neither.
@@ -4872,7 +4886,8 @@ public class ExportEvaluationServer
                 foreach (var exportRule in group.OrderedRules)
                 {
                     var entry = await BuildStagingPreviewEntryAsync(this, cache, mvo, exportRule, groupCso, changedAttributes, removedAttributes,
-                        recallSemantics: recall != null, groupCreate, group.ClashedAttributeIds);
+                        recallSemantics: recall != null, groupCreate, group.ClashedAttributeIds,
+                        stageEveryMapping: fullSends != null && groupCso != null && fullSends.Contains((groupCso.Id, exportRule.Id)));
                     result.Entries.Add(entry);
                     groupCreate |= entry.EffectiveChangeType == PendingExportChangeType.Create;
                 }
@@ -5078,13 +5093,15 @@ public class ExportEvaluationServer
         HashSet<MetaverseObjectAttributeValue>? removedAttributes,
         bool recallSemantics,
         bool groupCreate = false,
-        IReadOnlySet<int>? clashedAttributeIds = null)
+        IReadOnlySet<int>? clashedAttributeIds = null,
+        bool stageEveryMapping = false)
     {
         // Read-only lookup (the preview never writes): needed for the same reason as the real staging
         // path - telling a never-sent Create apart from one already sent and awaiting confirmation.
         var existingPendingExport = await ResolveExistingPendingExportForStagingDecisionAsync(existingCso, existingPendingExports: null);
         var decision = _syncEngine.DecideOutboundStaging(mvo, exportRule, existingCso, changedAttributes,
-            recallSemantics, existingPendingExport, groupCreateStagedThisEvaluation: groupCreate);
+            recallSemantics, existingPendingExport, groupCreateStagedThisEvaluation: groupCreate,
+            stagesRegardlessOfWhatChanged: stageEveryMapping);
 
         // Another rule covering the account would create it in this evaluation (#2826): the run adds this rule's attributes
         // to that Create, whatever this rule's own provisioning setting, so the preview does too.
@@ -5149,7 +5166,8 @@ public class ExportEvaluationServer
                 existingCso: effectiveExistingCso, csoAttributeCache: cache.CsoAttributeValues,
                 out noNetChangeSkipped, ExpressionEvaluator,
                 removedAttributes: removedAttributes,
-                noNetChangeSkipped: noNetChangeSkippedChanges);
+                noNetChangeSkipped: noNetChangeSkippedChanges,
+                stageEveryMapping: stageEveryMapping);
 
             // An attribute another rule covering the account also writes is staged by neither (#2826).
             if (clashedAttributeIds is { Count: > 0 })
