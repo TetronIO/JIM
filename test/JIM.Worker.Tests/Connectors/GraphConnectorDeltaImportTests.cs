@@ -700,6 +700,168 @@ public class GraphConnectorDeltaImportTests : GraphImportTestBase
         }
     }
 
+    // -- Objects with an export awaiting confirmation, which JIM names for every Delta Import to read (#3224) ---------
+
+    [Test]
+    public async Task DeltaImport_ObjectNamedToReadAgainThatGraphDoesNotReport_IsReadByItsIdAndStagedAsItStandsAsync()
+    {
+        // Graph reported the change once, to an earlier run, and the object then read as it did before the change. No
+        // later round reports it, so only being named brings it back.
+        Tenant.AddUser("u1", "Ada", u => u["jobTitle"] = "Analyst");
+        Tenant.AddUser("u2", "Grace");
+        var system = ConnectedSystem(Users("displayName", "jobTitle"));
+        var state = await FullImportStateAsync(system);
+        Tenant.Users.Single(u => (string)u["id"]! == "u1")["jobTitle"] = "Engineer";
+
+        var results = await DeltaAsync(system, state, objectsToReadAgain: Named("user", "u1"));
+
+        var ada = results.SelectMany(r => r.ImportObjects).Single();
+        var reads = DeltaRunGraphRequests().Where(r => r.RequestUri!.AbsolutePath == "/v1.0/$batch").ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Values(ada, "id"), Is.EqualTo(new[] { "u1" }));
+            Assert.That(ada.ChangeType, Is.EqualTo(ObjectChangeType.Updated));
+            Assert.That(Values(ada, "jobTitle"), Is.EqualTo(new[] { "Engineer" }), "the object is staged as Graph reads it now");
+            Assert.That(reads, Has.Count.EqualTo(1), "one read, by id");
+            Assert.That(reads.Single().Body, Does.Contain("/users/u1?$select=").And.Not.Contain("/users/u2"));
+            Assert.That(DeltaRunListRequests(), Is.Empty, "A Delta Import must not read the whole collection.");
+            Assert.That(results.Select(r => r.CompleteRead), Is.All.False);
+            Assert.That(ReadAgain(results), Is.Empty, "JIM names the objects afresh for every run, so the Connector does not keep them");
+        }
+    }
+
+    [Test]
+    public async Task DeltaImport_GroupNamedToReadAgain_IsReadWithItsWholeMembershipAsync()
+    {
+        Tenant.AddGroup("g1", "Finance");
+        Tenant.Members["g1"] = [("user", "u1")];
+        var system = ConnectedSystem(Groups("displayName", "members"));
+        var state = await FullImportStateAsync(system);
+        Tenant.Members["g1"] = [("user", "u1"), ("user", "u2")];
+
+        var results = await DeltaAsync(system, state, objectsToReadAgain: Named("group", "g1"));
+
+        var group = results.SelectMany(r => r.ImportObjects).Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(group.Attributes.Single(a => a.Name == "members").ReferenceValues, Is.EquivalentTo(new[] { "u1", "u2" }));
+            Assert.That(Tenant.MembersRequested.Skip(_membersRequestedByTheFullImport).Count(), Is.EqualTo(1), "its members are read once, in full");
+        }
+    }
+
+    [Test]
+    public async Task DeltaImport_ObjectNamedToReadAgainThatTheRoundAlsoReports_IsReadOnceAsync()
+    {
+        Tenant.AddUser("u1", "Ada", u => u["jobTitle"] = "Analyst");
+        var system = ConnectedSystem(Users("displayName", "jobTitle"));
+        var state = await FullImportStateAsync(system);
+        Tenant.Users.Single(u => (string)u["id"]! == "u1")["jobTitle"] = "Engineer";
+        Tenant.RecordChange("users", "u1");
+
+        var results = await DeltaAsync(system, state, objectsToReadAgain: Named("user", "u1"));
+
+        var reads = DeltaRunGraphRequests().Where(r => r.RequestUri!.AbsolutePath == "/v1.0/$batch").ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(results.SelectMany(r => r.ImportObjects).Select(o => Values(o, "id").Single()), Is.EqualTo(new[] { "u1" }), "staged once");
+            Assert.That(reads, Has.Count.EqualTo(1));
+            Assert.That(reads.Single().Body!.Split("/users/u1?$select=").Length - 1, Is.EqualTo(1), "and read once");
+        }
+    }
+
+    [Test]
+    public async Task DeltaImport_ObjectNamedToReadAgainThatGraphCannotFind_IsLeftOutNeitherAFailureNorADeletionAsync()
+    {
+        // An object JIM created that Graph does not show yet, or one deleted since: either way this run says nothing of
+        // it, and JIM judges the export from what it holds.
+        Tenant.AddUser("u1", "Ada");
+        var system = ConnectedSystem(Users("displayName"));
+        var state = await FullImportStateAsync(system);
+
+        var results = await DeltaAsync(system, state, objectsToReadAgain: Named("user", "not-there-yet"));
+
+        var reads = DeltaRunGraphRequests().Where(r => r.RequestUri!.AbsolutePath == "/v1.0/$batch").ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(results.SelectMany(r => r.ImportObjects), Is.Empty);
+            Assert.That(results.Select(r => r.WarningMessage), Is.All.Null);
+            Assert.That(reads, Has.Count.EqualTo(1), "asked for once, with no pause and no second attempt");
+            Assert.That(ReadAgain(results), Is.Empty);
+            Assert.That(results.Last().PersistedConnectorData, Is.Not.Null, "the run completes and records its links");
+        }
+    }
+
+    [Test]
+    public async Task DeltaImport_ManyObjectsNamedToReadAgain_AreReadTwentyABatchAsync()
+    {
+        var ids = Enumerable.Range(1, 25).Select(i => $"u{i}").ToList();
+        foreach (var id in ids)
+            Tenant.AddUser(id, $"User {id}");
+        var system = ConnectedSystem(Users("displayName"));
+        var state = await FullImportStateAsync(system);
+
+        var results = await DeltaAsync(system, state, objectsToReadAgain: Named("user", [.. ids]));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(results.SelectMany(r => r.ImportObjects).Select(o => Values(o, "id").Single()), Is.EquivalentTo(ids));
+            Assert.That(DeltaRunGraphRequests().Count(r => r.RequestUri!.AbsolutePath == "/v1.0/$batch"), Is.EqualTo(2), "25 reads are two batches of at most 20");
+        }
+    }
+
+    [Test]
+    public async Task DeltaImport_ObjectNamedToReadAgainOfAnObjectTypeNotSelected_IsNotReadAsync()
+    {
+        Tenant.AddUser("u1", "Ada");
+        Tenant.AddGroup("g1", "Finance");
+        var system = ConnectedSystem(Users("displayName"));
+        var state = await FullImportStateAsync(system);
+
+        var results = await DeltaAsync(system, state, objectsToReadAgain: Named("group", "g1"));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(results.SelectMany(r => r.ImportObjects), Is.Empty);
+            Assert.That(DeltaRunGraphRequests().Where(r => r.RequestUri!.AbsolutePath == "/v1.0/$batch"), Is.Empty);
+        }
+    }
+
+    [Test]
+    public async Task DeltaImport_ObjectsNamedForOneRun_AreNotReadByTheNextRunOfTheSameConnectorAsync()
+    {
+        // JIM names the objects before each Delta Import; a run it names none for must read none, even on a Connector
+        // instance an earlier run was handed some for.
+        Tenant.AddUser("u1", "Ada");
+        var system = ConnectedSystem(Users("displayName"));
+        var state = await FullImportStateAsync(system);
+        var connector = new StubbedTransportGraphConnector(Tenant.Handler);
+
+        var first = await RunAsync(connector, system, ConnectedSystemRunType.DeltaImport, state, objectsToReadAgain: Named("user", "u1"));
+        _deltaRunStartsAt = Tenant.Handler.Requests.Count;
+        var second = await RunAsync(connector, system, ConnectedSystemRunType.DeltaImport, first.Last().PersistedConnectorData);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(first.SelectMany(r => r.ImportObjects).Select(o => Values(o, "id").Single()), Is.EqualTo(new[] { "u1" }));
+            Assert.That(second.SelectMany(r => r.ImportObjects), Is.Empty);
+            Assert.That(DeltaRunGraphRequests().Where(r => r.RequestUri!.AbsolutePath == "/v1.0/$batch"), Is.Empty);
+        }
+    }
+
+    [Test]
+    public async Task FullImport_ObjectsNamedToReadAgain_ChangesNothingOfTheReadAsync()
+    {
+        // JIM hands them only to a Delta Import; a Connector handed them anyway reads every object once, as it does.
+        Tenant.AddUser("u1", "Ada");
+        Tenant.AddUser("u2", "Grace");
+        var system = ConnectedSystem(Users("displayName"));
+
+        var results = await RunAsync(new StubbedTransportGraphConnector(Tenant.Handler), system, ConnectedSystemRunType.FullImport, null,
+            objectsToReadAgain: Named("user", "u1"));
+
+        Assert.That(results.SelectMany(r => r.ImportObjects).Select(o => Values(o, "id").Single()), Is.EquivalentTo(new[] { "u1", "u2" }));
+    }
+
     [Test]
     public void GetPhases_DeltaImport_DeclaresPreparingAndFetching()
     {
@@ -755,11 +917,16 @@ public class GraphConnectorDeltaImportTests : GraphImportTestBase
             .SelectMany(t => t.Value.Select(id => $"{t.Key}:{id}"))
             .ToList();
 
-    private async Task<List<ConnectedSystemImportResult>> DeltaAsync(ConnectedSystem connectedSystem, string? persistedConnectorData, int pageSize = 100)
+    private async Task<List<ConnectedSystemImportResult>> DeltaAsync(ConnectedSystem connectedSystem, string? persistedConnectorData, int pageSize = 100,
+        IReadOnlyDictionary<string, IReadOnlyList<string>>? objectsToReadAgain = null)
     {
         _deltaRunStartsAt = Tenant.Handler.Requests.Count;
-        return await RunAsync(connectedSystem, ConnectedSystemRunType.DeltaImport, persistedConnectorData, pageSize);
+        return await RunAsync(new StubbedTransportGraphConnector(Tenant.Handler), connectedSystem, ConnectedSystemRunType.DeltaImport,
+            persistedConnectorData, pageSize, objectsToReadAgain);
     }
+
+    /// <summary>The objects JIM hands a Delta Import to read because an export to them awaits confirmation (#3224).</summary>
+    private static Dictionary<string, IReadOnlyList<string>> Named(string objectType, params string[] ids) => new() { [objectType] = ids };
 
     private int _deltaRunStartsAt;
 

@@ -26,6 +26,13 @@ namespace JIM.Workflow.Tests.Scenarios.Sync;
 /// evaluated export, the next export would send the value a second time, which is the redundant write the hold exists
 /// to stop.
 /// </para>
+/// <para>
+/// They also pin that a held change is judged by every import, whether or not the import returns its object (#3224),
+/// here for a Connector that cannot be asked to read one object again: a Delta Import that returns nothing holds the
+/// change and says so inside the window, and reports it as not confirmed once the window has passed.
+/// <see cref="EntraIdAnswersLateWorkflowTests"/> proves the same for the Microsoft Entra ID Connector, which reads the
+/// object by its id.
+/// </para>
 /// </summary>
 [TestFixture]
 public class ExportSettlingWorkflowTests
@@ -36,6 +43,8 @@ public class ExportSettlingWorkflowTests
     private const string Engineering = "Engineering";
     private const string HeldStatement = "We exported a change, and this import does not show it yet.";
     private const string HeldCreateStatement = "We exported the creation of this object, and this import read every object and does not list it yet.";
+    private const string HeldCreateNotReturnedStatement = "We exported the creation of this object, and this import did not return it yet.";
+    private const string CreateNotReturnedStatement = "The Create export succeeded, but this import did not return the object";
 
     private WorkflowTestHarness _harness = null!;
 
@@ -428,6 +437,203 @@ public class ExportSettlingWorkflowTests
             "a synchronisation never asks what is held for a Connector that declares no window");
     }
 
+    #region An import that does not return the object
+
+    /// <summary>
+    /// A held change is judged by every import, not only one that returns its object (#3224). This Connector declares a
+    /// window and cannot be asked to read an object again, and its Delta Import returns nothing: the target reports no
+    /// further change. Inside the window the change is held and the import says so; the first import after the window
+    /// reports it as not confirmed, and the next export sends it again.
+    /// </summary>
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task HeldAttributeChange_ADeltaImportDoesNotReturnTheObject_IsHeldAndSaidSoInsideTheWindowAndReportedNotConfirmedOnceItHasPassedAsync(bool enforceState)
+    {
+        await SetUpAsync(enforceState);
+        await ProvisionAsync();
+
+        _sourceUsers[Ada] = ("Senior Analyst", "Research");
+        await ImportAndSynchroniseSourceAsync();
+        await _harness.ExecuteExportAsync("Target");
+        var ada = TargetCso(Ada);
+        var exported = ExportedChanges(ada, "title", "jobSummary");
+
+        // Twice inside the window: each Delta Import that returns nothing holds the changes and says so.
+        var askedBefore = _harness.SyncRepo.GetExportAwaitingConfirmationSummariesCallCount;
+        var import = await _harness.ExecuteDeltaImportAsync("Target");
+        await _harness.TakeSnapshotAsync("After the Delta Import that returned nothing");
+        AssertHeld(import, ada, exported);
+        Assert.That(ItemsOf(import), Has.Count.EqualTo(1), "one item, for the object whose export awaits confirmation");
+        Assert.That(_harness.SyncRepo.GetExportAwaitingConfirmationSummariesCallCount - askedBefore, Is.EqualTo(1),
+            "the import asks once which exports await confirmation");
+        import = await _harness.ExecuteDeltaImportAsync("Target");
+        AssertHeld(import, ada, exported);
+
+        var sentBefore = _sentToTarget.Count;
+        await SynchroniseTargetAsync(ConnectedSystemRunType.DeltaSynchronisation);
+        await _harness.ExecuteExportAsync("Target");
+        Assert.That(_sentToTarget.Skip(sentBefore), Is.Empty, "nothing is sent while the changes are held");
+
+        // The window passes, and the Delta Import still returns nothing.
+        MoveTimePastTheSettlingWindow(ada.Id);
+        import = await _harness.ExecuteDeltaImportAsync("Target");
+        await _harness.TakeSnapshotAsync("After the Delta Import outside the window that returned nothing");
+        var items = ItemsOf(import);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(items.Select(item => (item.ConnectedSystemObjectId, item.ErrorType)),
+                Is.EqualTo(new[] { ((Guid?)ada.Id, (ActivityRunProfileExecutionItemErrorType?)ActivityRunProfileExecutionItemErrorType.ExportNotConfirmed) }),
+                "outside the window the import reports the export as not confirmed, on one item for the object");
+            Assert.That(items.Select(item => item.ErrorMessage), Has.All.StartsWith("We exported a change, but did not get confirmation of it"));
+            Assert.That(items.Select(item => item.InformationMessage), Is.All.Null, "and does not say it is waiting");
+            Assert.That(PendingExportsOf(ada).Select(pe => pe.Status), Is.EqualTo(new[] { PendingExportStatus.ExportNotConfirmed }));
+            Assert.That(PendingExportsOf(ada).SelectMany(pe => pe.AttributeValueChanges).Select(c => c.Status),
+                Is.All.EqualTo(PendingExportAttributeChangeStatus.ExportedNotConfirmed), "the changes are marked to be sent again");
+        }
+
+        sentBefore = _sentToTarget.Count;
+        await _harness.ExecuteExportAsync("Target");
+        Assert.That(_sentToTarget.Skip(sentBefore).Where(sent => sent.ConnectedSystemObjectId == ada.Id).SelectMany(sent => sent.Attributes),
+            Is.EquivalentTo(new[] { "title", "jobSummary" }), "the next export sends them again");
+
+        // The target has caught up, and the import that shows the values confirms them.
+        _targetUsers[Ada] = _sourceUsers[Ada];
+        await ImportTargetAsync();
+        Assert.That(PendingExportsOf(ada), Is.Empty, "an import that shows the values confirms the export");
+    }
+
+    /// <summary>
+    /// The same for a member added to a group (#3224): a Delta Import that does not return the group holds the addition
+    /// inside the window and says so, and reports it as not confirmed once the window has passed.
+    /// </summary>
+    [Test]
+    public async Task HeldMemberAddition_ADeltaImportDoesNotReturnTheGroup_IsHeldAndSaidSoInsideTheWindowAndReportedNotConfirmedOnceItHasPassedAsync()
+    {
+        await SetUpAsync(enforceState: false);
+        await ProvisionAsync();
+
+        _sourceMembers.Add(Grace);
+        await ImportAndSynchroniseSourceAsync();
+        await _harness.ExecuteExportAsync("Target");
+        var group = TargetCso(Engineering);
+        var exported = ExportedChanges(group, "member");
+        Assert.That(exported.Select(c => c.ChangeType), Is.EqualTo(new[] { PendingExportAttributeChangeType.Add }), "arrange: the one member addition was exported");
+
+        var import = await _harness.ExecuteDeltaImportAsync("Target");
+        AssertHeld(import, group, exported);
+
+        MoveTimePastTheSettlingWindow(group.Id);
+        import = await _harness.ExecuteDeltaImportAsync("Target");
+        var items = ItemsOf(import);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(items.Select(item => (item.ConnectedSystemObjectId, item.ErrorType)),
+                Is.EqualTo(new[] { ((Guid?)group.Id, (ActivityRunProfileExecutionItemErrorType?)ActivityRunProfileExecutionItemErrorType.ExportNotConfirmed) }),
+                "outside the window the import reports the addition as not confirmed");
+            Assert.That(PendingExportsOf(group).SelectMany(pe => pe.AttributeValueChanges).Select(c => c.Status),
+                Is.All.EqualTo(PendingExportAttributeChangeStatus.ExportedNotConfirmed), "and marks it to be sent again");
+        }
+
+        var sentBefore = _sentToTarget.Count;
+        await _harness.ExecuteExportAsync("Target");
+        Assert.That(_sentToTarget.Skip(sentBefore).Where(sent => sent.ConnectedSystemObjectId == group.Id).SelectMany(sent => sent.Attributes),
+            Is.EqualTo(new[] { "member" }), "the next export sends the addition again");
+    }
+
+    /// <summary>
+    /// The same for an object JIM created (#3224). A Delta Import that does not return it says nothing of whether it is
+    /// there, so inside the window the creation is held and the import says so; the first import after the window
+    /// reports it as not confirmed, and the next export sends the Create again.
+    /// </summary>
+    [Test]
+    public async Task HeldCreate_ADeltaImportDoesNotReturnTheObject_IsHeldAndSaidSoInsideTheWindowAndReportedNotConfirmedOnceItHasPassedAsync()
+    {
+        await SetUpAsync(enforceState: true);
+        await ProvisionAsync();
+
+        _sourceUsers[Linus] = ("Engineer", "Development");
+        await ImportAndSynchroniseSourceAsync();
+        await _harness.ExecuteExportAsync("Target");
+        var create = _harness.SyncRepo.PendingExports.Values.Single(pe => pe.ChangeType == PendingExportChangeType.Create);
+        Assert.That(create.Status, Is.EqualTo(PendingExportStatus.Exported), "arrange: the creation was exported");
+        var linusId = create.ConnectedSystemObjectId;
+        var exportedAt = create.AttributeValueChanges.Select(c => c.LastExportedAt).ToList();
+
+        var import = await _harness.ExecuteDeltaImportAsync("Target");
+        await _harness.TakeSnapshotAsync("After the Delta Import that did not return the new object");
+        var items = ItemsOf(import);
+        var queued = _harness.SyncRepo.PendingExports.Values.Where(pe => pe.ConnectedSystemObjectId == linusId).ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(items.Select(item => item.ConnectedSystemObjectId), Is.EqualTo(new[] { linusId }), "one item, for the object whose creation awaits confirmation");
+            Assert.That(items.Select(item => item.InformationMessage), Has.All.StartsWith(HeldCreateNotReturnedStatement),
+                "the import says the creation awaits confirmation");
+            Assert.That(items.Select(item => item.ErrorType), Is.All.Null.Or.EqualTo(ActivityRunProfileExecutionItemErrorType.NotSet), "a hold is not an error");
+            Assert.That(queued.Select(pe => (pe.ChangeType, pe.Status)), Is.EqualTo(new[] { (PendingExportChangeType.Create, PendingExportStatus.Exported) }),
+                "the creation is still exported and awaiting confirmation");
+            Assert.That(queued.SelectMany(pe => pe.AttributeValueChanges).Select(c => c.LastExportedAt), Is.EqualTo(exportedAt));
+        }
+
+        var sentBefore = _sentToTarget.Count;
+        await SynchroniseTargetAsync(ConnectedSystemRunType.DeltaSynchronisation);
+        await _harness.ExecuteExportAsync("Target");
+        Assert.That(_sentToTarget.Skip(sentBefore).Where(sent => sent.ConnectedSystemObjectId == linusId), Is.Empty,
+            "the next export does not create the object again");
+
+        MoveTimePastTheSettlingWindow(linusId);
+        import = await _harness.ExecuteDeltaImportAsync("Target");
+        await _harness.TakeSnapshotAsync("After the Delta Import outside the window that did not return the new object");
+        items = ItemsOf(import);
+        queued = _harness.SyncRepo.PendingExports.Values.Where(pe => pe.ConnectedSystemObjectId == linusId).ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(items.Select(item => (item.ConnectedSystemObjectId, item.ErrorType)),
+                Is.EqualTo(new[] { (linusId, (ActivityRunProfileExecutionItemErrorType?)ActivityRunProfileExecutionItemErrorType.ExportNotConfirmed) }),
+                "outside the window the import reports the creation as not confirmed");
+            Assert.That(items.Select(item => item.ErrorMessage), Has.All.StartsWith(CreateNotReturnedStatement));
+            Assert.That(items.Select(item => item.InformationMessage), Is.All.Null, "and does not say it is waiting");
+            Assert.That(queued.Select(pe => (pe.ChangeType, pe.Status)), Is.EqualTo(new[] { (PendingExportChangeType.Create, PendingExportStatus.ExportNotConfirmed) }),
+                "the creation is marked to be sent again, still as a creation");
+        }
+
+        sentBefore = _sentToTarget.Count;
+        await _harness.ExecuteExportAsync("Target");
+        Assert.That(_sentToTarget.Skip(sentBefore).Where(sent => sent.ConnectedSystemObjectId == linusId).ToList(), Has.Count.EqualTo(1),
+            "the next export sends the Create again");
+    }
+
+    /// <summary>
+    /// A Connector that declares no window is untouched (#3224): absence from its Delta Import says nothing, so the
+    /// import reports nothing for an object it did not return and the export goes on awaiting confirmation, as before.
+    /// </summary>
+    [Test]
+    public async Task ConnectorDeclaresNoWindow_ADeltaImportDoesNotReturnTheObject_ReportsNothingAndLeavesTheExportAwaitingConfirmationAsBeforeAsync()
+    {
+        await SetUpAsync(enforceState: false, targetConnector: new MockCallConnector());
+        await ProvisionAsync();
+
+        _sourceUsers[Ada] = ("Senior Analyst", "Research");
+        await ImportAndSynchroniseSourceAsync();
+        await _harness.ExecuteExportAsync("Target");
+        var ada = TargetCso(Ada);
+        var exported = ExportedChanges(ada, "title", "jobSummary");
+
+        MoveTimePastTheSettlingWindow(ada.Id);
+        var import = await _harness.ExecuteDeltaImportAsync("Target");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ItemsOf(import), Is.Empty, "the import reports nothing");
+            Assert.That(_harness.SyncRepo.GetExportAwaitingConfirmationSummariesCallCount, Is.Zero,
+                "and no import of a Connector with no window asks which exports await confirmation");
+            Assert.That(PendingExportsOf(ada).Select(pe => pe.Status), Is.EqualTo(new[] { PendingExportStatus.Exported }));
+            Assert.That(PendingExportsOf(ada).SelectMany(pe => pe.AttributeValueChanges).Select(c => c.Status),
+                Is.All.EqualTo(PendingExportAttributeChangeStatus.ExportedPendingConfirmation), "and the changes still await confirmation");
+            Assert.That(PendingExportsOf(ada).SelectMany(pe => pe.AttributeValueChanges).ToList(), Has.Count.EqualTo(exported.Count));
+        }
+    }
+
+    #endregion
+
     #region Assertions
 
     private sealed record ExportedChange(string Name, PendingExportAttributeChangeType ChangeType, DateTime? LastExportedAt, int ExportAttemptCount);
@@ -623,6 +829,24 @@ public class ExportSettlingWorkflowTests
 
     private List<PendingExport> PendingExportsOf(ConnectedSystemObject cso) =>
         _harness.SyncRepo.PendingExports.Values.Where(pe => pe.ConnectedSystemObjectId == cso.Id).ToList();
+
+    private List<ActivityRunProfileExecutionItem> ItemsOf(Activity activity) =>
+        activity.RunProfileExecutionItems
+            .Concat(_harness.SyncRepo.Rpeis.Values.Where(item => item.ActivityId == activity.Id))
+            .Distinct()
+            .ToList();
+
+    /// <summary>
+    /// Moves time past the settling window for an object's exported changes, by moving the time they were exported back
+    /// by more than the Connector's ten minutes.
+    /// </summary>
+    private void MoveTimePastTheSettlingWindow(Guid? connectedSystemObjectId)
+    {
+        foreach (var change in _harness.SyncRepo.PendingExports.Values
+                     .Where(pe => pe.ConnectedSystemObjectId == connectedSystemObjectId)
+                     .SelectMany(pe => pe.AttributeValueChanges))
+            change.LastExportedAt = change.LastExportedAt?.AddMinutes(-11);
+    }
 
     #endregion
 

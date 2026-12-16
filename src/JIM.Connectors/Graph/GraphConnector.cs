@@ -23,7 +23,7 @@ namespace JIM.Connectors.Graph;
 /// <remarks>
 /// Seeded as a built-in Connector. Register-JIMEntraIdConnector sets up the app registration it authenticates as.
 /// </remarks>
-public class GraphConnector : IConnector, IConnectorCapabilities, IConnectorSettings, IConnectorCredentialAware, IConnectorCertificateAware, IConnectorSchema, IConnectorImportUsingCalls, IConnectorImportWatermark, IConnectorExportUsingCalls, IConnectorPasswordManagement, IConnectorPasswordPolicyDiscovery, IConnectorPhases, IConnectorSecureEndpoint, IConnectorExportSettling
+public class GraphConnector : IConnector, IConnectorCapabilities, IConnectorSettings, IConnectorCredentialAware, IConnectorCertificateAware, IConnectorSchema, IConnectorImportUsingCalls, IConnectorImportWatermark, IConnectorExportUsingCalls, IConnectorPasswordManagement, IConnectorPasswordPolicyDiscovery, IConnectorPhases, IConnectorSecureEndpoint, IConnectorExportSettling, IConnectorObjectsToReadAgain
 {
     private static readonly string[] MultiTenantAliases = ["common", "organizations", "consumers"];
 
@@ -33,6 +33,10 @@ public class GraphConnector : IConnector, IConnectorCapabilities, IConnectorSett
     // Held for the length of an import run: JIM opens the connection once and then asks for pages.
     private GraphHttpClient? _importClient;
     private GraphConnectorImport? _import;
+
+    // The objects JIM named for the Delta Import about to run to read whether or not Graph reports them (#3224). Held
+    // from SetObjectsToReadAgain until the import connection closes, so one run's objects never reach the next.
+    private IReadOnlyDictionary<string, IReadOnlyList<string>>? _objectsToReadAgain;
 
     // Held while the Password Delivery Service delivers to this Connected System.
     private GraphHttpClient? _passwordClient;
@@ -230,7 +234,19 @@ public class GraphConnector : IConnector, IConnectorCapabilities, IConnectorSett
         // Task.Run keeps the blocking wait off any caller's synchronisation context; the interface is synchronous but
         // building the client loads JIM's trusted certificates asynchronously.
         _importClient = Task.Run(async () => await CreateClientAsync(settingValues, logger)).GetAwaiter().GetResult();
-        _import = new GraphConnectorImport(_importClient, logger);
+        _import = new GraphConnectorImport(_importClient, logger, _objectsToReadAgain);
+    }
+
+    /// <summary>
+    /// Takes the objects with an export awaiting confirmation, for the Delta Import about to run to read by id as well
+    /// as those the delta round reports (#3224). Graph reports a change once, so an object that then reads as it did
+    /// before the change would otherwise never come back to a Delta Import, and its export would never be judged from a
+    /// read. Each is read once per Delta Import, twenty a <c>$batch</c>, and a group's members (and owners) are read
+    /// with it; one Graph cannot find is left out, and one the round reports is read once.
+    /// </summary>
+    public void SetObjectsToReadAgain(IReadOnlyDictionary<string, IReadOnlyList<string>> externalIdsByObjectType)
+    {
+        _objectsToReadAgain = externalIdsByObjectType;
     }
 
     /// <summary>Reads one page. JIM calls this repeatedly until no pagination tokens come back.</summary>
@@ -267,6 +283,7 @@ public class GraphConnector : IConnector, IConnectorCapabilities, IConnectorSett
         _importClient?.Dispose();
         _importClient = null;
         _import = null;
+        _objectsToReadAgain = null;
         return null;
     }
     #endregion

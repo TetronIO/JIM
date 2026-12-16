@@ -18,6 +18,13 @@ namespace JIM.Models.Interfaces;
 /// Connector. A change is never given up on (#2119).
 /// </para>
 /// <para>
+/// Every import of such a Connected System judges every change it holds, whether or not it returns the object (#3224):
+/// a Full Import compares the object again even when it is answered as it was last time, and a change on an object the
+/// import did not return is held inside the window and reported after it, from what JIM holds. A Connector that can read
+/// one object by its External ID should also implement <see cref="IConnectorObjectsToReadAgain"/>, so a Delta Import
+/// reads each such object and the change is judged, and can be confirmed, from a real read.
+/// </para>
+/// <para>
 /// A Connector that does not implement this interface declares no window, and its exports are judged at the first
 /// import after them. Declare a window only for a system documented to be eventually consistent, and keep it as short
 /// as that system's own guidance allows: a real mismatch is reported one window later than it would be with none.

@@ -273,6 +273,13 @@ public class ActivityMessageRemainingWritersTests
             "We exported the creation of this object, and this import read every object and does not list it yet. " +
             "This is expected of an eventually consistent Connected System, which can take a while to list an object it has just created. " +
             "Nothing has been sent again, and the next import will judge it again.");
+        AssertTranslated(ActivityMessage.Create(nameof(ActivityMessages.ExportedCreateNotReturnedAwaitingConfirmation)),
+            "We exported the creation of this object, and this import did not return it yet. " +
+            "This is expected of an eventually consistent Connected System, which can take a while to show an object it has just created. " +
+            "Nothing has been sent again, and the next import will judge it again.");
+        AssertTranslated(ActivityMessage.Create(nameof(ActivityMessages.ExportedCreateNotReturnedNotConfirmed)),
+            "The Create export succeeded, but this import did not return the object, and the time its Connector allows for the " +
+            "Connected System to show it has passed. The Create will be retried on the next export.");
         AssertTranslated(ActivityMessage.Create(nameof(ActivityMessages.ExportAwaitingConfirmation), ActivityMessage.Plain(2), "department, jobTitle"),
             "We exported a change, and this import does not show it yet. Details: 2 attribute(s): department, jobTitle. " +
             "This is expected of an eventually consistent Connected System, which can answer with earlier values for a while after a change. " +

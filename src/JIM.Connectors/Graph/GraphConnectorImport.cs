@@ -78,6 +78,16 @@ internal sealed class GraphConnectorImport
     private readonly DateTimeOffset _startedAt = DateTimeOffset.UtcNow;
     private GraphImportPlan? _plan;
 
+    // The objects JIM named to read on a Delta Import whether or not the round reports them, by Object Type: each has an
+    // export awaiting confirmation (#3224). Never persisted: JIM names them afresh for every run.
+    private readonly IReadOnlyDictionary<string, IReadOnlyList<string>>? _awaitingConfirmation;
+
+    public GraphConnectorImport(GraphHttpClient client, ILogger logger, IReadOnlyDictionary<string, IReadOnlyList<string>>? awaitingConfirmation)
+        : this(client, logger)
+    {
+        _awaitingConfirmation = awaitingConfirmation;
+    }
+
     public GraphConnectorImport(GraphHttpClient client, ILogger logger)
     {
         _client = client;
@@ -223,7 +233,7 @@ internal sealed class GraphConnectorImport
         foreach (var target in targets)
         {
             var readAgain = state!.ReadAgain.GetValueOrDefault(target.Name) ?? [];
-            if (await ReadChangesAsync(target, state.DeltaLinks[target.Name], readAgain, progress, cancellationToken) is { } refused)
+            if (await ReadChangesAsync(target, state.DeltaLinks[target.Name], readAgain, AwaitingConfirmation(target), progress, cancellationToken) is { } refused)
                 return refused;
         }
 
@@ -236,9 +246,11 @@ internal sealed class GraphConnectorImport
     /// changed object is kept to compare its read with.
     /// </summary>
     /// <param name="readAgain">Objects the last run could not settle, read again whether or not the round reports them.</param>
+    /// <param name="awaitingConfirmation">Objects JIM named because an export to them awaits confirmation (#3224), read
+    /// the same way: Graph reports a change once, so nothing else brings one back that then read as it did before.</param>
     /// <returns>Why the round cannot be read; null when it was.</returns>
-    private async Task<JimMessage?> ReadChangesAsync(GraphImportTarget target, string deltaLink, List<string> readAgain, IConnectorProgress progress,
-        CancellationToken cancellationToken)
+    private async Task<JimMessage?> ReadChangesAsync(GraphImportTarget target, string deltaLink, List<string> readAgain, IReadOnlyList<string> awaitingConfirmation,
+        IConnectorProgress progress, CancellationToken cancellationToken)
     {
         await progress.EnterPhaseAsync(GraphConnectorPhases.Prepare, GraphText.Of(nameof(GraphConnectorMessages.Import_ReadingChanges), GraphText.Collection(target.IsUser)));
         var changes = new Dictionary<string, GraphChange>(StringComparer.OrdinalIgnoreCase);
@@ -291,17 +303,43 @@ internal sealed class GraphConnectorImport
             return GraphText.Of(nameof(GraphConnectorMessages.Import_DeltaLinkRefused), GraphText.Collection(target.IsUser), ex.ErrorCode ?? $"HTTP {(int)ex.StatusCode}");
         }
 
+        // An object the round itself reports is read once, as reported; so is one named for both reasons.
         var reported = changes.Count;
         foreach (var id in readAgain.Where(id => !changes.ContainsKey(id)))
             changes[id] = new GraphChange(id) { CarriedOver = true };
+        var carriedOver = changes.Count - reported;
+        foreach (var id in awaitingConfirmation.Where(id => !changes.ContainsKey(id)))
+            changes[id] = new GraphChange(id) { CarriedOver = true };
+        var awaited = changes.Count - reported - carriedOver;
 
         _changes[target.Name] = changes.Values.ToList();
         _logger.Information("Microsoft Graph Delta Import: {Changed} {Collection} changed and {Removed} removed.",
             changes.Values.Count(c => c is { Removed: false, CarriedOver: false }), target.Collection, changes.Values.Count(c => c.Removed));
-        if (changes.Count > reported)
+        if (carriedOver > 0)
             _logger.Information("Microsoft Graph Delta Import: reading {Count} {Collection} again that the last run read differently from the change Graph reported of them.",
-                changes.Count - reported, target.Collection);
+                carriedOver, target.Collection);
+        if (awaited > 0)
+            _logger.Information("Microsoft Graph Delta Import: reading {Count} {Collection} the round did not report, because an export to them awaits confirmation.",
+                awaited, target.Collection);
         return null;
+    }
+
+    /// <summary>
+    /// The objects of one Object Type JIM named to read because an export to them awaits confirmation (#3224), or none.
+    /// </summary>
+    private IReadOnlyList<string> AwaitingConfirmation(GraphImportTarget target)
+    {
+        if (_awaitingConfirmation == null)
+            return [];
+
+        // Looked up by name without regard to case, as every other per-type record of the run is.
+        foreach (var (objectType, ids) in _awaitingConfirmation)
+        {
+            if (string.Equals(objectType, target.Name, StringComparison.OrdinalIgnoreCase))
+                return ids;
+        }
+
+        return [];
     }
 
     /// <summary>
@@ -332,8 +370,9 @@ internal sealed class GraphConnectorImport
         var read = await ReadCurrentStateAsync(target, page.Where(c => c is { Removed: false, CarriedOver: false }).Select(c => c.Id).ToList(), mustExist: true, cancellationToken);
         read = HoldThoseThatDisagree(target, read, page, Disagreements);
 
-        // An object the last run could not settle was not reported by this round. If Graph can no longer find it, its
-        // removal is on its way in a later round, so it is neither a failure nor a deletion to stage.
+        // An object the last run could not settle, or one with an export awaiting confirmation (#3224), was not reported
+        // by this round. If Graph cannot find it, that is neither a failure nor a deletion to stage: the removal of one
+        // that is gone is on its way in a later round, and one Graph has yet to show is read again by the next run.
         read.AddRange(await ReadCurrentStateAsync(target, page.Where(c => c is { Removed: false, CarriedOver: true }).Select(c => c.Id).ToList(), mustExist: false, cancellationToken));
         if (target.Members || target.Owners)
         {
@@ -580,8 +619,8 @@ internal sealed class GraphConnectorImport
     /// advanced. Failing keeps the old link, and the next run either reads it or is told it was removed.
     /// </summary>
     /// <param name="mustExist">
-    /// False for objects this round did not report, read again from the last run: one Graph cannot find is left out,
-    /// neither read again nor a failure.
+    /// False for objects this round did not report, read because the last run named them or because an export to them
+    /// awaits confirmation: one Graph cannot find is left out, neither read again nor a failure.
     /// </param>
     private async Task<List<StagedObject>> ReadCurrentStateAsync(GraphImportTarget target, List<string> ids, bool mustExist, CancellationToken cancellationToken)
     {
@@ -613,8 +652,8 @@ internal sealed class GraphConnectorImport
 
             if (!mustExist)
             {
-                _logger.Information("Microsoft Graph Delta Import: {Count} {Collection} the last run named to read again can no longer be found. " +
-                                    "Graph reports their removal in a later round.", notFound.Count, target.Collection);
+                _logger.Information("Microsoft Graph Delta Import: {Count} {Collection} the round did not report cannot be found, so they are left out of " +
+                                    "this run. Graph reports the removal of one that is gone in a later round.", notFound.Count, target.Collection);
                 break;
             }
 

@@ -3968,6 +3968,42 @@ public partial class SyncRepository : ISyncRepository
         return Task.FromResult(awaiting);
     }
 
+    /// <summary>
+    /// How many times <see cref="GetExportAwaitingConfirmationSummariesAsync"/> has been called, so a test can prove an
+    /// import asks only for a Connected System whose Connector declares a settling window (#3224).
+    /// </summary>
+    public int GetExportAwaitingConfirmationSummariesCallCount { get; private set; }
+
+    public Task<List<ExportAwaitingConfirmationSummary>> GetExportAwaitingConfirmationSummariesAsync(int connectedSystemId, int? partitionId = null)
+    {
+        GetExportAwaitingConfirmationSummariesCallCount++;
+
+        // Joined to the Connected System Object, as the PostgreSQL query is: a Pending Export whose object is gone has
+        // nothing for an import to return or a Connector to read.
+        var awaiting = GetPendingExportsForSystem(connectedSystemId)
+            .Where(pe => pe.ConnectedSystemObjectId.HasValue && _csos.TryGetValue(pe.ConnectedSystemObjectId.Value, out var held)
+                         && (!partitionId.HasValue || held.PartitionId == partitionId)
+                         && pe.AttributeValueChanges.Any(c => c.Status == PendingExportAttributeChangeStatus.ExportedPendingConfirmation
+                                                              && !c.AwaitsInitialPassword && !c.AwaitsExchange))
+            .Select(pe =>
+            {
+                var cso = _csos[pe.ConnectedSystemObjectId!.Value];
+                var externalId = cso.AttributeValues.FirstOrDefault(av => av.AttributeId == cso.ExternalIdAttributeId);
+                return new ExportAwaitingConfirmationSummary
+                {
+                    ConnectedSystemObjectId = cso.Id,
+                    ObjectTypeId = cso.TypeId,
+                    ExternalIdStringValue = externalId?.StringValue,
+                    ExternalIdIntValue = externalId?.IntValue,
+                    ExternalIdLongValue = externalId?.LongValue,
+                    ExternalIdDecimalValue = externalId?.DecimalValue,
+                    ExternalIdGuidValue = externalId?.GuidValue
+                };
+            })
+            .ToList();
+        return Task.FromResult(awaiting);
+    }
+
     public Task<Dictionary<Guid, Guid>> GetMetaverseObjectIdsByConnectedSystemObjectIdAsync(IReadOnlyCollection<Guid> connectedSystemObjectIds)
         => Task.FromResult(connectedSystemObjectIds
             .Distinct()

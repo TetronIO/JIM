@@ -1834,6 +1834,66 @@ public partial class SyncRepository
             new NpgsqlParameter("exportedAfter", NpgsqlTypes.NpgsqlDbType.TimestampTz) { Value = exportedAfter });
     }
 
+    public async Task<List<ExportAwaitingConfirmationSummary>> GetExportAwaitingConfirmationSummariesAsync(int connectedSystemId, int? partitionId = null)
+    {
+        // Raw SQL, asked once per import and only for a Connected System whose Connector declares an export settling
+        // window (#3224). Led by the Connected System's Pending Exports (IX_PendingExports_ConnectedSystemId_Status); each
+        // one's changes are probed through their foreign key's index (IX_PendingExportAttributeValueChanges_PendingExportId),
+        // and the probe stops at the first that awaits confirmation. A Pending Export has at most one object, and the
+        // object at most one External ID value, so each object is returned once. One still being written across the
+        // parallel connections (PendingExportStatus.Incomplete, #2919) has no object yet, so the join leaves it out. A
+        // read-side projection, so exempt from the bulk column list rule. The Partition filter is the one the exported
+        // Create retry candidates are read with (GetExportedCreatePendingExportRetryCandidateSummariesAsync).
+        var partitionFilter = partitionId.HasValue ? """AND cso."PartitionId" = @partitionId""" : string.Empty;
+        var sql = $"""
+            SELECT cso."Id", cso."TypeId", av."StringValue", av."IntValue", av."LongValue", av."DecimalValue", av."GuidValue"
+            FROM "PendingExports" pe
+            JOIN "ConnectedSystemObjects" cso ON cso."Id" = pe."ConnectedSystemObjectId"
+            LEFT JOIN "ConnectedSystemObjectAttributeValues" av
+                ON av."ConnectedSystemObjectId" = cso."Id" AND av."AttributeId" = cso."ExternalIdAttributeId"
+            WHERE pe."ConnectedSystemId" = @connectedSystemId
+              {partitionFilter}
+              AND EXISTS (
+                  SELECT 1
+                  FROM "PendingExportAttributeValueChanges" avc
+                  WHERE avc."PendingExportId" = pe."Id"
+                    AND avc."Status" = @awaitingConfirmation
+                    AND NOT avc."AwaitsInitialPassword"
+                    AND NOT avc."AwaitsExchange")
+            """;
+
+        var connection = (NpgsqlConnection)_context.Database.GetDbConnection();
+        await using var connectionLease = await RawSqlConnectionLease.AcquireAsync(connection);
+        var transaction = (NpgsqlTransaction?)_context.Database.CurrentTransaction?.GetDbTransaction();
+
+        await using var command = new NpgsqlCommand(sql, connection, transaction);
+        command.Parameters.Add(new NpgsqlParameter("awaitingConfirmation", NpgsqlTypes.NpgsqlDbType.Integer)
+        {
+            Value = (int)PendingExportAttributeChangeStatus.ExportedPendingConfirmation
+        });
+        command.Parameters.Add(new NpgsqlParameter("connectedSystemId", NpgsqlTypes.NpgsqlDbType.Integer) { Value = connectedSystemId });
+        if (partitionId.HasValue)
+            command.Parameters.Add(new NpgsqlParameter("partitionId", NpgsqlTypes.NpgsqlDbType.Integer) { Value = partitionId.Value });
+
+        var awaiting = new List<ExportAwaitingConfirmationSummary>();
+        await using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            awaiting.Add(new ExportAwaitingConfirmationSummary
+            {
+                ConnectedSystemObjectId = reader.GetGuid(0),
+                ObjectTypeId = reader.GetInt32(1),
+                ExternalIdStringValue = await reader.IsDBNullAsync(2) ? null : reader.GetString(2),
+                ExternalIdIntValue = await reader.IsDBNullAsync(3) ? null : reader.GetInt32(3),
+                ExternalIdLongValue = await reader.IsDBNullAsync(4) ? null : reader.GetInt64(4),
+                ExternalIdDecimalValue = await reader.IsDBNullAsync(5) ? null : reader.GetDecimal(5),
+                ExternalIdGuidValue = await reader.IsDBNullAsync(6) ? null : reader.GetGuid(6)
+            });
+        }
+
+        return awaiting;
+    }
+
     public async Task<Dictionary<Guid, Guid>> GetMetaverseObjectIdsByConnectedSystemObjectIdAsync(IReadOnlyCollection<Guid> connectedSystemObjectIds)
     {
         var joined = new Dictionary<Guid, Guid>();

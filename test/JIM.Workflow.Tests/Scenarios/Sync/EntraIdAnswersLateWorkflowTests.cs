@@ -38,6 +38,8 @@ public class EntraIdAnswersLateWorkflowTests
     private const string Research = "Research";
     private const string HeldStatement = "We exported a change, and this import does not show it yet.";
     private const string HeldCreateStatement = "We exported the creation of this object, and this import read every object and does not list it yet.";
+    private const string HeldCreateNotReturnedStatement = "We exported the creation of this object, and this import did not return it yet.";
+    private const string CreateNotReturnedStatement = "The Create export succeeded, but this import did not return the object";
 
     /// <summary>The reads of a changed object a Delta Import makes before it gives up on Graph agreeing with itself: one, and four more.</summary>
     private const int ReadsBeforeGivingUp = 5;
@@ -234,6 +236,8 @@ public class EntraIdAnswersLateWorkflowTests
         {
             Assert.That(items.Select(item => item.InformationMessage).Where(message => message != null),
                 Has.Exactly(1).StartsWith(HeldCreateStatement), "the import says the creation awaits confirmation");
+            Assert.That(items.Where(item => item.InformationMessage != null).ToList(), Has.Count.EqualTo(1),
+                "and says it once: the import read every object, so it is not also said to have not returned the user");
             Assert.That(items.Select(item => item.ErrorType),
                 Is.All.Null.Or.EqualTo(ActivityRunProfileExecutionItemErrorType.NotSet), "a hold is not an error");
             Assert.That(import.WarningMessage, Is.Null, "nor a warning");
@@ -269,12 +273,14 @@ public class EntraIdAnswersLateWorkflowTests
     }
 
     /// <summary>
-    /// A Delta Import is told only what Graph's changes report, and they do not report the new user yet. It reads
-    /// nothing for it and says nothing, the creation stays exported, the next export does not create the user again,
-    /// and the Delta Import Graph reports the user to confirms the creation.
+    /// A Delta Import is told only what Graph's changes report, and they do not report the new user yet. JIM has the
+    /// Connector read each object whose export awaits confirmation (#3224), so the import reads the user by the id the
+    /// creation was given, finds it, and confirms the creation, without waiting for Graph to report it. Inside the
+    /// window or after it makes no difference: the read shows the user.
     /// </summary>
-    [Test]
-    public async Task ExportedCreate_ADeltaImportIsNotToldOfItYet_StaysExportedAndIsConfirmedByTheDeltaImportGraphReportsItToAsync()
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task ExportedCreate_ADeltaImportIsNotToldOfItYet_ReadsTheObjectByItsIdAndConfirmsTheCreationAsync(bool theWindowHasPassed)
     {
         await SetUpAsync(enforceState: true);
         await ProvisionAsync();
@@ -287,15 +293,81 @@ public class EntraIdAnswersLateWorkflowTests
         var create = _harness.SyncRepo.PendingExports.Values.Single(pe => pe.ChangeType == PendingExportChangeType.Create);
         var linusCsoId = create.ConnectedSystemObjectId;
         Assert.That(create.Status, Is.EqualTo(PendingExportStatus.Exported), "arrange: the creation was exported");
+        if (theWindowHasPassed)
+            MoveTimePastTheSettlingWindow(linusCsoId);
 
         var mark = Mark();
         var import = await ImportTargetAsync(ConnectedSystemRunType.DeltaImport);
+        await _harness.TakeSnapshotAsync("After the Delta Import Graph did not report the user to");
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(Since(mark).Where(request => request.Path.Contains(linusId)), Is.Empty, "the Delta Import was not told of the user and did not read it");
-            Assert.That(AllItemsOf(import), Is.Empty, "it reports nothing");
-            Assert.That(_harness.SyncRepo.PendingExports.Values.Where(pe => pe.ConnectedSystemObjectId == linusCsoId).Select(pe => (pe.ChangeType, pe.Status)),
-                Is.EqualTo(new[] { (PendingExportChangeType.Create, PendingExportStatus.Exported) }), "and the creation is still exported and awaiting confirmation");
+            Assert.That(_tenant.LagStatus.CreationsUnlisted, Is.EqualTo(1), "arrange: Graph still reports the user to nothing");
+            Assert.That(Since(mark).Where(request => request.Path == $"users/{linusId}").Select(request => (request.Method, request.Status)),
+                Is.EqualTo(new[] { ("GET", 200) }), "the Delta Import read the user by its id, once, because its creation awaits confirmation");
+            Assert.That(_harness.SyncRepo.PendingExports.Values.Where(pe => pe.ConnectedSystemObjectId == linusCsoId), Is.Empty,
+                "and confirms the creation");
+            Assert.That(AllItemsOf(import).Select(item => item.ErrorType),
+                Is.All.Null.Or.EqualTo(ActivityRunProfileExecutionItemErrorType.NotSet), "it reports no error");
+            Assert.That(import.WarningMessage, Is.Null, "or warning");
+            Assert.That(_harness.SyncRepo.ConnectedSystemObjects[linusCsoId!.Value].Status, Is.EqualTo(ConnectedSystemObjectStatus.Normal),
+                "the object is no longer awaiting provisioning");
+        }
+
+        await SynchroniseTargetAsync(ConnectedSystemRunType.DeltaSynchronisation);
+        mark = Mark();
+        await _harness.ExecuteExportAsync(Target);
+        Assert.That(Since(mark).Where(IsWrite), Is.Empty, "the next export writes nothing to Graph: the user is not created again");
+
+        // Graph reporting the user later changes nothing.
+        _tenant.CatchUp();
+        await ImportTargetAsync(ConnectedSystemRunType.DeltaImport);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_harness.SyncRepo.PendingExports.Values, Is.Empty, "nothing is left to export");
+            Assert.That(_tenant.Users.Count(user => (string?)user["displayName"] == Linus), Is.EqualTo(1), "and Graph holds one such user");
+        }
+    }
+
+    /// <summary>
+    /// When Graph cannot find the new user by its id either, a Delta Import inside the window holds the creation and
+    /// says so on an item for the object (#3224), where it used to say nothing. Nothing is sent again, and the Delta
+    /// Import whose read finds the user confirms the creation.
+    /// </summary>
+    [Test]
+    public async Task ExportedCreate_ADeltaImportIsNotToldOfItAndGraphCannotFindItByItsId_IsHeldAndSaidSoUntilTheReadFindsItAsync()
+    {
+        await SetUpAsync(enforceState: true);
+        await ProvisionAsync();
+
+        _tenant.LagReads(new GraphLag(Creations: true));
+        _sourceUsers[Linus] = ("Engineer", "Development");
+        await ImportAndSynchroniseSourceAsync();
+        await _harness.ExecuteExportAsync(Target);
+        var linusId = UserId(Linus);
+        var create = _harness.SyncRepo.PendingExports.Values.Single(pe => pe.ChangeType == PendingExportChangeType.Create);
+        var linusCsoId = create.ConnectedSystemObjectId;
+        var exportedAt = create.AttributeValueChanges.Select(c => c.LastExportedAt).ToList();
+
+        _tenant.NotYetReadable[linusId] = 1;
+        var mark = Mark();
+        var import = await ImportTargetAsync(ConnectedSystemRunType.DeltaImport);
+        await _harness.TakeSnapshotAsync("After the Delta Import that could not find the user");
+        var items = AllItemsOf(import);
+        var queued = _harness.SyncRepo.PendingExports.Values.Where(pe => pe.ConnectedSystemObjectId == linusCsoId).ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Since(mark).Where(request => request.Path == $"users/{linusId}").Select(request => request.Status), Is.EqualTo(new[] { 404 }),
+                "arrange: the Delta Import read the user by its id, and Graph could not find it");
+            Assert.That(items.Where(item => item.ConnectedSystemObjectId == linusCsoId).Select(item => item.InformationMessage),
+                Has.Exactly(1).StartsWith(HeldCreateNotReturnedStatement), "the import says on an item for the object that its creation awaits confirmation");
+            Assert.That(items.Select(item => item.ErrorType),
+                Is.All.Null.Or.EqualTo(ActivityRunProfileExecutionItemErrorType.NotSet), "a hold is not an error");
+            Assert.That(import.WarningMessage, Is.Null, "nor a warning");
+            Assert.That(queued.Select(pe => (pe.ChangeType, pe.Status)), Is.EqualTo(new[] { (PendingExportChangeType.Create, PendingExportStatus.Exported) }),
+                "the creation is still exported and awaiting confirmation");
+            Assert.That(queued.SelectMany(pe => pe.AttributeValueChanges).Select(c => c.Status),
+                Is.All.EqualTo(PendingExportAttributeChangeStatus.ExportedPendingConfirmation));
+            Assert.That(queued.SelectMany(pe => pe.AttributeValueChanges).Select(c => c.LastExportedAt), Is.EqualTo(exportedAt));
         }
 
         await SynchroniseTargetAsync(ConnectedSystemRunType.DeltaSynchronisation);
@@ -303,14 +375,69 @@ public class EntraIdAnswersLateWorkflowTests
         await _harness.ExecuteExportAsync(Target);
         Assert.That(Since(mark), Is.Empty, "the next export asks nothing of Graph: the user is not created again");
 
-        _tenant.CatchUp();
+        // Graph still reports the user to nothing, but now finds it by its id.
         await ImportTargetAsync(ConnectedSystemRunType.DeltaImport);
         using (Assert.EnterMultipleScope())
         {
+            Assert.That(_tenant.LagStatus.CreationsUnlisted, Is.EqualTo(1), "arrange: Graph still reports the user to nothing");
             Assert.That(_harness.SyncRepo.PendingExports.Values.Where(pe => pe.ConnectedSystemObjectId == linusCsoId), Is.Empty,
-                "the Delta Import Graph reports the user to confirms its creation");
+                "the Delta Import whose read finds the user confirms its creation");
             Assert.That(_tenant.Users.Count(user => (string?)user["displayName"] == Linus), Is.EqualTo(1), "and Graph holds one such user");
         }
+    }
+
+    /// <summary>
+    /// Once the window has passed, a Delta Import that is not told of the new user and cannot find it by its id reports
+    /// the creation as not confirmed (#3224), where it used to say nothing for as long as Graph reported nothing, and the
+    /// Create is sent again. The Connector first asks Graph for the user by the id the first send was given, finds it,
+    /// and makes no second user.
+    /// </summary>
+    [Test]
+    public async Task ExportedCreate_TheSettlingWindowPassesAndADeltaImportNeitherIsToldOfItNorFindsItByItsId_IsReportedNotConfirmedAndTheCreateSentAgainMakesNoSecondObjectAsync()
+    {
+        await SetUpAsync(enforceState: true);
+        await ProvisionAsync();
+
+        _tenant.LagReads(new GraphLag(Creations: true));
+        _sourceUsers[Linus] = ("Engineer", "Development");
+        await ImportAndSynchroniseSourceAsync();
+        await _harness.ExecuteExportAsync(Target);
+        var linusId = UserId(Linus);
+        var create = _harness.SyncRepo.PendingExports.Values.Single(pe => pe.ChangeType == PendingExportChangeType.Create);
+        var linusCsoId = create.ConnectedSystemObjectId;
+
+        MoveTimePastTheSettlingWindow(linusCsoId);
+        _tenant.NotYetReadable[linusId] = 1;
+        var import = await ImportTargetAsync(ConnectedSystemRunType.DeltaImport);
+        await _harness.TakeSnapshotAsync("After the Delta Import outside the window that could not find the user");
+        var items = AllItemsOf(import);
+        var queued = _harness.SyncRepo.PendingExports.Values.Where(pe => pe.ConnectedSystemObjectId == linusCsoId).ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(items.Where(item => item.ConnectedSystemObjectId == linusCsoId).Select(item => item.ErrorType),
+                Is.EqualTo(new[] { (ActivityRunProfileExecutionItemErrorType?)ActivityRunProfileExecutionItemErrorType.ExportNotConfirmed }),
+                "outside the window the import reports the creation as not confirmed");
+            Assert.That(items.Where(item => item.ConnectedSystemObjectId == linusCsoId).Select(item => item.ErrorMessage),
+                Has.All.StartsWith(CreateNotReturnedStatement), "and says the import did not return the object");
+            Assert.That(items.Select(item => item.InformationMessage).Where(message => message != null), Is.Empty, "it does not say it is waiting");
+            Assert.That(queued.Select(pe => (pe.ChangeType, pe.Status)), Is.EqualTo(new[] { (PendingExportChangeType.Create, PendingExportStatus.ExportNotConfirmed) }),
+                "the creation is marked to be sent again, still as a creation");
+        }
+
+        await SynchroniseTargetAsync(ConnectedSystemRunType.DeltaSynchronisation);
+        var mark = Mark();
+        await _harness.ExecuteExportAsync(Target);
+        var sent = Since(mark).Select(request => (request.Method, request.Path, request.Status)).ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(sent, Is.EqualTo(new[] { ("GET", $"users/{linusId}", 200), ("PATCH", $"users/{linusId}", 204) }),
+                "the Create sent again first asks Graph for the user the first send made, finds it, and updates it: it creates no second user");
+            Assert.That(_tenant.Users.Count(user => (string?)user["displayName"] == Linus), Is.EqualTo(1));
+        }
+
+        await ImportTargetAsync(ConnectedSystemRunType.DeltaImport);
+        Assert.That(_harness.SyncRepo.PendingExports.Values.Where(pe => pe.ConnectedSystemObjectId == linusCsoId), Is.Empty,
+            "and the Delta Import that reads the user confirms its creation");
     }
 
     #endregion
@@ -471,12 +598,14 @@ public class EntraIdAnswersLateWorkflowTests
 
     /// <summary>
     /// When Graph does not find the new group's members throughout the import (#3202), the import says the members could
-    /// not be read, keeps the group, and names it for the next Delta Import to read; nothing is sent to Graph again
-    /// meanwhile, and the Delta Import after Graph has caught up reads the members and confirms the creation.
+    /// not be read, keeps the group, and names it for the next Delta Import to read. The group is there, so its creation
+    /// is confirmed; its members were exported and have not been shown, so they stay awaiting confirmation, held and
+    /// stated like any other change Graph does not show yet (#3224). Nothing is sent to Graph again meanwhile, and the
+    /// Delta Import after Graph has caught up reads the members and confirms them.
     /// </summary>
     [TestCase(ConnectedSystemRunType.FullImport)]
     [TestCase(ConnectedSystemRunType.DeltaImport)]
-    public async Task ExportedGroupCreate_GraphDoesNotFindItsMembersThroughoutTheImport_IsToleratedAndReadAgainByTheNextDeltaImportAsync(ConnectedSystemRunType importType)
+    public async Task ExportedGroupCreate_GraphDoesNotFindItsMembersThroughoutTheImport_ConfirmsTheGroupHoldsItsMembersAndConfirmsThemOnceTheyAreReadAsync(ConnectedSystemRunType importType)
     {
         await SetUpAsync(enforceState: true);
         await ProvisionAsync();
@@ -496,9 +625,11 @@ public class EntraIdAnswersLateWorkflowTests
         var group = TargetCso(groupId);
         var items = ItemsOf(import, group);
 
-        // The members are left as JIM holds them, and what JIM holds is what the export wrote onto the object. So the
-        // creation's Pending Export is completed by this import although Graph has not shown the members: completion here
-        // says the group is there, and the Delta Import below is what reads its members.
+        // The members are left as JIM holds them, and what JIM holds is what the export wrote onto the object, which no
+        // import has shown. The group itself was read, so its creation is confirmed and what is left is an Update; the
+        // member additions stay awaiting confirmation, held because they were sent inside the window.
+        var pendingExports = _harness.SyncRepo.PendingExports.Values.Where(pe => pe.ConnectedSystemObjectId == create.ConnectedSystemObjectId).ToList();
+        var awaiting = pendingExports.SelectMany(pe => pe.AttributeValueChanges).ToList();
         using (Assert.EnterMultipleScope())
         {
             Assert.That(membersReads, Is.EqualTo(new[] { 404, 404, 404, 404 }), "the members were asked for again, three times, before the import gave up");
@@ -506,11 +637,17 @@ public class EntraIdAnswersLateWorkflowTests
                 "the group's item says its members could not be read");
             Assert.That(items.Select(item => item.ErrorMessage), Has.All.Contains("The next Delta Import reads the group again."),
                 "and that the next Delta Import reads the group again");
+            Assert.That(items.Select(item => item.InformationMessage), Has.All.StartsWith(HeldStatement),
+                "and that the export of its members awaits confirmation");
             Assert.That(AllItemsOf(import).Except(items).Select(item => item.ErrorType),
                 Is.All.Null.Or.EqualTo(ActivityRunProfileExecutionItemErrorType.NotSet), "nothing else is reported");
             Assert.That(ReferenceCountOf(group, "members"), Is.EqualTo(2), "the group is kept, with the members JIM holds for it");
-            Assert.That(_harness.SyncRepo.PendingExports.Values.Where(pe => pe.ConnectedSystemObjectId == create.ConnectedSystemObjectId), Is.Empty,
-                "today, the creation's Pending Export is completed by this import");
+            Assert.That(group.Status, Is.EqualTo(ConnectedSystemObjectStatus.Normal), "the group was read, so it is no longer awaiting provisioning");
+            Assert.That(pendingExports.Select(pe => (pe.ChangeType, pe.Status)), Is.EqualTo(new[] { (PendingExportChangeType.Update, PendingExportStatus.Exported) }),
+                "the creation is confirmed, and what is left of its Pending Export is an Update that has been exported");
+            Assert.That(awaiting.Select(c => (c.Attribute?.Name, c.ChangeType, c.Status)), Is.EqualTo(Enumerable.Repeat(
+                    ((string?)"members", PendingExportAttributeChangeType.Add, PendingExportAttributeChangeStatus.ExportedPendingConfirmation), 2)),
+                "the two member additions were exported and not shown, so they still await confirmation");
         }
 
         await SynchroniseTargetAsync(ConnectedSystemRunType.FullSynchronisation);
@@ -528,7 +665,64 @@ public class EntraIdAnswersLateWorkflowTests
             Assert.That(AllItemsOf(import).Select(item => item.ErrorType),
                 Is.All.Null.Or.EqualTo(ActivityRunProfileExecutionItemErrorType.NotSet), "and reports no error");
             Assert.That(ReferenceCountOf(group, "members"), Is.EqualTo(2), "the group is held with both its members, now as Graph read them");
-            Assert.That(_harness.SyncRepo.PendingExports.Values, Is.Empty, "and nothing is left to export");
+            Assert.That(_harness.SyncRepo.PendingExports.Values, Is.Empty, "the import that reads the members confirms them, and nothing is left to export");
+        }
+    }
+
+    /// <summary>
+    /// The hold on a new group's members lasts for the window and no longer (#3224): when Graph still does not find the
+    /// members once it has passed, the import reports their export as not confirmed and the next export sends them
+    /// again, as for any change Graph does not show.
+    /// </summary>
+    [Test]
+    public async Task ExportedGroupCreate_TheSettlingWindowPassesBeforeGraphFindsItsMembers_ReportsTheMembersNotConfirmedAndSendsThemAgainAsync()
+    {
+        await SetUpAsync(enforceState: true);
+        await ProvisionAsync();
+
+        _tenant.LagReads(new GraphLag(Members: true));
+        _sourceGroups[Research] = [Ada, Grace];
+        await ImportAndSynchroniseSourceAsync();
+        await _harness.ExecuteExportAsync(Target);
+        var groupId = GroupId(Research);
+        var create = _harness.SyncRepo.PendingExports.Values.Single(pe => pe.ChangeType == PendingExportChangeType.Create);
+        var groupCsoId = create.ConnectedSystemObjectId;
+
+        // Inside the window the members are held; the Connector names the group for the next Delta Import to read.
+        await ImportTargetAsync(ConnectedSystemRunType.FullImport);
+        var group = TargetCso(groupId);
+        Assert.That(PendingExportsOf(group).SelectMany(pe => pe.AttributeValueChanges).Select(c => c.Status),
+            Is.EqualTo(Enumerable.Repeat(PendingExportAttributeChangeStatus.ExportedPendingConfirmation, 2)), "arrange: the member additions are held");
+
+        // The window passes, and Graph still does not find the group's members.
+        MoveTimePastTheSettlingWindow(groupCsoId);
+        var import = await ImportTargetAsync(ConnectedSystemRunType.DeltaImport);
+        await _harness.TakeSnapshotAsync("After the Delta Import outside the window that could not read the members");
+        var items = ItemsOf(import, group);
+        var changes = PendingExportsOf(group).SelectMany(pe => pe.AttributeValueChanges).ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(items, Has.Count.EqualTo(1), "one item for the group");
+            Assert.That(items.Select(item => item.InformationMessage), Is.All.Null, "outside the window the import does not say it is waiting");
+            Assert.That(items.SelectMany(item => item.SyncOutcomes).Select(outcome => outcome.OutcomeType),
+                Has.Some.EqualTo(ActivityRunProfileExecutionItemSyncOutcomeType.ExportFailed), "it reports the export of the members as not confirmed");
+            Assert.That(changes.Select(c => (c.Attribute?.Name, c.Status)), Is.EqualTo(Enumerable.Repeat(
+                    ((string?)"members", PendingExportAttributeChangeStatus.ExportedNotConfirmed), 2)),
+                "and the member additions are marked to be sent again");
+            Assert.That(PendingExportsOf(group).Select(pe => (pe.ChangeType, pe.Status)), Is.EqualTo(new[] { (PendingExportChangeType.Update, PendingExportStatus.ExportNotConfirmed) }));
+        }
+
+        var mark = Mark();
+        await _harness.ExecuteExportAsync(Target);
+        Assert.That(Since(mark).Where(IsWrite).Select(request => request.Path), Has.Some.StartsWith($"groups/{groupId}"),
+            "the next export sends the members to Graph again");
+
+        _tenant.CatchUp();
+        await ImportTargetAsync(ConnectedSystemRunType.FullImport);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(PendingExportsOf(group), Is.Empty, "and the import that reads the members confirms them");
+            Assert.That(_tenant.Members[groupId].Select(m => m.Id), Is.EquivalentTo(new[] { UserId(Ada), UserId(Grace) }), "Graph holds the two members, once each");
         }
     }
 
@@ -602,16 +796,12 @@ public class EntraIdAnswersLateWorkflowTests
     }
 
     /// <summary>
-    /// KNOWN FAILURE, found by this suite (#3220) and not yet fixed. A change a Full Import held is not judged again by
-    /// a later Full Import that Graph answers with the same earlier value: the first import stamped the object's content
-    /// hash, the later one finds the content unchanged and skips the object before reconciliation, so once the window
-    /// has passed nothing reports the export as not confirmed and nothing marks it to be sent again. The Connector's
-    /// page says every import judges the change again and that it is reported ten minutes later than elsewhere and no
-    /// later. Where a rule enforces state, a Full Synchronisation after the window corrects the value as drift; where
-    /// none does, the Pending Export stays Exported for as long as Graph's answer stays the same.
+    /// A change a Full Import held is judged again by a later Full Import that Graph answers with the same earlier value
+    /// (#3224). The first import stamped the object's content hash, and an object whose content is unchanged is
+    /// otherwise passed over before reconciliation; one with an export awaiting confirmation is not, so once the window
+    /// has passed the export is reported as not confirmed and the next export sends it again.
     /// </summary>
     [Test]
-    [Explicit("Known failure (#3224): a Full Import that reads the same earlier value again skips the object by its content hash, so a change held for settling is never reported as not confirmed once the window has passed.")]
     public async Task HeldAttributeChange_TheSettlingWindowPassesAndAFullImportReadsTheSameEarlierValue_IsReportedNotConfirmedAndSentAgainAsync()
     {
         await SetUpAsync(enforceState: false);
@@ -638,15 +828,40 @@ public class EntraIdAnswersLateWorkflowTests
     }
 
     /// <summary>
-    /// KNOWN FAILURE, found by this suite (#3220) and not yet fixed: the same gap for Delta Imports. A held change is
-    /// judged only by an import that returns its object. Graph reports nothing further for an object whose change it
-    /// has already reported, and the Connector names the object to be read again once, so when that one further read is
-    /// still inside the window, no Delta Import after it returns the object and nothing judges the change once the
-    /// window has passed.
+    /// The same for a Full Import still inside the window (#3224): the second one is answered with the same earlier
+    /// value, and it holds the change and says so again, where it used to pass the object over and say nothing.
     /// </summary>
     [Test]
-    [Explicit("Known failure (#3224): a Delta Import that does not return the object never judges a change held for settling, so it is never reported as not confirmed once the window has passed.")]
-    public async Task HeldAttributeChange_TheSettlingWindowPassesAndNoLaterDeltaImportReturnsTheObject_IsReportedNotConfirmedAndSentAgainAsync()
+    public async Task HeldAttributeChange_ASecondFullImportInsideTheWindowReadsTheSameEarlierValue_HoldsItAndSaysSoAgainAsync()
+    {
+        await SetUpAsync(enforceState: false);
+        await ProvisionAsync();
+        var ada = TargetCso(UserId(Ada));
+
+        _tenant.LagReads(new GraphLag(Properties: true));
+        _sourceUsers[Ada] = ("Senior Analyst", "Research");
+        await ImportAndSynchroniseSourceAsync();
+        await _harness.ExecuteExportAsync(Target);
+        var exported = ExportedChanges(ada, "jobTitle");
+
+        var import = await ImportTargetAsync(ConnectedSystemRunType.FullImport);
+        AssertHeld(import, ada, exported);
+
+        import = await ImportTargetAsync(ConnectedSystemRunType.FullImport);
+        await _harness.TakeSnapshotAsync("After the second Full Import inside the window");
+        AssertHeld(import, ada, exported);
+    }
+
+    /// <summary>
+    /// A change is judged by every Delta Import while it awaits confirmation, whether or not Graph reports the object to
+    /// it (#3224). Graph reports nothing further for an object whose change it has already reported, and the Connector
+    /// names the object to be read again once, so the import itself has the Connector read each object whose export
+    /// awaits confirmation: inside the window the change is held and stated each time, and the first Delta Import after
+    /// the window reads the earlier value once more, reports the export as not confirmed, and the next export sends it
+    /// again.
+    /// </summary>
+    [Test]
+    public async Task HeldAttributeChange_TheSettlingWindowPassesAndGraphReportsNothingFurtherOfTheObject_EveryDeltaImportReadsItAgainAndTheFirstAfterTheWindowReportsItNotConfirmedAsync()
     {
         await SetUpAsync(enforceState: false);
         await ProvisionAsync();
@@ -666,16 +881,117 @@ public class EntraIdAnswersLateWorkflowTests
         import = await ImportTargetAsync(ConnectedSystemRunType.DeltaImport);
         AssertHeld(import, ada, exported);
 
-        // The window passes, and Graph still reads the earlier title. Nothing returns the object to this import.
-        MoveTimePastTheSettlingWindow(ada.Id);
+        // Neither Graph nor the Connector's own list names the object to the third. JIM has it read all the same.
         var mark = Mark();
         import = await ImportTargetAsync(ConnectedSystemRunType.DeltaImport);
-        await _harness.TakeSnapshotAsync("After the Delta Import outside the window");
-        Assert.That(ReadsById("users", adaId, mark), Is.Zero, "arrange: the Delta Import was not told of the object and did not read it");
+        await _harness.TakeSnapshotAsync("After the Delta Import nothing named the object to");
+        Assert.That(ReadsById("users", adaId, mark), Is.EqualTo(1), "the Delta Import read the object because its export awaits confirmation");
+        AssertHeld(import, ada, exported);
 
-        var changes = PendingExportsOf(ada).SelectMany(pe => pe.AttributeValueChanges).ToList();
-        Assert.That(changes.Select(c => c.Status), Is.All.Not.EqualTo(PendingExportAttributeChangeStatus.ExportedPendingConfirmation),
-            "outside the window the change no longer waits for confirmation: an import has judged it");
+        // The window passes, and Graph still reads the earlier title.
+        MoveTimePastTheSettlingWindow(ada.Id);
+        mark = Mark();
+        import = await ImportTargetAsync(ConnectedSystemRunType.DeltaImport);
+        await _harness.TakeSnapshotAsync("After the Delta Import outside the window");
+        Assert.That(ReadsById("users", adaId, mark), Is.EqualTo(1), "the first Delta Import after the window read the object once more");
+
+        await AssertReportedNotConfirmedAndSentAgainAsync(import, ada, adaId);
+    }
+
+    /// <summary>
+    /// When Graph cannot find the object at all (the read by its id is answered 404), a Delta Import has nothing to
+    /// judge the change against (#3224). It is still judged: held and stated inside the window, and reported as not
+    /// confirmed by the first Delta Import after it, so it can never wait for ever.
+    /// </summary>
+    [Test]
+    public async Task HeldAttributeChange_ADeltaImportReadsTheObjectAgainAndGraphCannotFindIt_IsHeldInsideTheWindowAndReportedNotConfirmedOnceItHasPassedAsync()
+    {
+        await SetUpAsync(enforceState: false);
+        await ProvisionAsync();
+        var adaId = UserId(Ada);
+        var ada = TargetCso(adaId);
+
+        _tenant.LagReads(new GraphLag(Properties: true));
+        _sourceUsers[Ada] = ("Senior Analyst", "Research");
+        await ImportAndSynchroniseSourceAsync();
+        await _harness.ExecuteExportAsync(Target);
+        var exported = ExportedChanges(ada, "jobTitle");
+
+        // Graph reports the change to the first Delta Import, and to the second the Connector names the object.
+        AssertHeld(await ImportTargetAsync(ConnectedSystemRunType.DeltaImport), ada, exported);
+        AssertHeld(await ImportTargetAsync(ConnectedSystemRunType.DeltaImport), ada, exported);
+
+        // The third is told of nothing, reads the object because its export awaits confirmation, and is answered 404.
+        _tenant.NotYetReadable[adaId] = 1;
+        var mark = Mark();
+        var import = await ImportTargetAsync(ConnectedSystemRunType.DeltaImport);
+        Assert.That(Since(mark).Where(request => request.Path == $"users/{adaId}").Select(request => request.Status), Is.EqualTo(new[] { 404 }),
+            "arrange: the Delta Import read the object, and Graph could not find it");
+        AssertHeld(import, ada, exported);
+
+        // The window passes, and Graph still cannot find it.
+        MoveTimePastTheSettlingWindow(ada.Id);
+        _tenant.NotYetReadable[adaId] = 1;
+        import = await ImportTargetAsync(ConnectedSystemRunType.DeltaImport);
+        await _harness.TakeSnapshotAsync("After the Delta Import outside the window that could not find the object");
+
+        await AssertReportedNotConfirmedAndSentAgainAsync(import, ada, adaId);
+    }
+
+    /// <summary>
+    /// The same for a member added to a group (#3224): held and stated by every import inside the window, whether it is
+    /// a Full Import reading the same members again or a Delta Import Graph reports nothing further to, and reported as
+    /// not confirmed by the first import after the window, with the addition sent again.
+    /// </summary>
+    [TestCase(ConnectedSystemRunType.FullImport)]
+    [TestCase(ConnectedSystemRunType.DeltaImport)]
+    public async Task HeldMemberAddition_TheSettlingWindowPassesAndGraphStillReadsTheMembersAsTheyWere_IsHeldByEveryImportAndReportedNotConfirmedByTheFirstAfterTheWindowAsync(
+        ConnectedSystemRunType importType)
+    {
+        await SetUpAsync(enforceState: false);
+        await ProvisionAsync();
+        var groupId = GroupId(Engineering);
+        var group = TargetCso(groupId);
+
+        _tenant.LagReads(new GraphLag(Members: true));
+        _sourceGroups[Engineering].Add(Grace);
+        await ImportAndSynchroniseSourceAsync();
+        await _harness.ExecuteExportAsync(Target);
+        var exported = ExportedChanges(group, "members");
+
+        // Three imports inside the window. For a Delta Import, Graph reports the change to the first and the Connector
+        // names the group to the second; the third reads its members because the export awaits confirmation.
+        AssertHeld(await ImportTargetAsync(importType), group, exported);
+        AssertHeld(await ImportTargetAsync(importType), group, exported);
+        var mark = Mark();
+        var import = await ImportTargetAsync(importType);
+        await _harness.TakeSnapshotAsync($"After the third {importType} inside the window");
+        AssertHeld(import, group, exported);
+        if (importType == ConnectedSystemRunType.DeltaImport)
+            Assert.That(MembersReads(groupId, mark), Is.EqualTo(1), "the Delta Import read the group's members because its export awaits confirmation");
+
+        // The window passes, and Graph still reads the members as they were.
+        MoveTimePastTheSettlingWindow(group.Id);
+        import = await ImportTargetAsync(importType);
+        await _harness.TakeSnapshotAsync($"After the {importType} outside the window");
+        var items = ItemsOf(import, group);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(items.Select(item => item.ErrorType), Is.EqualTo(new[] { (ActivityRunProfileExecutionItemErrorType?)ActivityRunProfileExecutionItemErrorType.ExportNotConfirmed }),
+                "outside the window the import reports the addition as not confirmed, as for any Connector");
+            Assert.That(items.Select(item => item.InformationMessage), Is.All.Null, "and does not say it is waiting");
+            Assert.That(PendingExportsOf(group).SelectMany(pe => pe.AttributeValueChanges).Select(c => c.Status),
+                Is.All.EqualTo(PendingExportAttributeChangeStatus.ExportedNotConfirmed), "the addition is marked to be sent again");
+        }
+
+        mark = Mark();
+        await _harness.ExecuteExportAsync(Target);
+        Assert.That(Since(mark).Where(IsWrite).Select(request => request.Path), Has.Some.StartsWith($"groups/{groupId}"),
+            "the next export sends the addition to Graph again");
+
+        _tenant.CatchUp();
+        await ImportTargetAsync(ConnectedSystemRunType.FullImport);
+        Assert.That(PendingExportsOf(group), Is.Empty, "and the import that lists the member confirms it");
     }
 
     /// <summary>
