@@ -9157,8 +9157,16 @@ public abstract class SyncTaskProcessorBase
             using (Diagnostics.Sync.StartSpan("Drift.PrefetchGeneratedAssignments"))
                 await PrefetchGeneratedExportAssignmentsForDriftAsync();
             IReadOnlyDictionary<Guid, PendingExport> heldPendingExports;
+            IReadOnlyDictionary<Guid, Guid>? heldReferenceMetaverseObjectIds;
             using (Diagnostics.Sync.StartSpan("Drift.HeldPendingExports"))
+            {
                 heldPendingExports = await GetPendingExportsHoldingChangesAsync();
+
+                // A reference held for settling names the object it was resolved to, where a correction names the
+                // Metaverse Object (#3210): one read for the page says which is which, and only when one is held.
+                heldReferenceMetaverseObjectIds = await ExportEvaluationServer.ReadMetaverseObjectsOfReferencesHeldForSettlingAsync(
+                    _syncRepo, heldPendingExports.Values.SelectMany(held => held.AttributeValueChanges), ExportSettlingCutoff);
+            }
             IReadOnlyDictionary<Guid, IReadOnlyCollection<DriftHeldReferenceAnswer>> heldReferenceAnswers;
             using (Diagnostics.Sync.StartSpan("Drift.HeldReferenceQuestions"))
                 heldReferenceAnswers = await AskDriftHeldReferenceQuestionsAsync();
@@ -9181,7 +9189,8 @@ public abstract class SyncTaskProcessorBase
             using (Diagnostics.Sync.StartSpan("Drift.EvaluateObjects").SetTag("count", _pendingDriftEvaluations.Count))
             {
                 foreach (var (cso, mvo) in _pendingDriftEvaluations)
-                    EvaluateDriftAndEnforceState(cso, mvo, heldPendingExports.GetValueOrDefault(cso.Id), heldReferenceAnswers.GetValueOrDefault(cso.Id), connections);
+                    EvaluateDriftAndEnforceState(cso, mvo, heldPendingExports.GetValueOrDefault(cso.Id), heldReferenceAnswers.GetValueOrDefault(cso.Id), connections,
+                        heldReferenceMetaverseObjectIds);
             }
         }
 
@@ -9297,6 +9306,13 @@ public abstract class SyncTaskProcessorBase
     }
 
     /// <summary>
+    /// The instant settling is judged from for this run's Connected System (#3210): when the run built its export
+    /// evaluation cache, less the window the Connected System's Connector declares. Null when the Connector declares no
+    /// window, or the run evaluates no exports (and so detects no drift).
+    /// </summary>
+    private DateTime? ExportSettlingCutoff => _exportEvaluationCache?.GetExportSettlingCutoff(_connectedSystem.Id);
+
+    /// <summary>
     /// The Pending Exports of the page's queued Connected System Objects that hold a change written with an interim
     /// value until an Initial Password is delivered (#2039), or a connector-defined change awaiting Exchange (#2021),
     /// keyed by object. Drift Detection still corrects such an
@@ -9305,6 +9321,13 @@ public abstract class SyncTaskProcessorBase
     /// so the held change has to travel with it. The first query reads the partial index on the flag, so a page with
     /// nothing held costs one cheap query, and none at all when this run detects no drift; the Pending Exports are read
     /// only for the objects it names.
+    /// <para>
+    /// A change an eventually consistent Connected System has not caught up with is held the same way (#3210), inside
+    /// the window its Connector declares: the import that held it wrote the value from before the export onto the
+    /// object, which reads as drift, and the correction would send the value a second time. Asked only when this
+    /// Connected System's Connector declares a window, in one more query per page, bounded by the page; a Connector
+    /// that declares none adds nothing.
+    /// </para>
     /// </summary>
     private async Task<IReadOnlyDictionary<Guid, PendingExport>> GetPendingExportsHoldingChangesAsync()
     {
@@ -9323,6 +9346,12 @@ public abstract class SyncTaskProcessorBase
         // declared value, so a correction would restate it on every synchronisation.
         var heldConnectedSystemObjectIds = await _syncRepo.GetConnectedSystemObjectIdsAwaitingInitialPasswordAsync(_connectedSystem.Id, connectedSystemObjectIds);
         heldConnectedSystemObjectIds.UnionWith(await _syncRepo.GetConnectedSystemObjectIdsAwaitingExchangeAsync(_connectedSystem.Id, connectedSystemObjectIds));
+        if (ExportSettlingCutoff is { } exportSettlingCutoff)
+        {
+            heldConnectedSystemObjectIds.UnionWith(await _syncRepo.GetConnectedSystemObjectIdsAwaitingConfirmationSinceAsync(
+                _connectedSystem.Id, connectedSystemObjectIds, exportSettlingCutoff));
+        }
+
         if (heldConnectedSystemObjectIds.Count == 0)
             return new Dictionary<Guid, PendingExport>();
 
@@ -9375,12 +9404,17 @@ public abstract class SyncTaskProcessorBase
     /// <param name="cso">The Connected System Object that was just processed.</param>
     /// <param name="mvo">The Metaverse Object the CSO is joined to.</param>
     /// <param name="heldPendingExport">The object's Pending Export when it holds a change until an Initial Password is
-    /// delivered (#2039), whose held change the correction must neither restate nor drop (#2501); otherwise null.</param>
+    /// delivered (#2039), until Exchange acts (#2021), or while an eventually consistent Connected System catches up,
+    /// inside the window its Connector declares (#3210), whose held change the correction must neither restate nor drop
+    /// (#2501); otherwise null.</param>
     /// <param name="heldReferenceAnswers">The database's answers for the attributes the page load left out of the object
     /// (#2818); null for an object loaded whole.</param>
     /// <param name="connections">The batch's connections, for an enforcing rule scoped by connection (#2021, #2820).</param>
+    /// <param name="heldReferenceMetaverseObjectIds">For each object a reference held for settling names on the page, the
+    /// Metaverse Object it is joined to (#3210); null when the page holds none.</param>
     protected void EvaluateDriftAndEnforceState(ConnectedSystemObject cso, MetaverseObject? mvo, PendingExport? heldPendingExport = null,
-        IReadOnlyCollection<DriftHeldReferenceAnswer>? heldReferenceAnswers = null, MetaverseObjectConnections? connections = null)
+        IReadOnlyCollection<DriftHeldReferenceAnswer>? heldReferenceAnswers = null, MetaverseObjectConnections? connections = null,
+        IReadOnlyDictionary<Guid, Guid>? heldReferenceMetaverseObjectIds = null)
     {
         // Skip if no drift detection export rules exist
         if (_driftDetectionExportRules == null || _driftDetectionExportRules.Count == 0)
@@ -9486,7 +9520,7 @@ public abstract class SyncTaskProcessorBase
 
         if (heldPendingExport != null)
         {
-            DriftDetectionService.DropCorrectionsRestatingHeldChanges(result, heldPendingExport);
+            DriftDetectionService.DropCorrectionsRestatingHeldChanges(result, heldPendingExport, ExportSettlingCutoff, heldReferenceMetaverseObjectIds);
             DriftDetectionService.CarryOverReplacedPendingExport(result, heldPendingExport);
         }
 

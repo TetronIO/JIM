@@ -39,6 +39,12 @@
     that soon after its export is held, not reported as not confirmed and not sent again, and each step records how many
     execution items said so (the outcome ExportAwaitingConfirmation).
 
+    A held export has to stay held through the synchronisation that follows the import, which finds the object holding
+    the value from before the export. So wherever an import held something, the scenario checks that the
+    synchronisation left every export awaiting confirmation as it was, still Exported and not queued again, and, where
+    nothing else was left to send, that the next round's export wrote to nothing. Each step records the Pending Exports
+    each round left and how many following exports sent nothing.
+
     Everything the run made carries its prefix and is deleted at the end, whatever happened; the snapshot is then
     compared, and a difference fails the run. The harness's certificate is removed as the CI app.
 
@@ -237,23 +243,127 @@ function Get-ExportAwaitingConfirmationCount {
         Where-Object { "$($_.PSObject.Properties['outcomeSummary']?.Value)" -match 'ExportAwaitingConfirmation:' }).Count
 }
 
-# What a step's detail says of the exports its confirming imports held.
+# What a step's detail says of the exports its confirming imports held: how many execution items said so, the Pending
+# Exports each round left, and how many following exports had only held exports before them and sent nothing.
 function Get-AwaitingConfirmationDetail {
-    return "$script:ExportsAwaitingConfirmation execution item(s) said an export was awaiting confirmation"
+    $detail = "$script:ExportsAwaitingConfirmation execution item(s) said an export was awaiting confirmation"
+    if ($script:RoundLeftovers.Count -gt 0) { $detail += "; Pending Exports left: $($script:RoundLeftovers -join '; ')" }
+    if ($script:ExportsThatSentNothing -gt 0) { $detail += "; $script:ExportsThatSentNothing following export(s) sent nothing, everything left being held" }
+    return $detail
+}
+
+# --- Exports held awaiting confirmation, through the synchronisation and the next export (#3210) ---
+# A held export keeps its Pending Export as the export left it, Exported, and is not sent again inside the settling
+# window. The import that held it wrote the value it read onto the object, so the synchronisation after it finds the
+# object differing from what was exported. It must leave the held export alone: queued again there (a Drift Correction
+# restating it), the change would go out a second time at the next export, which is the redundant write the hold exists
+# to spare the tenant. The import cannot show this, since it reports the hold either way; the Pending Exports do.
+
+# Starts a step's record of what its rounds held and left.
+function Reset-HeldExportRecord {
+    $script:ExportsAwaitingConfirmation = 0
+    $script:AwaitingAfterImport = @()
+    $script:OnlyAwaitingExportsLeft = 0
+    $script:RoundLeftovers = [System.Collections.Generic.List[string]]::new()
+    $script:ExportsThatSentNothing = 0
+}
+Reset-HeldExportRecord
+
+# How many of each change type and status a set of Pending Exports holds, for a round's line and a step's detail.
+function Get-PendingExportSummary {
+    param([object[]]$PendingExports)
+    return (@($PendingExports) | Group-Object { "$($_.changeType) $($_.status)" } | Sort-Object Name |
+        ForEach-Object { "$($_.Count) $($_.Name)" }) -join ', '
+}
+
+# The object a Pending Export is for, or the Pending Export itself where it names none.
+function Get-PendingExportObjectKey {
+    param([Parameter(Mandatory)]$PendingExport)
+    $objectId = $PendingExport.PSObject.Properties['connectedSystemObjectId']?.Value
+    if ($objectId) { return "$objectId" }
+    return "export:$($PendingExport.id)"
+}
+
+# How many objects an export wrote to: its Exported outcomes, as the Activity counts them.
+function Get-ExportedObjectCount {
+    param([Parameter(Mandatory)][string]$ActivityId)
+    $stats = (Get-JIMActivity -Id $ActivityId).PSObject.Properties['executionStats']?.Value
+    if (-not $stats) { return 0 }
+    return [int]$stats.totalExported
+}
+
+# After a round's import, where it said it held something: remembers every Create and Update still Exported, which is
+# every export the import neither confirmed nor reported. The synchronisation that follows has no business with them.
+function Save-ExportsAwaitingConfirmation {
+    param([int]$Held)
+    $script:AwaitingAfterImport = @()
+    if ($Held -eq 0) { return }
+    $script:AwaitingAfterImport = @(Get-JIMPendingExport -ConnectedSystemId $entraSystem.id -All |
+        Where-Object { "$($_.status)" -eq 'Exported' -and "$($_.changeType)" -in @('Create', 'Update') })
+}
+
+# After a round's synchronisation: records what the round left, and fails if an object whose export was awaiting
+# confirmation after the import has an export that is no longer Exported, which is the synchronisation queueing a held
+# change to be sent again. An object left with no Pending Export at all is not that, and is not judged. Where every
+# export left is Exported, the next round's export has nothing to send, and Assert-NothingSentForHeldExports checks it.
+function Assert-HeldExportsSurvivedSynchronisation {
+    param([object[]]$PendingExports, [Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][int]$Round, [switch]$RecordOnly)
+
+    $left = @($PendingExports)
+    $awaiting = @($script:AwaitingAfterImport)
+    $script:AwaitingAfterImport = @()
+    $script:OnlyAwaitingExportsLeft = 0
+    if ($left.Count -gt 0) { $script:RoundLeftovers.Add("round ${Round}: $(Get-PendingExportSummary -PendingExports $left)") }
+    if ($RecordOnly -or $awaiting.Count -eq 0) { return }
+
+    $statusByObject = @{}
+    foreach ($pendingExport in $left) { $statusByObject[(Get-PendingExportObjectKey -PendingExport $pendingExport)] = "$($pendingExport.status)" }
+    $queuedAgain = @($awaiting | Where-Object {
+        $status = $statusByObject[(Get-PendingExportObjectKey -PendingExport $_)]
+        $status -and $status -ne 'Exported'
+    })
+    if ($queuedAgain.Count -gt 0) {
+        $examples = ($queuedAgain | Select-Object -First 5 | ForEach-Object {
+            "$($_.changeType) of $($_.PSObject.Properties['targetObjectIdentifier']?.Value) is $($statusByObject[(Get-PendingExportObjectKey -PendingExport $_)])"
+        }) -join '; '
+        throw "$Name queued $($queuedAgain.Count) export(s) again that the import before it left Exported and awaiting confirmation: $examples. A change held while Entra ID settles stays held through the synchronisation, or it is sent a second time (#3210)."
+    }
+
+    if (@($left | Where-Object { "$($_.status)" -ne 'Exported' }).Count -eq 0) { $script:OnlyAwaitingExportsLeft = $left.Count }
+}
+
+# After a round's export: where the round before left nothing but exports already sent and awaiting confirmation, this
+# export had nothing to send, and fails if it wrote to anything.
+function Assert-NothingSentForHeldExports {
+    param([Parameter(Mandatory)][string]$ActivityId, [Parameter(Mandatory)][string]$Name)
+    $awaiting = $script:OnlyAwaitingExportsLeft
+    $script:OnlyAwaitingExportsLeft = 0
+    if ($awaiting -eq 0) { return }
+    $sent = Get-ExportedObjectCount -ActivityId $ActivityId
+    if ($sent -ne 0) {
+        throw "$Name wrote to $sent object(s), although the round before left only $awaiting Pending Export(s), each already exported and awaiting confirmation: a held change is not sent again inside the settling window (#3210). ActivityId: $ActivityId"
+    }
+    $script:ExportsThatSentNothing++
+    Write-Host "    The export sent nothing: the $awaiting Pending Export(s) left by the round before are held, awaiting confirmation" -ForegroundColor DarkGray
 }
 
 # Exports to Entra ID, then reads it back, until no Pending Export is left. Graph's lists lag its writes, so before each
 # confirming import the harness waits until Graph itself shows what the step expects ($Expected, returning what still
 # differs), as an administrator's schedule would leave time for. A change referring to something not yet exported goes
 # out in a later round. Sets $script:ExportsAwaitingConfirmation to how many execution items of its imports said an
-# export was awaiting confirmation, for the step's detail.
+# export was awaiting confirmation, for the step's detail, and checks that what an import held stayed held through the
+# synchronisation and the next export (see Assert-HeldExportsSurvivedSynchronisation). With
+# -InitialPasswordsOutstanding the rounds are recorded but not judged: while the new accounts' Initial Passwords are
+# still being delivered, a delivery can release an account's held enable between an import and its synchronisation,
+# and that export changing is no fault.
 function Invoke-EntraExportAndConfirm {
-    param([string]$Label, [scriptblock]$Expected, [int]$MaximumRounds = 4)
+    param([string]$Label, [scriptblock]$Expected, [int]$MaximumRounds = 4, [switch]$InitialPasswordsOutstanding)
 
-    $script:ExportsAwaitingConfirmation = 0
+    Reset-HeldExportRecord
     for ($round = 1; $round -le $MaximumRounds; $round++) {
         $result = Start-JIMRunProfile -ConnectedSystemId $entraSystem.id -RunProfileName "Export" -Wait -PassThru
         Assert-ExportSuccess -ActivityId $result.activityId -Name "Entra ID Export ($Label, round $round)"
+        Assert-NothingSentForHeldExports -ActivityId $result.activityId -Name "Entra ID Export ($Label, round $round)"
 
         if ($Expected) {
             # Not fatal here: what a later round still has to export cannot show yet. The import's check is what fails.
@@ -272,11 +382,15 @@ function Invoke-EntraExportAndConfirm {
         # than ten minutes after a first-round export (525 seconds of waiting, and the runs between). A change still not
         # shown by then is reported, as it should be, and fails the step, which the last round always did.
         Assert-ActivitySuccess -ActivityId $result.activityId -Name "Entra ID Confirming Full Import ($Label, round $round)"
-        $script:ExportsAwaitingConfirmation += Get-ExportAwaitingConfirmationCount -ActivityId $result.activityId
+        $held = Get-ExportAwaitingConfirmationCount -ActivityId $result.activityId
+        $script:ExportsAwaitingConfirmation += $held
+        if (-not $InitialPasswordsOutstanding) { Save-ExportsAwaitingConfirmation -Held $held }
         $result = Start-JIMRunProfile -ConnectedSystemId $entraSystem.id -RunProfileName "Full Synchronisation" -Wait -PassThru
         Assert-ActivitySuccess -ActivityId $result.activityId -Name "Entra ID Full Synchronisation ($Label, round $round)"
 
         $pending = @(Get-JIMPendingExport -ConnectedSystemId $entraSystem.id -All)
+        Assert-HeldExportsSurvivedSynchronisation -PendingExports $pending -Round $round -RecordOnly:$InitialPasswordsOutstanding `
+            -Name "Entra ID Full Synchronisation ($Label, round $round)"
         if ($pending.Count -eq 0) { return }
         $summary = ($pending | Select-Object -First 5 | ForEach-Object { "$($_.changeType) $($_.status)" }) -join "; "
         Write-Host "    $($pending.Count) Pending Export(s) left after round ${round}: $summary" -ForegroundColor DarkGray
@@ -365,7 +479,7 @@ try {
         $listed = @(Get-EntraIdConnectorLabGraphCollection -Token $script:HarnessToken -Path "/users?`$filter=startswith(displayName,'$prefix')&`$select=id")
         if ($listed.Count -ne $people.Count) { "Graph lists $($listed.Count) of the run's $($people.Count) users" }
     }
-    Invoke-EntraExportAndConfirm -Label "provision" -Expected $provisioned
+    Invoke-EntraExportAndConfirm -Label "provision" -Expected $provisioned -InitialPasswordsOutstanding
 
     Wait-EntraState -Description "the people in Entra ID" -Check { foreach ($person in $people) { Get-PersonMismatch -Person $person -Key $person.Upn } }
     foreach ($person in $people) { $entraIds[$person.AccountName] = (Get-GraphObject -Path "/users/$($person.Upn)?`$select=id").id }
@@ -493,7 +607,9 @@ try {
     # such rounds with no warning at all (#3210): the Connector declares a settling window, so a change an import does
     # not show this soon after its export is held, not reported as not confirmed and not sent again, and the object's
     # execution item says so with the outcome ExportAwaitingConfirmation. No round may warn, whether of an export not
-    # confirmed or of a fall back to reading everything; the held changes are counted for the step's detail.
+    # confirmed or of a fall back to reading everything; the held changes are counted for the step's detail. What an
+    # import held must also stay held through the Delta Synchronisation after it, and not be sent again by the next
+    # round's export (see Assert-HeldExportsSurvivedSynchronisation).
     $promoted = $people[7]; $promoted.JobTitle = "Principal Analyst"
     $null = $engineering.Members.Remove($joiningGroup)
     $engineering.Members.Add($leavingGroup)
@@ -506,20 +622,24 @@ try {
 
     $backToBackMaximum = 6
     $backToBackRounds = 0
-    $awaitingConfirmation = 0
+    Reset-HeldExportRecord
     for ($round = 1; $round -le $backToBackMaximum; $round++) {
         $backToBackRounds = $round
         $result = Start-JIMRunProfile -ConnectedSystemId $entraSystem.id -RunProfileName "Export" -Wait -PassThru
         Assert-ExportSuccess -ActivityId $result.activityId -Name "Entra ID Export (back to back, round $round)"
+        Assert-NothingSentForHeldExports -ActivityId $result.activityId -Name "Entra ID Export (back to back, round $round)"
 
         $result = Start-JIMRunProfile -ConnectedSystemId $entraSystem.id -RunProfileName "Delta Import" -Wait -PassThru
         Assert-ActivitySuccess -ActivityId $result.activityId -Name "Entra ID Confirming Delta Import (back to back, round $round)"
-        $awaitingConfirmation += Get-ExportAwaitingConfirmationCount -ActivityId $result.activityId
+        $held = Get-ExportAwaitingConfirmationCount -ActivityId $result.activityId
+        $script:ExportsAwaitingConfirmation += $held
+        Save-ExportsAwaitingConfirmation -Held $held
 
         $result = Start-JIMRunProfile -ConnectedSystemId $entraSystem.id -RunProfileName "Delta Synchronisation" -Wait -PassThru
         Assert-ActivitySuccess -ActivityId $result.activityId -Name "Entra ID Delta Synchronisation (back to back, round $round)"
 
         $pending = @(Get-JIMPendingExport -ConnectedSystemId $entraSystem.id -All)
+        Assert-HeldExportsSurvivedSynchronisation -PendingExports $pending -Round $round -Name "Entra ID Delta Synchronisation (back to back, round $round)"
         if ($pending.Count -eq 0) { break }
         $summary = ($pending | Select-Object -First 5 | ForEach-Object { "$($_.changeType) $($_.status)" }) -join "; "
         Write-Host "    $($pending.Count) Pending Export(s) left after round ${round}: $summary" -ForegroundColor DarkGray
@@ -529,8 +649,8 @@ try {
     }
     Wait-EntraState -Description "the back-to-back changes in Entra ID" -Check $backToBack
 
-    Add-StepResult -Name "BackToBack" -Passed $true -Detail "Confirmed by Delta Imports with no wait and no warning in $backToBackRounds round(s); $awaitingConfirmation execution item(s) said an export was awaiting confirmation on the way"
-    Write-Host "  OK Export, Delta Import and Delta Synchronisation run back to back settled in $backToBackRounds round(s) with no warning; $awaitingConfirmation execution item(s) said an export was awaiting confirmation" -ForegroundColor Green
+    Add-StepResult -Name "BackToBack" -Passed $true -Detail "Confirmed by Delta Imports with no wait and no warning in $backToBackRounds round(s); $(Get-AwaitingConfirmationDetail)"
+    Write-Host "  OK Export, Delta Import and Delta Synchronisation run back to back settled in $backToBackRounds round(s) with no warning; $script:ExportsAwaitingConfirmation execution item(s) said an export was awaiting confirmation" -ForegroundColor Green
 
     # --- 9: Untouchable accounts ---
     Write-TestStep "Untouchable" "The tenant's own accounts are imported, and stay out of every rule"

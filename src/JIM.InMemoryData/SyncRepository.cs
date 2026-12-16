@@ -3916,8 +3916,15 @@ public partial class SyncRepository : ISyncRepository
         return Task.FromResult(owed);
     }
 
+    /// <summary>
+    /// How many times <see cref="GetConnectedSystemObjectIdsAwaitingInitialPasswordAsync"/> has been called: once per
+    /// batch of drift evaluations in a synchronisation, so a test can hold another per-batch lookup to the same count.
+    /// </summary>
+    public int GetConnectedSystemObjectIdsAwaitingInitialPasswordCallCount { get; private set; }
+
     public Task<HashSet<Guid>> GetConnectedSystemObjectIdsAwaitingInitialPasswordAsync(int connectedSystemId, IReadOnlyCollection<Guid> connectedSystemObjectIds)
     {
+        GetConnectedSystemObjectIdsAwaitingInitialPasswordCallCount++;
         if (FailInitialPasswordHoldProbeWith != null)
             throw FailInitialPasswordHoldProbeWith;
 
@@ -3930,6 +3937,33 @@ public partial class SyncRepository : ISyncRepository
             .ToHashSet();
         return Task.FromResult(held);
     }
+
+    /// <summary>
+    /// How many times <see cref="GetConnectedSystemObjectIdsAwaitingConfirmationSinceAsync"/> has been called, so a test
+    /// can prove a synchronisation asks only for a Connected System whose Connector declares a settling window (#3210).
+    /// </summary>
+    public int GetConnectedSystemObjectIdsAwaitingConfirmationSinceCallCount { get; private set; }
+
+    public Task<HashSet<Guid>> GetConnectedSystemObjectIdsAwaitingConfirmationSinceAsync(int connectedSystemId, IReadOnlyCollection<Guid> connectedSystemObjectIds,
+        DateTime exportedAfter)
+    {
+        GetConnectedSystemObjectIdsAwaitingConfirmationSinceCallCount++;
+        var asked = connectedSystemObjectIds.ToHashSet();
+        var awaiting = GetPendingExportsForSystem(connectedSystemId)
+            .Where(pe => pe.ConnectedSystemObjectId.HasValue
+                         && asked.Contains(pe.ConnectedSystemObjectId.Value)
+                         && pe.AttributeValueChanges.Any(c => c.Status == PendingExportAttributeChangeStatus.ExportedPendingConfirmation
+                                                              && c.LastExportedAt > exportedAfter))
+            .Select(pe => pe.ConnectedSystemObjectId!.Value)
+            .ToHashSet();
+        return Task.FromResult(awaiting);
+    }
+
+    public Task<Dictionary<Guid, Guid>> GetMetaverseObjectIdsByConnectedSystemObjectIdAsync(IReadOnlyCollection<Guid> connectedSystemObjectIds)
+        => Task.FromResult(connectedSystemObjectIds
+            .Distinct()
+            .Where(id => _csos.TryGetValue(id, out var cso) && cso.MetaverseObjectId.HasValue)
+            .ToDictionary(id => id, id => _csos[id].MetaverseObjectId!.Value));
 
     /// <summary>
     /// How many times <see cref="GetConnectedSystemObjectIdsWithExchangeChangeAsync"/> has been called, so a test can
@@ -4062,6 +4096,12 @@ public partial class SyncRepository : ISyncRepository
 
     public Task<Dictionary<int, string>> GetConnectedSystemNamesAsync()
         => Task.FromResult(_connectedSystems.ToDictionary(kvp => kvp.Key, kvp => kvp.Value.Name));
+
+    public Task<Dictionary<int, string>> GetConnectorDefinitionNamesAsync(IReadOnlyCollection<int> connectedSystemIds)
+        // A seeded Connected System a test gave no Connector Definition has no name to report, and is left out.
+        => Task.FromResult(_connectedSystems.Values
+            .Where(cs => connectedSystemIds.Contains(cs.Id) && cs.ConnectorDefinition?.Name != null)
+            .ToDictionary(cs => cs.Id, cs => cs.ConnectorDefinition.Name));
 
     /// <summary>
     /// Metaverse Attribute names for causal edge wording (#1223). Seeded by tests via

@@ -2191,6 +2191,32 @@ public interface ISyncRepository
     Task<HashSet<Guid>> GetConnectedSystemObjectIdsAwaitingInitialPasswordAsync(int connectedSystemId, IReadOnlyCollection<Guid> connectedSystemObjectIds);
 
     /// <summary>
+    /// Narrows a set of Connected System Object ids to those whose Pending Export holds a change last exported after
+    /// <paramref name="exportedAfter"/> and still awaiting its confirming import
+    /// (<see cref="PendingExportAttributeChangeStatus.ExportedPendingConfirmation"/>). Drift Detection asks it for a
+    /// Connected System whose Connector declares an export settling window (#3210), with the instant settling is judged
+    /// from: an import may have written the value from before the export onto such an object, and a correction restating
+    /// the awaited change would send it a second time. Never asked for a Connected System whose Connector declares no
+    /// window. Reads each asked object's one Pending Export through the unique index on its object, then that Pending
+    /// Export's changes through their foreign key's index, so it is bounded by the page and needs no index of its own.
+    /// </summary>
+    /// <param name="connectedSystemId">The Connected System the objects belong to.</param>
+    /// <param name="connectedSystemObjectIds">The objects asked about: a synchronisation page's worth.</param>
+    /// <param name="exportedAfter">Only a change last exported after this instant (UTC) counts.</param>
+    Task<HashSet<Guid>> GetConnectedSystemObjectIdsAwaitingConfirmationSinceAsync(int connectedSystemId, IReadOnlyCollection<Guid> connectedSystemObjectIds,
+        DateTime exportedAfter);
+
+    /// <summary>
+    /// The Metaverse Object each given Connected System Object is joined to, by Connected System Object id; an object
+    /// joined to none, or that no longer exists, is left out. Asked only for the objects named by references a Pending
+    /// Export holds for settling (#3210): a reference is resolved to the object it names when it is exported, where an
+    /// evaluation names the Metaverse Object, and this is what shows the two to be one reference. A primary-key read,
+    /// and none at all where no reference is held, which is the ordinary case.
+    /// </summary>
+    /// <param name="connectedSystemObjectIds">The objects asked about.</param>
+    Task<Dictionary<Guid, Guid>> GetMetaverseObjectIdsByConnectedSystemObjectIdAsync(IReadOnlyCollection<Guid> connectedSystemObjectIds);
+
+    /// <summary>
     /// What a password delivery's enabled-state decision needs to know at the attempt (#2064, #2173), in one round
     /// trip: whether the account holds an enable withheld until a password exists (as
     /// <see cref="GetConnectedSystemObjectIdsAwaitingInitialPasswordAsync"/> answers it), whether the queued change is
@@ -2234,6 +2260,15 @@ public interface ISyncRepository
     /// profile execution and cached by the caller, never per Metaverse Object.
     /// </summary>
     Task<Dictionary<int, string>> GetConnectedSystemNamesAsync();
+
+    /// <summary>
+    /// The name of each given Connected System's Connector Definition, by Connected System id: what the Connector
+    /// factory builds its Connector from. Read once when an export evaluation cache is built, for the export rules'
+    /// target systems, to learn what their Connectors declare (#3210); a Connected System that no longer exists is left
+    /// out. A configuration-sized read, never per object.
+    /// </summary>
+    /// <param name="connectedSystemIds">The Connected Systems asked about.</param>
+    Task<Dictionary<int, string>> GetConnectorDefinitionNamesAsync(IReadOnlyCollection<int> connectedSystemIds);
 
     /// <summary>
     /// Every Metaverse Attribute id and its name, for snapshotting the relationship noun a causal edge reads

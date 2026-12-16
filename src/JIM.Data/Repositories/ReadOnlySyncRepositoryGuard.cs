@@ -395,6 +395,13 @@ public sealed class ReadOnlySyncRepositoryGuard(ISyncRepository inner) : ISyncRe
     public Task<HashSet<Guid>> GetConnectedSystemObjectIdsAwaitingInitialPasswordAsync(int connectedSystemId, IReadOnlyCollection<Guid> connectedSystemObjectIds)
         => _inner.GetConnectedSystemObjectIdsAwaitingInitialPasswordAsync(connectedSystemId, connectedSystemObjectIds);
 
+    public Task<HashSet<Guid>> GetConnectedSystemObjectIdsAwaitingConfirmationSinceAsync(int connectedSystemId, IReadOnlyCollection<Guid> connectedSystemObjectIds,
+        DateTime exportedAfter)
+        => _inner.GetConnectedSystemObjectIdsAwaitingConfirmationSinceAsync(connectedSystemId, connectedSystemObjectIds, exportedAfter);
+
+    public Task<Dictionary<Guid, Guid>> GetMetaverseObjectIdsByConnectedSystemObjectIdAsync(IReadOnlyCollection<Guid> connectedSystemObjectIds)
+        => _inner.GetMetaverseObjectIdsByConnectedSystemObjectIdAsync(connectedSystemObjectIds);
+
     public Task<HashSet<Guid>> GetConnectedSystemObjectIdsWithExchangeChangeAsync(int connectedSystemId, IReadOnlyCollection<Guid> connectedSystemObjectIds)
         => _inner.GetConnectedSystemObjectIdsWithExchangeChangeAsync(connectedSystemId, connectedSystemObjectIds);
 
@@ -452,6 +459,9 @@ public sealed class ReadOnlySyncRepositoryGuard(ISyncRepository inner) : ISyncRe
 
     public Task<Dictionary<int, string>> GetConnectedSystemNamesAsync()
         => _inner.GetConnectedSystemNamesAsync();
+
+    public Task<Dictionary<int, string>> GetConnectorDefinitionNamesAsync(IReadOnlyCollection<int> connectedSystemIds)
+        => _inner.GetConnectorDefinitionNamesAsync(connectedSystemIds);
 
     public void ClearChangeTracker()
         => _inner.ClearChangeTracker();

@@ -117,8 +117,33 @@ public class ExportEvaluationServer
         {
             ExportRulesReadWatermark = exportRulesReadWatermark,
             ConnectionCriteriaObjectTypeIds = exportRules.SelectMany(ScopingEvaluationServer.ConnectedObjectTypeIds).ToHashSet(),
-            ExportTargetObjectTypeIds = exportRules.Select(sr => sr.ConnectedSystemObjectTypeId).ToHashSet()
+            ExportTargetObjectTypeIds = exportRules.Select(sr => sr.ConnectedSystemObjectTypeId).ToHashSet(),
+            ExportSettlingCutoffs = await GetExportSettlingCutoffsAsync(targetSystemIds)
         };
+    }
+
+    /// <summary>
+    /// For each target Connected System whose Connector declares an export settling window (#3210), the instant settling
+    /// is judged from for the run this cache serves: the moment it is built, less the window. One configuration-sized
+    /// read of the targets' Connector Definitions, and none when no export rule is enabled; what each Connector declares
+    /// is asked of the Connector itself (<see cref="ConnectedSystemServer.GetExportSettlingWindows"/>).
+    /// </summary>
+    private async Task<IReadOnlyDictionary<int, DateTime>> GetExportSettlingCutoffsAsync(IReadOnlyCollection<int> targetSystemIds)
+    {
+        if (targetSystemIds.Count == 0)
+            return new Dictionary<int, DateTime>();
+
+        var connectorDefinitionNames = await SyncRepo.GetConnectorDefinitionNamesAsync(targetSystemIds);
+        var windows = Application.ConnectedSystems.GetExportSettlingWindows(connectorDefinitionNames);
+        var builtAt = DateTime.UtcNow;
+        var cutoffs = new Dictionary<int, DateTime>();
+        foreach (var (connectedSystemId, window) in windows)
+        {
+            if (SyncEngine.GetExportSettlingCutoff(window, builtAt) is { } cutoff)
+                cutoffs[connectedSystemId] = cutoff;
+        }
+
+        return cutoffs;
     }
 
     /// <summary>
@@ -3824,7 +3849,8 @@ public class ExportEvaluationServer
 
                 // A Pending Export rebuilt earlier on this page can carry a held change (#2039); a restatement of it is
                 // dropped here exactly as in the merge-replace branch below.
-                var changesToMergeInMemory = DropChangesRestatingAHeldChange(attributeChanges, existingPendingExport, csoId.Value);
+                var changesToMergeInMemory = await DropChangesRestatingAHeldChangeAsync(attributeChanges, existingPendingExport, csoId.Value,
+                    cache.GetExportSettlingCutoff(exportRule.ConnectedSystemId));
 
                 // What a rule that has stopped covering the account queued is withdrawn in the same merge as its recall's clears
                 // (#3192), selected before the merge changes the list: a queued change its own clear replaces is superseded, not withdrawn.
@@ -3954,7 +3980,8 @@ public class ExportEvaluationServer
                         .ToHashSet();
                     // A change restating a held change is dropped too (#2039): the Create's interim value awaits its Initial
                     // Password, and appended over it the restatement would be sent the moment the Create is confirmed.
-                    var changesToMerge = DropChangesRestatingAHeldChange(attributeChanges, dbPendingExport, csoId.Value)
+                    var changesToMerge = (await DropChangesRestatingAHeldChangeAsync(attributeChanges, dbPendingExport, csoId.Value,
+                            cache.GetExportSettlingCutoff(exportRule.ConnectedSystemId)))
                         .Where(c => c.PendingGeneration == null || !attributeIdsTheCreateCarries.Contains(c.AttributeId))
                         .ToList();
                     var mergeResult = _syncEngine.MergeAttributeChangesIntoPendingExport(mergeShell, changesToMerge);
@@ -3992,9 +4019,11 @@ public class ExportEvaluationServer
 
                 // A change restating exactly what a held change asserts (written with an interim value until an Initial
                 // Password is delivered, #2039) is dropped, so the held change survives below rather than being
-                // superseded and re-sent to an account the target will not enable without a password.
+                // superseded and re-sent to an account the target will not enable without a password. So is one restating
+                // a change an eventually consistent target has not caught up with, inside its settling window (#3210).
                 var evaluatedChangeCount = attributeChanges.Count;
-                attributeChanges = DropChangesRestatingAHeldChange(attributeChanges, dbPendingExport, csoId.Value);
+                attributeChanges = await DropChangesRestatingAHeldChangeAsync(attributeChanges, dbPendingExport, csoId.Value,
+                    cache.GetExportSettlingCutoff(exportRule.ConnectedSystemId));
 
                 // The queued changes the target no longer needs are withdrawn rather than carried into the replacement;
                 // read before the delete below detaches them, so the run can report what was withdrawn (#2001).
@@ -4537,20 +4566,54 @@ public class ExportEvaluationServer
         => SyncEngine.SelectSurvivingDriftChanges(incomingChanges, existingChanges, alreadyCurrentChanges);
 
     /// <summary>
-    /// The newly evaluated changes less any restating a change the existing Pending Export holds until an Initial
-    /// Password is delivered (#2039; see <see cref="SyncEngine.WithoutChangesRestatingAHeldChange"/>), saying so when
-    /// it drops anything. Returns <paramref name="attributeChanges"/> itself when nothing is held.
+    /// For the references a Pending Export holds for settling (#3210), which Metaverse Object each referenced object is
+    /// joined to, so <see cref="SyncEngine.WithoutChangesRestatingAHeldChange"/> can recognise an evaluation's
+    /// restatement of one (see <see cref="SyncEngine.GetReferencedObjectsHeldForSettling"/>). Null, and no query, when
+    /// the Pending Export holds none the incoming changes could restate: every Pending Export of a Connected System
+    /// whose Connector declares no window, and nearly every one of a system whose Connector does.
     /// </summary>
-    private static List<PendingExportAttributeValueChange> DropChangesRestatingAHeldChange(
+    /// <param name="repository">Where the joins are read from.</param>
+    /// <param name="existingChanges">The changes on the Pending Export.</param>
+    /// <param name="exportSettlingCutoff">The instant settling is judged from, or null when no window is declared.</param>
+    /// <param name="incomingChanges">The newly evaluated changes, or null to ask for every held reference.</param>
+    public static async Task<IReadOnlyDictionary<Guid, Guid>?> ReadMetaverseObjectsOfReferencesHeldForSettlingAsync(
+        ISyncRepository repository,
+        IEnumerable<PendingExportAttributeValueChange> existingChanges,
+        DateTime? exportSettlingCutoff,
+        IEnumerable<PendingExportAttributeValueChange>? incomingChanges = null)
+    {
+        ArgumentNullException.ThrowIfNull(repository);
+
+        var referencedObjectIds = SyncEngine.GetReferencedObjectsHeldForSettling(existingChanges, exportSettlingCutoff, incomingChanges);
+        return referencedObjectIds.Count == 0
+            ? null
+            : await repository.GetMetaverseObjectIdsByConnectedSystemObjectIdAsync(referencedObjectIds);
+    }
+
+    /// <summary>
+    /// The newly evaluated changes less any restating a change the existing Pending Export holds: until an Initial
+    /// Password is delivered (#2039), until Exchange acts (#2021), or while an eventually consistent Connected System
+    /// catches up, inside the window its Connector declares (#3210; see
+    /// <see cref="SyncEngine.WithoutChangesRestatingAHeldChange"/>), saying so when it drops anything. Returns
+    /// <paramref name="attributeChanges"/> itself when nothing is held.
+    /// </summary>
+    /// <param name="attributeChanges">The newly evaluated changes.</param>
+    /// <param name="existingPendingExport">The Pending Export they are about to be merged into.</param>
+    /// <param name="csoId">The Connected System Object, for the log.</param>
+    /// <param name="exportSettlingCutoff">The instant settling is judged from for the Pending Export's Connected System
+    /// (<see cref="ExportEvaluationCache.GetExportSettlingCutoff"/>), or null when its Connector declares no window.</param>
+    private async Task<List<PendingExportAttributeValueChange>> DropChangesRestatingAHeldChangeAsync(
         List<PendingExportAttributeValueChange> attributeChanges,
         PendingExport existingPendingExport,
-        Guid csoId)
+        Guid csoId,
+        DateTime? exportSettlingCutoff)
     {
-        var kept = SyncEngine.WithoutChangesRestatingAHeldChange(attributeChanges, existingPendingExport.AttributeValueChanges);
+        var kept = SyncEngine.WithoutChangesRestatingAHeldChange(attributeChanges, existingPendingExport.AttributeValueChanges, exportSettlingCutoff,
+            await ReadMetaverseObjectsOfReferencesHeldForSettlingAsync(SyncRepo, existingPendingExport.AttributeValueChanges, exportSettlingCutoff, attributeChanges));
         if (kept.Count != attributeChanges.Count)
         {
             Log.Debug("CreateOrUpdatePendingExportWithNoNetChangeAsync: Dropped {Count} change(s) for CSO {CsoId} restating what Pending Export " +
-                "{PendingExportId} holds until an Initial Password is delivered; the held change(s) stand",
+                "{PendingExportId} holds (awaiting an Initial Password, Exchange, or an eventually consistent Connected System); the held change(s) stand",
                 attributeChanges.Count - kept.Count, csoId, existingPendingExport.Id);
         }
 
@@ -5021,7 +5084,9 @@ public class ExportEvaluationServer
             // entry (see below).
             if (queuedPendingExport != null)
             {
-                var kept = SyncEngine.WithoutChangesRestatingAHeldChange(attributeChanges, queuedPendingExport.AttributeValueChanges);
+                var previewSettlingCutoff = cache.GetExportSettlingCutoff(exportRule.ConnectedSystemId);
+                var kept = SyncEngine.WithoutChangesRestatingAHeldChange(attributeChanges, queuedPendingExport.AttributeValueChanges, previewSettlingCutoff,
+                    await ReadMetaverseObjectsOfReferencesHeldForSettlingAsync(SyncRepo, queuedPendingExport.AttributeValueChanges, previewSettlingCutoff, attributeChanges));
                 if (kept.Count != attributeChanges.Count)
                 {
                     var keptSet = kept.ToHashSet();

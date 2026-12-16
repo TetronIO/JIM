@@ -1804,6 +1804,67 @@ public partial class SyncRepository
             new NpgsqlParameter("connectedSystemObjectIds", NpgsqlTypes.NpgsqlDbType.Array | NpgsqlTypes.NpgsqlDbType.Uuid) { Value = connectedSystemObjectIds.ToArray() });
     }
 
+    public async Task<HashSet<Guid>> GetConnectedSystemObjectIdsAwaitingConfirmationSinceAsync(int connectedSystemId, IReadOnlyCollection<Guid> connectedSystemObjectIds,
+        DateTime exportedAfter)
+    {
+        if (connectedSystemObjectIds.Count == 0)
+            return [];
+
+        // Raw SQL, asked once per synchronisation page with drift to evaluate, and only for a Connected System whose
+        // Connector declares an export settling window (#3210). Led by the asked objects: each has at most one Pending
+        // Export, read through the unique index on its object (IX_PendingExports_ConnectedSystemObjectId_Unique), and
+        // that Pending Export's changes are read through their foreign key's index
+        // (IX_PendingExportAttributeValueChanges_PendingExportId), so the probe is bounded by the page and near-free for
+        // the objects with nothing queued, which is most of them. No index on LastExportedAt is wanted: the instant only
+        // filters the few rows already found. A read-side projection, so exempt from the bulk column list rule.
+        const string sql = """
+            SELECT DISTINCT pe."ConnectedSystemObjectId"
+            FROM "PendingExports" pe
+            JOIN "PendingExportAttributeValueChanges" avc ON avc."PendingExportId" = pe."Id"
+            WHERE pe."ConnectedSystemObjectId" = ANY(@connectedSystemObjectIds)
+              AND pe."ConnectedSystemId" = @connectedSystemId
+              AND avc."Status" = @awaitingConfirmation
+              AND avc."LastExportedAt" > @exportedAfter
+            """;
+
+        return await ReadGuidSetAsync(sql,
+            new NpgsqlParameter("awaitingConfirmation", NpgsqlTypes.NpgsqlDbType.Integer) { Value = (int)PendingExportAttributeChangeStatus.ExportedPendingConfirmation },
+            new NpgsqlParameter("connectedSystemId", NpgsqlTypes.NpgsqlDbType.Integer) { Value = connectedSystemId },
+            new NpgsqlParameter("connectedSystemObjectIds", NpgsqlTypes.NpgsqlDbType.Array | NpgsqlTypes.NpgsqlDbType.Uuid) { Value = connectedSystemObjectIds.ToArray() },
+            new NpgsqlParameter("exportedAfter", NpgsqlTypes.NpgsqlDbType.TimestampTz) { Value = exportedAfter });
+    }
+
+    public async Task<Dictionary<Guid, Guid>> GetMetaverseObjectIdsByConnectedSystemObjectIdAsync(IReadOnlyCollection<Guid> connectedSystemObjectIds)
+    {
+        var joined = new Dictionary<Guid, Guid>();
+        if (connectedSystemObjectIds.Count == 0)
+            return joined;
+
+        // Raw SQL, asked only for the objects named by references a Pending Export holds for settling (#3210): a
+        // primary-key read of each. A read-side projection, so exempt from the bulk column list rule.
+        const string sql = """
+            SELECT cso."Id", cso."MetaverseObjectId"
+            FROM "ConnectedSystemObjects" cso
+            WHERE cso."Id" = ANY(@connectedSystemObjectIds)
+              AND cso."MetaverseObjectId" IS NOT NULL
+            """;
+
+        var connection = (NpgsqlConnection)_context.Database.GetDbConnection();
+        await using var connectionLease = await RawSqlConnectionLease.AcquireAsync(connection);
+        var transaction = (NpgsqlTransaction?)_context.Database.CurrentTransaction?.GetDbTransaction();
+
+        await using var command = new NpgsqlCommand(sql, connection, transaction);
+        command.Parameters.Add(new NpgsqlParameter("connectedSystemObjectIds", NpgsqlTypes.NpgsqlDbType.Array | NpgsqlTypes.NpgsqlDbType.Uuid)
+        {
+            Value = connectedSystemObjectIds.ToArray()
+        });
+
+        await using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+            joined[reader.GetGuid(0)] = reader.GetGuid(1);
+        return joined;
+    }
+
     public async Task<AccountEnablementFacts> GetAccountEnablementFactsAsync(int connectedSystemId, Guid pendingPasswordChangeId, Guid connectedSystemObjectId,
         DateTime exportsInFlightSince)
     {

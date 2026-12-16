@@ -120,6 +120,24 @@ public class ExportEvaluationCache
     public DateTime? ExportRulesReadWatermark { get; init; }
 
     /// <summary>
+    /// For each target Connected System whose Connector declares an export settling window
+    /// (<see cref="Interfaces.IConnectorExportSettling"/>, #3210), the instant settling is judged from for the whole run:
+    /// when the cache was built, less the window. A change exported to that system after it, and still awaiting
+    /// confirmation, is held: an evaluation, or a Drift Correction, that restates it is not staged, so the value is not
+    /// sent a second time while the system catches up. Empty when no target's Connector declares a window, which is
+    /// every Connected System that is not eventually consistent. Stable across pages.
+    /// </summary>
+    public IReadOnlyDictionary<int, DateTime> ExportSettlingCutoffs { get; init; } = new Dictionary<int, DateTime>();
+
+    /// <summary>
+    /// The instant settling is judged from for a Connected System (see <see cref="ExportSettlingCutoffs"/>), or null
+    /// when its Connector declares no window, so nothing exported to it is held.
+    /// </summary>
+    /// <param name="connectedSystemId">The Connected System the changes are exported to.</param>
+    public DateTime? GetExportSettlingCutoff(int connectedSystemId) =>
+        ExportSettlingCutoffs.TryGetValue(connectedSystemId, out var cutoff) ? cutoff : null;
+
+    /// <summary>
     /// Creates a new export evaluation cache.
     /// </summary>
     /// <param name="exportRulesByMvoTypeId">Export rules grouped by MVO type ID.</param>

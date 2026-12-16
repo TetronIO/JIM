@@ -1192,6 +1192,15 @@ public partial class SyncRepository : ISyncRepository
             .Select(cs => new { cs.Id, cs.Name })
             .ToDictionaryAsync(cs => cs.Id, cs => cs.Name);
 
+    public Task<Dictionary<int, string>> GetConnectorDefinitionNamesAsync(IReadOnlyCollection<int> connectedSystemIds)
+        // EF projection is fine here: two configuration-sized tables, read once when an export evaluation cache is
+        // built (#3210), not a per-object hot-path query.
+        => _context.ConnectedSystems
+            .AsNoTracking()
+            .Where(cs => connectedSystemIds.Contains(cs.Id))
+            .Select(cs => new { cs.Id, cs.ConnectorDefinition.Name })
+            .ToDictionaryAsync(cs => cs.Id, cs => cs.Name);
+
     public Task<Dictionary<int, string>> GetMetaverseAttributeNamesAsync()
         // Same rationale as the Connected System names above: a tiny table, read at most once per run.
         => _context.MetaverseAttributes
