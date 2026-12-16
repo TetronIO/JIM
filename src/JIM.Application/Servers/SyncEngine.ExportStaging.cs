@@ -2443,6 +2443,41 @@ public partial class SyncEngine
         (GetAttributeChangeMergeKey(change), GetAttributeChangeKey(change), change.ChangeType);
 
     /// <summary>
+    /// The newly evaluated changes that say something the Pending Export they are merged into does not already say
+    /// (#3213). A change with the same merge key, value and effect as one already queued restates it: an expression
+    /// mapping is evaluated again on any change to the Metaverse Object, and a rule that starts covering an account sends
+    /// every attribute it writes, so a merge routinely replaces a queued change with an identical one. That is no change to
+    /// what will be exported, and is left out of what the run reports as newly queued.
+    /// </summary>
+    /// <param name="incomingChanges">The changes a merge added to the Pending Export.</param>
+    /// <param name="queuedChanges">The changes the Pending Export held before the merge.</param>
+    internal static List<PendingExportAttributeValueChange> ChangesNotAlreadyQueued(
+        IEnumerable<PendingExportAttributeValueChange> incomingChanges,
+        IEnumerable<PendingExportAttributeValueChange> queuedChanges)
+    {
+        ArgumentNullException.ThrowIfNull(incomingChanges);
+        ArgumentNullException.ThrowIfNull(queuedChanges);
+
+        var queued = queuedChanges.Select(QueuedChangeAssertion).ToHashSet();
+        return [.. incomingChanges.Where(change => !queued.Contains(QueuedChangeAssertion(change)))];
+    }
+
+    /// <summary>
+    /// What a change will do to the target, for <see cref="ChangesNotAlreadyQueued"/>: its merge key, its value, and its
+    /// effect. A single-valued attribute holds one value, so adding a value and replacing with it are the same effect; for
+    /// a multi-valued attribute they are not (a replace drops the other values), and the change type stands.
+    /// </summary>
+    private static (string MergeKey, string ValueKey, PendingExportAttributeChangeType Effect) QueuedChangeAssertion(
+        PendingExportAttributeValueChange change)
+    {
+        var effect = change.ChangeType == PendingExportAttributeChangeType.Add &&
+            change.Attribute?.AttributePlurality != AttributePlurality.MultiValued
+                ? PendingExportAttributeChangeType.Update
+                : change.ChangeType;
+        return (GetAttributeChangeMergeKey(change), GetAttributeChangeKey(change), effect);
+    }
+
+    /// <summary>
     /// The attribute ids among a set of changes whose change type sets the attribute's ENTIRE value set
     /// rather than one value within it (#1199). Update and RemoveAll both export as a replace, so every other
     /// staged change for the same attribute is superseded, whatever its value or change type.

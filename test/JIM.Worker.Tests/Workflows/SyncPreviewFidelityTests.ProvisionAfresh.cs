@@ -95,8 +95,142 @@ public partial class SyncPreviewFidelityTests
         }
     }
 
-    // Only these two nodes: what a staged export behind a Create that may have been sent shows (an Update in the preview, nothing in the
-    // run, which appends it to the Create without staging a Pending Export of its own) is a difference that predates the recall.
+    /// <summary>
+    /// An add-on rule set to Recall its values stops covering an account whose Create was attempted (#3213). The clear is appended
+    /// behind the Create, and the run records it as a Pending Export staged as an Update, as the preview proposes it: the whole tree
+    /// is the same. (This case involves no rule starting to cover an account, whose full send the preview does not model.)
+    /// </summary>
+    [Test]
+    public async Task PreviewSyncForCsoAsync_AddOnRuleSetToRecallStopsCoveringWhileTheCreateWasAttempted_TreeMatchesTheRealSyncAsync()
+    {
+        var (source, sourceObject, target) = await SetUpAddOnRuleLeavingWhileTheCreateWasAttemptedAsync();
+        var create = SyncRepo.PendingExports.Values.Single();
+        create.LastAttemptedAt = DateTime.UtcNow;
+        create.ErrorCount = 1;
+        var changesBefore = create.AttributeValueChanges.Select(c => c.Id).ToList();
+
+        var preview = await Jim.SyncPreview.PreviewSyncForCsoAsync(source.Id, sourceObject.Id);
+
+        Assert.That(SyncRepo.PendingExports.Values.Single().AttributeValueChanges.Select(c => c.Id), Is.EqualTo(changesBefore), "a preview changes nothing");
+
+        var activity = await RunFullSyncAsync(await ReloadEntityAsync(source));
+
+        var after = SyncRepo.PendingExports.Values.Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(after.Id, Is.EqualTo(create.Id), "arrange: the clear is appended behind the same Create");
+            Assert.That(after.AttributeValueChanges.Count(c => c.StringValue == null && c.Attribute?.Name == "EmployeeId"), Is.EqualTo(1), "arrange: as a clear of what the add-on rule wrote");
+            Assert.That(Flatten(MapRealOutcomeTree(activity)).Count(n => n.OutcomeType == ActivityRunProfileExecutionItemSyncOutcomeType.PendingExportCreated), Is.EqualTo(1),
+                "arrange: the run records the append");
+            Assert.That(DescribeTree(preview.OutcomeTree), Is.EqualTo(DescribeTree(MapRealOutcomeTree(activity))), "the tree is the real run's");
+            Assert.That(SyncRepo.ConnectedSystemObjects.Values.Count(c => c.ConnectedSystemId == target.Id), Is.EqualTo(1));
+        }
+    }
+
+    private async Task<(ConnectedSystem Source, ConnectedSystemObject SourceObject, ConnectedSystem Target)> SetUpAddOnRuleLeavingWhileTheCreateWasAttemptedAsync()
+    {
+        var source = await CreateConnectedSystemAsync("HR Source");
+        var sourceType = await CreateCsoTypeAsync(source.Id, "User");
+        var target = await CreateConnectedSystemAsync("AD Target");
+        var targetType = await CreateCsoTypeAsync(target.Id, "user");
+        var mvType = await CreateMvObjectTypeAsync("Person");
+        mvType.Attributes.First(a => a.Name == "DisplayName").Name = Constants.BuiltInAttributes.DisplayName;
+        await DbContext.SaveChangesAsync();
+        var mvDisplayName = mvType.Attributes.First(a => a.Name == Constants.BuiltInAttributes.DisplayName);
+        var mvEmployeeId = mvType.Attributes.First(a => a.Name == "EmployeeId");
+
+        var hrImport = await CreateImportSyncRuleWithDisplayNameFlowAsync(source, sourceType, mvType);
+        var hrEmployeeId = sourceType.Attributes.First(a => a.Name == "EmployeeId");
+        hrImport.AttributeFlowRules.Add(new SyncRuleMapping
+        {
+            SyncRule = hrImport, TargetMetaverseAttribute = mvEmployeeId, TargetMetaverseAttributeId = mvEmployeeId.Id,
+            Sources = { new SyncRuleMappingSource { Order = 0, ConnectedSystemAttribute = hrEmployeeId, ConnectedSystemAttributeId = hrEmployeeId.Id } }
+        });
+
+        // The base rule provisions and manages the account; the add-on rule, in scope while EmployeeId is EMP001, adds EmployeeId and
+        // is set to Recall it when the person leaves its scope.
+        var baseRule = await CreateExportSyncRuleAsync(target.Id, targetType, mvType, "AD Base Accounts");
+        FlowToAttribute(baseRule, targetType.Attributes.First(a => a.Name == "DisplayName"), mvDisplayName);
+        var addOnRule = await CreateExportSyncRuleAsync(target.Id, targetType, mvType, "AD Manager Attributes", enableProvisioning: false);
+        FlowToAttribute(addOnRule, targetType.Attributes.First(a => a.Name == "EmployeeId"), mvEmployeeId);
+        baseRule.OutboundOutOfScopeAction = OutboundOutOfScopeAction.RecallValues;
+        addOnRule.OutboundOutOfScopeAction = OutboundOutOfScopeAction.RecallValues;
+        ScopeToEmployeeId(addOnRule, mvEmployeeId, "EMP001");
+        baseRule.CoverageRecordedAt = DateTime.UtcNow;
+        addOnRule.CoverageRecordedAt = DateTime.UtcNow;
+        await DbContext.SaveChangesAsync();
+
+        var sourceObject = await CreateCsoAsync(source.Id, sourceType, "John Smith", "EMP001");
+        await RunFullSyncAsync(source);
+
+        sourceObject = await ReloadEntityAsync(sourceObject);
+        sourceObject.AttributeValues.Single(av => av.Attribute?.Name == "EmployeeId").StringValue = "EMP009";
+        sourceObject.LastUpdated = DateTime.UtcNow;
+        return (source, sourceObject, target);
+    }
+
+    /// <summary>
+    /// A mapped attribute changes while the account's Create was attempted, and the rule also writes an attribute by an expression,
+    /// which is evaluated again and restates the value the Create already carries (#3213). The run records only the change the
+    /// Create did not carry, and the preview proposes the same.
+    /// </summary>
+    [Test]
+    public async Task PreviewSyncForCsoAsync_AMappedAttributeChangesWhileTheCreateWasAttemptedAndAnExpressionRestatesItsValue_TreeMatchesTheRealSyncAsync()
+    {
+        var source = await CreateConnectedSystemAsync("HR Source");
+        var sourceType = await CreateCsoTypeAsync(source.Id, "User");
+        var target = await CreateConnectedSystemAsync("AD Target");
+        var targetType = await CreateCsoTypeAsync(target.Id, "user");
+        var mvType = await CreateMvObjectTypeAsync("Person");
+        mvType.Attributes.First(a => a.Name == "DisplayName").Name = Constants.BuiltInAttributes.DisplayName;
+        await DbContext.SaveChangesAsync();
+        var mvDisplayName = mvType.Attributes.First(a => a.Name == Constants.BuiltInAttributes.DisplayName);
+        var mvEmployeeId = mvType.Attributes.First(a => a.Name == "EmployeeId");
+
+        var hrImport = await CreateImportSyncRuleWithDisplayNameFlowAsync(source, sourceType, mvType);
+        var hrEmployeeId = sourceType.Attributes.First(a => a.Name == "EmployeeId");
+        hrImport.AttributeFlowRules.Add(new SyncRuleMapping
+        {
+            SyncRule = hrImport, TargetMetaverseAttribute = mvEmployeeId, TargetMetaverseAttributeId = mvEmployeeId.Id,
+            Sources = { new SyncRuleMappingSource { Order = 0, ConnectedSystemAttribute = hrEmployeeId, ConnectedSystemAttributeId = hrEmployeeId.Id } }
+        });
+
+        var exportRule = await CreateExportSyncRuleAsync(target.Id, targetType, mvType, "AD Accounts");
+        FlowToAttribute(exportRule, targetType.Attributes.First(a => a.Name == "DisplayName"), mvDisplayName);
+        var adEmployeeId = targetType.Attributes.First(a => a.Name == "EmployeeId");
+        exportRule.AttributeFlowRules.Add(new SyncRuleMapping
+        {
+            SyncRule = exportRule, SyncRuleId = exportRule.Id, TargetConnectedSystemAttribute = adEmployeeId, TargetConnectedSystemAttributeId = adEmployeeId.Id,
+            Sources = { new SyncRuleMappingSource { Order = 0, Expression = "mv[\"EmployeeId\"]" } }
+        });
+        exportRule.CoverageRecordedAt = DateTime.UtcNow;
+        await DbContext.SaveChangesAsync();
+
+        var sourceObject = await CreateCsoAsync(source.Id, sourceType, "John Smith", "EMP001");
+        await RunFullSyncAsync(source);
+        var create = SyncRepo.PendingExports.Values.Single();
+        create.LastAttemptedAt = DateTime.UtcNow;
+        create.ErrorCount = 1;
+
+        sourceObject = await ReloadEntityAsync(sourceObject);
+        sourceObject.AttributeValues.Single(av => av.Attribute?.Name == "DisplayName").StringValue = "John Jones";
+        sourceObject.LastUpdated = DateTime.UtcNow;
+
+        var preview = await Jim.SyncPreview.PreviewSyncForCsoAsync(source.Id, sourceObject.Id);
+        var activity = await RunFullSyncAsync(await ReloadEntityAsync(source));
+
+        var queued = Flatten(MapRealOutcomeTree(activity)).Where(n => n.OutcomeType == ActivityRunProfileExecutionItemSyncOutcomeType.PendingExportCreated).ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(SyncRepo.PendingExports.Values.Single().Id, Is.EqualTo(create.Id), "arrange: the change is appended behind the same Create");
+            Assert.That(queued, Has.Count.EqualTo(1), "arrange: the run records the append");
+            Assert.That(queued.SingleOrDefault()?.DetailCount, Is.EqualTo(1), "arrange: counting the changed display name and not the restated EmployeeId");
+            Assert.That(DescribeTree(preview.OutcomeTree), Is.EqualTo(DescribeTree(MapRealOutcomeTree(activity))), "the tree is the real run's");
+        }
+    }
+
+    // Only these two nodes: the remaining difference from the run is that Sync Preview does not propose a rule's full send when it
+    // starts covering an account (the run appends it behind a Create that may have been sent).
     private static List<(ActivityRunProfileExecutionItemSyncOutcomeType Type, int? SyncRuleId, string? Message)> RecallAndHandOverNodes(
         IEnumerable<SyncOutcomeNode> tree) =>
         [.. Flatten(tree)

@@ -4477,6 +4477,14 @@ public abstract class SyncTaskProcessorBase
                 }
             }
 
+            // Changes appended onto the Create of an account whose Create may already have been sent (#3213) are staged exports
+            // like any other, and are reported where the Update to an account that exists would be: before the withdrawals.
+            if (result.AppendedChanges.Count > 0)
+            {
+                _mvoIdsChangedByExportEvaluation.Add(mvo.Id);
+                await ReportPendingExportChangesAppendedAsync(mvo.Id, objectItem, exportOutcomeParent, result.AppendedChanges);
+            }
+
             // Changes queued on the object's Pending Exports that the targets no longer need were withdrawn (#2001).
             // That changes what the next export does, so it is a change made by this evaluation, and is recorded.
             if (result.Withdrawals.Count > 0)
@@ -4891,6 +4899,73 @@ public abstract class SyncTaskProcessorBase
                 ConnectedSystemObjectId = withdrawal.ConnectedSystemObjectId,
                 ChangeType = PendingExportChangeType.Update,
                 AttributeValueChanges = [.. withdrawal.Changes]
+            });
+        }
+    }
+
+    /// <summary>
+    /// Reports the changes an object's export evaluation appended onto the Create Pending Export of an account whose Create
+    /// may already have been sent (#3213), as one Pending Export Created outcome per Pending Export staging an Update: the
+    /// changes travel as an Update once the Create is confirmed, so the run records what it would for an account that exists.
+    /// Appends from several rules onto one Create in one evaluation are combined into the one outcome, since the run records
+    /// one node per Pending Export. Placed where the evaluation's staged exports go (nested under the object's export parent in
+    /// Detailed mode, else at root level), carrying a snapshot of the appended changes.
+    /// </summary>
+    /// <param name="mvoId">The Metaverse Object whose evaluation appended the changes.</param>
+    /// <param name="item">The object's execution item; null when none was registered for it.</param>
+    /// <param name="detailedParent">The outcome to nest under in Detailed mode; null records the outcomes at root level.</param>
+    /// <param name="appended">The appends the evaluation made, one per rule and Pending Export.</param>
+    private async Task ReportPendingExportChangesAppendedAsync(
+        Guid mvoId,
+        ActivityRunProfileExecutionItem? item,
+        ActivityRunProfileExecutionItemSyncOutcome? detailedParent,
+        IReadOnlyList<PendingExportChangesAppended> appended)
+    {
+        if (_syncOutcomeTrackingLevel == ActivityRunProfileExecutionItemSyncOutcomeTrackingLevel.None)
+            return;
+
+        if (item == null)
+        {
+            Log.Warning("ReportPendingExportChangesAppendedAsync: No execution item registered for Metaverse Object {MvoId}; " +
+                "{Count} Pending Export append(s) were made but cannot be recorded on the Activity",
+                mvoId, appended.Count);
+            return;
+        }
+
+        var exportRulesById = _exportEvaluationCache!.ExportRulesByMvoTypeId.Values
+            .SelectMany(rules => rules)
+            .GroupBy(rule => rule.Id)
+            .ToDictionary(group => group.Key, group => group.First());
+
+        foreach (var forPendingExport in appended.GroupBy(entry => entry.PendingExportId))
+        {
+            var first = forPendingExport.First();
+            var changes = forPendingExport.SelectMany(entry => entry.Changes).ToList();
+            exportRulesById.TryGetValue(first.SyncRuleId, out var exportRule);
+            var targetSystemName = exportRule?.ConnectedSystem?.Name;
+            var detailMessage = SyncOutcomeBuilder.FormatCsoLinkDetailMessage(first.ConnectedSystemId, exportRule?.ConnectedSystemObjectType?.Name);
+
+            var outcome = _syncOutcomeTrackingLevel == ActivityRunProfileExecutionItemSyncOutcomeTrackingLevel.Detailed && detailedParent != null
+                ? SyncOutcomeBuilder.AddChildOutcome(item, detailedParent, ActivityRunProfileExecutionItemSyncOutcomeType.PendingExportCreated,
+                    targetEntityId: first.PendingExportId,
+                    targetEntityDescription: targetSystemName,
+                    detailCount: changes.Count,
+                    detailMessage: detailMessage,
+                    stagedChangeType: PendingExportChangeType.Update)
+                : SyncOutcomeBuilder.AddRootOutcome(item, ActivityRunProfileExecutionItemSyncOutcomeType.PendingExportCreated,
+                    targetEntityId: first.PendingExportId,
+                    targetEntityDescription: targetSystemName,
+                    detailCount: changes.Count,
+                    detailMessage: detailMessage,
+                    stagedChangeType: PendingExportChangeType.Update);
+
+            // A shell, never the tracked Pending Export, as the withdrawal reporter does.
+            await SnapshotPendingExportChangesAsync(outcome, new PendingExport
+            {
+                ConnectedSystemId = first.ConnectedSystemId,
+                ConnectedSystemObjectId = first.ConnectedSystemObjectId,
+                ChangeType = PendingExportChangeType.Update,
+                AttributeValueChanges = [.. changes]
             });
         }
     }
