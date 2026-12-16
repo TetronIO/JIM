@@ -803,6 +803,85 @@ public class SyncRuleScopingPreviewAdapterTests
         }
     }
 
+    [TestCase(PendingExportStatus.Pending, true, TestName = "EvaluateDeltasAsync_ExportNarrowingOfTheCreatingRuleSetToRecallWhileTheCreateWasAttempted_ReportsTheRecallAsync")]
+    [TestCase(PendingExportStatus.Executing, false, TestName = "EvaluateDeltasAsync_ExportNarrowingOfTheCreatingRuleSetToRecallWhileTheCreateIsExecuting_ReportsTheRecallAsync")]
+    [TestCase(PendingExportStatus.Exported, false, TestName = "EvaluateDeltasAsync_ExportNarrowingOfTheCreatingRuleSetToRecallWhileTheCreateAwaitsConfirmation_ReportsTheRecallAsync")]
+    public async Task EvaluateDeltasAsync_ExportNarrowingOfTheCreatingRuleSetToRecallWhileTheCreateMayHaveBeenSent_ReportsTheRecallAsync(PendingExportStatus status, bool attempted)
+    {
+        // #3209: the account may already hold what the Create carries, so the run clears the departed rule's value behind the Create.
+        var account = GivenCreatingRuleThatAProvisioningRuleWouldTakeTheAccountOverFrom(OutboundOutOfScopeAction.RecallValues);
+        GivenRuleUnderEditWritesDepartment();
+        GivenPendingExport(account, PendingExportChangeType.Create, RuleId, status, attempted ? DateTime.UtcNow : null, QueuedChange(RuleId, "Creating rule's value"));
+
+        var deltas = await EvaluateAsync(ProposalScopedTo("Marketing"));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(deltas.Select(d => d.TransitionType), Does.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled));
+            Assert.That(deltas.Select(d => d.TransitionType), Does.Not.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.ProvisioningCancelled));
+        }
+    }
+
+    [Test]
+    public async Task EvaluateDeltasAsync_ExportNarrowingOfTheCreatingRuleSetToRecallWhileTheCreateWasSentWithoutTheRulesValue_ReportsAScopeExitOnlyAsync()
+    {
+        // The Create that may have been sent carries nothing for the attribute, so the account cannot hold a value to clear.
+        var account = GivenCreatingRuleThatAProvisioningRuleWouldTakeTheAccountOverFrom(OutboundOutOfScopeAction.RecallValues);
+        GivenRuleUnderEditWritesDepartment();
+        GivenPendingExport(account, PendingExportChangeType.Create, RuleId, PendingExportStatus.Exported, lastAttemptedAt: null);
+
+        var deltas = await EvaluateAsync(ProposalScopedTo("Marketing"));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(deltas.Select(d => d.TransitionType), Does.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.WouldLeaveExportScope));
+            Assert.That(deltas.Select(d => d.TransitionType), Does.Not.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled));
+        }
+    }
+
+    [Test]
+    public async Task EvaluateDeltasAsync_ExportNarrowingOfTheCreatingRuleSetToRecallWhileTheAccountHasNoPendingExport_ReportsTheRecallAsync()
+    {
+        // An account still Pending Provisioning with no Pending Export had its Create sent and confirmed away, so it may hold
+        // everything the rule writes (#3209).
+        GivenCreatingRuleThatAProvisioningRuleWouldTakeTheAccountOverFrom(OutboundOutOfScopeAction.RecallValues);
+        GivenRuleUnderEditWritesDepartment();
+
+        var deltas = await EvaluateAsync(ProposalScopedTo("Marketing"));
+
+        Assert.That(deltas.Select(d => d.TransitionType), Does.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled));
+    }
+
+    [Test]
+    public async Task EvaluateDeltasAsync_ExportNarrowingOfAnAddOnRuleSetToRecallWhileTheCreateWasAttempted_ReportsTheRecallAndNoWithdrawalAsync()
+    {
+        // #3209: unlike an unsent Create, one a Connector has attempted may have written the add-on rule's value, so the run stages
+        // its clear behind the Create, which replaces the queued value there instead of withdrawing it.
+        var account = GivenAddOnRuleThatCoveredAnAccountThatStays(OutboundOutOfScopeAction.RecallValues);
+        account.Status = ConnectedSystemObjectStatus.PendingProvisioning;
+        GivenAccountHolds(account);
+        GivenPendingExport(account, PendingExportChangeType.Create, SiblingRuleId, PendingExportStatus.Pending, DateTime.UtcNow,
+            QueuedChange(RuleId, "Add-on value"), QueuedChange(SiblingRuleId, "Creating rule's value"));
+
+        var deltas = await EvaluateAsync(ProposalScopedTo("Marketing"));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(deltas.Select(d => d.TransitionType), Does.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled));
+            Assert.That(deltas.Select(d => d.TransitionType), Does.Not.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.PendingExportChangesWithdrawn));
+        }
+    }
+
+    /// <summary>Gives the rule under edit a mapping Recall can clear: it writes the account's department.</summary>
+    private void GivenRuleUnderEditWritesDepartment() =>
+        _rule.AttributeFlowRules.Add(new SyncRuleMapping
+        {
+            Id = 2,
+            SyncRuleId = RuleId,
+            TargetConnectedSystemAttribute = _csoDeptAttribute,
+            TargetConnectedSystemAttributeId = CsoDeptAttributeId
+        });
+
     /// <summary>The rule under edit created an account that is not created yet, and a sibling that provisions still covers the person.</summary>
     private ConnectedSystemObject GivenCreatingRuleThatAProvisioningRuleWouldTakeTheAccountOverFrom(OutboundOutOfScopeAction action)
     {

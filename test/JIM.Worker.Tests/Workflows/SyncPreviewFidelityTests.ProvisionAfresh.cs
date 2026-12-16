@@ -52,6 +52,57 @@ public partial class SyncPreviewFidelityTests
         }
     }
 
+    /// <summary>
+    /// The creating rule leaves while its Create may already have been sent (#3209). The account is handed to the covering rule, and a
+    /// departed rule set to Recall its values has them cleared behind the Create; the preview must propose the same recall the run
+    /// stages, and change nothing.
+    /// </summary>
+    [Test]
+    public async Task PreviewSyncForCsoAsync_CreatingExportRuleSetToRecallLeavesWhileItsCreateWasAttempted_ProposesTheRecallTheRealSyncStagesAndWritesNothingAsync()
+    {
+        var (source, sourceObject, target, creatingRule, remainingRule) = await SetUpCreatingRuleLeavingWhileItsCreateIsUnsentAsync(OutboundOutOfScopeAction.RecallValues);
+        var account = SyncRepo.ConnectedSystemObjects.Values.Single(c => c.ConnectedSystemId == target.Id);
+        var create = SyncRepo.PendingExports.Values.Single();
+        create.LastAttemptedAt = DateTime.UtcNow;
+        create.ErrorCount = 1;
+        var changesBefore = create.AttributeValueChanges.Select(c => c.Id).ToList();
+
+        var preview = await Jim.SyncPreview.PreviewSyncForCsoAsync(source.Id, sourceObject.Id);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(SyncRepo.ConnectedSystemObjects.ContainsKey(account.Id), Is.True, "a preview deletes nothing");
+            Assert.That(SyncRepo.PendingExports.Values.Single().AttributeValueChanges.Select(c => c.Id), Is.EqualTo(changesBefore), "and changes nothing");
+        }
+
+        var activity = await RunFullSyncAsync(await ReloadEntityAsync(source));
+
+        var previewedTypes = Flatten(preview.OutcomeTree).Select(n => n.OutcomeType).ToList();
+        var realTypes = Flatten(MapRealOutcomeTree(activity)).Select(n => n.OutcomeType).ToList();
+        var after = SyncRepo.PendingExports.Values.Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(realTypes, Does.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled), "arrange: the run recalls the departed rule's value");
+            Assert.That(realTypes, Does.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.HandedToAnotherExportRule), "arrange: and hands the account over");
+            Assert.That(after.Id, Is.EqualTo(create.Id), "arrange: behind the same Create");
+            Assert.That(after.AttributeValueChanges.Where(c => c.SyncRuleId == creatingRule.Id && c.StringValue == null).Select(c => c.Attribute?.Name),
+                Is.EqualTo(new[] { "DisplayName" }), "arrange: as a clear of what it wrote");
+            Assert.That(previewedTypes, Does.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled), "the preview proposes the recall");
+            Assert.That(previewedTypes, Does.Not.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.ProvisioningCancelled));
+            Assert.That(RecallAndHandOverNodes(preview.OutcomeTree), Is.EqualTo(RecallAndHandOverNodes(MapRealOutcomeTree(activity))),
+                "the preview names the hand-over and the recall as the real run does, down to the rule and the message");
+            Assert.That(remainingRule.Id, Is.Not.EqualTo(creatingRule.Id));
+        }
+    }
+
+    // Only these two nodes: what a staged export behind a Create that may have been sent shows (an Update in the preview, nothing in the
+    // run, which appends it to the Create without staging a Pending Export of its own) is a difference that predates the recall.
+    private static List<(ActivityRunProfileExecutionItemSyncOutcomeType Type, int? SyncRuleId, string? Message)> RecallAndHandOverNodes(
+        IEnumerable<SyncOutcomeNode> tree) =>
+        [.. Flatten(tree)
+            .Where(n => n.OutcomeType is ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled or ActivityRunProfileExecutionItemSyncOutcomeType.HandedToAnotherExportRule)
+            .Select(n => (n.OutcomeType, n.SyncRuleId, n.DetailMessage))];
+
     private async Task<(ConnectedSystem Source, ConnectedSystemObject SourceObject, ConnectedSystem Target, SyncRule CreatingRule, SyncRule RemainingRule)>
         SetUpCreatingRuleLeavingWhileItsCreateIsUnsentAsync(OutboundOutOfScopeAction action)
     {

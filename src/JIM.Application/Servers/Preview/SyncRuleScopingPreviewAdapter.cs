@@ -526,7 +526,7 @@ public class SyncRuleScopingPreviewAdapter : IConfigurationChangePreviewAdapter
                         }
 
                         // The account stays; a rule set to Recall its values clears what it wrote there (#2826).
-                        var exitOutcome = WouldRecall(rule, standIn, targetObject, coveringSiblings, coveredByRule)
+                        var exitOutcome = WouldRecall(rule, standIn, targetObject, coveringSiblings, coveredByRule, queuedByCsoId.GetValueOrDefault(targetObject.Id))
                             ? ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled
                             : ActivityRunProfileExecutionItemSyncOutcomeType.WouldLeaveExportScope;
                         yield return MetaverseScopeDelta(exitOutcome, rule, mvo, targetObject, InScopeValue, OutOfScopeValue);
@@ -590,13 +590,17 @@ public class SyncRuleScopingPreviewAdapter : IConfigurationChangePreviewAdapter
     /// Whether the rule leaving an account that stays would clear what it wrote there (#2826), as the run decides it: the rule,
     /// as proposed, is set to Recall its values; it writes an attribute Recall can clear that no covering sibling writes; and
     /// it owns the account, by managing it (a hand-over) or by the coverage record listing it, once that record is complete.
-    /// The account's own values are not read, so an attribute it holds no value for still counts.
+    /// The account's own values are not read, so an attribute it holds no value for still counts. An account not created yet
+    /// is recalled from only when its Create may have been sent (<see cref="SyncEngine.MayHoldExportedValues"/>, #3209), and
+    /// then for the attributes its Create carries or that the engine reads as held (<see cref="SyncEngine.MayHoldValue"/>), the
+    /// same answer the run's recall plan gives.
     /// </summary>
     private static bool WouldRecall(SyncRule rule, SyncRule standIn, ConnectedSystemObject account, IReadOnlyList<SyncRule> coveringSiblings,
-        bool coveredByRule) =>
+        bool coveredByRule, PendingExport? persistedPendingExport) =>
         standIn.OutboundOutOfScopeAction == OutboundOutOfScopeAction.RecallValues &&
-        account.Status == ConnectedSystemObjectStatus.Normal &&
-        SyncEngine.PlanExportRuleRecall(rule, coveringSiblings, _ => true).Count > 0 &&
+        SyncEngine.MayHoldExportedValues(account, persistedPendingExport) &&
+        SyncEngine.PlanExportRuleRecall(rule, coveringSiblings, attributeId =>
+            SyncEngine.MayHoldValue(account, persistedPendingExport, attributeId, accountHoldsValue: account.Status == ConnectedSystemObjectStatus.Normal)).Count > 0 &&
         (SyncEngine.ManagingExportRuleId(account) == rule.Id || coveredByRule);
 
     /// <summary>Whether the rule manages an account that does not exist yet, which only its queued Create stands for.</summary>
@@ -649,8 +653,8 @@ public class SyncRuleScopingPreviewAdapter : IConfigurationChangePreviewAdapter
             return [];
 
         var held = heldAttributeIdsByCsoId.GetValueOrDefault(account.Id) ?? [];
-        var ownClears = standIn.OutboundOutOfScopeAction == OutboundOutOfScopeAction.RecallValues
-            ? SyncEngine.PlanExportRuleRecall(rule, coveringSiblings, held.Contains)
+        var ownClears = standIn.OutboundOutOfScopeAction == OutboundOutOfScopeAction.RecallValues && SyncEngine.MayHoldExportedValues(account, queued)
+            ? SyncEngine.PlanExportRuleRecall(rule, coveringSiblings, attributeId => SyncEngine.MayHoldValue(account, queued, attributeId, held.Contains(attributeId)))
             : [];
 
         return PreviewQueuedChangeWithdrawals.Describe(
