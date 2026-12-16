@@ -456,6 +456,10 @@ public class SyncRuleScopingPreviewAdapter : IConfigurationChangePreviewAdapter
                     .Where(pair => _syncEngine.SelectQueuedChangesOfDepartingRule(pair.Value, rule.Id).Count > 0)
                     .Select(pair => pair.Key)]);
 
+            // The identities entering scope that already have an account, put to the preview engine together once the batch's scope
+            // answers are given, so what the rule would send each of them is one engine call per chunk and not one per identity (#3228).
+            var enteringWithAccount = new List<(MetaverseObject Mvo, ConnectedSystemObject Account)>();
+
             foreach (var mvo in batch)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -576,13 +580,52 @@ public class SyncRuleScopingPreviewAdapter : IConfigurationChangePreviewAdapter
                     : ActivityRunProfileExecutionItemSyncOutcomeType.WouldEnterExportScope;
 
                 yield return MetaverseScopeDelta(transition, rule, mvo, targetObject, OutOfScopeValue, InScopeValue);
+
+                if (targetObject != null)
+                    enteringWithAccount.Add((mvo, targetObject));
             }
+
+            // The batch's scope deltas come first, then the values the rule would send the accounts it newly covers.
+            await foreach (var sent in DescribeValuesSentToExistingAccountsAsync(rule, standIn, enteringWithAccount, cancellationToken))
+                yield return sent;
         }
 
         await foreach (var delta in PreviewDeletionEligibilityEvaluator.EvaluateAsync(
             _application, _syncEngine, rule.ConnectedSystemId, disconnectionsByMetaverseObject, cancellationToken))
         {
             yield return delta;
+        }
+    }
+
+    /// <summary>
+    /// What the proposed rule would send the accounts it newly covers (#3228): a rule that starts covering an account that already
+    /// exists sends everything it writes that the account does not hold (#2826, #3214), and the preview engine answers which
+    /// values those are, with the proposal substituted for the stored rule. One delta per attribute the proposed rule itself would
+    /// stage on the account: the engine's answer also carries what other rules have outstanding, which this proposal does not
+    /// cause, so only the entry for this rule and this account is read. An identity the engine returns nothing for gets nothing
+    /// here, and keeps the scope delta already reported for it.
+    /// </summary>
+    private async IAsyncEnumerable<PreviewDelta> DescribeValuesSentToExistingAccountsAsync(SyncRule rule, SyncRule standIn,
+        List<(MetaverseObject Mvo, ConnectedSystemObject Account)> entering, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        foreach (var chunk in entering.Chunk(EngineBatchSize))
+        {
+            var previews = await _application.SyncPreview.PreviewSyncForMvosAsync(
+                [.. chunk.Select(pair => pair.Mvo.Id)], standIn, cancellationToken);
+
+            foreach (var (mvo, account) in chunk)
+            {
+                var updates = previews.GetValueOrDefault(mvo.Id)?.OutboundDecisions.Entries
+                    .Where(entry => entry.Kind == OutboundPreviewEntryKind.Staging &&
+                                    entry.EffectiveChangeType == PendingExportChangeType.Update &&
+                                    entry.SyncRuleId == rule.Id &&
+                                    entry.ConnectedSystemId == rule.ConnectedSystemId &&
+                                    entry.ExistingTargetCsoId == account.Id)
+                    .SelectMany(PreviewStagedAttributeUpdates.Describe) ?? [];
+
+                foreach (var (attributeName, oldValue, newValue) in updates)
+                    yield return MetaverseStagedUpdateDelta(rule, mvo, account, attributeName, oldValue, newValue);
+            }
         }
     }
 
@@ -733,6 +776,19 @@ public class SyncRuleScopingPreviewAdapter : IConfigurationChangePreviewAdapter
             ConnectedSystemObjectId: targetObject?.Id,
             ConnectedSystemId: rule.ConnectedSystemId,
             AttributeName: ScopeAttributeName,
+            OldValue: oldValue,
+            NewValue: newValue);
+
+    private static PreviewDelta MetaverseStagedUpdateDelta(SyncRule rule, MetaverseObject mvo, ConnectedSystemObject targetObject,
+        string attributeName, string? oldValue, string? newValue) =>
+        new(ActivityRunProfileExecutionItemSyncOutcomeType.WouldStageUpdateExport,
+            ObjectDisplayName: mvo.NameOrId,
+            ObjectTypeName: mvo.Type?.Name,
+            MetaverseObjectTypeId: rule.MetaverseObjectTypeId,
+            MetaverseObjectId: mvo.Id,
+            ConnectedSystemObjectId: targetObject.Id,
+            ConnectedSystemId: rule.ConnectedSystemId,
+            AttributeName: attributeName,
             OldValue: oldValue,
             NewValue: newValue);
 

@@ -1830,6 +1830,8 @@ public partial class SyncRepository : ISyncRepository
                 if (supersededIds.Count > 0)
                     stored.AttributeValues.RemoveAll(av => supersededIds.Contains(av.Id));
 
+                var storedType = stored.Type ?? (_objectTypes.TryGetValue(stored.TypeId, out var knownType) ? knownType : null);
+
                 // Since InMemoryData stores references (not copies), stored and cso may be the same object.
                 // Only add values that aren't already in the collection to avoid duplicates.
                 foreach (var av in newAvs)
@@ -1842,6 +1844,13 @@ public partial class SyncRepository : ISyncRepository
                     // Fixup FK from nav prop (EF Core does this automatically on SaveChanges)
                     if (av.AttributeId == 0 && av.Attribute != null)
                         av.AttributeId = av.Attribute.Id;
+
+                    // And the attribute from the FK, as a database read of the value joins it. What a reference to the
+                    // object is written as (its anchor) is read through the attribute, so the id a target system
+                    // generated for a new object, recorded by its attribute id alone, would otherwise never serve a
+                    // reference resolved later in the same run, as it does against the database (#3221).
+                    if (av.Attribute == null && av.AttributeId > 0 && storedType?.Attributes.FirstOrDefault(a => a.Id == av.AttributeId) is { } attribute)
+                        av.Attribute = attribute;
 
                     if (!stored.AttributeValues.Contains(av))
                         stored.AttributeValues.Add(av);

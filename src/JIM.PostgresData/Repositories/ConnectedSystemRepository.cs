@@ -4309,33 +4309,43 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
             .AsAsyncEnumerable();
 
     /// <inheritdoc />
+    /// <remarks>
+    /// Read a page at a time and never as one open result set, because the previews that walk this run further statements on
+    /// the same connection as they go: see <see cref="PagedByIdStream"/>.
+    /// </remarks>
     public IAsyncEnumerable<ConnectedSystemObject> StreamJoinedConnectedSystemObjects(int connectedSystemId, int connectedSystemObjectTypeId) =>
-        Repository.Database.ConnectedSystemObjects
-            .AsNoTracking()
-            .Include(cso => cso.Type)
-            .Include(cso => cso.AttributeValues)
-            .Where(cso => cso.ConnectedSystemId == connectedSystemId &&
-                          cso.TypeId == connectedSystemObjectTypeId &&
-                          cso.MetaverseObjectId != null)
-            .OrderBy(cso => cso.Id)
-            .AsAsyncEnumerable();
+        PagedByIdStream.ReadAsync(
+            Repository.Database.ConnectedSystemObjects
+                .AsNoTracking()
+                .Include(cso => cso.Type)
+                .Include(cso => cso.AttributeValues)
+                .Where(cso => cso.ConnectedSystemId == connectedSystemId &&
+                              cso.TypeId == connectedSystemObjectTypeId &&
+                              cso.MetaverseObjectId != null),
+            cso => cso.Id,
+            (query, last) => query.Where(cso => cso.Id > last));
 
     /// <inheritdoc />
+    /// <remarks>
+    /// Read a page at a time and never as one open result set, because the previews that walk this run further statements on
+    /// the same connection as they go: see <see cref="PagedByIdStream"/>.
+    /// </remarks>
     public IAsyncEnumerable<ConnectedSystemObject> StreamConnectedSystemObjectsOfType(int connectedSystemId, int connectedSystemObjectTypeId) =>
-        Repository.Database.ConnectedSystemObjects
-            .AsNoTracking()
-            .Include(cso => cso.Type)
-            // The attribute ENTITY behind each value, not just the value (#1450). ConnectedSystemObject.Name ranks
-            // candidate naming attributes by the attribute's own name, so without this every candidate is null and
-            // the object falls through to its External ID: for a directory that is a GUID, so a Configuration
-            // Change Preview's drill-down rendered a column of them for the objects an administrator opened it to
-            // recognise. The sibling delta query above already includes it; this one was written without.
-            .Include(cso => cso.AttributeValues)
-                .ThenInclude(av => av.Attribute)
-            .Where(cso => cso.ConnectedSystemId == connectedSystemId &&
-                          cso.TypeId == connectedSystemObjectTypeId)
-            .OrderBy(cso => cso.Id)
-            .AsAsyncEnumerable();
+        PagedByIdStream.ReadAsync(
+            Repository.Database.ConnectedSystemObjects
+                .AsNoTracking()
+                .Include(cso => cso.Type)
+                // The attribute ENTITY behind each value, not just the value (#1450). ConnectedSystemObject.Name ranks
+                // candidate naming attributes by the attribute's own name, so without this every candidate is null and
+                // the object falls through to its External ID: for a directory that is a GUID, so a Configuration
+                // Change Preview's drill-down rendered a column of them for the objects an administrator opened it to
+                // recognise. The sibling delta query above already includes it; this one was written without.
+                .Include(cso => cso.AttributeValues)
+                    .ThenInclude(av => av.Attribute)
+                .Where(cso => cso.ConnectedSystemId == connectedSystemId &&
+                              cso.TypeId == connectedSystemObjectTypeId),
+            cso => cso.Id,
+            (query, last) => query.Where(cso => cso.Id > last));
 
     /// <inheritdoc />
     public async Task<int> GetConnectedSystemObjectCountOfTypeAsync(int connectedSystemId, int connectedSystemObjectTypeId)
