@@ -13,13 +13,16 @@
 
     The seed is small and shaped by what it proves, not by volume:
 
-      p01 to p06    members, with a department and a job title. p06 is deleted part way through.
+      p01 to p06    members, with a department and a job title. p06 is deleted part way through, while a member
+                    of Leavers.
       p07           a guest (userType Guest), read as externalEntraDirectory.
       Staff         a security group of p01 to p04.
       Engineering   a security group of p01 and p02, which the Delta Import step changes to p01 and p05.
       All Teams     a security group whose one member is Engineering: a nested group.
       Mixed         a security group of p05 and one of the tenant's own users, who is out of every rule's scope.
       Temporary     a security group of p03, deleted part way through.
+      Leavers       a security group of p04 and p06, which nothing changes but p06's deletion: Microsoft Graph's
+                    changes do not name a member removed by being deleted.
       Hidden        a Microsoft 365 group with hidden membership, of p03 and p04, read through Member.Read.Hidden.
 
     Dot-source after utils/EntraIdConnectorLab-Helpers.ps1.
@@ -106,6 +109,7 @@ function New-Scenario037Groups {
         (& $group 'All Teams' @() @('Engineering')),
         (& $group 'Mixed' @('p05')),
         (& $group 'Temporary' @('p03')),
+        (& $group 'Leavers' @('p04', 'p06')),
         (& $group 'Hidden' @('p03', 'p04') @() $true $true)
     )
 }

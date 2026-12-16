@@ -22,7 +22,8 @@
                           of the tenant's own users, out of scope.
       2  Scoping          The tenant's own accounts are imported and never projected.
       3  Delta Import     After a job title change, a member added and one removed, a user deleted and a group deleted, a
-                          Delta Import and Delta Synchronisation bring the Metaverse in line, deleting the two.
+                          Delta Import and Delta Synchronisation bring the Metaverse in line, deleting the two. The
+                          deleted user was a member of a group nothing else changed, which must no longer list them.
                           Microsoft Graph's own changes are then read, and must name the member added and the
                           member removed: a Delta Import compares the members it reads with them.
       4  Delta integrity  A Delta Import with nothing changed reads nothing, and does not fall back to reading everything.
@@ -148,6 +149,7 @@ function Read-GraphMemberChanges {
         foreach ($entry in @(Get-EntraIdConnectorLabValue -Object $page -Name 'value')) {
             if ($null -eq $entry -or [string](Get-EntraIdConnectorLabValue -Object $entry -Name 'id') -ne $GroupId) { continue }
             Write-Host "    Microsoft Graph's change entry at $([DateTime]::UtcNow.ToString('HH:mm:ss')): $(ConvertTo-Json -InputObject $entry -Depth 5 -Compress)" -ForegroundColor DarkGray
+            $Reported['Seen'] = $true
             foreach ($member in @(Get-EntraIdConnectorLabValue -Object $entry -Name 'members@delta')) {
                 if ($null -eq $member) { continue }
                 $memberId = [string](Get-EntraIdConnectorLabValue -Object $member -Name 'id')
@@ -444,14 +446,21 @@ try {
     $script:MemberChangeLink = [string](Get-EntraIdConnectorLabValue -Name '@odata.deltaLink' -Object (
             Invoke-EntraIdConnectorLabGraph -Token $script:HarnessToken -Path "/groups/delta?`$select=displayName,members&`$deltatoken=latest"))
     if (-not $script:MemberChangeLink) { throw "Microsoft Graph returned no delta link for groups." }
+    # The same link read a second time, for the group whose member is deleted.
+    $script:LeaverChangeLink = $script:MemberChangeLink
     $null = Invoke-EntraIdConnectorLabGraph -Token $script:HarnessToken -Method Post -Path "/groups/$($entraIds[$engineering.AccountName])/members/`$ref" `
         -Body @{ '@odata.id' = "https://graph.microsoft.com/v1.0/directoryObjects/$($entraIds[$added.AccountName])" }
     $null = Invoke-EntraIdConnectorLabGraph -Token $script:HarnessToken -Method Delete -Path "/groups/$($entraIds[$engineering.AccountName])/members/$($entraIds[$removed.AccountName])/`$ref"
     $engineering.Members.Add($added.AccountName)
     $null = $engineering.Members.Remove($removed.AccountName)
 
+    # The leaver is a member of Leavers, which nothing else changes. Microsoft Graph's changes do not name a member
+    # removed by being deleted, so the group must lose the member through the user's own deletion.
     $leaver = $people[5]
+    $leavers = $groups | Where-Object Key -eq 'Leavers'
+    if (-not $leavers.Members.Contains($leaver.AccountName)) { throw "The leaver is expected to be a member of Leavers." }
     $null = Invoke-EntraIdConnectorLabGraph -Token $script:HarnessToken -Method Delete -Path "/users/$($entraIds[$leaver.AccountName])"
+    $null = $leavers.Members.Remove($leaver.AccountName)
     $temporary = $groups | Where-Object Key -eq 'Temporary'
     $null = Invoke-EntraIdConnectorLabGraph -Token $script:HarnessToken -Method Delete -Path "/groups/$($entraIds[$temporary.AccountName])"
 
@@ -471,6 +480,7 @@ try {
         Get-PersonMismatch -Person $changed
         Get-GroupMismatch -Group $engineering
         if (Get-ProjectedObject -AccountName $leaver.AccountName) { "$($leaver.AccountName) is still in the Metaverse" }
+        Get-GroupMismatch -Group $leavers
         if (Get-ProjectedObject -AccountName $temporary.AccountName) { "group $($temporary.AccountName) is still in the Metaverse" }
     }
     $rounds = Invoke-EntraImportUntil -Kind Delta -Label "changes" -Check $deltaState
@@ -487,7 +497,28 @@ try {
     Assert-Equal -Actual $memberChanges.Added[$entraIds[$added.AccountName]] -Expected '#microsoft.graph.user' -Message "Microsoft Graph's changes name the type of the member added"
     Write-Host "  OK Microsoft Graph's changes reported the member added and the member removed, as a Delta Import compares them" -ForegroundColor Green
 
-    Add-StepResult -Name "DeltaImport" -Passed $true -Detail "Job title, membership and two deletions reached the Metaverse in $rounds Delta Import round(s); Microsoft Graph's changes named the member added and the member removed"
+    # What Microsoft Graph's changes say of Leavers, which nothing changed but its member's deletion, and what JIM holds
+    # of the group in the Connector Space afterwards. Recorded in the step's detail, not asserted: Microsoft documents
+    # that the changes do not name a member removed by being deleted, and what JIM should then hold of the group is the
+    # question this records the facts for (#3029).
+    $leaverChanges = @{ Added = @{}; Removed = @{} }
+    for ($try = 1; $try -le 6 -and -not $leaverChanges.Removed.ContainsKey($entraIds[$leaver.AccountName]); $try++) {
+        if ($try -gt 1) { Start-Sleep -Seconds 10 }
+        $script:LeaverChangeLink = Read-GraphMemberChanges -Link $script:LeaverChangeLink -GroupId $entraIds[$leavers.AccountName] -Reported $leaverChanges
+    }
+    $graphSays = if ($leaverChanges.Removed.ContainsKey($entraIds[$leaver.AccountName])) { "named the group with the deleted member removed" }
+    elseif ($leaverChanges['Seen']) { "named the group without the deleted member" }
+    else { "did not name the group in a minute" }
+
+    $leaversObject = $script:EntraObjects | Where-Object { $_.externalIdValue -eq $entraIds[$leavers.AccountName] } | Select-Object -First 1
+    if (-not $leaversObject) { throw "JIM holds no Connected System Object for $($leavers.AccountName)." }
+    $heldMembers = @(Get-JIMConnectedSystemObjectAttributeValue -ConnectedSystemId $entraSystem.id -CsoId $leaversObject.id -AttributeName 'members' -All)
+    foreach ($value in $heldMembers) { Write-Host "    JIM holds of $($leavers.AccountName)'s members: $(ConvertTo-Json -InputObject $value -Depth 3 -Compress)" -ForegroundColor DarkGray }
+    $resolvedMembers = @($heldMembers | Where-Object { $null -ne $_.referenceValueId }).Count
+    $leaversRecord = "of the group the deleted user was in, Microsoft Graph's changes $graphSays, and JIM holds $($heldMembers.Count) member value(s) in the Connector Space, $resolvedMembers resolved (1 and 1 if the deleted user is gone from it)"
+    Write-Host "  Recorded: $leaversRecord" -ForegroundColor Yellow
+
+    Add-StepResult -Name "DeltaImport" -Passed $true -Detail "Job title, membership and two deletions reached the Metaverse in $rounds Delta Import round(s), the deleted user leaving the group they were a member of; Microsoft Graph's changes named the member added and the member removed; $leaversRecord"
     Write-Host "  OK The Delta Import brought the Metaverse in line, deleting the user and the group" -ForegroundColor Green
 
     # --- 4: Delta integrity ---
