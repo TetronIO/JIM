@@ -23,7 +23,7 @@ subject:
     - { label: Export, detail: "objects exported and deprovisioned" }
 properties:
   - { name: Read from, value: "`Get-JIMActivityStats -Id`" }
-  - { name: Pending Exports, value: "staged, confirmed, awaiting confirmation, retrying, failed" }
+  - { name: Pending Exports, value: "staged, confirmed, retrying, failed" }
 ```
 
 ---
