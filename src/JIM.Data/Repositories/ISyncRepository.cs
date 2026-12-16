@@ -726,11 +726,31 @@ public interface ISyncRepository
     /// Resolves the given Connected System's outstanding CSO reference values: those holding a reference by identifier
     /// (<see cref="ConnectedSystemObjectAttributeValue.UnresolvedReferenceValue"/>) but no referenced object's id,
     /// because the import could not resolve them when it wrote them (the object arrives in a later run, or a later
-    /// batch). Each is matched against the Secondary External ID values of CSOs in the same Connected System, ignoring
-    /// case unless the target's attribute is case-exact; a value that matches nothing stays outstanding for a later run,
-    /// and a value already holding an id is never re-pointed. When nothing is outstanding, which is the usual case, the
-    /// objects references could name are not read at all. Resolutions are applied in bounded batches so each statement
-    /// stays inside the bulk command timeout regardless of backlog size. Returns the count of resolved references.
+    /// batch), or because the object they named was deleted, which clears the id and keeps the identifier (#3205).
+    /// <para>
+    /// Each is matched against the Secondary External ID values of CSOs in the same Connected System, ignoring case
+    /// unless the target's attribute is case-exact. One that matches none is then matched against External ID values
+    /// (#3205), where the import's own lookup would resolve it that way (#1285): against the External ID of the Object
+    /// Type its Reference attribute declares as its target, or, where the attribute declares none and its own Object
+    /// Type has no text Secondary External ID, against the External ID of every Object Type of the Connected System.
+    /// The identifier is read as the External ID attribute's data type (text ignoring case unless that attribute is
+    /// case-exact, #2051; a Guid, whole number or decimal by value), and one that cannot be read as that type matches
+    /// nothing of it. An identifier that objects of more than one Object Type carry is ambiguous and is not resolved.
+    /// A value that matches nothing stays outstanding for a later run, and a value already holding an id is never
+    /// re-pointed.
+    /// </para>
+    /// <para>
+    /// Every Connected System Object holding a value this resolves is marked pending synchronisation, in the same
+    /// transaction as the id and whether or not it was already marked, so its row version moves (#3205): what it flows
+    /// has changed (a group has a member it did not) though no import wrote it, so nothing else would have a Delta
+    /// Synchronisation process it. This is what brings a member deleted in a source system and restored under the same
+    /// identifier back to its group: the import creates a new object for the member and saves nothing of the group.
+    /// </para>
+    /// <para>
+    /// When nothing is outstanding, which is the usual case, the objects references could name are not read at all.
+    /// Resolutions are applied in bounded batches so each statement stays inside the bulk command timeout regardless
+    /// of backlog size. Returns the count of resolved references.
+    /// </para>
     /// </summary>
     /// <param name="connectedSystemId">The Connected System whose reference values to resolve.</param>
     /// <param name="batchSize">Rows updated per statement; null uses the implementation default.</param>

@@ -1091,8 +1091,9 @@ public partial class SyncImportTaskProcessor
             await ResolveOutstandingReferencesAsync();
             ReportReferenceResolutionSummary();
 
-            // The run's last writes: what the units wrote by an identifier the Secondary External ID fix-ups can still
-            // resolve (an object saved by an earlier run), in the values and in the change records.
+            // The run's last writes: what the units wrote by an identifier the fix-ups can still resolve (an object
+            // saved by an earlier run), in the values and in the change records, and the identifiers objects this run
+            // did not save kept for an object it created, such as a restored member (#3205).
             await _phases.EnterAsync(RunPhaseKeys.ImportSave);
             await FixupCrossBatchReferencesAsync();
             await _syncRepo.UpdateActivityAsync(_activity);
@@ -1605,6 +1606,13 @@ public partial class SyncImportTaskProcessor
     /// in a later batch, or saved by an earlier run) is matched to the object whose Secondary External ID it names, and so is
     /// each such value of the change records. Returns how many reference values were fixed up.
     /// </summary>
+    /// <remarks>
+    /// The first fix-up covers every outstanding value of the Connected System, not only those of the objects this run
+    /// saved, and matches by External ID as well where the import's own lookup would (#3205): an object this run created
+    /// may be one that an object it did not save still names, as a group names a member that was deleted in the source
+    /// and restored under the same identifier. It marks each object holding a value it links pending synchronisation,
+    /// so the next synchronisation processes it.
+    /// </remarks>
     private async Task<int> FixupCrossBatchReferencesAsync()
     {
         // Defence-in-depth: fix up any remaining unresolved ReferenceValueId FKs via SQL.

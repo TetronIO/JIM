@@ -22,6 +22,14 @@ namespace JIM.Worker.Tests.Workflows;
 /// out of the group in the Metaverse, whether or not the user's own Metaverse Object is deleted with it (#3205): deleting
 /// the user's Connected System Object clears the group's link to it and marks the group pending synchronisation, so the
 /// run that deleted the user goes on to process the group.
+/// <para>
+/// The group keeps the identifier it was given for the user. When the source restores the user under the same
+/// identifiers (Microsoft Entra ID restores a deleted user with its object id and memberships), an import creates a new
+/// Connected System Object for the user and saves nothing of the group, whether the group is not reported or is read
+/// as unchanged. The import's system-wide reference pass must link the group's kept identifier to the new object and
+/// mark the group pending synchronisation, so the next synchronisation, Delta or Full, gives the member back to the
+/// group in the Metaverse, and the one after that has nothing left to process (#3205).
+/// </para>
 /// </summary>
 [TestFixture]
 public class SourceDeletedGroupMemberWorkflowTests : WorkflowTestBase
@@ -131,6 +139,111 @@ public class SourceDeletedGroupMemberWorkflowTests : WorkflowTestBase
             Assert.That(kept, Is.Not.Null, "the group still holds the value");
             Assert.That(kept?.ReferenceValueId, Is.Null, "without its link to the deleted object");
             Assert.That(MemberIds(ctx), Is.EquivalentTo(new[] { ctx.Stayer.MetaverseObjectId!.Value }));
+        }
+    }
+
+    /// <summary>
+    /// The source restores the deleted user under the identifiers it had, and its Delta Import reports the user alone. The
+    /// group still holds the identifier it was imported with, so the import that creates the user's new Connected System
+    /// Object links the group's value to it.
+    /// </summary>
+    [Test]
+    public async Task DeltaImport_DeletedMemberReappearsUnderTheSameIdentifiers_ResolvesTheGroupsReferenceToTheNewObjectAsync([Values] ReferencedBy referencedBy)
+    {
+        var ctx = await SetUpAsync(referencedBy: referencedBy);
+        await RunSyncAsync(ctx.Source, ConnectedSystemRunType.FullSynchronisation);
+        await RunDeltaImportAsync(ctx.Source, [[Delete(ctx.UserType, ctx.Leaver)]]);
+        await RunSyncAsync(ctx.Source, ConnectedSystemRunType.DeltaSynchronisation);
+
+        // The source restores the user under the identifiers it had, and reports the user alone.
+        await RunDeltaImportAsync(ctx.Source, [[Restore(ctx.UserType, ctx.Leaver)]]);
+
+        var restored = RestoredLeaver(ctx);
+        var memberValue = LeaverMemberValue(ctx);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(restored, Is.Not.Null, "precondition: the restored user is a new Connected System Object");
+            Assert.That(memberValue, Is.Not.Null, "the group still holds the member value it was imported with");
+            Assert.That(memberValue?.ReferenceValueId, Is.EqualTo(restored?.Id),
+                "the group's reference names the restored user by the identifier it kept, so it resolves to the new object");
+            Assert.That(SyncRepo.ConnectedSystemObjects[ctx.Group.Id].SynchronisationPending, Is.True,
+                "the group flows a member it did not before, so it is marked for the next synchronisation");
+        }
+    }
+
+    [Test]
+    public async Task DeltaSync_DeletedMemberReappearsUnderTheSameIdentifiers_RestoresTheMemberOnTheGroupAsync([Values] ReferencedBy referencedBy)
+    {
+        var ctx = await SetUpAsync(referencedBy: referencedBy);
+        await RunSyncAsync(ctx.Source, ConnectedSystemRunType.FullSynchronisation);
+        await RunDeltaImportAsync(ctx.Source, [[Delete(ctx.UserType, ctx.Leaver)]]);
+        await RunSyncAsync(ctx.Source, ConnectedSystemRunType.DeltaSynchronisation);
+
+        await RunDeltaImportAsync(ctx.Source, [[Restore(ctx.UserType, ctx.Leaver)]]);
+        await RunSyncAsync(ctx.Source, ConnectedSystemRunType.DeltaSynchronisation);
+
+        var restored = RestoredLeaver(ctx);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(restored?.MetaverseObjectId, Is.Not.Null, "precondition: the restored user is in the Metaverse again");
+            Assert.That(MemberIds(ctx), Is.EquivalentTo(new Guid?[] { ctx.Stayer.MetaverseObjectId!.Value, restored?.MetaverseObjectId }),
+                "the source holds the restored user in the group, so the Metaverse must too");
+        }
+    }
+
+    /// <summary>
+    /// The group is processed because the import that restored its member marked it, and once is enough: the run that
+    /// processed it clears the mark, so a Delta Synchronisation with nothing new to read finds nothing to do.
+    /// </summary>
+    [Test]
+    public async Task DeltaSync_DeletedMemberReappearsUnderTheSameIdentifiers_ProcessesTheGroupOnceAsync([Values] ReferencedBy referencedBy)
+    {
+        var ctx = await SetUpAsync(referencedBy: referencedBy);
+        await RunSyncAsync(ctx.Source, ConnectedSystemRunType.FullSynchronisation);
+        await RunDeltaImportAsync(ctx.Source, [[Delete(ctx.UserType, ctx.Leaver)]]);
+        await RunSyncAsync(ctx.Source, ConnectedSystemRunType.DeltaSynchronisation);
+
+        await RunDeltaImportAsync(ctx.Source, [[Restore(ctx.UserType, ctx.Leaver)]]);
+        var first = await RunSyncAsync(ctx.Source, ConnectedSystemRunType.DeltaSynchronisation);
+        var second = await RunSyncAsync(ctx.Source, ConnectedSystemRunType.DeltaSynchronisation);
+
+        var restored = RestoredLeaver(ctx);
+        var group = SyncRepo.ConnectedSystemObjects[ctx.Group.Id];
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(first.ObjectsProcessed, Is.EqualTo(2), "the restored user, and the group that names it");
+            Assert.That(group.SynchronisationPending, Is.False, "the run that processed the group cleared its mark");
+            Assert.That(second.ObjectsProcessed, Is.Zero, "nothing is left for the next Delta Synchronisation");
+            Assert.That(MemberIds(ctx), Is.EquivalentTo(new Guid?[] { ctx.Stayer.MetaverseObjectId!.Value, restored?.MetaverseObjectId }));
+        }
+    }
+
+    /// <summary>
+    /// The source restores the deleted user and, with it, the membership (as Microsoft Entra ID does from deleted items).
+    /// A Full Import then reads everything: the user again, and the group with both members, exactly as it stood before
+    /// the deletion. The group's value for the user is the same identifier JIM kept, so nothing about the group differs.
+    /// </summary>
+    [Test]
+    public async Task FullImportAndFullSync_DeletedMemberRestoredInSource_RestoresTheMemberOnTheGroupAsync([Values] ReferencedBy referencedBy)
+    {
+        var ctx = await SetUpAsync(referencedBy: referencedBy);
+        await RunSyncAsync(ctx.Source, ConnectedSystemRunType.FullSynchronisation);
+        await RunDeltaImportAsync(ctx.Source, [[Delete(ctx.UserType, ctx.Leaver)]]);
+        await RunSyncAsync(ctx.Source, ConnectedSystemRunType.DeltaSynchronisation);
+        Assert.That(MemberIds(ctx), Is.EquivalentTo(new Guid?[] { ctx.Stayer.MetaverseObjectId!.Value }), "precondition: the group lost the deleted member");
+
+        await RunImportAsync(ctx.Source, ConnectedSystemRunType.FullImport,
+            [[Restore(ctx.UserType, ctx.Leaver), Listed(ctx.UserType, ctx.Stayer), Listed(ctx.Group.Type!, ctx.Group, members: [ctx.Leaver, ctx.Stayer])]]);
+        await RunSyncAsync(ctx.Source, ConnectedSystemRunType.FullSynchronisation);
+
+        var restored = RestoredLeaver(ctx);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(restored?.MetaverseObjectId, Is.Not.Null, "precondition: the restored user is in the Metaverse again");
+            Assert.That(LeaverMemberValue(ctx)?.ReferenceValueId, Is.EqualTo(restored?.Id),
+                "the Full Import read the group naming the restored user, so the group's reference resolves to it");
+            Assert.That(MemberIds(ctx), Is.EquivalentTo(new Guid?[] { ctx.Stayer.MetaverseObjectId!.Value, restored?.MetaverseObjectId }),
+                "the source holds the restored user in the group, so after a Full Import and a Full Synchronisation the Metaverse must too");
         }
     }
 
@@ -280,9 +393,22 @@ public class SourceDeletedGroupMemberWorkflowTests : WorkflowTestBase
             .ToList();
     }
 
-    private async Task<Activity> RunDeltaImportAsync(ConnectedSystem connectedSystem, List<List<ConnectedSystemImportObject>> pages)
+    /// <summary>The group's value naming the deleted user, found by the identifier it was imported with.</summary>
+    private ConnectedSystemObjectAttributeValue? LeaverMemberValue(Context ctx) =>
+        SyncRepo.ConnectedSystemObjects[ctx.Group.Id].AttributeValues
+            .SingleOrDefault(value => value.UnresolvedReferenceValue == ReferenceIdentifierOf(ctx.Leaver));
+
+    /// <summary>The Connected System Object the restored user was imported as: the one holding the leaver's External ID now.</summary>
+    private ConnectedSystemObject? RestoredLeaver(Context ctx) =>
+        SyncRepo.ConnectedSystemObjects.Values.SingleOrDefault(cso =>
+            cso.ConnectedSystemId == ctx.Source.Id && cso.Id != ctx.Leaver.Id &&
+            cso.AttributeValues.Any(value => value.GuidValue == ExternalIdOf(ctx.Leaver)));
+
+    private Task<Activity> RunDeltaImportAsync(ConnectedSystem connectedSystem, List<List<ConnectedSystemImportObject>> pages) =>
+        RunImportAsync(connectedSystem, ConnectedSystemRunType.DeltaImport, pages);
+
+    private async Task<Activity> RunImportAsync(ConnectedSystem connectedSystem, ConnectedSystemRunType runType, List<List<ConnectedSystemImportObject>> pages)
     {
-        const ConnectedSystemRunType runType = ConnectedSystemRunType.DeltaImport;
         var reloaded = await ReloadEntityAsync(connectedSystem);
         var runProfile = await CreateRunProfileAsync(reloaded.Id, $"{runType} {Guid.NewGuid():N}", runType);
         var activity = await CreateActivityAsync(reloaded.Id, runProfile, runType);
@@ -339,6 +465,42 @@ public class SourceDeletedGroupMemberWorkflowTests : WorkflowTestBase
     /// </summary>
     private static string ReferenceIdentifierOf(ConnectedSystemObject cso) =>
         cso.AttributeValues.SingleOrDefault(v => v.Attribute?.IsSecondaryExternalId == true)?.StringValue ?? ExternalIdOf(cso).ToString();
+
+    /// <summary>An object as a Full Import reads it, unchanged: its identifiers, its name, and its members by their identifiers.</summary>
+    private static ConnectedSystemImportObject Listed(ConnectedSystemObjectType type, ConnectedSystemObject cso, ConnectedSystemObject[]? members = null)
+    {
+        var listed = new ConnectedSystemImportObject
+        {
+            ObjectType = type.Name,
+            Attributes =
+            [
+                new ConnectedSystemImportObjectAttribute { Name = "ExternalId", Type = AttributeDataType.Guid, GuidValues = [ExternalIdOf(cso)] },
+                new ConnectedSystemImportObjectAttribute { Name = "DisplayName", Type = AttributeDataType.Text, StringValues = [cso.AttributeValues.Single(v => v.Attribute?.Name == "DisplayName").StringValue!] }
+            ]
+        };
+        if (cso.AttributeValues.SingleOrDefault(v => v.Attribute?.IsSecondaryExternalId == true)?.StringValue is { } distinguishedName)
+            listed.Attributes.Add(new ConnectedSystemImportObjectAttribute { Name = DistinguishedName, Type = AttributeDataType.Text, StringValues = [distinguishedName] });
+        if (members != null)
+            listed.Attributes.Add(new ConnectedSystemImportObjectAttribute { Name = "member", Type = AttributeDataType.Reference, ReferenceValues = [.. members.Select(ReferenceIdentifierOf)] });
+        return listed;
+    }
+
+    /// <summary>The deleted user as the source reports it once restored: a new object under the identifiers it had.</summary>
+    private static ConnectedSystemImportObject Restore(ConnectedSystemObjectType type, ConnectedSystemObject cso)
+    {
+        var restored = new ConnectedSystemImportObject
+        {
+            ObjectType = type.Name,
+            Attributes =
+            [
+                new ConnectedSystemImportObjectAttribute { Name = "ExternalId", Type = AttributeDataType.Guid, GuidValues = [ExternalIdOf(cso)] },
+                new ConnectedSystemImportObjectAttribute { Name = "DisplayName", Type = AttributeDataType.Text, StringValues = ["Leaver"] }
+            ]
+        };
+        if (type.Attributes.Any(a => a.IsSecondaryExternalId))
+            restored.Attributes.Add(new ConnectedSystemImportObjectAttribute { Name = DistinguishedName, Type = AttributeDataType.Text, StringValues = [DistinguishedNameFor("Leaver")] });
+        return restored;
+    }
 
     #endregion
 }

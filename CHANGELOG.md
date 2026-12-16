@@ -64,6 +64,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 🐛 The SCIM 2.0 Client Connector's **Maximum Retries** now retries as many times as it says: set to 3, a throttled or briefly unavailable request was retried only twice. (#3023)
 - 🐛 An export Synchronisation Rule no longer disconnects, disables or deletes accounts it never managed or covered, including when a Metaverse Object is deleted: joined objects were being disconnected and projected a second time, and deletes were queued for accounts on a source system. (#3170)
 - 🐛 A member deleted in a source system is now removed from its group in the Metaverse by the next Delta Synchronisation, where the system reports the member's deletion and not the group, as Microsoft Entra ID does. While the member's own Metaverse Object survived (still joined in another Connected System, or held by a deletion grace period), the group kept the member until a Full Synchronisation. (#3205)
+- 🐛 A user or group deleted in a source system and then restored there, as from Microsoft Entra ID's deleted items, now comes back to its groups at the next synchronisation. JIM kept the member's identifier on each group but never linked it to the restored account. (#3205)
 
 ### Security
 

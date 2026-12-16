@@ -26,7 +26,11 @@
                           deleted user was a member of a group nothing else changed, which must no longer list them.
                           Microsoft Graph's own changes are then read, and must name the member added and the
                           member removed: a Delta Import compares the members it reads with them.
-      4  Delta integrity  A Delta Import with nothing changed reads nothing, and does not fall back to reading everything.
+      4  Restore          The deleted user is restored from Entra ID's deleted items, which gives them back their
+                          membership of the group. A Delta Import and Delta Synchronisation project the user again and
+                          give the group its member back (#3205). What Microsoft Graph's changes say of the group is
+                          recorded.
+      5  Delta integrity  A Delta Import with nothing changed reads nothing, and does not fall back to reading everything.
 
     Everything the run made carries its prefix and is deleted at the end, whatever happened; the snapshot is then
     compared, and a difference fails the run. The harness's certificate is removed as the CI app.
@@ -521,7 +525,45 @@ try {
     Add-StepResult -Name "DeltaImport" -Passed $true -Detail "Job title, membership and two deletions reached the Metaverse in $rounds Delta Import round(s), the deleted user leaving the group they were a member of; Microsoft Graph's changes named the member added and the member removed; $leaversRecord"
     Write-Host "  OK The Delta Import brought the Metaverse in line, deleting the user and the group" -ForegroundColor Green
 
-    # --- 4: Delta integrity ---
+    # --- 4: Restore ---
+    Write-TestStep "Restore" "The deleted user, restored from deleted items, comes back to the group"
+
+    # Restoring a user needs User.DeleteRestore.All, which the CI app holds and the Connector app does not. Entra ID
+    # restores the user under the id they had, with the memberships they had. The request takes a JSON body, empty
+    # here: Microsoft Graph refuses one with no content type (415).
+    $restoreToken = Get-EntraIdLabGraphToken -TenantId $tenantId -ClientId $ciClientId
+    $null = Invoke-EntraIdConnectorLabGraph -Token $restoreToken -Method Post -Path "/directory/deletedItems/$($entraIds[$leaver.AccountName])/restore" -Body @{}
+    $leavers.Members.Add($leaver.AccountName)
+
+    Wait-EntraState -Description "Graph to show the restored user and their membership" -Check {
+        if (-not (Get-GraphObject -Path "/users/$($entraIds[$leaver.AccountName])?`$select=id")) { "$($leaver.AccountName) is not readable yet" }
+        $members = @(Get-EntraIdConnectorLabGraphCollection -Token $script:HarnessToken -Path "/groups/$($entraIds[$leavers.AccountName])/members?`$select=mailNickname" |
+            ForEach-Object { [string]$_.mailNickname } | Sort-Object)
+        if (($members -join '|') -cne (@($leavers.Members | Sort-Object) -join '|')) { "$($leavers.AccountName) lists '$($members -join ', ')'" }
+    }
+
+    # The user was deleted from the Metaverse with their Connected System Object, so they are projected afresh; the
+    # group kept the member's id without an object to name, and must name the restored one.
+    $restoreRounds = Invoke-EntraImportUntil -Kind Delta -Label "restore" -Check {
+        Get-PersonMismatch -Person $leaver
+        Get-GroupMismatch -Group $leavers
+    }
+
+    # Recorded, not asserted, as for the deletion: whether Microsoft Graph's changes name the group when a member comes
+    # back by being restored decides whether JIM hears of it from the group or only from the user.
+    $restoreChanges = @{ Added = @{}; Removed = @{} }
+    for ($try = 1; $try -le 6 -and -not $restoreChanges.Added.ContainsKey($entraIds[$leaver.AccountName]); $try++) {
+        if ($try -gt 1) { Start-Sleep -Seconds 10 }
+        $script:LeaverChangeLink = Read-GraphMemberChanges -Link $script:LeaverChangeLink -GroupId $entraIds[$leavers.AccountName] -Reported $restoreChanges
+    }
+    $graphSaysOfRestore = if ($restoreChanges.Added.ContainsKey($entraIds[$leaver.AccountName])) { "named the group with the restored member added" }
+    elseif ($restoreChanges['Seen']) { "named the group without the restored member" }
+    else { "did not name the group in a minute" }
+
+    Add-StepResult -Name "Restore" -Passed $true -Detail "The restored user and their membership reached the Metaverse in $restoreRounds Delta Import round(s); of the group, Microsoft Graph's changes $graphSaysOfRestore"
+    Write-Host "  OK The restored user is in the Metaverse and in the group again" -ForegroundColor Green
+
+    # --- 5: Delta integrity ---
     Write-TestStep "DeltaIntegrity" "A Delta Import with nothing changed reads nothing"
 
     # Graph can still report a late write from the step before; three tries, each strict about falling back.

@@ -690,16 +690,34 @@ public partial class SyncRepository
     /// </summary>
     private static readonly ActivitySource CsoActivitySource = new("JIM.PostgresData.Sync");
 
+    // The reference fix-up's session temp tables: the outstanding values it read, what it must look up for the ones an
+    // External ID could name, and the resolutions it found.
+    private const string ReferenceFixupOutstandingTable = "_jim_cso_reference_outstanding";
+    private const string ReferenceFixupProbesTable = "_jim_cso_reference_probes";
+    private const string ReferenceFixupResolutionsTable = "_jim_cso_reference_fixup";
+
     public async Task<int> FixupCrossBatchReferenceIdsAsync(int connectedSystemId, int? batchSize = null)
     {
         // A Connected System Object's Reference attribute value holds the reference as the connector gave it (a DN, or
-        // another Secondary External ID) in UnresolvedReferenceValue, and the referenced CSO's id in ReferenceValueId
-        // once the import knows it. The import resolves most references in memory before writing; a value it could not
-        // resolve (its object arrives in a later run, or a later batch of this one) is written without the id, and this
-        // method resolves those outstanding values of the given Connected System by matching UnresolvedReferenceValue
-        // against the Secondary External ID values of CSOs in the same Connected System: ignoring case per RFC 4514,
-        // hence the LOWER() comparison, unless the target's attribute is case-exact (#2051). A value that matches no CSO
-        // stays outstanding for a later run; a value that already holds an id is never re-pointed.
+        // another Secondary External ID, or the referenced object's External ID) in UnresolvedReferenceValue, and the
+        // referenced CSO's id in ReferenceValueId once the import knows it. The import resolves most references in
+        // memory before writing; a value it could not resolve (its object arrives in a later run, or a later batch of
+        // this one) is written without the id, and a value whose object was deleted loses its id and keeps its text
+        // (#3205). This method resolves those outstanding values of the given Connected System, whichever run left
+        // them:
+        // - By Secondary External ID: UnresolvedReferenceValue against the Secondary External ID values of CSOs in the
+        //   same Connected System, ignoring case per RFC 4514, hence the LOWER() comparison, unless the target's
+        //   attribute is case-exact (#2051).
+        // - By External ID (#3205), for a value no Secondary External ID matched, where the import's own lookup would
+        //   resolve it that way (ReferenceFixupExternalIdProbesSql has the rule). A source that names a member by its
+        //   External ID has no Secondary External ID to match (Microsoft Entra ID names one by its object id), and
+        //   without this a member deleted in the source and restored under the same id never came back to its group:
+        //   the import creates a new CSO for the member, reads the group's member as the value it already holds and so
+        //   saves nothing of the group, and resolves only the references of the objects it saves.
+        // A value that matches no CSO stays outstanding for a later run; a value that already holds an id is never
+        // re-pointed. Every object holding a value this resolves is marked pending synchronisation, in the transaction
+        // that writes the id (#3205): what it flows has changed (a group has a member it did not), though no import
+        // wrote it, and nothing else would have a Delta Synchronisation select it.
         //
         // Every reference value keeps its UnresolvedReferenceValue once resolved, so "outstanding" is the pair
         // UnresolvedReferenceValue IS NOT NULL AND ReferenceValueId IS NULL, and two partial indexes hold exactly those
@@ -725,23 +743,35 @@ public partial class SyncRepository
         // 2. Index the temp table on the folded value and ANALYZE it, so the planner knows exactly how many values are
         //    outstanding. The index makes every join order a lookup: driven from the outstanding values it probes the
         //    target's LOWER() index, and driven from the target's objects it probes this one.
-        // 3. Join the temp table to the target side for the resolutions, with the same case-exact rule.
-        // Steps 1 and 3 run with JIT off: their estimates are the misestimates above, and on the inflated ones the
+        // 3. Join the temp table to the target side for the resolutions by Secondary External ID, with the same
+        //    case-exact rule.
+        // 4. Write what is left to look up by External ID into a second temp table and ANALYZE it: a row for each value
+        //    and each External ID attribute it could name an object by, holding the reference read as that attribute's
+        //    data type. A Connected System whose references are resolved by Secondary External ID writes no rows, and
+        //    the method goes on to apply what step 3 found, having read its outstanding values and their attributes'
+        //    definitions and nothing more of the target side.
+        // 5. Otherwise index that table for each External ID data type it holds, so that here too every join order is
+        //    a lookup, and join it to the target side with one arm for each of those types, each seeking the existing
+        //    index on (AttributeId, value) for its value column. Those resolutions are added to step 3's.
+        // Steps 1 and 3 to 5 run with JIT off: their estimates are the misestimates above, and on the inflated ones the
         // planner compiles every expression to save time it will not spend (125 ms of compilation to read three rows on
-        // a 3.3 million value test table). Each of the two batches turns it off first (TransactionJit), which holds for
-        // the batch's own implicit transaction and no longer, so the UPDATEs below run with it on again.
+        // a 3.3 million value test table). Each batch turns it off first (TransactionJit), which holds for the batch's
+        // own implicit transaction and no longer, so the statements applying the resolutions run with it on again.
         //
         // The resolutions are applied by primary key in bounded batches, so each statement stays well inside the bulk
         // command timeout however large the backlog (294,000 outstanding values were recorded when the LOWER() indexes
-        // were added). Each batch is a separate auto-committed statement; partial progress is durable and the operation
-        // is idempotent (a resolved value holds its id, so it drops out of the next invocation's first step), so a
-        // failure part way through simply leaves less for the next invocation.
+        // were added). Each batch is two statements in one implicit transaction, committed as it ends: the objects
+        // holding the batch's values are locked and marked, then the values are given their ids
+        // (ApplyReferenceFixupRangeAsync). Partial progress is durable and the operation is idempotent (a resolved
+        // value holds its id, so it drops out of the next invocation's first step), so a failure part way through
+        // simply leaves less for the next invocation; a batch that fails writes neither its ids nor its marks.
         //
         // The spans carry the change record fix-up's tag names, so the two read alike in a breakdown: markedCount is
-        // the number of outstanding values read.
+        // the number of outstanding values read. holdersMarkedCount is the number of times an object was marked
+        // pending synchronisation, once for each batch holding a value of its own.
         //
         // The temp tables are scoped to the underlying connection, so every command below must run on the same physical
-        // connection: the RawSqlConnectionLease holds it open for the duration. Both are dropped first and on every
+        // connection: the RawSqlConnectionLease holds it open for the duration. All are dropped first and on every
         // return; a failure part way leaves them to the next call's leading drop, or to Npgsql's pool reset (DISCARD
         // ALL) when the connection goes back to the pool.
         var effectiveBatchSize = batchSize ?? DefaultReferenceFixupBatchSize;
@@ -754,39 +784,40 @@ public partial class SyncRepository
         var npgsqlConn = (NpgsqlConnection)_context.Database.GetDbConnection();
         await using var connectionLease = await RawSqlConnectionLease.AcquireAsync(npgsqlConn);
 
-        const string outstandingTableName = "_jim_cso_reference_outstanding";
-        const string resolutionsTableName = "_jim_cso_reference_fixup";
-        var dropTempTablesSql = $"""DROP TABLE IF EXISTS "{outstandingTableName}"; DROP TABLE IF EXISTS "{resolutionsTableName}";""";
+        const string dropTempTablesSql =
+            $"""DROP TABLE IF EXISTS "{ReferenceFixupOutstandingTable}"; DROP TABLE IF EXISTS "{ReferenceFixupProbesTable}"; DROP TABLE IF EXISTS "{ReferenceFixupResolutionsTable}";""";
 
         long outstandingCount;
         long candidateCount = 0;
         using (var findSpan = CsoActivitySource.StartActivity("Cso.ResolveReferences.FindCandidates"))
         {
             // The id test is what makes a value outstanding, so this only ever fills in a missing id and never replaces
-            // one. Every value belongs to a CSO, so the scalar subquery always returns exactly one row.
+            // one. Every value belongs to a CSO, so the scalar subquery always returns exactly one row. The value's
+            // object and attribute come from the same row: whose mark to set, and how the value may be looked up.
             outstandingCount = await ExecuteReferenceFixupCountWithJitOffAsync(npgsqlConn, connectedSystemId, $"""
                 {dropTempTablesSql}
-                CREATE TEMP TABLE "{outstandingTableName}" AS
-                SELECT av."Id" AS av_id, av."UnresolvedReferenceValue" AS reference_value, LOWER(av."UnresolvedReferenceValue") AS lower_value
+                CREATE TEMP TABLE "{ReferenceFixupOutstandingTable}" AS
+                SELECT av."Id" AS av_id, av."ConnectedSystemObjectId" AS owner_id, av."AttributeId" AS attribute_id,
+                       av."UnresolvedReferenceValue" AS reference_value, LOWER(av."UnresolvedReferenceValue") AS lower_value
                 FROM "ConnectedSystemObjectAttributeValues" av
                 WHERE av."UnresolvedReferenceValue" IS NOT NULL
                   AND av."ReferenceValueId" IS NULL
                   AND (SELECT owner_cso."ConnectedSystemId" FROM "ConnectedSystemObjects" owner_cso
                        WHERE owner_cso."Id" = av."ConnectedSystemObjectId") = @connectedSystemId;
-                SELECT COUNT(*) FROM "{outstandingTableName}";
+                SELECT COUNT(*) FROM "{ReferenceFixupOutstandingTable}";
                 """);
             findSpan?.SetTag("markedCount", outstandingCount);
 
             if (outstandingCount > 0)
             {
                 candidateCount = await ExecuteReferenceFixupCountWithJitOffAsync(npgsqlConn, connectedSystemId, $"""
-                    CREATE INDEX ON "{outstandingTableName}" (lower_value);
-                    ANALYZE "{outstandingTableName}";
-                    CREATE TEMP TABLE "{resolutionsTableName}" AS
-                    SELECT row_number() OVER () AS rn, s.av_id, s.target_id
+                    CREATE INDEX ON "{ReferenceFixupOutstandingTable}" (lower_value);
+                    ANALYZE "{ReferenceFixupOutstandingTable}";
+                    CREATE TEMP TABLE "{ReferenceFixupResolutionsTable}" AS
+                    SELECT row_number() OVER () AS rn, s.av_id, s.owner_id, s.target_id
                     FROM (
-                        SELECT o.av_id, target_cso."Id" AS target_id
-                        FROM "{outstandingTableName}" o
+                        SELECT o.av_id, o.owner_id, target_cso."Id" AS target_id
+                        FROM "{ReferenceFixupOutstandingTable}" o
                         JOIN "ConnectedSystemObjectAttributeValues" target_av ON LOWER(target_av."StringValue") = o.lower_value
                             AND target_av."StringValue" IS NOT NULL
                         JOIN "ConnectedSystemAttributes" target_attr ON target_attr."Id" = target_av."AttributeId"
@@ -795,9 +826,16 @@ public partial class SyncRepository
                             AND target_cso."ConnectedSystemId" = @connectedSystemId
                         WHERE NOT target_attr."CaseExact" OR o.reference_value = target_av."StringValue"
                     ) s;
-                    CREATE INDEX ON "{resolutionsTableName}" (rn);
-                    SELECT COUNT(*) FROM "{resolutionsTableName}";
+                    CREATE INDEX ON "{ReferenceFixupResolutionsTable}" (rn);
+                    SELECT COUNT(*) FROM "{ReferenceFixupResolutionsTable}";
                     """);
+
+                var externalIdDataTypes = await ExecuteReferenceFixupValuesWithJitOffAsync(npgsqlConn, connectedSystemId, ReferenceFixupExternalIdProbesSql);
+                if (externalIdDataTypes.Count > 0)
+                {
+                    candidateCount = await ExecuteReferenceFixupCountWithJitOffAsync(npgsqlConn, connectedSystemId,
+                        ReferenceFixupExternalIdResolutionsSql(externalIdDataTypes));
+                }
             }
 
             findSpan?.SetTag("candidateCount", candidateCount);
@@ -814,47 +852,270 @@ public partial class SyncRepository
         }
 
         var resolvedCount = 0;
+        var holdersMarkedCount = 0;
         using (var applySpan = CsoActivitySource.StartActivity("Cso.ResolveReferences.Apply"))
         {
-            if (candidateCount > 0)
+            for (long rangeStart = 0; rangeStart < candidateCount; rangeStart += effectiveBatchSize)
             {
-                // Joined to the attribute values by primary key, so each batch is one index probe per resolution whatever
-                // the statistics say. The id test only rechecks the probed row: on its own it implies neither partial
-                // index's predicate, so it cannot hand the planner an outstanding-values index to drive the join from
-                // (the misestimate FixupCrossBatchChangeRecordReferenceIdsAsync records for its mark). It is also what
-                // keeps a value naming two objects, which only a duplicated Secondary External ID produces, to one of
-                // them, updated and counted once as the single UPDATE did, when its two resolutions fall in different
-                // batches.
-                await using var updateCmd = new NpgsqlCommand($"""
-                    UPDATE "ConnectedSystemObjectAttributeValues" av
-                    SET "ReferenceValueId" = f.target_id
-                    FROM "{resolutionsTableName}" f
-                    WHERE f.rn > @rangeStart AND f.rn <= @rangeEnd
-                      AND av."Id" = f.av_id
-                      AND av."ReferenceValueId" IS NULL
-                    """, npgsqlConn);
-                updateCmd.CommandTimeout = PostgresDataRepository.BulkOperationCommandTimeoutSeconds;
-                var rangeStartParam = updateCmd.Parameters.Add("rangeStart", NpgsqlTypes.NpgsqlDbType.Bigint);
-                var rangeEndParam = updateCmd.Parameters.Add("rangeEnd", NpgsqlTypes.NpgsqlDbType.Bigint);
+                var (resolved, holdersMarked) = await ApplyReferenceFixupRangeAsync(npgsqlConn, rangeStart, rangeStart + effectiveBatchSize);
 
-                for (long rangeStart = 0; rangeStart < candidateCount; rangeStart += effectiveBatchSize)
-                {
-                    rangeStartParam.Value = rangeStart;
-                    rangeEndParam.Value = rangeStart + effectiveBatchSize;
-                    resolvedCount += await updateCmd.ExecuteNonQueryAsync();
-                    Log.Information("FixupCrossBatchReferenceIdsAsync: Resolved {Resolved:N0} of {Total:N0} references for Connected System {ConnectedSystemId}",
-                        resolvedCount, candidateCount, connectedSystemId);
-                }
+                // After the batch, which has committed unless the caller holds a transaction: a batch that fails
+                // leaves the tracker as it was.
+                if (holdersMarked.Count > 0)
+                    ConnectedSystemObjectMarkFixUp.Apply(_context, cso => holdersMarked.Contains(cso.Id), cso => cso.SynchronisationPending, value: true);
+
+                resolvedCount += resolved;
+                holdersMarkedCount += holdersMarked.Count;
+                Log.Information("FixupCrossBatchReferenceIdsAsync: Resolved {Resolved:N0} of {Total:N0} references for Connected System {ConnectedSystemId}",
+                    resolvedCount, candidateCount, connectedSystemId);
             }
 
             applySpan?.SetTag("resolvedCount", resolvedCount);
+            applySpan?.SetTag("holdersMarkedCount", holdersMarkedCount);
         }
 
         await ExecuteReferenceFixupSqlAsync(npgsqlConn, connectedSystemId, dropTempTablesSql);
 
         resolveSpan?.SetTag("resolvedCount", resolvedCount);
+        resolveSpan?.SetTag("holdersMarkedCount", holdersMarkedCount);
         return resolvedCount;
     }
+
+    /// <summary>
+    /// The texts <see cref="ReferenceFixupExternalIdProbesSql"/> reads as a Guid: 32 hexadecimal digits, alone, grouped
+    /// by hyphens 8-4-4-4-12, or so grouped within braces. These are the forms both <c>Guid.TryParse</c>, which the
+    /// import reads a reference with, and PostgreSQL's <c>uuid</c> input accept; each accepts others the other does
+    /// not, and a reference written in one of those is left for the import's own lookup.
+    /// </summary>
+    private const string ReferenceFixupGuidPattern =
+        """^([0-9a-fA-F]{32}|[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}|\{[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\})$""";
+
+    /// <summary>
+    /// Step 4 of <see cref="FixupCrossBatchReferenceIdsAsync"/>: writes what is to be looked up by External ID (#3205)
+    /// into <c>_jim_cso_reference_probes</c>, and returns the External ID data types it holds.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The rule is the one the import's own lookup follows (<c>ResolveReferenceIdsFromDatabaseAsync</c>, #1285). A
+    /// Reference attribute that declares its target Object Type names an object of that type by its External ID. One
+    /// that does not is resolved by Secondary External ID alone where its own Object Type has a text Secondary External
+    /// ID (step 3, and no row here), and otherwise could name an object of any Object Type of the Connected System by
+    /// that type's External ID. <c>lookups</c> works that out once for each attribute holding an outstanding value, so
+    /// it reads a handful of attribute definitions however many values are outstanding. The attribute's Object Type
+    /// stands for the type of the object holding the value: an object holds values of its own type's attributes.
+    /// </para>
+    /// <para>
+    /// A probe holds the reference read as its External ID attribute's data type, as <c>ProbePrimaryLookup</c> reads
+    /// it: text as it stands, folded unless the attribute is case-exact (#2051); a Guid, whole number or decimal from
+    /// the text with surrounding white space removed. Text that cannot be read as the type gives no probe, so it can
+    /// match nothing of that type, which is not an error (a value can read as one candidate type and not another).
+    /// The patterns are checked before each cast so that no text can fail the statement, and they keep to the forms
+    /// .NET reads too: PostgreSQL alone would read <c>0x1F</c> or <c>1_000</c> as a number. Group separators and a
+    /// trailing sign, which .NET reads in a decimal, are not read here.
+    /// </para>
+    /// <para>
+    /// A value step 3 resolved by Secondary External ID gets no probe: that resolution stands.
+    /// </para>
+    /// </remarks>
+    private static readonly string ReferenceFixupExternalIdProbesSql = $"""
+        CREATE TEMP TABLE "{ReferenceFixupProbesTable}" AS
+        WITH lookups AS MATERIALIZED (
+            SELECT held.attribute_id, anchor."Id" AS anchor_id, anchor."ConnectedSystemObjectTypeId" AS anchor_type_id,
+                   anchor."Type" AS anchor_data_type, anchor."CaseExact" AS case_exact
+            FROM (SELECT DISTINCT o.attribute_id FROM "{ReferenceFixupOutstandingTable}" o) held
+            JOIN "ConnectedSystemAttributes" reference_attr ON reference_attr."Id" = held.attribute_id
+            JOIN "ConnectedSystemObjectTypes" target_type ON target_type."ConnectedSystemId" = @connectedSystemId
+                AND (reference_attr."ReferencedObjectTypeId" IS NULL OR target_type."Id" = reference_attr."ReferencedObjectTypeId")
+            JOIN "ConnectedSystemAttributes" anchor ON anchor."ConnectedSystemObjectTypeId" = target_type."Id"
+                AND anchor."IsExternalId" = true
+            WHERE reference_attr."ReferencedObjectTypeId" IS NOT NULL
+               OR NOT EXISTS (
+                    SELECT 1 FROM "ConnectedSystemAttributes" secondary
+                    WHERE secondary."ConnectedSystemObjectTypeId" = reference_attr."ConnectedSystemObjectTypeId"
+                      AND secondary."IsSecondaryExternalId" = true
+                      AND secondary."Type" = {(int)AttributeDataType.Text})
+        )
+        SELECT p.av_id, p.owner_id, p.reference_value, p.anchor_id, p.anchor_type_id, p.anchor_data_type, p.case_exact,
+               p.lower_text, p.guid_value, p.int_value, p.long_value, p.decimal_value
+        FROM (
+            SELECT o.av_id, o.owner_id, o.reference_value, l.anchor_id, l.anchor_type_id, l.anchor_data_type, l.case_exact,
+                   CASE WHEN l.anchor_data_type = {(int)AttributeDataType.Text} THEN o.lower_value END AS lower_text,
+                   CASE WHEN l.anchor_data_type = {(int)AttributeDataType.Guid}
+                             AND t.trimmed ~ '{ReferenceFixupGuidPattern}'
+                        THEN t.trimmed::uuid END AS guid_value,
+                   CASE WHEN l.anchor_data_type = {(int)AttributeDataType.Number}
+                             AND t.trimmed ~ '^[+-]?[0-9]+$' AND pg_input_is_valid(t.trimmed, 'integer')
+                        THEN t.trimmed::integer END AS int_value,
+                   CASE WHEN l.anchor_data_type = {(int)AttributeDataType.LongNumber}
+                             AND t.trimmed ~ '^[+-]?[0-9]+$' AND pg_input_is_valid(t.trimmed, 'bigint')
+                        THEN t.trimmed::bigint END AS long_value,
+                   CASE WHEN l.anchor_data_type = {(int)AttributeDataType.Decimal}
+                             AND t.trimmed ~ '^[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)$' AND pg_input_is_valid(t.trimmed, 'numeric')
+                        THEN t.trimmed::numeric END AS decimal_value
+            FROM "{ReferenceFixupOutstandingTable}" o
+            JOIN lookups l ON l.attribute_id = o.attribute_id
+            CROSS JOIN LATERAL (
+                SELECT btrim(o.reference_value, ' ' || chr(9) || chr(10) || chr(11) || chr(12) || chr(13)) AS trimmed) t
+            WHERE o.reference_value <> ''
+              AND NOT EXISTS (SELECT 1 FROM "{ReferenceFixupResolutionsTable}" f WHERE f.av_id = o.av_id)
+        ) p
+        WHERE num_nonnulls(p.lower_text, p.guid_value, p.int_value, p.long_value, p.decimal_value) > 0;
+        ANALYZE "{ReferenceFixupProbesTable}";
+        SELECT DISTINCT p.anchor_data_type FROM "{ReferenceFixupProbesTable}" p;
+        """;
+
+    /// <summary>
+    /// Step 5 of <see cref="FixupCrossBatchReferenceIdsAsync"/>: the resolutions by External ID (#3205), added to the
+    /// resolutions by Secondary External ID, and the count of both.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// One arm for each External ID data type the probes hold, compared as
+    /// <see cref="GetConnectedSystemObjectIdsByAttributeValuesAsync"/> compares that type: text by <c>LOWER()</c>, and
+    /// exactly as well where the External ID attribute is case-exact (#2051); a Guid, whole number or decimal by its
+    /// own value column. Every arm names the External ID attribute and the value together, which is what the existing
+    /// indexes on (AttributeId, value) are keyed by, so a probe is one index seek; the <c>IS NOT NULL</c> restates each
+    /// index's predicate so the planner can see the index applies. The probes are indexed the same way first, so a
+    /// plan driven from the values looks a probe up too, and neither order can pair every probe with every value
+    /// (#2706). The object holding a matching value is checked to be in the Connected System by primary key in a
+    /// scalar subquery, as step 1 checks each value's owner, so the planner cannot drive the join from every object
+    /// in the system on a stale estimate of how many there are. Only the arms and indexes of the data types present
+    /// are written, so a Connected System whose External IDs are all Guids plans and runs one arm.
+    /// </para>
+    /// <para>
+    /// A value that matches objects of more than one Object Type is ambiguous and is not resolved, as the import does
+    /// not guess between them (#1285): the window compares the lowest and highest Object Type each value matched,
+    /// which costs a sort of the matches and no join whose plan could go wrong. A value matching two objects of one
+    /// Object Type, which only a duplicated External ID produces, keeps both resolutions; the apply gives it one.
+    /// </para>
+    /// <para>
+    /// The column names come from the fixed list below, never from outside.
+    /// </para>
+    /// </remarks>
+    private static string ReferenceFixupExternalIdResolutionsSql(IReadOnlyCollection<int> anchorDataTypes)
+    {
+        (AttributeDataType Type, string ProbeColumn, string ValueMatch, string CaseExactRule)[] lookups =
+        [
+            (AttributeDataType.Text, "lower_text",
+                """LOWER(target_av."StringValue") = p.lower_text AND target_av."StringValue" IS NOT NULL""",
+                """AND (NOT p.case_exact OR target_av."StringValue" = p.reference_value)"""),
+            (AttributeDataType.Guid, "guid_value", """target_av."GuidValue" = p.guid_value AND target_av."GuidValue" IS NOT NULL""", ""),
+            (AttributeDataType.Number, "int_value", """target_av."IntValue" = p.int_value AND target_av."IntValue" IS NOT NULL""", ""),
+            (AttributeDataType.LongNumber, "long_value", """target_av."LongValue" = p.long_value AND target_av."LongValue" IS NOT NULL""", ""),
+            (AttributeDataType.Decimal, "decimal_value", """target_av."DecimalValue" = p.decimal_value AND target_av."DecimalValue" IS NOT NULL""", "")
+        ];
+        var present = lookups.Where(lookup => anchorDataTypes.Contains((int)lookup.Type)).ToList();
+
+        var probeIndexes = string.Join("\n", present.Select(lookup =>
+            $"""CREATE INDEX ON "{ReferenceFixupProbesTable}" (anchor_id, {lookup.ProbeColumn});"""));
+        var arms = string.Join("\nUNION ALL\n", present.Select(lookup => $"""
+            SELECT p.av_id, p.owner_id, p.anchor_type_id, target_av."ConnectedSystemObjectId" AS target_id
+            FROM "{ReferenceFixupProbesTable}" p
+            JOIN "ConnectedSystemObjectAttributeValues" target_av ON target_av."AttributeId" = p.anchor_id
+                AND {lookup.ValueMatch}
+            WHERE (SELECT target_cso."ConnectedSystemId" FROM "ConnectedSystemObjects" target_cso
+                   WHERE target_cso."Id" = target_av."ConnectedSystemObjectId") = @connectedSystemId
+              {lookup.CaseExactRule}
+            """));
+
+        // bulk-sql-column-exemption: the fix-up's own session temp table, whose columns are not an entity's.
+        return $"""
+            {probeIndexes}
+            INSERT INTO "{ReferenceFixupResolutionsTable}" (rn, av_id, owner_id, target_id)
+            SELECT (SELECT COUNT(*) FROM "{ReferenceFixupResolutionsTable}") + row_number() OVER (), m.av_id, m.owner_id, m.target_id
+            FROM (
+                SELECT matched.av_id, matched.owner_id, matched.target_id,
+                       MIN(matched.anchor_type_id) OVER (PARTITION BY matched.av_id) AS first_type_id,
+                       MAX(matched.anchor_type_id) OVER (PARTITION BY matched.av_id) AS last_type_id
+                FROM (
+            {arms}
+                ) matched
+            ) m
+            WHERE m.first_type_id = m.last_type_id;
+            SELECT COUNT(*) FROM "{ReferenceFixupResolutionsTable}";
+            """;
+    }
+
+    /// <summary>
+    /// Applies one range of the reference fix-up's resolutions: marks the objects holding the range's values pending
+    /// synchronisation, then gives the values their ids, as one batch, which is one implicit transaction unless the
+    /// caller already holds one. Returns how many values were given an id, and the objects marked.
+    /// </summary>
+    private static async Task<(int Resolved, HashSet<Guid> HoldersMarked)> ApplyReferenceFixupRangeAsync(NpgsqlConnection connection,
+        long rangeStart, long rangeEnd)
+    {
+        // Joined to the attribute values by primary key, so each batch is one index probe per resolution whatever the
+        // statistics say. The id test only rechecks the probed row: on its own it implies neither partial index's
+        // predicate, so it cannot hand the planner an outstanding-values index to drive the join from (the misestimate
+        // FixupCrossBatchChangeRecordReferenceIdsAsync records for its mark). It is also what keeps a value naming two
+        // objects, which only a duplicated Secondary External ID or External ID produces, to one of them, updated and
+        // counted once as the single UPDATE did, when its two resolutions fall in different batches.
+        var markHolders = MarkObjectsHoldingResolvedReferencesCommand();
+        var applyValues = new NpgsqlBatchCommand($"""
+            UPDATE "ConnectedSystemObjectAttributeValues" av
+            SET "ReferenceValueId" = f.target_id
+            FROM "{ReferenceFixupResolutionsTable}" f
+            WHERE f.rn > @rangeStart AND f.rn <= @rangeEnd
+              AND av."Id" = f.av_id
+              AND av."ReferenceValueId" IS NULL
+            """);
+
+        await using var batch = new NpgsqlBatch(connection) { Timeout = PostgresDataRepository.BulkOperationCommandTimeoutSeconds };
+        foreach (var command in new[] { markHolders, applyValues })
+        {
+            // Each statement of a batch binds its own parameters.
+            command.Parameters.Add(new NpgsqlParameter("rangeStart", NpgsqlTypes.NpgsqlDbType.Bigint) { Value = rangeStart });
+            command.Parameters.Add(new NpgsqlParameter("rangeEnd", NpgsqlTypes.NpgsqlDbType.Bigint) { Value = rangeEnd });
+            batch.BatchCommands.Add(command);
+        }
+
+        var holdersMarked = new HashSet<Guid>();
+        await using (var reader = await batch.ExecuteReaderAsync())
+        {
+            while (await reader.ReadAsync())
+                holdersMarked.Add(reader.GetGuid(0));
+
+            // Steps past the second statement, which returns no rows, so that it has completed and reported its count.
+            await reader.NextResultAsync();
+        }
+
+        return (applyValues.RecordsAffected, holdersMarked);
+    }
+
+    /// <summary>
+    /// The statement that marks pending synchronisation every object holding a value in one range of the reference
+    /// fix-up's resolutions (#3205), returning the objects it marked. It reads <c>@rangeStart</c> and <c>@rangeEnd</c>.
+    /// </summary>
+    /// <remarks>
+    /// Sent ahead of the statement that gives those values their ids, in the same transaction, so the mark commits with
+    /// the ids and each object's row is locked before any of its values is written. Written whether or not the object
+    /// already carries the mark, so that the row's version moves: a synchronisation that read the object before its
+    /// value was resolved, and clears the mark under the version it read (#2092), leaves this one in place. The rows
+    /// are locked in Id order before they are written, as the import's update, the synchronisation's join-state write
+    /// and the deletion's mark (<c>ConnectedSystemObjectDeletionSql</c>) lock theirs, so two of these writers holding
+    /// rows the other wants cannot deadlock. It waits for a row another writer holds: the mark must be written. An
+    /// object is marked for every resolution in the range, including one the id test then leaves alone (a value naming
+    /// two objects, or one another writer resolved first); marking an object that turns out unchanged costs one
+    /// synchronisation of it and nothing else. A narrow mark update, exempt from the bulk column-list rule as the other
+    /// mark writers are.
+    /// </remarks>
+    private static NpgsqlBatchCommand MarkObjectsHoldingResolvedReferencesCommand() => new($"""
+        WITH locked AS (
+            SELECT cso."Id"
+            FROM "ConnectedSystemObjects" AS cso
+            WHERE cso."Id" IN (
+                    SELECT f.owner_id
+                    FROM "{ReferenceFixupResolutionsTable}" AS f
+                    WHERE f.rn > @rangeStart AND f.rn <= @rangeEnd)
+            ORDER BY cso."Id"
+            FOR NO KEY UPDATE OF cso
+        )
+        UPDATE "ConnectedSystemObjects" AS cso
+        SET "SynchronisationPending" = true
+        FROM locked
+        WHERE cso."Id" = locked."Id"
+        RETURNING cso."Id"
+        """);
 
     /// <summary>
     /// Runs one of the reference fix-ups' statements (or a batch of them, one implicit transaction) on the given
@@ -896,6 +1157,32 @@ public partial class SyncRepository
         }
 
         throw new InvalidOperationException("The reference fix-up's batch returned no count.");
+    }
+
+    /// <summary>
+    /// As <see cref="ExecuteReferenceFixupCountWithJitOffAsync"/>, returning every row of the one result after it with
+    /// columns, the batch's final <c>SELECT</c> of one integer column, which may have no rows.
+    /// </summary>
+    private static async Task<List<int>> ExecuteReferenceFixupValuesWithJitOffAsync(NpgsqlConnection connection, int connectedSystemId, string sql)
+    {
+        await using var command = NewReferenceFixupCommand(connection, connectedSystemId, $"{TransactionJit.DisableSql};\n{sql}");
+        await using var reader = await command.ExecuteReaderAsync();
+        if (await TransactionJit.SkipDisableResultAsync(reader))
+        {
+            do
+            {
+                if (reader.FieldCount == 0)
+                    continue;
+
+                var values = new List<int>();
+                while (await reader.ReadAsync())
+                    values.Add(reader.GetInt32(0));
+                return values;
+            }
+            while (await reader.NextResultAsync());
+        }
+
+        throw new InvalidOperationException("The reference fix-up's batch returned no result.");
     }
 
     private static NpgsqlCommand NewReferenceFixupCommand(NpgsqlConnection connection, int connectedSystemId, string sql)
