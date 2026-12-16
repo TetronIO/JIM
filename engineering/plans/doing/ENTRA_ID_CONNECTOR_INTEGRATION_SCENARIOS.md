@@ -75,7 +75,8 @@ Source: a CSV HR source projecting people and their departments, as Scenario 001
 4. **Membership:** add and remove members; add a member beyond the 20 Graph takes on a create.
 5. **Leaver:** with the rule's Deprovisioning Action Disable, a leaver is disabled and disconnected (#2085); with Delete, deleted, and the harness finds it in deleted items.
 6. **Idempotence:** a second synchronisation and export with nothing changed produce no Pending Exports.
-7. **Untouchable accounts:** the tenant's own accounts are imported, out of every rule's scope, and the snapshot comparison shows them unchanged.
+7. **Back to back:** an attribute and a membership change are exported and confirmed by a Delta Import straight after, with no wait for Graph to show the export, as a Schedule runs an Export, a Delta Import and a Delta Synchronisation. Every other step waits and confirms with a Full Import. JIM must settle within a few such rounds with nothing worse on the way than an export reported as not confirmed; the step records how many rounds it took and how many Delta Imports reported one.
+8. **Untouchable accounts:** the tenant's own accounts are imported, out of every rule's scope, and the snapshot comparison shows them unchanged.
 
 Not tested live: a deliberate write to an administrator. Graph refuses sensitive actions (disabling, renaming, password, deletion) on privileged accounts even with `User.ReadWrite.All`, but a property that is not sensitive (a job title) would be written, and the tenant's administrators are shared with Scenario 035. That refusal stays covered by the Connector's unit tests of error classification.
 
