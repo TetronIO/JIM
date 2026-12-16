@@ -18,8 +18,9 @@ namespace JIM.Worker.Tests.Repositories;
 /// COPY statements naming the table, and EF inserts through <c>ConnectedSystemObjects.Add</c>; whole-entity EF saves
 /// need no entry, since the model ignores the mark on update. Deletes need none either: a deleted row has nothing left
 /// to synchronise (the objects a deletion leaves holding references to it do, and that mark is a writer of its own).
-/// Each writer's behaviour is proved against PostgreSQL by <c>SynchronisationPendingDatabaseTests</c>, and the
-/// deletion's by <c>ConnectedSystemObjectBatchDeletionDatabaseTests</c>.
+/// Each writer's behaviour is proved against PostgreSQL by <c>SynchronisationPendingDatabaseTests</c>, the
+/// deletion's by <c>ConnectedSystemObjectBatchDeletionDatabaseTests</c>, and the reference fix-up's by
+/// <c>CsoReferenceFixupDatabaseTests</c>.
 /// </para>
 /// </summary>
 [TestFixture]
@@ -42,7 +43,10 @@ public class ConnectedSystemObjectWriterCompletenessTests
         // A Unique Value Generation commit loser, whose own data is unchanged but must be processed again (#2309).
         "MarkConnectedSystemObjectsSynchronisationPendingAsync",
         // An object left holding a reference to a deleted object: what it flows changed, though no import wrote it (#3205).
-        "MarkObjectsHoldingReferencesAsync"
+        "MarkObjectsHoldingReferencesAsync",
+        // An object holding a kept identifier the system-wide reference pass links to an object, such as a restored
+        // member: the same change the other way round (#3205).
+        "MarkObjectsHoldingResolvedReferencesCommand"
     ];
 
     /// <summary>Methods that write the table without announcing a change, with the reason each needs no mark.</summary>

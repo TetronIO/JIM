@@ -1,6 +1,7 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using System.Globalization;
 using JIM.Models.Localisation;
 using JIM.Data.Repositories;
 using JIM.Models.Activities;
@@ -1973,13 +1974,12 @@ public partial class SyncRepository : ISyncRepository
         // batchSize only affects the PostgreSQL implementation's statement chunking; the in-memory
         // resolution below is a single pass either way.
         var resolved = 0;
+        ExternalIdTargets? externalIdTargets = null;
         foreach (var cso in GetCsosForSystem(connectedSystemId))
         {
-            foreach (var av in cso.AttributeValues)
+            var linked = false;
+            foreach (var av in cso.AttributeValues.Where(av => av.UnresolvedReferenceValue != null && !av.ReferenceValueId.HasValue))
             {
-                if (av.UnresolvedReferenceValue == null || av.ReferenceValueId.HasValue)
-                    continue;
-
                 // Mirrors the Postgres fixup: the CSO whose Secondary External ID the reference names, ignoring case
                 // unless that attribute is case-exact (#2051).
                 var target = GetCsosForSystem(connectedSystemId)
@@ -1988,15 +1988,131 @@ public partial class SyncRepository : ISyncRepository
                                     tav.StringValue != null &&
                                     IdentifierKey.AreSame(tav.StringValue, av.UnresolvedReferenceValue, IsCaseExact(tav.AttributeId))));
 
-                if (target != null)
+                // Then, as the Postgres fixup does, the CSO whose External ID it names (#3205), where the import's own
+                // lookup would resolve the reference that way.
+                if (target == null && ResolvesByExternalId(av, out var declaredTargetTypeId))
                 {
-                    av.ReferenceValueId = target.Id;
-                    av.ReferenceValue = target;
-                    resolved++;
+                    externalIdTargets ??= BuildExternalIdTargets(connectedSystemId);
+                    target = externalIdTargets.Find(av.UnresolvedReferenceValue!, declaredTargetTypeId);
                 }
+
+                if (target == null)
+                    continue;
+
+                av.ReferenceValueId = target.Id;
+                av.ReferenceValue = target;
+                resolved++;
+                linked = true;
+            }
+
+            // What the object flows has changed, though no import wrote it: marked as the Postgres fixup marks it, with
+            // the row version moved so a clear guarded by an earlier read leaves the mark (#3205).
+            if (linked)
+            {
+                cso.SynchronisationPending = true;
+                BumpRowVersion(cso);
             }
         }
         return Task.FromResult(resolved);
+    }
+
+    /// <summary>
+    /// Whether the reference fix-up looks a reference value up by External ID, by the rule the import's own lookup
+    /// follows (#1285) and the Postgres fixup's <c>lookups</c> states: a Reference attribute that declares its target
+    /// Object Type names an object of that type; one that does not is resolved by Secondary External ID alone where
+    /// its own Object Type has a text one, and otherwise could name an object of any Object Type. An attribute the
+    /// repository holds no definition of is not looked up, as the Postgres fixup finds no row for it.
+    /// </summary>
+    private bool ResolvesByExternalId(ConnectedSystemObjectAttributeValue referenceValue, out int? declaredTargetTypeId)
+    {
+        declaredTargetTypeId = null;
+        var declaringType = _objectTypes.Values.FirstOrDefault(type => type.Attributes.Any(a => a.Id == referenceValue.AttributeId));
+        if (declaringType == null || string.IsNullOrEmpty(referenceValue.UnresolvedReferenceValue))
+            return false;
+
+        declaredTargetTypeId = declaringType.Attributes.First(a => a.Id == referenceValue.AttributeId).ReferencedObjectTypeId;
+        return declaredTargetTypeId.HasValue ||
+               !declaringType.Attributes.Any(a => a.IsSecondaryExternalId && a.Type == AttributeDataType.Text);
+    }
+
+    /// <summary>
+    /// The Connected System's objects by External ID, for the reference fix-up: each Object Type's External ID
+    /// attributes, and the first object holding each value of one, keyed as that attribute's data type compares.
+    /// </summary>
+    private ExternalIdTargets BuildExternalIdTargets(int connectedSystemId)
+    {
+        var anchorsByTypeId = new Dictionary<int, List<ConnectedSystemObjectTypeAttribute>>();
+        var objects = new Dictionary<(int AnchorAttributeId, string Key), ConnectedSystemObject>();
+        foreach (var cso in GetCsosForSystem(connectedSystemId))
+        {
+            if (!anchorsByTypeId.TryGetValue(cso.TypeId, out var anchors))
+            {
+                anchors = _objectTypes.TryGetValue(cso.TypeId, out var type) ? type.Attributes.Where(a => a.IsExternalId).ToList() : [];
+                anchorsByTypeId[cso.TypeId] = anchors;
+            }
+
+            var held = anchors.SelectMany(anchor => cso.AttributeValues
+                .Where(value => value.AttributeId == anchor.Id)
+                .Select(value => (AnchorId: anchor.Id, Key: ExternalIdTargets.StoredKey(anchor, value))));
+            foreach (var (anchorId, key) in held.Where(pair => pair.Key != null))
+                objects.TryAdd((anchorId, key!), cso);
+        }
+
+        return new ExternalIdTargets(anchorsByTypeId, objects);
+    }
+
+    /// <summary>
+    /// What <see cref="BuildExternalIdTargets"/> builds, and the lookup the reference fix-up makes in it.
+    /// </summary>
+    private sealed record ExternalIdTargets(
+        Dictionary<int, List<ConnectedSystemObjectTypeAttribute>> AnchorsByTypeId,
+        Dictionary<(int AnchorAttributeId, string Key), ConnectedSystemObject> Objects)
+    {
+        /// <summary>
+        /// The object a reference names by External ID: of the declared target Object Type alone where there is one,
+        /// otherwise of whichever Object Type holds it. A reference objects of more than one Object Type hold is
+        /// ambiguous and names none (#1285); within one Object Type the first object holding it stands.
+        /// </summary>
+        public ConnectedSystemObject? Find(string reference, int? declaredTargetTypeId)
+        {
+            var matches = AnchorsByTypeId
+                .Where(type => declaredTargetTypeId == null || type.Key == declaredTargetTypeId)
+                .Select(type => (TypeId: type.Key, Match: type.Value
+                    .Select(anchor => (AnchorId: anchor.Id, Key: ReferenceKey(anchor, reference)))
+                    .Where(probe => probe.Key != null)
+                    .Select(probe => Objects.GetValueOrDefault((probe.AnchorId, probe.Key!)))
+                    .FirstOrDefault(match => match != null)))
+                .Where(type => type.Match != null)
+                .ToList();
+            return matches.Count == 1 ? matches[0].Match : null;
+        }
+
+        /// <summary>A stored External ID value as a key, by the column its attribute's data type is stored in.</summary>
+        public static string? StoredKey(ConnectedSystemObjectTypeAttribute anchor, ConnectedSystemObjectAttributeValue value) => anchor.Type switch
+        {
+            AttributeDataType.Text => value.StringValue == null ? null : IdentifierKey.For(value.StringValue, anchor.CaseExact),
+            AttributeDataType.Guid => value.GuidValue?.ToString("D"),
+            AttributeDataType.Number => value.IntValue?.ToString(CultureInfo.InvariantCulture),
+            AttributeDataType.LongNumber => value.LongValue?.ToString(CultureInfo.InvariantCulture),
+            AttributeDataType.Decimal => value.DecimalValue.HasValue ? ExternalIdValue.ToCanonicalString(value.DecimalValue.Value) : null,
+            _ => null
+        };
+
+        /// <summary>
+        /// A reference as the key of the External ID it would name, read through the attribute's data type as the
+        /// import reads it; null where it cannot be read as that type, so it names nothing of it (#1285).
+        /// </summary>
+        private static string? ReferenceKey(ConnectedSystemObjectTypeAttribute anchor, string reference) => anchor.Type switch
+        {
+            AttributeDataType.Text => IdentifierKey.For(reference, anchor.CaseExact),
+            AttributeDataType.Guid => Guid.TryParse(reference, out var guid) ? guid.ToString("D") : null,
+            AttributeDataType.Number => int.TryParse(reference, out var number) ? number.ToString(CultureInfo.InvariantCulture) : null,
+            AttributeDataType.LongNumber => long.TryParse(reference, out var longNumber) ? longNumber.ToString(CultureInfo.InvariantCulture) : null,
+            AttributeDataType.Decimal => decimal.TryParse(reference, NumberStyles.Number, CultureInfo.InvariantCulture, out var decimalNumber)
+                ? ExternalIdValue.ToCanonicalString(decimalNumber)
+                : null,
+            _ => null
+        };
     }
 
     public Task<int> FixupCrossBatchChangeRecordReferenceIdsAsync(int connectedSystemId, int? batchSize = null)
