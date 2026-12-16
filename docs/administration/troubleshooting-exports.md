@@ -74,9 +74,9 @@ The SQL Connector's messages begin `The database refused the change (...)`, nami
 
 ## :material-clock-alert-outline: **Export Pending**: `We exported a change, but did not get confirmation of it`
 
-**What it means.** JIM exported a change, but the confirming import read back a different value, or none. The Connected System changed the value as it stored it (often its case), or the import does not return that attribute. JIM exports the change again at every Export run, and reports it on every confirming import that does not see it.
+**What it means.** JIM exported a change, but the confirming import read back a different value, or none. The Connected System changed the value as it stored it (often its case), or the import does not return that attribute, or the system answered the import from before the export, as an eventually consistent one such as Entra ID can ([Eventual consistency](../connectors/jim-graph-connector.md#eventual-consistency)). JIM exports the change again at every Export run, and reports it on every confirming import that does not see it.
 
-**How to fix.** Compare what JIM exported with what the Connected System holds. Where the system changes the case, see [When a target changes the case of a value](../concepts/case-sensitivity.md#when-a-target-changes-the-case-of-a-value); where the import cannot see the attribute, select it on the Connected System's schema.
+**How to fix.** Compare what JIM exported with what the Connected System holds. Where the system changes the case, see [When a target changes the case of a value](../concepts/case-sensitivity.md#when-a-target-changes-the-case-of-a-value); where the import cannot see the attribute, select it on the Connected System's schema. Where the system had not caught up, there is nothing to fix: the next export and the import after it settle it.
 
 **Check.** The next confirming import records no Export Pending items, and the Pending Export clears.
 
