@@ -165,6 +165,10 @@ jobs:
         uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
         with:
           python-version: 3.x
+      # The link checker runs from a Docker Hub image, which comes through a mirror; see the action for why.
+      - name: Pull Docker Hub images through a mirror
+        if: steps.docs-sources.outputs.changed == 'true'
+        uses: ./.github/actions/docker-hub-mirror
       - name: Build the docs site strictly and check every link in it
         if: steps.docs-sources.outputs.changed == 'true'
         run: |
