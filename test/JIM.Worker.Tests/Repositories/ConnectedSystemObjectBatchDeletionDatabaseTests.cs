@@ -48,8 +48,9 @@ public class ConnectedSystemObjectBatchDeletionDatabaseTests
 {
     private const int ValuesPerObject = 25;
 
-    // Two updates clearing references to the objects and the delete itself; the generated-value retirement is a raw
-    // command of its own, which the counter does not see. Anything above this is a statement per object or per value.
+    // Two updates clearing references to the objects and the delete itself; the generated-value retirement, and the
+    // mark on the objects holding those references (#3205), are raw commands of their own, which the counter does not
+    // see. Anything above this is a statement per object or per value.
     private const int MaxStatements = 3;
 
     private string _connectionString = null!;
@@ -200,6 +201,8 @@ public class ConnectedSystemObjectBatchDeletionDatabaseTests
         await using var ctx = NewPageContext(counter);
         var repository = new PostgresDataRepository(ctx);
         var tracked = await LoadTrackedAsync(ctx, seeded);
+        // As a page load leaves a resolved reference: the Metaverse Object the object it names is joined to (not mapped).
+        tracked.ReferencingValue.ResolvedReferenceMetaverseObjectId = seeded.JoinedMetaverseObjectId;
 
         if (entryPoint == DeletionEntryPoint.ConnectedSystemObjects)
             await repository.ConnectedSystems.DeleteConnectedSystemObjectsAsync([tracked.Deleted]);
@@ -217,6 +220,9 @@ public class ConnectedSystemObjectBatchDeletionDatabaseTests
 
             Assert.That(tracked.ReferencingValue.ReferenceValueId, Is.Null, "the other object's reference to it is cleared");
             Assert.That(tracked.ReferencingValue.ReferenceValue, Is.Null);
+            Assert.That(tracked.ReferencingValue.ResolvedReferenceMetaverseObjectId, Is.Null, "with the Metaverse Object a page load resolved for it");
+            Assert.That(tracked.Referencing.SynchronisationPending, Is.True, "and the object holding it reads as marked pending synchronisation (#3205)");
+            Assert.That(ctx.Entry(tracked.Referencing).State, Is.EqualTo(EntityState.Unchanged), "as persisted, not as a change to write");
             Assert.That(tracked.MetaverseValue.UnresolvedReferenceValueId, Is.Null, "the Metaverse Object value's unresolved reference to it is cleared");
             Assert.That(tracked.MetaverseValue.UnresolvedReferenceValue, Is.Null);
             Assert.That(tracked.PendingExport.ConnectedSystemObjectId, Is.Null, "the Pending Export's reference is cleared, as the database cleared it");
@@ -252,6 +258,50 @@ public class ConnectedSystemObjectBatchDeletionDatabaseTests
         await AssertDatabaseAfterDeletionAsync(seeded);
     }
 
+    /// <summary>
+    /// The mark is written even where the object holding the reference already carries it (#3205), so the row version
+    /// moves. A synchronisation that loaded the object while its link still stood clears the mark under the version it
+    /// read (#2092); a mark left unwritten would keep that version, and the clear would take it with the link's removal
+    /// never processed.
+    /// </summary>
+    [Test]
+    public async Task DeleteConnectedSystemObjectsAsync_ObjectHoldingAReferenceAlreadyMarked_MovesItsRowVersionAsync(
+        [Values] DeletionEntryPoint entryPoint, [Values] bool alreadyMarked)
+    {
+        var seeded = await SeedObjectWithEveryKindOfReferenceAsync();
+        await using (var mark = NewContext())
+        {
+            await mark.Database.ExecuteSqlRawAsync(
+                @"UPDATE ""ConnectedSystemObjects"" SET ""SynchronisationPending"" = {0} WHERE ""Id"" = {1}", alreadyMarked, seeded.ReferencingId);
+        }
+
+        async Task<(bool Marked, uint RowVersion)> ReadAsync()
+        {
+            await using var read = NewContext();
+            var row = await read.ConnectedSystemObjects.AsNoTracking().Where(c => c.Id == seeded.ReferencingId)
+                .Select(c => new { c.SynchronisationPending, c.xmin }).SingleAsync();
+            return (row.SynchronisationPending, row.xmin);
+        }
+
+        var before = await ReadAsync();
+        await using (var ctx = NewPageContext())
+        {
+            var repository = new PostgresDataRepository(ctx);
+            if (entryPoint == DeletionEntryPoint.ConnectedSystemObjects)
+                await repository.ConnectedSystems.DeleteConnectedSystemObjectsAsync([await ctx.ConnectedSystemObjects.SingleAsync(c => c.Id == seeded.DeletedId)]);
+            else
+                await repository.Sync.DeleteConnectedSystemObjectsByIdsAsync([seeded.DeletedId]);
+        }
+        var after = await ReadAsync();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(before.Marked, Is.EqualTo(alreadyMarked), "precondition");
+            Assert.That(after.Marked, Is.True, "the object left holding the value is marked pending synchronisation");
+            Assert.That(after.RowVersion, Is.Not.EqualTo(before.RowVersion), "and its row version moved");
+        }
+    }
+
     private async Task AssertDatabaseAfterDeletionAsync(SeededReferences seeded)
     {
         await using var verify = NewContext();
@@ -266,6 +316,8 @@ public class ConnectedSystemObjectBatchDeletionDatabaseTests
 
             var referencingValue = await verify.ConnectedSystemObjectAttributeValues.SingleAsync(v => v.Id == seeded.ReferencingValueId);
             Assert.That(referencingValue.ReferenceValueId, Is.Null, "the other object keeps its value, without the reference");
+            var referencing = await verify.ConnectedSystemObjects.SingleAsync(c => c.Id == seeded.ReferencingId);
+            Assert.That(referencing.SynchronisationPending, Is.True, "and is marked pending synchronisation, so the next synchronisation processes it (#3205)");
             var metaverseValue = await verify.MetaverseObjectAttributeValues.SingleAsync(v => v.Id == seeded.MetaverseValueId);
             Assert.That(metaverseValue.UnresolvedReferenceValueId, Is.Null, "the Metaverse Object keeps its value, without the reference");
             var pendingExport = await verify.PendingExports.SingleAsync(p => p.Id == seeded.PendingExportId);
@@ -286,6 +338,7 @@ public class ConnectedSystemObjectBatchDeletionDatabaseTests
         ConnectedSystem ConnectedSystem,
         MetaverseObject JoinedMetaverseObject,
         ConnectedSystemObject Deleted,
+        ConnectedSystemObject Referencing,
         ConnectedSystemObjectAttributeValue ReferencingValue,
         MetaverseObjectAttributeValue MetaverseValue,
         PendingExport PendingExport,
@@ -317,6 +370,7 @@ public class ConnectedSystemObjectBatchDeletionDatabaseTests
             connectedSystem,
             joinedMetaverseObject,
             deleted,
+            referencing,
             referencing.AttributeValues.Single(v => v.Id == seeded.ReferencingValueId),
             await ctx.MetaverseObjectAttributeValues.SingleAsync(v => v.Id == seeded.MetaverseValueId),
             await ctx.PendingExports.SingleAsync(p => p.Id == seeded.PendingExportId),
@@ -330,6 +384,7 @@ public class ConnectedSystemObjectBatchDeletionDatabaseTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(tracked.ReferencingValue.ReferenceValue, Is.SameAs(deleted), "fix-up joined the referencing value to the tracked object");
+            Assert.That(referencing.SynchronisationPending, Is.False, "precondition: the object holding the reference is not marked pending synchronisation");
             Assert.That(tracked.PendingExport.ConnectedSystemObject, Is.SameAs(deleted), "and the Pending Export");
             Assert.That(connectedSystem.Objects.Any(o => ReferenceEquals(o, deleted)), Is.True,
                 "fix-up added the object to the tracked Connected System's Objects, as on the Worker's context");

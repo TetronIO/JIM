@@ -41,6 +41,70 @@ public class SyncRepositorySynchronisationPendingTests
         AttributeValues = []
     };
 
+    /// <summary>
+    /// Deleting an object clears every other object's link to it and marks the object left holding the value (#3205),
+    /// as <c>ConnectedSystemObjectDeletionSql</c> does: a group whose member the source deleted without reporting the
+    /// group is then selected by the next Delta Synchronisation, which nothing else would make it.
+    /// </summary>
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task DeleteConnectedSystemObjects_ObjectHoldingAReferenceToTheDeletedObject_IsMarkedAndSelectedAsync(bool byId)
+    {
+        var watermark = DateTime.UtcNow.AddMinutes(-5);
+        var member = Cso(created: watermark.AddHours(-1));
+        var group = Cso(created: watermark.AddHours(-1));
+        var memberValue = new ConnectedSystemObjectAttributeValue
+        {
+            Id = Guid.NewGuid(), AttributeId = 20, ReferenceValueId = member.Id, UnresolvedReferenceValue = "member-identifier",
+            ResolvedReferenceMetaverseObjectId = Guid.NewGuid()
+        };
+        group.AttributeValues.Add(memberValue);
+        var bystander = Cso(created: watermark.AddHours(-1));
+        _repo.SeedConnectedSystemObject(member);
+        _repo.SeedConnectedSystemObject(group);
+        _repo.SeedConnectedSystemObject(bystander);
+        var versionBefore = group.xmin;
+
+        if (byId)
+            await _repo.DeleteConnectedSystemObjectsByIdsAsync([member.Id]);
+        else
+            await _repo.DeleteConnectedSystemObjectsAsync([member]);
+
+        var page = await _repo.GetConnectedSystemObjectsModifiedSinceAsync(CsId, watermark, 1, 10, afterId: Guid.Empty);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(memberValue.ReferenceValueId, Is.Null, "the link to the deleted object is cleared");
+            Assert.That(memberValue.ResolvedReferenceMetaverseObjectId, Is.Null, "with what a page load resolved for it");
+            Assert.That(memberValue.UnresolvedReferenceValue, Is.EqualTo("member-identifier"), "the identifier it was imported as stays");
+            Assert.That(group.SynchronisationPending, Is.True, "the object left holding the value is marked");
+            Assert.That(group.xmin, Is.Not.EqualTo(versionBefore), "and its row version moves, so a clear guarded by an earlier read leaves the mark");
+            Assert.That(bystander.SynchronisationPending, Is.False, "an object holding no reference to it is not");
+            Assert.That(page.Results.Select(cso => cso.Id), Is.EquivalentTo(new[] { group.Id }), "so the next Delta Synchronisation selects it");
+        }
+    }
+
+    /// <summary>
+    /// Objects deleted together that refer to each other are not marked: there is nothing left of them to process.
+    /// </summary>
+    [Test]
+    public async Task DeleteConnectedSystemObjects_DeletedObjectsReferringToEachOther_MarksNeitherAsync()
+    {
+        var watermark = DateTime.UtcNow.AddMinutes(-5);
+        var manager = Cso(created: watermark.AddHours(-1));
+        var report = Cso(created: watermark.AddHours(-1));
+        report.AttributeValues.Add(new ConnectedSystemObjectAttributeValue { Id = Guid.NewGuid(), AttributeId = 21, ReferenceValueId = manager.Id, UnresolvedReferenceValue = "manager-identifier" });
+        _repo.SeedConnectedSystemObject(manager);
+        _repo.SeedConnectedSystemObject(report);
+
+        await _repo.DeleteConnectedSystemObjectsAsync([manager, report]);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(report.SynchronisationPending, Is.False);
+            Assert.That(await _repo.GetConnectedSystemObjectModifiedSinceCountAsync(CsId, watermark), Is.Zero);
+        }
+    }
+
     [Test]
     public async Task GetConnectedSystemObjectModifiedSinceCountAsync_TimestampEqualToTheWatermark_IsNotCountedAsync()
     {

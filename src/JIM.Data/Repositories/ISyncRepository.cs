@@ -713,6 +713,12 @@ public interface ISyncRepository
     /// no longer tracked, and every tracked foreign key the database set to null set to null, so a later save writes
     /// nothing. The objects need not be tracked, and nothing they refer to may be attached.
     /// </para>
+    /// <para>
+    /// Another Connected System Object left holding a reference value whose link this clears is marked pending
+    /// synchronisation (#3205), whether or not it was already marked, so its row version moves: what it flows has
+    /// changed (a group has one member fewer) though no import wrote it, and the next synchronisation must process it.
+    /// The value keeps the identifier it was imported as.
+    /// </para>
     /// </summary>
     Task DeleteConnectedSystemObjectsAsync(List<ConnectedSystemObject> connectedSystemObjects);
 
