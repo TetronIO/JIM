@@ -274,6 +274,47 @@ public class SyncEngineExportSettlingReconciliationTests
         Assert.That(SyncEngine.GetExportSettlingCutoff(Window, ImportStartedAt), Is.EqualTo(ImportStartedAt.AddMinutes(-10)));
     }
 
+    // An exported Create a complete read did not list is judged by when it was last sent: the latest LastExportedAt of
+    // its changes awaiting confirmation.
+    [TestCase(2, true)]
+    [TestCase(11, false)]
+    public void IsExportedCreateInsideExportSettlingWindow_FollowsWhenTheCreateWasLastSent(int sentMinutesBeforeImport, bool expected)
+    {
+        var (_, pendingExport, _) = Arrange("Sales", TimeSpan.FromMinutes(sentMinutesBeforeImport));
+        pendingExport.ChangeType = PendingExportChangeType.Create;
+
+        Assert.That(SyncEngine.IsExportedCreateInsideExportSettlingWindow(pendingExport, Cutoff()), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void IsExportedCreateInsideExportSettlingWindow_NoRecordOfWhenItWasSent_IsFalse()
+    {
+        var (_, pendingExport, _) = Arrange("Sales", exportedBeforeImport: null);
+        pendingExport.ChangeType = PendingExportChangeType.Create;
+
+        Assert.That(SyncEngine.IsExportedCreateInsideExportSettlingWindow(pendingExport, Cutoff()), Is.False);
+    }
+
+    [Test]
+    public void IsExportedCreateInsideExportSettlingWindow_ConnectorDeclaresNoWindow_IsFalse()
+    {
+        var (_, pendingExport, _) = Arrange("Sales", TimeSpan.FromSeconds(5));
+        pendingExport.ChangeType = PendingExportChangeType.Create;
+
+        Assert.That(SyncEngine.IsExportedCreateInsideExportSettlingWindow(pendingExport, exportSettlingCutoff: null), Is.False);
+    }
+
+    [Test]
+    public void IsExportedCreateInsideExportSettlingWindow_ChangeAlreadyReportedNotConfirmed_DoesNotHoldTheCreate()
+    {
+        // A change an earlier import reported keeps that report; only a change still awaiting its first verdict can hold.
+        var (_, pendingExport, change) = Arrange("Sales", TimeSpan.FromMinutes(2));
+        pendingExport.ChangeType = PendingExportChangeType.Create;
+        change.Status = PendingExportAttributeChangeStatus.ExportedNotConfirmed;
+
+        Assert.That(SyncEngine.IsExportedCreateInsideExportSettlingWindow(pendingExport, Cutoff()), Is.False);
+    }
+
     private static void AssertRetriedAsToday(PendingExportReconciliationResult result, PendingExport pendingExport,
         PendingExportAttributeValueChange change)
     {

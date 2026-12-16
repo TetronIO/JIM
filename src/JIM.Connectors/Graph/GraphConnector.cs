@@ -99,8 +99,9 @@ public class GraphConnector : IConnector, IConnectorCapabilities, IConnectorSett
     /// <summary>
     /// Entra ID is eventually consistent: Microsoft Graph answers a read from replicas that can lag behind a write it has
     /// accepted, for one object and not another, so an import run soon after an export can return the values from before
-    /// it. Ten minutes covers the lag seen between an accepted write and every replica showing it, with room to spare; a
-    /// change an import does not show inside that time is held, not reported and sent again.
+    /// it, or leave an object just created out of a list. Ten minutes covers the lag seen between an accepted write and
+    /// every replica showing it, with room to spare; a change an import does not show inside that time, or a created
+    /// object a Full Import does not list, is held, not reported and sent again.
     /// </summary>
     public TimeSpan? ExportSettlingWindow => TimeSpan.FromMinutes(10);
     #endregion

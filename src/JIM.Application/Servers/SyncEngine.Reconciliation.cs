@@ -747,6 +747,31 @@ public partial class SyncEngine
         && lastExportedAt > cutoff;
 
     /// <summary>
+    /// Whether an exported Create a complete read did not list was sent too recently for an eventually consistent Connected
+    /// System to be expected to list the object (#3210): any of its changes is inside the window
+    /// (<see cref="IsInsideExportSettlingWindow"/>), which is to say the Create was last sent after
+    /// <paramref name="exportSettlingCutoff"/>. Judged from the changes' <see cref="PendingExportAttributeValueChange.LastExportedAt"/>,
+    /// which every export path stamps on what it sent, and not from the Pending Export's
+    /// <see cref="PendingExport.LastAttemptedAt"/>, which is when a batch was marked Executing and is stamped for a failed
+    /// or deferred attempt too. A Create with no record of when it was sent cannot be shown to be inside the window, so it
+    /// is judged as it always was. Always false, without reading a change, when the Connector declares no window (a null
+    /// cutoff).
+    /// </summary>
+    public static bool IsExportedCreateInsideExportSettlingWindow(PendingExport pendingExport, DateTime? exportSettlingCutoff)
+    {
+        if (exportSettlingCutoff == null)
+            return false;
+
+        foreach (var change in pendingExport.AttributeValueChanges)
+        {
+            if (IsInsideExportSettlingWindow(change, exportSettlingCutoff))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// Decides an unconfirmed connector-defined change Exchange may still owe (#2021, PRD requirement 12). The directory
     /// write did not make it: export staging queued the declared state for the Exchange delivery lane, and only Exchange
     /// acting on it, then an import reading what Exchange stamped, can confirm it.

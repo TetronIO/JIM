@@ -12,6 +12,8 @@ namespace JIM.Models.Interfaces;
 /// JIM reads the declaration when a confirming import judges what was exported. An exported change the import does not
 /// show, last exported less than the window before the import began reading, is held: it stays awaiting confirmation,
 /// is not sent again, and is not reported as a warning; the object's Run Profile Execution Item says so, as information.
+/// The same holds for an object JIM created that an import which read every object does not list: where the Create was
+/// last sent less than the window before the import began reading, it is held and stated, not marked for retry.
 /// Once the window has passed, a change the import still does not show is reported and sent again, as it is for every
 /// Connector. A change is never given up on (#2119).
 /// </para>
@@ -24,8 +26,9 @@ namespace JIM.Models.Interfaces;
 public interface IConnectorExportSettling
 {
     /// <summary>
-    /// How long after an export the Connected System can still answer an import with the values from before it, or null
-    /// when it cannot (the same as not implementing the interface). A zero or negative duration is treated as null.
+    /// How long after an export the Connected System can still answer an import with the values from before it, or leave
+    /// an object it has just created out of a list, or null when it cannot (the same as not implementing the interface).
+    /// A zero or negative duration is treated as null.
     /// </summary>
     public TimeSpan? ExportSettlingWindow { get; }
 }

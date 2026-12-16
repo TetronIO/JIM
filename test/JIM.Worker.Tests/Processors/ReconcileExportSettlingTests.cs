@@ -200,6 +200,32 @@ public class ReconcileExportSettlingTests
     }
 
     [Test]
+    public async Task ReconcilePendingExports_HeldChangeShownByALaterImport_IsConfirmedAndTheEarlierStatementStandsAsync()
+    {
+        var held = BuildFixture(importStartsAfterExport: TimeSpan.FromMinutes(2), importedDepartment: "Sales");
+        await ImportAsync(held);
+        var heldItem = ExecutionItems(held.Processor).Single();
+        Assert.That(heldItem.InformationMessage, Is.EqualTo(Statement));
+
+        // The Connected System has caught up: the later import reads the exported value.
+        held.Cso.AttributeValues.Single().StringValue = "Engineering";
+        var later = BuildFixture(importStartsAfterExport: TimeSpan.FromMinutes(4), importedDepartment: "Engineering", continuing: held);
+        await ImportAsync(later);
+
+        var confirmedItem = ExecutionItems(later.Processor).Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(later.Repository.PendingExports.ContainsKey(later.PendingExportId), Is.False, "confirmed, so the Pending Export is done");
+            Assert.That(confirmedItem, Is.Not.SameAs(heldItem), "each import records its own item");
+            Assert.That(confirmedItem.SyncOutcomes.Single().OutcomeType, Is.EqualTo(ActivityRunProfileExecutionItemSyncOutcomeType.ExportConfirmed));
+            Assert.That(confirmedItem.InformationMessage, Is.Null, "a confirmation says nothing of a hold");
+
+            Assert.That(heldItem.InformationMessage, Is.EqualTo(Statement), "the earlier import's statement is its record and stays as it was");
+            Assert.That(heldItem.SyncOutcomes.Single().OutcomeType, Is.EqualTo(ActivityRunProfileExecutionItemSyncOutcomeType.ExportAwaitingConfirmation));
+        }
+    }
+
+    [Test]
     public async Task ReconcilePendingExports_ConfirmedChangeBesideAHeldOne_AreSaidOnOneItemAsync()
     {
         var fixture = BuildFixture(importStartsAfterExport: TimeSpan.FromMinutes(2), importedDepartment: "Sales", alsoConfirmedJobTitle: true);

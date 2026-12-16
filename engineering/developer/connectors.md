@@ -101,7 +101,8 @@ Implement `IConnectorExportSettling` (`JIM.Models.Interfaces`) on such a Connect
 - **A change the import shows is confirmed at once, inside the window or outside it.** The window only delays the verdict on a change that is not shown.
 - **Declare the time your system needs, not a comfortable margin.** A value your system stores differently from what JIM sent is a real mismatch, and it is reported one window later than it would be without the declaration.
 - **It is not a capability flag.** JIM reads the window from the Connector instance when an import starts; nothing is stored on the Connector Definition, and null, zero or a negative value means no window.
-- **It does not cover an object the import does not return.** An exported create a Full Import does not list is still reported and sent again, so make your create safe to repeat.
+- **A create your system does not list yet is held the same way.** Where an import that read every object does not list an object whose create was last sent inside the window, the create is not marked for retry, and an execution item for the object carries the same outcome and its own statement. After the window it is reported and sent again, so make your create safe to repeat.
+- **It does not cover an object a Delta Import does not return.** Nothing is reconciled for that object, so nothing is held or reported; the next import that returns it judges it.
 
 ## Describing your import watermark
 

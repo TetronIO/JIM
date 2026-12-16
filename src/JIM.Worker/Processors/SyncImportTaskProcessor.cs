@@ -2488,6 +2488,13 @@ public partial class SyncImportTaskProcessor
     /// the (usually far smaller, often empty) genuinely unseen subset is then loaded as the full graph and
     /// mutated.
     /// </para>
+    /// <para>
+    /// An eventually consistent Connected System can leave an object it has just created out of a list for a while, so
+    /// where its Connector declares a settling window (#3210) an unseen Create last sent inside it is held and not marked
+    /// for retry: nothing is written for its Pending Export, and an execution item states it as information
+    /// (<see cref="RecordExportedCreatesHeldForSettling"/>). The check reads only the unseen candidates already loaded as
+    /// full graphs, and nothing at all when the Connector declares no window.
+    /// </para>
     /// </summary>
     /// <param name="externalIdsImported">Every External Id this run actually saw, across all pages, by Object Type.</param>
     /// <param name="updatedCsoIds">The ids of the CSOs already processed elsewhere in this import run: a CSO named here was
@@ -2513,6 +2520,8 @@ public partial class SyncImportTaskProcessor
         var processedCsoIds = new HashSet<Guid>(updatedCsoIds);
         processedCsoIds.UnionWith(_csoIdsHeldUnderAnotherObjectType);
         var retried = new List<PendingExport>();
+        // Allocated only when a Create is held, which needs a Connector that declares a settling window (#3210).
+        List<PendingExport>? heldForSettling = null;
 
         foreach (var selectedObjectType in _connectedSystem.ObjectTypes.Where(ot => ot.Selected))
         {
@@ -2549,11 +2558,22 @@ public partial class SyncImportTaskProcessor
                     if (cso == null)
                         continue;
 
+                    // Sent too recently for an eventually consistent Connected System to be expected to list the
+                    // object (#3210): left exactly as it is, and the next complete read judges it again.
+                    if (SyncEngine.IsExportedCreateInsideExportSettlingWindow(pendingExport, _exportSettlingCutoff))
+                    {
+                        (heldForSettling ??= []).Add(pendingExport);
+                        continue;
+                    }
+
                     MarkExportedCreateForRetry(pendingExport);
                     retried.Add(pendingExport);
                 }
             }
         }
+
+        if (heldForSettling != null)
+            RecordExportedCreatesHeldForSettling(heldForSettling);
 
         if (retried.Count == 0)
             return;

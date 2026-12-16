@@ -269,6 +269,14 @@ public class ActivityMessageRemainingWritersTests
 
         AssertTranslated(ActivityMessage.Create(nameof(ActivityMessages.ExportedCreateNotConfirmed)),
             "The Create export succeeded, but this import read every object and did not report this one back. The Create will be retried on the next export.");
+        AssertTranslated(ActivityMessage.Create(nameof(ActivityMessages.ExportedCreateAwaitingConfirmation)),
+            "We exported the creation of this object, and this import read every object and does not list it yet. " +
+            "This is expected of an eventually consistent Connected System, which can take a while to list an object it has just created. " +
+            "Nothing has been sent again, and the next import will judge it again.");
+        AssertTranslated(ActivityMessage.Create(nameof(ActivityMessages.ExportAwaitingConfirmation), ActivityMessage.Plain(2), "department, jobTitle"),
+            "We exported a change, and this import does not show it yet. Details: 2 attribute(s): department, jobTitle. " +
+            "This is expected of an eventually consistent Connected System, which can answer with earlier values for a while after a change. " +
+            "Nothing has been sent again, and the next import will judge the change again.");
         AssertTranslated(ActivityMessage.Create(nameof(ActivityMessages.ImportDeletionWithoutObjectType)),
             "The Connector reported a deletion without its Object Type, and its External ID does not tell JIM which object was deleted: " +
             "this Connector's External IDs can name different objects in different Object Types. Nothing was deleted; run a Full Import, which detects deletions by absence.");
