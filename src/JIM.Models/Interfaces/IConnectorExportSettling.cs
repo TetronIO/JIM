@@ -1,0 +1,31 @@
+// Copyright (c) Tetron Limited. All rights reserved.
+// Licensed under the Tetron Commercial License. See LICENSE file in the project root.
+
+namespace JIM.Models.Interfaces;
+
+/// <summary>
+/// Connectors for an eventually consistent Connected System implement this interface to declare how long that system can
+/// take to show a change it accepted (#3210). Such a system answers an import from replicas that can lag behind the
+/// write, so an import run soon after an export can return the values from before the change, and can do so for one
+/// object and not another.
+/// <para>
+/// JIM reads the declaration when a confirming import judges what was exported. An exported change the import does not
+/// show, last exported less than the window before the import began reading, is held: it stays awaiting confirmation,
+/// is not sent again, and is not reported as a warning; the object's Run Profile Execution Item says so, as information.
+/// Once the window has passed, a change the import still does not show is reported and sent again, as it is for every
+/// Connector. A change is never given up on (#2119).
+/// </para>
+/// <para>
+/// A Connector that does not implement this interface declares no window, and its exports are judged at the first
+/// import after them. Declare a window only for a system documented to be eventually consistent, and keep it as short
+/// as that system's own guidance allows: a real mismatch is reported one window later than it would be with none.
+/// </para>
+/// </summary>
+public interface IConnectorExportSettling
+{
+    /// <summary>
+    /// How long after an export the Connected System can still answer an import with the values from before it, or null
+    /// when it cannot (the same as not implementing the interface). A zero or negative duration is treated as null.
+    /// </summary>
+    public TimeSpan? ExportSettlingWindow { get; }
+}

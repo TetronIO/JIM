@@ -233,6 +233,7 @@ public class OutcomeDisplayMapEventOperationTests
 
     [TestCase(ActivityRunProfileExecutionItemSyncOutcomeType.ExportConfirmed)]
     [TestCase(ActivityRunProfileExecutionItemSyncOutcomeType.ExportFailed)]
+    [TestCase(ActivityRunProfileExecutionItemSyncOutcomeType.ExportAwaitingConfirmation)]
     [TestCase(ActivityRunProfileExecutionItemSyncOutcomeType.DeletionDetected)]
     [TestCase(ActivityRunProfileExecutionItemSyncOutcomeType.Disconnected)]
     [TestCase(ActivityRunProfileExecutionItemSyncOutcomeType.DisconnectedOutOfScope)]

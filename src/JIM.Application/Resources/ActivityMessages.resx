@@ -1749,6 +1749,10 @@
     <value>We exported a change, but did not get confirmation of it when a confirming import was performed. Details: {0} attribute(s): {1}. Will attempt to reassert the change on the next export run.</value>
     <comment>An error on an item of a confirming import. {0}: how many attributes, as plain digits, {1}: their names, comma separated, with '(x2)' after a name that changed twice.</comment>
   </data>
+  <data name="ExportAwaitingConfirmation" xml:space="preserve">
+    <value>We exported a change, and this import does not show it yet. Details: {0} attribute(s): {1}. This is expected of an eventually consistent Connected System, which can answer with earlier values for a while after a change. Nothing has been sent again, and the next import will judge the change again.</value>
+    <comment>Information, not an error, on an item of a confirming import of an eventually consistent Connected System such as Microsoft Entra ID. {0}: how many attributes, as plain digits, {1}: their names, comma separated, with '(x2)' after a name that changed twice.</comment>
+  </data>
   <data name="ImportAmbiguity" xml:space="preserve">
     <value>This object matches {0} Metaverse Objects, so {1}. A Connected System Object can join only one Metaverse Object: correct the data, or the Object Matching Rule, so that its values identify one.</value>
     <comment>An error when an import's matching found several Metaverse Objects for one Connected System Object. {0}: how many, as plain digits, {1}: one of ImportOutcomeWasNot and ImportOutcomeWouldNot (starts lower case, no full stop).</comment>

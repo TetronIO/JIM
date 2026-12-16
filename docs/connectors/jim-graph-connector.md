@@ -103,7 +103,7 @@ A Connected System that JIM reads and writes on one server differs: the [JIM LDA
 |----------|-------------------------------|--------------|
 | Refuses a write that refers to an object created moments before, as not found | Sends the write again after 2, 5 and 10 seconds | The next export sends it again, as a Missing Dependency ([Export](#export)) |
 | Does not list an object JIM created, when the import after the export runs | Stages what Entra ID lists | If JIM sends the create again, the Connector finds the object already made and updates it, so nothing is created twice ([Export](#export)) |
-| Answers the import after an export with an object's values from before the export | Stages what Entra ID answered, and JIM reports the change as [Export Pending](../administration/troubleshooting-exports.md#export-pending-we-exported-a-change-but-did-not-get-confirmation-of-it), a warning on the import's Activity | The next export sends the change again, which is safe to repeat, and the import after it confirms it |
+| Answers the import after an export with an object's values from before the export | Stages what Entra ID answered. JIM holds the change for ten minutes from its export ([Exports awaiting confirmation](#exports-awaiting-confirmation)): nothing is sent again, and the Activity has no warning | The next import judges the change again, and confirms it once Entra ID shows it |
 | Answers a read of a changed object with its values from before the change | Compares the read with the change Microsoft Graph reported, and reads the object again while they differ | The next Delta Import reads the object again ([Full and Delta Import](#full-and-delta-import)) |
 | Lists a group created moments ago, and answers that it does not exist when asked for its members or owners | Asks again after 2, 5 and 10 seconds | The next Delta Import reads the group again ([Full and Delta Import](#full-and-delta-import)) |
 | Does not report a change made moments ago to a Delta Import | Has nothing to read | The next Delta Import is told of the change |
@@ -113,6 +113,20 @@ So read one import as what Entra ID answered at that moment, not as the last wor
 - **Run Delta Imports on a [Schedule](../configuration/schedules.md).** Each one reads what the one before could not.
 - **Before concluding that a change was missed, run another Delta Import.**
 - **In a tenant that synchronises from Active Directory, allow for Microsoft's directory synchronisation as well.** A change made in Active Directory reaches Entra ID on its next cycle, and only then can an import read it ([Source of Authority](#source-of-authority)).
+
+#### Exports awaiting confirmation
+
+An import that follows an export closely can be answered with an object's values from before the export. JIM does not treat that as a change that failed. The Connector declares a settling window of ten minutes, and for that long after a change was last exported, an import that does not show it leaves it as it is:
+
+- **The change is held.** Its Pending Export stays **Exported**, and the next export does not send it again.
+- **The Activity has no warning for it.** The import completes as it would with nothing unconfirmed.
+- **The object's Run Profile Execution Item says so.** It carries the outcome **Export awaiting confirmation** and a statement that names the attributes: `We exported a change, and this import does not show it yet. Details: 1 attribute(s): jobTitle. This is expected of an eventually consistent Connected System, which can answer with earlier values for a while after a change. Nothing has been sent again, and the next import will judge the change again.` The Activity counts these objects as **Exports Awaiting Confirmation**.
+
+Every import judges the change again. One that shows the value confirms it, inside the ten minutes or after them. One that still does not show it after the ten minutes reports it as [Export Pending](../administration/troubleshooting-exports.md#export-pending-we-exported-a-change-but-did-not-get-confirmation-of-it), a warning on the Activity, and the next export sends it again, as for any other Connected System. A value Entra ID stores differently from what JIM sent is therefore reported ten minutes later than it would be elsewhere, and no later.
+
+The ten minutes are measured from the change's last export to the moment the import began reading Entra ID. The window belongs to the Connector and has no setting. With the [sync outcome tracking level](../administration/configuration.md) set to `None`, the statement is still recorded on the execution item, but the outcome and the Activity's count are not.
+
+The hold covers a change to an object the import returned. An object JIM created that a Full Import does not list is still reported and its create sent again, which the Connector answers by finding the object already made (see the table above).
 
 ### Full and Delta Import
 

@@ -12,7 +12,7 @@ A Run Profile execution records its statistics on its Activity: how many objects
 ```jim-diagram
 archetype: anatomy
 title: What Get-JIMActivityStats returns for a Run Profile execution
-desc: "Get-JIMActivityStats returns one object for a Run Profile Activity. Its overall counts are TotalObjectsProcessed, TotalObjectChangeCount, TotalUnchanged and TotalObjectErrors. An import fills the Connector Space counts: TotalCsoAdds, TotalCsoUpdates, TotalCsoDeletes, and the entries an excluded Container discarded. A synchronisation fills the Metaverse counts: TotalProjections, TotalJoins, TotalAttributeFlows, TotalDisconnections, TotalProvisioned and the generated value counts. An export fills TotalExported and TotalDeprovisioned. The Pending Export counts say how many are staged, confirmed, retrying and failed. Counts a run type does not produce are zero."
+desc: "Get-JIMActivityStats returns one object for a Run Profile Activity. Its overall counts are TotalObjectsProcessed, TotalObjectChangeCount, TotalUnchanged and TotalObjectErrors. An import fills the Connector Space counts: TotalCsoAdds, TotalCsoUpdates, TotalCsoDeletes, and the entries an excluded Container discarded. A synchronisation fills the Metaverse counts: TotalProjections, TotalJoins, TotalAttributeFlows, TotalDisconnections, TotalProvisioned and the generated value counts. An export fills TotalExported and TotalDeprovisioned. The Pending Export counts say how many are staged, confirmed, awaiting confirmation, retrying and failed. Counts a run type does not produce are zero."
 subject:
   kind: object
   label: A run's statistics
@@ -23,7 +23,7 @@ subject:
     - { label: Export, detail: "objects exported and deprovisioned" }
 properties:
   - { name: Read from, value: "`Get-JIMActivityStats -Id`" }
-  - { name: Pending Exports, value: "staged, confirmed, retrying, failed" }
+  - { name: Pending Exports, value: "staged, confirmed, awaiting confirmation, retrying, failed" }
 ```
 
 ---
@@ -78,6 +78,7 @@ The Run Profile execution's statistics.
 | `TotalPendingExportsConfirmed` | `int` | Number of Pending Exports that were fully confirmed and deleted. The exported attribute values matched the imported values. |
 | `TotalPendingExportsRetrying` | `int` | Number of Pending Exports with unconfirmed attributes that will be retried. Some attribute values did not match; they will be re-exported on the next export run. |
 | `TotalPendingExportsFailed` | `int` | Number of Pending Exports that failed after their last retry. JIM does not attempt one again; it clears once an import shows its values in place, for example after the change is made in the Connected System directly. |
+| `TotalPendingExportsAwaitingConfirmation` | `int` | Number of objects with an exported change the import did not show, held because the Connected System is eventually consistent and the export is inside its Connector's settling window. Not a failure: nothing was sent again, and the next import judges the change. Zero for a run recorded with sync outcome tracking off. |
 | `TotalCreated` | `int` | Number of Metaverse Objects created directly (by example data generation or in the portal) rather than by projection. |
 | `EntriesDiscardedByExcludedContainer` | `hashtable` | How many entries this import read from the Connected System and discarded because an excluded Container carved them out, keyed by that Container's id. |
 | `TotalEntriesDiscardedByExclusion` | `int` | Entries discarded across every exclusion, which is the figure that answers "why was this import slow?". |

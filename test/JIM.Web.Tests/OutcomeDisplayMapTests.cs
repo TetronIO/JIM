@@ -30,6 +30,7 @@ public class OutcomeDisplayMapTests
         (ActivityRunProfileExecutionItemSyncOutcomeType.DeletionDetected, "Deletion detected", CausalityTone.Warning, Icons.Material.Filled.RemoveCircle),
         (ActivityRunProfileExecutionItemSyncOutcomeType.ExportConfirmed, "Export confirmed", CausalityTone.Success, Icons.Material.Filled.CheckCircle),
         (ActivityRunProfileExecutionItemSyncOutcomeType.ExportFailed, "Export failed", CausalityTone.Error, Icons.Material.Filled.Cancel),
+        (ActivityRunProfileExecutionItemSyncOutcomeType.ExportAwaitingConfirmation, "Export awaiting confirmation", CausalityTone.Info, Icons.Material.Filled.HourglassTop),
         (ActivityRunProfileExecutionItemSyncOutcomeType.Projected, "Projected to the Metaverse", CausalityTone.Primary, Icons.Material.Filled.AirlineStops),
         (ActivityRunProfileExecutionItemSyncOutcomeType.Joined, "Joined to Metaverse Object", CausalityTone.Secondary, Icons.Material.Filled.Link),
         (ActivityRunProfileExecutionItemSyncOutcomeType.AttributeFlow, "Attributes flowed", CausalityTone.Secondary, Icons.Material.Filled.SyncAlt),

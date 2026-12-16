@@ -168,6 +168,15 @@ public class ActivityRunProfileExecutionStats
     /// Manual intervention may be required to resolve these exports.
     /// </summary>
     public int TotalPendingExportsFailed { get; set; }
+
+    /// <summary>
+    /// Count of objects with an exported change the import did not show, held because the Connected System is
+    /// eventually consistent and the export is inside its Connector's settling window (#3210):
+    /// <see cref="ActivityRunProfileExecutionItemSyncOutcomeType.ExportAwaitingConfirmation"/> outcomes. Not a
+    /// failure: nothing was sent again, and the next import judges the change. Counted from outcomes, so it is zero
+    /// for a run recorded with sync outcome tracking off.
+    /// </summary>
+    public int TotalPendingExportsAwaitingConfirmation { get; set; }
     #endregion
 
     #region Shared Stats

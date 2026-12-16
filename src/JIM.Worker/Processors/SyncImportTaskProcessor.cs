@@ -7564,6 +7564,9 @@ public partial class SyncImportTaskProcessor
     /// </summary>
     private async Task RecordHoldsStandingAtImportStartAsync()
     {
+        // Likewise which exports the import is too early to judge, for an eventually consistent Connected System (#3210).
+        RecordExportSettlingCutoffAtImportStart();
+
         _exchangeHoldsQueuedAtImportStart = await _syncRepo.GetConnectedSystemObjectIdsWithQueuedExchangeHoldsAsync(_connectedSystem.Id);
 
         var passwordHolds = await _syncRepo.GetInitialPasswordHoldSummariesAsync(_connectedSystem.Id);

@@ -23,7 +23,7 @@ namespace JIM.Connectors.Graph;
 /// <remarks>
 /// Seeded as a built-in Connector. Register-JIMEntraIdConnector sets up the app registration it authenticates as.
 /// </remarks>
-public class GraphConnector : IConnector, IConnectorCapabilities, IConnectorSettings, IConnectorCredentialAware, IConnectorCertificateAware, IConnectorSchema, IConnectorImportUsingCalls, IConnectorImportWatermark, IConnectorExportUsingCalls, IConnectorPasswordManagement, IConnectorPasswordPolicyDiscovery, IConnectorPhases, IConnectorSecureEndpoint
+public class GraphConnector : IConnector, IConnectorCapabilities, IConnectorSettings, IConnectorCredentialAware, IConnectorCertificateAware, IConnectorSchema, IConnectorImportUsingCalls, IConnectorImportWatermark, IConnectorExportUsingCalls, IConnectorPasswordManagement, IConnectorPasswordPolicyDiscovery, IConnectorPhases, IConnectorSecureEndpoint, IConnectorExportSettling
 {
     private static readonly string[] MultiTenantAliases = ["common", "organizations", "consumers"];
 
@@ -93,6 +93,16 @@ public class GraphConnector : IConnector, IConnectorCapabilities, IConnectorSett
 
     /// <summary>A directory object's <c>id</c> is unique across the tenant, whether the object is a user or a group.</summary>
     public bool ExternalIdsUniqueAcrossObjectTypes => true;
+    #endregion
+
+    #region IConnectorExportSettling members
+    /// <summary>
+    /// Entra ID is eventually consistent: Microsoft Graph answers a read from replicas that can lag behind a write it has
+    /// accepted, for one object and not another, so an import run soon after an export can return the values from before
+    /// it. Ten minutes covers the lag seen between an accepted write and every replica showing it, with room to spare; a
+    /// change an import does not show inside that time is held, not reported and sent again.
+    /// </summary>
+    public TimeSpan? ExportSettlingWindow => TimeSpan.FromMinutes(10);
     #endregion
 
     #region IConnectorSchema members

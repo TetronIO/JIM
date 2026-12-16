@@ -78,6 +78,13 @@ public class GraphConnectorTests
         Assert.That(((IConnectorCapabilities)_connector).ExternalIdsUniqueAcrossObjectTypes, Is.True);
     }
 
+    [Test]
+    public void ExportSettlingWindow_IsTenMinutes()
+    {
+        // Entra ID is eventually consistent, so an import soon after an export can return the values from before it (#3210).
+        Assert.That(((IConnectorExportSettling)_connector).ExportSettlingWindow, Is.EqualTo(TimeSpan.FromMinutes(10)));
+    }
+
     #endregion
 
     #region GetSettings

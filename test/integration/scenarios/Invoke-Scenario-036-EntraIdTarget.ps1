@@ -30,7 +30,8 @@
       6  Leaver (delete)   With it switched to Delete, a person leaving scope is deleted, and is in deleted items.
       7  Idempotence       Synchronising again with nothing changed queues no Pending Exports.
       8  Back to back      A job title and a membership change are exported and confirmed by a Delta Import straight
-                           after, with no wait, as a Schedule runs them. JIM settles within a few such rounds.
+                           after, with no wait, as a Schedule runs them. JIM settles within a few such rounds with
+                           no warning: a change an import does not show yet is held and stated on its execution item.
       9  Untouchable       The tenant's own accounts are imported, stay disconnected, and are unchanged afterwards.
 
     Everything the run made carries its prefix and is deleted at the end, whatever happened; the snapshot is then
@@ -469,8 +470,10 @@ try {
     # Import. A Schedule does neither: it runs the Export, a Delta Import and a Delta Synchronisation one after the
     # other. Entra ID is eventually consistent, and gives an application no way to read its own writes, so the Delta
     # Import can be answered from before the export, or not be told of it yet. JIM must settle by itself within a few
-    # such rounds, with nothing worse on the way than an export reported as not confirmed, and no fall back to reading
-    # everything (which is a warning of another type, and fails here).
+    # such rounds with no warning at all (#3210): the Connector declares a settling window, so a change an import does
+    # not show this soon after its export is held, not reported as not confirmed and not sent again, and the object's
+    # execution item says so with the outcome ExportAwaitingConfirmation. No round may warn, whether of an export not
+    # confirmed or of a fall back to reading everything; the held changes are counted for the step's detail.
     $promoted = $people[7]; $promoted.JobTitle = "Principal Analyst"
     $null = $engineering.Members.Remove($joiningGroup)
     $engineering.Members.Add($leavingGroup)
@@ -483,21 +486,17 @@ try {
 
     $backToBackMaximum = 6
     $backToBackRounds = 0
-    $notConfirmed = 0
+    $awaitingConfirmation = 0
     for ($round = 1; $round -le $backToBackMaximum; $round++) {
         $backToBackRounds = $round
         $result = Start-JIMRunProfile -ConnectedSystemId $entraSystem.id -RunProfileName "Export" -Wait -PassThru
         Assert-ExportSuccess -ActivityId $result.activityId -Name "Entra ID Export (back to back, round $round)"
 
         $result = Start-JIMRunProfile -ConnectedSystemId $entraSystem.id -RunProfileName "Delta Import" -Wait -PassThru
-        if ($round -lt $backToBackMaximum) {
-            Assert-ActivitySuccess -ActivityId $result.activityId -Name "Entra ID Confirming Delta Import (back to back, round $round)" `
-                -AllowWarnings -AllowedWarningTypes @('ExportNotConfirmed')
-        }
-        else {
-            Assert-ActivitySuccess -ActivityId $result.activityId -Name "Entra ID Confirming Delta Import (back to back, round $round)"
-        }
-        if ("$((Get-JIMActivity -Id $result.activityId).status)" -eq 'CompleteWithWarning') { $notConfirmed++ }
+        Assert-ActivitySuccess -ActivityId $result.activityId -Name "Entra ID Confirming Delta Import (back to back, round $round)"
+        # outcomeSummary is left out of an item that has no outcome, so it is read through PSObject under strict mode.
+        $awaitingConfirmation += @(Get-JIMActivity -Id $result.activityId -ExecutionItems |
+            Where-Object { "$($_.PSObject.Properties['outcomeSummary']?.Value)" -match 'ExportAwaitingConfirmation:' }).Count
 
         $result = Start-JIMRunProfile -ConnectedSystemId $entraSystem.id -RunProfileName "Delta Synchronisation" -Wait -PassThru
         Assert-ActivitySuccess -ActivityId $result.activityId -Name "Entra ID Delta Synchronisation (back to back, round $round)"
@@ -512,8 +511,8 @@ try {
     }
     Wait-EntraState -Description "the back-to-back changes in Entra ID" -Check $backToBack
 
-    Add-StepResult -Name "BackToBack" -Passed $true -Detail "Confirmed by Delta Imports with no wait in $backToBackRounds round(s); $notConfirmed Delta Import(s) reported an export not confirmed on the way"
-    Write-Host "  OK Export, Delta Import and Delta Synchronisation run back to back settled in $backToBackRounds round(s)" -ForegroundColor Green
+    Add-StepResult -Name "BackToBack" -Passed $true -Detail "Confirmed by Delta Imports with no wait and no warning in $backToBackRounds round(s); $awaitingConfirmation execution item(s) said an export was awaiting confirmation on the way"
+    Write-Host "  OK Export, Delta Import and Delta Synchronisation run back to back settled in $backToBackRounds round(s) with no warning; $awaitingConfirmation execution item(s) said an export was awaiting confirmation" -ForegroundColor Green
 
     # --- 9: Untouchable accounts ---
     Write-TestStep "Untouchable" "The tenant's own accounts are imported, and stay out of every rule"

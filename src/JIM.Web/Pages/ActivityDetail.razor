@@ -830,6 +830,14 @@
                                 <MudText Typo="Typo.h4" Color="Color.Success">@_activityRunProfileExecutionStats.TotalPendingExportsConfirmed.ToString("N0")</MudText>
                             </MudPaper>
                         }
+                        @* Held while an eventually consistent Connected System settles (#3210): information, not a warning *@
+                        @if (_activityRunProfileExecutionStats.TotalPendingExportsAwaitingConfirmation > 0)
+                        {
+                            <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid var(--mud-palette-info); min-width: 120px;")">
+                                <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatExportsAwaitingConfirmationTitle">@ActivityText.ActivityStatExportsAwaitingConfirmation</MudText>
+                                <MudText Typo="Typo.h4" Color="Color.Info">@_activityRunProfileExecutionStats.TotalPendingExportsAwaitingConfirmation.ToString("N0")</MudText>
+                            </MudPaper>
+                        }
                         @if (_activityRunProfileExecutionStats.TotalPendingExportsRetrying > 0)
                         {
                             <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Orange.Default}; min-width: 120px;")">
@@ -1882,6 +1890,9 @@
         // Import-phase: DeletionDetected. Sync-phase: CsoDeleted. Show the appropriate type per run type.
         if (s.TotalCsoDeletes > 0 && IsImportRun()) yield return (ActivityRunProfileExecutionItemSyncOutcomeType.DeletionDetected, s.TotalCsoDeletes);
         if (s.TotalCsoDeletes > 0 && IsSyncRun()) yield return (ActivityRunProfileExecutionItemSyncOutcomeType.CsoDeleted, s.TotalCsoDeletes);
+        // Exports held while an eventually consistent Connected System settles (#3210), so the count has a chip
+        // listing the objects it means.
+        if (s.TotalPendingExportsAwaitingConfirmation > 0) yield return (ActivityRunProfileExecutionItemSyncOutcomeType.ExportAwaitingConfirmation, s.TotalPendingExportsAwaitingConfirmation);
 
         // Metaverse Object deletions (housekeeping batches)
         if (s.TotalMvoDeleted > 0) yield return (ActivityRunProfileExecutionItemSyncOutcomeType.MvoDeleted, s.TotalMvoDeleted);

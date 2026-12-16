@@ -36,6 +36,9 @@ public partial class SyncEngine
     /// <param name="deletedObjectIds">The Connected System Objects the import learned the target deleted, or null: an exported
     /// removal of a reference to one is confirmed, whatever the object still holds (see
     /// <see cref="IsRemovalOfReferenceToDeletedObject"/>).</param>
+    /// <param name="exportSettlingCutoff">The instant after which an export is still inside the settling window the
+    /// Connected System's Connector declares (<see cref="GetExportSettlingCutoff"/>), or null when it declares none: an
+    /// unconfirmed change last exported after it is held (see <see cref="IsInsideExportSettlingWindow"/>).</param>
     public void ReconcileCsoAgainstPendingExport(
         ConnectedSystemObject connectedSystemObject,
         PendingExport? pendingExport,
@@ -43,7 +46,8 @@ public partial class SyncEngine
         IReadOnlySet<Guid>? metaverseObjectIdsOwedPassword = null,
         IReadOnlySet<Guid>? connectedSystemObjectIdsWithExchangeChange = null,
         IReadOnlyDictionary<int, ProbedAttributeValues>? probedValuesByAttributeId = null,
-        IReadOnlySet<Guid>? deletedObjectIds = null)
+        IReadOnlySet<Guid>? deletedObjectIds = null,
+        DateTime? exportSettlingCutoff = null)
     {
         if (pendingExport == null)
         {
@@ -154,6 +158,16 @@ public partial class SyncEngine
             else if (HoldOrReleaseChangeAwaitingExchange(connectedSystemObject.Id, attrChange, connectedSystemObjectIdsWithExchangeChange, result))
             {
                 // Held: Exchange still owes it, so the import not showing it is expected rather than a failed write.
+            }
+            else if (IsInsideExportSettlingWindow(attrChange, exportSettlingCutoff))
+            {
+                // Held (#3210): the Connected System is eventually consistent and was sent the change too recently for an
+                // import not showing it to mean anything. Left exactly as it is, so nothing is sent again; the caller
+                // states it on the object's execution item, and the next import judges it again.
+                result.HeldForSettlingChanges.Add(attrChange);
+                Log.Debug("ReconcileCsoAgainstPendingExport: Attribute change {AttrChangeId} (Attr: {AttrName}) on CSO {CsoId} is not shown by the " +
+                    "import but was last exported at {LastExportedAt}, inside the Connector's settling window; held, not retried",
+                    attrChange.Id, attrChange.Attribute?.Name ?? "unknown", connectedSystemObject.Id, attrChange.LastExportedAt);
             }
             else
             {
@@ -707,6 +721,30 @@ public partial class SyncEngine
     /// </summary>
     public static bool IsAwaitingExchange(PendingExportAttributeValueChange change) =>
         change.AwaitsExchange && change.Status == PendingExportAttributeChangeStatus.ExportedPendingConfirmation;
+
+    /// <summary>
+    /// The instant an import judges settling from (#3210): an export sent after it is still inside the window the Connected
+    /// System's Connector declares (<see cref="JIM.Models.Interfaces.IConnectorExportSettling"/>). Null when the Connector
+    /// declares no window, or one of no length, so nothing is held.
+    /// </summary>
+    /// <param name="exportSettlingWindow">The window the Connector declares, or null.</param>
+    /// <param name="importStartedReadingAt">When the import began reading the Connected System (UTC). What an import
+    /// returns can be as old as that, so the window is measured back from it and not from when a change is judged.</param>
+    public static DateTime? GetExportSettlingCutoff(TimeSpan? exportSettlingWindow, DateTime importStartedReadingAt) =>
+        exportSettlingWindow is { } window && window > TimeSpan.Zero ? importStartedReadingAt - window : null;
+
+    /// <summary>
+    /// Whether an unconfirmed change was exported too recently for an eventually consistent Connected System to be expected
+    /// to show it (#3210): it is still awaiting its first verdict since it was last sent, and it was last sent after
+    /// <paramref name="exportSettlingCutoff"/>. A change with no record of when it was sent cannot be shown to be inside
+    /// the window, and a change an earlier import already reported as not confirmed keeps that report; both are judged as
+    /// they always were. Always false when the Connector declares no window (a null cutoff).
+    /// </summary>
+    public static bool IsInsideExportSettlingWindow(PendingExportAttributeValueChange change, DateTime? exportSettlingCutoff) =>
+        exportSettlingCutoff is { } cutoff
+        && change.Status == PendingExportAttributeChangeStatus.ExportedPendingConfirmation
+        && change.LastExportedAt is { } lastExportedAt
+        && lastExportedAt > cutoff;
 
     /// <summary>
     /// Decides an unconfirmed connector-defined change Exchange may still owe (#2021, PRD requirement 12). The directory

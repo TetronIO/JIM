@@ -648,6 +648,8 @@ public static class CausalityModelBuilder
                 or ActivityRunProfileExecutionItemSyncOutcomeType.Exported
                 or ActivityRunProfileExecutionItemSyncOutcomeType.ExportConfirmed
                 or ActivityRunProfileExecutionItemSyncOutcomeType.ExportFailed
+                // An exported change held while the Connected System settles (#3210): the same export, not yet judged.
+                or ActivityRunProfileExecutionItemSyncOutcomeType.ExportAwaitingConfirmation
                 or ActivityRunProfileExecutionItemSyncOutcomeType.Deprovisioned
                 // Preview-only (#1462): a Connected System Object that would not be created, and an object that would be left to
                 // diverge, are both statements about the target system rather than about the Metaverse.

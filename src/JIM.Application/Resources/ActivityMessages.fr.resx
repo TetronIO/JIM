@@ -1332,6 +1332,9 @@
   <data name="ExportNotConfirmedByImport" xml:space="preserve">
     <value>Nous avons exporté une modification, mais nous n’en avons pas reçu la confirmation lors d’une importation de confirmation. Détails : {0} attribut(s) : {1}. Une nouvelle tentative d’application de la modification aura lieu lors de la prochaine exécution d’exportation.</value>
   </data>
+  <data name="ExportAwaitingConfirmation" xml:space="preserve">
+    <value>Nous avons exporté une modification, et cette importation ne la montre pas encore. Détails : {0} attribut(s) : {1}. C’est normal pour un système connecté à cohérence à terme, qui peut répondre avec des valeurs antérieures pendant un certain temps après une modification. Rien n’a été renvoyé, et la prochaine importation évaluera de nouveau la modification.</value>
+  </data>
   <data name="ImportAmbiguity" xml:space="preserve">
     <value>Cet objet correspond à {0} objets Metaverse ; {1}. Un objet de système connecté ne peut être joint qu’à un seul objet Metaverse : corrigez les données, ou la règle de correspondance d’objets, afin que ses valeurs en identifient un seul.</value>
   </data>

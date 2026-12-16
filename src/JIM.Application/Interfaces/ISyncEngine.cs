@@ -252,6 +252,12 @@ public interface ISyncEngine
     /// re-send a change Exchange may simply not have made yet. Read only for a flagged change.</param>
     /// <param name="deletedObjectIds">The Connected System Objects the import learned the target deleted, or null: an
     /// exported removal of a reference to one is confirmed by the deletion, whatever the object still holds (#3053).</param>
+    /// <param name="exportSettlingCutoff">The instant after which an export is still inside the settling window the
+    /// Connected System's Connector declares (<c>SyncEngine.GetExportSettlingCutoff</c>), deciding whether a change the
+    /// import does not show is held because an eventually consistent system has not caught up with it (#3210). Null when
+    /// the Connector declares no window, in which case nothing is held on that account. A held change keeps its status,
+    /// is listed in <see cref="PendingExportReconciliationResult.HeldForSettlingChanges"/>, and is the caller's to state
+    /// on the object's execution item.</param>
     void ReconcileCsoAgainstPendingExport(
         ConnectedSystemObject connectedSystemObject,
         PendingExport? pendingExport,
@@ -259,7 +265,8 @@ public interface ISyncEngine
         IReadOnlySet<Guid>? metaverseObjectIdsOwedPassword = null,
         IReadOnlySet<Guid>? connectedSystemObjectIdsWithExchangeChange = null,
         IReadOnlyDictionary<int, ProbedAttributeValues>? probedValuesByAttributeId = null,
-        IReadOnlySet<Guid>? deletedObjectIds = null);
+        IReadOnlySet<Guid>? deletedObjectIds = null,
+        DateTime? exportSettlingCutoff = null);
 
     /// <summary>
     /// Judges the connector-defined changes a Pending Export holds while Exchange may still owe them (#2021) when the

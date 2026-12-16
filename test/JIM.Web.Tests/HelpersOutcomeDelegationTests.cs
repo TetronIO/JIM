@@ -26,6 +26,7 @@ public class HelpersOutcomeDelegationTests
     [TestCase(ActivityRunProfileExecutionItemSyncOutcomeType.DeletionDetected, "Deletion detected")]
     [TestCase(ActivityRunProfileExecutionItemSyncOutcomeType.ExportConfirmed, "Export confirmed")]
     [TestCase(ActivityRunProfileExecutionItemSyncOutcomeType.ExportFailed, "Export failed")]
+    [TestCase(ActivityRunProfileExecutionItemSyncOutcomeType.ExportAwaitingConfirmation, "Export awaiting confirmation")]
     [TestCase(ActivityRunProfileExecutionItemSyncOutcomeType.Projected, "Projected to the Metaverse")]
     [TestCase(ActivityRunProfileExecutionItemSyncOutcomeType.AttributeFlow, "Attributes flowed")]
     [TestCase(ActivityRunProfileExecutionItemSyncOutcomeType.Joined, "Joined to Metaverse Object")]
@@ -112,6 +113,8 @@ public class HelpersOutcomeDelegationTests
     [TestCase(ActivityRunProfileExecutionItemSyncOutcomeType.DeletionDetected, Color.Warning)]
     [TestCase(ActivityRunProfileExecutionItemSyncOutcomeType.ExportConfirmed, Color.Success)]
     [TestCase(ActivityRunProfileExecutionItemSyncOutcomeType.ExportFailed, Color.Error)]
+    // Neutral: an export held while the Connected System settles is neither a confirmation nor a failure (#3210).
+    [TestCase(ActivityRunProfileExecutionItemSyncOutcomeType.ExportAwaitingConfirmation, Color.Info)]
     [TestCase(ActivityRunProfileExecutionItemSyncOutcomeType.Projected, Color.Primary)]
     [TestCase(ActivityRunProfileExecutionItemSyncOutcomeType.Joined, Color.Secondary)]
     [TestCase(ActivityRunProfileExecutionItemSyncOutcomeType.AttributeFlow, Color.Secondary)]
@@ -177,6 +180,7 @@ public class HelpersOutcomeDelegationTests
             [ActivityRunProfileExecutionItemSyncOutcomeType.DeletionDetected] = Icons.Material.Filled.RemoveCircle,
             [ActivityRunProfileExecutionItemSyncOutcomeType.ExportConfirmed] = Icons.Material.Filled.CheckCircle,
             [ActivityRunProfileExecutionItemSyncOutcomeType.ExportFailed] = Icons.Material.Filled.Cancel,
+            [ActivityRunProfileExecutionItemSyncOutcomeType.ExportAwaitingConfirmation] = Icons.Material.Filled.HourglassTop,
             [ActivityRunProfileExecutionItemSyncOutcomeType.Projected] = Icons.Material.Filled.AirlineStops,
             [ActivityRunProfileExecutionItemSyncOutcomeType.Joined] = Icons.Material.Filled.Link,
             [ActivityRunProfileExecutionItemSyncOutcomeType.AttributeFlow] = Icons.Material.Filled.SyncAlt,

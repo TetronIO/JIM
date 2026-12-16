@@ -2253,6 +2253,9 @@ public partial class ActivityRepository : IActivityRepository
         // Retrying and Failed are derived from error type counts
         errorTypeCounts.TryGetValue(ActivityRunProfileExecutionItemErrorType.ExportNotConfirmed, out var totalPendingExportsRetrying);
         errorTypeCounts.TryGetValue(ActivityRunProfileExecutionItemErrorType.ExportConfirmationFailed, out var totalPendingExportsFailed);
+        // Held while an eventually consistent Connected System settles (#3210): not an error, so it has no error type
+        // to count; an outcome-only concept, zero where outcomes were not tracked.
+        var totalPendingExportsAwaitingConfirmation = OutcomeCount(ActivityRunProfileExecutionItemSyncOutcomeType.ExportAwaitingConfirmation);
 
         // Unique Value Generation (#242): counted from RPEI error types the same way, always per-RPEI
         // regardless of hasOutcomes.
@@ -2314,6 +2317,7 @@ public partial class ActivityRepository : IActivityRepository
             TotalPendingExportsConfirmed = totalPendingExportsConfirmed,
             TotalPendingExportsRetrying = totalPendingExportsRetrying,
             TotalPendingExportsFailed = totalPendingExportsFailed,
+            TotalPendingExportsAwaitingConfirmation = totalPendingExportsAwaitingConfirmation,
 
             // NoChange stats
             TotalMvoNoAttributeChanges = totalMvoNoAttributeChanges,

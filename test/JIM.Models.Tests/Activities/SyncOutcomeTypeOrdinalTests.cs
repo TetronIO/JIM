@@ -141,7 +141,10 @@ public class SyncOutcomeTypeOrdinalTests
         [ActivityRunProfileExecutionItemSyncOutcomeType.HandedToAnotherExportRule] = 61,
         [ActivityRunProfileExecutionItemSyncOutcomeType.WouldStageDisableExport] = 62,
         [ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled] = 63,
-        [ActivityRunProfileExecutionItemSyncOutcomeType.ExportJoinKept] = 64
+        [ActivityRunProfileExecutionItemSyncOutcomeType.ExportJoinKept] = 64,
+
+        // An exported change the import does not show, held while an eventually consistent Connected System settles (#3210).
+        [ActivityRunProfileExecutionItemSyncOutcomeType.ExportAwaitingConfirmation] = 65
     };
 
     [Test]

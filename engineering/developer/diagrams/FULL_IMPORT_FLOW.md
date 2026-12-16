@@ -30,6 +30,7 @@ Since v0.16.0:
 Since v0.17.0:
 
 - **Unconfirmed changes are never given up on (#2119)**: reconciliation marks an unconfirmed change `ExportedNotConfirmed` and reports it on every import that misses it, however many have; there is no `Failed` status or retry limit any more, and the next export run sends it again. An exported Create a Full Import did not see is likewise retried as `ExportNotConfirmed`.
+- **An eventually consistent Connected System is given time first (#3210)**: where the Connector declares a settling window (`IConnectorExportSettling`; the Entra ID Connector declares ten minutes), a change the import does not show is held while its last export is inside the window, measured back from the moment the import began reading. It is not marked `ExportedNotConfirmed` and not sent again; the object's RPEI carries an `ExportAwaitingConfirmation` outcome and an information statement, with no error, so the Activity does not warn. After the window the change is reported and retried as above.
 - **A value a Connector cannot read is left as JIM held it (#2066)**: an attribute-level Connector error records every unreadable value on the item (**Attribute Values Not Imported**, with the file and row for a file), drops that attribute from the import object so the update does not read its absence as no value, and leaves the object unstamped for the next Full Import to diff honestly. An unreadable External ID skips the object, and deletion detection holds its Object Type back.
 - **Delta Import pages supersede (#2074)**: a Delta Import reads changes in order, so an object an earlier page returned and a later page returns again (a re-insert after a delete, or a change either side of a page boundary) takes the later copy, put back from what the earlier page did to it. A Full Import still rejects a cross-page repeat as a paging fault.
 - **Unresolved references, every one (#959)**: reference resolution gathers every reference value each object is left with, unresolved or ambiguous across Object Types, before reporting: the count always goes on the object's item, and under Error handling the item carries a **Reference Unresolved** error naming them, unless another error already holds it.
@@ -358,11 +359,13 @@ flowchart TD
     Compare --> PerChange{Change<br/>confirmed?}
     PerChange -->|Yes| RemoveConfirmed[Remove the confirmed change<br/>from the Pending Export<br/>RPEI: ExportConfirmed outcome]
     PerChange -->|No| Retry[Status = ExportedNotConfirmed<br/>RPEI: ExportNotConfirmed<br/>Sent again at the next export run<br/>however many imports have missed it, #2119]
+    PerChange -->|No, last exported inside the Connector's<br/>settling window, #3210| Settling[Held: left exactly as it is, not retried<br/>RPEI: ExportAwaitingConfirmation outcome<br/>and an information statement, no error<br/>Judged again by the next import]
     PerChange -->|No, written with an interim value<br/>and a password still owed, #2039| Held[Held: left exactly as it is<br/>No RPEI, not retried<br/>Counted in the summary]
     PerChange -->|No, written with an interim value<br/>and no password owed any more| Released[Released: Status = Pending<br/>AwaitsInitialPassword cleared, no RPEI<br/>Written as an Update on the next export]
 
     RemoveConfirmed --> Remaining{Any changes<br/>remaining?}
     Retry --> Remaining
+    Settling --> Remaining
     Held --> Remaining
     Released --> Remaining
     Remaining -->|No| Delete[Queue Pending Export<br/>for batch deletion<br/>Export fully confirmed]

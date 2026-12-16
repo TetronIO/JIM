@@ -162,4 +162,65 @@ public class RpeiErrorFieldsBulkUpdateDatabaseTests
         Assert.That(persisted.DeletionPolicySnapshotJson, Is.EqualTo(snapshotJson),
             "DeletionPolicySnapshotJson must be persisted by the bulk field update so late-attached decision records survive.");
     }
+
+    /// <summary>
+    /// The statement a confirming import's reconciliation makes on an item (#3210) can be made after the import's own
+    /// item for the object was first persisted, so the bulk field update must carry it and the message behind it; a
+    /// dropped column here would hold the export and say nothing, which is the one thing the hold must never do.
+    /// </summary>
+    [Test]
+    public async Task BulkUpdateRpeiOutcomesAsync_InformationMessageAttachedToExistingRpei_PersistsBothColumnsAsync()
+    {
+        // Arrange: an item persisted with its batch, before reconciliation ran
+        Guid activityId;
+        await using (var seed = NewContext())
+        {
+            var activity = new Activity
+            {
+                Id = Guid.NewGuid(),
+                TargetName = "Delta Import",
+                TargetOperationType = ActivityTargetOperationType.Execute,
+                Status = ActivityStatus.Complete,
+                InitiatedByType = ActivityInitiatorType.System
+            };
+            seed.Activities.Add(activity);
+            await seed.SaveChangesAsync();
+            activityId = activity.Id;
+        }
+
+        var rpei = new ActivityRunProfileExecutionItem
+        {
+            Id = Guid.NewGuid(),
+            ActivityId = activityId,
+            ObjectChangeType = ObjectChangeType.Updated,
+            DisplayNameSnapshot = "Jo Bloggs"
+        };
+        await using (var insertContext = NewContext())
+        {
+            var repository = new PostgresDataRepository(insertContext);
+            await repository.Sync.BulkInsertRpeisAsync([rpei]);
+        }
+
+        // Act: reconciliation states the hold on the already-persisted item
+        const string statement = "We exported a change, and this import does not show it yet.";
+        const string statementDetail = "{\"Catalogue\":\"JIM.Application:ActivityMessages\",\"Key\":\"ExportAwaitingConfirmation\",\"Arguments\":[]}";
+        rpei.OutcomeSummary = "CsoUpdated:1,ExportAwaitingConfirmation:1";
+        rpei.InformationMessage = statement;
+        rpei.InformationMessageDetailJson = statementDetail;
+        await using (var updateContext = NewContext())
+        {
+            var repository = new PostgresDataRepository(updateContext);
+            await repository.Sync.BulkUpdateRpeiOutcomesAsync([rpei], []);
+        }
+
+        // Assert
+        await using var readContext = NewContext();
+        var persisted = await readContext.ActivityRunProfileExecutionItems.AsNoTracking().SingleAsync(r => r.Id == rpei.Id);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(persisted.InformationMessage, Is.EqualTo(statement));
+            Assert.That(persisted.InformationMessageDetailJson, Is.EqualTo(statementDetail));
+            Assert.That(persisted.ErrorType, Is.Null.Or.EqualTo(ActivityRunProfileExecutionItemErrorType.NotSet), "the statement is not an error");
+        }
+    }
 }

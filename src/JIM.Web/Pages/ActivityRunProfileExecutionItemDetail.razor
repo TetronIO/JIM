@@ -361,6 +361,22 @@
                 <CollapsibleStackTrace StackTrace="@_activityRunProfileExecutionItem.ErrorStackTrace" />
             }
 
+            @* ─── For information ─── *@
+            @* A statement about the object that is not an error (#3210): an exported change the import does not show yet,
+               held while an eventually consistent Connected System settles. Shown whatever the sync outcome tracking
+               level, so a hold is never silent, and in the information tone so it does not read as a failure. *@
+            @if (!string.IsNullOrEmpty(_activityRunProfileExecutionItem.InformationMessage))
+            {
+                <MudAlert Severity="Severity.Info" Class="jim-item-information">
+                    <div class="jim-line-stack">
+                        <MudText Typo="Typo.body1" Style="font-weight: 500;">
+                            @ActivityText.ExecutionItemInformationHeading
+                        </MudText>
+                        <MudText Typo="Typo.body1">@MessageDisplay.Show(_activityRunProfileExecutionItem.InformationMessageDetail, _activityRunProfileExecutionItem.InformationMessage)</MudText>
+                    </div>
+                </MudAlert>
+            }
+
             @* Values the Connector could not read (#2066), laid out one per row, in place of the Error Details above. An
                item without them recorded (from before they were kept, or a Connector that reports a message alone) keeps
                its Error Details. *@

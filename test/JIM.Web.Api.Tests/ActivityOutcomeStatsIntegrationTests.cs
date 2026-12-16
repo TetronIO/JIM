@@ -480,6 +480,54 @@ public class ActivityOutcomeStatsIntegrationTests
 
     #endregion
 
+    #region Exports awaiting confirmation (#3210)
+
+    [Test]
+    public async Task GetStats_ExportAwaitingConfirmationOutcomes_CountedApartFromRetryingAsync()
+    {
+        // Arrange: a confirming import that held two objects' changes while the Connected System settles
+        // (one merged onto the import's own item, one on an item raised for it), and reported a third
+        // as not confirmed.
+        var activity = await CreateActivityAsync(objectsProcessed: 5);
+
+        var heldOnImportItem = await CreateRpeiAsync(activity, ObjectChangeType.Updated);
+        await CreateOutcomeAsync(heldOnImportItem, ActivityRunProfileExecutionItemSyncOutcomeType.CsoUpdated);
+        await CreateOutcomeAsync(heldOnImportItem, ActivityRunProfileExecutionItemSyncOutcomeType.ExportAwaitingConfirmation, detailCount: 2, ordinal: 1);
+
+        var heldOnRaisedItem = await CreateRpeiAsync(activity, ObjectChangeType.Updated);
+        await CreateOutcomeAsync(heldOnRaisedItem, ActivityRunProfileExecutionItemSyncOutcomeType.ExportAwaitingConfirmation, detailCount: 1);
+
+        var notConfirmed = await CreateRpeiAsync(activity, ObjectChangeType.Updated,
+            errorType: ActivityRunProfileExecutionItemErrorType.ExportNotConfirmed);
+        await CreateOutcomeAsync(notConfirmed, ActivityRunProfileExecutionItemSyncOutcomeType.ExportFailed);
+
+        // Act
+        var stats = await _repository.Activity.GetActivityRunProfileExecutionStatsAsync(activity.Id);
+
+        // Assert: one per object holding a change, whatever the number of changes held on it; a held
+        // change is not an error and is not counted as retrying.
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(stats.TotalPendingExportsAwaitingConfirmation, Is.EqualTo(2));
+            Assert.That(stats.TotalPendingExportsRetrying, Is.EqualTo(1));
+            Assert.That(stats.TotalObjectErrors, Is.EqualTo(1));
+        }
+    }
+
+    [Test]
+    public async Task GetStats_NoExportAwaitingConfirmationOutcomes_CountIsZeroAsync()
+    {
+        var activity = await CreateActivityAsync(objectsProcessed: 1);
+        var rpei = await CreateRpeiAsync(activity, ObjectChangeType.Updated);
+        await CreateOutcomeAsync(rpei, ActivityRunProfileExecutionItemSyncOutcomeType.CsoUpdated);
+
+        var stats = await _repository.Activity.GetActivityRunProfileExecutionStatsAsync(activity.Id);
+
+        Assert.That(stats.TotalPendingExportsAwaitingConfirmation, Is.EqualTo(0));
+    }
+
+    #endregion
+
     #region Test 10: OutcomeSummary on item headers
 
     [Test]
