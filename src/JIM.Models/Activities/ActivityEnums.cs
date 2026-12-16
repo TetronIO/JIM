@@ -486,7 +486,17 @@ public enum ActivityRunProfileExecutionItemSyncOutcomeType
     /// decide whether an import rule still has the object in scope it says so, and the join is kept to be decided again.
     /// Nothing is queued and no attribute value is touched.
     /// </summary>
-    ExportJoinKept
+    ExportJoinKept,
+
+    /// <summary>
+    /// A confirming import did not show one or more exported attribute changes, and they were held (#3210): the
+    /// Connected System's Connector declares it eventually consistent, and the changes were last exported inside its
+    /// settling window, so the import not showing them says nothing yet. The detail count is how many changes were held;
+    /// the item's information message names their attributes. Not a failure and not a warning: the changes stay awaiting
+    /// confirmation, nothing is sent again, and the next import judges them again. Once the window has passed, a change
+    /// an import still does not show is reported as <see cref="ExportFailed"/>.
+    /// </summary>
+    ExportAwaitingConfirmation
 }
 
 /// <summary>

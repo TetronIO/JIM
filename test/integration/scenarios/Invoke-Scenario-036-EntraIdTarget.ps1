@@ -30,8 +30,14 @@
       6  Leaver (delete)   With it switched to Delete, a person leaving scope is deleted, and is in deleted items.
       7  Idempotence       Synchronising again with nothing changed queues no Pending Exports.
       8  Back to back      A job title and a membership change are exported and confirmed by a Delta Import straight
-                           after, with no wait, as a Schedule runs them. JIM settles within a few such rounds.
+                           after, with no wait, as a Schedule runs them. JIM settles within a few such rounds with
+                           no warning: a change an import does not show yet is held and stated on its execution item.
       9  Untouchable       The tenant's own accounts are imported, stay disconnected, and are unchanged afterwards.
+
+    No confirming import in any step may complete with a warning. Entra ID is eventually consistent, and the Connector
+    declares a settling window of ten minutes (#3210): a change, or an object JIM created, that an import does not show
+    that soon after its export is held, not reported as not confirmed and not sent again, and each step records how many
+    execution items said so (the outcome ExportAwaitingConfirmation).
 
     Everything the run made carries its prefix and is deleted at the end, whatever happened; the snapshot is then
     compared, and a difference fails the run. The harness's certificate is removed as the CI app.
@@ -222,14 +228,29 @@ function Invoke-HrImportAndSync {
     Assert-ActivitySuccess -ActivityId $result.activityId -Name "HR Full Synchronisation ($Label)"
 }
 
-# Exports to Entra ID, then reads it back, until no Pending Export is left. Graph's lists lag its writes, and a confirming
-# import that misses a create has JIM send it again, which for a group (no unique name) makes a second one. So before
-# each confirming import the harness waits until Graph itself shows what the step expects ($Expected, returning what
-# still differs), as an administrator's schedule would leave time for. A change referring to something not yet
-# exported goes out in a later round.
+# How many execution items of an import said an export was awaiting confirmation: a change, or an object's creation,
+# that the import did not show and JIM held because Entra ID is eventually consistent (#3210).
+function Get-ExportAwaitingConfirmationCount {
+    param([Parameter(Mandatory)][string]$ActivityId)
+    # outcomeSummary is left out of an item that has no outcome, so it is read through PSObject under strict mode.
+    return @(Get-JIMActivity -Id $ActivityId -ExecutionItems |
+        Where-Object { "$($_.PSObject.Properties['outcomeSummary']?.Value)" -match 'ExportAwaitingConfirmation:' }).Count
+}
+
+# What a step's detail says of the exports its confirming imports held.
+function Get-AwaitingConfirmationDetail {
+    return "$script:ExportsAwaitingConfirmation execution item(s) said an export was awaiting confirmation"
+}
+
+# Exports to Entra ID, then reads it back, until no Pending Export is left. Graph's lists lag its writes, so before each
+# confirming import the harness waits until Graph itself shows what the step expects ($Expected, returning what still
+# differs), as an administrator's schedule would leave time for. A change referring to something not yet exported goes
+# out in a later round. Sets $script:ExportsAwaitingConfirmation to how many execution items of its imports said an
+# export was awaiting confirmation, for the step's detail.
 function Invoke-EntraExportAndConfirm {
     param([string]$Label, [scriptblock]$Expected, [int]$MaximumRounds = 4)
 
+    $script:ExportsAwaitingConfirmation = 0
     for ($round = 1; $round -le $MaximumRounds; $round++) {
         $result = Start-JIMRunProfile -ConnectedSystemId $entraSystem.id -RunProfileName "Export" -Wait -PassThru
         Assert-ExportSuccess -ActivityId $result.activityId -Name "Entra ID Export ($Label, round $round)"
@@ -241,17 +262,17 @@ function Invoke-EntraExportAndConfirm {
         }
 
         $result = Start-JIMRunProfile -ConnectedSystemId $entraSystem.id -RunProfileName "Full Import" -Wait -PassThru
-        if ($round -lt $MaximumRounds) {
-            # Graph's lists lag differently from one query to the next, so the import can still miss an object the wait
-            # above saw listed. JIM then reports the export unconfirmed and sends it again next round, where the
-            # Connector finds the object it created rather than creating a second; that is what a later round is for.
-            # Only that shape passes, and the last round allows nothing.
-            Assert-ActivitySuccess -ActivityId $result.activityId -Name "Entra ID Confirming Full Import ($Label, round $round)" `
-                -AllowWarnings -AllowedWarningTypes @('ExportNotConfirmed')
-        }
-        else {
-            Assert-ActivitySuccess -ActivityId $result.activityId -Name "Entra ID Confirming Full Import ($Label, round $round)"
-        }
+        # Graph's lists lag differently from one query to the next, so the import can still miss an object, or a value,
+        # the wait above saw. The Connector declares a settling window of ten minutes (#3210), and a round's import begins
+        # at most 120 seconds of waiting after that round's export, well inside it. So JIM holds what the import does not
+        # show (a change, or an object it created that is not listed yet), sends nothing again and says so on an
+        # execution item, which is counted here; a later round's import confirms it. No round may warn.
+        # What is held is not sent again, so its window runs from the round that exported it. The waits before the third
+        # round's import add up to 390 seconds at most, inside the window; only the last round's import can begin more
+        # than ten minutes after a first-round export (525 seconds of waiting, and the runs between). A change still not
+        # shown by then is reported, as it should be, and fails the step, which the last round always did.
+        Assert-ActivitySuccess -ActivityId $result.activityId -Name "Entra ID Confirming Full Import ($Label, round $round)"
+        $script:ExportsAwaitingConfirmation += Get-ExportAwaitingConfirmationCount -ActivityId $result.activityId
         $result = Start-JIMRunProfile -ConnectedSystemId $entraSystem.id -RunProfileName "Full Synchronisation" -Wait -PassThru
         Assert-ActivitySuccess -ActivityId $result.activityId -Name "Entra ID Full Synchronisation ($Label, round $round)"
 
@@ -351,7 +372,7 @@ try {
     Wait-EntraState -Description "the groups in Entra ID" -Check { foreach ($group in $groups) { Get-GroupMismatch -Group $group } }
 
     $staff = $groups | Where-Object { $_.Key -eq "Staff" }
-    Add-StepResult -Name "Provision" -Passed $true -Detail "$($people.Count) users with attributes and managers; $($groups.Count) groups, Staff with $($staff.Members.Count) members, one nested"
+    Add-StepResult -Name "Provision" -Passed $true -Detail "$($people.Count) users with attributes and managers; $($groups.Count) groups, Staff with $($staff.Members.Count) members, one nested; $(Get-AwaitingConfirmationDetail)"
     Write-Host "  OK Users, managers, groups and members read back from Graph" -ForegroundColor Green
 
     # --- 2: Initial Password ---
@@ -384,7 +405,7 @@ try {
     Invoke-EntraExportAndConfirm -Label "update" -Expected $updated
     Wait-EntraState -Description "the updates in Entra ID" -Check $updated
 
-    Add-StepResult -Name "Update" -Passed $true -Detail "jobTitle, userPrincipalName and manager changed"
+    Add-StepResult -Name "Update" -Passed $true -Detail "jobTitle, userPrincipalName and manager changed; $(Get-AwaitingConfirmationDetail)"
     Write-Host "  OK Attribute, user principal name and manager changes read back from Graph" -ForegroundColor Green
 
     # --- 4: Membership ---
@@ -400,7 +421,7 @@ try {
     Invoke-EntraExportAndConfirm -Label "membership" -Expected { Get-GroupMismatch -Group $engineering }
     Wait-EntraState -Description "the membership change in Entra ID" -Check { Get-GroupMismatch -Group $engineering }
 
-    Add-StepResult -Name "Membership" -Passed $true -Detail "One member added and one removed"
+    Add-StepResult -Name "Membership" -Passed $true -Detail "One member added and one removed; $(Get-AwaitingConfirmationDetail)"
     Write-Host "  OK Membership change read back from Graph" -ForegroundColor Green
 
     # --- 5: Leaver, Deprovisioning Action Disable ---
@@ -423,7 +444,7 @@ try {
     Assert-Condition -Condition ($null -ne $disabledObject -and "$($disabledObject.joinType)" -eq 'NotJoined') `
         -Message "$($disabled.AccountName)'s account is kept in JIM, disconnected (join: $($disabledObject.joinType))"
 
-    Add-StepResult -Name "LeaverDisable" -Passed $true -Detail "$($disabled.AccountName) disabled, kept and disconnected"
+    Add-StepResult -Name "LeaverDisable" -Passed $true -Detail "$($disabled.AccountName) disabled, kept and disconnected; $(Get-AwaitingConfirmationDetail)"
     Write-Host "  OK $($disabled.AccountName) disabled in Entra ID, not deleted" -ForegroundColor Green
 
     # --- 6: Leaver, Deprovisioning Action Delete ---
@@ -445,7 +466,7 @@ try {
     Invoke-EntraExportAndConfirm -Label "leaver delete" -Expected $deletedCheck
     Wait-EntraState -Description "$($deleted.AccountName) deleted" -Check $deletedCheck
 
-    Add-StepResult -Name "LeaverDelete" -Passed $true -Detail "$($deleted.AccountName) deleted, and in deleted items"
+    Add-StepResult -Name "LeaverDelete" -Passed $true -Detail "$($deleted.AccountName) deleted, and in deleted items; $(Get-AwaitingConfirmationDetail)"
     Write-Host "  OK $($deleted.AccountName) deleted, and restorable from deleted items" -ForegroundColor Green
 
     # --- 7: Idempotence ---
@@ -469,8 +490,10 @@ try {
     # Import. A Schedule does neither: it runs the Export, a Delta Import and a Delta Synchronisation one after the
     # other. Entra ID is eventually consistent, and gives an application no way to read its own writes, so the Delta
     # Import can be answered from before the export, or not be told of it yet. JIM must settle by itself within a few
-    # such rounds, with nothing worse on the way than an export reported as not confirmed, and no fall back to reading
-    # everything (which is a warning of another type, and fails here).
+    # such rounds with no warning at all (#3210): the Connector declares a settling window, so a change an import does
+    # not show this soon after its export is held, not reported as not confirmed and not sent again, and the object's
+    # execution item says so with the outcome ExportAwaitingConfirmation. No round may warn, whether of an export not
+    # confirmed or of a fall back to reading everything; the held changes are counted for the step's detail.
     $promoted = $people[7]; $promoted.JobTitle = "Principal Analyst"
     $null = $engineering.Members.Remove($joiningGroup)
     $engineering.Members.Add($leavingGroup)
@@ -483,21 +506,15 @@ try {
 
     $backToBackMaximum = 6
     $backToBackRounds = 0
-    $notConfirmed = 0
+    $awaitingConfirmation = 0
     for ($round = 1; $round -le $backToBackMaximum; $round++) {
         $backToBackRounds = $round
         $result = Start-JIMRunProfile -ConnectedSystemId $entraSystem.id -RunProfileName "Export" -Wait -PassThru
         Assert-ExportSuccess -ActivityId $result.activityId -Name "Entra ID Export (back to back, round $round)"
 
         $result = Start-JIMRunProfile -ConnectedSystemId $entraSystem.id -RunProfileName "Delta Import" -Wait -PassThru
-        if ($round -lt $backToBackMaximum) {
-            Assert-ActivitySuccess -ActivityId $result.activityId -Name "Entra ID Confirming Delta Import (back to back, round $round)" `
-                -AllowWarnings -AllowedWarningTypes @('ExportNotConfirmed')
-        }
-        else {
-            Assert-ActivitySuccess -ActivityId $result.activityId -Name "Entra ID Confirming Delta Import (back to back, round $round)"
-        }
-        if ("$((Get-JIMActivity -Id $result.activityId).status)" -eq 'CompleteWithWarning') { $notConfirmed++ }
+        Assert-ActivitySuccess -ActivityId $result.activityId -Name "Entra ID Confirming Delta Import (back to back, round $round)"
+        $awaitingConfirmation += Get-ExportAwaitingConfirmationCount -ActivityId $result.activityId
 
         $result = Start-JIMRunProfile -ConnectedSystemId $entraSystem.id -RunProfileName "Delta Synchronisation" -Wait -PassThru
         Assert-ActivitySuccess -ActivityId $result.activityId -Name "Entra ID Delta Synchronisation (back to back, round $round)"
@@ -512,8 +529,8 @@ try {
     }
     Wait-EntraState -Description "the back-to-back changes in Entra ID" -Check $backToBack
 
-    Add-StepResult -Name "BackToBack" -Passed $true -Detail "Confirmed by Delta Imports with no wait in $backToBackRounds round(s); $notConfirmed Delta Import(s) reported an export not confirmed on the way"
-    Write-Host "  OK Export, Delta Import and Delta Synchronisation run back to back settled in $backToBackRounds round(s)" -ForegroundColor Green
+    Add-StepResult -Name "BackToBack" -Passed $true -Detail "Confirmed by Delta Imports with no wait and no warning in $backToBackRounds round(s); $awaitingConfirmation execution item(s) said an export was awaiting confirmation on the way"
+    Write-Host "  OK Export, Delta Import and Delta Synchronisation run back to back settled in $backToBackRounds round(s) with no warning; $awaitingConfirmation execution item(s) said an export was awaiting confirmation" -ForegroundColor Green
 
     # --- 9: Untouchable accounts ---
     Write-TestStep "Untouchable" "The tenant's own accounts are imported, and stay out of every rule"

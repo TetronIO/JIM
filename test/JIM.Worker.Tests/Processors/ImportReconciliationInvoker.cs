@@ -28,10 +28,11 @@ internal static class ImportReconciliationInvoker
 
     /// <summary>
     /// Reconciles a run whose save phase held <paramref name="updated"/> (an object may appear more than once) and saved
-    /// it as <paramref name="savedBatches"/>.
+    /// it as <paramref name="savedBatches"/>. <paramref name="importItemsByCsoId"/> are the execution items the import
+    /// itself recorded for those objects, which reconciliation merges its outcomes onto; none by default, so it raises its own.
     /// </summary>
     public static async Task ReconcileAsync(SyncImportTaskProcessor processor, List<ConnectedSystemObject> updated,
-        IEnumerable<List<ConnectedSystemObject>> savedBatches)
+        IEnumerable<List<ConnectedSystemObject>> savedBatches, Dictionary<Guid, ActivityRunProfileExecutionItem>? importItemsByCsoId = null)
     {
         var beginTask = (Task)Method("BeginPendingExportReconciliationAsync").Invoke(processor,
             [updated.Select(cso => cso.Id).ToList()])!;
@@ -45,7 +46,7 @@ internal static class ImportReconciliationInvoker
             await (Task)Method("LoadBatchPendingExportsAsync").Invoke(processor, [run, savedBatch, null])!;
             var valuesBeforeSave = (IDictionary)Method("CaptureValuesBeforeSave").Invoke(processor, [run, savedBatch])!;
             await (Task)Method("ReconcileSavedBatchAsync").Invoke(processor,
-                [run, savedBatch, valuesBeforeSave, new Dictionary<Guid, ActivityRunProfileExecutionItem>(), false])!;
+                [run, savedBatch, valuesBeforeSave, importItemsByCsoId ?? new Dictionary<Guid, ActivityRunProfileExecutionItem>(), false])!;
         }
 
         await (Task)Method("ReconcileDeferredAsync").Invoke(processor, [run])!;

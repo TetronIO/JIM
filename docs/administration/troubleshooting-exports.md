@@ -74,11 +74,13 @@ The SQL Connector's messages begin `The database refused the change (...)`, nami
 
 ## :material-clock-alert-outline: **Export Pending**: `We exported a change, but did not get confirmation of it`
 
-**What it means.** JIM exported a change, but the confirming import read back a different value, or none. The Connected System changed the value as it stored it (often its case), or the import does not return that attribute, or the system answered the import from before the export, as an eventually consistent one such as Entra ID can ([Eventual consistency](../connectors/jim-graph-connector.md#eventual-consistency)). JIM exports the change again at every Export run, and reports it on every confirming import that does not see it.
+**What it means.** JIM exported a change, but the confirming import read back a different value, or none. The Connected System changed the value as it stored it (often its case), or the import does not return that attribute. JIM exports the change again at every Export run, and reports it on every confirming import that does not see it.
 
-**How to fix.** Compare what JIM exported with what the Connected System holds. Where the system changes the case, see [When a target changes the case of a value](../concepts/case-sensitivity.md#when-a-target-changes-the-case-of-a-value); where the import cannot see the attribute, select it on the Connected System's schema. Where the system had not caught up, there is nothing to fix: the next export and the import after it settle it.
+**How to fix.** Compare what JIM exported with what the Connected System holds. Where the system changes the case, see [When a target changes the case of a value](../concepts/case-sensitivity.md#when-a-target-changes-the-case-of-a-value); where the import cannot see the attribute, select it on the Connected System's schema.
 
 **Check.** The next confirming import records no Export Pending items, and the Pending Export clears.
+
+**An eventually consistent Connected System is given time first.** Entra ID can answer an import with an object's values from before the export it follows, or leave an object JIM has just created out of a list. For ten minutes after a change was last exported to it, an import that does not show the change raises no Export Pending and no warning, and the change is not sent again. The object's execution item carries the outcome **Export awaiting confirmation** and the statement `We exported a change, and this import does not show it yet ...`, which names the attributes, or for a created object an import does not list, `We exported the creation of this object, and this import read every object and does not list it yet ...`. The Activity counts the object under **Exports Awaiting Confirmation**. There is nothing to fix: the next import judges the change again and confirms it once the system shows it. Export Pending for such a system means the change was still not shown ten minutes after its export, so compare the values as above. [Exports awaiting confirmation](../connectors/jim-graph-connector.md#exports-awaiting-confirmation) describes the hold.
 
 ## :material-lifebuoy: Still stuck?
 

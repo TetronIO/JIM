@@ -146,6 +146,36 @@ public class ActivityRunProfileExecutionItem
     public string? ErrorStackTrace { get; set; }
 
     /// <summary>
+    /// Something the run wants an administrator to know about this object that is not an error and not a warning (#3210):
+    /// it does not set <see cref="ErrorType"/>, is not counted as an error, and does not make the Activity complete with a
+    /// warning. Recorded whatever the sync outcome tracking level, so it is never lost when outcomes are not tracked. Its
+    /// first use is a confirming import saying that an export to an eventually consistent Connected System is not shown
+    /// yet and has been held. Null for every item with nothing to say.
+    /// </summary>
+    public string? InformationMessage { get; set; }
+
+    /// <summary>
+    /// <see cref="InformationMessage"/> as a <see cref="JimMessage"/>, stored as JSON so the portal can show it in the
+    /// reader's language. Set it through <see cref="InformationMessageDetail"/>.
+    /// </summary>
+    public string? InformationMessageDetailJson { get; set; }
+
+    /// <summary>
+    /// The information as a message. Setting it also sets <see cref="InformationMessage"/> to its British English, which
+    /// the REST API keeps returning, so the two can never disagree.
+    /// </summary>
+    [NotMapped]
+    public JimMessage? InformationMessageDetail
+    {
+        get => MessageJson.Deserialise(InformationMessageDetailJson);
+        set
+        {
+            InformationMessageDetailJson = MessageJson.Serialise(value);
+            InformationMessage = value?.ToEnglish();
+        }
+    }
+
+    /// <summary>
     /// When the primary ObjectChangeType is Joined, Projected, Disconnected, or DisconnectedOutOfScope,
     /// this field records how many MVO attributes were added or removed as part of the same operation.
     /// This prevents Attribute Flow from being "absorbed" into the primary change type, enabling accurate

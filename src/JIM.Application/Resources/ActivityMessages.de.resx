@@ -1330,6 +1330,12 @@
   <data name="ExportNotConfirmedByImport" xml:space="preserve">
     <value>Wir haben eine Änderung exportiert, aber bei einem bestätigenden Import keine Bestätigung dafür erhalten. Details: {0} Attribut(e): {1}. Die Änderung wird beim nächsten Exportlauf erneut durchgesetzt.</value>
   </data>
+  <data name="ExportAwaitingConfirmation" xml:space="preserve">
+    <value>Wir haben eine Änderung exportiert, und dieser Import zeigt sie noch nicht. Details: {0} Attribut(e): {1}. Das ist bei einem letztendlich konsistenten verbundenen System zu erwarten, das nach einer Änderung noch eine Zeit lang mit früheren Werten antworten kann. Es wurde nichts erneut gesendet, und der nächste Import beurteilt die Änderung erneut.</value>
+  </data>
+  <data name="ExportedCreateAwaitingConfirmation" xml:space="preserve">
+    <value>Wir haben das Erstellen dieses Objekts exportiert, und dieser Import hat alle Objekte gelesen und führt es noch nicht auf. Das ist bei einem letztendlich konsistenten verbundenen System zu erwarten, das eine Weile brauchen kann, bis es ein gerade erstelltes Objekt auflistet. Es wurde nichts erneut gesendet, und der nächste Import beurteilt es erneut.</value>
+  </data>
   <data name="ImportAmbiguity" xml:space="preserve">
     <value>Dieses Objekt entspricht {0} Metaverse-Objekten, daher gilt: {1}. Ein Objekt im verbundenen System kann nur mit einem Metaverse-Objekt verknüpft werden: Korrigieren Sie die Daten oder die Objektabgleichsregel, sodass seine Werte genau eines identifizieren.</value>
   </data>

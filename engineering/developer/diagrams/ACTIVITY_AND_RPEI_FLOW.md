@@ -103,7 +103,7 @@ flowchart TD
 
     PostPasses[Full Import passes after all pages:<br/>Deletion detection: RPEI Deleted with<br/>DeletionDetected outcome per newly missing CSO,<br/>never for a CSO refused an Object Type change<br/>If refused by a Run Profile limit #1618:<br/>no RPEIs, a warning and<br/>DetectedDeletionsWithheld on the Activity<br/>Unconfirmed exported Create: RPEI ExportNotConfirmed #1695<br/>Reference resolution: every unresolved or ambiguous<br/>reference counted on the object's RPEI, #959<br/>UnresolvedReference error under Error handling]
     PostPasses --> Batches[Save phase, per create and update batch:<br/>FlushImportRpeisAsync bulk-inserts that<br/>batch's RPEIs via raw SQL once its CSOs<br/>have committed, accumulates summary stats,<br/>then releases them]
-    Batches --> Reconcile[Reconciliation merges onto the CSO's RPEI:<br/>ExportConfirmed outcome, or an<br/>ExportNotConfirmed error on every import<br/>that misses a change, #2119<br/>A change held or released while it awaits<br/>an Initial Password adds nothing, #2039]
+    Batches --> Reconcile[Reconciliation merges onto the CSO's RPEI:<br/>ExportConfirmed outcome, or an<br/>ExportNotConfirmed error on every import<br/>that misses a change, #2119<br/>A change last exported inside the Connector's<br/>settling window adds an ExportAwaitingConfirmation<br/>outcome and an information statement, no error, #3210<br/>A change held or released while it awaits<br/>an Initial Password adds nothing, #2039]
     Reconcile --> FinalFlush[Flush remaining RPEIs<br/>Activity counters and message<br/>describe the whole run]
 ```
 

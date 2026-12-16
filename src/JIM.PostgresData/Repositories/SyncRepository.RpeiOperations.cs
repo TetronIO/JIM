@@ -722,7 +722,8 @@ public partial class SyncRepository
                    rpei."ConnectedSystemObjectId", rpei."ExternalIdSnapshot", rpei."DisplayNameSnapshot",
                    rpei."ObjectTypeSnapshot", rpei."ErrorType", rpei."ErrorMessage", rpei."ErrorStackTrace",
                    rpei."AttributeFlowCount", rpei."OutcomeSummary",
-                   mvoc."Id" AS "MvoChangeId", rpei."ErrorMessageDetailJson"
+                   mvoc."Id" AS "MvoChangeId", rpei."ErrorMessageDetailJson",
+                   rpei."InformationMessage", rpei."InformationMessageDetailJson"
             FROM "ActivityRunProfileExecutionItems" rpei
             LEFT JOIN "MetaverseObjectChanges" mvoc
                 ON mvoc."ActivityRunProfileExecutionItemId" = rpei."Id"
@@ -776,7 +777,10 @@ public partial class SyncRepository
                 AttributeFlowCount = reader.IsDBNull(11) ? null : reader.GetInt32(11),
                 OutcomeSummary = reader.IsDBNull(12) ? null : reader.GetString(12),
                 // Read so the bulk field update, which writes it with the other error columns, cannot null it.
-                ErrorMessageDetailJson = reader.IsDBNull(14) ? null : reader.GetString(14)
+                ErrorMessageDetailJson = reader.IsDBNull(14) ? null : reader.GetString(14),
+                // Likewise the statement a confirming import made on the item (#3210), which that update writes too.
+                InformationMessage = reader.IsDBNull(15) ? null : reader.GetString(15),
+                InformationMessageDetailJson = reader.IsDBNull(16) ? null : reader.GetString(16)
             };
             var existingMvoChangeId = reader.IsDBNull(13) ? (Guid?)null : reader.GetGuid(13);
 
@@ -1167,7 +1171,9 @@ public partial class SyncRepository
                         "ErrorStackTrace" text,
                         "ErrorMessageDetailJson" text,
                         "AttributeFlowCount" int,
-                        "DeletionPolicySnapshotJson" text
+                        "DeletionPolicySnapshotJson" text,
+                        "InformationMessage" text,
+                        "InformationMessageDetailJson" text
                     ) ON COMMIT DROP
                     """;
                 await createCmd.ExecuteNonQueryAsync();
@@ -1217,6 +1223,15 @@ public partial class SyncRepository
                         await writer.WriteNullAsync();
                     if (rpei.DeletionPolicySnapshotJson is not null)
                         await writer.WriteAsync(rpei.DeletionPolicySnapshotJson, NpgsqlTypes.NpgsqlDbType.Text);
+                    else
+                        await writer.WriteNullAsync();
+                    // The statement a confirming import made on the item, and the message behind its English (#3210).
+                    if (rpei.InformationMessage is not null)
+                        await writer.WriteAsync(rpei.InformationMessage, NpgsqlTypes.NpgsqlDbType.Text);
+                    else
+                        await writer.WriteNullAsync();
+                    if (rpei.InformationMessageDetailJson is not null)
+                        await writer.WriteAsync(rpei.InformationMessageDetailJson, NpgsqlTypes.NpgsqlDbType.Text);
                     else
                         await writer.WriteNullAsync();
                 }
@@ -1502,6 +1517,14 @@ public partial class SyncRepository
                 await writer.WriteNullAsync();
             if (rpei.ImportedObjectSnapshotJson is not null)
                 await writer.WriteAsync(rpei.ImportedObjectSnapshotJson, NpgsqlTypes.NpgsqlDbType.Jsonb);
+            else
+                await writer.WriteNullAsync();
+            if (rpei.InformationMessage is not null)
+                await writer.WriteAsync(rpei.InformationMessage, NpgsqlTypes.NpgsqlDbType.Text);
+            else
+                await writer.WriteNullAsync();
+            if (rpei.InformationMessageDetailJson is not null)
+                await writer.WriteAsync(rpei.InformationMessageDetailJson, NpgsqlTypes.NpgsqlDbType.Text);
             else
                 await writer.WriteNullAsync();
         }

@@ -35,6 +35,9 @@
   <data name="OutcomeExportFailedLabel" xml:space="preserve">
     <value>Échec de l’exportation</value>
   </data>
+  <data name="OutcomeExportAwaitingConfirmationLabel" xml:space="preserve">
+    <value>Exportation en attente de confirmation</value>
+  </data>
   <data name="OutcomeProjectedLabel" xml:space="preserve">
     <value>Projeté vers le Metaverse</value>
   </data>

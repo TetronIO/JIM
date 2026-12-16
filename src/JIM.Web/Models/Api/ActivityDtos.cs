@@ -1095,6 +1095,13 @@ public class ActivityRunProfileExecutionStatsDto
     /// import shows its values in place, for example after the change is made in the Connected System directly.
     /// </summary>
     public int TotalPendingExportsFailed { get; set; }
+
+    /// <summary>
+    /// Number of objects with an exported change the import did not show, held because the Connected System is
+    /// eventually consistent and the export is inside its Connector's settling window. Not a failure: nothing was
+    /// sent again, and the next import judges the change. Zero for a run recorded with sync outcome tracking off.
+    /// </summary>
+    public int TotalPendingExportsAwaitingConfirmation { get; set; }
     #endregion
 
     #region Direct Creation Stats
@@ -1177,6 +1184,7 @@ public class ActivityRunProfileExecutionStatsDto
             // Pending Export Reconciliation
             TotalPendingExportsConfirmed = stats.TotalPendingExportsConfirmed,
             TotalPendingExportsRetrying = stats.TotalPendingExportsRetrying,
+            TotalPendingExportsAwaitingConfirmation = stats.TotalPendingExportsAwaitingConfirmation,
             TotalPendingExportsFailed = stats.TotalPendingExportsFailed,
 
             // Direct Creation

@@ -24,7 +24,8 @@ internal static class RpeiBulkColumns
         "ObjectTypeSnapshot", "ErrorType", "ErrorMessage", "ErrorStackTrace", "ErrorMessageDetailJson",
         "AttributeFlowCount", "OutcomeSummary", "PendingExportId",
         "DeletionPolicySnapshotJson", "MetaverseObjectId", "UnresolvedReferenceCount",
-        "AttributeValueErrorsJson", "SourceLocation", "ImportedObjectSnapshotJson"
+        "AttributeValueErrorsJson", "SourceLocation", "ImportedObjectSnapshotJson",
+        "InformationMessage", "InformationMessageDetailJson"
     ];
 
     /// <summary>
@@ -34,11 +35,15 @@ internal static class RpeiBulkColumns
     /// every worker error site and must always travel together. DeletionPolicySnapshotJson is
     /// outcome data recorded when a deletion rule evaluation resolves (#119), which can happen after
     /// the RPEI is first persisted, so it travels with OutcomeSummary rather than the exclusions.
+    /// InformationMessage and InformationMessageDetailJson (#3210) are the statement a confirming import's
+    /// reconciliation makes on the item of an object whose export it held, and reconciliation can run after the
+    /// import's own item for that object was first persisted, so they travel here too. Every read that feeds this
+    /// update must select them, or the update would null them.
     /// </summary>
     internal static readonly string[] ActivityRunProfileExecutionItemsUpdate =
     [
         "OutcomeSummary", "ErrorType", "ErrorMessage", "ErrorStackTrace", "ErrorMessageDetailJson",
-        "AttributeFlowCount", "DeletionPolicySnapshotJson"
+        "AttributeFlowCount", "DeletionPolicySnapshotJson", "InformationMessage", "InformationMessageDetailJson"
     ];
 
     /// <summary>

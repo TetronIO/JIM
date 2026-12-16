@@ -42,6 +42,10 @@
     <value>Export failed</value>
     <comment>Label of this sync outcome in the causality views and Activity lists.</comment>
   </data>
+  <data name="OutcomeExportAwaitingConfirmationLabel" xml:space="preserve">
+    <value>Export awaiting confirmation</value>
+    <comment>Label of this sync outcome in the causality views and Activity lists. An exported change the import does not show yet, held while an eventually consistent Connected System settles.</comment>
+  </data>
   <data name="OutcomeProjectedLabel" xml:space="preserve">
     <value>Projected to the Metaverse</value>
     <comment>Label of this sync outcome in the causality views and Activity lists.</comment>

@@ -71,6 +71,7 @@ public class CausalityModelBuilderTests
             [ActivityRunProfileExecutionItemSyncOutcomeType.DeletionDetected] = CausalityLane.Source,
             [ActivityRunProfileExecutionItemSyncOutcomeType.ExportConfirmed] = CausalityLane.Downstream,
             [ActivityRunProfileExecutionItemSyncOutcomeType.ExportFailed] = CausalityLane.Downstream,
+            [ActivityRunProfileExecutionItemSyncOutcomeType.ExportAwaitingConfirmation] = CausalityLane.Downstream,
             [ActivityRunProfileExecutionItemSyncOutcomeType.Projected] = CausalityLane.Identity,
             [ActivityRunProfileExecutionItemSyncOutcomeType.Joined] = CausalityLane.Identity,
             [ActivityRunProfileExecutionItemSyncOutcomeType.AttributeFlow] = CausalityLane.Identity,
