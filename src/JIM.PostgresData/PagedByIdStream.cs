@@ -14,7 +14,7 @@ namespace JIM.PostgresData;
 /// For the whole-population reads a preview walks. A preview runs further statements on the same connection as it goes (the
 /// preview engine for the objects gathered so far, the export rules covering a batch's accounts), and PostgreSQL allows one
 /// open result set per connection, so a walk served as one open result set fails the first of those statements with "a
-/// command is already in progress" (#3228). Small populations hide it: the statements then run after the last row is read.
+/// command is already in progress" (#3231). Small populations hide it: the statements then run after the last row is read.
 /// The cost of paging is that the walk is not one snapshot: a row created or deleted while it runs may or may not be seen, as
 /// was already true of the statements run beside it.
 /// </remarks>
