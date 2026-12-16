@@ -54,6 +54,7 @@ The objects that move identities between your systems and the Metaverse.
 - [Run Profiles](run-profiles.md): the import, synchronisation and export operations run against a Connected System
 - [Synchronisation Rules](synchronisation-rules.md): how a Connected System and the Metaverse relate
     - [Scoping Criteria](scoping-criteria.md): which objects a rule applies to
+    - [Testing and Previewing Scope](testing-and-previewing-scope.md): testing one object against a scope, and previewing a scope change
     - [Object Matching Rules](object-matching-rules.md): how an object joins an existing Metaverse Object
     - [Attribute Mappings](attribute-mappings.md): which values flow, and which import rule's value wins
     - [Generated Values](generated-values.md): unique values JIM generates, such as account names
