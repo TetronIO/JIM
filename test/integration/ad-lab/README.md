@@ -764,7 +764,7 @@ not a verified domain is given the tenant's `onmicrosoft.com` suffix, which the 
    `JIM_AD_LAB_HYBRID_HOST`, `JIM_AD_LAB_HYBRID_VM` and `JIM_AD_LAB_HYBRID_DOMAIN` are optional.
 
 The scenario writes to the forest as its Administrator, over LDAPS through the LDAP toolbox, with the password the other
-forests share. It reports as the commit status `jim-entra-hybrid`.
+forests share. It reports as the commit status `jim-entra-hybrid`, and, as with the other tiers that have a status of their own, a run in which it failed also ends as failed.
 
 **What the first live runs showed** (2026-12-13 and 14; the scenario passed on its third run):
 
