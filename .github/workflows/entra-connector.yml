@@ -72,6 +72,23 @@ jobs:
           $text = (Get-Content -LiteralPath .env.example -Raw) -replace '(?m)^JIM_DB_PASSWORD=.*$', "JIM_DB_PASSWORD=$password"
           Set-Content -LiteralPath .env -Value $text -NoNewline
 
+      # Docker Hub refuses a runner address for a while when others on it have failed to sign in (429, "too many failed
+      # login attempts for username or IP address"), and the image builds and the volume-seeding sidecar then fail before a
+      # scenario starts. Pull the sidecar images up front, waiting out a refusal, as the lab workflow does.
+      - name: Pull sidecar images, waiting for the registry
+        run: |
+          foreach ($image in @('busybox:1.37.0', 'docker/dockerfile:1')) {
+            for ($attempt = 1; $attempt -le 10; $attempt++) {
+              docker pull $image
+              if ($LASTEXITCODE -eq 0) { break }
+              if ($attempt -eq 10) {
+                Write-Host "::error::Failed to pull $image after 10 attempts."
+                exit 1
+              }
+              Start-Sleep -Seconds 30
+            }
+          }
+
       # Each runs even when the other fails, and the step fails if either did. The scenario reaches the script through
       # env, never interpolated into it.
       - name: Run the Entra ID Connector scenarios
