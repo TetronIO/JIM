@@ -92,7 +92,7 @@ From an inventory of every path that writes `ConnectedSystemObjectAttributeValue
 | Single-object EF writes (provisioning CSO, secondary external ID on a new CSO) | `CreateConnectedSystemObjectAsync`, `UpdateConnectedSystemObjectAsync`, `UpdateConnectedSystemObjectWithNewAttributeValuesAsync` | For that id |
 | Schema Refresh Removal | `DeleteConnectedSystemAttributeValuesByAttributeIdsAsync` | Whole Connected System (the delete has no CSO id list) |
 | CSO delete, Connector Space clear, Connected System delete | Various | None: the row cascades |
-| Reference fix-ups (`FixupCrossBatchReferenceIdsAsync`, `ClearReferencesToConnectedSystemObjectsAsync`) | | None: they change only `ReferenceValueId`, which the key never reads |
+| Reference fix-ups (`FixupCrossBatchReferenceIdsAsync`, `ClearReferencesToConnectedSystemObjectsAsync`) | | None: they change only `ReferenceValueId` and the holding object's `SynchronisationPending` (#3205), neither of which the key reads |
 
 Two things that would invalidate keys do not happen today, and the plan relies on that: `ExternalIdAttributeId`, `SecondaryExternalIdAttributeId` and `TypeId` are set only at creation and never changed; and changing which attribute is the external ID flips the attribute's flags without touching existing objects (the current search reads the object's columns, not the flags, so this is already the behaviour).
 
