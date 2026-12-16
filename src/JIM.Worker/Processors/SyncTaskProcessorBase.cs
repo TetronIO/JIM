@@ -4493,6 +4493,15 @@ public abstract class SyncTaskProcessorBase
                 ReportExportRuleHandOvers(mvo.Id, objectItem, exportOutcomeParent, result.HandOvers);
             }
 
+            // The rule that was creating an account left the object's scope before the account existed, and another provisioning
+            // rule still covers it (#3197): the queued Create was withdrawn and that rule provisions afresh, reported above as
+            // Provisioned. The cancellation is a change this evaluation made, and is recorded beside it.
+            if (result.CancelledProvisionings.Count > 0)
+            {
+                _mvoIdsChangedByExportEvaluation.Add(mvo.Id);
+                ReportProvisioningCancellations(mvo, result.CancelledProvisionings);
+            }
+
             // A rule set to Recall its values stopped covering an account that stays (#2826): what it wrote is cleared, and
             // the object's item says so, naming the rule, beside the Update that carries the clears.
             if (result.Recalls.Count > 0)
@@ -4556,28 +4565,39 @@ public abstract class SyncTaskProcessorBase
             // object fell out of scope for. There is no deletion outcome to nest under here (the Metaverse
             // Object itself is not being deleted), so each is a root outcome on the object's own item,
             // alongside the Pending Export outcomes above.
-            if (outOfScopeWorkingSet.CancelledProvisionings.Count > 0
-                && _syncOutcomeTrackingLevel != ActivityRunProfileExecutionItemSyncOutcomeTrackingLevel.None
-                && _mvoIdToRpei.TryGetValue(mvo.Id, out var scopeOutRpei))
-            {
-                var csNameLookup = _exportEvaluationCache!.ExportRulesByMvoTypeId.Values
-                    .SelectMany(rules => rules)
-                    .Where(sr => sr.ConnectedSystem != null)
-                    .GroupBy(sr => sr.ConnectedSystemId)
-                    .ToDictionary(g => g.Key, g => g.First().ConnectedSystem.Name);
-                var typeNames = ExportTargetTypeNames.From(_exportEvaluationCache);
+            ReportProvisioningCancellations(mvo, outOfScopeWorkingSet.CancelledProvisionings);
+        }
+    }
 
-                foreach (var cancellation in outOfScopeWorkingSet.CancelledProvisionings)
-                {
-                    csNameLookup.TryGetValue(cancellation.ConnectedSystemId, out var targetSystemName);
-                    var cancelledCsoTypeName = typeNames.Resolve(cancellation.ConnectedSystemId,
-                        objectTypeId: cancellation.ConnectedSystemObjectTypeId, metaverseObjectTypeId: mvo.Type?.Id);
-                    SyncOutcomeBuilder.AddRootOutcome(scopeOutRpei,
-                        ActivityRunProfileExecutionItemSyncOutcomeType.ProvisioningCancelled,
-                        targetEntityDescription: targetSystemName,
-                        detailMessage: SyncOutcomeBuilder.FormatCsoLinkDetailMessage(cancellation.ConnectedSystemId, cancelledCsoTypeName));
-                }
-            }
+    /// <summary>
+    /// Reports each cancelled provisioning (a never-exported Pending Provisioning Connected System Object withdrawn, whether
+    /// because the object fell out of scope or because another provisioning rule took over before the account existed) as a
+    /// root ProvisioningCancelled outcome on the object's own item. There is no deletion outcome to nest under (the
+    /// Metaverse Object itself is not being deleted), so they sit beside the Pending Export outcomes.
+    /// </summary>
+    private void ReportProvisioningCancellations(MetaverseObject mvo, IReadOnlyList<CancelledProvisioning> cancellations)
+    {
+        if (cancellations.Count == 0
+            || _syncOutcomeTrackingLevel == ActivityRunProfileExecutionItemSyncOutcomeTrackingLevel.None
+            || !_mvoIdToRpei.TryGetValue(mvo.Id, out var rpei))
+            return;
+
+        var csNameLookup = _exportEvaluationCache!.ExportRulesByMvoTypeId.Values
+            .SelectMany(rules => rules)
+            .Where(sr => sr.ConnectedSystem != null)
+            .GroupBy(sr => sr.ConnectedSystemId)
+            .ToDictionary(g => g.Key, g => g.First().ConnectedSystem.Name);
+        var typeNames = ExportTargetTypeNames.From(_exportEvaluationCache);
+
+        foreach (var cancellation in cancellations)
+        {
+            csNameLookup.TryGetValue(cancellation.ConnectedSystemId, out var targetSystemName);
+            var cancelledCsoTypeName = typeNames.Resolve(cancellation.ConnectedSystemId,
+                objectTypeId: cancellation.ConnectedSystemObjectTypeId, metaverseObjectTypeId: mvo.Type?.Id);
+            SyncOutcomeBuilder.AddRootOutcome(rpei,
+                ActivityRunProfileExecutionItemSyncOutcomeType.ProvisioningCancelled,
+                targetEntityDescription: targetSystemName,
+                detailMessage: SyncOutcomeBuilder.FormatCsoLinkDetailMessage(cancellation.ConnectedSystemId, cancelledCsoTypeName));
         }
     }
 

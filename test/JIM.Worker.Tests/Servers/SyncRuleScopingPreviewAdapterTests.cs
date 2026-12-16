@@ -764,6 +764,64 @@ public class SyncRuleScopingPreviewAdapterTests
         Assert.That(deltas.Select(d => d.TransitionType), Does.Not.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.PendingExportChangesWithdrawn));
     }
 
+    [TestCase(OutboundOutOfScopeAction.LeaveValues, TestName = "EvaluateDeltasAsync_ExportNarrowingOfTheCreatingRuleWhileAProvisioningRuleCoversAndTheCreateIsUnsent_ReportsTheProvisioningAsCancelledUnderLeaveAsync")]
+    [TestCase(OutboundOutOfScopeAction.RecallValues, TestName = "EvaluateDeltasAsync_ExportNarrowingOfTheCreatingRuleWhileAProvisioningRuleCoversAndTheCreateIsUnsent_ReportsTheProvisioningAsCancelledUnderRecallAsync")]
+    public async Task EvaluateDeltasAsync_ExportNarrowingOfTheCreatingRuleWhileAProvisioningRuleCoversAndTheCreateIsUnsent_ReportsTheProvisioningAsCancelledAsync(OutboundOutOfScopeAction action)
+    {
+        // #3197: the account was never created, so the run cancels the Create instead of handing the account to the covering rule.
+        var account = GivenCreatingRuleThatAProvisioningRuleWouldTakeTheAccountOverFrom(action);
+        GivenPendingExport(account, PendingExportChangeType.Create, RuleId, QueuedChange(RuleId, "Creating rule's value"));
+
+        var deltas = await EvaluateAsync(ProposalScopedTo("Marketing"));
+
+        var cancelled = deltas.Where(d => d.TransitionType == ActivityRunProfileExecutionItemSyncOutcomeType.ProvisioningCancelled).ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(cancelled.Select(d => d.ConnectedSystemObjectId), Is.EqualTo(new[] { (Guid?)account.Id }), "the cancellation is listed");
+            Assert.That(deltas.Where(d => d.TransitionType == ActivityRunProfileExecutionItemSyncOutcomeType.Provisioned)
+                .Select(d => (d.ConnectedSystemObjectId, d.ConnectedSystemId)), Is.EqualTo(new[] { ((Guid?)null, (int?)_rule.ConnectedSystemId) }),
+                "and so is the account the covering rule creates in its place, as no existing account (the run records both)");
+            Assert.That(deltas.Select(d => d.TransitionType), Does.Not.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.WouldLeaveExportScope),
+                "and the account is not treated as kept by the covering rule");
+        }
+    }
+
+    [TestCase(PendingExportStatus.Pending, true, TestName = "EvaluateDeltasAsync_ExportNarrowingOfTheCreatingRuleWhileTheCreateWasAttempted_DoesNotReportItAsCancelledAsync")]
+    [TestCase(PendingExportStatus.Executing, false, TestName = "EvaluateDeltasAsync_ExportNarrowingOfTheCreatingRuleWhileTheCreateIsExecuting_DoesNotReportItAsCancelledAsync")]
+    [TestCase(PendingExportStatus.Exported, false, TestName = "EvaluateDeltasAsync_ExportNarrowingOfTheCreatingRuleWhileTheCreateAwaitsConfirmation_DoesNotReportItAsCancelledAsync")]
+    public async Task EvaluateDeltasAsync_ExportNarrowingOfTheCreatingRuleWhileTheCreateMayHaveBeenSent_DoesNotReportItAsCancelledAsync(PendingExportStatus status, bool attempted)
+    {
+        var account = GivenCreatingRuleThatAProvisioningRuleWouldTakeTheAccountOverFrom(OutboundOutOfScopeAction.LeaveValues);
+        GivenPendingExport(account, PendingExportChangeType.Create, RuleId, status, attempted ? DateTime.UtcNow : null, QueuedChange(RuleId, "Creating rule's value"));
+
+        var deltas = await EvaluateAsync(ProposalScopedTo("Marketing"));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(deltas.Select(d => d.TransitionType), Does.Not.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.ProvisioningCancelled));
+            Assert.That(deltas.Select(d => d.TransitionType), Does.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.WouldLeaveExportScope), "the covering rule takes it over, as before");
+        }
+    }
+
+    /// <summary>The rule under edit created an account that is not created yet, and a sibling that provisions still covers the person.</summary>
+    private ConnectedSystemObject GivenCreatingRuleThatAProvisioningRuleWouldTakeTheAccountOverFrom(OutboundOutOfScopeAction action)
+    {
+        GivenExportRule();
+        GivenRuleScopedToSales(_rule);
+        _rule.OutboundOutOfScopeAction = action;
+        _rule.OutboundDeprovisionAction = OutboundDeprovisionAction.Delete;
+        var successor = AddOnSibling();
+        successor.ProvisionToConnectedSystem = true;
+        _rules.Add(successor);
+        var account = GivenMvoWithTargetObject("Sales").ConnectedSystemObjects.Single();
+        account.Status = ConnectedSystemObjectStatus.PendingProvisioning;
+        account.RecordJoin(ConnectedSystemObjectJoinMethod.Provisioning, _rule, DateTime.UtcNow);
+        _syncRepo = new Mock<ISyncRepository>();
+        _syncRepo.Setup(r => r.GetExportRuleCoveragesAsync(It.IsAny<IReadOnlyCollection<Guid>>())).ReturnsAsync(() => []);
+        _repo.Setup(r => r.Sync).Returns(_syncRepo.Object);
+        return account;
+    }
+
     /// <summary>An add-on rule (the rule under edit) whose coverage record lists an account another rule manages and keeps.</summary>
     private ConnectedSystemObject GivenAddOnRuleThatCoveredAnAccountThatStays(OutboundOutOfScopeAction action, bool coverageRecorded = true)
     {
@@ -806,12 +864,17 @@ public class SyncRuleScopingPreviewAdapterTests
         GivenPendingExport(account, PendingExportChangeType.Update, null, changes);
 
     private void GivenPendingExport(ConnectedSystemObject account, PendingExportChangeType changeType, int? creatingRuleId,
-        params PendingExportAttributeValueChange[] changes)
+        params PendingExportAttributeValueChange[] changes) =>
+        GivenPendingExport(account, changeType, creatingRuleId, PendingExportStatus.Pending, lastAttemptedAt: null, changes);
+
+    private void GivenPendingExport(ConnectedSystemObject account, PendingExportChangeType changeType, int? creatingRuleId,
+        PendingExportStatus status, DateTime? lastAttemptedAt, params PendingExportAttributeValueChange[] changes)
     {
         var queued = new PendingExport
         {
             Id = Guid.CreateVersion7(), ConnectedSystemObjectId = account.Id, ChangeType = changeType,
-            Status = PendingExportStatus.Pending, ProvisioningSyncRuleId = creatingRuleId, AttributeValueChanges = [.. changes]
+            Status = status, LastAttemptedAt = lastAttemptedAt, ErrorCount = lastAttemptedAt.HasValue ? 1 : 0,
+            ProvisioningSyncRuleId = creatingRuleId, AttributeValueChanges = [.. changes]
         };
         _connectedSystemRepo.Setup(r => r.GetPendingExportsLightweightByConnectedSystemObjectIdsAsync(It.IsAny<IEnumerable<Guid>>()))
             .ReturnsAsync((IEnumerable<Guid> ids) => ids.Contains(account.Id) ? new Dictionary<Guid, PendingExport> { [account.Id] = queued } : []);

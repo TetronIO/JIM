@@ -438,7 +438,8 @@ public class SyncRuleScopingPreviewAdapter : IConfigurationChangePreviewAdapter
                 .Concat(batch
                     .SelectMany(batched => batched.ConnectedSystemObjects)
                     .Where(cso => cso.ConnectedSystemId == rule.ConnectedSystemId &&
-                                  RuleHasASayOver(rule, cso, coverageByCsoId.TryGetValue(cso.Id, out var covering) && covering.Contains(rule.Id)))
+                                  (RuleHasASayOver(rule, cso, coverageByCsoId.TryGetValue(cso.Id, out var covering) && covering.Contains(rule.Id)) ||
+                                   RuleManagesAnAccountNotCreatedYet(rule, cso)))
                     .Select(cso => cso.Id))
                 .Distinct()
                 .ToList();
@@ -509,6 +510,21 @@ public class SyncRuleScopingPreviewAdapter : IConfigurationChangePreviewAdapter
                     var coveredByRule = coverageByCsoId.TryGetValue(targetObject.Id, out var coveringRuleIds) && coveringRuleIds.Contains(rule.Id);
                     if (SyncEngine.DecideExportScopeExit(rule, targetObject, coveringSiblings, coveredByRule).Outcome != ExportScopeExitOutcome.Deprovision)
                     {
+                        // The rule was creating an account that does not exist yet and a provisioning rule still covers the identity, so
+                        // the run withdraws the queued Create and that rule provisions afresh (#3197) rather than taking it over.
+                        if (FindRuleThatWouldProvisionAfresh(rule, mvo, targetObject, coveringSiblings, queuedByCsoId.GetValueOrDefault(targetObject.Id)) is { } provisioningAfresh)
+                        {
+                            yield return MetaverseScopeDelta(ActivityRunProfileExecutionItemSyncOutcomeType.ProvisioningCancelled,
+                                rule, mvo, targetObject, InScopeValue, OutOfScopeValue);
+
+                            // The run records the account the covering rule creates in its place beside the cancellation, so the
+                            // preview does too: the same delta as for an identity entering a provisioning rule's scope with no
+                            // account. A delta does not name its rule, only the Connected System, which the two rules share.
+                            yield return MetaverseScopeDelta(ActivityRunProfileExecutionItemSyncOutcomeType.Provisioned,
+                                provisioningAfresh, mvo, null, OutOfScopeValue, InScopeValue);
+                            continue;
+                        }
+
                         // The account stays; a rule set to Recall its values clears what it wrote there (#2826).
                         var exitOutcome = WouldRecall(rule, standIn, targetObject, coveringSiblings, coveredByRule)
                             ? ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled
@@ -582,6 +598,34 @@ public class SyncRuleScopingPreviewAdapter : IConfigurationChangePreviewAdapter
         account.Status == ConnectedSystemObjectStatus.Normal &&
         SyncEngine.PlanExportRuleRecall(rule, coveringSiblings, _ => true).Count > 0 &&
         (SyncEngine.ManagingExportRuleId(account) == rule.Id || coveredByRule);
+
+    /// <summary>Whether the rule manages an account that does not exist yet, which only its queued Create stands for.</summary>
+    private static bool RuleManagesAnAccountNotCreatedYet(SyncRule rule, ConnectedSystemObject account) =>
+        account.Status == ConnectedSystemObjectStatus.PendingProvisioning &&
+        account.TypeId == rule.ConnectedSystemObjectTypeId &&
+        SyncEngine.ManagingExportRuleId(account) == rule.Id;
+
+    /// <summary>
+    /// The covering rule that would provision the account afresh, or null when the run would hand the account over (or the rule
+    /// does not manage an account not created yet). The run withdraws the account's queued Create and that rule creates the
+    /// account in its place, rather than taking it over (#3197); the engine's own hand-over and verdict decide it, so the preview
+    /// cannot drift from the run.
+    /// </summary>
+    private static SyncRule? FindRuleThatWouldProvisionAfresh(SyncRule rule, MetaverseObject mvo, ConnectedSystemObject account,
+        IReadOnlyList<SyncRule> coveringSiblings, PendingExport? persistedPendingExport)
+    {
+        if (!RuleManagesAnAccountNotCreatedYet(rule, account))
+            return null;
+
+        foreach (var sibling in coveringSiblings)
+        {
+            var handOver = SyncEngine.FindExportRuleHandOver(mvo, sibling, account, [rule, .. coveringSiblings], coveringSiblings);
+            if (handOver != null)
+                return SyncEngine.DecideExportRuleHandOver(handOver, account, persistedPendingExport) == ExportRuleHandOverVerdict.ProvisionAfresh ? sibling : null;
+        }
+
+        return null;
+    }
 
     /// <summary>
     /// Whether the rule is one the run withdraws queued changes for on an account that stays (#3192): it manages the account, so a

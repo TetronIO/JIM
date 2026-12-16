@@ -4974,6 +4974,10 @@ public partial class SyncRepository : ISyncRepository
             csSet.Remove(cso.Id);
         foreach (var kvp in _csosByMvo)
             kvp.Value.Remove(cso.Id);
+
+        // The database cascades an Object's export rule coverage rows on its delete; mirror it.
+        foreach (var key in _exportRuleCoverages.Keys.Where(key => key.ConnectedSystemObjectId == cso.Id).ToList())
+            _exportRuleCoverages.Remove(key);
     }
 
     private void AddToPeIndex(PendingExport pe)

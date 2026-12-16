@@ -62,6 +62,20 @@ public enum ExportScopeExitOutcome
 }
 
 /// <summary>
+/// What becomes of an account whose managing export Synchronisation Rule has left a Metaverse Object's scope while another
+/// rule that provisions still covers the object (#2822, #3197).
+/// </summary>
+public enum ExportRuleHandOverVerdict
+{
+    /// <summary>The covering rule takes the account over: its join is re-pointed to that rule and the account stays.</summary>
+    HandOver,
+    /// <summary>The account was never created and its Create was never sent, so there is nothing to hand over: the unsent
+    /// Create and the placeholder Connected System Object are cancelled, and the covering rule provisions the account afresh
+    /// with its own values and identifier.</summary>
+    ProvisionAfresh
+}
+
+/// <summary>
 /// Whether an export Synchronisation Rule's deprovisioning may break a join an import rule made (#3170). The join is the
 /// import rule's: while an import rule still has the account in scope, an export rule leaving scope cannot end it.
 /// </summary>
