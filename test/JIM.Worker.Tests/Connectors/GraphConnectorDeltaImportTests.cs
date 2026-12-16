@@ -576,6 +576,80 @@ public class GraphConnectorDeltaImportTests : GraphImportTestBase
     }
 
     [Test]
+    public async Task DeltaImport_NewGroupsMembersAnswerNotFoundAtFirst_AreAskedForAgainUntilTheyAnswerAsync()
+    {
+        // A group just made can be reported and read while a replica that has not yet received it answers 404 for its
+        // members (seen live with a group Entra Cloud Sync had just made, run 49692241418).
+        var system = ConnectedSystem(Groups("displayName", "members"));
+        var state = await FullImportStateAsync(system);
+
+        Tenant.AddGroup("g1", "Finance");
+        Tenant.Members["g1"] = [("user", "u1")];
+        Tenant.RecordChange("groups", "g1");
+        Tenant.AnswerMembersNotFound("g1", reads: 2);
+        var results = await DeltaAsync(system, state);
+
+        var group = results.SelectMany(r => r.ImportObjects).Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(group.AttributeValueErrors, Is.Null.Or.Empty);
+            Assert.That(group.Attributes.Single(a => a.Name == "members").ReferenceValues, Is.EqualTo(new[] { "u1" }));
+            Assert.That(ReadAgain(results), Is.Empty);
+        }
+    }
+
+    [Test]
+    public async Task DeltaImport_GroupsMembersNeverAnswer_IsReportedAndReadAgainByTheNextDeltaImportAsync()
+    {
+        // Graph reports the new group once. Left there, JIM would hold it without its members until a Full Import.
+        var system = ConnectedSystem(Groups("displayName", "members"));
+        var state = await FullImportStateAsync(system);
+
+        Tenant.AddGroup("g1", "Finance");
+        Tenant.Members["g1"] = [("user", "u1")];
+        Tenant.RecordChange("groups", "g1");
+        Tenant.AnswerMembersNotFound("g1", reads: 100);
+        var first = await DeltaAsync(system, state);
+
+        Tenant.AnswerMembersNotFound("g1", reads: 0);
+        var second = await DeltaAsync(system, first.Last().PersistedConnectorData);
+
+        var unread = first.SelectMany(r => r.ImportObjects).Single();
+        var read = second.SelectMany(r => r.ImportObjects).Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(unread.AttributeValueErrors!.Single().AttributeName, Is.EqualTo("members"));
+            Assert.That(unread.AttributeValueErrors!.Single().Reason, Does.Contain("404").And.Contain("next Delta Import"));
+            Assert.That(ReadAgain(first), Is.EqualTo(new[] { "group:g1" }));
+            Assert.That(read.AttributeValueErrors, Is.Null.Or.Empty);
+            Assert.That(read.Attributes.Single(a => a.Name == "members").ReferenceValues, Is.EqualTo(new[] { "u1" }));
+            Assert.That(ReadAgain(second), Is.Empty);
+        }
+    }
+
+    [Test]
+    public async Task FullImport_GroupsMembersNeverAnswer_IsReadAgainByTheNextDeltaImportAsync()
+    {
+        // A Full Import lists the group, so Graph's changes from then on do not report it: the run names it itself.
+        Tenant.AddGroup("g1", "Finance");
+        Tenant.Members["g1"] = [("user", "u1")];
+        Tenant.AnswerMembersNotFound("g1", reads: 100);
+        var system = ConnectedSystem(Groups("displayName", "members"));
+        var state = await FullImportStateAsync(system);
+
+        Tenant.AnswerMembersNotFound("g1", reads: 0);
+        var results = await DeltaAsync(system, state);
+
+        var group = results.SelectMany(r => r.ImportObjects).Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(GraphImportState.Read(state, Logger)!.ReadAgain["group"], Is.EqualTo(new[] { "g1" }));
+            Assert.That(group.Attributes.Single(a => a.Name == "members").ReferenceValues, Is.EqualTo(new[] { "u1" }));
+            Assert.That(ReadAgain(results), Is.Empty);
+        }
+    }
+
+    [Test]
     public async Task DeltaImport_ObjectCarriedFromTheLastRunHasSinceGone_IsLeftForGraphToReportAsRemovedAsync()
     {
         // An object read again because the last run could not settle it was not reported by this round. If Graph can no

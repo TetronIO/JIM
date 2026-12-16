@@ -546,7 +546,7 @@ internal sealed class GraphConnectorImport
                 if (lastRead)
                 {
                     settled.AddRange(disagreeing);
-                    _readAgain[target.Name] = disagreeing.Select(s => s.Id!).ToList();
+                    NameToReadAgain(target, disagreeing.Select(s => s.Id!));
                     _logger.Warning("Microsoft Graph Delta Import: the read of {Count} changed {Collection} still disagrees with the change Graph reported of them. " +
                                     "They are staged as read, and the next Delta Import reads them again.", disagreeing.Count, target.Collection);
                     break;
@@ -695,6 +695,12 @@ internal sealed class GraphConnectorImport
     /// Reads each group's members and owners in full, twenty requests a <c>$batch</c>, following a large group's further
     /// pages on their own. A group whose relationship cannot be read is reported against that attribute, so JIM keeps
     /// the membership it holds rather than read a partial one as removals.
+    /// <para>
+    /// A group just made can be listed, reported and read while a replica that has not yet received it answers 404 for
+    /// its members. Such a relationship is asked for again after a wait, and a group whose relationship still answers
+    /// 404 is named for the next Delta Import to read again: Graph reports a new group once, and does not report one a
+    /// Full Import listed at all, so nothing else would bring its members into JIM before the next Full Import.
+    /// </para>
     /// </summary>
     private async Task ReadRelationshipsAsync(List<StagedObject> groups, GraphImportTarget target, CancellationToken cancellationToken)
     {
@@ -715,19 +721,57 @@ internal sealed class GraphConnectorImport
             .Where(r => r.Group != null)
             .ToList();
 
-        foreach (var chunk in requests.Chunk(GraphHttpClient.MaximumBatchSize))
+        for (var attempt = 0; requests.Count > 0; attempt++)
         {
-            var responses = await _client.SendBatchAsync(
-                chunk.Select(r => new GraphBatchRequest(HttpMethod.Get, $"/groups/{Uri.EscapeDataString(r.Group.Id!)}/{r.Relationship}?$select=id&$top={MaximumPageSize}")).ToList(),
-                cancellationToken);
+            var notFound = new List<(StagedObject Group, string Relationship)>();
+            foreach (var chunk in requests.Chunk(GraphHttpClient.MaximumBatchSize))
+            {
+                var responses = await _client.SendBatchAsync(
+                    chunk.Select(r => new GraphBatchRequest(HttpMethod.Get, $"/groups/{Uri.EscapeDataString(r.Group.Id!)}/{r.Relationship}?$select=id&$top={MaximumPageSize}")).ToList(),
+                    cancellationToken);
 
-            for (var i = 0; i < chunk.Length; i++)
-                await StageRelationshipAsync(chunk[i].Group, chunk[i].Relationship, responses[i], cancellationToken);
+                for (var i = 0; i < chunk.Length; i++)
+                {
+                    if (responses[i].StatusCode == HttpStatusCode.NotFound && attempt < NotFoundRetryDelays.Length)
+                        notFound.Add(chunk[i]);
+                    else
+                        await StageRelationshipAsync(chunk[i].Group, chunk[i].Relationship, responses[i], target, cancellationToken);
+                }
+            }
+
+            if (notFound.Count == 0)
+                break;
+
+            _logger.Information("Microsoft Graph import: Graph answered 404 for {Count} relationship(s) of {Collection} it had just returned. Asking again in {Delay}.",
+                notFound.Count, target.Collection, NotFoundRetryDelays[attempt]);
+            await _client.DelayAsync(NotFoundRetryDelays[attempt], cancellationToken);
+            requests = notFound;
         }
     }
 
-    private async Task StageRelationshipAsync(StagedObject group, string relationship, GraphBatchResponse response, CancellationToken cancellationToken)
+    /// <summary>Names objects for the next Delta Import to read again, whatever Graph's changes then report.</summary>
+    private void NameToReadAgain(GraphImportTarget target, IEnumerable<string> ids)
     {
+        if (!_readAgain.TryGetValue(target.Name, out var named))
+            _readAgain[target.Name] = named = [];
+
+        named.AddRange(ids.Where(id => !named.Contains(id, StringComparer.OrdinalIgnoreCase)).Distinct(StringComparer.OrdinalIgnoreCase).ToList());
+    }
+
+    private async Task StageRelationshipAsync(StagedObject group, string relationship, GraphBatchResponse response, GraphImportTarget target,
+        CancellationToken cancellationToken)
+    {
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            // Still 404 after every wait, for a group Graph had just returned.
+            _logger.Warning("Microsoft Graph import: Graph still answers 404 for the {Relationship} of group {GroupId}, which it had just returned. " +
+                            "The next Delta Import reads the group again.", relationship, LogSanitiser.Sanitise(group.Id));
+            NameToReadAgain(target, [group.Id!]);
+            ReportUnreadableRelationship(group, relationship,
+                $"Microsoft Graph answered HTTP 404 when asked for the group's {relationship}, as it can for a group just created. The next Delta Import reads the group again.");
+            return;
+        }
+
         if (!response.IsSuccess)
         {
             ReportUnreadableRelationship(group, relationship, response.Status == 0

@@ -140,6 +140,23 @@ public class GraphConnectorImportTests : GraphImportTestBase
     }
 
     [Test]
+    public async Task FullImport_MembersAnswerNotFoundAtFirst_AreAskedForAgainUntilTheyAnswerAsync()
+    {
+        // A group just made can be listed while a replica that has not yet received it answers 404 for its members.
+        Tenant.AddGroup("g1", "Just made");
+        Tenant.Members["g1"] = [("user", "u1")];
+        Tenant.AnswerMembersNotFound("g1", reads: 2);
+
+        var group = (await ImportAsync(Groups("displayName", "members"))).Single();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(group.ErrorType, Is.Null);
+            Assert.That(group.Attributes.Single(a => a.Name == "members").ReferenceValues, Is.EqualTo(new[] { "u1" }));
+        }
+    }
+
+    [Test]
     public async Task FullImport_MembersCannotBeRead_ReportsTheAttributeSoJimKeepsTheMembershipItHoldsAsync()
     {
         // A group staged with some or none of its members would have JIM remove the rest. Reported as an unreadable

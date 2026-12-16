@@ -89,6 +89,7 @@ public partial class MockGraphTenant
     private readonly Dictionary<string, string> _deltaSelects = [];
     private readonly Dictionary<string, (JsonObject AsItWas, int Reads)> _staleReads = [];
     private readonly Dictionary<string, (MemberList AsTheyWere, int Reads)> _staleMembers = [];
+    private readonly Dictionary<string, int> _membersNotFound = [];
     private readonly Dictionary<string, int> _deltaTokenPositions = [];
     private int _deltaTokenCount;
 
@@ -130,6 +131,18 @@ public partial class MockGraphTenant
         foreach (var (type, relatedId) in removed ?? [])
             changes.Add(new JsonObject { ["@odata.type"] = $"#microsoft.graph.{type}", ["id"] = relatedId, ["@removed"] = new JsonObject { ["reason"] = "deleted" } });
         _deltaEntries[collection].Add(new JsonObject { ["id"] = id, [$"{relationship}@delta"] = changes });
+    }
+
+    /// <summary>
+    /// Answers the next <paramref name="reads"/> reads of a group's members with 404, as a replica that has not yet
+    /// received a group just made answers, though the group is listed and can be read. Zero reads stops it.
+    /// </summary>
+    public void AnswerMembersNotFound(string groupId, int reads)
+    {
+        if (reads <= 0)
+            _membersNotFound.Remove(groupId);
+        else
+            _membersNotFound[groupId] = reads;
     }
 
     /// <summary>
@@ -265,6 +278,16 @@ public partial class MockGraphTenant
             MembersRequested.Add(groupId);
             if (MembersFailures.TryGetValue(groupId, out var failure))
                 return ((int)failure, new JsonObject { ["error"] = new JsonObject { ["code"] = "Request_ResourceNotFound", ["message"] = "Not found." } });
+
+            // A group just made, which a replica that has not yet received it does not know.
+            if (_membersNotFound.TryGetValue(groupId, out var notFound))
+            {
+                if (notFound <= 1)
+                    _membersNotFound.Remove(groupId);
+                else
+                    _membersNotFound[groupId] = notFound - 1;
+                return (404, new JsonObject { ["error"] = new JsonObject { ["code"] = "Request_ResourceNotFound", ["message"] = $"Resource '{groupId}' does not exist or one of its queried reference-property objects are not present." } });
+            }
 
             var top = Math.Min(int.Parse(query["$top"] ?? "100"), MembersPageSize);
             var members = Members.GetValueOrDefault(groupId) ?? [];
