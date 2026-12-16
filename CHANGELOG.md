@@ -44,6 +44,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 🔄 A join an import Synchronisation Rule made is now protected from an export rule's Disconnect, and from Disable once exported: JIM keeps the join, withdraws any change the rule had queued, exports nothing more and records **Left export scope, join kept**. Switching an action from Disconnect to Delete or Disable no longer reaches objects that left the rule's scope earlier. The first run after upgrading finishes a one-off **Recording export rule coverage** step, and queued deletes should be reviewed before the first export wherever a scoped export rule targets a system JIM also imports from; each Connected System Object gains an **Export rules for this object** panel, and Sync Preview says when a rule leaves an account alone. (#3170)
 - 🔄 An account an import Synchronisation Rule joins is now evaluated by export rules at the join: a rule with the person in scope starts covering the account there and sends every attribute it writes whose value differs, not at the person's next change. (#3170)
 
+### Security
+
+- 🔒 The installer now creates its certificate authority and server certificate with P-384 keys and SHA-384 signatures, as current guidance asks of a certificate authority. An existing installation keeps its certificates until you run the installer again to create a new certificate authority.
+
 ### Fixed
 
 - 🐛 When a person leaves an export Synchronisation Rule's scope while another export rule keeps their account, the changes the rule had queued and not yet exported are now withdrawn, not sent after it has left; the Activity records **Pending Export changes withdrawn**. (#3192)

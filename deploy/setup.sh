@@ -113,6 +113,12 @@ JIM_UID=1654
 TLS_SERVER_DAYS=365
 TLS_CA_DAYS=3650
 
+# The curve and digest of a generated CA and server certificate, named once so that a later change is one
+# line. P-384 with SHA-384 is what current guidance asks of a certificate authority: browsers and operating
+# systems are withdrawing trust from certificate authorities with P-256 keys.
+TLS_KEY_CURVE="P-384"
+TLS_DIGEST="sha384"
+
 # The standard HTTPS port, so that users and identity provider registrations need no port in JIM's address.
 DEFAULT_WEB_PORT=443
 
@@ -1824,8 +1830,8 @@ subjectKeyIdentifier = hash
 nameConstraints = ${TLS_CONSTRAINTS}
 EOF
 
-    if ! { (umask 077 && openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "${work}/ca.key") \
-        && openssl req -new -x509 -config "${work}/ca.cnf" -key "${work}/ca.key" -sha256 -days "$TLS_CA_DAYS" \
+    if ! { (umask 077 && openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:"$TLS_KEY_CURVE" -out "${work}/ca.key") \
+        && openssl req -new -x509 -config "${work}/ca.cnf" -key "${work}/ca.key" "-${TLS_DIGEST}" -days "$TLS_CA_DAYS" \
             -out "${work}/ca.crt"; } 2> "${work}/openssl.log"; then
         cat "${work}/openssl.log" >&2
         rm -rf "$work"
@@ -1867,10 +1873,10 @@ authorityKeyIdentifier = keyid:always
 subjectAltName = ${TLS_SAN}
 EOF
 
-    if ! { (umask 077 && openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "${work}/tls.key") \
+    if ! { (umask 077 && openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:"$TLS_KEY_CURVE" -out "${work}/tls.key") \
         && openssl req -new -config "${work}/csr.cnf" -key "${work}/tls.key" -out "${work}/tls.csr" \
         && openssl x509 -req -in "${work}/tls.csr" -CA "${tls_dir}/ca.crt" -CAkey "${tls_dir}/ca.key" \
-            -set_serial "0x$(openssl rand -hex 16)" -days "$TLS_SERVER_DAYS" -sha256 \
+            -set_serial "0x$(openssl rand -hex 16)" -days "$TLS_SERVER_DAYS" "-${TLS_DIGEST}" \
             -extfile "${work}/ext.cnf" -out "${work}/tls.crt"; } 2> "${work}/openssl.log"; then
         cat "${work}/openssl.log" >&2
         rm -rf "$work"
