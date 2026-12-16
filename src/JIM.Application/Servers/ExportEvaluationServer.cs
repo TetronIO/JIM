@@ -719,7 +719,8 @@ public class ExportEvaluationServer
                         groupPendingExport, group.ClashedAttributeIds,
                         stageEveryMapping: fullSends != null &&
                             cache.CsoLookup.TryGetValue((mvo.Id, exportRule.ConnectedSystemId), out var coveredAccount) &&
-                            fullSends.Contains((coveredAccount.Id, exportRule.Id)));
+                            fullSends.Contains((coveredAccount.Id, exportRule.Id)),
+                        appendedChanges: result.AppendedChanges);
 
                     result.CsoAlreadyCurrentCount += csoAlreadyCurrentCount;
 
@@ -896,7 +897,7 @@ public class ExportEvaluationServer
                 mvo, planned.Rule, changedAttributes: [], cache, deferSave, existingPendingExports: existingPendingExports,
                 withdrawals: result.Withdrawals,
                 groupPendingExport: stagedForAccount.GetValueOrDefault(planned.Account.Id), recallChanges: planned.Changes,
-                withdrawQueuedChangesOfRuleId: planned.Rule.Id);
+                withdrawQueuedChangesOfRuleId: planned.Rule.Id, appendedChanges: result.AppendedChanges);
 
             if (pendingExport != null)
             {
@@ -926,9 +927,10 @@ public class ExportEvaluationServer
     internal async Task<bool> StageExportRuleRecallAsync(MetaverseObject mvo, SyncRule exportRule,
         List<PendingExportAttributeValueChange> recallChanges, ExportEvaluationCache cache)
     {
+        var appended = new List<PendingExportChangesAppended>();
         var (pendingExport, mergedExistingPendingExport, _, _) = await CreateOrUpdatePendingExportWithNoNetChangeAsync(
-            mvo, exportRule, changedAttributes: [], cache, deferSave: false, recallChanges: recallChanges);
-        return pendingExport != null || mergedExistingPendingExport != null;
+            mvo, exportRule, changedAttributes: [], cache, deferSave: false, recallChanges: recallChanges, appendedChanges: appended);
+        return pendingExport != null || mergedExistingPendingExport != null || appended.Count > 0;
     }
 
     /// <summary>
@@ -3621,7 +3623,8 @@ public class ExportEvaluationServer
         IReadOnlySet<int>? clashedAttributeIds = null,
         bool stageEveryMapping = false,
         List<PendingExportAttributeValueChange>? recallChanges = null,
-        int? withdrawQueuedChangesOfRuleId = null)
+        int? withdrawQueuedChangesOfRuleId = null,
+        List<PendingExportChangesAppended>? appendedChanges = null)
     {
         // Find existing CSO using cached lookup instead of database query
         var lookupKey = (mvo.Id, exportRule.ConnectedSystemId);
@@ -4051,6 +4054,9 @@ public class ExportEvaluationServer
                     var mergeResult = _syncEngine.MergeAttributeChangesIntoPendingExport(mergeShell, changesToMerge);
                     var changesToAdd = mergeShell.AttributeValueChanges.Where(avc => !beforeIds.Contains(avc.Id)).ToList();
                     var changeIdsToRemove = beforeIds.Except(mergeShell.AttributeValueChanges.Select(avc => avc.Id)).ToList();
+                    // What the run reports as newly queued (#3213): the changes added, less those that only restate what the
+                    // Create already carried. Worked out before the repository call, which may touch the loaded row's own list.
+                    var changesNotAlreadyQueued = SyncEngine.ChangesNotAlreadyQueued(changesToAdd, dbPendingExport.AttributeValueChanges);
 
                     // Unique Value Generation (#242) integrity guard: this branch persists immediately via a
                     // direct repository call below, with no deferred resolution step afterwards, unlike every
@@ -4077,6 +4083,12 @@ public class ExportEvaluationServer
                         "exported-but-unconfirmed Create PendingExport {ExistingPeId} for CSO {CsoId} ({ReplacedCount} superseded a prior " +
                         "staged change); the Create is never re-sent, and the change travels as an Update once the Create is confirmed. Source: MVO {MvoId}",
                         changesToAdd.Count, dbPendingExport.Id, csoId.Value, mergeResult.ReplacedCount, mvo.Id);
+
+                    if (appendedChanges != null && changesNotAlreadyQueued.Count > 0)
+                    {
+                        appendedChanges.Add(new PendingExportChangesAppended(
+                            dbPendingExport.Id, csoId.Value, exportRule.ConnectedSystemId, exportRule.Id, exportRule.Name, mvo.Id, changesNotAlreadyQueued));
+                    }
 
                     return (null, null, provisioningCso, csoAlreadyCurrentCount);
                 }
@@ -5168,6 +5180,15 @@ public class ExportEvaluationServer
                 }
 
                 attributeChanges = kept;
+            }
+
+            // Behind a Create that may have been sent, the run appends the changes and records only those the Create did
+            // not already carry (#3213): one that restates a queued change is no change to what will be exported.
+            if (queuedPendingExport is { ChangeType: PendingExportChangeType.Create } &&
+                existingCso is { Status: ConnectedSystemObjectStatus.PendingProvisioning } &&
+                !_syncEngine.IsProvisioningNeverExported(existingCso, queuedPendingExport))
+            {
+                attributeChanges = SyncEngine.ChangesNotAlreadyQueued(attributeChanges, queuedPendingExport.AttributeValueChanges);
             }
 
             // Unique Value Generation (#242, Phase 2 work package H): a generated export mapping stages a

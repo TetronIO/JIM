@@ -571,6 +571,158 @@ public class ExportRuleScopeExitQueuedChangeTests : WorkflowTestBase
         }
     }
 
+    // -- Changes appended behind a Create that may have been sent are reported (#3213) ---------------------------------------------
+
+    /// <summary>The outcomes recording a Pending Export staged as an Update, which is how an append behind a Create is recorded.</summary>
+    private static List<ActivityRunProfileExecutionItemSyncOutcome> StagedUpdateOutcomes(Activity activity) =>
+        [.. activity.RunProfileExecutionItems
+            .SelectMany(item => item.SyncOutcomes)
+            .Where(outcome => outcome.OutcomeType == ActivityRunProfileExecutionItemSyncOutcomeType.PendingExportCreated &&
+                outcome.StagedChangeType == PendingExportChangeType.Update)];
+
+    private static void MarkAttempted(PendingExport create, PendingExportStatus status, bool attempted)
+    {
+        create.Status = status;
+        if (!attempted)
+            return;
+
+        create.LastAttemptedAt = DateTime.UtcNow;
+        create.ErrorCount = 1;
+    }
+
+    [TestCase(ActivityRunProfileExecutionItemSyncOutcomeTrackingLevel.Detailed, PendingExportStatus.Pending, true, TestName = "FullSync_AddOnRuleStartsCoveringWhileTheCreateWasAttempted_RecordsOneStagedUpdateOutcomeAtDetailedAsync")]
+    [TestCase(ActivityRunProfileExecutionItemSyncOutcomeTrackingLevel.Detailed, PendingExportStatus.Exported, false, TestName = "FullSync_AddOnRuleStartsCoveringWhileTheCreateWasSent_RecordsOneStagedUpdateOutcomeAtDetailedAsync")]
+    [TestCase(ActivityRunProfileExecutionItemSyncOutcomeTrackingLevel.Standard, PendingExportStatus.Pending, true, TestName = "FullSync_AddOnRuleStartsCoveringWhileTheCreateWasAttempted_RecordsOneStagedUpdateOutcomeAtStandardAsync")]
+    public async Task FullSync_AddOnRuleStartsCoveringWhileTheCreateMayHaveBeenSent_RecordsOneStagedUpdateOutcomeForTheAppendedChangesAsync(
+        ActivityRunProfileExecutionItemSyncOutcomeTrackingLevel level, PendingExportStatus status, bool attempted)
+    {
+        SyncRepo.SetSyncOutcomeTrackingLevel(level);
+        var arrangement = await ArrangeAddOnStartsCoveringAsync();
+        var create = AdPendingExports(arrangement).Single();
+        MarkAttempted(create, status, attempted);
+
+        var activity = await LeaveTheDepartingRuleScopeAsync(arrangement);
+
+        var outcomes = StagedUpdateOutcomes(activity);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcomes, Has.Count.EqualTo(1), "the append is recorded once, as an Update staged for the account");
+            Assert.That(outcomes.SingleOrDefault()?.TargetEntityId, Is.EqualTo(create.Id), "naming the Create it was appended onto");
+            Assert.That(outcomes.SingleOrDefault()?.DetailCount, Is.EqualTo(2), "with the two changes appended: the base rule's changed DisplayName and the add-on rule's full send (EmployeeId), combined into the one node");
+        }
+    }
+
+    [Test]
+    public async Task FullSync_AddOnRuleStartsCoveringWhileTheCreateIsUnsent_RecordsNoStagedUpdateOutcomeAsync()
+    {
+        SyncRepo.SetSyncOutcomeTrackingLevel(ActivityRunProfileExecutionItemSyncOutcomeTrackingLevel.Detailed);
+        var arrangement = await ArrangeAddOnStartsCoveringAsync();
+
+        var activity = await LeaveTheDepartingRuleScopeAsync(arrangement);
+
+        Assert.That(StagedUpdateOutcomes(activity), Is.Empty, "the changes join the unsent Create in place, so nothing is staged as an Update");
+    }
+
+    [TestCase(PendingExportStatus.Pending, true, TestName = "FullSync_CreatingRuleSetToRecallLeavesWhileTheCreateWasAttempted_RecordsOneStagedUpdateOutcomeCountingTheFullSendAndTheClearAsync")]
+    [TestCase(PendingExportStatus.Exported, false, TestName = "FullSync_CreatingRuleSetToRecallLeavesWhileTheCreateWasSent_RecordsOneStagedUpdateOutcomeCountingTheFullSendAndTheClearAsync")]
+    public async Task FullSync_CreatingRuleSetToRecallLeavesWhileTheCreateMayHaveBeenSent_RecordsOneStagedUpdateOutcomeCountingTheFullSendAndTheClearAsync(
+        PendingExportStatus status, bool attempted)
+    {
+        SyncRepo.SetSyncOutcomeTrackingLevel(ActivityRunProfileExecutionItemSyncOutcomeTrackingLevel.Detailed);
+        var arrangement = await ArrangeHandOffAsync(OutboundOutOfScopeAction.RecallValues, confirmAccount: false);
+        var create = AdPendingExports(arrangement).Single();
+        MarkAttempted(create, status, attempted);
+
+        var activity = await LeaveTheDepartingRuleScopeAsync(arrangement);
+
+        var outcomes = StagedUpdateOutcomes(activity);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcomes, Has.Count.EqualTo(1), "the new manager's full send and the departed rule's clear are one node, as the run records one per Pending Export");
+            Assert.That(outcomes.SingleOrDefault()?.TargetEntityId, Is.EqualTo(create.Id));
+            Assert.That(outcomes.SingleOrDefault()?.DetailCount, Is.EqualTo(2), "counting the full send (EmployeeId) and the clear (DisplayName)");
+        }
+    }
+
+    [TestCase(PendingExportStatus.Pending, true, TestName = "FullSync_AMappedAttributeChangesWhileTheCreateWasAttempted_RecordsOneStagedUpdateOutcomeAsync")]
+    [TestCase(PendingExportStatus.Exported, false, TestName = "FullSync_AMappedAttributeChangesWhileTheCreateWasSent_RecordsOneStagedUpdateOutcomeAsync")]
+    public async Task FullSync_AMappedAttributeChangesWhileTheCreateMayHaveBeenSent_RecordsOneStagedUpdateOutcomeAsync(PendingExportStatus status, bool attempted)
+    {
+        SyncRepo.SetSyncOutcomeTrackingLevel(ActivityRunProfileExecutionItemSyncOutcomeTrackingLevel.Detailed);
+        var arrangement = await ArrangeAddOnLeavesAsync(OutboundOutOfScopeAction.LeaveValues, confirmAccount: false);
+        var create = AdPendingExports(arrangement).Single();
+        MarkAttempted(create, status, attempted);
+
+        // The base rule's mapped attribute changes at the source while the Create awaits confirmation; the add-on rule stays in scope.
+        arrangement.JaneHrObject.AttributeValues.Single(v => v.Attribute?.Name == "DisplayName").StringValue = "Jane Jones";
+        await ModifyCsoAsync(arrangement.JaneHrObject);
+        var activity = await RunHrFullSyncAsync(arrangement, "Display name changed");
+
+        var outcomes = StagedUpdateOutcomes(activity);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcomes, Has.Count.EqualTo(1), "the change appended behind the Create is recorded once");
+            Assert.That(outcomes.SingleOrDefault()?.TargetEntityId, Is.EqualTo(create.Id));
+            Assert.That(outcomes.SingleOrDefault()?.DetailCount, Is.EqualTo(1), "the one changed attribute");
+        }
+    }
+
+    [Test]
+    public async Task FullSync_AMappedAttributeChangesWhileTheCreateWasAttempted_DoesNotCountAValueTheCreateAlreadyCarriesAsync()
+    {
+        SyncRepo.SetSyncOutcomeTrackingLevel(ActivityRunProfileExecutionItemSyncOutcomeTrackingLevel.Detailed);
+        var arrangement = await ArrangeAddOnLeavesAsync(OutboundOutOfScopeAction.LeaveValues, confirmAccount: false, addOnAlsoWritesDepartment: true);
+        var create = AdPendingExports(arrangement).Single();
+        MarkAttempted(create, PendingExportStatus.Pending, attempted: true);
+        // An expression mapping is evaluated again on any change to the person, so it restates the value the Create already carries.
+        var departmentSource = arrangement.Departing.AttributeFlowRules
+            .Single(mapping => mapping.TargetConnectedSystemAttribute?.Name == "Department").Sources.Single();
+        departmentSource.MetaverseAttribute = null;
+        departmentSource.MetaverseAttributeId = null;
+        departmentSource.Expression = "mv[\"EmployeeId\"]";
+
+        arrangement.JaneHrObject.AttributeValues.Single(v => v.Attribute?.Name == "DisplayName").StringValue = "Jane Jones";
+        await ModifyCsoAsync(arrangement.JaneHrObject);
+        var activity = await RunHrFullSyncAsync(arrangement, "Display name changed");
+
+        var outcomes = StagedUpdateOutcomes(activity);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcomes, Has.Count.EqualTo(1), "the changed attribute is recorded");
+            Assert.That(outcomes.SingleOrDefault()?.DetailCount, Is.EqualTo(1), "and not the Department the Create already carries with the same value");
+            Assert.That(AdPendingExports(arrangement).Single().AttributeValueChanges.Count(c => c.Attribute?.Name == "Department"), Is.EqualTo(1),
+                "which the Create still carries once");
+        }
+    }
+
+    [Test]
+    public async Task EvaluateExportRulesWithNoNetChangeDetectionAsync_AddOnRuleStartsCoveringWhileTheCreateWasAttempted_ReturnsTheAppendedChangesAsync()
+    {
+        var arrangement = await ArrangeAddOnStartsCoveringAsync();
+        var account = AdAccount(arrangement);
+        var create = AdPendingExports(arrangement).Single();
+        MarkAttempted(create, PendingExportStatus.Pending, attempted: true);
+        var mvo = SyncRepo.MetaverseObjects[JaneMvoId()];
+        mvo.AttributeValues.Single(v => v.Attribute?.Name == arrangement.LeaveAttribute).StringValue = arrangement.LeaveValue;
+        var cache = await Jim.ExportEvaluation.BuildExportEvaluationCacheAsync();
+        await Jim.ExportEvaluation.RefreshExportEvaluationCacheForPageAsync(cache, [mvo.Id]);
+
+        var result = await Jim.ExportEvaluation.EvaluateExportRulesWithNoNetChangeDetectionAsync(
+            mvo, changedAttributes: [], cache, deferSave: true, existingPendingExports: []);
+
+        var appended = result.AppendedChanges.SingleOrDefault();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.PendingExports, Is.Empty, "the Create is never re-staged");
+            Assert.That(result.AppendedChanges, Has.Count.EqualTo(1));
+            Assert.That(appended?.PendingExportId, Is.EqualTo(create.Id), "naming the Create");
+            Assert.That(appended?.ConnectedSystemObjectId, Is.EqualTo(account.Id), "and the account");
+            Assert.That(appended?.SyncRuleId, Is.EqualTo(arrangement.Remaining.Id), "and the rule");
+            Assert.That(appended?.Changes.Select(c => (c.Attribute?.Name, c.StringValue)), Is.EqualTo(new[] { ("EmployeeId", (string?)"EMP001") }),
+                "and the change appended");
+        }
+    }
+
     [TestCase(false, TestName = "FindAccountsNotCreatedYetToRecallFrom_EveryRecordedRuleStillCovers_NamesNoAccountAsync")]
     [TestCase(true, TestName = "FindAccountsNotCreatedYetToRecallFrom_ARecordedRuleNoLongerCovers_NamesTheAccountAsync")]
     public async Task FindAccountsNotCreatedYetToRecallFrom_AnAccountNotCreatedYet_IsNamedOnlyWhenARuleStoppedCoveringItAsync(bool addOnLeaves)
