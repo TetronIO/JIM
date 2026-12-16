@@ -412,36 +412,60 @@ public class ExportRuleScopeExitQueuedChangeTests : WorkflowTestBase
     }
 
     [TestCase(OutboundOutOfScopeAction.LeaveValues, TestName = "FullSync_AddOnRuleSetToLeaveStopsCoveringWhileTheCreateIsExecuting_LeavesTheCreateAloneAsync")]
-    [TestCase(OutboundOutOfScopeAction.RecallValues, TestName = "FullSync_AddOnRuleSetToRecallStopsCoveringWhileTheCreateIsExecuting_LeavesTheCreateAloneAsync")]
-    public async Task FullSync_AddOnRuleStopsCoveringWhileTheCreateIsExecuting_LeavesTheCreateAloneAsync(OutboundOutOfScopeAction action)
+    [TestCase(OutboundOutOfScopeAction.RecallValues, TestName = "FullSync_AddOnRuleSetToRecallStopsCoveringWhileTheCreateIsExecuting_AppendsTheClearBehindTheCreateAsync")]
+    public async Task FullSync_AddOnRuleStopsCoveringWhileTheCreateIsExecuting_NeverWithdrawsFromItAndRecallsBehindItAsync(OutboundOutOfScopeAction action)
     {
+        // A Pending Export a connector is executing is never withdrawn from (as an executing Update is not). What a recall adds is
+        // appended behind the Create, as for an Update that is not executing, and the Create's own status is untouched.
         var arrangement = await ArrangeAddOnLeavesAsync(action, confirmAccount: false);
         var create = AdPendingExports(arrangement).Single();
         create.Status = PendingExportStatus.Executing;
         var before = create.AttributeValueChanges.Select(Describe).ToList();
 
-        await LeaveTheDepartingRuleScopeAsync(arrangement);
+        var activity = await LeaveTheDepartingRuleScopeAsync(arrangement);
 
         var after = AdPendingExports(arrangement).Single();
+        var recalled = activity.RunProfileExecutionItems.SelectMany(item => item.SyncOutcomes)
+            .Any(o => o.OutcomeType == ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled);
         using (Assert.EnterMultipleScope())
         {
             Assert.That(after.Status, Is.EqualTo(PendingExportStatus.Executing));
-            Assert.That(after.AttributeValueChanges.Select(Describe), Is.EqualTo(before), "a connector is sending it, so none of its changes is touched");
+            Assert.That(after.ChangeType, Is.EqualTo(PendingExportChangeType.Create));
+            if (action == OutboundOutOfScopeAction.LeaveValues)
+            {
+                Assert.That(after.AttributeValueChanges.Select(Describe), Is.EqualTo(before), "a connector is sending it, so none of its changes is touched");
+                Assert.That(recalled, Is.False);
+            }
+            else
+            {
+                Assert.That(after.AttributeValueChanges.Where(c => c.SyncRuleId == arrangement.Departing.Id).Select(c => (c.Attribute?.Name, IsClear(c))),
+                    Is.EqualTo(new[] { ("EmployeeId", true) }), "the add-on rule's value is replaced by its clear");
+                Assert.That(after.AttributeValueChanges.Where(c => c.SyncRuleId != arrangement.Departing.Id).Select(Describe),
+                    Is.EqualTo(before.Where(d => !d.StartsWith("EmployeeId=", StringComparison.Ordinal)).ToList()), "and the creating rule's changes are untouched");
+                Assert.That(recalled, Is.True);
+            }
         }
     }
 
     // The value has already been sent: a connector exported the Create (awaiting its confirming import, or attempted and retrying),
     // so the account may already hold it, and withdrawing the change from the Pending Export would not stop it being written.
-    [TestCase(PendingExportStatus.Exported, PendingExportAttributeChangeStatus.ExportedPendingConfirmation, false,
-        TestName = "FullSync_AddOnRuleStopsCoveringWhileTheCreateAwaitsItsConfirmingImport_LeavesTheCreateAloneAsync")]
-    [TestCase(PendingExportStatus.ExportNotConfirmed, PendingExportAttributeChangeStatus.ExportedNotConfirmed, false,
-        TestName = "FullSync_AddOnRuleStopsCoveringWhileTheCreateWasExportedButNotConfirmed_LeavesTheCreateAloneAsync")]
-    [TestCase(PendingExportStatus.Pending, PendingExportAttributeChangeStatus.Pending, true,
-        TestName = "FullSync_AddOnRuleStopsCoveringWhileTheCreateWasAttemptedAndIsRetrying_LeavesTheCreateAloneAsync")]
-    public async Task FullSync_AddOnRuleStopsCoveringWhileTheCreateWasAlreadySent_LeavesTheCreateAloneAsync(
-        PendingExportStatus status, PendingExportAttributeChangeStatus changeStatus, bool attempted)
+    // Under Leave nothing happens; under Recall the add-on rule's value in the Create is replaced by its clear (#3209).
+    [TestCase(PendingExportStatus.Exported, PendingExportAttributeChangeStatus.ExportedPendingConfirmation, false, OutboundOutOfScopeAction.LeaveValues,
+        TestName = "FullSync_AddOnRuleSetToLeaveStopsCoveringWhileTheCreateAwaitsItsConfirmingImport_LeavesTheCreateAloneAsync")]
+    [TestCase(PendingExportStatus.ExportNotConfirmed, PendingExportAttributeChangeStatus.ExportedNotConfirmed, false, OutboundOutOfScopeAction.LeaveValues,
+        TestName = "FullSync_AddOnRuleSetToLeaveStopsCoveringWhileTheCreateWasExportedButNotConfirmed_LeavesTheCreateAloneAsync")]
+    [TestCase(PendingExportStatus.Pending, PendingExportAttributeChangeStatus.Pending, true, OutboundOutOfScopeAction.LeaveValues,
+        TestName = "FullSync_AddOnRuleSetToLeaveStopsCoveringWhileTheCreateWasAttemptedAndIsRetrying_LeavesTheCreateAloneAsync")]
+    [TestCase(PendingExportStatus.Exported, PendingExportAttributeChangeStatus.ExportedPendingConfirmation, false, OutboundOutOfScopeAction.RecallValues,
+        TestName = "FullSync_AddOnRuleSetToRecallStopsCoveringWhileTheCreateAwaitsItsConfirmingImport_ReplacesTheRulesValueWithItsClearAsync")]
+    [TestCase(PendingExportStatus.ExportNotConfirmed, PendingExportAttributeChangeStatus.ExportedNotConfirmed, false, OutboundOutOfScopeAction.RecallValues,
+        TestName = "FullSync_AddOnRuleSetToRecallStopsCoveringWhileTheCreateWasExportedButNotConfirmed_ReplacesTheRulesValueWithItsClearAsync")]
+    [TestCase(PendingExportStatus.Pending, PendingExportAttributeChangeStatus.Pending, true, OutboundOutOfScopeAction.RecallValues,
+        TestName = "FullSync_AddOnRuleSetToRecallStopsCoveringWhileTheCreateWasAttemptedAndIsRetrying_ReplacesTheRulesValueWithItsClearAsync")]
+    public async Task FullSync_AddOnRuleStopsCoveringWhileTheCreateWasAlreadySent_LeavesItsOtherChangesAndRecallsBehindItAsync(
+        PendingExportStatus status, PendingExportAttributeChangeStatus changeStatus, bool attempted, OutboundOutOfScopeAction action)
     {
-        var arrangement = await ArrangeAddOnLeavesAsync(OutboundOutOfScopeAction.LeaveValues, confirmAccount: false);
+        var arrangement = await ArrangeAddOnLeavesAsync(action, confirmAccount: false);
         var create = AdPendingExports(arrangement).Single();
         create.Status = status;
         if (attempted)
@@ -454,14 +478,119 @@ public class ExportRuleScopeExitQueuedChangeTests : WorkflowTestBase
             change.Status = changeStatus;
         var before = create.AttributeValueChanges.Select(Describe).ToList();
 
+        var activity = await LeaveTheDepartingRuleScopeAsync(arrangement);
+
+        var after = AdPendingExports(arrangement).Single();
+        var recalled = activity.RunProfileExecutionItems.SelectMany(item => item.SyncOutcomes)
+            .Any(o => o.OutcomeType == ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(after.Id, Is.EqualTo(create.Id));
+            Assert.That(after.ChangeType, Is.EqualTo(PendingExportChangeType.Create));
+            if (action == OutboundOutOfScopeAction.LeaveValues)
+            {
+                Assert.That(after.AttributeValueChanges.Select(Describe), Is.EqualTo(before), "every change of the Create the connector has already sent stays on it");
+                Assert.That(recalled, Is.False);
+            }
+            else
+            {
+                Assert.That(after.AttributeValueChanges.Where(c => c.SyncRuleId == arrangement.Departing.Id).Select(c => (c.Attribute?.Name, IsClear(c))),
+                    Is.EqualTo(new[] { ("EmployeeId", true) }), "the add-on rule's value is replaced by its clear");
+                Assert.That(after.AttributeValueChanges.Where(c => c.SyncRuleId != arrangement.Departing.Id).Select(Describe),
+                    Is.EqualTo(before.Where(d => !d.StartsWith("EmployeeId=", StringComparison.Ordinal)).ToList()), "and every other change of the Create stays on it");
+                Assert.That(recalled, Is.True, "and the recall is recorded");
+            }
+        }
+    }
+
+    // -- A rule starts covering an account that is not created yet (#3209) --------------------------------------------------------
+
+    [TestCase(PendingExportStatus.Pending, false, TestName = "FullSync_AddOnRuleStartsCoveringWhileTheCreateIsUnsent_ContributesEveryAttributeItWritesToTheCreateAsync")]
+    [TestCase(PendingExportStatus.Pending, true, TestName = "FullSync_AddOnRuleStartsCoveringWhileTheCreateWasAttemptedAndIsRetrying_AppendsEveryAttributeItWritesBehindTheCreateAsync")]
+    [TestCase(PendingExportStatus.Exported, false, TestName = "FullSync_AddOnRuleStartsCoveringWhileTheCreateAwaitsItsConfirmingImport_AppendsEveryAttributeItWritesBehindTheCreateAsync")]
+    [TestCase(PendingExportStatus.Executing, false, TestName = "FullSync_AddOnRuleStartsCoveringWhileTheCreateIsExecuting_AppendsEveryAttributeItWritesBehindTheCreateAsync")]
+    public async Task FullSync_AddOnRuleStartsCoveringAnAccountNotCreatedYet_SendsEveryAttributeItWritesWhateverChangedAsync(PendingExportStatus status, bool attempted)
+    {
+        // What brings the add-on rule into scope (the display name) is not an attribute it maps, so only a full send can carry its
+        // value (EmployeeId) to the account.
+        var arrangement = await ArrangeAddOnStartsCoveringAsync();
+        var account = AdAccount(arrangement);
+        var create = AdPendingExports(arrangement).Single();
+        create.Status = status;
+        if (attempted)
+        {
+            create.LastAttemptedAt = DateTime.UtcNow;
+            create.ErrorCount = 1;
+        }
+
+        Assert.That(SyncRepo.ExportRuleCoverages.Any(c => c.ConnectedSystemObjectId == account.Id && c.SyncRuleId == arrangement.Remaining.Id), Is.False,
+            "arrange: the add-on rule has never covered the account");
+
         await LeaveTheDepartingRuleScopeAsync(arrangement);
 
         var after = AdPendingExports(arrangement).Single();
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(after.ChangeType, Is.EqualTo(PendingExportChangeType.Create));
-            Assert.That(after.AttributeValueChanges.Select(Describe), Is.EqualTo(before), "every change of the Create the connector has already sent stays on it");
+            Assert.That(after.Id, Is.EqualTo(create.Id), "the same Pending Export");
+            Assert.That(after.ChangeType, Is.EqualTo(PendingExportChangeType.Create), "still a Create");
+            Assert.That(after.Status, Is.EqualTo(status));
+            Assert.That(after.AttributeValueChanges.Where(c => c.SyncRuleId == arrangement.Remaining.Id).Select(c => (c.Attribute?.Name, c.StringValue, c.Status)),
+                Is.EqualTo(new[] { ("EmployeeId", (string?)"EMP001", PendingExportAttributeChangeStatus.Pending) }),
+                "carrying the add-on rule's value, tagged with the rule");
+            Assert.That(SyncRepo.ExportRuleCoverages.Any(c => c.ConnectedSystemObjectId == account.Id && c.SyncRuleId == arrangement.Remaining.Id), Is.True,
+                "and the add-on rule's coverage is recorded");
         }
+    }
+
+    [Test]
+    public async Task EvaluateExportRulesWithNoNetChangeDetectionAsync_AddOnRuleStartsCoveringWhileTheCreateIsUnsentAndNothingItOrTheLeadMapsChanged_ContributesEveryAttributeItWritesToTheCreateAsync()
+    {
+        // The change that brought the add-on rule into scope maps to neither rule, so neither is restaged for what changed: the add-on's
+        // value reaches the unsent Create only because the rule starting to cover the account sends everything it writes (#3209).
+        var arrangement = await ArrangeAddOnStartsCoveringAsync();
+        var account = AdAccount(arrangement);
+        var create = AdPendingExports(arrangement).Single();
+        var mvo = SyncRepo.MetaverseObjects[JaneMvoId()];
+        mvo.AttributeValues.Single(v => v.Attribute?.Name == arrangement.LeaveAttribute).StringValue = arrangement.LeaveValue;
+        var cache = await Jim.ExportEvaluation.BuildExportEvaluationCacheAsync();
+        await Jim.ExportEvaluation.RefreshExportEvaluationCacheForPageAsync(cache, [mvo.Id]);
+
+        var result = await Jim.ExportEvaluation.EvaluateExportRulesWithNoNetChangeDetectionAsync(
+            mvo, changedAttributes: [], cache, deferSave: true, existingPendingExports: []);
+
+        var staged = result.PendingExports.Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(staged.ConnectedSystemObjectId, Is.EqualTo(account.Id));
+            Assert.That(staged.ChangeType, Is.EqualTo(PendingExportChangeType.Create), "still a Create");
+            Assert.That(staged.Id, Is.EqualTo(create.Id), "the same Pending Export");
+            Assert.That(staged.AttributeValueChanges.Where(c => c.SyncRuleId == arrangement.Remaining.Id).Select(c => (c.Attribute?.Name, c.StringValue)),
+                Is.EqualTo(new[] { ("EmployeeId", (string?)"EMP001") }), "carrying the add-on rule's value");
+            Assert.That(result.CoverageStarted.Select(c => (c.ConnectedSystemObjectId, c.SyncRuleId)),
+                Is.EqualTo(new[] { (account.Id, arrangement.Remaining.Id) }), "and the add-on rule's coverage is recorded");
+        }
+    }
+
+    [TestCase(false, TestName = "FindAccountsNotCreatedYetToRecallFrom_EveryRecordedRuleStillCovers_NamesNoAccountAsync")]
+    [TestCase(true, TestName = "FindAccountsNotCreatedYetToRecallFrom_ARecordedRuleNoLongerCovers_NamesTheAccountAsync")]
+    public async Task FindAccountsNotCreatedYetToRecallFrom_AnAccountNotCreatedYet_IsNamedOnlyWhenARuleStoppedCoveringItAsync(bool addOnLeaves)
+    {
+        // The recall plan reads an account's Pending Export from the database for each account this names, on every evaluation of
+        // its Metaverse Object. An account whose rules all still cover it has nothing to recall, so it must cost no read (#3209).
+        var arrangement = await ArrangeAddOnLeavesAsync(OutboundOutOfScopeAction.RecallValues, confirmAccount: false);
+        var account = AdAccount(arrangement);
+        Assert.That(SyncRepo.ExportRuleCoverages.Any(c => c.ConnectedSystemObjectId == account.Id && c.SyncRuleId == arrangement.Departing.Id), Is.True,
+            "arrange: the add-on rule's coverage of the account not created yet is recorded");
+        var mvo = SyncRepo.MetaverseObjects[JaneMvoId()];
+        var cache = await Jim.ExportEvaluation.BuildExportEvaluationCacheAsync();
+        await Jim.ExportEvaluation.RefreshExportEvaluationCacheForPageAsync(cache, [mvo.Id]);
+        var exportRules = cache.ExportRulesByMvoTypeId[mvo.Type!.Id];
+        var covering = exportRules.Where(rule => !addOnLeaves || rule.Id != arrangement.Departing.Id).ToList();
+        var groups = SyncEngine.PlanExportGroups(covering, systemId => cache.CsoLookup.GetValueOrDefault((mvo.Id, systemId)));
+
+        var named = ExportEvaluationServer.FindAccountsNotCreatedYetToRecallFrom(mvo, cache, exportRules, groups, handOvers: []);
+
+        Assert.That(named.Select(a => a.Id), Is.EqualTo(addOnLeaves ? [account.Id] : Array.Empty<Guid>()));
     }
 
     // -- The creating rule leaves while its Create is unsent and another provisioning rule covers the object (#3197) ----------------
@@ -558,14 +687,21 @@ public class ExportRuleScopeExitQueuedChangeTests : WorkflowTestBase
         }
     }
 
-    [TestCase(PendingExportStatus.Executing, false, TestName = "FullSync_CreatingRuleLeavesWhileTheCreateIsExecuting_HandsTheAccountOverAsync")]
-    [TestCase(PendingExportStatus.Exported, false, TestName = "FullSync_CreatingRuleLeavesWhileTheCreateAwaitsItsConfirmingImport_HandsTheAccountOverAsync")]
-    [TestCase(PendingExportStatus.ExportNotConfirmed, false, TestName = "FullSync_CreatingRuleLeavesWhileTheCreateWasExportedButNotConfirmed_HandsTheAccountOverAsync")]
-    [TestCase(PendingExportStatus.Pending, true, TestName = "FullSync_CreatingRuleLeavesWhileTheCreateWasAttemptedAndIsRetrying_HandsTheAccountOverAsync")]
-    public async Task FullSync_CreatingRuleLeavesWhileTheCreateMayHaveBeenSent_HandsTheAccountOverAsync(PendingExportStatus status, bool attempted)
+    [TestCase(PendingExportStatus.Executing, false, OutboundOutOfScopeAction.LeaveValues, TestName = "FullSync_CreatingRuleSetToLeaveLeavesWhileTheCreateIsExecuting_HandsTheAccountOverAndSendsTheNewManagersValuesBehindTheCreateAsync")]
+    [TestCase(PendingExportStatus.Exported, false, OutboundOutOfScopeAction.LeaveValues, TestName = "FullSync_CreatingRuleSetToLeaveLeavesWhileTheCreateAwaitsItsConfirmingImport_HandsTheAccountOverAndSendsTheNewManagersValuesBehindTheCreateAsync")]
+    [TestCase(PendingExportStatus.ExportNotConfirmed, false, OutboundOutOfScopeAction.LeaveValues, TestName = "FullSync_CreatingRuleSetToLeaveLeavesWhileTheCreateWasExportedButNotConfirmed_HandsTheAccountOverAndSendsTheNewManagersValuesBehindTheCreateAsync")]
+    [TestCase(PendingExportStatus.Pending, true, OutboundOutOfScopeAction.LeaveValues, TestName = "FullSync_CreatingRuleSetToLeaveLeavesWhileTheCreateWasAttemptedAndIsRetrying_HandsTheAccountOverAndSendsTheNewManagersValuesBehindTheCreateAsync")]
+    [TestCase(PendingExportStatus.Executing, false, OutboundOutOfScopeAction.RecallValues, TestName = "FullSync_CreatingRuleSetToRecallLeavesWhileTheCreateIsExecuting_HandsTheAccountOverSendsTheNewManagersValuesAndRecallsTheDepartedRulesBehindTheCreateAsync")]
+    [TestCase(PendingExportStatus.Exported, false, OutboundOutOfScopeAction.RecallValues, TestName = "FullSync_CreatingRuleSetToRecallLeavesWhileTheCreateAwaitsItsConfirmingImport_HandsTheAccountOverSendsTheNewManagersValuesAndRecallsTheDepartedRulesBehindTheCreateAsync")]
+    [TestCase(PendingExportStatus.ExportNotConfirmed, false, OutboundOutOfScopeAction.RecallValues, TestName = "FullSync_CreatingRuleSetToRecallLeavesWhileTheCreateWasExportedButNotConfirmed_HandsTheAccountOverSendsTheNewManagersValuesAndRecallsTheDepartedRulesBehindTheCreateAsync")]
+    [TestCase(PendingExportStatus.Pending, true, OutboundOutOfScopeAction.RecallValues, TestName = "FullSync_CreatingRuleSetToRecallLeavesWhileTheCreateWasAttemptedAndIsRetrying_HandsTheAccountOverSendsTheNewManagersValuesAndRecallsTheDepartedRulesBehindTheCreateAsync")]
+    public async Task FullSync_CreatingRuleLeavesWhileTheCreateMayHaveBeenSent_HandsTheAccountOverAndStagesTheFollowUpBehindTheCreateAsync(
+        PendingExportStatus status, bool attempted, OutboundOutOfScopeAction action)
     {
-        // A Connector may already have created the account, so it is not cancelled: the covering rule takes it over as before.
-        var arrangement = await ArrangeHandOffAsync(OutboundOutOfScopeAction.LeaveValues, confirmAccount: false);
+        // A Connector may already have created the account, so it is not cancelled: the covering rule takes it over (#2822), and
+        // the follow-up work (its full send, the departed rule's recall) is appended behind the Create (#3209), as for an account
+        // that exists. What the Create carries is not withdrawn: it may already have been written.
+        var arrangement = await ArrangeHandOffAsync(action, confirmAccount: false);
         var accountId = AdAccount(arrangement).Id;
         var create = AdPendingExports(arrangement).Single();
         create.Status = status;
@@ -575,40 +711,78 @@ public class ExportRuleScopeExitQueuedChangeTests : WorkflowTestBase
             create.ErrorCount = 1;
         }
 
-        var changesBefore = create.AttributeValueChanges.Select(Describe).ToList();
+        var departedChangeBefore = create.AttributeValueChanges.Single(c => c.SyncRuleId == arrangement.Departing.Id);
 
         var activity = await LeaveTheDepartingRuleScopeAsync(arrangement);
 
         var outcomes = activity.RunProfileExecutionItems.SelectMany(item => item.SyncOutcomes).Select(o => o.OutcomeType).ToList();
+        var after = AdPendingExports(arrangement).Single();
+        var newManagersChanges = after.AttributeValueChanges.Where(c => c.SyncRuleId == arrangement.Remaining.Id).ToList();
+        var departedChanges = after.AttributeValueChanges.Where(c => c.SyncRuleId == arrangement.Departing.Id).ToList();
         using (Assert.EnterMultipleScope())
         {
             Assert.That(AdAccount(arrangement).Id, Is.EqualTo(accountId), "the same account");
             Assert.That(SyncEngine.ManagingExportRuleId(AdAccount(arrangement)), Is.EqualTo(arrangement.Remaining.Id), "now managed by the covering rule");
-            Assert.That(AdPendingExports(arrangement).Single().Id, Is.EqualTo(create.Id), "the same Create");
-            Assert.That(create.AttributeValueChanges.Select(Describe), Is.EqualTo(changesBefore));
+            Assert.That(after.Id, Is.EqualTo(create.Id), "the same Create row");
+            Assert.That(after.ChangeType, Is.EqualTo(PendingExportChangeType.Create), "still a Create");
+            Assert.That(after.Status, Is.EqualTo(status), "in the same state");
+            Assert.That(newManagersChanges.Select(c => (c.Attribute?.Name, c.StringValue, c.Status)),
+                Is.EqualTo(new[] { ("EmployeeId", (string?)"EMP001", PendingExportAttributeChangeStatus.Pending) }),
+                "the new managing rule's every value is appended behind the Create");
             Assert.That(outcomes, Does.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.HandedToAnotherExportRule));
             Assert.That(outcomes, Does.Not.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.ProvisioningCancelled));
+            if (action == OutboundOutOfScopeAction.RecallValues)
+            {
+                Assert.That(departedChanges.Select(c => (c.Attribute?.Name, IsClear(c))), Is.EqualTo(new[] { ("DisplayName", true) }),
+                    "the departed rule's value in the Create is replaced by its clear");
+                Assert.That(departedChanges.Single().Id, Is.Not.EqualTo(departedChangeBefore.Id));
+                Assert.That(outcomes, Does.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled), "and the recall is recorded");
+            }
+            else
+            {
+                Assert.That(departedChanges.Select(c => c.Id), Is.EqualTo(new[] { departedChangeBefore.Id }), "the departed rule's value in the Create is left as it is");
+                Assert.That(departedChanges.Single().StringValue, Is.EqualTo("Jane Smith"));
+                Assert.That(outcomes, Does.Not.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled));
+            }
         }
     }
 
-    [Test]
-    public async Task FullSync_CreatingRuleLeavesWhileTheAccountHasNoPersistedPendingExport_HandsTheAccountOverAsync()
+    [TestCase(OutboundOutOfScopeAction.LeaveValues, TestName = "FullSync_CreatingRuleSetToLeaveLeavesWhileTheAccountHasNoPersistedPendingExport_HandsTheAccountOverAndStagesAnUpdateWithTheNewManagersValuesAsync")]
+    [TestCase(OutboundOutOfScopeAction.RecallValues, TestName = "FullSync_CreatingRuleSetToRecallLeavesWhileTheAccountHasNoPersistedPendingExport_HandsTheAccountOverAndStagesAnUpdateWithTheNewManagersValuesAndTheRecallAsync")]
+    public async Task FullSync_CreatingRuleLeavesWhileTheAccountHasNoPersistedPendingExport_HandsTheAccountOverAndStagesAnUpdateAsync(OutboundOutOfScopeAction action)
     {
         // A Pending Provisioning account with no persisted Pending Export is one whose Create was sent and auto-confirmed away, or one
-        // created earlier on the page: neither is provably unsent, so the engine's verdict leaves it alone.
-        var arrangement = await ArrangeHandOffAsync(OutboundOutOfScopeAction.LeaveValues, confirmAccount: false);
+        // created earlier on the page: neither is provably unsent, so the covering rule takes it over and what follows is staged as an
+        // Update for the account (#3209), which the export holds back until the Create is confirmed.
+        var arrangement = await ArrangeHandOffAsync(action, confirmAccount: false);
         var accountId = AdAccount(arrangement).Id;
         SyncRepo.ClearAllPendingExports();
 
         var activity = await LeaveTheDepartingRuleScopeAsync(arrangement);
 
         var outcomes = activity.RunProfileExecutionItems.SelectMany(item => item.SyncOutcomes).Select(o => o.OutcomeType).ToList();
+        var staged = AdPendingExports(arrangement).Single();
         using (Assert.EnterMultipleScope())
         {
             Assert.That(AdAccount(arrangement).Id, Is.EqualTo(accountId));
+            Assert.That(AdAccount(arrangement).Status, Is.EqualTo(ConnectedSystemObjectStatus.PendingProvisioning), "the account is still not confirmed");
             Assert.That(SyncEngine.ManagingExportRuleId(AdAccount(arrangement)), Is.EqualTo(arrangement.Remaining.Id));
             Assert.That(outcomes, Does.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.HandedToAnotherExportRule));
             Assert.That(outcomes, Does.Not.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.ProvisioningCancelled));
+            Assert.That(staged.ConnectedSystemObjectId, Is.EqualTo(accountId));
+            Assert.That(staged.ChangeType, Is.EqualTo(PendingExportChangeType.Update), "an Update, never a second Create");
+            Assert.That(staged.AttributeValueChanges.Where(c => c.SyncRuleId == arrangement.Remaining.Id).Select(c => (c.Attribute?.Name, c.StringValue)),
+                Is.EqualTo(new[] { ("EmployeeId", (string?)"EMP001") }), "carrying the new managing rule's values");
+            if (action == OutboundOutOfScopeAction.RecallValues)
+            {
+                Assert.That(staged.AttributeValueChanges.Where(c => c.SyncRuleId == arrangement.Departing.Id).Select(c => (c.Attribute?.Name, IsClear(c))),
+                    Is.EqualTo(new[] { ("DisplayName", true) }), "and the departed rule's clear");
+                Assert.That(outcomes, Does.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled));
+            }
+            else
+            {
+                Assert.That(staged.AttributeValueChanges.Where(c => c.SyncRuleId == arrangement.Departing.Id), Is.Empty);
+            }
         }
     }
 
@@ -832,6 +1006,20 @@ public class ExportRuleScopeExitQueuedChangeTests : WorkflowTestBase
             addOnDisplayNameScope: "Jane Doe", addOnAction: action, baseAction: action, withDepartmentAddOn: withDepartmentAddOn);
         var arrangement = new Arrangement(hr, jane, ad, baseRule, addOnRule, "DisplayName", "EmployeeId", "EMP001", "DisplayName", "Jane Doe");
         await ProvisionAndConfirmAsync(arrangement, confirmAccount);
+        return arrangement;
+    }
+
+    /// <summary>
+    /// "AD Base Accounts" (provisions, writes DisplayName) manages the account throughout; the add-on rule "AD Manager Attributes"
+    /// (writes EmployeeId, in scope only while the display name is "Jane Doe") starts covering it when the display name changes.
+    /// In the arrangement's terms the base rule is "Departing" (the one whose attribute the change moves) and the add-on "Remaining".
+    /// </summary>
+    private async Task<Arrangement> ArrangeAddOnStartsCoveringAsync()
+    {
+        var (hr, jane, ad, baseRule, addOnRule) = await ArrangeRulesAsync(addOnProvisions: false, addOnScope: null, baseDisplayNameScope: null,
+            addOnDisplayNameScope: "Jane Doe", addOnAction: OutboundOutOfScopeAction.LeaveValues, baseAction: OutboundOutOfScopeAction.LeaveValues);
+        var arrangement = new Arrangement(hr, jane, ad, baseRule, addOnRule, "DisplayName", "EmployeeId", "EMP001", "DisplayName", "Jane Doe");
+        await ProvisionAndConfirmAsync(arrangement, confirmAccount: false);
         return arrangement;
     }
 

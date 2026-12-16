@@ -85,9 +85,11 @@ public class ProvisionAfreshDatabaseTests
     /// An HR system whose import rule projects people and flows display name and department, and a Directory with two export
     /// rules that provision: "Sales Export" (department Sales; writes cn and dn from the department) and "Marketing Export"
     /// (department Marketing; writes cn and dn from the display name). With <paramref name="withAddOn"/>, a third rule that
-    /// does not provision covers every person and writes description. The distinguished name is the secondary external ID.
+    /// does not provision covers every person and writes description. With <paramref name="salesAlsoWritesDescription"/>, "Sales Export"
+    /// writes description too (from the department). The distinguished name is the secondary external ID.
     /// </summary>
-    private async Task SeedConfigurationAsync(bool withAddOn)
+    private async Task SeedConfigurationAsync(bool withAddOn, OutboundOutOfScopeAction outOfScopeAction = OutboundOutOfScopeAction.LeaveValues,
+        bool salesAlsoWritesDescription = false)
     {
         await using var seed = NewContext();
 
@@ -167,7 +169,7 @@ public class ProvisionAfreshDatabaseTests
                 Name = name, Direction = SyncRuleDirection.Export, Enabled = true,
                 ConnectedSystemId = directory.Id, ConnectedSystemObjectTypeId = directoryType.Id, MetaverseObjectTypeId = mvType.Id,
                 ProvisionToConnectedSystem = provisioning, OutboundDeprovisionAction = OutboundDeprovisionAction.Disconnect,
-                OutboundOutOfScopeAction = OutboundOutOfScopeAction.LeaveValues,
+                OutboundOutOfScopeAction = outOfScopeAction,
                 Created = DateTime.UtcNow.AddMinutes(-30), CoverageRecordedAt = DateTime.UtcNow.AddMinutes(-20)
             };
             if (department != null)
@@ -195,6 +197,8 @@ public class ProvisionAfreshDatabaseTests
         var sales = ExportRule("Sales Export", provisioning: true, department: "Sales");
         Map(sales, cn, mvDepartment);
         Map(sales, dn, mvDepartment);
+        if (salesAlsoWritesDescription)
+            Map(sales, description, mvDepartment);
         var marketing = ExportRule("Marketing Export", provisioning: true, department: "Marketing");
         Map(marketing, cn, mvDisplayName);
         Map(marketing, dn, mvDisplayName);
@@ -384,6 +388,57 @@ public class ProvisionAfreshDatabaseTests
             Assert.That(outcomes.Count(o => o == ActivityRunProfileExecutionItemSyncOutcomeType.ProvisioningCancelled), Is.EqualTo(1));
             Assert.That(outcomes.Count(o => o == ActivityRunProfileExecutionItemSyncOutcomeType.Provisioned), Is.EqualTo(1));
             Assert.That(outcomes, Does.Not.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.HandedToAnotherExportRule));
+        }
+    }
+
+    [Test]
+    public async Task FullSync_CreatingRuleSetToRecallLeavesWhileItsCreateWasAttempted_HandsTheAccountOverAndPersistsTheNewManagersValuesAndTheRecallBehindTheCreateAsync()
+    {
+        // #3209: the Create may already have been sent, so the account is taken over by the remaining rule rather than cancelled, the
+        // remaining rule's values are appended behind the Create, and the departed rule's value is replaced by its clear.
+        await SeedConfigurationAsync(withAddOn: false, OutboundOutOfScopeAction.RecallValues, salesAlsoWritesDescription: true);
+        await CreateAliceAsync();
+        await RunFullSyncAsync();
+
+        var accountBefore = (await DirectoryAccountsAsync()).Single();
+        var createBefore = (await PendingExportsAsync()).Single();
+        Assert.That(createBefore.AttributeValueChanges.Any(c => c.AttributeId == _descriptionAttributeId && c.SyncRuleId == _salesRuleId && c.StringValue == "Sales"),
+            Is.True, "precondition: the Create carries Sales Export's description");
+        await using (var ctx = NewContext())
+        {
+            await ctx.PendingExports.Where(p => p.Id == createBefore.Id)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(p => p.LastAttemptedAt, DateTime.UtcNow)
+                    .SetProperty(p => p.ErrorCount, 1));
+        }
+
+        await MoveAliceToAsync("Marketing");
+        var secondRun = await RunFullSyncAsync();
+
+        var accounts = await DirectoryAccountsAsync();
+        var creates = await PendingExportsAsync();
+        var outcomes = await OutcomesOfAsync(secondRun);
+        var account = accounts.SingleOrDefault();
+        var create = creates.SingleOrDefault();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(accounts, Has.Count.EqualTo(1), "exactly one account for Alice in the Directory");
+            Assert.That(account?.Id, Is.EqualTo(accountBefore.Id), "the same one: it is handed over, not replaced");
+            Assert.That(account?.JoinSyncRuleId, Is.EqualTo(_marketingRuleId), "managed by the remaining rule");
+            Assert.That(creates, Has.Count.EqualTo(1));
+            Assert.That(create?.Id, Is.EqualTo(createBefore.Id), "the same Create row");
+            Assert.That(create?.ChangeType, Is.EqualTo(PendingExportChangeType.Create), "still a Create");
+            Assert.That(create?.ConnectedSystemObjectId, Is.EqualTo(account?.Id));
+            Assert.That(create?.LastAttemptedAt, Is.Not.Null, "and still an attempted one");
+            Assert.That(create?.AttributeValueChanges.Where(c => c.AttributeId == _cnAttributeId && c.SyncRuleId == _marketingRuleId).Select(c => c.StringValue),
+                Is.EqualTo(new[] { "Alice" }), "carrying the remaining rule's value, which replaces the departed rule's");
+            Assert.That(create?.AttributeValueChanges.Where(c => c.AttributeId == _descriptionAttributeId).Select(c => (c.SyncRuleId, c.StringValue, c.ChangeType)),
+                Is.EqualTo(new[] { ((int?)_salesRuleId, (string?)null, PendingExportAttributeChangeType.Update) }),
+                "and the departed rule's description replaced by its clear");
+            Assert.That(outcomes, Does.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.HandedToAnotherExportRule));
+            Assert.That(outcomes, Does.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled));
+            Assert.That(outcomes, Does.Not.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.ProvisioningCancelled));
         }
     }
 }

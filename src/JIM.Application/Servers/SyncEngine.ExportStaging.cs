@@ -50,6 +50,9 @@ public partial class SyncEngine
     /// <param name="groupCreateStagedThisEvaluation">True when another rule covering the same account staged its Create
     /// in this evaluation (#2826): the account is being created now, so this rule contributes every attribute it writes,
     /// whichever changed.</param>
+    /// <param name="stagesRegardlessOfWhatChanged">True for a rule sending everything it writes (it has started covering the
+    /// account) and for a recall's clears (#3209), neither of which depends on which Metaverse attribute changed, so the
+    /// relevance check against <paramref name="changedAttributes"/> is skipped.</param>
     public OutboundStagingDecision DecideOutboundStaging(
         MetaverseObject mvo,
         SyncRule exportRule,
@@ -57,7 +60,8 @@ public partial class SyncEngine
         List<MetaverseObjectAttributeValue> changedAttributes,
         bool recallSemantics,
         PendingExport? existingPendingExport,
-        bool groupCreateStagedThisEvaluation = false)
+        bool groupCreateStagedThisEvaluation = false,
+        bool stagesRegardlessOfWhatChanged = false)
     {
         // #1331: the Metaverse Object's one CSO in this system may be of a different Object Type than the
         // rule targets; exporting onto it would write this rule's attribute values to the wrong object.
@@ -109,7 +113,7 @@ public partial class SyncEngine
         // Reuse the existing PendingProvisioning CSO only when the changes are relevant to this rule:
         // restaging an identical Create export would misattribute it to this synchronisation in the
         // causality tree. Applies whether the Create is still unsent or has already gone out, below.
-        if (!groupCreateStagedThisEvaluation && !HasRelevantChangedAttributes(changedAttributes, exportRule))
+        if (!groupCreateStagedThisEvaluation && !stagesRegardlessOfWhatChanged && !HasRelevantChangedAttributes(changedAttributes, exportRule))
             return new OutboundStagingDecision { Outcome = OutboundStagingOutcome.PendingProvisioningChangesIrrelevant };
 
         // The Create is still unsent (never attempted): absorb the change into it in place, still a
@@ -320,6 +324,63 @@ public partial class SyncEngine
             })
             .ToList();
     }
+
+    /// <summary>
+    /// Whether <paramref name="account"/> may already hold what export Synchronisation Rules wrote to it (#3209): true for an
+    /// account that exists, and for one not created yet whose Create may have been sent (attempted, sent and awaiting
+    /// confirmation, or sent and auto-confirmed away, which leaves no Pending Export, or a Create confirmed since, which leaves an
+    /// Update). Coverage changes then travel as changes behind the Create, as for any account that exists. Only an account whose
+    /// Create is provably unsent (<see cref="IsProvisioningNeverExported"/>) holds nothing, which #3195 and #3197 handle by editing
+    /// or cancelling the Create.
+    /// </summary>
+    /// <param name="account">The account.</param>
+    /// <param name="pendingExport">The account's Pending Export, if any; read only for an account not created yet.</param>
+    internal static bool MayHoldExportedValues(ConnectedSystemObject account, PendingExport? pendingExport)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+
+        return account.Status switch
+        {
+            ConnectedSystemObjectStatus.Normal => true,
+            ConnectedSystemObjectStatus.PendingProvisioning => pendingExport == null || !IsUnsentCreate(pendingExport),
+            _ => false
+        };
+    }
+
+    /// <summary>
+    /// Whether a recall should treat an attribute as held by <paramref name="account"/> (#3209), and so clear it. The account's
+    /// own values answer for one that exists. One not created yet holds nothing of its own, so the answer comes from what was
+    /// sent: when its Create is still there, the attribute is held if the Create carries a value for it (a change that is not a
+    /// removal or an all-null clear); when it is not there, or is no longer a Create, the Create has been sent and confirmed away,
+    /// so what it wrote is unknown and the rule's values are read as held.
+    /// </summary>
+    /// <param name="account">The account.</param>
+    /// <param name="pendingExport">The account's Pending Export, if any; read only for an account not created yet.</param>
+    /// <param name="attributeId">The Connected System attribute.</param>
+    /// <param name="accountHoldsValue">Whether the account holds a value for the attribute in its own values.</param>
+    internal static bool MayHoldValue(ConnectedSystemObject account, PendingExport? pendingExport, int attributeId, bool accountHoldsValue)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+
+        if (accountHoldsValue)
+            return true;
+
+        if (account.Status != ConnectedSystemObjectStatus.PendingProvisioning)
+            return false;
+
+        return pendingExport is not { ChangeType: PendingExportChangeType.Create } ||
+               pendingExport.AttributeValueChanges.Any(change => change.AttributeId == attributeId && CarriesValue(change));
+    }
+
+    /// <summary>
+    /// Whether a change sets a value, as opposed to removing one or clearing the attribute (a Remove, a RemoveAll, or an Update
+    /// carrying no value at all).
+    /// </summary>
+    private static bool CarriesValue(PendingExportAttributeValueChange change) =>
+        change.ChangeType is PendingExportAttributeChangeType.Add or PendingExportAttributeChangeType.Update &&
+        (change.StringValue != null || change.DateTimeValue != null || change.IntValue != null || change.LongValue != null ||
+         change.DecimalValue != null || change.ByteValue != null || change.GuidValue != null || change.BoolValue != null ||
+         !string.IsNullOrEmpty(change.UnresolvedReferenceValue) || change.ResolvedReferenceCsoId != null || change.PendingGeneration != null);
 
     /// <summary>
     /// Whether Recall can clear what an export mapping writes (#2826). Never an anchor or naming attribute, which identify the

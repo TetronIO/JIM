@@ -398,6 +398,9 @@ public interface ISyncEngine
     /// the database second). Tells a never-sent Create apart from one already sent and awaiting confirmation.</param>
     /// <param name="groupCreateStagedThisEvaluation">True when another rule covering the same account staged its Create in
     /// this evaluation (#2826), so this rule contributes every attribute it writes, whichever changed.</param>
+    /// <param name="stagesRegardlessOfWhatChanged">True for a rule sending everything it writes (it has started covering the
+    /// account) and for a recall's clears (#3209), neither of which depends on which Metaverse attribute changed, so the
+    /// relevance check against <paramref name="changedAttributes"/> is skipped.</param>
     OutboundStagingDecision DecideOutboundStaging(
         MetaverseObject mvo,
         SyncRule exportRule,
@@ -405,7 +408,8 @@ public interface ISyncEngine
         List<MetaverseObjectAttributeValue> changedAttributes,
         bool recallSemantics,
         PendingExport? existingPendingExport,
-        bool groupCreateStagedThisEvaluation = false);
+        bool groupCreateStagedThisEvaluation = false,
+        bool stagesRegardlessOfWhatChanged = false);
 
     /// <summary>
     /// Merges newly evaluated attribute changes into a Pending Export this run has already staged for the
