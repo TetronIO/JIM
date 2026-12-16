@@ -611,7 +611,7 @@ public class EntraIdAnswersLateWorkflowTests
     /// none does, the Pending Export stays Exported for as long as Graph's answer stays the same.
     /// </summary>
     [Test]
-    [Explicit("Known failure (#3220): a Full Import that reads the same earlier value again skips the object by its content hash, so a change held for settling is never reported as not confirmed once the window has passed.")]
+    [Explicit("Known failure (#3224): a Full Import that reads the same earlier value again skips the object by its content hash, so a change held for settling is never reported as not confirmed once the window has passed.")]
     public async Task HeldAttributeChange_TheSettlingWindowPassesAndAFullImportReadsTheSameEarlierValue_IsReportedNotConfirmedAndSentAgainAsync()
     {
         await SetUpAsync(enforceState: false);
@@ -645,7 +645,7 @@ public class EntraIdAnswersLateWorkflowTests
     /// window has passed.
     /// </summary>
     [Test]
-    [Explicit("Known failure (#3220): a Delta Import that does not return the object never judges a change held for settling, so it is never reported as not confirmed once the window has passed.")]
+    [Explicit("Known failure (#3224): a Delta Import that does not return the object never judges a change held for settling, so it is never reported as not confirmed once the window has passed.")]
     public async Task HeldAttributeChange_TheSettlingWindowPassesAndNoLaterDeltaImportReturnsTheObject_IsReportedNotConfirmedAndSentAgainAsync()
     {
         await SetUpAsync(enforceState: false);
