@@ -62,6 +62,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 🐛 An Exchange mailbox JIM could not make because Exchange briefly had no mailbox database available, or could not start the command, is now retried until Exchange recovers, rather than parked at once to wait for someone to retry it.
 - 🐛 The SCIM 2.0 Client Connector's **Maximum Retries** now retries as many times as it says: set to 3, a throttled or briefly unavailable request was retried only twice. (#3023)
 - 🐛 An export Synchronisation Rule no longer disconnects, disables or deletes accounts it never managed or covered, including when a Metaverse Object is deleted: joined objects were being disconnected and projected a second time, and deletes were queued for accounts on a source system. (#3170)
+- 🐛 A member deleted in a source system is now removed from its group in the Metaverse by the next Delta Synchronisation, where the system reports the member's deletion and not the group, as Microsoft Entra ID does. While the member's own Metaverse Object survived (still joined in another Connected System, or held by a deletion grace period), the group kept the member until a Full Synchronisation. (#3205)
 
 ### Security
 

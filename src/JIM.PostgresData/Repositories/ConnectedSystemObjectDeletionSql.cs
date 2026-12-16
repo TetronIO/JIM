@@ -9,6 +9,9 @@ using JIM.Models.Transactional;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata;
+using Microsoft.EntityFrameworkCore.Storage;
+using Npgsql;
+using NpgsqlTypes;
 
 namespace JIM.PostgresData.Repositories;
 
@@ -34,7 +37,8 @@ namespace JIM.PostgresData.Repositories;
 /// has retired their values. Tracked rows are detached.</item>
 /// <item><c>ConnectedSystemObjectAttributeValues.ReferenceValueId</c> and
 /// <c>MetaverseObjectAttributeValues.UnresolvedReferenceValueId</c>: no action, so cleared by an UPDATE before the
-/// delete. Tracked values are cleared to match.</item>
+/// delete. Tracked values are cleared to match. An object left holding a value whose <c>ReferenceValueId</c> is
+/// cleared is marked pending synchronisation first (#3205), and a tracked instance of it to match.</item>
 /// <item><c>PendingExports.ConnectedSystemObjectId</c>, <c>PendingPasswordChanges.ConnectedSystemObjectId</c> and <c>.ProvisionedConnectedSystemObjectId</c>, and
 /// <c>PendingExchangeChanges.ConnectedSystemObjectId</c>: set null by the database. Tracked rows are cleared to match.</item>
 /// </list>
@@ -96,6 +100,21 @@ internal static class ConnectedSystemObjectDeletionSql
         // member still pointing at a deprovisioned account before the removal is confirmed) and a Metaverse Object value's
         // reference that never resolved. Left in place, either fails the delete (23503). The raw reference string stays
         // on the row, so the next confirming import still reconciles the value.
+        //
+        // The object left holding such a value has changed in what it flows (a group has one member fewer), though no
+        // import wrote it: a source that deletes a member can report the member's deletion and not the group (Microsoft
+        // Graph's changes do not name the group). It is marked pending synchronisation (#3205), so the next
+        // synchronisation processes it; without the mark a Delta Synchronisation never selects it, and the Metaverse
+        // keeps the member for as long as the member's own Metaverse Object survives. Marked before the links are
+        // cleared, while the links still say which objects hold them, and so that each object's row is locked before
+        // any of its values is written.
+        HashSet<Guid> holdersMarked;
+        using (var markSpan = ActivitySource.StartActivity("Cso.Delete.MarkReferenceHolders"))
+        {
+            holdersMarked = await MarkObjectsHoldingReferencesAsync(context, idArray);
+            markSpan?.SetTag("rowsAffected", holdersMarked.Count);
+        }
+
         using (var clearSpan = ActivitySource.StartActivity("Cso.Delete.ClearReferenceValues"))
         {
             var rowsAffected = await context.Database.ExecuteSqlRawAsync(
@@ -126,6 +145,8 @@ internal static class ConnectedSystemObjectDeletionSql
         using (var trackerSpan = ActivitySource.StartActivity("Cso.Delete.UpdateTracker"))
         {
             var (scanned, detached, cleared, removedFromCollections) = UpdateTracker(context, ids);
+            if (holdersMarked.Count > 0)
+                ConnectedSystemObjectMarkFixUp.Apply(context, cso => holdersMarked.Contains(cso.Id), cso => cso.SynchronisationPending, value: true);
             trackerSpan?.SetTag("entriesScanned", scanned);
             trackerSpan?.SetTag("detachedCount", detached);
             trackerSpan?.SetTag("clearedForeignKeyCount", cleared);
@@ -139,6 +160,52 @@ internal static class ConnectedSystemObjectDeletionSql
         }
 
         return deleted;
+    }
+
+    /// <summary>
+    /// Marks pending synchronisation (#3205) every other object holding a reference value that names one of the given
+    /// objects, whose link the deletion is about to clear; returns the objects marked.
+    /// </summary>
+    /// <remarks>
+    /// The mark is written whether or not it was already set: the row version moves, so a synchronisation that loaded
+    /// the object while its link still stood, and clears the mark under the version it read (#2092), leaves this one in
+    /// place. An object that is itself being deleted is not marked. The rows are locked in Id order before they are
+    /// written, as the import's update and the synchronisation's join-state write lock theirs, so two of these writers
+    /// holding rows the other wants cannot deadlock. It waits for a row another writer holds: the mark must be written.
+    /// A narrow mark update, exempt from the bulk column-list rule as the other mark writers are.
+    /// </remarks>
+    private static async Task<HashSet<Guid>> MarkObjectsHoldingReferencesAsync(JimDbContext context, Guid[] ids)
+    {
+        const string sql = """
+            WITH locked AS (
+                SELECT cso."Id"
+                FROM "ConnectedSystemObjects" AS cso
+                WHERE cso."Id" IN (
+                        SELECT av."ConnectedSystemObjectId"
+                        FROM "ConnectedSystemObjectAttributeValues" AS av
+                        WHERE av."ReferenceValueId" = ANY(@ids))
+                  AND cso."Id" <> ALL(@ids)
+                ORDER BY cso."Id"
+                FOR NO KEY UPDATE OF cso
+            )
+            UPDATE "ConnectedSystemObjects" AS cso
+            SET "SynchronisationPending" = true
+            FROM locked
+            WHERE cso."Id" = locked."Id"
+            RETURNING cso."Id"
+            """;
+
+        var connection = (NpgsqlConnection)context.Database.GetDbConnection();
+        await using var connectionLease = await RawSqlConnectionLease.AcquireAsync(connection);
+        await using var command = new NpgsqlCommand(sql, connection,
+            (NpgsqlTransaction?)context.Database.CurrentTransaction?.GetDbTransaction());
+        command.Parameters.Add(new NpgsqlParameter("ids", NpgsqlDbType.Array | NpgsqlDbType.Uuid) { Value = ids });
+
+        var marked = new HashSet<Guid>();
+        await using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+            marked.Add(reader.GetGuid(0));
+        return marked;
     }
 
     /// <summary>
@@ -341,6 +408,11 @@ internal static class ConnectedSystemObjectDeletionSql
             case ConnectedSystemObjectAttributeValue value when References(value.ReferenceValueId, ids):
                 ClearForeignKey(entry, nameof(ConnectedSystemObjectAttributeValue.ReferenceValueId));
                 value.ReferenceValue = null;
+                // What a page load resolved for the link (not mapped): a later load leaves these as they are on a value
+                // naming no object, and attribute flow reads the Metaverse Object from them first (#3205).
+                value.ResolvedReferenceMetaverseObjectId = null;
+                value.ResolvedReferenceTypeId = null;
+                value.ResolvedReferenceCreated = null;
                 return 1;
 
             case MetaverseObjectAttributeValue value when References(value.UnresolvedReferenceValueId, ids):

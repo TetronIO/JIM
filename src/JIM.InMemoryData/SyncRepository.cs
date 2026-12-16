@@ -1904,9 +1904,45 @@ public partial class SyncRepository : ISyncRepository
 
     public Task DeleteConnectedSystemObjectsAsync(List<ConnectedSystemObject> connectedSystemObjects)
     {
+        ClearReferencesToDeletedObjects(connectedSystemObjects.Select(cso => cso.Id).ToHashSet());
         foreach (var cso in connectedSystemObjects)
             RemoveCso(cso);
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// What the PostgreSQL deletion does to the objects left behind (<c>ConnectedSystemObjectDeletionSql</c>): every
+    /// other object's value naming a deleted object loses its link and keeps the identifier it was imported as, and the
+    /// object holding it is marked pending synchronisation (#3205), so the next synchronisation processes it. Without the
+    /// mark a group whose member was deleted in the source, and which the source did not report as changed, is never
+    /// selected by a Delta Synchronisation, and keeps the member in the Metaverse while the member's Metaverse Object
+    /// survives.
+    /// </summary>
+    private void ClearReferencesToDeletedObjects(HashSet<Guid> deletedIds)
+    {
+        foreach (var holder in _csos.Values.Where(cso => !deletedIds.Contains(cso.Id)))
+        {
+            var cleared = false;
+            foreach (var value in holder.AttributeValues.Where(value =>
+                         (value.ReferenceValueId ?? value.ReferenceValue?.Id) is { } named && deletedIds.Contains(named)))
+            {
+                value.ReferenceValueId = null;
+                value.ReferenceValue = null;
+                // What a page load resolved for the link, which a later load leaves as it is on a value naming no object.
+                value.ResolvedReferenceMetaverseObjectId = null;
+                value.ResolvedReferenceTypeId = null;
+                value.ResolvedReferenceCreated = null;
+                cleared = true;
+            }
+
+            if (!cleared)
+                continue;
+
+            // Written whether or not the mark was already set, as the production statement writes it: the row version
+            // moves, so a clear guarded by a version read before the link went leaves the mark in place.
+            holder.SynchronisationPending = true;
+            BumpRowVersion(holder);
+        }
     }
 
     public Task DeleteConnectedSystemObjectsAsync(
@@ -1922,15 +1958,8 @@ public partial class SyncRepository : ISyncRepository
         var idSet = connectedSystemObjectIds as HashSet<Guid> ?? connectedSystemObjectIds.ToHashSet();
 
         // Mirror the Postgres implementation's reference-clearing step: null any CSO attribute value's
-        // ReferenceValueId that points at a CSO about to be deleted.
-        var referencingValues = _csos.Values
-            .SelectMany(cso => cso.AttributeValues)
-            .Where(av => av.ReferenceValueId.HasValue && idSet.Contains(av.ReferenceValueId.Value));
-        foreach (var av in referencingValues)
-        {
-            av.ReferenceValueId = null;
-            av.ReferenceValue = null;
-        }
+        // ReferenceValueId that points at a CSO about to be deleted, and mark the object holding it.
+        ClearReferencesToDeletedObjects(idSet);
 
         var toDelete = idSet.Where(_csos.ContainsKey).ToList();
         foreach (var csoId in toDelete)
