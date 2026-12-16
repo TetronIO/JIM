@@ -705,3 +705,28 @@ jobs:
           docker compose -f test/integration/docker/docker-compose.integration-tests.yml --profile ad-lab down
           if ($env:JIM_AD_LAB_CONTROL_KEY) { Remove-Item -LiteralPath $env:JIM_AD_LAB_CONTROL_KEY -Force -ErrorAction SilentlyContinue }
           exit 0
+
+      # The four tiers above with continue-on-error report through their own commit statuses, and keep their failures
+      # out of the job's status while jim-ad-lab is posted from it. That left the run itself green when one of them
+      # failed: a run asked for Scenario 038 alone concluded "success" with its only tier failed. This step is last, after
+      # every status is posted and the stack is stopped, so it changes nothing they read: it only makes the run's own
+      # conclusion say what happened.
+      - name: Fail the run if a tier it ran failed
+        if: ${{ !cancelled() }}
+        env:
+          SIGN_IN_OUTCOME: ${{ steps.sign_in.outcome }}
+          ENTRA_OUTCOME: ${{ steps.entra.outcome }}
+          ENTRA_CONNECTOR_OUTCOME: ${{ steps.entra_connector.outcome }}
+          ENTRA_HYBRID_OUTCOME: ${{ steps.entra_hybrid.outcome }}
+        run: |
+          $tiers = [ordered]@{
+            'AD FS sign-in checks (jim-ad-lab-adfs)'            = $env:SIGN_IN_OUTCOME
+            'Entra ID sign-in checks (jim-sso-entra)'           = $env:ENTRA_OUTCOME
+            'Entra ID Connector checks (jim-entra-connector)'   = $env:ENTRA_CONNECTOR_OUTCOME
+            'Hybrid checks (jim-entra-hybrid)'                  = $env:ENTRA_HYBRID_OUTCOME
+          }
+          $failed = @($tiers.Keys | Where-Object { $tiers[$_] -eq 'failure' })
+          if ($failed.Count -gt 0) {
+            Write-Host "::error title=A tier of this run failed::$($failed -join '; '). Each posted its own commit status; see its step above."
+            exit 1
+          }
