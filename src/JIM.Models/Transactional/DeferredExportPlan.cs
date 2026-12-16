@@ -6,8 +6,8 @@ namespace JIM.Models.Transactional;
 /// <summary>
 /// The order the export's deferred pass works through its exports in (#2905): stages run one after another, each a
 /// sequence of chunks loaded one at a time, with the exports of a stage largest first. An export waiting on another
-/// export of the pass is in a later stage than the export it waits on, so that export has been written before the
-/// waiting export's chunk is resolved.
+/// export of the pass is in a later stage than the export it waits on, wherever the two were queued (#3221), so that
+/// export has been written before the waiting export's chunk is resolved.
 /// </summary>
 public sealed class DeferredExportPlan
 {
@@ -32,6 +32,14 @@ public sealed class DeferredExportPlan
     /// How many exports of the pass wait on another export of the pass written before them.
     /// </summary>
     public int DependentCount { get; init; }
+
+    /// <summary>
+    /// How many references to an object whose anchor another export of the pass supplies the plan could not put after
+    /// that export (#3221): the exports refer to each other in a cycle (two new groups, each a member of the other), so
+    /// no order writes every one of them before the others are resolved. Such a reference is left to what the pass does
+    /// with any reference it cannot resolve, and a later export completes it.
+    /// </summary>
+    public int UnorderableDependencyCount { get; init; }
 
     /// <summary>
     /// Per chunk, in the order of <see cref="Chunks"/>, whether it may be prepared ahead (#2605): see

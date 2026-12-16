@@ -73,6 +73,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 🐛 A member deleted in a source system is now removed from its group in the Metaverse by the next Delta Synchronisation, where the system reports the member's deletion and not the group, as Microsoft Entra ID does. While the member's own Metaverse Object survived (still joined in another Connected System, or held by a deletion grace period), the group kept the member until a Full Synchronisation. (#3205)
 - 🐛 A user or group deleted in a source system and then restored there, as from Microsoft Entra ID's deleted items, now comes back to its groups at the next synchronisation. JIM kept the member's identifier on each group but never linked it to the restored account. (#3205)
 - 🐛 An export held while Microsoft Entra ID catches up stays held through the synchronisation after the import: Drift Detection and export evaluation queued it again, so it was sent a second time inside the ten minutes, and previews proposed that export. (#3210)
+- 🐛 A group whose members are groups created by the same Export, however deeply nested, is now written with them in that one Export where the Connected System issues each new object its identifier, as Microsoft Entra ID does; it sometimes needed a second Export. (#3221)
 
 ### Security
 

@@ -20,7 +20,8 @@
 
       1  Provision         24 people and four groups (one with more than the 20 members Graph takes on a create, one
                            whose members are groups) are created, with every exported attribute, manager and member
-                           read back from Graph.
+                           read back from Graph. One Export sends all of it, the group of groups with its member
+                           groups included (#3221): nothing is left for a second Export to send.
       2  Initial Password  Every user's Initial Password, generated from the policy JIM discovered, is delivered through
                            the password channel; none is parked or expires.
       3  Update            A job title, a user principal name and a manager change.
@@ -347,17 +348,50 @@ function Assert-NothingSentForHeldExports {
     Write-Host "    The export sent nothing: the $awaiting Pending Export(s) left by the round before are held, awaiting confirmation" -ForegroundColor DarkGray
 }
 
+# The Pending Exports JIM has still to send: every one that is not Exported, which is one sent and awaiting its
+# confirming import. With -InitialPasswordsOutstanding a user's are left out, unless a reference in it is still owed: a
+# new account's enable is held until its Initial Password is delivered, and a delivery can release it for the next
+# Export at any moment. A group is owed no password and a password releases no reference, so nothing excuses a group's
+# Pending Export, or a user's that still owes its manager.
+function Get-UnsentPendingExport {
+    param([object[]]$PendingExports, [switch]$InitialPasswordsOutstanding)
+    $unsent = @(@($PendingExports) | Where-Object { "$($_.status)" -ne 'Exported' })
+    if ($InitialPasswordsOutstanding) {
+        $unsent = @($unsent | Where-Object {
+            "$($_.PSObject.Properties['sourceMetaverseObjectTypePluralName']?.Value)" -ne $script:UserTypePluralName -or
+            $_.PSObject.Properties['hasUnresolvedReferences']?.Value -eq $true
+        })
+    }
+    return $unsent
+}
+
+# What a set of Pending Exports is, by object, for a message: the first five, and how many more there are.
+function Get-PendingExportExample {
+    param([object[]]$PendingExports)
+    $all = @($PendingExports)
+    $examples = ($all | Select-Object -First 5 | ForEach-Object {
+        "$($_.changeType) $($_.status) of $($_.PSObject.Properties['sourceMetaverseObjectDisplayName']?.Value ?? $_.PSObject.Properties['targetObjectIdentifier']?.Value ?? $_.id)"
+    }) -join '; '
+    if ($all.Count -gt 5) { $examples += "; and $($all.Count - 5) more" }
+    return $examples
+}
+
 # Exports to Entra ID, then reads it back, until no Pending Export is left. Graph's lists lag its writes, so before each
 # confirming import the harness waits until Graph itself shows what the step expects ($Expected, returning what still
-# differs), as an administrator's schedule would leave time for. A change referring to something not yet exported goes
-# out in a later round. Sets $script:ExportsAwaitingConfirmation to how many execution items of its imports said an
+# differs), as an administrator's schedule would leave time for. An Export sends everything queued for it, each object
+# after the objects it refers to (#3221), so a later round has nothing new to send: it confirms what an earlier import
+# did not show yet, or sends an enable that an Initial Password's delivery released. Sets
+# $script:ExportsAwaitingConfirmation to how many execution items of its imports said an
 # export was awaiting confirmation, for the step's detail, and checks that what an import held stayed held through the
 # synchronisation and the next export (see Assert-HeldExportsSurvivedSynchronisation). With
 # -InitialPasswordsOutstanding the rounds are recorded but not judged: while the new accounts' Initial Passwords are
 # still being delivered, a delivery can release an account's held enable between an import and its synchronisation,
 # and that export changing is no fault.
+# With -OneExportSendsEverything the first round's Export must leave nothing still to send, and neither may the
+# synchronisation after it (Get-UnsentPendingExport): a group written without its member groups, the rest left for a
+# second Export, fails the step there (#3221). Exports sent and awaiting confirmation are not that, and go round again.
 function Invoke-EntraExportAndConfirm {
-    param([string]$Label, [scriptblock]$Expected, [int]$MaximumRounds = 4, [switch]$InitialPasswordsOutstanding)
+    param([string]$Label, [scriptblock]$Expected, [int]$MaximumRounds = 4, [switch]$InitialPasswordsOutstanding, [switch]$OneExportSendsEverything)
 
     Reset-HeldExportRecord
     for ($round = 1; $round -le $MaximumRounds; $round++) {
@@ -365,8 +399,17 @@ function Invoke-EntraExportAndConfirm {
         Assert-ExportSuccess -ActivityId $result.activityId -Name "Entra ID Export ($Label, round $round)"
         Assert-NothingSentForHeldExports -ActivityId $result.activityId -Name "Entra ID Export ($Label, round $round)"
 
-        if ($Expected) {
-            # Not fatal here: what a later round still has to export cannot show yet. The import's check is what fails.
+        # What the Export left unsent, Graph cannot show: waiting for it would spend the whole timeout on JIM, not on Graph.
+        $unsent = @(Get-UnsentPendingExport -PendingExports @(Get-JIMPendingExport -ConnectedSystemId $entraSystem.id -All) `
+            -InitialPasswordsOutstanding:$InitialPasswordsOutstanding)
+        if ($unsent.Count -gt 0 -and $OneExportSendsEverything -and $round -eq 1) {
+            throw "Entra ID Export ($Label, round $round) left $($unsent.Count) Pending Export(s) still to send: $(Get-PendingExportExample -PendingExports $unsent). One Export sends everything queued for it, each object after the objects it refers to, so a group is written with the groups the same Export creates (#3221). ActivityId: $($result.activityId)"
+        }
+        if ($unsent.Count -gt 0) {
+            Write-Host "    Not waiting for Graph: the Export left $($unsent.Count) Pending Export(s) still to send ($(Get-PendingExportExample -PendingExports $unsent)), which Graph cannot show" -ForegroundColor DarkGray
+        }
+        elseif ($Expected) {
+            # Not fatal here: JIM has sent everything, and Graph may not show all of it yet. The import's check is what fails.
             try { Wait-EntraState -Description "Graph to show the export ($Label, round $round)" -Check $Expected -TimeoutSeconds 120 }
             catch { Write-Host "    $($_.Exception.Message)" -ForegroundColor DarkGray }
         }
@@ -392,6 +435,12 @@ function Invoke-EntraExportAndConfirm {
         Assert-HeldExportsSurvivedSynchronisation -PendingExports $pending -Round $round -RecordOnly:$InitialPasswordsOutstanding `
             -Name "Entra ID Full Synchronisation ($Label, round $round)"
         if ($pending.Count -eq 0) { return }
+        if ($OneExportSendsEverything -and $round -eq 1) {
+            $unsent = @(Get-UnsentPendingExport -PendingExports $pending -InitialPasswordsOutstanding:$InitialPasswordsOutstanding)
+            if ($unsent.Count -gt 0) {
+                throw "Entra ID export ($Label) had $($unsent.Count) Pending Export(s) still to send after its first round: $(Get-PendingExportExample -PendingExports $unsent). The first Export sends everything, so a later round has only exports already sent to confirm (#3221)."
+            }
+        }
         $summary = ($pending | Select-Object -First 5 | ForEach-Object { "$($_.changeType) $($_.status)" }) -join "; "
         Write-Host "    $($pending.Count) Pending Export(s) left after round ${round}: $summary" -ForegroundColor DarkGray
         Start-Sleep -Seconds 15
@@ -460,6 +509,9 @@ try {
     $entraSystem = $systems | Where-Object { $_.id -eq $registration.ConnectedSystemId }
     if (-not $hrSystem -or -not $entraSystem) { throw "The scenario's Connected Systems were not found after setup." }
     $exportRule = @(Get-JIMSyncRule) | Where-Object { $_.name -eq $script:Scenario036UserExportRuleName }
+    # How a Pending Export says its source Metaverse Object is a user, the only kind of object owed an Initial Password.
+    $script:UserTypePluralName = "$((Get-JIMMetaverseObjectType | Where-Object { $_.name -eq 'User' } | Select-Object -First 1).pluralName)"
+    if (-not $script:UserTypePluralName) { throw "The Metaverse Object Type 'User' was not found, or has no plural name." }
 
     $people = @(New-Scenario036People -Prefix $prefix -Domain $Domain)
     $groups = @(New-Scenario036Groups -Prefix $prefix -People $people)
@@ -479,14 +531,14 @@ try {
         $listed = @(Get-EntraIdConnectorLabGraphCollection -Token $script:HarnessToken -Path "/users?`$filter=startswith(displayName,'$prefix')&`$select=id")
         if ($listed.Count -ne $people.Count) { "Graph lists $($listed.Count) of the run's $($people.Count) users" }
     }
-    Invoke-EntraExportAndConfirm -Label "provision" -Expected $provisioned -InitialPasswordsOutstanding
+    Invoke-EntraExportAndConfirm -Label "provision" -Expected $provisioned -InitialPasswordsOutstanding -OneExportSendsEverything
 
     Wait-EntraState -Description "the people in Entra ID" -Check { foreach ($person in $people) { Get-PersonMismatch -Person $person -Key $person.Upn } }
     foreach ($person in $people) { $entraIds[$person.AccountName] = (Get-GraphObject -Path "/users/$($person.Upn)?`$select=id").id }
     Wait-EntraState -Description "the groups in Entra ID" -Check { foreach ($group in $groups) { Get-GroupMismatch -Group $group } }
 
     $staff = $groups | Where-Object { $_.Key -eq "Staff" }
-    Add-StepResult -Name "Provision" -Passed $true -Detail "$($people.Count) users with attributes and managers; $($groups.Count) groups, Staff with $($staff.Members.Count) members, one nested; $(Get-AwaitingConfirmationDetail)"
+    Add-StepResult -Name "Provision" -Passed $true -Detail "$($people.Count) users with attributes and managers; $($groups.Count) groups, Staff with $($staff.Members.Count) members, one nested, all sent by one Export; $(Get-AwaitingConfirmationDetail)"
     Write-Host "  OK Users, managers, groups and members read back from Graph" -ForegroundColor Green
 
     # --- 2: Initial Password ---

@@ -1244,7 +1244,10 @@ public class ExportExecutionServer
     /// group could fall in the last chunk and run alone at the end. An export waiting on another export of the pass for
     /// its anchor (one the target system generates, or a rename) goes in a later stage than that export; on the parallel
     /// path a stage starts only once every batch before it has finished, so the reference resolves wherever in time the
-    /// earlier export's batch ended, which the chunk-to-chunk order alone never promised.
+    /// earlier export's batch ended, which the chunk-to-chunk order alone never promised. That holds wherever the two
+    /// exports were queued and however long the chain (#3221): a group nesting groups the same run creates is written
+    /// with them. Only exports that refer to each other in a cycle cannot all be put after what they wait on; one of them
+    /// is written without the reference, and a later export completes it.
     /// </para>
     /// <para>
     /// On the parallel path the next chunk of a stage is prepared ahead (#2605): loaded, resolved and saved on a repository
@@ -1349,6 +1352,12 @@ public class ExportExecutionServer
         Log.Information("ProcessDeferredExportsAsync: Deferred pass for {SystemName} will work through {Total} deferred export(s) largest first, " +
             "in {Chunks} chunk(s) over {Stages} stage(s); {Dependent} wait on another export of the pass for its anchor",
             connectedSystem.Name, passTotal, chunks.Count, plan.Stages.Count, plan.DependentCount);
+        if (plan.UnorderableDependencyCount > 0)
+        {
+            Log.Information("ProcessDeferredExportsAsync: {Unorderable} reference(s) for {SystemName} are between exports of the pass that refer to each other " +
+                "in a cycle, so no order writes each of them after what it waits on; a later export completes them",
+                plan.UnorderableDependencyCount, connectedSystem.Name);
+        }
 
         // Loads, resolves and saves one chunk through the given repository, records what it cannot write, and returns what
         // it can. Narrates its progress only when told to: prepared ahead it runs off the gate, where the caller's context,

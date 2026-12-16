@@ -69,7 +69,7 @@ In the AD lab (`ad-lab.yml`, the `jim-ad-lab` environment), as its own harness s
 
 Source: a CSV HR source projecting people and their departments, as Scenario 001 does; a group per department, with one nested group.
 
-1. **Provision:** a Full Synchronisation and an Export create the users and groups. A confirming import, then the harness's own Graph reads, check every exported attribute and membership.
+1. **Provision:** a Full Synchronisation and an Export create the users and groups. A confirming import, then the harness's own Graph reads, check every exported attribute and membership. One Export sends all of it, the nested group's member groups included: a Pending Export still unsent after the first round fails the step, unless it is the enable an Initial Password's delivery released (#3221).
 2. **Initial Password:** each new user's Initial Password is set through the password channel after the create, and the harness signs nobody in (the tenant's sign-in policy is Scenario 035's concern); it checks `passwordProfile` was accepted and the Pending Export completed.
 3. **Update:** an attribute change, a UPN change, and a manager reference.
 4. **Membership:** add and remove members; add a member beyond the 20 Graph takes on a create.
