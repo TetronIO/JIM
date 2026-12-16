@@ -334,6 +334,9 @@ public sealed class ReadOnlySyncRepositoryGuard(ISyncRepository inner) : ISyncRe
     public Task<Dictionary<Guid, HashSet<int>>> GetExportRuleCoveragesAsync(IReadOnlyCollection<Guid> connectedSystemObjectIds)
         => _inner.GetExportRuleCoveragesAsync(connectedSystemObjectIds);
 
+    public Task<DateTime?> GetExportRuleCoverageRecordedAsync(Guid connectedSystemObjectId, int syncRuleId)
+        => _inner.GetExportRuleCoverageRecordedAsync(connectedSystemObjectId, syncRuleId);
+
     public Task<JIM.Models.Logic.DTOs.ExportRuleCoveredValueCounts> GetExportRuleCoveredValueCountsAsync(int syncRuleId, IReadOnlyCollection<int> attributeIds)
         => _inner.GetExportRuleCoveredValueCountsAsync(syncRuleId, attributeIds);
 
@@ -349,6 +352,9 @@ public sealed class ReadOnlySyncRepositoryGuard(ISyncRepository inner) : ISyncRe
     public Task<List<(Guid ConnectedSystemObjectId, Guid MetaverseObjectId)>> GetJoinedConnectedSystemObjectPageAsync(
         int connectedSystemId, int connectedSystemObjectTypeId, Guid afterId, int take)
         => _inner.GetJoinedConnectedSystemObjectPageAsync(connectedSystemId, connectedSystemObjectTypeId, afterId, take);
+
+    public Task<int> CountExportRulesAwaitingCoverageAsync()
+        => _inner.CountExportRulesAwaitingCoverageAsync();
 
     public Task MarkSyncRuleCoverageRecordedAsync(int syncRuleId, DateTime recordedAt)
         => throw new PreviewWriteAttemptedException(nameof(MarkSyncRuleCoverageRecordedAsync));
@@ -388,6 +394,13 @@ public sealed class ReadOnlySyncRepositoryGuard(ISyncRepository inner) : ISyncRe
 
     public Task<HashSet<Guid>> GetConnectedSystemObjectIdsAwaitingInitialPasswordAsync(int connectedSystemId, IReadOnlyCollection<Guid> connectedSystemObjectIds)
         => _inner.GetConnectedSystemObjectIdsAwaitingInitialPasswordAsync(connectedSystemId, connectedSystemObjectIds);
+
+    public Task<HashSet<Guid>> GetConnectedSystemObjectIdsAwaitingConfirmationSinceAsync(int connectedSystemId, IReadOnlyCollection<Guid> connectedSystemObjectIds,
+        DateTime exportedAfter)
+        => _inner.GetConnectedSystemObjectIdsAwaitingConfirmationSinceAsync(connectedSystemId, connectedSystemObjectIds, exportedAfter);
+
+    public Task<Dictionary<Guid, Guid>> GetMetaverseObjectIdsByConnectedSystemObjectIdAsync(IReadOnlyCollection<Guid> connectedSystemObjectIds)
+        => _inner.GetMetaverseObjectIdsByConnectedSystemObjectIdAsync(connectedSystemObjectIds);
 
     public Task<HashSet<Guid>> GetConnectedSystemObjectIdsWithExchangeChangeAsync(int connectedSystemId, IReadOnlyCollection<Guid> connectedSystemObjectIds)
         => _inner.GetConnectedSystemObjectIdsWithExchangeChangeAsync(connectedSystemId, connectedSystemObjectIds);
@@ -447,6 +460,9 @@ public sealed class ReadOnlySyncRepositoryGuard(ISyncRepository inner) : ISyncRe
     public Task<Dictionary<int, string>> GetConnectedSystemNamesAsync()
         => _inner.GetConnectedSystemNamesAsync();
 
+    public Task<Dictionary<int, string>> GetConnectorDefinitionNamesAsync(IReadOnlyCollection<int> connectedSystemIds)
+        => _inner.GetConnectorDefinitionNamesAsync(connectedSystemIds);
+
     public void ClearChangeTracker()
         => _inner.ClearChangeTracker();
 
@@ -480,6 +496,10 @@ public sealed class ReadOnlySyncRepositoryGuard(ISyncRepository inner) : ISyncRe
 
     public Task<List<ConnectedSystemObjectAttributeValue>> GetCsoAttributeValuesByCsoIdsAsync(IEnumerable<Guid> csoIds)
         => _inner.GetCsoAttributeValuesByCsoIdsAsync(csoIds);
+
+    public Task<List<ConnectedSystemObjectAttributeValue>> GetConnectedSystemObjectAttributeValuesAsync(
+        IReadOnlyCollection<Guid> connectedSystemObjectIds, IReadOnlyCollection<int>? attributeIds)
+        => _inner.GetConnectedSystemObjectAttributeValuesAsync(connectedSystemObjectIds, attributeIds);
 
     public Task<List<ConnectedSystemObjectAttributeValue>> GetCsoAttributeValuesForExportEvaluationAsync(
         IReadOnlyCollection<Guid> csoIds, IReadOnlyCollection<ExportEvaluationMemberQuestion> memberQuestions)

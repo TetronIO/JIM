@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) Tetron Limited. All rights reserved. -->
+<!-- Licensed under the Tetron Commercial License. See LICENSE file in the project root. -->
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="BarStatusLabel" xml:space="preserve">
+    <value>Synchronization status</value>
+  </data>
+  <data name="PauseDialogTitle" xml:space="preserve">
+    <value>Pause Synchronization</value>
+  </data>
+  <data name="PauseDialogIntro" xml:space="preserve">
+    <value>Until someone resumes synchronization, JIM starts nothing on its own: Schedules do not run. Runs in progress or already queued finish first. Administrators can still start a Run Profile or a Schedule themselves.</value>
+  </data>
+  <data name="PauseSucceeded" xml:space="preserve">
+    <value>Synchronization paused.</value>
+  </data>
+  <data name="PausedByAnother" xml:space="preserve">
+    <value>{0} paused synchronization first, so it is already paused.</value>
+  </data>
+  <data name="PauseFailed" xml:space="preserve">
+    <value>Synchronization could not be paused: {0}</value>
+  </data>
+  <data name="ResumeDialogTitle" xml:space="preserve">
+    <value>Resume Synchronization</value>
+  </data>
+  <data name="ResumeSucceeded" xml:space="preserve">
+    <value>Synchronization resumed.</value>
+  </data>
+  <data name="ResumedByAnother" xml:space="preserve">
+    <value>Synchronization was already resumed.</value>
+  </data>
+  <data name="ResumeFailed" xml:space="preserve">
+    <value>Synchronization could not be resumed: {0}</value>
+  </data>
+  <data name="RunRefusedWhilePaused" xml:space="preserve">
+    <value>Synchronization is paused, so this run was not queued. Resume synchronization, or queue it while paused.</value>
+  </data>
+  <data name="ScheduleSkippedReason" xml:space="preserve">
+    <value>Skipped because synchronization was paused.</value>
+  </data>
+  <data name="ActivityStartedWhilePaused" xml:space="preserve">
+    <value>Started while synchronization was paused</value>
+  </data>
+  <data name="BarOn" xml:space="preserve">
+    <value>Synchronization on.</value>
+  </data>
+  <data name="BarPausedBy" xml:space="preserve">
+    <value>&lt;strong&gt;Synchronization paused&lt;/strong&gt; by {0}, {1}: {2}</value>
+  </data>
+  <data name="BarPausedForBy" xml:space="preserve">
+    <value>&lt;strong&gt;Synchronization paused for {0}&lt;/strong&gt; by {1}: {2}</value>
+  </data>
+  <data name="PauseWarnAfterHelper" xml:space="preserve">
+    <value>The bar turns red. JIM never resumes synchronization on its own.</value>
+  </data>
+  <data name="PauseConfirmButton" xml:space="preserve">
+    <value>Pause Synchronization</value>
+  </data>
+  <data name="ResumeConfirmButton" xml:space="preserve">
+    <value>Resume Synchronization</value>
+  </data>
+  <data name="RunOwnPauseTitle" xml:space="preserve">
+    <value>You paused synchronization {0}.</value>
+  </data>
+  <data name="RunOwnPauseDetail" xml:space="preserve">
+    <value>This run starts now, and synchronization stays paused.</value>
+  </data>
+  <data name="RunOtherPauseTitle" xml:space="preserve">
+    <value>Synchronization is paused.</value>
+  </data>
+  <data name="RunPreviewOwnPause" xml:space="preserve">
+    <value>Synchronization is paused. This run starts now, and synchronization stays paused.</value>
+  </data>
+  <data name="SchedulePausedGloballyTooltip" xml:space="preserve">
+    <value>Paused globally. Synchronization is paused, so this Schedule's runs are skipped until it is resumed.</value>
+  </data>
+  <data name="PanelOnTitleChange" xml:space="preserve">
+    <value>This change takes effect at the next synchronization.</value>
+  </data>
+  <data name="PanelOnTitleChanges" xml:space="preserve">
+    <value>These changes take effect at the next synchronization.</value>
+  </data>
+  <data name="PanelOnNotScheduled" xml:space="preserve">
+    <value>No synchronization is currently scheduled.</value>
+  </data>
+  <data name="PanelPauseButton" xml:space="preserve">
+    <value>Pause Synchronization</value>
+  </data>
+  <data name="PanelFinishingTitleOne" xml:space="preserve">
+    <value>Synchronization is paused, but {0} run is still finishing.</value>
+  </data>
+  <data name="PanelFinishingTitleOther" xml:space="preserve">
+    <value>Synchronization is paused, but {0} runs are still finishing.</value>
+  </data>
+  <data name="PanelNothingRunningTitle" xml:space="preserve">
+    <value>Synchronization is paused and nothing is running.</value>
+  </data>
+  <data name="PanelNothingRunningBody" xml:space="preserve">
+    <value>Changes you save take effect only when you run a synchronization yourself, or after it is resumed. Previews still run.</value>
+  </data>
+  <data name="PanelNothingRunningBodyMode" xml:space="preserve">
+    <value>The new mode takes effect when you run a synchronization, or after you resume.</value>
+  </data>
+  <data name="RunsDialogIntro" xml:space="preserve">
+    <value>Synchronization is paused, but these runs have not finished. If you save now, they will use your change.</value>
+  </data>
+  <data name="RunsDialogIntroMode" xml:space="preserve">
+    <value>Synchronization is paused, but these runs have not finished. If you switch now, they will use the new mode.</value>
+  </data>
+  <data name="PrefillEditRule" xml:space="preserve">
+    <value>Editing Synchronization Rule {0}</value>
+  </data>
+  <data name="PrefillDeleteRule" xml:space="preserve">
+    <value>Deleting Synchronization Rule {0}</value>
+  </data>
+  <data name="OfferPauseLabel" xml:space="preserve">
+    <value>Pause synchronization until I resume it</value>
+  </data>
+  <data name="OfferHelpClear" xml:space="preserve">
+    <value>Stops Schedules synchronizing a half-empty Connector Space while you rebuild it. You can still run the Full Import yourself while paused.</value>
+  </data>
+  <data name="OfferHelpDeleteRule" xml:space="preserve">
+    <value>For when this delete is one of several changes. Schedules stop until you resume synchronization. This delete still goes ahead now.</value>
+  </data>
+  <data name="OfferDeleteRuleButtonPaused" xml:space="preserve">
+    <value>Pause and Delete Synchronization Rule</value>
+  </data>
+  <data name="OfferClearQueuedPaused" xml:space="preserve">
+    <value>Synchronization paused and Connected System Objects queued for deletion.</value>
+  </data>
+</root>

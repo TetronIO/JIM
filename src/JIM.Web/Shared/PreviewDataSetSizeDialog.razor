@@ -14,31 +14,33 @@
 
 <MudDialog>
     <DialogContent>
-        <MudText Typo="Typo.body1">
-            @RowsSentence
-            @if (EstimatedDuration is { } duration)
-            {
-                <span>@string.Format(System.Globalization.CultureInfo.CurrentCulture, SyncRuleText.PreviewSizeRunsIn, Approximately(duration))</span>
-            }
-        </MudText>
-        <MudText Typo="Typo.body1" Class="mt-3">
-            @SyncRuleText.PreviewSizeExactCounts
-        </MudText>
+        <SectionStack>
+            <MudText Typo="Typo.body1">
+                @RowsSentence
+                @if (EstimatedDuration is { } duration)
+                {
+                    <span>@string.Format(System.Globalization.CultureInfo.CurrentCulture, SyncRuleText.PreviewSizeRunsIn, Approximately(duration))</span>
+                }
+            </MudText>
+            <MudText Typo="Typo.body1">
+                @SyncRuleText.PreviewSizeExactCounts
+            </MudText>
 
-        <MudRadioGroup T="ConfigurationChangePreviewDeltaPersistence" @bind-Value="_choice" Class="mt-4">
-            <MudRadio T="ConfigurationChangePreviewDeltaPersistence" Value="@ConfigurationChangePreviewDeltaPersistence.Capped" Dense="false">
-                <MudText Typo="Typo.body1">@SyncRuleText.PreviewSizeCappedTitle</MudText>
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                    @string.Format(System.Globalization.CultureInfo.CurrentCulture, SyncRuleText.PreviewSizeCappedHelp, ConfigurationChangePreviewServer.MaximumDeltasPerGroup)
-                </MudText>
-            </MudRadio>
-            <MudRadio T="ConfigurationChangePreviewDeltaPersistence" Value="@ConfigurationChangePreviewDeltaPersistence.Full" Dense="false">
-                <MudText Typo="Typo.body1">@SyncRuleText.PreviewSizeFullTitle</MudText>
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                    @SyncRuleText.PreviewSizeFullHelp
-                </MudText>
-            </MudRadio>
-        </MudRadioGroup>
+            <MudRadioGroup T="ConfigurationChangePreviewDeltaPersistence" @bind-Value="_choice">
+                <MudRadio T="ConfigurationChangePreviewDeltaPersistence" Value="@ConfigurationChangePreviewDeltaPersistence.Capped" Dense="false">
+                    <MudText Typo="Typo.body1">@SyncRuleText.PreviewSizeCappedTitle</MudText>
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                        @string.Format(System.Globalization.CultureInfo.CurrentCulture, SyncRuleText.PreviewSizeCappedHelp, ConfigurationChangePreviewServer.MaximumDeltasPerGroup)
+                    </MudText>
+                </MudRadio>
+                <MudRadio T="ConfigurationChangePreviewDeltaPersistence" Value="@ConfigurationChangePreviewDeltaPersistence.Full" Dense="false">
+                    <MudText Typo="Typo.body1">@SyncRuleText.PreviewSizeFullTitle</MudText>
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                        @SyncRuleText.PreviewSizeFullHelp
+                    </MudText>
+                </MudRadio>
+            </MudRadioGroup>
+        </SectionStack>
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="Cancel">@CommonText.Cancel</MudButton>

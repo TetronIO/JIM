@@ -18,29 +18,31 @@
         </MudText>
     </TitleContent>
     <DialogContent>
-        <MudText data-testid="jim-dependent-derived-flows-intro">@DerivedFlowWording.DependantsIntro(Change, Dependants)</MudText>
-        <MudSimpleTable Outlined="true" Class="mt-3">
-            <thead>
-                <tr>
-                    <th>@SyncRuleText.DependentFlowsColumnFlow</th>
-                    <th>@SyncRuleText.DependentFlowsColumnRule</th>
-                    <th>@SyncRuleText.DependentFlowsColumnReads</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var dependant in Dependants)
-                {
-                    <tr @key="dependant.MappingId" data-testid="jim-dependent-derived-flow-row">
-                        <td>→ @dependant.TargetMetaverseAttributeName</td>
-                        <td>@dependant.SyncRuleName</td>
-                        <td>@string.Join(SyncRuleText.ListSeparator, dependant.MissingInputs.Select(DerivedFlowWording.DescribeReads))</td>
+        <SectionStack>
+            <MudText data-testid="jim-dependent-derived-flows-intro">@DerivedFlowWording.DependantsIntro(Change, Dependants)</MudText>
+            <MudSimpleTable Outlined="true">
+                <thead>
+                    <tr>
+                        <th>@SyncRuleText.DependentFlowsColumnFlow</th>
+                        <th>@SyncRuleText.DependentFlowsColumnRule</th>
+                        <th>@SyncRuleText.DependentFlowsColumnReads</th>
                     </tr>
-                }
-            </tbody>
-        </MudSimpleTable>
-        <MudText Typo="Typo.body2" Class="mud-text-secondary mt-3">
-            @SyncRuleText.DependentFlowsAfterwards
-        </MudText>
+                </thead>
+                <tbody>
+                    @foreach (var dependant in Dependants)
+                    {
+                        <tr @key="dependant.MappingId" data-testid="jim-dependent-derived-flow-row">
+                            <td>→ @dependant.TargetMetaverseAttributeName</td>
+                            <td>@dependant.SyncRuleName</td>
+                            <td>@string.Join(SyncRuleText.ListSeparator, dependant.MissingInputs.Select(DerivedFlowWording.DescribeReads))</td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+            <MudText Typo="Typo.body2" Class="mud-text-secondary jim-section-caption">
+                @SyncRuleText.DependentFlowsAfterwards
+            </MudText>
+        </SectionStack>
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="Cancel" data-testid="jim-dependent-derived-flows-cancel">@CommonText.Cancel</MudButton>

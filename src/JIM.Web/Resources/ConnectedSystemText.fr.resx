@@ -648,7 +648,7 @@
     <value>Le système est supprimé immédiatement. Les valeurs qu’il a contribuées restent en place, sans trace de leur origine ; les règles de suppression des objets Metaverse sont évaluées en masse pour les objets qui perdent leur dernier connecteur, mais aucun traitement de synchronisation objet par objet n’est effectué ; les systèmes en aval ne sont pas corrigés.</value>
   </data>
   <data name="DeleteSystemImmediateWarning" xml:space="preserve">
-    <value>Les valeurs conservées ne seront plus gérées de façon permanente, et les systèmes en aval conservent ce que ce système a exporté en dernier. Cette opération est irréversible.</value>
+    <value>Cette action est irréversible. Une fois le système supprimé, JIM ne peut plus rappeler les valeurs qu’il a contribuées, et les systèmes en aval conservent ce qu’il a exporté en dernier. Les valeurs restent telles quelles jusqu’à ce qu’un autre flux d’attributs y contribue ou que quelqu’un les modifie.</value>
   </data>
   <data name="DeleteSystemPreviewHeading" xml:space="preserve">
     <value>Aperçu de l’impact de la suppression</value>

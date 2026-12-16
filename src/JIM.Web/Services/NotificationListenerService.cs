@@ -64,7 +64,8 @@ public sealed class NotificationListenerService : BackgroundService
                         [
                             Constants.NotificationChannels.WorkerTaskChange,
                             Constants.NotificationChannels.ActivityProgress,
-                            Constants.NotificationChannels.PasswordChange
+                            Constants.NotificationChannels.PasswordChange,
+                            Constants.NotificationChannels.SynchronisationStateChange
                         ],
                         HandleNotificationAsync,
                         stoppingToken);
@@ -145,6 +146,12 @@ public sealed class NotificationListenerService : BackgroundService
                 }
 
                 _passwordChangeDebouncer?.Notify(connectedSystemId);
+                break;
+
+            case Constants.NotificationChannels.SynchronisationStateChange:
+                // The payload is not read: a subscriber re-reads the pause row, so nothing about the change needs
+                // to travel and nothing can be malformed.
+                _uiNotificationService.PublishSynchronisationStateChange();
                 break;
         }
     }

@@ -179,4 +179,10 @@
   <data name="SyncPreviewFlowCredentialTarget" xml:space="preserve">
     <value>'{0}' holds credentials, so nothing would be exported for it; remove the Attribute Flow. JIM delivers passwords only through Password Synchronization, on Connected Systems whose Connector supports it.</value>
   </data>
+  <data name="ExportRuleCoverageNotRecorded" xml:space="preserve">
+    <value>{0} has not finished recording which accounts it covers. The next synchronization records that first, so this preview may leave out a deprovisioning.</value>
+  </data>
+  <data name="SyncPreviewDownstreamDisconnectOnlyNoCoverage" xml:space="preserve">
+    <value>The Metaverse Object's deletion would disconnect its Connected System Object in '{0}' without deprovisioning it (the matching export Synchronization Rule has never covered this account, so its Deprovisioning Action does not apply).</value>
+  </data>
 </root>

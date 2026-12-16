@@ -30,6 +30,7 @@ public class OutcomeDisplayMapTests
         (ActivityRunProfileExecutionItemSyncOutcomeType.DeletionDetected, "Deletion detected", CausalityTone.Warning, Icons.Material.Filled.RemoveCircle),
         (ActivityRunProfileExecutionItemSyncOutcomeType.ExportConfirmed, "Export confirmed", CausalityTone.Success, Icons.Material.Filled.CheckCircle),
         (ActivityRunProfileExecutionItemSyncOutcomeType.ExportFailed, "Export failed", CausalityTone.Error, Icons.Material.Filled.Cancel),
+        (ActivityRunProfileExecutionItemSyncOutcomeType.ExportAwaitingConfirmation, "Export awaiting confirmation", CausalityTone.Info, Icons.Material.Filled.HourglassTop),
         (ActivityRunProfileExecutionItemSyncOutcomeType.Projected, "Projected to the Metaverse", CausalityTone.Primary, Icons.Material.Filled.AirlineStops),
         (ActivityRunProfileExecutionItemSyncOutcomeType.Joined, "Joined to Metaverse Object", CausalityTone.Secondary, Icons.Material.Filled.Link),
         (ActivityRunProfileExecutionItemSyncOutcomeType.AttributeFlow, "Attributes flowed", CausalityTone.Secondary, Icons.Material.Filled.SyncAlt),
@@ -78,6 +79,7 @@ public class OutcomeDisplayMapTests
         (ActivityRunProfileExecutionItemSyncOutcomeType.PendingExportChangesWithdrawn, "Pending Export changes withdrawn", CausalityTone.Info, Icons.Material.Filled.PlaylistRemove),
         (ActivityRunProfileExecutionItemSyncOutcomeType.HandedToAnotherExportRule, "Handed to another rule", CausalityTone.Info, Icons.Material.Filled.SwapHoriz),
         (ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled, "Values recalled", CausalityTone.Info, Icons.Material.Filled.SettingsBackupRestore),
+        (ActivityRunProfileExecutionItemSyncOutcomeType.ExportJoinKept, "Left export scope, join kept", CausalityTone.Info, Icons.Material.Filled.Link),
 
         // Unique Value Generation (#242): generation, retirement and Collision Remediation outcomes (Adopted is retired but still rendered).
         (ActivityRunProfileExecutionItemSyncOutcomeType.GeneratedValueAssigned, "Value generated", CausalityTone.Primary, Icons.Material.Filled.Fingerprint),

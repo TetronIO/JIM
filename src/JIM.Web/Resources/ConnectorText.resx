@@ -126,6 +126,18 @@
     <value>Disable</value>
     <comment>Capability checkbox: whether the Connector can disable an account in the connected system, not a command.</comment>
   </data>
+  <data name="EventuallyConsistent" xml:space="preserve">
+    <value>Eventually consistent</value>
+    <comment>Capability checkbox, unticked: the Connector declares no export settling window. Also the heading of the help beside the checkbox.</comment>
+  </data>
+  <data name="EventuallyConsistentWithin" xml:space="preserve">
+    <value>Eventually consistent: exports settle within {0}</value>
+    <comment>Capability checkbox, ticked: the Connector's Connected System can take a while to show an exported change. {0}: how long, already written out in the viewer's language, such as '10 minutes' or '1 minute, 30 seconds'.</comment>
+  </data>
+  <data name="EventuallyConsistentHelp" xml:space="preserve">
+    <value>An eventually consistent Connected System can take a while to show a change it has accepted. Where the Connector says how long, an export that an import does not show yet is held for that long before it is reported and sent again.</value>
+    <comment>Help for the Eventually consistent capability checkbox, shown whether or not the Connector declares a window.</comment>
+  </data>
   <data name="Hierarchy" xml:space="preserve">
     <value>Hierarchy</value>
     <comment>Group heading in the capabilities panel.</comment>

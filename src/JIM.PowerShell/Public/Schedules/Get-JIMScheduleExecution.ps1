@@ -25,7 +25,8 @@ function Get-JIMScheduleExecution {
         start and InProgress is running. Complete finished successfully;
         CompleteWithError finished, but one or more steps failed and were set
         to let the Schedule carry on. Failed was stopped by a failed step, or
-        failed to run, and Cancelled was stopped.
+        failed to run, and Cancelled was stopped. Skipped is a run that never
+        started because synchronisation was paused when it came due.
 
     .PARAMETER Active
         Returns only the executions still under way: Queued or InProgress.
@@ -98,7 +99,7 @@ function Get-JIMScheduleExecution {
         [PSCustomObject]$InputObject,
 
         [Parameter(ParameterSetName = 'List')]
-        [ValidateSet('Queued', 'InProgress', 'Complete', 'CompleteWithError', 'Failed', 'Cancelled')]
+        [ValidateSet('Queued', 'InProgress', 'Complete', 'CompleteWithError', 'Failed', 'Cancelled', 'Skipped')]
         [string]$Status,
 
         [Parameter(Mandatory, ParameterSetName = 'Active')]

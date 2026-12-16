@@ -492,10 +492,10 @@ The clear runs as a queued background task, tracked by an Activity, exactly like
 
 ```powershell
 # ById (default)
-Clear-JIMConnectedSystem -Id <int> [-KeepChangeHistory] [-Wait] [-Timeout <int>] [-Force] [-WhatIf] [-Confirm]
+Clear-JIMConnectedSystem -Id <int> [-KeepChangeHistory] [-Wait] [-Timeout <int>] [-PauseSynchronisation] [-PauseReason <string>] [-Force] [-WhatIf] [-Confirm]
 
 # ByInputObject
-Clear-JIMConnectedSystem -InputObject <PSCustomObject> [-KeepChangeHistory] [-Wait] [-Timeout <int>] [-Force] [-WhatIf] [-Confirm]
+Clear-JIMConnectedSystem -InputObject <PSCustomObject> [-KeepChangeHistory] [-Wait] [-Timeout <int>] [-PauseSynchronisation] [-PauseReason <string>] [-Force] [-WhatIf] [-Confirm]
 ```
 
 It asks for confirmation before it acts: `-WhatIf` shows what it would do, and `-Force` or `-Confirm:$false` skips the prompt.
@@ -509,6 +509,8 @@ It asks for confirmation before it acts: `-WhatIf` shows what it would do, and `
 | `KeepChangeHistory` | `switch` | No |  | Keeps the deleted objects' change history, no longer linked to them. |
 | `Wait` | `switch` | No |  | Waits for the clear to finish before returning. Without it, an import run straight afterwards races the clear. |
 | `Timeout` | `int` | No |  | How many seconds `-Wait` waits before reporting an error; the clear carries on regardless. Without it, `-Wait` waits until the clear finishes. At least 1. |
+| `PauseSynchronisation` | `switch` | No |  | Pauses synchronisation as the clear is queued, so no Schedule runs against the Connected System between the clear and your next import. If synchronisation is already paused, that pause is left as it is and the clear is still queued. Needs `-PauseReason`. Resume with `Resume-JIMSynchronisation`. |
+| `PauseReason` | `string` | No |  | Why synchronisation is being paused, up to 500 characters. Required with `-PauseSynchronisation`, and refused without it. |
 | `Force` | `switch` | No |  | Suppresses the confirmation prompt. |
 
 ### Output
@@ -520,6 +522,7 @@ The IDs of the Activity and worker task carrying out the clear.
 | `ActivityId` | `guid` | The Activity id for tracking the clear. |
 | `TaskId` | `guid` | The worker task id for the queued clear. |
 | `Message` | `string` | Message describing the result. |
+| `PausedSynchronisation` | `bool` | True when this request paused synchronisation (`pauseSynchronisation=true`). False when it did not ask to, or when synchronisation was already paused, in which case that pause is left as it is. |
 <!-- END GENERATED: Clear-JIMConnectedSystem -->
 
 ### Examples

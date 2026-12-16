@@ -1244,4 +1244,43 @@
   <data name="PevBinary" xml:space="preserve">
     <value>[Données binaires : {0} octets]</value>
   </data>
+  <data name="CsoExportRulesTitle" xml:space="preserve">
+    <value>Règles d’exportation de cet objet</value>
+  </data>
+  <data name="CsoExportRulesIntro" xml:space="preserve">
+    <value>Une règle ne déprovisionne qu’un objet qu’elle gère ou qu’elle a couvert.</value>
+  </data>
+  <data name="CsoExportRulesColumnRule" xml:space="preserve">
+    <value>Règle de synchronisation</value>
+  </data>
+  <data name="CsoExportRulesColumnRelationship" xml:space="preserve">
+    <value>Relation</value>
+  </data>
+  <data name="CsoExportRulesColumnSince" xml:space="preserve">
+    <value>Depuis</value>
+  </data>
+  <data name="CsoExportRulesColumnAction" xml:space="preserve">
+    <value>Action de déprovisionnement</value>
+  </data>
+  <data name="CsoExportRuleManages" xml:space="preserve">
+    <value>Gère</value>
+  </data>
+  <data name="CsoExportRuleCovers" xml:space="preserve">
+    <value>Couvre</value>
+  </data>
+  <data name="CsoExportRuleNeverCovered" xml:space="preserve">
+    <value>Jamais couvert</value>
+  </data>
+  <data name="CsoExportRuleLeavingDelete" xml:space="preserve">
+    <value>Départ : suppression en file</value>
+  </data>
+  <data name="CsoExportRuleLeavingDisable" xml:space="preserve">
+    <value>Départ : désactivation en file</value>
+  </data>
+  <data name="CsoExportRuleActionNotApplicable" xml:space="preserve">
+    <value>{0} (ne s’applique pas)</value>
+  </data>
+  <data name="CsoExportRulesEmpty" xml:space="preserve">
+    <value>Aucune règle de synchronisation d’exportation ne cible le type de cet objet.</value>
+  </data>
 </root>

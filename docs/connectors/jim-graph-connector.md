@@ -49,7 +49,6 @@ Then, in JIM, create a Connected System with this Connector, and give it the ten
 | `Member.Read.Hidden` | Reading the members of groups whose membership is hidden. See [Hidden membership](#hidden-membership). |
 | `Directory.Read.All` | Optional: offering the tenant's directory extensions in the schema. |
 | `User-PasswordProfile.ReadWrite.All` | Optional: setting passwords. See [Passwords](#passwords). |
-| `User-OnPremisesSyncBehavior.ReadWrite.All`, `Group-OnPremisesSyncBehavior.ReadWrite.All` | Optional: **Track Source of Authority Changes**. See [Source of Authority](#source-of-authority). |
 
 Only import and export need the first two; the Connector warns about the others when it tests the connection, and carries on without them. Without `Directory.Read.All` the schema is the Connector's own list of user and group attributes, without the tenant's directory extensions.
 
@@ -82,9 +81,59 @@ So there are two routes for JIM to manage an object in Entra ID:
 | Entra ID | This Connector | Straight away |
 | Active Directory | The [JIM LDAP Connector](jim-ldap-connector.md), to Active Directory | From Microsoft's directory synchronisation, on its next cycle |
 
-**Scoping on it.** Export Synchronisation Rules scope on Metaverse Attributes, so flow `sourceOfAuthority` into one with an import Attribute Flow from this Connected System, then scope this Connected System's export rule on that attribute equalling `cloud`. Keep its [Deprovisioning Action](../configuration/deprovisioning.md) as **Disconnect**, the default, so an object that leaves scope because it moved back to Active Directory is left in place rather than deleted. An export refused because Active Directory owns the attribute says so, and names `sourceOfAuthority`.
+**Scoping on it.** Export Synchronisation Rules scope on Metaverse Attributes, so flow `sourceOfAuthority` into one with an import Attribute Flow from this Connected System, then scope this Connected System's export rule on that attribute equalling `cloud`. Keep its [Deprovisioning Action](../configuration/deprovisioning.md) as **Disconnect**, the default: an object that leaves scope because it moved back to Active Directory is then left in place, still joined through the import rule (see [When an import rule holds the join](../configuration/deprovisioning.md#when-an-import-rule-holds-the-join)). An export refused because Active Directory owns the attribute says so, and names `sourceOfAuthority`.
 
-**Objects whose Source of Authority is switched.** Entra ID lets an administrator switch a synchronised object's Source of Authority to Entra ID, and back again. Microsoft Graph does not show the switch on the object itself, so without help a switched object still reads as `onPremisesDirectory`. Turn on **Track Source of Authority Changes** and the Connector asks Microsoft Graph which objects are switched, in either direction, so `sourceOfAuthority` shows where each is managed now, and the object moves into or out of an export rule's scope on the next import. It needs `User-OnPremisesSyncBehavior.ReadWrite.All` and `Group-OnPremisesSyncBehavior.ReadWrite.All`. Microsoft offers no read-only form of them, and they also allow switching an object's Source of Authority, which JIM never does, so they are not granted by default. `Register-JIMEntraIdConnector -TrackSourceOfAuthority` turns on the setting and grants both. If you tick the setting on the Connected System instead, run `Register-JIMEntraIdConnector` again to grant them.
+**Objects whose Source of Authority is switched.** Entra ID lets an administrator switch a synchronised object's Source of Authority to Entra ID, and back again. The Connector follows a switch with no setting to turn on and no extra permission:
+
+| The object | Reads as |
+|------------|----------|
+| Is switched to Entra ID | `cloud` |
+| Is switched back, and Microsoft's directory synchronisation has not yet taken it over | `cloud`. Until the takeover Entra ID still manages the object, and accepts what JIM writes to it. |
+| Is switched back, and taken over again | `onPremisesDirectory` |
+
+The object moves into or out of an export rule's scope on the import that reads the change. After a takeover, Microsoft's directory synchronisation writes Active Directory's values over what JIM wrote while Entra ID managed the object. JIM never switches an object's Source of Authority, and the Connector does not ask for the permissions that would let it (`User-OnPremisesSyncBehavior.ReadWrite.All` and `Group-OnPremisesSyncBehavior.ReadWrite.All`).
+
+### Eventual consistency
+
+Entra ID is eventually consistent. It keeps copies of a tenant's directory in several datacentres: a change is written to one, reaches the others afterwards, and Microsoft Graph can answer a request from a copy the change has not reached. An application that signs in as itself, as this Connector does, is not promised that a read sees the write before it, as Microsoft describes under [Data consistency](https://learn.microsoft.com/entra/architecture/architecture#data-consistency). The delay is often a few seconds, and Microsoft says it [can be several minutes](https://learn.microsoft.com/troubleshoot/entra/entra-id/app-integration/404-not-found-error-manage-objects-microsoft-graph). It is how the service works in every tenant, not a fault in one.
+
+A Connected System that JIM reads and writes on one server differs: the [JIM LDAP Connector](jim-ldap-connector.md), for one, pins a domain controller, which answers a read with what was last written to it. So a run against Entra ID can meet answers that are behind, where a run against such a system does not. The Connector asks again where it can tell an answer is behind, and what it cannot settle within a run, the next run picks up with nothing to repeat by hand:
+
+| Entra ID | Within the run, the Connector | The next run |
+|----------|-------------------------------|--------------|
+| Refuses a write that refers to an object created moments before, as not found | Sends the write again after 2, 5 and 10 seconds | The next export sends it again, as a Missing Dependency ([Export](#export)) |
+| Does not list an object JIM created, when the import after the export runs | Stages what Entra ID lists. JIM holds the create for ten minutes from its export ([Exports awaiting confirmation](#exports-awaiting-confirmation)): nothing is sent again, and the Activity has no warning | The next Full Import judges it again, and confirms it once Entra ID lists the object. If JIM does send the create again, after the ten minutes, the Connector finds the object already made and updates it, so nothing is created twice ([Export](#export)) |
+| Answers the import after an export with an object's values from before the export | Stages what Entra ID answered. JIM holds the change for ten minutes from its export ([Exports awaiting confirmation](#exports-awaiting-confirmation)): nothing is sent again, and the Activity has no warning | The next import judges the change again, and confirms it once Entra ID shows it |
+| Answers a read of a changed object with its values from before the change | Compares the read with the change Microsoft Graph reported, and reads the object again while they differ | The next Delta Import reads the object again ([Full and Delta Import](#full-and-delta-import)) |
+| Lists a group created moments ago, and answers that it does not exist when asked for its members or owners | Asks again after 2, 5 and 10 seconds | The next Delta Import reads the group again ([Full and Delta Import](#full-and-delta-import)) |
+| Does not report a change made moments ago to a Delta Import | Has nothing to read | The next Delta Import is told of the change |
+
+So read one import as what Entra ID answered at that moment, not as the last word on a change made just before it:
+
+- **Run Delta Imports on a [Schedule](../configuration/schedules.md).** Each one reads what the one before could not.
+- **Before concluding that a change was missed, run another Delta Import.**
+- **In a tenant that synchronises from Active Directory, allow for Microsoft's directory synchronisation as well.** A change made in Active Directory reaches Entra ID on its next cycle, and only then can an import read it ([Source of Authority](#source-of-authority)).
+
+#### Exports awaiting confirmation
+
+An import that follows an export closely can be answered with an object's values from before the export. JIM does not treat that as a change that failed. The Connector declares a settling window of ten minutes, and for that long after a change was last exported, an import that does not show it leaves it as it is:
+
+- **The change is held.** Its Pending Export stays **Exported**, and the next export does not send it again.
+- **A synchronisation leaves it held.** The import records what Entra ID answered, so until a later import shows the change, the Connected System Object in JIM holds the value from before the export. A synchronisation inside the ten minutes does not correct that as drift and does not queue the change again, and a synchronisation preview proposes neither. A different value from the Metaverse, or drift on another attribute of the object, is still exported.
+- **The Activity has no warning for it.** The import completes as it would with nothing unconfirmed.
+- **The object's Run Profile Execution Item says so.** It carries the outcome **Export awaiting confirmation** and a statement that names the attributes: `We exported a change, and this import does not show it yet. Details: 1 attribute(s): jobTitle. This is expected of an eventually consistent Connected System, which can answer with earlier values for a while after a change. Nothing has been sent again, and the next import will judge the change again.` The Activity counts these objects as **Exports Awaiting Confirmation**.
+
+Every import judges the change again. One that shows the value confirms it, inside the ten minutes or after them. One that still does not show it after the ten minutes reports it as [Export Pending](../administration/troubleshooting-exports.md#export-pending-we-exported-a-change-but-did-not-get-confirmation-of-it), a warning on the Activity, and the next export sends it again, as for any other Connected System. A value Entra ID stores differently from what JIM sent is therefore reported ten minutes later than it would be elsewhere, and no later. A synchronisation that runs after the ten minutes, before any import has judged the change again, treats the difference as it would for any other Connected System: a Synchronisation Rule that enforces state corrects it.
+
+The ten minutes are measured from the change's last export to the moment the import began reading Entra ID. The window belongs to the Connector and has no setting. You can see it in three places:
+
+- **The Connector's page.** Under **Capabilities**, the **Export** group lists **Eventually consistent: exports settle within 10 minutes**. For an administrator, the statement on the Run Profile Execution Item links there.
+- **`Get-JIMConnectorDefinition`** and the REST API return it as `ExportSettlingWindow`, a duration: `00:10:00`. See [Connectors](../powershell/connectors.md).
+- **The Changes tab of the Connector's page** records it with the other capabilities, as **Export settling window**.
+
+With the [sync outcome tracking level](../administration/configuration.md) set to `None`, the statement is still recorded on the execution item, but the outcome and the Activity's count are not.
+
+**An object JIM created that an import does not list is held the same way.** Where an import that read every object does not list an object whose create was exported less than ten minutes before the import began, the create is held: its Pending Export stays **Exported**, nothing is sent again, and an execution item for the object carries the outcome **Export awaiting confirmation** and the statement `We exported the creation of this object, and this import read every object and does not list it yet. This is expected of an eventually consistent Connected System, which can take a while to list an object it has just created. Nothing has been sent again, and the next import will judge it again.` After the ten minutes, an import that still does not list the object reports it as Export Pending and the next export sends the create again, which the Connector answers by finding the object already made (see the table above).
 
 ### Full and Delta Import
 
@@ -94,8 +143,11 @@ A Delta Import reads every object instead, and says why on its Activity, when:
 
 - there is nothing to start from, as before the first Full Import, or for an Object Type selected since;
 - Microsoft Graph no longer accepts where it was to start from. That happens after **seven days** without a Delta Import, so run one at least weekly;
-- the selected attributes have changed since the last import, since Microsoft Graph reports changes only to what was read then;
-- with **Track Source of Authority Changes** on, the Source of Authority of some objects has been switched, which Microsoft Graph's changes do not report; or the setting has been turned on or off.
+- the selected attributes have changed since the last import, since Microsoft Graph reports changes only to what was read then.
+
+Microsoft Graph reports a change once, and for a short while afterwards it can still answer a read of the object with the values from before the change. So a Delta Import compares each object it reads with the change Microsoft Graph reported, including a group's members and owners and a user's manager. Where they differ, it reads the object again at the end of the run, waiting up to seventeen seconds for users and as long again for groups while the two still differ. If they still differ, it stages what it read, and the next Delta Import reads the object again whether or not Microsoft Graph reports it again. A run holds up to 200 objects this way; the worker log names the attributes that differed.
+
+In the same way, Microsoft Graph can list a group that was created moments ago and still answer that it does not exist when asked for its members or owners. A Full or Delta Import asks again, waiting up to seventeen seconds. If Microsoft Graph still answers so, the group is imported with that relationship (its members or its owners) reported as unreadable, and the next Delta Import reads the group again.
 
 ### Hidden membership
 
@@ -157,12 +209,6 @@ The **Cloud** setting reaches a tenant in the US Government L4 (GCC High), US Go
 
 Throttling never fails a run. When the waits Microsoft Graph asks for cost a real share of an import or export, at least a tenth of the run and at least ten seconds in all, the Activity completes with a warning that says how many times Graph made JIM wait and for how long. Lighter throttling is only logged. The Connector's own spacing of writes, set by **Maximum Writes Per Second**, is not counted as throttling.
 
-### Source of Authority
-
-| Setting | Required | Description |
-|---------|----------|-------------|
-| Track Source of Authority Changes | No | Whether to read which synchronised objects have had their Source of Authority switched between Active Directory and Entra ID, so `sourceOfAuthority` shows where each is managed now. Needs the two Source of Authority permissions. Default off. |
-
 ## :material-shield-lock-outline: Security Considerations
 
 - **The Connector needs internet access.** JIM must reach `login.microsoftonline.com` and `graph.microsoft.com` on HTTPS (port 443), or the hosts of the tenant's national cloud. Every other part of JIM works without internet access; this Connector cannot, since the tenant is a Microsoft cloud service.
@@ -185,9 +231,10 @@ Where JIM reaches the internet through a proxy, set `HTTPS_PROXY`, and `NO_PROXY
 | `AADSTS700027` | The certificate is not on the app registration: upload its public part under **Certificates & secrets**. Entra ID takes several minutes to apply a certificate uploaded moments ago, and can accept it and then refuse it again in that time, so JIM asks again before reporting this: for up to ten minutes during an import or export, and for about half a minute when testing the connection. Each wait is logged as a warning. If the refusal persists after that, try again a few minutes later before changing anything. |
 | `AADSTS700213`, `AADSTS70021` | No federated credential matches the managed identity: add one for the identity in **Managed Identity Client ID**. |
 | A Delta Import read every object | Its Activity says why; see [Full and Delta Import](#full-and-delta-import). |
+| A group created in Entra ID moments ago is imported with an error saying its members or owners could not be read (HTTP 404) | Microsoft Graph had listed the group before every part of it could be read. Run a Delta Import, which reads the group again. See [Full and Delta Import](#full-and-delta-import). |
+| A change made in Entra ID moments ago is not in JIM after a Delta Import | Microsoft Graph was still answering with the object's old values. Run another Delta Import, which reads the object again. See [Full and Delta Import](#full-and-delta-import). |
 | An export refused because the object is synchronised from Active Directory | Scope the export Synchronisation Rule on the Metaverse Attribute that holds `sourceOfAuthority`, or write the attribute in Active Directory. See [Source of Authority](#source-of-authority). |
-| An object switched to Entra ID still reads as `onPremisesDirectory` | Turn on **Track Source of Authority Changes**, with its permissions. |
-| Testing the connection warns that a Source of Authority permission is missing | Run `Register-JIMEntraIdConnector -TrackSourceOfAuthority`, or turn the setting off. |
+| An object switched back to Active Directory still reads as `cloud` | Microsoft's directory synchronisation has not taken it over yet, and until it does Entra ID manages the object. See [Source of Authority](#source-of-authority). |
 
 ## :material-book-open-variant-outline: Related
 

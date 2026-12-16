@@ -138,6 +138,40 @@ public class ActivityMessageKeyDtoTests
     }
 
     [Test]
+    public void ExecutionItemDetail_InformationMessage_CarriesItsKeyAndArgumentsAndIsNotAnError()
+    {
+        // The statement a confirming import makes for an export it held while the Connected System settles (#3210).
+        var item = new ActivityRunProfileExecutionItem
+        {
+            InformationMessageDetail = JimMessage.Create(ApplicationMessageCatalogues.Activities, "ExportAwaitingConfirmation", 1L, "department")
+        };
+
+        var dto = ActivityRunProfileExecutionItemDetailDto.FromEntity(item);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(dto.InformationMessage, Does.StartWith("We exported a change, and this import does not show it yet. Details: 1 attribute(s): department."));
+            Assert.That(dto.InformationMessageKey, Is.EqualTo("ActivityMessages.ExportAwaitingConfirmation"));
+            Assert.That(dto.InformationMessageArguments, Has.Count.EqualTo(2));
+            Assert.That(dto.ErrorMessage, Is.Null);
+            Assert.That(dto.ErrorMessageKey, Is.Null);
+        }
+    }
+
+    [Test]
+    public void ExecutionItemDetail_NoInformationMessage_LeavesItsKeyAndArgumentsNull()
+    {
+        var dto = ActivityRunProfileExecutionItemDetailDto.FromEntity(new ActivityRunProfileExecutionItem());
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(dto.InformationMessage, Is.Null);
+            Assert.That(dto.InformationMessageKey, Is.Null);
+            Assert.That(dto.InformationMessageArguments, Is.Null);
+        }
+    }
+
+    [Test]
     public void Progress_Narration_CarriesItsKeyBesideTheEnglish()
     {
         var progress = new ActivityProgress { ActivityId = Guid.NewGuid(), Status = ActivityStatus.InProgress, MessageDetail = RoleMemberAdded() };

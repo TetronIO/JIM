@@ -12,95 +12,97 @@
    already offer everything it does; it is a portal affordance only. *@
 
 <MudPaper Class="pa-4" Outlined="true" data-testid="jim-exchange-recipients-panel">
-    <div class="d-flex align-center">
-        <MudIcon Icon="@Icons.Material.Filled.Email" Color="Color.Info" Class="mr-2" />
-        <MudText Typo="Typo.h6">@SyncRuleText.ExRecipHeading</MudText>
-    </div>
+    <SectionStack>
+        <div class="d-flex align-center">
+            <MudIcon Icon="@Icons.Material.Filled.Email" Color="Color.Info" Class="mr-2" />
+            <MudText Typo="Typo.h6">@SyncRuleText.ExRecipHeading</MudText>
+        </div>
 
-    @if (!Flows.IsSetUp)
-    {
-        <div class="d-flex align-center justify-space-between flex-wrap gap-4 mt-3">
-            <div>
-                <MudText>@SyncRuleText.ExRecipNotSetUp</MudText>
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                    @SyncRuleText.ExRecipNotSetUpHelp
-                </MudText>
+        @if (!Flows.IsSetUp)
+        {
+            <div class="d-flex align-center justify-space-between flex-wrap gap-4">
+                <div>
+                    <MudText>@SyncRuleText.ExRecipNotSetUp</MudText>
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                        @SyncRuleText.ExRecipNotSetUpHelp
+                    </MudText>
+                </div>
+                <MudButton Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.Add" DropShadow="false"
+                           OnClick="SetUpAsync" data-testid="jim-exchange-recipients-set-up">@SyncRuleText.ExRecipSetUp</MudButton>
             </div>
-            <MudButton Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.Add" DropShadow="false"
-                       OnClick="SetUpAsync" data-testid="jim-exchange-recipients-set-up">@SyncRuleText.ExRecipSetUp</MudButton>
-        </div>
-    }
-    else
-    {
-        <MudSimpleTable Outlined="true" Class="mt-3">
-            <thead>
-                <tr>
-                    <th>@SyncRuleText.ExRecipAttributeColumn</th>
-                    <th>@SyncRuleText.ExRecipSetByColumn</th>
-                    <th></th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var row in Flows.Rows)
-                {
-                    <tr @key="row.Attribute.Name" data-testid="jim-exchange-recipients-row">
-                        <td>
-                            <AttributeChip Kind="AttributeChipKind.ConnectedSystem" Name="@row.Attribute.Name"
-                                           Tooltip="@row.Attribute.Description" />
-                        </td>
-                        <td>
-                            @if (row.Mapping is { } mapping)
-                            {
-                                <div class="jim-one-line-list">
-                                    @foreach (var source in mapping.Sources.OrderBy(s => s.Order))
-                                    {
-                                        <span class="jim-one-line-list-value">
-                                            @if (source.MetaverseAttribute is { } metaverseSource)
-                                            {
-                                                <AttributeChip Kind="AttributeChipKind.Metaverse" Name="@metaverseSource.Name"
-                                                               Tooltip="@Helpers.DescribeAttribute(AttributeChipKind.Metaverse, metaverseSource.Type, metaverseSource.AttributePlurality)" />
-                                            }
-                                            else if (!string.IsNullOrWhiteSpace(source.Expression))
-                                            {
-                                                <AttributeChip Kind="AttributeChipKind.Expression" Expression="@source.Expression" />
-                                            }
-                                        </span>
-                                    }
-                                    @if (!mapping.Enabled)
-                                    {
-                                        <MudChip T="string" Variant="Variant.Text" Color="Color.Warning">@SyncRuleText.ChipDisabled</MudChip>
-                                    }
-                                </div>
-                            }
-                            else
-                            {
-                                <MudText Typo="Typo.body2" Class="mud-text-secondary">@row.WithoutFlow</MudText>
-                            }
-                        </td>
-                        <td class="text-right" style="white-space: nowrap;">
-                            @if (row.Mapping is { } setMapping)
-                            {
-                                <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small"
-                                           OnClick="@(() => OnEdit.InvokeAsync(setMapping))" data-testid="jim-exchange-recipients-edit">@CommonText.Edit</MudButton>
-                                <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small"
-                                           OnClick="@(() => OnRemove.InvokeAsync(setMapping))" data-testid="jim-exchange-recipients-remove">@CommonText.Remove</MudButton>
-                            }
-                            else
-                            {
-                                <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small"
-                                           OnClick="@(() => OnSet.InvokeAsync(row.Attribute))" data-testid="jim-exchange-recipients-set">@SyncRuleText.ExRecipSet</MudButton>
-                            }
-                        </td>
+        }
+        else
+        {
+            <MudSimpleTable Outlined="true">
+                <thead>
+                    <tr>
+                        <th>@SyncRuleText.ExRecipAttributeColumn</th>
+                        <th>@SyncRuleText.ExRecipSetByColumn</th>
+                        <th></th>
                     </tr>
-                }
-            </tbody>
-        </MudSimpleTable>
-        <div class="d-flex align-center justify-space-between flex-wrap gap-4 mt-3">
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">@SyncRuleText.ExRecipOwnFlows</MudText>
-            <MudButton Variant="Variant.Outlined" Color="Color.Error" StartIcon="@Icons.Material.Filled.Block" DropShadow="false"
-                       OnClick="StopAsync" data-testid="jim-exchange-recipients-stop">@SyncRuleText.ExRecipStop</MudButton>
-        </div>
-    }
+                </thead>
+                <tbody>
+                    @foreach (var row in Flows.Rows)
+                    {
+                        <tr @key="row.Attribute.Name" data-testid="jim-exchange-recipients-row">
+                            <td>
+                                <AttributeChip Kind="AttributeChipKind.ConnectedSystem" Name="@row.Attribute.Name"
+                                               Tooltip="@row.Attribute.Description" />
+                            </td>
+                            <td>
+                                @if (row.Mapping is { } mapping)
+                                {
+                                    <div class="jim-one-line-list">
+                                        @foreach (var source in mapping.Sources.OrderBy(s => s.Order))
+                                        {
+                                            <span class="jim-one-line-list-value">
+                                                @if (source.MetaverseAttribute is { } metaverseSource)
+                                                {
+                                                    <AttributeChip Kind="AttributeChipKind.Metaverse" Name="@metaverseSource.Name"
+                                                                   Tooltip="@Helpers.DescribeAttribute(AttributeChipKind.Metaverse, metaverseSource.Type, metaverseSource.AttributePlurality)" />
+                                                }
+                                                else if (!string.IsNullOrWhiteSpace(source.Expression))
+                                                {
+                                                    <AttributeChip Kind="AttributeChipKind.Expression" Expression="@source.Expression" />
+                                                }
+                                            </span>
+                                        }
+                                        @if (!mapping.Enabled)
+                                        {
+                                            <MudChip T="string" Variant="Variant.Text" Color="Color.Warning">@SyncRuleText.ChipDisabled</MudChip>
+                                        }
+                                    </div>
+                                }
+                                else
+                                {
+                                    <MudText Typo="Typo.body2" Class="mud-text-secondary">@row.WithoutFlow</MudText>
+                                }
+                            </td>
+                            <td class="text-right" style="white-space: nowrap;">
+                                @if (row.Mapping is { } setMapping)
+                                {
+                                    <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small"
+                                               OnClick="@(() => OnEdit.InvokeAsync(setMapping))" data-testid="jim-exchange-recipients-edit">@CommonText.Edit</MudButton>
+                                    <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small"
+                                               OnClick="@(() => OnRemove.InvokeAsync(setMapping))" data-testid="jim-exchange-recipients-remove">@CommonText.Remove</MudButton>
+                                }
+                                else
+                                {
+                                    <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small"
+                                               OnClick="@(() => OnSet.InvokeAsync(row.Attribute))" data-testid="jim-exchange-recipients-set">@SyncRuleText.ExRecipSet</MudButton>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+            <div class="d-flex align-center justify-space-between flex-wrap gap-4">
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">@SyncRuleText.ExRecipOwnFlows</MudText>
+                <MudButton Variant="Variant.Outlined" Color="Color.Error" StartIcon="@Icons.Material.Filled.Block" DropShadow="false"
+                           OnClick="StopAsync" data-testid="jim-exchange-recipients-stop">@SyncRuleText.ExRecipStop</MudButton>
+            </div>
+        }
+    </SectionStack>
 </MudPaper>
 
 @code {

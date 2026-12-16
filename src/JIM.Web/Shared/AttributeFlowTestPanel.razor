@@ -16,28 +16,32 @@
 @* Tests an Attribute Flow as a Synchronisation would run it (#2055): typed inputs from the schema, several values for a
    multi-valued attribute, "No value" distinct from empty text, values loaded from a real object, and a trace of each
    step of the pipeline synchronisation runs. *@
-<MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">
+@* The panel's blocks are spaced by the design system (<SectionStack>, #3095), not by margins placed here. *@
+<SectionStack>
+<MudText Typo="Typo.body2" Class="mud-text-secondary">
     @SyncRuleText.FlowTestIntro
 </MudText>
 
+<div>
 <SegmentedToggle TValue="bool" Options="_valueSourceOptions" Value="_fromObject" ValueChanged="SetFromObject"
                  AriaLabel="@SyncRuleText.FlowTestValueSourceAria" Dense="true" />
+</div>
 
 @if (_fromObject)
 {
     <TestObjectPicker Kind="ObjectKind" ConnectedSystemId="SyncRule.ConnectedSystemId" ConnectedSystemObjectType="SyncRule.ConnectedSystemObjectType"
-                      MetaverseObjectTypeId="SyncRule.MetaverseObjectType?.Id" Label="@ObjectSearchLabel" OnPicked="LoadObjectAsync" Class="mt-3" />
+                      MetaverseObjectTypeId="SyncRule.MetaverseObjectType?.Id" Label="@ObjectSearchLabel" OnPicked="LoadObjectAsync" />
 }
 
 @if (_inputs.Count == 0)
 {
-    <MudText Typo="Typo.body2" Class="mud-text-secondary mt-3">
+    <MudText Typo="Typo.body2" Class="mud-text-secondary">
         @SyncRuleText.FlowTestNoInputs
     </MudText>
 }
 else
 {
-    <MudSimpleTable Dense="true" Outlined="true" Class="mt-3" Style="overflow-x: auto">
+    <MudSimpleTable Dense="true" Outlined="true" Style="overflow-x: auto">
         <thead>
             <tr><th>@SyncRuleText.FlowTestColumnInput</th><th>@SyncRuleText.FlowTestColumnType</th><th>@SyncRuleText.FlowTestColumnValue</th><th>@SyncRuleText.FlowTestColumnNoValue</th></tr>
         </thead>
@@ -76,13 +80,13 @@ else
     </MudSimpleTable>
 }
 
-<RunAsOfPicker Value="_asOf" ValueChanged="SetAsOf" Class="mt-3" />
+<RunAsOfPicker Value="_asOf" ValueChanged="SetAsOf" />
 
 @* The test runs as the Expression, the values and the Attribute Flow's settings change. A half-typed Expression is
    the normal state while typing, and the editor already marks it, so it is noted here quietly rather than alarmed. *@
 @if (_parseError != null)
 {
-    <MudText Typo="Typo.body2" Class="mud-text-secondary mt-3">
+    <MudText Typo="Typo.body2" Class="mud-text-secondary">
         @(_errorPosition is { } position
             ? string.Format(CultureInfo.CurrentCulture, SyncRuleText.FlowTestIncompleteAt, _parseError, position)
             : string.Format(CultureInfo.CurrentCulture, SyncRuleText.FlowTestIncomplete, _parseError))
@@ -90,14 +94,14 @@ else
 }
 else if (!Tried)
 {
-    <MudText Typo="Typo.body2" Class="mud-text-secondary mt-3">
+    <MudText Typo="Typo.body2" Class="mud-text-secondary">
         @SyncRuleText.FlowTestEnterValues
     </MudText>
 }
 
 @if (_result is { InputErrors.Count: > 0 } inputProblem)
 {
-    <MudAlert Severity="Severity.Error" Class="mt-3">
+    <MudAlert Severity="Severity.Error">
         @foreach (var inputError in inputProblem.InputErrorDetails)
         {
             <MudText Typo="Typo.body2">@inputError.Show()</MudText>
@@ -108,9 +112,10 @@ else if (!Tried)
 @if (_result is { Evaluation: { } evaluation } tested)
 {
     var source = evaluation.Source;
-    <MudPaper Outlined="true" Class="pa-3 mt-3">
+    <MudPaper Outlined="true" Class="pa-3">
+        <div class="jim-line-stack">
         <MudText Typo="Typo.caption" Class="mud-text-secondary">@SyncRuleText.FlowTestHeading</MudText>
-        <MudSimpleTable Dense="true" Elevation="0" Class="mt-1">
+        <MudSimpleTable Dense="true" Elevation="0">
             <tbody>
                 <tr>
                     <td class="mud-text-secondary" style="width: 13rem; vertical-align: top">@SyncRuleText.FlowTestStepExpressionReturned</td>
@@ -185,13 +190,15 @@ else if (!Tried)
                 </tr>
             </tbody>
         </MudSimpleTable>
+        </div>
     </MudPaper>
 
     @if (tested.IfInputHasNoValue.Count > 0)
     {
-        <MudPaper Outlined="true" Class="pa-3 mt-3">
+        <MudPaper Outlined="true" Class="pa-3">
+            <div class="jim-line-stack">
             <MissingInputCaption Choice="@MissingInputBehaviourName" OnChange="OnChangeMissingInputBehaviour" />
-            <MudSimpleTable Dense="true" Elevation="0" Class="mt-1">
+            <MudSimpleTable Dense="true" Elevation="0">
                 <tbody>
                     @foreach (var absentOutcome in tested.IfInputHasNoValue)
                     {
@@ -206,6 +213,7 @@ else if (!Tried)
                     }
                 </tbody>
             </MudSimpleTable>
+            </div>
         </MudPaper>
     }
 }
@@ -213,9 +221,10 @@ else if (!Tried)
 @if (_result is { GeneratedBase: { } generated } testedBase)
 {
     var baseSource = generated.Source;
-    <MudPaper Outlined="true" Class="pa-3 mt-3">
+    <MudPaper Outlined="true" Class="pa-3">
+        <div class="jim-line-stack">
         <MudText Typo="Typo.caption" Class="mud-text-secondary">@SyncRuleText.FlowTestHeading</MudText>
-        <MudSimpleTable Dense="true" Elevation="0" Class="mt-1">
+        <MudSimpleTable Dense="true" Elevation="0">
             <tbody>
                 <tr>
                     <td class="mud-text-secondary" style="width: 13rem; vertical-align: top">@SyncRuleText.FlowTestStepBaseExpressionReturned</td>
@@ -280,15 +289,17 @@ else if (!Tried)
                 }
             </tbody>
         </MudSimpleTable>
+        </div>
     </MudPaper>
 
     @GeneratedResult
 
     @if (testedBase.GeneratedBaseIfInputHasNoValue.Count > 0)
     {
-        <MudPaper Outlined="true" Class="pa-3 mt-3">
+        <MudPaper Outlined="true" Class="pa-3">
+            <div class="jim-line-stack">
             <MissingInputCaption Choice="@MissingInputBehaviourName" OnChange="OnChangeMissingInputBehaviour" />
-            <MudSimpleTable Dense="true" Elevation="0" Class="mt-1">
+            <MudSimpleTable Dense="true" Elevation="0">
                 <tbody>
                     @foreach (var absentOutcome in testedBase.GeneratedBaseIfInputHasNoValue)
                     {
@@ -303,6 +314,7 @@ else if (!Tried)
                     }
                 </tbody>
             </MudSimpleTable>
+            </div>
         </MudPaper>
     }
 }
@@ -315,9 +327,12 @@ else if (!Tried)
 @* A saved Attribute Flow's test can be kept as a test case (#2055 Phase 4), which runs against the flow as saved. *@
 @if (Draft is { } draft)
 {
-    <MudButton Variant="Variant.Text" Size="Size.Small" StartIcon="@Icons.Material.Outlined.FactCheck" Class="mt-2"
+    <div>
+    <MudButton Variant="Variant.Text" Size="Size.Small" StartIcon="@Icons.Material.Outlined.FactCheck"
                OnClick="@(() => SaveAsTestCaseAsync(draft))" data-testid="jim-attribute-flow-test-save-as-case">@SyncRuleText.FlowTestSaveAsTestCase</MudButton>
+    </div>
 }
+</SectionStack>
 
 @code {
     /// <summary>

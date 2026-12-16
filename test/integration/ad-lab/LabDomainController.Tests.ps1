@@ -1324,6 +1324,55 @@ Describe 'Wait-LabCheckpoint' {
     }
 }
 
+Describe 'Wait-LabActiveDirectory' {
+    BeforeAll {
+        if (-not (Get-Command Get-ADDomain -ErrorAction SilentlyContinue)) {
+            function global:Get-ADDomain {
+                [CmdletBinding()]
+                param()
+            }
+        }
+        Mock -ModuleName LabDomainController Assert-LabWindows {}
+        Mock -ModuleName LabDomainController Start-Sleep {}
+        Mock -ModuleName LabDomainController Import-Module {}
+        Mock -ModuleName LabDomainController New-PSDrive {}
+        Mock -ModuleName LabDomainController Write-Warning {}
+    }
+
+    It 'returns at once when the directory already answers, without loading the module again' {
+        Mock -ModuleName LabDomainController Get-Module { [pscustomobject]@{ Name = 'ActiveDirectory' } } -ParameterFilter { $Name -eq 'ActiveDirectory' }
+        Mock -ModuleName LabDomainController Get-ADDomain { [pscustomobject]@{ DistinguishedName = 'DC=panoply,DC=local' } }
+        Mock -ModuleName LabDomainController Get-PSDrive { [pscustomobject]@{ Name = 'AD' } } -ParameterFilter { $Name -eq 'AD' }
+        Wait-LabActiveDirectory
+        Should -Invoke -ModuleName LabDomainController Import-Module -Times 0 -Exactly -Scope It
+        Should -Invoke -ModuleName LabDomainController Start-Sleep -Times 0 -Exactly -Scope It
+        Should -Invoke -ModuleName LabDomainController Write-Warning -Times 0 -Exactly -Scope It
+    }
+
+    It 'retries a module load that fails while Web Services start, then creates the AD: drive, and says it waited' {
+        # Just after a revert LDAPS answered but the module failed to load (run 47592801970).
+        $script:imports = 0
+        Mock -ModuleName LabDomainController Get-Module {} -ParameterFilter { $Name -eq 'ActiveDirectory' }
+        Mock -ModuleName LabDomainController Import-Module {
+            $script:imports++
+            if ($script:imports -lt 3) { throw "Attempting to perform the InitializeDefaultDrives operation on the 'ActiveDirectory' provider failed." }
+        } -ParameterFilter { $Name -eq 'ActiveDirectory' }
+        Mock -ModuleName LabDomainController Get-ADDomain { [pscustomobject]@{ DistinguishedName = 'DC=panoply,DC=local' } }
+        Mock -ModuleName LabDomainController Get-PSDrive {} -ParameterFilter { $Name -eq 'AD' }
+        Wait-LabActiveDirectory
+        Should -Invoke -ModuleName LabDomainController Import-Module -Times 3 -Exactly -Scope It -ParameterFilter { $Name -eq 'ActiveDirectory' }
+        Should -Invoke -ModuleName LabDomainController New-PSDrive -Times 1 -Exactly -Scope It -ParameterFilter { $Name -eq 'AD' -and $PSProvider -eq 'ActiveDirectory' }
+        Should -Invoke -ModuleName LabDomainController Write-Warning -Times 1 -Exactly -Scope It -ParameterFilter { $Message -like '*answered only after 10 s*InitializeDefaultDrives*' }
+    }
+
+    It 'gives up after the timeout, naming the last error' {
+        Mock -ModuleName LabDomainController Get-Module { [pscustomobject]@{ Name = 'ActiveDirectory' } } -ParameterFilter { $Name -eq 'ActiveDirectory' }
+        Mock -ModuleName LabDomainController Get-ADDomain { throw 'Unable to contact the server.' }
+        { Wait-LabActiveDirectory -TimeoutSeconds 20 } | Should -Throw '*did not answer within 20 seconds*Unable to contact the server*'
+        Should -Invoke -ModuleName LabDomainController Get-ADDomain -Times 5 -Exactly -Scope It
+    }
+}
+
 Describe 'Invoke-LabGuestPhase' {
     BeforeAll {
         Mock -ModuleName LabDomainController Assert-LabWindows {}
@@ -1720,6 +1769,54 @@ Describe 'Get-LabHybridSyncOuDn' {
             $env:JIM_AD_LAB_HYBRID_DOMAIN = $previous.Domain
             $env:JIM_AD_LAB_ADMIN_PASSWORD = $previous.Password
         }
+    }
+}
+
+Describe 'Get-LabHybridVmSettingChange' {
+    It 'makes a VM as the build leaves it start with the host' {
+        $change = Get-LabHybridVmSettingChange -Current ([pscustomobject]@{ AutomaticStartAction = 'Nothing'; AutomaticStopAction = 'ShutDown' })
+        @($change.Keys) | Should -Be @('AutomaticStartAction')
+        $change.AutomaticStartAction | Should -Be 'Start'
+    }
+
+    It 'starts the VM whatever its state was when the host went down, not only if it was running' {
+        $change = Get-LabHybridVmSettingChange -Current ([pscustomobject]@{ AutomaticStartAction = 'StartIfRunning'; AutomaticStopAction = 'ShutDown' })
+        $change.AutomaticStartAction | Should -Be 'Start'
+    }
+
+    It 'shuts the guest down cleanly when the host stops, rather than saving or turning it off' {
+        $change = Get-LabHybridVmSettingChange -Current ([pscustomobject]@{ AutomaticStartAction = 'Start'; AutomaticStopAction = 'Save' })
+        @($change.Keys) | Should -Be @('AutomaticStopAction')
+        $change.AutomaticStopAction | Should -Be 'ShutDown'
+    }
+
+    It 'changes nothing on a VM already set up' {
+        (Get-LabHybridVmSettingChange -Current ([pscustomobject]@{ AutomaticStartAction = 'Start'; AutomaticStopAction = 'ShutDown' })).Count | Should -Be 0
+    }
+
+    It 'reads the settings as Hyper-V returns them, as enumeration values' {
+        $current = [pscustomobject]@{ AutomaticStartAction = [System.DayOfWeek]::Monday; AutomaticStopAction = 'ShutDown' }
+        (Get-LabHybridVmSettingChange -Current $current).AutomaticStartAction | Should -Be 'Start'
+    }
+}
+
+Describe 'Get-LabHybridBrowserSecurityChange' {
+    It 'turns Internet Explorer Enhanced Security off for administrators on a server as Windows installs it' {
+        $change = Get-LabHybridBrowserSecurityChange -Current ([pscustomobject]@{ IsInstalled = 1 })
+        @($change.Keys) | Should -Be @('IsInstalled')
+        $change.IsInstalled | Should -Be 0
+    }
+
+    It 'changes nothing once it is off' {
+        (Get-LabHybridBrowserSecurityChange -Current ([pscustomobject]@{ IsInstalled = 0 })).Count | Should -Be 0
+    }
+
+    It 'changes nothing on a server without the component, where there is nothing to block the sign-in' {
+        (Get-LabHybridBrowserSecurityChange -Current $null).Count | Should -Be 0
+    }
+
+    It 'names the administrators'' key, and leaves the one for other users alone' {
+        Get-LabHybridBrowserSecurityKey | Should -BeLike '*{A509B1A7-37EF-4b3f-8CFC-4F3A74704073}'
     }
 }
 
@@ -2865,6 +2962,37 @@ Describe 'Invoke-LabRebuildPhase' {
             (Get-CallIndex $lab 'BuildVm adfs-primary-candidate') | Should -BeLessThan (Get-CallIndex $lab 'BuildVm exchange-primary-candidate')
             $lab.Vms['exchange-primary-candidate'].HasBaseline | Should -BeTrue
             $lab.Vms['exchange-primary'].State | Should -Be 'Off'
+        }
+
+        It 'turns off a live Exchange server left running before building any candidate, even in a call for another VM' {
+            # Run 48359915997: exchange-primary was left up after a run, and adfs-primary-candidate could not start.
+            $lab = Get-FakeLab
+            Add-FakeLiveSet $lab -WithExchange
+            $lab.Vms['exchange-primary'].State = 'Running'
+            [void](Invoke-LabRebuildPhase -Phase Build -Plan (Get-FakePlan -WithExchange) -Adapter $lab.Adapter -Role 'dc-source')
+
+            (Get-CallIndex $lab 'StopVm exchange-primary') | Should -BeGreaterOrEqual 0
+            (Get-CallIndex $lab 'StopVm exchange-primary') | Should -BeLessThan (Get-CallIndex $lab 'BuildVm dc-source-candidate')
+            $lab.Vms['exchange-primary'].State | Should -Be 'Off'
+        }
+
+        It 'leaves a live Exchange server that is already off alone' {
+            $lab = Get-FakeLab
+            Add-FakeLiveSet $lab -WithExchange
+            [void](Invoke-LabRebuildPhase -Phase Build -Plan (Get-FakePlan -WithExchange) -Adapter $lab.Adapter -Role 'dc-target')
+
+            (Get-CallIndex $lab 'StopVm exchange-primary') | Should -Be -1
+        }
+
+        It 'stops nothing, a running Exchange server included, when the build is refused' {
+            $lab = Get-FakeLab
+            Add-FakeLiveSet $lab -WithFederation -WithExchange
+            $lab.Vms['exchange-primary'].State = 'Running'
+            { Invoke-LabRebuildPhase -Phase Build -Plan (Get-FakePlan -WithFederation -WithExchange) -Adapter $lab.Adapter -Role 'adfs-primary' } |
+                Should -Throw '*dc-primary-candidate*'
+
+            @($lab.Calls | Where-Object { $_ -like 'StopVm*' }).Count | Should -Be 0
+            $lab.Vms['exchange-primary'].State | Should -Be 'Running'
         }
 
         It 'refuses to build a finished candidate again on its own, because its domain controller candidate''s baseline holds its server, and changes nothing' {

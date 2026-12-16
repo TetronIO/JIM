@@ -15,6 +15,8 @@
     - Overlap prevention (same schedule doesn't run twice)
     - Next run time calculation
     - Manual trigger execution
+    - Pausing synchronisation: a due Schedule is skipped and starts nothing, a run request is refused
+      unless it says to run while paused, and everything runs normally again after the resume
 
     IMPORTANT: This scenario requires Setup-Scenario-001.ps1 to be run first, which
     creates 4 connected systems:
@@ -28,7 +30,7 @@
     and parallel exports.
 
 .PARAMETER Step
-    Which test step to execute (Create, AutoTrigger, ManualTrigger, Overlap, MultiStep, Parallel, All)
+    Which test step to execute (Create, AutoTrigger, ManualTrigger, Overlap, MultiStep, Parallel, Pause, All)
 
 .PARAMETER JIMUrl
     The URL of the JIM instance (default: http://localhost:5200)
@@ -53,7 +55,7 @@
 
 param(
     [Parameter(Mandatory=$false)]
-    [ValidateSet("Create", "AutoTrigger", "ManualTrigger", "Overlap", "MultiStep", "Parallel", "All")]
+    [ValidateSet("Create", "AutoTrigger", "ManualTrigger", "Overlap", "MultiStep", "Parallel", "Pause", "All")]
     [string]$Step = "All",
 
     [Parameter(Mandatory=$false)]
@@ -946,6 +948,176 @@ if ($Step -eq "Parallel" -or $Step -eq "All") {
                 }
             }
         }
+    }
+
+    Write-Host ""
+}
+
+# ============================================================================
+# Test: Pause Synchronisation (due Schedules are skipped, run requests are refused, resume restores both)
+# ============================================================================
+
+if ($Step -eq "Pause" -or $Step -eq "All") {
+    Write-TestSection "Test 7: Pause Synchronisation"
+
+    # Pausing is JIM-wide and never lifts itself, so everything from the pause onwards sits in a try/finally
+    # that resumes synchronisation and disables the test schedule however the assertions end.
+    $pauseReason = "Integration Test - Scenario 006 pause"
+    $pauseScheduleName = "Integration Test - Pause"
+    $pauseSchedule = $null
+    $pauseStepError = $null
+
+    try {
+        # Test 7a: start from a running service, so a pause already in force (a leak from elsewhere) fails
+        # here with a clear message rather than skewing the assertions below.
+        Write-Host "  Checking synchronisation is running before the test..." -ForegroundColor DarkGray
+        $stateBefore = Get-JIMSynchronisationState
+        Assert-Equal -Expected $false -Actual ([bool]$stateBefore.isPaused) -Message "Synchronisation is running before the pause test"
+
+        # A Schedule that falls due every minute, created disabled so nothing can start before the pause.
+        $existing = Get-JIMSchedule -Name $pauseScheduleName | Select-Object -First 1
+        if ($existing) {
+            Remove-JIMSchedule -Id $existing.id -Force
+        }
+        $pauseSchedule = New-JIMSchedule -Name $pauseScheduleName `
+            -Description "Test schedule for pausing synchronisation" `
+            -TriggerType Cron `
+            -PatternType Custom `
+            -CronExpression "* * * * *" `
+            -PassThru
+        Add-JIMScheduleStep -ScheduleId $pauseSchedule.id `
+            -StepType RunProfile `
+            -ConnectedSystemId $testSystem.id `
+            -RunProfileId $testRunProfile.id
+
+        # Test 7b: pause with a reason, and read the state back.
+        Write-Host "  Pausing synchronisation..." -ForegroundColor DarkGray
+        $pauseStartedAt = Get-Date
+        Suspend-JIMSynchronisation -Reason $pauseReason -Force | Out-Null
+
+        $pausedState = Get-JIMSynchronisationState
+        Assert-Equal -Expected $true -Actual ([bool]$pausedState.isPaused) -Message "Synchronisation reports paused"
+        Assert-Equal -Expected $pauseReason -Actual $pausedState.pause.reason -Message "The pause records its reason"
+        $testResults.Steps += @{ Name = "Synchronisation Paused"; Success = $true }
+
+        # Test 7c: a Schedule that falls due while paused is recorded as Skipped and starts nothing.
+        Write-Host "  Enabling the schedule; it falls due within a minute and must be skipped..." -ForegroundColor DarkGray
+        Enable-JIMSchedule -Id $pauseSchedule.id
+
+        $skippedExecution = $null
+        $waitLimit = $WaitSeconds + 60   # a due minute boundary, then the scheduler's 30 second poll, with margin
+        $elapsed = 0
+        while ($elapsed -lt $waitLimit -and -not $skippedExecution) {
+            Start-Sleep -Seconds 5
+            $elapsed += 5
+            $skippedExecution = @(Get-JIMScheduleExecution -ScheduleId $pauseSchedule.id -Status Skipped) | Select-Object -First 1
+            if (-not $skippedExecution) {
+                Write-Host "    Waiting for the due schedule to be skipped... ($elapsed s)" -ForegroundColor DarkGray
+            }
+        }
+        Assert-NotNull -Value $skippedExecution -Message "A Schedule that fell due while paused was recorded as an execution with status Skipped"
+
+        $allPauseExecutions = @(Get-JIMScheduleExecution -ScheduleId $pauseSchedule.id)
+        $notSkipped = @($allPauseExecutions | Where-Object { "$($_.status)" -notin @("Skipped", "7") })
+        Assert-Equal -Expected 0 -Actual $notSkipped.Count -Message "Every execution of the schedule while paused is Skipped"
+
+        $skippedDetail = Get-JIMScheduleExecution -Id $skippedExecution.id
+        $startedSteps = @($skippedDetail.steps | Where-Object { $_.taskId -or $_.activityId })
+        Assert-Equal -Expected 0 -Actual $startedSteps.Count -Message "The skipped execution started no Worker Task and no step Activity"
+        $scheduleActivities = @(Get-JIMActivity -ScheduleId $pauseSchedule.id)
+        Assert-Equal -Expected 0 -Actual $scheduleActivities.Count -Message "No Activity was produced for the schedule while paused"
+
+        # The skipped run's next run time moves on, so nothing piles up for the resume.
+        $advanced = Wait-ForCondition -TimeoutSeconds 30 -IntervalSeconds 2 -Description "the skipped schedule's next run time to advance" -Condition {
+            $current = Get-JIMSchedule -Id $pauseSchedule.id
+            $current.nextRunTime -and ([datetime]$current.nextRunTime -gt [datetime]$skippedExecution.queuedAt)
+        }
+        Assert-Condition -Condition $advanced -Message "The skipped schedule's next run time advanced past the skipped run"
+        $testResults.Steps += @{ Name = "Due Schedule Skipped While Paused"; Success = $true }
+
+        # Test 7d: a run requested without saying to run while paused is refused, and the refusals are counted
+        # on one Activity.
+        Write-Host "  Requesting a Run Profile twice without -RunWhilePaused..." -ForegroundColor DarkGray
+        $runRequest = { Start-JIMRunProfile -ConnectedSystemId $testSystem.id -RunProfileId $testRunProfile.id }
+        Assert-RunRefusedWhilePaused -Action $runRequest -Name "Run Profile request (first attempt)" -ExpectedReason $pauseReason | Out-Null
+        Assert-RunRefusedWhilePaused -Action $runRequest -Name "Run Profile request (second attempt)" -ExpectedReason $pauseReason | Out-Null
+
+        $refusals = @(Get-JIMActivity -Operation RefuseRun -CreatedFrom $pauseStartedAt.AddSeconds(-5) -PageSize 100)
+        Assert-Equal -Expected 1 -Actual $refusals.Count -Message "Both refusals are recorded on one RefuseRun Activity"
+        Assert-Equal -Expected "Synchronisation" -Actual "$($refusals[0].targetType)" -Message "The refusal's Activity targets Synchronisation"
+        $refusalDetail = Get-JIMActivity -Id $refusals[0].id
+        Assert-Equal -Expected 2 -Actual ([int]$refusalDetail.attemptCount) -Message "The refusal Activity counts both attempts"
+        $testResults.Steps += @{ Name = "Run Requests Refused While Paused"; Success = $true }
+
+        # Test 7e: the same request with -RunWhilePaused queues, completes and is marked on its Activity.
+        Write-Host "  Running the Run Profile with -RunWhilePaused..." -ForegroundColor DarkGray
+        $pausedRun = Start-JIMRunProfile -ConnectedSystemId $testSystem.id -RunProfileId $testRunProfile.id -RunWhilePaused -Wait -PassThru -Timeout 300
+        Assert-NotNull -Value $pausedRun.activityId -Message "The run started while paused returned an Activity"
+        Assert-ActivitySuccess -ActivityId $pausedRun.activityId -Name "Run Profile started while paused"
+        Assert-ActivityStartedWhilePaused -ActivityId $pausedRun.activityId -Name "Run Profile started while paused" -ExpectedReason $pauseReason
+        $testResults.Steps += @{ Name = "Run Started While Paused Completed"; Success = $true }
+
+        # Test 7f: resume. The state is on, the Pause and Resume are recorded, and the next due Schedule runs.
+        Write-Host "  Resuming synchronisation..." -ForegroundColor DarkGray
+        Resume-JIMSynchronisation -Note "Scenario 006 resume" -Force | Out-Null
+
+        $resumedState = Get-JIMSynchronisationState
+        Assert-Equal -Expected $false -Actual ([bool]$resumedState.isPaused) -Message "Synchronisation reports running after the resume"
+        Assert-Condition -Condition ($null -eq $resumedState.pause) -Message "No pause is in force after the resume"
+
+        $pauseActivities = @(Get-JIMActivity -Operation Pause -TargetType Synchronisation -CreatedFrom $pauseStartedAt.AddSeconds(-5))
+        $resumeActivities = @(Get-JIMActivity -Operation Resume -TargetType Synchronisation -CreatedFrom $pauseStartedAt.AddSeconds(-5))
+        Assert-Equal -Expected 1 -Actual $pauseActivities.Count -Message "The pause recorded one Pause Activity"
+        Assert-Equal -Expected 1 -Actual $resumeActivities.Count -Message "The resume recorded one Resume Activity"
+        $testResults.Steps += @{ Name = "Synchronisation Resumed"; Success = $true }
+
+        Write-Host "  Waiting for the schedule to run normally after the resume (up to $($WaitSeconds + 60)s)..." -ForegroundColor DarkGray
+        $resumedExecution = $null
+        $elapsed = 0
+        while ($elapsed -lt ($WaitSeconds + 60) -and -not $resumedExecution) {
+            Start-Sleep -Seconds 5
+            $elapsed += 5
+            # The schedule was enabled after the pause, so every execution before the resume is Skipped;
+            # anything else started after it.
+            $resumedExecution = @(Get-JIMScheduleExecution -ScheduleId $pauseSchedule.id) |
+                Where-Object { "$($_.status)" -notin @("Skipped", "7") } | Select-Object -First 1
+        }
+        Assert-NotNull -Value $resumedExecution -Message "The next due schedule ran after the resume (it was not skipped)"
+
+        # Stop further every-minute runs, then wait for this one to finish.
+        Disable-JIMSchedule -Id $pauseSchedule.id
+        $maxWait = 180
+        $elapsed = 0
+        while ($elapsed -lt $maxWait) {
+            $resumedExecution = Get-JIMScheduleExecution -Id $resumedExecution.id
+            $statusValue = $resumedExecution.status
+            $isTerminal = $statusValue -in @("Complete", "CompleteWithError", "Failed", "Cancelled")
+            if ($statusValue -is [int] -or $statusValue -is [long]) {
+                $isTerminal = $statusValue -ge 2
+            }
+            if ($isTerminal) { break }
+            Start-Sleep -Seconds 5
+            $elapsed += 5
+        }
+        Assert-ScheduleExecutionSuccess -ExecutionId $resumedExecution.id -Name "Schedule run after resume"
+        $testResults.Steps += @{ Name = "Schedule Ran Normally After Resume"; Success = $true }
+    }
+    catch {
+        $pauseStepError = $_.Exception.Message
+        $testResults.Steps += @{ Name = "Pause Synchronisation"; Success = $false; Error = $pauseStepError }
+    }
+    finally {
+        # A pause left on would break every later step, and every later scenario run without a reset.
+        Resume-SynchronisationIfPaused
+        if ($pauseSchedule) {
+            Disable-JIMSchedule -Id $pauseSchedule.id -ErrorAction SilentlyContinue
+        }
+    }
+
+    if ($pauseStepError -and -not $ContinueOnError) {
+        Write-Host ""
+        Write-Host "Test failed. Stopping execution. Use -ContinueOnError to continue despite failures." -ForegroundColor Red
+        exit 1
     }
 
     Write-Host ""

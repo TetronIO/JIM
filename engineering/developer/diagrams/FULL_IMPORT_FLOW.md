@@ -30,6 +30,7 @@ Since v0.16.0:
 Since v0.17.0:
 
 - **Unconfirmed changes are never given up on (#2119)**: reconciliation marks an unconfirmed change `ExportedNotConfirmed` and reports it on every import that misses it, however many have; there is no `Failed` status or retry limit any more, and the next export run sends it again. An exported Create a Full Import did not see is likewise retried as `ExportNotConfirmed`.
+- **An eventually consistent Connected System is given time first (#3210)**: where the Connector declares a settling window (`IConnectorExportSettling`; the Entra ID Connector declares ten minutes), a change the import does not show is held while its last export is inside the window, measured back from the moment the import began reading. It is not marked `ExportedNotConfirmed` and not sent again; the object's RPEI carries an `ExportAwaitingConfirmation` outcome and an information statement, with no error, so the Activity does not warn. After the window the change is reported and retried as above. An exported Create a complete read did not list is held the same way while it was last sent inside the window: it is not marked for retry, nothing is written for its Pending Export, and an RPEI for the object carries the outcome and a statement of its own. The import still stages what the system answered, so the object holds the earlier value until a later import shows the change; the synchronisation that follows leaves the held change alone inside the window, staging neither a Drift Correction nor an export that restates it (see [Pending Export Lifecycle](PENDING_EXPORT_LIFECYCLE.md#key-design-decisions)).
 - **A value a Connector cannot read is left as JIM held it (#2066)**: an attribute-level Connector error records every unreadable value on the item (**Attribute Values Not Imported**, with the file and row for a file), drops that attribute from the import object so the update does not read its absence as no value, and leaves the object unstamped for the next Full Import to diff honestly. An unreadable External ID skips the object, and deletion detection holds its Object Type back.
 - **Delta Import pages supersede (#2074)**: a Delta Import reads changes in order, so an object an earlier page returned and a later page returns again (a re-insert after a delete, or a change either side of a page boundary) takes the later copy, put back from what the earlier page did to it. A Full Import still rejects a cross-page repeat as a paging fault.
 - **Unresolved references, every one (#959)**: reference resolution gathers every reference value each object is left with, unresolved or ambiguous across Object Types, before reporting: the count always goes on the object's item, and under Error handling the item carries a **Reference Unresolved** error naming them, unless another error already holds it.
@@ -84,7 +85,7 @@ flowchart TD
     PostImport -->|Yes| DeletionDetection[Mark import incomplete if not already<br/>Deletion Detection<br/>Resolve candidates a thousand at a time,<br/>as summaries, check the Run Profile's<br/>deletion limits #1618, then mark missing<br/>CSOs Obsolete or refuse<br/>Scoped to target partition if set<br/>See Deletion Detection below]
     PostImport -->|No| SaveBranch
 
-    DeletionDetection --> RetryCreates[Retry unconfirmed exported Creates #1695<br/>Exported Create Pending Export whose<br/>Pending Provisioning CSO this run did not see:<br/>mark for retry, RPEI: ExportNotConfirmed]
+    DeletionDetection --> RetryCreates[Retry unconfirmed exported Creates #1695<br/>Exported Create Pending Export whose<br/>Pending Provisioning CSO this run did not see:<br/>mark for retry, RPEI: ExportNotConfirmed<br/>Last sent inside the Connector's settling window, #3210:<br/>held, not marked, RPEI: ExportAwaitingConfirmation<br/>outcome and an information statement, no error]
     RetryCreates --> SaveBranch{Full Import?}
 
     %% --- Full Import: what is left after the units ---
@@ -358,11 +359,13 @@ flowchart TD
     Compare --> PerChange{Change<br/>confirmed?}
     PerChange -->|Yes| RemoveConfirmed[Remove the confirmed change<br/>from the Pending Export<br/>RPEI: ExportConfirmed outcome]
     PerChange -->|No| Retry[Status = ExportedNotConfirmed<br/>RPEI: ExportNotConfirmed<br/>Sent again at the next export run<br/>however many imports have missed it, #2119]
+    PerChange -->|No, last exported inside the Connector's<br/>settling window, #3210| Settling[Held: left exactly as it is, not retried<br/>RPEI: ExportAwaitingConfirmation outcome<br/>and an information statement, no error<br/>Judged again by the next import]
     PerChange -->|No, written with an interim value<br/>and a password still owed, #2039| Held[Held: left exactly as it is<br/>No RPEI, not retried<br/>Counted in the summary]
     PerChange -->|No, written with an interim value<br/>and no password owed any more| Released[Released: Status = Pending<br/>AwaitsInitialPassword cleared, no RPEI<br/>Written as an Update on the next export]
 
     RemoveConfirmed --> Remaining{Any changes<br/>remaining?}
     Retry --> Remaining
+    Settling --> Remaining
     Held --> Remaining
     Released --> Remaining
     Remaining -->|No| Delete[Queue Pending Export<br/>for batch deletion<br/>Export fully confirmed]

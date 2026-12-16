@@ -31,11 +31,15 @@ public partial class SyncEngine
     /// Metaverse Object Type id, as the orchestrator's cache holds them.</param>
     /// <param name="existingPendingExport">The Pending Export already attached to the CSO, if any; the caller
     /// resolves this from its batched pre-read or the run's working set, never from a per-object query.</param>
+    /// <param name="coveringRuleIds">The ids of the export rules that have covered the CSO (they hold a coverage record for it).
+    /// Where no export rule manages the account, only these rules have a say: a rule that never had it does not decide what
+    /// deleting its Metaverse Object does to it. Ignored for an account an export rule manages.</param>
     public MvoDeletionExportDecision DecideMvoDeletionExport(
         ConnectedSystemObject cso,
         int? metaverseObjectTypeId,
         IReadOnlyDictionary<int, List<SyncRule>> exportRulesByMetaverseObjectTypeId,
-        PendingExport? existingPendingExport)
+        PendingExport? existingPendingExport,
+        IReadOnlyCollection<int> coveringRuleIds)
     {
         if (metaverseObjectTypeId == null)
             return MvoDeletionExportDecision.DisconnectOnly(MvoDeletionExportReason.NoMetaverseObjectType);
@@ -57,6 +61,15 @@ public partial class SyncEngine
 
         if (matchingRules.Count == 0)
             return MvoDeletionExportDecision.DisconnectOnly(MvoDeletionExportReason.NoMatchingExportRule);
+
+        // No export rule manages the account, so only a rule that has covered it has a say over it. A rule that never had the
+        // account has nothing to deprovision; the Metaverse Object's deletion only disconnects it.
+        if (ManagingExportRuleId(cso) == null)
+        {
+            matchingRules = matchingRules.Where(r => coveringRuleIds.Contains(r.Id)).ToList();
+            if (matchingRules.Count == 0)
+                return MvoDeletionExportDecision.DisconnectOnly(MvoDeletionExportReason.NoCoveringExportRule);
+        }
 
         // Where no export rule manages the account, the strongest action wins a conflict: Delete, then Disable (#2085), then
         // Disconnect (#655).
@@ -117,7 +130,8 @@ public partial class SyncEngine
                 // A Delete queued while the rule said Delete (#1970). Once sent, the object is gone or going from the
                 // Connected System, so there is nothing left to disconnect and the confirming import finishes it. Until
                 // then it is withdrawn: the account stays, so exporting the Delete would remove an account the run
-                // reports keeping. A queued Update needs nothing here; the export withdraws an unjoined account's changes.
+                // reports keeping. A queued Update is not touched here: when the join is broken the export withdraws an unjoined account's changes,
+                // and when it is kept (#3170) the caller withdraws the departing rule's changes (SelectQueuedChangesOfDepartingRule).
                 if (existingPendingExport != null && existingPendingExport.ChangeType.IsDeprovisioning())
                 {
                     return existingPendingExport.Status is PendingExportStatus.Executing or PendingExportStatus.Exported
@@ -171,13 +185,7 @@ public partial class SyncEngine
     /// Export is one whose Create has been exported.</param>
     public bool IsProvisioningNeverExported(ConnectedSystemObject cso, PendingExport? existingPendingExport) =>
         cso.Status == ConnectedSystemObjectStatus.PendingProvisioning &&
-        existingPendingExport is
-        {
-            ChangeType: PendingExportChangeType.Create,
-            Status: PendingExportStatus.Pending,
-            LastAttemptedAt: null,
-            ErrorCount: 0
-        };
+        existingPendingExport != null && IsUnsentCreate(existingPendingExport);
 
     /// <summary>
     /// Decides whether an exported Create Pending Export, for a Pending Provisioning CSO absent from an

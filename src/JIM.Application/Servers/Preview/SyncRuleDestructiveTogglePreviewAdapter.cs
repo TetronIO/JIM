@@ -317,6 +317,20 @@ public class SyncRuleDestructiveTogglePreviewAdapter : IConfigurationChangePrevi
             ? []
             : await _application.ConnectedSystems.GetPendingExportsLightweightByConnectedSystemObjectIdsAsync(leavingIds);
 
+        // The export rules recorded as covering the objects leaving scope (#3170), in one read for the batch: a rule that never
+        // covered an account no export rule manages has no say over it, so the toggle changes nothing for it. A rule whose
+        // coverage JIM has not finished recording is not known to cover anything, and deprovisions nothing, as in the run.
+        var coverageByCsoId = leavingIds.Count == 0 || rule.CoverageRecordedAt == null
+            ? new Dictionary<Guid, HashSet<int>>()
+            : await _application.SyncRepository.GetExportRuleCoveragesAsync(leavingIds);
+
+        // A Disconnect ends a join only where no import rule still holds it (#3170), as in the run: asked for the batch's
+        // leaving accounts together, and only when the proposal disconnects.
+        var joinBreakByCsoId = proposedRule.OutboundDeprovisionAction == OutboundDeprovisionAction.Disconnect && leavingIds.Count > 0
+            ? await new ExportJoinBreakEvaluator(_application.SyncRepository, _application.ScopingEvaluation)
+                .DecideAsync([.. governed.Where(g => leavingIds.Contains(g.Cso.Id)).Select(g => g.Cso)])
+            : [];
+
         foreach (var (cso, mvo, scope) in governed)
         {
             // An object whose export scope cannot be decided is one the run stops with an error (#2264): it is neither
@@ -348,7 +362,8 @@ public class SyncRuleDestructiveTogglePreviewAdapter : IConfigurationChangePrevi
                         _application.ScopingEvaluation.IsMvoInScopeForExportRule(mvo, sibling, asAt, connections)) is var answer &&
                         (answer.Undecided || answer.InScope))
                     .ToList();
-                if (SyncEngine.DecideExportScopeExit(rule, cso, coveringSiblings).Outcome != ExportScopeExitOutcome.Deprovision)
+                var coveredByRule = coverageByCsoId.TryGetValue(cso.Id, out var coveringRuleIds) && coveringRuleIds.Contains(rule.Id);
+                if (SyncEngine.DecideExportScopeExit(rule, cso, coveringSiblings, coveredByRule).Outcome != ExportScopeExitOutcome.Deprovision)
                     continue;
 
                 var fateDecision = _syncEngine.DecideOutOfScopeDeprovisioning(proposedRule, queuedByCsoId.GetValueOrDefault(cso.Id));
@@ -357,6 +372,20 @@ public class SyncRuleDestructiveTogglePreviewAdapter : IConfigurationChangePrevi
                 // A Delete or Disable already sent goes ahead whichever action the rule carries, so the proposal changes nothing.
                 if (fate == OutOfScopeDeprovisioningAction.DeprovisioningAlreadySent)
                     continue;
+
+                // An import rule holds the join: the Disconnect leaves it in place.
+                if (fate == OutOfScopeDeprovisioningAction.Disconnect &&
+                    joinBreakByCsoId.TryGetValue(cso.Id, out var joinBreak) && joinBreak.Outcome != ExportJoinBreakOutcome.BreakJoin)
+                {
+                    deltas.Add(OutboundDelta(ActivityRunProfileExecutionItemSyncOutcomeType.ExportJoinKept, rule, cso, mvo,
+                        DeprovisioningActionAttributeName, oldValue, newValue));
+
+                    // A kept join exports nothing, so the run also withdraws what the rule had queued for the account (#3191).
+                    deltas.AddRange(PreviewQueuedChangeWithdrawals.Describe(_syncEngine, rule, cso, queuedByCsoId.GetValueOrDefault(cso.Id),
+                        (attributeName, withdrawn, kept) => OutboundDelta(ActivityRunProfileExecutionItemSyncOutcomeType.PendingExportChangesWithdrawn,
+                            rule, cso, mvo, attributeName, withdrawn, kept)));
+                    continue;
+                }
 
                 transition = fate != OutOfScopeDeprovisioningAction.StageDeprovisioningExport
                     ? ActivityRunProfileExecutionItemSyncOutcomeType.WouldDisconnectFromMetaverseObject
@@ -372,7 +401,7 @@ public class SyncRuleDestructiveTogglePreviewAdapter : IConfigurationChangePrevi
     }
 
     private static PreviewDelta OutboundDelta(ActivityRunProfileExecutionItemSyncOutcomeType transition, SyncRule rule,
-        ConnectedSystemObject cso, MetaverseObject mvo, string attributeName, string? oldValue, string newValue) =>
+        ConnectedSystemObject cso, MetaverseObject mvo, string attributeName, string? oldValue, string? newValue) =>
         new(transition,
             ObjectDisplayName: cso.NameOrId,
             ObjectTypeName: cso.Type?.Name,

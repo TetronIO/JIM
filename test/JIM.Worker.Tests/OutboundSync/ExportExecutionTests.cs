@@ -11,6 +11,7 @@ using JIM.Models.Staging;
 using JIM.Models.Transactional;
 using JIM.PostgresData;
 using JIM.Worker.Tests.Models;
+using JIM.Worker.Tests.Support;
 using Microsoft.EntityFrameworkCore;
 using MockQueryable.Moq;
 using Moq;
@@ -2844,6 +2845,123 @@ public class ExportExecutionTests
             Assert.That(sentRemoval.SingleOrDefault().Unresolved, Is.Null, "with nothing left unresolved");
             Assert.That(sentRemoval.SingleOrDefault().Reference, Is.Not.Null, "naming the leaver's account");
         }
+    }
+
+    /// <summary>
+    /// #3170: an account an import rule joined, disabled by an export rule's deprovisioning, is not disconnected once the
+    /// Disable is confirmed while an enabled import rule still has it in scope. The account stays disabled and joined, every
+    /// coverage row it held is cleared, and the outcome is reported.
+    /// </summary>
+    [Test]
+    public async Task ExecuteExportsAsync_DisableOfAnImportJoinedAccountAnImportRuleStillHolds_KeepsTheJoinAndClearsCoverageAsync()
+    {
+        var (targetSystem, account, exportRule) = await ArrangeImportJoinedDisableAsync(withImportRule: true);
+
+        var result = await ExecuteDisableAsync(targetSystem);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(SyncRepo.ConnectedSystemObjects[account.Id].MetaverseObjectId, Is.Not.Null, "the join is kept");
+            Assert.That(SyncRepo.ExportRuleCoverages.Any(c => c.ConnectedSystemObjectId == account.Id), Is.False, "coverage is cleared");
+            var kept = result.ProcessedExportItems.Where(i => i.JoinKept != null).ToList();
+            Assert.That(kept, Has.Count.EqualTo(1), "the outcome is reported once");
+            Assert.That(kept.Single().JoinKept!.ConnectedSystemObjectId, Is.EqualTo(account.Id));
+        }
+
+        Assert.That(exportRule.Id, Is.GreaterThan(0));
+    }
+
+    /// <summary>
+    /// #3170: with no enabled import rule holding the account, the Disable's completion breaks the join as before.
+    /// </summary>
+    [Test]
+    public async Task ExecuteExportsAsync_DisableOfAnImportJoinedAccountNoImportRuleHolds_BreaksTheJoinAsync()
+    {
+        var (targetSystem, account, _) = await ArrangeImportJoinedDisableAsync(withImportRule: false);
+
+        var result = await ExecuteDisableAsync(targetSystem);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(SyncRepo.ConnectedSystemObjects[account.Id].MetaverseObjectId, Is.Null, "the join is broken");
+            Assert.That(SyncRepo.ExportRuleCoverages.Any(c => c.ConnectedSystemObjectId == account.Id), Is.False, "no coverage outlives the join");
+            Assert.That(result.ProcessedExportItems.Any(i => i.JoinKept != null), Is.False, "nothing was kept");
+        }
+    }
+
+    private async Task<(ConnectedSystem System, ConnectedSystemObject Account, SyncRule ExportRule)> ArrangeImportJoinedDisableAsync(bool withImportRule)
+    {
+        var targetSystem = ConnectedSystemsData.Single(s => s.Name == "Dummy Target System");
+        targetSystem.ConnectorDefinition.SupportsDisable = true;
+        var targetUserType = ConnectedSystemObjectTypesData.Single(t => t.Name == "TARGET_USER");
+        var objectGuidAttr = targetUserType.Attributes.Single(a => a.Name == MockTargetSystemAttributeNames.ObjectGuid.ToString());
+
+        var mvoId = Guid.NewGuid();
+        SyncRepo.SeedMetaverseObject(new MetaverseObject { Id = mvoId });
+        var account = new ConnectedSystemObject
+        {
+            Id = Guid.NewGuid(),
+            ConnectedSystemId = targetSystem.Id,
+            Type = targetUserType,
+            TypeId = targetUserType.Id,
+            MetaverseObjectId = mvoId,
+            JoinType = ConnectedSystemObjectJoinType.Joined,
+            AttributeValues = [new() { Id = Guid.NewGuid(), Attribute = objectGuidAttr, AttributeId = objectGuidAttr.Id, GuidValue = Guid.NewGuid() }]
+        };
+        SyncRepo.SeedConnectedSystemObject(account);
+
+        var exportRule = new SyncRule
+        {
+            Id = 9101,
+            Name = "Target Export",
+            ConnectedSystemId = targetSystem.Id,
+            ConnectedSystemObjectTypeId = targetUserType.Id,
+            Direction = SyncRuleDirection.Export,
+            Enabled = true
+        };
+        SyncRepo.SeedSyncRule(exportRule);
+        SyncRepo.RecordCoverage(exportRule, account);
+
+        if (withImportRule)
+        {
+            SyncRepo.SeedSyncRule(new SyncRule
+            {
+                Id = 9102,
+                Name = "Target Import",
+                ConnectedSystemId = targetSystem.Id,
+                ConnectedSystemObjectTypeId = targetUserType.Id,
+                Direction = SyncRuleDirection.Import,
+                Enabled = true
+            });
+        }
+
+        var disable = new PendingExport
+        {
+            Id = Guid.NewGuid(),
+            ConnectedSystemId = targetSystem.Id,
+            ConnectedSystem = targetSystem,
+            ConnectedSystemObject = account,
+            ConnectedSystemObjectId = account.Id,
+            SourceMetaverseObjectId = mvoId,
+            Status = PendingExportStatus.Pending,
+            ChangeType = PendingExportChangeType.Disable,
+            CreatedAt = DateTime.UtcNow,
+            AttributeValueChanges = []
+        };
+        PendingExportsData.Add(disable);
+        SyncRepo.SeedPendingExport(disable);
+        return (targetSystem, account, exportRule);
+    }
+
+    private async Task<ExportExecutionResult> ExecuteDisableAsync(ConnectedSystem targetSystem)
+    {
+        var mockConnector = new Mock<IConnector>();
+        var mockExportConnector = mockConnector.As<IConnectorExportUsingCalls>();
+        mockConnector.Setup(c => c.Name).Returns("Test Connector");
+        mockExportConnector.Setup(c => c.ExportAsync(It.IsAny<IList<PendingExport>>(), It.IsAny<CancellationToken>(), It.IsAny<IConnectorProgress>()))
+            .ReturnsAsync((IList<PendingExport> exports, CancellationToken _, IConnectorProgress _) =>
+                exports.Select(_ => ConnectedSystemExportResult.Succeeded()).ToList());
+        return await Jim.ExportExecution.ExecuteExportsAsync(targetSystem, mockConnector.Object, SyncRunMode.PreviewAndSync);
     }
 
     /// <summary>

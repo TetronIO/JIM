@@ -37,7 +37,7 @@ internal static class LdapExchangeFailureClassifier
             RemoteFailureKind.Command when IsHidden(failure) => (ExchangeChangeFailureKind.InsufficientPermissions, words + RoleAdvice),
             RemoteFailureKind.Command when Is(failure, "ManagementObjectNotFoundException") && Names(failure, database) => (ExchangeChangeFailureKind.Refused, words),
             RemoteFailureKind.Command when Is(failure, "ManagementObjectNotFoundException") => (ExchangeChangeFailureKind.ObjectNotFound, words),
-            RemoteFailureKind.Command when Is(failure, "ADServerUnavailableException") || Is(failure, "ADTransientException") =>
+            RemoteFailureKind.Command when Is(failure, "ADServerUnavailableException") || Is(failure, "ADTransientException") || IsTransientRefusal(failure) =>
                 (ExchangeChangeFailureKind.Unreachable, words),
             RemoteFailureKind.Command => (ExchangeChangeFailureKind.Refused, words),
 
@@ -52,6 +52,18 @@ internal static class LdapExchangeFailureClassifier
         string.Equals(failure.Reason, "ParameterBindingException", StringComparison.Ordinal) ||
         failure.Message.Contains("is not recognized as the name of a cmdlet", StringComparison.OrdinalIgnoreCase) ||
         failure.Message.Contains("A parameter cannot be found that matches parameter name", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// A command failure that says Exchange could not act just then, rather than that it will not act: no mailbox
+    /// database was available to automatic distribution (every database dismounted, failing over or still mounting
+    /// after a restart), or the server could not start the command at all. Both clear by themselves, so they retry and
+    /// park only after the 24-hour failure window. Exchange files both under general categories that cover permanent
+    /// refusals too, so its words are what tell them apart; a server answering in another language falls back to
+    /// Refused, as before.
+    /// </summary>
+    private static bool IsTransientRefusal(RemoteFailure failure) =>
+        failure.Message.Contains("Load balancing failed to find a valid mailbox database", StringComparison.OrdinalIgnoreCase) ||
+        failure.Message.Contains("An error occurred while creating the pipeline", StringComparison.OrdinalIgnoreCase);
 
     private static bool Names(RemoteFailure failure, string? database) =>
         !string.IsNullOrWhiteSpace(database) && failure.Message.Contains(database, StringComparison.OrdinalIgnoreCase);

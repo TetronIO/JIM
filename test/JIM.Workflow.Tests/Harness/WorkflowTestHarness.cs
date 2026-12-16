@@ -9,6 +9,7 @@ using JIM.Data.Repositories;
 using JIM.Models.Activities;
 using JIM.Models.Core;
 using JIM.Models.Enums;
+using JIM.Models.Interfaces;
 using JIM.Models.Logic;
 using JIM.Models.Staging;
 using JIM.Models.Tasking;
@@ -33,6 +34,10 @@ public class WorkflowTestHarness : IDisposable
     private readonly SyncServer _syncServer;
     private readonly Dictionary<string, ConnectedSystem> _connectedSystems = new();
     private readonly Dictionary<string, MockCallConnector> _connectors = new();
+
+    /// <summary>Connectors that are not mock Connectors, by Connected System name: a product Connector on a test transport.</summary>
+    private readonly Dictionary<string, IConnector> _productConnectors = new();
+    private readonly HarnessConnectorFactory _connectorFactory = new();
     private readonly Dictionary<string, ConnectedSystemObjectType> _objectTypes = new();
     private readonly List<WorkflowStateSnapshot> _snapshots = new();
 
@@ -71,7 +76,7 @@ public class WorkflowTestHarness : IDisposable
         _dbContext = new JimDbContext(options);
         _repository = new PostgresDataRepository(_dbContext);
         _syncRepo = new JIM.InMemoryData.SyncRepository();
-        _jim = new JimApplication(_repository, syncRepository: _syncRepo);
+        _jim = new JimApplication(_repository, syncRepository: _syncRepo, connectorFactory: _connectorFactory);
         _syncServer = new SyncServer(_jim);
     }
 
@@ -80,11 +85,20 @@ public class WorkflowTestHarness : IDisposable
     /// <summary>
     /// Creates a Connected System with a mock connector.
     /// </summary>
+    /// <param name="connector">The Connector to give it, for a test that needs one declaring more than
+    /// <see cref="MockCallConnector"/> does; a plain one when omitted. A Connector given here gets a Connector
+    /// Definition of its own, which the application's Connector factory resolves to it, so what the application asks
+    /// of a Connector by its definition is answered by this one.</param>
     public async Task<ConnectedSystem> CreateConnectedSystemAsync(
         string name,
-        Action<MockCallConnector>? configureConnector = null)
+        Action<MockCallConnector>? configureConnector = null,
+        MockCallConnector? connector = null)
     {
-        var connector = new MockCallConnector();
+        var connectorDefinitionName = connector == null ? "JIM Test Connector" : $"JIM Test Connector ({name})";
+        if (connector != null)
+            _connectorFactory.Register(connectorDefinitionName, connector);
+
+        connector ??= new MockCallConnector();
         configureConnector?.Invoke(connector);
 
         // Stub ConnectorDefinition so processors that tag diagnostic spans with
@@ -94,7 +108,7 @@ public class WorkflowTestHarness : IDisposable
         // and would otherwise leave the navigation property null).
         var connectorDefinition = new ConnectorDefinition
         {
-            Name = "JIM Test Connector",
+            Name = connectorDefinitionName,
             BuiltIn = true
         };
 
@@ -117,6 +131,50 @@ public class WorkflowTestHarness : IDisposable
     }
 
     /// <summary>
+    /// Creates a Connected System run by a Connector of the product's own, on whatever transport the test gave it, so
+    /// the processors import from and export to the Connector that ships rather than a mock of one.
+    /// </summary>
+    /// <param name="connector">The Connector. It gets a Connector Definition of its own, carrying the capabilities it
+    /// declares as the product stores them, which the application's Connector factory resolves to it.</param>
+    /// <param name="settingValues">The Connected System's setting values, as the Connector reads them. They are held on
+    /// the Connected System the processors are handed, and are not saved.</param>
+    public async Task<ConnectedSystem> CreateConnectedSystemAsync(
+        string name,
+        IConnector connector,
+        List<ConnectedSystemSettingValue> settingValues)
+    {
+        ArgumentNullException.ThrowIfNull(connector);
+        ArgumentNullException.ThrowIfNull(settingValues);
+
+        var connectorDefinition = new ConnectorDefinition
+        {
+            Name = $"JIM Test Connector ({name})",
+            BuiltIn = true
+        };
+        if (connector is IConnectorCapabilities capabilities)
+            ConnectorCapabilityMirror.CopyTo(capabilities, connectorDefinition);
+        _connectorFactory.Register(connectorDefinition.Name, connector);
+
+        var connectedSystem = new ConnectedSystem
+        {
+            Name = name,
+            ObjectMatchingRuleMode = ObjectMatchingRuleMode.SyncRule,
+            ConnectorDefinition = connectorDefinition
+        };
+
+        _dbContext.ConnectorDefinitions.Add(connectorDefinition);
+        _dbContext.ConnectedSystems.Add(connectedSystem);
+        await _dbContext.SaveChangesAsync();
+        connectedSystem.SettingValues = settingValues;
+
+        _syncRepo.SeedConnectedSystem(connectedSystem);
+        _connectedSystems[name] = connectedSystem;
+        _productConnectors[name] = connector;
+
+        return connectedSystem;
+    }
+
+    /// <summary>
     /// Gets the mock connector for a Connected System.
     /// </summary>
     public MockCallConnector GetConnector(string systemName)
@@ -125,6 +183,10 @@ public class WorkflowTestHarness : IDisposable
             throw new InvalidOperationException($"No connector found for system '{systemName}'");
         return connector;
     }
+
+    /// <summary>The Connector that runs a Connected System: its mock Connector, or the product Connector it was created with.</summary>
+    private IConnector ConnectorOf(string systemName) =>
+        _productConnectors.TryGetValue(systemName, out var connector) ? connector : GetConnector(systemName);
 
     /// <summary>
     /// Gets a Connected System by name.
@@ -262,13 +324,23 @@ public class WorkflowTestHarness : IDisposable
     /// <summary>
     /// Executes a full import from a Connected System.
     /// </summary>
-    public async Task<Activity> ExecuteFullImportAsync(string systemName)
+    public Task<Activity> ExecuteFullImportAsync(string systemName) =>
+        ExecuteImportAsync(systemName, "Full Import", ConnectedSystemRunType.FullImport);
+
+    /// <summary>
+    /// Executes a Delta Import from a Connected System: the Connector is handed the data the import before it left
+    /// (its watermark), and returns what changed since.
+    /// </summary>
+    public Task<Activity> ExecuteDeltaImportAsync(string systemName) =>
+        ExecuteImportAsync(systemName, "Delta Import", ConnectedSystemRunType.DeltaImport);
+
+    private async Task<Activity> ExecuteImportAsync(string systemName, string profileName, ConnectedSystemRunType runType)
     {
         var system = GetConnectedSystem(systemName);
-        var connector = GetConnector(systemName);
+        var connector = ConnectorOf(systemName);
 
-        var runProfile = await CreateRunProfileAsync(systemName, "Full Import", ConnectedSystemRunType.FullImport);
-        var activity = await CreateActivityAsync(system.Id, runProfile, ConnectedSystemRunType.FullImport);
+        var runProfile = await CreateRunProfileAsync(systemName, profileName, runType);
+        var activity = await CreateActivityAsync(system.Id, runProfile, runType);
         var workerTask = CreateWorkerTask(activity);
 
         var cts = new CancellationTokenSource();
@@ -350,7 +422,7 @@ public class WorkflowTestHarness : IDisposable
     public async Task<Activity> ExecuteExportAsync(string targetSystemName)
     {
         var system = GetConnectedSystem(targetSystemName);
-        var connector = GetConnector(targetSystemName);
+        var connector = ConnectorOf(targetSystemName);
 
         var runProfile = await CreateRunProfileAsync(targetSystemName, "Export", ConnectedSystemRunType.Export);
         var activity = await CreateActivityAsync(system.Id, runProfile, ConnectedSystemRunType.Export);

@@ -13,7 +13,8 @@
         Prune     Remove each <name>-prev that was demoted at least -PrevRetentionDays days ago. Runs first, so the
                   old set's disk is free before three new disks are built.
         Build     For each domain controller (the workflow builds the forests side by side): stop the live VM (the
-                  candidate takes its address), build
+                  candidate takes its address) and any live Exchange server left running (off at rest; the
+                  candidates need its memory), build
                   <name>-candidate from settings.json and New-LabDomainController.ps1 with the newest cumulative
                   update in cumulativeUpdateDirectory, and take its baseline checkpoint. A finished candidate under a
                   day old is reused and an unfinished one resumed; an older one is a leftover from a red run and is

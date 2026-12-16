@@ -325,9 +325,23 @@ function Test-LabMicrosoftSignature {
 function Get-LabExchangePageFileSize {
     <#
     .SYNOPSIS
-        The page file size, in megabytes, for a Mailbox server with the given memory: a quarter of it, with the
-        minimum and maximum the same, as Microsoft requires
+        The page file size, in megabytes, for a Mailbox server with the given memory. The minimum and maximum are
+        always the same, as Microsoft requires.
+
+    .DESCRIPTION
+        From 128 GB, Microsoft's minimum recommended memory for an Exchange Server SE Mailbox server, it is a
+        quarter of the memory, as Microsoft requires
         (https://learn.microsoft.com/exchange/plan-and-deploy/system-requirements#hardware-requirements-for-exchange-server).
+
+        Below 128 GB it is the memory plus 10 MB, up to 32,778 MB: Microsoft's rule for Exchange 2016, which still ran
+        on such machines (https://learn.microsoft.com/exchange/plan-and-deploy/system-requirements-2016). The lab's
+        servers have 12 GB. A quarter of that, 3 GB, gives a commit limit of 15 GB, and Exchange SE commits about
+        that much on its own in the first quarter of an hour after a cold boot, with GBs of memory still free.
+        Windows then refuses new allocations: Exchange's services crash with OutOfMemoryException, its IIS app pools
+        (Remote PowerShell among them) die, and the provisioning layer finds no healthy database ("Load balancing
+        failed to find a valid mailbox database"). That broke the nightly runs of 2026-12-08 and 2026-12-09 (#3156).
+        A page file the size of memory doubles the commit limit; little of it is ever paged to, because the
+        committed memory is mostly reserved, not used.
     #>
     [CmdletBinding()]
     [OutputType([int])]
@@ -336,7 +350,11 @@ function Get-LabExchangePageFileSize {
         [uint64]$MemoryBytes
     )
 
-    return [int][math]::Round(($MemoryBytes / 1MB) * 0.25)
+    $megabytes = [uint64]($MemoryBytes / 1MB)
+    if ($MemoryBytes -ge 128GB) {
+        return [int][math]::Round($megabytes * 0.25)
+    }
+    return [int][math]::Min($megabytes + 10, 32778)
 }
 
 function Get-LabExchangeSetupInstallArgument {

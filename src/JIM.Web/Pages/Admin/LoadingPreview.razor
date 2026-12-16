@@ -14,187 +14,224 @@
 </MudText>
 <MudBreadcrumbs Items="_breadcrumbs" Class="ps-0"></MudBreadcrumbs>
 
-@* ─── Live simulation ─── *@
-<MudPaper Class="pa-5 mt-3" Outlined="true" Elevation="0">
-    <MudText Typo="Typo.h5" Class="mb-4">Live simulation</MudText>
+@* ─── Page body ─── *@
+<SectionStack>
+    @* ─── Live simulation ─── *@
+    <MudPaper Class="pa-5" Outlined="true" Elevation="0">
+        <SectionStack>
+            <MudText Typo="Typo.h5">Live simulation</MudText>
 
-    <MudStack Row="true" Spacing="3" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" Class="mb-4">
-        <MudText Typo="Typo.body1" Class="mud-text-secondary">Composite:</MudText>
-        <MudButtonGroup OverrideStyles="false">
-            <MudButton Variant="@(_selectedComposite == "mvo" ? Variant.Filled : Variant.Outlined)"
-                       Color="Color.Primary"
-                       OnClick="@(() => _selectedComposite = "mvo")">Metaverse Object detail</MudButton>
-            <MudButton Variant="@(_selectedComposite == "cso" ? Variant.Filled : Variant.Outlined)"
-                       Color="Color.Primary"
-                       OnClick="@(() => _selectedComposite = "cso")">Connected System Object detail</MudButton>
-        </MudButtonGroup>
+            <MudStack Row="true" Spacing="3" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+                <MudText Typo="Typo.body1" Class="mud-text-secondary">Composite:</MudText>
+                <MudButtonGroup OverrideStyles="false">
+                    <MudButton Variant="@(_selectedComposite == "mvo" ? Variant.Filled : Variant.Outlined)"
+                               Color="Color.Primary"
+                               OnClick="@(() => _selectedComposite = "mvo")">Metaverse Object detail</MudButton>
+                    <MudButton Variant="@(_selectedComposite == "cso" ? Variant.Filled : Variant.Outlined)"
+                               Color="Color.Primary"
+                               OnClick="@(() => _selectedComposite = "cso")">Connected System Object detail</MudButton>
+                </MudButtonGroup>
 
-        <MudDivider Vertical="true" FlexItem="true" />
+                <MudDivider Vertical="true" FlexItem="true" />
 
-        <MudText Typo="Typo.body1" Class="mud-text-secondary">Animation:</MudText>
-        <MudButtonGroup OverrideStyles="false">
-            <MudButton Variant="@(_animation == Animation.Wave ? Variant.Filled : Variant.Outlined)"
-                       Color="Color.Primary"
-                       OnClick="@(() => _animation = Animation.Wave)">Wave</MudButton>
-            <MudButton Variant="@(_animation == Animation.Pulse ? Variant.Filled : Variant.Outlined)"
-                       Color="Color.Primary"
-                       OnClick="@(() => _animation = Animation.Pulse)">Pulse</MudButton>
-        </MudButtonGroup>
-    </MudStack>
+                <MudText Typo="Typo.body1" Class="mud-text-secondary">Animation:</MudText>
+                <MudButtonGroup OverrideStyles="false">
+                    <MudButton Variant="@(_animation == Animation.Wave ? Variant.Filled : Variant.Outlined)"
+                               Color="Color.Primary"
+                               OnClick="@(() => _animation = Animation.Wave)">Wave</MudButton>
+                    <MudButton Variant="@(_animation == Animation.Pulse ? Variant.Filled : Variant.Outlined)"
+                               Color="Color.Primary"
+                               OnClick="@(() => _animation = Animation.Pulse)">Pulse</MudButton>
+                </MudButtonGroup>
+            </MudStack>
 
-    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" Class="mb-2">
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" DropShadow="false"
-                   StartIcon="@Icons.Material.Filled.FlashOn"
-                   OnClick="@(() => SimulateLoadAsync(100))">Fast (100 ms)</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" DropShadow="false"
-                   StartIcon="@Icons.Material.Filled.Schedule"
-                   OnClick="@(() => SimulateLoadAsync(1500))">Normal (1.5 s)</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" DropShadow="false"
-                   StartIcon="@Icons.Material.Filled.HourglassBottom"
-                   OnClick="@(() => SimulateLoadAsync(8000))">Slow (8 s)</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Secondary"
-                   StartIcon="@Icons.Material.Filled.Cancel"
-                   OnClick="CancelSimulation">Cancel</MudButton>
-    </MudStack>
-    <MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">
-        Fast should suppress the skeleton entirely (no flash). Normal shows the skeleton then fades to content.
-        Slow shows the long-load message at 5 seconds. Cancel verifies timer disposal mid-load.
-    </MudText>
+            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" DropShadow="false"
+                           StartIcon="@Icons.Material.Filled.FlashOn"
+                           OnClick="@(() => SimulateLoadAsync(100))">Fast (100 ms)</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" DropShadow="false"
+                           StartIcon="@Icons.Material.Filled.Schedule"
+                           OnClick="@(() => SimulateLoadAsync(1500))">Normal (1.5 s)</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" DropShadow="false"
+                           StartIcon="@Icons.Material.Filled.HourglassBottom"
+                           OnClick="@(() => SimulateLoadAsync(8000))">Slow (8 s)</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Secondary"
+                           StartIcon="@Icons.Material.Filled.Cancel"
+                           OnClick="CancelSimulation">Cancel</MudButton>
+            </MudStack>
+            <MudText Typo="Typo.body2" Class="mud-text-secondary jim-section-caption">
+                Fast should suppress the skeleton entirely (no flash). Normal shows the skeleton then fades to content.
+                Slow shows the long-load message at 5 seconds. Cancel verifies timer disposal mid-load.
+            </MudText>
 
-    <div class="loading-preview-sandbox">
-        <LoadingGate IsLoading="@_simulatedLoading">
-            <Loading>
-                @if (_selectedComposite == "mvo")
-                {
-                    <MvoDetailSkeleton Animation="@_animation" />
-                }
-                else
-                {
-                    <CsoDetailSkeleton Animation="@_animation" />
-                }
-            </Loading>
-            <LongLoadMessage>
-                <MudAlert Severity="Severity.Info">
-                    Still loading. Large objects can take a few seconds to retrieve.
-                </MudAlert>
-            </LongLoadMessage>
-            <Loaded>
-                @if (_selectedComposite == "mvo")
-                {
-                    <MudText Typo="Typo.h3">
-                        <MudIcon Icon="@Icons.Material.Filled.Person" Size="Size.Large" Class="mr-2 mb-1" Style="vertical-align: middle;" />
-                        <span>Users:</span> <span class="mud-primary-text">alice.johnson@@example.com</span>
-                    </MudText>
-                    <MudBreadcrumbs Items="_sampleBreadcrumbs" Class="ps-0"></MudBreadcrumbs>
-                    <MudPaper Class="pa-4 mt-6" Outlined="true">
-                        <MudText Typo="Typo.body1">Simulated loaded content. In production this slot renders the real detail markup.</MudText>
-                    </MudPaper>
-                }
-                else
-                {
-                    <MudText Typo="Typo.h3">
-                        <MudIcon Icon="@Icons.Material.Filled.Cable" Size="Size.Large" Class="mr-2 mb-1" Style="vertical-align: middle;" />
-                        <span>Connected System Object:</span> <span class="mud-primary-text">CN=alice.johnson,OU=Users</span>
-                    </MudText>
-                    <MudBreadcrumbs Items="_sampleBreadcrumbs" Class="ps-0"></MudBreadcrumbs>
-                    <MudPaper Class="pa-4 mt-6" Outlined="true">
-                        <MudText Typo="Typo.body1">Simulated loaded content. In production this slot renders the real detail markup.</MudText>
-                    </MudPaper>
-                }
-            </Loaded>
-        </LoadingGate>
-    </div>
-</MudPaper>
+            <div class="loading-preview-sandbox">
+                <LoadingGate IsLoading="@_simulatedLoading">
+                    <Loading>
+                        @if (_selectedComposite == "mvo")
+                        {
+                            <MvoDetailSkeleton Animation="@_animation" />
+                        }
+                        else
+                        {
+                            <CsoDetailSkeleton Animation="@_animation" />
+                        }
+                    </Loading>
+                    <LongLoadMessage>
+                        <MudAlert Severity="Severity.Info">
+                            Still loading. Large objects can take a few seconds to retrieve.
+                        </MudAlert>
+                    </LongLoadMessage>
+                    <Loaded>
+                        @if (_selectedComposite == "mvo")
+                        {
+                            <SectionStack>
+                                <div>
+                                    <MudText Typo="Typo.h3">
+                                        <MudIcon Icon="@Icons.Material.Filled.Person" Size="Size.Large" Class="jim-title-icon" />
+                                        <span>Users:</span> <span class="mud-primary-text">alice.johnson@@example.com</span>
+                                    </MudText>
+                                    <MudBreadcrumbs Items="_sampleBreadcrumbs" Class="ps-0"></MudBreadcrumbs>
+                                </div>
+                                <MudPaper Class="pa-4" Outlined="true">
+                                    <MudText Typo="Typo.body1">Simulated loaded content. In production this slot renders the real detail markup.</MudText>
+                                </MudPaper>
+                            </SectionStack>
+                        }
+                        else
+                        {
+                            <SectionStack>
+                                <div>
+                                    <MudText Typo="Typo.h3">
+                                        <MudIcon Icon="@Icons.Material.Filled.Cable" Size="Size.Large" Class="jim-title-icon" />
+                                        <span>Connected System Object:</span> <span class="mud-primary-text">CN=alice.johnson,OU=Users</span>
+                                    </MudText>
+                                    <MudBreadcrumbs Items="_sampleBreadcrumbs" Class="ps-0"></MudBreadcrumbs>
+                                </div>
+                                <MudPaper Class="pa-4" Outlined="true">
+                                    <MudText Typo="Typo.body1">Simulated loaded content. In production this slot renders the real detail markup.</MudText>
+                                </MudPaper>
+                            </SectionStack>
+                        }
+                    </Loaded>
+                </LoadingGate>
+            </div>
+        </SectionStack>
+    </MudPaper>
 
-@* ─── Composite skeletons (static) ─── *@
-<MudPaper Class="pa-5 mt-5" Outlined="true" Elevation="0">
-    <MudText Typo="Typo.h5" Class="mb-4">Composite skeletons</MudText>
-    <MudText Typo="Typo.body1" Class="mud-text-secondary mb-4">
-        Each composite mirrors the silhouette of a specific JIM detail page so that the skeleton-to-content
-        swap does not visually jump.
-    </MudText>
+    @* ─── Composite skeletons (static) ─── *@
+    <MudPaper Class="pa-5" Outlined="true" Elevation="0">
+        <SectionStack>
+            <MudText Typo="Typo.h5">Composite skeletons</MudText>
+            <MudText Typo="Typo.body1" Class="mud-text-secondary jim-section-caption">
+                Each composite mirrors the silhouette of a specific JIM detail page so that the skeleton-to-content
+                swap does not visually jump.
+            </MudText>
 
-    <MudText Typo="Typo.h6" Class="mb-2">MvoDetailSkeleton</MudText>
-    <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
-        Used by <span class="jim-code-inline">Pages/Types/View.razor</span>.
-    </MudText>
-    <div class="loading-preview-static-sample">
-        <MvoDetailSkeleton />
-    </div>
+            <div class="jim-line-stack">
+                <MudText Typo="Typo.h6">MvoDetailSkeleton</MudText>
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                    Used by <span class="jim-code-inline">Pages/Types/View.razor</span>.
+                </MudText>
+            </div>
+            <div class="loading-preview-static-sample">
+                <MvoDetailSkeleton />
+            </div>
 
-    <MudDivider Class="my-6" />
+            <MudDivider />
 
-    <MudText Typo="Typo.h6" Class="mb-2">CsoDetailSkeleton</MudText>
-    <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
-        Used by <span class="jim-code-inline">Pages/Admin/ConnectedSystemObjectDetail.razor</span>.
-    </MudText>
-    <div class="loading-preview-static-sample">
-        <CsoDetailSkeleton />
-    </div>
-</MudPaper>
+            <div class="jim-line-stack">
+                <MudText Typo="Typo.h6">CsoDetailSkeleton</MudText>
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                    Used by <span class="jim-code-inline">Pages/Admin/ConnectedSystemObjectDetail.razor</span>.
+                </MudText>
+            </div>
+            <div class="loading-preview-static-sample">
+                <CsoDetailSkeleton />
+            </div>
+        </SectionStack>
+    </MudPaper>
 
-@* ─── Primitives ─── *@
-<MudPaper Class="pa-5 mt-5" Outlined="true" Elevation="0">
-    <MudText Typo="Typo.h5" Class="mb-4">Primitives</MudText>
-    <MudText Typo="Typo.body1" Class="mud-text-secondary mb-4">
-        The composites above are built from these primitive components. Reuse them when adding skeletons
-        to new detail pages.
-    </MudText>
+    @* ─── Primitives ─── *@
+    <MudPaper Class="pa-5" Outlined="true" Elevation="0">
+        <SectionStack>
+            <MudText Typo="Typo.h5">Primitives</MudText>
+            <MudText Typo="Typo.body1" Class="mud-text-secondary jim-section-caption">
+                The composites above are built from these primitive components. Reuse them when adding skeletons
+                to new detail pages.
+            </MudText>
 
-    <MudText Typo="Typo.h6" Class="mb-2">PageHeaderSkeleton</MudText>
-    <div class="loading-preview-static-sample mb-6">
-        <PageHeaderSkeleton />
-    </div>
+            <div class="jim-line-stack">
+                <MudText Typo="Typo.h6">PageHeaderSkeleton</MudText>
+                <div class="loading-preview-static-sample">
+                    <PageHeaderSkeleton />
+                </div>
+            </div>
 
-    <MudText Typo="Typo.h6" Class="mb-2">InfoPanelSkeleton (4 rows)</MudText>
-    <div class="loading-preview-static-sample mb-6">
-        <InfoPanelSkeleton Rows="4" OmitTopMargin="true" />
-    </div>
+            <div class="jim-line-stack">
+                <MudText Typo="Typo.h6">InfoPanelSkeleton (4 rows)</MudText>
+                <div class="loading-preview-static-sample">
+                    <InfoPanelSkeleton Rows="4" OmitTopMargin="true" />
+                </div>
+            </div>
 
-    <MudText Typo="Typo.h6" Class="mb-2">TabBarSkeleton (3 tabs)</MudText>
-    <div class="loading-preview-static-sample mb-6">
-        <TabBarSkeleton TabCount="3" />
-    </div>
+            <div class="jim-line-stack">
+                <MudText Typo="Typo.h6">TabBarSkeleton (3 tabs)</MudText>
+                <div class="loading-preview-static-sample">
+                    <TabBarSkeleton TabCount="3" />
+                </div>
+            </div>
 
-    <MudText Typo="Typo.h6" Class="mb-2">AttributeTableSkeleton (5 rows)</MudText>
-    <div class="loading-preview-static-sample">
-        <AttributeTableSkeleton Rows="5" />
-    </div>
-</MudPaper>
+            <div class="jim-line-stack">
+                <MudText Typo="Typo.h6">AttributeTableSkeleton (5 rows)</MudText>
+                <div class="loading-preview-static-sample">
+                    <AttributeTableSkeleton Rows="5" />
+                </div>
+            </div>
+        </SectionStack>
+    </MudPaper>
 
-@* ─── Animation comparison ─── *@
-<MudPaper Class="pa-5 mt-5 mb-5" Outlined="true" Elevation="0">
-    <MudText Typo="Typo.h5" Class="mb-4">Animation comparison</MudText>
-    <MudText Typo="Typo.body1" Class="mud-text-secondary mb-4">
-        Wave and Pulse rendered side by side at identical sizes. The live simulation above uses whichever
-        is selected; use this section to pick a default before settling the codebase on one.
-    </MudText>
+    @* ─── Animation comparison ─── *@
+    <MudPaper Class="pa-5" Outlined="true" Elevation="0">
+        <SectionStack>
+            <MudText Typo="Typo.h5">Animation comparison</MudText>
+            <MudText Typo="Typo.body1" Class="mud-text-secondary jim-section-caption">
+                Wave and Pulse rendered side by side at identical sizes. The live simulation above uses whichever
+                is selected; use this section to pick a default before settling the codebase on one.
+            </MudText>
 
-    <MudGrid Spacing="4">
-        <MudItem xs="12" md="6">
-            <MudText Typo="Typo.h6" Class="mb-2">Wave</MudText>
-            <MudPaper Class="pa-4" Outlined="true">
-                <MudStack Spacing="2">
-                    <MudSkeleton SkeletonType="SkeletonType.Text" Width="60%" Height="20px" Animation="Animation.Wave" />
-                    <MudSkeleton SkeletonType="SkeletonType.Text" Width="80%" Height="20px" Animation="Animation.Wave" />
-                    <MudSkeleton SkeletonType="SkeletonType.Text" Width="45%" Height="20px" Animation="Animation.Wave" />
-                    <MudSkeleton SkeletonType="SkeletonType.Rectangle" Width="100%" Height="80px" Animation="Animation.Wave" />
-                </MudStack>
-            </MudPaper>
-        </MudItem>
-        <MudItem xs="12" md="6">
-            <MudText Typo="Typo.h6" Class="mb-2">Pulse</MudText>
-            <MudPaper Class="pa-4" Outlined="true">
-                <MudStack Spacing="2">
-                    <MudSkeleton SkeletonType="SkeletonType.Text" Width="60%" Height="20px" Animation="Animation.Pulse" />
-                    <MudSkeleton SkeletonType="SkeletonType.Text" Width="80%" Height="20px" Animation="Animation.Pulse" />
-                    <MudSkeleton SkeletonType="SkeletonType.Text" Width="45%" Height="20px" Animation="Animation.Pulse" />
-                    <MudSkeleton SkeletonType="SkeletonType.Rectangle" Width="100%" Height="80px" Animation="Animation.Pulse" />
-                </MudStack>
-            </MudPaper>
-        </MudItem>
-    </MudGrid>
-</MudPaper>
+            <div>
+                <MudGrid Spacing="4">
+                    <MudItem xs="12" md="6">
+                        <div class="jim-line-stack">
+                            <MudText Typo="Typo.h6">Wave</MudText>
+                            <MudPaper Class="pa-4" Outlined="true">
+                                <MudStack Spacing="2">
+                                    <MudSkeleton SkeletonType="SkeletonType.Text" Width="60%" Height="20px" Animation="Animation.Wave" />
+                                    <MudSkeleton SkeletonType="SkeletonType.Text" Width="80%" Height="20px" Animation="Animation.Wave" />
+                                    <MudSkeleton SkeletonType="SkeletonType.Text" Width="45%" Height="20px" Animation="Animation.Wave" />
+                                    <MudSkeleton SkeletonType="SkeletonType.Rectangle" Width="100%" Height="80px" Animation="Animation.Wave" />
+                                </MudStack>
+                            </MudPaper>
+                        </div>
+                    </MudItem>
+                    <MudItem xs="12" md="6">
+                        <div class="jim-line-stack">
+                            <MudText Typo="Typo.h6">Pulse</MudText>
+                            <MudPaper Class="pa-4" Outlined="true">
+                                <MudStack Spacing="2">
+                                    <MudSkeleton SkeletonType="SkeletonType.Text" Width="60%" Height="20px" Animation="Animation.Pulse" />
+                                    <MudSkeleton SkeletonType="SkeletonType.Text" Width="80%" Height="20px" Animation="Animation.Pulse" />
+                                    <MudSkeleton SkeletonType="SkeletonType.Text" Width="45%" Height="20px" Animation="Animation.Pulse" />
+                                    <MudSkeleton SkeletonType="SkeletonType.Rectangle" Width="100%" Height="80px" Animation="Animation.Pulse" />
+                                </MudStack>
+                            </MudPaper>
+                        </div>
+                    </MudItem>
+                </MudGrid>
+            </div>
+        </SectionStack>
+    </MudPaper>
+</SectionStack>
 
 @code {
     private bool _simulatedLoading;

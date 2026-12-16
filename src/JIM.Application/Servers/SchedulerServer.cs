@@ -7,6 +7,8 @@ using JIM.Application.Localisation;
 using JIM.Application.Resources;
 using JIM.Application.Services;
 using JIM.Models.Activities;
+using JIM.Models.Core;
+using JIM.Models.Core.DTOs;
 using JIM.Models.Localisation;
 using JIM.Models.Scheduling;
 using JIM.Models.Scheduling.DTOs;
@@ -286,10 +288,35 @@ public class SchedulerServer
         if (dueSchedules.Count == 0)
             return;
 
-        int started = 0, skipped = 0, failedToStart = 0, notAdvanced = 0;
+        int started = 0, skipped = 0, skippedPaused = 0, failedToStart = 0, notAdvanced = 0;
 
         foreach (var schedule in dueSchedules)
         {
+            // While synchronisation is paused the Scheduler starts nothing (#1619). Read first, before the overlap check, so a
+            // Schedule that is both running and due is still recorded as skipped for the pause. If the pause cannot be read it
+            // cannot be known that starting is allowed, so nothing starts: the Schedule stays due and is looked at again next cycle.
+            try
+            {
+                var pause = await Application.Repository.Tasking.GetSynchronisationPauseAsync();
+                if (pause != null)
+                {
+                    Log.Information("StartDueSchedulesAsync: Schedule {ScheduleId} ({ScheduleName}) is due but synchronisation is paused. Recording it as skipped.",
+                        schedule.Id, schedule.Name);
+                    await RecordSkippedForPauseAsync(schedule, pause);
+                    skippedPaused++;
+                    if (!await TryAdvanceNextRunTimeAsync(schedule))
+                        notAdvanced++;
+                    continue;
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                Log.Error(ex, "StartDueSchedulesAsync: Could not read whether synchronisation is paused, so schedule {ScheduleId} ({ScheduleName}) is not started. It stays due and will be checked again next cycle.",
+                    schedule.Id, schedule.Name);
+                notAdvanced++;
+                continue;
+            }
+
             try
             {
                 // Prevent overlap. A schedule skipped here keeps its due time, so it starts on the first cycle after
@@ -316,8 +343,17 @@ public class SchedulerServer
 
             try
             {
-                await StartScheduleExecutionAsync(schedule, ActivityInitiatorType.System, null, "Scheduler Service");
+                await StartScheduleExecutionAsync(schedule, ActivityInitiatorType.System, null, "Scheduler Service",
+                    runWhilePaused: false, recordRefusal: false);
                 started++;
+            }
+            catch (SynchronisationPausedException ex)
+            {
+                // Paused between the read above and the start: the same outcome as if it had been paused all along.
+                Log.Information("StartDueSchedulesAsync: Synchronisation was paused as schedule {ScheduleId} ({ScheduleName}) was starting. Recording it as skipped.",
+                    schedule.Id, schedule.Name);
+                await RecordSkippedForPauseAsync(schedule, ex.Pause);
+                skippedPaused++;
             }
             catch (Exception ex)
             {
@@ -332,8 +368,45 @@ public class SchedulerServer
                 notAdvanced++;
         }
 
-        Log.Information("StartDueSchedulesAsync: {DueCount} due schedule(s): {Started} started, {Skipped} skipped (already running), {FailedToStart} failed to start, {NotAdvanced} next run time(s) not advanced.",
-            dueSchedules.Count, started, skipped, failedToStart, notAdvanced);
+        Log.Information("StartDueSchedulesAsync: {DueCount} due schedule(s): {Started} started, {Skipped} skipped (already running), {SkippedPaused} skipped (paused), {FailedToStart} failed to start, {NotAdvanced} next run time(s) not advanced.",
+            dueSchedules.Count, started, skipped, skippedPaused, failedToStart, notAdvanced);
+    }
+
+    /// <summary>
+    /// Records a due Schedule that was not started because synchronisation is paused (#1619): one Schedule Execution row with
+    /// the Skipped status and the paused message as its reason, so the Schedule's history shows the run it did not make. No
+    /// Worker Tasks or step Activities are created and <see cref="Schedule.LastRunTime"/> is left alone, because it did not run. Then
+    /// the pause's skipped-run counter is incremented. A failure is logged and swallowed: it must not stop the Schedule's next run
+    /// time advancing or the other due Schedules being processed.
+    /// </summary>
+    private async Task RecordSkippedForPauseAsync(Schedule schedule, SynchronisationPause pause)
+    {
+        try
+        {
+            var now = DateTime.UtcNow;
+            var stepGroups = schedule.Steps.Select(s => s.StepIndex).Distinct().OrderBy(i => i).ToList();
+            var execution = new ScheduleExecution
+            {
+                ScheduleId = schedule.Id,
+                ScheduleName = schedule.Name,
+                Status = ScheduleExecutionStatus.Skipped,
+                CurrentStepIndex = stepGroups.Count > 0 ? stepGroups[0] : 0,
+                TotalSteps = stepGroups.Count,
+                QueuedAt = now,
+                CompletedAt = now,
+                InitiatedByType = ActivityInitiatorType.System,
+                InitiatedByName = "Scheduler Service",
+                ErrorMessage = ActivityMessage.SynchronisationPausedRefusal(pause).ToEnglish()
+            };
+
+            await Application.Repository.Scheduling.CreateScheduleExecutionAsync(execution);
+            await Application.Repository.Tasking.IncrementSkippedScheduleRunsAsync();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Log.Error(ex, "RecordSkippedForPauseAsync: Could not record schedule {ScheduleId} ({ScheduleName}) as skipped while synchronisation is paused.",
+                schedule.Id, schedule.Name);
+        }
     }
 
     /// <summary>
@@ -659,14 +732,34 @@ public class SchedulerServer
     /// <param name="initiatorType">The type of principal initiating the execution.</param>
     /// <param name="initiatorId">The ID of the principal initiating the execution.</param>
     /// <param name="initiatorName">The name of the principal at time of execution.</param>
+    /// <param name="runWhilePaused">The request said to start the Schedule even though synchronisation is paused (#1619). Without it a
+    /// paused start is refused. With it the Schedule starts, its steps are flagged so each step's Activity is marked as started while
+    /// paused, and the pause counts it once. Has no effect while synchronisation is on.</param>
     /// <returns>The created ScheduleExecution, or null if the schedule has no steps.</returns>
+    /// <exception cref="SynchronisationPausedException">Synchronisation is paused and <paramref name="runWhilePaused"/> is false. Nothing
+    /// was created.</exception>
     /// <exception cref="InvalidOperationException">A step set to stop the Schedule could not be queued. The message is
     /// the reason recorded on the execution.</exception>
-    public async Task<ScheduleExecution?> StartScheduleExecutionAsync(
+    public Task<ScheduleExecution?> StartScheduleExecutionAsync(
         Schedule schedule,
         ActivityInitiatorType initiatorType,
         Guid? initiatorId,
-        string? initiatorName)
+        string? initiatorName,
+        bool runWhilePaused = false) =>
+        StartScheduleExecutionAsync(schedule, initiatorType, initiatorId, initiatorName, runWhilePaused, recordRefusal: true);
+
+    /// <summary>
+    /// Starts a Schedule (see the public overload). <paramref name="recordRefusal"/> is false only for the Scheduler's own
+    /// due-time starts: a Schedule that falls due while synchronisation is paused is recorded as a skipped Schedule Execution by
+    /// the caller, and nobody asked for it, so there is no refused request to record.
+    /// </summary>
+    private async Task<ScheduleExecution?> StartScheduleExecutionAsync(
+        Schedule schedule,
+        ActivityInitiatorType initiatorType,
+        Guid? initiatorId,
+        string? initiatorName,
+        bool runWhilePaused,
+        bool recordRefusal)
     {
         if (schedule.Steps.Count == 0)
         {
@@ -674,6 +767,27 @@ public class SchedulerServer
                 schedule.Id, schedule.Name);
             return null;
         }
+
+        // While synchronisation is paused a Schedule does not start unless the request says to run while paused (#1619). Read
+        // before anything is created, so a refused start leaves no execution, no tasks and the Schedule's last run time alone.
+        var pause = await Application.Repository.Tasking.GetSynchronisationPauseAsync();
+        if (pause != null && !runWhilePaused)
+        {
+            var refusal = ActivityMessage.SynchronisationPausedRefusal(pause);
+            Log.Warning("StartScheduleExecutionAsync: Schedule {ScheduleId} ({ScheduleName}) was not started: {Reason}",
+                schedule.Id, schedule.Name, refusal.ToEnglish());
+            if (recordRefusal)
+            {
+                await Application.SynchronisationState.RecordRefusedRunAsync(pause, refusal, initiatorType, initiatorId, initiatorName,
+                    schedule.Name, targetContext: null, runProfileId: null, scheduleId: schedule.Id);
+            }
+
+            throw new SynchronisationPausedException(pause, refusal);
+        }
+
+        // Only a Schedule that is started while paused flags its steps. One started while synchronisation is on never does, so if a
+        // pause is applied a moment later its remaining steps are still created and released, and are not marked.
+        var runningWhilePaused = pause != null;
 
         var distinctStepIndices = schedule.Steps
             .Select(s => s.StepIndex)
@@ -732,6 +846,8 @@ public class SchedulerServer
             foreach (var step in stepsAtIndex)
             {
                 var workerTask = BuildWorkerTask(execution, step, isParallelGroup, initiatorType, initiatorId, initiatorName);
+                workerTask?.RunWhilePaused = runningWhilePaused;
+
                 if (workerTask == null)
                 {
                     Log.Warning("StartScheduleExecutionAsync: Step type {StepType} is not yet implemented. Skipping step {StepId} of execution {ExecutionId}.",
@@ -782,14 +898,29 @@ public class SchedulerServer
             }
         }
 
+        bool released;
         try
         {
-            await ReleaseFirstStepGroupAsync(execution, firstStepIndexWithTasks, skippedSteps);
+            released = await ReleaseFirstStepGroupAsync(execution, firstStepIndexWithTasks, skippedSteps);
         }
         catch (Exception ex)
         {
             await FailStartAsync(execution, $"The Schedule could not start: {AsClause(ex.Message)}. No steps ran.");
             throw;
+        }
+
+        // A Schedule started while paused is counted once, for the resume Activity to report, when its first step group has been
+        // released. Its steps are not counted individually. It is already running, so a failure to count it is logged only.
+        if (runningWhilePaused && released && firstStepIndexWithTasks != null)
+        {
+            try
+            {
+                await Application.Repository.Tasking.IncrementRunsStartedByAdministratorsAsync();
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                Log.Error(ex, "StartScheduleExecutionAsync: Could not count execution {ExecutionId} as started while synchronisation is paused.", execution.Id);
+            }
         }
 
         Log.Information("StartScheduleExecutionAsync: Execution {ExecutionId} of schedule {ScheduleId} ({ScheduleName}): {TasksQueued} task(s) queued, {StepsSkipped} step(s) that could not be queued skipped, status {Status}.",
@@ -1428,7 +1559,9 @@ public class SchedulerServer
     /// <param name="firstStepIndexWithTasks">The first step group that queued anything, or null if none did.</param>
     /// <param name="skippedSteps">The steps that could not be queued but continue on failure, each with the Failed
     /// Activity recorded for it (null where that could not be recorded).</param>
-    private async Task ReleaseFirstStepGroupAsync(
+    /// <returns>True if the start took effect (the first step group was released, or the execution ended with nothing to run); false if
+    /// the execution was no longer Queued.</returns>
+    private async Task<bool> ReleaseFirstStepGroupAsync(
         ScheduleExecution execution,
         int? firstStepIndexWithTasks,
         IReadOnlyCollection<(ScheduleStep Step, Activity? Activity)> skippedSteps)
@@ -1462,7 +1595,7 @@ public class SchedulerServer
         }
 
         if (tookEffect)
-            return;
+            return true;
 
         var current = await Application.Repository.Scheduling.GetScheduleExecutionAsync(execution.Id);
         Log.Warning("ReleaseFirstStepGroupAsync: Execution {ExecutionId} was no longer Queued (status {Status}) when its steps had been queued, so nothing was released.",
@@ -1471,6 +1604,7 @@ public class SchedulerServer
         await TryCancelWaitingStepsAsync(execution, current?.Status == ScheduleExecutionStatus.Cancelled
             ? ScheduleStepNotRunReasons.ExecutionCancelled
             : ScheduleStepNotRunReasons.ScheduleCouldNotStart);
+        return false;
     }
 
     /// <summary>

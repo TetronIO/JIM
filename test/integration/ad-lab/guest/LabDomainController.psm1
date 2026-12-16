@@ -3265,7 +3265,10 @@ function Invoke-LabRebuildRole {
 
         [bool]$Fresh,
         [int]$MaxCandidateAgeHours,
-        [int]$PrevRetentionDays
+        [int]$PrevRetentionDays,
+
+        # Build only: the live VMs that are off at rest (the Exchange servers), turned off if one was left running.
+        [string[]]$OffAtRest = @()
     )
 
     $live = & $Adapter.GetVm $Role.LiveName
@@ -3308,6 +3311,19 @@ function Invoke-LabRebuildRole {
                 -DirectoryHoldsServer:($Role.Kind -eq 'ExchangeServer')
             if ($action -eq 'Refuse') {
                 throw "'$($Role.CandidateName)' is finished, and '$dependencyName''s baseline holds its Exchange server, so a new one cannot be installed against it. Build $($Role.DependsOn) again first (-Fresh), then $($Role.LiveName)."
+            }
+
+            # An Exchange server is off at rest, but a run that ends on an Exchange scenario, or a person, can leave one
+            # up. Its 12 GB is what the candidates need: in run 48359915997 a live exchange-primary left running meant
+            # Hyper-V could not start adfs-primary-candidate, and the rebuild rolled back. Its state is discarded in
+            # any case (Stage and Rollback revert it to its baseline), so it is simply turned off here.
+            foreach ($restingName in @($OffAtRest | Where-Object { $_ -ne $Role.LiveName })) {
+                $resting = & $Adapter.GetVm $restingName
+                Assert-LabRebuildVm -Vm $resting -Name $restingName
+                if (($null -ne $resting) -and ($resting.State -ne 'Off')) {
+                    & $Adapter.Log "Stopping ${restingName}: it is off at rest, and the candidates need its memory."
+                    & $Adapter.StopVm $restingName
+                }
             }
 
             # The candidate is built with the live VM's address, so the live one must be off first.
@@ -3484,9 +3500,9 @@ function Invoke-LabRebuildPhase {
 
           Prune     removes each <live>-prev demoted at least PrevRetentionDays ago (run first, so its disk is free
                     before three new ones are built)
-          Build     stops the live VM (the candidate takes its address), then builds <live>-candidate, taking the
-                    baseline checkpoint; reuses, resumes or replaces one that is already there
-                    (Get-LabRebuildBuildAction)
+          Build     stops the live VM (the candidate takes its address) and any live Exchange server left running (off
+                    at rest; the candidates need its memory), then builds <live>-candidate, taking the baseline
+                    checkpoint; reuses, resumes or replaces one that is already there (Get-LabRebuildBuildAction)
           Stage     stops the live VM and starts the candidate from its baseline checkpoint, waiting until it answers
           Promote   names the live VM <live>-prev (stamping when) and the candidate <live>
                     (Get-LabPromotePlan); interrupted, it finishes on the next run
@@ -3581,10 +3597,14 @@ function Invoke-LabRebuildPhase {
         }
     }
 
+    # Every live Exchange server in the plan, not only those in -Role: the workflow builds each VM in a call of its
+    # own, and the first candidates (the domain controllers) need the memory a running one holds.
+    $offAtRest = @($Plan.Roles | Where-Object { $_.Kind -eq 'ExchangeServer' } | ForEach-Object { $_.LiveName })
+
     $results = New-Object System.Collections.Generic.List[object]
     foreach ($item in $roles) {
         try {
-            $results.Add((Invoke-LabRebuildRole -Phase $Phase -Role $item -Adapter $Adapter -Fresh ([bool]$Fresh) -MaxCandidateAgeHours $MaxCandidateAgeHours -PrevRetentionDays $PrevRetentionDays))
+            $results.Add((Invoke-LabRebuildRole -Phase $Phase -Role $item -Adapter $Adapter -Fresh ([bool]$Fresh) -MaxCandidateAgeHours $MaxCandidateAgeHours -PrevRetentionDays $PrevRetentionDays -OffAtRest $offAtRest))
         }
         catch {
             throw "$Phase failed for $($item.LiveName): $($_.Exception.Message)"
@@ -4484,6 +4504,55 @@ function Get-LabDelegatedContainerDn {
     return @("OU=Corp,$DomainDn", "OU=TestUsers,$DomainDn", "OU=TestGroups,$DomainDn")
 }
 
+function Wait-LabActiveDirectory {
+    <#
+    .SYNOPSIS
+        Waits until the ActiveDirectory module loads and the directory answers through it, with its AD: drive in
+        place. Throws if that does not happen within -TimeoutSeconds.
+
+    .DESCRIPTION
+        Runs in the guest. The module talks to Active Directory Web Services, which can start after LDAPS answers:
+        a domain controller just reverted to a checkpoint is up as far as Restore-LabDomainController.ps1's LDAPS
+        check goes, but loading the module then fails outright ("Attempting to perform the InitializeDefaultDrives
+        operation on the 'ActiveDirectory' provider failed", run 47592801970), or loads with a warning and no AD:
+        drive. So loading the module is part of the wait, retried every five seconds, and the AD: drive is created
+        once the directory answers if the import could not. A warning says when it took more than one attempt.
+        When it gives up, the last error is in the message.
+    #>
+    [CmdletBinding()]
+    param(
+        [ValidateRange(5, 3600)]
+        [int]$TimeoutSeconds = 600
+    )
+
+    Assert-LabWindows -Feature 'Waiting for Active Directory'
+    $intervalSeconds = 5
+    $lastError = 'no attempt was made'
+    for ($waited = 0; ; $waited += $intervalSeconds) {
+        try {
+            if (-not (Get-Module -Name ActiveDirectory)) {
+                Import-Module ActiveDirectory -ErrorAction Stop -WarningAction SilentlyContinue
+            }
+            $null = Get-ADDomain -ErrorAction Stop
+            if (-not (Get-PSDrive -Name AD -ErrorAction SilentlyContinue)) {
+                $null = New-PSDrive -Name AD -PSProvider ActiveDirectory -Root '//RootDSE/' -Scope Global -ErrorAction Stop
+            }
+            if ($waited -gt 0) {
+                Write-Warning "Active Directory answered only after $waited s (last error: $lastError)."
+            }
+            return
+        }
+        catch {
+            $lastError = $_.Exception.Message
+        }
+        if ($waited + $intervalSeconds -gt $TimeoutSeconds) {
+            break
+        }
+        Start-Sleep -Seconds $intervalSeconds
+    }
+    throw "Active Directory did not answer within $TimeoutSeconds seconds. Last error: $lastError"
+}
+
 function Sync-LabDelegation {
     <#
     .SYNOPSIS
@@ -4494,7 +4563,8 @@ function Sync-LabDelegation {
         Runs in the guest. Restore-LabDomainController.ps1 calls it after every checkpoint revert, so a checkpoint
         taken before the delegation file gained entries still comes back with all of them (#2774), without
         rebuilding the checkpoint. Idempotent: entries already held are left alone. Returns the outcome of each
-        grant (Grant-LabContainerDelegation and Grant-LabTombstoneRead).
+        grant (Grant-LabContainerDelegation and Grant-LabTombstoneRead). Waits for the directory first
+        (Wait-LabActiveDirectory, up to -ReadyTimeoutSeconds), since it is called just after a revert.
     #>
     [CmdletBinding()]
     param(
@@ -4502,11 +4572,14 @@ function Sync-LabDelegation {
         [string]$AclPath,
 
         [ValidatePattern('^[A-Za-z0-9 ._-]+$')]
-        [string]$GroupName = 'JIM Connectors'
+        [string]$GroupName = 'JIM Connectors',
+
+        [ValidateRange(5, 3600)]
+        [int]$ReadyTimeoutSeconds = 600
     )
 
     Assert-LabWindows -Feature 'Applying the delegation'
-    Import-Module ActiveDirectory -ErrorAction Stop
+    Wait-LabActiveDirectory -TimeoutSeconds $ReadyTimeoutSeconds
 
     $domain = Get-ADDomain
     $outcomes = New-Object System.Collections.Generic.List[object]
@@ -5111,6 +5184,86 @@ function Get-LabHybridSyncOuDn {
     return "OU=CloudSync,$DomainDn"
 }
 
+function Get-LabHybridBrowserSecurityKey {
+    <#
+    .SYNOPSIS
+        The registry key that holds Internet Explorer Enhanced Security Configuration for administrators. The key for
+        other users ({A509B1A8-...}) is left alone: only an administrator installs the provisioning agent.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param()
+
+    return 'HKLM:\SOFTWARE\Microsoft\Active Setup\Installed Components\{A509B1A7-37EF-4b3f-8CFC-4F3A74704073}'
+}
+
+function Get-LabHybridBrowserSecurityChange {
+    <#
+    .SYNOPSIS
+        The value under Get-LabHybridBrowserSecurityKey that dc-hybrid needs and does not have: IsInstalled=0, which
+        turns Internet Explorer Enhanced Security Configuration off for administrators. An empty hashtable means there
+        is nothing to change.
+
+    .DESCRIPTION
+        Windows Server turns Enhanced Security on, and it blocks the sign-in to Microsoft Entra ID in the Microsoft
+        Entra provisioning agent's installation wizard (JIM#3029), which Microsoft's instructions say to turn off
+        first. The agent is installed, and upgraded, on dc-hybrid by an administrator at its console, so it is off
+        there, for administrators only. No other lab machine has a reason to change it.
+
+    .PARAMETER Current
+        The key's current values, as Get-ItemProperty returns them, or $null when the key does not exist (a server
+        without the component has nothing to turn off).
+    #>
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param(
+        [AllowNull()]
+        [object]$Current
+    )
+
+    if (($null -eq $Current) -or -not $Current.PSObject.Properties['IsInstalled']) { return @{} }
+    if ($Current.IsInstalled -ne 0) { return @{ IsInstalled = 0 } }
+    return @{}
+}
+
+function Get-LabHybridVmSettingChange {
+    <#
+    .SYNOPSIS
+        The Hyper-V settings (parameters of Set-VM) that the hybrid forest's domain controller, dc-hybrid, needs and
+        does not have: only those that differ, so an empty hashtable means the VM is right.
+
+    .DESCRIPTION
+        The build leaves every lab VM with AutomaticStartAction Nothing, because the runner starts what a run needs
+        and reverts it first. Nothing starts dc-hybrid (JIM#3029): it is not in settings.json, and no run reverts it.
+        Left at Nothing it stays off after the host restarts, misses its Sunday updates, and Microsoft Entra Cloud
+        Sync stops synchronising. So it starts with the host, whatever its state was when the host went down (Start,
+        not StartIfRunning), and is shut down cleanly when the host stops (ShutDown), as the build already sets.
+
+    .PARAMETER Current
+        The VM, as Get-VM returns it.
+    #>
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param(
+        [Parameter(Mandatory)]
+        [object]$Current
+    )
+
+    $wanted = [ordered]@{
+        AutomaticStartAction = 'Start'
+        AutomaticStopAction  = 'ShutDown'
+    }
+    $change = [ordered]@{}
+    foreach ($name in $wanted.Keys) {
+        # Hyper-V returns enumeration values; compare by name.
+        $value = if ($Current.PSObject.Properties[$name]) { [string]$Current.$name } else { $null }
+        if ($value -ne $wanted[$name]) {
+            $change[$name] = $wanted[$name]
+        }
+    }
+    return [hashtable]$change
+}
+
 function Get-LabPasswordTemplateChange {
     <#
     .SYNOPSIS
@@ -5231,10 +5384,10 @@ Export-ModuleMember -Function @(
     'New-LabDomainControllerStatus', 'Resolve-LabSecret', 'Resolve-LabLayout',
     'New-LabIsoImage', 'Stop-LabVm', 'Wait-LabCheckpoint', 'Wait-LabGuestReady', 'Restart-LabGuest', 'Copy-LabAssetToGuest', 'Invoke-LabGuestPhase',
     'Get-LabGuestOsBuild', 'Wait-LabTcpPort', 'Send-LabKeyPress',
-    'Get-LabGroupSid', 'Get-LabDelegatedContainerDn', 'Sync-LabDelegation', 'Grant-LabContainerDelegation', 'Grant-LabTombstoneRead', 'Get-LabTombstoneDescriptor',
+    'Get-LabGroupSid', 'Get-LabDelegatedContainerDn', 'Wait-LabActiveDirectory', 'Sync-LabDelegation', 'Grant-LabContainerDelegation', 'Grant-LabTombstoneRead', 'Get-LabTombstoneDescriptor',
     'Get-LabCertificateDnsName', 'Test-LabLdapsEndpoint', 'New-LabLdapConnection',
     'Test-LabServiceAccountDelegation', 'Test-LabPlainLdapRefused', 'Set-LabOldPasswordAllowedPeriod', 'Get-LabOldPasswordAllowedPeriod',
-    'Get-LabDomainPasswordPolicyChange', 'Get-LabPasswordTemplateChange', 'Get-LabHybridUpdatePolicyChange', 'Get-LabHybridSyncOuDn',
+    'Get-LabDomainPasswordPolicyChange', 'Get-LabPasswordTemplateChange', 'Get-LabHybridUpdatePolicyChange', 'Get-LabHybridSyncOuDn', 'Get-LabHybridVmSettingChange', 'Get-LabHybridBrowserSecurityKey', 'Get-LabHybridBrowserSecurityChange',
     'Get-LabRebuildVmName', 'Get-LabRebuildGenerationName', 'ConvertFrom-LabRebuildSetting', 'Get-LabNewestCumulativeUpdate',
     'Get-LabRebuildBuildAction', 'Get-LabRebuildBuildChain', 'Get-LabRebuildExclusiveRole', 'Get-LabPromotePlan', 'Get-LabRollbackPlan', 'Get-LabPrunePlan',
     'Get-LabVmNoteValue', 'Set-LabVmNoteValue', 'ConvertTo-LabChildArgument', 'Test-LabOwnedVmFolder',

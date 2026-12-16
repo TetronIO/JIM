@@ -79,6 +79,26 @@ public class ExportRuleCoveragePersistenceDatabaseTests
     }
 
     [Test]
+    public async Task GetExportRuleCoverageRecordedAsync_ForACoveredPair_ReturnsWhenItWasFirstRecordedAsync()
+    {
+        var (csoIds, ruleIds) = await SeedAsync(objects: 1, rules: 2);
+        var recorded = new DateTime(2026, 11, 26, 9, 30, 15, DateTimeKind.Utc);
+        await using (var write = NewContext())
+        {
+            await new PostgresDataRepository(write).Sync.AddExportRuleCoveragesAsync(
+                [new ExportRuleCoverage { ConnectedSystemObjectId = csoIds[0], SyncRuleId = ruleIds[0], Recorded = recorded }]);
+        }
+
+        await using var read = NewContext();
+        var sync = new PostgresDataRepository(read).Sync;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That((await sync.GetExportRuleCoverageRecordedAsync(csoIds[0], ruleIds[0]))?.ToUniversalTime(), Is.EqualTo(recorded));
+            Assert.That(await sync.GetExportRuleCoverageRecordedAsync(csoIds[0], ruleIds[1]), Is.Null, "a rule that does not cover the object has no date");
+        }
+    }
+
+    [Test]
     public async Task AddExportRuleCoveragesAsync_RowAlreadyHeld_KeepsTheFirstRecordAsync()
     {
         var (csoIds, ruleIds) = await SeedAsync(objects: 1, rules: 1);
@@ -249,6 +269,51 @@ public class ExportRuleCoveragePersistenceDatabaseTests
             Assert.That(first.Concat(second).ToList(), Is.EquivalentTo(csoIds.Take(2).Zip(mvoIds).ToList()));
             Assert.That(third, Is.Empty, "an account no longer joined is left out");
         }
+    }
+
+    public enum JoinBreakPath { JoinStateFlush, Disconnect, MetaverseObjectDeletion }
+
+    [TestCase(JoinBreakPath.JoinStateFlush)]
+    [TestCase(JoinBreakPath.Disconnect)]
+    [TestCase(JoinBreakPath.MetaverseObjectDeletion)]
+    public async Task BreakingTheJoin_ClearsTheAccountsCoverageInTheSameWriteAsync(JoinBreakPath path)
+    {
+        // #3170: a coverage row never outlives the join it was recorded under. The joined account at index 0 loses its join by
+        // the path under test; the one at index 1 stays joined and keeps its row.
+        var (csoIds, ruleIds) = await SeedAsync(objects: 2, rules: 1);
+        var mvoIds = await JoinAsync(csoIds);
+        await using (var write = NewContext())
+        {
+            await new PostgresDataRepository(write).Sync.AddExportRuleCoveragesAsync(csoIds
+                .Select(id => new ExportRuleCoverage { ConnectedSystemObjectId = id, SyncRuleId = ruleIds[0], Recorded = DateTime.UtcNow }).ToList());
+        }
+
+        await using (var context = NewContext())
+        {
+            var sync = new PostgresDataRepository(context).Sync;
+            switch (path)
+            {
+                case JoinBreakPath.JoinStateFlush:
+                    var cso = await context.ConnectedSystemObjects.AsNoTracking().SingleAsync(o => o.Id == csoIds[0]);
+                    cso.MetaverseObjectId = null;
+                    cso.MetaverseObject = null;
+                    cso.ClearJoinRecord();
+                    await sync.UpdateConnectedSystemObjectJoinStatesAsync([cso]);
+                    break;
+                case JoinBreakPath.Disconnect:
+                    await sync.DisconnectConnectedSystemObjectsAsync([csoIds[0]]);
+                    break;
+                default:
+                    var mvo = await context.MetaverseObjects.SingleAsync(o => o.Id == mvoIds[0]);
+                    await sync.DeleteMetaverseObjectsAsync([mvo]);
+                    break;
+            }
+        }
+
+        await using var read = NewContext();
+        var remaining = await read.ExportRuleCoverages.AsNoTracking().Where(c => csoIds.Contains(c.ConnectedSystemObjectId))
+            .Select(c => c.ConnectedSystemObjectId).ToListAsync();
+        Assert.That(remaining, Is.EqualTo(new[] { csoIds[1] }), "only the account that is still joined keeps its coverage");
     }
 
     private async Task<List<Guid>> JoinAsync(List<Guid> csoIds)

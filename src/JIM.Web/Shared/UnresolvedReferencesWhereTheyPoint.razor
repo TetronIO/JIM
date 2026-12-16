@@ -28,18 +28,20 @@
             </MudStack>
         </div>
 
-        <div class="pa-4">
+        <SectionStack Class="pa-4">
             <MudText Typo="Typo.body1">
                 @string.Format(System.Globalization.CultureInfo.CurrentCulture, PluralRules.Choose(summary.TotalCount, ConnectorSpaceText.UrefNotResolvedOne, ConnectorSpaceText.UrefNotResolvedOther), UnresolvedReferenceDisplay.ReferencesOnObjectsText(summary.TotalCount, summary.ObjectCount))
                 @ConnectorSpaceText.UrefBelowChanges
             </MudText>
 
-            <MudText Typo="Typo.subtitle2" Class="mt-4 mb-1">@ConnectorSpaceText.UrefNextSteps</MudText>
-            <UnresolvedReferenceNextSteps Fixes="@summary.Fixes"
-                                          ConnectedSystemId="@ConnectedSystemId"
-                                          ConnectedSystemName="@ConnectedSystemName"
-                                          ShowObjectCounts="true" />
-        </div>
+            <div class="jim-line-stack">
+                <MudText Typo="Typo.subtitle2">@ConnectorSpaceText.UrefNextSteps</MudText>
+                <UnresolvedReferenceNextSteps Fixes="@summary.Fixes"
+                                              ConnectedSystemId="@ConnectedSystemId"
+                                              ConnectedSystemName="@ConnectedSystemName"
+                                              ShowObjectCounts="true" />
+            </div>
+        </SectionStack>
     </MudPaper>
 }
 

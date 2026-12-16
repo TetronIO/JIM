@@ -178,7 +178,8 @@
         {
             <MudItem xs="12">
                 <MudAlert Severity="Severity.Error" Class="mt-0" Style="align-items: flex-start;">
-                    <MudText Typo="Typo.h6" Class="mb-3" Style="line-height: 1.5rem;">@ConnectorSpaceText.PexErrorInformation</MudText>
+                    <div class="jim-line-stack">
+                    <MudText Typo="Typo.h6" Style="line-height: 1.5rem;">@ConnectorSpaceText.PexErrorInformation</MudText>
                     <MudSimpleTable Hover="true" Dense="true" Elevation="0" Style="background: transparent;">
                         <tbody>
                             <tr>
@@ -225,6 +226,7 @@
                             }
                         </tbody>
                     </MudSimpleTable>
+                    </div>
                 </MudAlert>
             </MudItem>
         }
@@ -245,7 +247,8 @@
                         </CardHeaderContent>
                     </MudCardHeader>
                     <MudCardContent>
-                        <MudText Typo="Typo.body1" Class="mb-3">
+                        <SectionStack>
+                        <MudText Typo="Typo.body1">
                             @ConnectorSpaceText.PexUnresolvedIntro
                         </MudText>
                         <MudSimpleTable Hover="true" Dense="true" Elevation="0">
@@ -282,6 +285,7 @@
                                 }
                             </tbody>
                         </MudSimpleTable>
+                        </SectionStack>
                     </MudCardContent>
                 </MudCard>
             </MudItem>
@@ -297,8 +301,7 @@
                                 Matches="MatchesAttributeChangeSearch"
                                 Sort="SortAttributeChanges"
                                 DefaultSortBy="attribute"
-                                RowClassFunc="@((group, _) => group.TotalCount > 1 ? "jim-attr-row-mva" : string.Empty)"
-                                Class="mt-5">
+                                RowClassFunc="@((group, _) => group.TotalCount > 1 ? "jim-attr-row-mva" : string.Empty)">
                     <ToolBarExtras>
                         <MudText Typo="Typo.h6">@ConnectorSpaceText.PexAttributeChanges</MudText>
                         @* Bare number: the title beside it already names the objects (JIM.Web/CLAUDE.md
@@ -416,17 +419,19 @@
             else
             {
                 <MudPaper Outlined="true" Class="pa-4">
-                    <MudText Typo="Typo.h6" Class="mb-2">@ConnectorSpaceText.PexAttributeChangesZero</MudText>
-                    <MudText Class="mud-text-secondary">
-                        @if (_pendingExport.ChangeType == PendingExportChangeType.Delete)
-                        {
-                            <text>@ConnectorSpaceText.PexNoChangesDelete</text>
-                        }
-                        else
-                        {
-                            <text>@ConnectorSpaceText.PexNoChanges</text>
-                        }
-                    </MudText>
+                    <SectionStack>
+                        <MudText Typo="Typo.h6">@ConnectorSpaceText.PexAttributeChangesZero</MudText>
+                        <MudText Class="mud-text-secondary">
+                            @if (_pendingExport.ChangeType == PendingExportChangeType.Delete)
+                            {
+                                <text>@ConnectorSpaceText.PexNoChangesDelete</text>
+                            }
+                            else
+                            {
+                                <text>@ConnectorSpaceText.PexNoChanges</text>
+                            }
+                        </MudText>
+                    </SectionStack>
                 </MudPaper>
             }
         </MudItem>
@@ -438,17 +443,19 @@ else if (_notFound)
        is still queued. Saying "not found" implies something is wrong; almost always nothing is, the
        change simply reached its Connected System. Name the likely reasons rather than leave the
        reader wondering whether they have hit a bug. *@
-    <MudAlert Severity="Severity.Info">
-        @ConnectorSpaceText.PexNotFound
-    </MudAlert>
-    <MudButton Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.ArrowBack"
-               Href="@($"/admin/connected-systems/{ConnectedSystemId}/pending-exports")" Class="mt-4">
-        @ConnectorSpaceText.PexBackToList
-    </MudButton>
+    <SectionStack>
+        <MudAlert Severity="Severity.Info">
+            @ConnectorSpaceText.PexNotFound
+        </MudAlert>
+        <MudButton Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.ArrowBack"
+                   Href="@($"/admin/connected-systems/{ConnectedSystemId}/pending-exports")">
+            @ConnectorSpaceText.PexBackToList
+        </MudButton>
+    </SectionStack>
 }
 else
 {
-    <MudProgressCircular Color="Color.Primary" Indeterminate="true" Class="mt-5" />
+    <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
 }
 
 

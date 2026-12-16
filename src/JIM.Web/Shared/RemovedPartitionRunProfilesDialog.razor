@@ -10,36 +10,38 @@
 
 <MudDialog>
     <DialogContent>
-        <MudText Class="mb-4">
-            @string.Format(CultureInfo.CurrentCulture, SchemaText.RemovedPartitionIntro,
-                PluralRules.Choose(PartitionCount, SchemaText.RemovedPartitionPartitionOne, SchemaText.RemovedPartitionPartitionOther),
-                RunProfileCountText,
-                PluralRules.Choose(RunProfiles.Count, SchemaText.RemovedPartitionTargetsOne, SchemaText.RemovedPartitionTargetsOther),
-                PluralRules.Choose(PartitionCount, SchemaText.RemovedPartitionItOne, SchemaText.RemovedPartitionItOther),
-                PluralRules.Choose(RunProfiles.Count, SchemaText.RemovedPartitionThatSingle, SchemaText.RemovedPartitionThoseOther))
-        </MudText>
+        <SectionStack>
+            <MudText>
+                @string.Format(CultureInfo.CurrentCulture, SchemaText.RemovedPartitionIntro,
+                    PluralRules.Choose(PartitionCount, SchemaText.RemovedPartitionPartitionOne, SchemaText.RemovedPartitionPartitionOther),
+                    RunProfileCountText,
+                    PluralRules.Choose(RunProfiles.Count, SchemaText.RemovedPartitionTargetsOne, SchemaText.RemovedPartitionTargetsOther),
+                    PluralRules.Choose(PartitionCount, SchemaText.RemovedPartitionItOne, SchemaText.RemovedPartitionItOther),
+                    PluralRules.Choose(RunProfiles.Count, SchemaText.RemovedPartitionThatSingle, SchemaText.RemovedPartitionThoseOther))
+            </MudText>
 
-        <MudSimpleTable Dense="true" Outlined="true" Class="mb-4" data-testid="jim-removed-partition-run-profiles">
-            <thead>
-                <tr>
-                    <th>@SchemaText.RunProfileHeader</th>
-                    <th>@SchemaText.PartitionRemovedHeader</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var runProfile in RunProfiles)
-                {
-                    <tr @key="runProfile.RunProfileId">
-                        <td>@runProfile.RunProfileName</td>
-                        <td><span class="jim-code-inline">@runProfile.PartitionName</span></td>
+            <MudSimpleTable Dense="true" Outlined="true" data-testid="jim-removed-partition-run-profiles">
+                <thead>
+                    <tr>
+                        <th>@SchemaText.RunProfileHeader</th>
+                        <th>@SchemaText.PartitionRemovedHeader</th>
                     </tr>
-                }
-            </tbody>
-        </MudSimpleTable>
+                </thead>
+                <tbody>
+                    @foreach (var runProfile in RunProfiles)
+                    {
+                        <tr @key="runProfile.RunProfileId">
+                            <td>@runProfile.RunProfileName</td>
+                            <td><span class="jim-code-inline">@runProfile.PartitionName</span></td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
 
-        <MudText Typo="Typo.body2" Class="mud-text-secondary">
-            @string.Format(CultureInfo.CurrentCulture, SchemaText.RemovedPartitionExplain, SchemaText.DisableRunProfiles, CommonText.Cancel)
-        </MudText>
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                @string.Format(CultureInfo.CurrentCulture, SchemaText.RemovedPartitionExplain, SchemaText.DisableRunProfiles, CommonText.Cancel)
+            </MudText>
+        </SectionStack>
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="Cancel" data-testid="jim-removed-partition-run-profiles-cancel">@CommonText.Cancel</MudButton>

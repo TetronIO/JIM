@@ -12,9 +12,14 @@
    run that failed or was cancelled) not applied, and so claimed again by the next run. A run still going says neither, and
    its introduction speaks in the present tense until it finishes. The count is the type's
    object count when the page is read, not a figure the run stored. *@
+@if (Groups.Count > 0)
+{
+<SectionStack>
 @foreach (var group in Groups)
 {
-    <div @key="group.ConnectedSystemObjectTypeId" class="mt-5" data-testid="jim-processed-in-full-section">
+    <div @key="group.ConnectedSystemObjectTypeId" data-testid="jim-processed-in-full-section">
+        <SectionStack>
+        <div class="jim-line-stack">
         <div class="d-flex align-center flex-wrap gap-3">
             <MudText Typo="Typo.h5">@string.Format(System.Globalization.CultureInfo.CurrentCulture, ActivityText.ActivityProcessedEveryObject, group.ObjectTypeName)</MudText>
             @switch (group.GetApplication(RunStatus))
@@ -40,11 +45,15 @@
                     break;
             }
         </div>
-        <MudText Typo="Typo.body2" Class="mud-text-secondary mt-2 mb-3">
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">
             @Introduction(group)
         </MudText>
+        </div>
         <AwaitingSynchronisationChangesTable Changes="@group.Changes" />
+        </SectionStack>
     </div>
+}
+</SectionStack>
 }
 
 @code {

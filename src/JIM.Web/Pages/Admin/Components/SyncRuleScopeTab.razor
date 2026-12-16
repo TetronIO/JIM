@@ -16,111 +16,113 @@
 else
 {
     <MudPaper Class="pa-4" Outlined="true">
-        <div class="d-flex align-center">
-            <MudText Typo="Typo.h6">@SyncRuleText.ScopingHeading</MudText>
-            <TermHint Term="Term.Scoping" />
-        </div>
-        @if (SyncRule.Direction == SyncRuleDirection.Export)
-        {
-            <MudText Class="mt-2">
-                @InlineCode.Format(SyncRuleText.ScopeDefaultExport, SyncRule.MetaverseObjectType.Name)
-            </MudText>
-        }
-        else
-        {
-            <MudText Class="mt-2">
-                @InlineCode.Format(SyncRuleText.ScopeDefaultImport, SyncRule.ConnectedSystemObjectType.Name)
-            </MudText>
-        }
-
-        <MudRadioGroup @bind-Value="_syncRuleScopingFiltered" Class="mt-5">
-            <MudRadio Value="false">@SyncRuleText.ScopeAllObjects</MudRadio>
-            <MudRadio Value="true">@SyncRuleText.ScopeFiltered</MudRadio>
-        </MudRadioGroup>
-
-        @if (_syncRuleScopingFiltered)
-        {
-            @* What happens when an object leaves the rule's scope: on an import rule, to the join; on an export rule
-               (#2826), to the values the rule wrote to an account that stays. Select and explanation sit one caption
-               gap apart, as a control and the text describing it. *@
-            <div class="mt-5 d-flex flex-column" style="gap: var(--jim-space-caption)">
-                @if (SyncRule.Direction == SyncRuleDirection.Import)
-                {
-                    <MudSelect T="InboundOutOfScopeAction" @bind-Value="SyncRule.InboundOutOfScopeAction" @bind-Value:after="NotifyChangedAsync"
-                               Label="@SyncRuleText.ScopeFallOutLabel" Variant="Variant.Outlined">
-                        <MudSelectItem Value="InboundOutOfScopeAction.Disconnect">
-                            @SyncRuleText.ScopeDisconnectOption
-                        </MudSelectItem>
-                        <MudSelectItem Value="InboundOutOfScopeAction.RemainJoined">
-                            @SyncRuleText.ScopeRemainJoined
-                        </MudSelectItem>
-                    </MudSelect>
-                    <MudAlert Severity="Severity.Info" Dense="true">
-                        @if (SyncRule.InboundOutOfScopeAction == InboundOutOfScopeAction.Disconnect)
-                        {
-                            <text>@SyncRuleText.ScopeDisconnectExplanation</text>
-                        }
-                        else
-                        {
-                            <text>@SyncRuleText.ScopeRemainJoinedExplanation</text>
-                        }
-                    </MudAlert>
-                }
-                else
-                {
-                    <MudSelect T="OutboundOutOfScopeAction" @bind-Value="SyncRule.OutboundOutOfScopeAction" @bind-Value:after="NotifyChangedAsync"
-                               Label="@SyncRuleText.ScopeFallOutLabel" Variant="Variant.Outlined">
-                        <MudSelectItem Value="OutboundOutOfScopeAction.RecallValues">
-                            @SyncRuleText.ScopeRecallValuesOption
-                        </MudSelectItem>
-                        <MudSelectItem Value="OutboundOutOfScopeAction.LeaveValues">
-                            @SyncRuleText.ScopeLeaveValuesOption
-                        </MudSelectItem>
-                    </MudSelect>
-                    <MudAlert Severity="Severity.Info" Dense="true">
-                        @if (SyncRule.OutboundOutOfScopeAction == OutboundOutOfScopeAction.RecallValues)
-                        {
-                            <text>@SyncRuleText.ScopeRecallValuesExplanation</text>
-                        }
-                        else
-                        {
-                            <text>@SyncRuleText.ScopeLeaveValuesExplanation</text>
-                        }
-                    </MudAlert>
-                }
+        <SectionStack>
+            <div class="d-flex align-center">
+                <MudText Typo="Typo.h6">@SyncRuleText.ScopingHeading</MudText>
+                <TermHint Term="Term.Scoping" />
             </div>
-
-            @if (SyncRule.ObjectScopingCriteriaGroups.Count == 0)
+            @if (SyncRule.Direction == SyncRuleDirection.Export)
             {
-                <MudButton StartIcon="@Icons.Material.Filled.Add" Variant="Variant.Filled"
-                    OnClick="HandleOpenAddScopingCriteriaGroupDialog" Class="mt-5" DropShadow="false">@SyncRuleText.ScopeAddCriteriaGroup</MudButton>
+                <MudText>
+                    @InlineCode.Format(SyncRuleText.ScopeDefaultExport, SyncRule.MetaverseObjectType.Name)
+                </MudText>
+            }
+            else
+            {
+                <MudText>
+                    @InlineCode.Format(SyncRuleText.ScopeDefaultImport, SyncRule.ConnectedSystemObjectType.Name)
+                </MudText>
             }
 
-            <MudDialog @bind-Visible="_addScopingCriteriaGroupDialogVisible" Options="_dialogOptions">
-                <TitleContent>
-                    <MudText Typo="Typo.h6">
-                        <MudIcon Icon="@Icons.Material.Filled.AccountTree" Class="mr-3" /> @SyncRuleText.ScopeAddCriteriaGroup
-                    </MudText>
-                </TitleContent>
-                <DialogContent>
-                    <MudSelect T="string" Label="@SyncRuleText.ScopeChooseGroupType" Required="true" Variant="Variant.Outlined"
-                        ToStringFunc="@(name => EnumDisplay.NameForDisplay<SearchGroupType>(name))"
-                        @bind-Value="_criteriaGroupTypeText">
-                        @foreach (var type in Enum.GetValues<SearchGroupType>())
-                        {
-                            <MudSelectItem Value="@type.ToString()">@type.ForDisplay()</MudSelectItem>
-                        }
-                    </MudSelect>
-                </DialogContent>
-                <DialogActions>
-                    <MudButton DropShadow="false"
-                        OnClick="@(() => _addScopingCriteriaGroupDialogVisible = false)" Class="me-2">@CommonText.Cancel</MudButton>
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="HandleAddCriteriaGroupButtonClick"
-                        Disabled="DisableAddScopingCriteriaGroupFormButton()" DropShadow="false">@SyncRuleText.ScopeAddGroup
-                    </MudButton>
-                </DialogActions>
-            </MudDialog>
-        }
+            <MudRadioGroup @bind-Value="_syncRuleScopingFiltered">
+                <MudRadio Value="false">@SyncRuleText.ScopeAllObjects</MudRadio>
+                <MudRadio Value="true">@SyncRuleText.ScopeFiltered</MudRadio>
+            </MudRadioGroup>
+
+            @if (_syncRuleScopingFiltered)
+            {
+                @* What happens when an object leaves the rule's scope: on an import rule, to the join; on an export rule
+                   (#2826), to the values the rule wrote to an account that stays. Select and explanation sit one caption
+                   gap apart, as a control and the text describing it. *@
+                <div class="d-flex flex-column" style="gap: var(--jim-space-caption)">
+                    @if (SyncRule.Direction == SyncRuleDirection.Import)
+                    {
+                        <MudSelect T="InboundOutOfScopeAction" @bind-Value="SyncRule.InboundOutOfScopeAction" @bind-Value:after="NotifyChangedAsync"
+                                   Label="@SyncRuleText.ScopeFallOutLabel" Variant="Variant.Outlined">
+                            <MudSelectItem Value="InboundOutOfScopeAction.Disconnect">
+                                @SyncRuleText.ScopeDisconnectOption
+                            </MudSelectItem>
+                            <MudSelectItem Value="InboundOutOfScopeAction.RemainJoined">
+                                @SyncRuleText.ScopeRemainJoined
+                            </MudSelectItem>
+                        </MudSelect>
+                        <MudAlert Severity="Severity.Info" Dense="true">
+                            @if (SyncRule.InboundOutOfScopeAction == InboundOutOfScopeAction.Disconnect)
+                            {
+                                <text>@SyncRuleText.ScopeDisconnectExplanation</text>
+                            }
+                            else
+                            {
+                                <text>@SyncRuleText.ScopeRemainJoinedExplanation</text>
+                            }
+                        </MudAlert>
+                    }
+                    else
+                    {
+                        <MudSelect T="OutboundOutOfScopeAction" @bind-Value="SyncRule.OutboundOutOfScopeAction" @bind-Value:after="NotifyChangedAsync"
+                                   Label="@SyncRuleText.ScopeFallOutLabel" Variant="Variant.Outlined">
+                            <MudSelectItem Value="OutboundOutOfScopeAction.RecallValues">
+                                @SyncRuleText.ScopeRecallValuesOption
+                            </MudSelectItem>
+                            <MudSelectItem Value="OutboundOutOfScopeAction.LeaveValues">
+                                @SyncRuleText.ScopeLeaveValuesOption
+                            </MudSelectItem>
+                        </MudSelect>
+                        <MudAlert Severity="Severity.Info" Dense="true">
+                            @if (SyncRule.OutboundOutOfScopeAction == OutboundOutOfScopeAction.RecallValues)
+                            {
+                                <text>@SyncRuleText.ScopeRecallValuesExplanation</text>
+                            }
+                            else
+                            {
+                                <text>@SyncRuleText.ScopeLeaveValuesExplanation</text>
+                            }
+                        </MudAlert>
+                    }
+                </div>
+
+                @if (SyncRule.ObjectScopingCriteriaGroups.Count == 0)
+                {
+                    <MudButton StartIcon="@Icons.Material.Filled.Add" Variant="Variant.Filled"
+                        OnClick="HandleOpenAddScopingCriteriaGroupDialog" DropShadow="false">@SyncRuleText.ScopeAddCriteriaGroup</MudButton>
+                }
+
+                <MudDialog @bind-Visible="_addScopingCriteriaGroupDialogVisible" Options="_dialogOptions">
+                    <TitleContent>
+                        <MudText Typo="Typo.h6">
+                            <MudIcon Icon="@Icons.Material.Filled.AccountTree" Class="mr-3" /> @SyncRuleText.ScopeAddCriteriaGroup
+                        </MudText>
+                    </TitleContent>
+                    <DialogContent>
+                        <MudSelect T="string" Label="@SyncRuleText.ScopeChooseGroupType" Required="true" Variant="Variant.Outlined"
+                            ToStringFunc="@(name => EnumDisplay.NameForDisplay<SearchGroupType>(name))"
+                            @bind-Value="_criteriaGroupTypeText">
+                            @foreach (var type in Enum.GetValues<SearchGroupType>())
+                            {
+                                <MudSelectItem Value="@type.ToString()">@type.ForDisplay()</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </DialogContent>
+                    <DialogActions>
+                        <MudButton DropShadow="false"
+                            OnClick="@(() => _addScopingCriteriaGroupDialogVisible = false)" Class="me-2">@CommonText.Cancel</MudButton>
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="HandleAddCriteriaGroupButtonClick"
+                            Disabled="DisableAddScopingCriteriaGroupFormButton()" DropShadow="false">@SyncRuleText.ScopeAddGroup
+                        </MudButton>
+                    </DialogActions>
+                </MudDialog>
+            }
+        </SectionStack>
     </MudPaper>
 
     @foreach (var rootCriteriaGroup in SyncRule.ObjectScopingCriteriaGroups)

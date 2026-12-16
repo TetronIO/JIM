@@ -1089,39 +1089,6 @@
   <data name="NoRulesHint" xml:space="preserve">
     <value>Objekte dieses Typs werden nur abgeglichen, wenn sie manuell verknüpft werden. Definieren Sie oben im Bereich „Abgleichsregel hinzufügen“ eine Regel.</value>
   </data>
-  <data name="MatchingRuleCreated" xml:space="preserve">
-    <value>Die Abgleichsregel wurde erstellt.</value>
-  </data>
-  <data name="MatchingRuleCreateFailed" xml:space="preserve">
-    <value>Die Abgleichsregel konnte nicht erstellt werden. Versuchen Sie es erneut oder prüfen Sie die Serverprotokolle.</value>
-  </data>
-  <data name="DeleteMatchingRuleTitle" xml:space="preserve">
-    <value>Abgleichsregel löschen</value>
-  </data>
-  <data name="DeleteMatchingRuleMessage" xml:space="preserve">
-    <value>Möchten Sie diese Abgleichsregel wirklich löschen? Dies kann nicht rückgängig gemacht werden.</value>
-  </data>
-  <data name="MatchingRuleDeleted" xml:space="preserve">
-    <value>Die Abgleichsregel wurde gelöscht.</value>
-  </data>
-  <data name="MatchingRuleDeleteFailed" xml:space="preserve">
-    <value>Die Abgleichsregel konnte nicht gelöscht werden. Versuchen Sie es erneut oder prüfen Sie die Serverprotokolle.</value>
-  </data>
-  <data name="MatchingRuleCaseState" xml:space="preserve">
-    <value>Die Abgleichsregel ist jetzt {0}.</value>
-  </data>
-  <data name="CaseSensitiveWord" xml:space="preserve">
-    <value>abhängig von der Groß-/Kleinschreibung</value>
-  </data>
-  <data name="CaseInsensitiveWord" xml:space="preserve">
-    <value>unabhängig von der Groß-/Kleinschreibung</value>
-  </data>
-  <data name="MatchingRuleUpdateFailed" xml:space="preserve">
-    <value>Die Abgleichsregel konnte nicht aktualisiert werden. Versuchen Sie es erneut oder prüfen Sie die Serverprotokolle.</value>
-  </data>
-  <data name="MatchingRulesReorderFailed" xml:space="preserve">
-    <value>Die Abgleichsregeln konnten nicht neu angeordnet werden. Versuchen Sie es erneut oder prüfen Sie die Serverprotokolle.</value>
-  </data>
   <data name="ModeSwitchFailed" xml:space="preserve">
     <value>Der Moduswechsel ist fehlgeschlagen: {0}</value>
   </data>
@@ -1523,5 +1490,53 @@
   </data>
   <data name="DataFlowPriorityTooltipNoOrder" xml:space="preserve">
     <value>Dieses Metaverse-Attribut verwendet den Beitragsmodus „{0}“: Jede Synchronisierungsregel, die dazu beiträgt, fügt ihre Werte hinzu, daher wird die Prioritätsreihenfolge nicht verwendet.</value>
+  </data>
+  <data name="MatchingUnsavedSummary" xml:space="preserve">
+    <value>Nicht gespeicherte Änderungen: {0}.</value>
+  </data>
+  <data name="MatchingSummaryAddedOne" xml:space="preserve">
+    <value>{0} Regel hinzugefügt</value>
+  </data>
+  <data name="MatchingSummaryAddedOther" xml:space="preserve">
+    <value>{0} Regeln hinzugefügt</value>
+  </data>
+  <data name="MatchingSummaryRemovedOne" xml:space="preserve">
+    <value>{0} Regel entfernt</value>
+  </data>
+  <data name="MatchingSummaryRemovedOther" xml:space="preserve">
+    <value>{0} Regeln entfernt</value>
+  </data>
+  <data name="MatchingSummaryChangedOne" xml:space="preserve">
+    <value>{0} Regel geändert</value>
+  </data>
+  <data name="MatchingSummaryChangedOther" xml:space="preserve">
+    <value>{0} Regeln geändert</value>
+  </data>
+  <data name="MatchingSummaryOrderChanged" xml:space="preserve">
+    <value>Reihenfolge geändert</value>
+  </data>
+  <data name="MatchingRulesSaved" xml:space="preserve">
+    <value>Die Objektabgleichsregeln wurden gespeichert.</value>
+  </data>
+  <data name="MatchingRulesSaveFailed" xml:space="preserve">
+    <value>Die Objektabgleichsregeln konnten nicht gespeichert werden. Ihre Änderungen sind weiterhin auf der Seite vorhanden. Versuchen Sie es erneut oder prüfen Sie die Serverprotokolle.</value>
+  </data>
+  <data name="MatchingRulesSavedReloadFailed" xml:space="preserve">
+    <value>Die Objektabgleichsregeln wurden gespeichert, konnten aber nicht neu geladen werden. Aktualisieren Sie die Seite, um sie anzuzeigen.</value>
+  </data>
+  <data name="MatchingPreviewStale" xml:space="preserve">
+    <value>Die Regeln wurden seit dieser Vorschau bearbeitet und beschreiben daher nicht mehr, was das Speichern bewirken würde. Zeigen Sie die Vorschau erneut an, um eine Aussage zu den aktuellen Änderungen zu erhalten.</value>
+  </data>
+  <data name="MatchingModeSwitchBlockedByUnsaved" xml:space="preserve">
+    <value>Speichern oder verwerfen Sie Ihre nicht gespeicherten Änderungen an den Objektabgleichsregeln, bevor Sie den Modus wechseln.</value>
+  </data>
+  <data name="MatchingLeavePageBody" xml:space="preserve">
+    <value>Sie haben nicht gespeicherte Änderungen an den Objektabgleichsregeln von {0}. Wenn Sie diese Seite verlassen, gehen sie verloren.</value>
+  </data>
+  <data name="MatchingLeavePageDiscard" xml:space="preserve">
+    <value>Verwerfen und verlassen</value>
+  </data>
+  <data name="MatchingLeavePageStay" xml:space="preserve">
+    <value>Auf dieser Seite bleiben</value>
   </data>
 </root>

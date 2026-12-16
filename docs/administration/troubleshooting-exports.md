@@ -80,6 +80,8 @@ The SQL Connector's messages begin `The database refused the change (...)`, nami
 
 **Check.** The next confirming import records no Export Pending items, and the Pending Export clears.
 
+**An eventually consistent Connected System is given time first.** Entra ID can answer an import with an object's values from before the export it follows, or leave an object JIM has just created out of a list. For ten minutes after a change was last exported to it, an import that does not show the change raises no Export Pending and no warning, and the change is not sent again. The object's execution item carries the outcome **Export awaiting confirmation** and the statement `We exported a change, and this import does not show it yet ...`, which names the attributes, or for a created object an import does not list, `We exported the creation of this object, and this import read every object and does not list it yet ...`. The Activity counts the object under **Exports Awaiting Confirmation**. There is nothing to fix: the next import judges the change again and confirms it once the system shows it. Export Pending for such a system means the change was still not shown ten minutes after its export, so compare the values as above. [Exports awaiting confirmation](../connectors/jim-graph-connector.md#exports-awaiting-confirmation) describes the hold.
+
 ## :material-lifebuoy: Still stuck?
 
 Collect these before asking for help:

@@ -6,7 +6,7 @@ using JIM.Models.Core;
 using JIM.Models.Interfaces;
 namespace JIM.Models.Staging;
 
-public class ConnectorDefinition : IAuditable, IConnectorCapabilities
+public class ConnectorDefinition : IAuditable, IConnectorCapabilities, IConnectorExportSettling
 {
     public int Id { get; set; }
 
@@ -182,6 +182,15 @@ public class ConnectorDefinition : IAuditable, IConnectorCapabilities
     /// Connected System using this Connector may deprovision with Disable.
     /// </summary>
     public bool SupportsDisable { get; set; }
+
+    /// <summary>
+    /// How long the Connector holds an export that its Connected System does not show yet, where that system is
+    /// eventually consistent (<see cref="IConnectorExportSettling"/>, #3210), or null when the Connector declares no
+    /// window. Mirrored from the Connector with its capability flags and reconciled on every startup, so that the
+    /// Connector's page, the API and a configuration snapshot can show it (#3217). It is there to be read by people:
+    /// the synchronisation asks the Connector itself, never this copy.
+    /// </summary>
+    public TimeSpan? ExportSettlingWindow { get; set; }
 
     /// <summary>
     /// Does an External ID identify one object across every Object Type of a Connected System using this Connector?

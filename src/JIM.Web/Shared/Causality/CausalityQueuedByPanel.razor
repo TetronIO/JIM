@@ -15,9 +15,10 @@
         </CardHeaderContent>
     </MudCardHeader>
     <MudCardContent>
+        <SectionStack>
         @if (QueuedBy.Rows.Count > 0)
         {
-            <MudText Class="mud-text-secondary mb-2">@CausalityText.QueuedByIntro</MudText>
+            <MudText Class="mud-text-secondary">@CausalityText.QueuedByIntro</MudText>
             <MudSimpleTable Dense="true" Elevation="0" Hover="true">
                 <thead>
                     <tr>
@@ -69,6 +70,7 @@
         {
             <div class="jim-causality-queued-note">@OmittedNote</div>
         }
+        </SectionStack>
     </MudCardContent>
 </MudCard>
 

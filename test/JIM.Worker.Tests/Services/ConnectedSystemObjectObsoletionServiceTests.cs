@@ -315,6 +315,7 @@ public class ConnectedSystemObjectObsoletionServiceTests
         {
             Id = 500,
             ConnectedSystemId = SurvivingSourceSystemId,
+            ConnectedSystemObjectTypeId = survivorType.Id,
             MetaverseObjectTypeId = _mvo.Type!.Id,
             Direction = SyncRuleDirection.Import,
             Enabled = true

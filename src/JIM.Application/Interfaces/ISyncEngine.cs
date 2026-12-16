@@ -252,6 +252,12 @@ public interface ISyncEngine
     /// re-send a change Exchange may simply not have made yet. Read only for a flagged change.</param>
     /// <param name="deletedObjectIds">The Connected System Objects the import learned the target deleted, or null: an
     /// exported removal of a reference to one is confirmed by the deletion, whatever the object still holds (#3053).</param>
+    /// <param name="exportSettlingCutoff">The instant after which an export is still inside the settling window the
+    /// Connected System's Connector declares (<c>SyncEngine.GetExportSettlingCutoff</c>), deciding whether a change the
+    /// import does not show is held because an eventually consistent system has not caught up with it (#3210). Null when
+    /// the Connector declares no window, in which case nothing is held on that account. A held change keeps its status,
+    /// is listed in <see cref="PendingExportReconciliationResult.HeldForSettlingChanges"/>, and is the caller's to state
+    /// on the object's execution item.</param>
     void ReconcileCsoAgainstPendingExport(
         ConnectedSystemObject connectedSystemObject,
         PendingExport? pendingExport,
@@ -259,7 +265,8 @@ public interface ISyncEngine
         IReadOnlySet<Guid>? metaverseObjectIdsOwedPassword = null,
         IReadOnlySet<Guid>? connectedSystemObjectIdsWithExchangeChange = null,
         IReadOnlyDictionary<int, ProbedAttributeValues>? probedValuesByAttributeId = null,
-        IReadOnlySet<Guid>? deletedObjectIds = null);
+        IReadOnlySet<Guid>? deletedObjectIds = null,
+        DateTime? exportSettlingCutoff = null);
 
     /// <summary>
     /// Judges the connector-defined changes a Pending Export holds while Exchange may still owe them (#2021) when the
@@ -312,11 +319,14 @@ public interface ISyncEngine
     /// <param name="metaverseObjectTypeId">The deleted Metaverse Object's type id, or null when it carries none.</param>
     /// <param name="exportRulesByMetaverseObjectTypeId">Enabled export Synchronisation Rules grouped by Metaverse Object Type id.</param>
     /// <param name="existingPendingExport">The Pending Export already attached to the CSO, if any, from the caller's pre-read or working set.</param>
+    /// <param name="coveringRuleIds">The ids of the export rules that have covered the CSO (hold a coverage record for it). Where no
+    /// export rule manages the account only these rules have a say; with none, the deletion only disconnects it.</param>
     MvoDeletionExportDecision DecideMvoDeletionExport(
         ConnectedSystemObject cso,
         int? metaverseObjectTypeId,
         IReadOnlyDictionary<int, List<SyncRule>> exportRulesByMetaverseObjectTypeId,
-        PendingExport? existingPendingExport);
+        PendingExport? existingPendingExport,
+        IReadOnlyCollection<int> coveringRuleIds);
 
     /// <summary>
     /// Decides what an export Synchronisation Rule's OutboundDeprovisionAction means for a CSO that has fallen
@@ -388,6 +398,9 @@ public interface ISyncEngine
     /// the database second). Tells a never-sent Create apart from one already sent and awaiting confirmation.</param>
     /// <param name="groupCreateStagedThisEvaluation">True when another rule covering the same account staged its Create in
     /// this evaluation (#2826), so this rule contributes every attribute it writes, whichever changed.</param>
+    /// <param name="stagesRegardlessOfWhatChanged">True for a rule sending everything it writes (it has started covering the
+    /// account) and for a recall's clears (#3209), neither of which depends on which Metaverse attribute changed, so the
+    /// relevance check against <paramref name="changedAttributes"/> is skipped.</param>
     OutboundStagingDecision DecideOutboundStaging(
         MetaverseObject mvo,
         SyncRule exportRule,
@@ -395,7 +408,8 @@ public interface ISyncEngine
         List<MetaverseObjectAttributeValue> changedAttributes,
         bool recallSemantics,
         PendingExport? existingPendingExport,
-        bool groupCreateStagedThisEvaluation = false);
+        bool groupCreateStagedThisEvaluation = false,
+        bool stagesRegardlessOfWhatChanged = false);
 
     /// <summary>
     /// Merges newly evaluated attribute changes into a Pending Export this run has already staged for the
@@ -543,4 +557,16 @@ public interface ISyncEngine
         bool connectedSystemObjectIsJoined,
         IReadOnlyDictionary<int, SyncRule> syncRulesById,
         IReadOnlySet<int> classMembershipAttributeIds);
+
+    /// <summary>
+    /// Selects the queued changes an export Synchronisation Rule left on an Update Pending Export when its account left the
+    /// rule's scope and the join was kept (#3170): the rule stops covering the account and a kept join exports nothing, so
+    /// the changes it queued while the object was in scope are withdrawn. Only changes attributed to
+    /// <paramref name="departingRuleId"/> and awaiting a send (Pending or ExportedNotConfirmed) are selected; another rule's
+    /// changes, changes with no rule attribution, Create and Delete exports, and exports a connector is executing never are.
+    /// Pure; mutates nothing.
+    /// </summary>
+    /// <param name="pendingExport">The account's Pending Export, with its attribute changes loaded.</param>
+    /// <param name="departingRuleId">The id of the export Synchronisation Rule the object left the scope of.</param>
+    IReadOnlyList<PendingExportAttributeValueChange> SelectQueuedChangesOfDepartingRule(PendingExport pendingExport, int departingRuleId);
 }

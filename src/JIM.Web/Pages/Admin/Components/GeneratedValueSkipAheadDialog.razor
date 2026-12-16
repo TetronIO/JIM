@@ -13,13 +13,15 @@
 
 <ConsequenceConfirmationDialog ConfirmButtonText="@GeneratedValueText.SkipAheadConfirm" ConfirmButtonColour="Color.Primary">
     <LeadingContent>
-        <MudText Typo="Typo.body1">
-            @string.Format(CultureInfo.CurrentCulture, GeneratedValueText.SkipAheadLeading,
-                CurrentNextFormatted, NewStartFormatted, CurrentNextFormatted, NewStartLessOneFormatted)
-        </MudText>
-        <MudText Typo="Typo.body2" Class="mud-text-secondary mt-2">
-            @GeneratedValueText.SkipAheadReasons
-        </MudText>
+        <SectionStack>
+            <MudText Typo="Typo.body1">
+                @string.Format(CultureInfo.CurrentCulture, GeneratedValueText.SkipAheadLeading,
+                    CurrentNextFormatted, NewStartFormatted, CurrentNextFormatted, NewStartLessOneFormatted)
+            </MudText>
+            <MudText Typo="Typo.body2" Class="mud-text-secondary jim-section-caption">
+                @GeneratedValueText.SkipAheadReasons
+            </MudText>
+        </SectionStack>
     </LeadingContent>
 </ConsequenceConfirmationDialog>
 

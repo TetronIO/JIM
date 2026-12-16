@@ -17,17 +17,19 @@
         }
         else
         {
-            <MudStack Spacing="4">
+            <SectionStack>
                 @if (_impact.BlockedByValues)
                 {
                     <MudAlert Severity="Severity.Error">
-                        <MudText Typo="Typo.subtitle2">@string.Format(System.Globalization.CultureInfo.CurrentCulture, SyncRuleText.RemoveBindingHasValue, _impact.ObjectsWithValues, _impact.MetaverseObjectTypeName)</MudText>
-                        @if (!string.IsNullOrEmpty(_impact.MetaverseObjectTypePluralName))
-                        {
-                            <MudLink Href="@Utilities.GetMetaverseObjectHasAttributeSearchHref(_impact.MetaverseObjectTypePluralName, _impact.AttributeName)" Class="mt-1 d-inline-flex align-center">
-                                <MudIcon Icon="@Icons.Material.Filled.OpenInNew" Size="Size.Small" Class="mr-1" />@SyncRuleText.RemoveBindingViewObjects
-                            </MudLink>
-                        }
+                        <div class="jim-line-stack">
+                            <MudText Typo="Typo.subtitle2">@string.Format(System.Globalization.CultureInfo.CurrentCulture, SyncRuleText.RemoveBindingHasValue, _impact.ObjectsWithValues, _impact.MetaverseObjectTypeName)</MudText>
+                            @if (!string.IsNullOrEmpty(_impact.MetaverseObjectTypePluralName))
+                            {
+                                <MudLink Href="@Utilities.GetMetaverseObjectHasAttributeSearchHref(_impact.MetaverseObjectTypePluralName, _impact.AttributeName)" Class="d-inline-flex align-center">
+                                    <MudIcon Icon="@Icons.Material.Filled.OpenInNew" Size="Size.Small" Class="mr-1" />@SyncRuleText.RemoveBindingViewObjects
+                                </MudLink>
+                            }
+                        </div>
                     </MudAlert>
                     <MudText Typo="Typo.body2" Class="mud-text-secondary">
                         @SyncRuleText.RemoveBindingClearFirst
@@ -36,15 +38,17 @@
                 @if (_impact.BlockedByReaders)
                 {
                     <MudAlert Severity="Severity.Error">
-                        <MudText Typo="Typo.subtitle2">@string.Format(System.Globalization.CultureInfo.CurrentCulture, SyncRuleText.RemoveBindingReadBy, _impact.Readers.Count, _impact.MetaverseObjectTypeName)</MudText>
-                        <MudList T="string" Dense="true" Class="mt-1">
-                            @foreach (var reader in _impact.Readers)
-                            {
-                                <MudListItem T="string" Icon="@Icons.Material.Filled.Link" Href="@Helpers.AttributeReaderHref(reader)">
-                                    @reader.ShowDescription()
-                                </MudListItem>
-                            }
-                        </MudList>
+                        <div class="jim-line-stack">
+                            <MudText Typo="Typo.subtitle2">@string.Format(System.Globalization.CultureInfo.CurrentCulture, SyncRuleText.RemoveBindingReadBy, _impact.Readers.Count, _impact.MetaverseObjectTypeName)</MudText>
+                            <MudList T="string" Dense="true">
+                                @foreach (var reader in _impact.Readers)
+                                {
+                                    <MudListItem T="string" Icon="@Icons.Material.Filled.Link" Href="@Helpers.AttributeReaderHref(reader)">
+                                        @reader.ShowDescription()
+                                    </MudListItem>
+                                }
+                            </MudList>
+                        </div>
                     </MudAlert>
                     <MudText Typo="Typo.body2" Class="mud-text-secondary">
                         @SyncRuleText.RemoveBindingChangeFirst
@@ -59,19 +63,21 @@
                     @if (_cascadeReferences.Count > 0)
                     {
                         <MudAlert Severity="Severity.Warning">
-                            <MudText Typo="Typo.subtitle2">@string.Format(System.Globalization.CultureInfo.CurrentCulture, SyncRuleText.RemoveBindingCascadeTitle, _cascadeReferences.Count)</MudText>
-                            <MudList T="string" Dense="true" Class="mt-1">
-                                @foreach (var reference in _cascadeReferences)
-                                {
-                                    <MudListItem T="string" Icon="@Icons.Material.Filled.Link">
-                                        @MessageDisplay.Show(reference.DescriptionDetail, reference.Description)
-                                    </MudListItem>
-                                }
-                            </MudList>
+                            <div class="jim-line-stack">
+                                <MudText Typo="Typo.subtitle2">@string.Format(System.Globalization.CultureInfo.CurrentCulture, SyncRuleText.RemoveBindingCascadeTitle, _cascadeReferences.Count)</MudText>
+                                <MudList T="string" Dense="true">
+                                    @foreach (var reference in _cascadeReferences)
+                                    {
+                                        <MudListItem T="string" Icon="@Icons.Material.Filled.Link">
+                                            @MessageDisplay.Show(reference.DescriptionDetail, reference.Description)
+                                        </MudListItem>
+                                    }
+                                </MudList>
+                            </div>
                         </MudAlert>
 
-                        <div>
-                            <MudText Typo="Typo.body2" Class="mb-1">@((MarkupString)string.Format(System.Globalization.CultureInfo.CurrentCulture, SyncRuleText.RemoveBindingTypeToConfirm, "<b>" + System.Net.WebUtility.HtmlEncode(_impact.AttributeName) + "</b>"))</MudText>
+                        <div class="jim-line-stack">
+                            <MudText Typo="Typo.body2">@((MarkupString)string.Format(System.Globalization.CultureInfo.CurrentCulture, SyncRuleText.RemoveBindingTypeToConfirm, "<b>" + System.Net.WebUtility.HtmlEncode(_impact.AttributeName) + "</b>"))</MudText>
                             <MudTextField @bind-Value="_confirmText" Variant="Variant.Outlined" Immediate="true"
                                           Placeholder="@_impact.AttributeName" AutoFocus="true"
                                           Adornment="Adornment.End"
@@ -79,7 +85,7 @@
                         </div>
                     }
                 }
-            </MudStack>
+            </SectionStack>
         }
     </DialogContent>
     <DialogActions>

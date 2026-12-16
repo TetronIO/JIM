@@ -11,8 +11,8 @@ namespace JIM.TestGraphService;
 
 /// <summary>
 /// An in-memory Microsoft Entra ID tenant answering the Microsoft Graph requests the Connector makes: the token
-/// endpoint, paged user and group lists, single objects, group members (directly and through <c>$batch</c>), the
-/// cloud-managed query, delta baselines and delta rounds. Pages honour <c>$top</c> and continue through
+/// endpoint, paged user and group lists, single objects, group members (directly and through <c>$batch</c>), delta
+/// baselines and delta rounds. Pages honour <c>$top</c> and continue through
 /// <c>$skiptoken</c>, as Graph's do.
 /// <para>
 /// The unit suite drives it in process, and the integration stack serves it over HTTPS as a stand-in for Microsoft
@@ -24,7 +24,11 @@ namespace JIM.TestGraphService;
 /// A delta round returns what was recorded through <see cref="RecordChange"/> and <see cref="RecordRemoval"/> since the
 /// round's link was issued, in the order recorded, and issues a new link at its end, as Graph does. Each recorded entry
 /// is reported separately, so an object recorded twice appears twice, as a group whose member changes span pages does.
-/// With <see cref="RecordsWrites"/> on, the tenant records its own writes, as Graph does.
+/// A changed object is reported with the properties the round's first request selected, as it holds them when the round
+/// is read, while <see cref="AnswerReadsAsItStandsNow"/> makes a read of it by id answer from before the change.
+/// With <see cref="RecordsWrites"/> on, the tenant records its own writes, as Graph does, a membership or ownership write
+/// with who was added or removed (<c>members@delta</c>, <c>owners@delta</c>). <see cref="LagReads"/> has reads answer from
+/// before the writes that follow, for every object written rather than one named ahead (#3220).
 /// </remarks>
 public partial class MockGraphTenant
 {
@@ -42,12 +46,6 @@ public partial class MockGraphTenant
     public Dictionary<string, MemberList> Members { get; } = [];
 
     public Dictionary<string, OwnerList> Owners { get; } = [];
-
-    /// <summary>Ids the cloud-managed query reports for users and for groups.</summary>
-    public HashSet<string> CloudManaged { get; } = [];
-
-    /// <summary>When set, the cloud-managed query answers with this status instead.</summary>
-    public HttpStatusCode? CloudManagedQueryStatus { get; set; }
 
     /// <summary>Group ids whose members request fails with this status.</summary>
     public Dictionary<string, HttpStatusCode> MembersFailures { get; } = [];
@@ -89,6 +87,10 @@ public partial class MockGraphTenant
     public List<string> MembersRequested { get; } = [];
 
     private readonly Dictionary<string, List<JsonObject>> _deltaEntries = new() { ["users"] = [], ["groups"] = [] };
+    private readonly Dictionary<string, string> _deltaSelects = [];
+    private readonly Dictionary<string, (JsonObject AsItWas, int Reads)> _staleReads = [];
+    private readonly Dictionary<string, (MemberList AsTheyWere, int Reads)> _staleMembers = [];
+    private readonly Dictionary<string, int> _membersNotFound = [];
     private readonly Dictionary<string, int> _deltaTokenPositions = [];
     private int _deltaTokenCount;
 
@@ -109,9 +111,71 @@ public partial class MockGraphTenant
         return group;
     }
 
-    /// <summary>Records that an object changed, so the next delta round reports it.</summary>
+    /// <summary>
+    /// Records that an object changed, so the next delta round reports it, with the properties the round's first request
+    /// selected as the object holds them when the round is read.
+    /// </summary>
     public void RecordChange(string collection, string id) =>
         _deltaEntries[collection].Add(new JsonObject { ["id"] = id });
+
+    /// <summary>
+    /// Records that a relationship of an object changed (a group's <c>members</c> or <c>owners</c>, a user's
+    /// <c>manager</c>), so the next delta round that selected the relationship reports the object with those added and
+    /// removed in a <c>{relationship}@delta</c> annotation, as Graph does. It does not change the relationship itself.
+    /// </summary>
+    public void RecordRelationshipChange(string collection, string id, string relationship,
+        IEnumerable<(string Type, string Id)>? added = null, IEnumerable<(string Type, string Id)>? removed = null)
+    {
+        var changes = new JsonArray();
+        foreach (var (type, relatedId) in added ?? [])
+            changes.Add(new JsonObject { ["@odata.type"] = $"#microsoft.graph.{type}", ["id"] = relatedId });
+        foreach (var (type, relatedId) in removed ?? [])
+            changes.Add(new JsonObject { ["@odata.type"] = $"#microsoft.graph.{type}", ["id"] = relatedId, ["@removed"] = new JsonObject { ["reason"] = "deleted" } });
+        _deltaEntries[collection].Add(new JsonObject { ["id"] = id, [$"{relationship}@delta"] = changes });
+    }
+
+    /// <summary>
+    /// Answers the next <paramref name="reads"/> reads of a group's members with 404, as a replica that has not yet
+    /// received a group just made answers, though the group is listed and can be read. Zero reads stops it.
+    /// </summary>
+    public void AnswerMembersNotFound(string groupId, int reads)
+    {
+        if (reads <= 0)
+            _membersNotFound.Remove(groupId);
+        else
+            _membersNotFound[groupId] = reads;
+    }
+
+    /// <summary>
+    /// Answers the next <paramref name="reads"/> reads of a group's members with its members as they stand now, whatever
+    /// is changed afterwards, as a replica that has not yet received a change answers. Zero reads stops it.
+    /// </summary>
+    public void AnswerMembersAsTheyStandNow(string groupId, int reads)
+    {
+        if (reads <= 0)
+        {
+            _staleMembers.Remove(groupId);
+            return;
+        }
+
+        var asTheyWere = new MemberList();
+        foreach (var member in Members.GetValueOrDefault(groupId) ?? [])
+            asTheyWere.Add(member);
+        _staleMembers[groupId] = (asTheyWere, reads);
+    }
+
+    /// <summary>
+    /// Answers the next <paramref name="reads"/> reads of one object by its id with the object as it stands now, whatever
+    /// is changed afterwards, as a replica that has not yet received a change answers. A delta round still reports the
+    /// object as changed, with its new values. Zero reads stops it.
+    /// </summary>
+    public void AnswerReadsAsItStandsNow(string collection, string id, int reads)
+    {
+        if (reads > 0 && Collection(collection).TryGet(id, out var graphObject))
+            _staleReads[id] = ((JsonObject)graphObject.DeepClone(), reads);
+        else
+            _staleReads.Remove(id);
+    }
 
     /// <summary>Records that an object was removed, so the next delta round reports it with an <c>@removed</c> annotation.</summary>
     public void RecordRemoval(string collection, string id, string reason = "deleted")
@@ -167,7 +231,9 @@ public partial class MockGraphTenant
                 return Batch(request);
 
             var body = request.Content == null ? null : ParseBody(request.Content.ReadAsStringAsync().GetAwaiter().GetResult());
-            return Json(Dispatch(request.Method, path, query, body));
+            var answer = Dispatch(request.Method, path, query, body);
+            Logged(request.Method, path, answer.Status);
+            return Json(answer);
         }
     }
 
@@ -184,23 +250,13 @@ public partial class MockGraphTenant
         if (path is "users/$count" or "groups/$count")
             return (200, JsonValue.Create(Collection(path.Split('/')[0]).Count));
 
-        if ((path is "users" or "groups") && query["$filter"]?.Contains("onPremisesSyncBehavior/isCloudManaged", StringComparison.Ordinal) == true)
-        {
-            if (CloudManagedQueryStatus is { } status)
-                return ((int)status, new JsonObject { ["error"] = new JsonObject { ["code"] = "Request_UnsupportedQuery", ["message"] = "Unsupported query." } });
-
-            var source = Collection(path);
-            var ids = CloudManaged.Where(source.Contains).Select(id => (JsonNode)new JsonObject { ["id"] = id });
-            return (200, new JsonObject { ["value"] = new JsonArray(ids.ToArray()) });
-        }
-
         if (path is "users" or "groups")
         {
             var top = int.Parse(query["$top"] ?? "100");
             if (query["$filter"] is { } filter)
                 return Filtered(path, filter, top, query);
 
-            var page = PageOf(path, Collection(path), top, query, o => Project(o, query, path));
+            var page = PageOf(path, Collection(path), top, query, o => AsListed(o) is { } listed ? Project(listed, query, path) : null);
             if (query["$count"] == "true")
                 page["@odata.count"] = Collection(path).Count;
             return (200, page);
@@ -226,8 +282,39 @@ public partial class MockGraphTenant
             if (MembersFailures.TryGetValue(groupId, out var failure))
                 return ((int)failure, new JsonObject { ["error"] = new JsonObject { ["code"] = "Request_ResourceNotFound", ["message"] = "Not found." } });
 
+            // A group just made, which a replica that has not yet received it does not know.
+            if (_membersNotFound.TryGetValue(groupId, out var notFound))
+            {
+                if (notFound <= 1)
+                    _membersNotFound.Remove(groupId);
+                else
+                    _membersNotFound[groupId] = notFound - 1;
+                return (404, new JsonObject { ["error"] = new JsonObject { ["code"] = "Request_ResourceNotFound", ["message"] = $"Resource '{groupId}' does not exist or one of its queried reference-property objects are not present." } });
+            }
+
             var top = Math.Min(int.Parse(query["$top"] ?? "100"), MembersPageSize);
             var members = Members.GetValueOrDefault(groupId) ?? [];
+
+            // Reads lagging the tenant's own writes (#3220): the members as they were, or, for a group just made, not found.
+            if (!_staleMembers.ContainsKey(groupId) && TryMembersBehind(groupId, firstPage: query["$skiptoken"] == null, out var asTheyWere))
+            {
+                if (asTheyWere == null)
+                    return (404, new JsonObject { ["error"] = new JsonObject { ["code"] = "Request_ResourceNotFound", ["message"] = $"Resource '{groupId}' does not exist or one of its queried reference-property objects are not present." } });
+                members = asTheyWere;
+            }
+
+            // A read answered from before a change: counted once a read, on its first page.
+            if (_staleMembers.TryGetValue(groupId, out var stale))
+            {
+                members = stale.AsTheyWere;
+                if (query["$skiptoken"] == null)
+                {
+                    if (stale.Reads <= 1)
+                        _staleMembers.Remove(groupId);
+                    else
+                        _staleMembers[groupId] = (stale.AsTheyWere, stale.Reads - 1);
+                }
+            }
             var page = PageOf($"groups/{groupId}/members", members, top, query,
                 m => new JsonObject { ["@odata.type"] = $"#microsoft.graph.{m.Type}", ["id"] = m.Id });
             if (query["$count"] == "true")
@@ -268,9 +355,10 @@ public partial class MockGraphTenant
             return (400, new JsonObject { ["error"] = new JsonObject { ["code"] = "Request_UnsupportedQuery", ["message"] = $"This tenant does not filter by {filter}." } });
         }
 
-        var matching = Collection(path).Where(matches).ToList();
+        // What a list answers is what is filtered: an object as it was before a change still held back, and not one no list holds yet.
+        var matching = Collection(path).Where(o => AsListedUncounted(o) is { } listed && matches(listed)).ToList();
         var offset = query["$skiptoken"] is { } skipToken ? int.Parse(skipToken) : 0;
-        var page = new JsonObject { ["value"] = new JsonArray(matching.Skip(offset).Take(top).Select(o => Project(o, query, path)).ToArray()) };
+        var page = new JsonObject { ["value"] = new JsonArray(matching.Skip(offset).Take(top).Select(o => Project(AsRead(o), query, path)).ToArray()) };
         if (query["$count"] == "true")
             page["@odata.count"] = matching.Count;
         if (offset + top < matching.Count)
@@ -311,8 +399,12 @@ public partial class MockGraphTenant
             return (400, new JsonObject { ["error"] = new JsonObject { ["code"] = "badRequest", ["message"] = "This tenant only starts rounds from a token." } });
         }
 
+        // A round tracks what its first request selected, and its links carry that selection for it.
+        if (query["$select"] is { } select)
+            _deltaSelects[collection] = select;
+
         var count = deltaToken == "latest" ? 0 : Math.Min(DeltaPageSize, entries.Count - start);
-        var page = entries.GetRange(start, count).Select(e => (JsonNode)e.DeepClone()).ToArray();
+        var page = entries.GetRange(start, count).Select(e => ChangeEntry(collection, e)).ToArray();
         var result = new JsonObject { ["value"] = new JsonArray(page) };
         var next = start + page.Length;
         if (deltaToken != "latest" && next < entries.Count)
@@ -328,13 +420,56 @@ public partial class MockGraphTenant
         return (200, result);
     }
 
+    /// <summary>
+    /// A changed object as a round reports it: its id with the selected properties it holds as the round is read, as
+    /// Graph reports a change with the object's latest state. A removal, or an object the tenant does not hold, is
+    /// reported as it was recorded.
+    /// </summary>
+    private JsonNode ChangeEntry(string collection, JsonObject recorded)
+    {
+        if (recorded.ContainsKey("@removed") || !_deltaSelects.TryGetValue(collection, out var select)
+                                             || !Collection(collection).TryGet((string)recorded["id"]!, out var graphObject))
+            return recorded.DeepClone();
+
+        var selected = select.Split(',', StringSplitOptions.RemoveEmptyEntries).ToHashSet();
+        var entry = new JsonObject();
+        foreach (var (name, value) in graphObject)
+        {
+            if (name == "id" || selected.Contains(name))
+                entry[name] = value?.DeepClone();
+        }
+
+        // A relationship's changes are reported only to a round that selected it.
+        foreach (var (name, value) in recorded)
+        {
+            if (name.EndsWith("@delta", StringComparison.Ordinal) && selected.Contains(name[..^"@delta".Length]))
+                entry[name] = value?.DeepClone();
+        }
+
+        return entry;
+    }
+
     private (int Status, JsonNode? Body) ReadOne(string collection, string id, NameValueCollection query)
     {
         var found = Collection(collection).TryGet(id, out var graphObject);
+        var answeredAsItStood = false;
+        if (found && _staleReads.TryGetValue(id, out var stale))
+        {
+            answeredAsItStood = true;
+            graphObject = stale.AsItWas;
+            if (stale.Reads <= 1)
+                _staleReads.Remove(id);
+            else
+                _staleReads[id] = (stale.AsItWas, stale.Reads - 1);
+        }
 
         // Graph also finds a user by their user principal name.
         if (!found && collection == "users" && id.Contains('@') && UserPrincipalNameTaken(id))
             found = Users.TryGet(_userPrincipalNames[id], out graphObject);
+
+        // A read lagging the tenant's own writes (#3220) answers with the object as it was before them.
+        if (found && !answeredAsItStood)
+            graphObject = AsRead(graphObject!);
         if (NotYetReadable.TryGetValue(id, out var misses) && misses > 0)
         {
             NotYetReadable[id] = misses - 1;
@@ -354,7 +489,9 @@ public partial class MockGraphTenant
         {
             var url = new Uri(new Uri(Graph), item!["url"]!.GetValue<string>().TrimStart('/'));
             var method = new HttpMethod(item["method"]!.GetValue<string>());
-            var (status, answer) = Dispatch(method, Uri.UnescapeDataString(url.AbsolutePath["/v1.0/".Length..]), HttpUtility.ParseQueryString(url.Query), item["body"]?.DeepClone());
+            var path = Uri.UnescapeDataString(url.AbsolutePath["/v1.0/".Length..]);
+            var (status, answer) = Dispatch(method, path, HttpUtility.ParseQueryString(url.Query), item["body"]?.DeepClone());
+            Logged(method, path, status);
             responses.Add(new JsonObject { ["id"] = item["id"]!.GetValue<string>(), ["status"] = status, ["body"] = answer });
         }
 
@@ -365,12 +502,13 @@ public partial class MockGraphTenant
     /// A page of up to <paramref name="top"/> items. Its <c>$skiptoken</c> is the position the next page starts from,
     /// which stays valid however many items are removed meanwhile; the rest of the query is carried onto the link.
     /// </summary>
-    private static JsonObject PageOf<TKey, TItem>(string path, IndexedList<TKey, TItem> source, int top, NameValueCollection query, Func<TItem, JsonNode> project)
+    private static JsonObject PageOf<TKey, TItem>(string path, IndexedList<TKey, TItem> source, int top, NameValueCollection query, Func<TItem, JsonNode?> project)
         where TKey : notnull
     {
         var start = query["$skiptoken"] is { } skipToken ? int.Parse(skipToken) : 0;
         var items = source.Page(start, top, out var next);
-        var page = new JsonObject { ["value"] = new JsonArray(items.Select(project).ToArray()) };
+        // An item projected as nothing is left out of its page, which is then short, as a page of Graph's may be.
+        var page = new JsonObject { ["value"] = new JsonArray(items.Select(project).Where(item => item != null).ToArray()) };
         if (next < source.Extent)
         {
             var carried = string.Concat(query.AllKeys.Where(k => k != "$skiptoken").Select(k => $"&{k}={Uri.EscapeDataString(query[k]!)}"));

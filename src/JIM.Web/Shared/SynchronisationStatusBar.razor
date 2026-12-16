@@ -1,0 +1,357 @@
+@using System.Globalization
+@using System.Text.RegularExpressions
+@using JIM.Models.Activities
+@using JIM.Models.Core
+@using JIM.Models.Core.DTOs
+@using JIM.Models.Tasking
+@using JIM.Web.Models
+@implements IDisposable
+@inject IJimApplicationFactory JimFactory
+@inject IUiNotificationService UiNotifications
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject IDialogService DialogService
+@inject ILogger<SynchronisationStatusBar> Logger
+
+@* Copyright (c) Tetron Limited. All rights reserved. *@
+@* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
+
+@* The bar across the top of every page (#1619). An administrator always sees it, in one of four states: on (neutral,
+   with what is running, the next Schedule and a Pause button), paused and finishing, paused with nothing running, and
+   paused for longer than its warn-after period (an alert). Everyone else sees the instance name only, or nothing when
+   there is none. What it shows is decided by SynchronisationStatusBarDisplay; this component reads the state, keeps it
+   fresh and draws it. Left to right: instance name, status text, one button.
+
+   Fresh means: re-read on a SynchronisationStateChanged notification and on a run starting or finishing, and polled
+   every fifteen seconds when real time is not available. A notification is a hint, so the state is always re-read,
+   never taken from it. The tick also re-renders when real time is available, because a pause crosses its warn-after
+   threshold by the clock alone. *@
+
+@if (_display is { IsVisible: true } display)
+{
+    @if (!display.IsAdministratorBar)
+    {
+        <div class="jim-instance-bar" role="status" aria-label="@SynchronisationStateText.BarStatusLabel">
+            <span class="jim-title-accent">@display.InstanceName</span>
+        </div>
+    }
+    else if (!display.IsPaused)
+    {
+        @* On: neutral, in the instance bar's own colours. Nothing is wrong, so it is not an alert and its button is an ordinary one. *@
+        <div class="jim-instance-bar jim-sync-status-bar-on" role="status" aria-label="@SynchronisationStateText.BarStatusLabel" data-testid="synchronisation-status-bar">
+            @if (display.InstanceName is { } onName)
+            {
+                <span class="jim-sync-status-bar-name jim-title-accent">@onName</span>
+            }
+            <span class="jim-sync-status-bar-message" data-testid="synchronisation-status-bar-message">
+                <span class="jim-sync-status-bar-dot" aria-hidden="true"></span><strong>@SynchronisationStateText.BarOn</strong> @RunningText() @NextScheduleText()
+            </span>
+            <MudButton Variant="Variant.Filled" Size="Size.Small" OnClick="PauseAsync" data-testid="synchronisation-status-bar-pause">@SynchronisationStateText.BarPauseButton</MudButton>
+        </div>
+    }
+    else
+    {
+        var pause = display.State!.Pause!;
+        var severity = display.IsEscalated ? Severity.Error : Severity.Warning;
+        <MudAlert Severity="@severity" Dense="true" Square="true" Class="@($"jim-sync-status-bar{(display.IsEscalated ? " jim-sync-status-bar-escalated" : "")}")"
+                  role="@(display.IsEscalated ? "alert" : "status")" aria-label="@SynchronisationStateText.BarStatusLabel" data-testid="synchronisation-status-bar">
+            @if (display.InstanceName is { } pausedName)
+            {
+                <span class="jim-sync-status-bar-name">@pausedName</span>
+            }
+            <span class="jim-sync-status-bar-message" title="@pause.Reason" data-testid="synchronisation-status-bar-message">
+                @* Each sentence is followed by a space written as an expression: Razor drops whitespace-only text between two expressions. *@
+                <span class="jim-sync-status-bar-dot" aria-hidden="true"></span>@PausedText(pause, display.IsEscalated)@(" ")
+                @if (display.IsEscalated && pause.SkippedScheduleRuns > 0)
+                {
+                    @Counted(pause.SkippedScheduleRuns, SynchronisationStateText.BarSkippedOne, SynchronisationStateText.BarSkippedOther)@(" ")
+                }
+                @* Runs still finishing is the one thing here that says it is not yet safe to change anything, so it keeps its weight; "Nothing is running" is the ordinary case and reads as ordinary text. *@
+                @if (display.RunsUnderWay > 0)
+                {
+                    <strong>@FinishingText(display.RunsUnderWay)</strong>
+                }
+                else
+                {
+                    @SynchronisationStateText.BarNothingRunning
+                }
+            </span>
+            <span class="jim-sync-status-bar-actions">
+                <AlertButton Severity="@severity" Size="Size.Small" OnClick="ResumeAsync" data-testid="synchronisation-status-bar-resume">@SynchronisationStateText.BarResumeButton</AlertButton>
+            </span>
+        </MudAlert>
+    }
+}
+
+@code {
+    /// <summary>
+    /// How often the bar re-evaluates itself, and re-reads the state when real time is not available.
+    /// </summary>
+    private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(15);
+
+    /// <summary>
+    /// Stands in for the pausing administrator's name while a sentence is formatted, so the sentence can be split around
+    /// the name and the name drawn as a link. Not a character any template or name contains.
+    /// </summary>
+    private const string NameMarker = "\u0001";
+
+    /// <summary>
+    /// Stands in for the reason in the same way. The reason is the administrator's own text, so it is put in after the
+    /// sentence has been split, where nothing in it can be read as one of the sentence's own marks.
+    /// </summary>
+    private const string ReasonMarker = "\u0002";
+
+    // The paused sentences mark the words that name the state with a strong element, so each language chooses its own.
+    private const string EmphasisStart = "<strong>";
+    private const string EmphasisEnd = "</strong>";
+
+    private static readonly Regex PausedSentenceMarks = new($"({EmphasisStart}|{EmphasisEnd}|{NameMarker}|{ReasonMarker})", RegexOptions.Compiled);
+
+    /// <summary>
+    /// The instance name, read once by the layout.
+    /// </summary>
+    [Parameter]
+    public string? InstanceName { get; set; }
+
+    /// <summary>
+    /// Raised whenever what the bar shows changes, so the layout can make room for it (the drawer and the panels sit
+    /// below the bar, whose height depends on its state).
+    /// </summary>
+    [Parameter]
+    public EventCallback<SynchronisationStatusBarDisplay> DisplayChanged { get; set; }
+
+    private SynchronisationState? _state;
+    private SynchronisationRunsUnderWay? _runs;
+    private SynchronisationStatusBarDisplay? _display;
+
+    // What the layout was last told. It starts out assuming no bar, which is what Hidden means.
+    private SynchronisationStatusBarKind _toldLayout = SynchronisationStatusBarKind.Hidden;
+    private bool _isAdministrator;
+    private Timer? _pollTimer;
+    private bool _disposed;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        _isAdministrator = authState.User.IsInRole(Constants.BuiltInRoles.Administrator);
+
+        UiNotifications.SynchronisationStateChanged += OnSynchronisationStateChanged;
+        UiNotifications.WorkerTaskChanged += OnWorkerTaskChanged;
+
+        await TryReadStateAsync();
+        Evaluate();
+        _pollTimer = new Timer(async _ => await OnPollTimerElapsedAsync(), null, PollInterval, Timeout.InfiniteTimeSpan);
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // The name arrives after the first render in some hosts; the decision depends on it. This also runs straight
+        // after the first read, which is when a bar that is there from the start tells the layout so.
+        Evaluate();
+        await TellLayoutAsync();
+    }
+
+    /// <summary>
+    /// Tells the layout what the bar shows, when that differs from what it was last told. The layout starts out
+    /// assuming no bar, so this compares with what was last sent rather than with the previous state: a bar present
+    /// from the first render has changed nothing, and must still be announced or the page sits underneath it.
+    /// </summary>
+    private async Task TellLayoutAsync()
+    {
+        if (_display is not { } display || display.Kind == _toldLayout)
+            return;
+
+        _toldLayout = display.Kind;
+        await DisplayChanged.InvokeAsync(display);
+    }
+
+    /// <summary>
+    /// Reads the state, and what is running when something is. A failed read is logged and the last verdict stands; the
+    /// next notification or tick retries.
+    /// </summary>
+    private async Task<bool> TryReadStateAsync()
+    {
+        // Only administrators are shown the state, so nobody else costs a read.
+        if (!_isAdministrator)
+        {
+            _state = null;
+            _runs = null;
+            return true;
+        }
+
+        try
+        {
+            using var jim = JimFactory.Create();
+            var snapshot = await SynchronisationStateSnapshot.ReadAsync(jim);
+            _state = snapshot.State;
+            _runs = snapshot.Runs;
+            return true;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // The bar is a courtesy on top of the Operations page, not a place to surface a database hiccup of its own;
+            // but a read that keeps failing must not go unremarked.
+            Logger.LogWarning(ex, "The synchronisation status bar could not read the synchronisation state; it keeps showing the last state it read.");
+            return false;
+        }
+    }
+
+    private void Evaluate() => _display = SynchronisationStatusBarDisplay.From(_state, _isAdministrator, InstanceName);
+
+    private void OnSynchronisationStateChanged() => _ = RefreshAsync();
+
+    private void OnWorkerTaskChanged(WorkerTaskChangeNotification notification) => _ = RefreshAsync();
+
+    private async Task OnPollTimerElapsedAsync()
+    {
+        try
+        {
+            // Real time carries the changes; the tick only has to catch the clock crossing the threshold, which needs
+            // no read. Without real time, a missed notification is only ever caught here.
+            await RefreshAsync(read: !UiNotifications.IsRealTimeAvailable);
+        }
+        finally
+        {
+            try
+            {
+                if (!_disposed)
+                    _pollTimer?.Change(PollInterval, Timeout.InfiniteTimeSpan);
+            }
+            catch (ObjectDisposedException)
+            {
+                // Disposed while this callback was running; nothing to re-arm.
+            }
+        }
+    }
+
+    private async Task RefreshAsync(bool read = true)
+    {
+        if (_disposed)
+            return;
+
+        if (read)
+            await TryReadStateAsync();
+
+        Evaluate();
+        await InvokeAsync(async () =>
+        {
+            await TellLayoutAsync();
+            StateHasChanged();
+        });
+    }
+
+    private async Task PauseAsync()
+    {
+        if (await PauseSynchronisationDialog.ShowAsync(DialogService))
+            await RefreshAsync();
+    }
+
+    private async Task ResumeAsync()
+    {
+        if (await ResumeSynchronisationDialog.ShowAsync(DialogService))
+            await RefreshAsync();
+    }
+
+    // ─── On ───
+
+    private string RunningText()
+    {
+        var runs = _runs?.Runs;
+        if (runs is not { Count: > 0 })
+            return SynchronisationStateText.BarNothingRunning;
+
+        var first = runs[0];
+        var system = first.ConnectedSystemName ?? first.Name ?? string.Empty;
+        var profile = first.RunProfileName ?? string.Empty;
+        if (runs.Count == 1)
+            return string.Format(CultureInfo.CurrentCulture, SynchronisationStateText.BarRunningSingle, system, profile);
+
+        var more = runs.Count - 1;
+        return string.Format(CultureInfo.CurrentCulture,
+            PluralRules.Choose(more, SynchronisationStateText.BarRunningMoreOne, SynchronisationStateText.BarRunningMoreOther), system, profile, more);
+    }
+
+    private string NextScheduleText()
+    {
+        // No next Schedule, no sentence.
+        if (_state?.NextDueSchedule is not { } next)
+            return string.Empty;
+
+        return string.Format(CultureInfo.CurrentCulture, SynchronisationStateText.BarNextSchedule,
+            next.Name, next.NextRunTime.ToLocalTime().ToFriendlyTime(), next.NextRunTime.ToRelativeTime());
+    }
+
+    // ─── Paused ───
+
+    private RenderFragment PausedText(SynchronisationPause pause, bool escalated) => builder =>
+    {
+        // The reason closes the sentence, and arrives closed (PauseReasonText), so the templates end without a full stop.
+        var reason = PauseReasonText.AsSentence(pause.Reason);
+        var sentence = escalated
+            ? string.Format(CultureInfo.CurrentCulture, SynchronisationStateText.BarPausedForBy, (DateTime.UtcNow - pause.PausedAt).ToAbbreviatedString(), NameMarker, ReasonMarker)
+            : string.Format(CultureInfo.CurrentCulture, SynchronisationStateText.BarPausedBy, NameMarker, pause.PausedAt.ToRelativeTime(), ReasonMarker);
+
+        // Drawn piece by piece: the template's own text and the reason as encoded text, the name as its link, and the
+        // marked words inside a strong element.
+        var seq = 0;
+        var emphasised = false;
+        foreach (var piece in PausedSentenceMarks.Split(sentence).Where(piece => piece.Length > 0))
+        {
+            switch (piece)
+            {
+                case EmphasisStart when !emphasised:
+                    builder.OpenElement(seq++, "strong");
+                    emphasised = true;
+                    break;
+                case EmphasisEnd when emphasised:
+                    builder.CloseElement();
+                    emphasised = false;
+                    break;
+                case EmphasisStart or EmphasisEnd:
+                    // A stray mark in a translation: draw nothing for it.
+                    break;
+                case NameMarker:
+                    builder.OpenComponent<PausedByName>(seq++);
+                    builder.AddAttribute(seq++, "Pause", pause);
+                    builder.CloseComponent();
+                    break;
+                case ReasonMarker:
+                    builder.AddContent(seq++, reason);
+                    break;
+                default:
+                    builder.AddContent(seq++, piece);
+                    break;
+            }
+        }
+
+        if (emphasised)
+            builder.CloseElement();
+    };
+
+    private string FinishingText(int runsUnderWay)
+    {
+        if (runsUnderWay <= 0)
+            return SynchronisationStateText.BarNothingRunning;
+
+        // Where a Schedule is mid-run, name it and its step; otherwise just how many runs are finishing.
+        if (_runs?.ScheduleRun is { ScheduleName: { } scheduleName, ScheduleStep: { } step, ScheduleTotalSteps: { } totalSteps })
+        {
+            return string.Format(CultureInfo.CurrentCulture,
+                PluralRules.Choose(runsUnderWay, SynchronisationStateText.BarFinishingScheduleOne, SynchronisationStateText.BarFinishingScheduleOther),
+                runsUnderWay, scheduleName, step, totalSteps);
+        }
+
+        return Counted(runsUnderWay, SynchronisationStateText.BarFinishingOne, SynchronisationStateText.BarFinishingOther);
+    }
+
+    private static string Counted(int count, string one, string other) =>
+        string.Format(CultureInfo.CurrentCulture, PluralRules.Choose(count, one, other), count);
+
+    public void Dispose()
+    {
+        _disposed = true;
+        UiNotifications.SynchronisationStateChanged -= OnSynchronisationStateChanged;
+        UiNotifications.WorkerTaskChanged -= OnWorkerTaskChanged;
+        _pollTimer?.Dispose();
+        _pollTimer = null;
+    }
+}

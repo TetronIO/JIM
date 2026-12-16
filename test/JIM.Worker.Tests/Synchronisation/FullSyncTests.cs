@@ -19,6 +19,7 @@ using Microsoft.EntityFrameworkCore;
 using MockQueryable.Moq;
 using Moq;
 using SyncRepository = JIM.InMemoryData.SyncRepository;
+using JIM.Worker.Tests.Support;
 
 namespace JIM.Worker.Tests.Synchronisation;
 
@@ -4356,6 +4357,8 @@ public class FullSyncTests
         ConnectedSystemObjectsData.Add(targetCso);
         mvo.ConnectedSystemObjects.Add(targetCso);
         SyncRepo.SeedConnectedSystemObject(targetCso);
+        // The export rule has covered the account it provisioned, so its Delete applies (#3170)
+        SyncRepo.RecordCoverage(exportSyncRule, targetCso);
 
         // Rebuild the mock DbSets so the new CSO and updated Synchronisation Rules are visible to queries
         MockDbSetConnectedSystemObjects = ConnectedSystemObjectsData.BuildMockDbSet();

@@ -11,7 +11,7 @@
 @* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
 
 <PageTitle>@string.Format(CultureInfo.CurrentCulture, ExampleDataText.ExampleDataSetPageTitle, _exampleDataSet?.Name)</PageTitle>
-<MudText Typo="Typo.h3"><MudIcon Icon="@Icons.Material.Filled.Science" Size="Size.Large" Class="mr-2 mb-1" Style="vertical-align: middle;" /><span>@ExampleDataText.ExampleDataSetsLabel</span> <span class="mud-primary-text">@_exampleDataSet?.Name</span>
+<MudText Typo="Typo.h3"><MudIcon Icon="@Icons.Material.Filled.Science" Size="Size.Large" Class="jim-title-icon" /><span>@ExampleDataText.ExampleDataSetsLabel</span> <span class="mud-primary-text">@_exampleDataSet?.Name</span>
     <PageInfo Title="@ExampleDataText.ExampleDataSet" DocsPage="configuration/example-data.md#example-data-sets">
         @ExampleDataText.DataSetDetailInfo
     </PageInfo>
@@ -26,34 +26,38 @@
 
 @if (_exampleDataSet != null)
 {
-    <NavigableMudTabs Class="mt-2" TabPanelsClass="pt-6">
+    <NavigableMudTabs TabPanelsClass="pt-6">
 
         <MudTabPanel Text="@ExampleDataText.Details">
-    <MudText Typo="Typo.h5">@ExampleDataText.Details</MudText>
-    <MudPaper Class="pa-4" Outlined="true">
-        <MudGrid Spacing="4">
-            <MudItem xs="12" sm="6" md="4">
-                <MudField Label="@CommonText.ColumnCreated" Variant="Variant.Outlined">@_exampleDataSet.Created</MudField>
-            </MudItem>
-            <MudItem xs="12" sm="6" md="4">
-                <MudField Label="@ExampleDataText.BuiltIn" Variant="Variant.Outlined">@(_exampleDataSet.BuiltIn ? CommonText.Yes : CommonText.No)</MudField>
-            </MudItem>
-            <MudItem xs="12" sm="6" md="4">
-                    <MudField Label="@ExampleDataText.CultureColumn" Variant="Variant.Outlined">@_exampleDataSet.Culture</MudField>
-            </MudItem>
-            <MudItem xs="12" sm="6" md="4">
-                    <MudField Label="@ExampleDataText.Values" Variant="Variant.Outlined">@_exampleDataSet.Values.Count.ToString("N0")</MudField>
-            </MudItem>
-        </MudGrid>
-    </MudPaper>
+            <SectionStack>
+                <MudText Typo="Typo.h5">@ExampleDataText.Details</MudText>
+                <MudPaper Class="pa-4" Outlined="true">
+                    <div>
+                        <MudGrid Spacing="4">
+                            <MudItem xs="12" sm="6" md="4">
+                                <MudField Label="@CommonText.ColumnCreated" Variant="Variant.Outlined">@_exampleDataSet.Created</MudField>
+                            </MudItem>
+                            <MudItem xs="12" sm="6" md="4">
+                                <MudField Label="@ExampleDataText.BuiltIn" Variant="Variant.Outlined">@(_exampleDataSet.BuiltIn ? CommonText.Yes : CommonText.No)</MudField>
+                            </MudItem>
+                            <MudItem xs="12" sm="6" md="4">
+                                    <MudField Label="@ExampleDataText.CultureColumn" Variant="Variant.Outlined">@_exampleDataSet.Culture</MudField>
+                            </MudItem>
+                            <MudItem xs="12" sm="6" md="4">
+                                    <MudField Label="@ExampleDataText.Values" Variant="Variant.Outlined">@_exampleDataSet.Values.Count.ToString("N0")</MudField>
+                            </MudItem>
+                        </MudGrid>
+                    </div>
+                </MudPaper>
 
-    <MudText Typo="Typo.h5" Class="mt-5">@ExampleDataText.Values</MudText>
-    <MudPaper Class="pa-4 mt-6 mb-5" Outlined="true">
-        @foreach (var val in _exampleDataSet.Values)
-        {
-            <MudChip T="string" Variant="Variant.Filled" Color="Color.Default">@val.StringValue</MudChip>
-        }
-    </MudPaper>
+                <MudText Typo="Typo.h5">@ExampleDataText.Values</MudText>
+                <MudPaper Class="pa-4" Outlined="true">
+                    @foreach (var val in _exampleDataSet.Values)
+                    {
+                        <MudChip T="string" Variant="Variant.Filled" Color="Color.Default">@val.StringValue</MudChip>
+                    }
+                </MudPaper>
+            </SectionStack>
         </MudTabPanel>
 
         <MudTabPanel Text="@ExampleDataText.Changes" BadgeData="@(_changeCount > 0 ? _changeCount.ToString("N0") : null)" BadgeColor="Color.Primary">

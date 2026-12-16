@@ -49,8 +49,10 @@ public class ContributorReElectionDerivedFlowTests
     private async Task<MetaverseObject> ReElectAsync(bool withGraph)
     {
         var hr = ImportRule(1, "HR Import", HrSystemId);
+        hr.ConnectedSystemObjectTypeId = _csoType.Id;
         Expression(hr, 101, _model.Email, "mv[\"Account Name\"] + \"@corp.local\"", priority: 2);
         var ad = ImportRule(2, "AD Import", AdSystemId);
+        ad.ConnectedSystemObjectTypeId = _csoType.Id;
         Expression(ad, 201, _model.Email, "cs[\"region\"]", priority: 1);
         SyncRule[] rules = [hr, ad];
 

@@ -18,42 +18,46 @@
         @foreach (var category in _categoryGroups)
         {
             <MudTabPanel Text="@category.CategoryName" Icon="@category.Icon">
-                @* Single-valued attributes in a responsive grid *@
-                @{ var svaGroups = category.AttributeGroups.Where(g => !g.IsMultiValued).ToList(); }
-                @if (svaGroups.Any())
-                {
-                    <MudGrid>
-                        @foreach (var group in svaGroups)
-                        {
-                            <MudItem xs="12" sm="6" md="4">
-                                <MudField Label="@group.AttributeName" Variant="Variant.Outlined">
-                                    @RenderSvaValue(group.Values.First())
-                                </MudField>
-                            </MudItem>
-                        }
-                    </MudGrid>
-                }
+                <SectionStack>
+                    @* Single-valued attributes in a responsive grid *@
+                    @{ var svaGroups = category.AttributeGroups.Where(g => !g.IsMultiValued).ToList(); }
+                    @if (svaGroups.Any())
+                    {
+                        <div>
+                            <MudGrid>
+                                @foreach (var group in svaGroups)
+                                {
+                                    <MudItem xs="12" sm="6" md="4">
+                                        <MudField Label="@group.AttributeName" Variant="Variant.Outlined">
+                                            @RenderSvaValue(group.Values.First())
+                                        </MudField>
+                                    </MudItem>
+                                }
+                            </MudGrid>
+                        </div>
+                    }
 
-                @* Multi-valued attributes, each rendered according to its effective view mode *@
-                @{ var mvaGroups = category.AttributeGroups.Where(g => g.IsMultiValued).ToList(); }
-                @foreach (var group in mvaGroups)
-                {
-                    var effectiveMode = GetEffectiveViewMode(group);
-                    <div class="@(svaGroups.Any() ? "mt-4" : "")">
-                        @if (effectiveMode == "table")
-                        {
-                            @RenderMvaTable(group)
-                        }
-                        else if (effectiveMode == "chipset")
-                        {
-                            @RenderMvaChipSet(group)
-                        }
-                        else
-                        {
-                            @RenderMvaList(group)
-                        }
-                    </div>
-                }
+                    @* Multi-valued attributes, each rendered according to its effective view mode *@
+                    @{ var mvaGroups = category.AttributeGroups.Where(g => g.IsMultiValued).ToList(); }
+                    @foreach (var group in mvaGroups)
+                    {
+                        var effectiveMode = GetEffectiveViewMode(group);
+                        <SectionStack>
+                            @if (effectiveMode == "table")
+                            {
+                                @RenderMvaTable(group)
+                            }
+                            else if (effectiveMode == "chipset")
+                            {
+                                @RenderMvaChipSet(group)
+                            }
+                            else
+                            {
+                                @RenderMvaList(group)
+                            }
+                        </SectionStack>
+                    }
+                </SectionStack>
             </MudTabPanel>
         }
     </NavigableMudTabs>
@@ -132,7 +136,7 @@
         var loadWindow = isCapped
             ? LoadServerValueWindowAsync(group.AttributeName)
             : WindowLoadedValues(group.Values);
-        <MudText Typo="Typo.subtitle2" Class="mb-2">
+        <MudText Typo="Typo.subtitle2">
             <div class="d-flex align-center justify-space-between">
                 <span>@string.Format(CultureInfo.CurrentCulture, MetaverseText.MdtGroupHeading, group.AttributeName, group.TotalCount.ToString("N0"))</span>
                 @RenderViewModeToggle(group, "table")
@@ -230,7 +234,7 @@
 @{
     RenderFragment RenderMvaList(MvoAttributeGroup group) => __builder =>
     {
-        <MudText Typo="Typo.subtitle2" Class="mb-1">
+        <MudText Typo="Typo.subtitle2">
             <div class="d-flex align-center justify-space-between">
                 <span>@string.Format(CultureInfo.CurrentCulture, MetaverseText.MdtGroupHeading, group.AttributeName, group.TotalCount.ToString("N0"))</span>
                 @RenderViewModeToggle(group, "list")

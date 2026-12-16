@@ -2,6 +2,7 @@
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
 using JIM.Application;
+using JIM.Application.Servers;
 using JIM.Application.Services;
 using JIM.Application.UniqueValues;
 using JIM.Models.Core;
@@ -471,6 +472,85 @@ public class DriftDetectionTests
             Assert.That(drift.CorrectiveExports, Is.Empty);
             Assert.That(drift.HasDrift, Is.False);
         }
+    }
+
+    /// <summary>
+    /// An eventually consistent Connected System answered the import with the value from before the export, and the
+    /// import held the change (#3210). The object now differs from what the Metaverse Object wants, which reads as
+    /// drift; a correction restating the change would replace it and send the value a second time, so inside the window
+    /// the Connector declares it is dropped. Outside the window, and for a Connector that declares none, it is drift
+    /// like any other and is corrected.
+    /// </summary>
+    [TestCase(2, true, TestName = "DropCorrectionsRestatingHeldChanges_CorrectionRestatingAChangeExportedInsideTheSettlingWindow_IsDropped")]
+    [TestCase(11, false, TestName = "DropCorrectionsRestatingHeldChanges_CorrectionRestatingAChangeExportedBeforeTheSettlingWindow_Stands")]
+    public void DropCorrectionsRestatingHeldChanges_CorrectionRestatingAChangeAwaitingConfirmation_IsDroppedOnlyInsideTheSettlingWindow(
+        int exportedMinutesAgo, bool held)
+    {
+        var synchronisationStartedAt = new DateTime(2026, 12, 16, 9, 30, 0, DateTimeKind.Utc);
+        var (drift, awaited) = DriftRestatingAChangeAwaitingConfirmation(synchronisationStartedAt.AddMinutes(-exportedMinutesAgo));
+
+        DriftDetectionService.DropCorrectionsRestatingHeldChanges(drift, awaited,
+            SyncEngine.GetExportSettlingCutoff(TimeSpan.FromMinutes(10), synchronisationStartedAt));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(drift.HasDrift, Is.EqualTo(!held));
+            Assert.That(drift.CorrectiveExports, held ? Is.Empty : Has.Count.EqualTo(1));
+        }
+    }
+
+    [Test]
+    public void DropCorrectionsRestatingHeldChanges_CorrectionRestatingAChangeAwaitingConfirmationWithNoSettlingWindow_Stands()
+    {
+        var (drift, awaited) = DriftRestatingAChangeAwaitingConfirmation(DateTime.UtcNow.AddMinutes(-2));
+
+        DriftDetectionService.DropCorrectionsRestatingHeldChanges(drift, awaited, exportSettlingCutoff: null);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(drift.HasDrift, Is.True, "a Connector that declares no window holds nothing");
+            Assert.That(drift.CorrectiveExports, Has.Count.EqualTo(1));
+        }
+    }
+
+    /// <summary>
+    /// An object holding "Old Name" where the Metaverse Object wants "New Name", its drift as detection finds it, and its
+    /// Pending Export asserting "New Name": sent at <paramref name="lastExportedAt"/> and awaiting confirmation.
+    /// </summary>
+    private (DriftDetectionResult Drift, PendingExport Awaited) DriftRestatingAChangeAwaitingConfirmation(DateTime lastExportedAt)
+    {
+        var mvo = CreateTestMvo();
+        mvo.AttributeValues.Add(new MetaverseObjectAttributeValue
+        {
+            Id = Guid.NewGuid(), MetaverseObject = mvo, Attribute = DisplayNameMvAttr, AttributeId = DisplayNameMvAttr.Id, StringValue = "New Name"
+        });
+        var cso = CreateTestCso(mvo);
+        cso.AttributeValues.Add(new ConnectedSystemObjectAttributeValue
+        {
+            Id = Guid.NewGuid(), ConnectedSystemObject = cso, Attribute = DisplayNameCsoAttr, AttributeId = DisplayNameCsoAttr.Id, StringValue = "Old Name"
+        });
+        mvo.ConnectedSystemObjects.Add(cso);
+        var drift = Jim.DriftDetection.EvaluateDrift(cso, mvo, [CreateExportRule(enforceState: true)], null);
+        Assert.That(drift.HasDrift, Is.True, "precondition: the object holds the value from before the export");
+
+        var awaited = new PendingExport
+        {
+            Id = Guid.NewGuid(),
+            ConnectedSystemId = TargetSystem.Id,
+            ConnectedSystemObjectId = cso.Id,
+            ChangeType = PendingExportChangeType.Update,
+            Status = PendingExportStatus.Exported,
+            AttributeValueChanges =
+            [
+                new PendingExportAttributeValueChange
+                {
+                    Id = Guid.NewGuid(), Attribute = DisplayNameCsoAttr, AttributeId = DisplayNameCsoAttr.Id, StringValue = "New Name",
+                    ChangeType = PendingExportAttributeChangeType.Update, Status = PendingExportAttributeChangeStatus.ExportedPendingConfirmation,
+                    ExportAttemptCount = 1, LastExportedAt = lastExportedAt
+                }
+            ]
+        };
+        return (drift, awaited);
     }
 
     /// <summary>

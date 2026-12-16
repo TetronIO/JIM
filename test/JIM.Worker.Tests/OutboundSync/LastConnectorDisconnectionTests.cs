@@ -114,7 +114,7 @@ public class LastConnectorDisconnectionTests
 
     /// <summary>
     /// The directory's export rule, with a scoping criterion no test object meets, so the object is out of scope
-    /// and its account is disconnected.
+    /// and its account is disconnected. The rule has covered the account.
     /// </summary>
     private static ExportEvaluationCache CacheFor(MetaverseObject mvo, ConnectedSystemObject directoryAccount)
     {
@@ -126,7 +126,8 @@ public class LastConnectorDisconnectionTests
             ConnectedSystemObjectType = directoryAccount.Type,
             ConnectedSystemObjectTypeId = directoryAccount.TypeId,
             Direction = SyncRuleDirection.Export,
-            OutboundDeprovisionAction = OutboundDeprovisionAction.Disconnect
+            OutboundDeprovisionAction = OutboundDeprovisionAction.Disconnect,
+            CoverageRecordedAt = DateTime.UtcNow
         };
         rule.ObjectScopingCriteriaGroups.Add(new SyncRuleScopingCriteriaGroup
         {
@@ -146,6 +147,10 @@ public class LastConnectorDisconnectionTests
             exportRulesByMvoTypeId: new Dictionary<int, List<SyncRule>> { [mvo.Type.Id] = [rule] },
             csoLookup: new Dictionary<(Guid, int), ConnectedSystemObject> { [(mvo.Id, DirectorySystemId)] = directoryAccount },
             csoAttributeValues: Array.Empty<ConnectedSystemObjectAttributeValue>().ToLookup(_ => (Guid.Empty, 0), av => av),
-            targetSystemIds: [DirectorySystemId]);
+            targetSystemIds: [DirectorySystemId])
+        {
+            // The rule has covered the account it now deprovisions, as the page's loaded coverage says (#3170)
+            Coverage = new Dictionary<Guid, HashSet<int>> { [directoryAccount.Id] = [rule.Id] }
+        };
     }
 }

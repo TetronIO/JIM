@@ -33,114 +33,120 @@
         }
         else
         {
-            <MudText Typo="Typo.body1" Class="mb-3">
-                @ConnectorSpaceText.ImpIntro
-                @if (Snapshot.Attributes.Any(a => a.NamedInError == true))
-                {
-                    @ConnectorSpaceText.ImpAttributesMarked
-                }
-            </MudText>
-
-            <div class="jim-imported-object-facts mb-3">
-                <span><span class="mud-text-secondary">@ConnectorSpaceText.DeletedObjectType</span> @(Snapshot.ObjectType ?? CommonText.None)</span>
-                @* A Connector that does not say what kind of change it read reports NotSet, which says nothing worth a label. *@
-                @if (Snapshot.ChangeType is { } changeType and not ObjectChangeType.NotSet)
-                {
-                    <span><span class="mud-text-secondary">@ConnectorSpaceText.CsoColumnChangeType</span> @changeType</span>
-                }
-                <span><span class="mud-text-secondary">@ConnectorSpaceText.CsoTabAttributes</span> @AttributeTotal.ToString("N0")</span>
-                @if (!string.IsNullOrEmpty(SourceLocation))
-                {
-                    <span><span class="mud-text-secondary">@ConnectorSpaceText.PexLabelSource</span> <span class="jim-text-code">@SourceLocation</span></span>
-                }
-            </div>
-
-            @if (_view == ImportedObjectView.Attributes)
-            {
-                <AttributeTable TItem="ImportedObjectSnapshotAttribute"
-                                Items="@Snapshot.Attributes"
-                                Matches="Matches"
-                                Sort="Sort"
-                                DefaultSortBy="received"
-                                UrlParameterPrefix="io-"
-                                SingularName="@ConnectorSpaceText.CsoColumnAttribute"
-                                PluralName="@ConnectorSpaceText.CsoTabAttributes"
-                                RowClassFunc="@RowClass">
-                    <HeaderContent>
-                        <MudTh Class="jim-attr-header-name"><VirtualisedSortHeader Title="@ConnectorSpaceText.CsoColumnAttribute" Name="attribute" /></MudTh>
-                        <MudTh Class="jim-attr-header-value">@ConnectorSpaceText.CsoColumnValue</MudTh>
-                        <MudTh Class="jim-attr-header-type"><VirtualisedSortHeader Title="@CommonText.ColumnType" Name="type" /></MudTh>
-                    </HeaderContent>
-                    <RowTemplate>
-                        <MudTd Class="jim-attr-name">
-                            <div class="d-flex align-center flex-wrap gap-2">
-                                <MudText Typo="Typo.body1" Class="mud-text-secondary">@context.Name</MudText>
-                                @if (context.NamedInError == true)
-                                {
-                                    <MudTooltip Text="@ConnectorSpaceText.ImpTipNamedInError" Arrow="true" Placement="Placement.Top">
-                                        <MudChip T="string" Variant="Variant.Text" Color="Color.Error" Class="ma-0" data-testid="jim-imported-object-named-in-error">@ConnectorSpaceText.ImpNamedInError</MudChip>
-                                    </MudTooltip>
-                                }
-                            </div>
-                        </MudTd>
-                        <MudTd Class="jim-attr-value">
-                            @if (context.Withheld == true)
-                            {
-                                <MudTooltip Text="@ConnectorSpaceText.ImpTipWithheld" Arrow="true" Placement="Placement.Top">
-                                    <span class="mud-text-secondary jim-imported-object-withheld" data-testid="jim-imported-object-withheld">@ConnectorSpaceText.ImpWithheld</span>
-                                </MudTooltip>
-                            }
-                            else if (context.Values.Count == 0)
-                            {
-                                <EmptyValue />
-                            }
-                            else
-                            {
-                                var recorded = context;
-                                <AttributeValuesCell TValue="string" Values="@recorded.Values">
-                                    <ValueTemplate Context="value">
-                                        <TextValueDisplay Value="@value" />
-                                    </ValueTemplate>
-                                    <OverflowContent>
-                                        <ImportedObjectValuesTable @key="recorded.Name" AttributeName="@recorded.Name" Values="@recorded.Values" />
-                                    </OverflowContent>
-                                </AttributeValuesCell>
-                            }
-                            @if (context.OmittedValueCount is { } omitted)
-                            {
-                                <MudText Typo="Typo.body2" Class="mud-text-secondary mt-1" data-testid="jim-imported-object-omitted-values">
-                                    @string.Format(System.Globalization.CultureInfo.CurrentCulture, PluralRules.Choose(omitted, ConnectorSpaceText.ImpOmittedValueOne, ConnectorSpaceText.ImpOmittedValueOther), omitted.ToString("N0"))
-                                </MudText>
-                            }
-                        </MudTd>
-                        <MudTd Class="jim-attr-type">
-                            <MudText Typo="Typo.body1" Class="mud-text-secondary">@context.Type</MudText>
-                        </MudTd>
-                    </RowTemplate>
-                    <EmptyContent>
-                        <TableEmptyState Icon="@Icons.Material.Filled.ListAlt"
-                                         PrimaryText="@ConnectorSpaceText.ImpNoAttributes" />
-                    </EmptyContent>
-                </AttributeTable>
-            }
-            else
-            {
-                <div class="d-flex justify-end mb-2">
-                    <MudButton StartIcon="@Icons.Material.Filled.ContentCopy" Variant="Variant.Text" OnClick="CopyJsonAsync">@ConnectorSpaceText.ImpCopyJson</MudButton>
-                </div>
-                <div class="jim-json-syntax" data-testid="jim-imported-object-json">@((MarkupString)Helpers.HighlightJson(_json ??= Helpers.FormatJson(Snapshot.ToJson())))</div>
-            }
-
-            @if (Snapshot.OmittedAttributeCount is { } omittedAttributes)
-            {
-                <MudText Typo="Typo.body2" Class="mud-text-secondary mt-3" data-testid="jim-imported-object-omitted-attributes">
-                    @string.Format(System.Globalization.CultureInfo.CurrentCulture, PluralRules.Choose(omittedAttributes, ConnectorSpaceText.ImpOmittedAttrOne, ConnectorSpaceText.ImpOmittedAttrOther), omittedAttributes.ToString("N0"), OmittedNames is { } names ? string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectorSpaceText.ImpOmittedNames, names) : ".")
+            <SectionStack>
+                <MudText Typo="Typo.body1">
+                    @ConnectorSpaceText.ImpIntro
+                    @if (Snapshot.Attributes.Any(a => a.NamedInError == true))
+                    {
+                        @ConnectorSpaceText.ImpAttributesMarked
+                    }
                 </MudText>
-            }
 
-            <MudText Typo="Typo.body2" Class="mud-text-secondary mt-3">
-                @ConnectorSpaceText.ImpCredentialsNote
-            </MudText>
+                <div class="jim-imported-object-facts">
+                    <span><span class="mud-text-secondary">@ConnectorSpaceText.DeletedObjectType</span> @(Snapshot.ObjectType ?? CommonText.None)</span>
+                    @* A Connector that does not say what kind of change it read reports NotSet, which says nothing worth a label. *@
+                    @if (Snapshot.ChangeType is { } changeType and not ObjectChangeType.NotSet)
+                    {
+                        <span><span class="mud-text-secondary">@ConnectorSpaceText.CsoColumnChangeType</span> @changeType</span>
+                    }
+                    <span><span class="mud-text-secondary">@ConnectorSpaceText.CsoTabAttributes</span> @AttributeTotal.ToString("N0")</span>
+                    @if (!string.IsNullOrEmpty(SourceLocation))
+                    {
+                        <span><span class="mud-text-secondary">@ConnectorSpaceText.PexLabelSource</span> <span class="jim-text-code">@SourceLocation</span></span>
+                    }
+                </div>
+
+                @if (_view == ImportedObjectView.Attributes)
+                {
+                    <AttributeTable TItem="ImportedObjectSnapshotAttribute"
+                                    Items="@Snapshot.Attributes"
+                                    Matches="Matches"
+                                    Sort="Sort"
+                                    DefaultSortBy="received"
+                                    UrlParameterPrefix="io-"
+                                    SingularName="@ConnectorSpaceText.CsoColumnAttribute"
+                                    PluralName="@ConnectorSpaceText.CsoTabAttributes"
+                                    RowClassFunc="@RowClass">
+                        <HeaderContent>
+                            <MudTh Class="jim-attr-header-name"><VirtualisedSortHeader Title="@ConnectorSpaceText.CsoColumnAttribute" Name="attribute" /></MudTh>
+                            <MudTh Class="jim-attr-header-value">@ConnectorSpaceText.CsoColumnValue</MudTh>
+                            <MudTh Class="jim-attr-header-type"><VirtualisedSortHeader Title="@CommonText.ColumnType" Name="type" /></MudTh>
+                        </HeaderContent>
+                        <RowTemplate>
+                            <MudTd Class="jim-attr-name">
+                                <div class="d-flex align-center flex-wrap gap-2">
+                                    <MudText Typo="Typo.body1" Class="mud-text-secondary">@context.Name</MudText>
+                                    @if (context.NamedInError == true)
+                                    {
+                                        <MudTooltip Text="@ConnectorSpaceText.ImpTipNamedInError" Arrow="true" Placement="Placement.Top">
+                                            <MudChip T="string" Variant="Variant.Text" Color="Color.Error" Class="ma-0" data-testid="jim-imported-object-named-in-error">@ConnectorSpaceText.ImpNamedInError</MudChip>
+                                        </MudTooltip>
+                                    }
+                                </div>
+                            </MudTd>
+                            <MudTd Class="jim-attr-value">
+                                <div class="jim-line-stack">
+                                    @if (context.Withheld == true)
+                                    {
+                                        <MudTooltip Text="@ConnectorSpaceText.ImpTipWithheld" Arrow="true" Placement="Placement.Top">
+                                            <span class="mud-text-secondary jim-imported-object-withheld" data-testid="jim-imported-object-withheld">@ConnectorSpaceText.ImpWithheld</span>
+                                        </MudTooltip>
+                                    }
+                                    else if (context.Values.Count == 0)
+                                    {
+                                        <EmptyValue />
+                                    }
+                                    else
+                                    {
+                                        var recorded = context;
+                                        <AttributeValuesCell TValue="string" Values="@recorded.Values">
+                                            <ValueTemplate Context="value">
+                                                <TextValueDisplay Value="@value" />
+                                            </ValueTemplate>
+                                            <OverflowContent>
+                                                <ImportedObjectValuesTable @key="recorded.Name" AttributeName="@recorded.Name" Values="@recorded.Values" />
+                                            </OverflowContent>
+                                        </AttributeValuesCell>
+                                    }
+                                    @if (context.OmittedValueCount is { } omitted)
+                                    {
+                                        <MudText Typo="Typo.body2" Class="mud-text-secondary" data-testid="jim-imported-object-omitted-values">
+                                            @string.Format(System.Globalization.CultureInfo.CurrentCulture, PluralRules.Choose(omitted, ConnectorSpaceText.ImpOmittedValueOne, ConnectorSpaceText.ImpOmittedValueOther), omitted.ToString("N0"))
+                                        </MudText>
+                                    }
+                                </div>
+                            </MudTd>
+                            <MudTd Class="jim-attr-type">
+                                <MudText Typo="Typo.body1" Class="mud-text-secondary">@context.Type</MudText>
+                            </MudTd>
+                        </RowTemplate>
+                        <EmptyContent>
+                            <TableEmptyState Icon="@Icons.Material.Filled.ListAlt"
+                                             PrimaryText="@ConnectorSpaceText.ImpNoAttributes" />
+                        </EmptyContent>
+                    </AttributeTable>
+                }
+                else
+                {
+                    <div class="jim-line-stack">
+                        <div class="d-flex justify-end">
+                            <MudButton StartIcon="@Icons.Material.Filled.ContentCopy" Variant="Variant.Text" OnClick="CopyJsonAsync">@ConnectorSpaceText.ImpCopyJson</MudButton>
+                        </div>
+                        <div class="jim-json-syntax" data-testid="jim-imported-object-json">@((MarkupString)Helpers.HighlightJson(_json ??= Helpers.FormatJson(Snapshot.ToJson())))</div>
+                    </div>
+                }
+
+                @if (Snapshot.OmittedAttributeCount is { } omittedAttributes)
+                {
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary jim-section-caption" data-testid="jim-imported-object-omitted-attributes">
+                        @string.Format(System.Globalization.CultureInfo.CurrentCulture, PluralRules.Choose(omittedAttributes, ConnectorSpaceText.ImpOmittedAttrOne, ConnectorSpaceText.ImpOmittedAttrOther), omittedAttributes.ToString("N0"), OmittedNames is { } names ? string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectorSpaceText.ImpOmittedNames, names) : ".")
+                    </MudText>
+                }
+
+                <MudText Typo="Typo.body2" Class="mud-text-secondary jim-section-caption">
+                    @ConnectorSpaceText.ImpCredentialsNote
+                </MudText>
+            </SectionStack>
         }
     </div>
 </MudPaper>

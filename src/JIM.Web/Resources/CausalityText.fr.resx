@@ -35,6 +35,9 @@
   <data name="OutcomeExportFailedLabel" xml:space="preserve">
     <value>Échec de l’exportation</value>
   </data>
+  <data name="OutcomeExportAwaitingConfirmationLabel" xml:space="preserve">
+    <value>Exportation en attente de confirmation</value>
+  </data>
   <data name="OutcomeProjectedLabel" xml:space="preserve">
     <value>Projeté vers le Metaverse</value>
   </data>
@@ -1804,5 +1807,14 @@
   </data>
   <data name="OutcomeExportRuleValuesRecalledSpeculative" xml:space="preserve">
     <value>Les valeurs d’une règle d’exportation qu’il quitterait seraient effacées</value>
+  </data>
+  <data name="OutcomeExportJoinKeptLabel" xml:space="preserve">
+    <value>Sorti du périmètre d’exportation, jointure conservée</value>
+  </data>
+  <data name="OutcomeExportJoinKeptClause" xml:space="preserve">
+    <value>conserver leur jointure, car une règle d’importation les couvre toujours</value>
+  </data>
+  <data name="OutcomeExportJoinKeptSpeculative" xml:space="preserve">
+    <value>Sa jointure serait conservée, car une règle d’importation le couvre toujours</value>
   </data>
 </root>

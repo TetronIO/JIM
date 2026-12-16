@@ -49,6 +49,10 @@ public class WorkerIdleTickTests
             .ReturnsAsync([]);
         var housekeepingRepository = new Mock<IRepository>();
         housekeepingRepository.Setup(r => r.Metaverse).Returns(_housekeepingMetaverseRepository.Object);
+        // Synchronisation is on, so housekeeping goes ahead (#1619).
+        var housekeepingTasking = new Mock<ITaskingRepository>();
+        housekeepingTasking.Setup(r => r.GetSynchronisationPauseAsync()).ReturnsAsync((JIM.Models.Core.SynchronisationPause?)null);
+        housekeepingRepository.Setup(r => r.Tasking).Returns(housekeepingTasking.Object);
         _housekeepingJim = new JimApplication(housekeepingRepository.Object, syncRepository: new SyncRepository());
 
         var jimFactory = new Mock<IJimApplicationFactory>();

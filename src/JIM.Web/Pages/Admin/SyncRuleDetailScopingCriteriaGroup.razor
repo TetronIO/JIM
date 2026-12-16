@@ -15,8 +15,10 @@
 @* Copyright (c) Tetron Limited. All rights reserved. *@
 @* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
 
-<MudPaper Class="pa-4 mt-5" Outlined="true">
+<MudPaper Class="pa-4" Outlined="true">
 
+    <SectionStack>
+    <div>
     <MudGrid Spacing="0">
         <MudItem xs="6">
             <MudText Typo="Typo.overline"><span class="mud-text-secondary">@SyncRuleText.ScopingGroupLogicType</span> @SyncRuleScopingCriteriaGroup.Type.ForDisplay().ToUpper()</MudText>
@@ -27,7 +29,9 @@
             </MudTooltip>
         </MudItem>
     </MudGrid>
+    </div>
 
+    <div>
     <MudButton StartIcon="@Icons.Material.Filled.Add"
                Variant="Variant.Filled"
                Class="me-3"
@@ -38,15 +42,16 @@
                Variant="Variant.Filled"
                OnClick="HandleShowAddCriteriaDialogButtonClick"
                DropShadow="false">@SyncRuleText.ScopingAddCriteria</MudButton>
+    </div>
 
     @if (SyncRuleScopingCriteriaGroup.ChildGroups.Count == 0 && SyncRuleScopingCriteriaGroup.Criteria.Count == 0)
     {
-        <MudAlert Severity="Severity.Info" Class="mt-5">@SyncRuleText.ScopingAddFirstCriteria</MudAlert>
+        <MudAlert Severity="Severity.Info">@SyncRuleText.ScopingAddFirstCriteria</MudAlert>
     }
 
     @foreach (var criteria in SyncRuleScopingCriteriaGroup.Criteria)
     {
-        <div class="mt-5">
+        <div>
             @if (criteria.IsConnection)
             {
                 @* A connection criterion (#2021): whether the identity is joined to an object of the type, read as a sentence *@
@@ -121,6 +126,7 @@
                        DropShadow="false">@SyncRuleText.ScopeAddGroup</MudButton>
         </DialogActions>
     </MudDialog>
+    </SectionStack>
 
 </MudPaper>
 
@@ -131,6 +137,7 @@
         </MudText>
     </TitleContent>
     <DialogContent>
+        <FieldStack>
         @if (_newSyncRuleScopingCriteria != null)
         {
             <div class="d-flex align-center flex-wrap gap-3">
@@ -146,7 +153,6 @@
                            Placeholder="@SyncRuleText.ScopingSelectConnectedSystem"
                            HelperText="@SyncRuleText.ScopingConnectedSystemHelp"
                            Required="true"
-                           Class="mt-5"
                            Variant="Variant.Outlined"
                            data-testid="jim-scoping-criterion-connection-system"
                            ToStringFunc="@(id => _connectedSystems.FirstOrDefault(cs => cs.Id == id)?.Name ?? string.Empty)">
@@ -160,7 +166,6 @@
                            Placeholder="@SyncRuleText.ScopingSelectObjectType"
                            Required="true"
                            Disabled="@(_connectionSystemId == null)"
-                           Class="mt-5"
                            Variant="Variant.Outlined"
                            data-testid="jim-scoping-criterion-connection-type"
                            ToStringFunc="@(id => _connectionObjectTypes.FirstOrDefault(t => t.Id == id)?.Name ?? string.Empty)">
@@ -173,11 +178,11 @@
             else if (_kind == CriterionKind.Expression)
             {
                 <ExpressionEditor @ref="_expressionEditor" @bind-Value="_newSyncRuleScopingCriteria.Expression"
-                                  Id="scoping-criterion-expression" Label="@SyncRuleText.ScopingExpressionLabel" Required="true" Class="mt-5"
+                                  Id="scoping-criterion-expression" Label="@SyncRuleText.ScopingExpressionLabel" Required="true"
                                   Placeholder="@ExpressionPlaceholder" HelperText="@ExpressionHelperText"
                                   MetaverseAttributeNames="@(Exporting ? ScopedAttributeNames : null)"
                                   ConnectedSystemAttributeNames="@(Exporting ? null : ScopedAttributeNames)" />
-                <div class="mt-1">
+                <div class="jim-section-caption">
                     <InsertFunctionMenu OnInsert="InsertIntoExpressionAsync" />
                     <InsertAttributeMenu MetaverseAttributes="@(Exporting ? SyncRule.MetaverseObjectType?.Attributes : null)"
                                          ConnectedSystemAttributes="@(Exporting ? null : SelectableConnectedSystemAttributes)"
@@ -189,7 +194,6 @@
                            ValueChanged="SetCompareAs"
                            Label="@SyncRuleText.ScopingCompareAs"
                            HelperText="@SyncRuleText.ScopingCompareAsHelp"
-                           Class="mt-5"
                            Variant="Variant.Outlined"
                            ToStringFunc="@(t => t.ForDisplay())">
                     @foreach (var type in ScopingCriterionExpressionValidator.CompareAsTypes)
@@ -199,7 +203,7 @@
                 </MudSelect>
                 @if (ExpressionProblem() is { } problem)
                 {
-                    <MudAlert Severity="Severity.Warning" Class="mt-3" data-testid="jim-scoping-criterion-problem">@problem</MudAlert>
+                    <MudAlert Severity="Severity.Warning" data-testid="jim-scoping-criterion-problem">@problem</MudAlert>
                 }
             }
             else if (SyncRule.Direction == SyncRuleDirection.Export)
@@ -210,7 +214,6 @@
                            Label="@SyncRuleText.ScopingMetaverseAttribute"
                            Placeholder="@SyncRuleText.ScopingSelectMetaverseAttribute"
                            Required="true"
-                           Class="mt-5"
                            Variant="Variant.Outlined"
                            ToStringFunc="@(a => a?.Name ?? string.Empty)">
                     @foreach (var metaverseAttribute in SyncRule.MetaverseObjectType.Attributes)
@@ -227,7 +230,6 @@
                            Label="@SyncRuleText.ScopingConnectedSystemAttribute"
                            Placeholder="@SyncRuleText.ScopingSelectConnectedSystemAttribute"
                            Required="true"
-                           Class="mt-5"
                            Variant="Variant.Outlined">
                     @* Credential attributes are excluded: JIM never imports them, so there would be no value to scope on *@
                     @foreach (var csAttribute in SyncRule.ConnectedSystemObjectType.Attributes.Where(a => !CredentialAttributes.IsCredentialAttribute(a.Name)))
@@ -243,7 +245,6 @@
                     Placeholder="@SyncRuleText.ScopingSelectComparisonType"
                     Required="true"
                     @bind-Value="NewScopingComparisonType"
-                    Class="mt-5"
                     Variant="Variant.Outlined">
             @if (_kind == CriterionKind.Connection)
             {
@@ -266,9 +267,10 @@
 
         @if (_newSyncRuleScopingCriteria is { NeedsFullReconciliationPass: true })
         {
-            <MudAlert Severity="Severity.Info" Class="mt-5" data-testid="jim-scoping-criterion-full-pass">@SyncRuleScopingCriteria.FullReconciliationPassNoticeMessage.Show()</MudAlert>
+            <MudAlert Severity="Severity.Info" data-testid="jim-scoping-criterion-full-pass">@SyncRuleScopingCriteria.FullReconciliationPassNoticeMessage.Show()</MudAlert>
         }
 
+        </FieldStack>
     </DialogContent>
     <DialogActions>
         <MudButton DropShadow="false"

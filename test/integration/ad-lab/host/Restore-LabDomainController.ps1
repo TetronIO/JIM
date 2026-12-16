@@ -183,15 +183,18 @@ try {
 
         # Likewise JIM's delegation (#2774): a checkpoint taken before the delegation file gained entries would bring
         # the domain controller back without them. The module and the file are copied in from this checkout first,
-        # so the guest applies exactly this version; entries already held are left alone.
+        # so the guest applies exactly this version; entries already held are left alone. Active Directory Web
+        # Services can start after LDAPS answers, so the guest waits for the directory within what is left of the
+        # timeout (Wait-LabActiveDirectory; run 47592801970 failed loading the ActiveDirectory module too early).
         if ($meta.Role -eq 'DomainController') {
             $layout = Resolve-LabLayout -ScriptRoot $PSScriptRoot
             $guestRoot = 'C:\jim-ad-lab'
             Copy-LabAssetToGuest -VMName $Name -Credential $credential -Destination $guestRoot -Path @($layout.ModulePath, $layout.DelegationAclPath)
-            $outcomes = @(Invoke-Command -VMName $Name -Credential $credential -ArgumentList (Join-Path $guestRoot 'LabDomainController.psm1'), (Join-Path $guestRoot 'jim-ad-delegation.acl') -ScriptBlock {
-                    param($module, $acl)
+            $readyTimeout = [int][math]::Max(60, ($deadline - (Get-Date)).TotalSeconds)
+            $outcomes = @(Invoke-Command -VMName $Name -Credential $credential -ArgumentList (Join-Path $guestRoot 'LabDomainController.psm1'), (Join-Path $guestRoot 'jim-ad-delegation.acl'), $readyTimeout -ScriptBlock {
+                    param($module, $acl, $readyTimeout)
                     Import-Module $module -Force
-                    Sync-LabDelegation -AclPath $acl
+                    Sync-LabDelegation -AclPath $acl -ReadyTimeoutSeconds $readyTimeout
                 })
             foreach ($outcome in $outcomes | Where-Object { $_.Outcome -ne 'AlreadyPresent' }) {
                 Write-Progress-Line "Brought JIM's delegation up to date on $($outcome.ContainerDn) in $Name"

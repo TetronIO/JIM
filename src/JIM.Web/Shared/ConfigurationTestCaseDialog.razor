@@ -18,127 +18,137 @@
         <MudText Typo="Typo.body2" Class="mud-text-secondary">@CoverageLabel</MudText>
     </TitleContent>
     <DialogContent>
-        <MudAlert Severity="Severity.Info" Dense="true" Class="mb-4" data-testid="jim-test-case-personal-data">
-            @SyncRuleText.TestCasePersonalData
-        </MudAlert>
+        <SectionStack>
+            <MudAlert Severity="Severity.Info" Dense="true" data-testid="jim-test-case-personal-data">
+                @SyncRuleText.TestCasePersonalData
+            </MudAlert>
 
-        <MudTextField @bind-Value="_name" Label="@CommonText.ColumnName" Variant="Variant.Outlined" Required="true" MaxLength="@ConfigurationTestCase.MaxNameLength"
-                      HelperText="@SyncRuleText.TestCaseNameHelp"
-                      data-testid="jim-test-case-name" />
-        <MudTextField @bind-Value="_description" Label="@CommonText.ColumnDescription" Variant="Variant.Outlined" Lines="2" Sizing="InputSizing.Auto" Class="mt-3" />
+            <FieldStack>
+                <MudTextField @bind-Value="_name" Label="@CommonText.ColumnName" Variant="Variant.Outlined" Required="true" MaxLength="@ConfigurationTestCase.MaxNameLength"
+                              HelperText="@SyncRuleText.TestCaseNameHelp"
+                              data-testid="jim-test-case-name" />
+                <MudTextField @bind-Value="_description" Label="@CommonText.ColumnDescription" Variant="Variant.Outlined" Lines="2" Sizing="InputSizing.Auto" />
+            </FieldStack>
 
-        <MudText Typo="Typo.subtitle2" Class="mt-5">@SyncRuleText.InputsHeading</MudText>
-        @if (_rows.Count == 0)
-        {
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                @(Connections.Count > 0
-                    ? SyncRuleText.NoAttributesReadWithConnections
-                    : SyncRuleText.NoAttributesReadAtAll)
-            </MudText>
-        }
-        else
-        {
-            <MudSimpleTable Dense="true" Outlined="true" Class="mt-2" Style="overflow-x: auto">
-                <thead>
-                    <tr><th>@SyncRuleText.TryItColumnInput</th><th>@SyncRuleText.TryItColumnValue</th><th>@SyncRuleText.TryItColumnNoValue</th><th></th></tr>
-                </thead>
-                <tbody>
-                    @foreach (var row in _rows)
+            <FieldStack>
+                <MudText Typo="Typo.subtitle2">@SyncRuleText.InputsHeading</MudText>
+                @if (_rows.Count == 0)
+                {
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                        @(Connections.Count > 0
+                            ? SyncRuleText.NoAttributesReadWithConnections
+                            : SyncRuleText.NoAttributesReadAtAll)
+                    </MudText>
+                }
+                else
+                {
+                    <MudSimpleTable Dense="true" Outlined="true" Style="overflow-x: auto">
+                        <thead>
+                            <tr><th>@SyncRuleText.TryItColumnInput</th><th>@SyncRuleText.TryItColumnValue</th><th>@SyncRuleText.TryItColumnNoValue</th><th></th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in _rows)
+                            {
+                                var current = row;
+                                <tr @key="@($"{current.Source}:{current.AttributeName}")">
+                                    <td>
+                                        @if (current.Source is { } side)
+                                        {
+                                            <AttributeChip Kind="@(side == ExpressionInputSource.Metaverse ? AttributeChipKind.Metaverse : AttributeChipKind.ConnectedSystem)"
+                                                           Name="@current.AttributeName" />
+                                        }
+                                        else
+                                        {
+                                            <MudText Typo="Typo.body2">@current.AttributeName</MudText>
+                                        }
+                                    </td>
+                                    <td style="min-width: 16rem">
+                                        @if (current is { Type: { } type, Plurality: { } plurality })
+                                        {
+                                            <TestInputValueEditor Label="@current.AttributeName" Type="type" Plurality="plurality" State="current.State" OnChanged="StateHasChanged" />
+                                        }
+                                        else
+                                        {
+                                            <MudText Typo="Typo.body2" class="mud-text-secondary">
+                                                @string.Format(System.Globalization.CultureInfo.CurrentCulture, SyncRuleText.NoLongerRead, string.Join(SyncRuleText.ListSeparator, current.State.Values))
+                                            </MudText>
+                                        }
+                                    </td>
+                                    <td>
+                                        @if (current.IsRead)
+                                        {
+                                            <MudCheckBox T="bool" Value="current.State.NoValue" ValueChanged="@(v => current.State.NoValue = v)" Dense="true"
+                                                         aria-label="@string.Format(System.Globalization.CultureInfo.CurrentCulture, SyncRuleText.HasNoValueAria, current.AttributeName)" />
+                                        }
+                                    </td>
+                                    <td>
+                                        @if (!current.IsRead)
+                                        {
+                                            <MudTooltip Text="@SyncRuleText.RemoveInputTooltip" Arrow="true" Placement="Placement.Top">
+                                                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" OnClick="@(() => _rows.Remove(current))"
+                                                               aria-label="@string.Format(System.Globalization.CultureInfo.CurrentCulture, SyncRuleText.RemoveInputAria, current.AttributeName)" />
+                                            </MudTooltip>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </MudSimpleTable>
+                }
+            </FieldStack>
+
+            @if (Connections.Count > 0)
+            {
+                @* A Scope case records what its sample is joined to, for an export rule's connection criteria (#2787) *@
+                <FieldStack>
+                    <MudText Typo="Typo.subtitle2">@SyncRuleText.ConnectionsLabel</MudText>
+                    <div class="d-flex flex-column" data-testid="jim-test-case-connections">
+                        @foreach (var connection in Connections)
+                        {
+                            var typeId = connection.ConnectedObjectTypeId;
+                            <MudCheckBox T="bool" @key="typeId" Value="_connected.Contains(typeId)" ValueChanged="@(v => SetConnected(typeId, v))" Dense="true"
+                                         Label="@string.Format(System.Globalization.CultureInfo.CurrentCulture, SyncRuleText.HasConnection, connection.Description)" />
+                        }
+                    </div>
+                </FieldStack>
+            }
+
+            <RunAsOfPicker @bind-Value="_runAsOf" />
+
+            <FieldStack>
+                <MudText Typo="Typo.subtitle2">@SyncRuleText.ExpectsHeading</MudText>
+                <MudSelect T="ConfigurationTestExpectationKind" @bind-Value="_expect" Label="@SyncRuleText.ResultLabel" Variant="Variant.Outlined" Dense="true"
+                           data-testid="jim-test-case-expect">
+                    @foreach (var kind in ConfigurationTestCase.ExpectationsFor(TestCase.Kind))
                     {
-                        var current = row;
-                        <tr @key="@($"{current.Source}:{current.AttributeName}")">
-                            <td>
-                                @if (current.Source is { } side)
-                                {
-                                    <AttributeChip Kind="@(side == ExpressionInputSource.Metaverse ? AttributeChipKind.Metaverse : AttributeChipKind.ConnectedSystem)"
-                                                   Name="@current.AttributeName" />
-                                }
-                                else
-                                {
-                                    <MudText Typo="Typo.body2">@current.AttributeName</MudText>
-                                }
-                            </td>
-                            <td style="min-width: 16rem">
-                                @if (current is { Type: { } type, Plurality: { } plurality })
-                                {
-                                    <TestInputValueEditor Label="@current.AttributeName" Type="type" Plurality="plurality" State="current.State" OnChanged="StateHasChanged" />
-                                }
-                                else
-                                {
-                                    <MudText Typo="Typo.body2" class="mud-text-secondary">
-                                        @string.Format(System.Globalization.CultureInfo.CurrentCulture, SyncRuleText.NoLongerRead, string.Join(SyncRuleText.ListSeparator, current.State.Values))
-                                    </MudText>
-                                }
-                            </td>
-                            <td>
-                                @if (current.IsRead)
-                                {
-                                    <MudCheckBox T="bool" Value="current.State.NoValue" ValueChanged="@(v => current.State.NoValue = v)" Dense="true"
-                                                 aria-label="@string.Format(System.Globalization.CultureInfo.CurrentCulture, SyncRuleText.HasNoValueAria, current.AttributeName)" />
-                                }
-                            </td>
-                            <td>
-                                @if (!current.IsRead)
-                                {
-                                    <MudTooltip Text="@SyncRuleText.RemoveInputTooltip" Arrow="true" Placement="Placement.Top">
-                                        <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" OnClick="@(() => _rows.Remove(current))"
-                                                       aria-label="@string.Format(System.Globalization.CultureInfo.CurrentCulture, SyncRuleText.RemoveInputAria, current.AttributeName)" />
-                                    </MudTooltip>
-                                }
-                            </td>
-                        </tr>
+                        <MudSelectItem Value="kind">@ConfigurationTestCaseDisplay.ExpectationLabel(kind)</MudSelectItem>
                     }
-                </tbody>
-            </MudSimpleTable>
-        }
+                </MudSelect>
 
-        @if (Connections.Count > 0)
-        {
-            @* A Scope case records what its sample is joined to, for an export rule's connection criteria (#2787) *@
-            <MudText Typo="Typo.subtitle2" Class="mt-5">@SyncRuleText.ConnectionsLabel</MudText>
-            <div class="d-flex flex-column" data-testid="jim-test-case-connections">
-                @foreach (var connection in Connections)
+                @if (_expect == ConfigurationTestExpectationKind.Values)
                 {
-                    var typeId = connection.ConnectedObjectTypeId;
-                    <MudCheckBox T="bool" @key="typeId" Value="_connected.Contains(typeId)" ValueChanged="@(v => SetConnected(typeId, v))" Dense="true"
-                                 Label="@string.Format(System.Globalization.CultureInfo.CurrentCulture, SyncRuleText.HasConnection, connection.Description)" />
+                    <div class="d-flex flex-wrap gap-2">
+                        @foreach (var value in _expectedValues.ToList())
+                        {
+                            <MudChip T="string" Text="@value" OnClose="@(() => _expectedValues.Remove(value))" Size="Size.Small" />
+                        }
+                    </div>
+                    <MudTextField @bind-Value="_pendingValue" Label="@SyncRuleText.AddValueLabel" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                  OnKeyDown="AddValueOnEnter" Immediate="true"
+                                  HelperText="@SyncRuleText.AddValueHelp"
+                                  Adornment="Adornment.End" AdornmentIcon="@Icons.Material.Filled.Add" OnAdornmentClick="AddValue" AdornmentAriaLabel="@SyncRuleText.AddValueAria" />
+                    @if (_expectedValues.Count > 1)
+                    {
+                        <MudCheckBox T="bool" @bind-Value="_inOrder" Label="@SyncRuleText.InOrderLabel" Dense="true" />
+                    }
                 }
-            </div>
-        }
+            </FieldStack>
 
-        <RunAsOfPicker @bind-Value="_runAsOf" Class="mt-4" />
-
-        <MudText Typo="Typo.subtitle2" Class="mt-5">@SyncRuleText.ExpectsHeading</MudText>
-        <MudSelect T="ConfigurationTestExpectationKind" @bind-Value="_expect" Label="@SyncRuleText.ResultLabel" Variant="Variant.Outlined" Dense="true" Class="mt-2"
-                   data-testid="jim-test-case-expect">
-            @foreach (var kind in ConfigurationTestCase.ExpectationsFor(TestCase.Kind))
+            @if (_error != null)
             {
-                <MudSelectItem Value="kind">@ConfigurationTestCaseDisplay.ExpectationLabel(kind)</MudSelectItem>
+                <MudAlert Severity="Severity.Error" data-testid="jim-test-case-error">@_error</MudAlert>
             }
-        </MudSelect>
-
-        @if (_expect == ConfigurationTestExpectationKind.Values)
-        {
-            <div class="d-flex flex-wrap gap-2 mt-3">
-                @foreach (var value in _expectedValues.ToList())
-                {
-                    <MudChip T="string" Text="@value" OnClose="@(() => _expectedValues.Remove(value))" Size="Size.Small" />
-                }
-            </div>
-            <MudTextField @bind-Value="_pendingValue" Label="@SyncRuleText.AddValueLabel" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mt-2"
-                          OnKeyDown="AddValueOnEnter" Immediate="true"
-                          HelperText="@SyncRuleText.AddValueHelp"
-                          Adornment="Adornment.End" AdornmentIcon="@Icons.Material.Filled.Add" OnAdornmentClick="AddValue" AdornmentAriaLabel="@SyncRuleText.AddValueAria" />
-            @if (_expectedValues.Count > 1)
-            {
-                <MudCheckBox T="bool" @bind-Value="_inOrder" Label="@SyncRuleText.InOrderLabel" Dense="true" Class="mt-1" />
-            }
-        }
-
-        @if (_error != null)
-        {
-            <MudAlert Severity="Severity.Error" Class="mt-4" data-testid="jim-test-case-error">@_error</MudAlert>
-        }
+        </SectionStack>
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="@(() => MudDialog.Cancel())">@CommonText.Cancel</MudButton>

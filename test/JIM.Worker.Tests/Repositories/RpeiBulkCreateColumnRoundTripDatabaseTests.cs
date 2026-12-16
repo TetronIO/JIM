@@ -117,7 +117,9 @@ public class RpeiBulkCreateColumnRoundTripDatabaseTests
                 ObjectType = "person",
                 ChangeType = ObjectChangeType.Added,
                 Attributes = [new ConnectedSystemImportObjectAttribute { Name = "employeeId", Type = AttributeDataType.Text, StringValues = ["100482"] }]
-            }).ToJson()
+            }).ToJson(),
+            InformationMessage = "We exported a change, and this import does not show it yet.",
+            InformationMessageDetailJson = "{\"Catalogue\":\"JIM.Application:ActivityMessages\",\"Key\":\"ExportAwaitingConfirmation\",\"Arguments\":[]}"
         };
         var rootOutcome = new ActivityRunProfileExecutionItemSyncOutcome
         {
@@ -184,6 +186,9 @@ public class RpeiBulkCreateColumnRoundTripDatabaseTests
             Assert.That(storedRpei.PendingExportId, Is.EqualTo(pendingExportId));
             Assert.That(storedRpei.DeletionPolicySnapshotJson, Is.EqualTo(snapshotJson));
             Assert.That(storedRpei.SourceLocation, Is.EqualTo("hr-users.csv, row 4,182"));
+            Assert.That(storedRpei.InformationMessage, Is.EqualTo("We exported a change, and this import does not show it yet."));
+            Assert.That(storedRpei.InformationMessageDetailJson,
+                Is.EqualTo("{\"Catalogue\":\"JIM.Application:ActivityMessages\",\"Key\":\"ExportAwaitingConfirmation\",\"Arguments\":[]}"));
 
             // jsonb normalises the document's layout, so it is compared by what it says rather than by its text.
             var storedErrors = ImportedAttributeValueErrors.FromJson(storedRpei.AttributeValueErrorsJson);

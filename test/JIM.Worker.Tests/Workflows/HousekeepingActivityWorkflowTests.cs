@@ -18,6 +18,8 @@ using Microsoft.EntityFrameworkCore;
 using Moq;
 using SyncRepository = JIM.InMemoryData.SyncRepository;
 
+using JIM.Worker.Tests.Support;
+
 namespace JIM.Worker.Tests.Workflows;
 
 /// <summary>
@@ -49,6 +51,7 @@ public class HousekeepingActivityWorkflowTests
     private Mock<IMetaverseRepository> _mockMetaverseRepository = null!;
     private Mock<IActivityRepository> _mockActivityRepository = null!;
     private Mock<IServiceSettingsRepository> _mockServiceSettingsRepository = null!;
+    private Mock<ITaskingRepository> _mockTaskingRepository = null!;
 
     private List<Activity> _createdActivities = null!;
     private List<ActivityRunProfileExecutionItem> _persistedRpeis = null!;
@@ -117,6 +120,11 @@ public class HousekeepingActivityWorkflowTests
         _mockRepository.Setup(r => r.Metaverse).Returns(_mockMetaverseRepository.Object);
         _mockRepository.Setup(r => r.Activity).Returns(_mockActivityRepository.Object);
         _mockRepository.Setup(r => r.ServiceSettings).Returns(_mockServiceSettingsRepository.Object);
+
+        // Synchronisation is on unless a test pauses it (#1619); housekeeping asks before it deletes anything.
+        _mockTaskingRepository = new Mock<ITaskingRepository>();
+        _mockTaskingRepository.Setup(r => r.GetSynchronisationPauseAsync()).ReturnsAsync((SynchronisationPause?)null);
+        _mockRepository.Setup(r => r.Tasking).Returns(_mockTaskingRepository.Object);
 
         SyncRepo = new SyncRepository();
         Jim = new JimApplication(_mockRepository.Object, syncRepository: SyncRepo);
@@ -199,6 +207,50 @@ public class HousekeepingActivityWorkflowTests
             "TotalPendingExports must reflect the staged recall Pending Export");
         Assert.That(activity.TotalDeleted, Is.EqualTo(1),
             "TotalDeleted must count MvoDeleted outcomes so list views show what the batch deleted");
+    }
+
+    /// <summary>
+    /// While synchronisation is paused (#1619), idle-time deletion stops: JIM deletes nothing and does not even read which
+    /// Metaverse Objects are eligible, so a change made during the pause is not acted on by a background job.
+    /// </summary>
+    [Test]
+    public async Task PerformHousekeeping_SynchronisationPaused_DeletesNothingAndReadsNothingAsync()
+    {
+        var (memberMvo, _) = SeedEligibleMemberWithTargetCso("Lena Leaver");
+        _mockMetaverseRepository
+            .Setup(r => r.GetMetaverseObjectsEligibleForDeletionAsync(It.IsAny<int>()))
+            .ReturnsAsync([memberMvo]);
+        _mockTaskingRepository.Setup(r => r.GetSynchronisationPauseAsync())
+            .ReturnsAsync(new SynchronisationPause { PausedAt = DateTime.UtcNow, PausedByName = "Alex Morgan", Reason = "Rework" });
+
+        await WorkerInstance.PerformHousekeepingAsync();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_deletedMvoIds, Is.Empty);
+            Assert.That(_createdActivities, Is.Empty);
+        }
+
+        _mockMetaverseRepository.Verify(r => r.GetMetaverseObjectsEligibleForDeletionAsync(It.IsAny<int>()), Times.Never);
+    }
+
+    /// <summary>
+    /// If whether synchronisation is paused cannot be read, nothing is deleted that tick: it cannot be known that deleting is
+    /// allowed, and the next tick asks again.
+    /// </summary>
+    [Test]
+    public async Task PerformHousekeeping_ThePauseCannotBeRead_DeletesNothingAsync()
+    {
+        var (memberMvo, _) = SeedEligibleMemberWithTargetCso("Lena Leaver");
+        _mockMetaverseRepository
+            .Setup(r => r.GetMetaverseObjectsEligibleForDeletionAsync(It.IsAny<int>()))
+            .ReturnsAsync([memberMvo]);
+        _mockTaskingRepository.Setup(r => r.GetSynchronisationPauseAsync()).ThrowsAsync(new InvalidOperationException("database unavailable"));
+
+        await WorkerInstance.PerformHousekeepingAsync();
+
+        Assert.That(_deletedMvoIds, Is.Empty);
+        _mockMetaverseRepository.Verify(r => r.GetMetaverseObjectsEligibleForDeletionAsync(It.IsAny<int>()), Times.Never);
     }
 
     /// <summary>
@@ -390,6 +442,103 @@ public class HousekeepingActivityWorkflowTests
     }
 
     /// <summary>
+    /// A deployment upgraded from before coverage was recorded (#3170): the export rule has not recorded the accounts it
+    /// covers, and an account an import rule joined has no coverage row. Deleting its Metaverse Object in the first batch
+    /// must still stage the Delete, because the batch finishes recording the rule's coverage first; left unrecorded, the
+    /// account would be left behind for good.
+    /// </summary>
+    [Test]
+    public async Task PerformHousekeeping_FirstBatchAfterUpgrade_RecordsTheCoverageFirstSoTheDeleteIsStagedAsync()
+    {
+        var (personMvo, personTargetCso) = SeedImportJoinedAccountUnderUnrecordedDeleteRule("Una Upgraded");
+        _mockMetaverseRepository
+            .Setup(r => r.GetMetaverseObjectsEligibleForDeletionAsync(It.IsAny<int>()))
+            .ReturnsAsync([personMvo]);
+
+        await WorkerInstance.PerformHousekeepingAsync();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(SyncRepo.SyncRules[910].CoverageRecordedAt, Is.Not.Null,
+                "the rule's coverage was recorded before the deletion was evaluated");
+            Assert.That(_deletedMvoIds, Is.EqualTo(new[] { personMvo.Id }));
+            Assert.That(SyncRepo.PendingExports.Values.Single(pe => pe.ChangeType == PendingExportChangeType.Delete).ConnectedSystemObjectId,
+                Is.EqualTo(personTargetCso.Id), "the account the rule covered is deleted with the person");
+        }
+    }
+
+    /// <summary>
+    /// If the coverage cannot be finished the batch is skipped, never run with the record unfinished: deleting a Metaverse
+    /// Object then would leave its account behind permanently. The next tick retries.
+    /// </summary>
+    [Test]
+    public async Task PerformHousekeeping_TheCoverageCannotBeRecorded_SkipsTheBatchAndDeletesNothingAsync()
+    {
+        var failingRepo = new FailingJoinedPageSyncRepository();
+        SyncRepo = failingRepo;
+        Jim = new JimApplication(_mockRepository.Object, syncRepository: SyncRepo);
+        var (personMvo, _) = SeedImportJoinedAccountUnderUnrecordedDeleteRule("Una Unrecorded");
+        _mockMetaverseRepository
+            .Setup(r => r.GetMetaverseObjectsEligibleForDeletionAsync(It.IsAny<int>()))
+            .ReturnsAsync([personMvo]);
+        failingRepo.Fail = true;
+
+        await WorkerInstance.PerformHousekeepingAsync();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_deletedMvoIds, Is.Empty, "no Metaverse Object is deleted with the baseline unfinished");
+            Assert.That(SyncRepo.PendingExports, Is.Empty);
+            Assert.That(SyncRepo.SyncRules[910].CoverageRecordedAt, Is.Null);
+        }
+
+        // The next tick, with the fault gone, records the coverage and deletes.
+        failingRepo.Fail = false;
+        var nextTick = new Worker(_mockJimFactory.Object, new Mock<IConnectorFactory>().Object, new Mock<IDbContextFactory<JimDbContext>>().Object);
+        await nextTick.PerformHousekeepingAsync();
+        Assert.That(_deletedMvoIds, Is.EqualTo(new[] { personMvo.Id }), "the retry deletes it");
+    }
+
+    private sealed class FailingJoinedPageSyncRepository : SyncRepository
+    {
+        public bool Fail { get; set; }
+
+        public override Task<List<(Guid ConnectedSystemObjectId, Guid MetaverseObjectId)>> GetJoinedConnectedSystemObjectPageAsync(
+            int connectedSystemId, int connectedSystemObjectTypeId, Guid afterId, int take) =>
+            Fail ? throw new InvalidOperationException("the page could not be read")
+                : base.GetJoinedConnectedSystemObjectPageAsync(connectedSystemId, connectedSystemObjectTypeId, afterId, take);
+    }
+
+    /// <summary>
+    /// An eligible person whose account an import rule joined (no coverage row), under a Delete export rule that has not
+    /// recorded the accounts it covers.
+    /// </summary>
+    private (MetaverseObject Mvo, ConnectedSystemObject TargetCso) SeedImportJoinedAccountUnderUnrecordedDeleteRule(string displayName)
+    {
+        SeedTargetExportUsersRule(SyncRepo, OutboundDeprovisionAction.Delete);
+        var personMvo = CreateEligiblePersonMvo(displayName);
+        SyncRepo.SeedMetaverseObject(personMvo);
+        var targetCso = new ConnectedSystemObject
+        {
+            Id = Guid.NewGuid(),
+            ConnectedSystemId = TargetSystemId,
+            TypeId = CsUserTypeId,
+            Status = ConnectedSystemObjectStatus.Normal,
+            JoinType = ConnectedSystemObjectJoinType.Joined,
+            MetaverseObjectId = personMvo.Id,
+            SecondaryExternalIdAttributeId = CsDnAttributeId
+        };
+        targetCso.AttributeValues.Add(new ConnectedSystemObjectAttributeValue
+        {
+            Id = Guid.NewGuid(), ConnectedSystemObject = targetCso, Attribute = CsDnAttribute, AttributeId = CsDnAttributeId,
+            StringValue = "uid=una.upgraded,ou=People,dc=glitterband,dc=local"
+        });
+        SyncRepo.SeedConnectedSystemObject(targetCso);
+        Assert.That(SyncRepo.ExportRuleCoverages, Is.Empty, "arrange: no coverage is recorded, as before the upgrade");
+        return (personMvo, targetCso);
+    }
+
+    /// <summary>
     /// The queued deprovision names the export Synchronisation Rule whose Deprovisioning Action said Delete, so the
     /// housekeeping Activity says why the account is being removed rather than left in place (#1811).
     /// </summary>
@@ -512,8 +661,10 @@ public class HousekeepingActivityWorkflowTests
         await WorkerInstance.PerformHousekeepingAsync();
 
         // Assert
-        _mockJimFactory.Verify(f => f.Create(), Times.Once,
-            "Each housekeeping tick evaluates on a JimApplication of its own");
+        // Two since #3170: the batch's own, and the one that finishes recording export rule coverage before the batch reads
+        // a rule (a tracked rule is never refreshed, so recording on the batch's instance would leave it reading null).
+        _mockJimFactory.Verify(f => f.Create(), Times.Exactly(2),
+            "Each housekeeping tick evaluates on a JimApplication of its own, and records coverage on another");
         _mockRepository.Verify(r => r.Dispose(), Times.Once,
             "The tick's JimApplication, and with it its DbContext, is released once the batch is done");
     }
@@ -956,6 +1107,12 @@ public class HousekeepingActivityWorkflowTests
             StringValue = dn
         });
         into.SeedConnectedSystemObject(targetCso);
+
+        // Every export rule already seeded for the account's system and type has covered it, so its Deprovisioning Action
+        // applies when the Metaverse Object goes (#3170).
+        foreach (var rule in into.SyncRules.Values.Where(r => r.Direction == SyncRuleDirection.Export &&
+                     r.ConnectedSystemId == TargetSystemId && r.ConnectedSystemObjectTypeId == CsUserTypeId).ToList())
+            into.RecordCoverage(rule, targetCso);
         return targetCso;
     }
 

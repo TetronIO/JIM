@@ -20,7 +20,8 @@
     </div>
 
     <div class="pa-4">
-        <MudText Typo="Typo.body1" Class="mb-2">
+        <SectionStack>
+        <MudText Typo="Typo.body1">
             @string.Format(CultureInfo.CurrentCulture, MetaverseText.AvniCouldNotImport,
                 PluralRules.Choose(Errors.Total, MetaverseText.AvniThisValue, MetaverseText.AvniTheseValues),
                 PluralRules.Choose(AttributeCount, MetaverseText.AvniTheAttribute, MetaverseText.AvniEachAttribute))
@@ -34,7 +35,6 @@
                              LoadWindow="LoadWindowAsync"
                              ExpectedItemCount="@Errors.Values.Count"
                              MaxHeight="480px"
-                             GridClass="mt-3"
                              SingularName="@MetaverseText.AvniValue"
                              PluralName="@MetaverseText.AvniValues"
                              SearchPlaceholder="@MetaverseText.AvniSearchPlaceholder">
@@ -105,12 +105,12 @@
 
         @if (Errors.Total > Errors.Values.Count)
         {
-            <MudText Typo="Typo.body2" Class="mud-text-secondary mt-2" data-testid="jim-attribute-values-kept-note">
+            <MudText Typo="Typo.body2" Class="mud-text-secondary jim-section-caption" data-testid="jim-attribute-values-kept-note">
                 @string.Format(CultureInfo.CurrentCulture, MetaverseText.AvniKeptNote, Errors.Values.Count.ToString("N0"), Errors.Total.ToString("N0"))
             </MudText>
         }
 
-        <div class="jim-attribute-values-next-step mt-4">
+        <div class="jim-attribute-values-next-step">
             <MudIcon Icon="@Icons.Material.Outlined.Lightbulb" Class="mud-text-secondary" />
             <MudText Typo="Typo.body1">
                 @((MarkupString)string.Format(CultureInfo.CurrentCulture, MetaverseText.AvniNextStep,
@@ -123,6 +123,7 @@
                 }
             </MudText>
         </div>
+        </SectionStack>
     </div>
 </MudPaper>
 

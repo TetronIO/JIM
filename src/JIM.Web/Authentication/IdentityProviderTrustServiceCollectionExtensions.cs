@@ -1,6 +1,7 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using JIM.Application;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 
@@ -26,6 +27,13 @@ public static class IdentityProviderTrustServiceCollectionExtensions
         services.AddSingleton<IdentityProviderTrustMonitor>();
         services.AddSingleton<IIdentityProviderTrustMonitor>(sp => sp.GetRequiredService<IdentityProviderTrustMonitor>());
         services.AddHostedService(sp => sp.GetRequiredService<IdentityProviderTrustMonitor>());
+
+        // Tests proposed sign-in settings (#3151) through the same back-channel sign-in uses, so it trusts exactly the
+        // certificates sign-in does.
+        services.AddTransient(sp => new SsoConfigurationTester(
+            sp.GetRequiredService<IdentityProviderBackchannel>().CreateHandler,
+            name => sp.GetRequiredService<JimApplication>().Metaverse.GetMetaverseAttributeAsync(name),
+            Environment.GetEnvironmentVariable));
         return services;
     }
 }

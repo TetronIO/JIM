@@ -1,0 +1,133 @@
+@using System.Globalization
+@using JIM.Models.Activities
+@using JIM.Models.Core
+@using JIM.Models.Core.DTOs
+@inject IJimApplicationFactory JimFactory
+@inject ISnackbar Snackbar
+
+@* Copyright (c) Tetron Limited. All rights reserved. *@
+@* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
+
+@* Resumes synchronisation (#1619). Before confirming, the administrator sees what they are lifting: who paused it, since
+   when and why, what happened while it was paused, and what resuming sets going again. The note is optional and goes on
+   the resume Activity. Someone else resuming first is not an error: synchronisation is running, which is what was
+   asked for. *@
+<MudDialog>
+    <DialogContent>
+        <SectionStack>
+            @if (_state is { Pause: { } pause } state)
+            {
+                <MudSimpleTable Class="jim-kv-table" Dense="true" Hover="false" Elevation="0" data-testid="resume-facts">
+                    <tbody>
+                        <tr>
+                            <td class="mud-text-secondary">@SynchronisationStateText.ResumePausedByLabel</td>
+                            <td data-testid="resume-paused-by"><PausedByName Pause="pause" /></td>
+                        </tr>
+                        <tr>
+                            <td class="mud-text-secondary">@SynchronisationStateText.ResumeSinceLabel</td>
+                            <td>@Since(pause)</td>
+                        </tr>
+                        <tr>
+                            <td class="mud-text-secondary">@SynchronisationStateText.ResumeReasonLabel</td>
+                            <td>@pause.Reason</td>
+                        </tr>
+                        <tr>
+                            <td class="mud-text-secondary">@SynchronisationStateText.ResumeWhilePausedLabel</td>
+                            <td data-testid="resume-while-paused">@WhilePaused(pause)</td>
+                        </tr>
+                        <tr>
+                            <td class="mud-text-secondary">@SynchronisationStateText.ResumeOnResumeLabel</td>
+                            <td data-testid="resume-on-resume">@OnResume(state)</td>
+                        </tr>
+                    </tbody>
+                </MudSimpleTable>
+            }
+            <MudTextField T="string" @bind-Value="_note" Immediate="true" Variant="Variant.Outlined" Lines="2" AutoFocus="true"
+                          Label="@SynchronisationStateText.ResumeNoteLabel" MaxLength="500" data-testid="resume-note" />
+        </SectionStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => MudDialog.Cancel())">@CommonText.Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="@_resuming" OnClick="ResumeAsync"
+                   data-testid="resume-confirm">@SynchronisationStateText.ResumeConfirmButton</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationStateTask { get; set; }
+
+    private SynchronisationState? _state;
+    private string? _note;
+    private bool _resuming;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // The facts are read when the dialog opens, so they are what the administrator is about to lift. A failed read
+        // leaves them out; the confirmation still works, and the resume itself reports any real failure.
+        try
+        {
+            using var jim = JimFactory.Create();
+            _state = await jim.SynchronisationState.GetAsync();
+        }
+        catch (InvalidOperationException)
+        {
+            _state = null;
+        }
+    }
+
+    private static string Since(SynchronisationPause pause)
+    {
+        var local = pause.PausedAt.ToLocalTime();
+        var when = string.Format(CultureInfo.CurrentCulture, SynchronisationStateText.ResumeSinceAt, local.ToDayHeading(DateTime.Now), local.ToFriendlyTime());
+        return string.Format(CultureInfo.CurrentCulture, SynchronisationStateText.ResumeSince, when, pause.PausedAt.ToRelativeTime());
+    }
+
+    private static string WhilePaused(SynchronisationPause pause) =>
+        string.Format(CultureInfo.CurrentCulture, SynchronisationStateText.ResumeWhilePausedJoin,
+            string.Format(CultureInfo.CurrentCulture, PluralRules.Choose(pause.SkippedScheduleRuns, SynchronisationStateText.ResumeSkippedOne, SynchronisationStateText.ResumeSkippedOther), pause.SkippedScheduleRuns),
+            string.Format(CultureInfo.CurrentCulture, PluralRules.Choose(pause.RunsStartedByAdministrators, SynchronisationStateText.ResumeStartedOne, SynchronisationStateText.ResumeStartedOther), pause.RunsStartedByAdministrators));
+
+    private static string OnResume(SynchronisationState state) =>
+        state.NextDueSchedule is { } next
+            ? string.Format(CultureInfo.CurrentCulture, SynchronisationStateText.ResumeOnResumeNext, next.Name, next.NextRunTime.ToLocalTime().ToFriendlyTime())
+            : SynchronisationStateText.ResumeOnResumeNone;
+
+    private async Task ResumeAsync()
+    {
+        _resuming = true;
+        try
+        {
+            using var jim = JimFactory.Create();
+            var user = await Helpers.GetUserAsync(jim, AuthenticationStateTask);
+            var note = string.IsNullOrWhiteSpace(_note) ? null : _note.Trim();
+            var result = await jim.SynchronisationState.ResumeAsync(note, user);
+
+            Snackbar.Add(result.Resumed ? SynchronisationStateText.ResumeSucceeded : SynchronisationStateText.ResumedByAnother,
+                result.Resumed ? Severity.Success : Severity.Info);
+            MudDialog.Close(DialogResult.Ok(true));
+        }
+        catch (InvalidOperationException ex)
+        {
+            Snackbar.Add(string.Format(CultureInfo.CurrentCulture, SynchronisationStateText.ResumeFailed, ex.Message), Severity.Error);
+        }
+        finally
+        {
+            _resuming = false;
+        }
+    }
+
+    /// <summary>
+    /// Opens the dialog; true when synchronisation is now running again.
+    /// </summary>
+    public static async Task<bool> ShowAsync(IDialogService dialogService)
+    {
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true };
+        var dialog = await dialogService.ShowAsync<ResumeSynchronisationDialog>(SynchronisationStateText.ResumeDialogTitle, options);
+        var result = await dialog.Result;
+        return result is { Canceled: false };
+    }
+}

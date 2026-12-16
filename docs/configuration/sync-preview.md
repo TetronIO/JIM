@@ -61,7 +61,7 @@ When an object falls out of scope of every import Synchronisation Rule with Scop
 
 1. **Out of scope, joined**: the object would disconnect from its Metaverse Object.
 2. **Deletion Rule**: the Metaverse Object's type is put to its [Deletion Rule](metaverse.md#deletion-behaviour). Depending on the rule and whether other Connected System Objects still keep it joined, the Metaverse Object would be deleted immediately, scheduled for deletion after its grace period, or kept exactly as it stands (for example, because another system still holds a connector, or the type's rule is Manual).
-3. **Downstream deprovisioning**: if the Metaverse Object would be deleted, every other Connected System Object still joined to it is evaluated in turn. One with a matching export Synchronisation Rule would be deprovisioned (deleted from its target system, or merely disconnected, per that rule's Deprovisioning Action); one with **no** matching export rule at all is disconnected and left in place, because there is nothing to tell it to do otherwise.
+3. **Downstream deprovisioning**: if the Metaverse Object would be deleted, every other Connected System Object still joined to it is evaluated in turn. One that an export Synchronisation Rule manages or has covered would be deprovisioned (deleted from its target system, or merely disconnected, per that rule's Deprovisioning Action; where several covered it, the strongest action applies); one that **no** export rule managed or covered is disconnected and left in place, because there is nothing to tell it to do otherwise.
 
 When the rule's Out-of-Scope Action is **Remain joined (stop Attribute Flow)** instead, there is no cascade: the preview shows a single node, **Would leave scope and keep its Metaverse Object join**, naming the rule and the Metaverse Object, with nothing beneath it, exactly as the run would record it.
 
@@ -71,13 +71,22 @@ There is no cascade either for an object an export rule joined, by provisioning 
 
     When the Deletion Rule's outcome is a *scheduled* deletion (a grace period applies), nothing downstream is evaluated: no target account is deprovisioned until the grace period actually elapses and the deletion happens for real. The preview reflects that: you see the Metaverse Object would be scheduled for deletion, and nothing more, which is exactly what a real synchronisation would do too.
 
-A downstream object that would only be disconnected is not deprovisioned, and is reported as a warning naming the object and the Connected System it belongs to. Where a matching export rule's Deprovisioning Action is Disconnect, it also appears in the outcome tree as a **Disconnected from target system** node under the deletion, naming that rule, exactly as the real synchronisation records it; with no matching export rule at all there is no node, only the warning. A downstream object that would be deprovisioned names the rule whose Deprovisioning Action said Delete.
+A downstream object that would only be disconnected is not deprovisioned, and is reported as a warning naming the object and the Connected System it belongs to. Where a rule that managed or covered it has a Deprovisioning Action of Disconnect, it also appears in the outcome tree as a **Disconnected from target system** node under the deletion, naming that rule, exactly as the real synchronisation records it; where no rule managed or covered it there is no node, only the warning. A downstream object that would be deprovisioned names the rule whose Deprovisioning Action said Delete.
 
 The same goes for a downstream object whose provisioning was **never exported**: JIM has staged a Create for it, but no export has run, so nothing exists in the target system. Deleting the Metaverse Object cancels that provisioning outright (the unsent Create Pending Export and the Connected System Object are both removed, and nothing is exported), whatever the export rule's Deprovisioning Action. There is nothing to deprovision, so this appears in the outcome tree as its own **Provisioning cancelled** node under the deletion, naming the Connected System the cancelled provisioning targeted, rather than as a Deprovision Queued node or a warning.
 
 !!! warning "Provisioned targets are connectors too"
 
     Under the **When Last Connector Disconnected** Deletion Rule, an account JIM has provisioned to a target system counts as a connector like any other. A Metaverse Object with target accounts is therefore **not** deleted just because its source system leaves scope; the target accounts keep it alive, holding their last known values. If you want a departing source to remove those target accounts, the Metaverse Object's type needs **When Authoritative Source Disconnected** with that source listed, which is the rule that actually deprovisions targets when an authoritative source disconnects. See [Deletion behaviour](metaverse.md#deletion-behaviour) for the full explanation, including the grace period and how a reconnection can cancel a scheduled deletion.
+
+## :material-export-variant: Objects outside an export rule's scope
+
+For an object outside an export Synchronisation Rule's scope, the preview says why the rule would or would not deprovision it. What a synchronisation would do is an outcome in the tree; what it would not do, and why, is a note above the tree:
+
+- **Outside the scope of** the rule **: left alone** (note)<br /> The rule never managed or covered the account, so its Deprovisioning Action does not apply: nothing is disconnected, disabled, deleted or exported. A synchronisation records nothing for such an account either, which is why this is a note and not an outcome.
+- **Left export scope, join kept** (outcome)<br /> An enabled import rule that still has the object in scope holds the join, so the rule's Disconnect (or an exported Disable) leaves it in place; see [When an import rule holds the join](deprovisioning.md#when-an-import-rule-holds-the-join).
+- **Managed since** or **Covered since** a date (note)<br /> Beside a deprovisioning outcome: the rule created or matched the account, or has had it in scope since that date, so its Deprovisioning Action applies.
+- **Has not finished recording which accounts it covers** (note)<br /> Straight after an upgrade, or after a rule is first enabled, the rule's coverage is not yet recorded. The next synchronisation records it before it evaluates anything, so until then the preview may leave out a deprovisioning.
 
 ## :material-hub-outline: Export-only preview from a Metaverse Object
 

@@ -149,6 +149,10 @@ jobs:
     # JIM.TestSupport). The devcontainer's jim-test-db runs the same script.
     steps:
     - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+    # Docker Hub images come through a mirror on GitHub-hosted runners; see the action for why.
+    - name: Pull Docker Hub images through a mirror
+      id: hub_mirror
+      uses: ./.github/actions/docker-hub-mirror
     - name: Setup .NET
       uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9  # v4.3.1
       with:
@@ -189,6 +193,10 @@ jobs:
 
     steps:
     - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+    # Docker Hub images come through a mirror on GitHub-hosted runners; see the action for why.
+    - name: Pull Docker Hub images through a mirror
+      id: hub_mirror
+      uses: ./.github/actions/docker-hub-mirror
     - name: Setup .NET
       uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9  # v4.3.1
       with:
@@ -373,6 +381,10 @@ jobs:
     - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
       with:
         fetch-depth: 0  # need base..head history to see what the change touches
+    # Docker Hub images come through a mirror on GitHub-hosted runners; see the action for why.
+    - name: Pull Docker Hub images through a mirror
+      id: hub_mirror
+      uses: ./.github/actions/docker-hub-mirror
     - name: Decide whether this change touches PowerShell remoting
       id: scope
       run: |
@@ -438,6 +450,8 @@ jobs:
       if: steps.scope.outputs.run == 'true'
       id: buildx
       uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f  # v3.12.0
+      with:
+        buildkitd-config: ${{ steps.hub_mirror.outputs.buildkitd-config }}
     - name: Date the apt upgrade layer
       if: steps.scope.outputs.run == 'true'
       id: apt_refresh
@@ -612,6 +626,10 @@ jobs:
 
     steps:
     - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+    # Docker Hub images come through a mirror on GitHub-hosted runners; see the action for why.
+    - name: Pull Docker Hub images through a mirror
+      id: hub_mirror
+      uses: ./.github/actions/docker-hub-mirror
 
     # The self-hosted runners share one home directory, so without this every job reads and writes the same
     # ~/.docker: `setup-buildx-action --use` in one job switches every runner onto its builder (and removes
@@ -629,6 +647,8 @@ jobs:
     - name: Set up Docker Buildx
       id: buildx
       uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f  # v3.12.0
+      with:
+        buildkitd-config: ${{ steps.hub_mirror.outputs.buildkitd-config }}
 
     # Same action, pins and cache scope as the release build, so a PR's build warms the
     # cache the release will use and vice versa. The image is loaded into the local
@@ -703,7 +723,7 @@ jobs:
 
     - name: Upload Trivy scan results to GitHub code scanning
       if: always() && hashFiles('trivy-results.sarif') != ''
-      uses: github/codeql-action/upload-sarif@74c1aea9df7c0f02e9b7bfe4a8935abf2e5e3aa6  # v3.39.5
+      uses: github/codeql-action/upload-sarif@bd1677e6543e453c6fa94c1e3b3227af5a7d69d6  # v3.39.6
       with:
         sarif_file: trivy-results.sarif
         # Category is keyed by the JIM image name (stable across base image
@@ -799,8 +819,8 @@ jobs:
     # Hub on every run, so an outage at either blocks merges while it lasts.
     #
     # Always on a GitHub-hosted runner, pushes to main included: a fresh VM with systemd, Docker and Podman,
-    # where the check can create an account, change a sysctl and take port 443. The self-hosted runners are
-    # not assumed to allow any of that.
+    # where the check can create an account, change a sysctl and take a port below 1024. The self-hosted
+    # runners are not assumed to allow any of that.
     if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -813,6 +833,10 @@ jobs:
 
     steps:
     - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+    # Docker Hub images come through a mirror on GitHub-hosted runners; see the action for why.
+    - name: Pull Docker Hub images through a mirror
+      id: hub_mirror
+      uses: ./.github/actions/docker-hub-mirror
 
     # Three JIM installations, their images twice more in Podman's storage, and the bundle: more than the
     # runner's free disk. The Android SDK alone is about 9 GB, and nothing here uses it.
@@ -850,6 +874,7 @@ jobs:
       id: buildx
       uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f  # v3.12.0
       with:
+        buildkitd-config: ${{ steps.hub_mirror.outputs.buildkitd-config }}
         cleanup: false
 
     # Built as scan-images builds them, with the same build arguments, so that they come from the cache
@@ -928,21 +953,27 @@ jobs:
         "JIM_CI_AUTHORITY=$authority" >> $env:GITHUB_ENV
         "## Deployment boot" >> $env:GITHUB_STEP_SUMMARY
 
-    # One leg at a time, since each takes port 443; each stops JIM when it finishes, pass or fail. A failed
-    # leg does not stop the next, so that one run reports every runtime.
+    # One leg at a time, since each takes the same port; each stops JIM when it finishes, pass or fail. A
+    # failed leg does not stop the next, so that one run reports every runtime.
+    #
+    # On port 444, not the installer's default of 443: some GitHub-hosted runners hold 443 themselves (a
+    # process named outbound-proxy listens on 127.0.0.2:443 before the job starts), and the installer rightly
+    # refuses a port something else on the host listens on, which failed all three legs at random (#3178,
+    # #3189). Still below 1024, so the rootless leg proves the installer lowers the unprivileged-port
+    # threshold. The deployment lab, on its own VMs, keeps 443.
     - name: Docker
       shell: pwsh
-      run: ./test/ci/deployment/Invoke-DeploymentBoot.ps1 -BundlePath "$env:RUNNER_TEMP/bundle/jim-release-ci" -Runtime docker -Authority $env:JIM_CI_AUTHORITY -OutputPath "$env:RUNNER_TEMP/deployment-boot"
+      run: ./test/ci/deployment/Invoke-DeploymentBoot.ps1 -BundlePath "$env:RUNNER_TEMP/bundle/jim-release-ci" -Runtime docker -Authority $env:JIM_CI_AUTHORITY -OutputPath "$env:RUNNER_TEMP/deployment-boot" -Port 444
 
     - name: Podman, rootful
       if: ${{ !cancelled() && steps.idp.outcome == 'success' }}
       shell: pwsh
-      run: ./test/ci/deployment/Invoke-DeploymentBoot.ps1 -BundlePath "$env:RUNNER_TEMP/bundle/jim-release-ci" -Runtime podman -Authority $env:JIM_CI_AUTHORITY -OutputPath "$env:RUNNER_TEMP/deployment-boot"
+      run: ./test/ci/deployment/Invoke-DeploymentBoot.ps1 -BundlePath "$env:RUNNER_TEMP/bundle/jim-release-ci" -Runtime podman -Authority $env:JIM_CI_AUTHORITY -OutputPath "$env:RUNNER_TEMP/deployment-boot" -Port 444
 
     - name: Podman, rootless
       if: ${{ !cancelled() && steps.idp.outcome == 'success' }}
       shell: pwsh
-      run: ./test/ci/deployment/Invoke-DeploymentBoot.ps1 -BundlePath "$env:RUNNER_TEMP/bundle/jim-release-ci" -Runtime podman -Rootless -Authority $env:JIM_CI_AUTHORITY -OutputPath "$env:RUNNER_TEMP/deployment-boot"
+      run: ./test/ci/deployment/Invoke-DeploymentBoot.ps1 -BundlePath "$env:RUNNER_TEMP/bundle/jim-release-ci" -Runtime podman -Rootless -Authority $env:JIM_CI_AUTHORITY -OutputPath "$env:RUNNER_TEMP/deployment-boot" -Port 444
 
     - name: Compare what the runtimes run
       if: ${{ !cancelled() && steps.idp.outcome == 'success' }}

@@ -43,6 +43,11 @@ public static class OutcomeDisplayMap
             () => new OutcomeDisplay(CausalityText.OutcomeExportConfirmedLabel, CausalityTone.Success, Icons.Material.Filled.CheckCircle),
         [ActivityRunProfileExecutionItemSyncOutcomeType.ExportFailed] =
             () => new OutcomeDisplay(CausalityText.OutcomeExportFailedLabel, CausalityTone.Error, Icons.Material.Filled.Cancel),
+        // An exported change the import does not show, held while an eventually consistent Connected System settles
+        // (#3210). Info: nothing failed and nothing was sent again; the next import judges the change. The hourglass
+        // reads as "not decided yet", in the neutral tone that sets it apart from a confirmation and from a failure.
+        [ActivityRunProfileExecutionItemSyncOutcomeType.ExportAwaitingConfirmation] =
+            () => new OutcomeDisplay(CausalityText.OutcomeExportAwaitingConfirmationLabel, CausalityTone.Info, Icons.Material.Filled.HourglassTop),
 
         // Sync outcomes; inbound
         [ActivityRunProfileExecutionItemSyncOutcomeType.Projected] =
@@ -129,6 +134,12 @@ public static class OutcomeDisplayMap
             () => new OutcomeDisplay(CausalityText.OutcomeExportRuleValuesRecalledLabel, CausalityTone.Info, Icons.Material.Filled.SettingsBackupRestore,
                 CausalityText.OutcomeExportRuleValuesRecalledClause,
                 SpeculativeLabel: CausalityText.OutcomeExportRuleValuesRecalledSpeculative),
+        // An import rule still has the account in scope, so leaving an export rule's scope did not break its join (#3170).
+        // Info: nothing is lost; it explains why a scope exit disconnected nothing.
+        [ActivityRunProfileExecutionItemSyncOutcomeType.ExportJoinKept] =
+            () => new OutcomeDisplay(CausalityText.OutcomeExportJoinKeptLabel, CausalityTone.Info, Icons.Material.Filled.Link,
+                CausalityText.OutcomeExportJoinKeptClause,
+                SpeculativeLabel: CausalityText.OutcomeExportJoinKeptSpeculative),
         [ActivityRunProfileExecutionItemSyncOutcomeType.PendingExportChangesWithdrawn] =
             () => new OutcomeDisplay(CausalityText.OutcomePendingExportChangesWithdrawnLabel, CausalityTone.Info, Icons.Material.Filled.PlaylistRemove,
                 CausalityText.OutcomePendingExportChangesWithdrawnClause,
@@ -513,8 +524,8 @@ public static class OutcomeDisplayMap
             // chip rather than inventing a second vocabulary for the same staged kind.
             ActivityRunProfileExecutionItemSyncOutcomeType.DeprovisionQueued =>
                 GetQueueingDecisionOperation(CausalReasonCode.ExportDeleteStaged),
-            // Every Would* preview (nothing executed), ExportConfirmed/ExportFailed (confirming or
-            // failing an export is not itself an object operation),
+            // Every Would* preview (nothing executed), ExportConfirmed/ExportFailed/ExportAwaitingConfirmation
+            // (confirming, failing or holding an export is not itself an object operation),
             // DeletionDetected/Disconnected/DisconnectedOutOfScope/OutOfScopeRetainJoin/MvoDeletionScheduled/
             // MvoDeletionCancelled (a state change, not an operation this map states an icon for), AssertedNull/NoContributor
             // (attribute-priority housekeeping, not an object operation), ProvisioningCancelled (nothing was

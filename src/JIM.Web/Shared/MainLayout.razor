@@ -22,29 +22,30 @@ else
     <PageTitle>JIM</PageTitle>
 }
 
+@* The wrapper only carries the bar's height as a custom property for everything below it (the drawer, the log and
+   Activity panels); display: contents keeps it out of the layout. *@
+<div style="@BarHeightStyle" class="jim-layout-root">
 <MudLayout>
 
-    @if (!string.IsNullOrEmpty(_serviceName))
-    {
-        <div class="jim-instance-bar">
-            <span class="jim-title-accent">@_serviceName</span>
-        </div>
-    }
+    @* The instance name, and for administrators the synchronisation status (#1619); see SynchronisationStatusBar. *@
+    <SynchronisationStatusBar InstanceName="@_serviceName" DisplayChanged="OnStatusBarDisplayChanged" />
 
-    <MudDrawerContainer Class="mud-height-full" Style="@(!string.IsNullOrEmpty(_serviceName) ? "padding-top: var(--jim-instance-bar-height)" : null)">
+    <MudDrawerContainer Class="mud-height-full" Style="@(_barVisible ? "padding-top: var(--jim-status-bar-height)" : null)">
         <MudDrawer @bind-Open="@IsDrawerOpen" Elevation="0" Variant="@DrawerVariant.Mini" Overlay="false"
-                   Class="@($"jim-drawer{(!string.IsNullOrEmpty(_serviceName) ? " jim-drawer-with-bar" : "")}")"
+                   Class="@($"jim-drawer{(_barVisible ? " jim-drawer-with-bar" : "")}")"
                    @onmouseenter="@OnDrawerMouseEnter" @onmouseleave="@OnDrawerMouseLeave">
 
             <div class="jim-drawer-logo d-flex align-center">
                 @if (!IsDrawerOpen && !string.IsNullOrEmpty(_serviceName))
                 {
                     <MudTooltip Text="@_serviceName" Arrow="true" Placement="Placement.Right">
+                        @* spacing: exempt - optical inset of the logo mark within the drawer header, not a gap between blocks *@
                         <MudImage Src="/images/jim-logo.png" Width="28" Class="mt-4 ms-4 mb-3" Alt="@LayoutText.LogoAlt"></MudImage>
                     </MudTooltip>
                 }
                 else
                 {
+                    @* spacing: exempt - optical inset of the logo mark within the drawer header, not a gap between blocks *@
                     <MudImage Src="/images/jim-logo.png" Width="28" Class="mt-4 ms-4 mb-3" Alt="@LayoutText.LogoAlt"></MudImage>
                 }
                 @if (IsDrawerOpen)
@@ -79,8 +80,10 @@ else
                                error boundary so a fault in it is contained the way a page's would be; it renders
                                nothing when all is well, so the page body sits exactly where it always has. *@
                             <AuthorizeView Roles="Administrator">
-                                <ServiceHealthBanner />
-                                <IdentityProviderTrustBanner />
+                                <SectionStack Class="jim-layout-notices">
+                                    <ServiceHealthBanner />
+                                    <IdentityProviderTrustBanner />
+                                </SectionStack>
                             </AuthorizeView>
                             @Body
                         </ChildContent>
@@ -89,7 +92,7 @@ else
                         </ErrorContent>
                     </LoggingErrorBoundary>
 
-                    <div class="jim-page-footer mt-5">
+                    <div class="jim-page-footer">
                         <MudText Typo="Typo.body2" Class="mud-text-secondary jim-page-footer-text">
                             <span>&copy; @DateTime.UtcNow.Year</span>
                             <MudLink Href="https://tetron.io" Target="_blank"
@@ -127,6 +130,7 @@ else
     </MudDrawerContainer>
 
 </MudLayout>
+</div>
 
 @code
 {
@@ -212,6 +216,21 @@ else
     // Content container width - pages can request full width via SetFullWidth()
     private MaxWidth _contentMaxWidth = MaxWidth.ExtraLarge;
     private string? _serviceName;
+    private bool _barVisible;
+    private bool _barAdministrator;
+
+    /// <summary>
+    /// The bar's height for everything laid out beneath it: nothing when there is no bar, the slim instance bar (28px), or the
+    /// administrator's bar (36px) that carries the synchronisation state and its button.
+    /// </summary>
+    private string BarHeightStyle => $"--jim-status-bar-height: {(!_barVisible ? "0px" : _barAdministrator ? "var(--jim-status-bar-admin-height)" : "var(--jim-status-bar-name-height)")}";
+
+    private void OnStatusBarDisplayChanged(JIM.Web.Models.SynchronisationStatusBarDisplay display)
+    {
+        _barVisible = display.IsVisible;
+        _barAdministrator = display.IsAdministratorBar;
+        StateHasChanged();
+    }
 
     /// <summary>
     /// Called by pages that implement IFullWidthPage to remove the max-width constraint.

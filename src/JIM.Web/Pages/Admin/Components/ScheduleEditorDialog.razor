@@ -29,7 +29,7 @@
         {
             <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="false" Outlined="true" TabPanelsClass="pt-4" @bind-ActivePanelIndex="_activeTab">
                 <MudTabPanel Text="@OperationsText.ScheduleEditorDetailsTab" Icon="@Icons.Material.Filled.Settings">
-                    <MudStack Spacing="3">
+                    <FieldStack>
                         @if (_schedule.BuiltIn)
                         {
                             <MudAlert Severity="Severity.Info" Dense="true">
@@ -45,14 +45,14 @@
                                       Lines="2" MaxLines="6" Sizing="InputSizing.Auto"
                                       HelperText="@OperationsText.ScheduleEditorDescriptionHelp" />
 
-                        <MudDivider Class="my-2" />
+                        <MudDivider />
 
                         <MudSwitch @bind-Value="_schedule.IsEnabled" Color="Color.Primary" Label="@(_schedule.IsEnabled ? OperationsText.ScheduleEditorEnabledOn : OperationsText.ScheduleEditorEnabledOff)" />
-                    </MudStack>
+                    </FieldStack>
                 </MudTabPanel>
 
                 <MudTabPanel Text="@OperationsText.ScheduleEditorTriggerTab" Icon="@Icons.Material.Filled.Bolt">
-                    <MudStack Spacing="3">
+                    <FieldStack>
                         <MudRadioGroup @bind-Value="_schedule.TriggerType">
                             <MudRadio Value="ScheduleTriggerType.Cron" Color="Color.Primary">
                                 <MudText>@OperationsText.ScheduleEditorScheduled</MudText>
@@ -66,10 +66,10 @@
 
                         @if (_schedule.TriggerType == ScheduleTriggerType.Cron)
                         {
-                            <MudPaper Outlined="true" Class="pa-4 mt-2" Style="overflow: visible;">
-                                <MudText Typo="Typo.subtitle2" Class="mb-3">@OperationsText.ScheduleEditorConfigurationTitle</MudText>
+                            <MudPaper Outlined="true" Class="pa-4" Style="overflow: visible;">
+                                <FieldStack>
+                                    <MudText Typo="Typo.subtitle2">@OperationsText.ScheduleEditorConfigurationTitle</MudText>
 
-                                <MudStack Spacing="3">
                                     @* Pattern Type Selection *@
                                     <MudText Typo="Typo.body2" Class="mud-text-secondary">@OperationsText.ScheduleEditorRunPattern</MudText>
                                     <MudRadioGroup T="SchedulePatternType" Value="_patternType" ValueChanged="HandlePatternTypeChanged">
@@ -86,7 +86,7 @@
 
                                     @if (_patternType != SchedulePatternType.Custom)
                                     {
-                                        <MudDivider Class="my-1" />
+                                        <MudDivider />
 
                                         @* Days Selection *@
                                         <MudText Typo="Typo.body2" Class="mud-text-secondary">@OperationsText.ScheduleEditorDays</MudText>
@@ -107,7 +107,7 @@
                                             <MudButton Variant="Variant.Text" OnClick="SelectWeekends">@OperationsText.ScheduleEditorWeekends</MudButton>
                                         </MudStack>
 
-                                        <MudDivider Class="my-1" />
+                                        <MudDivider />
 
                                         @if (_patternType == SchedulePatternType.SpecificTimes)
                                         {
@@ -116,6 +116,7 @@
                                             <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center">
                                                 @foreach (var time in _runTimes.ToList())
                                                 {
+                                                    @* spacing: exempt - chip margin in a wrapping row of chips, spacing the chips from each other and the time picker, not a gap between stacked blocks *@
                                                     <MudChip T="string" Color="Color.Primary" Variant="Variant.Filled"
                                                              OnClose="@(() => RemoveRunTime(time))" Class="ma-1">
                                                         @ScheduleTriggerDisplay.FormatTime(time)
@@ -159,14 +160,16 @@
 
                                             @if (_restrictToWindow)
                                             {
-                                                <MudGrid Class="mt-2">
-                                                    <MudItem xs="12" sm="6">
-                                                        <MudTimePicker @bind-Time="_intervalWindowStart" Label="@OperationsText.ScheduleEditorStartTime" AmPm="true" />
-                                                    </MudItem>
-                                                    <MudItem xs="12" sm="6">
-                                                        <MudTimePicker @bind-Time="_intervalWindowEnd" Label="@OperationsText.ScheduleEditorEndTime" AmPm="true" />
-                                                    </MudItem>
-                                                </MudGrid>
+                                                <div>
+                                                    <MudGrid>
+                                                        <MudItem xs="12" sm="6">
+                                                            <MudTimePicker @bind-Time="_intervalWindowStart" Label="@OperationsText.ScheduleEditorStartTime" AmPm="true" />
+                                                        </MudItem>
+                                                        <MudItem xs="12" sm="6">
+                                                            <MudTimePicker @bind-Time="_intervalWindowEnd" Label="@OperationsText.ScheduleEditorEndTime" AmPm="true" />
+                                                        </MudItem>
+                                                    </MudGrid>
+                                                </div>
                                             }
                                         }
                                     }
@@ -178,7 +181,7 @@
                                                       HelperText="@OperationsText.ScheduleEditorCronHelp" />
                                     }
 
-                                    <MudAlert Severity="Severity.Info" Dense="true" Class="mt-2">
+                                    <MudAlert Severity="Severity.Info" Dense="true">
                                         <MudText Typo="Typo.body2">@GetSchedulePreview()</MudText>
                                     </MudAlert>
 
@@ -192,10 +195,10 @@
                                             </MudExpansionPanel>
                                         </MudExpansionPanels>
                                     }
-                                </MudStack>
+                                </FieldStack>
                             </MudPaper>
                         }
-                    </MudStack>
+                    </FieldStack>
                 </MudTabPanel>
 
                 <MudTabPanel Text="@OperationsText.ScheduleEditorStepsTab" Icon="@Icons.Material.Filled.List" BadgeData="@_schedule.Steps.Count" BadgeColor="Color.Primary">
@@ -203,8 +206,9 @@
                     {
                         @* Step Editor (inline). mb-4 (16px) + the dialog content's 8px bottom padding gives a 24px
                            bottom gap matching the 24px side padding, since the dialog's action bar is hidden while editing a step. *@
+                        @* spacing: exempt - bottom edge of the dialog content (the action bar is hidden while a step is edited), not a gap between stacked blocks *@
                         <MudPaper Outlined="true" Class="pa-4 mb-4">
-                            <MudStack Spacing="3">
+                            <FieldStack>
                                 <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
                                     <MudText Typo="Typo.h6">@(_isNewStep ? OperationsText.ScheduleEditorAddStep : OperationsText.ScheduleEditorEditStepHeading)</MudText>
                                     <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="CancelStepEditor" />
@@ -250,7 +254,7 @@
                                                   HelperText="@OperationsText.ScheduleEditorStepNameHelp" />
                                 }
 
-                                <MudDivider Class="my-2" />
+                                <MudDivider />
 
                                 @* Following the Schedule is the default, so a Schedule set to continue also covers steps added
                                    later; the option states the Schedule's current setting so nobody has to leave the step to check. *@
@@ -266,7 +270,7 @@
                                     <MudButton OnClick="CancelStepEditor">@CommonText.Cancel</MudButton>
                                     <MudButton Variant="Variant.Filled" OnClick="SaveStepAsync" Disabled="@(!CanSaveStep())">@OperationsText.ScheduleEditorSaveStep</MudButton>
                                 </MudStack>
-                            </MudStack>
+                            </FieldStack>
                         </MudPaper>
                     }
                     else

@@ -102,6 +102,74 @@ public class ExportEvaluationWorkingSet
     /// </summary>
     public IReadOnlyList<OutboundDisconnection> Disconnections => _disconnections;
 
+    private readonly List<NeverCoveredAccount> _neverCoveredAccounts = [];
+
+    /// <summary>
+    /// Records an account an export Synchronisation Rule left alone because it never covered it (#3170): no rule manages the
+    /// account and the rule holds no coverage record for it, so a scope exit or a Metaverse Object deletion deprovisions nothing.
+    /// </summary>
+    public void RecordNeverCoveredAccount(NeverCoveredAccount account) =>
+        _neverCoveredAccounts.Add(account);
+
+    /// <summary>
+    /// The accounts export rules have left alone so far because they never covered them, for the run to count per rule and
+    /// log once at the end.
+    /// </summary>
+    public IReadOnlyList<NeverCoveredAccount> NeverCoveredAccounts => _neverCoveredAccounts;
+
+    private readonly List<ExportJoinKept> _joinsKept = [];
+
+    /// <summary>
+    /// Records a join an import rule holds that an export rule's deprovisioning left in place (#3170). Once per account and
+    /// export rule in one evaluation.
+    /// </summary>
+    public void RecordJoinKept(ExportJoinKept joinKept)
+    {
+        if (!_joinsKept.Any(existing => existing.ConnectedSystemObjectId == joinKept.ConnectedSystemObjectId && existing.ExportSyncRuleId == joinKept.ExportSyncRuleId))
+            _joinsKept.Add(joinKept);
+    }
+
+    /// <summary>The joins this evaluation left in place because an import rule holds them (#3170).</summary>
+    public IReadOnlyList<ExportJoinKept> JoinsKept => _joinsKept;
+
+    private readonly List<PendingExportChangesWithdrawal> _withdrawals = [];
+
+    /// <summary>
+    /// Records the queued changes an export rule's scope exit withdrew from an account's Pending Export because the join is
+    /// kept (#3170), for the run to report on the object's execution item. One per account and rule in one evaluation.
+    /// </summary>
+    public void RecordWithdrawal(PendingExportChangesWithdrawal withdrawal) =>
+        _withdrawals.Add(withdrawal);
+
+    /// <summary>The withdrawals this evaluation made because a join was kept (#3170).</summary>
+    public IReadOnlyList<PendingExportChangesWithdrawal> Withdrawals => _withdrawals;
+
+    private readonly List<ExportRuleCoverageEnd> _coverageEnds = [];
+
+    /// <summary>
+    /// Records that an export rule's coverage of an account has ended (#3170), for the run's page flush to delete the row.
+    /// </summary>
+    public void RecordCoverageEnded(ExportRuleCoverageEnd end) =>
+        _coverageEnds.Add(end);
+
+    /// <summary>
+    /// The coverage that ended during the evaluation, to be deleted wherever the evaluation's other writes are persisted.
+    /// </summary>
+    public IReadOnlyList<ExportRuleCoverageEnd> CoverageEnds => _coverageEnds;
+
+    private readonly Dictionary<int, UnrecordedCoverageRule> _unrecordedCoverageRules = [];
+
+    /// <summary>
+    /// Records an export rule whose coverage JIM has not finished recording, met for an account no rule manages (#3170).
+    /// </summary>
+    public void RecordUnrecordedCoverageRule(UnrecordedCoverageRule rule) =>
+        _unrecordedCoverageRules[rule.SyncRuleId] = rule;
+
+    /// <summary>
+    /// The rules met so far whose coverage is not yet recorded, for the run to warn about once per rule.
+    /// </summary>
+    public IReadOnlyCollection<UnrecordedCoverageRule> UnrecordedCoverageRules => _unrecordedCoverageRules.Values;
+
     /// <summary>
     /// Adds everything <paramref name="other"/> recorded to this working set, its entries replacing any this one holds for
     /// the same Connected System Object. For an evaluation whose writes may yet be rolled back (one object's deletion inside
@@ -118,5 +186,12 @@ public class ExportEvaluationWorkingSet
             _deprovisioningRulesByCsoId[csoId] = syncRule;
         _cancelledProvisionings.AddRange(other._cancelledProvisionings);
         _disconnections.AddRange(other._disconnections);
+        _neverCoveredAccounts.AddRange(other._neverCoveredAccounts);
+        _coverageEnds.AddRange(other._coverageEnds);
+        _withdrawals.AddRange(other._withdrawals);
+        foreach (var joinKept in other._joinsKept)
+            RecordJoinKept(joinKept);
+        foreach (var (ruleId, rule) in other._unrecordedCoverageRules)
+            _unrecordedCoverageRules[ruleId] = rule;
     }
 }

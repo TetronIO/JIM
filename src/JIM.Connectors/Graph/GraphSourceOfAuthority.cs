@@ -10,9 +10,11 @@ namespace JIM.Connectors.Graph;
 /// tells an administrator which objects JIM can write to, and is what export Synchronisation Rules scope on.
 /// </summary>
 /// <remarks>
-/// A guest is external whatever else is true of it, so that rule is checked first. A synchronised object whose Source of
-/// Authority was switched to Entra ID still reads <c>onPremisesSyncEnabled</c> as true, so the import passes in whether
-/// the object is among those Graph reports as cloud-managed; it knows only while Track Source of Authority Changes is on.
+/// A guest is external whatever else is true of it, so that rule is checked first. Otherwise the object is managed in
+/// Active Directory exactly while <c>onPremisesSyncEnabled</c> is true: Entra ID clears the property when an object's
+/// Source of Authority is switched to Entra ID, and sets it again only once Cloud Sync takes the object back over after
+/// a switch back. Why the Connector does not read <c>onPremisesSyncBehavior</c> as well is recorded in
+/// <c>engineering/notes/ENTRA_ID_SOURCE_OF_AUTHORITY_TRACKING.md</c>.
 /// </remarks>
 internal static class GraphSourceOfAuthority
 {
@@ -25,12 +27,12 @@ internal static class GraphSourceOfAuthority
 
     public static readonly string[] GroupProperties = ["onPremisesSyncEnabled"];
 
-    public static string Derive(JsonElement graphObject, bool isUser, bool isCloudManaged)
+    public static string Derive(JsonElement graphObject, bool isUser)
     {
         if (isUser && IsExternal(graphObject))
             return ExternalEntraDirectory;
 
-        return !isCloudManaged && IsTrue(graphObject, "onPremisesSyncEnabled")
+        return IsTrue(graphObject, "onPremisesSyncEnabled")
             ? OnPremisesDirectory
             : Cloud;
     }

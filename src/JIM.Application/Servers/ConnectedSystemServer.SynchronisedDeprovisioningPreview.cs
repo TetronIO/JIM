@@ -434,11 +434,15 @@ public partial class ConnectedSystemServer
             ? await pass.Guard.GetPendingExportsLightweightByConnectedSystemObjectIdsAsync(pendingProvisioningIds)
             : [];
 
+        // The export rules recorded as covering each downstream object (#3170), in one read for the Metaverse Object's objects:
+        // where no export rule manages an object, only a rule that has covered it decides its fate.
+        var coverageByCsoId = await pass.Guard.GetExportRuleCoveragesAsync([.. downstream.Select(cso => cso.Id)]);
+
         foreach (var cso in downstream)
         {
             var transition = pass.SyncEngine.IsProvisioningNeverExported(cso, existingPendingExports.GetValueOrDefault(cso.Id))
                 ? ActivityRunProfileExecutionItemSyncOutcomeType.ProvisioningCancelled
-                : DeletionCascadeExportTransition(pass, cso, mvo);
+                : DeletionCascadeExportTransition(pass, cso, mvo, coverageByCsoId.TryGetValue(cso.Id, out var coveringRuleIds) ? coveringRuleIds : []);
 
             deltas.Add(new PreviewDelta(transition,
                 ObjectDisplayName: objectName,
@@ -457,9 +461,10 @@ public partial class ConnectedSystemServer
     /// decision: a delete export, or a disconnection that leaves the object where it is.
     /// </summary>
     private static ActivityRunProfileExecutionItemSyncOutcomeType DeletionCascadeExportTransition(
-        DeprovisioningPreviewPass pass, ConnectedSystemObject cso, MetaverseObject mvo)
+        DeprovisioningPreviewPass pass, ConnectedSystemObject cso, MetaverseObject mvo, IReadOnlyCollection<int> coveringRuleIds)
     {
-        var decision = pass.SyncEngine.DecideMvoDeletionExport(cso, mvo.Type?.Id, pass.ExportEvaluationCache.ExportRulesByMvoTypeId, existingPendingExport: null);
+        var decision = pass.SyncEngine.DecideMvoDeletionExport(cso, mvo.Type?.Id, pass.ExportEvaluationCache.ExportRulesByMvoTypeId,
+            existingPendingExport: null, coveringRuleIds);
         if (!decision.ShouldStageDeprovisioningExport)
             return ActivityRunProfileExecutionItemSyncOutcomeType.WouldDisconnectFromMetaverseObject;
         return decision.ExportChangeType == PendingExportChangeType.Disable
@@ -534,8 +539,9 @@ public partial class ConnectedSystemServer
         {
             // Changes queued on the target's Pending Export that the deletion would withdraw, because the target already
             // holds the values (#2011), by attribute as the Full Synchronisation preview states them: what was queued
-            // against what the target keeps. Independent of whether anything new is staged.
-            if (entry is { Kind: OutboundPreviewEntryKind.Staging, ExistingTargetCsoId: { } withdrawnFromCsoId })
+            // against what the target keeps. Independent of whether anything new is staged. A kept join (#3170) withdraws the
+            // departing rule's queued changes too, since it exports nothing.
+            if (entry is { Kind: OutboundPreviewEntryKind.Staging or OutboundPreviewEntryKind.JoinKept, ExistingTargetCsoId: { } withdrawnFromCsoId })
             {
                 foreach (var withdrawnForAttribute in entry.WithdrawnChanges.GroupBy(change => change.AttributeId))
                 {
@@ -575,6 +581,12 @@ public partial class ConnectedSystemServer
 
                 case OutboundPreviewEntryKind.Deprovisioning when entry.DeprovisioningDecision?.Action == OutOfScopeDeprovisioningAction.Disconnect:
                     yield return OutboundDelta(ActivityRunProfileExecutionItemSyncOutcomeType.WouldDisconnectFromMetaverseObject, mvo, objectName, entry, entry.ExistingTargetCsoId);
+                    break;
+
+                // A join an import rule holds is left in place and nothing is exported (#3170); the run records the kept join on
+                // the object beside the withdrawn changes above, naming the account, so the preview states it too (#3191).
+                case OutboundPreviewEntryKind.JoinKept when entry.JoinKept is { } joinKept:
+                    yield return OutboundDelta(ActivityRunProfileExecutionItemSyncOutcomeType.ExportJoinKept, mvo, objectName, entry, joinKept.ConnectedSystemObjectId);
                     break;
 
                 case OutboundPreviewEntryKind.ProvisioningCancelled:

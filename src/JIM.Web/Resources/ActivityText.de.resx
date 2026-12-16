@@ -582,6 +582,18 @@
   <data name="ActivityStatExportsRetrying" xml:space="preserve">
     <value>Exporte werden wiederholt</value>
   </data>
+  <data name="ActivityStatExportsAwaitingConfirmation" xml:space="preserve">
+    <value>Exporte warten auf Bestätigung</value>
+  </data>
+  <data name="ActivityStatExportsAwaitingConfirmationTitle" xml:space="preserve">
+    <value>Objekte mit einer exportierten Änderung, die dieser Import noch nicht zeigt. Das verbundene System ist letztendlich konsistent: Es wurde nichts erneut gesendet, und der nächste Import beurteilt die Änderung.</value>
+  </data>
+  <data name="ExecutionItemInformationHeading" xml:space="preserve">
+    <value>Zur Information</value>
+  </data>
+  <data name="ExecutionItemExportSettlingConnectorLink" xml:space="preserve">
+    <value>Anzeigen, wie lange dieser Connector einen Export zurückhält</value>
+  </data>
   <data name="ActivityStatCsoExportsFailedTitle" xml:space="preserve">
     <value>Fehlgeschlagene Exporte von Objekten im verbundenen System</value>
   </data>

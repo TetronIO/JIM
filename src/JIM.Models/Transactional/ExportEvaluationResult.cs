@@ -86,6 +86,14 @@ public class ExportEvaluationResult
     public List<ExportRuleHandOver> HandOvers { get; set; } = [];
 
     /// <summary>
+    /// Accounts that were never created, whose managing export rule left the Metaverse Object's scope while another rule that
+    /// provisions still covers it (#3197): there was nothing to hand over, so the unsent Create and the placeholder Connected
+    /// System Object were cancelled in this evaluation, and the covering rule provisions the account afresh. The deletes have
+    /// succeeded by the time one is listed; the worker records each as a <c>ProvisioningCancelled</c> outcome.
+    /// </summary>
+    public List<CancelledProvisioning> CancelledProvisionings { get; set; } = [];
+
+    /// <summary>
     /// The values export rules set to Recall its values cleared from accounts they stopped covering while the accounts
     /// stayed (#2826), for the worker to report on the object's execution item.
     /// </summary>
@@ -105,6 +113,13 @@ public class ExportEvaluationResult
     /// executors (#2011) record each as a Pending Export Changes Withdrawn outcome on the object's execution item.
     /// </summary>
     public List<PendingExportChangesWithdrawal> Withdrawals { get; set; } = [];
+
+    /// <summary>
+    /// Changes this evaluation appended onto the Create Pending Export of an account whose Create may already have been sent
+    /// (#3213). The Create is never re-sent, so nothing new appears in <see cref="PendingExports"/>; the worker records each
+    /// entry as a Pending Export Created outcome staging an Update, as it does for an account that exists.
+    /// </summary>
+    public List<PendingExportChangesAppended> AppendedChanges { get; set; } = [];
 
     /// <summary>
     /// Export rules that started covering an account in this evaluation besides the rule managing it (#2826), for the page

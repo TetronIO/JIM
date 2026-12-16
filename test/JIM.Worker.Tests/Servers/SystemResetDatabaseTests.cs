@@ -168,6 +168,34 @@ public class SystemResetDatabaseTests
     }
 
     /// <summary>
+    /// A factory reset returns synchronisation to on (#1619): the pause row is removed with the rest of the customer
+    /// data, so a paused system is not left paused, with the reason and counters of a pause that no longer applies.
+    /// </summary>
+    [Test]
+    public async Task ResetSystemAsync_SynchronisationPaused_RemovesThePauseRowAsync()
+    {
+        await SeedAsync();
+        await using (var seed = NewContext())
+        {
+            seed.SynchronisationPauses.Add(new SynchronisationPause
+            {
+                PausedAt = DateTime.UtcNow,
+                PausedByType = ActivityInitiatorType.User,
+                PausedByName = "Ada Admin",
+                Reason = "Changing the matching rules",
+                SkippedScheduleRuns = 3
+            });
+            await seed.SaveChangesAsync();
+        }
+
+        await using (var ctx = NewContext())
+            await new PostgresDataRepository(ctx).System.ResetSystemAsync(includeAdministrators: false);
+
+        await using var verify = NewContext();
+        Assert.That(await verify.SynchronisationPauses.AnyAsync(), Is.False, "a factory reset returns synchronisation to on");
+    }
+
+    /// <summary>
     /// A preserved administrator whose reference attribute (for example Manager) pointed at a wiped
     /// object must not keep an informationless all-null ghost row after the reset (#1019): the
     /// restore nulls references to wiped objects before re-inserting, and a valueless row asserts

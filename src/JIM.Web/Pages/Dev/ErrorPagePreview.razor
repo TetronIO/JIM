@@ -13,10 +13,13 @@
 }
 else
 {
-    <MudText Typo="Typo.h3" Class="mb-2">Error Page Preview</MudText>
-    <MudText Typo="Typo.body1" Color="Color.Secondary" Class="mb-4">
+    <SectionStack>
+    <div class="jim-line-stack">
+    <MudText Typo="Typo.h3">Error Page Preview</MudText>
+    <MudText Typo="Typo.body1" Color="Color.Secondary">
         Preview error pages during development. These components are shown to users when something goes wrong.
     </MudText>
+    </div>
 
     <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pa-6" Outlined="true">
         <MudTabPanel Text="Unhandled Error">
@@ -26,14 +29,17 @@ else
             <UserNotAuthorised />
         </MudTabPanel>
         <MudTabPanel Text="Live Error Test">
-            <MudText Typo="Typo.body1" Class="mb-3">
+            <SectionStack>
+            <MudText Typo="Typo.body1">
                 Click the button below to trigger a real unhandled exception. The error boundary in MainLayout will catch it and display the error page.
             </MudText>
             <MudButton Variant="Variant.Filled" Color="Color.Error"
                        StartIcon="@Icons.Material.Filled.BugReport"
                        OnClick="TriggerError">Trigger Unhandled Exception</MudButton>
+            </SectionStack>
         </MudTabPanel>
     </MudTabs>
+    </SectionStack>
 }
 
 @code {

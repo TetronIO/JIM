@@ -34,6 +34,12 @@ public class OutboundPreviewResult
     public List<ExportRuleRecall> Recalls { get; init; } = [];
 
     /// <summary>
+    /// Joined accounts an export rule would leave alone as the Metaverse Object leaves its scope, and why (#3170). The run
+    /// records nothing for these, so neither does the preview's outcome tree; they are explained to the reader instead.
+    /// </summary>
+    public List<ExportRuleScopeExitNote> ScopeExitNotes { get; init; } = [];
+
+    /// <summary>
     /// How many of the requested Metaverse Objects were evaluated.
     /// </summary>
     public int EvaluatedMetaverseObjectCount { get; set; }

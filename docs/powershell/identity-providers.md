@@ -1,6 +1,6 @@
 ---
 title: Identity Providers
-description: "The cmdlets that register JIM with its identity provider, repair the registration, and show which setting stopped a sign-in."
+description: "The cmdlets that register JIM with its identity provider, repair the registration, test sign-in settings, and show which setting stopped a sign-in."
 type: reference
 audience: automation-author
 ---
@@ -30,7 +30,7 @@ properties:
   - { name: "`InitialAdmin`", value: "Entra ID: `JIM_SSO_INITIAL_ADMIN`" }
 ```
 
-It configures the identity provider, not JIM, so it does not need `Connect-JIM`. AD FS, Keycloak and Microsoft Entra ID are supported. When sign-in fails because a value does not match, `Get-JIMSignInDiagnostic` names the setting involved.
+It configures the identity provider, not JIM, so it does not need `Connect-JIM`. AD FS, Keycloak and Microsoft Entra ID are supported. Before you change JIM's `JIM_SSO_*` settings, `Test-JIMSsoConfiguration` checks the new values against the identity provider and the Metaverse. When sign-in fails because a value does not match, `Get-JIMSignInDiagnostic` names the setting involved.
 
 ---
 
@@ -214,4 +214,77 @@ The sign-in problems, and the redirect URIs.
 
 ```powershell title="Show the redirect URIs to register for the portal"
 Get-JIMSignInDiagnostic | Select-Object RedirectUri, PostLogoutRedirectUri
+```
+
+---
+
+## :material-clipboard-check-outline: Test-JIMSsoConfiguration
+
+Tests sign-in settings against the identity provider and the Metaverse before you apply them.
+
+JIM's sign-in settings are environment variables, so a mistake in one shows only after JIM restarts: as a JIM that will not start, or as a sign-in that fails for everyone. `Test-JIMSsoConfiguration` checks the values you plan to set while JIM keeps running on the ones it has, and changes nothing. A setting you leave out is tested as JIM is running with it, so give only the ones you are changing.
+
+It runs these checks in order, and reports for each whether it passed, failed or gave a warning, or why it was not checked:
+
+1. Every required setting has a value.
+2. The identity provider publishes its OpenID Connect configuration at the authority, over an HTTPS certificate JIM trusts for sign-in.
+3. It publishes keys to sign tokens with.
+4. It accepts the client ID and secret. JIM asks for a token with the client credentials grant, and where the identity provider does not allow that grant, redeems a made-up authorisation code, which an identity provider rejects as a bad code only once it has accepted the client and its secret. Any token issued is discarded.
+5. The API scope gives an audience that access tokens can carry.
+6. The identity provider lists the identity claim among the claims it issues.
+7. The Metaverse Attribute exists and can hold the claim's values.
+
+A check whose input is missing, or that needs an earlier one that failed, is not checked. Two things need a person to sign in, so no test can reach them: the issuer of a real token, and the redirect URIs. After you restart JIM, sign in once, and if it fails, run `Get-JIMSignInDiagnostic`.
+
+JIM sends the secret it is running with only to the identity provider it is running with. To test another authority, give that identity provider's secret with `-ClientSecret`. Nothing returned holds a secret or a token.
+
+It needs the Administrator role. Before anyone can sign in, connect with the infrastructure API key. The portal offers the same test from **Test sign-in settings** on **Admin > Service Settings**.
+
+<!-- BEGIN GENERATED: Test-JIMSsoConfiguration -->
+### Syntax
+
+```powershell
+Test-JIMSsoConfiguration [-Authority <string>] [-ClientId <string>] [-ClientSecret <SecureString>] [-ApiScope <string>] [-ClaimType <string>] [-MetaverseAttribute <string>] [-InitialAdmin <string>]
+```
+
+### Parameters
+
+| Name | Type | Required | Default | Description |
+|------|------|----------|---------|-------------|
+| `Authority` | `string` | No |  | The identity provider's address to test, as for JIM_SSO_AUTHORITY. |
+| `ClientId` | `string` | No |  | The portal's client ID to test, as for JIM_SSO_CLIENT_ID. |
+| `ClientSecret` | `SecureString` | No |  | The portal's client secret to test, as for JIM_SSO_SECRET, as a SecureString. Leave it out to test the secret JIM is running with, which JIM sends only to the identity provider it is running with. |
+| `ApiScope` | `string` | No |  | The scope access tokens for the REST API are granted under, as for JIM_SSO_API_SCOPE. An empty value tests the setting left empty. |
+| `ClaimType` | `string` | No |  | The claim that identifies a person, as for JIM_SSO_CLAIM_TYPE. |
+| `MetaverseAttribute` | `string` | No |  | The name of the Metaverse Attribute that holds the claim's value, as for JIM_SSO_MV_ATTRIBUTE. |
+| `InitialAdmin` | `string` | No |  | The initial administrator's claim value, as for JIM_SSO_INITIAL_ADMIN. |
+
+### Output
+
+What each check found. Passed is true when no check failed; a warning does not stop it.
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `Passed` | `bool` | Whether no check failed. A warning does not stop sign-in settings passing. |
+| `FailedCount` | `int` | How many checks failed. |
+| `WarningCount` | `int` | How many checks passed with a warning. |
+| `Checks` | `object[]` | Every check, in the order they run. Each has `Check`, `Outcome`, `Settings`, `Summary`, `Expected`, `Received` and `Fix`. |
+<!-- END GENERATED: Test-JIMSsoConfiguration -->
+
+### Examples
+
+```powershell title="Test the sign-in settings JIM is running with"
+Test-JIMSsoConfiguration
+```
+
+```powershell title="Test a new authority and its secret, and list what each check found"
+$secret = Read-Host -AsSecureString "Client secret"
+$result = Test-JIMSsoConfiguration -Authority "https://login.example.com/realms/jim" -ClientSecret $secret
+$result.Checks | Format-Table Check, Outcome, Summary -Wrap
+```
+
+```powershell title="Show each failed check in full"
+(Test-JIMSsoConfiguration -MetaverseAttribute "Object GUID").Checks |
+    Where-Object Outcome -eq 'Failed' |
+    Format-List Check, Settings, Summary, Expected, Received, Fix
 ```

@@ -584,6 +584,18 @@
   <data name="ActivityStatExportsRetrying" xml:space="preserve">
     <value>Exportations en nouvelle tentative</value>
   </data>
+  <data name="ActivityStatExportsAwaitingConfirmation" xml:space="preserve">
+    <value>Exportations en attente de confirmation</value>
+  </data>
+  <data name="ActivityStatExportsAwaitingConfirmationTitle" xml:space="preserve">
+    <value>Objets dont une modification exportée n’apparaît pas encore dans cette importation. Le système connecté est à cohérence à terme : rien n’a été renvoyé, et la prochaine importation évaluera la modification.</value>
+  </data>
+  <data name="ExecutionItemInformationHeading" xml:space="preserve">
+    <value>Pour information</value>
+  </data>
+  <data name="ExecutionItemExportSettlingConnectorLink" xml:space="preserve">
+    <value>Voir combien de temps ce connecteur retient une exportation</value>
+  </data>
   <data name="ActivityStatCsoExportsFailedTitle" xml:space="preserve">
     <value>Exportations d’objets de systèmes connectés en échec</value>
   </data>

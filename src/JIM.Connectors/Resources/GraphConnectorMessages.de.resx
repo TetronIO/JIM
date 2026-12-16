@@ -119,15 +119,6 @@
   <data name="Setting_Maximum_Retries_Description" xml:space="preserve">
     <value>Wie oft eine Anforderung wiederholt wird, die aus einem vorübergehenden Grund fehlgeschlagen ist, etwa wegen Drosselung (HTTP 429) oder kurzzeitiger Nichtverfügbarkeit von Graph, von 0 bis 10. JIM wartet vor jedem Wiederholungsversuch so lange, wie Graph es verlangt.</value>
   </data>
-  <data name="Setting_Source_of_Authority_Label" xml:space="preserve">
-    <value>Maßgebliche Quelle</value>
-  </data>
-  <data name="Setting_Track_Source_of_Authority_Changes_Label" xml:space="preserve">
-    <value>Änderungen der maßgeblichen Quelle verfolgen</value>
-  </data>
-  <data name="Setting_Track_Source_of_Authority_Changes_Description" xml:space="preserve">
-    <value>Ob für jedes aus Active Directory synchronisierte Objekt gelesen wird, ob seine maßgebliche Quelle auf Entra ID umgestellt oder zurückgestellt wurde, sodass sourceOfAuthority anzeigt, wo es jetzt verwaltet wird. Aktivieren Sie die Option in einem Hybridmandanten, in dem die maßgebliche Quelle von Objekten umgestellt wird. Sie benötigt die Berechtigungen User-OnPremisesSyncBehavior.ReadWrite.All und Group-OnPremisesSyncBehavior.ReadWrite.All, die einzigen, die Microsoft zum Lesen anbietet und die auch das Ändern erlauben. Ist die Option deaktiviert, wird ein aus Active Directory synchronisiertes Objekt stets als onPremisesDirectory gelesen.</value>
-  </data>
   <data name="Schema_user_id_Description" xml:space="preserve">
     <value>Die von Entra ID vergebene, unveränderliche Kennung des Objekts. Die externe ID.</value>
   </data>
@@ -291,7 +282,7 @@
     <value>Benutzerdefiniertes Exchange-Attribut 15. Für einen synchronisierten Benutzer wird stattdessen im lokalen Active Directory geschrieben.</value>
   </data>
   <data name="Schema_user_sourceOfAuthority_Description" xml:space="preserve">
-    <value>Wo der Benutzer verwaltet wird, von JIM abgeleitet: cloud (in Entra ID, sodass JIM über Microsoft Graph darauf schreiben kann), onPremisesDirectory (aus Active Directory synchronisiert, sodass die meisten Attribute stattdessen dort geschrieben werden) oder externalEntraDirectory (ein Gast aus einem anderen Mandanten). Ein Objekt, dessen maßgebliche Quelle auf Entra ID umgestellt wurde, wird nur dann als cloud ausgewiesen, wenn „Änderungen der maßgeblichen Quelle verfolgen“ aktiviert ist. Übernehmen Sie es in ein Metaverse-Attribut, um Synchronisierungsregeln für den Export darauf einzugrenzen.</value>
+    <value>Wo der Benutzer verwaltet wird, von JIM abgeleitet: cloud (in Entra ID, sodass JIM über Microsoft Graph darauf schreiben kann), onPremisesDirectory (aus Active Directory synchronisiert, sodass die meisten Attribute stattdessen dort geschrieben werden) oder externalEntraDirectory (ein Gast aus einem anderen Mandanten). Ein Objekt, dessen maßgebliche Quelle auf Entra ID umgestellt wurde, wird als cloud ausgewiesen. Übernehmen Sie es in ein Metaverse-Attribut, um Synchronisierungsregeln für den Export darauf einzugrenzen.</value>
   </data>
   <data name="Schema_group_id_Description" xml:space="preserve">
     <value>Die von Entra ID vergebene, unveränderliche Kennung des Objekts. Die externe ID.</value>
@@ -357,7 +348,7 @@
     <value>Die lokale Active-Directory-Domäne, aus der das Objekt stammt.</value>
   </data>
   <data name="Schema_group_sourceOfAuthority_Description" xml:space="preserve">
-    <value>Wo die Gruppe verwaltet wird, von JIM abgeleitet: cloud (in Entra ID, sodass JIM über Microsoft Graph darauf schreiben kann), onPremisesDirectory (aus Active Directory synchronisiert, sodass die meisten Attribute stattdessen dort geschrieben werden) oder externalEntraDirectory (ein Gast aus einem anderen Mandanten). Ein Objekt, dessen maßgebliche Quelle auf Entra ID umgestellt wurde, wird nur dann als cloud ausgewiesen, wenn „Änderungen der maßgeblichen Quelle verfolgen“ aktiviert ist. Übernehmen Sie es in ein Metaverse-Attribut, um Synchronisierungsregeln für den Export darauf einzugrenzen.</value>
+    <value>Wo die Gruppe verwaltet wird, von JIM abgeleitet: cloud (in Entra ID, sodass JIM über Microsoft Graph darauf schreiben kann), onPremisesDirectory (aus Active Directory synchronisiert, sodass die meisten Attribute stattdessen dort geschrieben werden) oder externalEntraDirectory (ein Gast aus einem anderen Mandanten). Ein Objekt, dessen maßgebliche Quelle auf Entra ID umgestellt wurde, wird als cloud ausgewiesen. Übernehmen Sie es in ein Metaverse-Attribut, um Synchronisierungsregeln für den Export darauf einzugrenzen.</value>
   </data>
   <data name="Phase_graph_prepare" xml:space="preserve">
     <value>Vorbereitung</value>
@@ -404,14 +395,8 @@
   <data name="Import_SelectionChanged" xml:space="preserve">
     <value>Die ausgewählten Attribute der {0} oder die Berechtigung des Connectors, verborgene Gruppenmitgliedschaften zu lesen, haben sich seit dem letzten vollständigen Import geändert, und Microsoft Graph meldet Änderungen nur für das, was damals gelesen wurde.</value>
   </data>
-  <data name="Import_SourceOfAuthoritySwitched" xml:space="preserve">
-    <value>Die maßgebliche Quelle einiger {0} wurde seit dem letzten Import zwischen Active Directory und Entra ID umgestellt, oder ihre Verfolgung wurde ein- oder ausgeschaltet, was die Änderungen von Microsoft Graph nicht melden; daher wird jedes Objekt gelesen, um sein sourceOfAuthority zu aktualisieren.</value>
-  </data>
   <data name="Import_DeltaLinkRefused" xml:space="preserve">
     <value>Microsoft Graph akzeptiert den Delta-Link für die {0} nicht mehr ({1}). Ein Link läuft nach sieben Tagen ohne Nutzung ab, und Graph kann nach Wartungsarbeiten am Mandanten auch verlangen, dass alle Objekte erneut gelesen werden; führen Sie mindestens wöchentlich einen Deltaimport aus, um den Link aktiv zu halten.</value>
-  </data>
-  <data name="Import_SourceOfAuthorityUnreadable" xml:space="preserve">
-    <value>Die Einstellung „{0}“ ist aktiviert, aber Microsoft Graph hat nicht angegeben, bei welchen synchronisierten {1} die maßgebliche Quelle auf Entra ID umgestellt wurde ({2}); ein umgestelltes Objekt wird daher als onPremisesDirectory gelesen. Erteilen Sie die Anwendungsberechtigung {3}, oder schalten Sie die Einstellung aus.</value>
   </data>
   <data name="Export_NotUserOrGroup" xml:space="preserve">
     <value>Der Microsoft Entra ID Connector schreibt Benutzer und Gruppen; diese Änderung betrifft „{0}“.</value>

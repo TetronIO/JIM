@@ -12,6 +12,8 @@ using JIM.Models.Transactional;
 using JIM.Worker.Processors;
 using NUnit.Framework;
 
+using JIM.Worker.Tests.Support;
+
 namespace JIM.Worker.Tests.Workflows;
 
 /// <summary>
@@ -176,6 +178,7 @@ public class PendingExportStagerWorkflowTests : WorkflowTestBase
 
         var exportRule = await CreateExportSyncRuleAsync(directory.Id, directoryType, mvType, "Directory Export",
             enableProvisioning: false, deprovisionAction: deprovisionAction);
+        exportRule.CoverageRecordedAt = DateTime.UtcNow; // a rule created since the coverage record began (#2826)
         if (scopedToEmployees)
         {
             exportRule.ObjectScopingCriteriaGroups.Add(new SyncRuleScopingCriteriaGroup
@@ -200,6 +203,9 @@ public class PendingExportStagerWorkflowTests : WorkflowTestBase
         await RunFullSyncAsync(hr);
         await RunFullSyncAsync(directory);
         Assert.That(SyncRepo.PendingExports.Values, Is.Empty, "arrange: every joined account is current");
+
+        // The rule has covered the accounts joined to the objects it has in scope, which is what lets it deprovision them (#3170)
+        SyncRepo.RecordCoverage(exportRule, [.. SyncRepo.ConnectedSystemObjects.Values.Where(c => c.ConnectedSystemId == directory.Id)]);
 
         return new Context(hr, directory, hrType, directoryType);
     }

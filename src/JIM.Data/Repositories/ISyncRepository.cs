@@ -713,6 +713,12 @@ public interface ISyncRepository
     /// no longer tracked, and every tracked foreign key the database set to null set to null, so a later save writes
     /// nothing. The objects need not be tracked, and nothing they refer to may be attached.
     /// </para>
+    /// <para>
+    /// Another Connected System Object left holding a reference value whose link this clears is marked pending
+    /// synchronisation (#3205), whether or not it was already marked, so its row version moves: what it flows has
+    /// changed (a group has one member fewer) though no import wrote it, and the next synchronisation must process it.
+    /// The value keeps the identifier it was imported as.
+    /// </para>
     /// </summary>
     Task DeleteConnectedSystemObjectsAsync(List<ConnectedSystemObject> connectedSystemObjects);
 
@@ -720,11 +726,31 @@ public interface ISyncRepository
     /// Resolves the given Connected System's outstanding CSO reference values: those holding a reference by identifier
     /// (<see cref="ConnectedSystemObjectAttributeValue.UnresolvedReferenceValue"/>) but no referenced object's id,
     /// because the import could not resolve them when it wrote them (the object arrives in a later run, or a later
-    /// batch). Each is matched against the Secondary External ID values of CSOs in the same Connected System, ignoring
-    /// case unless the target's attribute is case-exact; a value that matches nothing stays outstanding for a later run,
-    /// and a value already holding an id is never re-pointed. When nothing is outstanding, which is the usual case, the
-    /// objects references could name are not read at all. Resolutions are applied in bounded batches so each statement
-    /// stays inside the bulk command timeout regardless of backlog size. Returns the count of resolved references.
+    /// batch), or because the object they named was deleted, which clears the id and keeps the identifier (#3205).
+    /// <para>
+    /// Each is matched against the Secondary External ID values of CSOs in the same Connected System, ignoring case
+    /// unless the target's attribute is case-exact. One that matches none is then matched against External ID values
+    /// (#3205), where the import's own lookup would resolve it that way (#1285): against the External ID of the Object
+    /// Type its Reference attribute declares as its target, or, where the attribute declares none and its own Object
+    /// Type has no text Secondary External ID, against the External ID of every Object Type of the Connected System.
+    /// The identifier is read as the External ID attribute's data type (text ignoring case unless that attribute is
+    /// case-exact, #2051; a Guid, whole number or decimal by value), and one that cannot be read as that type matches
+    /// nothing of it. An identifier that objects of more than one Object Type carry is ambiguous and is not resolved.
+    /// A value that matches nothing stays outstanding for a later run, and a value already holding an id is never
+    /// re-pointed.
+    /// </para>
+    /// <para>
+    /// Every Connected System Object holding a value this resolves is marked pending synchronisation, in the same
+    /// transaction as the id and whether or not it was already marked, so its row version moves (#3205): what it flows
+    /// has changed (a group has a member it did not) though no import wrote it, so nothing else would have a Delta
+    /// Synchronisation process it. This is what brings a member deleted in a source system and restored under the same
+    /// identifier back to its group: the import creates a new object for the member and saves nothing of the group.
+    /// </para>
+    /// <para>
+    /// When nothing is outstanding, which is the usual case, the objects references could name are not read at all.
+    /// Resolutions are applied in bounded batches so each statement stays inside the bulk command timeout regardless
+    /// of backlog size. Returns the count of resolved references.
+    /// </para>
     /// </summary>
     /// <param name="connectedSystemId">The Connected System whose reference values to resolve.</param>
     /// <param name="batchSize">Rows updated per statement; null uses the implementation default.</param>
@@ -1697,7 +1723,9 @@ public interface ISyncRepository
 
     /// <summary>
     /// Gets Pending Exports for multiple CSOs in a single lightweight query, keyed by CSO ID.
-    /// Only AttributeValueChanges (with Attribute) are loaded; entities are untracked.
+    /// Only AttributeValueChanges (with Attribute) are loaded; entities are untracked. A pure read:
+    /// throws <see cref="JIM.Models.Exceptions.DuplicatePendingExportException"/> if more than one Pending Export
+    /// exists for a CSO, and deletes nothing.
     /// </summary>
     Task<Dictionary<Guid, PendingExport>> GetPendingExportsLightweightByConnectedSystemObjectIdsAsync(IEnumerable<Guid> connectedSystemObjectIds);
 
@@ -1723,6 +1751,13 @@ public interface ISyncRepository
     /// page. An object with no row is absent from the answer.
     /// </summary>
     Task<Dictionary<Guid, HashSet<int>>> GetExportRuleCoveragesAsync(IReadOnlyCollection<Guid> connectedSystemObjectIds);
+
+    /// <summary>
+    /// When <paramref name="syncRuleId"/> was first recorded as covering the Connected System Object (#3170), for a preview that
+    /// says since when a rule has had a say over an account. Null when the rule is not recorded as covering it. One row by its
+    /// key; read only for an account a rule is about to deprovision, never per object for a page.
+    /// </summary>
+    Task<DateTime?> GetExportRuleCoverageRecordedAsync(Guid connectedSystemObjectId, int syncRuleId);
 
     /// <summary>
     /// How many values of each of <paramref name="attributeIds"/> the accounts <paramref name="syncRuleId"/> is recorded as
@@ -1763,6 +1798,12 @@ public interface ISyncRepository
     Task MarkSyncRuleCoverageRecordedAsync(int syncRuleId, DateTime recordedAt);
 
     /// <summary>
+    /// How many enabled export rules have not yet had their existing coverage recorded (#3170): one small count, with no
+    /// rule loaded. Read before every scope exit or Metaverse Object deletion is evaluated, so it must stay cheap.
+    /// </summary>
+    Task<int> CountExportRulesAwaitingCoverageAsync();
+
+    /// <summary>
     /// Gets CSO IDs that have Pending Exports for a Connected System.
     /// Used during import reconciliation to identify which CSOs have outstanding exports.
     /// </summary>
@@ -1772,6 +1813,8 @@ public interface ISyncRepository
     /// Loads all Pending Exports for a Connected System, keyed by CSO ID. More efficient than
     /// per-page loading for large-scale reconciliation. Loads in bounded keyset-paginated chunks
     /// so each statement stays inside the database's statement timeout regardless of backlog size.
+    /// A pure read: throws <see cref="JIM.Models.Exceptions.DuplicatePendingExportException"/> if more than one Pending
+    /// Export exists for a CSO (even across chunks), and deletes nothing.
     /// </summary>
     /// <param name="connectedSystemId">The Connected System whose Pending Exports to load.</param>
     /// <param name="chunkSize">Pending Exports loaded per statement; null uses the implementation default.</param>
@@ -2148,6 +2191,32 @@ public interface ISyncRepository
     Task<HashSet<Guid>> GetConnectedSystemObjectIdsAwaitingInitialPasswordAsync(int connectedSystemId, IReadOnlyCollection<Guid> connectedSystemObjectIds);
 
     /// <summary>
+    /// Narrows a set of Connected System Object ids to those whose Pending Export holds a change last exported after
+    /// <paramref name="exportedAfter"/> and still awaiting its confirming import
+    /// (<see cref="PendingExportAttributeChangeStatus.ExportedPendingConfirmation"/>). Drift Detection asks it for a
+    /// Connected System whose Connector declares an export settling window (#3210), with the instant settling is judged
+    /// from: an import may have written the value from before the export onto such an object, and a correction restating
+    /// the awaited change would send it a second time. Never asked for a Connected System whose Connector declares no
+    /// window. Reads each asked object's one Pending Export through the unique index on its object, then that Pending
+    /// Export's changes through their foreign key's index, so it is bounded by the page and needs no index of its own.
+    /// </summary>
+    /// <param name="connectedSystemId">The Connected System the objects belong to.</param>
+    /// <param name="connectedSystemObjectIds">The objects asked about: a synchronisation page's worth.</param>
+    /// <param name="exportedAfter">Only a change last exported after this instant (UTC) counts.</param>
+    Task<HashSet<Guid>> GetConnectedSystemObjectIdsAwaitingConfirmationSinceAsync(int connectedSystemId, IReadOnlyCollection<Guid> connectedSystemObjectIds,
+        DateTime exportedAfter);
+
+    /// <summary>
+    /// The Metaverse Object each given Connected System Object is joined to, by Connected System Object id; an object
+    /// joined to none, or that no longer exists, is left out. Asked only for the objects named by references a Pending
+    /// Export holds for settling (#3210): a reference is resolved to the object it names when it is exported, where an
+    /// evaluation names the Metaverse Object, and this is what shows the two to be one reference. A primary-key read,
+    /// and none at all where no reference is held, which is the ordinary case.
+    /// </summary>
+    /// <param name="connectedSystemObjectIds">The objects asked about.</param>
+    Task<Dictionary<Guid, Guid>> GetMetaverseObjectIdsByConnectedSystemObjectIdAsync(IReadOnlyCollection<Guid> connectedSystemObjectIds);
+
+    /// <summary>
     /// What a password delivery's enabled-state decision needs to know at the attempt (#2064, #2173), in one round
     /// trip: whether the account holds an enable withheld until a password exists (as
     /// <see cref="GetConnectedSystemObjectIdsAwaitingInitialPasswordAsync"/> answers it), whether the queued change is
@@ -2191,6 +2260,15 @@ public interface ISyncRepository
     /// profile execution and cached by the caller, never per Metaverse Object.
     /// </summary>
     Task<Dictionary<int, string>> GetConnectedSystemNamesAsync();
+
+    /// <summary>
+    /// The name of each given Connected System's Connector Definition, by Connected System id: what the Connector
+    /// factory builds its Connector from. Read once when an export evaluation cache is built, for the export rules'
+    /// target systems, to learn what their Connectors declare (#3210); a Connected System that no longer exists is left
+    /// out. A configuration-sized read, never per object.
+    /// </summary>
+    /// <param name="connectedSystemIds">The Connected Systems asked about.</param>
+    Task<Dictionary<int, string>> GetConnectorDefinitionNamesAsync(IReadOnlyCollection<int> connectedSystemIds);
 
     /// <summary>
     /// Every Metaverse Attribute id and its name, for snapshotting the relationship noun a causal edge reads
@@ -2469,6 +2547,16 @@ public interface ISyncRepository
     /// Used to pre-load target CSO attribute values for no-net-change detection during export evaluation.
     /// </summary>
     Task<List<ConnectedSystemObjectAttributeValue>> GetCsoAttributeValuesByCsoIdsAsync(IEnumerable<Guid> csoIds);
+
+    /// <summary>
+    /// Reads the scalar values the given Connected System Objects hold for the given attributes only, never tracked and
+    /// attached to nothing the context holds (#3170): what scoping compares, without the rest of an object's values (every
+    /// member of a large group). A null <paramref name="attributeIds"/> reads every attribute, for a caller whose
+    /// criteria cannot list the attributes they read; an empty one reads none. Values carry their scalar fields, attribute
+    /// id and a shell of their object holding its id.
+    /// </summary>
+    Task<List<ConnectedSystemObjectAttributeValue>> GetConnectedSystemObjectAttributeValuesAsync(
+        IReadOnlyCollection<Guid> connectedSystemObjectIds, IReadOnlyCollection<int>? attributeIds);
 
     /// <summary>
     /// The target Connected System Objects' attribute values for export evaluation's no-net-change detection, as

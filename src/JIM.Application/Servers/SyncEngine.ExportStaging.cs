@@ -50,6 +50,9 @@ public partial class SyncEngine
     /// <param name="groupCreateStagedThisEvaluation">True when another rule covering the same account staged its Create
     /// in this evaluation (#2826): the account is being created now, so this rule contributes every attribute it writes,
     /// whichever changed.</param>
+    /// <param name="stagesRegardlessOfWhatChanged">True for a rule sending everything it writes (it has started covering the
+    /// account) and for a recall's clears (#3209), neither of which depends on which Metaverse attribute changed, so the
+    /// relevance check against <paramref name="changedAttributes"/> is skipped.</param>
     public OutboundStagingDecision DecideOutboundStaging(
         MetaverseObject mvo,
         SyncRule exportRule,
@@ -57,7 +60,8 @@ public partial class SyncEngine
         List<MetaverseObjectAttributeValue> changedAttributes,
         bool recallSemantics,
         PendingExport? existingPendingExport,
-        bool groupCreateStagedThisEvaluation = false)
+        bool groupCreateStagedThisEvaluation = false,
+        bool stagesRegardlessOfWhatChanged = false)
     {
         // #1331: the Metaverse Object's one CSO in this system may be of a different Object Type than the
         // rule targets; exporting onto it would write this rule's attribute values to the wrong object.
@@ -109,7 +113,7 @@ public partial class SyncEngine
         // Reuse the existing PendingProvisioning CSO only when the changes are relevant to this rule:
         // restaging an identical Create export would misattribute it to this synchronisation in the
         // causality tree. Applies whether the Create is still unsent or has already gone out, below.
-        if (!groupCreateStagedThisEvaluation && !HasRelevantChangedAttributes(changedAttributes, exportRule))
+        if (!groupCreateStagedThisEvaluation && !stagesRegardlessOfWhatChanged && !HasRelevantChangedAttributes(changedAttributes, exportRule))
             return new OutboundStagingDecision { Outcome = OutboundStagingOutcome.PendingProvisioningChangesIrrelevant };
 
         // The Create is still unsent (never attempted): absorb the change into it in place, still a
@@ -240,6 +244,18 @@ public partial class SyncEngine
             .ToList();
 
     /// <summary>
+    /// Whether a join or projection of an account of the given Object Type puts its Metaverse Object through export
+    /// evaluation although no attribute changed (#3170): true when an enabled export rule writes to that type. Evaluating
+    /// is what lets the rule record that it covers the account, and send it everything the rule writes (#2826), so a
+    /// rule can later deprovision an account an import rule joined. The run and the preview both call this, so they
+    /// cannot disagree. A join LOST is not covered here: breaking a join clears its coverage already.
+    /// </summary>
+    /// <param name="connectedSystemObjectTypeId">The Object Type of the account that was joined or projected.</param>
+    /// <param name="exportTargetObjectTypeIds">The Object Types the enabled export rules write to.</param>
+    public static bool JoinNeedsExportEvaluation(int connectedSystemObjectTypeId, IReadOnlySet<int> exportTargetObjectTypeIds) =>
+        exportTargetObjectTypeIds.Contains(connectedSystemObjectTypeId);
+
+    /// <summary>
     /// The export rule that manages a Connected System Object: the one recorded on its join, when an export rule made the
     /// join by provisioning the object or matching it on export (#2826). Only that rule decides whether the account exists;
     /// every other export rule covering it only adds attributes. Null for a join an import rule made, and for one whose
@@ -256,15 +272,20 @@ public partial class SyncEngine
     /// whatever its Deprovisioning Action says. The managing rule's own scope decides.</item>
     /// <item>The departing rule manages the account: another covering rule keeps it only if it provisions, by taking it
     /// over. A rule that only adds attributes never keeps an account alive.</item>
-    /// <item>No export rule manages the account (an import rule joined it): any covering rule keeps it, as before.</item>
+    /// <item>No export rule manages the account (an import rule joined it) and the departing rule never covered it: the rule has
+    /// no say over an account it never had anything to do with, so nothing is deprovisioned
+    /// (<see cref="ExportScopeExitOutcome.NeverCovered"/>), whether or not a sibling covers it.</item>
+    /// <item>No export rule manages the account and the departing rule covered it: any covering rule keeps it, as before.</item>
     /// </list>
     /// Otherwise the departing rule's Deprovisioning Action applies.
     /// </summary>
     /// <param name="coveringCandidates">The export rules that still cover the Metaverse Object (in scope, or whose scope a
     /// preview cannot decide). Rules for another Connected System or Object Type, and the departing rule, are ignored.</param>
+    /// <param name="coveredByDepartingRule">Whether the departing rule has covered the account (it holds a coverage record for
+    /// it). Required, so every caller decides it from real coverage; it matters only for an account no export rule manages.</param>
     public static ExportScopeExitDecision DecideExportScopeExit(SyncRule departingRule, ConnectedSystemObject account,
-        IReadOnlyList<SyncRule> coveringCandidates) =>
-        DecideExportScopeExit(departingRule, ManagingExportRuleId(account), coveringCandidates);
+        IReadOnlyList<SyncRule> coveringCandidates, bool coveredByDepartingRule) =>
+        DecideExportScopeExit(departingRule, ManagingExportRuleId(account), coveringCandidates, coveredByDepartingRule);
 
     /// <summary>
     /// The changes that recall what <paramref name="departingRule"/> wrote to an account it stops covering while the account
@@ -305,6 +326,63 @@ public partial class SyncEngine
     }
 
     /// <summary>
+    /// Whether <paramref name="account"/> may already hold what export Synchronisation Rules wrote to it (#3209): true for an
+    /// account that exists, and for one not created yet whose Create may have been sent (attempted, sent and awaiting
+    /// confirmation, or sent and auto-confirmed away, which leaves no Pending Export, or a Create confirmed since, which leaves an
+    /// Update). Coverage changes then travel as changes behind the Create, as for any account that exists. Only an account whose
+    /// Create is provably unsent (<see cref="IsProvisioningNeverExported"/>) holds nothing, which #3195 and #3197 handle by editing
+    /// or cancelling the Create.
+    /// </summary>
+    /// <param name="account">The account.</param>
+    /// <param name="pendingExport">The account's Pending Export, if any; read only for an account not created yet.</param>
+    internal static bool MayHoldExportedValues(ConnectedSystemObject account, PendingExport? pendingExport)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+
+        return account.Status switch
+        {
+            ConnectedSystemObjectStatus.Normal => true,
+            ConnectedSystemObjectStatus.PendingProvisioning => pendingExport == null || !IsUnsentCreate(pendingExport),
+            _ => false
+        };
+    }
+
+    /// <summary>
+    /// Whether a recall should treat an attribute as held by <paramref name="account"/> (#3209), and so clear it. The account's
+    /// own values answer for one that exists. One not created yet holds nothing of its own, so the answer comes from what was
+    /// sent: when its Create is still there, the attribute is held if the Create carries a value for it (a change that is not a
+    /// removal or an all-null clear); when it is not there, or is no longer a Create, the Create has been sent and confirmed away,
+    /// so what it wrote is unknown and the rule's values are read as held.
+    /// </summary>
+    /// <param name="account">The account.</param>
+    /// <param name="pendingExport">The account's Pending Export, if any; read only for an account not created yet.</param>
+    /// <param name="attributeId">The Connected System attribute.</param>
+    /// <param name="accountHoldsValue">Whether the account holds a value for the attribute in its own values.</param>
+    internal static bool MayHoldValue(ConnectedSystemObject account, PendingExport? pendingExport, int attributeId, bool accountHoldsValue)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+
+        if (accountHoldsValue)
+            return true;
+
+        if (account.Status != ConnectedSystemObjectStatus.PendingProvisioning)
+            return false;
+
+        return pendingExport is not { ChangeType: PendingExportChangeType.Create } ||
+               pendingExport.AttributeValueChanges.Any(change => change.AttributeId == attributeId && CarriesValue(change));
+    }
+
+    /// <summary>
+    /// Whether a change sets a value, as opposed to removing one or clearing the attribute (a Remove, a RemoveAll, or an Update
+    /// carrying no value at all).
+    /// </summary>
+    private static bool CarriesValue(PendingExportAttributeValueChange change) =>
+        change.ChangeType is PendingExportAttributeChangeType.Add or PendingExportAttributeChangeType.Update &&
+        (change.StringValue != null || change.DateTimeValue != null || change.IntValue != null || change.LongValue != null ||
+         change.DecimalValue != null || change.ByteValue != null || change.GuidValue != null || change.BoolValue != null ||
+         !string.IsNullOrEmpty(change.UnresolvedReferenceValue) || change.ResolvedReferenceCsoId != null || change.PendingGeneration != null);
+
+    /// <summary>
     /// Whether Recall can clear what an export mapping writes (#2826). Never an anchor or naming attribute, which identify the
     /// account; never one the target accepts only on create, or a mapping written only on create (Initial Export Only), since
     /// either would be cleared by an Update the target refuses or that severs the account; and never a connector-defined
@@ -315,15 +393,50 @@ public partial class SyncEngine
         mapping.FlowsOnUpdateExport();
 
     /// <summary>
-    /// <see cref="DecideExportScopeExit(SyncRule, ConnectedSystemObject, IReadOnlyList{SyncRule})"/>, given the account's
+    /// Whether an export rule's deprovisioning may break the join of <paramref name="account"/> (#3170). A join an export rule
+    /// made is the export rules' to end. A join an import rule made is the import rule's: while an enabled import rule for the
+    /// account's Connected System and Object Type still has the account in scope, the join is kept. When no rule is known to
+    /// hold it but the scope of one could not be decided, the join is kept too, to be decided again next time.
+    /// </summary>
+    /// <param name="importRuleScopes">The import rules to consider, each with whether it has the account in scope (null when that
+    /// could not be decided). Rules that are disabled, not import rules, or for another Connected System or Object Type are ignored.</param>
+    public static ExportJoinBreakDecision DecideExportJoinBreak(ConnectedSystemObject account,
+        IReadOnlyList<(SyncRule ImportRule, bool? InScope)> importRuleScopes)
+    {
+        if (IsJoinMadeByExportRule(account))
+            return new ExportJoinBreakDecision(ExportJoinBreakOutcome.BreakJoin);
+
+        var relevant = importRuleScopes
+            .Where(entry => entry.ImportRule.Enabled &&
+                            entry.ImportRule.Direction == SyncRuleDirection.Import &&
+                            entry.ImportRule.ConnectedSystemId == account.ConnectedSystemId &&
+                            entry.ImportRule.ConnectedSystemObjectTypeId == account.TypeId)
+            .ToList();
+
+        var holding = relevant.Where(entry => entry.InScope == true).OrderBy(entry => entry.ImportRule.Id).Select(entry => entry.ImportRule).FirstOrDefault();
+        if (holding != null)
+            return new ExportJoinBreakDecision(ExportJoinBreakOutcome.KeptByImportRule, holding);
+
+        return relevant.Any(entry => entry.InScope == null)
+            ? new ExportJoinBreakDecision(ExportJoinBreakOutcome.KeptScopeUndecided)
+            : new ExportJoinBreakDecision(ExportJoinBreakOutcome.BreakJoin);
+    }
+
+    /// <summary>
+    /// <see cref="DecideExportScopeExit(SyncRule, ConnectedSystemObject, IReadOnlyList{SyncRule}, bool)"/>, given the account's
     /// managing rule as it stood before anything acted on it. Several rules can leave in one evaluation, and the first to
     /// disconnect the account clears its join record; every one of them must still be judged against the rule that managed it.
     /// </summary>
     public static ExportScopeExitDecision DecideExportScopeExit(SyncRule departingRule, int? managingRuleId,
-        IReadOnlyList<SyncRule> coveringCandidates)
+        IReadOnlyList<SyncRule> coveringCandidates, bool coveredByDepartingRule)
     {
         if (managingRuleId.HasValue && managingRuleId.Value != departingRule.Id)
             return new ExportScopeExitDecision(ExportScopeExitOutcome.ManagedByAnotherRule);
+
+        // An export rule has a say over an account only if it manages it or has covered it. Checked before looking for a
+        // covering sibling: a rule that never had the account has nothing to deprovision, and nothing for a sibling to keep.
+        if (!managingRuleId.HasValue && !coveredByDepartingRule)
+            return new ExportScopeExitDecision(ExportScopeExitOutcome.NeverCovered);
 
         var coveringRule = coveringCandidates.FirstOrDefault(rule =>
             rule.Id != departingRule.Id &&
@@ -355,7 +468,8 @@ public partial class SyncEngine
         if (managingRule == null || inScopeExportRules.Any(rule => rule.Id == managingRuleId))
             return false;
 
-        return DecideExportScopeExit(managingRule, account, inScopeExportRules).Outcome == ExportScopeExitOutcome.Deprovision;
+        // The account is managed (checked above), so the departing rule's coverage does not enter into the decision.
+        return DecideExportScopeExit(managingRule, account, inScopeExportRules, coveredByDepartingRule: false).Outcome == ExportScopeExitOutcome.Deprovision;
     }
 
     /// <summary>
@@ -393,6 +507,36 @@ public partial class SyncEngine
             CoveringSyncRuleId = coveringRule.Id,
             CoveringSyncRuleName = coveringRule.Name
         };
+    }
+
+    /// <summary>
+    /// What becomes of an account <paramref name="handOver"/> says a covering rule would take over (#2822, #3197). The one verdict
+    /// the run and both previews share, so they cannot drift.
+    /// <para>
+    /// An account that has not been created yet, whose Create was provably never sent (<see cref="IsProvisioningNeverExported"/>),
+    /// has nothing to hand over: the Create carries the departed rule's values, and the placeholder account its identifier, and
+    /// neither is the covering rule's. It is provisioned afresh instead, which is what the covering rule would have done had the
+    /// object been in its scope from the start. Anything a Connector may have sent, and anything not provably unsent (no
+    /// persisted Pending Export, which is an account created earlier on the same page or one whose Create was sent and
+    /// auto-confirmed away), is handed over as it always was.
+    /// </para>
+    /// </summary>
+    /// <param name="handOver">The hand-over <see cref="FindExportRuleHandOver"/> found.</param>
+    /// <param name="account">The account the covering rule would take over.</param>
+    /// <param name="existingPendingExport">The Pending Export persisted for <paramref name="account"/>, if any; read only for an
+    /// account that is Pending Provisioning, as no other account's verdict depends on it.</param>
+    internal static ExportRuleHandOverVerdict DecideExportRuleHandOver(ExportRuleHandOver handOver, ConnectedSystemObject account,
+        PendingExport? existingPendingExport)
+    {
+        ArgumentNullException.ThrowIfNull(handOver);
+        ArgumentNullException.ThrowIfNull(account);
+
+        return account.Status == ConnectedSystemObjectStatus.PendingProvisioning &&
+               account.Id == handOver.ConnectedSystemObjectId &&
+               existingPendingExport?.ConnectedSystemObjectId == account.Id &&
+               IsUnsentCreate(existingPendingExport)
+            ? ExportRuleHandOverVerdict.ProvisionAfresh
+            : ExportRuleHandOverVerdict.HandOver;
     }
 
     /// <summary>
@@ -2254,41 +2398,123 @@ public partial class SyncEngine
     /// Object change, so this restatement is the ordinary case for every change to the person between the account's
     /// creation and its password's delivery. An incoming change with a different value is a genuine change and still
     /// supersedes the held one.
+    /// <para>
+    /// A change an eventually consistent Connected System has not caught up with is held the same way (#3210), for as
+    /// long as it is inside the window the system's Connector declares (<see cref="IsInsideExportSettlingWindow"/>). The
+    /// import that held it wrote the value from before the export back onto the object, so until the system shows the
+    /// change every evaluation finds it outstanding; merged in, the restatement would send again, inside the window, the
+    /// very write the hold exists to spare the system. Two things differ for such a change, because any attribute can
+    /// carry one. It is compared by attribute, value and change type alone, since a Drift Correction names its attribute
+    /// by id only and so cannot say whether the attribute is multi-valued. And a reference it carries was resolved when
+    /// it was exported, so it names the referenced object, where an evaluation names the Metaverse Object: the caller
+    /// says which Metaverse Object each of those objects is joined to
+    /// (<paramref name="referencedMetaverseObjectIds"/>, for the objects <see cref="GetReferencedObjectsHeldForSettling"/>
+    /// lists), and the two are then the same reference.
+    /// </para>
     /// </summary>
     /// <typeparam name="TChanges">The collection the changes are held in; a filtered result is a new one of the same type.</typeparam>
     /// <param name="incomingChanges">The newly evaluated export changes.</param>
     /// <param name="existingChanges">The changes on the Pending Export they are about to be merged into.</param>
+    /// <param name="exportSettlingCutoff">The instant settling is judged from for the Pending Export's Connected System
+    /// (<see cref="GetExportSettlingCutoff"/>), or null when its Connector declares no window: an awaited change last
+    /// exported after it is held.</param>
+    /// <param name="referencedMetaverseObjectIds">For each object a reference held for settling names, the Metaverse
+    /// Object it is joined to. Null, or without an entry, when unknown: that reference is then compared as it is written,
+    /// which a restatement naming the Metaverse Object does not match.</param>
     /// <returns><paramref name="incomingChanges"/> itself when nothing is held (the ordinary case, allocation-free),
     /// otherwise a new list without the restatements, in their original order.</returns>
     internal static TChanges WithoutChangesRestatingAHeldChange<TChanges>(
         TChanges incomingChanges,
-        IEnumerable<PendingExportAttributeValueChange> existingChanges)
+        IEnumerable<PendingExportAttributeValueChange> existingChanges,
+        DateTime? exportSettlingCutoff = null,
+        IReadOnlyDictionary<Guid, Guid>? referencedMetaverseObjectIds = null)
         where TChanges : ICollection<PendingExportAttributeValueChange>, new()
     {
         ArgumentNullException.ThrowIfNull(incomingChanges);
         ArgumentNullException.ThrowIfNull(existingChanges);
 
-        var heldAssertions = existingChanges
-            .Where(IsHeldAgainstRestatement)
-            .Select(HeldChangeAssertion)
-            .ToHashSet();
-        if (heldAssertions.Count == 0)
+        HashSet<(string MergeKey, string ValueKey, PendingExportAttributeChangeType ChangeType)>? heldAssertions = null;
+        HashSet<(string ValueKey, PendingExportAttributeChangeType ChangeType)>? settlingAssertions = null;
+        foreach (var existing in existingChanges)
+        {
+            if (IsAwaitingInitialPassword(existing) || IsAwaitingExchange(existing))
+                (heldAssertions ??= []).Add(HeldChangeAssertion(existing));
+
+            if (!IsInsideExportSettlingWindow(existing, exportSettlingCutoff))
+                continue;
+
+            (settlingAssertions ??= []).Add((GetAttributeChangeKey(existing), existing.ChangeType));
+            if (existing.ResolvedReferenceCsoId is { } referencedObjectId &&
+                referencedMetaverseObjectIds != null &&
+                referencedMetaverseObjectIds.TryGetValue(referencedObjectId, out var metaverseObjectId))
+            {
+                // As an evaluation states the same reference: by the Metaverse Object, before export resolution.
+                settlingAssertions.Add(($"{existing.AttributeId}:{metaverseObjectId}", existing.ChangeType));
+            }
+        }
+
+        if (heldAssertions == null && settlingAssertions == null)
             return incomingChanges;
 
         var kept = new TChanges();
-        foreach (var change in incomingChanges.Where(change => !heldAssertions.Contains(HeldChangeAssertion(change))))
-            kept.Add(change);
+        foreach (var change in incomingChanges)
+        {
+            var restatesAHeldChange =
+                (heldAssertions != null && heldAssertions.Contains(HeldChangeAssertion(change))) ||
+                (settlingAssertions != null && settlingAssertions.Contains((GetAttributeChangeKey(change), change.ChangeType)));
+            if (!restatesAHeldChange)
+                kept.Add(change);
+        }
+
         return kept;
     }
 
     /// <summary>
-    /// A change whose asserted value the target is not recorded as holding while it waits, so an evaluation restates it:
-    /// one held until an Initial Password is delivered (<see cref="IsAwaitingInitialPassword"/>, #2039), or a
-    /// connector-defined change awaiting Exchange (<see cref="IsAwaitingExchange"/>, #2021), whose value optimistic apply
-    /// never records. A restatement of either is dropped rather than merged (<see cref="WithoutChangesRestatingAHeldChange"/>).
+    /// The objects named by the references a Pending Export holds for settling (#3210): each resolved reference change
+    /// last exported inside the window its Connected System's Connector declares, by the object it names. The caller
+    /// learns which Metaverse Object each is joined to and hands the answer to
+    /// <see cref="WithoutChangesRestatingAHeldChange"/>, which can then recognise an evaluation's restatement of the
+    /// reference. Empty when the Connector declares no window, and for a Pending Export holding no such reference, which
+    /// is the ordinary case and costs the caller nothing.
     /// </summary>
-    private static bool IsHeldAgainstRestatement(PendingExportAttributeValueChange change) =>
-        IsAwaitingInitialPassword(change) || IsAwaitingExchange(change);
+    /// <param name="existingChanges">The changes on the Pending Export.</param>
+    /// <param name="exportSettlingCutoff">The instant settling is judged from, or null when no window is declared.</param>
+    /// <param name="incomingChanges">The newly evaluated changes, where the caller has them: only a held reference on an
+    /// attribute for which one of them names a Metaverse Object can be restated, so only those are listed. Null lists
+    /// every held reference.</param>
+    public static HashSet<Guid> GetReferencedObjectsHeldForSettling(
+        IEnumerable<PendingExportAttributeValueChange> existingChanges, DateTime? exportSettlingCutoff,
+        IEnumerable<PendingExportAttributeValueChange>? incomingChanges = null)
+    {
+        ArgumentNullException.ThrowIfNull(existingChanges);
+
+        var referencedObjectIds = new HashSet<Guid>();
+        if (exportSettlingCutoff == null)
+            return referencedObjectIds;
+
+        HashSet<int>? restatableAttributeIds = null;
+        if (incomingChanges != null)
+        {
+            restatableAttributeIds = incomingChanges
+                .Where(change => NamedMetaverseObjectId(change) != null)
+                .Select(change => change.AttributeId)
+                .ToHashSet();
+            if (restatableAttributeIds.Count == 0)
+                return referencedObjectIds;
+        }
+
+        foreach (var change in existingChanges)
+        {
+            if (change.ResolvedReferenceCsoId is { } referencedObjectId &&
+                (restatableAttributeIds == null || restatableAttributeIds.Contains(change.AttributeId)) &&
+                IsInsideExportSettlingWindow(change, exportSettlingCutoff))
+            {
+                referencedObjectIds.Add(referencedObjectId);
+            }
+        }
+
+        return referencedObjectIds;
+    }
 
     /// <summary>
     /// What a change asserts, for <see cref="WithoutChangesRestatingAHeldChange"/>: its merge key (the attribute, plus
@@ -2297,6 +2523,41 @@ public partial class SyncEngine
     private static (string MergeKey, string ValueKey, PendingExportAttributeChangeType ChangeType) HeldChangeAssertion(
         PendingExportAttributeValueChange change) =>
         (GetAttributeChangeMergeKey(change), GetAttributeChangeKey(change), change.ChangeType);
+
+    /// <summary>
+    /// The newly evaluated changes that say something the Pending Export they are merged into does not already say
+    /// (#3213). A change with the same merge key, value and effect as one already queued restates it: an expression
+    /// mapping is evaluated again on any change to the Metaverse Object, and a rule that starts covering an account sends
+    /// every attribute it writes, so a merge routinely replaces a queued change with an identical one. That is no change to
+    /// what will be exported, and is left out of what the run reports as newly queued.
+    /// </summary>
+    /// <param name="incomingChanges">The changes a merge added to the Pending Export.</param>
+    /// <param name="queuedChanges">The changes the Pending Export held before the merge.</param>
+    internal static List<PendingExportAttributeValueChange> ChangesNotAlreadyQueued(
+        IEnumerable<PendingExportAttributeValueChange> incomingChanges,
+        IEnumerable<PendingExportAttributeValueChange> queuedChanges)
+    {
+        ArgumentNullException.ThrowIfNull(incomingChanges);
+        ArgumentNullException.ThrowIfNull(queuedChanges);
+
+        var queued = queuedChanges.Select(QueuedChangeAssertion).ToHashSet();
+        return [.. incomingChanges.Where(change => !queued.Contains(QueuedChangeAssertion(change)))];
+    }
+
+    /// <summary>
+    /// What a change will do to the target, for <see cref="ChangesNotAlreadyQueued"/>: its merge key, its value, and its
+    /// effect. A single-valued attribute holds one value, so adding a value and replacing with it are the same effect; for
+    /// a multi-valued attribute they are not (a replace drops the other values), and the change type stands.
+    /// </summary>
+    private static (string MergeKey, string ValueKey, PendingExportAttributeChangeType Effect) QueuedChangeAssertion(
+        PendingExportAttributeValueChange change)
+    {
+        var effect = change.ChangeType == PendingExportAttributeChangeType.Add &&
+            change.Attribute?.AttributePlurality != AttributePlurality.MultiValued
+                ? PendingExportAttributeChangeType.Update
+                : change.ChangeType;
+        return (GetAttributeChangeMergeKey(change), GetAttributeChangeKey(change), effect);
+    }
 
     /// <summary>
     /// The attribute ids among a set of changes whose change type sets the attribute's ENTIRE value set

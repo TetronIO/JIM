@@ -372,7 +372,7 @@ Beside the seven tiers, which test JIM's code, one check tests how JIM is deploy
 
 `Compare-RuntimeParity.ps1` then compares what the two runtimes actually run, per service: environment variable names, mounts, read-only root, capabilities kept, no-new-privileges and user. A difference fails the check unless its `$IntendedDifferences` list explains it, with a reason. Its comparison logic has Pester tests in `test/ci/deployment/Tests/`, which `build-and-test` runs.
 
-**Running it locally**: each leg needs a host where it may create an account, change a sysctl and take port 443, so it is meant for CI's throwaway runners. For a leg on a test host, build a bundle, start `Start-TestIdentityProvider.ps1`, and run `Invoke-DeploymentBoot.ps1` with `-KeepRunning` to look around afterwards.
+**Running it locally**: each leg needs a host where it may create an account, change a sysctl and take a port below 1024, so it is meant for CI's throwaway runners. CI passes `-Port 444` because a GitHub-hosted runner can hold port 443 itself, which the installer refuses; left out, the leg uses 443, as the deployment lab does. For a leg on a test host, build a bundle, start `Start-TestIdentityProvider.ps1`, and run `Invoke-DeploymentBoot.ps1` with `-KeepRunning` to look around afterwards.
 
 **Status**: a required check on `main` since 2026-09-29, after 40 green runs and none failed (plan D6 in `engineering/plans/done/PODMAN_SUPPORT.md`). It pulls Keycloak from quay.io and PostgreSQL from Docker Hub on every run, so an outage at either blocks merges while it lasts; an administrator can take it out of the ruleset for the duration.
 

@@ -183,18 +183,10 @@ internal static class FullSynchronisationPreviewDeltas
                     break;
 
                 case OutboundPreviewEntryKind.Staging when entry.EffectiveChangeType.HasValue && entry.AttributeChanges.Count > 0:
-                    foreach (var changes in entry.AttributeChanges.GroupBy(change => change.AttributeId))
-                    {
-                        var attributeName = changes.Select(change => change.Attribute?.Name).FirstOrDefault(name => name != null)
-                            ?? $"attribute {changes.Key}";
+                    foreach (var (attributeName, oldValue, newValue) in PreviewStagedAttributeUpdates.Describe(entry))
                         yield return Target(ActivityRunProfileExecutionItemSyncOutcomeType.WouldStageUpdateExport, identity,
                             entry.WouldJoinCsoId ?? entry.ExistingTargetCsoId, entry.ConnectedSystemId,
-                            attributeName,
-                            PreviewValueRenderer.Join(entry.CurrentTargetValues
-                                .Where(value => value.AttributeId == changes.Key)
-                                .Select(value => value.ToStringNoName())),
-                            PreviewValueRenderer.Join(changes.Select(PreviewValueRenderer.Render)));
-                    }
+                            attributeName, oldValue, newValue);
                     break;
 
                 case OutboundPreviewEntryKind.Deprovisioning when entry.DeprovisioningDecision?.Action == OutOfScopeDeprovisioningAction.Disconnect:

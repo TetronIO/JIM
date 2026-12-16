@@ -12,6 +12,7 @@ using JIM.Application.Staging;
 using JIM.Application.UniqueValues;
 using JIM.Data;
 using JIM.Data.Repositories;
+using JIM.Models.Sync;
 using JIM.Models.Activities;
 using JIM.Models.Core;
 using JIM.Models.Exceptions;
@@ -1243,7 +1244,10 @@ public class ExportExecutionServer
     /// group could fall in the last chunk and run alone at the end. An export waiting on another export of the pass for
     /// its anchor (one the target system generates, or a rename) goes in a later stage than that export; on the parallel
     /// path a stage starts only once every batch before it has finished, so the reference resolves wherever in time the
-    /// earlier export's batch ended, which the chunk-to-chunk order alone never promised.
+    /// earlier export's batch ended, which the chunk-to-chunk order alone never promised. That holds wherever the two
+    /// exports were queued and however long the chain (#3221): a group nesting groups the same run creates is written
+    /// with them. Only exports that refer to each other in a cycle cannot all be put after what they wait on; one of them
+    /// is written without the reference, and a later export completes it.
     /// </para>
     /// <para>
     /// On the parallel path the next chunk of a stage is prepared ahead (#2605): loaded, resolved and saved on a repository
@@ -1348,6 +1352,12 @@ public class ExportExecutionServer
         Log.Information("ProcessDeferredExportsAsync: Deferred pass for {SystemName} will work through {Total} deferred export(s) largest first, " +
             "in {Chunks} chunk(s) over {Stages} stage(s); {Dependent} wait on another export of the pass for its anchor",
             connectedSystem.Name, passTotal, chunks.Count, plan.Stages.Count, plan.DependentCount);
+        if (plan.UnorderableDependencyCount > 0)
+        {
+            Log.Information("ProcessDeferredExportsAsync: {Unorderable} reference(s) for {SystemName} are between exports of the pass that refer to each other " +
+                "in a cycle, so no order writes each of them after what it waits on; a later export completes them",
+                plan.UnorderableDependencyCount, connectedSystem.Name);
+        }
 
         // Loads, resolves and saves one chunk through the given repository, records what it cannot write, and returns what
         // it can. Narrates its progress only when told to: prepared ahead it runs off the gate, where the caller's context,
@@ -2850,14 +2860,50 @@ public class ExportExecutionServer
     /// disconnected, the account kept in the Connected System, unable to sign in. A rehire is rejoined to it by the
     /// Connected System's Object Matching Rules and re-enabled by the export rule's Attribute Flows.
     /// </summary>
-    private static async Task CompleteDisablesAsync(List<PendingExport> completedDisables, ISyncRepository repository)
+    private async Task<Dictionary<Guid, ExportJoinKept>> CompleteDisablesAsync(List<PendingExport> completedDisables, ISyncRepository repository)
     {
         await repository.DeletePendingExportsAsync(completedDisables);
-        var resolved = await ResolveReferencesOwedToDisabledAccountsAsync(completedDisables, repository);
-        var csoIds = completedDisables.Where(pe => pe.ConnectedSystemObjectId.HasValue).Select(pe => pe.ConnectedSystemObjectId!.Value).Distinct().ToList();
-        await repository.DisconnectConnectedSystemObjectsAsync(csoIds);
-        Log.Information("CompleteDisablesAsync: {Count} Disable Pending Export(s) completed; {CsoCount} Connected System Object(s) disconnected and kept; " +
-            "{ResolvedCount} reference(s) other exports still owed to them resolved first", completedDisables.Count, csoIds.Count, resolved);
+
+        // A join an import rule made is the import rule's (#3170): while an enabled import rule still has the account in scope,
+        // the account stays disabled and joined. Only the accounts no import rule holds are disconnected. Import rules are read
+        // once for the batch, and the accounts' values in one statement, only where a scoped import rule needs them.
+        var accounts = completedDisables.Where(pe => pe.ConnectedSystemObject != null).Select(pe => pe.ConnectedSystemObject!).DistinctBy(cso => cso.Id).ToList();
+        var decisions = await new ExportJoinBreakEvaluator(repository, Application.ScopingEvaluation).DecideAsync(accounts);
+        var keptJoins = new Dictionary<Guid, ExportJoinKept>();
+        foreach (var account in accounts.Where(account => decisions[account.Id].Outcome != ExportJoinBreakOutcome.BreakJoin))
+        {
+            var decision = decisions[account.Id];
+            keptJoins[account.Id] = new ExportJoinKept(account.Id, account.ConnectedSystemId, account.MetaverseObjectId ?? Guid.Empty,
+                null, null, decision.HoldingImportRule?.Id, decision.HoldingImportRule?.Name);
+        }
+
+        var disconnecting = completedDisables.Where(pe => !pe.ConnectedSystemObjectId.HasValue || !keptJoins.ContainsKey(pe.ConnectedSystemObjectId.Value)).ToList();
+        var resolved = await ResolveReferencesOwedToDisabledAccountsAsync(disconnecting, repository);
+        var csoIds = disconnecting.Where(pe => pe.ConnectedSystemObjectId.HasValue).Select(pe => pe.ConnectedSystemObjectId!.Value).Distinct().ToList();
+        if (csoIds.Count > 0)
+            await repository.DisconnectConnectedSystemObjectsAsync(csoIds);
+
+        // The Disable settled the deprovisioning of an account an import rule holds: no export rule has a say over it any more.
+        // Where the import rule's scope could not be decided the coverage stays, so the next scope exit decides again.
+        var settledIds = keptJoins.Where(kept => kept.Value.HoldingImportSyncRuleId.HasValue).Select(kept => kept.Key).ToList();
+        if (settledIds.Count > 0)
+        {
+            var coverage = await repository.GetExportRuleCoveragesAsync(settledIds);
+            var rows = coverage.SelectMany(entry => entry.Value.Select(ruleId => (entry.Key, ruleId))).ToList();
+            if (rows.Count > 0)
+                await repository.DeleteExportRuleCoveragesAsync(rows);
+        }
+
+        foreach (var undecided in keptJoins.Values.Where(kept => !kept.HoldingImportSyncRuleId.HasValue))
+        {
+            Log.Warning("CompleteDisablesAsync: Keeping the join of Connected System Object {CsoId} after its Disable: JIM could not decide whether an import rule " +
+                "still has the object in scope; the next scope exit decides again", undecided.ConnectedSystemObjectId);
+        }
+
+        Log.Information("CompleteDisablesAsync: {Count} Disable Pending Export(s) completed; {CsoCount} Connected System Object(s) disconnected and kept, " +
+            "{KeptCount} left joined because an import rule holds them; {ResolvedCount} reference(s) other exports still owed to them resolved first",
+            completedDisables.Count, csoIds.Count, keptJoins.Count, resolved);
+        return keptJoins;
     }
 
     /// <summary>
@@ -3305,7 +3351,15 @@ public class ExportExecutionServer
             }
 
             if (completedDisables.Count > 0)
-                await CompleteDisablesAsync(completedDisables, repository);
+            {
+                var keptJoins = await CompleteDisablesAsync(completedDisables, repository);
+                if (keptJoins.Count > 0)
+                {
+                    foreach (var processed in result.ProcessedExportItems.Where(item => item.ChangeType == PendingExportChangeType.Disable && item.ConnectedSystemObject != null))
+                        if (keptJoins.TryGetValue(processed.ConnectedSystemObject!.Id, out var kept))
+                            processed.JoinKept = kept;
+                }
+            }
 
             // #1121: runs AFTER BatchUpdateCsosAfterSuccessfulExportAsync (with the batch's results, above), because the delivery pass finds the
             // account in the Connected System by the external ID that call has just assigned; staging first would

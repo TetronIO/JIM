@@ -1091,8 +1091,9 @@ public partial class SyncImportTaskProcessor
             await ResolveOutstandingReferencesAsync();
             ReportReferenceResolutionSummary();
 
-            // The run's last writes: what the units wrote by an identifier the Secondary External ID fix-ups can still
-            // resolve (an object saved by an earlier run), in the values and in the change records.
+            // The run's last writes: what the units wrote by an identifier the fix-ups can still resolve (an object
+            // saved by an earlier run), in the values and in the change records, and the identifiers objects this run
+            // did not save kept for an object it created, such as a restored member (#3205).
             await _phases.EnterAsync(RunPhaseKeys.ImportSave);
             await FixupCrossBatchReferencesAsync();
             await _syncRepo.UpdateActivityAsync(_activity);
@@ -1605,6 +1606,13 @@ public partial class SyncImportTaskProcessor
     /// in a later batch, or saved by an earlier run) is matched to the object whose Secondary External ID it names, and so is
     /// each such value of the change records. Returns how many reference values were fixed up.
     /// </summary>
+    /// <remarks>
+    /// The first fix-up covers every outstanding value of the Connected System, not only those of the objects this run
+    /// saved, and matches by External ID as well where the import's own lookup would (#3205): an object this run created
+    /// may be one that an object it did not save still names, as a group names a member that was deleted in the source
+    /// and restored under the same identifier. It marks each object holding a value it links pending synchronisation,
+    /// so the next synchronisation processes it.
+    /// </remarks>
     private async Task<int> FixupCrossBatchReferencesAsync()
     {
         // Defence-in-depth: fix up any remaining unresolved ReferenceValueId FKs via SQL.
@@ -2488,6 +2496,13 @@ public partial class SyncImportTaskProcessor
     /// the (usually far smaller, often empty) genuinely unseen subset is then loaded as the full graph and
     /// mutated.
     /// </para>
+    /// <para>
+    /// An eventually consistent Connected System can leave an object it has just created out of a list for a while, so
+    /// where its Connector declares a settling window (#3210) an unseen Create last sent inside it is held and not marked
+    /// for retry: nothing is written for its Pending Export, and an execution item states it as information
+    /// (<see cref="RecordExportedCreatesHeldForSettling"/>). The check reads only the unseen candidates already loaded as
+    /// full graphs, and nothing at all when the Connector declares no window.
+    /// </para>
     /// </summary>
     /// <param name="externalIdsImported">Every External Id this run actually saw, across all pages, by Object Type.</param>
     /// <param name="updatedCsoIds">The ids of the CSOs already processed elsewhere in this import run: a CSO named here was
@@ -2513,6 +2528,8 @@ public partial class SyncImportTaskProcessor
         var processedCsoIds = new HashSet<Guid>(updatedCsoIds);
         processedCsoIds.UnionWith(_csoIdsHeldUnderAnotherObjectType);
         var retried = new List<PendingExport>();
+        // Allocated only when a Create is held, which needs a Connector that declares a settling window (#3210).
+        List<PendingExport>? heldForSettling = null;
 
         foreach (var selectedObjectType in _connectedSystem.ObjectTypes.Where(ot => ot.Selected))
         {
@@ -2549,11 +2566,22 @@ public partial class SyncImportTaskProcessor
                     if (cso == null)
                         continue;
 
+                    // Sent too recently for an eventually consistent Connected System to be expected to list the
+                    // object (#3210): left exactly as it is, and the next complete read judges it again.
+                    if (SyncEngine.IsExportedCreateInsideExportSettlingWindow(pendingExport, _exportSettlingCutoff))
+                    {
+                        (heldForSettling ??= []).Add(pendingExport);
+                        continue;
+                    }
+
                     MarkExportedCreateForRetry(pendingExport);
                     retried.Add(pendingExport);
                 }
             }
         }
+
+        if (heldForSettling != null)
+            RecordExportedCreatesHeldForSettling(heldForSettling);
 
         if (retried.Count == 0)
             return;
@@ -7564,6 +7592,9 @@ public partial class SyncImportTaskProcessor
     /// </summary>
     private async Task RecordHoldsStandingAtImportStartAsync()
     {
+        // Likewise which exports the import is too early to judge, for an eventually consistent Connected System (#3210).
+        RecordExportSettlingCutoffAtImportStart();
+
         _exchangeHoldsQueuedAtImportStart = await _syncRepo.GetConnectedSystemObjectIdsWithQueuedExchangeHoldsAsync(_connectedSystem.Id);
 
         var passwordHolds = await _syncRepo.GetInitialPasswordHoldSummariesAsync(_connectedSystem.Id);

@@ -29,7 +29,7 @@ rows:
 footer: 'Export flushes the Pending Exports either way: it has no Full or Delta form'
 ```
 
-Run Profiles are the building blocks of [Schedules](schedules.md): each step of a Schedule runs a Run Profile. A Run Profile can also be run directly, for a one-off operation.
+Run Profiles are the building blocks of [Schedules](schedules.md): each step of a Schedule runs a Run Profile. A Run Profile can also be run directly, even [while paused](pausing-synchronisation.md).
 
 ## :material-play-circle-outline: Run types
 

@@ -7,59 +7,61 @@
 
 @* An Object Type's references to other Object Types: one row per configured column, the foreign keys the database
    suggests as references, and an action to add a row. Shared by the card and the Add Object Type dialog. *@
-@if (ObjectType.Columns != null)
-{
-    @foreach (var column in ObjectType.Columns)
+<FieldStack>
+    @if (ObjectType.Columns != null)
     {
-        <div class="d-flex align-center gap-2 mb-2" @key="column" data-testid="jim-sql-reference-row">
-            <SqlCatalogueNameField Label="@SqlText.ColumnLabel" Value="@column.Name" Options="@ColumnOptions"
-                                   ValueChanged="@(v => SetAsync(() => column.Name = v))" Class="flex-grow-1" />
-            <MudIcon Icon="@Icons.Material.Filled.ArrowForward" Class="mud-text-secondary" />
-            <MudSelect T="string" Label="@SqlText.ObjectTypeLabel" Variant="Variant.Outlined" Margin="Margin.Dense" Class="flex-grow-1"
-                       Value="@(column.ReferencesObjectType ?? string.Empty)"
-                       ValueChanged="@(v => SetAsync(() => column.ReferencesObjectType = string.IsNullOrEmpty(v) ? null : v))">
-                @foreach (var name in ObjectTypeNames)
-                {
-                    <MudSelectItem T="string" Value="@name">@name</MudSelectItem>
-                }
-            </MudSelect>
-            <MudTooltip Text="@SqlText.RemoveReference" Arrow="true" Placement="Placement.Top">
-                <MudIconButton Icon="@Icons.Material.Filled.Delete" aria-label="@SqlText.RemoveReference"
-                               OnClick="@(() => RemoveAsync(column))" />
-            </MudTooltip>
-        </div>
+        @foreach (var column in ObjectType.Columns)
+        {
+            <div class="d-flex align-center gap-2" @key="column" data-testid="jim-sql-reference-row">
+                <SqlCatalogueNameField Label="@SqlText.ColumnLabel" Value="@column.Name" Options="@ColumnOptions"
+                                       ValueChanged="@(v => SetAsync(() => column.Name = v))" Class="flex-grow-1" />
+                <MudIcon Icon="@Icons.Material.Filled.ArrowForward" Class="mud-text-secondary" />
+                <MudSelect T="string" Label="@SqlText.ObjectTypeLabel" Variant="Variant.Outlined" Margin="Margin.Dense" Class="flex-grow-1"
+                           Value="@(column.ReferencesObjectType ?? string.Empty)"
+                           ValueChanged="@(v => SetAsync(() => column.ReferencesObjectType = string.IsNullOrEmpty(v) ? null : v))">
+                    @foreach (var name in ObjectTypeNames)
+                    {
+                        <MudSelectItem T="string" Value="@name">@name</MudSelectItem>
+                    }
+                </MudSelect>
+                <MudTooltip Text="@SqlText.RemoveReference" Arrow="true" Placement="Placement.Top">
+                    <MudIconButton Icon="@Icons.Material.Filled.Delete" aria-label="@SqlText.RemoveReference"
+                                   OnClick="@(() => RemoveAsync(column))" />
+                </MudTooltip>
+            </div>
+        }
     }
-}
-@foreach (var suggestion in Suggestions)
-{
-    <MudAlert Severity="Severity.Info" Dense="true" Class="jim-sql-inline-alert mb-2" data-testid="jim-sql-reference-suggestion">
-        <div class="jim-sql-inline-alert-body">
-            @if (suggestion.Kind == SqlObjectTypeSuggestionKind.Reference)
-            {
-                <span class="jim-sql-inline-alert-text">@((MarkupString)string.Format(CultureInfo.CurrentCulture, SqlText.ReferenceSuggestion,
-                        InlineCode.Markup(suggestion.ColumnName), System.Net.WebUtility.HtmlEncode(suggestion.ReferencedObjectTypeName),
-                        System.Net.WebUtility.HtmlEncode(suggestion.ReferencedObjectTypeName)))</span>
-                <span class="jim-sql-inline-alert-actions">
-                    <AlertButton Severity="Severity.Info" Size="Size.Small" OnClick="@(() => OnAccept.InvokeAsync(suggestion))"
-                                 data-testid="jim-sql-reference-suggestion-accept">@SqlText.AddReference</AlertButton>
-                    <AlertButton Severity="Severity.Info" Secondary="true" Size="Size.Small" OnClick="@(() => OnDismiss.InvokeAsync(suggestion))">@SqlText.Dismiss</AlertButton>
-                </span>
-            }
-            else
-            {
-                <span class="jim-sql-inline-alert-text">@InlineCode.Format(SqlText.ForeignKeySuggestion,
-                        suggestion.ColumnName,
-                        SqlObjectTypesEditorModel.Qualified(suggestion.ReferencedSchemaName, suggestion.ReferencedObjectName))</span>
-                <span class="jim-sql-inline-alert-actions">
-                    <AlertButton Severity="Severity.Info" Size="Size.Small" OnClick="@(() => OnAddObjectType.InvokeAsync(suggestion))"
-                                 data-testid="jim-sql-add-object-type-suggestion-accept">@SqlText.AddObjectTypeForIt</AlertButton>
-                    <AlertButton Severity="Severity.Info" Secondary="true" Size="Size.Small" OnClick="@(() => OnDismiss.InvokeAsync(suggestion))">@SqlText.Dismiss</AlertButton>
-                </span>
-            }
-        </div>
-    </MudAlert>
-}
-<MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Add" OnClick="AddAsync">@SqlText.AddReference</MudButton>
+    @foreach (var suggestion in Suggestions)
+    {
+        <MudAlert Severity="Severity.Info" Dense="true" Class="jim-sql-inline-alert" data-testid="jim-sql-reference-suggestion">
+            <div class="jim-sql-inline-alert-body">
+                @if (suggestion.Kind == SqlObjectTypeSuggestionKind.Reference)
+                {
+                    <span class="jim-sql-inline-alert-text">@((MarkupString)string.Format(CultureInfo.CurrentCulture, SqlText.ReferenceSuggestion,
+                            InlineCode.Markup(suggestion.ColumnName), System.Net.WebUtility.HtmlEncode(suggestion.ReferencedObjectTypeName),
+                            System.Net.WebUtility.HtmlEncode(suggestion.ReferencedObjectTypeName)))</span>
+                    <span class="jim-sql-inline-alert-actions">
+                        <AlertButton Severity="Severity.Info" Size="Size.Small" OnClick="@(() => OnAccept.InvokeAsync(suggestion))"
+                                     data-testid="jim-sql-reference-suggestion-accept">@SqlText.AddReference</AlertButton>
+                        <AlertButton Severity="Severity.Info" Secondary="true" Size="Size.Small" OnClick="@(() => OnDismiss.InvokeAsync(suggestion))">@SqlText.Dismiss</AlertButton>
+                    </span>
+                }
+                else
+                {
+                    <span class="jim-sql-inline-alert-text">@InlineCode.Format(SqlText.ForeignKeySuggestion,
+                            suggestion.ColumnName,
+                            SqlObjectTypesEditorModel.Qualified(suggestion.ReferencedSchemaName, suggestion.ReferencedObjectName))</span>
+                    <span class="jim-sql-inline-alert-actions">
+                        <AlertButton Severity="Severity.Info" Size="Size.Small" OnClick="@(() => OnAddObjectType.InvokeAsync(suggestion))"
+                                     data-testid="jim-sql-add-object-type-suggestion-accept">@SqlText.AddObjectTypeForIt</AlertButton>
+                        <AlertButton Severity="Severity.Info" Secondary="true" Size="Size.Small" OnClick="@(() => OnDismiss.InvokeAsync(suggestion))">@SqlText.Dismiss</AlertButton>
+                    </span>
+                }
+            </div>
+        </MudAlert>
+    }
+    <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Add" OnClick="AddAsync">@SqlText.AddReference</MudButton>
+</FieldStack>
 
 @code {
     [Parameter, EditorRequired]

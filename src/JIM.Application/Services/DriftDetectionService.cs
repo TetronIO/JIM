@@ -958,10 +958,22 @@ public class DriftDetectionService
     /// target refuses until the password arrives (Active Directory's <c>0000052D</c>). A correction to any other
     /// attribute stands. The run and the synchronisation preview both apply it, so the preview proposes what the run
     /// stages.
+    /// <para>
+    /// A change an eventually consistent Connected System has not caught up with is held the same way (#3210), inside the
+    /// window its Connector declares. The import that held it wrote the value from before the export onto the object,
+    /// which reads as drift; the correction would replace the held change and send its value a second time. Once the
+    /// window has passed the difference is drift like any other, and is corrected.
+    /// </para>
     /// </summary>
     /// <param name="drift">The object's drift, as <see cref="EvaluateDrift"/> found it; changed in place.</param>
     /// <param name="heldPendingExport">The object's Pending Export holding the change.</param>
-    public static void DropCorrectionsRestatingHeldChanges(DriftDetectionResult drift, PendingExport heldPendingExport)
+    /// <param name="exportSettlingCutoff">The instant settling is judged from for the object's Connected System
+    /// (<see cref="SyncEngine.GetExportSettlingCutoff"/>), or null when its Connector declares no window.</param>
+    /// <param name="referencedMetaverseObjectIds">For each object a reference held for settling names
+    /// (<see cref="SyncEngine.GetReferencedObjectsHeldForSettling"/>), the Metaverse Object it is joined to, so a
+    /// correction naming that Metaverse Object is recognised as the same reference. Null when none is held.</param>
+    public static void DropCorrectionsRestatingHeldChanges(DriftDetectionResult drift, PendingExport heldPendingExport,
+        DateTime? exportSettlingCutoff = null, IReadOnlyDictionary<Guid, Guid>? referencedMetaverseObjectIds = null)
     {
         ArgumentNullException.ThrowIfNull(drift);
         ArgumentNullException.ThrowIfNull(heldPendingExport);
@@ -969,7 +981,7 @@ public class DriftDetectionService
         foreach (var correction in drift.CorrectiveExports.ToList())
         {
             correction.AttributeValueChanges = SyncEngine.WithoutChangesRestatingAHeldChange(
-                correction.AttributeValueChanges, heldPendingExport.AttributeValueChanges);
+                correction.AttributeValueChanges, heldPendingExport.AttributeValueChanges, exportSettlingCutoff, referencedMetaverseObjectIds);
             if (correction.AttributeValueChanges.Count == 0)
                 drift.CorrectiveExports.Remove(correction);
         }
@@ -986,8 +998,9 @@ public class DriftDetectionService
     /// Pending Export with the correction staged for it, so whatever the correction does not supersede travels with it,
     /// keeping its place in the export lifecycle: a change held until an Initial Password is delivered stays held and
     /// awaiting confirmation, rather than being deleted with its Pending Export and re-sent later to an account the
-    /// target will not enable without a password. As export evaluation's merge does, the correction continues the
-    /// export it replaces: it keeps a still-queued export's id, and its stagers. Call after
+    /// target will not enable without a password; a change held while an eventually consistent Connected System settles
+    /// (#3210) keeps its status and the time it was exported, which its window is measured from. As export evaluation's
+    /// merge does, the correction continues the export it replaces: it keeps a still-queued export's id, and its stagers. Call after
     /// <see cref="DropCorrectionsRestatingHeldChanges"/>, and before the run records itself as the correction's stager.
     /// </summary>
     /// <param name="drift">The object's drift, its corrections already without restatements; changed in place.</param>

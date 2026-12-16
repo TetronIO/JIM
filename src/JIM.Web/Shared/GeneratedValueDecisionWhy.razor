@@ -15,6 +15,48 @@
 @if (Decision.Status == GeneratedValueDecisionStatus.RenameAllowed)
 {
     <span class="@(OneLine ? "jim-one-line" : null)" title="@(OneLine ? RenameAllowedText : null)" data-testid="generated-value-why-rename-allowed">
+        @if (OneLine)
+        {
+            @RenameAllowedLead
+            <span class="jim-one-line-secondary">@RenameAllowedSecondary</span>
+        }
+        else
+        {
+            <span class="jim-line-stack">
+                <span>@RenameAllowedLead</span>
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">@RenameAllowedSecondary</MudText>
+            </span>
+        }
+    </span>
+}
+else
+{
+    <span class="@(OneLine ? "jim-one-line" : null)" title="@(OneLine ? FullText : null)" data-testid="generated-value-why">
+        @if (GeneratedValueDecisionDisplay.WhySecondary(Decision) is { } secondary)
+        {
+            if (OneLine)
+            {
+                @WhyLead
+                <span class="jim-one-line-secondary">@secondary</span>
+            }
+            else
+            {
+                <span class="jim-line-stack">
+                    <span>@WhyLead</span>
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">@secondary</MudText>
+                </span>
+            }
+        }
+        else
+        {
+            @WhyLead
+        }
+    </span>
+}
+
+@code {
+    /// <summary>The chip, and who allowed the rename and when, for an allowed rename.</summary>
+    private RenderFragment RenameAllowedLead => @<text>
         <MudChip T="string" Variant="Variant.Text" Color="Color.Info" Class="ma-0">@GeneratedValueText.WhyRenameAllowed</MudChip>
         @if (!string.IsNullOrWhiteSpace(Decision.RenameAllowedBy))
         {
@@ -24,19 +66,10 @@
         {
             <span title="@allowedAt.ToLocalTime().ToFriendlyDate()">, @allowedAt.ToLocalTime().ToRelativeTime()</span>
         }
-        @if (OneLine)
-        {
-            <span class="jim-one-line-secondary">@RenameAllowedSecondary</span>
-        }
-        else
-        {
-            <MudText Typo="Typo.body2" Class="mud-text-secondary mt-1">@RenameAllowedSecondary</MudText>
-        }
-    </span>
-}
-else
-{
-    <span class="@(OneLine ? "jim-one-line" : null)" title="@(OneLine ? FullText : null)" data-testid="generated-value-why">
+    </text>;
+
+    /// <summary>The sentence for why the value is held, each Connected System as its chip.</summary>
+    private RenderFragment WhyLead => @<text>
         @foreach (var part in GeneratedValueDecisionDisplay.Why(Decision))
         {
             if (part.ConnectedSystemId is { } connectedSystemId)
@@ -48,21 +81,8 @@ else
                 @part.Text
             }
         }
-        @if (GeneratedValueDecisionDisplay.WhySecondary(Decision) is { } secondary)
-        {
-            if (OneLine)
-            {
-                <span class="jim-one-line-secondary">@secondary</span>
-            }
-            else
-            {
-                <MudText Typo="Typo.body2" Class="mud-text-secondary mt-1">@secondary</MudText>
-            }
-        }
-    </span>
-}
+    </text>;
 
-@code {
     /// <summary>The held value.</summary>
     [Parameter, EditorRequired]
     public GeneratedValueDecisionHeader Decision { get; set; } = null!;

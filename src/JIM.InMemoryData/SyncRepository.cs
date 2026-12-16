@@ -1,6 +1,7 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using System.Globalization;
 using JIM.Models.Localisation;
 using JIM.Data.Repositories;
 using JIM.Models.Activities;
@@ -1613,8 +1614,23 @@ public partial class SyncRepository : ISyncRepository
                 _csos[cso.Id] = cso;
                 UpdateMvoIndex(cso);
             }
+
+            ClearCoverageIfUnjoined(cso.Id);
         }
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// A coverage row never outlives the join it was recorded under (#3170): once the stored object has no Metaverse Object
+    /// its coverage rows go, as the PostgreSQL repository deletes them in the same write that breaks the join.
+    /// </summary>
+    private void ClearCoverageIfUnjoined(Guid connectedSystemObjectId)
+    {
+        if (_exportRuleCoverages.Count == 0 || !_csos.TryGetValue(connectedSystemObjectId, out var stored) || stored.MetaverseObjectId.HasValue)
+            return;
+
+        foreach (var key in _exportRuleCoverages.Keys.Where(key => key.ConnectedSystemObjectId == connectedSystemObjectId).ToList())
+            _exportRuleCoverages.Remove(key);
     }
 
     public Task UpdateConnectedSystemObjectsAsync(
@@ -1691,6 +1707,7 @@ public partial class SyncRepository : ISyncRepository
                 }
                 BumpRowVersion(stored);
                 UpdateMvoIndex(stored);
+                ClearCoverageIfUnjoined(stored.Id);
             }
         }
         return Task.FromResult(cleared);
@@ -1813,6 +1830,8 @@ public partial class SyncRepository : ISyncRepository
                 if (supersededIds.Count > 0)
                     stored.AttributeValues.RemoveAll(av => supersededIds.Contains(av.Id));
 
+                var storedType = stored.Type ?? (_objectTypes.TryGetValue(stored.TypeId, out var knownType) ? knownType : null);
+
                 // Since InMemoryData stores references (not copies), stored and cso may be the same object.
                 // Only add values that aren't already in the collection to avoid duplicates.
                 foreach (var av in newAvs)
@@ -1825,6 +1844,13 @@ public partial class SyncRepository : ISyncRepository
                     // Fixup FK from nav prop (EF Core does this automatically on SaveChanges)
                     if (av.AttributeId == 0 && av.Attribute != null)
                         av.AttributeId = av.Attribute.Id;
+
+                    // And the attribute from the FK, as a database read of the value joins it. What a reference to the
+                    // object is written as (its anchor) is read through the attribute, so the id a target system
+                    // generated for a new object, recorded by its attribute id alone, would otherwise never serve a
+                    // reference resolved later in the same run, as it does against the database (#3221).
+                    if (av.Attribute == null && av.AttributeId > 0 && storedType?.Attributes.FirstOrDefault(a => a.Id == av.AttributeId) is { } attribute)
+                        av.Attribute = attribute;
 
                     if (!stored.AttributeValues.Contains(av))
                         stored.AttributeValues.Add(av);
@@ -1888,9 +1914,45 @@ public partial class SyncRepository : ISyncRepository
 
     public Task DeleteConnectedSystemObjectsAsync(List<ConnectedSystemObject> connectedSystemObjects)
     {
+        ClearReferencesToDeletedObjects(connectedSystemObjects.Select(cso => cso.Id).ToHashSet());
         foreach (var cso in connectedSystemObjects)
             RemoveCso(cso);
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// What the PostgreSQL deletion does to the objects left behind (<c>ConnectedSystemObjectDeletionSql</c>): every
+    /// other object's value naming a deleted object loses its link and keeps the identifier it was imported as, and the
+    /// object holding it is marked pending synchronisation (#3205), so the next synchronisation processes it. Without the
+    /// mark a group whose member was deleted in the source, and which the source did not report as changed, is never
+    /// selected by a Delta Synchronisation, and keeps the member in the Metaverse while the member's Metaverse Object
+    /// survives.
+    /// </summary>
+    private void ClearReferencesToDeletedObjects(HashSet<Guid> deletedIds)
+    {
+        foreach (var holder in _csos.Values.Where(cso => !deletedIds.Contains(cso.Id)))
+        {
+            var cleared = false;
+            foreach (var value in holder.AttributeValues.Where(value =>
+                         (value.ReferenceValueId ?? value.ReferenceValue?.Id) is { } named && deletedIds.Contains(named)))
+            {
+                value.ReferenceValueId = null;
+                value.ReferenceValue = null;
+                // What a page load resolved for the link, which a later load leaves as it is on a value naming no object.
+                value.ResolvedReferenceMetaverseObjectId = null;
+                value.ResolvedReferenceTypeId = null;
+                value.ResolvedReferenceCreated = null;
+                cleared = true;
+            }
+
+            if (!cleared)
+                continue;
+
+            // Written whether or not the mark was already set, as the production statement writes it: the row version
+            // moves, so a clear guarded by a version read before the link went leaves the mark in place.
+            holder.SynchronisationPending = true;
+            BumpRowVersion(holder);
+        }
     }
 
     public Task DeleteConnectedSystemObjectsAsync(
@@ -1906,15 +1968,8 @@ public partial class SyncRepository : ISyncRepository
         var idSet = connectedSystemObjectIds as HashSet<Guid> ?? connectedSystemObjectIds.ToHashSet();
 
         // Mirror the Postgres implementation's reference-clearing step: null any CSO attribute value's
-        // ReferenceValueId that points at a CSO about to be deleted.
-        var referencingValues = _csos.Values
-            .SelectMany(cso => cso.AttributeValues)
-            .Where(av => av.ReferenceValueId.HasValue && idSet.Contains(av.ReferenceValueId.Value));
-        foreach (var av in referencingValues)
-        {
-            av.ReferenceValueId = null;
-            av.ReferenceValue = null;
-        }
+        // ReferenceValueId that points at a CSO about to be deleted, and mark the object holding it.
+        ClearReferencesToDeletedObjects(idSet);
 
         var toDelete = idSet.Where(_csos.ContainsKey).ToList();
         foreach (var csoId in toDelete)
@@ -1928,13 +1983,12 @@ public partial class SyncRepository : ISyncRepository
         // batchSize only affects the PostgreSQL implementation's statement chunking; the in-memory
         // resolution below is a single pass either way.
         var resolved = 0;
+        ExternalIdTargets? externalIdTargets = null;
         foreach (var cso in GetCsosForSystem(connectedSystemId))
         {
-            foreach (var av in cso.AttributeValues)
+            var linked = false;
+            foreach (var av in cso.AttributeValues.Where(av => av.UnresolvedReferenceValue != null && !av.ReferenceValueId.HasValue))
             {
-                if (av.UnresolvedReferenceValue == null || av.ReferenceValueId.HasValue)
-                    continue;
-
                 // Mirrors the Postgres fixup: the CSO whose Secondary External ID the reference names, ignoring case
                 // unless that attribute is case-exact (#2051).
                 var target = GetCsosForSystem(connectedSystemId)
@@ -1943,15 +1997,131 @@ public partial class SyncRepository : ISyncRepository
                                     tav.StringValue != null &&
                                     IdentifierKey.AreSame(tav.StringValue, av.UnresolvedReferenceValue, IsCaseExact(tav.AttributeId))));
 
-                if (target != null)
+                // Then, as the Postgres fixup does, the CSO whose External ID it names (#3205), where the import's own
+                // lookup would resolve the reference that way.
+                if (target == null && ResolvesByExternalId(av, out var declaredTargetTypeId))
                 {
-                    av.ReferenceValueId = target.Id;
-                    av.ReferenceValue = target;
-                    resolved++;
+                    externalIdTargets ??= BuildExternalIdTargets(connectedSystemId);
+                    target = externalIdTargets.Find(av.UnresolvedReferenceValue!, declaredTargetTypeId);
                 }
+
+                if (target == null)
+                    continue;
+
+                av.ReferenceValueId = target.Id;
+                av.ReferenceValue = target;
+                resolved++;
+                linked = true;
+            }
+
+            // What the object flows has changed, though no import wrote it: marked as the Postgres fixup marks it, with
+            // the row version moved so a clear guarded by an earlier read leaves the mark (#3205).
+            if (linked)
+            {
+                cso.SynchronisationPending = true;
+                BumpRowVersion(cso);
             }
         }
         return Task.FromResult(resolved);
+    }
+
+    /// <summary>
+    /// Whether the reference fix-up looks a reference value up by External ID, by the rule the import's own lookup
+    /// follows (#1285) and the Postgres fixup's <c>lookups</c> states: a Reference attribute that declares its target
+    /// Object Type names an object of that type; one that does not is resolved by Secondary External ID alone where
+    /// its own Object Type has a text one, and otherwise could name an object of any Object Type. An attribute the
+    /// repository holds no definition of is not looked up, as the Postgres fixup finds no row for it.
+    /// </summary>
+    private bool ResolvesByExternalId(ConnectedSystemObjectAttributeValue referenceValue, out int? declaredTargetTypeId)
+    {
+        declaredTargetTypeId = null;
+        var declaringType = _objectTypes.Values.FirstOrDefault(type => type.Attributes.Any(a => a.Id == referenceValue.AttributeId));
+        if (declaringType == null || string.IsNullOrEmpty(referenceValue.UnresolvedReferenceValue))
+            return false;
+
+        declaredTargetTypeId = declaringType.Attributes.First(a => a.Id == referenceValue.AttributeId).ReferencedObjectTypeId;
+        return declaredTargetTypeId.HasValue ||
+               !declaringType.Attributes.Any(a => a.IsSecondaryExternalId && a.Type == AttributeDataType.Text);
+    }
+
+    /// <summary>
+    /// The Connected System's objects by External ID, for the reference fix-up: each Object Type's External ID
+    /// attributes, and the first object holding each value of one, keyed as that attribute's data type compares.
+    /// </summary>
+    private ExternalIdTargets BuildExternalIdTargets(int connectedSystemId)
+    {
+        var anchorsByTypeId = new Dictionary<int, List<ConnectedSystemObjectTypeAttribute>>();
+        var objects = new Dictionary<(int AnchorAttributeId, string Key), ConnectedSystemObject>();
+        foreach (var cso in GetCsosForSystem(connectedSystemId))
+        {
+            if (!anchorsByTypeId.TryGetValue(cso.TypeId, out var anchors))
+            {
+                anchors = _objectTypes.TryGetValue(cso.TypeId, out var type) ? type.Attributes.Where(a => a.IsExternalId).ToList() : [];
+                anchorsByTypeId[cso.TypeId] = anchors;
+            }
+
+            var held = anchors.SelectMany(anchor => cso.AttributeValues
+                .Where(value => value.AttributeId == anchor.Id)
+                .Select(value => (AnchorId: anchor.Id, Key: ExternalIdTargets.StoredKey(anchor, value))));
+            foreach (var (anchorId, key) in held.Where(pair => pair.Key != null))
+                objects.TryAdd((anchorId, key!), cso);
+        }
+
+        return new ExternalIdTargets(anchorsByTypeId, objects);
+    }
+
+    /// <summary>
+    /// What <see cref="BuildExternalIdTargets"/> builds, and the lookup the reference fix-up makes in it.
+    /// </summary>
+    private sealed record ExternalIdTargets(
+        Dictionary<int, List<ConnectedSystemObjectTypeAttribute>> AnchorsByTypeId,
+        Dictionary<(int AnchorAttributeId, string Key), ConnectedSystemObject> Objects)
+    {
+        /// <summary>
+        /// The object a reference names by External ID: of the declared target Object Type alone where there is one,
+        /// otherwise of whichever Object Type holds it. A reference objects of more than one Object Type hold is
+        /// ambiguous and names none (#1285); within one Object Type the first object holding it stands.
+        /// </summary>
+        public ConnectedSystemObject? Find(string reference, int? declaredTargetTypeId)
+        {
+            var matches = AnchorsByTypeId
+                .Where(type => declaredTargetTypeId == null || type.Key == declaredTargetTypeId)
+                .Select(type => (TypeId: type.Key, Match: type.Value
+                    .Select(anchor => (AnchorId: anchor.Id, Key: ReferenceKey(anchor, reference)))
+                    .Where(probe => probe.Key != null)
+                    .Select(probe => Objects.GetValueOrDefault((probe.AnchorId, probe.Key!)))
+                    .FirstOrDefault(match => match != null)))
+                .Where(type => type.Match != null)
+                .ToList();
+            return matches.Count == 1 ? matches[0].Match : null;
+        }
+
+        /// <summary>A stored External ID value as a key, by the column its attribute's data type is stored in.</summary>
+        public static string? StoredKey(ConnectedSystemObjectTypeAttribute anchor, ConnectedSystemObjectAttributeValue value) => anchor.Type switch
+        {
+            AttributeDataType.Text => value.StringValue == null ? null : IdentifierKey.For(value.StringValue, anchor.CaseExact),
+            AttributeDataType.Guid => value.GuidValue?.ToString("D"),
+            AttributeDataType.Number => value.IntValue?.ToString(CultureInfo.InvariantCulture),
+            AttributeDataType.LongNumber => value.LongValue?.ToString(CultureInfo.InvariantCulture),
+            AttributeDataType.Decimal => value.DecimalValue.HasValue ? ExternalIdValue.ToCanonicalString(value.DecimalValue.Value) : null,
+            _ => null
+        };
+
+        /// <summary>
+        /// A reference as the key of the External ID it would name, read through the attribute's data type as the
+        /// import reads it; null where it cannot be read as that type, so it names nothing of it (#1285).
+        /// </summary>
+        private static string? ReferenceKey(ConnectedSystemObjectTypeAttribute anchor, string reference) => anchor.Type switch
+        {
+            AttributeDataType.Text => IdentifierKey.For(reference, anchor.CaseExact),
+            AttributeDataType.Guid => Guid.TryParse(reference, out var guid) ? guid.ToString("D") : null,
+            AttributeDataType.Number => int.TryParse(reference, out var number) ? number.ToString(CultureInfo.InvariantCulture) : null,
+            AttributeDataType.LongNumber => long.TryParse(reference, out var longNumber) ? longNumber.ToString(CultureInfo.InvariantCulture) : null,
+            AttributeDataType.Decimal => decimal.TryParse(reference, NumberStyles.Number, CultureInfo.InvariantCulture, out var decimalNumber)
+                ? ExternalIdValue.ToCanonicalString(decimalNumber)
+                : null,
+            _ => null
+        };
     }
 
     public Task<int> FixupCrossBatchChangeRecordReferenceIdsAsync(int connectedSystemId, int? batchSize = null)
@@ -2605,6 +2775,15 @@ public partial class SyncRepository : ISyncRepository
             _csosByMvo.Remove(metaverseObject.Id);
         }
         NullReferencesToDeletedMvos(ids);
+
+        // Deleting a Metaverse Object breaks every join to it, so coverage recorded under those joins goes too (#3170)
+        if (_exportRuleCoverages.Count > 0)
+        {
+            var disconnected = _csos.Values.Where(cso => cso.MetaverseObjectId.HasValue && ids.Contains(cso.MetaverseObjectId.Value)).Select(cso => cso.Id).ToHashSet();
+            foreach (var key in _exportRuleCoverages.Keys.Where(key => disconnected.Contains(key.ConnectedSystemObjectId)).ToList())
+                _exportRuleCoverages.Remove(key);
+        }
+
         return Task.FromResult(retirements);
     }
 
@@ -2913,6 +3092,9 @@ public partial class SyncRepository : ISyncRepository
         return Task.FromResult(result);
     }
 
+    public Task<DateTime?> GetExportRuleCoverageRecordedAsync(Guid connectedSystemObjectId, int syncRuleId) =>
+        Task.FromResult(_exportRuleCoverages.TryGetValue((connectedSystemObjectId, syncRuleId), out var coverage) ? (DateTime?)coverage.Recorded : null);
+
     public Task<JIM.Models.Logic.DTOs.ExportRuleCoveredValueCounts> GetExportRuleCoveredValueCountsAsync(int syncRuleId, IReadOnlyCollection<int> attributeIds)
     {
         var wanted = attributeIds.ToHashSet();
@@ -2957,7 +3139,7 @@ public partial class SyncRepository : ISyncRepository
         return Task.CompletedTask;
     }
 
-    public Task<List<(Guid ConnectedSystemObjectId, Guid MetaverseObjectId)>> GetJoinedConnectedSystemObjectPageAsync(
+    public virtual Task<List<(Guid ConnectedSystemObjectId, Guid MetaverseObjectId)>> GetJoinedConnectedSystemObjectPageAsync(
         int connectedSystemId, int connectedSystemObjectTypeId, Guid afterId, int take)
     {
         var page = _csos.Values
@@ -2969,6 +3151,9 @@ public partial class SyncRepository : ISyncRepository
             .ToList();
         return Task.FromResult(page);
     }
+
+    public Task<int> CountExportRulesAwaitingCoverageAsync()
+        => Task.FromResult(_syncRules.Values.Count(rule => rule.Enabled && rule.Direction == SyncRuleDirection.Export && rule.CoverageRecordedAt == null));
 
     public Task MarkSyncRuleCoverageRecordedAsync(int syncRuleId, DateTime recordedAt)
     {
@@ -3740,8 +3925,15 @@ public partial class SyncRepository : ISyncRepository
         return Task.FromResult(owed);
     }
 
+    /// <summary>
+    /// How many times <see cref="GetConnectedSystemObjectIdsAwaitingInitialPasswordAsync"/> has been called: once per
+    /// batch of drift evaluations in a synchronisation, so a test can hold another per-batch lookup to the same count.
+    /// </summary>
+    public int GetConnectedSystemObjectIdsAwaitingInitialPasswordCallCount { get; private set; }
+
     public Task<HashSet<Guid>> GetConnectedSystemObjectIdsAwaitingInitialPasswordAsync(int connectedSystemId, IReadOnlyCollection<Guid> connectedSystemObjectIds)
     {
+        GetConnectedSystemObjectIdsAwaitingInitialPasswordCallCount++;
         if (FailInitialPasswordHoldProbeWith != null)
             throw FailInitialPasswordHoldProbeWith;
 
@@ -3754,6 +3946,33 @@ public partial class SyncRepository : ISyncRepository
             .ToHashSet();
         return Task.FromResult(held);
     }
+
+    /// <summary>
+    /// How many times <see cref="GetConnectedSystemObjectIdsAwaitingConfirmationSinceAsync"/> has been called, so a test
+    /// can prove a synchronisation asks only for a Connected System whose Connector declares a settling window (#3210).
+    /// </summary>
+    public int GetConnectedSystemObjectIdsAwaitingConfirmationSinceCallCount { get; private set; }
+
+    public Task<HashSet<Guid>> GetConnectedSystemObjectIdsAwaitingConfirmationSinceAsync(int connectedSystemId, IReadOnlyCollection<Guid> connectedSystemObjectIds,
+        DateTime exportedAfter)
+    {
+        GetConnectedSystemObjectIdsAwaitingConfirmationSinceCallCount++;
+        var asked = connectedSystemObjectIds.ToHashSet();
+        var awaiting = GetPendingExportsForSystem(connectedSystemId)
+            .Where(pe => pe.ConnectedSystemObjectId.HasValue
+                         && asked.Contains(pe.ConnectedSystemObjectId.Value)
+                         && pe.AttributeValueChanges.Any(c => c.Status == PendingExportAttributeChangeStatus.ExportedPendingConfirmation
+                                                              && c.LastExportedAt > exportedAfter))
+            .Select(pe => pe.ConnectedSystemObjectId!.Value)
+            .ToHashSet();
+        return Task.FromResult(awaiting);
+    }
+
+    public Task<Dictionary<Guid, Guid>> GetMetaverseObjectIdsByConnectedSystemObjectIdAsync(IReadOnlyCollection<Guid> connectedSystemObjectIds)
+        => Task.FromResult(connectedSystemObjectIds
+            .Distinct()
+            .Where(id => _csos.TryGetValue(id, out var cso) && cso.MetaverseObjectId.HasValue)
+            .ToDictionary(id => id, id => _csos[id].MetaverseObjectId!.Value));
 
     /// <summary>
     /// How many times <see cref="GetConnectedSystemObjectIdsWithExchangeChangeAsync"/> has been called, so a test can
@@ -3886,6 +4105,12 @@ public partial class SyncRepository : ISyncRepository
 
     public Task<Dictionary<int, string>> GetConnectedSystemNamesAsync()
         => Task.FromResult(_connectedSystems.ToDictionary(kvp => kvp.Key, kvp => kvp.Value.Name));
+
+    public Task<Dictionary<int, string>> GetConnectorDefinitionNamesAsync(IReadOnlyCollection<int> connectedSystemIds)
+        // A seeded Connected System a test gave no Connector Definition has no name to report, and is left out.
+        => Task.FromResult(_connectedSystems.Values
+            .Where(cs => connectedSystemIds.Contains(cs.Id) && cs.ConnectorDefinition?.Name != null)
+            .ToDictionary(cs => cs.Id, cs => cs.ConnectorDefinition.Name));
 
     /// <summary>
     /// Metaverse Attribute names for causal edge wording (#1223). Seeded by tests via
@@ -4221,6 +4446,7 @@ public partial class SyncRepository : ISyncRepository
             cso.ClearJoinRecord();
             BumpRowVersion(cso);
             UpdateMvoIndex(cso);
+            ClearCoverageIfUnjoined(cso.Id);
         }
         return Task.CompletedTask;
     }
@@ -4302,6 +4528,37 @@ public partial class SyncRepository : ISyncRepository
             return !av.ReferenceValueId.HasValue && av.UnresolvedReferenceValue != null &&
                    metaverseObjectIds.Any(id => string.Equals(av.UnresolvedReferenceValue, id.ToString(), StringComparison.OrdinalIgnoreCase));
         }
+    }
+
+    public Task<List<ConnectedSystemObjectAttributeValue>> GetConnectedSystemObjectAttributeValuesAsync(
+        IReadOnlyCollection<Guid> connectedSystemObjectIds, IReadOnlyCollection<int>? attributeIds)
+    {
+        var ids = connectedSystemObjectIds.ToHashSet();
+        var result = new List<ConnectedSystemObjectAttributeValue>();
+        if (attributeIds is { Count: 0 })
+            return Task.FromResult(result);
+
+        foreach (var cso in _csos.Values.Where(cso => ids.Contains(cso.Id) && cso.AttributeValues != null))
+        {
+            // As the database read returns them: scalar copies naming a shell of the object, never the stored instances.
+            result.AddRange(cso.AttributeValues
+                .Where(av => attributeIds == null || attributeIds.Contains(av.AttributeId))
+                .Select(av => new ConnectedSystemObjectAttributeValue
+                {
+                    Id = av.Id,
+                    ConnectedSystemObject = new ConnectedSystemObject { Id = cso.Id },
+                    AttributeId = av.AttributeId,
+                    StringValue = av.StringValue,
+                    IntValue = av.IntValue,
+                    LongValue = av.LongValue,
+                    DecimalValue = av.DecimalValue,
+                    DateTimeValue = av.DateTimeValue,
+                    BoolValue = av.BoolValue,
+                    GuidValue = av.GuidValue
+                }));
+        }
+
+        return Task.FromResult(result);
     }
 
     public Task<List<ConnectedSystemObjectAttributeValue>> GetCsoAttributeValuesByCsoIdsAsync(IEnumerable<Guid> csoIds)
@@ -4911,6 +5168,10 @@ public partial class SyncRepository : ISyncRepository
             csSet.Remove(cso.Id);
         foreach (var kvp in _csosByMvo)
             kvp.Value.Remove(cso.Id);
+
+        // The database cascades an Object's export rule coverage rows on its delete; mirror it.
+        foreach (var key in _exportRuleCoverages.Keys.Where(key => key.ConnectedSystemObjectId == cso.Id).ToList())
+            _exportRuleCoverages.Remove(key);
     }
 
     private void AddToPeIndex(PendingExport pe)

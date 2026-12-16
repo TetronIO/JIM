@@ -40,6 +40,19 @@ public class ScheduleExecutionDisplayTests
     }
 
     [Test]
+    public void StatusLabel_Skipped_IsTheLocalisedSkippedWordNotTheEnumName()
+    {
+        Assert.That(ScheduleExecutionDisplay.StatusLabel(ScheduleExecutionStatus.Skipped), Is.EqualTo("Skipped"));
+    }
+
+    [Test]
+    public void StatusColourAndIcon_Skipped_AreSpecificToSkippedNotTheFallbacks()
+    {
+        Assert.That(Helpers.GetScheduleExecutionMudBlazorColorForStatus(ScheduleExecutionStatus.Skipped), Is.Not.EqualTo(MudBlazor.Color.Default));
+        Assert.That(Helpers.GetScheduleExecutionStatusIcon(ScheduleExecutionStatus.Skipped), Is.Not.EqualTo(MudBlazor.Icons.Material.Filled.HelpOutline));
+    }
+
+    [Test]
     public void LastOutcomeLabel_Failed_NamesTheStepItStoppedOn()
     {
         Assert.That(ScheduleExecutionDisplay.LastOutcomeLabel(Header(ScheduleExecutionStatus.Failed, currentStepIndex: 2, totalSteps: 4)),

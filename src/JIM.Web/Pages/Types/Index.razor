@@ -15,7 +15,7 @@
 @* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
 
 <PageTitle>@PageTitle</PageTitle>
-<MudText Typo="Typo.h3"><MudIcon Icon="@Helpers.ResolveObjectTypeIcon(MetaverseObjectType?.Icon)" Size="Size.Large" Class="mr-2 mb-1" Style="vertical-align: middle;" />@PageTitle
+<MudText Typo="Typo.h3"><MudIcon Icon="@Helpers.ResolveObjectTypeIcon(MetaverseObjectType?.Icon)" Size="Size.Large" Class="jim-title-icon" />@PageTitle
     <PageInfo Title="@(PageTitle!)" DocsPage="configuration/metaverse.md#searching-the-metaverse">
         @string.Format(CultureInfo.CurrentCulture, MetaverseText.TixPageInfo, ObjectTypeName)
     </PageInfo>
@@ -24,14 +24,17 @@
 
 @if (_isInitialised && PredefinedSearch != null)
 {
+    <SectionStack>
     @if (_hasAttributeName != null)
     {
+        <div>
         <MudChip T="string" Color="Color.Primary" Variant="Variant.Text" Icon="@Icons.Material.Filled.FilterAlt"
-                 OnClose="ClearHasAttributeFilterAsync" Class="mt-3">@string.Format(CultureInfo.CurrentCulture, MetaverseText.TixHasValueFor, _hasAttributeName)</MudChip>
+                 OnClose="ClearHasAttributeFilterAsync">@string.Format(CultureInfo.CurrentCulture, MetaverseText.TixHasValueFor, _hasAttributeName)</MudChip>
+        </div>
 
         @if (_hasAttributeUnknown)
         {
-            <MudAlert Severity="Severity.Info" Class="mt-2">
+            <MudAlert Severity="Severity.Info">
                 @string.Format(CultureInfo.CurrentCulture, MetaverseText.TixUnknownAttribute, _hasAttributeName, MetaverseObjectType?.PluralName)
             </MudAlert>
         }
@@ -39,7 +42,7 @@
 
     @* The infinite-scroll machinery (URL state, scroll restore, window loading, the toolbar count) lives in the
        shared grid; this page supplies the Predefined Search's columns, the window loader and the empty states. *@
-    <VirtualisedDataGrid GridClass="mt-2" @ref="_grid" T="MetaverseObjectHeader"
+    <VirtualisedDataGrid @ref="_grid" T="MetaverseObjectHeader"
                          ContainerId="metaverse-object-list"
                          StateKey="@($"{TypeNameUrlParam}/{PredefinedSearchUri}")"
                          DefaultSortBy="@Constants.BuiltInAttributes.DisplayName"
@@ -109,6 +112,7 @@
             }
         </EmptyContent>
     </VirtualisedDataGrid>
+    </SectionStack>
 }
 else if (_isInitialised)
 {

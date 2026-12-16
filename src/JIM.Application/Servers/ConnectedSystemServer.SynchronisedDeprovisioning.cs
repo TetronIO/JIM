@@ -601,8 +601,13 @@ public partial class ConnectedSystemServer
         // objects, then evaluate exports): the evaluation saves what it decides as it goes, and must neither flush a
         // half-applied object nor have its Delete replaced by Step 4's delete-then-create.
         foreach (var (scopeExitMvo, scopeExitItem) in scopeExitCandidates)
-            result.PendingExportsStaged += await DeprovisionRecallScopeExitsAsync(scopeExitMvo, exportEvaluationCache, scopeExitItem,
-                recordOutcomes: syncOutcomeTrackingLevel != ActivityRunProfileExecutionItemSyncOutcomeTrackingLevel.None);
+        {
+            var scopeExit = await DeprovisionRecallScopeExitsAsync(scopeExitMvo, exportEvaluationCache, scopeExitItem, activity,
+                recordOutcomes: syncOutcomeTrackingLevel != ActivityRunProfileExecutionItemSyncOutcomeTrackingLevel.None,
+                snapshotChanges: csoChangeTrackingEnabled);
+            result.PendingExportsStaged += scopeExit.PendingExportsStaged;
+            result.PendingExportChangesWithdrawn += scopeExit.PendingExportChangesWithdrawn;
+        }
 
         // Step 6: every Metaverse change of the batch is persisted (and any immediately deleted object is gone, so a
         // mark on it matches nothing); mark the hosting systems of the changed derived inputs in one bulk update.

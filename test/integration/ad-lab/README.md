@@ -52,7 +52,7 @@ Products that extend a forest are listed in `settings.json` `directoryExtensions
 | `host/Get-LabDomainController.ps1` | Hyper-V host | State, checkpoints and guest OS build (`-AsJson` for the runner) |
 | `host/Remove-LabDomainController.ps1` | Hyper-V host | Stops and removes the VM, its checkpoints and its disk (needs `-Force`) |
 | `host/Grant-LabDelegation.ps1` | Hyper-V host | Applies the delegation to a container created at run time (`-Tombstones` for Deleted Objects) |
-| `host/Initialize-LabHybridForest.ps1` | Hyper-V host | Prepares `dc-hybrid` after its build: creates `OU=CloudSync` and turns Windows Update on, Sundays at 10:00 UTC; see [The hybrid forest](#the-hybrid-forest) |
+| `host/Initialize-LabHybridForest.ps1` | Hyper-V host | Prepares `dc-hybrid` after its build: makes it start with the host, creates `OU=CloudSync`, turns Windows Update on, Sundays at 10:00 UTC, and turns Internet Explorer Enhanced Security off for administrators; see [The hybrid forest](#the-hybrid-forest) |
 | `host/Invoke-LabRebuild.ps1` | Hyper-V host | One phase of the monthly rebuild (`Prune`, `Build`, `Stage`, `Promote`, `Rollback`, `Status`): builds a candidate set beside the live one and swaps names only when the suite passes; see [Monthly rebuild](#monthly-rebuild) |
 | `host/Install-LabScripts.ps1` | Hyper-V host or the repository clone | Copies the host and guest scripts into `C:\jim-ad-lab` in the layout above, and does what `jim-lab` is refused (Host access); see [Deploying to the host](#deploying-to-the-host) |
 | `guest/autounattend.xml` | Guest (via ISO) | Template for the unattended install; rendered by the module |
@@ -486,7 +486,7 @@ phases:
 | Phase | What it does |
 |-------|--------------|
 | `License` | As for the domain controllers: converts evaluation media to full Datacenter |
-| `Prepare` | Renames the computer `ex1`, sets its static address, resolves through its domain controller, switches automatic Windows Update off, stops the machine account password changing (as on the AD FS server), sets Remote Registry to Automatic (Exchange requires it) and fixes the page file at a quarter of memory (Exchange's system requirements) |
+| `Prepare` | Renames the computer `ex1`, sets its static address, resolves through its domain controller, switches automatic Windows Update off, stops the machine account password changing (as on the AD FS server), sets Remote Registry to Automatic (Exchange requires it) and fixes the page file at the size of memory plus 10 MB (see "Its cost" below) |
 | `Join` | Joins the forest as its Administrator |
 | `Prerequisites` | Installs the Windows features Microsoft lists for a Mailbox server, then the Visual C++ 2012 and 2013 runtimes and IIS URL Rewrite (copied in by the host after checking their signatures) and UCMA 4.0 (from the Exchange media, attached for this phase and `Install` only) |
 | `Install` | Runs Exchange Setup unattended (`/Mode:Install /Roles:Mailbox`), joining the forest's existing organisation (`PANOPLY`) and naming the first database `MDB01`. It first refuses a forest whose Exchange schema is not this media's, or whose organisation is not the forest's own: the domain controller's build prepares forests, not this one |
@@ -548,6 +548,14 @@ beside everything else; with both running, `dc-target` and `adfs-primary` are st
 VMs already have twice as many vCPUs as the host has logical processors, so the build reports how long each phase took
 and the host's CPU use during `Install` and `Verify`, and longer run times are accepted until the host's CPU is
 upgraded.
+
+12 GB is a tenth of the 128 GB Microsoft recommends for a Mailbox server, so the page file is not Microsoft's quarter
+of memory: with 3 GB of page file the commit limit is 15 GB, and Exchange commits that much on its own within a
+quarter of an hour of a cold boot, with GBs of memory still free. Windows then logs "low virtual memory" (event 2004),
+Exchange's services crash with OutOfMemoryException, its IIS app pools die (Remote PowerShell among them: "An error
+occurred while creating the pipeline", or no answer at all) and Enable-Mailbox fails with "Load balancing failed to
+find a valid mailbox database". The page file is the memory plus 10 MB instead (Microsoft's rule for Exchange 2016),
+which doubles the commit limit at the cost of 12 GB of disk; `Get-LabExchangePageFileSize` holds the rule.
 
 The [monthly rebuild](#monthly-rebuild) rebuilds it with its domain controller.
 
@@ -629,7 +637,7 @@ fourth forest, `dc-hybrid` (`MERIDIAN.LOCAL`, `dc1.meridian.local`), synchronise
 differs from the other three in three ways:
 
 - **It is never reverted.** A revert would roll back what Cloud Sync has already copied, and the agent's own
-  credentials with it. It has no checkpoint the runner uses, is not stopped by the power plan, and is left out of the
+  credentials with it. It has no checkpoint the runner uses, is not stopped by the power plan, starts with the host, and is left out of the
   monthly rebuild (it is not in `settings.json`'s `domainControllers`); it is patched in place, by Windows Update on
   Sundays at 10:00 UTC, clear of the nightly (which starts at 01:23 UTC and is cut off after six hours). Each run creates its objects in an organisational unit of its own under
   `OU=CloudSync` and deletes that unit at the end, and a run first deletes any unit a failed run left.
@@ -650,32 +658,132 @@ not a verified domain is given the tenant's `onmicrosoft.com` suffix, which the 
 1. **The forest.** Build it as any domain controller (see Building a domain controller), with `-Name dc-hybrid -Domain
    MERIDIAN.LOCAL` and its own address (`10.99.0.14` on the lab host), at least 4 GB of memory, `-SkipBaselineCheckpoint`,
    and `-DnsForwarder` set to a public resolver (`1.1.1.1`). Nothing uses its `svc-jim`, so a random password nobody
-   keeps will do for `-ServiceAccountPassword`. Then run `host/Initialize-LabHybridForest.ps1`, which creates
-   `OU=CloudSync,DC=meridian,DC=local` and turns Windows Update back on for this machine alone. Re-running the build's
+   keeps will do for `-ServiceAccountPassword`. Then run `host/Initialize-LabHybridForest.ps1`, which makes the VM
+   start with the host (nothing else starts it), creates `OU=CloudSync,DC=meridian,DC=local`, turns Windows Update
+   back on for this machine alone, and turns Internet Explorer Enhanced Security off for administrators, which would
+   otherwise block the sign-in in step 4. Re-running the build's
    `Verify` phase on `dc-hybrid` afterwards reports updates as on; that is expected here.
 2. **Its route to Microsoft.** Confirm the host's NAT is in place (host prerequisite 2), then from `dc-hybrid`:
    `Test-NetConnection login.microsoftonline.com -Port 443`.
 3. **The tenant.** Create a new Microsoft Entra tenant, and in it a cloud-only account with the Hybrid Identity
    Administrator role, which the agent's installation signs in with.
 4. **The agent.** On `dc-hybrid`, install the Microsoft Entra provisioning agent (version 1.1.1370.0 or later, which
-   honours a Source of Authority switch) and register it with the tenant. In the Entra admin center, create a Cloud Sync
-   configuration for `meridian.local`, scoped to `OU=CloudSync`, and enable it.
-5. **Switching users back.** Entra ID refuses to switch a user's Source of Authority back to Active Directory while
-   the tenant's `blockCloudObjectTakeoverThroughHardMatchEnabled` is on, which it is by default. Turn it off once, with
-   `PATCH https://graph.microsoft.com/beta/directory/onPremisesSynchronization/{id}` and
-   `{"features":{"blockCloudObjectTakeoverThroughHardMatchEnabled":false}}`.
+   honours a Source of Authority switch) and register it with the tenant. The installation is a wizard with an
+   interactive sign-in, so it is done at the VM's console (`vmconnect localhost dc-hybrid` on the host, as the forest's
+   Administrator): download the agent from the Entra admin center (Entra Connect, Cloud Sync, Agents), sign in as the
+   account from step 3, choose **Create gMSA** with the forest Administrator's credentials, and add `meridian.local`.
+   Then, in the Entra admin center, create a Cloud Sync configuration for `meridian.local`, scoped to `OU=CloudSync`,
+   and enable it.
+5. **Switching users back: nothing to set.**
+   [Microsoft's procedure for a switch back](https://learn.microsoft.com/entra/identity/hybrid/how-to-user-source-of-authority-configure#roll-back-soa-update)
+   first turns the tenant's `blockCloudObjectTakeoverThroughHardMatchEnabled` off, saying it blocks a switch back by
+   default. The lab's tenant, new and never changed, has been found with it off on every run, and switches back
+   without it being touched. Leave it as the tenant has it, so the tenant stays a default hybrid tenant. The scenario
+   prints what Graph returns for it, turns it off for its last step only if it finds it on, and then turns it on
+   again in its cleanup, whatever happened; a block it could not turn on again fails the run and says so. It does that
+   as the CI app (step 6).
 6. **The CI app**, as for the JIM test tenant (Scenario 036 in `engineering/INTEGRATION_TESTING.md`): an app
    registration with a federated credential for this repository's `jim-ad-lab` environment, holding
-   `Application.ReadWrite.OwnedBy`.
-7. **The Connector app.** As a Global Administrator, run `Register-JIMEntraIdConnector -TenantId <tenant>
-   -Name 'JIM Entra ID Connector (CI)' -TrackSourceOfAuthority` against any JIM, then make the CI app an owner of the
-   app registration and its service principal. The scenario replaces its certificate on every run.
+   `Application.ReadWrite.OwnedBy`; for step 5, `OnPremDirectorySynchronization.ReadWrite.All`; and
+   `User-OnPremisesSyncBehavior.ReadWrite.All` and `Group-OnPremisesSyncBehavior.ReadWrite.All`, with which the
+   harness reads and switches an object's Source of Authority. Those two belong here and not on the Connector app
+   (step 7): the Connector never reads or switches Source of Authority that way, and its app is to hold only what a
+   customer's does. In the Entra admin center (as done for the lab's tenant, 2026-12-13; the last two permissions
+   moved here from the Connector app in December 2026, when the Connector stopped asking for them):
+
+   - **App registrations**, **New registration**, single tenant, no redirect URI.
+   - **Certificates & secrets**, **Federated credentials**, **Add credential**, scenario **GitHub Actions deploying
+     Azure resources**. The form insists on an Organization ID and a Repository ID
+     (`gh api orgs/TetronIO --jq .id` and `gh api repos/TetronIO/JIM --jq .id`) and builds a subject from them that
+     GitHub does not issue for this repository. Choose **Edit (optional)** beside the subject identifier and set it to
+     exactly `repo:TetronIO/JIM:environment:jim-ad-lab`. The first live run's sign-in proved that subject.
+   - **API permissions**: add the four Microsoft Graph **application** permissions and **Grant admin consent**. Should
+     the consent fail, as it did for the Connector app, grant them through Graph as step 7 does, with the CI app's
+     Object ID under Enterprise applications as `{sp}`: `User-OnPremisesSyncBehavior.ReadWrite.All` is `appRoleId`
+     `a94a502d-0281-4d15-8cd2-682ac9362c4c`, and `Group-OnPremisesSyncBehavior.ReadWrite.All` is
+     `2d9bd318-b883-40be-9df7-63ec4fcdc424`.
+
+   Never exercised (2026-12-15): Microsoft's permissions reference lists `OnPremDirectorySynchronization.ReadWrite.All`
+   as an application permission, but its page for the call says only a signed-in Global Administrator may make it.
+   The lab's tenant has had the block off on every run, though nobody turned it off, so the scenario has never had to,
+   and whether the CI app may is unknown. Nothing in JIM depends on it: the Connector never switches an object. A run
+   prints what Graph returned and what it did under "The tenant's block on taking over a cloud-managed object". If the
+   block is ever on and the app is refused, the fallback is to turn the block off by hand for a run, signed in as a
+   Global Administrator, and on again after:
+   `PATCH https://graph.microsoft.com/beta/directory/onPremisesSynchronization/{id}` with
+   `{"features":{"blockCloudObjectTakeoverThroughHardMatchEnabled":false}}`. The scenario leaves a block it finds off
+   as it found it.
+7. **The Connector app.** An app registration named `JIM Entra ID Connector (CI)`, holding the three Microsoft Graph
+   application permissions `Register-JIMEntraIdConnector` asks for by default, with the CI app as an owner of the app
+   registration and of its service principal. The scenario replaces its certificate on every run, as the CI app.
+
+   The scenario runs `Register-JIMEntraIdConnector` against this app on every run, as the CI app, which may change
+   the app but cannot grant or revoke a permission. So the app must hold exactly the three below: one more or one
+   fewer and the run fails at its first step, until an administrator sets it right. To revoke one, under **App
+   registrations**, the app, **API permissions**, open the permission's menu and choose **Revoke admin consent**, then
+   **Remove permission**. Or, in Graph Explorer signed in as below, `GET
+   https://graph.microsoft.com/v1.0/servicePrincipals/{sp}/appRoleAssignments`, find the entry with the permission's
+   `appRoleId`, and `DELETE https://graph.microsoft.com/v1.0/servicePrincipals/{sp}/appRoleAssignments/{id}` with that
+   entry's `id`, which answers 204.
+
+   Where a JIM and a Global Administrator's sign-in are to hand, `Register-JIMEntraIdConnector -TenantId <tenant>
+   -Name 'JIM Entra ID Connector (CI)'` creates the app and grants the permissions; the two owners are then added as
+   below. The lab's tenant was set up by hand instead (2026-12-13, when the app also held the two Source of Authority
+   permissions the Connector then asked for):
+
+   - **App registrations**, **New registration**, the name above, single tenant, no redirect URI. Under **API
+     permissions**, add the three as **application** permissions, so the list matches what is granted.
+   - **Grant admin consent** failed for this app ("Your organization does not have a subscription (or service
+     principal) for the following API(s): Microsoft Graph"), although it had worked for the CI app minutes earlier;
+     the cause was never found. The permissions were granted through Graph instead, which is what
+     `Register-JIMEntraIdConnector` does itself.
+   - In [Graph Explorer](https://developer.microsoft.com/graph/graph-explorer?tenant=<tenant>.onmicrosoft.com) (the
+     `tenant` parameter stops it signing in to another tenant), as a Global Administrator, consent to
+     `AppRoleAssignment.ReadWrite.All` and `Application.ReadWrite.All` from the profile menu's **Consent to
+     permissions** (the **Modify permissions** tab does not list the first), then `POST
+     https://graph.microsoft.com/v1.0/$batch` with one request per line below. Four object IDs are needed, all **Object
+     IDs**, not Application (client) IDs: `{ci}`, the CI app's under Enterprise applications; `{app}`, the Connector
+     app's under App registrations; `{sp}`, the Connector app's under Enterprise applications; and `{graph}`, Microsoft
+     Graph's under Enterprise applications with the Application type filter cleared.
+
+     | Request | Body |
+     |---|---|
+     | `POST /servicePrincipals/{sp}/appRoleAssignments`, once per permission | `{"principalId":"{sp}","resourceId":"{graph}","appRoleId":"<id>"}` |
+     | `POST /applications/{app}/owners/$ref` | `{"@odata.id":"https://graph.microsoft.com/v1.0/directoryObjects/{ci}"}` |
+     | `POST /servicePrincipals/{sp}/owners/$ref` | the same |
+
+     | Permission | `appRoleId` |
+     |---|---|
+     | `User.ReadWrite.All` | `741f803b-c850-494e-b5df-cde7c675a1ca` |
+     | `Group.ReadWrite.All` | `62a82d76-70ea-41e2-9197-370581804d09` |
+     | `Member.Read.Hidden` | `658aa5d8-239f-45c4-aa12-864f4fc7e490` |
+
+     Each grant answers 201 and each owner 204. The batch itself answers 200 whatever its entries did.
 8. **The `jim-ad-lab` environment.** Set the variables `JIM_AD_LAB_HYBRID_ADDRESS`, `JIM_ENTRA_HYBRID_TENANT_ID` and
    `JIM_ENTRA_HYBRID_CI_CLIENT_ID`. Until all three are set, the nightly leaves Scenario 038 out.
    `JIM_AD_LAB_HYBRID_HOST`, `JIM_AD_LAB_HYBRID_VM` and `JIM_AD_LAB_HYBRID_DOMAIN` are optional.
 
 The scenario writes to the forest as its Administrator, over LDAPS through the LDAP toolbox, with the password the other
-forests share. It reports as the commit status `jim-entra-hybrid`.
+forests share. It reports as the commit status `jim-entra-hybrid`, and, as with the other tiers that have a status of their own, a run in which it failed also ends as failed.
+
+**What the first live runs showed** (2026-12-13 and 14; the scenario passed on its third run):
+
+- Cloud Sync copied a run's three users, two groups and their memberships into the tenant in between three and a half
+  and ten minutes, and deleted them from it within thirteen minutes of the run deleting its unit.
+- `onPremisesSyncEnabled` reads `true` on a synchronised object, `null` once it is switched to Entra ID, and still
+  `null` after a switch back, until Cloud Sync takes the object over again. Until then Entra ID treats it as a cloud
+  object and JIM reads it as `cloud`, as
+  [Microsoft's table of the two properties](https://learn.microsoft.com/entra/identity/hybrid/how-to-user-source-of-authority-configure#status-of-attributes-after-you-transfer-soa)
+  has it.
+- Cloud Sync had not taken the switched-back user and group over six and a half minutes after the switch back. It had
+  within seconds of the scenario then changing both in Active Directory. One run cannot say whether the change brought
+  it or it was about to come anyway; each run prints which happened.
+- The tenant's `blockCloudObjectTakeoverThroughHardMatchEnabled` was off, though the tenant is new and nobody had
+  changed it (step 5).
+- On one run of four (2026-12-15), Graph reported the takeover to a Delta Import and then answered the Connector's
+  read of the user and the group as they were before it, so JIM kept them as `cloud` until a Full Import. The
+  Connector now compares each read with the change Graph reported and reads again when they disagree, and the
+  scenario fails unless Delta Imports alone read the switch and the takeover.
 
 ## Monthly rebuild
 
@@ -734,6 +842,11 @@ after the AD FS server:
   than it, and is replaced.
 - **Stage and Rollback revert it to `baseline` and leave it off**, as the live server is at rest; the runner starts it
   only for the scenarios that use Exchange. Promote renames it like the others.
+- **Every Build call first turns off a live Exchange server left running**, whichever VM the call builds. A run that
+  ends on an Exchange scenario, or a person, can leave one up, and its 12 GB is what the candidates need. In run
+  48359915997 a running `exchange-primary` meant Hyper-V could not start `adfs-primary-candidate`, and the rebuild
+  rolled back. Its state is discarded in any case, since Stage and Rollback revert it to `baseline`. Build checks
+  first, so a build it refuses changes nothing.
 - **Stage and Promote refuse a mismatched pair** before touching anything: an AD FS or Exchange candidate built before
   its domain controller candidate (when that domain controller was built again but the server was not) is reported,
   and has to be built again first.

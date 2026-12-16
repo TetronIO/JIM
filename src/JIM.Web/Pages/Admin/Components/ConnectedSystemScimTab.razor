@@ -18,224 +18,230 @@
 @* One tab for everything about this Connected System's SCIM endpoint: where it is, the keys identity providers
    call it with, what it holds, and what it serves. Shown only for the SCIM 2.0 Service Provider Connector. *@
 
-@* ─── Endpoint ─── *@
-<MudPaper Outlined="true" Class="pa-4">
-    <div class="d-flex align-center">
-        <MudText Typo="Typo.h6">@ConnectedSystemText.ScimEndpointHeading</MudText>
-        <InfoPopover Title="@ConnectedSystemText.ScimEndpointHeading">
-            @ConnectedSystemText.ScimEndpointInfo
-        </InfoPopover>
-    </div>
-    <div class="d-flex align-center gap-3 mt-3">
-        <MudTextField T="string" Value="@BaseUrl" Label="@ConnectedSystemText.ScimBaseUrl" ReadOnly="true" Variant="Variant.Outlined"
-                      Margin="Margin.Dense" Class="jim-text-code" />
-        <MudButton Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.ContentCopy" DropShadow="false"
-                   OnClick="@(() => CopyAsync(BaseUrl, ConnectedSystemText.ScimBaseUrl))">@ConnectedSystemText.ScimCopy</MudButton>
-    </div>
-</MudPaper>
+<SectionStack>
+    @* ─── Endpoint ─── *@
+    <MudPaper Outlined="true" Class="pa-4">
+        <SectionStack>
+            <div class="d-flex align-center">
+                <MudText Typo="Typo.h6">@ConnectedSystemText.ScimEndpointHeading</MudText>
+                <InfoPopover Title="@ConnectedSystemText.ScimEndpointHeading">
+                    @ConnectedSystemText.ScimEndpointInfo
+                </InfoPopover>
+            </div>
+            <div class="d-flex align-center gap-3">
+                <MudTextField T="string" Value="@BaseUrl" Label="@ConnectedSystemText.ScimBaseUrl" ReadOnly="true" Variant="Variant.Outlined"
+                              Margin="Margin.Dense" Class="jim-text-code" />
+                <MudButton Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.ContentCopy" DropShadow="false"
+                           OnClick="@(() => CopyAsync(BaseUrl, ConnectedSystemText.ScimBaseUrl))">@ConnectedSystemText.ScimCopy</MudButton>
+            </div>
+        </SectionStack>
+    </MudPaper>
 
-@* ─── Keys ─── *@
-<MudTable T="ApiKey" Items="@_keys" Dense="@_dense" Hover="true" Outlined="true" Elevation="0" Class="mt-6"
-          Loading="@(_keys == null)">
-    <ToolBarContent>
-        <TableDensityToggle @bind-Dense="_dense" />
-        <MudText Class="mx-2 mud-text-disabled">|</MudText>
-        <MudText Typo="Typo.h6">@ConnectedSystemText.ScimKeysHeading</MudText>
-        @if (_keys != null)
-        {
-            <MudText Class="ml-2 mud-text-secondary">@string.Format(CultureInfo.CurrentCulture, ConnectedSystemText.ScimUsableKeyCount, UsableKeyCount, SecurityServer.MaximumActiveScopedApiKeys)</MudText>
-        }
-        <MudSpacer />
-        <MudTooltip Text="@(CanCreateKey ? "" : ConnectedSystemText.ScimKeyLimitTooltip)"
-                    Arrow="true" Placement="Placement.Top" Disabled="@CanCreateKey">
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" DropShadow="false"
-                       Disabled="@(!CanCreateKey)" OnClick="ShowCreateDialog">@ConnectedSystemText.ScimCreateKey</MudButton>
-        </MudTooltip>
-    </ToolBarContent>
-    <HeaderContent>
-        <MudTh>@CommonText.ColumnName</MudTh>
-        <MudTh>@ConnectedSystemText.ScimColumnKeyPrefix</MudTh>
-        <MudTh>@CommonText.ColumnStatus</MudTh>
-        <MudTh>@ConnectedSystemText.ScimColumnExpires</MudTh>
-        <MudTh>@ConnectedSystemText.ScimColumnLastUsed</MudTh>
-        <MudTh />
-    </HeaderContent>
-    <RowTemplate>
-        <MudTd DataLabel="@CommonText.ColumnName">
-            @context.Name
-            @if (!string.IsNullOrEmpty(context.Description))
+    @* ─── Keys ─── *@
+    <MudTable T="ApiKey" Items="@_keys" Dense="@_dense" Hover="true" Outlined="true" Elevation="0"
+              Loading="@(_keys == null)">
+        <ToolBarContent>
+            <TableDensityToggle @bind-Dense="_dense" />
+            <MudText Class="mx-2 mud-text-disabled">|</MudText>
+            <MudText Typo="Typo.h6">@ConnectedSystemText.ScimKeysHeading</MudText>
+            @if (_keys != null)
             {
-                <span class="mud-text-secondary ml-2">@context.Description</span>
+                <MudText Class="ml-2 mud-text-secondary">@string.Format(CultureInfo.CurrentCulture, ConnectedSystemText.ScimUsableKeyCount, UsableKeyCount, SecurityServer.MaximumActiveScopedApiKeys)</MudText>
             }
-        </MudTd>
-        <MudTd DataLabel="@ConnectedSystemText.ScimColumnKeyPrefix"><span class="jim-text-code">@context.KeyPrefix...</span></MudTd>
-        <MudTd DataLabel="@CommonText.ColumnStatus">
-            @if (!context.IsEnabled)
-            {
-                <MudChip T="string" Variant="Variant.Text" Color="Color.Default">@CommonText.Disabled</MudChip>
-            }
-            else if (!context.IsUsableAt(DateTime.UtcNow))
-            {
-                <MudChip T="string" Variant="Variant.Text" Color="Color.Error">@ConnectedSystemText.ScimStatusExpired</MudChip>
-            }
-            else
-            {
-                <MudChip T="string" Variant="Variant.Text" Color="Color.Success">@CommonText.Enabled</MudChip>
-            }
-        </MudTd>
-        <MudTd DataLabel="@ConnectedSystemText.ScimColumnExpires">
-            @if (context.ExpiresAt.HasValue)
-            {
-                var expiresAt = context.ExpiresAt.Value;
-                var expiringSoon = expiresAt > DateTime.UtcNow && expiresAt < DateTime.UtcNow.AddDays(30);
-                <MudTooltip Text="@expiresAt.ToLocalTime().ToFriendlyDate()" Arrow="true" Placement="Placement.Top">
-                    <span class="@(expiringSoon ? "mud-warning-text" : "")">@expiresAt.ToRelativeTime()</span>
-                </MudTooltip>
-            }
-            else
-            {
-                <EmptyValue />
-            }
-        </MudTd>
-        <MudTd DataLabel="@ConnectedSystemText.ScimColumnLastUsed">
-            @if (context.LastUsedAt.HasValue)
-            {
-                var lastUsed = context.LastUsedAt.Value.ToLocalTime();
-                <MudTooltip Text="@lastUsed.ToFriendlyDate()" Arrow="true" Placement="Placement.Top">
-                    @lastUsed.ToRelativeTime()
-                </MudTooltip>
-                @if (!string.IsNullOrEmpty(context.LastUsedFromIp))
+            <MudSpacer />
+            <MudTooltip Text="@(CanCreateKey ? "" : ConnectedSystemText.ScimKeyLimitTooltip)"
+                        Arrow="true" Placement="Placement.Top" Disabled="@CanCreateKey">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" DropShadow="false"
+                           Disabled="@(!CanCreateKey)" OnClick="ShowCreateDialog">@ConnectedSystemText.ScimCreateKey</MudButton>
+            </MudTooltip>
+        </ToolBarContent>
+        <HeaderContent>
+            <MudTh>@CommonText.ColumnName</MudTh>
+            <MudTh>@ConnectedSystemText.ScimColumnKeyPrefix</MudTh>
+            <MudTh>@CommonText.ColumnStatus</MudTh>
+            <MudTh>@ConnectedSystemText.ScimColumnExpires</MudTh>
+            <MudTh>@ConnectedSystemText.ScimColumnLastUsed</MudTh>
+            <MudTh />
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="@CommonText.ColumnName">
+                @context.Name
+                @if (!string.IsNullOrEmpty(context.Description))
                 {
-                    <span class="mud-text-secondary ml-1">@string.Format(CultureInfo.CurrentCulture, ConnectedSystemText.ScimLastUsedFrom, context.LastUsedFromIp)</span>
+                    <span class="mud-text-secondary ml-2">@context.Description</span>
                 }
-            }
-            else
-            {
-                <span class="mud-text-secondary">@CommonText.Never</span>
-            }
-        </MudTd>
-        <MudTd Style="text-align: right; white-space: nowrap;">
-            <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" Disabled="@_busy"
-                       OnClick="@(() => SetEnabledAsync(context, !context.IsEnabled))">@(context.IsEnabled ? ConnectedSystemText.ScimActionDisable : ConnectedSystemText.ScimActionEnable)</MudButton>
-            <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" Disabled="@_busy"
-                       OnClick="@(() => DeleteAsync(context))">@CommonText.Delete</MudButton>
-        </MudTd>
-    </RowTemplate>
-    <NoRecordsContent>
-        <TableEmptyState Icon="@Icons.Material.Filled.Key"
-                         PrimaryText="@ConnectedSystemText.ScimNoKeysYet"
-                         SecondaryText="@ConnectedSystemText.ScimNoKeysHint" />
-    </NoRecordsContent>
-    <FooterContent>
-        <MudTd colspan="6" Class="mud-text-secondary">
-            @ConnectedSystemText.ScimRotateKeyHint
-        </MudTd>
-    </FooterContent>
-</MudTable>
-
-@* ─── Store ─── *@
-@* Tiles filled rather than outlined, inside the panel, so the panel's border stays the only line. Awaiting Import and
-   Rejected are the figures that ask for action, so they alone take the accent, and only while above zero. *@
-<MudPaper Outlined="true" Class="pa-4 mt-6">
-    <MudText Typo="Typo.h6" Class="mb-3">@ConnectedSystemText.ScimStoreHeading</MudText>
-    @if (_summary == null)
-    {
-        <MudSkeleton Height="96px" />
-    }
-    else
-    {
-        <div class="jim-stat-tiles">
-            @foreach (var count in _summary.ResourceCounts)
-            {
-                <div class="jim-stat-tile">
-                    <div class="jim-stat-tile-label">
-                        <MudIcon Icon="@ResourceTypeIcon(count.ResourceTypeName)" Color="Color.Primary" />
-                        <MudText Typo="Typo.button" Class="mud-text-secondary">@count.ResourceTypeName.Pluralize()</MudText>
-                    </div>
-                    <MudText Typo="Typo.h4" Class="jim-stat-tile-value">@count.Count.ToString("N0", CultureInfo.CurrentCulture)</MudText>
-                </div>
-            }
-            <div class="@(_summary.ChangesAwaitingImport > 0 ? "jim-stat-tile jim-stat-tile--attention" : "jim-stat-tile")">
-                <div class="jim-stat-tile-label">
-                    <MudIcon Icon="@Icons.Material.Filled.Sync" Color="Color.Primary" />
-                    <MudText Typo="Typo.button" Class="mud-text-secondary">@ConnectedSystemText.ScimAwaitingImport</MudText>
-                </div>
-                <MudText Typo="Typo.h4" Class="jim-stat-tile-value">@_summary.ChangesAwaitingImport.ToString("N0", CultureInfo.CurrentCulture)</MudText>
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                    @(_summary.ImportedUpTo.HasValue ? ConnectedSystemText.ScimChangesSinceImport : ConnectedSystemText.ScimNeverImported)
-                </MudText>
-            </div>
-            <div class="jim-stat-tile">
-                <div class="jim-stat-tile-label">
-                    <MudIcon Icon="@Icons.Material.Filled.DeleteSweep" Color="Color.Primary" />
-                    <MudText Typo="Typo.button" Class="mud-text-secondary">@ConnectedSystemText.ScimDeletionsHeld</MudText>
-                </div>
-                <MudText Typo="Typo.h4" Class="jim-stat-tile-value">@_summary.Tombstones.ToString("N0", CultureInfo.CurrentCulture)</MudText>
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">@ConnectedSystemText.ScimDeletionsHeldHint</MudText>
-            </div>
-            <div class="@(_summary.RejectedLast24Hours > 0 ? "jim-stat-tile jim-stat-tile--attention" : "jim-stat-tile")">
-                <div class="jim-stat-tile-label">
-                    <MudIcon Icon="@Icons.Material.Filled.Block" Color="Color.Primary" />
-                    <MudText Typo="Typo.button" Class="mud-text-secondary">@ConnectedSystemText.ScimRejected</MudText>
-                </div>
-                <MudText Typo="Typo.h4" Class="jim-stat-tile-value">@_summary.RejectedLast24Hours.ToString("N0", CultureInfo.CurrentCulture)</MudText>
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">@ConnectedSystemText.ScimRejectedHint</MudText>
-            </div>
-            <div class="jim-stat-tile">
-                <div class="jim-stat-tile-label">
-                    <MudIcon Icon="@Icons.Material.Filled.Schedule" Color="Color.Primary" />
-                    <MudText Typo="Typo.button" Class="mud-text-secondary">@ConnectedSystemText.ScimLastWrite</MudText>
-                </div>
-                @if (_summary.LastWrite.HasValue)
+            </MudTd>
+            <MudTd DataLabel="@ConnectedSystemText.ScimColumnKeyPrefix"><span class="jim-text-code">@context.KeyPrefix...</span></MudTd>
+            <MudTd DataLabel="@CommonText.ColumnStatus">
+                @if (!context.IsEnabled)
                 {
-                    var lastWrite = _summary.LastWrite.Value.ToLocalTime();
-                    <div>
-                        <MudTooltip Text="@lastWrite.ToFriendlyDate()" Arrow="true" Placement="Placement.Top">
-                            <MudText Typo="Typo.h5" Class="pt-1">@lastWrite.ToRelativeTime()</MudText>
-                        </MudTooltip>
-                    </div>
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary">@ConnectedSystemText.ScimLastWriteBy</MudText>
+                    <MudChip T="string" Variant="Variant.Text" Color="Color.Default">@CommonText.Disabled</MudChip>
+                }
+                else if (!context.IsUsableAt(DateTime.UtcNow))
+                {
+                    <MudChip T="string" Variant="Variant.Text" Color="Color.Error">@ConnectedSystemText.ScimStatusExpired</MudChip>
                 }
                 else
                 {
-                    <MudText Typo="Typo.h5" Class="pt-1 mud-text-secondary">@CommonText.Never</MudText>
+                    <MudChip T="string" Variant="Variant.Text" Color="Color.Success">@CommonText.Enabled</MudChip>
                 }
-            </div>
-        </div>
-    }
-</MudPaper>
+            </MudTd>
+            <MudTd DataLabel="@ConnectedSystemText.ScimColumnExpires">
+                @if (context.ExpiresAt.HasValue)
+                {
+                    var expiresAt = context.ExpiresAt.Value;
+                    var expiringSoon = expiresAt > DateTime.UtcNow && expiresAt < DateTime.UtcNow.AddDays(30);
+                    <MudTooltip Text="@expiresAt.ToLocalTime().ToFriendlyDate()" Arrow="true" Placement="Placement.Top">
+                        <span class="@(expiringSoon ? "mud-warning-text" : "")">@expiresAt.ToRelativeTime()</span>
+                    </MudTooltip>
+                }
+                else
+                {
+                    <EmptyValue />
+                }
+            </MudTd>
+            <MudTd DataLabel="@ConnectedSystemText.ScimColumnLastUsed">
+                @if (context.LastUsedAt.HasValue)
+                {
+                    var lastUsed = context.LastUsedAt.Value.ToLocalTime();
+                    <MudTooltip Text="@lastUsed.ToFriendlyDate()" Arrow="true" Placement="Placement.Top">
+                        @lastUsed.ToRelativeTime()
+                    </MudTooltip>
+                    @if (!string.IsNullOrEmpty(context.LastUsedFromIp))
+                    {
+                        <span class="mud-text-secondary ml-1">@string.Format(CultureInfo.CurrentCulture, ConnectedSystemText.ScimLastUsedFrom, context.LastUsedFromIp)</span>
+                    }
+                }
+                else
+                {
+                    <span class="mud-text-secondary">@CommonText.Never</span>
+                }
+            </MudTd>
+            <MudTd Style="text-align: right; white-space: nowrap;">
+                <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" Disabled="@_busy"
+                           OnClick="@(() => SetEnabledAsync(context, !context.IsEnabled))">@(context.IsEnabled ? ConnectedSystemText.ScimActionDisable : ConnectedSystemText.ScimActionEnable)</MudButton>
+                <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" Disabled="@_busy"
+                           OnClick="@(() => DeleteAsync(context))">@CommonText.Delete</MudButton>
+            </MudTd>
+        </RowTemplate>
+        <NoRecordsContent>
+            <TableEmptyState Icon="@Icons.Material.Filled.Key"
+                             PrimaryText="@ConnectedSystemText.ScimNoKeysYet"
+                             SecondaryText="@ConnectedSystemText.ScimNoKeysHint" />
+        </NoRecordsContent>
+        <FooterContent>
+            <MudTd colspan="6" Class="mud-text-secondary">
+                @ConnectedSystemText.ScimRotateKeyHint
+            </MudTd>
+        </FooterContent>
+    </MudTable>
 
-@* ─── Resource types ─── *@
-<MudTable T="ScimResourceType" Items="@_resourceTypes" Dense="@_dense" Outlined="true" Elevation="0" Class="mt-6"
-          Loading="@(_resourceTypes == null)">
-    <ToolBarContent>
-        <TableDensityToggle @bind-Dense="_dense" />
-        <MudText Class="mx-2 mud-text-disabled">|</MudText>
-        <MudText Typo="Typo.h6">@ConnectedSystemText.ScimResourceTypesHeading</MudText>
-        <MudText Class="ml-2 mud-text-secondary">@ConnectedSystemText.ScimReadOnly</MudText>
-    </ToolBarContent>
-    <HeaderContent>
-        <MudTh>@CommonText.ColumnName</MudTh>
-        <MudTh>@ConnectedSystemText.ScimColumnEndpoint</MudTh>
-        <MudTh>@ConnectedSystemText.ScimColumnSchema</MudTh>
-        <MudTh>@ConnectedSystemText.ScimColumnExtensions</MudTh>
-    </HeaderContent>
-    <RowTemplate>
-        <MudTd DataLabel="@CommonText.ColumnName">@context.Name</MudTd>
-        <MudTd DataLabel="@ConnectedSystemText.ScimColumnEndpoint"><span class="jim-text-code">@context.Endpoint</span></MudTd>
-        <MudTd DataLabel="@ConnectedSystemText.ScimColumnSchema"><span class="jim-text-code">@context.Schema</span></MudTd>
-        <MudTd DataLabel="@ConnectedSystemText.ScimColumnExtensions">
-            @if (context.SchemaExtensions.Count == 0)
+    @* ─── Store ─── *@
+    @* Tiles filled rather than outlined, inside the panel, so the panel's border stays the only line. Awaiting Import and
+       Rejected are the figures that ask for action, so they alone take the accent, and only while above zero. *@
+    <MudPaper Outlined="true" Class="pa-4">
+        <SectionStack>
+            <MudText Typo="Typo.h6">@ConnectedSystemText.ScimStoreHeading</MudText>
+            @if (_summary == null)
             {
-                <EmptyValue />
+                <MudSkeleton Height="96px" />
             }
             else
             {
-                @string.Join(", ", context.SchemaExtensions.Select(e => SchemaName(e.Schema)))
+                <div class="jim-stat-tiles">
+                    @foreach (var count in _summary.ResourceCounts)
+                    {
+                        <div class="jim-stat-tile">
+                            <div class="jim-stat-tile-label">
+                                <MudIcon Icon="@ResourceTypeIcon(count.ResourceTypeName)" Color="Color.Primary" />
+                                <MudText Typo="Typo.button" Class="mud-text-secondary">@count.ResourceTypeName.Pluralize()</MudText>
+                            </div>
+                            <MudText Typo="Typo.h4" Class="jim-stat-tile-value">@count.Count.ToString("N0", CultureInfo.CurrentCulture)</MudText>
+                        </div>
+                    }
+                    <div class="@(_summary.ChangesAwaitingImport > 0 ? "jim-stat-tile jim-stat-tile--attention" : "jim-stat-tile")">
+                        <div class="jim-stat-tile-label">
+                            <MudIcon Icon="@Icons.Material.Filled.Sync" Color="Color.Primary" />
+                            <MudText Typo="Typo.button" Class="mud-text-secondary">@ConnectedSystemText.ScimAwaitingImport</MudText>
+                        </div>
+                        <MudText Typo="Typo.h4" Class="jim-stat-tile-value">@_summary.ChangesAwaitingImport.ToString("N0", CultureInfo.CurrentCulture)</MudText>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                            @(_summary.ImportedUpTo.HasValue ? ConnectedSystemText.ScimChangesSinceImport : ConnectedSystemText.ScimNeverImported)
+                        </MudText>
+                    </div>
+                    <div class="jim-stat-tile">
+                        <div class="jim-stat-tile-label">
+                            <MudIcon Icon="@Icons.Material.Filled.DeleteSweep" Color="Color.Primary" />
+                            <MudText Typo="Typo.button" Class="mud-text-secondary">@ConnectedSystemText.ScimDeletionsHeld</MudText>
+                        </div>
+                        <MudText Typo="Typo.h4" Class="jim-stat-tile-value">@_summary.Tombstones.ToString("N0", CultureInfo.CurrentCulture)</MudText>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">@ConnectedSystemText.ScimDeletionsHeldHint</MudText>
+                    </div>
+                    <div class="@(_summary.RejectedLast24Hours > 0 ? "jim-stat-tile jim-stat-tile--attention" : "jim-stat-tile")">
+                        <div class="jim-stat-tile-label">
+                            <MudIcon Icon="@Icons.Material.Filled.Block" Color="Color.Primary" />
+                            <MudText Typo="Typo.button" Class="mud-text-secondary">@ConnectedSystemText.ScimRejected</MudText>
+                        </div>
+                        <MudText Typo="Typo.h4" Class="jim-stat-tile-value">@_summary.RejectedLast24Hours.ToString("N0", CultureInfo.CurrentCulture)</MudText>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">@ConnectedSystemText.ScimRejectedHint</MudText>
+                    </div>
+                    <div class="jim-stat-tile">
+                        <div class="jim-stat-tile-label">
+                            <MudIcon Icon="@Icons.Material.Filled.Schedule" Color="Color.Primary" />
+                            <MudText Typo="Typo.button" Class="mud-text-secondary">@ConnectedSystemText.ScimLastWrite</MudText>
+                        </div>
+                        @if (_summary.LastWrite.HasValue)
+                        {
+                            var lastWrite = _summary.LastWrite.Value.ToLocalTime();
+                            <div>
+                                <MudTooltip Text="@lastWrite.ToFriendlyDate()" Arrow="true" Placement="Placement.Top">
+                                    <MudText Typo="Typo.h5" Class="pt-1">@lastWrite.ToRelativeTime()</MudText>
+                                </MudTooltip>
+                            </div>
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary">@ConnectedSystemText.ScimLastWriteBy</MudText>
+                        }
+                        else
+                        {
+                            <MudText Typo="Typo.h5" Class="pt-1 mud-text-secondary">@CommonText.Never</MudText>
+                        }
+                    </div>
+                </div>
             }
-        </MudTd>
-    </RowTemplate>
-</MudTable>
+        </SectionStack>
+    </MudPaper>
+
+    @* ─── Resource types ─── *@
+    <MudTable T="ScimResourceType" Items="@_resourceTypes" Dense="@_dense" Outlined="true" Elevation="0"
+              Loading="@(_resourceTypes == null)">
+        <ToolBarContent>
+            <TableDensityToggle @bind-Dense="_dense" />
+            <MudText Class="mx-2 mud-text-disabled">|</MudText>
+            <MudText Typo="Typo.h6">@ConnectedSystemText.ScimResourceTypesHeading</MudText>
+            <MudText Class="ml-2 mud-text-secondary">@ConnectedSystemText.ScimReadOnly</MudText>
+        </ToolBarContent>
+        <HeaderContent>
+            <MudTh>@CommonText.ColumnName</MudTh>
+            <MudTh>@ConnectedSystemText.ScimColumnEndpoint</MudTh>
+            <MudTh>@ConnectedSystemText.ScimColumnSchema</MudTh>
+            <MudTh>@ConnectedSystemText.ScimColumnExtensions</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="@CommonText.ColumnName">@context.Name</MudTd>
+            <MudTd DataLabel="@ConnectedSystemText.ScimColumnEndpoint"><span class="jim-text-code">@context.Endpoint</span></MudTd>
+            <MudTd DataLabel="@ConnectedSystemText.ScimColumnSchema"><span class="jim-text-code">@context.Schema</span></MudTd>
+            <MudTd DataLabel="@ConnectedSystemText.ScimColumnExtensions">
+                @if (context.SchemaExtensions.Count == 0)
+                {
+                    <EmptyValue />
+                }
+                else
+                {
+                    @string.Join(", ", context.SchemaExtensions.Select(e => SchemaName(e.Schema)))
+                }
+            </MudTd>
+        </RowTemplate>
+    </MudTable>
+</SectionStack>
 
 @* ─── Create key ─── *@
 <MudDialog @bind-Visible="_createDialogVisible" Options="_dialogOptions">
@@ -243,14 +249,16 @@
         <MudText Typo="Typo.h6"><MudIcon Icon="@Icons.Material.Filled.Key" Class="mr-3" /> @ConnectedSystemText.ScimCreateKey</MudText>
     </TitleContent>
     <DialogContent>
-        <MudTextField T="string" @bind-Value="_createName" Label="@CommonText.FieldName" Required="true" RequiredError="@ConnectedSystemText.ScimKeyNameRequired"
-                      Immediate="true" Variant="Variant.Outlined" Class="mt-3"
-                      HelperText="@ConnectedSystemText.ScimKeyNameHelp" />
-        <MudTextField T="string" @bind-Value="_createDescription" Label="@CommonText.FieldDescription" Lines="2" MaxLines="6" Sizing="InputSizing.Auto"
-                      Variant="Variant.Outlined" Class="mt-4" HelperText="@ConnectedSystemText.ScimOptional" />
-        <MudDatePicker @bind-Date="_createExpiresAt" Label="@ConnectedSystemText.ScimColumnExpires" Variant="Variant.Outlined" Class="mt-4" Required="true"
-                       MinDate="@DateTime.Today.AddDays(1)" MaxDate="@DateTime.Today.AddDays(MaximumLifetimeDays)"
-                       HelperText="@string.Format(CultureInfo.CurrentCulture, ConnectedSystemText.ScimExpiryHelp, MaximumLifetimeDays / 365)" />
+        <FieldStack>
+            <MudTextField T="string" @bind-Value="_createName" Label="@CommonText.FieldName" Required="true" RequiredError="@ConnectedSystemText.ScimKeyNameRequired"
+                          Immediate="true" Variant="Variant.Outlined"
+                          HelperText="@ConnectedSystemText.ScimKeyNameHelp" />
+            <MudTextField T="string" @bind-Value="_createDescription" Label="@CommonText.FieldDescription" Lines="2" MaxLines="6" Sizing="InputSizing.Auto"
+                          Variant="Variant.Outlined" HelperText="@ConnectedSystemText.ScimOptional" />
+            <MudDatePicker @bind-Date="_createExpiresAt" Label="@ConnectedSystemText.ScimColumnExpires" Variant="Variant.Outlined" Required="true"
+                           MinDate="@DateTime.Today.AddDays(1)" MaxDate="@DateTime.Today.AddDays(MaximumLifetimeDays)"
+                           HelperText="@string.Format(CultureInfo.CurrentCulture, ConnectedSystemText.ScimExpiryHelp, MaximumLifetimeDays / 365)" />
+        </FieldStack>
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="() => _createDialogVisible = false">@CommonText.Cancel</MudButton>
@@ -265,18 +273,20 @@
         <MudText Typo="Typo.h6"><MudIcon Icon="@Icons.Material.Filled.CheckCircle" Color="Color.Success" Class="mr-3" /> @ConnectedSystemText.ScimKeyCreatedTitle</MudText>
     </TitleContent>
     <DialogContent>
-        <MudAlert Severity="Severity.Warning" Class="mb-4">
-            @ConnectedSystemText.ScimKeyShownOnceWarning
-        </MudAlert>
-        <MudTextField T="string" Value="@_createdSecret" Label="@string.Format(CultureInfo.CurrentCulture, ConnectedSystemText.ScimCreatedKeyLabel, _createdName)" ReadOnly="true" Variant="Variant.Outlined"
-                      Class="jim-text-code" Adornment="Adornment.End" AdornmentIcon="@Icons.Material.Filled.ContentCopy"
-                      AdornmentAriaLabel="@ConnectedSystemText.ScimCopyKeyAria" OnAdornmentClick="@(() => CopyAsync(_createdSecret, ConnectedSystemText.ScimKeyNoun))" />
-        <MudSimpleTable Dense="true" Elevation="0" Class="mt-4">
-            <tbody>
-                <tr><td class="mud-text-secondary">@ConnectedSystemText.ScimBaseUrl</td><td class="jim-text-code">@BaseUrl</td></tr>
-                <tr><td class="mud-text-secondary">@ConnectedSystemText.ScimColumnExpires</td><td>@_createdExpiresAt?.ToLocalTime().ToFriendlyDate()</td></tr>
-            </tbody>
-        </MudSimpleTable>
+        <SectionStack>
+            <MudAlert Severity="Severity.Warning">
+                @ConnectedSystemText.ScimKeyShownOnceWarning
+            </MudAlert>
+            <MudTextField T="string" Value="@_createdSecret" Label="@string.Format(CultureInfo.CurrentCulture, ConnectedSystemText.ScimCreatedKeyLabel, _createdName)" ReadOnly="true" Variant="Variant.Outlined"
+                          Class="jim-text-code" Adornment="Adornment.End" AdornmentIcon="@Icons.Material.Filled.ContentCopy"
+                          AdornmentAriaLabel="@ConnectedSystemText.ScimCopyKeyAria" OnAdornmentClick="@(() => CopyAsync(_createdSecret, ConnectedSystemText.ScimKeyNoun))" />
+            <MudSimpleTable Dense="true" Elevation="0">
+                <tbody>
+                    <tr><td class="mud-text-secondary">@ConnectedSystemText.ScimBaseUrl</td><td class="jim-text-code">@BaseUrl</td></tr>
+                    <tr><td class="mud-text-secondary">@ConnectedSystemText.ScimColumnExpires</td><td>@_createdExpiresAt?.ToLocalTime().ToFriendlyDate()</td></tr>
+                </tbody>
+            </MudSimpleTable>
+        </SectionStack>
     </DialogContent>
     <DialogActions>
         <MudButton Color="Color.Primary" Variant="Variant.Filled" DropShadow="false" OnClick="CloseCreatedDialog">@ConnectedSystemText.ScimDone</MudButton>

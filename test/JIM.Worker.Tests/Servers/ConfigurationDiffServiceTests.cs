@@ -218,6 +218,46 @@ public class ConfigurationDiffServiceTests
         }
     }
 
+    /// <summary>
+    /// The upgrade that first stores a Connector's export settling window (#3217) is a configuration change like any
+    /// other the startup pass makes to a Connector Definition, so its history shows the window arriving.
+    /// </summary>
+    [Test]
+    public void Diff_ConnectorDefinitionGainsAnExportSettlingWindow_ReportsItAddedUnderCapabilities()
+    {
+        var old = _snapshots.CreateSnapshot(new ConnectorDefinition { Id = 6, Name = "Entra ID", SupportsExport = true }, HashKey);
+        var @new = _snapshots.CreateSnapshot(new ConnectorDefinition { Id = 6, Name = "Entra ID", SupportsExport = true, ExportSettlingWindow = TimeSpan.FromMinutes(10) }, HashKey);
+
+        var diff = _diff.Diff(old, @new, oldVersion: 1, newVersion: 2);
+
+        var window = Find(Find(diff.Root, "capabilities")!, "exportSettlingWindow")!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(window.ChangeType, Is.EqualTo(ConfigurationDiffChangeType.Added));
+            Assert.That(window.NewValue, Is.EqualTo("00:10:00"));
+            Assert.That(window.Label, Is.EqualTo("Export settling window"));
+            Assert.That(diff.AddedCount, Is.EqualTo(1));
+            Assert.That(diff.ModifiedCount, Is.Zero);
+        }
+    }
+
+    [Test]
+    public void Diff_ConnectorDefinitionExportSettlingWindowChanged_ReportsOldAndNewDuration()
+    {
+        var old = _snapshots.CreateSnapshot(new ConnectorDefinition { Id = 6, Name = "Entra ID", ExportSettlingWindow = TimeSpan.FromMinutes(10) }, HashKey);
+        var @new = _snapshots.CreateSnapshot(new ConnectorDefinition { Id = 6, Name = "Entra ID", ExportSettlingWindow = TimeSpan.FromMinutes(15) }, HashKey);
+
+        var diff = _diff.Diff(old, @new, oldVersion: 2, newVersion: 3);
+
+        var window = Find(diff.Root, "exportSettlingWindow")!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(window.ChangeType, Is.EqualTo(ConfigurationDiffChangeType.Modified));
+            Assert.That(window.OldValue, Is.EqualTo("00:10:00"));
+            Assert.That(window.NewValue, Is.EqualTo("00:15:00"));
+        }
+    }
+
     // -- helpers -------------------------------------------------------------------------------------------------------
 
     private ConfigurationSnapshot SnapRule(SyncRule rule) => _snapshots.CreateSnapshot(rule, HashKey);

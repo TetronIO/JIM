@@ -16,7 +16,7 @@
 
 <PageTitle>@(_detail != null ? string.Format(CultureInfo.CurrentCulture, OperationsText.ScheduleExecTitleNamed, _detail.Execution.ScheduleName) : OperationsText.ScheduleExecTitle)</PageTitle>
 <MudText Typo="Typo.h3">
-    <MudIcon Icon="@Icons.Material.Filled.Schedule" Size="Size.Large" Class="mr-2 mb-1" Style="vertical-align: middle;" />
+    <MudIcon Icon="@Icons.Material.Filled.Schedule" Size="Size.Large" Class="jim-title-icon" />
     <span>@OperationsText.ScheduleExecLabel</span> <span class="mud-primary-text">@(_detail?.Execution.ScheduleName ?? OperationsText.ScheduleExecNotFoundName)</span>
     <PageInfo Title="@OperationsText.ScheduleExecTitle" DocsPage="configuration/schedules.md#the-schedule-execution-view">
         @OperationsText.ScheduleExecInfo
@@ -26,8 +26,11 @@
 
 @if (_detail != null)
 {
+    @* The summary, the notices and the steps are spaced by the design system (<SectionStack>, #3095), not by margins placed here. *@
+    <SectionStack>
     @* ─── Summary ─── *@
-    <MudPaper Outlined="true" Class="pa-4 mt-2">
+    <MudPaper Outlined="true" Class="pa-4">
+        <SectionStack>
         <div class="d-flex justify-space-between align-center flex-wrap gap-2">
             <div class="d-flex align-center flex-wrap gap-2">
                 <MudChip T="string" Variant="Variant.Text" Class="ml-0"
@@ -50,7 +53,8 @@
             }
         </div>
 
-        <MudGrid Spacing="4" Class="mt-1">
+        <div>
+        <MudGrid Spacing="4">
             <MudItem xs="12" sm="6" md="4">
                 <MudText Typo="Typo.button" Class="mud-text-secondary">@OperationsText.ScheduleExecSchedule</MudText><br />
                 <MudLink Href="/admin/operations?t=schedules">@_detail.Execution.ScheduleName</MudLink>
@@ -115,12 +119,14 @@
                                     PrincipalName="@_detail.Execution.InitiatedByName" />
             </MudItem>
         </MudGrid>
+        </div>
+        </SectionStack>
     </MudPaper>
 
     @* ─── Failure ─── *@
     @if (_detail.Execution.Status == ScheduleExecutionStatus.Failed)
     {
-        <MudAlert Severity="Severity.Error" Class="mt-6">
+        <MudAlert Severity="Severity.Error">
             <MudText Typo="Typo.body1" Style="white-space: pre-wrap; word-break: break-word;">
                 @(string.IsNullOrWhiteSpace(_detail.Execution.ErrorMessage)
                     ? OperationsText.ScheduleExecFailedNoMessage
@@ -130,12 +136,29 @@
         </MudAlert>
     }
 
+    @* ─── Skipped ─── *@
+    @* The Schedule fell due while synchronisation was paused (#1619); nothing ran. The lead is the portal's own sentence,
+       so it reads in the viewer's language; beneath it, the execution's stored message says who paused it, since when and
+       why. Nothing else on the page prints that message for a Skipped execution. *@
+    @if (_detail.Execution.Status == ScheduleExecutionStatus.Skipped)
+    {
+        <MudAlert Severity="Severity.Info" data-testid="schedule-execution-skipped">
+            <div class="jim-effect-lines">
+                <strong>@SynchronisationStateText.ScheduleSkippedReason</strong>
+                @if (!string.IsNullOrWhiteSpace(_detail.Execution.ErrorMessage))
+                {
+                    <span data-testid="schedule-execution-skipped-detail">@_detail.Execution.ErrorMessage</span>
+                }
+            </div>
+        </MudAlert>
+    }
+
     @* ─── Continued past a failure ─── *@
     @* The run reached its end, but one or more steps failed and were set to let the Schedule continue (#1787). A
        warning rather than an error: nothing stopped, but the run was not clean, and the message names the steps. *@
     @if (_detail.Execution.Status == ScheduleExecutionStatus.CompleteWithError)
     {
-        <MudAlert Severity="Severity.Warning" Class="mt-6">
+        <MudAlert Severity="Severity.Warning">
             <MudText Typo="Typo.body1" Style="white-space: pre-wrap; word-break: break-word;">
                 @ScheduleExecutionDisplay.CompleteWithErrorMessage(_detail.Execution.ErrorMessage)
             </MudText>
@@ -287,18 +310,21 @@
             }
         </EmptyContent>
     </VirtualisedDataGrid>
+    </SectionStack>
 }
 else if (_notFound)
 {
-    <MudAlert Severity="Severity.Warning" Class="mt-2">@OperationsText.ScheduleExecNotFound</MudAlert>
-    <MudButton Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.ArrowBack"
-               Href="/admin/operations?t=schedules" Class="mt-4">
-        @OperationsText.ScheduleExecBackToOps
-    </MudButton>
+    <SectionStack>
+        <MudAlert Severity="Severity.Warning">@OperationsText.ScheduleExecNotFound</MudAlert>
+        <MudButton Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.ArrowBack"
+                   Href="/admin/operations?t=schedules">
+            @OperationsText.ScheduleExecBackToOps
+        </MudButton>
+    </SectionStack>
 }
 else
 {
-    <MudProgressCircular Color="Color.Primary" Indeterminate="true" Class="mt-5" />
+    <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
 }
 
 @code {

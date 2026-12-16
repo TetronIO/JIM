@@ -110,6 +110,7 @@ public class ContributorReElectionScopePreFlightTests
     private Scenario BuildScenario(bool survivorRuleScoped)
     {
         var hr = ImportRule(1, "HR Import", HrSystemId);
+        hr.ConnectedSystemObjectTypeId = _csoType.Id;
         Expression(hr, 101, _model.Email, "cs[\"region\"]", priority: 2);
         hr.ConnectedSystemObjectType = _csoType;
         if (survivorRuleScoped)
@@ -121,6 +122,7 @@ public class ContributorReElectionScopePreFlightTests
             });
         }
         var ad = ImportRule(2, "AD Import", AdSystemId);
+        ad.ConnectedSystemObjectTypeId = _csoType.Id;
         Expression(ad, 201, _model.Email, "cs[\"region\"]", priority: 1);
 
         var mvo = new MetaverseObject { Id = Guid.NewGuid(), Type = _model.Person };

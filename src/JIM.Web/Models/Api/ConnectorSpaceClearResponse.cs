@@ -22,4 +22,10 @@ public class ConnectorSpaceClearResponse
     /// Message describing the result.
     /// </summary>
     public string Message { get; set; } = null!;
+
+    /// <summary>
+    /// True when this request paused synchronisation (<c>pauseSynchronisation=true</c>). False when it did not ask to, or when
+    /// synchronisation was already paused, in which case that pause is left as it is.
+    /// </summary>
+    public bool PausedSynchronisation { get; set; }
 }

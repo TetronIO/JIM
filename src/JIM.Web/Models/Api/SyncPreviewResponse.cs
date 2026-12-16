@@ -43,6 +43,13 @@ public class SyncPreviewResponse
     public List<SyncPreviewMessageDto> Warnings { get; set; } = [];
 
     /// <summary>
+    /// Informational notes that explain the preview without changing it: an export Synchronisation Rule that left an
+    /// account alone because it never covered it, and since when a rule has managed or covered an account it would
+    /// deprovision. They neither block nor change the outcome, and nothing in the real synchronisation is recorded for them.
+    /// </summary>
+    public List<SyncPreviewMessageDto> Notices { get; set; } = [];
+
+    /// <summary>
     /// True when the preview surfaced at least one blocking condition (that is, <see cref="Errors"/> is
     /// non-empty).
     /// </summary>
@@ -68,6 +75,7 @@ public class SyncPreviewResponse
         ProposedExports = [.. result.Outbound.ProposedExports.Select(SyncPreviewProposedExportDto.FromModel)],
         Errors = [.. result.Errors.Select(SyncPreviewMessageDto.FromModel)],
         Warnings = [.. result.Warnings.Select(SyncPreviewMessageDto.FromModel)],
+        Notices = [.. result.Notices.Select(SyncPreviewMessageDto.FromModel)],
         HasBlockingErrors = result.HasBlockingErrors,
         AffectedSyncRules = [.. result.AffectedSyncRules.Select(SyncRuleReferenceDto.FromModel)],
         GeneratedValueProbes = [.. result.GeneratedValueProbes.Select(SyncPreviewGeneratedValueProbeDto.FromModel)]

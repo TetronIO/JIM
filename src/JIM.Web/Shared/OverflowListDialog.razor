@@ -9,15 +9,17 @@
 
 <MudDialog>
     <DialogContent>
-        <MudText Typo="Typo.body1" Class="mb-3 mud-text-secondary">
-            @Items.Count.ToString("N0") @Title
-        </MudText>
-        <div class="jim-attr-expanded jim-overflow-list-dialog">
-            @foreach (var item in Items)
-            {
-                <div class="jim-attr-expanded-item">@ItemTemplate(item)</div>
-            }
-        </div>
+        <SectionStack>
+            <MudText Typo="Typo.body1" Class="mud-text-secondary">
+                @Items.Count.ToString("N0") @Title
+            </MudText>
+            <div class="jim-attr-expanded jim-overflow-list-dialog">
+                @foreach (var item in Items)
+                {
+                    <div class="jim-attr-expanded-item">@ItemTemplate(item)</div>
+                }
+            </div>
+        </SectionStack>
     </DialogContent>
     <DialogActions>
         <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Close">@CommonText.Close</MudButton>

@@ -12,86 +12,101 @@
 
 <PageTitle>@AdminText.FactoryResetTitle</PageTitle>
 
-<MudText Typo="Typo.h3" Color="Color.Error"><MudIcon Icon="@Icons.Material.Filled.RestartAlt" Size="Size.Large" Class="mr-2 mb-1" Style="vertical-align: middle;" />@AdminText.FactoryResetTitle
+<MudText Typo="Typo.h3" Color="Color.Error"><MudIcon Icon="@Icons.Material.Filled.RestartAlt" Size="Size.Large" Class="jim-title-icon" />@AdminText.FactoryResetTitle
     <PageInfo Title="@AdminText.FactoryResetTitle" DocsPage="administration/factory-reset.md">
         @AdminText.FactoryResetPageInfo
     </PageInfo>
 </MudText>
 <MudBreadcrumbs Items="_breadcrumbs" Class="ps-0"></MudBreadcrumbs>
 
-<MudPaper Outlined="true" Class="pa-4 mt-2 jim-paper-danger-zone">
-    <MudText Typo="Typo.h6" Color="Color.Error">@AdminText.FactoryResetWhatItDoes</MudText>
-    <MudText Class="mt-2">
-        <strong>@AdminText.FactoryResetBackupFirst</strong>@AdminText.FactoryResetDeletesPermanently<strong>@AdminText.FactoryResetCannotBeUndone</strong>@AdminText.FactoryResetBackupOnly
-    </MudText>
-    <MudText Class="mt-2">@AdminText.FactoryResetRemoves</MudText>
-    <ul class="mt-2 ml-4">
-        <li>@AdminText.FactoryResetRemovesConnectedSystems</li>
-        <li>@AdminText.FactoryResetRemovesSynchronisation</li>
-        <li>@AdminText.FactoryResetRemovesMetaverse</li>
-        <li>@AdminText.FactoryResetRemovesActivities</li>
-        <li>@AdminText.FactoryResetRemovesKeys</li>
-    </ul>
-    <MudText Class="mt-3">@AdminText.FactoryResetPreserves</MudText>
-    <ul class="mt-2 ml-4">
-        <li>@AdminText.FactoryResetPreservesSchema</li>
-        <li>@AdminText.FactoryResetPreservesKey</li>
-        <li><strong>@AdminText.FactoryResetAdminUsers</strong>@AdminText.FactoryResetAdminUsersUnless</li>
-    </ul>
-    <MudText Class="mt-3">
-        @AdminText.FactoryResetRecordWritten<strong>@AdminText.FactoryResetSignedOut</strong>@AdminText.FactoryResetAuthenticateAgain
-    </MudText>
-</MudPaper>
+<SectionStack>
+    <MudPaper Outlined="true" Class="pa-4 jim-paper-danger-zone">
+        <SectionStack>
+            <MudText Typo="Typo.h6" Color="Color.Error">@AdminText.FactoryResetWhatItDoes</MudText>
+            <MudText>
+                <strong>@AdminText.FactoryResetBackupFirst</strong>@AdminText.FactoryResetDeletesPermanently<strong>@AdminText.FactoryResetCannotBeUndone</strong>@AdminText.FactoryResetBackupOnly
+            </MudText>
+            <div class="jim-line-stack">
+                <MudText>@AdminText.FactoryResetRemoves</MudText>
+                <ul class="ml-4">
+                    <li>@AdminText.FactoryResetRemovesConnectedSystems</li>
+                    <li>@AdminText.FactoryResetRemovesSynchronisation</li>
+                    <li>@AdminText.FactoryResetRemovesMetaverse</li>
+                    <li>@AdminText.FactoryResetRemovesActivities</li>
+                    <li>@AdminText.FactoryResetRemovesKeys</li>
+                </ul>
+            </div>
+            <div class="jim-line-stack">
+                <MudText>@AdminText.FactoryResetPreserves</MudText>
+                <ul class="ml-4">
+                    <li>@AdminText.FactoryResetPreservesSchema</li>
+                    <li>@AdminText.FactoryResetPreservesKey</li>
+                    <li><strong>@AdminText.FactoryResetAdminUsers</strong>@AdminText.FactoryResetAdminUsersUnless</li>
+                </ul>
+            </div>
+            <MudText>
+                @AdminText.FactoryResetRecordWritten<strong>@AdminText.FactoryResetSignedOut</strong>@AdminText.FactoryResetAuthenticateAgain
+            </MudText>
+        </SectionStack>
+    </MudPaper>
 
-<MudPaper Outlined="true" Class="pa-4 mt-6">
-    <MudCheckBox @bind-Value="_includeAdministrators" Color="Color.Error">
-        <MudText>@AdminText.FactoryResetAlsoDeleteAdmins</MudText>
-        <MudText Typo="Typo.caption" Class="mud-text-secondary">
-            @AdminText.FactoryResetAdminCaption
-        </MudText>
-    </MudCheckBox>
+    <MudPaper Outlined="true" Class="pa-4">
+        <SectionStack>
+            <MudCheckBox @bind-Value="_includeAdministrators" Color="Color.Error">
+                <MudText>@AdminText.FactoryResetAlsoDeleteAdmins</MudText>
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                    @AdminText.FactoryResetAdminCaption
+                </MudText>
+            </MudCheckBox>
 
-    @if (_includeAdministrators)
-    {
-        <MudAlert Severity="Severity.Warning" Class="mt-4">
-            @AdminText.FactoryResetLockoutIntro
-            <ul class="mt-2 ml-4">
-                <li>@AdminText.FactoryResetLockoutApiKeyPrefix<strong>@AdminText.FactoryResetLockoutApiKey</strong>@AdminText.FactoryResetLockoutApiKeySuffix</li>
-                <li>@AdminText.FactoryResetLockoutAdminPrefix<strong>@AdminText.FactoryResetLockoutAdminKey</strong>@AdminText.FactoryResetLockoutAdminSuffix</li>
-            </ul>
-            @AdminText.FactoryResetLockoutNeither
-        </MudAlert>
+            @if (_includeAdministrators)
+            {
+                <MudAlert Severity="Severity.Warning">
+                    <div class="jim-line-stack">
+                        <div>@AdminText.FactoryResetLockoutIntro</div>
+                        <ul class="ml-4">
+                            <li>@AdminText.FactoryResetLockoutApiKeyPrefix<strong>@AdminText.FactoryResetLockoutApiKey</strong>@AdminText.FactoryResetLockoutApiKeySuffix</li>
+                            <li>@AdminText.FactoryResetLockoutAdminPrefix<strong>@AdminText.FactoryResetLockoutAdminKey</strong>@AdminText.FactoryResetLockoutAdminSuffix</li>
+                        </ul>
+                        <div>@AdminText.FactoryResetLockoutNeither</div>
+                    </div>
+                </MudAlert>
 
-        <MudCheckBox @bind-Value="_acknowledgeLockout" Color="Color.Error" Class="mt-2">
-            <MudText>@AdminText.FactoryResetAcknowledge</MudText>
-        </MudCheckBox>
-    }
-</MudPaper>
+                <MudCheckBox @bind-Value="_acknowledgeLockout" Color="Color.Error">
+                    <MudText>@AdminText.FactoryResetAcknowledge</MudText>
+                </MudCheckBox>
+            }
+        </SectionStack>
+    </MudPaper>
 
-<MudPaper Outlined="true" Class="pa-4 mt-6">
-    <MudTextField @bind-Value="_confirmText"
-                  Label="@AdminText.FactoryResetConfirmLabel"
-                  Variant="Variant.Outlined"
-                  Immediate="true"
-                  FullWidth="false" />
-    <MudButton Variant="Variant.Outlined"
-               Color="Color.Error"
-               Class="mt-4"
-               DropShadow="false"
-               StartIcon="@(_resetInProgress ? null : Icons.Material.Filled.RestartAlt)"
-               OnClick="HandleShowConfirmationAsync"
-               Disabled="@(!IsConfirmValid() || _resetInProgress)">
-        @if (_resetInProgress)
-        {
-            <MudProgressCircular Class="ms-n1" Indeterminate="true" Size="Size.Small" />
-            <span class="ms-2">@AdminText.FactoryResetInProgress</span>
-        }
-        else
-        {
-            <text>@AdminText.FactoryResetTitle</text>
-        }
-    </MudButton>
-</MudPaper>
+    <MudPaper Outlined="true" Class="pa-4">
+        <SectionStack>
+            <MudTextField @bind-Value="_confirmText"
+                          Label="@AdminText.FactoryResetConfirmLabel"
+                          Variant="Variant.Outlined"
+                          Immediate="true"
+                          FullWidth="false" />
+            <div>
+                <MudButton Variant="Variant.Outlined"
+                           Color="Color.Error"
+                           DropShadow="false"
+                           StartIcon="@(_resetInProgress ? null : Icons.Material.Filled.RestartAlt)"
+                           OnClick="HandleShowConfirmationAsync"
+                           Disabled="@(!IsConfirmValid() || _resetInProgress)">
+                    @if (_resetInProgress)
+                    {
+                        <MudProgressCircular Class="ms-n1" Indeterminate="true" Size="Size.Small" />
+                        <span class="ms-2">@AdminText.FactoryResetInProgress</span>
+                    }
+                    else
+                    {
+                        <text>@AdminText.FactoryResetTitle</text>
+                    }
+                </MudButton>
+            </div>
+        </SectionStack>
+    </MudPaper>
+</SectionStack>
 
 <MudDialog @bind-Visible="_confirmVisible" Options="_confirmDialogOptions">
     <TitleContent>
@@ -100,14 +115,16 @@
         </MudText>
     </TitleContent>
     <DialogContent>
-        <MudAlert Severity="Severity.Error" Class="mb-4">
-            @AdminText.FactoryResetWipeWarning<strong>@AdminText.FactoryResetCannotBeUndone</strong>@AdminText.FactoryResetWipeWarningEnd
-        </MudAlert>
-        <MudText>
-            @(_includeAdministrators
-                ? AdminText.FactoryResetAdminsRemoved
-                : AdminText.FactoryResetAdminsPreserved)
-        </MudText>
+        <SectionStack>
+            <MudAlert Severity="Severity.Error">
+                @AdminText.FactoryResetWipeWarning<strong>@AdminText.FactoryResetCannotBeUndone</strong>@AdminText.FactoryResetWipeWarningEnd
+            </MudAlert>
+            <MudText>
+                @(_includeAdministrators
+                    ? AdminText.FactoryResetAdminsRemoved
+                    : AdminText.FactoryResetAdminsPreserved)
+            </MudText>
+        </SectionStack>
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="@(() => _confirmVisible = false)" DropShadow="false">@CommonText.Cancel</MudButton>

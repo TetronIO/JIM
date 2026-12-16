@@ -17,6 +17,7 @@ using JIM.PostgresData;
 using JIM.Utilities;
 using JIM.Worker.Processors;
 using JIM.Worker.Tests.Models;
+using JIM.Worker.Tests.Support;
 using Microsoft.EntityFrameworkCore;
 using MockQueryable.Moq;
 using Moq;
@@ -694,6 +695,8 @@ public class ExportEvaluationTests
             }
         });
 
+        SyncRepo.RecordCoverage(exportRule, cso); // the rule has covered the account it now deprovisions (#3170)
+
         // Act - the run's source system is also the rule's target
         var result = await Jim.ExportEvaluation.EvaluateOutOfScopeExportsAsync(mvo, cache);
 
@@ -737,6 +740,8 @@ public class ExportEvaluationTests
             }
         });
         var workingSet = new ExportEvaluationWorkingSet();
+
+        SyncRepo.RecordCoverage(exportRule, cso); // the rule has covered the account it now deprovisions (#3170)
 
         // Act
         await Jim.ExportEvaluation.EvaluateOutOfScopeExportsAsync(mvo, cache, workingSet);
@@ -807,6 +812,14 @@ public class ExportEvaluationTests
 
         ConnectedSystemObjectsData.Add(cso);
         SyncRepo.SeedConnectedSystemObject(cso);
+
+        // Every enabled export rule for the account's system and Object Type has covered it, so each one's Deprovisioning Action
+        // applies when it is deprovisioned (#3170): no export rule manages these accounts.
+        foreach (var coveringRule in SyncRulesData.Where(rule => rule.Enabled && rule.Direction == SyncRuleDirection.Export &&
+                                                                 rule.ConnectedSystemId == cso.ConnectedSystemId &&
+                                                                 rule.ConnectedSystemObjectTypeId == cso.TypeId))
+            SyncRepo.RecordCoverage(coveringRule, cso);
+
         return cso;
     }
 
@@ -1215,7 +1228,7 @@ public class ExportEvaluationTests
     {
         // Arrange
         var mvo = MetaverseObjectsData[0];
-        ArrangeDeletionExportRule(OutboundDeprovisionAction.Delete);
+        var deleteRule = ArrangeDeletionExportRule(OutboundDeprovisionAction.Delete);
         var targetSystem = ConnectedSystemsData.Single(s => s.Name == "Dummy Target System");
         var targetUserType = ConnectedSystemObjectTypesData.Single(t => t.Name == "TARGET_USER");
         var dnAttribute = targetUserType.Attributes.Single(a => a.Name == "distinguishedName");
@@ -1245,6 +1258,7 @@ public class ExportEvaluationTests
 
         ConnectedSystemObjectsData.Add(provisionedCso);
         SyncRepo.SeedConnectedSystemObject(provisionedCso);
+        SyncRepo.RecordCoverage(deleteRule, provisionedCso); // the rule has covered the account (#3170)
 
         // Act
         var result = await Jim.ExportEvaluation.EvaluateMvoDeletionAsync(mvo);
@@ -1424,6 +1438,7 @@ public class ExportEvaluationTests
             MetaverseObjectType = mvUserType,
             OutboundDeprovisionAction = OutboundDeprovisionAction.Delete
         };
+        SyncRepo.RecordCoverage(cacheOnlyRule, joinedCso); // the rule has covered the account (#3170)
         var cache = new ExportEvaluationCache(
             new Dictionary<int, List<SyncRule>> { [mvUserType.Id] = [cacheOnlyRule] },
             new Dictionary<(Guid MvoId, int ConnectedSystemId), ConnectedSystemObject>(),
@@ -1457,7 +1472,7 @@ public class ExportEvaluationTests
         var targetUserType = ConnectedSystemObjectTypesData.Single(t => t.Name == "TARGET_USER");
         var sourceGroupType = ConnectedSystemObjectTypesData.Single(t => t.Name == "SOURCE_GROUP");
         var mvUserType = MetaverseObjectTypesData.Single(t => t.Name == "User");
-        ArrangeDeletionExportRule(OutboundDeprovisionAction.Delete);
+        var deleteRule = ArrangeDeletionExportRule(OutboundDeprovisionAction.Delete);
 
         var mvos = new List<MetaverseObject>();
         var csos = new List<ConnectedSystemObject>();
@@ -1485,6 +1500,9 @@ public class ExportEvaluationTests
             mvos.Add(mvo);
             csos.Add(cso);
         }
+
+        // The rule has covered the three accounts of its Object Type (#3170); the fourth is not its to decide
+        SyncRepo.RecordCoverage(deleteRule, csos.Take(3).ToArray());
 
         // CSO 1 carries an existing Delete PE (must be reused)
         var existingDeletePe = new PendingExport
@@ -1596,6 +1614,7 @@ public class ExportEvaluationTests
 
         ConnectedSystemObjectsData.Add(provisionedCso);
         SyncRepo.SeedConnectedSystemObject(provisionedCso);
+        SyncRepo.RecordCoverage(exportRule, provisionedCso); // the rule has covered the account it now deprovisions (#3170)
         return provisionedCso;
     }
 
@@ -2462,6 +2481,8 @@ public class ExportEvaluationTests
             }
         });
 
+        SyncRepo.RecordCoverage(exportRule, existingCso); // the rule has covered the account it now deprovisions (#3170)
+
         // Act
         var result = await Jim.ExportEvaluation.EvaluateOutOfScopeExportsAsync(mvo);
 
@@ -2540,6 +2561,8 @@ public class ExportEvaluationTests
                 }
             }
         });
+
+        SyncRepo.RecordCoverage(exportRule, existingCso); // the rule has covered the account it now deprovisions (#3170)
 
         // Act
         var result = await Jim.ExportEvaluation.EvaluateOutOfScopeExportsAsync(mvo);
@@ -2687,6 +2710,8 @@ public class ExportEvaluationTests
                 }
             }
         });
+
+        SyncRepo.RecordCoverage(exportRule, existingCso); // the rule has covered the account it now deprovisions (#3170)
 
         // Act
         var result = await Jim.ExportEvaluation.EvaluateOutOfScopeExportsAsync(mvo);
@@ -4530,6 +4555,8 @@ public class ExportEvaluationTests
         });
         exportRule.ObjectScopingCriteriaGroups.Add(scopingGroup);
 
+        SyncRepo.RecordCoverage(exportRule, cso); // the rule has covered the account it now deprovisions (#3170)
+
         // Act
         var result = await Jim.ExportEvaluation.EvaluateOutboundPreviewAsync([mvo.Id]);
 
@@ -4572,6 +4599,8 @@ public class ExportEvaluationTests
             StringValue = "a display name this Metaverse Object does not have"
         });
         exportRule.ObjectScopingCriteriaGroups.Add(scopingGroup);
+
+        SyncRepo.RecordCoverage(exportRule, cso); // the rule has covered the account it now deprovisions (#3170)
 
         // Act
         var result = await Jim.ExportEvaluation.EvaluateOutboundPreviewAsync([mvo.Id]);

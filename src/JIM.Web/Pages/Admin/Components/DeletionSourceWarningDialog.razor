@@ -16,20 +16,24 @@
         </MudText>
     </TitleContent>
     <DialogContent>
-        <MudAlert Severity="Severity.Warning" data-testid="jim-deletion-source-save-warning">
-            <MudText Typo="Typo.body1"><strong>@Warning.Headline</strong></MudText>
-            <MudText Typo="Typo.body2" Class="mt-2">@Warning.Explanation</MudText>
-            <ul class="mt-1 mb-0 pl-5">
-                <li><MudText Typo="Typo.body2">@Warning.NeverDeletedConsequence;</MudText></li>
-                <li><MudText Typo="Typo.body2">@Warning.DeletedWhileHeldConsequence.</MudText></li>
-            </ul>
-            <MudLink Href="@($"/admin/schema/object-types/{MetaverseObjectTypeId}")" Target="_blank" Class="mt-2 d-inline-block">
-                @string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectedSystemText.DsOpenDeletionRules, Warning.ObjectTypeName)
-            </MudLink>
-        </MudAlert>
-        <MudText Typo="Typo.body2" Class="mud-text-secondary mt-3">
-            @ConnectedSystemText.DsJoinOnlyNote
-        </MudText>
+        <SectionStack>
+            <MudAlert Severity="Severity.Warning" data-testid="jim-deletion-source-save-warning">
+                <div class="jim-line-stack">
+                    <MudText Typo="Typo.body1"><strong>@Warning.Headline</strong></MudText>
+                    <MudText Typo="Typo.body2">@Warning.Explanation</MudText>
+                    <ul class="mb-0 pl-5">
+                        <li><MudText Typo="Typo.body2">@Warning.NeverDeletedConsequence;</MudText></li>
+                        <li><MudText Typo="Typo.body2">@Warning.DeletedWhileHeldConsequence.</MudText></li>
+                    </ul>
+                    <MudLink Href="@($"/admin/schema/object-types/{MetaverseObjectTypeId}")" Target="_blank" Class="d-inline-block">
+                        @string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectedSystemText.DsOpenDeletionRules, Warning.ObjectTypeName)
+                    </MudLink>
+                </div>
+            </MudAlert>
+            <MudText Typo="Typo.body2" Class="mud-text-secondary jim-section-caption">
+                @ConnectedSystemText.DsJoinOnlyNote
+            </MudText>
+        </SectionStack>
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="Cancel" data-testid="jim-deletion-source-save-cancel">@CommonText.Cancel</MudButton>

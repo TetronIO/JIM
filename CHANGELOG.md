@@ -26,14 +26,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - ✨ Export Synchronisation Rules gain an Out-of-Scope Action: when a rule stops covering an account another rule keeps, it recalls the attributes it wrote (the default) or leaves them in place. (#2826)
 - ✨ Deleting an export Synchronisation Rule, or removing one of its Attribute Flows, now offers Recall or Keep for what it wrote, in the portal, the REST API and PowerShell. (#2826)
 - ✨ Export runs can now carry Connector warnings too: a SCIM export that had to stop using the service provider's Bulk endpoint completes with a warning saying so. (#1468)
+- ✨ In Advanced matching mode, a Synchronisation Rule's editor can preview what its edited Object Matching Rules would join or project before you save them. (#3145)
+- ✨ Pause synchronisation for the whole of JIM while you make a change: due Schedules are skipped, runs requested by scripts are refused with who paused and why, work under way finishes, and administrators can still start runs by hand. Pause and resume from the portal's new status bar, the REST API or `Suspend-JIMSynchronisation` and `Resume-JIMSynchronisation`. (#1619)
+- ✨ Test sign-in settings before you change them: **Test sign-in settings** on **Admin > Service Settings**, `Test-JIMSsoConfiguration` and the REST API check them, client secret included, against your identity provider and the Metaverse, and change nothing. (#3151)
+- ✨ An export Microsoft Entra ID has not caught up with yet, a change it does not show or a created object it does not list, is held for ten minutes, not warned about and sent again: the object's execution item says so, and the Activity counts such exports. (#3210)
+- ✨ A Connector's page, the REST API, `Get-JIMConnectorDefinition` and configuration snapshots show how long the Connector holds an export its eventually consistent Connected System does not show yet: ten minutes for Microsoft Entra ID. (#3217)
 
 ### Changed
 
+- 🖥️ Every portal page, tab and dialog now spaces its sections, form fields and helper text by the same rules, so the gaps between them no longer vary from page to page.
 - 🔄 The LDAP Connector's **Delete Behaviour** and **Disable Attribute** settings are removed: a delete always deletes. To disable leavers instead, set the export Synchronisation Rule's Deprovisioning Action to **Disable**. (#2085)
 - 🔄 The export Synchronisation Rule that provisioned or matched an account now alone decides its fate: another rule covering it never deletes it, and only a rule that also provisions can keep it once the managing rule stops covering the person. (#2826)
 - 🔄 When an account is handed from one provisioning export rule to another, attributes only the rule it left wrote are now cleared; set that rule to **Leave the values in place** to keep them. (#2826)
 - 🔄 A SCIM 2.0 Client or Microsoft Entra ID import or export slowed by rate limiting, by at least a tenth of the run and ten seconds, now completes with a warning saying how often JIM waited and for how long; lighter throttling is still only logged. (#1468)
 - 🔄 `Register-JIMIdentityProvider -Provider EntraId` signs you in through your browser, so it works in tenants whose Conditional Access blocks device code sign-in, as Microsoft recommends; add `-UseDeviceCode` on a computer with no browser. (#3021)
+- 🔄 A Connected System's Matching tab now holds Object Matching Rule changes until you select **Save Changes**: add, remove and reorder rules, preview them together, then save them as one change, or **Reset** to put them back. (#3145)
+- 🔄 A join an import Synchronisation Rule made is now protected from an export rule's Disconnect, and from Disable once exported: JIM keeps the join, withdraws any change the rule had queued, exports nothing more and records **Left export scope, join kept**. Switching an action from Disconnect to Delete or Disable no longer reaches objects that left the rule's scope earlier. The first run after upgrading finishes a one-off **Recording export rule coverage** step, and queued deletes should be reviewed before the first export wherever a scoped export rule targets a system JIM also imports from; each Connected System Object gains an **Export rules for this object** panel, and Sync Preview says when a rule leaves an account alone. (#3170)
+- 🔄 An account an import Synchronisation Rule joins is now evaluated by export rules at the join: a rule with the person in scope starts covering the account there and sends every attribute it writes whose value differs, not at the person's next change. (#3170)
 
 ### Security
 
@@ -41,6 +50,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- 🐛 When a person leaves an export Synchronisation Rule's scope while another export rule keeps their account, the changes the rule had queued and not yet exported are now withdrawn, not sent after it has left; the Activity records **Pending Export changes withdrawn**. (#3192)
+- 🐛 An account that has not been created yet is no longer created with an export Synchronisation Rule's values once the person has left that rule's scope: the values the rule queued for the new account are withdrawn. (#3195)
+- 🐛 When the export Synchronisation Rule creating an account stops covering the person before the account exists, the rule that still covers them now creates it with its own values; the first rule's queued creation is cancelled, not taken over. (#3197)
+- 🐛 An account whose creation was sent or attempted before the export Synchronisation Rules covering the person changed is no longer left out of date: the rule that starts covering it sends every attribute it writes, and the rule that left has its values recalled. (#3209)
+- 🐛 A change queued for an account whose creation has been sent and not yet confirmed is now recorded on the Activity as Export queued, counting only what the creation did not already carry; Sync Preview proposes the same. (#3213)
+- 🐛 When a synchronisation corrects drift on an account and also has further changes to send it, the Activity now records those changes as Export queued, counting only what the Drift Correction did not already carry; Sync Preview proposes the same. (#3227)
+- 🐛 Sync Preview now proposes everything an export Synchronisation Rule sends when it starts covering an account or takes one over, as the synchronisation does, with one Export queued entry per account. (#3214)
+- 🐛 Previews of a Connected System's deletion, a Synchronisation Rule's scope change and a Deprovisioning Action change now list **Left export scope, join kept** for an account whose join an import rule holds, with the queued changes the run withdraws for it, as the run records them. (#3191)
 - 🐛 An export Synchronisation Rule that starts covering an account, because the person moves into its scope or the rule is created or switched on, now sends every attribute it writes, not only those that changed since. (#2826)
 - 🐛 Object Matching on a text attribute that respects case no longer risks reading every value the attribute holds for each object it matches, which could stall a first Full Synchronisation for minutes per page of objects. (#3100)
 - 🐛 Example data no longer repeats values JIM already holds: `[UniqueInt]` patterns, Example Data Set patterns and numbers counting up now give each new object its own value, even when a template runs twice. (#1789)
@@ -48,10 +65,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 🐛 Following an import's consequences, in the Causality Explorer or with `Get-JIMActivityExecutionItem -Consequences`, now reaches the confirmation of a Delete JIM exported: an import that found the object gone confirmed the Delete without recording which export it confirmed, so the trail stopped at the Delete. (#3087)
 - 🐛 A queued group membership change or other reference to a Metaverse Object deleted before it was exported is now withdrawn at the next export, rather than holding its Pending Export open and being reported as awaiting provisioning on every run. (#3078)
 - 🐛 Behind an outbound proxy, the SCIM Connector now reads a service provider's certificate through the proxy, so **Fetch certificate** and a failed connection test show the certificate a TLS-inspecting proxy presents, ready to trust.
+- 🐛 Previewing a wider scope for an export Synchronisation Rule now lists what the rule would send to each account that already exists, attribute by attribute, rather than only reporting that the object enters export scope. (#3228)
+- 🐛 Previewing a change to a Synchronisation Rule's Attribute Flow no longer fails with a database error once the rule covers 200 or more objects; the same fault could stop previews of its Scoping Criteria and Deprovisioning Action on larger systems. (#3231)
+- 🐛 Previewing a Connected System's deletion now shows each value a lower-priority Connected System would take over, rather than reporting it as cleared; the deletion itself already handed them over correctly. (#3080)
 - 🐛 A synchronisation that stops part-way, because the Worker stopped or a database write failed, no longer leaves duplicate Metaverse Objects or provisioned accounts with nothing queued to export: each page of objects is now saved whole or not at all, and the next run picks it up. (#2848)
 - 🐛 A synchronisation that stops while resolving group memberships across pages, reviewing export scope or carrying a corrected generated value to its exports no longer leaves an object provisioned with nothing to export, or with an export missing what was queued: each batch of that work is now saved whole or not at all. (#3085)
 - 🐛 An import that hits more than one problem worth a warning, such as a Delta Import that had to read everything and an attribute value JIM could not hold, now reports every one on its Activity, each in its own paragraph, rather than only the first. (#1468)
+- 🐛 An Exchange mailbox JIM could not make because Exchange briefly had no mailbox database available, or could not start the command, is now retried until Exchange recovers, rather than parked at once to wait for someone to retry it.
 - 🐛 The SCIM 2.0 Client Connector's **Maximum Retries** now retries as many times as it says: set to 3, a throttled or briefly unavailable request was retried only twice. (#3023)
+- 🐛 An export Synchronisation Rule no longer disconnects, disables or deletes accounts it never managed or covered, including when a Metaverse Object is deleted: joined objects were being disconnected and projected a second time, and deletes were queued for accounts on a source system. (#3170)
+- 🐛 A member deleted in a source system is now removed from its group in the Metaverse by the next Delta Synchronisation, where the system reports the member's deletion and not the group, as Microsoft Entra ID does. While the member's own Metaverse Object survived (still joined in another Connected System, or held by a deletion grace period), the group kept the member until a Full Synchronisation. (#3205)
+- 🐛 A user or group deleted in a source system and then restored there, as from Microsoft Entra ID's deleted items, now comes back to its groups at the next synchronisation. JIM kept the member's identifier on each group but never linked it to the restored account. (#3205)
+- 🐛 An export held while Microsoft Entra ID catches up stays held through the synchronisation after the import: Drift Detection and export evaluation queued it again, so it was sent a second time inside the ten minutes, and previews proposed that export. (#3210)
+- 🐛 A group whose members are groups created by the same Export, however deeply nested, is now written with them in that one Export where the Connected System issues each new object its identifier, as Microsoft Entra ID does; it sometimes needed a second Export. (#3221)
+
+### Security
+
+- 🔒 JIM moves to .NET and ASP.NET Core 10.0.16, fixing the December 2026 .NET security release, including CVE-2026-133290 (elevation of privilege in Negotiate authentication on Linux), CVE-2026-133284 and CVE-2026-133301 (TLS certificate authentication and channel binding bypasses on Linux), and denial-of-service vulnerabilities in MVC model binding and validation, ASP.NET Core Identity, Kestrel, SignalR and System.Text.Json.
+- 🔒 Microsoft.Bcl.Cryptography, which JIM's web app brings in indirectly, now also uses 10.0.16, fixing CVE-2026-128145 (.NET denial of service). (#3159)
 
 ## [1.0.0] - 2026-11-20
 

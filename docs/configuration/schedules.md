@@ -108,7 +108,7 @@ Each step's work is recorded as an [Activity](activities.md) of its own, which n
 
 ### When a run is due
 
-The Scheduler checks for Schedules that are due every 30 seconds, and again as soon as a step of a running Schedule finishes. A Schedule that falls due while its previous run is still going does not start a second run beside it: it starts at the first check after the running one ends. A Schedule with no steps never runs: nothing starts when it falls due, and running it by hand is refused. To run it, add at least one step.
+The Scheduler checks for Schedules that are due every 30 seconds, and again as soon as a step of a running Schedule finishes. A Schedule that falls due while its previous run is still going does not start a second run beside it: it starts at the first check after the running one ends. A Schedule with no steps never runs: nothing starts when it falls due, and running it by hand is refused. To run it, add at least one step. While [synchronisation is paused](pausing-synchronisation.md), a Schedule that falls due does not run either: it is recorded as an execution with the status **Skipped**, which has no steps, and its next run time moves on. A skipped run is not made up when synchronisation resumes, and running the Schedule by hand is refused unless you choose to run it while paused.
 
 ### Seeing how a run ended
 
@@ -156,7 +156,7 @@ A step's position counts step *groups*: steps that run concurrently share one po
 
 ## :material-toggle-switch-outline: Enabled flag
 
-Disabled schedules don't fire on their cron trigger and don't appear as eligible for manual run. This is useful for temporarily pausing a schedule during maintenance without losing its definition.
+Disabled schedules don't fire on their cron trigger and don't appear as eligible for manual run. This is useful for taking one schedule out of service without losing its definition. To hold every Schedule at once, [pause synchronisation](pausing-synchronisation.md) instead: each Schedule keeps its own **Enabled** setting, so resuming needs nothing switched back on.
 
 ## :material-lock-outline: Built-in schedules
 
@@ -204,11 +204,13 @@ When changing a schedule from automation you can record a reason alongside the c
 2. Add the steps for the operations you want
 3. Run it when you need it; monitor the execution
 
-**Pausing a schedule during a maintenance window:**
+**Holding one schedule during a maintenance window:**
 
 1. Disable the schedule
 2. Do the maintenance work
 3. Re-enable the schedule; the next scheduled fire-time picks up automatically
+
+To hold every Schedule, and the runs started by scripts, [pause synchronisation](pausing-synchronisation.md) instead.
 
 ## :material-tune-variant: Manage Schedules
 
@@ -219,4 +221,5 @@ When changing a schedule from automation you can record a reason alongside the c
 ## :material-book-open-variant-outline: Related
 
 - [Run Profiles](run-profiles.md): the operations executed by Run Profile steps
+- [Pausing Synchronisation](pausing-synchronisation.md): holding every Schedule while you make a change
 - [Activities](activities.md): the Activity each step produces, and filtering Activities by Schedule

@@ -46,6 +46,8 @@ JIM ships with the following built-in connectors. **Passwords** means the connec
 
 A Connected System whose connector cannot probe is still checked against JIM's own records of it.
 
+Each Connector's page in JIM lists everything it can do, under **Capabilities**. One entry there is not a yes or a no: **Eventually consistent** is ticked for a Connector whose Connected System can take a while to show a change it has accepted, and says how long JIM holds an export that an import does not show yet before reporting it and sending it again. The JIM Microsoft Entra ID Connector is the one such Connector, with ten minutes; see [Exports awaiting confirmation](jim-graph-connector.md#exports-awaiting-confirmation).
+
 ## :material-map-marker-question-outline: Other Systems
 
 For a system or database engine none of these connectors reaches, see the [Roadmap](../reference/roadmap.md).

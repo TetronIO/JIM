@@ -646,7 +646,7 @@
     <value>Das System wird sofort entfernt. Von ihm beigesteuerte Werte bleiben ohne Herkunftsnachweis bestehen; Löschregeln für Metaverse-Objekte werden gesammelt für Objekte ausgewertet, die ihren letzten Connector verlieren, aber es erfolgt keine Synchronisierungsverarbeitung pro Objekt; nachgelagerte Systeme werden nicht korrigiert.</value>
   </data>
   <data name="DeleteSystemImmediateWarning" xml:space="preserve">
-    <value>Behaltene Werte werden dauerhaft nicht mehr verwaltet, und nachgelagerte Systeme behalten, was dieses System zuletzt exportiert hat. Das kann nicht rückgängig gemacht werden.</value>
+    <value>Dies kann nicht rückgängig gemacht werden. Sobald das System gelöscht ist, kann JIM die von ihm beigesteuerten Werte nicht mehr zurücknehmen, und nachgelagerte Systeme behalten, was es zuletzt exportiert hat. Die Werte bleiben unverändert, bis ein anderer Attributfluss sie beiträgt oder jemand sie ändert.</value>
   </data>
   <data name="DeleteSystemPreviewHeading" xml:space="preserve">
     <value>Vorschau der Löschauswirkungen</value>

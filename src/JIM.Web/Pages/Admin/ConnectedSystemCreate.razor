@@ -11,36 +11,42 @@
 @* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
 
 <PageTitle>@ConnectedSystemText.CsCreatePageTitle</PageTitle>
-<MudText Typo="Typo.h3"><MudIcon Icon="@Icons.Material.Filled.Cable" Size="Size.Large" Class="mr-2 mb-1" Style="vertical-align: middle;" /><span>@ConnectedSystemText.CsCreateTitleLabel</span> <span class="mud-primary-text">@ConnectedSystemText.CsCreateNew</span>
+<MudText Typo="Typo.h3"><MudIcon Icon="@Icons.Material.Filled.Cable" Size="Size.Large" Class="jim-title-icon" /><span>@ConnectedSystemText.CsCreateTitleLabel</span> <span class="mud-primary-text">@ConnectedSystemText.CsCreateNew</span>
     <PageInfo Title="@ConnectedSystemText.CsCreateInfoTitle" DocsPage="configuration/connected-systems.md">
         @ConnectedSystemText.CsCreateInfoBody
     </PageInfo>
 </MudText>
 <MudBreadcrumbs Items="_breadcrumbs" Class="ps-0"></MudBreadcrumbs>
 
-<MudPaper Class="pa-4 mt-2" Outlined="true">
-    <MudForm @bind-IsValid="@_isFormValid" @bind-Errors="@_formErrors">
-        <MudSelect T="string" Label="@ConnectedSystemText.CsCreateConnector" Placeholder="@ConnectedSystemText.CsCreateConnectorPlaceholder" Required="true"
-                   @bind-Value="_model.ConnectorId" AdornmentIcon="@Icons.Material.Filled.Power" Adornment="Adornment.Start"
-                   Variant="Variant.Outlined">
-            @if (_connectorDefinitionHeaders != null)
-            {
-                foreach (var header in _connectorDefinitionHeaders)
-                {
-                    <MudSelectItem Value="@header.Id.ToString()">
-                        @header.Name
-                    </MudSelectItem>
-                }
-            }
-        </MudSelect>
-        <MudTextField Label="@CommonText.FieldName" Required="true" RequiredError="@ConnectedSystemText.ScimKeyNameRequired" @bind-Value="_model.Name"
-                      Immediate="true" Variant="Variant.Outlined" />
-        <MudTextField Label="@CommonText.FieldDescription" @bind-Value="_model.Description" Lines="5" MaxLines="10" Sizing="InputSizing.Auto" Variant="Variant.Outlined" />
-    </MudForm>
-</MudPaper>
+<SectionStack>
+    <MudPaper Class="pa-4" Outlined="true">
+        <MudForm @bind-IsValid="@_isFormValid" @bind-Errors="@_formErrors">
+            <FieldStack>
+                <MudSelect T="string" Label="@ConnectedSystemText.CsCreateConnector" Placeholder="@ConnectedSystemText.CsCreateConnectorPlaceholder" Required="true"
+                           @bind-Value="_model.ConnectorId" AdornmentIcon="@Icons.Material.Filled.Power" Adornment="Adornment.Start"
+                           Variant="Variant.Outlined">
+                    @if (_connectorDefinitionHeaders != null)
+                    {
+                        foreach (var header in _connectorDefinitionHeaders)
+                        {
+                            <MudSelectItem Value="@header.Id.ToString()">
+                                @header.Name
+                            </MudSelectItem>
+                        }
+                    }
+                </MudSelect>
+                <MudTextField Label="@CommonText.FieldName" Required="true" RequiredError="@ConnectedSystemText.ScimKeyNameRequired" @bind-Value="_model.Name"
+                              Immediate="true" Variant="Variant.Outlined" />
+                <MudTextField Label="@CommonText.FieldDescription" @bind-Value="_model.Description" Lines="5" MaxLines="10" Sizing="InputSizing.Auto" Variant="Variant.Outlined" />
+            </FieldStack>
+        </MudForm>
+    </MudPaper>
 
-<MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!_isFormValid)" Class="mt-5"
-           OnClick="HandleValidSubmit" DropShadow="false">@ConnectedSystemText.CsListCreate</MudButton>
+    <div>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!_isFormValid)"
+                   OnClick="HandleValidSubmit" DropShadow="false">@ConnectedSystemText.CsListCreate</MudButton>
+    </div>
+</SectionStack>
 
 @code {
     [CascadingParameter]

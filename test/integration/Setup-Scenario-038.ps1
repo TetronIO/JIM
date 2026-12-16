@@ -7,15 +7,19 @@
 
 .DESCRIPTION
     Configures JIM for the scenario (#3029), around a Connected System that Register-JIMEntraIdConnector has already
-    created with Track Source of Authority Changes on (the scenario script does that, as the hybrid tenant's CI app,
-    before calling this):
+    created (the scenario script does that, as the hybrid tenant's CI app, before calling this):
 
       - the Entra ID Connected System's schema imported, and users and groups selected, with Entra ID's id as the
         External ID and sourceOfAuthority read;
       - inbound rules projecting users and groups into the Metaverse, each scoped to display names carrying the run's
-        prefix, so the tenant's own accounts are imported and never projected;
+        prefix, so the tenant's own accounts are imported and never projected. Each flows sourceOfAuthority into a
+        Metaverse Attribute, Source of Authority, made here;
       - an outbound rule writing a fixed job title to the one person p01, who stays synchronised from Active Directory,
-        so the export is refused by Entra ID and reported;
+        so the export is refused by Entra ID and reported. The other projected people are outside its scope, and JIM
+        leaves them alone: they stay joined to their Metaverse Objects, since the rule never covered their accounts;
+      - the outbound rules the Connector's documentation tells an administrator to make: one for users and one for
+        groups, each scoped to Source of Authority equalling cloud, writing a department and a description. Nothing is
+        in their scope until the scenario switches an object to Entra ID;
       - Run Profiles for Full and Delta Import, Synchronisation and Export.
 
     Nothing here writes to Entra ID or Active Directory: the scenario creates its objects in Active Directory itself.
@@ -133,9 +137,9 @@ foreach ($type in @($entraUserType, $entraGroupType)) {
     Set-JIMConnectedSystemObjectType -ConnectedSystemId $entraSystem.id -ObjectTypeId $type.id -Selected $true | Out-Null
 }
 Select-CsAttributes -ConnectedSystemId $entraSystem.id -ObjectType $entraUserType -ExternalId "id" `
-    -Names @("id", "userPrincipalName", "displayName", "mailNickname", "givenName", "surname", "jobTitle", "sourceOfAuthority")
+    -Names @("id", "userPrincipalName", "displayName", "mailNickname", "givenName", "surname", "jobTitle", "department", "sourceOfAuthority")
 Select-CsAttributes -ConnectedSystemId $entraSystem.id -ObjectType $entraGroupType -ExternalId "id" `
-    -Names @("id", "displayName", "mailNickname", "members", "securityEnabled", "sourceOfAuthority")
+    -Names @("id", "displayName", "mailNickname", "description", "members", "securityEnabled", "sourceOfAuthority")
 Write-Host "  OK '$($entraSystem.name)' (ID: $($entraSystem.id)): user and group selected (id is the External ID)" -ForegroundColor Green
 
 # Step 3: Resolve the Metaverse
@@ -152,7 +156,13 @@ function Get-MvAttribute {
     if (-not $attribute) { throw "Metaverse attribute '$Name' not found." }
     return $attribute
 }
-Write-Host "  OK Metaverse 'User' and 'Group' resolved" -ForegroundColor Green
+# Where each object is managed, for the outbound rules to scope on. JIM seeds no such attribute: an administrator makes
+# one, as here.
+$authorityAttribute = New-JIMMetaverseAttribute -Name $script:Scenario038AuthorityAttributeName -Type Text `
+    -AttributePlurality SingleValued -ObjectTypeIds @($mvUserType.id, $mvGroupType.id)
+if (-not $authorityAttribute -or -not $authorityAttribute.id) { throw "The Metaverse Attribute '$($script:Scenario038AuthorityAttributeName)' was not created." }
+$mvAttributes = @($mvAttributes) + $authorityAttribute
+Write-Host "  OK Metaverse 'User' and 'Group' resolved, and '$($script:Scenario038AuthorityAttributeName)' made on both" -ForegroundColor Green
 
 # Step 4: Inbound Synchronisation Rules
 Write-TestStep "Step 4" "Creating inbound Synchronisation Rules, scoped to the run's prefix"
@@ -165,7 +175,8 @@ foreach ($flow in @(
     @{ Cs = "displayName";       Mv = "Display Name" },
     @{ Cs = "userPrincipalName"; Mv = "User Principal Name" },
     @{ Cs = "givenName";         Mv = "First Name" },
-    @{ Cs = "surname";           Mv = "Last Name" })) {
+    @{ Cs = "surname";           Mv = "Last Name" },
+    @{ Cs = "sourceOfAuthority"; Mv = $script:Scenario038AuthorityAttributeName })) {
     New-JIMSyncRuleMapping -SyncRuleId $userRule.id -TargetMetaverseAttributeId (Get-MvAttribute $flow.Mv).id `
         -SourceConnectedSystemAttributeId (Get-CsAttribute $entraUserType $flow.Cs).id | Out-Null
 }
@@ -178,7 +189,8 @@ $groupRule = New-JIMSyncRule -Name $script:Scenario038GroupImportRuleName -Conne
 foreach ($flow in @(
     @{ Cs = "mailNickname"; Mv = "Account Name" },
     @{ Cs = "displayName";  Mv = "Display Name" },
-    @{ Cs = "members";      Mv = "Static Members" })) {
+    @{ Cs = "members";      Mv = "Static Members" },
+    @{ Cs = "sourceOfAuthority"; Mv = $script:Scenario038AuthorityAttributeName })) {
     New-JIMSyncRuleMapping -SyncRuleId $groupRule.id -TargetMetaverseAttributeId (Get-MvAttribute $flow.Mv).id `
         -SourceConnectedSystemAttributeId (Get-CsAttribute $entraGroupType $flow.Cs).id | Out-Null
 }
@@ -195,6 +207,8 @@ Write-Host "  OK Inbound rules created (users and groups named '$Prefix...' proj
 Write-TestStep "Step 5" "Creating an outbound rule that writes to an object Active Directory owns"
 
 # Joined, not provisioned: p01 is already in Entra ID, synchronised from Active Directory, which owns its job title.
+# The scope names p01 alone, so the other projected people are outside it. The rule never covered their accounts, so
+# JIM leaves them joined to their Metaverse Objects.
 $exportRule = New-JIMSyncRule -Name $script:Scenario038UserExportRuleName -ConnectedSystemId $entraSystem.id `
     -ConnectedSystemObjectTypeId $entraUserType.id -MetaverseObjectTypeId $mvUserType.id -Direction Export -PassThru
 New-JIMSyncRuleMapping -SyncRuleId $exportRule.id -TargetConnectedSystemAttributeId (Get-CsAttribute $entraUserType "jobTitle").id `
@@ -203,6 +217,30 @@ $exportScope = New-JIMScopingCriteriaGroup -SyncRuleId $exportRule.id -Type All 
 New-JIMScopingCriterion -SyncRuleId $exportRule.id -GroupId $exportScope.id `
     -MetaverseAttributeId (Get-MvAttribute "Display Name").id -ComparisonType Equals -StringValue $ExportedDisplayName | Out-Null
 Write-Host "  OK Outbound rule created (a job title for '$ExportedDisplayName' alone)" -ForegroundColor Green
+
+# Step 5b: The outbound rules that write only what Entra ID manages
+Write-TestStep "Step 5b" "Creating outbound rules scoped to cloud-managed users and groups"
+
+# As docs/connectors/jim-graph-connector.md, Source of Authority, has it: scoped on the Metaverse Attribute holding
+# sourceOfAuthority, with the Deprovisioning Action left at its default, Disconnect. Joined, not provisioned. Nothing
+# is in scope while Active Directory owns every object; an object enters when its Source of Authority is switched to
+# Entra ID, and leaves when it is switched back.
+$cloudUserRule = New-JIMSyncRule -Name $script:Scenario038CloudUserExportRuleName -ConnectedSystemId $entraSystem.id `
+    -ConnectedSystemObjectTypeId $entraUserType.id -MetaverseObjectTypeId $mvUserType.id -Direction Export -PassThru
+New-JIMSyncRuleMapping -SyncRuleId $cloudUserRule.id -TargetConnectedSystemAttributeId (Get-CsAttribute $entraUserType "department").id `
+    -Expression "`"$($script:Scenario038CloudDepartment)`"" | Out-Null
+$cloudUserScope = New-JIMScopingCriteriaGroup -SyncRuleId $cloudUserRule.id -Type All -PassThru
+New-JIMScopingCriterion -SyncRuleId $cloudUserRule.id -GroupId $cloudUserScope.id `
+    -MetaverseAttributeId $authorityAttribute.id -ComparisonType Equals -StringValue $script:Scenario038CloudAuthority | Out-Null
+
+$cloudGroupRule = New-JIMSyncRule -Name $script:Scenario038CloudGroupExportRuleName -ConnectedSystemId $entraSystem.id `
+    -ConnectedSystemObjectTypeId $entraGroupType.id -MetaverseObjectTypeId $mvGroupType.id -Direction Export -PassThru
+New-JIMSyncRuleMapping -SyncRuleId $cloudGroupRule.id -TargetConnectedSystemAttributeId (Get-CsAttribute $entraGroupType "description").id `
+    -Expression "`"$($script:Scenario038CloudDescription)`"" | Out-Null
+$cloudGroupScope = New-JIMScopingCriteriaGroup -SyncRuleId $cloudGroupRule.id -Type All -PassThru
+New-JIMScopingCriterion -SyncRuleId $cloudGroupRule.id -GroupId $cloudGroupScope.id `
+    -MetaverseAttributeId $authorityAttribute.id -ComparisonType Equals -StringValue $script:Scenario038CloudAuthority | Out-Null
+Write-Host "  OK Outbound rules created (a department and a description, for users and groups Entra ID manages)" -ForegroundColor Green
 
 # Step 6: Run Profiles
 Write-TestStep "Step 6" "Creating Run Profiles"

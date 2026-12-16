@@ -10,16 +10,17 @@
 @* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
 
 <PageTitle>@SyncRuleText.SyncRulesTitle</PageTitle>
-<MudText Typo="Typo.h3"><MudIcon Icon="@Icons.Material.Filled.Sync" Size="Size.Large" Class="mr-2 mb-1" Style="vertical-align: middle;" />@SyncRuleText.SyncRulesTitle
+<MudText Typo="Typo.h3"><MudIcon Icon="@Icons.Material.Filled.Sync" Size="Size.Large" Class="jim-title-icon" />@SyncRuleText.SyncRulesTitle
     <PageInfo Title="@SyncRuleText.SyncRulesTitle" DocsPage="configuration/synchronisation-rules.md">
         @SyncRuleText.SyncRulesIntro
     </PageInfo>
 </MudText>
 <MudBreadcrumbs Items="_breadcrumbs" Class="ps-0"></MudBreadcrumbs>
 
+<SectionStack>
 @if (!_canCreateSyncRules)
 {
-    <MudAlert Class="mt-2" Severity="Severity.Warning">
+    <MudAlert Severity="Severity.Warning">
         @((MarkupString)string.Format(System.Globalization.CultureInfo.CurrentCulture, SyncRuleText.CreateConnectedSystemFirst,
             "<a href=\"/admin/connected-systems/\" class=\"mud-link\">" + System.Net.WebUtility.HtmlEncode(SyncRuleText.ConnectedSystemTerm) + "</a>"))
     </MudAlert>
@@ -28,7 +29,7 @@
 @* ─── Filters ─── *@
 @if (_syncRuleHeaders is { Count: > 0 })
 {
-    <MudStack Row="true" Spacing="3" Class="mt-2 flex-wrap" AlignItems="AlignItems.End">
+    <MudStack Row="true" Spacing="3" Class="flex-wrap" AlignItems="AlignItems.End">
         <MudItem Class="flex-grow-1">
             <MudSelect T="int" Label="@SyncRuleText.ConnectedSystemTerm" Variant="Variant.Outlined"
                        Dense="true" Clearable="true" MultiSelection="true"
@@ -235,6 +236,7 @@
         }
     </EmptyContent>
 </VirtualisedDataGrid>
+</SectionStack>
 
 @code {
     private VirtualisedDataGrid<SyncRuleHeader>? _grid;

@@ -6,6 +6,7 @@ using JIM.Models.Core;
 using JIM.Models.Logic;
 using JIM.Models.Staging;
 using JIM.Models.Sync;
+using JIM.Models.Transactional;
 using NUnit.Framework;
 
 namespace JIM.Worker.Tests.SyncEngineTests;
@@ -30,7 +31,7 @@ public class SyncEngineExportScopeExitTests
         var contractor = Rule(10, "Contractor accounts", provisions: true);
         var staff = Rule(11, "Staff accounts", provisions: true);
 
-        var decision = SyncEngine.DecideExportScopeExit(contractor, AccountManagedBy(contractor), [staff]);
+        var decision = SyncEngine.DecideExportScopeExit(contractor, AccountManagedBy(contractor), [staff], coveredByDepartingRule: false);
 
         using (Assert.EnterMultipleScope())
         {
@@ -46,7 +47,7 @@ public class SyncEngineExportScopeExitTests
         var baseAccount = Rule(10, "Base account", provisions: true);
         var managerAttributes = Rule(11, "Manager attributes", provisions: false);
 
-        var decision = SyncEngine.DecideExportScopeExit(baseAccount, AccountManagedBy(baseAccount), [managerAttributes]);
+        var decision = SyncEngine.DecideExportScopeExit(baseAccount, AccountManagedBy(baseAccount), [managerAttributes], coveredByDepartingRule: false);
 
         using (Assert.EnterMultipleScope())
         {
@@ -62,7 +63,7 @@ public class SyncEngineExportScopeExitTests
         var baseAccount = Rule(10, "Base account", provisions: true);
         var managerAttributes = Rule(11, "Manager attributes", provisions: false, OutboundDeprovisionAction.Delete);
 
-        var decision = SyncEngine.DecideExportScopeExit(managerAttributes, AccountManagedBy(baseAccount), []);
+        var decision = SyncEngine.DecideExportScopeExit(managerAttributes, AccountManagedBy(baseAccount), [], coveredByDepartingRule: false);
 
         Assert.That(decision.Outcome, Is.EqualTo(ExportScopeExitOutcome.ManagedByAnotherRule));
     }
@@ -73,7 +74,7 @@ public class SyncEngineExportScopeExitTests
         var leaving = Rule(10, "Leaving rule", provisions: false);
         var covering = Rule(11, "Covering rule", provisions: false);
 
-        var decision = SyncEngine.DecideExportScopeExit(leaving, AccountJoinedByImport(), [covering]);
+        var decision = SyncEngine.DecideExportScopeExit(leaving, AccountJoinedByImport(), [covering], coveredByDepartingRule: true);
 
         using (Assert.EnterMultipleScope())
         {
@@ -85,7 +86,7 @@ public class SyncEngineExportScopeExitTests
     [Test]
     public void DecideExportScopeExit_AccountJoinedByAnImportRuleAndNothingCovers_Deprovisions()
     {
-        var decision = SyncEngine.DecideExportScopeExit(Rule(10, "Leaving rule", provisions: false), AccountJoinedByImport(), []);
+        var decision = SyncEngine.DecideExportScopeExit(Rule(10, "Leaving rule", provisions: false), AccountJoinedByImport(), [], coveredByDepartingRule: true);
 
         Assert.That(decision.Outcome, Is.EqualTo(ExportScopeExitOutcome.Deprovision));
     }
@@ -99,7 +100,7 @@ public class SyncEngineExportScopeExitTests
         var account = AccountManagedBy(leaving);
         account.JoinSyncRuleId = null;
 
-        var decision = SyncEngine.DecideExportScopeExit(leaving, account, [covering]);
+        var decision = SyncEngine.DecideExportScopeExit(leaving, account, [covering], coveredByDepartingRule: true);
 
         Assert.That(decision.Outcome, Is.EqualTo(ExportScopeExitOutcome.KeptByCoveringRule));
     }
@@ -110,7 +111,7 @@ public class SyncEngineExportScopeExitTests
         var leaving = Rule(10, "Leaving rule", provisions: true);
         var contacts = Rule(11, "Contacts", provisions: true, csoTypeId: ContactTypeId);
 
-        var decision = SyncEngine.DecideExportScopeExit(leaving, AccountManagedBy(leaving), [contacts]);
+        var decision = SyncEngine.DecideExportScopeExit(leaving, AccountManagedBy(leaving), [contacts], coveredByDepartingRule: false);
 
         Assert.That(decision.Outcome, Is.EqualTo(ExportScopeExitOutcome.Deprovision));
     }
@@ -120,7 +121,73 @@ public class SyncEngineExportScopeExitTests
     {
         var leaving = Rule(10, "Leaving rule", provisions: true);
 
-        var decision = SyncEngine.DecideExportScopeExit(leaving, AccountManagedBy(leaving), [leaving]);
+        var decision = SyncEngine.DecideExportScopeExit(leaving, AccountManagedBy(leaving), [leaving], coveredByDepartingRule: false);
+
+        Assert.That(decision.Outcome, Is.EqualTo(ExportScopeExitOutcome.Deprovision));
+    }
+
+    [Test]
+    public void DecideExportScopeExit_UnmanagedAccountTheRuleNeverCovered_IsNeverCovered()
+    {
+        var leaving = Rule(10, "Leaving rule", provisions: false, OutboundDeprovisionAction.Delete);
+
+        var decision = SyncEngine.DecideExportScopeExit(leaving, AccountJoinedByImport(), [], coveredByDepartingRule: false);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(decision.Outcome, Is.EqualTo(ExportScopeExitOutcome.NeverCovered));
+            Assert.That(decision.CoveringRule, Is.Null);
+        }
+    }
+
+    [Test]
+    public void DecideExportScopeExit_UnmanagedAccountTheRuleNeverCoveredWhileASiblingCovers_IsStillNeverCovered()
+    {
+        // The departing rule has no say over the account, so a sibling covering it is beside the point.
+        var leaving = Rule(10, "Leaving rule", provisions: false, OutboundDeprovisionAction.Delete);
+        var sibling = Rule(11, "Sibling rule", provisions: false);
+
+        var decision = SyncEngine.DecideExportScopeExit(leaving, AccountJoinedByImport(), [sibling], coveredByDepartingRule: false);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(decision.Outcome, Is.EqualTo(ExportScopeExitOutcome.NeverCovered));
+            Assert.That(decision.CoveringRule, Is.Null);
+        }
+    }
+
+    [Test]
+    public void DecideExportScopeExit_UnmanagedAccountTheRuleCoveredAndNothingElseCovers_Deprovisions()
+    {
+        var leaving = Rule(10, "Leaving rule", provisions: false, OutboundDeprovisionAction.Delete);
+
+        var decision = SyncEngine.DecideExportScopeExit(leaving, AccountJoinedByImport(), [], coveredByDepartingRule: true);
+
+        Assert.That(decision.Outcome, Is.EqualTo(ExportScopeExitOutcome.Deprovision));
+    }
+
+    [Test]
+    public void DecideExportScopeExit_UnmanagedAccountTheRuleCoveredWhileASiblingCovers_KeptByCoveringRule()
+    {
+        var leaving = Rule(10, "Leaving rule", provisions: false, OutboundDeprovisionAction.Delete);
+        var sibling = Rule(11, "Sibling rule", provisions: false);
+
+        var decision = SyncEngine.DecideExportScopeExit(leaving, AccountJoinedByImport(), [sibling], coveredByDepartingRule: true);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(decision.Outcome, Is.EqualTo(ExportScopeExitOutcome.KeptByCoveringRule));
+            Assert.That(decision.CoveringRule, Is.SameAs(sibling));
+        }
+    }
+
+    [Test]
+    public void DecideExportScopeExit_ManagedByTheDepartingRuleWithNoRecordedCoverage_StillDeprovisions()
+    {
+        // The managing rule has a say by managing the account; coverage rows are for accounts it does not manage.
+        var leaving = Rule(10, "Leaving rule", provisions: true, OutboundDeprovisionAction.Delete);
+
+        var decision = SyncEngine.DecideExportScopeExit(leaving, AccountManagedBy(leaving), [], coveredByDepartingRule: false);
 
         Assert.That(decision.Outcome, Is.EqualTo(ExportScopeExitOutcome.Deprovision));
     }
@@ -155,6 +222,97 @@ public class SyncEngineExportScopeExitTests
             Assert.That(handOver?.CoveringSyncRuleId, Is.EqualTo(staff.Id));
         }
     }
+
+    // -- Hand over, or provision afresh (#3197) ---------------------------------------------------------------------------------
+
+    [Test]
+    public void DecideExportRuleHandOver_AccountNotCreatedYetAndItsCreateIsUnsent_ProvisionsAfresh()
+    {
+        // Nothing of the account exists: there is nothing to hand over, and the covering rule provisions it with its own values.
+        var (handOver, account) = HandOverOfAnAccountNotCreatedYet();
+
+        var verdict = SyncEngine.DecideExportRuleHandOver(handOver, account, UnsentCreateFor(account));
+
+        Assert.That(verdict, Is.EqualTo(ExportRuleHandOverVerdict.ProvisionAfresh));
+    }
+
+    [Test]
+    public void DecideExportRuleHandOver_AccountThatExists_HandsOverWhateverIsQueued()
+    {
+        var contractor = Rule(10, "Contractor accounts", provisions: true);
+        var staff = Rule(11, "Staff accounts", provisions: true);
+        var mvo = new MetaverseObject { Id = Guid.NewGuid() };
+        var account = AccountManagedBy(contractor, mvo.Id);
+        account.Status = ConnectedSystemObjectStatus.Normal;
+        var handOver = SyncEngine.FindExportRuleHandOver(mvo, staff, account, [contractor, staff], [staff])!;
+
+        var verdict = SyncEngine.DecideExportRuleHandOver(handOver, account, UnsentCreateFor(account));
+
+        Assert.That(verdict, Is.EqualTo(ExportRuleHandOverVerdict.HandOver));
+    }
+
+    [Test]
+    public void DecideExportRuleHandOver_AccountNotCreatedYetButNoPendingExportWasRead_HandsOver()
+    {
+        // A Pending Provisioning account with no persisted Pending Export is one created earlier on the same page and deferred, or
+        // one whose Create was sent and auto-confirmed away: neither is provably unsent.
+        var (handOver, account) = HandOverOfAnAccountNotCreatedYet();
+
+        var verdict = SyncEngine.DecideExportRuleHandOver(handOver, account, existingPendingExport: null);
+
+        Assert.That(verdict, Is.EqualTo(ExportRuleHandOverVerdict.HandOver));
+    }
+
+    [TestCase(PendingExportStatus.Executing, false, 0, TestName = "DecideExportRuleHandOver_CreateAConnectorIsExecuting_HandsOver")]
+    [TestCase(PendingExportStatus.Exported, false, 0, TestName = "DecideExportRuleHandOver_CreateExportedAndAwaitingConfirmation_HandsOver")]
+    [TestCase(PendingExportStatus.ExportNotConfirmed, false, 0, TestName = "DecideExportRuleHandOver_CreateExportedButNotConfirmed_HandsOver")]
+    [TestCase(PendingExportStatus.Pending, true, 0, TestName = "DecideExportRuleHandOver_CreateAttemptedAndPending_HandsOver")]
+    [TestCase(PendingExportStatus.Pending, false, 2, TestName = "DecideExportRuleHandOver_CreateThatHasFailedBefore_HandsOver")]
+    public void DecideExportRuleHandOver_CreateThatMayHaveReachedTheTarget_HandsOver(PendingExportStatus status, bool attempted, int errorCount)
+    {
+        var (handOver, account) = HandOverOfAnAccountNotCreatedYet();
+        var create = UnsentCreateFor(account);
+        create.Status = status;
+        create.LastAttemptedAt = attempted ? DateTime.UtcNow : null;
+        create.ErrorCount = errorCount;
+
+        var verdict = SyncEngine.DecideExportRuleHandOver(handOver, account, create);
+
+        Assert.That(verdict, Is.EqualTo(ExportRuleHandOverVerdict.HandOver));
+    }
+
+    [Test]
+    public void DecideExportRuleHandOver_PendingExportThatIsNotACreate_HandsOver()
+    {
+        var (handOver, account) = HandOverOfAnAccountNotCreatedYet();
+        var update = UnsentCreateFor(account);
+        update.ChangeType = PendingExportChangeType.Update;
+
+        var verdict = SyncEngine.DecideExportRuleHandOver(handOver, account, update);
+
+        Assert.That(verdict, Is.EqualTo(ExportRuleHandOverVerdict.HandOver));
+    }
+
+    private static (ExportRuleHandOver HandOver, ConnectedSystemObject Account) HandOverOfAnAccountNotCreatedYet()
+    {
+        var contractor = Rule(10, "Contractor accounts", provisions: true);
+        var staff = Rule(11, "Staff accounts", provisions: true);
+        var mvo = new MetaverseObject { Id = Guid.NewGuid() };
+        var account = AccountManagedBy(contractor, mvo.Id);
+        account.Status = ConnectedSystemObjectStatus.PendingProvisioning;
+        var handOver = SyncEngine.FindExportRuleHandOver(mvo, staff, account, [contractor, staff], [staff]);
+        Assert.That(handOver, Is.Not.Null, "arrange: the covering rule would take the account over");
+        return (handOver!, account);
+    }
+
+    private static PendingExport UnsentCreateFor(ConnectedSystemObject account) => new()
+    {
+        Id = Guid.NewGuid(),
+        ConnectedSystemId = account.ConnectedSystemId,
+        ConnectedSystemObjectId = account.Id,
+        ChangeType = PendingExportChangeType.Create,
+        Status = PendingExportStatus.Pending
+    };
 
     [Test]
     public void IsLeavingWithItsManagingRule_ManagingRuleOutOfScopeAndOnlyAnAddOnCovers_IsTrue()

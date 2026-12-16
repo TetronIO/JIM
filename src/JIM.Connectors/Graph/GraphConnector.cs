@@ -23,7 +23,7 @@ namespace JIM.Connectors.Graph;
 /// <remarks>
 /// Seeded as a built-in Connector. Register-JIMEntraIdConnector sets up the app registration it authenticates as.
 /// </remarks>
-public class GraphConnector : IConnector, IConnectorCapabilities, IConnectorSettings, IConnectorCredentialAware, IConnectorCertificateAware, IConnectorSchema, IConnectorImportUsingCalls, IConnectorImportWatermark, IConnectorExportUsingCalls, IConnectorPasswordManagement, IConnectorPasswordPolicyDiscovery, IConnectorPhases, IConnectorSecureEndpoint
+public class GraphConnector : IConnector, IConnectorCapabilities, IConnectorSettings, IConnectorCredentialAware, IConnectorCertificateAware, IConnectorSchema, IConnectorImportUsingCalls, IConnectorImportWatermark, IConnectorExportUsingCalls, IConnectorPasswordManagement, IConnectorPasswordPolicyDiscovery, IConnectorPhases, IConnectorSecureEndpoint, IConnectorExportSettling
 {
     private static readonly string[] MultiTenantAliases = ["common", "organizations", "consumers"];
 
@@ -93,6 +93,17 @@ public class GraphConnector : IConnector, IConnectorCapabilities, IConnectorSett
 
     /// <summary>A directory object's <c>id</c> is unique across the tenant, whether the object is a user or a group.</summary>
     public bool ExternalIdsUniqueAcrossObjectTypes => true;
+    #endregion
+
+    #region IConnectorExportSettling members
+    /// <summary>
+    /// Entra ID is eventually consistent: Microsoft Graph answers a read from replicas that can lag behind a write it has
+    /// accepted, for one object and not another, so an import run soon after an export can return the values from before
+    /// it, or leave an object just created out of a list. Ten minutes covers the lag seen between an accepted write and
+    /// every replica showing it, with room to spare; a change an import does not show inside that time, or a created
+    /// object a Full Import does not list, is held, not reported and sent again.
+    /// </summary>
+    public TimeSpan? ExportSettlingWindow => TimeSpan.FromMinutes(10);
     #endregion
 
     #region IConnectorSchema members
@@ -262,8 +273,8 @@ public class GraphConnector : IConnector, IConnectorCapabilities, IConnectorSett
 
     #region IConnectorPhases members
     /// <summary>
-    /// An import prepares each Object Type (the delta baseline, and which synchronised objects are cloud-managed) and then
-    /// fetches it, both round trips to a service that may be slow or throttling. Export declares nothing: JIM already
+    /// An import prepares each Object Type (the delta baseline, or a Delta Import's round of changes) and then fetches
+    /// it, both round trips to a service that may be slow or throttling. Export declares nothing: JIM already
     /// reports accurate per-batch counts around the call.
     /// </summary>
     public IReadOnlyList<ConnectorPhase> GetPhases(ConnectedSystem connectedSystem, ConnectedSystemRunProfile runProfile) => runProfile.RunType switch
@@ -329,9 +340,6 @@ public class GraphConnector : IConnector, IConnectorCapabilities, IConnectorSett
             new() { Name = "Rate Limiting", Category = ConnectedSystemSettingCategory.General, Type = ConnectedSystemSettingType.Heading },
             new() { Name = GraphConnectorConstants.SettingMaximumWritesPerSecond, Required = false, DefaultIntValue = GraphConnectorConstants.DefaultMaximumWritesPerSecond, Description = $"The most writes JIM sends to the tenant each second, from 1 to {(int)GraphRequestPacer.WriteQuotaPerSecond}. Microsoft Graph allows each application {(int)GraphRequestPacer.WriteQuotaPerSecond} writes a second in a tenant, and every application in the tenant shares a wider limit, so the default of {GraphConnectorConstants.DefaultMaximumWritesPerSecond} leaves room for the tenant's other applications. JIM slows down further by itself while Graph reports the tenant is near its limit. Reads are not limited here; JIM waits whenever Graph asks it to.", Category = ConnectedSystemSettingCategory.General, Type = ConnectedSystemSettingType.Integer },
             new() { Name = GraphConnectorConstants.SettingMaxRetries, Required = false, DefaultIntValue = GraphConnectorConstants.DefaultMaxRetries, Description = $"How many times to retry a request that failed for a temporary reason, such as throttling (HTTP 429) or Graph being briefly unavailable, from 0 to {GraphConnectorConstants.MaximumMaxRetries}. JIM waits as long as Graph asks before each retry.", Category = ConnectedSystemSettingCategory.General, Type = ConnectedSystemSettingType.Integer },
-
-            new() { Name = "Source of Authority", Category = ConnectedSystemSettingCategory.Import, Type = ConnectedSystemSettingType.Heading },
-            new() { Name = GraphConnectorConstants.SettingTrackSourceOfAuthority, Required = false, DefaultCheckboxValue = false, Description = "Whether to read, for each object synchronised from Active Directory, whether its Source of Authority has been switched to Entra ID, or switched back, so sourceOfAuthority shows where it is managed now. Turn it on in a hybrid tenant whose objects have their Source of Authority switched. It needs the User-OnPremisesSyncBehavior.ReadWrite.All and Group-OnPremisesSyncBehavior.ReadWrite.All permissions, the only ones Microsoft offers for reading it, which also allow changing it. Off, an object synchronised from Active Directory always reads as onPremisesDirectory.", Category = ConnectedSystemSettingCategory.Import, Type = ConnectedSystemSettingType.CheckBox },
         ];
     }
 
@@ -509,7 +517,7 @@ public class GraphConnector : IConnector, IConnectorCapabilities, IConnectorSett
             {
                 using var client = await CreateClientAsync(settingValues, logger, GraphClientPurpose.ConnectionTest);
                 var token = await client.GetAccessTokenAsync(CancellationToken.None);
-                var permissions = GraphPermissions.Check(GraphAccessToken.ReadRoles(token), TracksSourceOfAuthority(settingValues));
+                var permissions = GraphPermissions.Check(GraphAccessToken.ReadRoles(token));
                 if (permissions.Error != null)
                     return [Error(tenantId, permissions.Error)];
 
@@ -564,10 +572,6 @@ public class GraphConnector : IConnector, IConnectorCapabilities, IConnectorSett
 
         return identified && !string.IsNullOrWhiteSpace(Find(settingValues, credential)?.StringEncryptedValue);
     }
-
-    /// <summary>Whether Track Source of Authority Changes is on.</summary>
-    internal static bool TracksSourceOfAuthority(IEnumerable<ConnectedSystemSettingValue>? settingValues) =>
-        settingValues?.FirstOrDefault(s => s.Setting?.Name == GraphConnectorConstants.SettingTrackSourceOfAuthority)?.CheckboxValue == true;
 
     private static void CheckRange(List<ConnectedSystemSettingValue> settingValues, string name, int minimum, int maximum, List<ConnectorSettingValueValidationResult> response)
     {

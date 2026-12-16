@@ -359,15 +359,52 @@ public partial class SyncRepository : ISyncRepository
     // CreateConnectedSystemObjectsAsync is an owned implementation in
     // SyncRepository.CsOperations.cs — uses parallel multi-connection writes.
 
-    public Task UpdateConnectedSystemObjectsAsync(
+    public async Task UpdateConnectedSystemObjectsAsync(
         List<ConnectedSystemObject> connectedSystemObjects,
         List<(Guid CsoId, ConnectedSystemObjectAttributeValue Value)>? pendingAdditions = null,
         List<Guid>? pendingRemovalIds = null)
-        => _repo.ConnectedSystems.UpdateConnectedSystemObjectsAsync(connectedSystemObjects, pendingAdditions, pendingRemovalIds);
+    {
+        await _repo.ConnectedSystems.UpdateConnectedSystemObjectsAsync(connectedSystemObjects, pendingAdditions, pendingRemovalIds);
+        await ClearCoverageOfUnjoinedAsync(connectedSystemObjects);
+    }
 
-    public Task<int> UpdateConnectedSystemObjectJoinStatesAsync(List<ConnectedSystemObject> connectedSystemObjects,
+    public async Task<int> UpdateConnectedSystemObjectJoinStatesAsync(List<ConnectedSystemObject> connectedSystemObjects,
         IReadOnlyDictionary<Guid, uint>? synchronisationPendingSeenRowVersions = null)
-        => _repo.ConnectedSystems.UpdateConnectedSystemObjectJoinStatesAsync(connectedSystemObjects, synchronisationPendingSeenRowVersions);
+    {
+        var updated = await _repo.ConnectedSystems.UpdateConnectedSystemObjectJoinStatesAsync(connectedSystemObjects, synchronisationPendingSeenRowVersions);
+        await ClearCoverageOfUnjoinedAsync(connectedSystemObjects);
+        return updated;
+    }
+
+    /// <summary>
+    /// Deletes the coverage rows of every one of <paramref name="connectedSystemObjects"/> that is no longer joined (#3170): a
+    /// coverage row never outlives the join it was recorded under, or a rule that covered an account in an earlier life would
+    /// deprovision it in a later one. Asks the row, not the in-memory object, so it follows whatever the write left in the
+    /// database. Raw SQL, parameterised; the rows are never tracked on this context, so no tracker fix-up is needed.
+    /// </summary>
+    private async Task ClearCoverageOfUnjoinedAsync(IEnumerable<ConnectedSystemObject> connectedSystemObjects)
+    {
+        var unjoinedIds = connectedSystemObjects.Where(cso => cso.MetaverseObjectId == null).Select(cso => cso.Id).Distinct().ToArray();
+        if (unjoinedIds.Length == 0 || !_context.Database.IsRelational())
+            return;
+
+        await ClearCoverageOfUnjoinedByIdAsync(unjoinedIds);
+    }
+
+    private async Task ClearCoverageOfUnjoinedByIdAsync(Guid[] connectedSystemObjectIds)
+    {
+        const string sql = """
+            DELETE FROM "ExportRuleCoverages" c
+            WHERE c."ConnectedSystemObjectId" = ANY(@csoIds)
+              AND NOT EXISTS (SELECT 1 FROM "ConnectedSystemObjects" o WHERE o."Id" = c."ConnectedSystemObjectId" AND o."MetaverseObjectId" IS NOT NULL)
+            """;
+
+        var connection = (NpgsqlConnection)_context.Database.GetDbConnection();
+        await using var connectionLease = await RawSqlConnectionLease.AcquireAsync(connection);
+        await using var command = new NpgsqlCommand(sql, connection, (NpgsqlTransaction?)_context.Database.CurrentTransaction?.GetDbTransaction());
+        command.Parameters.Add(new NpgsqlParameter("csoIds", NpgsqlDbType.Array | NpgsqlDbType.Uuid) { Value = connectedSystemObjectIds });
+        await command.ExecuteNonQueryAsync();
+    }
 
     public Task ClearConnectedSystemObjectScopeReviewPendingAsync(IReadOnlyCollection<Guid> ids)
         => _repo.ConnectedSystems.ClearConnectedSystemObjectScopeReviewPendingAsync(ids);
@@ -785,6 +822,16 @@ public partial class SyncRepository : ISyncRepository
         return result;
     }
 
+    public async Task<DateTime?> GetExportRuleCoverageRecordedAsync(Guid connectedSystemObjectId, int syncRuleId)
+    {
+        // One row by the composite key, read only for an account a rule is about to deprovision in a preview (#3170).
+        var recorded = await _context.ExportRuleCoverages.AsNoTracking()
+            .Where(coverage => coverage.ConnectedSystemObjectId == connectedSystemObjectId && coverage.SyncRuleId == syncRuleId)
+            .Select(coverage => (DateTime?)coverage.Recorded)
+            .SingleOrDefaultAsync();
+        return recorded.HasValue ? DateTime.SpecifyKind(recorded.Value, DateTimeKind.Utc) : null;
+    }
+
     public async Task<JIM.Models.Logic.DTOs.ExportRuleCoveredValueCounts> GetExportRuleCoveredValueCountsAsync(int syncRuleId, IReadOnlyCollection<int> attributeIds)
     {
         var counts = new JIM.Models.Logic.DTOs.ExportRuleCoveredValueCounts();
@@ -915,6 +962,10 @@ public partial class SyncRepository : ISyncRepository
             page.Add((reader.GetGuid(0), reader.GetGuid(1)));
         return page;
     }
+
+    public async Task<int> CountExportRulesAwaitingCoverageAsync()
+        => await _context.SyncRules.AsNoTracking()
+            .CountAsync(rule => rule.Enabled && rule.Direction == SyncRuleDirection.Export && rule.CoverageRecordedAt == null);
 
     public async Task MarkSyncRuleCoverageRecordedAsync(int syncRuleId, DateTime recordedAt)
     {
@@ -1141,6 +1192,15 @@ public partial class SyncRepository : ISyncRepository
             .Select(cs => new { cs.Id, cs.Name })
             .ToDictionaryAsync(cs => cs.Id, cs => cs.Name);
 
+    public Task<Dictionary<int, string>> GetConnectorDefinitionNamesAsync(IReadOnlyCollection<int> connectedSystemIds)
+        // EF projection is fine here: two configuration-sized tables, read once when an export evaluation cache is
+        // built (#3210), not a per-object hot-path query.
+        => _context.ConnectedSystems
+            .AsNoTracking()
+            .Where(cs => connectedSystemIds.Contains(cs.Id))
+            .Select(cs => new { cs.Id, cs.ConnectorDefinition.Name })
+            .ToDictionaryAsync(cs => cs.Id, cs => cs.Name);
+
     public Task<Dictionary<int, string>> GetMetaverseAttributeNamesAsync()
         // Same rationale as the Connected System names above: a tiny table, read at most once per run.
         => _context.MetaverseAttributes
@@ -1235,8 +1295,11 @@ public partial class SyncRepository : ISyncRepository
     public Task CreateConnectedSystemObjectAsync(ConnectedSystemObject connectedSystemObject)
         => _repo.ConnectedSystems.CreateConnectedSystemObjectAsync(connectedSystemObject);
 
-    public Task UpdateConnectedSystemObjectAsync(ConnectedSystemObject connectedSystemObject)
-        => _repo.ConnectedSystems.UpdateConnectedSystemObjectAsync(connectedSystemObject);
+    public async Task UpdateConnectedSystemObjectAsync(ConnectedSystemObject connectedSystemObject)
+    {
+        await _repo.ConnectedSystems.UpdateConnectedSystemObjectAsync(connectedSystemObject);
+        await ClearCoverageOfUnjoinedAsync([connectedSystemObject]);
+    }
 
     public Task UpdateConnectedSystemObjectWithNewAttributeValuesAsync(
         ConnectedSystemObject connectedSystemObject,
@@ -1344,6 +1407,10 @@ public partial class SyncRepository : ISyncRepository
 
     public Task<List<ConnectedSystemObjectAttributeValue>> GetCsoAttributeValuesByCsoIdsAsync(IEnumerable<Guid> csoIds)
         => _repo.ConnectedSystems.GetCsoAttributeValuesByCsoIdsAsync(csoIds);
+
+    public Task<List<ConnectedSystemObjectAttributeValue>> GetConnectedSystemObjectAttributeValuesAsync(
+        IReadOnlyCollection<Guid> connectedSystemObjectIds, IReadOnlyCollection<int>? attributeIds)
+        => _repo.ConnectedSystems.GetConnectedSystemObjectAttributeValuesAsync(connectedSystemObjectIds, attributeIds);
 
     public Task<List<ConnectedSystemObjectAttributeValue>> GetCsoAttributeValuesForExportEvaluationAsync(
         IReadOnlyCollection<Guid> csoIds, IReadOnlyCollection<ExportEvaluationMemberQuestion> memberQuestions)

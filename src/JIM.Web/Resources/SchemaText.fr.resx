@@ -1091,39 +1091,6 @@
   <data name="NoRulesHint" xml:space="preserve">
     <value>Les objets de ce type ne correspondront que s’ils sont joints manuellement. Utilisez le panneau Ajouter une règle de correspondance ci-dessus pour en définir une.</value>
   </data>
-  <data name="MatchingRuleCreated" xml:space="preserve">
-    <value>La règle de correspondance a été créée.</value>
-  </data>
-  <data name="MatchingRuleCreateFailed" xml:space="preserve">
-    <value>Échec de la création de la règle de correspondance. Réessayez ou consultez les journaux du serveur pour plus de détails.</value>
-  </data>
-  <data name="DeleteMatchingRuleTitle" xml:space="preserve">
-    <value>Supprimer la règle de correspondance</value>
-  </data>
-  <data name="DeleteMatchingRuleMessage" xml:space="preserve">
-    <value>Voulez-vous vraiment supprimer cette règle de correspondance ? Cette action est irréversible.</value>
-  </data>
-  <data name="MatchingRuleDeleted" xml:space="preserve">
-    <value>La règle de correspondance a été supprimée.</value>
-  </data>
-  <data name="MatchingRuleDeleteFailed" xml:space="preserve">
-    <value>Échec de la suppression de la règle de correspondance. Réessayez ou consultez les journaux du serveur pour plus de détails.</value>
-  </data>
-  <data name="MatchingRuleCaseState" xml:space="preserve">
-    <value>La règle de correspondance est désormais {0}.</value>
-  </data>
-  <data name="CaseSensitiveWord" xml:space="preserve">
-    <value>sensible à la casse</value>
-  </data>
-  <data name="CaseInsensitiveWord" xml:space="preserve">
-    <value>insensible à la casse</value>
-  </data>
-  <data name="MatchingRuleUpdateFailed" xml:space="preserve">
-    <value>Échec de la mise à jour de la règle de correspondance. Réessayez ou consultez les journaux du serveur pour plus de détails.</value>
-  </data>
-  <data name="MatchingRulesReorderFailed" xml:space="preserve">
-    <value>Échec du réordonnancement des règles de correspondance. Réessayez ou consultez les journaux du serveur pour plus de détails.</value>
-  </data>
   <data name="ModeSwitchFailed" xml:space="preserve">
     <value>Échec du changement de mode : {0}</value>
   </data>
@@ -1525,5 +1492,53 @@
   </data>
   <data name="DataFlowPriorityTooltipNoOrder" xml:space="preserve">
     <value>Cet attribut Metaverse utilise le mode de contribution « {0} » : chaque règle de synchronisation qui y contribue ajoute ses valeurs, l’ordre de priorité n’est donc pas utilisé.</value>
+  </data>
+  <data name="MatchingUnsavedSummary" xml:space="preserve">
+    <value>Modifications non enregistrées : {0}.</value>
+  </data>
+  <data name="MatchingSummaryAddedOne" xml:space="preserve">
+    <value>{0} règle ajoutée</value>
+  </data>
+  <data name="MatchingSummaryAddedOther" xml:space="preserve">
+    <value>{0} règles ajoutées</value>
+  </data>
+  <data name="MatchingSummaryRemovedOne" xml:space="preserve">
+    <value>{0} règle supprimée</value>
+  </data>
+  <data name="MatchingSummaryRemovedOther" xml:space="preserve">
+    <value>{0} règles supprimées</value>
+  </data>
+  <data name="MatchingSummaryChangedOne" xml:space="preserve">
+    <value>{0} règle modifiée</value>
+  </data>
+  <data name="MatchingSummaryChangedOther" xml:space="preserve">
+    <value>{0} règles modifiées</value>
+  </data>
+  <data name="MatchingSummaryOrderChanged" xml:space="preserve">
+    <value>ordre modifié</value>
+  </data>
+  <data name="MatchingRulesSaved" xml:space="preserve">
+    <value>Les règles de correspondance d’objets ont été enregistrées.</value>
+  </data>
+  <data name="MatchingRulesSaveFailed" xml:space="preserve">
+    <value>Échec de l’enregistrement des règles de correspondance d’objets. Vos modifications sont toujours affichées. Réessayez ou consultez les journaux du serveur pour plus de détails.</value>
+  </data>
+  <data name="MatchingRulesSavedReloadFailed" xml:space="preserve">
+    <value>Les règles de correspondance d’objets ont été enregistrées, mais n’ont pas pu être rechargées. Actualisez la page pour les afficher.</value>
+  </data>
+  <data name="MatchingPreviewStale" xml:space="preserve">
+    <value>Les règles ont été modifiées depuis cet aperçu : il ne décrit donc plus ce que l’enregistrement ferait. Relancez l’aperçu pour obtenir une réponse sur les modifications actuelles.</value>
+  </data>
+  <data name="MatchingModeSwitchBlockedByUnsaved" xml:space="preserve">
+    <value>Enregistrez ou réinitialisez vos modifications non enregistrées des règles de correspondance d’objets avant de changer de mode.</value>
+  </data>
+  <data name="MatchingLeavePageBody" xml:space="preserve">
+    <value>Vous avez des modifications non enregistrées des règles de correspondance d’objets de {0}. Si vous quittez cette page, elles seront perdues.</value>
+  </data>
+  <data name="MatchingLeavePageDiscard" xml:space="preserve">
+    <value>Abandonner et quitter</value>
+  </data>
+  <data name="MatchingLeavePageStay" xml:space="preserve">
+    <value>Rester sur cette page</value>
   </data>
 </root>

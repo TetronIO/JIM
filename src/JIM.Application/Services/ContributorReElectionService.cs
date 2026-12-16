@@ -175,8 +175,8 @@ public static class ContributorReElectionService
                 // exists and is joined at recall time, so its references resolve in this single pass. This is the final
                 // opportunity to resolve them in this operation, hence isFinalReferencePass (an unresolvable reference warns).
                 var objectTypesForSurvivor = new List<ConnectedSystemObjectType>(objectTypes);
-                if (survivor.Type != null && objectTypesForSurvivor.All(t => t.Id != survivor.Type.Id))
-                    objectTypesForSurvivor.Add(survivor.Type);
+                if (objectTypesForSurvivor.All(t => t.Id != survivor.TypeId))
+                    objectTypesForSurvivor.Add(ResolveSurvivorObjectType(survivor, rule));
 
                 syncEngine.FlowInboundAttributes(survivor, rule, objectTypesForSurvivor, expressionEvaluator,
                     skipReferenceAttributes: false, onlyReferenceAttributes: false, isFinalReferencePass: true, priorityContext);
@@ -319,7 +319,8 @@ public static class ContributorReElectionService
     /// The distinct (surviving Connected System Object, contributing rule) pairs to re-flow, highest priority first so the
     /// strongest surviving contributor is written first and the gate skips the rest. DistinctBy keeps each pair's first
     /// (highest-priority) occurrence, so the ordering guarantee survives the dedup. Shared by re-election and its
-    /// pre-flight, so the pre-flight checks exactly the pairs re-election evaluates.
+    /// pre-flight, so the pre-flight checks exactly the pairs re-election evaluates. A rule pairs only with objects of its
+    /// own Object Type, as synchronisation applies it (#3080): another type holds none of the attributes its mappings read.
     /// </summary>
     private static List<(ConnectedSystemObject Cso, SyncRule Rule)> SelectSurvivorsToReflow(int objectTypeId,
         IEnumerable<int> reElectableAttributeIds, IReadOnlyCollection<ConnectedSystemObject> joinedCsos,
@@ -331,11 +332,34 @@ public static class ContributorReElectionService
                 .Select(r => r!)
                 .SelectMany(rule => joinedCsos
                     .Where(c => c.ConnectedSystemId == rule.ConnectedSystemId &&
+                                c.TypeId == rule.ConnectedSystemObjectTypeId &&
                                 scope.IsEligibleSurvivor(c) &&
                                 c.Status != ConnectedSystemObjectStatus.Obsolete)
                     .Select(survivor => (Cso: survivor, Rule: rule))))
             .DistinctBy(pair => (pair.Cso.Id, pair.Rule.Id))
             .ToList();
+
+    /// <summary>
+    /// The survivor's Connected System Object Type, carrying the attributes the re-flow looks each mapping's source up in:
+    /// the contributing rule's own type, which the rules are loaded with, else the survivor's own
+    /// <see cref="ConnectedSystemObject.Type"/>.
+    /// </summary>
+    /// <remarks>
+    /// The survivor reads include the type but not its attributes, so a survivor's own type carries them only where a
+    /// tracking context's identity fix-up joined it to the rules' instance. JIM.Web's context does not track, and the
+    /// Connected System deletion preview runs there: every survivor's type came back empty, the re-flow found no source
+    /// attribute and flowed nothing, and the preview reported as cleared every value the deletion then handed to a
+    /// surviving contributor (#3080). A type with no attributes is refused rather than used, because re-electing from it
+    /// silently clears what the survivor holds.
+    /// </remarks>
+    private static ConnectedSystemObjectType ResolveSurvivorObjectType(ConnectedSystemObject survivor, SyncRule rule)
+    {
+        var ruleType = rule.ConnectedSystemObjectType?.Id == survivor.TypeId ? rule.ConnectedSystemObjectType : null;
+        return new[] { ruleType, survivor.Type }.FirstOrDefault(type => type is { Attributes.Count: > 0 })
+            ?? throw new InvalidDataException(
+                $"Connected System Object {survivor.Id} cannot be re-elected through Synchronisation Rule {rule.Id}: its Object Type " +
+                $"{survivor.TypeId} was loaded without its attributes, so its values would not flow and the attributes it holds would be cleared.");
+    }
 
     /// <summary>
     /// Whether a survivor from the discovery load lacks what re-flowing or scoping it reads: its object type, its values,

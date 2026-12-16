@@ -15,105 +15,107 @@
    the page's change-tracked edits. Results are shown until the next run and never stored. *@
 
 <MudPaper Outlined="true" Class="@($"pa-4 {Class}")" data-testid="jim-test-cases-panel">
-    <div class="d-flex align-center flex-wrap gap-2">
-        <MudText Typo="Typo.h6" Class="flex-grow-1">@SyncRuleText.TestCasesHeading</MudText>
-        <MudButton Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.PlayArrow" OnClick="RunAllAsync"
-                   Disabled="@(_testCases.Count == 0 || _running)" data-testid="jim-test-cases-run-all">@SyncRuleText.RunAllButton</MudButton>
-        @if (_coverageOptions.Count > 0)
-        {
-            <MudMenu Label="@SyncRuleText.NewTestCaseMenu" Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.Add" EndIcon="@Icons.Material.Filled.ArrowDropDown"
-                     data-testid="jim-test-cases-new">
-                @foreach (var option in _coverageOptions)
-                {
-                    var chosen = option;
-                    <MudMenuItem OnClick="@(() => NewAsync(chosen))">@chosen.Label</MudMenuItem>
-                }
-            </MudMenu>
-        }
-    </div>
-    <MudText Typo="Typo.body2" Class="mud-text-secondary mt-1">
-        @(ConnectedSystem != null
-            ? SyncRuleText.TestCasesIntroConnectedSystem
-            : SyncRuleText.TestCasesIntroRule)
-    </MudText>
-
-    @if (_loading)
-    {
-        <MudProgressLinear Indeterminate="true" Class="mt-4" />
-    }
-    else if (_testCases.Count == 0)
-    {
-        <TableEmptyState Icon="@Icons.Material.Outlined.FactCheck" PrimaryText="@SyncRuleText.NoTestCasesYet"
-                         SecondaryText="@(ConnectedSystem != null
-                             ? SyncRuleText.NoTestCasesYetConnectedSystem
-                             : SyncRuleText.NoTestCasesYetRule)" />
-    }
-    else
-    {
-        <MudSimpleTable Dense="true" Hover="true" Class="mt-4" Style="overflow-x: auto">
-            <thead>
-                <tr><th>@CommonText.ColumnName</th><th>@SyncRuleText.TestsColumn</th><th>@SyncRuleText.ExpectsHeading</th><th class="jim-fill-column">@SyncRuleText.ResultLabel</th><th></th></tr>
-            </thead>
-            <tbody>
-                @foreach (var testCase in _testCases)
-                {
-                    var current = testCase;
-                    _results.TryGetValue(current.Id, out var result);
-                    <tr @key="current.Id" data-testid="jim-test-case-row">
-                        <td class="jim-nowrap">@current.Name</td>
-                        <td class="jim-nowrap">@Coverage(current)</td>
-                        <td><OneLineText Text="@ConfigurationTestCaseDisplay.DescribeExpectation(current.Expectation)" /></td>
-                        <td class="jim-fill-column">
-                            @if (result != null)
-                            {
-                                <div class="jim-one-line-list">
-                                    <MudChip T="string" Size="Size.Small" Color="@StatusColour(result.Status)" Class="ma-0 mr-2"
-                                             data-testid="jim-test-case-status">@StatusLabel(result.Status)</MudChip>
-                                    <span class="jim-one-line-list-value"><OneLineText Text="@result.Summary" /></span>
-                                    @if (result.RanAsOfNow)
-                                    {
-                                        <MudTooltip Arrow="true" Placement="Placement.Top"
-                                                    Text="@SyncRuleText.RanAsOfNowTooltip">
-                                            <MudIcon Icon="@Icons.Material.Outlined.Schedule" Size="Size.Small" Class="ml-1" />
-                                        </MudTooltip>
-                                    }
-                                </div>
-                            }
-                            else
-                            {
-                                <MudText Typo="Typo.body2" Class="mud-text-secondary">@SyncRuleText.NotRun</MudText>
-                            }
-                        </td>
-                        <td class="jim-nowrap">
-                            <MudTooltip Text="@SyncRuleText.RunTooltip" Arrow="true" Placement="Placement.Top">
-                                <MudIconButton Icon="@Icons.Material.Filled.PlayArrow" Size="Size.Small" OnClick="@(() => RunAsync([current]))"
-                                               Disabled="_running" aria-label="@string.Format(System.Globalization.CultureInfo.CurrentCulture, SyncRuleText.RunNamedAria, current.Name)" />
-                            </MudTooltip>
-                            <MudTooltip Text="@CommonText.Edit" Arrow="true" Placement="Placement.Top">
-                                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="@(() => EditAsync(current))"
-                                               aria-label="@string.Format(System.Globalization.CultureInfo.CurrentCulture, SyncRuleText.EditNamedAria, current.Name)" />
-                            </MudTooltip>
-                            <MudTooltip Text="@CommonText.Delete" Arrow="true" Placement="Placement.Top">
-                                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" OnClick="@(() => DeleteAsync(current))"
-                                               aria-label="@string.Format(System.Globalization.CultureInfo.CurrentCulture, SyncRuleText.DeleteNamedAria, current.Name)" />
-                            </MudTooltip>
-                        </td>
-                    </tr>
-                    @if (result is { Problems.Count: > 1 })
+    <SectionStack>
+        <div class="d-flex align-center flex-wrap gap-2">
+            <MudText Typo="Typo.h6" Class="flex-grow-1">@SyncRuleText.TestCasesHeading</MudText>
+            <MudButton Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.PlayArrow" OnClick="RunAllAsync"
+                       Disabled="@(_testCases.Count == 0 || _running)" data-testid="jim-test-cases-run-all">@SyncRuleText.RunAllButton</MudButton>
+            @if (_coverageOptions.Count > 0)
+            {
+                <MudMenu Label="@SyncRuleText.NewTestCaseMenu" Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.Add" EndIcon="@Icons.Material.Filled.ArrowDropDown"
+                         data-testid="jim-test-cases-new">
+                    @foreach (var option in _coverageOptions)
                     {
-                        <tr>
-                            <td colspan="5">
-                                @foreach (var problem in result.Problems)
+                        var chosen = option;
+                        <MudMenuItem OnClick="@(() => NewAsync(chosen))">@chosen.Label</MudMenuItem>
+                    }
+                </MudMenu>
+            }
+        </div>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary jim-section-caption">
+            @(ConnectedSystem != null
+                ? SyncRuleText.TestCasesIntroConnectedSystem
+                : SyncRuleText.TestCasesIntroRule)
+        </MudText>
+
+        @if (_loading)
+        {
+            <MudProgressLinear Indeterminate="true" />
+        }
+        else if (_testCases.Count == 0)
+        {
+            <TableEmptyState Icon="@Icons.Material.Outlined.FactCheck" PrimaryText="@SyncRuleText.NoTestCasesYet"
+                             SecondaryText="@(ConnectedSystem != null
+                                 ? SyncRuleText.NoTestCasesYetConnectedSystem
+                                 : SyncRuleText.NoTestCasesYetRule)" />
+        }
+        else
+        {
+            <MudSimpleTable Dense="true" Hover="true" Style="overflow-x: auto">
+                <thead>
+                    <tr><th>@CommonText.ColumnName</th><th>@SyncRuleText.TestsColumn</th><th>@SyncRuleText.ExpectsHeading</th><th class="jim-fill-column">@SyncRuleText.ResultLabel</th><th></th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var testCase in _testCases)
+                    {
+                        var current = testCase;
+                        _results.TryGetValue(current.Id, out var result);
+                        <tr @key="current.Id" data-testid="jim-test-case-row">
+                            <td class="jim-nowrap">@current.Name</td>
+                            <td class="jim-nowrap">@Coverage(current)</td>
+                            <td><OneLineText Text="@ConfigurationTestCaseDisplay.DescribeExpectation(current.Expectation)" /></td>
+                            <td class="jim-fill-column">
+                                @if (result != null)
                                 {
-                                    <MudText Typo="Typo.body2" Class="mud-text-secondary">@problem</MudText>
+                                    <div class="jim-one-line-list">
+                                        <MudChip T="string" Size="Size.Small" Color="@StatusColour(result.Status)" Class="ma-0 mr-2"
+                                                 data-testid="jim-test-case-status">@StatusLabel(result.Status)</MudChip>
+                                        <span class="jim-one-line-list-value"><OneLineText Text="@result.Summary" /></span>
+                                        @if (result.RanAsOfNow)
+                                        {
+                                            <MudTooltip Arrow="true" Placement="Placement.Top"
+                                                        Text="@SyncRuleText.RanAsOfNowTooltip">
+                                                <MudIcon Icon="@Icons.Material.Outlined.Schedule" Size="Size.Small" Class="ml-1" />
+                                            </MudTooltip>
+                                        }
+                                    </div>
+                                }
+                                else
+                                {
+                                    <MudText Typo="Typo.body2" Class="mud-text-secondary">@SyncRuleText.NotRun</MudText>
                                 }
                             </td>
+                            <td class="jim-nowrap">
+                                <MudTooltip Text="@SyncRuleText.RunTooltip" Arrow="true" Placement="Placement.Top">
+                                    <MudIconButton Icon="@Icons.Material.Filled.PlayArrow" Size="Size.Small" OnClick="@(() => RunAsync([current]))"
+                                                   Disabled="_running" aria-label="@string.Format(System.Globalization.CultureInfo.CurrentCulture, SyncRuleText.RunNamedAria, current.Name)" />
+                                </MudTooltip>
+                                <MudTooltip Text="@CommonText.Edit" Arrow="true" Placement="Placement.Top">
+                                    <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="@(() => EditAsync(current))"
+                                                   aria-label="@string.Format(System.Globalization.CultureInfo.CurrentCulture, SyncRuleText.EditNamedAria, current.Name)" />
+                                </MudTooltip>
+                                <MudTooltip Text="@CommonText.Delete" Arrow="true" Placement="Placement.Top">
+                                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" OnClick="@(() => DeleteAsync(current))"
+                                                   aria-label="@string.Format(System.Globalization.CultureInfo.CurrentCulture, SyncRuleText.DeleteNamedAria, current.Name)" />
+                                </MudTooltip>
+                            </td>
                         </tr>
+                        @if (result is { Problems.Count: > 1 })
+                        {
+                            <tr>
+                                <td colspan="5">
+                                    @foreach (var problem in result.Problems)
+                                    {
+                                        <MudText Typo="Typo.body2" Class="mud-text-secondary">@problem</MudText>
+                                    }
+                                </td>
+                            </tr>
+                        }
                     }
-                }
-            </tbody>
-        </MudSimpleTable>
-    }
+                </tbody>
+            </MudSimpleTable>
+        }
+    </SectionStack>
 </MudPaper>
 
 @code {

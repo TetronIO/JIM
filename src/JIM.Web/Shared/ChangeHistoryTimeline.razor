@@ -16,8 +16,9 @@
 }
 else
 {
+    <SectionStack>
     <!-- Search and Filter Controls -->
-    <MudPaper Elevation="0" Outlined="true" Class="pa-4 mb-4">
+    <MudPaper Elevation="0" Outlined="true" Class="pa-4">
         <MudGrid>
             <MudItem xs="12" sm="6" md="3">
                 <SearchField @bind-Value="_searchText" Label="@ActivityText.ActivityHistorySearch" />
@@ -218,6 +219,7 @@ else
             }
                             }
                         </MudTimeline>
+    </SectionStack>
                     }
 
                     <!-- Change Details Dialog -->
@@ -251,10 +253,11 @@ else
                                 </MudStack>
                             </TitleContent>
                             <DialogContent>
+                                <SectionStack>
                                 @if (_selectedChange != null)
                                 {
                                     <!-- Initiator Context Section: Who | How | Activity -->
-                                    <MudPaper Class="pa-3 mb-4" Outlined="true">
+                                    <MudPaper Class="pa-3" Outlined="true">
                                         <div style="display: flex; flex-wrap: wrap; gap: 24px;">
                                             <!-- Initiated By (Who) - the principal that triggered the change -->
                                             <div>
@@ -299,7 +302,7 @@ else
                                         <!-- Aggregated Summary (shown when more than 1 change) -->
                                         @if (_selectedChange.AttributeChanges.Count > 1)
                                         {
-                                            <MudExpansionPanels Elevation="0" Class="mb-4">
+                                            <MudExpansionPanels Elevation="0">
                                                 <MudExpansionPanel Text="@ActivityText.ActivityHistorySummary">
                                                     <MudGrid Spacing="2">
                                                         @foreach (var summary in GetAggregatedSummary(_selectedChange))
@@ -504,6 +507,7 @@ else
                                                     @ActivityText.ActivityNoAttributeChangesOperation
                                                 </MudText>
                                             }
+                                        </SectionStack>
                                         </DialogContent>
                                         <DialogActions>
                                             <MudButton OnClick="CloseDetailsDialog">@CommonText.Close</MudButton>

@@ -408,4 +408,28 @@
   <data name="SyncPreviewFlowNotEvaluated" xml:space="preserve">
     <value>Der Ausdruck mit dem Ziel „{0}“ wurde nicht ausgewertet: Eine erforderliche Eingabe hat keinen Wert.</value>
   </data>
+  <data name="ExportRuleNeverCovered" xml:space="preserve">
+    <value>Außerhalb des Geltungsbereichs von {0}: unverändert gelassen. Die Regel hat dieses Objekt nie abgedeckt, daher gilt ihre Deprovisionierungsaktion ({1}) nicht. Es wird nichts exportiert.</value>
+  </data>
+  <data name="ExportRuleCoverageNotRecorded" xml:space="preserve">
+    <value>{0} hat noch nicht fertig erfasst, welche Konten sie abdeckt. Die nächste Synchronisierung erfasst dies zuerst, daher kann diese Vorschau eine Deprovisionierung auslassen.</value>
+  </data>
+  <data name="ExportRuleManagedSince" xml:space="preserve">
+    <value>Verwaltet seit {1}: {0} hat dieses Objekt erstellt oder abgeglichen, daher gilt ihre Deprovisionierungsaktion, wenn das Metaverse-Objekt ihren Geltungsbereich verlässt.</value>
+  </data>
+  <data name="ExportRuleCoveredSince" xml:space="preserve">
+    <value>Abgedeckt seit {1}: {0} erfasst dieses Objekt seitdem in ihrem Geltungsbereich, daher gilt ihre Deprovisionierungsaktion, wenn das Metaverse-Objekt ihren Geltungsbereich verlässt.</value>
+  </data>
+  <data name="ExportDeprovisionActionDisconnect" xml:space="preserve">
+    <value>Trennen</value>
+  </data>
+  <data name="ExportDeprovisionActionDelete" xml:space="preserve">
+    <value>Löschen</value>
+  </data>
+  <data name="ExportDeprovisionActionDisable" xml:space="preserve">
+    <value>Deaktivieren</value>
+  </data>
+  <data name="SyncPreviewDownstreamDisconnectOnlyNoCoverage" xml:space="preserve">
+    <value>Das Löschen des Metaverse-Objekts würde das zugehörige Objekt des verbundenen Systems in „{0}“ trennen, ohne es zu deprovisionieren (die passende Export-Synchronisierungsregel hat dieses Konto nie abgedeckt, daher gilt ihre Deprovisionierungsaktion nicht).</value>
+  </data>
 </root>

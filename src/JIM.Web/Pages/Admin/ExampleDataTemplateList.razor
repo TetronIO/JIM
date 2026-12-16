@@ -15,95 +15,97 @@
 @* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
 
 <PageTitle>@ExampleDataText.ExampleDataTemplates</PageTitle>
-<MudText Typo="Typo.h3"><MudIcon Icon="@Icons.Material.Filled.Science" Size="Size.Large" Class="mr-2 mb-1" Style="vertical-align: middle;" /><span>@ExampleDataText.ExampleDataHeading</span> <span class="mud-primary-text">@ExampleDataText.TemplatesTitle</span>
+<MudText Typo="Typo.h3"><MudIcon Icon="@Icons.Material.Filled.Science" Size="Size.Large" Class="jim-title-icon" /><span>@ExampleDataText.ExampleDataHeading</span> <span class="mud-primary-text">@ExampleDataText.TemplatesTitle</span>
     <PageInfo Title="@ExampleDataText.ExampleDataTemplates" DocsPage="configuration/example-data.md#templates">
         @ExampleDataText.TemplateListInfo
     </PageInfo>
 </MudText>
 <MudBreadcrumbs Items="_breadcrumbs" Class="ps-0"></MudBreadcrumbs>
 
-<SegmentedToggle TValue="string" Options="@SiblingPages.ExampleData" Value="@("templates")"
-                 AriaLabel="@ExampleDataText.TemplatesOrDataSets" Class="mt-3" />
+<SectionStack>
+    <SegmentedToggle TValue="string" Options="@SiblingPages.ExampleData" Value="@("templates")"
+                     AriaLabel="@ExampleDataText.TemplatesOrDataSets" />
 
-@* ─── Templates ─── *@
-@* The infinite-scroll machinery (URL state, scroll restore, window loading, the toolbar count) lives in the
-   shared grid; this page loads the small configuration list once and windows it in memory. The page header
-   already names the list, so there is no toolbar title and the count carries the nouns. *@
-<VirtualisedDataGrid @ref="_grid" T="ExampleDataTemplateHeader"
-                     ContainerId="example-data-template-list"
-                     DefaultSortBy="name"
-                     LoadWindow="LoadWindowAsync"
-                     SingularName="@ExampleDataText.ExampleDataTemplate"
-                     PluralName="@ExampleDataText.ExampleDataTemplates">
-    <ToolBarExtras>
-        <MudButton OnClick="CreateAsync" StartIcon="@Icons.Material.Filled.Add" Variant="Variant.Filled" Color="Color.Primary"
-                   DropShadow="false">@ExampleDataText.NewTemplate</MudButton>
-    </ToolBarExtras>
-    <Columns>
-        <TemplateColumn Title="@CommonText.ColumnName" Sortable="false">
-            <HeaderTemplate>
-                <VirtualisedSortHeader Title="@CommonText.ColumnName" Name="name" />
-            </HeaderTemplate>
-            <CellTemplate>
-                <MudLink Href="@("/admin/example-data/templates/" + context.Item.Id)">@context.Item.Name</MudLink>
-            </CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn Title="@ExampleDataText.BuiltIn" Sortable="false">
-            <HeaderTemplate>
-                <VirtualisedSortHeader Title="@ExampleDataText.BuiltIn" Name="builtin" />
-            </HeaderTemplate>
-            <CellTemplate>
-                @(context.Item.BuiltIn ? CommonText.Yes : CommonText.No)
-            </CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn Title="@CommonText.ColumnCreated" Sortable="false">
-            <HeaderTemplate>
-                <VirtualisedSortHeader Title="@CommonText.ColumnCreated" Name="created" />
-            </HeaderTemplate>
-            <CellTemplate>
-                <MudTooltip Text="@context.Item.Created.ToLocalTime().ToFriendlyDate()" Arrow="true" Placement="Placement.Top">
-                    @context.Item.Created.ToLocalTime().ToRelativeTime()
-                </MudTooltip>
-            </CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn Title="@CommonText.ColumnActions" Sortable="false">
-            <HeaderTemplate>
-                <MudText Typo="Typo.button">@CommonText.ColumnActions</MudText>
-            </HeaderTemplate>
-            <CellTemplate>
-                <div class="d-flex justify-end gap-2">
-                    <MudTooltip Text="@ExampleDataText.Duplicate" Arrow="true" Placement="Placement.Top">
-                        <MudIconButton Icon="@Icons.Material.Outlined.ContentCopy" Variant="Variant.Filled" Size="Size.Small"
-                                       aria-label="@string.Format(CultureInfo.CurrentCulture, ExampleDataText.DuplicateNamed, context.Item.Name)" OnClick="_ => DuplicateAsync(context.Item)" />
+    @* ─── Templates ─── *@
+    @* The infinite-scroll machinery (URL state, scroll restore, window loading, the toolbar count) lives in the
+       shared grid; this page loads the small configuration list once and windows it in memory. The page header
+       already names the list, so there is no toolbar title and the count carries the nouns. *@
+    <VirtualisedDataGrid @ref="_grid" T="ExampleDataTemplateHeader"
+                         ContainerId="example-data-template-list"
+                         DefaultSortBy="name"
+                         LoadWindow="LoadWindowAsync"
+                         SingularName="@ExampleDataText.ExampleDataTemplate"
+                         PluralName="@ExampleDataText.ExampleDataTemplates">
+        <ToolBarExtras>
+            <MudButton OnClick="CreateAsync" StartIcon="@Icons.Material.Filled.Add" Variant="Variant.Filled" Color="Color.Primary"
+                       DropShadow="false">@ExampleDataText.NewTemplate</MudButton>
+        </ToolBarExtras>
+        <Columns>
+            <TemplateColumn Title="@CommonText.ColumnName" Sortable="false">
+                <HeaderTemplate>
+                    <VirtualisedSortHeader Title="@CommonText.ColumnName" Name="name" />
+                </HeaderTemplate>
+                <CellTemplate>
+                    <MudLink Href="@("/admin/example-data/templates/" + context.Item.Id)">@context.Item.Name</MudLink>
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn Title="@ExampleDataText.BuiltIn" Sortable="false">
+                <HeaderTemplate>
+                    <VirtualisedSortHeader Title="@ExampleDataText.BuiltIn" Name="builtin" />
+                </HeaderTemplate>
+                <CellTemplate>
+                    @(context.Item.BuiltIn ? CommonText.Yes : CommonText.No)
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn Title="@CommonText.ColumnCreated" Sortable="false">
+                <HeaderTemplate>
+                    <VirtualisedSortHeader Title="@CommonText.ColumnCreated" Name="created" />
+                </HeaderTemplate>
+                <CellTemplate>
+                    <MudTooltip Text="@context.Item.Created.ToLocalTime().ToFriendlyDate()" Arrow="true" Placement="Placement.Top">
+                        @context.Item.Created.ToLocalTime().ToRelativeTime()
                     </MudTooltip>
-                    <MudTooltip Text="@(context.Item.BuiltIn ? ExampleDataText.BuiltInTemplatesCannotBeDeleted : CommonText.Delete)" Arrow="true" Placement="Placement.Top">
-                        <MudIconButton Icon="@Icons.Material.Outlined.Delete" Variant="Variant.Filled" Size="Size.Small" Color="Color.Error"
-                                       aria-label="@string.Format(CultureInfo.CurrentCulture, ExampleDataText.DeleteNamed, context.Item.Name)" Disabled="@context.Item.BuiltIn"
-                                       OnClick="_ => DeleteAsync(context.Item)" />
-                    </MudTooltip>
-                </div>
-            </CellTemplate>
-        </TemplateColumn>
-    </Columns>
-    <EmptyContent Context="grid">
-        @if (!string.IsNullOrWhiteSpace(grid.SearchText))
-        {
-            <TableEmptyState Icon="@Icons.Material.Filled.SearchOff"
-                             PrimaryText="@string.Format(CultureInfo.CurrentCulture, ExampleDataText.NoTemplatesMatch, grid.SearchText)"
-                             SecondaryText="@CommonText.TrySearchAgain"
-                             ActionText="@CommonText.ClearSearch"
-                             OnAction="@(() => grid.ClearSearchAsync())" />
-        }
-        else
-        {
-            <TableEmptyState Icon="@Icons.Material.Filled.Science"
-                             PrimaryText="@ExampleDataText.NoTemplatesYet"
-                             SecondaryText="@ExampleDataText.NoTemplatesYetHint"
-                             ActionText="@ExampleDataText.NewTemplate"
-                             OnAction="CreateAsync" />
-        }
-    </EmptyContent>
-</VirtualisedDataGrid>
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn Title="@CommonText.ColumnActions" Sortable="false">
+                <HeaderTemplate>
+                    <MudText Typo="Typo.button">@CommonText.ColumnActions</MudText>
+                </HeaderTemplate>
+                <CellTemplate>
+                    <div class="d-flex justify-end gap-2">
+                        <MudTooltip Text="@ExampleDataText.Duplicate" Arrow="true" Placement="Placement.Top">
+                            <MudIconButton Icon="@Icons.Material.Outlined.ContentCopy" Variant="Variant.Filled" Size="Size.Small"
+                                           aria-label="@string.Format(CultureInfo.CurrentCulture, ExampleDataText.DuplicateNamed, context.Item.Name)" OnClick="_ => DuplicateAsync(context.Item)" />
+                        </MudTooltip>
+                        <MudTooltip Text="@(context.Item.BuiltIn ? ExampleDataText.BuiltInTemplatesCannotBeDeleted : CommonText.Delete)" Arrow="true" Placement="Placement.Top">
+                            <MudIconButton Icon="@Icons.Material.Outlined.Delete" Variant="Variant.Filled" Size="Size.Small" Color="Color.Error"
+                                           aria-label="@string.Format(CultureInfo.CurrentCulture, ExampleDataText.DeleteNamed, context.Item.Name)" Disabled="@context.Item.BuiltIn"
+                                           OnClick="_ => DeleteAsync(context.Item)" />
+                        </MudTooltip>
+                    </div>
+                </CellTemplate>
+            </TemplateColumn>
+        </Columns>
+        <EmptyContent Context="grid">
+            @if (!string.IsNullOrWhiteSpace(grid.SearchText))
+            {
+                <TableEmptyState Icon="@Icons.Material.Filled.SearchOff"
+                                 PrimaryText="@string.Format(CultureInfo.CurrentCulture, ExampleDataText.NoTemplatesMatch, grid.SearchText)"
+                                 SecondaryText="@CommonText.TrySearchAgain"
+                                 ActionText="@CommonText.ClearSearch"
+                                 OnAction="@(() => grid.ClearSearchAsync())" />
+            }
+            else
+            {
+                <TableEmptyState Icon="@Icons.Material.Filled.Science"
+                                 PrimaryText="@ExampleDataText.NoTemplatesYet"
+                                 SecondaryText="@ExampleDataText.NoTemplatesYetHint"
+                                 ActionText="@ExampleDataText.NewTemplate"
+                                 OnAction="CreateAsync" />
+            }
+        </EmptyContent>
+    </VirtualisedDataGrid>
+</SectionStack>
 
 @code {
     [CascadingParameter]

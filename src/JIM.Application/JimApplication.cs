@@ -103,6 +103,7 @@ public class JimApplication : IDisposable
     public SearchServer Search { get; }
     public SecurityServer Security { get; }
     public SecurityAuditServer SecurityAudit { get; }
+    public SynchronisationStateServer SynchronisationState { get; }
     public ServiceSettingsServer ServiceSettings { get; }
     public SyncPreviewServer SyncPreview { get; }
     public SystemServer System { get; }
@@ -242,6 +243,7 @@ public class JimApplication : IDisposable
         Search = new SearchServer(this);
         Security = new SecurityServer(this);
         SecurityAudit = new SecurityAuditServer(this);
+        SynchronisationState = new SynchronisationStateServer(this);
         Seeding = new SeedingServer(this);
         ServiceSettings = new ServiceSettingsServer(this);
         FeatureFlags = new FeatureFlagServer(this);

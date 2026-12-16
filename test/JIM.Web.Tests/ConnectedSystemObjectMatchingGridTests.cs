@@ -2,6 +2,7 @@
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
 using Bunit;
+using Microsoft.AspNetCore.Components;
 using JIM.Application;
 using JIM.Application.Expressions;
 using JIM.Application.Interfaces;
@@ -10,6 +11,7 @@ using JIM.Models.Interfaces;
 using JIM.Models.Preview;
 using JIM.Models.Logic;
 using JIM.Models.Staging;
+using JIM.Web.Models;
 using JIM.Web.Pages.Admin.Components;
 using JIM.Web.Services;
 using JIM.Web.Shared;
@@ -34,6 +36,8 @@ public class ConnectedSystemObjectMatchingGridTests : JimComponentTestContext
     {
         Services.AddSingleton<IJimApplicationFactory>(new UnusedJimApplicationFactory());
         Services.AddSingleton<IUserPreferenceService>(new FakeUserPreferenceService());
+        // the Pause Synchronisation panel above the save bar subscribes to state changes (#1619)
+        Services.AddSingleton<JIM.Web.Services.IUiNotificationService>(new Moq.Mock<JIM.Web.Services.IUiNotificationService>().Object);
         Services.AddSingleton<IConfigurationChangePreviewStarter>(new UnusedPreviewStarter());
         // The Add Matching Rule panel judges the rule being composed as the save would (#2052).
         Services.AddSingleton<IExpressionEvaluator, DynamicExpressoEvaluator>();
@@ -131,12 +135,191 @@ public class ConnectedSystemObjectMatchingGridTests : JimComponentTestContext
             "the mode is still Simple, so the switch must show Simple"));
     }
 
-    private IRenderedComponent<ConnectedSystemObjectMatchingTab> RenderMatchingTab(ConnectedSystem connectedSystem)
+    // ─── Staged editing (#3145): nothing is saved until Save Changes ───
+
+    [Test]
+    public void ObjectMatchingTab_NothingStaged_SaveBarSaysSoAndItsButtonsAreDisabled()
     {
-        return Render<ConnectedSystemObjectMatchingTab>(parameters => parameters
-            .Add(p => p.ConnectedSystem, connectedSystem)
-            .Add(p => p.MetaverseAttributes, new List<MetaverseAttribute>())
-            .Add(p => p.MetaverseObjectTypes, new List<MetaverseObjectType>()));
+        var component = RenderMatchingTab(ConnectedSystemWithMatchingRules());
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(component.FindAll("[data-testid='jim-matching-saved']"), Has.Count.EqualTo(1));
+            Assert.That(component.FindAll("[data-testid='jim-matching-pending']"), Is.Empty);
+            Assert.That(component.Find("[data-testid='jim-matching-save']").HasAttribute("disabled"), Is.True);
+            Assert.That(component.Find("[data-testid='jim-matching-reset']").HasAttribute("disabled"), Is.True);
+            Assert.That(component.Find("[data-testid='jim-preview-matching-rule']").HasAttribute("disabled"), Is.True);
+        }
+    }
+
+    [Test]
+    public void ObjectMatchingTab_DeleteClicked_RuleLeavesTheGridButNothingReachesTheApplicationLayer()
+    {
+        // The unused factory throws if the tab reaches the application layer, so merely surviving the click proves it.
+        var connectedSystem = ConnectedSystemWithMatchingRules();
+        var staging = StagingFor(connectedSystem);
+        var component = RenderMatchingTab(connectedSystem, staging);
+
+        ClickIcon(component, Icons.Material.Filled.Delete, index: 0);
+
+        component.WaitForAssertion(() =>
+        {
+            using var scope = Assert.EnterMultipleScope();
+            Assert.That(component.Markup, Does.Not.Contain("employeeId"), "the first rule is gone from the working list");
+            Assert.That(component.Markup, Does.Contain("mail"));
+            Assert.That(staging.HasChanges, Is.True);
+            Assert.That(component.Find("[data-testid='jim-matching-save']").HasAttribute("disabled"), Is.False);
+            Assert.That(component.Find("[data-testid='jim-matching-reset']").HasAttribute("disabled"), Is.False);
+            Assert.That(component.Find("[data-testid='jim-preview-matching-rule']").HasAttribute("disabled"), Is.False);
+            Assert.That(component.FindAll("[data-testid='jim-matching-pending']"), Has.Count.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public void ObjectMatchingTab_MoveDownClicked_StagesTheNewOrderAndTellsTheHost()
+    {
+        var connectedSystem = ConnectedSystemWithMatchingRules();
+        var staging = StagingFor(connectedSystem);
+        var notified = 0;
+        var component = RenderMatchingTab(connectedSystem, staging, EventCallback.Factory.Create(this, () => notified++));
+
+        ClickIcon(component, Icons.Material.Filled.ArrowDownward, index: 0);
+
+        // The grid redraws its window after the click, so wait for the new order rather than reading the markup at once.
+        component.WaitForAssertion(() =>
+        {
+            var markup = component.Markup;
+            Assert.That(markup.IndexOf("mail", StringComparison.Ordinal),
+                Is.LessThan(markup.IndexOf("employeeId", StringComparison.Ordinal)), "the rules swapped places");
+        });
+
+        Assert.That(staging.Summarise().OrderChanged, Is.True);
+        component.WaitForAssertion(() => Assert.That(notified, Is.GreaterThan(0), "the host is told, so it can mark the tab"));
+    }
+
+    [Test]
+    public void ObjectMatchingTab_CaseSensitiveToggled_IsStagedNotSaved()
+    {
+        var connectedSystem = ConnectedSystemWithMatchingRules();
+        var staging = StagingFor(connectedSystem);
+        var component = RenderMatchingTab(connectedSystem, staging);
+        // The mode switch is drawn at once; each rule's Case Sensitive switch only once the grid has loaded its rows.
+        // Toggled before then, the last switch is the mode switch, and no rule changes.
+        component.WaitForAssertion(() => Assert.That(component.FindComponents<MudSwitch<bool>>(), Has.Count.EqualTo(3),
+            "the mode switch and one Case Sensitive switch per rule"));
+
+        component.FindComponents<MudSwitch<bool>>().Last().Find("input").Change(true);
+
+        component.WaitForAssertion(() => Assert.That(staging.Summarise().RulesChanged, Is.EqualTo(1)));
+        WaitForStagedChangesInTheSaveBar(component);
+    }
+
+    [Test]
+    public void ObjectMatchingTab_ResetClicked_RestoresTheStoredRulesAndDisablesTheButtons()
+    {
+        var connectedSystem = ConnectedSystemWithMatchingRules();
+        var staging = StagingFor(connectedSystem);
+        var component = RenderMatchingTab(connectedSystem, staging);
+        ClickIcon(component, Icons.Material.Filled.Delete, index: 0);
+        // Reset is disabled until the save bar has redrawn for the delete; clicking it before then does nothing.
+        WaitForStagedChangesInTheSaveBar(component);
+
+        component.Find("[data-testid='jim-matching-reset']").Click();
+
+        Assert.That(staging.HasChanges, Is.False);
+        component.WaitForAssertion(() =>
+        {
+            using var scope = Assert.EnterMultipleScope();
+            Assert.That(component.Markup, Does.Contain("employeeId"));
+            Assert.That(component.Find("[data-testid='jim-matching-save']").HasAttribute("disabled"), Is.True);
+            Assert.That(component.Find("[data-testid='jim-matching-reset']").HasAttribute("disabled"), Is.True);
+        });
+    }
+
+    [Test]
+    public void ObjectMatchingTab_UnsavedChanges_ModeSwitchIsDisabled()
+    {
+        var connectedSystem = ConnectedSystemWithMatchingRules();
+        var component = RenderMatchingTab(connectedSystem, StagingFor(connectedSystem));
+        Assert.That(component.FindComponent<MudSwitch<bool>>().Instance.Disabled, Is.False);
+
+        ClickIcon(component, Icons.Material.Filled.Delete, index: 0);
+
+        component.WaitForAssertion(() => Assert.That(component.FindComponent<MudSwitch<bool>>().Instance.Disabled, Is.True,
+            "switching mode reloads the rules, which would discard what is staged"));
+    }
+
+    [Test]
+    public async Task ObjectMatchingTab_StagedChangesHeldByTheHost_SurviveTheTabBeingRenderedAgainAsync()
+    {
+        // The Connected System page's tabs dispose their content on a switch; the staging lives above, so it survives.
+        var connectedSystem = ConnectedSystemWithMatchingRules();
+        var staging = StagingFor(connectedSystem);
+        var first = RenderMatchingTab(connectedSystem, staging);
+        ClickIcon(first, Icons.Material.Filled.Delete, index: 0);
+        await DisposeRenderedComponentsAsync();
+
+        var second = RenderMatchingTab(connectedSystem, staging);
+
+        second.WaitForAssertion(() =>
+        {
+            using var scope = Assert.EnterMultipleScope();
+            Assert.That(second.Markup, Does.Not.Contain("employeeId"));
+            Assert.That(second.Find("[data-testid='jim-matching-save']").HasAttribute("disabled"), Is.False);
+        });
+    }
+
+    private static ObjectMatchingRuleStaging StagingFor(ConnectedSystem connectedSystem)
+    {
+        var staging = new ObjectMatchingRuleStaging();
+        staging.Rebaseline(connectedSystem.ObjectTypes ?? []);
+        return staging;
+    }
+
+    /// <summary>
+    /// Clicks a row's action button once the grid has drawn it. The grid loads its rows asynchronously, and redraws
+    /// them after every edit, so a button looked for at once can be missing or about to be replaced.
+    /// </summary>
+    private static void ClickIcon(IRenderedComponent<ConnectedSystemObjectMatchingTab> component, string icon, int index)
+    {
+        component.WaitForAssertion(() => Assert.That(
+            component.FindComponents<MudIconButton>().Count(b => b.Instance.Icon == icon), Is.GreaterThan(index)));
+        component.FindComponents<MudIconButton>().Where(b => b.Instance.Icon == icon).ElementAt(index).Find("button").Click();
+    }
+
+    /// <summary>
+    /// The tab redraws its save bar only once the grid has reloaded after an edit, so wait for the bar to offer Save
+    /// and Reset rather than read it straight after the click.
+    /// </summary>
+    private static void WaitForStagedChangesInTheSaveBar(IRenderedComponent<ConnectedSystemObjectMatchingTab> component)
+    {
+        component.WaitForAssertion(() =>
+        {
+            using var scope = Assert.EnterMultipleScope();
+            Assert.That(component.Find("[data-testid='jim-matching-save']").HasAttribute("disabled"), Is.False);
+            Assert.That(component.Find("[data-testid='jim-matching-reset']").HasAttribute("disabled"), Is.False);
+        });
+    }
+
+    private IRenderedComponent<ConnectedSystemObjectMatchingTab> RenderMatchingTab(
+        ConnectedSystem connectedSystem, ObjectMatchingRuleStaging? staging = null, EventCallback? onStagingChanged = null)
+    {
+        if (staging == null)
+        {
+            staging = new ObjectMatchingRuleStaging();
+            staging.Rebaseline(connectedSystem.ObjectTypes ?? []);
+        }
+
+        return Render<ConnectedSystemObjectMatchingTab>(parameters =>
+        {
+            parameters
+                .Add(p => p.ConnectedSystem, connectedSystem)
+                .Add(p => p.MetaverseAttributes, new List<MetaverseAttribute>())
+                .Add(p => p.MetaverseObjectTypes, new List<MetaverseObjectType>())
+                .Add(p => p.Staging, staging);
+            if (onStagingChanged != null)
+                parameters.Add(p => p.OnStagingChanged, onStagingChanged.Value);
+        });
     }
 
     /// <summary>

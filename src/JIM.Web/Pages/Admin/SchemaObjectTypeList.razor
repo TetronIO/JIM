@@ -18,7 +18,7 @@
 @* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
 
 <PageTitle>@AdminText.SchemaPageTitle</PageTitle>
-<MudText Typo="Typo.h3"><MudIcon Icon="@Icons.Material.Filled.Schema" Size="Size.Large" Class="mr-2 mb-1" Style="vertical-align: middle;" /><span>@AdminText.SchemaHeading</span> <span class="mud-primary-text">@TabTitle</span>
+<MudText Typo="Typo.h3"><MudIcon Icon="@Icons.Material.Filled.Schema" Size="Size.Large" Class="jim-title-icon" /><span>@AdminText.SchemaHeading</span> <span class="mud-primary-text">@TabTitle</span>
     <PageInfo Title="@AdminText.SchemaPageTitle" DocsPage="configuration/metaverse.md" Term="Term.Metaverse">
         @AdminText.SchemaPageInfo
     </PageInfo>
@@ -27,7 +27,7 @@
 
 @* Each tab's blocks sit in a <SectionStack>, so the tab bar to the first block is one section gap (pt-6) and every
    gap below it is the stack's (engineering/DESIGN.md > Layout > Spacing, #3095). *@
-<NavigableMudTabs @bind-ActivePanelIndex="_activeTabIndex" TabPanelsClass="pt-6" Class="mt-2">
+<NavigableMudTabs @bind-ActivePanelIndex="_activeTabIndex" TabPanelsClass="pt-6">
     <MudTabPanel Text="@AdminText.SchemaTabObjectTypes" Icon="@Icons.Material.Filled.Category">
         <SectionStack>
         @* Same shared grid as the Attributes tab, but windowed in memory: Object Types are a small configuration

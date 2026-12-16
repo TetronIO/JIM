@@ -18,6 +18,7 @@ using JIM.Models.Transactional;
 using JIM.Models.Utility;
 using Moq;
 using NUnit.Framework;
+using JIM.Worker.Tests.Support;
 
 namespace JIM.Worker.Tests.Servers;
 
@@ -120,13 +121,26 @@ public class SyncRuleDestructiveTogglePreviewAdapterTests
             .ReturnsAsync((IEnumerable<Guid> ids) => _pendingExports.Where(pe => ids.Contains(pe.Key)).ToDictionary(pe => pe.Key, pe => pe.Value));
 
         _syncRepo = new JIM.InMemoryData.SyncRepository();
+        _repo.Setup(r => r.Sync).Returns(_syncRepo);
         _jim = new JimApplication(_repo.Object, syncRepository: _syncRepo);
     }
 
     [TearDown]
     public void TearDown() => _jim?.Dispose();
 
-    private SyncRuleDestructiveTogglePreviewAdapter NewAdapter() => new(_jim, new SyncEngine());
+    private SyncRuleDestructiveTogglePreviewAdapter NewAdapter()
+    {
+        // An export rule only has a say over the accounts it covered or manages (#3170), so the rule under edit has covered
+        // every account the test has joined to it.
+        if (_rule.Direction == SyncRuleDirection.Export)
+        {
+            foreach (var cso in _csos.Where(cso => !_syncRepo.ConnectedSystemObjects.ContainsKey(cso.Id)))
+                _syncRepo.SeedConnectedSystemObject(cso);
+            _syncRepo.RecordCoverage(_rule, [.. _csos]);
+        }
+
+        return new(_jim, new SyncEngine());
+    }
 
     private PreviewContext Context(SyncRuleDestructiveToggleProposal proposal) => new()
     {
@@ -194,6 +208,18 @@ public class SyncRuleDestructiveTogglePreviewAdapterTests
     /// A joined Connected System Object carrying the given department, joined to a Metaverse Object carrying the
     /// same department (so import scope and export scope agree about which side of Sales it sits on).
     /// </summary>
+    private void GivenCatchAllImportRule() =>
+        _syncRepo.SeedSyncRule(new SyncRule
+        {
+            Id = RuleId + 1,
+            Name = "Catch-all Import",
+            ConnectedSystemId = SystemId,
+            ConnectedSystemObjectTypeId = CsoTypeId,
+            MetaverseObjectTypeId = MvoTypeId,
+            Direction = SyncRuleDirection.Import,
+            Enabled = true
+        });
+
     private ConnectedSystemObject GivenJoinedCso(string department,
         ConnectedSystemObjectStatus status = ConnectedSystemObjectStatus.Normal)
     {
@@ -667,6 +693,70 @@ public class SyncRuleDestructiveTogglePreviewAdapterTests
             Assert.That(imminent.ConnectedSystemObjectId, Is.EqualTo(leaving.Id));
             Assert.That(imminent.OldValue, Does.Contain("Delete"));
             Assert.That(imminent.NewValue, Does.Contain("Disconnect"));
+        }
+    }
+
+    [Test]
+    public async Task EvaluateDeltasAsync_OutboundDeleteToDisconnectWhileAnImportRuleHoldsTheJoin_ReportsTheJoinKeptNotADisconnectionAsync()
+    {
+        // The run keeps a join an import rule still holds (#3170), so switching to Disconnect disconnects nothing there.
+        GivenExportRule();
+        _rule.OutboundDeprovisionAction = OutboundDeprovisionAction.Delete;
+        GivenRuleScopedToSales(_rule);
+        var leaving = GivenJoinedCso("Engineering");
+        _syncRepo.SeedSyncRule(new SyncRule
+        {
+            Id = RuleId + 1,
+            Name = "Catch-all Import",
+            ConnectedSystemId = SystemId,
+            ConnectedSystemObjectTypeId = CsoTypeId,
+            MetaverseObjectTypeId = MvoTypeId,
+            Direction = SyncRuleDirection.Import,
+            Enabled = true
+        });
+
+        var deltas = await EvaluateAsync(UnchangedProposal() with { OutboundDeprovisionAction = OutboundDeprovisionAction.Disconnect });
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(deltas.Select(d => d.TransitionType),
+                Does.Not.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.WouldDisconnectFromMetaverseObject));
+            Assert.That(deltas.Where(d => d.TransitionType == ActivityRunProfileExecutionItemSyncOutcomeType.ExportJoinKept)
+                .Select(d => d.ConnectedSystemObjectId), Is.EqualTo(new Guid?[] { leaving.Id }));
+        }
+    }
+
+    [Test]
+    public async Task EvaluateDeltasAsync_OutboundDeleteToDisconnectWhileAnImportRuleHoldsTheJoin_ReportsTheQueuedChangesTheKeptJoinWithdrawsAsync()
+    {
+        // The run withdraws what the departing rule queued for an account whose join it keeps, and records it beside the kept join (#3191).
+        GivenExportRule();
+        _rule.OutboundDeprovisionAction = OutboundDeprovisionAction.Delete;
+        GivenRuleScopedToSales(_rule);
+        var leaving = GivenJoinedCso("Engineering");
+        GivenCatchAllImportRule();
+        _pendingExports[leaving.Id] = new PendingExport
+        {
+            Id = Guid.CreateVersion7(), ConnectedSystemObjectId = leaving.Id, ChangeType = PendingExportChangeType.Update, Status = PendingExportStatus.Pending,
+            AttributeValueChanges =
+            [
+                new PendingExportAttributeValueChange
+                {
+                    Id = Guid.CreateVersion7(), AttributeId = _csoDeptAttribute.Id, Attribute = _csoDeptAttribute, StringValue = "Queued value",
+                    ChangeType = PendingExportAttributeChangeType.Update, SyncRuleId = RuleId, Status = PendingExportAttributeChangeStatus.Pending
+                }
+            ]
+        };
+
+        var deltas = await EvaluateAsync(UnchangedProposal() with { OutboundDeprovisionAction = OutboundDeprovisionAction.Disconnect });
+
+        var withdrawn = deltas.Where(d => d.TransitionType == ActivityRunProfileExecutionItemSyncOutcomeType.PendingExportChangesWithdrawn).ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(deltas.Where(d => d.TransitionType == ActivityRunProfileExecutionItemSyncOutcomeType.ExportJoinKept)
+                .Select(d => d.ConnectedSystemObjectId), Is.EqualTo(new Guid?[] { leaving.Id }));
+            Assert.That(withdrawn.Select(d => (d.ConnectedSystemObjectId, d.OldValue)),
+                Is.EqualTo(new[] { ((Guid?)leaving.Id, (string?)"Queued value") }));
         }
     }
 

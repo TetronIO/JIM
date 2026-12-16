@@ -18,7 +18,7 @@ namespace JIM.PostgresData.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -273,6 +273,16 @@ namespace JIM.PostgresData.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<Guid?>("StartedWhilePausedActivityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("StartedWhilePausedBy")
+                        .HasColumnType("text");
+
+                    b.Property<string>("StartedWhilePausedReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 
@@ -485,6 +495,12 @@ namespace JIM.PostgresData.Migrations
 
                     b.Property<string>("ImportedObjectSnapshotJson")
                         .HasColumnType("jsonb");
+
+                    b.Property<string>("InformationMessage")
+                        .HasColumnType("text");
+
+                    b.Property<string>("InformationMessageDetailJson")
+                        .HasColumnType("text");
 
                     b.Property<Guid?>("MetaverseObjectId")
                         .HasColumnType("uuid");
@@ -1347,6 +1363,48 @@ namespace JIM.PostgresData.Migrations
                     b.HasIndex("SSOUniqueIdentifierMetaverseAttributeId");
 
                     b.ToTable("ServiceSettings");
+                });
+
+            modelBuilder.Entity("JIM.Models.Core.SynchronisationPause", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("PauseActivityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("PausedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("PausedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("PausedByName")
+                        .HasColumnType("text");
+
+                    b.Property<int>("PausedByType")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("RunsStartedByAdministrators")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SkippedScheduleRuns")
+                        .HasColumnType("integer");
+
+                    b.Property<TimeSpan?>("WarnAfter")
+                        .HasColumnType("interval");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("SynchronisationPauses", t =>
+                        {
+                            t.HasCheckConstraint("CK_SynchronisationPauses_SingleRow", "\"Id\" = 1");
+                        });
                 });
 
             modelBuilder.Entity("JIM.Models.Core.TrustedCertificate", b =>
@@ -4531,6 +4589,9 @@ namespace JIM.PostgresData.Migrations
 
                     b.Property<string>("Description")
                         .HasColumnType("text");
+
+                    b.Property<TimeSpan?>("ExportSettlingWindow")
+                        .HasColumnType("interval");
 
                     b.Property<bool>("ExternalIdsUniqueAcrossObjectTypes")
                         .HasColumnType("boolean");

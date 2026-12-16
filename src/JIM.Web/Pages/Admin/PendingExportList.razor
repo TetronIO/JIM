@@ -23,7 +23,8 @@
 
 @if (_connectedSystemHeader != null)
 {
-    <MudPaper Elevation="0" Class="pa-4 mt-2" Outlined="true">
+    <SectionStack>
+    <MudPaper Elevation="0" Class="pa-4" Outlined="true">
         <MudStack Row AlignItems="AlignItems.Center" Spacing="4" Wrap="Wrap.Wrap" Class="jim-filter-row">
             <MudSelect T="PendingExportStatus" Label="@ConnectorSpaceText.PexFilterStatus" MultiSelection="true"
                        SelectedValues="_statusFilters" SelectedValuesChanged="OnStatusFiltersChanged"
@@ -243,10 +244,11 @@
             }
         </EmptyContent>
     </VirtualisedDataGrid>
+    </SectionStack>
 }
 else
 {
-    <MudProgressCircular Color="Color.Primary" Indeterminate="true" Class="mt-5" />
+    <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
 }
 
 @code {

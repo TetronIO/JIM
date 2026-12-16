@@ -26,543 +26,551 @@
    An empty summary means "nothing would change" only when the summary stage actually completed. While it is running
    there is no answer yet, and where the adapter produces no deltas at all there never will be one from this stage.
 
-   Spacing: every block below the header (alert, progress, stage list, subtitle, grid, drill-down heading) sits mt-4
-   from the one above it, so a panel reads as one column whatever mix of blocks a given preview produces. Text
-   inside a block uses mt-1 / mt-2; a warning that qualifies the block directly beneath its heading uses mt-2. *@
+   Spacing: every block below the header (alert, progress, stage list, subtitle, grid, drill-down heading) is a child
+   of a SectionStack, so a panel reads as one column whatever mix of blocks a given preview produces. The lines of
+   one block sit in a jim-line-stack; text that describes the block directly above it, and a warning that qualifies
+   the heading directly above it, take jim-section-caption. *@
 
 <MudPaper Outlined="true" Class="@($"pa-4 {Class}")">
-
-    @* ─── Header ─── *@
-    <div class="d-flex align-center flex-wrap gap-2">
-        <MudText Typo="Typo.h6">@Title</MudText>
-        @if (_activity != null)
-        {
-            <MudChip T="string" Color="@StatusColour" Variant="Variant.Filled">@StatusLabel</MudChip>
-        }
-        <MudSpacer />
-        @HeaderActions
-        @if (IsRunning)
-        {
-            <MudButton data-testid="jim-preview-cancel" Variant="Variant.Text" Color="Color.Default"
-                       StartIcon="@Icons.Material.Filled.Cancel" Disabled="@_cancelling" OnClick="CancelAsync">
-                @CommonText.Cancel
-            </MudButton>
-        }
-        @if (OnClose.HasDelegate)
-        {
-            <MudTooltip Text="@ActivityText.ActivityPreviewClose" Arrow="true" Placement="Placement.Top">
-                <MudIconButton data-testid="jim-preview-close" Icon="@Icons.Material.Filled.Close" Size="Size.Small"
-                               aria-label="@ActivityText.ActivityPreviewClose" OnClick="OnClose" />
-            </MudTooltip>
-        }
-    </div>
-
-    <LoadingGate IsLoading="@_loading">
-        <Loading>
-            <div>
-                <MudSkeleton Class="mt-4" Height="12px" />
-                <MudSkeleton Height="12px" />
-                <MudSkeleton Height="180px" />
-            </div>
-        </Loading>
-        <Loaded>
-            @if (_preview == null || _activity == null)
+    <SectionStack>
+        @* ─── Header ─── *@
+        <div class="d-flex align-center flex-wrap gap-2">
+            <MudText Typo="Typo.h6">@Title</MudText>
+            @if (_activity != null)
             {
-                <MudAlert Severity="Severity.Info" Class="mt-4">
-                    @ActivityText.ActivityPreviewNoLongerAvailable
-                </MudAlert>
+                <MudChip T="string" Color="@StatusColour" Variant="Variant.Filled">@StatusLabel</MudChip>
             }
-            else
+            <MudSpacer />
+            @HeaderActions
+            @if (IsRunning)
             {
-                var preview = _preview;
-                var activity = _activity;
+                <MudButton data-testid="jim-preview-cancel" Variant="Variant.Text" Color="Color.Default"
+                           StartIcon="@Icons.Material.Filled.Cancel" Disabled="@_cancelling" OnClick="CancelAsync">
+                    @CommonText.Cancel
+                </MudButton>
+            }
+            @if (OnClose.HasDelegate)
+            {
+                <MudTooltip Text="@ActivityText.ActivityPreviewClose" Arrow="true" Placement="Placement.Top">
+                    <MudIconButton data-testid="jim-preview-close" Icon="@Icons.Material.Filled.Close" Size="Size.Small"
+                                   aria-label="@ActivityText.ActivityPreviewClose" OnClick="OnClose" />
+                </MudTooltip>
+            }
+        </div>
 
-                @* ─── Progress ─── *@
-                @if (IsRunning && ShowProgress)
-                {
-                    @if (activity.ObjectsToProcess > 0)
+        <LoadingGate IsLoading="@_loading">
+            <Loading>
+                <div>
+                    <MudSkeleton Height="12px" />
+                    <MudSkeleton Height="12px" />
+                    <MudSkeleton Height="180px" />
+                </div>
+            </Loading>
+            <Loaded>
+                <SectionStack>
+                    @if (_preview == null || _activity == null)
                     {
-                        <MudProgressLinear Value="@ProgressPercentage" Color="Color.Info" Rounded="true" Class="mt-4" />
-                        <MudText Typo="Typo.body2" Class="mt-2 mud-text-secondary">
-                            @activity.ObjectsProcessed.ToString("N0") / @activity.ObjectsToProcess.ToString("N0")@(string.IsNullOrEmpty(activity.Message) ? "" : $" - {MessageDisplay.Show(activity.MessageDetail, activity.Message)}")
-                        </MudText>
+                        <MudAlert Severity="Severity.Info">
+                            @ActivityText.ActivityPreviewNoLongerAvailable
+                        </MudAlert>
                     }
                     else
                     {
-                        <MudProgressLinear Indeterminate="true" Color="Color.Info" Rounded="true" Class="mt-4" />
-                        @if (!string.IsNullOrEmpty(activity.Message))
+                        var preview = _preview;
+                        var activity = _activity;
+
+                        @* ─── Progress ─── *@
+                        @if (IsRunning && ShowProgress)
                         {
-                            <MudText Typo="Typo.body2" Class="mt-2 mud-text-secondary">@MessageDisplay.Show(activity.MessageDetail, activity.Message)</MudText>
-                        }
-                    }
-                }
-
-                @* ─── Stages ─── *@
-                @* Only while there is something to watch. A preview whose every stage completed says so once, in the *@
-                @* header's status chip; the four green ticks underneath restated it in five more elements and were  *@
-                @* the largest thing on a finished panel. A stage that failed, was cancelled or did not apply is     *@
-                @* kept, because those genuinely qualify the answer below.                                          *@
-                @if (StagesAreWorthShowing(preview))
-                {
-                <div class="d-flex flex-wrap gap-4 mt-4">
-                    @foreach (var stage in Stages(preview))
-                    {
-                        <div class="d-flex align-center gap-1">
-                            <MudIcon Icon="@StageIcon(stage.Status)" Color="@StageColour(stage.Status)" Size="Size.Small" />
-                            <MudText Typo="Typo.body2" Class="@(stage.Status == ConfigurationChangePreviewStageStatus.NotStarted ? "mud-text-disabled" : "")">
-                                @stage.Name
-                            </MudText>
-                        </div>
-                    }
-                </div>
-                }
-
-                @* ─── Failure ─── *@
-                @if (preview.HasFailed)
-                {
-                    <MudAlert Severity="Severity.Error" Class="mt-4">
-                        <MudText Typo="Typo.body1">
-                            @ActivityText.ActivityPreviewDidNotFinish
-                        </MudText>
-                        @if (!string.IsNullOrEmpty(activity.ErrorMessage))
-                        {
-                            <MudText Typo="Typo.body2" Class="mt-2">@MessageDisplay.Show(activity.ErrorMessageDetail, activity.ErrorMessage)</MudText>
-                        }
-                    </MudAlert>
-                }
-                else if (activity.Status == ActivityStatus.Cancelled)
-                {
-                    <MudAlert Severity="Severity.Info" Class="mt-4">
-                        @ActivityText.ActivityPreviewCancelled
-                    </MudAlert>
-                }
-
-                @* ─── Staleness ─── *@
-                @if (preview.StalenessBaseline.HasValue)
-                {
-                    var baseline = preview.StalenessBaseline.Value;
-                    <MudAlert Severity="Severity.Normal" Class="mt-4" Dense="true">
-                        <MudTooltip Arrow="true" Placement="Placement.Top" Text="@baseline.ToLocalTime().ToFriendlyDate()">
-                            @string.Format(System.Globalization.CultureInfo.CurrentCulture, ActivityText.ActivityPreviewStaleness, baseline.ToLocalTime().ToRelativeTime())
-                        </MudTooltip>
-                    </MudAlert>
-                }
-
-                @* ─── Validation findings ─── *@
-                @if (_findings.Count > 0)
-                {
-                    @if (_findings.Any(f => f.Severity == PreviewValidationSeverity.Blocking))
-                    {
-                        <MudText Typo="Typo.body1" Class="mt-4">
-                            @ActivityText.ActivityPreviewBlocking
-                        </MudText>
-                    }
-                    @foreach (var finding in _findings.OrderByDescending(f => f.Severity))
-                    {
-                        <MudAlert Severity="@FindingSeverity(finding.Severity)" Class="mt-4" Dense="true">
-                            @* a finding about one Metaverse Attribute names it separately so the quoted name in
-                               the plain-text message renders as the standard Metaverse attribute chip here *@
-                            @foreach (var part in FindingMessageParts(finding))
+                            @if (activity.ObjectsToProcess > 0)
                             {
-                                @if (part.IsAttribute)
-                                {
-                                    <AttributeChip Kind="AttributeChipKind.Metaverse" Name="@part.Text" />
-                                }
-                                else
-                                {
-                                    @part.Text
-                                }
-                            }
-                            @if (!string.IsNullOrEmpty(finding.PropertyName))
-                            {
-                                <span class="mud-text-secondary"> (@PreviewPropertyDisplay.Name(finding.PropertyName))</span>
-                            }
-                        </MudAlert>
-                    }
-                }
-
-                @if (!preview.HasFailed)
-                {
-                    @* ─── Verdict ─── *@
-                    @* What the counts add up to, in one sentence, worst consequence first. This replaced a list of *@
-                    @* transition chips and their counts that said exactly what the summary table below says, only  *@
-                    @* without ordering it by how much the consequence matters.                                     *@
-                    @if (ConfigurationChangePreviewVerdict.Describe(_impactCounts) is { } verdict)
-                    {
-                        <MudAlert Severity="@verdict.Severity" Class="mt-4"
-                                  data-testid="jim-preview-verdict">
-                            <MudText Typo="Typo.body1"><b>@verdict.Lead</b></MudText>
-                            @if (!string.IsNullOrEmpty(verdict.Detail))
-                            {
-                                <MudText Typo="Typo.body2" Class="mt-1">@verdict.Detail</MudText>
-                            }
-                        </MudAlert>
-                    }
-
-                    @* ─── Summary groups: the landing view ─── *@
-                    @if (_changeGroups.Count > 0)
-                    {
-                        <MudText Typo="Typo.subtitle1" Class="mt-4">@ActivityText.ActivityPreviewWhatWouldChange</MudText>
-                        @* The summary groups are already in memory (they are read whole on every refresh), so the
-                           grid slices its windows from the list rather than reading a range. *@
-                        <VirtualisedDataGrid @ref="_groupsGrid" T="ConfigurationChangePreviewGroup"
-                                             ContainerId="preview-group-list"
-                                             UrlParameterPrefix="pg-"
-                                             DefaultSortBy="consequence"
-                                             DefaultSortDescending="false"
-                                             LoadWindow="LoadGroupWindowAsync"
-                                             SingularName="@ActivityText.ActivityHistoryChangeSingular"
-                                             PluralName="@ActivityText.ActivityHistoryChangesPlural"
-                                             SearchPlaceholder="@ActivityText.ActivityPreviewSearchChanges"
-                                             RowClicked="OnGroupClicked">
-                            <Columns>
-                                <TemplateColumn Title="@ActivityText.ActivityColumnChange" Sortable="false">
-                                    <HeaderTemplate>
-                                        <VirtualisedSortHeader Title="@ActivityText.ActivityColumnChange" Name="change" />
-                                    </HeaderTemplate>
-                                    <CellTemplate Context="row">
-                                        @* A dot, not a chip. The outlined pill was carrying five unrelated meanings on  *@
-                                        @* one panel (status, transition, sampling, scope), so it had stopped encoding  *@
-                                        @* anything; severity is the one thing worth reading at a glance here.          *@
-                                        @* The pattern is what turns a transition into a sentence: "38,900 would have Email
-                                           changed" reads very differently from "38,900 would have their email domain changed".
-                                           Absent where no detector recognised the change, or where the group's deltas did not
-                                           all agree on one, and nothing is shown in its place. It sits inline after the
-                                           transition rather than under it, because a row in a virtualised grid is one line. *@
-                                        @{
-                                            var transitionName = Helpers.GetOutcomeTypePlainName(row.Item.TransitionType);
-                                            var patternName = PreviewPatternKeys.GetDisplayName(row.Item.PatternKey);
-                                        }
-                                        <span class="jim-one-line" title="@(string.IsNullOrEmpty(patternName) ? transitionName : string.Format(System.Globalization.CultureInfo.CurrentCulture, ActivityText.ActivityPreviewTransitionWithPattern, transitionName, patternName))">
-                                            <MudIcon Icon="@Icons.Material.Filled.Circle" Size="Size.Small" Class="mr-2"
-                                                     Color="@Helpers.GetOutcomeTypeMudBlazorColor(row.Item.TransitionType)" />
-                                            @transitionName
-                                            @if (!string.IsNullOrEmpty(patternName))
-                                            {
-                                                <span class="jim-one-line-secondary">@patternName</span>
-                                            }
-                                        </span>
-                                    </CellTemplate>
-                                </TemplateColumn>
-                                <TemplateColumn Title="@ActivityText.ActivityPreviewAppliesTo" Sortable="false">
-                                    <HeaderTemplate>
-                                        <VirtualisedSortHeader Title="@ActivityText.ActivityPreviewAppliesTo" Name="appliesto" />
-                                    </HeaderTemplate>
-                                    <CellTemplate Context="row">
-                                        @if (string.IsNullOrEmpty(row.Item.MetaverseObjectTypeName))
-                                        {
-                                            <EmptyValue />
-                                        }
-                                        else
-                                        {
-                                            @* The object type is a schema identifier, so it takes the inline-code
-                                               treatment the rest of the portal gives one and is written exactly as its
-                                               system spells it. "objects" after it is what says the row covers a
-                                               population rather than one of them, without inflecting a name JIM does
-                                               not own; the system it belongs to is prose beside that. *@
-                                            @* One line, as every cell of a virtualised grid must be; the whole phrase is the tooltip.
-                                               A takeover's system is where the value now comes from, not where the objects are. *@
-                                            var systemClause = ConfigurationChangePreviewWording.SystemClause(row.Item.TransitionType, row.Item.ConnectedSystemName);
-                                            <span class="jim-one-line" title="@string.Format(System.Globalization.CultureInfo.CurrentCulture, ActivityText.ActivityPreviewObjectsOf, row.Item.MetaverseObjectTypeName, systemClause)">
-                                                <span class="jim-code-inline">@row.Item.MetaverseObjectTypeName</span>
-                                                <span> @ActivityText.ActivityPreviewObjectsWord</span>
-                                                <span>@systemClause</span>
-                                            </span>
-                                        }
-                                    </CellTemplate>
-                                </TemplateColumn>
-                                @* The fill column: a value transition can run long ("Not eligible for deletion ->
-                                   Eligible for deletion immediately"), and without a bounded column the one-line clamp
-                                   never clips, so the row widens the table and pushes Objects off the panel. *@
-                                <TemplateColumn Title="@ActivityText.ActivityColumnAttribute" Sortable="false" HeaderClass="jim-fill-column" CellClass="jim-fill-column">
-                                    <HeaderTemplate>
-                                        <VirtualisedSortHeader Title="@ActivityText.ActivityColumnAttribute" Name="attribute" />
-                                    </HeaderTemplate>
-                                    <CellTemplate Context="row">
-                                        @* One line: the value transition reads inline after the attribute it
-                                           belongs to rather than as a paragraph under it. *@
-                                        @if (string.IsNullOrEmpty(row.Item.AttributeName))
-                                        {
-                                            <EmptyValue />
-                                        }
-                                        else
-                                        {
-                                            <span class="jim-one-line" title="@($"{row.Item.AttributeName}: {row.Item.OldValue} -> {row.Item.NewValue}")">
-                                                @row.Item.AttributeName
-                                                @if (!string.IsNullOrEmpty(row.Item.OldValue) || !string.IsNullOrEmpty(row.Item.NewValue))
-                                                {
-                                                    <span class="jim-one-line-secondary">
-                                                        <TextValueDisplay Value="@row.Item.OldValue" /> &rarr; <TextValueDisplay Value="@row.Item.NewValue" />
-                                                    </span>
-                                                }
-                                            </span>
-                                        }
-                                    </CellTemplate>
-                                </TemplateColumn>
-                                @* Right-aligned and tabular so the counts line up as a column of numbers rather than
-                                   starting wherever the label beside them happened to end. *@
-                                <TemplateColumn Title="@ActivityText.ActivityPreviewObjectsHeading" Sortable="false" CellClass="jim-preview-count">
-                                    <HeaderTemplate>
-                                        <VirtualisedSortHeader Title="@ActivityText.ActivityPreviewObjectsHeading" Name="objects" />
-                                    </HeaderTemplate>
-                                    <CellTemplate Context="row">
-                                        @if (row.Item.DeltasSampled)
-                                        {
-                                            <MudTooltip Arrow="true" Placement="Placement.Top"
-                                                        Text="@string.Format(System.Globalization.CultureInfo.CurrentCulture, ActivityText.ActivityPreviewCountExact, ConfigurationChangePreviewServer.MaximumDeltasPerGroup.ToString("N0", System.Globalization.CultureInfo.CurrentCulture))">
-                                                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning" Class="mr-2">
-                                                    @ActivityText.ActivityPreviewListSampled
-                                                </MudChip>
-                                            </MudTooltip>
-                                        }
-                                        @row.Item.ObjectCount.ToString("N0")
-                                    </CellTemplate>
-                                </TemplateColumn>
-                                @* Unlabelled, and deliberately: the column holds the chevron that says a row opens.
-                                   The drill-down is the most useful thing in the panel and its only other affordance
-                                   is a pointer cursor, which nothing on a touch screen ever sees. *@
-                                <TemplateColumn Sortable="false" CellClass="jim-preview-open">
-                                    <HeaderTemplate></HeaderTemplate>
-                                    <CellTemplate Context="row">
-                                        <MudIcon Icon="@Icons.Material.Filled.ChevronRight" Size="Size.Small"
-                                                 Class="mud-text-secondary" />
-                                    </CellTemplate>
-                                </TemplateColumn>
-                            </Columns>
-                            <EmptyContent Context="grid">
-                                @if (!string.IsNullOrWhiteSpace(grid.SearchText))
-                                {
-                                    <TableEmptyState Icon="@Icons.Material.Filled.SearchOff"
-                                                     PrimaryText="@string.Format(System.Globalization.CultureInfo.CurrentCulture, ActivityText.ActivityPreviewNoChangesMatch, grid.SearchText)"
-                                                     SecondaryText="@ActivityText.ActivitySearchTryAgain"
-                                                     ActionText="@ActivityText.ActivityClearSearch"
-                                                     OnAction="@(() => grid.ClearSearchAsync())" />
-                                }
-                                else
-                                {
-                                    <TableEmptyState Icon="@Icons.Material.Filled.CheckCircle"
-                                                     PrimaryText="@ActivityText.ActivityPreviewNothingWouldChange"
-                                                     SecondaryText="@ActivityText.ActivityPreviewNothingDetail" />
-                                }
-                            </EmptyContent>
-                        </VirtualisedDataGrid>
-
-                        @* ─── Would not change (#1530) ─── *@
-                        @* One line rather than rows: on a repeat Full Synchronisation most objects would not change, and *@
-                        @* as rows they would outnumber the changes the administrator came to read. Still drillable.       *@
-                        @if (UnchangedObjectCount > 0)
-                        {
-                            @* Links rather than buttons: a button's capitals would restyle a schema type name, which is
-                               written exactly as its system spells it, as everywhere else in the panel. *@
-                            <div class="d-flex align-center flex-wrap gap-2 mt-4" data-testid="jim-preview-unchanged">
-                                <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Size="Size.Small" Class="mud-text-secondary" />
-                                <MudText Class="mud-text-secondary">
-                                    @(UnchangedObjectCount == 1 ? ActivityText.ActivityPreviewUnchangedOne : string.Format(System.Globalization.CultureInfo.CurrentCulture, ActivityText.ActivityPreviewUnchangedOther, UnchangedObjectCount.ToString("N0", System.Globalization.CultureInfo.CurrentCulture)))@(_unchangedGroups.Count > 1 ? ":" : ".")
+                                <MudProgressLinear Value="@ProgressPercentage" Color="Color.Info" Rounded="true" />
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary jim-section-caption">
+                                    @activity.ObjectsProcessed.ToString("N0") / @activity.ObjectsToProcess.ToString("N0")@(string.IsNullOrEmpty(activity.Message) ? "" : $" - {MessageDisplay.Show(activity.MessageDetail, activity.Message)}")
                                 </MudText>
-                                @if (_unchangedGroups.Count == 1)
+                            }
+                            else
+                            {
+                                <MudProgressLinear Indeterminate="true" Color="Color.Info" Rounded="true" />
+                                @if (!string.IsNullOrEmpty(activity.Message))
                                 {
-                                    var only = _unchangedGroups[0];
-                                    <MudLink OnClick="@(() => OnGroupClicked(only))" data-testid="jim-preview-unchanged-open">@ActivityText.ActivityPreviewShowThem</MudLink>
+                                    <MudText Typo="Typo.body2" Class="mud-text-secondary jim-section-caption">@MessageDisplay.Show(activity.MessageDetail, activity.Message)</MudText>
                                 }
-                                else
-                                {
-                                    @foreach (var unchanged in _unchangedGroups)
-                                    {
-                                        <MudLink OnClick="@(() => OnGroupClicked(unchanged))" data-testid="jim-preview-unchanged-open">
-                                            <span class="jim-code-inline">@unchanged.MetaverseObjectTypeName</span> @string.Format(System.Globalization.CultureInfo.CurrentCulture, ActivityText.ActivityPreviewGroupCount, unchanged.ObjectCount.ToString("N0", System.Globalization.CultureInfo.CurrentCulture))
-                                        </MudLink>
-                                    }
-                                }
-                            </div>
+                            }
                         }
-                    }
-                    else if (NothingWouldChange)
-                    {
-                        <MudAlert Severity="Severity.Success" Class="mt-4" data-testid="jim-preview-nothing">
-                            @ConfigurationChangePreviewWording.NothingWouldChange(preview.Surface, activity.TargetName)
-                        </MudAlert>
-                    }
 
-                    @* ─── Drill-down ─── *@
-                    @if (_selectedGroup != null)
-                    {
-                        var selected = _selectedGroup;
-                        @* Which group is open, on two lines: value pairs run to the length of a Distinguished Name,
-                           and on one line they push the Close button off the row they belong to. *@
-                        <div class="d-flex align-start mt-4" data-testid="jim-preview-drilldown-heading">
-                            <div>
-                                <MudText Typo="Typo.subtitle1">
-                                    @Helpers.GetOutcomeTypePlainName(selected.TransitionType)@(string.IsNullOrEmpty(DescribePopulation(selected)) ? "" : $": {DescribePopulation(selected)}")
-                                </MudText>
-                                @if (!string.IsNullOrEmpty(DescribeAttributeChange(selected)))
-                                {
-                                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                                        @DescribeAttributeChange(selected)
+                        @* ─── Stages ─── *@
+                        @* Only while there is something to watch. A preview whose every stage completed says so once, in the *@
+                        @* header's status chip; the four green ticks underneath restated it in five more elements and were  *@
+                        @* the largest thing on a finished panel. A stage that failed, was cancelled or did not apply is     *@
+                        @* kept, because those genuinely qualify the answer below.                                          *@
+                        @if (StagesAreWorthShowing(preview))
+                        {
+                        <div class="d-flex flex-wrap gap-4">
+                            @foreach (var stage in Stages(preview))
+                            {
+                                <div class="d-flex align-center gap-1">
+                                    <MudIcon Icon="@StageIcon(stage.Status)" Color="@StageColour(stage.Status)" Size="Size.Small" />
+                                    <MudText Typo="Typo.body2" Class="@(stage.Status == ConfigurationChangePreviewStageStatus.NotStarted ? "mud-text-disabled" : "")">
+                                        @stage.Name
                                     </MudText>
-                                }
-                            </div>
-                            <MudSpacer />
-                            <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Close" OnClick="CloseDrillDown">
-                                @CommonText.Close
-                            </MudButton>
+                                </div>
+                            }
                         </div>
+                        }
 
-                        @if (selected.DeltasSampled)
+                        @* ─── Failure ─── *@
+                        @if (preview.HasFailed)
                         {
-                            <MudAlert Severity="Severity.Warning" Class="mt-2" Dense="true">
-                                @string.Format(System.Globalization.CultureInfo.CurrentCulture, ActivityText.ActivityPreviewDeltasSampled, selected.ObjectCount.ToString("N0", System.Globalization.CultureInfo.CurrentCulture), ConfigurationChangePreviewServer.MaximumDeltasPerGroup.ToString("N0", System.Globalization.CultureInfo.CurrentCulture))
+                            <MudAlert Severity="Severity.Error">
+                                <div class="jim-line-stack">
+                                    <MudText Typo="Typo.body1">
+                                        @ActivityText.ActivityPreviewDidNotFinish
+                                    </MudText>
+                                    @if (!string.IsNullOrEmpty(activity.ErrorMessage))
+                                    {
+                                        <MudText Typo="Typo.body2">@MessageDisplay.Show(activity.ErrorMessageDetail, activity.ErrorMessage)</MudText>
+                                    }
+                                </div>
+                            </MudAlert>
+                        }
+                        else if (activity.Status == ActivityStatus.Cancelled)
+                        {
+                            <MudAlert Severity="Severity.Info">
+                                @ActivityText.ActivityPreviewCancelled
                             </MudAlert>
                         }
 
-                        @* StateKey is the open group, so switching group on a reused grid instance re-reads its URL
-                           state and reloads rather than keeping the previous group's rows. The column headers carry
-                           no sort affordance because the stored read offers no ordering to drive one; the rows
-                           arrive in the order the preview recorded them. *@
-                        var valueTitles = ConfigurationChangePreviewWording.ValueColumnTitles(preview.Surface, selected.TransitionType);
-                        <VirtualisedDataGrid @ref="_deltasGrid" T="ConfigurationChangePreviewDelta"
-                                             ContainerId="preview-delta-list"
-                                             UrlParameterPrefix="pd-"
-                                             StateKey="@selected.Id.ToString()"
-                                             DefaultSortBy="recorded"
-                                             LoadWindow="LoadDeltaWindowAsync"
-                                             RowClicked="@DeltaRowClicked"
-                                             SingularName="@ActivityText.ActivityPreviewObjectSingular"
-                                             PluralName="@ActivityText.ActivityPreviewObjectsHeading"
-                                             SearchPlaceholder="@ActivityText.ActivityPreviewSearchObject">
-                            <Columns>
-                                <TemplateColumn Title="@ActivityText.ActivityPreviewObjectSingular" Sortable="false">
-                                    <HeaderTemplate>
-                                        <MudText Typo="Typo.button">@ActivityText.ActivityPreviewObjectSingular</MudText>
-                                    </HeaderTemplate>
-                                    <CellTemplate Context="row">
-                                        @* The name is the way into the object, so it is an ObjectChip linking to the object
-                                           the transition acts on: the Connected System Object where the row carries one,
-                                           otherwise the Metaverse Object (see ObjectSide and ObjectHref). The CS / MV avatar
-                                           is the point: a bare name gives a reader no way to tell a record in a Connected
-                                           System from the identity it belongs to, and an export row names the identity
-                                           while its link lands on the record. No type on the chip, because the Type column
-                                           beside it already carries one. A row naming nothing addressable stays text. *@
-                                        @{
-                                            var objectSide = ObjectSide(row.Item);
-                                        }
-                                        @if (objectSide is { } side && !string.IsNullOrWhiteSpace(row.Item.ObjectDisplayName))
+                        @* ─── Staleness ─── *@
+                        @if (preview.StalenessBaseline.HasValue)
+                        {
+                            var baseline = preview.StalenessBaseline.Value;
+                            <MudAlert Severity="Severity.Normal" Dense="true">
+                                <MudTooltip Arrow="true" Placement="Placement.Top" Text="@baseline.ToLocalTime().ToFriendlyDate()">
+                                    @string.Format(System.Globalization.CultureInfo.CurrentCulture, ActivityText.ActivityPreviewStaleness, baseline.ToLocalTime().ToRelativeTime())
+                                </MudTooltip>
+                            </MudAlert>
+                        }
+
+                        @* ─── Validation findings ─── *@
+                        @if (_findings.Count > 0)
+                        {
+                            @if (_findings.Any(f => f.Severity == PreviewValidationSeverity.Blocking))
+                            {
+                                <MudText Typo="Typo.body1">
+                                    @ActivityText.ActivityPreviewBlocking
+                                </MudText>
+                            }
+                            @foreach (var finding in _findings.OrderByDescending(f => f.Severity))
+                            {
+                                <MudAlert Severity="@FindingSeverity(finding.Severity)" Dense="true">
+                                    @* a finding about one Metaverse Attribute names it separately so the quoted name in
+                                       the plain-text message renders as the standard Metaverse attribute chip here *@
+                                    @foreach (var part in FindingMessageParts(finding))
+                                    {
+                                        @if (part.IsAttribute)
                                         {
-                                            <ObjectChip Kind="@side" Name="@row.Item.ObjectDisplayName" Href="@ObjectHref(row.Item)"
-                                                        Tooltip="@ObjectTooltip(side, row.Item)" Class="ma-0" />
+                                            <AttributeChip Kind="AttributeChipKind.Metaverse" Name="@part.Text" />
                                         }
                                         else
                                         {
-                                            <TextValueDisplay Value="@row.Item.ObjectDisplayName" />
+                                            @part.Text
                                         }
-                                    </CellTemplate>
-                                </TemplateColumn>
-                                <TemplateColumn Title="@ActivityText.ActivityColumnType" Sortable="false">
-                                    <HeaderTemplate>
-                                        <MudText Typo="Typo.button">@ActivityText.ActivityColumnType</MudText>
-                                    </HeaderTemplate>
-                                    <CellTemplate Context="row">
-                                        <TextValueDisplay Value="@row.Item.ObjectTypeName" />
-                                    </CellTemplate>
-                                </TemplateColumn>
-                                <TemplateColumn Title="@ActivityText.ActivityColumnAttribute" Sortable="false">
-                                    <HeaderTemplate>
-                                        <MudText Typo="Typo.button">@ActivityText.ActivityColumnAttribute</MudText>
-                                    </HeaderTemplate>
-                                    <CellTemplate Context="row">
-                                        @* Per row as well as per group: a group that collapsed back to the attribute level
-                                           holds rows of several kinds, and this is where an administrator sees which is which.
-                                           Inline after the attribute, because a row in a virtualised grid is one line. *@
-                                        @{
-                                            var deltaPatternName = PreviewPatternKeys.GetDisplayName(row.Item.PatternKey);
+                                    }
+                                    @if (!string.IsNullOrEmpty(finding.PropertyName))
+                                    {
+                                        <span class="mud-text-secondary"> (@PreviewPropertyDisplay.Name(finding.PropertyName))</span>
+                                    }
+                                </MudAlert>
+                            }
+                        }
+
+                        @if (!preview.HasFailed)
+                        {
+                            @* ─── Verdict ─── *@
+                            @* What the counts add up to, in one sentence, worst consequence first. This replaced a list of *@
+                            @* transition chips and their counts that said exactly what the summary table below says, only  *@
+                            @* without ordering it by how much the consequence matters.                                     *@
+                            @if (ConfigurationChangePreviewVerdict.Describe(_impactCounts) is { } verdict)
+                            {
+                                <MudAlert Severity="@verdict.Severity"
+                                          data-testid="jim-preview-verdict">
+                                    <div class="jim-line-stack">
+                                        <MudText Typo="Typo.body1"><b>@verdict.Lead</b></MudText>
+                                        @if (!string.IsNullOrEmpty(verdict.Detail))
+                                        {
+                                            <MudText Typo="Typo.body2">@verdict.Detail</MudText>
                                         }
-                                        <span class="jim-one-line" title="@(string.IsNullOrEmpty(deltaPatternName) ? row.Item.AttributeName : string.Format(System.Globalization.CultureInfo.CurrentCulture, ActivityText.ActivityPreviewTransitionWithPattern, row.Item.AttributeName, deltaPatternName))">
-                                            <TextValueDisplay Value="@row.Item.AttributeName" />
-                                            @if (!string.IsNullOrEmpty(deltaPatternName))
+                                    </div>
+                                </MudAlert>
+                            }
+
+                            @* ─── Summary groups: the landing view ─── *@
+                            @if (_changeGroups.Count > 0)
+                            {
+                                <MudText Typo="Typo.subtitle1">@ActivityText.ActivityPreviewWhatWouldChange</MudText>
+                                @* The summary groups are already in memory (they are read whole on every refresh), so the
+                                   grid slices its windows from the list rather than reading a range. *@
+                                <VirtualisedDataGrid @ref="_groupsGrid" T="ConfigurationChangePreviewGroup"
+                                                     ContainerId="preview-group-list"
+                                                     UrlParameterPrefix="pg-"
+                                                     DefaultSortBy="consequence"
+                                                     DefaultSortDescending="false"
+                                                     LoadWindow="LoadGroupWindowAsync"
+                                                     SingularName="@ActivityText.ActivityHistoryChangeSingular"
+                                                     PluralName="@ActivityText.ActivityHistoryChangesPlural"
+                                                     SearchPlaceholder="@ActivityText.ActivityPreviewSearchChanges"
+                                                     RowClicked="OnGroupClicked">
+                                    <Columns>
+                                        <TemplateColumn Title="@ActivityText.ActivityColumnChange" Sortable="false">
+                                            <HeaderTemplate>
+                                                <VirtualisedSortHeader Title="@ActivityText.ActivityColumnChange" Name="change" />
+                                            </HeaderTemplate>
+                                            <CellTemplate Context="row">
+                                                @* A dot, not a chip. The outlined pill was carrying five unrelated meanings on  *@
+                                                @* one panel (status, transition, sampling, scope), so it had stopped encoding  *@
+                                                @* anything; severity is the one thing worth reading at a glance here.          *@
+                                                @* The pattern is what turns a transition into a sentence: "38,900 would have Email
+                                                   changed" reads very differently from "38,900 would have their email domain changed".
+                                                   Absent where no detector recognised the change, or where the group's deltas did not
+                                                   all agree on one, and nothing is shown in its place. It sits inline after the
+                                                   transition rather than under it, because a row in a virtualised grid is one line. *@
+                                                @{
+                                                    var transitionName = Helpers.GetOutcomeTypePlainName(row.Item.TransitionType);
+                                                    var patternName = PreviewPatternKeys.GetDisplayName(row.Item.PatternKey);
+                                                }
+                                                <span class="jim-one-line" title="@(string.IsNullOrEmpty(patternName) ? transitionName : string.Format(System.Globalization.CultureInfo.CurrentCulture, ActivityText.ActivityPreviewTransitionWithPattern, transitionName, patternName))">
+                                                    <MudIcon Icon="@Icons.Material.Filled.Circle" Size="Size.Small" Class="mr-2"
+                                                             Color="@Helpers.GetOutcomeTypeMudBlazorColor(row.Item.TransitionType)" />
+                                                    @transitionName
+                                                    @if (!string.IsNullOrEmpty(patternName))
+                                                    {
+                                                        <span class="jim-one-line-secondary">@patternName</span>
+                                                    }
+                                                </span>
+                                            </CellTemplate>
+                                        </TemplateColumn>
+                                        <TemplateColumn Title="@ActivityText.ActivityPreviewAppliesTo" Sortable="false">
+                                            <HeaderTemplate>
+                                                <VirtualisedSortHeader Title="@ActivityText.ActivityPreviewAppliesTo" Name="appliesto" />
+                                            </HeaderTemplate>
+                                            <CellTemplate Context="row">
+                                                @if (string.IsNullOrEmpty(row.Item.MetaverseObjectTypeName))
+                                                {
+                                                    <EmptyValue />
+                                                }
+                                                else
+                                                {
+                                                    @* The object type is a schema identifier, so it takes the inline-code
+                                                       treatment the rest of the portal gives one and is written exactly as its
+                                                       system spells it. "objects" after it is what says the row covers a
+                                                       population rather than one of them, without inflecting a name JIM does
+                                                       not own; the system it belongs to is prose beside that. *@
+                                                    @* One line, as every cell of a virtualised grid must be; the whole phrase is the tooltip.
+                                                       A takeover's system is where the value now comes from, not where the objects are. *@
+                                                    var systemClause = ConfigurationChangePreviewWording.SystemClause(row.Item.TransitionType, row.Item.ConnectedSystemName);
+                                                    <span class="jim-one-line" title="@string.Format(System.Globalization.CultureInfo.CurrentCulture, ActivityText.ActivityPreviewObjectsOf, row.Item.MetaverseObjectTypeName, systemClause)">
+                                                        <span class="jim-code-inline">@row.Item.MetaverseObjectTypeName</span>
+                                                        <span> @ActivityText.ActivityPreviewObjectsWord</span>
+                                                        <span>@systemClause</span>
+                                                    </span>
+                                                }
+                                            </CellTemplate>
+                                        </TemplateColumn>
+                                        @* The fill column: a value transition can run long ("Not eligible for deletion ->
+                                           Eligible for deletion immediately"), and without a bounded column the one-line clamp
+                                           never clips, so the row widens the table and pushes Objects off the panel. *@
+                                        <TemplateColumn Title="@ActivityText.ActivityColumnAttribute" Sortable="false" HeaderClass="jim-fill-column" CellClass="jim-fill-column">
+                                            <HeaderTemplate>
+                                                <VirtualisedSortHeader Title="@ActivityText.ActivityColumnAttribute" Name="attribute" />
+                                            </HeaderTemplate>
+                                            <CellTemplate Context="row">
+                                                @* One line: the value transition reads inline after the attribute it
+                                                   belongs to rather than as a paragraph under it. *@
+                                                @if (string.IsNullOrEmpty(row.Item.AttributeName))
+                                                {
+                                                    <EmptyValue />
+                                                }
+                                                else
+                                                {
+                                                    <span class="jim-one-line" title="@($"{row.Item.AttributeName}: {row.Item.OldValue} -> {row.Item.NewValue}")">
+                                                        @row.Item.AttributeName
+                                                        @if (!string.IsNullOrEmpty(row.Item.OldValue) || !string.IsNullOrEmpty(row.Item.NewValue))
+                                                        {
+                                                            <span class="jim-one-line-secondary">
+                                                                <TextValueDisplay Value="@row.Item.OldValue" /> &rarr; <TextValueDisplay Value="@row.Item.NewValue" />
+                                                            </span>
+                                                        }
+                                                    </span>
+                                                }
+                                            </CellTemplate>
+                                        </TemplateColumn>
+                                        @* Right-aligned and tabular so the counts line up as a column of numbers rather than
+                                           starting wherever the label beside them happened to end. *@
+                                        <TemplateColumn Title="@ActivityText.ActivityPreviewObjectsHeading" Sortable="false" CellClass="jim-preview-count">
+                                            <HeaderTemplate>
+                                                <VirtualisedSortHeader Title="@ActivityText.ActivityPreviewObjectsHeading" Name="objects" />
+                                            </HeaderTemplate>
+                                            <CellTemplate Context="row">
+                                                @if (row.Item.DeltasSampled)
+                                                {
+                                                    <MudTooltip Arrow="true" Placement="Placement.Top"
+                                                                Text="@string.Format(System.Globalization.CultureInfo.CurrentCulture, ActivityText.ActivityPreviewCountExact, ConfigurationChangePreviewServer.MaximumDeltasPerGroup.ToString("N0", System.Globalization.CultureInfo.CurrentCulture))">
+                                                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning" Class="mr-2">
+                                                            @ActivityText.ActivityPreviewListSampled
+                                                        </MudChip>
+                                                    </MudTooltip>
+                                                }
+                                                @row.Item.ObjectCount.ToString("N0")
+                                            </CellTemplate>
+                                        </TemplateColumn>
+                                        @* Unlabelled, and deliberately: the column holds the chevron that says a row opens.
+                                           The drill-down is the most useful thing in the panel and its only other affordance
+                                           is a pointer cursor, which nothing on a touch screen ever sees. *@
+                                        <TemplateColumn Sortable="false" CellClass="jim-preview-open">
+                                            <HeaderTemplate></HeaderTemplate>
+                                            <CellTemplate Context="row">
+                                                <MudIcon Icon="@Icons.Material.Filled.ChevronRight" Size="Size.Small"
+                                                         Class="mud-text-secondary" />
+                                            </CellTemplate>
+                                        </TemplateColumn>
+                                    </Columns>
+                                    <EmptyContent Context="grid">
+                                        @if (!string.IsNullOrWhiteSpace(grid.SearchText))
+                                        {
+                                            <TableEmptyState Icon="@Icons.Material.Filled.SearchOff"
+                                                             PrimaryText="@string.Format(System.Globalization.CultureInfo.CurrentCulture, ActivityText.ActivityPreviewNoChangesMatch, grid.SearchText)"
+                                                             SecondaryText="@ActivityText.ActivitySearchTryAgain"
+                                                             ActionText="@ActivityText.ActivityClearSearch"
+                                                             OnAction="@(() => grid.ClearSearchAsync())" />
+                                        }
+                                        else
+                                        {
+                                            <TableEmptyState Icon="@Icons.Material.Filled.CheckCircle"
+                                                             PrimaryText="@ActivityText.ActivityPreviewNothingWouldChange"
+                                                             SecondaryText="@ActivityText.ActivityPreviewNothingDetail" />
+                                        }
+                                    </EmptyContent>
+                                </VirtualisedDataGrid>
+
+                                @* ─── Would not change (#1530) ─── *@
+                                @* One line rather than rows: on a repeat Full Synchronisation most objects would not change, and *@
+                                @* as rows they would outnumber the changes the administrator came to read. Still drillable.       *@
+                                @if (UnchangedObjectCount > 0)
+                                {
+                                    @* Links rather than buttons: a button's capitals would restyle a schema type name, which is
+                                       written exactly as its system spells it, as everywhere else in the panel. *@
+                                    <div class="d-flex align-center flex-wrap gap-2" data-testid="jim-preview-unchanged">
+                                        <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Size="Size.Small" Class="mud-text-secondary" />
+                                        <MudText Class="mud-text-secondary">
+                                            @(UnchangedObjectCount == 1 ? ActivityText.ActivityPreviewUnchangedOne : string.Format(System.Globalization.CultureInfo.CurrentCulture, ActivityText.ActivityPreviewUnchangedOther, UnchangedObjectCount.ToString("N0", System.Globalization.CultureInfo.CurrentCulture)))@(_unchangedGroups.Count > 1 ? ":" : ".")
+                                        </MudText>
+                                        @if (_unchangedGroups.Count == 1)
+                                        {
+                                            var only = _unchangedGroups[0];
+                                            <MudLink OnClick="@(() => OnGroupClicked(only))" data-testid="jim-preview-unchanged-open">@ActivityText.ActivityPreviewShowThem</MudLink>
+                                        }
+                                        else
+                                        {
+                                            @foreach (var unchanged in _unchangedGroups)
                                             {
-                                                <span class="jim-one-line-secondary">@deltaPatternName</span>
+                                                <MudLink OnClick="@(() => OnGroupClicked(unchanged))" data-testid="jim-preview-unchanged-open">
+                                                    <span class="jim-code-inline">@unchanged.MetaverseObjectTypeName</span> @string.Format(System.Globalization.CultureInfo.CurrentCulture, ActivityText.ActivityPreviewGroupCount, unchanged.ObjectCount.ToString("N0", System.Globalization.CultureInfo.CurrentCulture))
+                                                </MudLink>
                                             }
-                                        </span>
-                                    </CellTemplate>
-                                </TemplateColumn>
-                                <TemplateColumn Title="@valueTitles.Current" Sortable="false">
-                                    <HeaderTemplate>
-                                        <MudText Typo="Typo.button">@valueTitles.Current</MudText>
-                                    </HeaderTemplate>
-                                    <CellTemplate Context="row">
-                                        @* Which system a value came from, where that is what tells two values apart (a
-                                           deletion's recalled and taken-over values). *@
-                                        <PreviewDeltaValue Value="@row.Item.OldValue"
-                                                           Contributor="@ConfigurationChangePreviewWording.ValueContributor(preview.Surface, row.Item.TransitionType, false, activity.TargetName, selected.ConnectedSystemName)" />
-                                    </CellTemplate>
-                                </TemplateColumn>
-                                <TemplateColumn Title="@valueTitles.Proposed" Sortable="false">
-                                    <HeaderTemplate>
-                                        <MudText Typo="Typo.button">@valueTitles.Proposed</MudText>
-                                    </HeaderTemplate>
-                                    <CellTemplate Context="row">
-                                        <PreviewDeltaValue Value="@row.Item.NewValue"
-                                                           Contributor="@ConfigurationChangePreviewWording.ValueContributor(preview.Surface, row.Item.TransitionType, true, activity.TargetName, selected.ConnectedSystemName)" />
-                                    </CellTemplate>
-                                </TemplateColumn>
-                                @* The objects an ambiguous row would find (#2052), each linking to the object, so the
-                                   administrator can go straight to the conflict. Shown only for an ambiguous group, the
-                                   one transition that has candidates; hidden rather than conditional, so the column keeps
-                                   its place. One line per row: the first candidate, then "+n more". It is the grid's fill
-                                   column, so it takes what the other columns leave and a long name ellipsises rather than
-                                   pushing the row past the panel. No type on the chips: every candidate is of the type the
-                                   rule searches, and the tooltip names it. *@
-                                <TemplateColumn Title="@ActivityText.ActivityPreviewMatches" Sortable="false" HeaderClass="jim-fill-column" CellClass="jim-fill-column"
-                                                Hidden="@(selected.TransitionType != ActivityRunProfileExecutionItemSyncOutcomeType.WouldMatchAmbiguously)">
-                                    <HeaderTemplate>
-                                        <MudText Typo="Typo.button">@ActivityText.ActivityPreviewMatches</MudText>
-                                    </HeaderTemplate>
-                                    <CellTemplate Context="row">
-                                        <OverflowList TItem="ConfigurationChangePreviewDeltaMatchCandidate" Items="@row.Item.MatchCandidates"
-                                                      Title="@CandidatesTitle(row.Item)">
-                                            <ItemTemplate Context="candidate">
-                                                <ObjectChip Kind="@CandidateSide(candidate)"
-                                                            Name="@CandidateName(candidate)" Href="@CandidateHref(candidate)"
-                                                            Tooltip="@CandidateTooltip(candidate)" Class="ma-0" />
-                                            </ItemTemplate>
-                                            <EmptyContent>
-                                                <EmptyValue />
-                                            </EmptyContent>
-                                        </OverflowList>
-                                    </CellTemplate>
-                                </TemplateColumn>
-                                @* The chevron that says a row opens, where the host can open one (the drill-down's only
-                                   other affordance is a pointer cursor, which a touch screen never shows). Hidden rather
-                                   than conditional, so it keeps its place among the columns. *@
-                                <TemplateColumn Sortable="false" CellClass="jim-preview-open" Hidden="@(!OnObjectSelected.HasDelegate)">
-                                    <HeaderTemplate></HeaderTemplate>
-                                    <CellTemplate Context="row">
-                                        <MudIcon Icon="@Icons.Material.Filled.ChevronRight" Size="Size.Small"
-                                                 Class="mud-text-secondary" />
-                                    </CellTemplate>
-                                </TemplateColumn>
-                            </Columns>
-                            <EmptyContent Context="grid">
-                                @if (!string.IsNullOrWhiteSpace(grid.SearchText))
-                                {
-                                    <TableEmptyState Icon="@Icons.Material.Filled.SearchOff"
-                                                     PrimaryText="@ActivityText.ActivityPreviewNoObjectsMatch"
-                                                     SecondaryText="@ActivityText.ActivitySearchTryAgain"
-                                                     ActionText="@ActivityText.ActivityClearSearch"
-                                                     OnAction="@(() => grid.ClearSearchAsync())" />
+                                        }
+                                    </div>
                                 }
-                                else
+                            }
+                            else if (NothingWouldChange)
+                            {
+                                <MudAlert Severity="Severity.Success" data-testid="jim-preview-nothing">
+                                    @ConfigurationChangePreviewWording.NothingWouldChange(preview.Surface, activity.TargetName)
+                                </MudAlert>
+                            }
+
+                            @* ─── Drill-down ─── *@
+                            @if (_selectedGroup != null)
+                            {
+                                var selected = _selectedGroup;
+                                @* Which group is open, on two lines: value pairs run to the length of a Distinguished Name,
+                                   and on one line they push the Close button off the row they belong to. *@
+                                <div class="d-flex align-start" data-testid="jim-preview-drilldown-heading">
+                                    <div>
+                                        <MudText Typo="Typo.subtitle1">
+                                            @Helpers.GetOutcomeTypePlainName(selected.TransitionType)@(string.IsNullOrEmpty(DescribePopulation(selected)) ? "" : $": {DescribePopulation(selected)}")
+                                        </MudText>
+                                        @if (!string.IsNullOrEmpty(DescribeAttributeChange(selected)))
+                                        {
+                                            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                                @DescribeAttributeChange(selected)
+                                            </MudText>
+                                        }
+                                    </div>
+                                    <MudSpacer />
+                                    <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Close" OnClick="CloseDrillDown">
+                                        @CommonText.Close
+                                    </MudButton>
+                                </div>
+
+                                @if (selected.DeltasSampled)
                                 {
-                                    <TableEmptyState Icon="@Icons.Material.Filled.ManageSearch"
-                                                     PrimaryText="@ActivityText.ActivityPreviewNoDetailKept"
-                                                     SecondaryText="@ActivityText.ActivityPreviewNoDetailKeptDetail" />
+                                    <MudAlert Severity="Severity.Warning" Class="jim-section-caption" Dense="true">
+                                        @string.Format(System.Globalization.CultureInfo.CurrentCulture, ActivityText.ActivityPreviewDeltasSampled, selected.ObjectCount.ToString("N0", System.Globalization.CultureInfo.CurrentCulture), ConfigurationChangePreviewServer.MaximumDeltasPerGroup.ToString("N0", System.Globalization.CultureInfo.CurrentCulture))
+                                    </MudAlert>
                                 }
-                            </EmptyContent>
-                        </VirtualisedDataGrid>
+
+                                @* StateKey is the open group, so switching group on a reused grid instance re-reads its URL
+                                   state and reloads rather than keeping the previous group's rows. The column headers carry
+                                   no sort affordance because the stored read offers no ordering to drive one; the rows
+                                   arrive in the order the preview recorded them. *@
+                                var valueTitles = ConfigurationChangePreviewWording.ValueColumnTitles(preview.Surface, selected.TransitionType);
+                                <VirtualisedDataGrid @ref="_deltasGrid" T="ConfigurationChangePreviewDelta"
+                                                     ContainerId="preview-delta-list"
+                                                     UrlParameterPrefix="pd-"
+                                                     StateKey="@selected.Id.ToString()"
+                                                     DefaultSortBy="recorded"
+                                                     LoadWindow="LoadDeltaWindowAsync"
+                                                     RowClicked="@DeltaRowClicked"
+                                                     SingularName="@ActivityText.ActivityPreviewObjectSingular"
+                                                     PluralName="@ActivityText.ActivityPreviewObjectsHeading"
+                                                     SearchPlaceholder="@ActivityText.ActivityPreviewSearchObject">
+                                    <Columns>
+                                        <TemplateColumn Title="@ActivityText.ActivityPreviewObjectSingular" Sortable="false">
+                                            <HeaderTemplate>
+                                                <MudText Typo="Typo.button">@ActivityText.ActivityPreviewObjectSingular</MudText>
+                                            </HeaderTemplate>
+                                            <CellTemplate Context="row">
+                                                @* The name is the way into the object, so it is an ObjectChip linking to the object
+                                                   the transition acts on: the Connected System Object where the row carries one,
+                                                   otherwise the Metaverse Object (see ObjectSide and ObjectHref). The CS / MV avatar
+                                                   is the point: a bare name gives a reader no way to tell a record in a Connected
+                                                   System from the identity it belongs to, and an export row names the identity
+                                                   while its link lands on the record. No type on the chip, because the Type column
+                                                   beside it already carries one. A row naming nothing addressable stays text. *@
+                                                @{
+                                                    var objectSide = ObjectSide(row.Item);
+                                                }
+                                                @if (objectSide is { } side && !string.IsNullOrWhiteSpace(row.Item.ObjectDisplayName))
+                                                {
+                                                    <ObjectChip Kind="@side" Name="@row.Item.ObjectDisplayName" Href="@ObjectHref(row.Item)"
+                                                                Tooltip="@ObjectTooltip(side, row.Item)" Class="ma-0" />
+                                                }
+                                                else
+                                                {
+                                                    <TextValueDisplay Value="@row.Item.ObjectDisplayName" />
+                                                }
+                                            </CellTemplate>
+                                        </TemplateColumn>
+                                        <TemplateColumn Title="@ActivityText.ActivityColumnType" Sortable="false">
+                                            <HeaderTemplate>
+                                                <MudText Typo="Typo.button">@ActivityText.ActivityColumnType</MudText>
+                                            </HeaderTemplate>
+                                            <CellTemplate Context="row">
+                                                <TextValueDisplay Value="@row.Item.ObjectTypeName" />
+                                            </CellTemplate>
+                                        </TemplateColumn>
+                                        <TemplateColumn Title="@ActivityText.ActivityColumnAttribute" Sortable="false">
+                                            <HeaderTemplate>
+                                                <MudText Typo="Typo.button">@ActivityText.ActivityColumnAttribute</MudText>
+                                            </HeaderTemplate>
+                                            <CellTemplate Context="row">
+                                                @* Per row as well as per group: a group that collapsed back to the attribute level
+                                                   holds rows of several kinds, and this is where an administrator sees which is which.
+                                                   Inline after the attribute, because a row in a virtualised grid is one line. *@
+                                                @{
+                                                    var deltaPatternName = PreviewPatternKeys.GetDisplayName(row.Item.PatternKey);
+                                                }
+                                                <span class="jim-one-line" title="@(string.IsNullOrEmpty(deltaPatternName) ? row.Item.AttributeName : string.Format(System.Globalization.CultureInfo.CurrentCulture, ActivityText.ActivityPreviewTransitionWithPattern, row.Item.AttributeName, deltaPatternName))">
+                                                    <TextValueDisplay Value="@row.Item.AttributeName" />
+                                                    @if (!string.IsNullOrEmpty(deltaPatternName))
+                                                    {
+                                                        <span class="jim-one-line-secondary">@deltaPatternName</span>
+                                                    }
+                                                </span>
+                                            </CellTemplate>
+                                        </TemplateColumn>
+                                        <TemplateColumn Title="@valueTitles.Current" Sortable="false">
+                                            <HeaderTemplate>
+                                                <MudText Typo="Typo.button">@valueTitles.Current</MudText>
+                                            </HeaderTemplate>
+                                            <CellTemplate Context="row">
+                                                @* Which system a value came from, where that is what tells two values apart (a
+                                                   deletion's recalled and taken-over values). *@
+                                                <PreviewDeltaValue Value="@row.Item.OldValue"
+                                                                   Contributor="@ConfigurationChangePreviewWording.ValueContributor(preview.Surface, row.Item.TransitionType, false, activity.TargetName, selected.ConnectedSystemName)" />
+                                            </CellTemplate>
+                                        </TemplateColumn>
+                                        <TemplateColumn Title="@valueTitles.Proposed" Sortable="false">
+                                            <HeaderTemplate>
+                                                <MudText Typo="Typo.button">@valueTitles.Proposed</MudText>
+                                            </HeaderTemplate>
+                                            <CellTemplate Context="row">
+                                                <PreviewDeltaValue Value="@row.Item.NewValue"
+                                                                   Contributor="@ConfigurationChangePreviewWording.ValueContributor(preview.Surface, row.Item.TransitionType, true, activity.TargetName, selected.ConnectedSystemName)" />
+                                            </CellTemplate>
+                                        </TemplateColumn>
+                                        @* The objects an ambiguous row would find (#2052), each linking to the object, so the
+                                           administrator can go straight to the conflict. Shown only for an ambiguous group, the
+                                           one transition that has candidates; hidden rather than conditional, so the column keeps
+                                           its place. One line per row: the first candidate, then "+n more". It is the grid's fill
+                                           column, so it takes what the other columns leave and a long name ellipsises rather than
+                                           pushing the row past the panel. No type on the chips: every candidate is of the type the
+                                           rule searches, and the tooltip names it. *@
+                                        <TemplateColumn Title="@ActivityText.ActivityPreviewMatches" Sortable="false" HeaderClass="jim-fill-column" CellClass="jim-fill-column"
+                                                        Hidden="@(selected.TransitionType != ActivityRunProfileExecutionItemSyncOutcomeType.WouldMatchAmbiguously)">
+                                            <HeaderTemplate>
+                                                <MudText Typo="Typo.button">@ActivityText.ActivityPreviewMatches</MudText>
+                                            </HeaderTemplate>
+                                            <CellTemplate Context="row">
+                                                <OverflowList TItem="ConfigurationChangePreviewDeltaMatchCandidate" Items="@row.Item.MatchCandidates"
+                                                              Title="@CandidatesTitle(row.Item)">
+                                                    <ItemTemplate Context="candidate">
+                                                        <ObjectChip Kind="@CandidateSide(candidate)"
+                                                                    Name="@CandidateName(candidate)" Href="@CandidateHref(candidate)"
+                                                                    Tooltip="@CandidateTooltip(candidate)" Class="ma-0" />
+                                                    </ItemTemplate>
+                                                    <EmptyContent>
+                                                        <EmptyValue />
+                                                    </EmptyContent>
+                                                </OverflowList>
+                                            </CellTemplate>
+                                        </TemplateColumn>
+                                        @* The chevron that says a row opens, where the host can open one (the drill-down's only
+                                           other affordance is a pointer cursor, which a touch screen never shows). Hidden rather
+                                           than conditional, so it keeps its place among the columns. *@
+                                        <TemplateColumn Sortable="false" CellClass="jim-preview-open" Hidden="@(!OnObjectSelected.HasDelegate)">
+                                            <HeaderTemplate></HeaderTemplate>
+                                            <CellTemplate Context="row">
+                                                <MudIcon Icon="@Icons.Material.Filled.ChevronRight" Size="Size.Small"
+                                                         Class="mud-text-secondary" />
+                                            </CellTemplate>
+                                        </TemplateColumn>
+                                    </Columns>
+                                    <EmptyContent Context="grid">
+                                        @if (!string.IsNullOrWhiteSpace(grid.SearchText))
+                                        {
+                                            <TableEmptyState Icon="@Icons.Material.Filled.SearchOff"
+                                                             PrimaryText="@ActivityText.ActivityPreviewNoObjectsMatch"
+                                                             SecondaryText="@ActivityText.ActivitySearchTryAgain"
+                                                             ActionText="@ActivityText.ActivityClearSearch"
+                                                             OnAction="@(() => grid.ClearSearchAsync())" />
+                                        }
+                                        else
+                                        {
+                                            <TableEmptyState Icon="@Icons.Material.Filled.ManageSearch"
+                                                             PrimaryText="@ActivityText.ActivityPreviewNoDetailKept"
+                                                             SecondaryText="@ActivityText.ActivityPreviewNoDetailKeptDetail" />
+                                        }
+                                    </EmptyContent>
+                                </VirtualisedDataGrid>
+                            }
+                        }
                     }
-                }
-            }
-        </Loaded>
-    </LoadingGate>
+                </SectionStack>
+            </Loaded>
+        </LoadingGate>
+    </SectionStack>
 </MudPaper>
 
 @code {

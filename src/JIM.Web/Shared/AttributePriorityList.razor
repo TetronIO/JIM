@@ -28,9 +28,11 @@ else if (_contributors.Count == 0 && string.IsNullOrEmpty(PendingContributorSyst
 else if (_noWinnerMode != null)
 {
     @* An Accumulate or Merge attribute (#3059): every contributor adds its values, so there is no order and no winner. *@
-    <MudAlert Severity="Severity.Info" Dense="true" Class="mb-2">@(_noWinnerMode == AttributeContributionMode.Merge
+    <SectionStack>
+    <MudAlert Severity="Severity.Info" Dense="true">@(_noWinnerMode == AttributeContributionMode.Merge
         ? MetaverseAttributeText.PriorityListMergeNotice
         : MetaverseAttributeText.PriorityListAccumulateNotice)</MudAlert>
+    <div>
     <div class="d-flex align-center px-2 py-1 mud-text-secondary" style="font-weight: 500;">
         <div style="flex: 1 1 0;">@MetaverseAttributeText.ColumnConnectedSystem</div>
         <div style="flex: 1 1 0;">@MetaverseAttributeText.ColumnSynchronisationRule</div>
@@ -67,6 +69,8 @@ else if (_noWinnerMode != null)
             </div>
         }
     </div>
+    </div>
+    </SectionStack>
 }
 else
 {
@@ -141,6 +145,7 @@ else
     }
     else
     {
+        <SectionStack>
         <MudDropContainer T="AttributePriorityContributorDto" @ref="_dropContainer" Items="_contributors"
                           ItemsSelector="@((item, dropzone) => true)" ItemDropped="OnItemDropped"
                           Class="apt-list-frame rounded">
@@ -185,7 +190,7 @@ else
             </ItemRenderer>
         </MudDropContainer>
 
-        <div class="d-flex align-center gap-2 mt-3">
+        <div class="d-flex align-center gap-2">
             @if (_dirty)
             {
                 <MudText Typo="Typo.body2" Color="Color.Warning" Class="mr-2">
@@ -197,6 +202,7 @@ else
             <MudButton Variant="Variant.Text" Color="Color.Default" Disabled="@(!_dirty || _saving)"
                        OnClick="ResetAsync">@SyncRuleText.ResetLabel</MudButton>
         </div>
+        </SectionStack>
     }
 }
 </div>

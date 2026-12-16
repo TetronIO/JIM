@@ -63,20 +63,23 @@
     private RenderFragment? RenderVerdict => Verdict is not { } verdict
         ? null
         : @<MudAlert Severity="@verdict.Severity" data-testid="jim-acknowledgement-verdict">
+              <div class="jim-line-stack">
               <MudText Typo="Typo.body1"><b>@verdict.Lead</b></MudText>
               @if (!string.IsNullOrEmpty(verdict.Detail))
               {
-                  <MudText Typo="Typo.body2" Class="mt-1">@verdict.Detail</MudText>
+                  <MudText Typo="Typo.body2">@verdict.Detail</MudText>
               }
-              <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-1">@ActivityText.ActivityAckFromPreview</MudText>
+              <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">@ActivityText.ActivityAckFromPreview</MudText>
+              </div>
           </MudAlert>;
 
     // A change touching dozens of properties is real (a scoping rewrite, a bulk mapping edit); listing every one
     // turns the dialog into a wall nobody reads. The most consequential lead, and the tail is counted.
     private const int MaxListedChanges = 12;
 
-    private RenderFragment RenderChanges => @<div>
-        <MudText Typo="Typo.subtitle2" Class="mb-1">
+    private RenderFragment RenderChanges => @<SectionStack>
+        <div class="jim-line-stack">
+        <MudText Typo="Typo.subtitle2">
             @(Preflight.Items.Count == 1 ? ActivityText.ActivityAckChangeTo : ActivityText.ActivityAckChangesTo) @ObjectTypeLabel:
             <span class="mud-primary-text">@ObjectName</span>
         </MudText>
@@ -119,9 +122,10 @@
                 }
             </tbody>
         </MudSimpleTable>
+        </div>
         @if (Preflight.Items.Count > MaxListedChanges)
         {
-            <MudText Typo="Typo.caption" Class="mud-text-secondary">
+            <MudText Typo="Typo.caption" Class="mud-text-secondary jim-section-caption">
                 @string.Format(System.Globalization.CultureInfo.CurrentCulture, ActivityText.ActivityAckAndMore, (Preflight.Items.Count - MaxListedChanges).ToString("N0", System.Globalization.CultureInfo.CurrentCulture))
             </MudText>
         }
@@ -130,7 +134,7 @@
         {
             @* A Synchronisation Rule save says what this save will do (#2615), worked out from the decisions the save makes, so
                each part is present exactly when the save will act on it. *@
-            <MudAlert Severity="Severity.Info" Dense="true" Class="mt-3" data-testid="jim-effect">
+            <MudAlert Severity="Severity.Info" Dense="true" data-testid="jim-effect">
                 <div class="jim-effect-lines">
                     <MudText Typo="Typo.subtitle2">@ActivityText.ActivityAckWhenTakesEffect</MudText>
                     @foreach (var estimate in effect.ObjectTypesProcessedInFull)
@@ -168,11 +172,11 @@
         {
             @* A surface that does not state its effect, or a Synchronisation Rule change with nothing to state: the general
                reminder that a Full Synchronisation is what applies a change to existing objects. *@
-            <MudAlert Severity="Severity.Info" Dense="true" Class="mt-3" data-testid="jim-effect-general">
+            <MudAlert Severity="Severity.Info" Dense="true" data-testid="jim-effect-general">
                 @ActivityText.ActivityAckGeneralEffect
             </MudAlert>
         }
-    </div>;
+    </SectionStack>;
 
     /// <summary>
     /// Asks the administrator to acknowledge the change, returning true when the save should go ahead. A change that

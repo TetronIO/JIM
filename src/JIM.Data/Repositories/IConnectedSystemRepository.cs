@@ -645,6 +645,15 @@ public interface IConnectedSystemRepository
         Guid connectedSystemObjectId);
 
     /// <summary>
+    /// Reads what is needed to show how each export Synchronisation Rule relates to one Connected System Object: its system,
+    /// Object Type and joined Metaverse Object Type, its join record, the rules recorded as covering it, and the change type
+    /// of any Pending Export queued for it. A read for display: untracked, and one projected query.
+    /// </summary>
+    /// <param name="connectedSystemObjectId">The unique identifier of the Connected System Object.</param>
+    /// <returns>The source facts, or null when the object does not exist.</returns>
+    public Task<ConnectedSystemObjectExportRuleSource?> GetConnectedSystemObjectExportRuleSourceAsync(Guid connectedSystemObjectId);
+
+    /// <summary>
     /// Retrieves the Pending Export for a specific Connected System Object.
     /// There should only be one PendingExport per CSO at any time.
     /// </summary>
@@ -683,7 +692,9 @@ public interface IConnectedSystemRepository
     /// <param name="connectedSystemObjectIds">The CSO IDs to retrieve Pending Exports for.</param>
     /// <returns>A dictionary mapping CSO ID to its Pending Export (if any).</returns>
     /// <exception cref="JIM.Models.Exceptions.DuplicatePendingExportException">
-    /// Thrown when duplicate Pending Exports are found for the same CSO, indicating a data integrity violation.
+    /// Thrown when more than one Pending Export is found for the same CSO, a data integrity violation the unique
+    /// index normally prevents. The method only reads: it deletes nothing, and the message names the CSO and both
+    /// Pending Exports.
     /// </exception>
     public Task<Dictionary<Guid, PendingExport>> GetPendingExportsLightweightByConnectedSystemObjectIdsAsync(IEnumerable<Guid> connectedSystemObjectIds);
 
@@ -703,9 +714,14 @@ public interface IConnectedSystemRepository
     /// per-page loading for large-scale reconciliation. Loads in bounded keyset-paginated chunks
     /// so each statement stays inside the database's statement timeout regardless of backlog size
     /// (a Scale500k25kGroups run holds 525K Pending Exports with 9.8M attribute value changes).
+    /// A pure read: it deletes nothing.
     /// </summary>
     /// <param name="connectedSystemId">The Connected System whose Pending Exports to load.</param>
     /// <param name="chunkSize">Pending Exports loaded per statement; null uses the implementation default.</param>
+    /// <exception cref="JIM.Models.Exceptions.DuplicatePendingExportException">
+    /// Thrown when more than one Pending Export is found for the same CSO (even across chunks), a data integrity
+    /// violation the unique index normally prevents. The message names the CSO and both Pending Exports.
+    /// </exception>
     public Task<Dictionary<Guid, PendingExport>> GetPendingExportsLightweightByConnectedSystemIdAsync(int connectedSystemId, int? chunkSize = null);
 
     /// <summary>
@@ -754,10 +770,11 @@ public interface IConnectedSystemRepository
     /// <summary>
     /// Gets every value the given Connected System Objects hold for the given attributes (#348), uncapped, so scoping
     /// can be explained against exactly the values synchronisation compares. Values carry their scalar fields and
-    /// attribute id only.
+    /// attribute id only. A null <paramref name="attributeIds"/> reads every attribute the objects hold (for a rule whose
+    /// criteria cannot list the attributes they read, such as an expression); an empty one reads none. Never tracked.
     /// </summary>
     public Task<List<ConnectedSystemObjectAttributeValue>> GetConnectedSystemObjectAttributeValuesAsync(
-        IReadOnlyCollection<Guid> connectedSystemObjectIds, IReadOnlyCollection<int> attributeIds);
+        IReadOnlyCollection<Guid> connectedSystemObjectIds, IReadOnlyCollection<int>? attributeIds);
 
     /// <summary>
     /// Gets the Activity history still retained that evidences how the given Connected System Objects were joined
@@ -2190,6 +2207,19 @@ public interface IConnectedSystemRepository
     /// Deletes an Object Matching Rule and its sources.
     /// </summary>
     Task DeleteObjectMatchingRuleAsync(ObjectMatchingRule rule);
+
+    /// <summary>
+    /// Makes the stored Simple mode Object Matching Rules of each Connected System Object Type in
+    /// <paramref name="ruleSets"/> exactly the rules of its set, in one database transaction: stored rules the set does
+    /// not hold are deleted with their sources, rules with an id are updated (their sources saved as a set), and rules
+    /// with no id are inserted. All or nothing; a failure leaves every Object Type's rules as they were.
+    /// </summary>
+    /// <remarks>
+    /// The rules' <see cref="ObjectMatchingRule.Order"/> is written as given, so the caller assigns it from the list
+    /// position. A rule with an id that is not stored on its set's Object Type is refused rather than inserted.
+    /// </remarks>
+    /// <exception cref="InvalidDataException">A rule's id is not stored on its set's Object Type, or its owner disagrees with the set.</exception>
+    Task SaveObjectMatchingRuleSetsAsync(IReadOnlyCollection<ObjectMatchingRuleSet> ruleSets);
 
     /// <summary>
     /// Gets an Object Matching Rule by ID with all related entities loaded.

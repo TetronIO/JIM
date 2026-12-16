@@ -7,14 +7,19 @@
 
 .DESCRIPTION
     dc-hybrid (JIM#3029) is built like any lab domain controller (New-LabDomainController.ps1, with -DnsForwarder and
-    -SkipBaselineCheckpoint), and then differs from the others in two ways this script sets, through PowerShell Direct:
+    -SkipBaselineCheckpoint), and then differs from the others in four ways this script sets, the first on the host
+    and the rest through PowerShell Direct:
 
+      - It starts with the host (Get-LabHybridVmSettingChange). The build leaves every VM to be started by the
+        runner, and no run starts dc-hybrid, so without this it stays off after the host restarts.
       - OU=CloudSync directly under the domain (Get-LabHybridSyncOuDn), the organisational unit the Cloud Sync
         configuration is scoped to. Scenario 038 creates each run's objects in an organisational unit of its own
         inside it. It is protected from accidental deletion.
       - Windows Update on a schedule (Get-LabHybridUpdatePolicyChange): Sundays at 10:00 UTC. The build switches
         updates off, as on every lab machine, because the others are patched by the monthly rebuild; dc-hybrid is
         never rebuilt or reverted, so it patches itself.
+      - Internet Explorer Enhanced Security off for administrators (Get-LabHybridBrowserSecurityChange). It blocks
+        the sign-in to Microsoft Entra ID in the provisioning agent's installation wizard.
 
     Idempotent: what is already right is left alone, and the script says what it changed. It refuses a VM that is
     in settings.json's domainControllers, because those are reverted and rebuilt and must keep updates off, and a
@@ -68,7 +73,18 @@ try {
     if (-not (Test-LabVmNote -Notes $vm.Notes)) {
         throw "'$Name' was not created by this lab (its Notes carry no lab marker); refusing to touch it."
     }
-    if ($vm.State -ne 'Running') { throw "'$Name' is not running (state $($vm.State))." }
+
+    # Before the check that it is running: a VM found off after a host restart is still made to start with the host.
+    $vmChange = Get-LabHybridVmSettingChange -Current $vm
+    if ($vmChange.Count -gt 0) {
+        Set-VM -Name $Name @vmChange
+        foreach ($settingName in $vmChange.Keys) { Write-Host "  Set $settingName=$($vmChange[$settingName])" }
+    }
+    $vm = Get-VM -Name $Name
+    Write-Host "  Hyper-V: AutomaticStartAction=$($vm.AutomaticStartAction), AutomaticStopAction=$($vm.AutomaticStopAction)"
+    if ((Get-LabHybridVmSettingChange -Current $vm).Count -ne 0) { throw "'$Name' still does not start with the host after setting it." }
+
+    if ($vm.State -ne 'Running') { throw "'$Name' is not running (state $($vm.State)); start it (Start-VM $Name) and run this again." }
     $meta = ConvertFrom-LabVmNote -Notes $vm.Notes
     if ([string]::IsNullOrEmpty($meta.NetBiosName)) { throw "'$Name' has no NetBIOS name in its Notes." }
 
@@ -109,13 +125,23 @@ try {
             }
         }
 
+        $browserKey = Get-LabHybridBrowserSecurityKey
+        $browserChange = Get-LabHybridBrowserSecurityChange -Current (Get-ItemProperty -LiteralPath $browserKey -ErrorAction SilentlyContinue)
+        foreach ($valueName in $browserChange.Keys) {
+            Set-ItemProperty -LiteralPath $browserKey -Name $valueName -Value $browserChange[$valueName] -Type DWord
+            $changed.Add("Turned Internet Explorer Enhanced Security off for administrators ($valueName=$($browserChange[$valueName]))")
+        }
+
         # Read everything back, so the report is what the guest holds rather than what was asked of it.
         $after = Get-ItemProperty -LiteralPath $policyKey
+        $browserAfter = Get-ItemProperty -LiteralPath $browserKey -ErrorAction SilentlyContinue
         [pscustomobject]@{
             OuDn      = (Get-ADOrganizationalUnit -Identity $ouDn).DistinguishedName
             Protected = (Get-ADOrganizationalUnit -Identity $ouDn -Properties ProtectedFromAccidentalDeletion).ProtectedFromAccidentalDeletion
             Policy    = 'NoAutoUpdate={0}, AUOptions={1}, ScheduledInstallDay={2}, ScheduledInstallTime={3}' -f $after.NoAutoUpdate, $after.AUOptions, $after.ScheduledInstallDay, $after.ScheduledInstallTime
             Remaining = (Get-LabHybridUpdatePolicyChange -Current $after).Count
+            BrowserSecurity  = if ($null -eq $browserAfter) { 'not present' } elseif ($browserAfter.IsInstalled -eq 0) { 'off for administrators' } else { 'on for administrators' }
+            BrowserRemaining = (Get-LabHybridBrowserSecurityChange -Current $browserAfter).Count
             Changed   = @($changed)
         }
     }
@@ -125,6 +151,8 @@ try {
     Write-Host "  Cloud Sync organisational unit: $($outcome.OuDn) (protected from accidental deletion: $($outcome.Protected))"
     Write-Host "  Windows Update policy: $($outcome.Policy)"
     if ($outcome.Remaining -ne 0) { throw "the update policy still differs from what dc-hybrid needs after setting it ($($outcome.Policy))." }
+    Write-Host "  Internet Explorer Enhanced Security: $($outcome.BrowserSecurity)"
+    if ($outcome.BrowserRemaining -ne 0) { throw "Internet Explorer Enhanced Security is still on for administrators after turning it off." }
 }
 catch {
     [Console]::Error.WriteLine("Initialize-LabHybridForest failed: $($_.Exception.Message)")

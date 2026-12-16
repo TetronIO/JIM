@@ -36,6 +36,9 @@ public partial class SyncEngine
     /// <param name="deletedObjectIds">The Connected System Objects the import learned the target deleted, or null: an exported
     /// removal of a reference to one is confirmed, whatever the object still holds (see
     /// <see cref="IsRemovalOfReferenceToDeletedObject"/>).</param>
+    /// <param name="exportSettlingCutoff">The instant after which an export is still inside the settling window the
+    /// Connected System's Connector declares (<see cref="GetExportSettlingCutoff"/>), or null when it declares none: an
+    /// unconfirmed change last exported after it is held (see <see cref="IsInsideExportSettlingWindow"/>).</param>
     public void ReconcileCsoAgainstPendingExport(
         ConnectedSystemObject connectedSystemObject,
         PendingExport? pendingExport,
@@ -43,7 +46,8 @@ public partial class SyncEngine
         IReadOnlySet<Guid>? metaverseObjectIdsOwedPassword = null,
         IReadOnlySet<Guid>? connectedSystemObjectIdsWithExchangeChange = null,
         IReadOnlyDictionary<int, ProbedAttributeValues>? probedValuesByAttributeId = null,
-        IReadOnlySet<Guid>? deletedObjectIds = null)
+        IReadOnlySet<Guid>? deletedObjectIds = null,
+        DateTime? exportSettlingCutoff = null)
     {
         if (pendingExport == null)
         {
@@ -154,6 +158,16 @@ public partial class SyncEngine
             else if (HoldOrReleaseChangeAwaitingExchange(connectedSystemObject.Id, attrChange, connectedSystemObjectIdsWithExchangeChange, result))
             {
                 // Held: Exchange still owes it, so the import not showing it is expected rather than a failed write.
+            }
+            else if (IsInsideExportSettlingWindow(attrChange, exportSettlingCutoff))
+            {
+                // Held (#3210): the Connected System is eventually consistent and was sent the change too recently for an
+                // import not showing it to mean anything. Left exactly as it is, so nothing is sent again; the caller
+                // states it on the object's execution item, and the next import judges it again.
+                result.HeldForSettlingChanges.Add(attrChange);
+                Log.Debug("ReconcileCsoAgainstPendingExport: Attribute change {AttrChangeId} (Attr: {AttrName}) on CSO {CsoId} is not shown by the " +
+                    "import but was last exported at {LastExportedAt}, inside the Connector's settling window; held, not retried",
+                    attrChange.Id, attrChange.Attribute?.Name ?? "unknown", connectedSystemObject.Id, attrChange.LastExportedAt);
             }
             else
             {
@@ -707,6 +721,55 @@ public partial class SyncEngine
     /// </summary>
     public static bool IsAwaitingExchange(PendingExportAttributeValueChange change) =>
         change.AwaitsExchange && change.Status == PendingExportAttributeChangeStatus.ExportedPendingConfirmation;
+
+    /// <summary>
+    /// The instant an import judges settling from (#3210): an export sent after it is still inside the window the Connected
+    /// System's Connector declares (<see cref="JIM.Models.Interfaces.IConnectorExportSettling"/>). Null when the Connector
+    /// declares no window, or one of no length, so nothing is held.
+    /// </summary>
+    /// <param name="exportSettlingWindow">The window the Connector declares, or null.</param>
+    /// <param name="importStartedReadingAt">When the import began reading the Connected System (UTC). What an import
+    /// returns can be as old as that, so the window is measured back from it and not from when a change is judged.</param>
+    public static DateTime? GetExportSettlingCutoff(TimeSpan? exportSettlingWindow, DateTime importStartedReadingAt) =>
+        exportSettlingWindow is { } window && window > TimeSpan.Zero ? importStartedReadingAt - window : null;
+
+    /// <summary>
+    /// Whether an unconfirmed change was exported too recently for an eventually consistent Connected System to be expected
+    /// to show it (#3210): it is still awaiting its first verdict since it was last sent, and it was last sent after
+    /// <paramref name="exportSettlingCutoff"/>. A change with no record of when it was sent cannot be shown to be inside
+    /// the window, and a change an earlier import already reported as not confirmed keeps that report; both are judged as
+    /// they always were. Always false when the Connector declares no window (a null cutoff).
+    /// </summary>
+    public static bool IsInsideExportSettlingWindow(PendingExportAttributeValueChange change, DateTime? exportSettlingCutoff) =>
+        exportSettlingCutoff is { } cutoff
+        && change.Status == PendingExportAttributeChangeStatus.ExportedPendingConfirmation
+        && change.LastExportedAt is { } lastExportedAt
+        && lastExportedAt > cutoff;
+
+    /// <summary>
+    /// Whether an exported Create a complete read did not list was sent too recently for an eventually consistent Connected
+    /// System to be expected to list the object (#3210): any of its changes is inside the window
+    /// (<see cref="IsInsideExportSettlingWindow"/>), which is to say the Create was last sent after
+    /// <paramref name="exportSettlingCutoff"/>. Judged from the changes' <see cref="PendingExportAttributeValueChange.LastExportedAt"/>,
+    /// which every export path stamps on what it sent, and not from the Pending Export's
+    /// <see cref="PendingExport.LastAttemptedAt"/>, which is when a batch was marked Executing and is stamped for a failed
+    /// or deferred attempt too. A Create with no record of when it was sent cannot be shown to be inside the window, so it
+    /// is judged as it always was. Always false, without reading a change, when the Connector declares no window (a null
+    /// cutoff).
+    /// </summary>
+    public static bool IsExportedCreateInsideExportSettlingWindow(PendingExport pendingExport, DateTime? exportSettlingCutoff)
+    {
+        if (exportSettlingCutoff == null)
+            return false;
+
+        foreach (var change in pendingExport.AttributeValueChanges)
+        {
+            if (IsInsideExportSettlingWindow(change, exportSettlingCutoff))
+                return true;
+        }
+
+        return false;
+    }
 
     /// <summary>
     /// Decides an unconfirmed connector-defined change Exchange may still owe (#2021, PRD requirement 12). The directory
@@ -1640,6 +1703,85 @@ public partial class SyncEngine
 
         return withdrawn;
     }
+
+    /// <inheritdoc />
+    public IReadOnlyList<PendingExportAttributeValueChange> SelectQueuedChangesOfDepartingRule(PendingExport pendingExport, int departingRuleId) =>
+        QueuedChangesOfRule(pendingExport, departingRuleId);
+
+    private static IReadOnlyList<PendingExportAttributeValueChange> QueuedChangesOfRule(PendingExport pendingExport, int departingRuleId)
+    {
+        if (pendingExport.ChangeType != PendingExportChangeType.Update || pendingExport.Status == PendingExportStatus.Executing)
+            return [];
+
+        return pendingExport.AttributeValueChanges
+            .Where(c => c.SyncRuleId == departingRuleId &&
+                        c.Status is PendingExportAttributeChangeStatus.Pending or PendingExportAttributeChangeStatus.ExportedNotConfirmed)
+            .ToList();
+    }
+
+    /// <summary>
+    /// The changes a rule that has stopped covering an account that stays leaves behind on the account's Pending Export, which
+    /// the evaluation withdraws (#3192, #3195): everything <see cref="SelectQueuedChangesOfDepartingRule"/> selects, less the
+    /// changes the same evaluation's <paramref name="incomingChanges"/> (the rule's own recall clears) replace, which are
+    /// superseded by the merge rather than withdrawn. Under either Out-of-Scope Action: the rule no longer covers the object, so it
+    /// has no say over what is exported for it, and a first-time value would otherwise be written after the rule left and, as
+    /// Recall never clears what the account does not hold, never recalled.
+    /// <para>
+    /// An account that does not exist yet has a Create: from one still unsent (<see cref="IsUnsentCreate"/>) the rule's changes
+    /// still waiting to be sent are withdrawn the same way, so the account is created without them. Never the changes of the rule
+    /// creating the account (<see cref="PendingExport.ProvisioningSyncRuleId"/>), which the Create cannot do without; a Create that
+    /// names no creating rule, or that the withdrawal would empty, is left whole. A Create a connector has sent, or has
+    /// attempted, may already have written its values, so it is left alone. Pure; mutates nothing.
+    /// </para>
+    /// </summary>
+    /// <param name="pendingExport">The account's Pending Export, with its attribute changes loaded.</param>
+    /// <param name="departedRuleId">The id of the export Synchronisation Rule that has stopped covering the account.</param>
+    /// <param name="incomingChanges">The changes the evaluation merges into the Pending Export in the same step (the rule's
+    /// recall clears); empty when it stages none.</param>
+    /// <returns>The changes to withdraw, in their queued order; empty for a Delete export, one a connector is executing, and a
+    /// Create that has been attempted or sent or that the departed rule creates.</returns>
+    internal static IReadOnlyList<PendingExportAttributeValueChange> SelectQueuedChangesWithdrawnForDepartedRule(
+        PendingExport pendingExport, int departedRuleId, IReadOnlyCollection<PendingExportAttributeValueChange> incomingChanges)
+    {
+        ArgumentNullException.ThrowIfNull(pendingExport);
+        ArgumentNullException.ThrowIfNull(incomingChanges);
+
+        var queued = pendingExport.ChangeType == PendingExportChangeType.Create
+            ? QueuedChangesOfRuleInUnsentCreate(pendingExport, departedRuleId)
+            : QueuedChangesOfRule(pendingExport, departedRuleId);
+        if (queued.Count == 0 || incomingChanges.Count == 0)
+            return queued;
+
+        var survivors = SelectSurvivingDriftChanges(incomingChanges, pendingExport.AttributeValueChanges).ToHashSet();
+        return [.. queued.Where(survivors.Contains)];
+    }
+
+    private static IReadOnlyList<PendingExportAttributeValueChange> QueuedChangesOfRuleInUnsentCreate(PendingExport create, int departedRuleId)
+    {
+        if (!IsUnsentCreate(create) || create.ProvisioningSyncRuleId is not { } creatingRuleId || creatingRuleId == departedRuleId)
+            return [];
+
+        var selected = create.AttributeValueChanges
+            .Where(c => c.SyncRuleId == departedRuleId && c.Status == PendingExportAttributeChangeStatus.Pending)
+            .ToList();
+
+        // A Create left with nothing would be removed, and an account still Pending Provisioning with no Pending Export reads as
+        // one whose Create was already sent. The creating rule always contributes to a Create, so this only guards a malformed one.
+        return selected.Count == create.AttributeValueChanges.Count ? [] : selected;
+    }
+
+    /// <summary>
+    /// Whether a Pending Export is a Create no connector has ever attempted: still Pending, never attempted, no failed
+    /// attempt. Only then has nothing in it reached the target system.
+    /// </summary>
+    internal static bool IsUnsentCreate(PendingExport pendingExport) =>
+        pendingExport is
+        {
+            ChangeType: PendingExportChangeType.Create,
+            Status: PendingExportStatus.Pending,
+            LastAttemptedAt: null,
+            ErrorCount: 0
+        };
 
     private static int? MappingTargetAttributeId(SyncRuleMapping mapping) =>
         mapping.TargetConnectedSystemAttributeId ?? mapping.TargetConnectedSystemAttribute?.Id;

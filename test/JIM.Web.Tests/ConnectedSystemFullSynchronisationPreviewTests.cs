@@ -51,6 +51,8 @@ public class ConnectedSystemFullSynchronisationPreviewTests : JimComponentTestCo
     private Activity? _lastCompletedRun;
     private ConfigurationChangePreviewStaleness _staleness = new(null, null);
     private SynchronisationWorkerTask? _queuedRun;
+    private readonly Guid _administratorId = Guid.NewGuid();
+    private SynchronisationPause? _pause;
 
     protected override void ConfigureAdditionalServices()
     {
@@ -88,7 +90,8 @@ public class ConnectedSystemFullSynchronisationPreviewTests : JimComponentTestCo
             .Callback<WorkerTask>(task => _queuedRun = task as SynchronisationWorkerTask)
             .Returns(Task.CompletedTask);
 
-        var administratorId = Guid.NewGuid();
+        var administratorId = _administratorId;
+        _tasking.Setup(r => r.GetSynchronisationPauseAsync()).ReturnsAsync(() => _pause);
         AddAuthorization().SetAuthorized("Ada Lovelace").SetClaims(new Claim(Constants.BuiltInClaims.MetaverseObjectId, administratorId.ToString()));
         metaverse.Setup(r => r.GetMetaverseObjectAsync(administratorId)).ReturnsAsync(new MetaverseObject { Id = administratorId });
 
@@ -119,6 +122,7 @@ public class ConnectedSystemFullSynchronisationPreviewTests : JimComponentTestCo
         _lastCompletedRun = null;
         _staleness = new ConfigurationChangePreviewStaleness(null, null);
         _queuedRun = null;
+        _pause = null;
     }
 
     [Test]
@@ -268,6 +272,93 @@ public class ConnectedSystemFullSynchronisationPreviewTests : JimComponentTestCo
         cut.WaitForState(() => _queuedRun != null, TimeSpan.FromSeconds(2));
 
         Assert.That(provider.FindAll("button").Where(b => b.TextContent.Contains("Run anyway")), Is.Empty);
+    }
+
+    private SynchronisationPause PausedBy(ActivityInitiatorType type, Guid id) => new()
+    {
+        Reason = "Migration window", PausedAt = DateTime.UtcNow, PausedByType = type, PausedById = id, PausedByName = "Grace"
+    };
+
+    [Test]
+    public async Task FullSyncPreview_RunWhileNotPaused_QueuesWithoutTheRunWhilePausedFlagAsync()
+    {
+        _latestPreview = Preview(ActivityStatus.Complete, ConfigurationChangePreviewStageStatus.Complete);
+
+        var cut = RenderHost();
+        await cut.Find($"[data-testid='{RunMarker}']").ClickAsync();
+        cut.WaitForState(() => _queuedRun != null, TimeSpan.FromSeconds(2));
+
+        Assert.That(_queuedRun!.RunWhilePaused, Is.False);
+    }
+
+    [Test]
+    public async Task FullSyncPreview_RunDuringMyOwnPause_OpensNoConfirmationAndQueuesWithTheFlagSetAsync()
+    {
+        _pause = PausedBy(ActivityInitiatorType.User, _administratorId);
+        _latestPreview = Preview(ActivityStatus.Complete, ConfigurationChangePreviewStageStatus.Complete);
+        var provider = Render<MudBlazor.MudDialogProvider>();
+        var cut = RenderHost();
+
+        await cut.Find($"[data-testid='{RunMarker}']").ClickAsync();
+        cut.WaitForState(() => _queuedRun != null, TimeSpan.FromSeconds(2));
+
+        Assert.That(provider.FindAll("[data-testid='paused-run-notice']"), Is.Empty, "the administrator who paused it needs no second confirmation");
+        Assert.That(_queuedRun!.RunWhilePaused, Is.True);
+        Assert.That(Services.GetRequiredService<MudBlazor.ISnackbar>().ShownSnackbars.Where(s => s.Severity == MudBlazor.Severity.Info), Is.Not.Empty,
+            "an information note says it started and the pause stands");
+    }
+
+    [Test]
+    public async Task FullSyncPreview_RunDuringAnotherAdministratorsPause_ConfirmsThenQueuesWithTheFlagSetAsync()
+    {
+        _pause = PausedBy(ActivityInitiatorType.User, Guid.NewGuid());
+        _latestPreview = Preview(ActivityStatus.Complete, ConfigurationChangePreviewStageStatus.Complete);
+        var provider = Render<MudBlazor.MudDialogProvider>();
+        var cut = RenderHost();
+
+        var running = cut.Find($"[data-testid='{RunMarker}']").ClickAsync();
+        provider.WaitForElement("[data-testid='paused-run-notice']");
+        Assert.That(_queuedRun, Is.Null, "nothing queues until the administrator confirms");
+        Assert.That(provider.FindComponent<MudBlazor.MudAlert>().Instance.Severity, Is.EqualTo(MudBlazor.Severity.Warning));
+
+        await ClickDialogButtonAsync(provider, "Queue while paused");
+        await running;
+        cut.WaitForState(() => _queuedRun != null, TimeSpan.FromSeconds(2));
+
+        Assert.That(_queuedRun!.RunWhilePaused, Is.True);
+    }
+
+    [Test]
+    public async Task FullSyncPreview_RunWhilePausedByAnApiKey_WarnsAndQueuesWithTheFlagSetAsync()
+    {
+        _pause = PausedBy(ActivityInitiatorType.ApiKey, _administratorId);
+        _latestPreview = Preview(ActivityStatus.Complete, ConfigurationChangePreviewStageStatus.Complete);
+        var provider = Render<MudBlazor.MudDialogProvider>();
+        var cut = RenderHost();
+
+        var running = cut.Find($"[data-testid='{RunMarker}']").ClickAsync();
+        provider.WaitForElement("[data-testid='paused-run-notice']");
+        Assert.That(provider.FindComponent<MudBlazor.MudAlert>().Instance.Severity, Is.EqualTo(MudBlazor.Severity.Warning));
+        await ClickDialogButtonAsync(provider, "Queue while paused");
+        await running;
+        cut.WaitForState(() => _queuedRun != null, TimeSpan.FromSeconds(2));
+
+        Assert.That(_queuedRun!.RunWhilePaused, Is.True);
+    }
+
+    [Test]
+    public async Task FullSyncPreview_RunWhilePausedAndCancelled_QueuesNothingAsync()
+    {
+        _pause = PausedBy(ActivityInitiatorType.User, Guid.NewGuid());
+        _latestPreview = Preview(ActivityStatus.Complete, ConfigurationChangePreviewStageStatus.Complete);
+        var provider = Render<MudBlazor.MudDialogProvider>();
+        var cut = RenderHost();
+
+        var running = cut.Find($"[data-testid='{RunMarker}']").ClickAsync();
+        await ClickDialogButtonAsync(provider, "Cancel");
+        await running;
+
+        Assert.That(_queuedRun, Is.Null);
     }
 
     private (IRenderedComponent<MudBlazor.MudDialogProvider> Provider, IRenderedComponent<ConnectedSystemFullSynchronisationPreview> Host) RenderStaleHost()

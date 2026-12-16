@@ -12,107 +12,113 @@
    the Object Type can be added from the Anchor step on. The step rules live in SqlAddObjectTypeModel. *@
 <MudDialog>
     <DialogContent>
-        <ol class="jim-sql-steps" aria-label="@SqlText.StepsLabel">
-            @foreach (var step in Steps)
-            {
-                var state = step.Step == _model.Step ? "current" : step.Step < _model.Step ? "done" : "upcoming";
-                <li class="jim-sql-step jim-sql-step--@state" aria-current="@(state == "current" ? "step" : null)">
-                    <span class="jim-sql-step-marker">
-                        @if (state == "done")
+        <SectionStack>
+            <ol class="jim-sql-steps" aria-label="@SqlText.StepsLabel">
+                @foreach (var step in Steps)
+                {
+                    var state = step.Step == _model.Step ? "current" : step.Step < _model.Step ? "done" : "upcoming";
+                    <li class="jim-sql-step jim-sql-step--@state" aria-current="@(state == "current" ? "step" : null)">
+                        <span class="jim-sql-step-marker">
+                            @if (state == "done")
+                            {
+                                <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" />
+                            }
+                            else
+                            {
+                                @((int)step.Step + 1)
+                            }
+                        </span>
+                        <span class="jim-sql-step-title">@step.Title</span>
+                        @if (step.Optional)
                         {
-                            <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" />
+                            <span class="jim-sql-step-optional">@SqlText.OptionalStep</span>
+                        }
+                    </li>
+                }
+            </ol>
+
+            @switch (_model.Step)
+            {
+                case SqlAddObjectTypeStep.Source:
+                    <FieldStack>
+                        <MudTextField T="string" Label="@CommonText.ColumnName" Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true" AutoFocus="true"
+                                      Value="@_model.ObjectType.Name" ValueChanged="@(v => _model.ObjectType.Name = v)"
+                                      HelperText="@SqlText.AddNameHelp"
+                                      data-testid="jim-sql-add-name" />
+
+                        <SegmentedToggle TValue="bool" Options="@SourceKinds" Value="@_model.ReadsFromStatement"
+                                         ValueChanged="@(v => _model.ReadsFromStatement = v)" AriaLabel="@SqlText.WhereObjectsCome" />
+
+                        @if (_model.ReadsFromStatement)
+                        {
+                            @* Immediate, so Next follows the text; the statement is described against the database only when
+                               the Anchor step opens. *@
+                            <MudTextField T="string" Label="@SqlText.SourceSelectStatement" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                          Lines="5" Class="jim-setting-text" spellcheck="false" Immediate="true"
+                                          Value="@_model.ObjectType.Select" ValueChanged="@(v => _model.ObjectType.Select = v ?? string.Empty)"
+                                          HelperText="@SqlText.StatementHelp" />
                         }
                         else
                         {
-                            @((int)step.Step + 1)
+                            <div>
+                                <MudGrid Spacing="2">
+                                    <MudItem xs="12" sm="5">
+                                        <SqlCatalogueNameField Label="@SqlText.SchemaLabel" Value="@_model.ObjectType.Schema" Options="@SchemaOptions"
+                                                               ValueChanged="@(v => { _model.ObjectType.Schema = v; return Task.CompletedTask; })"
+                                                               TestId="jim-sql-add-schema" />
+                                    </MudItem>
+                                    <MudItem xs="12" sm="7">
+                                        <SqlCatalogueNameField Label="@SqlText.TableOrView" Value="@_model.ObjectType.Table" Options="@TableOptions"
+                                                               ValueChanged="OnTableChanged" TestId="jim-sql-add-table" />
+                                    </MudItem>
+                                </MudGrid>
+                            </div>
                         }
-                    </span>
-                    <span class="jim-sql-step-title">@step.Title</span>
-                    @if (step.Optional)
+                    </FieldStack>
+                    break;
+
+                case SqlAddObjectTypeStep.Anchor:
+                    <MudText>
+                        @((MarkupString)(_model.ReadsFromStatement
+                            ? SqlText.AnchorIntroStatement
+                            : string.Format(CultureInfo.CurrentCulture, SqlText.AnchorIntroTable, InlineCode.Markup(SqlObjectTypesEditorModel.Qualified(_model.ObjectType.Schema, _model.ObjectType.Table ?? string.Empty)))))
+                    </MudText>
+                    @if (_readingSource)
                     {
-                        <span class="jim-sql-step-optional">@SqlText.OptionalStep</span>
+                        <div class="d-flex align-center gap-2">
+                            <MudProgressCircular Size="Size.Small" Indeterminate="true" />
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary">@SqlText.ReadingColumns</MudText>
+                        </div>
                     }
-                </li>
+                    else
+                    {
+                        <SqlAnchorColumnsField ObjectType="@_model.ObjectType" ColumnOptions="@ColumnOptions" OnChanged="StateHasChanged" />
+                        @if (AnchorReason is { } reason)
+                        {
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary jim-section-caption" data-testid="jim-sql-add-anchor-reason">
+                                <MudIcon Icon="@Icons.Material.Outlined.Info" Size="Size.Small" Class="mr-1" Style="vertical-align: text-bottom;" />
+                                @reason
+                            </MudText>
+                        }
+                    }
+                    break;
+
+                case SqlAddObjectTypeStep.References:
+                    <MudText>@SqlText.AddReferencesIntro</MudText>
+                    <SqlObjectTypeReferences ObjectType="@_model.ObjectType" ObjectTypeNames="@ObjectTypeNames" ColumnOptions="@ColumnOptions"
+                                             Suggestions="@_model.ReferenceSuggestions"
+                                             OnAccept="@(s => _model.AcceptReference(s))" OnDismiss="@(s => _model.Dismiss(s))"
+                                             OnChanged="StateHasChanged" />
+                    break;
+
+                case SqlAddObjectTypeStep.MultiValuedAttributes:
+                    <MudText>@SqlText.AddMultiValuedIntro</MudText>
+                    <SqlObjectTypeRelatedTables ObjectType="@_model.ObjectType" ObjectTypeNames="@ObjectTypeNames" CatalogueObjects="@CatalogueObjects"
+                                                LoadTable="@LoadTable" ShowWatermark="@(DeltaImportMode == SqlConnectorConstants.DeltaImportModeWatermarkColumn)"
+                                                OnChanged="StateHasChanged" />
+                    break;
             }
-        </ol>
-
-        @switch (_model.Step)
-        {
-            case SqlAddObjectTypeStep.Source:
-                <MudTextField T="string" Label="@CommonText.ColumnName" Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true" AutoFocus="true"
-                              Value="@_model.ObjectType.Name" ValueChanged="@(v => _model.ObjectType.Name = v)"
-                              HelperText="@SqlText.AddNameHelp"
-                              Class="mb-4" data-testid="jim-sql-add-name" />
-
-                <SegmentedToggle TValue="bool" Options="@SourceKinds" Value="@_model.ReadsFromStatement"
-                                 ValueChanged="@(v => _model.ReadsFromStatement = v)" AriaLabel="@SqlText.WhereObjectsCome" Class="mb-4" />
-
-                @if (_model.ReadsFromStatement)
-                {
-                    @* Immediate, so Next follows the text; the statement is described against the database only when
-                       the Anchor step opens. *@
-                    <MudTextField T="string" Label="@SqlText.SourceSelectStatement" Variant="Variant.Outlined" Margin="Margin.Dense"
-                                  Lines="5" Class="jim-setting-text" spellcheck="false" Immediate="true"
-                                  Value="@_model.ObjectType.Select" ValueChanged="@(v => _model.ObjectType.Select = v ?? string.Empty)"
-                                  HelperText="@SqlText.StatementHelp" />
-                }
-                else
-                {
-                    <MudGrid Spacing="2">
-                        <MudItem xs="12" sm="5">
-                            <SqlCatalogueNameField Label="@SqlText.SchemaLabel" Value="@_model.ObjectType.Schema" Options="@SchemaOptions"
-                                                   ValueChanged="@(v => { _model.ObjectType.Schema = v; return Task.CompletedTask; })"
-                                                   TestId="jim-sql-add-schema" />
-                        </MudItem>
-                        <MudItem xs="12" sm="7">
-                            <SqlCatalogueNameField Label="@SqlText.TableOrView" Value="@_model.ObjectType.Table" Options="@TableOptions"
-                                                   ValueChanged="OnTableChanged" TestId="jim-sql-add-table" />
-                        </MudItem>
-                    </MudGrid>
-                }
-                break;
-
-            case SqlAddObjectTypeStep.Anchor:
-                <MudText Class="mb-2">
-                    @((MarkupString)(_model.ReadsFromStatement
-                        ? SqlText.AnchorIntroStatement
-                        : string.Format(CultureInfo.CurrentCulture, SqlText.AnchorIntroTable, InlineCode.Markup(SqlObjectTypesEditorModel.Qualified(_model.ObjectType.Schema, _model.ObjectType.Table ?? string.Empty)))))
-                </MudText>
-                @if (_readingSource)
-                {
-                    <div class="d-flex align-center gap-2 my-3">
-                        <MudProgressCircular Size="Size.Small" Indeterminate="true" />
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary">@SqlText.ReadingColumns</MudText>
-                    </div>
-                }
-                else
-                {
-                    <SqlAnchorColumnsField ObjectType="@_model.ObjectType" ColumnOptions="@ColumnOptions" OnChanged="StateHasChanged" />
-                    @if (AnchorReason is { } reason)
-                    {
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary mt-3" data-testid="jim-sql-add-anchor-reason">
-                            <MudIcon Icon="@Icons.Material.Outlined.Info" Size="Size.Small" Class="mr-1" Style="vertical-align: text-bottom;" />
-                            @reason
-                        </MudText>
-                    }
-                }
-                break;
-
-            case SqlAddObjectTypeStep.References:
-                <MudText Class="mb-3">@SqlText.AddReferencesIntro</MudText>
-                <SqlObjectTypeReferences ObjectType="@_model.ObjectType" ObjectTypeNames="@ObjectTypeNames" ColumnOptions="@ColumnOptions"
-                                         Suggestions="@_model.ReferenceSuggestions"
-                                         OnAccept="@(s => _model.AcceptReference(s))" OnDismiss="@(s => _model.Dismiss(s))"
-                                         OnChanged="StateHasChanged" />
-                break;
-
-            case SqlAddObjectTypeStep.MultiValuedAttributes:
-                <MudText Class="mb-3">@SqlText.AddMultiValuedIntro</MudText>
-                <SqlObjectTypeRelatedTables ObjectType="@_model.ObjectType" ObjectTypeNames="@ObjectTypeNames" CatalogueObjects="@CatalogueObjects"
-                                            LoadTable="@LoadTable" ShowWatermark="@(DeltaImportMode == SqlConnectorConstants.DeltaImportModeWatermarkColumn)"
-                                            OnChanged="StateHasChanged" />
-                break;
-        }
+        </SectionStack>
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="@(() => MudDialog.Cancel())" data-testid="jim-sql-add-cancel">@CommonText.Cancel</MudButton>

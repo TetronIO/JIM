@@ -151,6 +151,11 @@
         'Set-JIMScheduleStep',
         'Remove-JIMScheduleStep',
 
+        # Pause Synchronisation
+        'Get-JIMSynchronisationState',
+        'Suspend-JIMSynchronisation',
+        'Resume-JIMSynchronisation',
+
         # Schedule Executions
         'Get-JIMScheduleExecution',
         'Stop-JIMScheduleExecution',
@@ -236,6 +241,7 @@
         'Register-JIMEntraIdConnector',
         'Register-JIMIdentityProvider',
         'Get-JIMSignInDiagnostic',
+        'Test-JIMSsoConfiguration',
 
         # Security
         'Get-JIMRole',

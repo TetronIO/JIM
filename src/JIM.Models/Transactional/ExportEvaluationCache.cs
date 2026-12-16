@@ -35,6 +35,13 @@ public class ExportEvaluationCache
     public IReadOnlySet<int> ConnectionCriteriaObjectTypeIds { get; init; } = new HashSet<int>();
 
     /// <summary>
+    /// The Connected System Object Types the cached enabled export rules write to (#3170). A join to an object of one of
+    /// these types puts its Metaverse Object through export evaluation although no attribute changed, so the rule can
+    /// record that it covers the account and make the full send. Stable across pages.
+    /// </summary>
+    public IReadOnlySet<int> ExportTargetObjectTypeIds { get; init; } = new HashSet<int>();
+
+    /// <summary>
     /// Per-page: which of <see cref="ConnectionCriteriaObjectTypeIds"/> each of the page's Metaverse Objects is joined to,
     /// read in one statement. Null when no rule needs it. Rebuilt each page via RefreshForPageAsync.
     /// </summary>
@@ -111,6 +118,24 @@ public class ExportEvaluationCache
     /// (#1925): that change flagged the objects for review against the configuration as it now stands.
     /// </summary>
     public DateTime? ExportRulesReadWatermark { get; init; }
+
+    /// <summary>
+    /// For each target Connected System whose Connector declares an export settling window
+    /// (<see cref="Interfaces.IConnectorExportSettling"/>, #3210), the instant settling is judged from for the whole run:
+    /// when the cache was built, less the window. A change exported to that system after it, and still awaiting
+    /// confirmation, is held: an evaluation, or a Drift Correction, that restates it is not staged, so the value is not
+    /// sent a second time while the system catches up. Empty when no target's Connector declares a window, which is
+    /// every Connected System that is not eventually consistent. Stable across pages.
+    /// </summary>
+    public IReadOnlyDictionary<int, DateTime> ExportSettlingCutoffs { get; init; } = new Dictionary<int, DateTime>();
+
+    /// <summary>
+    /// The instant settling is judged from for a Connected System (see <see cref="ExportSettlingCutoffs"/>), or null
+    /// when its Connector declares no window, so nothing exported to it is held.
+    /// </summary>
+    /// <param name="connectedSystemId">The Connected System the changes are exported to.</param>
+    public DateTime? GetExportSettlingCutoff(int connectedSystemId) =>
+        ExportSettlingCutoffs.TryGetValue(connectedSystemId, out var cutoff) ? cutoff : null;
 
     /// <summary>
     /// Creates a new export evaluation cache.

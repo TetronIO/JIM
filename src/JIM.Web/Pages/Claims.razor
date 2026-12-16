@@ -16,6 +16,7 @@
 
 @if (User != null)
 {
+    <SectionStack>
     @* Both tables on this page are virtualised grids. The claims a session carries are a handful on most
        identity providers and a few hundred on a group-heavy one, and neither list earns a database read: each
        is already in memory, so the window is sliced from it. The two grids prefix their URL parameters
@@ -67,10 +68,12 @@
         </EmptyContent>
     </VirtualisedDataGrid>
 
-    <MudText Typo="Typo.h4" Class="mt-8">@AdminText.ClaimsIdpHeading</MudText>
-    <MudText Typo="Typo.body1" Class="mt-2">
-        @AdminText.ClaimsIdpIntro
-    </MudText>
+    <div class="jim-line-stack">
+        <MudText Typo="Typo.h4">@AdminText.ClaimsIdpHeading</MudText>
+        <MudText Typo="Typo.body1">
+            @AdminText.ClaimsIdpIntro
+        </MudText>
+    </div>
 
     <VirtualisedDataGrid T="IdpInfoRow"
                          ContainerId="idp-info-list"
@@ -124,6 +127,7 @@
             }
         </EmptyContent>
     </VirtualisedDataGrid>
+    </SectionStack>
 }
 
 @code {

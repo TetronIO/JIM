@@ -18,307 +18,332 @@
 {
 <AttributeFlowEditorLayout ShowTryIt="true">
 <Settings>
-    @SettingsHeader
+    <SectionStack>
+        @SettingsHeader
 
-    <ExpressionEditor @ref="_baseExpressionEditor" Value="@BaseSource.Expression" ValueChanged="OnBaseExpressionChangedAsync" Id="generated-value-base-expression"
-        Label="@GeneratedValueText.BaseExpressionLabel" Disabled="IsNumberTarget"
-        Placeholder="@(IsNumberTarget ? null : "e.g. Lower(cs[\"firstName\"]) + \".\" + Lower(cs[\"lastName\"])")"
-        Class="mt-5" HelperText="@BaseExpressionHelperText"
-        MetaverseAttributeNames="MetaverseAttributeNames" ConnectedSystemAttributeNames="ConnectedSystemAttributeNames"
-        SyntaxCheck="BaseExpressionCheck" />
+        <div class="jim-line-stack">
+            <ExpressionEditor @ref="_baseExpressionEditor" Value="@BaseSource.Expression" ValueChanged="OnBaseExpressionChangedAsync" Id="generated-value-base-expression"
+                Label="@GeneratedValueText.BaseExpressionLabel" Disabled="IsNumberTarget"
+                Placeholder="@(IsNumberTarget ? null : "e.g. Lower(cs[\"firstName\"]) + \".\" + Lower(cs[\"lastName\"])")"
+                HelperText="@BaseExpressionHelperText"
+                MetaverseAttributeNames="MetaverseAttributeNames" ConnectedSystemAttributeNames="ConnectedSystemAttributeNames"
+                SyntaxCheck="BaseExpressionCheck" />
 
-    @* The host's tools for the base expression (the Insert attribute menu and the derived flow analysis, #1750), handed
-       this editor's own insert-at-caret so they never reach into it. *@
-    @if (!IsNumberTarget && BaseExpressionTools != null)
-    {
-        @BaseExpressionTools(InsertIntoBaseExpressionAsync)
-    }
-
-    <SettingsSection Title="@GeneratedValueText.UniquenessTokenTitle" Summary="@AttributeFlowSectionSummaries.UniquenessToken(generation.TokenKind)" Expanded="true" Class="mt-5">
-    <MudRadioGroup T="GeneratedValueTokenKind" Value="generation.TokenKind" ValueChanged="OnTokenKindChangedAsync">
-        <MudStack Spacing="1">
-            <MudRadio Value="GeneratedValueTokenKind.OnlyIfTaken" Color="Color.Primary" Disabled="OnlyIfTakenDisabled">
-                <MudText Typo="Typo.body1">@GeneratedValueText.TokenOnlyIfTaken</MudText>
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">@OnlyIfTakenSubtext</MudText>
-            </MudRadio>
-            <MudRadio Value="GeneratedValueTokenKind.Sequence" Color="Color.Primary">
-                <MudText Typo="Typo.body1">@GeneratedValueText.TokenSequence</MudText>
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                    @GeneratedValueText.TokenSequenceHint
-                </MudText>
-            </MudRadio>
-            <MudRadio Value="GeneratedValueTokenKind.Random" Color="Color.Primary">
-                <MudText Typo="Typo.body1">@GeneratedValueText.TokenRandom</MudText>
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">@RandomSubtext</MudText>
-            </MudRadio>
-        </MudStack>
-    </MudRadioGroup>
-
-    @switch (generation.TokenKind)
-    {
-        case GeneratedValueTokenKind.OnlyIfTaken:
-            <MudGrid Spacing="3" Class="mt-1">
-                <MudItem xs="12" sm="4">
-                    <MudSelect T="GeneratedValueSuffixStyle" Value="generation.SuffixStyle" ValueChanged="OnSuffixStyleChangedAsync"
-                        Label="@GeneratedValueText.StyleLabel" Variant="Variant.Outlined">
-                        <MudSelectItem Value="GeneratedValueSuffixStyle.Number">@GeneratedValueText.SuffixNumber</MudSelectItem>
-                        <MudSelectItem Value="GeneratedValueSuffixStyle.Letter">@GeneratedValueText.SuffixLetter</MudSelectItem>
-                    </MudSelect>
-                </MudItem>
-                <MudItem xs="12" sm="4">
-                    <MudNumericField T="int" Value="generation.SuffixStart" ValueChanged="OnSuffixStartChangedAsync"
-                        Label="@GeneratedValueText.StartAt" Min="1" Variant="Variant.Outlined" Immediate="true" />
-                </MudItem>
-                @if (ShowSeparator)
-                {
-                    <MudItem xs="12" sm="4">
-                        <GeneratedValueSeparatorField Generation="generation" OnChanged="NotifyChangedAsync" />
-                    </MudItem>
-                }
-            </MudGrid>
-            <MudSwitch T="bool" Value="generation.NeverReuse" ValueChanged="OnNeverReuseChangedAsync"
-                Color="Color.Primary" Class="mt-4" Label="@GeneratedValueText.NeverReuseLabel" />
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">@NeverReuseHelperText</MudText>
-            break;
-
-        case GeneratedValueTokenKind.Sequence:
-            <MudGrid Spacing="3" Class="mt-1">
-                <MudItem xs="12" sm="4">
-                    <MudNumericField T="long" Value="generation.SequenceStart" ValueChanged="OnSequenceStartChangedAsync"
-                        Label="@GeneratedValueText.StartAt" Min="0" Variant="Variant.Outlined" Immediate="true" />
-                </MudItem>
-                <MudItem xs="12" sm="4">
-                    <MudNumericField T="int" Value="generation.SequenceIncrement" ValueChanged="OnSequenceIncrementChangedAsync"
-                        Label="@GeneratedValueText.Increment" Min="1" Variant="Variant.Outlined" Immediate="true" />
-                </MudItem>
-                @if (ShowSeparator)
-                {
-                    <MudItem xs="12" sm="4">
-                        <GeneratedValueSeparatorField Generation="generation" OnChanged="NotifyChangedAsync" />
-                    </MudItem>
-                }
-            </MudGrid>
-
-            <MudSwitch T="bool" Value="generation.FixedWidth.HasValue" ValueChanged="OnPaddingToggledAsync"
-                Color="Color.Primary" Disabled="IsNumberTarget" Class="mt-3" Label="@GeneratedValueText.PadToFixedWidth" />
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                @(IsNumberTarget
-                    ? GeneratedValueText.PadNotAvailableNumber
-                    : GeneratedValueText.PadOffOrOn)
-            </MudText>
-
-            @if (generation.FixedWidth.HasValue && !IsNumberTarget)
+            @* The host's tools for the base expression (the Insert attribute menu and the derived flow analysis, #1750), handed
+               this editor's own insert-at-caret so they never reach into it. *@
+            @if (!IsNumberTarget && BaseExpressionTools != null)
             {
-                var fixedWidth = generation.FixedWidth.Value;
-                <MudGrid Spacing="3" Class="mt-1">
-                    <MudItem xs="12" sm="4">
-                        <MudNumericField T="int" Value="fixedWidth" ValueChanged="OnFixedWidthChangedAsync"
-                            Label="@GeneratedValueText.WidthLabel" Min="1" Max="18" Variant="Variant.Outlined" Immediate="true"
-                            HelperText="@RoomRemainingText" />
-                    </MudItem>
-                </MudGrid>
+                @BaseExpressionTools(InsertIntoBaseExpressionAsync)
+            }
+        </div>
 
-                <MudText Typo="Typo.subtitle2" Class="mt-4 mb-1">@GeneratedValueText.WidthExceededTitle</MudText>
-                <MudRadioGroup T="GeneratedValueWidthOverflowBehaviour" Value="generation.OnWidthExceeded" ValueChanged="OnWidthExceededChangedAsync">
+        <div>
+            <SettingsSection Title="@GeneratedValueText.UniquenessTokenTitle" Summary="@AttributeFlowSectionSummaries.UniquenessToken(generation.TokenKind)" Expanded="true">
+            <FieldStack>
+                <MudRadioGroup T="GeneratedValueTokenKind" Value="generation.TokenKind" ValueChanged="OnTokenKindChangedAsync">
                     <MudStack Spacing="1">
-                        <MudRadio Value="GeneratedValueWidthOverflowBehaviour.StopAndReport" Color="Color.Primary">
-                            <MudText Typo="Typo.body1">@GeneratedValueText.StopAndReport</MudText>
+                        <MudRadio Value="GeneratedValueTokenKind.OnlyIfTaken" Color="Color.Primary" Disabled="OnlyIfTakenDisabled">
+                            <MudText Typo="Typo.body1">@GeneratedValueText.TokenOnlyIfTaken</MudText>
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary">@OnlyIfTakenSubtext</MudText>
+                        </MudRadio>
+                        <MudRadio Value="GeneratedValueTokenKind.Sequence" Color="Color.Primary">
+                            <MudText Typo="Typo.body1">@GeneratedValueText.TokenSequence</MudText>
                             <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                                @GeneratedValueText.StopAndReportHint
+                                @GeneratedValueText.TokenSequenceHint
                             </MudText>
                         </MudRadio>
-                        <MudRadio Value="GeneratedValueWidthOverflowBehaviour.AllowLonger" Color="Color.Primary">
-                            <MudText Typo="Typo.body1">@GeneratedValueText.AllowLonger</MudText>
-                            <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                                @GeneratedValueText.AllowLongerHint
-                            </MudText>
+                        <MudRadio Value="GeneratedValueTokenKind.Random" Color="Color.Primary">
+                            <MudText Typo="Typo.body1">@GeneratedValueText.TokenRandom</MudText>
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary">@RandomSubtext</MudText>
                         </MudRadio>
                     </MudStack>
                 </MudRadioGroup>
+
+                @switch (generation.TokenKind)
+                {
+                    case GeneratedValueTokenKind.OnlyIfTaken:
+                        <div>
+                            <MudGrid Spacing="3">
+                                <MudItem xs="12" sm="4">
+                                    <MudSelect T="GeneratedValueSuffixStyle" Value="generation.SuffixStyle" ValueChanged="OnSuffixStyleChangedAsync"
+                                        Label="@GeneratedValueText.StyleLabel" Variant="Variant.Outlined">
+                                        <MudSelectItem Value="GeneratedValueSuffixStyle.Number">@GeneratedValueText.SuffixNumber</MudSelectItem>
+                                        <MudSelectItem Value="GeneratedValueSuffixStyle.Letter">@GeneratedValueText.SuffixLetter</MudSelectItem>
+                                    </MudSelect>
+                                </MudItem>
+                                <MudItem xs="12" sm="4">
+                                    <MudNumericField T="int" Value="generation.SuffixStart" ValueChanged="OnSuffixStartChangedAsync"
+                                        Label="@GeneratedValueText.StartAt" Min="1" Variant="Variant.Outlined" Immediate="true" />
+                                </MudItem>
+                                @if (ShowSeparator)
+                                {
+                                    <MudItem xs="12" sm="4">
+                                        <GeneratedValueSeparatorField Generation="generation" OnChanged="NotifyChangedAsync" />
+                                    </MudItem>
+                                }
+                            </MudGrid>
+                        </div>
+                        <MudSwitch T="bool" Value="generation.NeverReuse" ValueChanged="OnNeverReuseChangedAsync"
+                            Color="Color.Primary" Label="@GeneratedValueText.NeverReuseLabel" />
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary jim-section-caption">@NeverReuseHelperText</MudText>
+                        break;
+
+                    case GeneratedValueTokenKind.Sequence:
+                        <div>
+                            <MudGrid Spacing="3">
+                                <MudItem xs="12" sm="4">
+                                    <MudNumericField T="long" Value="generation.SequenceStart" ValueChanged="OnSequenceStartChangedAsync"
+                                        Label="@GeneratedValueText.StartAt" Min="0" Variant="Variant.Outlined" Immediate="true" />
+                                </MudItem>
+                                <MudItem xs="12" sm="4">
+                                    <MudNumericField T="int" Value="generation.SequenceIncrement" ValueChanged="OnSequenceIncrementChangedAsync"
+                                        Label="@GeneratedValueText.Increment" Min="1" Variant="Variant.Outlined" Immediate="true" />
+                                </MudItem>
+                                @if (ShowSeparator)
+                                {
+                                    <MudItem xs="12" sm="4">
+                                        <GeneratedValueSeparatorField Generation="generation" OnChanged="NotifyChangedAsync" />
+                                    </MudItem>
+                                }
+                            </MudGrid>
+                        </div>
+
+                        <MudSwitch T="bool" Value="generation.FixedWidth.HasValue" ValueChanged="OnPaddingToggledAsync"
+                            Color="Color.Primary" Disabled="IsNumberTarget" Label="@GeneratedValueText.PadToFixedWidth" />
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary jim-section-caption">
+                            @(IsNumberTarget
+                                ? GeneratedValueText.PadNotAvailableNumber
+                                : GeneratedValueText.PadOffOrOn)
+                        </MudText>
+
+                        @if (generation.FixedWidth.HasValue && !IsNumberTarget)
+                        {
+                            var fixedWidth = generation.FixedWidth.Value;
+                            <div>
+                                <MudGrid Spacing="3">
+                                    <MudItem xs="12" sm="4">
+                                        <MudNumericField T="int" Value="fixedWidth" ValueChanged="OnFixedWidthChangedAsync"
+                                            Label="@GeneratedValueText.WidthLabel" Min="1" Max="18" Variant="Variant.Outlined" Immediate="true"
+                                            HelperText="@RoomRemainingText" />
+                                    </MudItem>
+                                </MudGrid>
+                            </div>
+
+                            <div class="jim-line-stack">
+                                <MudText Typo="Typo.subtitle2">@GeneratedValueText.WidthExceededTitle</MudText>
+                                <MudRadioGroup T="GeneratedValueWidthOverflowBehaviour" Value="generation.OnWidthExceeded" ValueChanged="OnWidthExceededChangedAsync">
+                                    <MudStack Spacing="1">
+                                        <MudRadio Value="GeneratedValueWidthOverflowBehaviour.StopAndReport" Color="Color.Primary">
+                                            <MudText Typo="Typo.body1">@GeneratedValueText.StopAndReport</MudText>
+                                            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                                @GeneratedValueText.StopAndReportHint
+                                            </MudText>
+                                        </MudRadio>
+                                        <MudRadio Value="GeneratedValueWidthOverflowBehaviour.AllowLonger" Color="Color.Primary">
+                                            <MudText Typo="Typo.body1">@GeneratedValueText.AllowLonger</MudText>
+                                            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                                @GeneratedValueText.AllowLongerHint
+                                            </MudText>
+                                        </MudRadio>
+                                    </MudStack>
+                                </MudRadioGroup>
+                            </div>
+                        }
+
+                        @* Read-only, not a disabled switch: a disabled switch reads as greyed-out/off, and this is always
+                           on for a sequence token, never a choice to make here. *@
+                        <div class="d-flex align-center">
+                            <MudIcon Icon="@Icons.Material.Filled.Lock" Size="Size.Small" Class="mud-text-secondary mr-2" />
+                            <MudText Typo="Typo.body1">@GeneratedValueText.NeverReuseLabel</MudText>
+                        </div>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary jim-section-caption">
+                            @GeneratedValueText.SequenceAlwaysOn
+                        </MudText>
+                        break;
+
+                    case GeneratedValueTokenKind.Random:
+                        @* Format, Length and Separator sit on one row of three, matching Only-if-taken's Style/Start
+                           at/Separator row and Sequence's Start at/Increment/Separator row. GUID has no Length, but the
+                           slot stays in place (empty) so the grid, and the hint directly under it, never move. *@
+                        <div>
+                            <MudGrid Spacing="3">
+                                <MudItem xs="12" sm="4">
+                                    <MudSelect T="GeneratedValueRandomFormat" Value="generation.RandomFormat" ValueChanged="OnRandomFormatChangedAsync"
+                                        Label="@GeneratedValueText.FormatLabel" Variant="Variant.Outlined">
+                                        <MudSelectItem Value="GeneratedValueRandomFormat.Guid" Disabled="IsNumberTarget">
+                                            @GeneratedValueText.FormatGuid
+                                        </MudSelectItem>
+                                        <MudSelectItem Value="GeneratedValueRandomFormat.Hex" Disabled="IsNumberTarget">
+                                            @GeneratedValueText.FormatHex
+                                        </MudSelectItem>
+                                        <MudSelectItem Value="GeneratedValueRandomFormat.Digits">
+                                            @GeneratedValueText.FormatDigits
+                                        </MudSelectItem>
+                                    </MudSelect>
+                                </MudItem>
+                                <MudItem xs="12" sm="4">
+                                    @if (generation.RandomFormat != GeneratedValueRandomFormat.Guid)
+                                    {
+                                        <MudNumericField T="int" Value="generation.RandomLength ?? DefaultRandomLength"
+                                            ValueChanged="OnRandomLengthChangedAsync" Label="@GeneratedValueText.LengthLabel" Min="1" Max="64"
+                                            Variant="Variant.Outlined" Immediate="true" />
+                                    }
+                                </MudItem>
+                                @if (ShowSeparator)
+                                {
+                                    <MudItem xs="12" sm="4">
+                                        <GeneratedValueSeparatorField Generation="generation" OnChanged="NotifyChangedAsync" />
+                                    </MudItem>
+                                }
+                            </MudGrid>
+                        </div>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary jim-section-caption">@RandomFormatHint</MudText>
+                        <MudSwitch T="bool" Value="generation.NeverReuse" ValueChanged="OnNeverReuseChangedAsync"
+                            Color="Color.Primary" Label="@GeneratedValueText.NeverReuseLabel" />
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary jim-section-caption">@NeverReuseHelperText</MudText>
+                        break;
+                }
+            </FieldStack>
+            </SettingsSection>
+
+            @* ─── If an input has no value (Missing Input Behaviour), only meaningful with a base expression ─── *@
+            @if (!string.IsNullOrWhiteSpace(BaseSource.Expression))
+            {
+                <SettingsSection @ref="_missingInputSection" Title="@GeneratedValueText.MissingInputTitle"
+                                 Summary="@AttributeFlowSectionSummaries.MissingInput(BaseSource.MissingInputBehaviour, generated: true)">
+                    <MudRadioGroup T="MissingInputBehaviour" Value="BaseSource.MissingInputBehaviour" ValueChanged="OnMissingInputBehaviourChangedAsync">
+                        <MudStack Spacing="1">
+                            <MudRadio Value="MissingInputBehaviour.ContributeNoValue" Color="Color.Primary">
+                                <MudText Typo="Typo.body1">@GeneratedValueText.WaitForInputs</MudText>
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                    @GeneratedValueText.WaitForInputsHint
+                                </MudText>
+                            </MudRadio>
+                            <MudRadio Value="MissingInputBehaviour.EvaluateAnyway" Color="Color.Primary">
+                                <MudText Typo="Typo.body1">@GeneratedValueText.EvaluateAnyway</MudText>
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                    @GeneratedValueText.EvaluateAnywayHint
+                                </MudText>
+                            </MudRadio>
+                        </MudStack>
+                    </MudRadioGroup>
+                </SettingsSection>
             }
 
-            @* Read-only, not a disabled switch: a disabled switch reads as greyed-out/off, and this is always
-               on for a sequence token, never a choice to make here. *@
-            <div class="d-flex align-center mt-4">
-                <MudIcon Icon="@Icons.Material.Filled.Lock" Size="Size.Small" Class="mud-text-secondary mr-2" />
-                <MudText Typo="Typo.body1">@GeneratedValueText.NeverReuseLabel</MudText>
-            </div>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                @GeneratedValueText.SequenceAlwaysOn
-            </MudText>
-            break;
+            @* ─── Checked for availability in (#242, release 3): where the value is exported and how each target is checked ─── *@
+            <SettingsSection Title="@GeneratedValueText.CheckedForAvailabilityTitle" Summary="@AttributeFlowSectionSummaries.Availability(_participants)">
+                <GeneratedValueAvailabilityPanel Participants="_participants" Generation="generation" OnChanged="OnExclusionsChangedAsync" ShowHeading="@false" />
+            </SettingsSection>
 
-        case GeneratedValueTokenKind.Random:
-            @* Format, Length and Separator sit on one row of three, matching Only-if-taken's Style/Start
-               at/Separator row and Sequence's Start at/Increment/Separator row. GUID has no Length, but the
-               slot stays in place (empty) so the grid, and the hint directly under it, never move. *@
-            <MudGrid Spacing="3" Class="mt-1">
-                <MudItem xs="12" sm="4">
-                    <MudSelect T="GeneratedValueRandomFormat" Value="generation.RandomFormat" ValueChanged="OnRandomFormatChangedAsync"
-                        Label="@GeneratedValueText.FormatLabel" Variant="Variant.Outlined">
-                        <MudSelectItem Value="GeneratedValueRandomFormat.Guid" Disabled="IsNumberTarget">
-                            @GeneratedValueText.FormatGuid
-                        </MudSelectItem>
-                        <MudSelectItem Value="GeneratedValueRandomFormat.Hex" Disabled="IsNumberTarget">
-                            @GeneratedValueText.FormatHex
-                        </MudSelectItem>
-                        <MudSelectItem Value="GeneratedValueRandomFormat.Digits">
-                            @GeneratedValueText.FormatDigits
-                        </MudSelectItem>
-                    </MudSelect>
-                </MudItem>
-                <MudItem xs="12" sm="4">
-                    @if (generation.RandomFormat != GeneratedValueRandomFormat.Guid)
-                    {
-                        <MudNumericField T="int" Value="generation.RandomLength ?? DefaultRandomLength"
-                            ValueChanged="OnRandomLengthChangedAsync" Label="@GeneratedValueText.LengthLabel" Min="1" Max="64"
-                            Variant="Variant.Outlined" Immediate="true" />
-                    }
-                </MudItem>
-                @if (ShowSeparator)
-                {
-                    <MudItem xs="12" sm="4">
-                        <GeneratedValueSeparatorField Generation="generation" OnChanged="NotifyChangedAsync" />
-                    </MudItem>
-                }
-            </MudGrid>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary mt-1">@RandomFormatHint</MudText>
-            <MudSwitch T="bool" Value="generation.NeverReuse" ValueChanged="OnNeverReuseChangedAsync"
-                Color="Color.Primary" Class="mt-4" Label="@GeneratedValueText.NeverReuseLabel" />
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">@NeverReuseHelperText</MudText>
-            break;
-    }
+            @* ─── Collision Remediation (#242, release 4): what JIM does when a target rejects the value as already in use ─── *@
+            <SettingsSection Title="@GeneratedValueText.CollisionRemediationTitle" Summary="@AttributeFlowSectionSummaries.CollisionRemediation(generation, _participants)">
+                <CollisionRemediationSwitch Generation="generation" Participants="_participants" OnChanged="NotifyChangedAsync" ShowHeading="@false" />
+            </SettingsSection>
 
-    </SettingsSection>
+            @* ─── Advanced: attempt limit ─── *@
+            <SettingsSection Title="@GeneratedValueText.AdvancedTitle" Summary="@string.Format(CultureInfo.CurrentCulture, GeneratedValueText.AttemptLimitSummary, generation.AttemptLimit)">
+                <MudNumericField T="int" Value="generation.AttemptLimit" ValueChanged="OnAttemptLimitChangedAsync"
+                    Label="@GeneratedValueText.AttemptLimitLabel" Min="1" Max="100000" Variant="Variant.Outlined" Immediate="true"
+                    HelperText="@GeneratedValueText.AttemptLimitHelper" />
+            </SettingsSection>
+        </div>
 
-    @* ─── If an input has no value (Missing Input Behaviour), only meaningful with a base expression ─── *@
-    @if (!string.IsNullOrWhiteSpace(BaseSource.Expression))
-    {
-        <SettingsSection @ref="_missingInputSection" Title="@GeneratedValueText.MissingInputTitle"
-                         Summary="@AttributeFlowSectionSummaries.MissingInput(BaseSource.MissingInputBehaviour, generated: true)">
-            <MudRadioGroup T="MissingInputBehaviour" Value="BaseSource.MissingInputBehaviour" ValueChanged="OnMissingInputBehaviourChangedAsync">
-                <MudStack Spacing="1">
-                    <MudRadio Value="MissingInputBehaviour.ContributeNoValue" Color="Color.Primary">
-                        <MudText Typo="Typo.body1">@GeneratedValueText.WaitForInputs</MudText>
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                            @GeneratedValueText.WaitForInputsHint
-                        </MudText>
-                    </MudRadio>
-                    <MudRadio Value="MissingInputBehaviour.EvaluateAnyway" Color="Color.Primary">
-                        <MudText Typo="Typo.body1">@GeneratedValueText.EvaluateAnyway</MudText>
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                            @GeneratedValueText.EvaluateAnywayHint
-                        </MudText>
-                    </MudRadio>
-                </MudStack>
-            </MudRadioGroup>
-        </SettingsSection>
-    }
+        @if (ValidationErrors.Count > 0)
+        {
+            <MudAlert Severity="Severity.Error">
+                <div class="jim-line-stack">
+                    <MudText Typo="Typo.body2">@GeneratedValueText.CannotBeSaved</MudText>
+                    <ul class="mb-0">
+                        @foreach (var error in ValidationErrors)
+                        {
+                            <li>@error</li>
+                        }
+                    </ul>
+                </div>
+            </MudAlert>
+        }
 
-    @* ─── Checked for availability in (#242, release 3): where the value is exported and how each target is checked ─── *@
-    <SettingsSection Title="@GeneratedValueText.CheckedForAvailabilityTitle" Summary="@AttributeFlowSectionSummaries.Availability(_participants)">
-        <GeneratedValueAvailabilityPanel Participants="_participants" Generation="generation" OnChanged="OnExclusionsChangedAsync" ShowHeading="@false" />
-    </SettingsSection>
-
-    @* ─── Collision Remediation (#242, release 4): what JIM does when a target rejects the value as already in use ─── *@
-    <SettingsSection Title="@GeneratedValueText.CollisionRemediationTitle" Summary="@AttributeFlowSectionSummaries.CollisionRemediation(generation, _participants)">
-        <CollisionRemediationSwitch Generation="generation" Participants="_participants" OnChanged="NotifyChangedAsync" ShowHeading="@false" />
-    </SettingsSection>
-
-    @* ─── Advanced: attempt limit ─── *@
-    <SettingsSection Title="@GeneratedValueText.AdvancedTitle" Summary="@string.Format(CultureInfo.CurrentCulture, GeneratedValueText.AttemptLimitSummary, generation.AttemptLimit)">
-        <MudNumericField T="int" Value="generation.AttemptLimit" ValueChanged="OnAttemptLimitChangedAsync"
-            Label="@GeneratedValueText.AttemptLimitLabel" Min="1" Max="100000" Variant="Variant.Outlined" Immediate="true"
-            HelperText="@GeneratedValueText.AttemptLimitHelper" />
-    </SettingsSection>
-
-    @if (ValidationErrors.Count > 0)
-    {
-        <MudAlert Severity="Severity.Error" Class="mt-5">
-            <MudText Typo="Typo.body2" Class="mb-1">@GeneratedValueText.CannotBeSaved</MudText>
-            <ul class="mb-0">
-                @foreach (var error in ValidationErrors)
-                {
-                    <li>@error</li>
-                }
-            </ul>
-        </MudAlert>
-    }
-
-    @SettingsFooter
+        @SettingsFooter
+    </SectionStack>
 </Settings>
 
 @* ─── Try it (#2471): the base tried as a Synchronisation would, then the candidates worked out from it, beside the
    settings. Rendered here rather than by the dialog so the tester's values live in this component's own tree. ─── *@
 <TryIt>
-        @if (!IsNumberTarget && !string.IsNullOrWhiteSpace(BaseSource.Expression))
-        {
-            <ExpressionTester Expression="@BaseSource.Expression" SyncRule="StagedSyncRule" Mapping="Mapping" Source="BaseSource"
-                SampleValuesChanged="OnSampleValuesChanged" TriedBaseChanged="OnTriedBaseChanged"
-                MissingInputBehaviourName="@AttributeFlowSectionSummaries.MissingInput(BaseSource.MissingInputBehaviour, generated: true)"
-                OnChangeMissingInputBehaviour="RevealMissingInputSettingAsync">
-                <GeneratedResult>@GeneratedResultPanel</GeneratedResult>
-            </ExpressionTester>
-        }
-        else
-        {
-            @GeneratedResultPanel
-        }
+        <SectionStack>
+            @if (!IsNumberTarget && !string.IsNullOrWhiteSpace(BaseSource.Expression))
+            {
+                <ExpressionTester Expression="@BaseSource.Expression" SyncRule="StagedSyncRule" Mapping="Mapping" Source="BaseSource"
+                    SampleValuesChanged="OnSampleValuesChanged" TriedBaseChanged="OnTriedBaseChanged"
+                    MissingInputBehaviourName="@AttributeFlowSectionSummaries.MissingInput(BaseSource.MissingInputBehaviour, generated: true)"
+                    OnChangeMissingInputBehaviour="RevealMissingInputSettingAsync">
+                    <GeneratedResult>@GeneratedResultPanel</GeneratedResult>
+                </ExpressionTester>
+            }
+            else
+            {
+                @GeneratedResultPanel
+            }
 
-        @* ─── How it works (read-only): when JIM generates the value, and the values built from it ─── *@
-        <div class="mt-4">
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                @GenerationSummary
-                <MudLink Typo="Typo.body2" Class="ml-1" OnClick="@(() => _howItWorksOpen = !_howItWorksOpen)"
-                         aria-expanded="@(_howItWorksOpen ? "true" : "false")">@(_howItWorksOpen ? GeneratedValueText.HideHowItWorks : GeneratedValueText.HowItWorks)</MudLink>
-            </MudText>
-            <MudCollapse Expanded="_howItWorksOpen">
-                <MudPaper Outlined="true" Class="pa-3 mt-2">
-                    <MudText Typo="Typo.subtitle2" Class="mb-2">@GeneratedValueText.WhenGeneratedHeading</MudText>
-                    @if (Direction == SyncRuleDirection.Import)
-                    {
-                        <MudText Typo="Typo.body2">
-                            @string.Format(CultureInfo.CurrentCulture, GeneratedValueText.ImportStatement, TargetName ?? GeneratedValueText.ImportTargetFallback)
-                        </MudText>
-                    }
-                    else
-                    {
-                        <MudText Typo="Typo.body2">
-                            @string.Format(CultureInfo.CurrentCulture, GeneratedValueText.ExportStatement, TargetName ?? GeneratedValueText.ExportTargetFallback)
-                        </MudText>
-                    }
-                    @if (BaseExpressionInputs.Count == 0)
-                    {
-                        <MudText Typo="Typo.body2" Class="mt-2">@GeneratedValueText.NoInputsToWait</MudText>
-                        <MudText Typo="Typo.body2" Class="mt-2">@GeneratedValueText.ThenOnce</MudText>
-                    }
-                    else
-                    {
-                        <div class="mt-2 d-flex align-center flex-wrap gap-1">
-                            <MudText Typo="Typo.body2">@GeneratedValueText.EveryInputHasValue</MudText>
-                            @foreach (var input in BaseExpressionInputs)
-                            {
-                                @* The attribute name alone, per the approved mockup; the full accessor (which side of the
-                                   Metaverse it reads from) is available on hover rather than crowding the chip. *@
-                                <MudTooltip Text="@input.Accessor" Arrow="true" Placement="Placement.Top">
-                                    <MudChip T="string" Variant="Variant.Text" Color="Color.Default">@input.AttributeName</MudChip>
-                                </MudTooltip>
-                            }
-                        </div>
-                        <MudText Typo="Typo.body2" Class="mt-2">
-                            @GeneratedValueText.ThenOnceKept
-                        </MudText>
-                    }
-                </MudPaper>
+            @* ─── How it works (read-only): when JIM generates the value, and the values built from it ─── *@
+            <div class="jim-line-stack">
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                    @GenerationSummary
+                    <MudLink Typo="Typo.body2" Class="ml-1" OnClick="@(() => _howItWorksOpen = !_howItWorksOpen)"
+                             aria-expanded="@(_howItWorksOpen ? "true" : "false")">@(_howItWorksOpen ? GeneratedValueText.HideHowItWorks : GeneratedValueText.HowItWorks)</MudLink>
+                </MudText>
+                <MudCollapse Expanded="_howItWorksOpen">
+                    <SectionStack>
+                        <MudPaper Outlined="true" Class="pa-3">
+                            <div class="jim-line-stack">
+                                <MudText Typo="Typo.subtitle2">@GeneratedValueText.WhenGeneratedHeading</MudText>
+                                @if (Direction == SyncRuleDirection.Import)
+                                {
+                                    <MudText Typo="Typo.body2">
+                                        @string.Format(CultureInfo.CurrentCulture, GeneratedValueText.ImportStatement, TargetName ?? GeneratedValueText.ImportTargetFallback)
+                                    </MudText>
+                                }
+                                else
+                                {
+                                    <MudText Typo="Typo.body2">
+                                        @string.Format(CultureInfo.CurrentCulture, GeneratedValueText.ExportStatement, TargetName ?? GeneratedValueText.ExportTargetFallback)
+                                    </MudText>
+                                }
+                                @if (BaseExpressionInputs.Count == 0)
+                                {
+                                    <MudText Typo="Typo.body2">@GeneratedValueText.NoInputsToWait</MudText>
+                                    <MudText Typo="Typo.body2">@GeneratedValueText.ThenOnce</MudText>
+                                }
+                                else
+                                {
+                                    <div class="d-flex align-center flex-wrap gap-1">
+                                        <MudText Typo="Typo.body2">@GeneratedValueText.EveryInputHasValue</MudText>
+                                        @foreach (var input in BaseExpressionInputs)
+                                        {
+                                            @* The attribute name alone, per the approved mockup; the full accessor (which side of the
+                                               Metaverse it reads from) is available on hover rather than crowding the chip. *@
+                                            <MudTooltip Text="@input.Accessor" Arrow="true" Placement="Placement.Top">
+                                                <MudChip T="string" Variant="Variant.Text" Color="Color.Default">@input.AttributeName</MudChip>
+                                            </MudTooltip>
+                                        }
+                                    </div>
+                                    <MudText Typo="Typo.body2">
+                                        @GeneratedValueText.ThenOnceKept
+                                    </MudText>
+                                }
+                            </div>
+                        </MudPaper>
 
-                @* ─── Values built from it (Generated Value Forms, #2014, mock screen 2): only a value held in the Metaverse has any ─── *@
-                @if (Mapping.ResolveTargetMetaverseAttributeId().HasValue && StagedSyncRule != null)
-                {
-                    <GeneratedValueBuiltValuesPanel BuiltValues="_builtValues" GeneratedAttributeName="@(TargetName ?? GeneratedValueText.ThisValueFallback)"
-                                                    CollisionRemediation="generation.CollisionRemediation" />
-                }
-            </MudCollapse>
-        </div>
+                        @* ─── Values built from it (Generated Value Forms, #2014, mock screen 2): only a value held in the Metaverse has any ─── *@
+                        @if (Mapping.ResolveTargetMetaverseAttributeId().HasValue && StagedSyncRule != null)
+                        {
+                            <GeneratedValueBuiltValuesPanel BuiltValues="_builtValues" GeneratedAttributeName="@(TargetName ?? GeneratedValueText.ThisValueFallback)"
+                                                            CollisionRemediation="generation.CollisionRemediation" />
+                        }
+                    </SectionStack>
+                </MudCollapse>
+            </div>
+        </SectionStack>
 </TryIt>
 </AttributeFlowEditorLayout>
 

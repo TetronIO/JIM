@@ -118,6 +118,8 @@ As long as the public and confidential clients belong to the same realm or tenan
 
 Once you have completed the setup for your provider, use these steps to verify sign-in, claims, sign-out, and API access.
 
+To change the sign-in settings of a JIM that is already running, test the new values before you restart it. **Test sign-in settings** on **Admin > Service Settings**, or [`Test-JIMSsoConfiguration`](../powershell/identity-providers.md#test-jimssoconfiguration), checks them against your identity provider and the Metaverse and changes nothing: that the identity provider is reachable and publishes its configuration and signing keys, that it accepts the client ID and secret, that the API scope gives an audience, that it issues the identity claim, and that the Metaverse Attribute exists and can hold the claim's values. A mistake then shows there, rather than as a JIM nobody can sign in to.
+
 ### 1. Verify OIDC Discovery
 
 Test that JIM can reach your identity provider's discovery document:

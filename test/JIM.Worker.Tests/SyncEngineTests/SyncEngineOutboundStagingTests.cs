@@ -121,6 +121,38 @@ public class SyncEngineOutboundStagingTests
         Assert.That(decision.Outcome, Is.EqualTo(OutboundStagingOutcome.ReusePendingProvisioningCso));
     }
 
+    [TestCase(false, OutboundStagingOutcome.PendingProvisioningChangesIrrelevant)]
+    [TestCase(true, OutboundStagingOutcome.ReusePendingProvisioningCso)]
+    public void DecideOutboundStaging_AnUnsentCreateAndAChangeThatIsNoneOfTheRulesMappings_StagesOnlyWhenTheRuleSendsEverything(
+        bool stagesRegardlessOfWhatChanged, OutboundStagingOutcome expected)
+    {
+        // #3209: a rule sending everything it writes (starting to cover the account), or staging a recall's clears, does not depend
+        // on which Metaverse attribute changed.
+        var addOn = ExportRule(provisionToConnectedSystem: false, directSourceAttributeId: 7);
+        addOn.Id = 11;
+        var cso = Cso(ConnectedSystemObjectStatus.PendingProvisioning, typeId: 5);
+        cso.RecordJoin(ConnectedSystemObjectJoinMethod.Provisioning, new SyncRule { Id = 10, Name = "Base" }, DateTime.UtcNow);
+
+        var decision = _engine.DecideOutboundStaging(Mvo(), addOn, cso, changedAttributes: [ChangedAttribute(99)], recallSemantics: false,
+            existingPendingExport: UnsentCreate(), stagesRegardlessOfWhatChanged: stagesRegardlessOfWhatChanged);
+
+        Assert.That(decision.Outcome, Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void DecideOutboundStaging_ACreateThatWasSentAndAChangeThatIsNoneOfTheRulesMappings_StagesAnUpdateWhenTheRuleSendsEverything()
+    {
+        var addOn = ExportRule(provisionToConnectedSystem: false, directSourceAttributeId: 7);
+        addOn.Id = 11;
+        var cso = Cso(ConnectedSystemObjectStatus.PendingProvisioning, typeId: 5);
+        cso.RecordJoin(ConnectedSystemObjectJoinMethod.Provisioning, new SyncRule { Id = 10, Name = "Base" }, DateTime.UtcNow);
+
+        var decision = _engine.DecideOutboundStaging(Mvo(), addOn, cso, changedAttributes: [ChangedAttribute(99)], recallSemantics: false,
+            existingPendingExport: SentCreate(PendingExportStatus.Exported), stagesRegardlessOfWhatChanged: true);
+
+        Assert.That(decision.Outcome, Is.EqualTo(OutboundStagingOutcome.UpdateExportedProvisioningCso));
+    }
+
     [Test]
     public void DecideOutboundStaging_AnAddOnRuleAndNoAccount_Declines()
     {

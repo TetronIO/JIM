@@ -116,8 +116,34 @@ public class ExportEvaluationServer
         return new ExportEvaluationCache(exportRulesByMvoTypeId, emptyCsoLookup, emptyCsoAttributeValues, targetSystemIds)
         {
             ExportRulesReadWatermark = exportRulesReadWatermark,
-            ConnectionCriteriaObjectTypeIds = exportRules.SelectMany(ScopingEvaluationServer.ConnectedObjectTypeIds).ToHashSet()
+            ConnectionCriteriaObjectTypeIds = exportRules.SelectMany(ScopingEvaluationServer.ConnectedObjectTypeIds).ToHashSet(),
+            ExportTargetObjectTypeIds = exportRules.Select(sr => sr.ConnectedSystemObjectTypeId).ToHashSet(),
+            ExportSettlingCutoffs = await GetExportSettlingCutoffsAsync(targetSystemIds)
         };
+    }
+
+    /// <summary>
+    /// For each target Connected System whose Connector declares an export settling window (#3210), the instant settling
+    /// is judged from for the run this cache serves: the moment it is built, less the window. One configuration-sized
+    /// read of the targets' Connector Definitions, and none when no export rule is enabled; what each Connector declares
+    /// is asked of the Connector itself (<see cref="ConnectedSystemServer.GetExportSettlingWindows"/>).
+    /// </summary>
+    private async Task<IReadOnlyDictionary<int, DateTime>> GetExportSettlingCutoffsAsync(IReadOnlyCollection<int> targetSystemIds)
+    {
+        if (targetSystemIds.Count == 0)
+            return new Dictionary<int, DateTime>();
+
+        var connectorDefinitionNames = await SyncRepo.GetConnectorDefinitionNamesAsync(targetSystemIds);
+        var windows = Application.ConnectedSystems.GetExportSettlingWindows(connectorDefinitionNames);
+        var builtAt = DateTime.UtcNow;
+        var cutoffs = new Dictionary<int, DateTime>();
+        foreach (var (connectedSystemId, window) in windows)
+        {
+            if (SyncEngine.GetExportSettlingCutoff(window, builtAt) is { } cutoff)
+                cutoffs[connectedSystemId] = cutoff;
+        }
+
+        return cutoffs;
     }
 
     /// <summary>
@@ -388,10 +414,13 @@ public class ExportEvaluationServer
     /// <param name="mvo">The Metaverse Object that changed</param>
     /// <param name="workingSet">Optional working set accumulating this run's staging decisions (#288 Phase 1a);
     /// when omitted, a local instance records for this call only.</param>
+    /// <param name="existingPendingExports">Optional list of Pending Exports already staged for batch save this page (e.g. by
+    /// drift detection), which a kept join's withdrawal looks in as well as the database (#3170).</param>
     /// <returns>List of PendingExports for deprovisioning actions</returns>
     public async Task<List<PendingExport>> EvaluateOutOfScopeExportsAsync(
         MetaverseObject mvo,
-        ExportEvaluationWorkingSet? workingSet = null)
+        ExportEvaluationWorkingSet? workingSet = null,
+        List<PendingExport>? existingPendingExports = null)
     {
         workingSet ??= new ExportEvaluationWorkingSet();
         var pendingExports = new List<PendingExport>();
@@ -411,6 +440,7 @@ public class ExportEvaluationServer
         // Scope is decided for every rule first, as the cached evaluation decides it (#2822).
         var inScopeExportRules = exportRules.Where(exportRule => IsMvoInScopeForExportRule(mvo, exportRule, connections)).ToList();
         var managingRuleIdsBeforeExit = new Dictionary<Guid, int?>();
+        var coverageReadForAccounts = new Dictionary<Guid, HashSet<int>>();
 
         foreach (var exportRule in exportRules.Except(inScopeExportRules))
         {
@@ -447,7 +477,8 @@ public class ExportEvaluationServer
             // The rule that manages the account decides whether it exists (#2826): an add-on rule leaving deprovisions nothing,
             // and the managing rule's exit is kept only by a rule that provisions, which takes the account over (#2822). An
             // account no export rule manages is kept by any rule still covering it.
-            if (SkipsDeprovisioningOnScopeExit(mvo, exportRule, existingCso, inScopeExportRules, managingRuleIdBeforeExit))
+            var coveringRuleIds = await GetCoveringRuleIdsAsync(null, existingCso, managingRuleIdBeforeExit, coverageReadForAccounts);
+            if (SkipsDeprovisioningOnScopeExit(mvo, exportRule, existingCso, inScopeExportRules, managingRuleIdBeforeExit, coveringRuleIds, workingSet))
                 continue;
 
             Log.Information("EvaluateOutOfScopeExportsAsync: MVO {MvoId} is out of scope for export rule {RuleName}. Handling deprovisioning for CSO {CsoId}",
@@ -460,7 +491,7 @@ public class ExportEvaluationServer
                 continue;
 
             // Handle based on OutboundDeprovisionAction
-            var pendingExport = await HandleOutboundDeprovisioningAsync(mvo, existingCso, exportRule, workingSet);
+            var pendingExport = await HandleOutboundDeprovisioningAsync(mvo, existingCso, exportRule, workingSet, cache: null, existingPendingExports);
             if (pendingExport != null)
             {
                 pendingExports.Add(pendingExport);
@@ -643,7 +674,7 @@ public class ExportEvaluationServer
         // for any account it manages. Only each group's lead can take it over: the first rule there that provisions, since
         // the managing rule has left. Not on a recall, which asserts nothing about who manages an object.
         if (!recallSemantics)
-            await AdoptHandedOverObjectsAsync(mvo, cache, exportRules, inScopeExportRules, groups.Select(group => group.OrderedRules[0]).ToList(), result);
+            await AdoptHandedOverObjectsAsync(mvo, cache, exportRules, inScopeExportRules, groups.Select(group => group.OrderedRules[0]).ToList(), existingPendingExports, result);
 
         // Which rules cover each of the object's accounts besides the one managing it (#2826): a rule starting to cover one
         // sends every attribute it writes, once. Not on a recall, and not where the page did not load the record (a caller
@@ -659,6 +690,8 @@ public class ExportEvaluationServer
         {
             // The Pending Export this group has staged so far in this evaluation, so the next rule's changes merge into it.
             PendingExport? groupPendingExport = null;
+            // Whether it was staged by this evaluation (and so is reported whole through its own outcome) or came from the caller's batch.
+            var groupPendingExportStagedHere = false;
 
             foreach (var exportRule in group.OrderedRules)
             {
@@ -688,7 +721,9 @@ public class ExportEvaluationServer
                         groupPendingExport, group.ClashedAttributeIds,
                         stageEveryMapping: fullSends != null &&
                             cache.CsoLookup.TryGetValue((mvo.Id, exportRule.ConnectedSystemId), out var coveredAccount) &&
-                            fullSends.Contains((coveredAccount.Id, exportRule.Id)));
+                            fullSends.Contains((coveredAccount.Id, exportRule.Id)),
+                        appendedChanges: result.AppendedChanges,
+                        groupPendingExportStagedHere: groupPendingExportStagedHere);
 
                     result.CsoAlreadyCurrentCount += csoAlreadyCurrentCount;
 
@@ -696,6 +731,7 @@ public class ExportEvaluationServer
                     {
                         result.PendingExports.Add(pendingExport);
                         groupPendingExport = pendingExport;
+                        groupPendingExportStagedHere = true;
                     }
 
                     // Merged into an already-staged Pending Export (#242): never added to PendingExports (it
@@ -707,7 +743,11 @@ public class ExportEvaluationServer
                         if (!result.PendingExports.Contains(mergedExistingPendingExport) &&
                             !result.MergedExistingPendingExports.Contains(mergedExistingPendingExport))
                             result.MergedExistingPendingExports.Add(mergedExistingPendingExport);
-                        groupPendingExport ??= mergedExistingPendingExport;
+                        if (groupPendingExport == null)
+                        {
+                            groupPendingExport = mergedExistingPendingExport;
+                            groupPendingExportStagedHere = false;
+                        }
                     }
 
                     // Collect provisioning CSOs for batch creation when deferSave is true, recording
@@ -735,6 +775,19 @@ public class ExportEvaluationServer
         if (fullSends != null)
             RecordProvisionedAccountsCoverage(groups, result);
 
+        // A cancelled provisioning is normally followed by the remaining rule's new account in the same evaluation. Where none
+        // followed (a provisioning match error, an Object Type conflict), the cancellation may have left the Metaverse Object
+        // with no connector, which the scope-out cancellation would have recorded, so record it here the same way (#3197).
+        foreach (var cancelled in result.CancelledProvisionings.Where(c => !cache.CsoLookup.ContainsKey((mvo.Id, c.ConnectedSystemId))))
+        {
+            if (_syncEngine.ShouldMarkLastConnectorDisconnected(mvo, await CountRemainingConnectorsAsync(mvo)))
+            {
+                mvo.LastConnectorDisconnectedDate = DateTime.UtcNow;
+                Log.Information("EvaluateExportRulesWithNoNetChangeDetectionAsync: MVO {MvoId} has no more connectors after cancelling the " +
+                    "provisioning of CSO {CsoId}. LastConnectorDisconnectedDate set to {Date}", mvo.Id, cancelled.ConnectedSystemObjectId, mvo.LastConnectorDisconnectedDate);
+            }
+        }
+
         loopSpan.SetTag("skippedDueToScope", skippedDueToScope);
         loopSpan.SetTag("pendingExportsCreated", result.PendingExports.Count);
         loopSpan.SetSuccess();
@@ -748,15 +801,20 @@ public class ExportEvaluationServer
     /// <paramref name="result"/> for the page flush to write. Returns the (account, rule) pairs that must send every attribute
     /// they write: a rule starting to cover an account it has never written to, where the rule was created since the record
     /// began. A rule from before then records the coverage without sending, since it cannot tell a new account from one it
-    /// has always covered.
+    /// has always covered. An account not created yet counts (#3209): what the rule writes goes into its Create while that is
+    /// unsent, and behind it once it may have been sent, exactly as for an account that exists.
     /// </summary>
     /// <remarks>
+    /// <paramref name="accountsToIgnore"/> names accounts the evaluation has set aside (a preview's cancelled Creates, which the
+    /// run has already removed from its cache). The preview calls this with a throwaway result to learn the full sends and discards
+    /// what it records.
     /// An account joined by an import rule has no managing export rule, so every export rule covering it is recorded. A
     /// disabled rule is not among <paramref name="exportRules"/>, so its record is left alone: switching a rule off pauses it.
     /// An account whose managing rule is deprovisioning it has no group left, so every recorded rule ends.
     /// </remarks>
     private static HashSet<(Guid ConnectedSystemObjectId, int SyncRuleId)> RecordExportRuleCoverage(MetaverseObject mvo,
-        ExportEvaluationCache cache, IReadOnlyList<SyncRule> exportRules, IReadOnlyList<ExportGroupPlan> groups, ExportEvaluationResult result)
+        ExportEvaluationCache cache, IReadOnlyList<SyncRule> exportRules, IReadOnlyList<ExportGroupPlan> groups, ExportEvaluationResult result,
+        IReadOnlySet<Guid>? accountsToIgnore = null)
     {
         var fullSends = new HashSet<(Guid ConnectedSystemObjectId, int SyncRuleId)>();
         var recordedAt = DateTime.UtcNow;
@@ -764,7 +822,8 @@ public class ExportEvaluationServer
             .Select(rule => rule.ConnectedSystemId)
             .Distinct()
             .Select(systemId => cache.CsoLookup.TryGetValue((mvo.Id, systemId), out var account) ? account : null)
-            .OfType<ConnectedSystemObject>();
+            .OfType<ConnectedSystemObject>()
+            .Where(account => accountsToIgnore == null || !accountsToIgnore.Contains(account.Id));
 
         foreach (var account in accounts)
         {
@@ -776,14 +835,17 @@ public class ExportEvaluationServer
                 continue;
 
             var group = groups.FirstOrDefault(g => g.ConnectedSystemId == account.ConnectedSystemId && g.ConnectedSystemObjectTypeId == account.TypeId);
-            var managingRuleId = SyncEngine.ManagingExportRuleId(account);
+            // The rule managing the account once this evaluation's hand-overs are applied: the run has already re-pointed the
+            // account at the rule taking it over by now, whereas a preview mutates nothing, so both read it from the hand-overs.
+            var managingRuleId = result.HandOvers.FirstOrDefault(handOver => handOver.ConnectedSystemObjectId == account.Id)?.CoveringSyncRuleId
+                                 ?? SyncEngine.ManagingExportRuleId(account);
             var covering = group?.OrderedRules.Where(rule => rule.Id != managingRuleId).ToList() ?? [];
             var recorded = cache.Coverage!.TryGetValue(account.Id, out var held) ? held : [];
 
             foreach (var rule in covering.Where(rule => !recorded.Contains(rule.Id)))
             {
                 result.CoverageStarted.Add(new ExportRuleCoverage { ConnectedSystemObjectId = account.Id, SyncRuleId = rule.Id, Recorded = recordedAt });
-                if (rule.CoverageRecordedAt != null && account.Status == ConnectedSystemObjectStatus.Normal)
+                if (rule.CoverageRecordedAt != null && AccountExistsOrIsBeingCreated(account))
                     fullSends.Add((account.Id, rule.Id));
             }
 
@@ -792,16 +854,28 @@ public class ExportEvaluationServer
             var takenOverBy = group?.OrderedRules.FirstOrDefault(rule => rule.Id == managingRuleId &&
                 result.HandOvers.Any(handOver => handOver.ConnectedSystemObjectId == account.Id));
             if (takenOverBy != null && !recorded.Contains(takenOverBy.Id) && takenOverBy.CoverageRecordedAt != null &&
-                account.Status == ConnectedSystemObjectStatus.Normal)
+                AccountExistsOrIsBeingCreated(account))
                 fullSends.Add((account.Id, takenOverBy.Id));
 
+            // An account no export rule manages keeps each rule's row until that rule's deprovisioning of it is settled (#3170):
+            // a rule leaving the Metaverse Object's scope has not stopped being the rule that decides what becomes of the
+            // account (a queued Delete may yet be switched to a Disconnect), so the scope-exit evaluation ends the row, and a
+            // join break clears them all. Only a rule that has become the account's managing rule has its row ended here.
             result.CoverageEnded.AddRange(recorded
-                .Where(ruleId => ruleIdsForAccount.Contains(ruleId) && covering.All(rule => rule.Id != ruleId))
+                .Where(ruleId => ruleIdsForAccount.Contains(ruleId) && covering.All(rule => rule.Id != ruleId) &&
+                                 managingRuleId.HasValue)
                 .Select(ruleId => (account.Id, ruleId)));
         }
 
         return fullSends;
     }
+
+    /// <summary>
+    /// Whether an account is one a rule starting to cover it sends its values to (#3209): one that exists, or one not created yet,
+    /// whose Create takes them while unsent and carries them behind it once sent.
+    /// </summary>
+    private static bool AccountExistsOrIsBeingCreated(ConnectedSystemObject account) =>
+        account.Status is ConnectedSystemObjectStatus.Normal or ConnectedSystemObjectStatus.PendingProvisioning;
 
     /// <summary>
     /// Clears, from each account the Metaverse Object holds that stays, what a rule set to Recall its values wrote there
@@ -812,11 +886,35 @@ public class ExportEvaluationServer
         IReadOnlyList<ExportGroupPlan> groups, Dictionary<Guid, PendingExport> stagedForAccount, bool deferSave,
         List<PendingExport>? existingPendingExports, ExportEvaluationResult result)
     {
-        foreach (var planned in PlanExportRuleRecalls(mvo, cache, exportRules, groups, result.HandOvers))
+        var pendingExportsOfAccountsNotCreatedYet = new Dictionary<Guid, PendingExport>();
+        foreach (var account in FindAccountsNotCreatedYetToRecallFrom(mvo, cache, exportRules, groups, result.HandOvers))
         {
+            var pendingExport = stagedForAccount.GetValueOrDefault(account.Id)
+                ?? await ResolveExistingPendingExportForStagingDecisionAsync(account, existingPendingExports);
+            if (pendingExport != null)
+                pendingExportsOfAccountsNotCreatedYet[account.Id] = pendingExport;
+        }
+
+        foreach (var planned in PlanExportRuleRecalls(mvo, cache, exportRules, groups, result.HandOvers, pendingExportsOfAccountsNotCreatedYet))
+        {
+            // An account whose Create is provably unsent has nothing to recall: what the rule queued in the Create is withdrawn from
+            // the Pending Export the evaluation already holds or reads, so the account is created without it (#3195). One whose
+            // Create may have been sent takes the merge below like any account that exists (#3209), so a clear lands behind it.
+            if (_syncEngine.IsProvisioningNeverExported(planned.Account, pendingExportsOfAccountsNotCreatedYet.GetValueOrDefault(planned.Account.Id)))
+            {
+                RecordWithdrawal(result.Withdrawals, planned.Account.Id, planned.Rule, mvo.Id,
+                    await WithdrawQueuedChangesOfDepartedRuleAsync(planned.Account.Id, planned.Rule.Id, planned.Rule,
+                        stagedForAccount.GetValueOrDefault(planned.Account.Id), cache, existingPendingExports, mvo.Id));
+                continue;
+            }
+
+            // The clears and the withdrawal of what the rule queued are one merge into the account's one Pending Export (#3192).
             var (pendingExport, mergedExistingPendingExport, _, _) = await CreateOrUpdatePendingExportWithNoNetChangeAsync(
                 mvo, planned.Rule, changedAttributes: [], cache, deferSave, existingPendingExports: existingPendingExports,
-                groupPendingExport: stagedForAccount.GetValueOrDefault(planned.Account.Id), recallChanges: planned.Changes);
+                withdrawals: result.Withdrawals,
+                groupPendingExport: stagedForAccount.GetValueOrDefault(planned.Account.Id), recallChanges: planned.Changes,
+                withdrawQueuedChangesOfRuleId: planned.Rule.Id, appendedChanges: result.AppendedChanges,
+                groupPendingExportStagedHere: stagedForAccount.TryGetValue(planned.Account.Id, out var stagedHere) && result.PendingExports.Contains(stagedHere));
 
             if (pendingExport != null)
             {
@@ -827,6 +925,9 @@ public class ExportEvaluationServer
             if (mergedExistingPendingExport != null && !result.PendingExports.Contains(mergedExistingPendingExport) &&
                 !result.MergedExistingPendingExports.Contains(mergedExistingPendingExport))
                 result.MergedExistingPendingExports.Add(mergedExistingPendingExport);
+
+            if (planned.Changes.Count == 0)
+                continue;
 
             result.Recalls.Add(planned.Describe(mvo.Id));
             Log.Information("Export evaluation: Recalled {Count} attribute value(s) export rule {RuleName} wrote to Connected System Object {CsoId} " +
@@ -843,15 +944,18 @@ public class ExportEvaluationServer
     internal async Task<bool> StageExportRuleRecallAsync(MetaverseObject mvo, SyncRule exportRule,
         List<PendingExportAttributeValueChange> recallChanges, ExportEvaluationCache cache)
     {
+        var appended = new List<PendingExportChangesAppended>();
         var (pendingExport, mergedExistingPendingExport, _, _) = await CreateOrUpdatePendingExportWithNoNetChangeAsync(
-            mvo, exportRule, changedAttributes: [], cache, deferSave: false, recallChanges: recallChanges);
-        return pendingExport != null || mergedExistingPendingExport != null;
+            mvo, exportRule, changedAttributes: [], cache, deferSave: false, recallChanges: recallChanges, appendedChanges: appended);
+        return pendingExport != null || mergedExistingPendingExport != null || appended.Count > 0;
     }
 
     /// <summary>
-    /// What each rule set to Recall its values would clear from an account the Metaverse Object holds that stays, having
-    /// stopped covering it (#2826): an add-on rule the account's coverage record lists that no longer covers it, or the
-    /// managing rule an account is handed over from. The run stages these; the preview proposes them.
+    /// What each rule that has stopped covering an account the Metaverse Object holds that stays would clear from it, and
+    /// have withdrawn from its Pending Export (#2826, #3192): an add-on rule the account's coverage record lists that no longer
+    /// covers it, or the managing rule an account is handed over from. A rule set to Recall its values plans the clears; every
+    /// such rule, whatever its Out-of-Scope Action, plans the withdrawal of what it queued and had not exported. The run stages
+    /// both in one merge; the preview proposes them.
     /// </summary>
     /// <remarks>
     /// Ownership decides, never the account's values: an add-on rule recalls only from an account its coverage record lists,
@@ -859,40 +963,95 @@ public class ExportEvaluationServer
     /// it never wrote to. A managing rule's ownership is its join, so a hand-over recalls whenever the rule is set to. An
     /// account being deprovisioned has no group left, so nothing is recalled from it: its Deprovisioning Action applies. A
     /// disabled rule is not among <paramref name="exportRules"/>, so it recalls nothing. Needs the coverage record loaded.
+    /// An account not created yet whose Create is provably unsent holds nothing to recall (#3195): only the rule's queued changes
+    /// in the Create are withdrawn, and a hand-over never names such an account, which is provisioned afresh (#3197). One whose
+    /// Create may have been sent (<see cref="SyncEngine.MayHoldExportedValues"/>, #3209) is recalled from like an account that
+    /// exists, the clears going behind the Create, for each attribute the Create carries or that is read as held
+    /// (<see cref="SyncEngine.MayHoldValue"/>).
     /// </remarks>
+    /// <param name="pendingExportsOfAccountsNotCreatedYet">The Pending Export of each account not created yet that
+    /// <see cref="FindAccountsNotCreatedYetToRecallFrom"/> names, by Connected System Object id; an account with none is absent,
+    /// which reads as a Create that was sent and confirmed away. The caller resolves them: the run from its batch and the
+    /// database, the preview from the database alone.</param>
     internal static List<PlannedExportRuleRecall> PlanExportRuleRecalls(MetaverseObject mvo, ExportEvaluationCache cache,
-        IReadOnlyList<SyncRule> exportRules, IReadOnlyList<ExportGroupPlan> groups, IEnumerable<ExportRuleHandOver> handOvers)
+        IReadOnlyList<SyncRule> exportRules, IReadOnlyList<ExportGroupPlan> groups, IEnumerable<ExportRuleHandOver> handOvers,
+        IReadOnlyDictionary<Guid, PendingExport> pendingExportsOfAccountsNotCreatedYet, IReadOnlySet<Guid>? cancelledAccountIds = null)
     {
         if (cache.Coverage == null)
             return [];
 
-        var accountsThatStay = groups
-            .Select(group => (Group: group, Account: cache.CsoLookup.TryGetValue((mvo.Id, group.ConnectedSystemId), out var account) ? account : null))
-            .Where(pair => pair.Account is { Status: ConnectedSystemObjectStatus.Normal } && pair.Account.TypeId == pair.Group.ConnectedSystemObjectTypeId)
-            .Select(pair => (pair.Group, Account: pair.Account!));
+        var accountsThatStay = AccountsThatStay(mvo, cache, groups, cancelledAccountIds);
 
         var planned = new List<PlannedExportRuleRecall>();
         foreach (var (group, account) in accountsThatStay)
         {
-            var recorded = cache.Coverage.TryGetValue(account.Id, out var held) ? held : [];
-            var departedAddOns = exportRules.Where(rule => recorded.Contains(rule.Id) && rule.CoverageRecordedAt != null);
-            var handedOverFrom = handOvers
-                .Where(handOver => handOver.MetaverseObjectId == mvo.Id && handOver.ConnectedSystemObjectId == account.Id)
-                .Select(handOver => exportRules.FirstOrDefault(rule => rule.Id == handOver.DepartedSyncRuleId))
-                .OfType<SyncRule>();
+            var pendingExport = pendingExportsOfAccountsNotCreatedYet.GetValueOrDefault(account.Id);
+            var accountMayHoldValues = SyncEngine.MayHoldExportedValues(account, pendingExport);
 
-            planned.AddRange(departedAddOns.Concat(handedOverFrom)
-                .DistinctBy(rule => rule.Id)
-                .Where(rule => rule.OutboundOutOfScopeAction == OutboundOutOfScopeAction.RecallValues &&
-                               rule.ConnectedSystemId == account.ConnectedSystemId && rule.ConnectedSystemObjectTypeId == account.TypeId &&
-                               group.OrderedRules.All(covering => covering.Id != rule.Id))
-                .Select(rule => new PlannedExportRuleRecall(account, rule, SyncEngine.PlanExportRuleRecall(rule, group.OrderedRules, attributeId =>
-                    cache.CsoAttributeValues[(account.Id, attributeId)].Any() ||
-                    cache.PartiallyLoadedCsoAttributeValues.ContainsKey((account.Id, attributeId)))))
-                .Where(recall => recall.Changes.Count > 0));
+            // Every rule that has stopped covering the account is planned, whatever its Out-of-Scope Action (#3192): what it queued
+            // for the account and had not exported is withdrawn under either. Only a rule set to Recall has clears to stage. A
+            // hand-over counts only for an account that may hold values: one whose Create is unsent is provisioned afresh (#3197).
+            planned.AddRange(RulesThatStoppedCovering(mvo, cache, exportRules, group, account, accountMayHoldValues ? handOvers : [])
+                .Select(rule => new PlannedExportRuleRecall(account, rule, !accountMayHoldValues || rule.OutboundOutOfScopeAction != OutboundOutOfScopeAction.RecallValues
+                    ? []
+                    : SyncEngine.PlanExportRuleRecall(rule, group.OrderedRules, attributeId =>
+                        SyncEngine.MayHoldValue(account, pendingExport, attributeId,
+                            cache.CsoAttributeValues[(account.Id, attributeId)].Any() ||
+                            cache.PartiallyLoadedCsoAttributeValues.ContainsKey((account.Id, attributeId)))))));
         }
 
         return planned;
+    }
+
+    /// <summary>
+    /// The rules that have stopped covering an account that stays: an add-on rule the account's coverage record lists, once that
+    /// record is complete, and the managing rule each of <paramref name="handOvers"/> names for it; never a rule still among the
+    /// group's covering rules. Needs the coverage record loaded.
+    /// </summary>
+    private static List<SyncRule> RulesThatStoppedCovering(MetaverseObject mvo, ExportEvaluationCache cache, IReadOnlyList<SyncRule> exportRules,
+        ExportGroupPlan group, ConnectedSystemObject account, IEnumerable<ExportRuleHandOver> handOvers)
+    {
+        var recorded = cache.Coverage!.TryGetValue(account.Id, out var held) ? held : [];
+        var departedAddOns = exportRules.Where(rule => recorded.Contains(rule.Id) && rule.CoverageRecordedAt != null);
+        var handedOverFrom = handOvers
+            .Where(handOver => handOver.MetaverseObjectId == mvo.Id && handOver.ConnectedSystemObjectId == account.Id)
+            .Select(handOver => exportRules.FirstOrDefault(rule => rule.Id == handOver.DepartedSyncRuleId))
+            .OfType<SyncRule>();
+
+        return [.. departedAddOns.Concat(handedOverFrom)
+            .DistinctBy(rule => rule.Id)
+            .Where(rule => rule.ConnectedSystemId == account.ConnectedSystemId && rule.ConnectedSystemObjectTypeId == account.TypeId &&
+                           group.OrderedRules.All(covering => covering.Id != rule.Id))];
+    }
+
+    /// <summary>
+    /// The accounts the Metaverse Object holds that stay, in a group that covers them (neither Obsolete nor being cancelled).
+    /// </summary>
+    private static IEnumerable<(ExportGroupPlan Group, ConnectedSystemObject Account)> AccountsThatStay(MetaverseObject mvo,
+        ExportEvaluationCache cache, IReadOnlyList<ExportGroupPlan> groups, IReadOnlySet<Guid>? cancelledAccountIds) =>
+        groups
+            .Select(group => (Group: group, Account: cache.CsoLookup.TryGetValue((mvo.Id, group.ConnectedSystemId), out var account) ? account : null))
+            .Where(pair => pair.Account is { Status: ConnectedSystemObjectStatus.Normal or ConnectedSystemObjectStatus.PendingProvisioning } &&
+                           pair.Account.TypeId == pair.Group.ConnectedSystemObjectTypeId &&
+                           cancelledAccountIds?.Contains(pair.Account.Id) != true)
+            .Select(pair => (pair.Group, Account: pair.Account!));
+
+    /// <summary>
+    /// The accounts not created yet that <see cref="PlanExportRuleRecalls"/> needs the Pending Export of (#3209): those that stay
+    /// and that a rule has stopped covering. Any other has no rule to recall from, so its Pending Export is not read, which keeps
+    /// the read off the path of an account whose rules all still cover it.
+    /// </summary>
+    internal static List<ConnectedSystemObject> FindAccountsNotCreatedYetToRecallFrom(MetaverseObject mvo, ExportEvaluationCache cache,
+        IReadOnlyList<SyncRule> exportRules, IReadOnlyList<ExportGroupPlan> groups, IEnumerable<ExportRuleHandOver> handOvers,
+        IReadOnlySet<Guid>? cancelledAccountIds = null)
+    {
+        if (cache.Coverage == null)
+            return [];
+
+        return [.. AccountsThatStay(mvo, cache, groups, cancelledAccountIds)
+            .Where(pair => pair.Account.Status == ConnectedSystemObjectStatus.PendingProvisioning &&
+                           RulesThatStoppedCovering(mvo, cache, exportRules, pair.Group, pair.Account, handOvers).Count > 0)
+            .Select(pair => pair.Account)];
     }
 
     /// <summary>
@@ -910,6 +1069,60 @@ public class ExportEvaluationServer
     /// repeated after a restart is harmless.
     /// </remarks>
     public async Task<bool> AdvanceExportRuleCoverageBaselineAsync(ExportRuleCoverageBaselineCursor cursor, int pageSize)
+        => (await AdvanceExportRuleCoverageBaselineStepAsync(cursor, pageSize)).Worked;
+
+    /// <summary>
+    /// Accounts the baseline looks at per step when it is finished in one go (#3170): a synchronisation page's worth, the
+    /// size the Worker's idle-time recording uses, so a step reads and writes no more than a page of a run does and the
+    /// progress callback is called about as often as a page of a run reports.
+    /// </summary>
+    public const int ExportRuleCoverageEnsurePageSize = 500;
+
+    /// <summary>
+    /// Finishes recording the existing coverage of every enabled export rule still waiting (#3170), before anything
+    /// evaluates a scope exit or a Metaverse Object deletion. While a rule is waiting, an account no rule manages is left
+    /// alone on scope exit, and on deletion it is left behind for good, because nothing records that the rule ever
+    /// covered it. A no-op, costing one small count, when nothing is waiting.
+    /// </summary>
+    /// <remarks>
+    /// It runs on this server's own repository, so a caller that has already read the rules on a context that tracks them
+    /// (the Worker's) must call it on a JimApplication of its own, before reading them: a tracked rule is not refreshed
+    /// from a later query, so the caller would still see <c>CoverageRecordedAt</c> null.
+    /// </remarks>
+    /// <param name="cancellationToken">Stops between pages.</param>
+    /// <param name="onProgress">Called after each page with the accounts looked at so far; optional.</param>
+    /// <param name="pageSize">Accounts per step.</param>
+    public async Task<ExportRuleCoverageRecording> EnsureExportRuleCoverageRecordedAsync(CancellationToken cancellationToken = default,
+        Func<int, Task>? onProgress = null, int pageSize = ExportRuleCoverageEnsurePageSize)
+    {
+        if (await SyncRepo.CountExportRulesAwaitingCoverageAsync() == 0)
+            return default;
+
+        var cursor = new ExportRuleCoverageBaselineCursor();
+        var rulesRecorded = 0;
+        var accountsLookedAt = 0;
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var step = await AdvanceExportRuleCoverageBaselineStepAsync(cursor, pageSize);
+            if (!step.Worked)
+                break;
+
+            accountsLookedAt += step.AccountsLookedAt;
+            if (step.RuleCompleted)
+                rulesRecorded++;
+            if (onProgress != null)
+                await onProgress(accountsLookedAt);
+        }
+
+        Log.Information("EnsureExportRuleCoverageRecordedAsync: Recorded the existing coverage of {RuleCount} export rule(s) from {AccountCount} account(s)",
+            rulesRecorded, accountsLookedAt);
+        return new ExportRuleCoverageRecording(rulesRecorded, accountsLookedAt);
+    }
+
+    private readonly record struct CoverageBaselineStep(bool Worked, int AccountsLookedAt, bool RuleCompleted);
+
+    private async Task<CoverageBaselineStep> AdvanceExportRuleCoverageBaselineStepAsync(ExportRuleCoverageBaselineCursor cursor, int pageSize)
     {
         var allSyncRules = await SyncRepo.GetAllSyncRulesAsync();
         var awaiting = allSyncRules
@@ -919,7 +1132,7 @@ public class ExportEvaluationServer
         if (awaiting.Count == 0)
         {
             cursor.SyncRuleId = null;
-            return false;
+            return new CoverageBaselineStep(false, 0, false);
         }
 
         var rule = awaiting.FirstOrDefault(candidate => candidate.Id == cursor.SyncRuleId) ?? awaiting[0];
@@ -941,7 +1154,8 @@ public class ExportEvaluationServer
                 LogSanitiser.Sanitise(rule.Name), coverages.Count, page.Count);
         }
 
-        if (page.Count < pageSize)
+        var ruleCompleted = page.Count < pageSize;
+        if (ruleCompleted)
         {
             await SyncRepo.MarkSyncRuleCoverageRecordedAsync(rule.Id, DateTime.UtcNow);
             cursor.SyncRuleId = null;
@@ -949,7 +1163,7 @@ public class ExportEvaluationServer
                 "covering from now on is sent every attribute it writes", LogSanitiser.Sanitise(rule.Name));
         }
 
-        return true;
+        return new CoverageBaselineStep(true, page.Count, ruleCompleted);
     }
 
     /// <summary>
@@ -1027,11 +1241,14 @@ public class ExportEvaluationServer
     /// <param name="cache">The pre-loaded cache from BuildExportEvaluationCacheAsync.</param>
     /// <param name="workingSet">Optional working set accumulating this run's staging decisions (#288 Phase 1a);
     /// when omitted, a local instance records for this call only.</param>
+    /// <param name="existingPendingExports">Optional list of Pending Exports already staged for batch save this page (e.g. by
+    /// drift detection), which a kept join's withdrawal looks in as well as the database (#3170).</param>
     /// <returns>List of PendingExports for deprovisioning actions.</returns>
     public async Task<List<PendingExport>> EvaluateOutOfScopeExportsAsync(
         MetaverseObject mvo,
         ExportEvaluationCache cache,
-        ExportEvaluationWorkingSet? workingSet = null)
+        ExportEvaluationWorkingSet? workingSet = null,
+        List<PendingExport>? existingPendingExports = null)
     {
         workingSet ??= new ExportEvaluationWorkingSet();
         var pendingExports = new List<PendingExport>();
@@ -1055,6 +1272,7 @@ public class ExportEvaluationServer
         // on the same system and Object Type still covers the object (#2822), which takes it over.
         var inScopeExportRules = exportRules.Where(exportRule => IsMvoInScopeForExportRule(mvo, exportRule, cache.Connections)).ToList();
         var managingRuleIdsBeforeExit = new Dictionary<Guid, int?>();
+        var coverageReadForAccounts = new Dictionary<Guid, HashSet<int>>();
 
         foreach (var exportRule in exportRules.Except(inScopeExportRules))
         {
@@ -1092,7 +1310,8 @@ public class ExportEvaluationServer
             // The rule that manages the account decides whether it exists (#2826): an add-on rule leaving deprovisions nothing,
             // and the managing rule's exit is kept only by a rule that provisions, which takes the account over (#2822). An
             // account no export rule manages is kept by any rule still covering it.
-            if (SkipsDeprovisioningOnScopeExit(mvo, exportRule, existingCso, inScopeExportRules, managingRuleIdBeforeExit))
+            var coveringRuleIds = await GetCoveringRuleIdsAsync(cache, existingCso, managingRuleIdBeforeExit, coverageReadForAccounts);
+            if (SkipsDeprovisioningOnScopeExit(mvo, exportRule, existingCso, inScopeExportRules, managingRuleIdBeforeExit, coveringRuleIds, workingSet))
                 continue;
 
             Log.Information("EvaluateOutOfScopeExportsAsync: MVO {MvoId} is out of scope for export rule {RuleName}. Handling deprovisioning for CSO {CsoId}",
@@ -1109,7 +1328,7 @@ public class ExportEvaluationServer
             }
 
             // Handle based on OutboundDeprovisionAction
-            var pendingExport = await HandleOutboundDeprovisioningAsync(mvo, existingCso, exportRule, workingSet);
+            var pendingExport = await HandleOutboundDeprovisioningAsync(mvo, existingCso, exportRule, workingSet, cache, existingPendingExports);
             if (pendingExport != null)
             {
                 pendingExports.Add(pendingExport);
@@ -1129,7 +1348,9 @@ public class ExportEvaluationServer
         MetaverseObject mvo,
         ConnectedSystemObject cso,
         SyncRule exportRule,
-        ExportEvaluationWorkingSet workingSet)
+        ExportEvaluationWorkingSet workingSet,
+        ExportEvaluationCache? cache = null,
+        List<PendingExport>? existingPendingExports = null)
     {
         // A Disconnect needs the Pending Export already attached to the CSO: a Delete queued under an earlier Delete
         // action must be withdrawn, or left alone once sent (#1970). A Delete staged earlier in this run, for another
@@ -1164,6 +1385,18 @@ public class ExportEvaluationServer
                     Log.Information("HandleOutboundDeprovisioningAsync: Withdrew Delete PendingExport {PendingExportId} (status: {Status}) for CSO {CsoId}, " +
                         "queued while rule {RuleName} said Delete; the rule now says Disconnect, so the object stays in the target system",
                         deleteToWithdraw.Id, deleteToWithdraw.Status, cso.Id, exportRule.Name);
+                }
+
+                // A join an import rule made is the import rule's: while an enabled import rule still has the account in scope,
+                // an export rule leaving scope cannot end it (#3170). Nothing is staged and no value is touched.
+                var joinBreak = await JoinBreakEvaluator.DecideAsync(cso);
+                if (joinBreak.Outcome != ExportJoinBreakOutcome.BreakJoin)
+                {
+                    // A kept join exports nothing: the rule stops covering the account, so what it queued while the object was in
+                    // scope goes too. The export's sweep would keep it (the account is still joined and the rule still enabled).
+                    await WithdrawDepartingRulesQueuedChangesAsync(cso, mvo, exportRule, workingSet, cache, existingPendingExports);
+                    RecordJoinKept(workingSet, cso, mvo, exportRule, joinBreak);
+                    return null;
                 }
 
                 // Break the join
@@ -1210,6 +1443,110 @@ public class ExportEvaluationServer
     }
 
     /// <summary>
+    /// Withdraws the changes <paramref name="exportRule"/> queued for the account while the object was in its scope, now the
+    /// object has left it and the join is kept (#3170), and records the withdrawal on <paramref name="workingSet"/> for the run
+    /// to report. First from the page's staged Pending Exports (one drift detection staged earlier in the same page can
+    /// carry the rule's change), then from a persisted one, whose lookup is skipped when the page's cache says the account
+    /// has none. A Pending Export left with no changes is
+    /// removed; only Update exports are touched, and never one a connector is executing right now.
+    /// </summary>
+    private async Task WithdrawDepartingRulesQueuedChangesAsync(
+        ConnectedSystemObject cso,
+        MetaverseObject mvo,
+        SyncRule exportRule,
+        ExportEvaluationWorkingSet workingSet,
+        ExportEvaluationCache? cache,
+        List<PendingExport>? existingPendingExports)
+    {
+        var withdrawn = new List<PendingExportAttributeValueChange>();
+
+        var inMemory = existingPendingExports?.FirstOrDefault(pe => pe.ConnectedSystemObjectId == cso.Id);
+        if (inMemory != null)
+        {
+            var selected = _syncEngine.SelectQueuedChangesOfDepartingRule(inMemory, exportRule.Id);
+            if (selected.Count > 0)
+            {
+                var selectedIds = selected.Select(c => c.Id).ToHashSet();
+                inMemory.AttributeValueChanges.RemoveAll(c => selectedIds.Contains(c.Id));
+                withdrawn.AddRange(selected);
+
+                var inMemoryRemoved = inMemory.AttributeValueChanges.Count == 0;
+                if (inMemoryRemoved)
+                    existingPendingExports!.Remove(inMemory);
+
+                Log.Information("WithdrawDepartingRulesQueuedChangesAsync: Withdrew {Count} staged change(s) from the in-memory Pending Export for CSO {CsoId}, " +
+                    "queued by rule {RuleName}; MVO {MvoId} left its scope and the join is kept, so nothing is exported for it{Removed}",
+                    selected.Count, cso.Id, LogSanitiser.Sanitise(exportRule.Name), mvo.Id, inMemoryRemoved ? " (Pending Export removed)" : string.Empty);
+            }
+        }
+
+        if (cache?.CsoIdsWithPersistedPendingExports == null || cache.CsoIdsWithPersistedPendingExports.Contains(cso.Id))
+        {
+            var persisted = await SyncRepo.GetPendingExportLightweightByConnectedSystemObjectIdAsync(cso.Id);
+            if (persisted != null)
+            {
+                var selected = _syncEngine.SelectQueuedChangesOfDepartingRule(persisted, exportRule.Id);
+                if (selected.Count > 0)
+                {
+                    // Read before the writes below, which detach the persisted rows from the change tracker.
+                    var selectedIds = selected.Select(c => c.Id).ToHashSet();
+                    var removed = persisted.AttributeValueChanges.All(c => selectedIds.Contains(c.Id));
+                    var pendingExportId = persisted.Id;
+
+                    if (removed)
+                    {
+                        await SyncRepo.DeletePendingExportAsync(persisted);
+                        cache?.CsoIdsWithPersistedPendingExports?.Remove(cso.Id);
+                    }
+                    else
+                    {
+                        await SyncRepo.AppendAttributeChangesToPendingExportAsync(pendingExportId, [], [.. selectedIds]);
+                    }
+
+                    withdrawn.AddRange(selected);
+                    Log.Information("WithdrawDepartingRulesQueuedChangesAsync: Withdrew {Count} queued change(s) from Pending Export {PendingExportId} for CSO {CsoId}, " +
+                        "queued by rule {RuleName}; MVO {MvoId} left its scope and the join is kept, so nothing is exported for it{Removed}",
+                        selectedIds.Count, pendingExportId, cso.Id, LogSanitiser.Sanitise(exportRule.Name), mvo.Id,
+                        removed ? " (Pending Export removed)" : string.Empty);
+                }
+            }
+        }
+
+        if (withdrawn.Count > 0)
+            workingSet.RecordWithdrawal(new PendingExportChangesWithdrawal(cso.Id, exportRule.ConnectedSystemId, exportRule.Id, exportRule.Name, mvo.Id, withdrawn));
+    }
+
+    private ExportJoinBreakEvaluator? _joinBreakEvaluator;
+
+    private ExportJoinBreakEvaluator JoinBreakEvaluator => _joinBreakEvaluator ??= new ExportJoinBreakEvaluator(SyncRepo, Application.ScopingEvaluation);
+
+    /// <summary>
+    /// Records that an export rule's deprovisioning left an import rule's join in place (#3170). When an import rule holds the
+    /// account, the departing rule's coverage of it ends (its next evaluation finds the rule never covered it and does nothing);
+    /// when JIM could not decide, the coverage stays so the next evaluation decides again.
+    /// </summary>
+    private static void RecordJoinKept(ExportEvaluationWorkingSet workingSet, ConnectedSystemObject account, MetaverseObject mvo,
+        SyncRule exportRule, ExportJoinBreakDecision decision)
+    {
+        if (decision.Outcome == ExportJoinBreakOutcome.KeptByImportRule)
+        {
+            workingSet.RecordCoverageEnded(new ExportRuleCoverageEnd(account.Id, exportRule.Id));
+            Log.Information("HandleOutboundDeprovisioningAsync: Keeping the join of CSO {CsoId} to MVO {MvoId}: import rule {ImportRuleName} still has it in scope, " +
+                "so export rule {RuleName} leaving scope does not disconnect it", account.Id, mvo.Id,
+                LogSanitiser.Sanitise(decision.HoldingImportRule!.Name), LogSanitiser.Sanitise(exportRule.Name));
+        }
+        else
+        {
+            Log.Warning("HandleOutboundDeprovisioningAsync: Keeping the join of CSO {CsoId} to MVO {MvoId}: JIM could not decide whether an import rule still has it " +
+                "in scope, so export rule {RuleName} leaving scope does not disconnect it; the next evaluation decides again", account.Id, mvo.Id,
+                LogSanitiser.Sanitise(exportRule.Name));
+        }
+
+        workingSet.RecordJoinKept(new ExportJoinKept(account.Id, account.ConnectedSystemId, mvo.Id, exportRule.Id, exportRule.Name,
+            decision.HoldingImportRule?.Id, decision.HoldingImportRule?.Name));
+    }
+
+    /// <summary>
     /// How many Connected System Objects are still joined to <paramref name="mvo"/> in the store. Asked once a
     /// disconnect or deletion has been written, it is the number of connectors the object has left.
     /// </summary>
@@ -1241,10 +1578,7 @@ public class ExportEvaluationServer
         if (existingPe == null || !ScopeOutCancelsNeverExportedProvisioning(cso, exportRule, existingPe))
             return false;
 
-        await SyncRepo.DeletePendingExportsByConnectedSystemObjectIdsAsync([cso.Id]);
-        mvo.ConnectedSystemObjects.Remove(cso);
-        cso.MetaverseObject = null;
-        await SyncRepo.DeleteConnectedSystemObjectsAsync([cso]);
+        await DeleteNeverExportedProvisioningAsync(mvo, cso);
 
         // Recorded only after both deletes succeed, so a failed batch write cannot leave the working set
         // claiming a cancellation that never happened.
@@ -1262,6 +1596,20 @@ public class ExportEvaluationServer
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Removes a never-exported provisioning: its unsent Create Pending Export, the Connected System Object's place on
+    /// the Metaverse Object, and the Connected System Object itself. Shared by the scope-out cancellation and the
+    /// in-scope one (the creating rule leaving while another provisioning rule still covers the object), so the two
+    /// cannot drift.
+    /// </summary>
+    private async Task DeleteNeverExportedProvisioningAsync(MetaverseObject mvo, ConnectedSystemObject cso)
+    {
+        await SyncRepo.DeletePendingExportsByConnectedSystemObjectIdsAsync([cso.Id]);
+        mvo.ConnectedSystemObjects.Remove(cso);
+        cso.MetaverseObject = null;
+        await SyncRepo.DeleteConnectedSystemObjectsAsync([cso]);
     }
 
     /// <summary>
@@ -1402,6 +1750,14 @@ public class ExportEvaluationServer
         // the CSOs into their fates. The engine is called here without the existing Pending Export (verdict
         // only) and again below with it once the batch pre-read has run; it is a pure function, so the second
         // call costs nothing and keeps one implementation of the semantics.
+        // An export rule has a say over an account no rule manages only if it has covered it (#3170): the coverage record of
+        // every account concerned, in one statement for the batch. The deleted Metaverse Objects are not in a synchronisation
+        // page's cache, so it is read here rather than from there.
+        var coverageByCsoId = await SyncRepo.GetExportRuleCoveragesAsync(
+            csosByMvo.Values.SelectMany(joined => joined).Select(cso => cso.Id).Distinct().ToList());
+        IReadOnlyCollection<int> CoveringRuleIdsOf(ConnectedSystemObject cso) =>
+            coverageByCsoId.TryGetValue(cso.Id, out var ruleIds) ? ruleIds : [];
+
         var csoIdsToDisconnect = new List<Guid>();
         var csosToDelete = new List<(ConnectedSystemObject Cso, Guid MvoId)>();
         // Accounts a Disconnect action leaves in place. Recorded on the working set only once the broken joins are
@@ -1431,7 +1787,7 @@ public class ExportEvaluationServer
             {
                 csoIdsToDisconnect.Add(cso.Id);
 
-                var verdict = _syncEngine.DecideMvoDeletionExport(cso, mvoTypeId, exportRulesByMvoTypeId, existingPendingExport: null);
+                var verdict = _syncEngine.DecideMvoDeletionExport(cso, mvoTypeId, exportRulesByMvoTypeId, existingPendingExport: null, CoveringRuleIdsOf(cso));
                 switch (verdict.Reason)
                 {
                     case MvoDeletionExportReason.NoMetaverseObjectType:
@@ -1439,6 +1795,20 @@ public class ExportEvaluationServer
                         noMatchingRuleCount++;
                         workingSet.RecordDeleteDecision(cso.Id, verdict);
                         Log.Debug("EvaluateMvoDeletionsAsync: No export Synchronisation Rule matches CSO {CsoId} (system {SystemId}, object type {TypeId}); disconnecting only",
+                            cso.Id, cso.ConnectedSystemId, cso.TypeId);
+                        continue;
+                    case MvoDeletionExportReason.NoCoveringExportRule:
+                        // No rule manages the account and none that matches it has covered it, so none has a say: the account is
+                        // only disconnected. A rule whose Deprovisioning Action would have deleted or disabled it is recorded as
+                        // having left it alone, for the run's summary.
+                        noMatchingRuleCount++;
+                        workingSet.RecordDeleteDecision(cso.Id, verdict);
+                        foreach (var rule in exportRulesByMvoTypeId[mvoTypeId!.Value].Where(rule =>
+                                     rule.ConnectedSystemId == cso.ConnectedSystemId && rule.ConnectedSystemObjectTypeId == cso.TypeId &&
+                                     rule.OutboundDeprovisionAction is OutboundDeprovisionAction.Delete or OutboundDeprovisionAction.Disable))
+                            workingSet.RecordNeverCoveredAccount(new NeverCoveredAccount(cso.Id, rule.Id, rule.Name));
+                        Log.Debug("EvaluateMvoDeletionsAsync: No export Synchronisation Rule that matches CSO {CsoId} (system {SystemId}, object type {TypeId}) has covered it, " +
+                            "and none manages it; none has a say over it, so disconnecting only",
                             cso.Id, cso.ConnectedSystemId, cso.TypeId);
                         continue;
                     case MvoDeletionExportReason.MatchingRulesDeclineDeletion:
@@ -1484,7 +1854,7 @@ public class ExportEvaluationServer
                     ? stagedPe
                     : existingPesByCsoId.GetValueOrDefault(cso.Id);
                 var decision = _syncEngine.DecideMvoDeletionExport(
-                    cso, mvoTypeIdsByMvoId[mvoId], exportRulesByMvoTypeId, existingPe);
+                    cso, mvoTypeIdsByMvoId[mvoId], exportRulesByMvoTypeId, existingPe, CoveringRuleIdsOf(cso));
                 workingSet.RecordDeleteDecision(cso.Id, decision);
 
                 if (decision.ExistingPendingExportToReuse is { } reusedPe)
@@ -2640,6 +3010,55 @@ public class ExportEvaluationServer
         return true;
     }
 
+    /// <summary>
+    /// Puts an account a preview joins or projects only in memory in front of the export evaluation as the account it
+    /// would be (#3170). The run evaluates the Metaverse Object of every join to an Object Type an enabled export rule
+    /// writes to (<see cref="SyncEngine.JoinNeedsExportEvaluation"/>), and by then the account is joined in the database.
+    /// The cache read cannot see the join a preview has not made, so without this the evaluation would find no account and
+    /// propose creating one. The joined copy carries the join, its values are read as the cache reads them, and it holds
+    /// no coverage (a join starts none). Nothing is written. Returns whether the object is to be evaluated.
+    /// </summary>
+    internal async Task<bool> RecordPreviewedAccountJoinAsync(ExportEvaluationCache cache, ConnectedSystemObject account,
+        Guid metaverseObjectId, ConnectedSystemObjectJoinMethod method)
+    {
+        if (!SyncEngine.JoinNeedsExportEvaluation(account.TypeId, cache.ExportTargetObjectTypeIds))
+            return false;
+
+        var key = (metaverseObjectId, account.ConnectedSystemId);
+        if (cache.CsoLookup.ContainsKey(key))
+            return true;
+
+        var joined = new ConnectedSystemObject
+        {
+            Id = account.Id,
+            Created = account.Created,
+            LastUpdated = account.LastUpdated,
+            Type = account.Type,
+            TypeId = account.TypeId,
+            ConnectedSystem = account.ConnectedSystem,
+            ConnectedSystemId = account.ConnectedSystemId,
+            PartitionId = account.PartitionId,
+            ExternalIdAttributeId = account.ExternalIdAttributeId,
+            SecondaryExternalIdAttributeId = account.SecondaryExternalIdAttributeId,
+            Status = account.Status,
+            MetaverseObjectId = metaverseObjectId
+        };
+        joined.RecordJoin(method, null, DateTime.UtcNow);
+        cache.CsoLookup[key] = joined;
+
+        var values = await SyncRepo.GetCsoAttributeValuesByCsoIdsAsync([account.Id]);
+        // Appended to, not rebuilt: a page can join hundreds of accounts, and rebuilding the lookup for each would cost the whole
+        // page's values every time. The first join converts it once; later joins add only their own values.
+        if (cache.CsoAttributeValues is not AppendableLookup<(Guid CsoId, int AttributeId), ConnectedSystemObjectAttributeValue> appendable)
+            cache.CsoAttributeValues = appendable = AppendableLookup<(Guid CsoId, int AttributeId), ConnectedSystemObjectAttributeValue>.From(cache.CsoAttributeValues);
+        foreach (var value in values)
+            appendable.Append((value.ConnectedSystemObject.Id, value.AttributeId), value);
+        if (cache.CsoIdsWithPersistedPendingExports != null &&
+            (await SyncRepo.GetConnectedSystemObjectIdsWithPendingExportsAsync([account.Id])).Contains(account.Id))
+            cache.CsoIdsWithPersistedPendingExports.Add(account.Id);
+        return true;
+    }
+
     private Task<MetaverseObjectConnections?> ReadConnectionsAsync(Guid metaverseObjectId, IEnumerable<SyncRule> exportRules) =>
         ReadConnectionsAsync([metaverseObjectId], exportRules);
 
@@ -2959,25 +3378,55 @@ public class ExportEvaluationServer
     }
 
     /// <summary>
-    /// Re-points the join of each Connected System Object a covering export Synchronisation Rule takes over (#2822), persists
-    /// it, and records the hand-over for the worker to report.
+    /// Settles each Connected System Object a covering export Synchronisation Rule would take over (#2822). An account that
+    /// exists has its join re-pointed, persisted, and the hand-over recorded for the worker to report. An account not created
+    /// yet, whose Create is provably unsent, is instead withdrawn (#3197): the Create carries the departed rule's values and
+    /// provisioning rule, so the covering rule provisions afresh as it would for an object it had never covered, and the
+    /// evaluation caches forget the cancelled account so it does.
     /// </summary>
     private async Task AdoptHandedOverObjectsAsync(MetaverseObject mvo, ExportEvaluationCache cache, IReadOnlyList<SyncRule> exportRules,
-        IReadOnlyList<SyncRule> inScopeExportRules, IReadOnlyList<SyncRule> standaloneExportRules, ExportEvaluationResult result)
+        IReadOnlyList<SyncRule> inScopeExportRules, IReadOnlyList<SyncRule> standaloneExportRules,
+        List<PendingExport>? existingPendingExports, ExportEvaluationResult result)
     {
-        var adoptions = standaloneExportRules
+        var handOvers = standaloneExportRules
             .Select(rule => (Rule: rule, Cso: cache.CsoLookup.TryGetValue((mvo.Id, rule.ConnectedSystemId), out var cso) ? cso : null))
             .Select(pair => (pair.Rule, pair.Cso, HandOver: SyncEngine.FindExportRuleHandOver(mvo, pair.Rule, pair.Cso, exportRules, inScopeExportRules)))
             .Where(adoption => adoption.HandOver != null)
             .ToList();
+        if (handOvers.Count == 0)
+            return;
+
+        var adoptions = new List<(SyncRule Rule, ConnectedSystemObject Cso, ExportRuleHandOver HandOver)>();
+        foreach (var (rule, cso, handOver) in handOvers)
+        {
+            var account = cso!;
+            var persistedCreate = await ReadPersistedPendingExportForHandOverAsync(account, cache);
+            if (SyncEngine.DecideExportRuleHandOver(handOver!, account, persistedCreate) == ExportRuleHandOverVerdict.HandOver)
+            {
+                adoptions.Add((rule, account, handOver!));
+                continue;
+            }
+
+            await DeleteNeverExportedProvisioningAsync(mvo, account);
+            cache.CsoLookup.Remove((mvo.Id, account.ConnectedSystemId));
+            cache.Coverage?.Remove(account.Id);
+            cache.CsoIdsWithPersistedPendingExports?.Remove(account.Id);
+            existingPendingExports?.RemoveAll(pe => pe.ConnectedSystemObjectId == account.Id);
+            result.CancelledProvisionings.Add(new CancelledProvisioning(account.Id, account.ConnectedSystemId, mvo.Id, account.TypeId));
+
+            Log.Information("Export evaluation: Connected System Object {CsoId} for Metaverse Object {MvoId} was not created yet when export rule " +
+                "{DepartedRule} left its scope; its queued Create was withdrawn and {CoveringRule} provisions the object afresh.",
+                account.Id, mvo.Id, LogSanitiser.Sanitise(handOver!.DepartedSyncRuleName), LogSanitiser.Sanitise(handOver.CoveringSyncRuleName));
+        }
+
         if (adoptions.Count == 0)
             return;
 
         foreach (var (rule, cso, _) in adoptions)
-            cso!.RecordJoinAdoption(rule);
-        await SyncRepo.UpdateConnectedSystemObjectJoinStatesAsync([.. adoptions.Select(adoption => adoption.Cso!)]);
+            cso.RecordJoinAdoption(rule);
+        await SyncRepo.UpdateConnectedSystemObjectJoinStatesAsync([.. adoptions.Select(adoption => adoption.Cso)]);
 
-        foreach (var handOver in adoptions.Select(adoption => adoption.HandOver!))
+        foreach (var handOver in adoptions.Select(adoption => adoption.HandOver))
         {
             Log.Information("Export evaluation: Connected System Object {CsoId} for Metaverse Object {MvoId} left the scope of export rule " +
                 "{DepartedRule}; {CoveringRule} still covers it and now manages it.",
@@ -2985,6 +3434,20 @@ public class ExportEvaluationServer
                 LogSanitiser.Sanitise(handOver.CoveringSyncRuleName));
             result.HandOvers.Add(handOver);
         }
+    }
+
+    /// <summary>
+    /// The persisted Pending Export of an account not created yet, for the hand-over verdict. Only a persisted one counts: a
+    /// Create held only in the page's batch is deferred to the page flush with its account, which unwinds it itself. Read
+    /// only for an account still pending provisioning, and not at all where the page already knows it has none.
+    /// </summary>
+    private async Task<PendingExport?> ReadPersistedPendingExportForHandOverAsync(ConnectedSystemObject account, ExportEvaluationCache cache)
+    {
+        if (account.Status != ConnectedSystemObjectStatus.PendingProvisioning)
+            return null;
+        if (cache.CsoIdsWithPersistedPendingExports != null && !cache.CsoIdsWithPersistedPendingExports.Contains(account.Id))
+            return null;
+        return await SyncRepo.GetPendingExportLightweightByConnectedSystemObjectIdAsync(account.Id);
     }
 
     /// <summary>
@@ -3002,13 +3465,30 @@ public class ExportEvaluationServer
 
     /// <summary>
     /// Whether an export rule leaving the Metaverse Object's scope leaves <paramref name="account"/> in place: another rule
-    /// manages it, or another rule keeps it (#2822, #2826). Logs which, at Debug, as the decision is the configuration's
-    /// normal state for every object that moves between rules.
+    /// manages it, another rule keeps it (#2822, #2826), or the rule never covered it and so has no say over it (#3170). Logs
+    /// which, at Debug, as the decision is the configuration's normal state for every object that moves between rules.
     /// </summary>
+    /// <param name="coveringRuleIds">The export rules recorded as covering <paramref name="account"/>.</param>
+    /// <param name="workingSet">Records an account left alone because the rule never covered it, for the run's summary.</param>
     private static bool SkipsDeprovisioningOnScopeExit(MetaverseObject mvo, SyncRule exportRule, ConnectedSystemObject account,
-        IReadOnlyList<SyncRule> inScopeExportRules, int? managingRuleIdBeforeExit)
+        IReadOnlyList<SyncRule> inScopeExportRules, int? managingRuleIdBeforeExit, IReadOnlySet<int> coveringRuleIds,
+        ExportEvaluationWorkingSet workingSet)
     {
-        var scopeExit = SyncEngine.DecideExportScopeExit(exportRule, managingRuleIdBeforeExit, inScopeExportRules);
+        // Until JIM has finished recording which accounts the rule covers it cannot say the rule covered this one, and a
+        // rule that does not know what it covers deprovisions nothing: that would delete accounts the rule never had.
+        var coverageKnown = exportRule.CoverageRecordedAt != null;
+        if (!managingRuleIdBeforeExit.HasValue && !coverageKnown)
+        {
+            // Warned once per rule per run from the run's tally, not per object.
+            Log.Debug("EvaluateOutOfScopeExportsAsync: MVO {MvoId} is out of scope for export rule {RuleName}, but JIM has not finished " +
+                "recording which accounts that rule covers, so CSO {CsoId} is not deprovisioned.",
+                mvo.Id, LogSanitiser.Sanitise(exportRule.Name), account.Id);
+            workingSet.RecordUnrecordedCoverageRule(new UnrecordedCoverageRule(exportRule.Id, exportRule.Name));
+            return true;
+        }
+
+        var coveredByDepartingRule = coverageKnown && coveringRuleIds.Contains(exportRule.Id);
+        var scopeExit = SyncEngine.DecideExportScopeExit(exportRule, managingRuleIdBeforeExit, inScopeExportRules, coveredByDepartingRule);
         switch (scopeExit.Outcome)
         {
             case ExportScopeExitOutcome.ManagedByAnotherRule:
@@ -3021,12 +3501,54 @@ public class ExportEvaluationServer
                 Log.Debug("EvaluateOutOfScopeExportsAsync: MVO {MvoId} is out of scope for export rule {RuleName}, but {CoveringRule} " +
                     "still covers it, so CSO {CsoId} is not deprovisioned.",
                     mvo.Id, LogSanitiser.Sanitise(exportRule.Name), LogSanitiser.Sanitise(scopeExit.CoveringRule!.Name), account.Id);
+                // The rule no longer has a say over an account no rule manages: a sibling keeps it (#3170).
+                if (!managingRuleIdBeforeExit.HasValue)
+                    workingSet.RecordCoverageEnded(new ExportRuleCoverageEnd(account.Id, exportRule.Id));
+                return true;
+
+            case ExportScopeExitOutcome.NeverCovered:
+                Log.Debug("EvaluateOutOfScopeExportsAsync: MVO {MvoId} is out of scope for export rule {RuleName}, but the rule never covered " +
+                    "CSO {CsoId} and no export rule manages it, so the rule has no say over it and does not deprovision it.",
+                    mvo.Id, LogSanitiser.Sanitise(exportRule.Name), account.Id);
+                workingSet.RecordNeverCoveredAccount(new NeverCoveredAccount(account.Id, exportRule.Id, exportRule.Name));
                 return true;
 
             default:
                 return false;
         }
     }
+
+    /// <summary>
+    /// The export rules recorded as covering <paramref name="account"/> (#3170). Read from the page's loaded coverage where it
+    /// has one; otherwise (a cache built outside synchronisation, or no cache) read from the repository, once per account for the
+    /// evaluation, in <paramref name="readForAccounts"/>. Only an account no export rule manages needs it, so a managed
+    /// account reads nothing.
+    /// </summary>
+    private async Task<IReadOnlySet<int>> GetCoveringRuleIdsAsync(ExportEvaluationCache? cache, ConnectedSystemObject account,
+        int? managingRuleId, Dictionary<Guid, HashSet<int>> readForAccounts)
+    {
+        if (managingRuleId.HasValue)
+            return new HashSet<int>();
+
+        if (cache?.Coverage != null)
+            return cache.Coverage.TryGetValue(account.Id, out var held) ? held : new HashSet<int>();
+
+        if (!readForAccounts.TryGetValue(account.Id, out var read))
+        {
+            var rows = await SyncRepo.GetExportRuleCoveragesAsync([account.Id]);
+            readForAccounts[account.Id] = read = rows.TryGetValue(account.Id, out var ruleIds) ? ruleIds : [];
+        }
+
+        return read;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="exportRule"/> cannot know it covered <paramref name="account"/>, because JIM has not finished
+    /// recording which accounts the rule covers and no export rule manages the account (#3170). Such a rule deprovisions
+    /// nothing, as the run decides in <see cref="SkipsDeprovisioningOnScopeExit"/>.
+    /// </summary>
+    private static bool SyncRuleLacksSayOverAccount(SyncRule exportRule, ConnectedSystemObject account) =>
+        exportRule.CoverageRecordedAt == null && SyncEngine.ManagingExportRuleId(account) == null;
 
     /// <summary>
     /// The export rule that managed <paramref name="account"/> when the scope-exit evaluation first saw it (#2826), so a rule
@@ -3117,7 +3639,10 @@ public class ExportEvaluationServer
         PendingExport? groupPendingExport = null,
         IReadOnlySet<int>? clashedAttributeIds = null,
         bool stageEveryMapping = false,
-        List<PendingExportAttributeValueChange>? recallChanges = null)
+        List<PendingExportAttributeValueChange>? recallChanges = null,
+        int? withdrawQueuedChangesOfRuleId = null,
+        List<PendingExportChangesAppended>? appendedChanges = null,
+        bool groupPendingExportStagedHere = false)
     {
         // Find existing CSO using cached lookup instead of database query
         var lookupKey = (mvo.Id, exportRule.ConnectedSystemId);
@@ -3143,7 +3668,8 @@ public class ExportEvaluationServer
         // targeting a different Object Type resolves to whichever Object holds that slot; the engine reports
         // that conflict (#1331) and the Metaverse Object's other export Rules are unaffected.
         var decision = _syncEngine.DecideOutboundStaging(mvo, exportRule, existingCso, changedAttributes, recallSemantics, existingPendingExportForDecision,
-            groupCreateStagedThisEvaluation: groupPendingExportForCso?.ChangeType == PendingExportChangeType.Create);
+            groupCreateStagedThisEvaluation: groupPendingExportForCso?.ChangeType == PendingExportChangeType.Create,
+            stagesRegardlessOfWhatChanged: stageEveryMapping || recallChanges != null);
 
         if (decision.Outcome == OutboundStagingOutcome.ObjectTypeConflict)
         {
@@ -3350,6 +3876,14 @@ public class ExportEvaluationServer
             {
                 var withdrawn = await WithdrawQueuedChangesAlreadyCurrentAsync(existingCso.Id, alreadyCurrentChanges, exportRule.ConnectedSystemObjectType, cache, existingPendingExports, mvo.Id);
                 RecordWithdrawal(withdrawals, existingCso.Id, exportRule, mvo.Id, withdrawn);
+
+                // A rule that has stopped covering the account has nothing to recall here, but what it queued while it covered the
+                // account is withdrawn all the same (#3192); with no incoming change there is no merge to do it in.
+                if (withdrawQueuedChangesOfRuleId is { } departedRuleId)
+                {
+                    var departedWithdrawn = await WithdrawQueuedChangesOfDepartedRuleAsync(existingCso.Id, departedRuleId, exportRule, groupPendingExportForCso, cache, existingPendingExports, mvo.Id);
+                    RecordWithdrawal(withdrawals, existingCso.Id, exportRule, mvo.Id, departedWithdrawn);
+                }
             }
 
             return (null, null, null, csoAlreadyCurrentCount);
@@ -3400,7 +3934,29 @@ public class ExportEvaluationServer
 
                 // A Pending Export rebuilt earlier on this page can carry a held change (#2039); a restatement of it is
                 // dropped here exactly as in the merge-replace branch below.
-                var changesToMergeInMemory = DropChangesRestatingAHeldChange(attributeChanges, existingPendingExport, csoId.Value);
+                var changesToMergeInMemory = await DropChangesRestatingAHeldChangeAsync(attributeChanges, existingPendingExport, csoId.Value,
+                    cache.GetExportSettlingCutoff(exportRule.ConnectedSystemId));
+
+                // What a rule that has stopped covering the account queued is withdrawn in the same merge as its recall's clears
+                // (#3192), selected before the merge changes the list: a queued change its own clear replaces is superseded, not withdrawn.
+                if (withdrawQueuedChangesOfRuleId is { } departedFromInMemory)
+                {
+                    var withdrawnFromInMemory = SyncEngine.SelectQueuedChangesWithdrawnForDepartedRule(existingPendingExport, departedFromInMemory, changesToMergeInMemory);
+                    foreach (var change in withdrawnFromInMemory)
+                        existingPendingExport.AttributeValueChanges.Remove(change);
+                    RecordWithdrawal(withdrawals, csoId.Value, exportRule, mvo.Id, [.. withdrawnFromInMemory]);
+                    LogDepartedRuleWithdrawal(withdrawnFromInMemory, existingPendingExport.Id, csoId.Value, exportRule, mvo.Id, inMemory: true);
+                }
+
+                // What the run reports as newly queued (#3227): the changes this merge adds that the Pending Export did not already
+                // carry, worked out before the merge changes its list. Only for a Pending Export the caller's batch already held
+                // (a drift correction staged earlier on the page, or one an earlier rule of this evaluation merged into): one this
+                // evaluation staged is reported in full with its own Pending Export, so a report here would count the changes twice.
+                var existingIsStagedHere = groupPendingExportStagedHere && ReferenceEquals(existingPendingExport, groupPendingExportForCso);
+                var changesNotAlreadyQueuedInMemory = appendedChanges != null && !existingIsStagedHere
+                    ? SyncEngine.ChangesNotAlreadyQueued(changesToMergeInMemory, existingPendingExport.AttributeValueChanges)
+                    : [];
+
                 var mergeResult = _syncEngine.MergeAttributeChangesIntoPendingExport(existingPendingExport, changesToMergeInMemory);
                 var withdrawnInMemory = _syncEngine.WithdrawChangesAlreadyCurrent(existingPendingExport, alreadyCurrentChanges, exportRule.ConnectedSystemObjectType);
                 RecordWithdrawal(withdrawals, csoId.Value, exportRule, mvo.Id, withdrawnInMemory);
@@ -3416,6 +3972,12 @@ public class ExportEvaluationServer
                 {
                     Log.Debug("CreateOrUpdatePendingExportWithNoNetChangeAsync: All attribute changes for CSO {CsoId} already present in existing PendingExport {ExistingPeId}. No merge needed.",
                         csoId.Value, existingPendingExport.Id);
+                }
+
+                if (appendedChanges != null && changesNotAlreadyQueuedInMemory.Count > 0)
+                {
+                    appendedChanges.Add(new PendingExportChangesAppended(
+                        existingPendingExport.Id, csoId.Value, exportRule.ConnectedSystemId, exportRule.Id, exportRule.Name, mvo.Id, changesNotAlreadyQueuedInMemory));
                 }
 
                 // Return null for PendingExport since we merged into an existing one (no new PE to batch-create),
@@ -3518,12 +4080,16 @@ public class ExportEvaluationServer
                         .ToHashSet();
                     // A change restating a held change is dropped too (#2039): the Create's interim value awaits its Initial
                     // Password, and appended over it the restatement would be sent the moment the Create is confirmed.
-                    var changesToMerge = DropChangesRestatingAHeldChange(attributeChanges, dbPendingExport, csoId.Value)
+                    var changesToMerge = (await DropChangesRestatingAHeldChangeAsync(attributeChanges, dbPendingExport, csoId.Value,
+                            cache.GetExportSettlingCutoff(exportRule.ConnectedSystemId)))
                         .Where(c => c.PendingGeneration == null || !attributeIdsTheCreateCarries.Contains(c.AttributeId))
                         .ToList();
                     var mergeResult = _syncEngine.MergeAttributeChangesIntoPendingExport(mergeShell, changesToMerge);
                     var changesToAdd = mergeShell.AttributeValueChanges.Where(avc => !beforeIds.Contains(avc.Id)).ToList();
                     var changeIdsToRemove = beforeIds.Except(mergeShell.AttributeValueChanges.Select(avc => avc.Id)).ToList();
+                    // What the run reports as newly queued (#3213): the changes added, less those that only restate what the
+                    // Create already carried. Worked out before the repository call, which may touch the loaded row's own list.
+                    var changesNotAlreadyQueued = SyncEngine.ChangesNotAlreadyQueued(changesToAdd, dbPendingExport.AttributeValueChanges);
 
                     // Unique Value Generation (#242) integrity guard: this branch persists immediately via a
                     // direct repository call below, with no deferred resolution step afterwards, unlike every
@@ -3551,19 +4117,33 @@ public class ExportEvaluationServer
                         "staged change); the Create is never re-sent, and the change travels as an Update once the Create is confirmed. Source: MVO {MvoId}",
                         changesToAdd.Count, dbPendingExport.Id, csoId.Value, mergeResult.ReplacedCount, mvo.Id);
 
+                    if (appendedChanges != null && changesNotAlreadyQueued.Count > 0)
+                    {
+                        appendedChanges.Add(new PendingExportChangesAppended(
+                            dbPendingExport.Id, csoId.Value, exportRule.ConnectedSystemId, exportRule.Id, exportRule.Name, mvo.Id, changesNotAlreadyQueued));
+                    }
+
                     return (null, null, provisioningCso, csoAlreadyCurrentCount);
                 }
 
                 // A change restating exactly what a held change asserts (written with an interim value until an Initial
                 // Password is delivered, #2039) is dropped, so the held change survives below rather than being
-                // superseded and re-sent to an account the target will not enable without a password.
+                // superseded and re-sent to an account the target will not enable without a password. So is one restating
+                // a change an eventually consistent target has not caught up with, inside its settling window (#3210).
                 var evaluatedChangeCount = attributeChanges.Count;
-                attributeChanges = DropChangesRestatingAHeldChange(attributeChanges, dbPendingExport, csoId.Value);
+                attributeChanges = await DropChangesRestatingAHeldChangeAsync(attributeChanges, dbPendingExport, csoId.Value,
+                    cache.GetExportSettlingCutoff(exportRule.ConnectedSystemId));
 
                 // The queued changes the target no longer needs are withdrawn rather than carried into the replacement;
                 // read before the delete below detaches them, so the run can report what was withdrawn (#2001).
                 var withdrawnFromPersisted = SyncEngine.SelectChangesWithdrawnAsAlreadyCurrent(
                     attributeChanges, dbPendingExport.AttributeValueChanges, alreadyCurrentChanges, exportRule.ConnectedSystemObjectType);
+
+                // And what a rule that has stopped covering the account queued (#3192), withdrawn by the same replacement: it is
+                // left out of the survivors below, so it is never carried into the new Pending Export.
+                var departedWithdrawnFromPersisted = withdrawQueuedChangesOfRuleId is { } departedFromPersisted
+                    ? SyncEngine.SelectQueuedChangesWithdrawnForDepartedRule(dbPendingExport, departedFromPersisted, attributeChanges)
+                    : [];
 
                 // Every incoming change restated a held change: the evaluation stages nothing new, so the persisted
                 // Pending Export is kept, as the no-change path above keeps it. Anything the target no longer needs is
@@ -3572,10 +4152,15 @@ public class ExportEvaluationServer
                 // synchronisation until the Initial Password arrives (#2039).
                 if (evaluatedChangeCount > 0 && attributeChanges.Count == 0)
                 {
-                    if (withdrawnFromPersisted.Count > 0)
+                    var withdrawnInPlace = withdrawnFromPersisted.Concat(departedWithdrawnFromPersisted).Distinct().ToList();
+                    if (withdrawnInPlace.Count > 0)
                     {
-                        await RemoveWithdrawnChangesFromPersistedPendingExportAsync(dbPendingExport, withdrawnFromPersisted, cache, csoId.Value, mvo.Id);
+                        await RemoveWithdrawnChangesFromPersistedPendingExportAsync(dbPendingExport, withdrawnInPlace, cache, csoId.Value, mvo.Id,
+                            departedWithdrawnFromPersisted.Count > 0
+                                ? $"rule {LogSanitiser.Sanitise(exportRule.Name)} no longer covers the object and another rule keeps the account, so nothing it queued is exported"
+                                : "the target already holds the values the Metaverse now wants");
                         RecordWithdrawal(withdrawals, csoId.Value, exportRule, mvo.Id, withdrawnFromPersisted);
+                        RecordWithdrawal(withdrawals, csoId.Value, exportRule, mvo.Id, [.. departedWithdrawnFromPersisted]);
                     }
 
                     Log.Debug("CreateOrUpdatePendingExportWithNoNetChangeAsync: Nothing to stage for CSO {CsoId}; Pending Export {PendingExportId} " +
@@ -3585,6 +4170,8 @@ public class ExportEvaluationServer
                 }
 
                 RecordWithdrawal(withdrawals, csoId.Value, exportRule, mvo.Id, withdrawnFromPersisted);
+                RecordWithdrawal(withdrawals, csoId.Value, exportRule, mvo.Id, [.. departedWithdrawnFromPersisted]);
+                LogDepartedRuleWithdrawal(departedWithdrawnFromPersisted, dbPendingExport.Id, csoId.Value, exportRule, mvo.Id, inMemory: false);
 
                 // Build merged attribute changes: start with export eval changes (takes precedence),
                 // then add any drift-only changes not superseded by export eval (see
@@ -3598,7 +4185,9 @@ public class ExportEvaluationServer
                 // than sent again with its attempt count restarted (SelectSurvivingDriftChanges keeps such a
                 // change on purpose). The rebuilt Pending Export is reconciled while any change awaits
                 // confirmation, whatever its own status (see SyncEngine.ReconcileCsoAgainstPendingExport).
+                var departedWithdrawnSet = departedWithdrawnFromPersisted.ToHashSet();
                 var driftOnlyChanges = SelectSurvivingDriftChanges(attributeChanges, dbPendingExport.AttributeValueChanges, alreadyCurrentChanges)
+                    .Where(change => !departedWithdrawnSet.Contains(change))
                     .Select(SyncEngine.CarryOverSurvivingChange)
                     .ToList();
 
@@ -3957,7 +4546,8 @@ public class ExportEvaluationServer
         List<PendingExportAttributeValueChange> withdrawnChanges,
         ExportEvaluationCache cache,
         Guid csoId,
-        Guid mvoId)
+        Guid mvoId,
+        string reason = "the target already holds the values the Metaverse now wants")
     {
         // Read before the writes below, which detach the persisted rows from the change tracker.
         var withdrawnIds = withdrawnChanges.Select(c => c.Id).ToHashSet();
@@ -3973,10 +4563,85 @@ public class ExportEvaluationServer
             await SyncRepo.AppendAttributeChangesToPendingExportAsync(persisted.Id, [], [.. withdrawnIds]);
         }
 
-        Log.Information("RemoveWithdrawnChangesFromPersistedPendingExportAsync: Withdrew {Count} queued change(s) from Pending Export {PendingExportId} for CSO {CsoId}; " +
-            "the target already holds the values the Metaverse now wants{Removed}. Source: MVO {MvoId}",
-            withdrawnIds.Count, persisted.Id, csoId,
+        Log.Information("RemoveWithdrawnChangesFromPersistedPendingExportAsync: Withdrew {Count} queued change(s) ({ChangeIds}) from Pending Export {PendingExportId} for CSO {CsoId}; " +
+            "{Reason}{Removed}. Source: MVO {MvoId}",
+            withdrawnIds.Count, string.Join(", ", withdrawnIds), persisted.Id, csoId, reason,
             removed ? " (Pending Export removed)" : string.Empty, mvoId);
+    }
+
+    /// <summary>
+    /// Withdraws the changes <paramref name="departedRule"/> queued for the account before the Metaverse Object left its scope
+    /// while another rule keeps the account (#3192), when the evaluation has no change of its own to merge them out in: from
+    /// the Pending Export this evaluation staged for the account (<paramref name="groupPendingExport"/>), from one staged
+    /// earlier on the page (<paramref name="existingPendingExports"/>), and from a persisted one. The last is read only for
+    /// an object the page's cache says has one, and a persisted Pending Export a merge in this evaluation replaced reads as
+    /// already deleted, so it is never touched twice: what it carried is on the replacement, which is where the first two
+    /// look. A Pending Export left with no changes is removed, and the page's cache told so.
+    /// </summary>
+    /// <returns>Every change withdrawn, for the run to report.</returns>
+    private async Task<List<PendingExportAttributeValueChange>> WithdrawQueuedChangesOfDepartedRuleAsync(
+        Guid csoId,
+        int departedRuleId,
+        SyncRule departedRule,
+        PendingExport? groupPendingExport,
+        ExportEvaluationCache cache,
+        List<PendingExport>? existingPendingExports,
+        Guid mvoId)
+    {
+        var withdrawn = new List<PendingExportAttributeValueChange>();
+
+        var stagedInMemory = new[] { groupPendingExport, existingPendingExports?.FirstOrDefault(pe => pe.ConnectedSystemObjectId == csoId) }
+            .OfType<PendingExport>()
+            .Where(pe => pe.ConnectedSystemObjectId == csoId)
+            .Distinct();
+        foreach (var inMemory in stagedInMemory)
+        {
+            var selected = SyncEngine.SelectQueuedChangesWithdrawnForDepartedRule(inMemory, departedRuleId, []);
+            if (selected.Count == 0)
+                continue;
+
+            foreach (var change in selected)
+                inMemory.AttributeValueChanges.Remove(change);
+            withdrawn.AddRange(selected);
+
+            // An in-memory Pending Export left empty is dropped from the page's batch; one this evaluation staged is dropped
+            // from the result by the processor, which removes every empty Update export before the flush.
+            if (inMemory.AttributeValueChanges.Count == 0)
+                existingPendingExports?.Remove(inMemory);
+
+            LogDepartedRuleWithdrawal(selected, inMemory.Id, csoId, departedRule, mvoId, inMemory: true);
+        }
+
+        if (cache.CsoIdsWithPersistedPendingExports != null && !cache.CsoIdsWithPersistedPendingExports.Contains(csoId))
+            return withdrawn;
+
+        var persisted = await SyncRepo.GetPendingExportLightweightByConnectedSystemObjectIdAsync(csoId);
+        if (persisted == null)
+            return withdrawn;
+
+        var selectedFromPersisted = SyncEngine.SelectQueuedChangesWithdrawnForDepartedRule(persisted, departedRuleId, []);
+        if (selectedFromPersisted.Count == 0)
+            return withdrawn;
+
+        withdrawn.AddRange(selectedFromPersisted);
+        await RemoveWithdrawnChangesFromPersistedPendingExportAsync(persisted, [.. selectedFromPersisted], cache, csoId, mvoId,
+            $"rule {LogSanitiser.Sanitise(departedRule.Name)} no longer covers the object and another rule keeps the account, so nothing it queued is exported");
+        return withdrawn;
+    }
+
+    /// <summary>
+    /// Logs what a merge withdrew of a departed rule's queued changes (#3192), when it withdrew anything.
+    /// </summary>
+    private static void LogDepartedRuleWithdrawal(IReadOnlyCollection<PendingExportAttributeValueChange> withdrawn, Guid pendingExportId,
+        Guid csoId, SyncRule departedRule, Guid mvoId, bool inMemory)
+    {
+        if (withdrawn.Count == 0)
+            return;
+
+        Log.Information("WithdrawQueuedChangesOfDepartedRule: Withdrew {Count} queued change(s) ({ChangeIds}) from {Where} Pending Export {PendingExportId} " +
+            "for CSO {CsoId}, queued by rule {RuleName}; MVO {MvoId} left its scope and another rule keeps the account, so nothing it queued is exported",
+            withdrawn.Count, string.Join(", ", withdrawn.Select(c => c.Id)), inMemory ? "the staged" : "the persisted", pendingExportId, csoId,
+            LogSanitiser.Sanitise(departedRule.Name), mvoId);
     }
 
     /// <summary>
@@ -4010,20 +4675,54 @@ public class ExportEvaluationServer
         => SyncEngine.SelectSurvivingDriftChanges(incomingChanges, existingChanges, alreadyCurrentChanges);
 
     /// <summary>
-    /// The newly evaluated changes less any restating a change the existing Pending Export holds until an Initial
-    /// Password is delivered (#2039; see <see cref="SyncEngine.WithoutChangesRestatingAHeldChange"/>), saying so when
-    /// it drops anything. Returns <paramref name="attributeChanges"/> itself when nothing is held.
+    /// For the references a Pending Export holds for settling (#3210), which Metaverse Object each referenced object is
+    /// joined to, so <see cref="SyncEngine.WithoutChangesRestatingAHeldChange"/> can recognise an evaluation's
+    /// restatement of one (see <see cref="SyncEngine.GetReferencedObjectsHeldForSettling"/>). Null, and no query, when
+    /// the Pending Export holds none the incoming changes could restate: every Pending Export of a Connected System
+    /// whose Connector declares no window, and nearly every one of a system whose Connector does.
     /// </summary>
-    private static List<PendingExportAttributeValueChange> DropChangesRestatingAHeldChange(
+    /// <param name="repository">Where the joins are read from.</param>
+    /// <param name="existingChanges">The changes on the Pending Export.</param>
+    /// <param name="exportSettlingCutoff">The instant settling is judged from, or null when no window is declared.</param>
+    /// <param name="incomingChanges">The newly evaluated changes, or null to ask for every held reference.</param>
+    public static async Task<IReadOnlyDictionary<Guid, Guid>?> ReadMetaverseObjectsOfReferencesHeldForSettlingAsync(
+        ISyncRepository repository,
+        IEnumerable<PendingExportAttributeValueChange> existingChanges,
+        DateTime? exportSettlingCutoff,
+        IEnumerable<PendingExportAttributeValueChange>? incomingChanges = null)
+    {
+        ArgumentNullException.ThrowIfNull(repository);
+
+        var referencedObjectIds = SyncEngine.GetReferencedObjectsHeldForSettling(existingChanges, exportSettlingCutoff, incomingChanges);
+        return referencedObjectIds.Count == 0
+            ? null
+            : await repository.GetMetaverseObjectIdsByConnectedSystemObjectIdAsync(referencedObjectIds);
+    }
+
+    /// <summary>
+    /// The newly evaluated changes less any restating a change the existing Pending Export holds: until an Initial
+    /// Password is delivered (#2039), until Exchange acts (#2021), or while an eventually consistent Connected System
+    /// catches up, inside the window its Connector declares (#3210; see
+    /// <see cref="SyncEngine.WithoutChangesRestatingAHeldChange"/>), saying so when it drops anything. Returns
+    /// <paramref name="attributeChanges"/> itself when nothing is held.
+    /// </summary>
+    /// <param name="attributeChanges">The newly evaluated changes.</param>
+    /// <param name="existingPendingExport">The Pending Export they are about to be merged into.</param>
+    /// <param name="csoId">The Connected System Object, for the log.</param>
+    /// <param name="exportSettlingCutoff">The instant settling is judged from for the Pending Export's Connected System
+    /// (<see cref="ExportEvaluationCache.GetExportSettlingCutoff"/>), or null when its Connector declares no window.</param>
+    private async Task<List<PendingExportAttributeValueChange>> DropChangesRestatingAHeldChangeAsync(
         List<PendingExportAttributeValueChange> attributeChanges,
         PendingExport existingPendingExport,
-        Guid csoId)
+        Guid csoId,
+        DateTime? exportSettlingCutoff)
     {
-        var kept = SyncEngine.WithoutChangesRestatingAHeldChange(attributeChanges, existingPendingExport.AttributeValueChanges);
+        var kept = SyncEngine.WithoutChangesRestatingAHeldChange(attributeChanges, existingPendingExport.AttributeValueChanges, exportSettlingCutoff,
+            await ReadMetaverseObjectsOfReferencesHeldForSettlingAsync(SyncRepo, existingPendingExport.AttributeValueChanges, exportSettlingCutoff, attributeChanges));
         if (kept.Count != attributeChanges.Count)
         {
             Log.Debug("CreateOrUpdatePendingExportWithNoNetChangeAsync: Dropped {Count} change(s) for CSO {CsoId} restating what Pending Export " +
-                "{PendingExportId} holds until an Initial Password is delivered; the held change(s) stand",
+                "{PendingExportId} holds (awaiting an Initial Password, Exchange, or an eventually consistent Connected System); the held change(s) stand",
                 attributeChanges.Count - kept.Count, csoId, existingPendingExport.Id);
         }
 
@@ -4163,14 +4862,42 @@ public class ExportEvaluationServer
 
             // The accounts a covering rule would take over (#2822), as the run's adoption finds them. A recall asserts
             // nothing about who manages an object, so it takes none over.
+            // An account not created yet, whose queued Create is provably unsent, is not taken over: the run withdraws the Create and
+            // the covering rule provisions afresh (#3197), so the preview reports the cancellation and stages as for no account. It
+            // forgets nothing in the shared cache (previews are read-only); the account is set aside here instead.
+            var cancelledAccountIds = new HashSet<Guid>();
             if (recall == null)
             {
-                result.HandOvers.AddRange(standaloneExportRules
-                    .Select(rule => SyncEngine.FindExportRuleHandOver(mvo, rule,
-                        cache.CsoLookup.TryGetValue((mvo.Id, rule.ConnectedSystemId), out var cso) ? cso : null, exportRules, inScopeExportRules))
-                    .Where(handOver => handOver != null)
-                    .Select(handOver => handOver!));
+                foreach (var (rule, account, handOver) in standaloneExportRules
+                    .Select(rule => (Rule: rule, Account: cache.CsoLookup.TryGetValue((mvo.Id, rule.ConnectedSystemId), out var cso) ? cso : null))
+                    .Select(pair => (pair.Rule, pair.Account, HandOver: SyncEngine.FindExportRuleHandOver(mvo, pair.Rule, pair.Account, exportRules, inScopeExportRules)))
+                    .Where(pair => pair.HandOver != null))
+                {
+                    var persistedCreate = await ReadPersistedPendingExportForHandOverAsync(account!, cache);
+                    if (SyncEngine.DecideExportRuleHandOver(handOver!, account!, persistedCreate) == ExportRuleHandOverVerdict.HandOver)
+                    {
+                        result.HandOvers.Add(handOver!);
+                        continue;
+                    }
+
+                    cancelledAccountIds.Add(account!.Id);
+                    result.Entries.Add(new OutboundPreviewEntry
+                    {
+                        Kind = OutboundPreviewEntryKind.ProvisioningCancelled,
+                        MetaverseObjectId = mvo.Id,
+                        SyncRuleId = handOver!.DepartedSyncRuleId,
+                        SyncRuleName = handOver.DepartedSyncRuleName,
+                        ConnectedSystemId = handOver.ConnectedSystemId,
+                        ExistingTargetCsoId = account.Id
+                    });
+                }
             }
+
+            // The (account, rule) pairs that start covering an account and so send everything they write (#2826, #3214), worked out
+            // as the run works them out but recorded nowhere: the throwaway result takes what the run would write to its page.
+            var fullSends = recall != null || cache.Coverage == null
+                ? null
+                : RecordExportRuleCoverage(mvo, cache, exportRules, groups, new ExportEvaluationResult { HandOvers = [.. result.HandOvers] }, cancelledAccountIds);
 
             // Staged group by group, as the run stages them (#2826): the lead first, then each other rule, which adds its
             // attributes to the lead's Create where the lead would create the account. An attribute two of them write is
@@ -4178,11 +4905,14 @@ public class ExportEvaluationServer
             foreach (var group in groups)
             {
                 cache.CsoLookup.TryGetValue((mvo.Id, group.ConnectedSystemId), out var groupCso);
+                if (groupCso != null && cancelledAccountIds.Contains(groupCso.Id))
+                    groupCso = null;
                 var groupCreate = false;
                 foreach (var exportRule in group.OrderedRules)
                 {
                     var entry = await BuildStagingPreviewEntryAsync(this, cache, mvo, exportRule, groupCso, changedAttributes, removedAttributes,
-                        recallSemantics: recall != null, groupCreate, group.ClashedAttributeIds);
+                        recallSemantics: recall != null, groupCreate, group.ClashedAttributeIds,
+                        stageEveryMapping: fullSends != null && groupCso != null && fullSends.Contains((groupCso.Id, exportRule.Id)));
                     result.Entries.Add(entry);
                     groupCreate |= entry.EffectiveChangeType == PendingExportChangeType.Create;
                 }
@@ -4192,8 +4922,31 @@ public class ExportEvaluationServer
             // stages it: its clears join the account's proposed Update. Not on a recall, as in the run.
             if (recall == null)
             {
-                foreach (var planned in PlanExportRuleRecalls(mvo, cache, exportRules, groups, result.HandOvers))
+                // The Pending Export of each account not created yet, read-only, from what the page's load says is persisted: the preview
+                // sees no batch, so a Create held only in one (unsent by definition) is not among them.
+                var pendingExportsOfAccountsNotCreatedYet = new Dictionary<Guid, PendingExport>();
+                foreach (var account in FindAccountsNotCreatedYetToRecallFrom(mvo, cache, exportRules, groups, result.HandOvers, cancelledAccountIds))
                 {
+                    var persisted = await ReadPersistedPendingExportForHandOverAsync(account, cache);
+                    if (persisted != null)
+                        pendingExportsOfAccountsNotCreatedYet[account.Id] = persisted;
+                }
+
+                foreach (var planned in PlanExportRuleRecalls(mvo, cache, exportRules, groups, result.HandOvers, pendingExportsOfAccountsNotCreatedYet, cancelledAccountIds))
+                {
+                    // What the rule queued for the account is withdrawn, as the run withdraws it (#3192), read-only here: the
+                    // same selection, from the Pending Export the run would merge into, less what its own clears replace.
+                    // Not read for an account the page's load found no persisted Pending Export for, as the run's withdrawal skips it.
+                    var queuedPendingExport = cache.CsoIdsWithPersistedPendingExports != null &&
+                                              !cache.CsoIdsWithPersistedPendingExports.Contains(planned.Account.Id)
+                        ? null
+                        : await SyncRepo.GetPendingExportLightweightByConnectedSystemObjectIdAsync(planned.Account.Id);
+                    var wouldWithdraw = queuedPendingExport == null
+                        ? []
+                        : SyncEngine.SelectQueuedChangesWithdrawnForDepartedRule(queuedPendingExport, planned.Rule.Id, planned.Changes);
+                    if (planned.Changes.Count == 0 && wouldWithdraw.Count == 0)
+                        continue;
+
                     result.Entries.Add(new OutboundPreviewEntry
                     {
                         Kind = OutboundPreviewEntryKind.Staging,
@@ -4202,13 +4955,28 @@ public class ExportEvaluationServer
                         SyncRuleName = planned.Rule.Name,
                         ConnectedSystemId = planned.Rule.ConnectedSystemId,
                         StagingOutcome = OutboundStagingOutcome.UpdateExistingCso,
-                        EffectiveChangeType = PendingExportChangeType.Update,
+                        EffectiveChangeType = planned.Changes.Count > 0 ? PendingExportChangeType.Update : null,
                         ExistingTargetCsoId = planned.Account.Id,
-                        AttributeChanges = planned.Changes
+                        AttributeChanges = planned.Changes,
+                        WithdrawnChanges = [.. wouldWithdraw],
+                        CurrentTargetValues = [.. wouldWithdraw
+                            .Select(change => change.AttributeId)
+                            .Distinct()
+                            .SelectMany(attributeId => cache.CsoAttributeValues[(planned.Account.Id, attributeId)])]
                     });
+
+                    if (planned.Changes.Count == 0)
+                        continue;
+
                     result.Recalls.Add(planned.Describe(mvo.Id));
                 }
             }
+
+            // What the run would read for the scope exits below: the export rules recorded as covering each of the Metaverse
+            // Object's accounts (#3170), from the loaded page where it holds them, otherwise in one statement for the accounts.
+            var coverageByCsoId = cache.Coverage ?? await SyncRepo.GetExportRuleCoveragesAsync(
+                exportRules.Select(rule => cache.CsoLookup.GetValueOrDefault((mvo.Id, rule.ConnectedSystemId)))
+                    .OfType<ConnectedSystemObject>().Select(account => account.Id).Distinct().ToList());
 
             foreach (var exportRule in exportRules)
             {
@@ -4227,8 +4995,30 @@ public class ExportEvaluationServer
                 if (DetectObjectTypeConflict(mvo, exportRule, existingCso) != null)
                     continue;
 
+                // Cancelled above, as the run has already deleted it before this rule's scope exit is evaluated (#3197).
+                if (cancelledAccountIds.Contains(existingCso.Id))
+                    continue;
+
                 // Another rule manages the account, or keeps it (#2822, #2826): nothing is deprovisioned, as in the run.
-                if (SyncEngine.DecideExportScopeExit(exportRule, existingCso, inScopeExportRules).Outcome != ExportScopeExitOutcome.Deprovision)
+                // A rule whose coverage JIM has not finished recording deprovisions nothing, as in the run, and neither does a
+                // rule that has never covered the account (#3170); the run records nothing for either, so the preview says why
+                // in a note rather than as an outcome.
+                if (SyncRuleLacksSayOverAccount(exportRule, existingCso))
+                {
+                    result.ScopeExitNotes.Add(DescribeScopeExitNote(ExportRuleScopeExitNoteKind.CoverageNotRecorded, mvo, exportRule, existingCso));
+                    continue;
+                }
+
+                var coveredByExitingRule = exportRule.CoverageRecordedAt != null &&
+                                           coverageByCsoId.TryGetValue(existingCso.Id, out var coveringRuleIds) && coveringRuleIds.Contains(exportRule.Id);
+                var scopeExit = SyncEngine.DecideExportScopeExit(exportRule, existingCso, inScopeExportRules, coveredByExitingRule);
+                if (scopeExit.Outcome == ExportScopeExitOutcome.NeverCovered)
+                {
+                    result.ScopeExitNotes.Add(DescribeScopeExitNote(ExportRuleScopeExitNoteKind.NeverCovered, mvo, exportRule, existingCso));
+                    continue;
+                }
+
+                if (scopeExit.Outcome != ExportScopeExitOutcome.Deprovision)
                     continue;
 
                 var existingPe = await SyncRepo.GetPendingExportLightweightByConnectedSystemObjectIdAsync(existingCso.Id);
@@ -4250,6 +5040,36 @@ public class ExportEvaluationServer
                     continue;
                 }
 
+                var deprovisioningDecision = _syncEngine.DecideOutOfScopeDeprovisioning(exportRule, existingPe);
+
+                // A join an import rule made is the import rule's: while an enabled import rule still has the account in scope, the
+                // run keeps the join and stages nothing (#3170), so the preview proposes the same kept join, decided by the same
+                // read-only evaluation, and no disconnection.
+                if (deprovisioningDecision.Action == OutOfScopeDeprovisioningAction.Disconnect)
+                {
+                    var joinBreak = await JoinBreakEvaluator.DecideAsync(existingCso);
+                    if (joinBreak.Outcome != ExportJoinBreakOutcome.BreakJoin)
+                    {
+                        result.Entries.Add(new OutboundPreviewEntry
+                        {
+                            Kind = OutboundPreviewEntryKind.JoinKept,
+                            MetaverseObjectId = mvo.Id,
+                            SyncRuleId = exportRule.Id,
+                            SyncRuleName = exportRule.Name,
+                            ConnectedSystemId = exportRule.ConnectedSystemId,
+                            ExistingTargetCsoId = existingCso.Id,
+                            // What the run withdraws from the account's queued export, since a kept join exports nothing; read-only here.
+                            WithdrawnChanges = existingPe == null ? [] : [.. _syncEngine.SelectQueuedChangesOfDepartingRule(existingPe, exportRule.Id)],
+                            JoinKept = new ExportJoinKept(existingCso.Id, existingCso.ConnectedSystemId, mvo.Id, exportRule.Id, exportRule.Name,
+                                joinBreak.HoldingImportRule?.Id, joinBreak.HoldingImportRule?.Name)
+                        });
+                        continue;
+                    }
+                }
+
+                // Why the rule has a say over the account, and since when: read only for an account that is about to be deprovisioned,
+                // which is rare, never per object for a page (#3170).
+                var managesAccount = SyncEngine.ManagingExportRuleId(existingCso) == exportRule.Id;
                 result.Entries.Add(new OutboundPreviewEntry
                 {
                     Kind = OutboundPreviewEntryKind.Deprovisioning,
@@ -4258,13 +5078,29 @@ public class ExportEvaluationServer
                     SyncRuleName = exportRule.Name,
                     ConnectedSystemId = exportRule.ConnectedSystemId,
                     ExistingTargetCsoId = existingCso.Id,
-                    DeprovisioningDecision = _syncEngine.DecideOutOfScopeDeprovisioning(exportRule, existingPe)
+                    DeprovisioningDecision = deprovisioningDecision,
+                    RuleRelationship = managesAccount ? ExportRuleRelationship.Manages : ExportRuleRelationship.Covers,
+                    RuleRelationshipSince = managesAccount
+                        ? existingCso.DateJoined
+                        : await SyncRepo.GetExportRuleCoverageRecordedAsync(existingCso.Id, exportRule.Id)
                 });
             }
         }
 
         return result;
     }
+
+    private static ExportRuleScopeExitNote DescribeScopeExitNote(ExportRuleScopeExitNoteKind kind, MetaverseObject mvo, SyncRule exportRule,
+        ConnectedSystemObject account) => new()
+    {
+        Kind = kind,
+        SyncRuleId = exportRule.Id,
+        SyncRuleName = exportRule.Name,
+        ConnectedSystemId = exportRule.ConnectedSystemId,
+        MetaverseObjectId = mvo.Id,
+        ConnectedSystemObjectId = account.Id,
+        DeprovisionAction = exportRule.OutboundDeprovisionAction
+    };
 
     /// <summary>
     /// Builds the staging decision record for one in-scope (Metaverse Object, export Synchronisation Rule)
@@ -4282,13 +5118,15 @@ public class ExportEvaluationServer
         HashSet<MetaverseObjectAttributeValue>? removedAttributes,
         bool recallSemantics,
         bool groupCreate = false,
-        IReadOnlySet<int>? clashedAttributeIds = null)
+        IReadOnlySet<int>? clashedAttributeIds = null,
+        bool stageEveryMapping = false)
     {
         // Read-only lookup (the preview never writes): needed for the same reason as the real staging
         // path - telling a never-sent Create apart from one already sent and awaiting confirmation.
         var existingPendingExport = await ResolveExistingPendingExportForStagingDecisionAsync(existingCso, existingPendingExports: null);
         var decision = _syncEngine.DecideOutboundStaging(mvo, exportRule, existingCso, changedAttributes,
-            recallSemantics, existingPendingExport, groupCreateStagedThisEvaluation: groupCreate);
+            recallSemantics, existingPendingExport, groupCreateStagedThisEvaluation: groupCreate,
+            stagesRegardlessOfWhatChanged: stageEveryMapping);
 
         // Another rule covering the account would create it in this evaluation (#2826): the run adds this rule's attributes
         // to that Create, whatever this rule's own provisioning setting, so the preview does too.
@@ -4353,7 +5191,8 @@ public class ExportEvaluationServer
                 existingCso: effectiveExistingCso, csoAttributeCache: cache.CsoAttributeValues,
                 out noNetChangeSkipped, ExpressionEvaluator,
                 removedAttributes: removedAttributes,
-                noNetChangeSkipped: noNetChangeSkippedChanges);
+                noNetChangeSkipped: noNetChangeSkippedChanges,
+                stageEveryMapping: stageEveryMapping);
 
             // An attribute another rule covering the account also writes is staged by neither (#2826).
             if (clashedAttributeIds is { Count: > 0 })
@@ -4374,7 +5213,9 @@ public class ExportEvaluationServer
             // entry (see below).
             if (queuedPendingExport != null)
             {
-                var kept = SyncEngine.WithoutChangesRestatingAHeldChange(attributeChanges, queuedPendingExport.AttributeValueChanges);
+                var previewSettlingCutoff = cache.GetExportSettlingCutoff(exportRule.ConnectedSystemId);
+                var kept = SyncEngine.WithoutChangesRestatingAHeldChange(attributeChanges, queuedPendingExport.AttributeValueChanges, previewSettlingCutoff,
+                    await ReadMetaverseObjectsOfReferencesHeldForSettlingAsync(SyncRepo, queuedPendingExport.AttributeValueChanges, previewSettlingCutoff, attributeChanges));
                 if (kept.Count != attributeChanges.Count)
                 {
                     var keptSet = kept.ToHashSet();
@@ -4382,6 +5223,15 @@ public class ExportEvaluationServer
                 }
 
                 attributeChanges = kept;
+            }
+
+            // Behind a Create that may have been sent, the run appends the changes and records only those the Create did
+            // not already carry (#3213): one that restates a queued change is no change to what will be exported.
+            if (queuedPendingExport is { ChangeType: PendingExportChangeType.Create } &&
+                existingCso is { Status: ConnectedSystemObjectStatus.PendingProvisioning } &&
+                !_syncEngine.IsProvisioningNeverExported(existingCso, queuedPendingExport))
+            {
+                attributeChanges = SyncEngine.ChangesNotAlreadyQueued(attributeChanges, queuedPendingExport.AttributeValueChanges);
             }
 
             // Unique Value Generation (#242, Phase 2 work package H): a generated export mapping stages a

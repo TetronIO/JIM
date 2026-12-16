@@ -5,6 +5,7 @@ using Asp.Versioning;
 using JIM.Application;
 using JIM.Models.Activities;
 using JIM.Models.Activities.DTOs;
+using JIM.Models.Core.DTOs;
 using JIM.Models.Scheduling;
 using JIM.Utilities;
 using JIM.Web.Models.Api;
@@ -382,14 +383,17 @@ public class SchedulesController(ILogger<SchedulesController> logger, JimApplica
     /// Run a schedule
     /// </summary>
     /// <param name="id">The unique identifier of the schedule.</param>
+    /// <param name="runWhilePaused">Optional, default <c>false</c>. While synchronisation is paused a Schedule run by hand is refused unless this is <c>true</c>; every step then runs, and each step's Activity records that it was started while paused.</param>
     /// <returns>The execution ID and status.</returns>
+    /// <response code="409">Synchronisation is paused and <c>runWhilePaused</c> was not <c>true</c> (error code <c>SYNCHRONISATION_PAUSED</c>); the message says who paused it, since when and why. Nothing is started.</response>
     [HttpPost("{id:guid}/run", Name = "RunSchedule")]
     [ProducesResponseType(typeof(ScheduleRunResponse), StatusCodes.Status202Accepted)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> RunAsync(Guid id)
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> RunAsync(Guid id, [FromQuery] bool runWhilePaused = false)
     {
         _logger.LogInformation("Manually triggering schedule {ScheduleId}", id);
 
@@ -407,11 +411,22 @@ public class SchedulesController(ILogger<SchedulesController> logger, JimApplica
         if (!TryGetInitiatorInfo(out var initiatorType, out var initiatorId, out var initiatorName))
             return UnidentifiedInitiator();
 
-        var execution = await _application.Scheduler.StartScheduleExecutionAsync(
-            schedule,
-            initiatorType,
-            initiatorId,
-            initiatorName);
+        ScheduleExecution? execution;
+        try
+        {
+            execution = await _application.Scheduler.StartScheduleExecutionAsync(
+                schedule,
+                initiatorType,
+                initiatorId,
+                initiatorName,
+                runWhilePaused);
+        }
+        catch (SynchronisationPausedException ex)
+        {
+            // The message is the exception's English rendering of the shared "Synchronisation is paused by ..." message.
+            _logger.LogInformation("Schedule {ScheduleId} was not started because synchronisation is paused", id);
+            return Conflict(ApiErrorResponse.SynchronisationPaused(ex.Message));
+        }
 
         if (execution == null)
         {

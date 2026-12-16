@@ -23,7 +23,6 @@ BeforeAll {
     $script:GraphRoles = @{
         'User.Read.All' = 'role-user-read'; 'User.ReadWrite.All' = 'role-user-readwrite'
         'Group.Read.All' = 'role-group-read'; 'Group.ReadWrite.All' = 'role-group-readwrite'
-        'User-OnPremisesSyncBehavior.ReadWrite.All' = 'role-user-sob'; 'Group-OnPremisesSyncBehavior.ReadWrite.All' = 'role-group-sob'
         'Member.Read.Hidden' = 'role-hidden'; 'Directory.Read.All' = 'role-directory'
         'User-PasswordProfile.ReadWrite.All' = 'role-password'
     }
@@ -39,8 +38,7 @@ BeforeAll {
             ManagedIdentity              = $null
             UserAdministratorAssignments = @()
             ConnectorDefinition          = [PSCustomObject]@{ Id = 7; SettingIds = @{
-                'Tenant ID' = 1; 'Client ID' = 2; 'Authentication Method' = 3; 'Certificate' = 4; 'Managed Identity Client ID' = 5
-                'Track Source of Authority Changes' = 6 } }
+                'Tenant ID' = 1; 'Client ID' = 2; 'Authentication Method' = 3; 'Certificate' = 4; 'Managed Identity Client ID' = 5 } }
             ConnectedSystem              = $null
         }
     }
@@ -71,15 +69,6 @@ BeforeAll {
     }
 
     $script:Actions = { param($Plan) @($Plan.Changes | ForEach-Object Action) }
-
-    # The registered state with Source of Authority tracking on: both permissions granted, and the setting ticked.
-    $script:NewTrackingState = {
-        $state = & $script:NewRegisteredState
-        $state.Applications[0].GraphRoleIds += 'role-user-sob', 'role-group-sob'
-        $state.GrantedRoles += 'role-user-sob', 'role-group-sob' | ForEach-Object { [PSCustomObject]@{ Id = "grant-$_"; AppRoleId = $_ } }
-        $state.ConnectedSystem.Settings['Track Source of Authority Changes'] = $true
-        $state
-    }
 
     $script:Resolve = {
         param($Current, [hashtable]$Bound = @{})
@@ -128,12 +117,11 @@ Describe 'Get-JIMEntraIdConnectorPlan' {
             $system.Arguments.SetsCertificate | Should -BeTrue
         }
 
-        It 'leaves Source of Authority tracking off, asking for neither of its permissions' {
-            $plan = & $script:Plan (& $script:NewEmptyState)
+        It 'never asks for the permissions that change an object''s Source of Authority, whatever is turned on' {
+            $plan = & $script:Plan (& $script:NewEmptyState) @{ DirectoryExtensions = $true; PasswordManagement = $true }
 
             $plan.Permissions | Should -Not -Contain 'User-OnPremisesSyncBehavior.ReadWrite.All'
             $plan.Permissions | Should -Not -Contain 'Group-OnPremisesSyncBehavior.ReadWrite.All'
-            ($plan.Changes | Where-Object Action -eq 'NewConnectedSystem').Arguments.Settings.'Track Source of Authority Changes' | Should -BeFalse
         }
     }
 
@@ -176,14 +164,6 @@ Describe 'Get-JIMEntraIdConnectorPlan' {
             & $script:Actions $plan | Should -Not -Contain 'AssignUserAdministrator'
         }
 
-        It 'with -TrackSourceOfAuthority, asks for both Source of Authority permissions and turns the setting on' {
-            $plan = & $script:Plan (& $script:NewEmptyState) @{ TrackSourceOfAuthority = $true }
-
-            $plan.Permissions | Should -Contain 'User-OnPremisesSyncBehavior.ReadWrite.All'
-            $plan.Permissions | Should -Contain 'Group-OnPremisesSyncBehavior.ReadWrite.All'
-            ($plan.Changes | Where-Object Action -eq 'NewConnectedSystem').Arguments.Settings.'Track Source of Authority Changes' | Should -BeTrue
-        }
-
         It 'with a managed identity, adds a federated credential trusting it, and makes no certificate' {
             $state = & $script:NewEmptyState
             $state.ManagedIdentity = [PSCustomObject]@{ ClientId = '3b9f6a1e-2c4d-4e8f-9a0b-1c2d3e4f5a6b'; PrincipalId = 'mi-principal' }
@@ -217,12 +197,6 @@ Describe 'Get-JIMEntraIdConnectorPlan' {
 
         It 'changes nothing' {
             $plan = & $script:Plan (& $script:NewRegisteredState)
-
-            $plan.Changes | Should -BeNullOrEmpty
-        }
-
-        It 'changes nothing with Source of Authority tracking on' {
-            $plan = & $script:Plan (& $script:NewTrackingState) @{ TrackSourceOfAuthority = $true }
 
             $plan.Changes | Should -BeNullOrEmpty
         }
@@ -320,20 +294,6 @@ Describe 'Get-JIMEntraIdConnectorPlan' {
             $set.Arguments.Settings.Keys | Should -Not -Contain 'Tenant ID'
         }
 
-        It 'turning Source of Authority tracking on grants its permissions and ticks the setting' {
-            $plan = & $script:Plan (& $script:NewRegisteredState) @{ TrackSourceOfAuthority = $true }
-
-            & $script:Actions $plan | Should -Be @('SetApplicationPermissions', 'GrantPermission', 'GrantPermission', 'SetConnectedSystem')
-            ($plan.Changes | Where-Object Action -eq 'SetConnectedSystem').Arguments.Settings.'Track Source of Authority Changes' | Should -BeTrue
-        }
-
-        It 'turning Source of Authority tracking off revokes its permissions and clears the setting' {
-            $plan = & $script:Plan (& $script:NewTrackingState)
-
-            @($plan.Changes | Where-Object Action -eq 'RevokePermission').Count | Should -Be 2
-            ($plan.Changes | Where-Object Action -eq 'SetConnectedSystem').Arguments.Settings.'Track Source of Authority Changes' | Should -BeFalse
-        }
-
         It 'refuses a Connected System of that name that uses another Connector' {
             $state = & $script:NewRegisteredState
             $state.ConnectedSystem.ConnectorDefinitionId = 3
@@ -404,7 +364,6 @@ Describe 'Resolve-JIMEntraIdConnectorOption' {
         $options.SkipHiddenMembership | Should -BeFalse
         $options.DirectoryExtensions | Should -BeFalse
         $options.PasswordManagement | Should -BeFalse
-        $options.TrackSourceOfAuthority | Should -BeFalse
         $options.ContainsKey('ManagedIdentityClientId') | Should -BeFalse
     }
 
@@ -412,7 +371,7 @@ Describe 'Resolve-JIMEntraIdConnectorOption' {
         $state = & $script:NewEmptyState
         $state.Applications = @([PSCustomObject]@{ Id = 'app-object'; AppId = $script:AppId })
         $state.ServicePrincipal = [PSCustomObject]@{ Id = 'app-sp' }
-        $state.GrantedRoles = @('role-user-read', 'role-group-read', 'role-directory', 'role-password', 'role-user-sob', 'role-group-sob') |
+        $state.GrantedRoles = @('role-user-read', 'role-group-read', 'role-directory', 'role-password') |
             ForEach-Object { [PSCustomObject]@{ Id = "grant-$_"; AppRoleId = $_ } }
 
         $options = & $script:Resolve $state
@@ -421,7 +380,6 @@ Describe 'Resolve-JIMEntraIdConnectorOption' {
         $options.SkipHiddenMembership | Should -BeTrue
         $options.DirectoryExtensions | Should -BeTrue
         $options.PasswordManagement | Should -BeTrue
-        $options.TrackSourceOfAuthority | Should -BeTrue
     }
 
     It 'under -WhatIf, still reads what the application was granted, so a preview reports no drift that is not there' {
@@ -433,17 +391,13 @@ Describe 'Resolve-JIMEntraIdConnectorOption' {
         $options.SkipHiddenMembership | Should -BeFalse
     }
 
-    It 'turns tracking on where the setting was ticked in the portal, so a re-run grants its permissions' {
-        $state = & $script:NewRegisteredState
-        $state.ConnectedSystem.Settings['Track Source of Authority Changes'] = $true
-
-        (& $script:Resolve $state).TrackSourceOfAuthority | Should -BeTrue
-    }
-
     It 'lets a switch given as false turn a capability off' {
-        $options = & $script:Resolve (& $script:NewTrackingState) @{ TrackSourceOfAuthority = $false; SkipHiddenMembership = $true }
+        $state = & $script:NewRegisteredState
+        $state.GrantedRoles += [PSCustomObject]@{ Id = 'grant-role-directory'; AppRoleId = 'role-directory' }
 
-        $options.TrackSourceOfAuthority | Should -BeFalse
+        $options = & $script:Resolve $state @{ DirectoryExtensions = $false; SkipHiddenMembership = $true }
+
+        $options.DirectoryExtensions | Should -BeFalse
         $options.SkipHiddenMembership | Should -BeTrue
     }
 
@@ -589,16 +543,6 @@ Describe 'Register-JIMEntraIdConnector' {
         }
     }
 
-    It 'with -TrackSourceOfAuthority, asks for its permissions and ticks the setting' {
-        InModuleScope JIM {
-            $result = Register-JIMEntraIdConnector -AccessToken $script:Token -TrackSourceOfAuthority -Confirm:$false
-
-            $result.Permissions | Should -Contain 'User-OnPremisesSyncBehavior.ReadWrite.All'
-            Should -Invoke Invoke-JIMEntraIdConnectorChange -ParameterFilter {
-                $Change.Action -eq 'NewConnectedSystem' -and $Change.Arguments.Settings.'Track Source of Authority Changes' -eq $true }
-        }
-    }
-
     It 'with -WhatIf, changes nothing and returns nothing' {
         InModuleScope JIM {
             $result = Register-JIMEntraIdConnector -AccessToken $script:Token -WhatIf
@@ -644,7 +588,7 @@ Describe 'Invoke-JIMEntraIdConnectorChange' {
             Mock Wait-JIMEntraIdCertificateApplied { $true }
             $script:Connection = @{
                 ApplicationId = 'app-object'; AppId = 'client-id'; ServicePrincipalId = 'app-sp'; GraphServicePrincipalId = 'graph-sp'
-                CertificateValidityDays = 365; SettingIds = @{ 'Tenant ID' = 1; 'Client ID' = 2; 'Authentication Method' = 3; 'Certificate' = 4; 'Track Source of Authority Changes' = 6 }
+                CertificateValidityDays = 365; SettingIds = @{ 'Tenant ID' = 1; 'Client ID' = 2; 'Authentication Method' = 3; 'Certificate' = 4 }
             }
         }
     }
@@ -688,7 +632,7 @@ Describe 'Invoke-JIMEntraIdConnectorChange' {
             $script:Connection.Certificate = [PSCustomObject]@{ Pfx = (ConvertTo-SecureString 'UEZY' -AsPlainText -Force); Thumbprint = 'ABC' }
             Invoke-JIMEntraIdConnectorChange -Connection $script:Connection -Change ([PSCustomObject]@{
                 Action = 'NewConnectedSystem'; Target = 'Microsoft Entra ID'
-                Arguments = @{ ConnectorDefinitionId = 7; Settings = @{ 'Tenant ID' = 'tenant'; 'Authentication Method' = 'Certificate'; 'Track Source of Authority Changes' = $true }; SetsClientId = $true; SetsCertificate = $true } })
+                Arguments = @{ ConnectorDefinitionId = 7; Settings = @{ 'Tenant ID' = 'tenant'; 'Authentication Method' = 'Certificate' }; SetsClientId = $true; SetsCertificate = $true } })
 
             $script:JimCalls[0].Method | Should -Be 'POST'
             $script:JimCalls[0].Body.connectorDefinitionId | Should -Be 7
@@ -697,8 +641,6 @@ Describe 'Invoke-JIMEntraIdConnectorChange' {
             $put.Body.settingValues['1'].stringValue | Should -Be 'tenant'
             $put.Body.settingValues['2'].stringValue | Should -Be 'client-id'
             $put.Body.settingValues['4'].stringValue | Should -Be 'UEZY'
-            $put.Body.settingValues['6'].checkboxValue | Should -BeTrue
-            $put.Body.settingValues['6'].ContainsKey('stringValue') | Should -BeFalse
             $script:Connection.Certificate.Pfx | Should -BeNullOrEmpty
             $script:Connection.CertificateStored | Should -BeTrue
         }

@@ -20,8 +20,8 @@ function Register-JIMEntraIdConnector {
 
         Running it again changes nothing when everything is already right, so it is also the way to check and repair
         the setup: -WhatIf lists each change it would make, and makes none. A capability switch left out of a later
-        run keeps what the setup already does, so a run with only -TrackSourceOfAuthority adds that and takes nothing
-        away. To turn a capability off, give its switch as false, such as -TrackSourceOfAuthority:$false; the
+        run keeps what the setup already does, so a run with only -DirectoryExtensions adds that and takes nothing
+        away. To turn a capability off, give its switch as false, such as -DirectoryExtensions:$false; the
         Microsoft Graph permissions no longer needed are then revoked.
 
         Microsoft Graph is reached from any computer that can reach it: sign in through the browser this command opens,
@@ -63,13 +63,6 @@ function Register-JIMEntraIdConnector {
         which Microsoft Graph also requires; that role can manage every user and group and reset any non-administrator's
         password. A later run that leaves it out keeps password management and leaves the role as it is; given as false,
         the permission is revoked and the role removed.
-
-    .PARAMETER TrackSourceOfAuthority
-        Turns on the Connected System's Track Source of Authority Changes, and adds the
-        User-OnPremisesSyncBehavior.ReadWrite.All and Group-OnPremisesSyncBehavior.ReadWrite.All permissions it needs,
-        so an object whose Source of Authority was switched between Active Directory and Entra ID reads as managed where
-        it now is. Microsoft offers no read-only form of these permissions: they also allow switching an object's
-        Source of Authority, which JIM never does.
 
     .PARAMETER ManagedIdentityClientId
         The client ID of the user-assigned managed identity attached to the Azure virtual machine JIM runs on. The
@@ -113,11 +106,6 @@ function Register-JIMEntraIdConnector {
         Also lets JIM set passwords, assigning the application the User Administrator role across the tenant.
 
     .EXAMPLE
-        Register-JIMEntraIdConnector -TenantId 'contoso.onmicrosoft.com' -TrackSourceOfAuthority
-
-        Turns on tracking of objects whose Source of Authority is switched, keeping everything else the setup does.
-
-    .EXAMPLE
         Register-JIMEntraIdConnector -TenantId 'contoso.onmicrosoft.com' -ManagedIdentityClientId '3b9f6a1e-2c4d-4e8f-9a0b-1c2d3e4f5a6b'
 
         Trusts the virtual machine's managed identity with a federated credential, so JIM holds no secret or key.
@@ -154,8 +142,6 @@ function Register-JIMEntraIdConnector {
 
         [switch]$PasswordManagement,
 
-        [switch]$TrackSourceOfAuthority,
-
         [ValidatePattern('^[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$')]
         [string]$ManagedIdentityClientId,
 
@@ -178,8 +164,7 @@ function Register-JIMEntraIdConnector {
         -ManagedIdentityClientId $ManagedIdentityClientId -ResetCertificate:$ResetCertificate -CheckRole:$checksRole
     # Each capability switch left out keeps what the setup already does.
     $bound = @{}
-    foreach ($key in 'ReadOnly', 'SkipHiddenMembership', 'DirectoryExtensions', 'PasswordManagement', 'TrackSourceOfAuthority',
-        'ManagedIdentityClientId', 'ResetCertificate') {
+    foreach ($key in 'ReadOnly', 'SkipHiddenMembership', 'DirectoryExtensions', 'PasswordManagement', 'ManagedIdentityClientId', 'ResetCertificate') {
         if ($PSBoundParameters.ContainsKey($key)) { $bound[$key] = $PSBoundParameters[$key] }
     }
     $options = Resolve-JIMEntraIdConnectorOption -Current $current -Bound $bound

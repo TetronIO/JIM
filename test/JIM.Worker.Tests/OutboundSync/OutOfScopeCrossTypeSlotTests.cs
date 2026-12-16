@@ -14,6 +14,8 @@ using JIM.PostgresData;
 using Moq;
 using SyncRepository = JIM.InMemoryData.SyncRepository;
 
+using JIM.Worker.Tests.Support;
+
 namespace JIM.Worker.Tests.OutboundSync;
 
 /// <summary>
@@ -155,6 +157,8 @@ public class OutOfScopeCrossTypeSlotTests
         var rule = OutOfScopeExportRule(naturalKeyType, "NaturalKeyAccount Export");
         _syncRepo = TestUtilities.CreateSyncRepository(csos: [existing]);
         _server = new ExportEvaluationServer(_jim, _syncRepo);
+        // The rule has covered the account it now deprovisions (#3170)
+        _syncRepo.RecordCoverage(rule, existing);
 
         await _server.EvaluateOutOfScopeExportsAsync(mvo, CacheFor(mvo, rule, existing));
 

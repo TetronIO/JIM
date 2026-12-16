@@ -71,6 +71,7 @@ public class CausalityModelBuilderTests
             [ActivityRunProfileExecutionItemSyncOutcomeType.DeletionDetected] = CausalityLane.Source,
             [ActivityRunProfileExecutionItemSyncOutcomeType.ExportConfirmed] = CausalityLane.Downstream,
             [ActivityRunProfileExecutionItemSyncOutcomeType.ExportFailed] = CausalityLane.Downstream,
+            [ActivityRunProfileExecutionItemSyncOutcomeType.ExportAwaitingConfirmation] = CausalityLane.Downstream,
             [ActivityRunProfileExecutionItemSyncOutcomeType.Projected] = CausalityLane.Identity,
             [ActivityRunProfileExecutionItemSyncOutcomeType.Joined] = CausalityLane.Identity,
             [ActivityRunProfileExecutionItemSyncOutcomeType.AttributeFlow] = CausalityLane.Identity,
@@ -145,6 +146,7 @@ public class CausalityModelBuilderTests
             [ActivityRunProfileExecutionItemSyncOutcomeType.PendingExportChangesWithdrawn] = CausalityLane.Downstream,
             [ActivityRunProfileExecutionItemSyncOutcomeType.HandedToAnotherExportRule] = CausalityLane.Downstream,
             [ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled] = CausalityLane.Downstream,
+            [ActivityRunProfileExecutionItemSyncOutcomeType.ExportJoinKept] = CausalityLane.Downstream,
 
             // Unique Value Generation (#242): Assigned, Retired (and the retired Adopted outcome) happen on the
             // Metaverse Object's attributes, like AttributeFlow, so they share its Identity lane. Remediated is recorded on the

@@ -104,17 +104,17 @@
         </svg>
     </div>
 
-    <div class="unhandled-error-content">
+    <SectionStack Class="unhandled-error-content">
         <MudText Typo="Typo.h3" Class="unhandled-error-title">@SharedText.UnhandledErrorTitle</MudText>
-        <MudText Typo="Typo.h6" Color="Color.Secondary" Class="unhandled-error-subtitle">
+        <MudText Typo="Typo.h6" Color="Color.Secondary" Class="unhandled-error-subtitle jim-section-caption">
             @SharedText.UnhandledErrorSubtitle
         </MudText>
 
         @if (Exception != null)
         {
-            <MudExpansionPanels Class="mt-4" Elevation="0">
+            <MudExpansionPanels Elevation="0">
                 <MudExpansionPanel Text="@SharedText.TechnicalDetails" MaxHeight="500">
-                    <MudSimpleTable Hover="true" Dense="true" Class="mt-2" Elevation="0">
+                    <MudSimpleTable Hover="true" Dense="true" Elevation="0">
                         <tbody>
                             <tr>
                                 <td><strong>@SharedText.UnhandledErrorLabel</strong></td>
@@ -130,7 +130,7 @@
             </MudExpansionPanels>
         }
 
-        <div class="unhandled-error-actions mt-5">
+        <div class="unhandled-error-actions">
             @if (OnRecover.HasDelegate)
             {
                 <MudButton Variant="Variant.Filled" Color="Color.Primary"
@@ -141,7 +141,7 @@
                        StartIcon="@Icons.Material.Filled.Home"
                        Href="/">@SharedText.UnhandledErrorGoToDashboard</MudButton>
         </div>
-    </div>
+    </SectionStack>
 </div>
 
 <style>

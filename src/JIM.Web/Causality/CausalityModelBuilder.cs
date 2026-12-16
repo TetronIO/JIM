@@ -641,11 +641,15 @@ public static class CausalityModelBuilder
                 or ActivityRunProfileExecutionItemSyncOutcomeType.HandedToAnotherExportRule
                 // Values an export rule wrote, cleared when it stopped covering the account (#2826): the account is in the target.
                 or ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled
+                // A join an import rule holds, kept when an export rule's scope was left (#3170): the account is in the target.
+                or ActivityRunProfileExecutionItemSyncOutcomeType.ExportJoinKept
                 or ActivityRunProfileExecutionItemSyncOutcomeType.WouldStageDeleteExport
                 or ActivityRunProfileExecutionItemSyncOutcomeType.WouldStageDisableExport
                 or ActivityRunProfileExecutionItemSyncOutcomeType.Exported
                 or ActivityRunProfileExecutionItemSyncOutcomeType.ExportConfirmed
                 or ActivityRunProfileExecutionItemSyncOutcomeType.ExportFailed
+                // An exported change held while the Connected System settles (#3210): the same export, not yet judged.
+                or ActivityRunProfileExecutionItemSyncOutcomeType.ExportAwaitingConfirmation
                 or ActivityRunProfileExecutionItemSyncOutcomeType.Deprovisioned
                 // Preview-only (#1462): a Connected System Object that would not be created, and an object that would be left to
                 // diverge, are both statements about the target system rather than about the Metaverse.

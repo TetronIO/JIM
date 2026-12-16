@@ -61,6 +61,13 @@ public class SyncPreviewResult
     public List<SyncPreviewMessage> Warnings { get; set; } = [];
 
     /// <summary>
+    /// Informational messages: things worth knowing about the result that neither block the synchronisation nor call for
+    /// action, such as why an export rule leaves a joined account alone (#3170). Never counted as a problem, and never decides
+    /// the category a full-system preview puts the object in.
+    /// </summary>
+    public List<SyncPreviewMessage> Notices { get; set; } = [];
+
+    /// <summary>
     /// True when the preview surfaced at least one blocking condition.
     /// </summary>
     public bool HasBlockingErrors => Errors.Count > 0;

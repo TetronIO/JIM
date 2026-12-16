@@ -485,6 +485,13 @@ public static class Constants
         /// page is delivered promptly rather than on a poll.
         /// </summary>
         public const string ExchangeChange = "jim_exchange_change";
+
+        /// <summary>
+        /// Raised when the Synchronisation Pause row is inserted, updated or deleted (#1619), that is, when
+        /// synchronisation is paused or resumed or a pause counter changes. Payload: the operation as text
+        /// (<c>insert</c>, <c>update</c> or <c>delete</c>). Consumers treat it as a hint and re-read the state.
+        /// </summary>
+        public const string SynchronisationStateChange = "jim_synchronisation_state_change";
     }
 
     /// <summary>

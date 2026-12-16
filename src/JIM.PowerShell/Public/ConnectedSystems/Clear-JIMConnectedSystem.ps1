@@ -31,6 +31,15 @@ function Clear-JIMConnectedSystem {
         How many seconds -Wait waits before reporting an error; the clear carries on regardless. Without it, -Wait
         waits until the clear finishes.
 
+    .PARAMETER PauseSynchronisation
+        Pauses synchronisation as the clear is queued, so no Schedule runs against the Connected System between
+        the clear and your next import. If synchronisation is already paused, that pause is left as it is and the
+        clear is still queued. Needs -PauseReason. Resume with Resume-JIMSynchronisation.
+
+    .PARAMETER PauseReason
+        Why synchronisation is being paused, up to 500 characters. Required with -PauseSynchronisation, and
+        refused without it.
+
     .PARAMETER Force
         Suppresses the confirmation prompt.
 
@@ -59,6 +68,12 @@ function Clear-JIMConnectedSystem {
         Queues a clear and waits for it to finish before returning, showing progress.
 
     .EXAMPLE
+        Clear-JIMConnectedSystem -Id 1 -Force -PauseSynchronisation -PauseReason 'Reloading HR from scratch'
+
+        Pauses synchronisation and queues the clear in one step, so JIM starts nothing against the Connected
+        System on its own until you resume.
+
+    .EXAMPLE
         $clear = Clear-JIMConnectedSystem -Id 1 -Force
         Get-JIMActivity -Id $clear.ActivityId
 
@@ -71,6 +86,7 @@ function Clear-JIMConnectedSystem {
         Clears all objects from all Connected Systems with names starting with "HR".
 
     .LINK
+        Resume-JIMSynchronisation
         Get-JIMConnectedSystem
         Remove-JIMConnectedSystem
         Get-JIMActivity
@@ -91,6 +107,10 @@ function Clear-JIMConnectedSystem {
         [ValidateRange(1, [int]::MaxValue)]
         [int]$Timeout,
 
+        [switch]$PauseSynchronisation,
+
+        [string]$PauseReason,
+
         [switch]$Force
     )
 
@@ -99,6 +119,14 @@ function Clear-JIMConnectedSystem {
         if (-not $script:JIMConnection) {
             Write-Error "You are not connected to JIM. Run Connect-JIM -Url <your JIM URL> to authenticate, then try again."
             return
+        }
+
+        # A usage error, so it fails before any request is made; the API validates the pair again.
+        if ($PauseSynchronisation -and [string]::IsNullOrWhiteSpace($PauseReason)) {
+            Write-Error "-PauseSynchronisation needs a -PauseReason saying why synchronisation is being paused." -ErrorAction Stop
+        }
+        if ($PauseReason -and -not $PauseSynchronisation) {
+            Write-Error "-PauseReason only applies with -PauseSynchronisation." -ErrorAction Stop
         }
 
         # Get the ID from InputObject if provided
@@ -126,7 +154,11 @@ function Clear-JIMConnectedSystem {
 
             try {
                 $deleteChangeHistory = if ($KeepChangeHistory) { 'false' } else { 'true' }
-                $result = Invoke-JIMApi -Endpoint "/api/v1/synchronisation/connected-systems/$systemId/clear?deleteChangeHistory=$deleteChangeHistory" -Method 'POST'
+                $clearEndpoint = "/api/v1/synchronisation/connected-systems/$systemId/clear?deleteChangeHistory=$deleteChangeHistory"
+                if ($PauseSynchronisation) {
+                    $clearEndpoint += "&pauseSynchronisation=true&pauseReason=$([System.Uri]::EscapeDataString($PauseReason))"
+                }
+                $result = Invoke-JIMApi -Endpoint $clearEndpoint -Method 'POST'
 
                 Write-Verbose "Connector space clear queued for Connected System: $systemName (ID: $systemId); Activity: $($result.ActivityId)"
 

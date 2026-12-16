@@ -28,7 +28,7 @@ subject:
 ## :material-view-list-outline: The tabs
 
 - **Activity**<br /> What the Worker has queued, what it is running and what it has finished, on one page. See [The Activity tab](#the-activity-tab).
-- **Schedules**<br /> The [Schedules](schedules.md) that run work automatically, each with its last run and how that run ended.
+- **Schedules**<br /> The [Schedules](schedules.md) that run work automatically, each with its last run and how that run ended. While [synchronisation is paused](pausing-synchronisation.md), each enabled Schedule carries a **Paused globally** chip and its next run shows as skipped.
 - **Passwords**<br /> The Password Synchronisation queue: every password change on its way to a Connected System, with what the target said about it. A change shows as **Delivering** for the moment the Password Delivery Service is writing it to the target. An [initial password](../concepts/passwords.md#giving-new-connected-system-objects-their-first-password) on a newly provisioned Connected System Object travels the same queue, labelled with origin **Initial**. See [Watching the queue](../concepts/password-synchronisation.md#watching-the-queue).
 - **Exchange**<br /> The Exchange queue: every Exchange recipient change an export queued, where it stands, and **Retry** for the ones JIM has stopped trying. The tab's badge counts the changes waiting for a person (parked, refused and not made). See [Follow a change to Exchange](../connectors/jim-ldap-connector-exchange.md#follow-a-change-to-exchange).
 - **Generated Values**<br /> Generated values held for a decision, and allowed renames waiting for their export. See [Generated values in target systems](generated-values-in-target-systems.md).
@@ -43,7 +43,7 @@ The Activity tab reads in time order, with the latest at the top: **Queued**, th
 
 **Filters** opens the filter row. **Connected System**, **Run Profile**, **Schedule** and **Scheduled only** apply to every section; **Result** and **Has child activities** apply to Completed alone, since queued and running work has no result yet. Each filter in use shows as a chip beside the button, whether or not the row is open, and closing a chip puts that one filter back; **Clear** puts them all back. To find work by who started it, use Completed's search box, which searches the target and the initiator. Which sections are folded, the filters and Completed's search are all kept in the page's address, so a filtered view can be bookmarked or shared and survives a refresh.
 
-**Queue a Run Profile** adds a Run Profile execution to the end of the queue: choose the Connected System and the Run Profile, then **Queue**. If nothing else is queued or running, it starts straight away.
+**Queue a Run Profile** adds a Run Profile execution to the end of the queue: choose the Connected System and the Run Profile, then **Queue**. If nothing else is queued or running, it starts straight away. While [synchronisation is paused](pausing-synchronisation.md), the work already queued still finishes, and the administrator who paused it queues the run without a prompt; any other administrator confirms with **Queue while paused**.
 
 ## :material-heart-pulse: Service Health
 
@@ -112,5 +112,6 @@ The unauthenticated `/api/v1/health` endpoints ([Health Monitoring](../administr
 
 - [Activities](activities.md): the record of every operation, and how to watch one run
 - [Schedules](schedules.md): automated, ordered sequences of operations
+- [Pausing Synchronisation](pausing-synchronisation.md): what the Schedules tab shows while JIM starts nothing on its own
 - [Password Synchronisation](../concepts/password-synchronisation.md): what the Passwords tab is watching
 - [Deployment: Health Monitoring](../administration/deployment.md#health-monitoring): the container health checks and web-tier probes

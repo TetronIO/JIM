@@ -69,6 +69,23 @@ public class ActivityRunProfileExecutionItemDetailDto
     /// <summary>The stack trace, when the failure came from an exception.</summary>
     public string? ErrorStackTrace { get; set; }
 
+    /// <summary>
+    /// A statement about the object that is not an error, in words; null when there is none. A confirming import
+    /// records one for an exported change it does not show yet, held because the Connected System is eventually
+    /// consistent: nothing was sent again, and the next import judges the change. Recorded whatever the sync outcome
+    /// tracking level.
+    /// </summary>
+    public string? InformationMessage { get; set; }
+
+    /// <summary>
+    /// The key of the information message, for rendering it in another language, such as
+    /// <c>ActivityMessages.ExportAwaitingConfirmation</c>. Null when there is no information message.
+    /// </summary>
+    public string? InformationMessageKey { get; set; }
+
+    /// <summary>The values placed into the information message, in order. Null whenever the key is.</summary>
+    public List<MessageArgumentDto>? InformationMessageArguments { get; set; }
+
     /// <summary>How many Metaverse attributes changed alongside a join, projection or disconnection.</summary>
     public int? AttributeFlowCount { get; set; }
 
@@ -181,6 +198,9 @@ public class ActivityRunProfileExecutionItemDetailDto
             ErrorMessageArguments = ApiMessage.ArgumentsOf(entity.ErrorMessageDetail),
             ErrorMessageCount = ApiMessage.CountOf(entity.ErrorMessageDetail),
             ErrorStackTrace = entity.ErrorStackTrace,
+            InformationMessage = entity.InformationMessage,
+            InformationMessageKey = ApiMessage.KeyOf(entity.InformationMessageDetail),
+            InformationMessageArguments = ApiMessage.ArgumentsOf(entity.InformationMessageDetail),
             AttributeFlowCount = entity.AttributeFlowCount,
             UnresolvedReferenceCount = entity.UnresolvedReferenceCount,
             AttributeValueErrors = attributeValueErrors?.Values.Select(AttributeValueErrorDto.FromModel).ToList() ?? [],

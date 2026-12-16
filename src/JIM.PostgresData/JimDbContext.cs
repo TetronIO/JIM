@@ -95,6 +95,7 @@ public class JimDbContext : DbContext
     public virtual DbSet<ServiceSettings> ServiceSettings { get; set; } = null!;
     public virtual DbSet<ServiceSetting> ServiceSettingItems { get; set; } = null!;
     public virtual DbSet<ServiceHeartbeat> ServiceHeartbeats { get; set; } = null!;
+    public virtual DbSet<SynchronisationPause> SynchronisationPauses { get; set; } = null!;
     public virtual DbSet<ScimStoreResource> ScimStoreResources { get; set; } = null!;
     public virtual DbSet<ScimStoreResourceType> ScimStoreResourceTypes { get; set; } = null!;
     public virtual DbSet<ScimStoreSchema> ScimStoreSchemas { get; set; } = null!;
@@ -661,6 +662,22 @@ public class JimDbContext : DbContext
         modelBuilder.Entity<ServiceHeartbeat>()
             .HasIndex(h => new { h.Service, h.InstanceId })
             .IsUnique();
+
+        // The row that exists only while synchronisation is paused (#1619). The key is fixed, never generated, and a
+        // check constraint refuses any other value, so the table can never hold a second row whatever wrote to it.
+        modelBuilder.Entity<SynchronisationPause>(entity =>
+        {
+            entity.HasKey(p => p.Id);
+            entity.Property(p => p.Id).ValueGeneratedNever();
+            entity.Property(p => p.Reason).IsRequired().HasMaxLength(SynchronisationPause.ReasonMaxLength);
+            entity.ToTable(t => t.HasCheckConstraint("CK_SynchronisationPauses_SingleRow", "\"Id\" = 1"));
+        });
+
+        // The reason a run recorded when it was started while synchronisation was paused (#1619) is the pause's own reason, so it
+        // is bounded the same way. The name beside it is unbounded, like every other name column on an Activity.
+        modelBuilder.Entity<Activity>()
+            .Property(a => a.StartedWhilePausedReason)
+            .HasMaxLength(SynchronisationPause.ReasonMaxLength);
 
         ConfigureScimStore(modelBuilder);
 

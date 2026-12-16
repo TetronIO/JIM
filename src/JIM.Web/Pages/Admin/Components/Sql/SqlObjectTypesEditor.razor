@@ -14,106 +14,110 @@
    database's catalogue (#2570). The setting still stores the JSON document REST and PowerShell send, and the
    editor writes it back after every change, so saving validates exactly what it always has. *@
 <div class="@Class" data-testid="jim-sql-object-types-editor">
-    <div class="d-flex align-center flex-wrap gap-2">
-        <div>
-            <MudText Typo="Typo.h6">@SettingLabel</MudText>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                @if (_jsonView)
-                {
-                    <text>@SqlText.DocumentSummary</text>
-                }
-                else if (_model is { ObjectTypes.Count: > 0 })
-                {
-                    @string.Format(CultureInfo.CurrentCulture, PluralRules.Choose(_model.ObjectTypes.Count, SqlText.ObjectTypesSummaryOne, SqlText.ObjectTypesSummaryOther), _model.ObjectTypes.Count)
-                }
-                else
-                {
-                    <text>@SqlText.ObjectTypesIntro</text>
-                }
-            </MudText>
-        </div>
-        <MudSpacer />
-        @if (_jsonView)
-        {
-            <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick="CopyAsync"
-                       Disabled="@string.IsNullOrEmpty(SettingValue.StringValue)" data-testid="jim-sql-json-copy">@CommonText.Copy</MudButton>
-        }
-        @* The cards cannot show a document that cannot be read; the problems above the text say what to fix. *@
-        <MudButton Variant="Variant.Text" StartIcon="@(_jsonView ? Icons.Material.Filled.ViewAgenda : Icons.Material.Filled.DataObject)"
-                   OnClick="ToggleJsonViewAsync" Disabled="@(_jsonView && !CardsCanShowTheDocument)" data-testid="jim-sql-object-types-json-toggle">
-            @(_jsonView ? SqlText.ViewAsCards : SqlText.ViewAsJson)
-        </MudButton>
-        @if (_jsonView && string.IsNullOrWhiteSpace(SettingValue.StringValue) && !string.IsNullOrEmpty(SettingValue.Setting.Example))
-        {
-            <MudButton Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.PostAdd" OnClick="InsertExampleAsync"
-                       data-testid="jim-sql-json-insert-example">@SqlText.InsertExample</MudButton>
-        }
-        @if (!_jsonView)
-        {
-            <MudButton Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.Add" OnClick="AddObjectTypeAsync"
-                       data-testid="jim-sql-object-types-add">@SqlText.AddObjectType</MudButton>
-        }
-    </div>
-
-    @if (_jsonView)
-    {
-        <SqlObjectTypesJsonView Value="@SettingValue.StringValue" ValueChanged="OnJsonChangedAsync" Problems="@_problems"
-                                Label="@SettingLabel" Class="mt-4" />
-    }
-    else if (_model != null)
-    {
-        @if (_catalogueLoading)
-        {
-            <div class="d-flex align-center gap-2 mt-4" data-testid="jim-sql-catalogue-loading">
-                <MudProgressCircular Size="Size.Small" Indeterminate="true" />
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">@SqlText.ReadingCatalogue</MudText>
+    <SectionStack>
+        <div class="d-flex align-center flex-wrap gap-2">
+            <div>
+                <MudText Typo="Typo.h6">@SettingLabel</MudText>
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                    @if (_jsonView)
+                    {
+                        <text>@SqlText.DocumentSummary</text>
+                    }
+                    else if (_model is { ObjectTypes.Count: > 0 })
+                    {
+                        @string.Format(CultureInfo.CurrentCulture, PluralRules.Choose(_model.ObjectTypes.Count, SqlText.ObjectTypesSummaryOne, SqlText.ObjectTypesSummaryOther), _model.ObjectTypes.Count)
+                    }
+                    else
+                    {
+                        <text>@SqlText.ObjectTypesIntro</text>
+                    }
+                </MudText>
             </div>
-        }
-        else if (_catalogueFailure != null)
-        {
-            @* The reason is the driver's own message and often runs to several lines, so it gets a column of its
-               own and Retry stays on the right rather than wrapping into the text. *@
-            <MudAlert Severity="Severity.Warning" Dense="true" Class="jim-sql-inline-alert mt-4" data-testid="jim-sql-catalogue-unavailable">
-                <div class="jim-sql-inline-alert-body">
-                    <div class="jim-sql-inline-alert-text">
-                        <strong>@SqlText.CatalogueUnavailable</strong>
-                        <div class="mt-1">@_catalogueFailure</div>
-                    </div>
-                    <span class="jim-sql-inline-alert-actions">
-                        <AlertButton Severity="Severity.Warning" Size="Size.Small" OnClick="RetryCatalogueAsync"
-                                     data-testid="jim-sql-catalogue-retry">@CommonText.Retry</AlertButton>
-                    </span>
-                </div>
-            </MudAlert>
-        }
-
-        @if (_model.DocumentProblems.Count > 0)
-        {
-            <MudAlert Severity="Severity.Error" Class="mt-4">
-                @string.Join(" ", _model.DocumentProblems)
-            </MudAlert>
-        }
-
-        <div class="mt-4">
-            @for (var i = 0; i < _model.ObjectTypes.Count; i++)
+            <MudSpacer />
+            @if (_jsonView)
             {
-                var index = i;
-                var objectType = _model.ObjectTypes[index];
-                <SqlObjectTypeCard @key="objectType"
-                                   Model="_model"
-                                   Index="index"
-                                   Expanded="@_expanded.Contains(objectType)"
-                                   ExpandedChanged="@(expanded => SetExpanded(objectType, expanded))"
-                                   CatalogueObjects="_catalogueObjects"
-                                   LoadTable="@(CatalogueReadable ? LoadTableAsync : null)"
-                                   DescribeStatement="@(CatalogueReadable ? DescribeStatementAsync : null)"
-                                   DeltaImportMode="@DeltaImportMode"
-                                   OnChanged="WriteBackAsync"
-                                   OnRemove="@(() => RemoveObjectTypeAsync(objectType))"
-                                   OnAddObjectType="AddSuggestedObjectTypeAsync" />
+                <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick="CopyAsync"
+                           Disabled="@string.IsNullOrEmpty(SettingValue.StringValue)" data-testid="jim-sql-json-copy">@CommonText.Copy</MudButton>
+            }
+            @* The cards cannot show a document that cannot be read; the problems above the text say what to fix. *@
+            <MudButton Variant="Variant.Text" StartIcon="@(_jsonView ? Icons.Material.Filled.ViewAgenda : Icons.Material.Filled.DataObject)"
+                       OnClick="ToggleJsonViewAsync" Disabled="@(_jsonView && !CardsCanShowTheDocument)" data-testid="jim-sql-object-types-json-toggle">
+                @(_jsonView ? SqlText.ViewAsCards : SqlText.ViewAsJson)
+            </MudButton>
+            @if (_jsonView && string.IsNullOrWhiteSpace(SettingValue.StringValue) && !string.IsNullOrEmpty(SettingValue.Setting.Example))
+            {
+                <MudButton Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.PostAdd" OnClick="InsertExampleAsync"
+                           data-testid="jim-sql-json-insert-example">@SqlText.InsertExample</MudButton>
+            }
+            @if (!_jsonView)
+            {
+                <MudButton Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.Add" OnClick="AddObjectTypeAsync"
+                           data-testid="jim-sql-object-types-add">@SqlText.AddObjectType</MudButton>
             }
         </div>
-    }
+
+        @if (_jsonView)
+        {
+            <SqlObjectTypesJsonView Value="@SettingValue.StringValue" ValueChanged="OnJsonChangedAsync" Problems="@_problems"
+                                    Label="@SettingLabel" />
+        }
+        else if (_model != null)
+        {
+            @if (_catalogueLoading)
+            {
+                <div class="d-flex align-center gap-2" data-testid="jim-sql-catalogue-loading">
+                    <MudProgressCircular Size="Size.Small" Indeterminate="true" />
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">@SqlText.ReadingCatalogue</MudText>
+                </div>
+            }
+            else if (_catalogueFailure != null)
+            {
+                @* The reason is the driver's own message and often runs to several lines, so it gets a column of its
+                   own and Retry stays on the right rather than wrapping into the text. *@
+                <MudAlert Severity="Severity.Warning" Dense="true" Class="jim-sql-inline-alert" data-testid="jim-sql-catalogue-unavailable">
+                    <div class="jim-sql-inline-alert-body">
+                        <div class="jim-sql-inline-alert-text jim-line-stack">
+                            <strong>@SqlText.CatalogueUnavailable</strong>
+                            <div>@_catalogueFailure</div>
+                        </div>
+                        <span class="jim-sql-inline-alert-actions">
+                            <AlertButton Severity="Severity.Warning" Size="Size.Small" OnClick="RetryCatalogueAsync"
+                                         data-testid="jim-sql-catalogue-retry">@CommonText.Retry</AlertButton>
+                        </span>
+                    </div>
+                </MudAlert>
+            }
+
+            @if (_model.DocumentProblems.Count > 0)
+            {
+                <MudAlert Severity="Severity.Error">
+                    @string.Join(" ", _model.DocumentProblems)
+                </MudAlert>
+            }
+
+            @* A plain element with the stack's class, not the <SectionStack> component: inside a child component the list
+               re-renders a render later, so a removed card re-rendered itself first and read past the end of the list. *@
+            <div class="jim-section-stack">
+                @for (var i = 0; i < _model.ObjectTypes.Count; i++)
+                {
+                    var index = i;
+                    var objectType = _model.ObjectTypes[index];
+                    <SqlObjectTypeCard @key="objectType"
+                                       Model="_model"
+                                       Index="index"
+                                       Expanded="@_expanded.Contains(objectType)"
+                                       ExpandedChanged="@(expanded => SetExpanded(objectType, expanded))"
+                                       CatalogueObjects="_catalogueObjects"
+                                       LoadTable="@(CatalogueReadable ? LoadTableAsync : null)"
+                                       DescribeStatement="@(CatalogueReadable ? DescribeStatementAsync : null)"
+                                       DeltaImportMode="@DeltaImportMode"
+                                       OnChanged="WriteBackAsync"
+                                       OnRemove="@(() => RemoveObjectTypeAsync(objectType))"
+                                       OnAddObjectType="AddSuggestedObjectTypeAsync" />
+                }
+            </div>
+        }
+    </SectionStack>
 </div>
 
 @code {
@@ -423,6 +427,7 @@
             r.IsMultiValuedAttribute ? SqlText.RemovalKindMultiValued : SqlText.RemovalKindColumn,
             Code(r.Name)) + "</li>"));
         return new MarkupString(string.Format(CultureInfo.CurrentCulture, SqlText.RemovalWithReferences, subject,
+            // spacing: exempt - a list inside a message box's running text, a markup string rather than blocks of a stack
             $"<ul class=\"mt-2 ml-5\">{items}</ul>"));
     }
 

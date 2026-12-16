@@ -17,6 +17,8 @@ using MockQueryable.Moq;
 using Moq;
 using SyncRepository = JIM.InMemoryData.SyncRepository;
 
+using JIM.Worker.Tests.Support;
+
 namespace JIM.Worker.Tests.SyncPreview;
 
 /// <summary>
@@ -396,6 +398,7 @@ public class FullSyncPreviewServerTests
             JoinType = ConnectedSystemObjectJoinType.Provisioned
         };
         SyncRepo.SeedConnectedSystemObject(targetCso);
+        SyncRepo.RecordCoverage(exportRule, targetCso); // the rule has covered the account it exported to (#3170)
 
         return (cso, mvo, targetCso);
     }

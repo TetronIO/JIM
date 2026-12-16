@@ -15,42 +15,44 @@
             PluralRules.Choose(Regressions.Count, SyncRuleText.GateTitleOne, SyncRuleText.GateTitleOther), Regressions.Count)</MudText>
     </TitleContent>
     <DialogContent>
-        <MudText Typo="Typo.body2" Class="mb-3">
-            @(Regressions.Count == 1 ? SyncRuleText.GateNothingSavedOne : SyncRuleText.GateNothingSavedOther)
-        </MudText>
-        <MudSimpleTable Dense="true" Elevation="0" Outlined="true" data-testid="jim-test-gate-regressions">
-            <thead>
-                <tr>
-                    <th>@SyncRuleText.GateTestCase</th>
-                    <th>@SyncRuleText.GateWithChange</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var regression in Regressions)
-                {
+        <SectionStack>
+            <MudText Typo="Typo.body2">
+                @(Regressions.Count == 1 ? SyncRuleText.GateNothingSavedOne : SyncRuleText.GateNothingSavedOther)
+            </MudText>
+            <MudSimpleTable Dense="true" Elevation="0" Outlined="true" data-testid="jim-test-gate-regressions">
+                <thead>
                     <tr>
-                        <td>
-                            <MudText Typo="Typo.body2"><b>@regression.TestCase.Name</b></MudText>
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary">@StatusLabel(regression.After.Status)</MudText>
-                        </td>
-                        <td>
-                            <MudText Typo="Typo.body2">@regression.After.Summary</MudText>
-                            @foreach (var problem in regression.After.Problems)
-                            {
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">@problem</MudText>
-                            }
-                        </td>
+                        <th>@SyncRuleText.GateTestCase</th>
+                        <th>@SyncRuleText.GateWithChange</th>
                     </tr>
-                }
-            </tbody>
-        </MudSimpleTable>
-        @if (_acceptBlockedReason != null)
-        {
-            <MudAlert Severity="Severity.Info" Dense="true" Class="mt-3" data-testid="jim-test-gate-accept-blocked">@_acceptBlockedReason</MudAlert>
-        }
-        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-3">
-            @SyncRuleText.GateRecordedNote
-        </MudText>
+                </thead>
+                <tbody>
+                    @foreach (var regression in Regressions)
+                    {
+                        <tr>
+                            <td>
+                                <MudText Typo="Typo.body2"><b>@regression.TestCase.Name</b></MudText>
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary">@StatusLabel(regression.After.Status)</MudText>
+                            </td>
+                            <td>
+                                <MudText Typo="Typo.body2">@regression.After.Summary</MudText>
+                                @foreach (var problem in regression.After.Problems)
+                                {
+                                    <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">@problem</MudText>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+            @if (_acceptBlockedReason != null)
+            {
+                <MudAlert Severity="Severity.Info" Dense="true" data-testid="jim-test-gate-accept-blocked">@_acceptBlockedReason</MudAlert>
+            }
+            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block jim-section-caption">
+                @SyncRuleText.GateRecordedNote
+            </MudText>
+        </SectionStack>
     </DialogContent>
     <DialogActions>
         <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => MudDialog.Cancel())" data-testid="jim-test-gate-keep-editing">@SyncRuleText.GateKeepEditing</MudButton>

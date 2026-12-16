@@ -12,15 +12,17 @@
 @* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
 
 <PageTitle>@ActivityText.ActivityObjectChangesTitle</PageTitle>
-<MudText Typo="Typo.h3"><MudIcon Icon="@Icons.Material.Filled.ManageHistory" Size="Size.Large" Class="mr-2 mb-1" Style="vertical-align: middle;" />@ActivityText.ActivityObjectChangesTitle
+<MudText Typo="Typo.h3"><MudIcon Icon="@Icons.Material.Filled.ManageHistory" Size="Size.Large" Class="jim-title-icon" />@ActivityText.ActivityObjectChangesTitle
     <PageInfo Title="@ActivityText.ActivityObjectChangesTitle" DocsPage="configuration/object-changes.md">
         @ActivityText.ActivityObjectChangesDescription
     </PageInfo>
 </MudText>
 <MudBreadcrumbs Items="_breadcrumbs" Class="ps-0"></MudBreadcrumbs>
 
+<SectionStack>
 @* ─── Filters ─── *@
-<MudPaper Outlined="true" Class="pa-4 mt-2">
+<MudPaper Outlined="true" Class="pa-4">
+    <SectionStack>
     <MudStack Row="true" Spacing="3" Class="flex-wrap" AlignItems="AlignItems.End">
         <MudItem Class="flex-grow-1" Style="max-width: 280px;">
             <MudDateRangePicker Label="@ActivityText.ActivityObjectChangesChangedBetween" Variant="Variant.Outlined"
@@ -38,7 +40,7 @@
         </MudItem>
     </MudStack>
 
-    <MudStack Spacing="2" Class="mt-4">
+    <MudStack Spacing="2">
         <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3" Class="flex-wrap">
             <MudText Typo="Typo.subtitle2">@ActivityText.ActivityObjectChangesAttributeChanges</MudText>
             @if (_state.Conditions.Count(c => c.AttributeId.HasValue) > 1)
@@ -83,6 +85,7 @@
                        OnClick="AddCondition">@ActivityText.ActivityObjectChangesAddCondition</MudButton>
         </div>
     </MudStack>
+    </SectionStack>
 </MudPaper>
 
 @* ─── Change detail ─── *@
@@ -98,7 +101,7 @@
 
 @if (_searchError != null)
 {
-    <MudAlert Severity="Severity.Error" Class="mt-4">@_searchError</MudAlert>
+    <MudAlert Severity="Severity.Error">@_searchError</MudAlert>
 }
 
 <VirtualisedDataGrid @ref="_grid" T="MetaverseObjectChangeSearchResult"
@@ -237,6 +240,7 @@
         }
     </EmptyContent>
 </VirtualisedDataGrid>
+</SectionStack>
 
 @code {
     private static IReadOnlyList<SegmentedToggleOption<AttributeConditionMatchMode>> MatchModeOptions =>

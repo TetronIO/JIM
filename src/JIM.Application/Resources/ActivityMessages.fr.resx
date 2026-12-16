@@ -654,6 +654,9 @@
   <data name="TargetRuleForUnknownType" xml:space="preserve">
     <value>Règle pour le type d’objet</value>
   </data>
+  <data name="TargetRulesFor" xml:space="preserve">
+    <value>Règles pour {0}</value>
+  </data>
   <data name="ImportOrphanedItem" xml:space="preserve">
     <value>Erreur interne : un élément d’exécution a été créé pour l’importation (ExtId={0}), mais l’objet de système connecté n’a pas été enregistré. Référence à l’objet existante={1}. Cela indique un défaut dans la couche de persistance.</value>
   </data>
@@ -1329,6 +1332,12 @@
   <data name="ExportNotConfirmedByImport" xml:space="preserve">
     <value>Nous avons exporté une modification, mais nous n’en avons pas reçu la confirmation lors d’une importation de confirmation. Détails : {0} attribut(s) : {1}. Une nouvelle tentative d’application de la modification aura lieu lors de la prochaine exécution d’exportation.</value>
   </data>
+  <data name="ExportAwaitingConfirmation" xml:space="preserve">
+    <value>Nous avons exporté une modification, et cette importation ne la montre pas encore. Détails : {0} attribut(s) : {1}. C’est normal pour un système connecté à cohérence à terme, qui peut répondre avec des valeurs antérieures pendant un certain temps après une modification. Rien n’a été renvoyé, et la prochaine importation évaluera de nouveau la modification.</value>
+  </data>
+  <data name="ExportedCreateAwaitingConfirmation" xml:space="preserve">
+    <value>Nous avons exporté la création de cet objet, et cette importation a lu tous les objets sans le lister pour l’instant. C’est normal pour un système connecté à cohérence à terme, qui peut mettre un certain temps à lister un objet qu’il vient de créer. Rien n’a été renvoyé, et la prochaine importation l’évaluera de nouveau.</value>
+  </data>
   <data name="ImportAmbiguity" xml:space="preserve">
     <value>Cet objet correspond à {0} objets Metaverse ; {1}. Un objet de système connecté ne peut être joint qu’à un seul objet Metaverse : corrigez les données, ou la règle de correspondance d’objets, afin que ses valeurs en identifient un seul.</value>
   </data>
@@ -1436,5 +1445,29 @@
   </data>
   <data name="ConnectorThrottledOther" xml:space="preserve">
     <value>Le système connecté a limité le débit de JIM à {0} reprises pendant cette exécution ; JIM a donc attendu {1} secondes au total avant d’envoyer d’autres requêtes. Rien n’a échoué, mais l’exécution a pris plus de temps qu’elle n’en aurait pris autrement.</value>
+  </data>
+  <data name="SynchronisationTargetName" xml:space="preserve">
+    <value>Synchronisation</value>
+  </data>
+  <data name="SynchronisationPaused" xml:space="preserve">
+    <value>Mise en pause : {0}</value>
+  </data>
+  <data name="SynchronisationPausedWithThreshold" xml:space="preserve">
+    <value>Mise en pause, avec un avertissement si la pause dure encore après {1} : {0}</value>
+  </data>
+  <data name="SynchronisationResumed" xml:space="preserve">
+    <value>Reprise après {0}. Exécutions de planification ignorées : {1}. Exécutions lancées par des administrateurs : {2}.</value>
+  </data>
+  <data name="SynchronisationPausedRefusal" xml:space="preserve">
+    <value>La synchronisation a été mise en pause par {0} le {1} : {2}</value>
+  </data>
+  <data name="SynchronisationPauseReasonRequired" xml:space="preserve">
+    <value>Un motif est requis pour mettre la synchronisation en pause.</value>
+  </data>
+  <data name="SynchronisationPauseReasonTooLong" xml:space="preserve">
+    <value>Le motif de la mise en pause de la synchronisation ne doit pas dépasser {0} caractères.</value>
+  </data>
+  <data name="SynchronisationPauseWarnAfterNotPositive" xml:space="preserve">
+    <value>Le délai après lequel avertir que la synchronisation est toujours en pause doit être supérieur à zéro.</value>
   </data>
 </root>

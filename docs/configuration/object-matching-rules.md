@@ -64,7 +64,7 @@ it to `001007`, keeps stray spaces, or joins two fields into one key. Matching t
 nothing, and each mismatch becomes a duplicate identity or a duplicate account. An expression rule computes the value
 the Metaverse holds instead.
 
-In **Add Matching Rule**, choose **Match on: Expression**, write the expression (or use **Insert attribute** to add
+In the **Add Matching Rule** dialog, choose **Expression** under **Connected System**, write the expression (or use **Insert attribute** to add
 an attribute), and pick the Metaverse attribute it equals:
 
 | This system holds | Metaverse holds | Expression |
@@ -101,7 +101,7 @@ account that may already exist. Correct that object's value, or the expression, 
 
 ## :material-flask-outline: Testing a rule
 
-**Try it**, under the rule editor, shows what the rule would do for one object before you save it, worked out with the same code a synchronisation runs.
+**Try it**, at the foot of the **Add Matching Rule** dialog, opens once the rule says what it compares, and shows what the rule would do for one object before you save it, worked out with the same code a synchronisation runs.
 
 - **Values**<br /> Each attribute the rule reads gets an editor for its type, with several values for a multi-valued attribute. An attribute left untouched, or with **No value** ticked, holds no value. **From an object** loads a real Connected System Object's values instead, which you can then edit to try a variation.
 - **Match values**<br /> The values the rule would compare, in the Metaverse attribute's type. Or that it has no value, so the next rule would be tried, or the **Object Matching Rule Failed** error a synchronisation would stop the object with.
@@ -123,7 +123,7 @@ Object matching can be configured at two levels:
 - **Simple mode**<br /> Configured at the Connected System level; the matching rules are shared across all Synchronisation Rules for that system. Easier to manage when matching is uniform.
 - **Advanced mode**<br /> Configured per Synchronisation Rule, so each rule can match independently. Use this when different Synchronisation Rules need different matching strategies against the same Connected System. Every import rule with the object in scope is tried, each with its own rules: where they find the same Metaverse Object it joins, and where they find different ones the object is an Ambiguous Match and joins nothing.
 
-A Simple mode rule also names the **Metaverse Object Type** it searches. It has to: with no Synchronisation Rule
+A Simple mode rule also names the Metaverse Object Type it searches (**Object Type**, under **Metaverse**). It has to: with no Synchronisation Rule
 behind it, nothing else says where to look, and a rule that does not say is skipped during synchronisation. An
 Advanced mode rule does not name one, because the Synchronisation Rule that owns it already does.
 
@@ -188,8 +188,13 @@ Matching mistakes do not fail. A rule matched too loosely joins an account to th
 contributes goes with it; a rule matched too tightly projects a second Metaverse Object beside the right one. Both look like
 a successful synchronisation, and both are found later by a person.
 
-The Matching tab therefore offers **Preview Impact** beside **Add Matching Rule**, and again on the Simple/Advanced
-switch. It answers what the proposed matching would do, without saving it. Saving then records the change as [awaiting synchronisation](changes-awaiting-synchronisation.md) for the Object Type, so the Connected System's next synchronisation, Delta included, matches its unjoined objects.
+In Simple mode, nothing you do on the Matching tab is saved until you select **Save Changes**. Rules you add, remove,
+reorder or switch Case Sensitive on are held, a dot marks the tab and each Object Type with unsaved changes, and
+**Reset** puts everything back. **Preview Impact**, beside **Save Changes** and again on the Simple/Advanced switch,
+answers what everything unsaved would do, without saving it. In Advanced mode, an import Synchronisation Rule's editor
+offers **Preview Matching Impact** beside its save button once you have edited the rule's own Object Matching Rules.
+
+Saving records the whole change as one Activity, then as [awaiting synchronisation](changes-awaiting-synchronisation.md) for each Object Type changed, so the Connected System's next synchronisation, Delta included, matches its unjoined objects. Leaving the Connected System's page with unsaved matching changes asks first; moving between its tabs keeps them.
 
 The preview reports:
 

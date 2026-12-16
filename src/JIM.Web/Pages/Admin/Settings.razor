@@ -18,7 +18,7 @@
 @* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
 
 <PageTitle>@AdminText.ServiceSettingNounPlural</PageTitle>
-<MudText Typo="Typo.h3"><MudIcon Icon="@Icons.Material.Filled.DisplaySettings" Size="Size.Large" Class="mr-2 mb-1" Style="vertical-align: middle;" />@AdminText.ServiceSettingNounPlural
+<MudText Typo="Typo.h3"><MudIcon Icon="@Icons.Material.Filled.DisplaySettings" Size="Size.Large" Class="jim-title-icon" />@AdminText.ServiceSettingNounPlural
     <PageInfo Title="@AdminText.ServiceSettingNounPlural" DocsPage="configuration/service-settings.md">
         @AdminText.SettingsPageInfo
     </PageInfo>
@@ -34,7 +34,7 @@
    In Development-tier flags only on a Development host (see LoadSettingsAsync), so a Production administrator
    never sees one. Editing and reverting a flag row still go through FeatureFlagServer, which enforces the tier
    rules; see ShowEditDialog and HandleRevertAsync. *@
-<VirtualisedDataGrid GridClass="mt-2" @ref="_grid" T="ServiceSetting"
+<VirtualisedDataGrid @ref="_grid" T="ServiceSetting"
                      ContainerId="service-setting-list"
                      DefaultSortBy="category"
                      LoadWindow="LoadSettingWindowAsync"
@@ -43,9 +43,13 @@
                      SearchPlaceholder="@AdminText.SettingsSearchPlaceholder"
                      RowClassFunc="RowClass">
     <ToolBarExtras>
+        @* Sign-in settings are environment variables, so they are not edited here; this tests values before an
+           administrator changes them (#3151). *@
+        <MudButton Variant="Variant.Filled" DropShadow="false" StartIcon="@Icons.Material.Outlined.VerifiedUser" Class="jim-nowrap flex-shrink-0 mr-4"
+                   OnClick="() => SsoConfigurationTestDialog.ShowAsync(DialogService)">@AdminText.SettingsTestSignIn</MudButton>
         <MudCheckBox @bind-Value="_showConfigurableOnly" @bind-Value:after="OnFilterChangedAsync" Label="@AdminText.SettingsShowConfigurableOnly" Color="Color.Primary" Class="mr-4" />
         <MudCheckBox @bind-Value="_showOverriddenOnly" @bind-Value:after="OnFilterChangedAsync" Label="@AdminText.SettingsShowOverriddenOnly" Color="Color.Primary" Class="mr-4" />
-        <MudCheckBox @bind-Value="_showPreviewFeaturesOnly" @bind-Value:after="OnFilterChangedAsync" Label="@AdminText.SettingsShowPreviewFeaturesOnly" Color="Color.Primary" />
+        <MudCheckBox @bind-Value="_showPreviewFeaturesOnly" @bind-Value:after="OnFilterChangedAsync" Label="@AdminText.SettingsShowPreviewFeaturesOnly" Color="Color.Primary" Class="mr-4" />
     </ToolBarExtras>
     <Columns>
         <TemplateColumn Title="@AdminText.SettingsColumnCategory" Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">

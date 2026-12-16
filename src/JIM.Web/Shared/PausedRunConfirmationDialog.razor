@@ -1,0 +1,62 @@
+@using JIM.Web.Models
+
+@* Copyright (c) Tetron Limited. All rights reserved. *@
+@* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
+
+@* The confirmation for starting synchronisation work while it is paused (#1619), for the actions that have no dialog of
+   their own to carry the note (a Schedule's Run now, the Full Synchronisation preview's run). The Queue Run Profile
+   dialog shows the same PausedRunNotice inside itself. Confirming is the administrator's saying "run it while paused":
+   the caller then sets the flag the server requires. *@
+<MudDialog>
+    <DialogContent>
+        <SectionStack>
+            @if (!string.IsNullOrEmpty(Message))
+            {
+                <MudText>@Message</MudText>
+            }
+            <PausedRunNotice Confirmation="Confirmation" />
+        </SectionStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => MudDialog.Cancel())">@CommonText.Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="@(() => MudDialog.Close(DialogResult.Ok(true)))"
+                   data-testid="paused-run-confirm">@(ConfirmText ?? SynchronisationStateText.RunWhilePausedButton)</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    /// <summary>The paused-run decision to show a note for.</summary>
+    [Parameter]
+    public PausedRunConfirmation? Confirmation { get; set; }
+
+    /// <summary>What the action is, in the action's own words, shown above the note; none for just the note.</summary>
+    [Parameter]
+    public string? Message { get; set; }
+
+    /// <summary>
+    /// The confirm button's text; the caller supplies its ordinary label for a run the administrator's own pause allows,
+    /// and the default (queue while paused) is for overriding someone else's.
+    /// </summary>
+    [Parameter]
+    public string? ConfirmText { get; set; }
+
+    /// <summary>
+    /// Opens the dialog; true when the administrator chose to go ahead while paused.
+    /// </summary>
+    public static async Task<bool> ShowAsync(IDialogService dialogService, string title, string? message, PausedRunConfirmation confirmation, string? ownPauseConfirmText = null)
+    {
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true };
+        var parameters = new DialogParameters<PausedRunConfirmationDialog>
+        {
+            { d => d.Confirmation, confirmation },
+            { d => d.Message, message },
+            { d => d.ConfirmText, confirmation.IsWarning ? null : ownPauseConfirmText }
+        };
+        var dialog = await dialogService.ShowAsync<PausedRunConfirmationDialog>(title, parameters, options);
+        var result = await dialog.Result;
+        return result is { Canceled: false };
+    }
+}

@@ -24,914 +24,941 @@
    line); what a refresh does is said in the info button, and again on the refresh preview, which is where "before
    anything is applied" is actually true. It used to be an amber band on every visit, which is the page-description
    anti-pattern JIM.Web/CLAUDE.md describes. *@
-@if (ConnectedSystem.ObjectTypes == null || ConnectedSystem.ObjectTypes.Count == 0)
-{
-    <MudAlert Severity="Severity.Info" data-testid="jim-schema-retrieve">
-        <MudText>@SchemaText.RetrieveSchemaIntro</MudText>
-        <AlertButton Severity="Severity.Info"
-                     Disabled="@(_schemaBeingRetrieved || _schemaRefreshPreview != null)"
-                     OnClick="HandleImportSchemaAsync"
-                     Class="mt-5">
-            @if (_schemaBeingRetrieved)
-            {
-                <MudProgressCircular Class="ms-n1" Indeterminate="true" />
-                <span class="ms-2">@SchemaText.RetrievingSchema</span>
-            }
-            else
-            {
-                <text>@SchemaText.RetrieveSchema</text>
-            }
-        </AlertButton>
-    </MudAlert>
-}
-
-@if (_schemaRefreshResult != null)
-{
-    var result = _schemaRefreshResult;
-    <MudAlert Severity="@(result.Success ? (result.HasChanges ? Severity.Info : Severity.Success) : Severity.Error)"
-              Icon="@(result.Success ? Icons.Material.Filled.CheckCircle : Icons.Material.Filled.Error)"
-              Class="mb-5 jim-alert-schema-refresh"
-              ShowCloseIcon="true"
-              CloseIconClicked="HandleCloseSchemaRefreshResult">
-        <MudText Typo="Typo.subtitle1" Class="mb-2">
-            <strong>@(result.Success ? SchemaText.RefreshCompleteTitle : SchemaText.RefreshFailedTitle)</strong>
-        </MudText>
-
-        @if (result.Success)
-        {
-            <MudText Class="mb-2">
-                @((MarkupString)string.Format(CultureInfo.CurrentCulture, SchemaText.FoundSummary,
-                    string.Format(CultureInfo.CurrentCulture, PluralRules.Choose(result.TotalObjectTypes, SchemaText.ObjectTypeCountOne, SchemaText.ObjectTypeCountOther), result.TotalObjectTypes.ToString("N0", CultureInfo.CurrentCulture)),
-                    string.Format(CultureInfo.CurrentCulture, PluralRules.Choose(result.TotalAttributes, SchemaText.AttributeCountOne, SchemaText.AttributeCountOther), result.TotalAttributes.ToString("N0", CultureInfo.CurrentCulture))))
-            </MudText>
-
-            @if (result.AttributesSelectedByConnector.Count > 0)
-            {
-                <MudAlert Severity="Severity.Info" Class="mt-2 mb-2">
-                    <strong>@SchemaText.SelectedByConnector</strong>
-                    @(string.Join(", ", result.AttributesSelectedByConnector.SelectMany(kvp => kvp.Value).Distinct())).
-                    @SchemaText.SelectedByConnectorExplain
-                </MudAlert>
-            }
-
-            @if (result.BlockedCredentialAttributeCount > 0)
-            {
-                <MudAlert Severity="Severity.Info" Class="mt-2 mb-2">
-                    <strong>@string.Format(CultureInfo.CurrentCulture, PluralRules.Choose(result.BlockedCredentialAttributeCount, SchemaText.CredentialAttributesBlockedOne, SchemaText.CredentialAttributesBlockedOther), result.BlockedCredentialAttributeCount)</strong>
-                    @(string.Join(", ", result.BlockedCredentialAttributes.SelectMany(kvp => kvp.Value).Distinct())).
-                    @SchemaText.CredentialAttributesExplain
-                </MudAlert>
-            }
-
-            @if (result.DiscoveryWarnings.Count > 0)
-            {
-                <MudAlert Severity="Severity.Warning" Class="mt-2 mb-2">
-                    <strong>@SchemaText.DiscoveryWarningsLabel</strong> @SchemaText.DiscoveryWarningsText
-                    <ul class="mt-1 mb-0">
-                        @foreach (var warning in result.DiscoveryWarnings)
-                        {
-                            <li>@warning</li>
-                        }
-                    </ul>
-                </MudAlert>
-            }
-
-            @if (!result.HasChanges)
-            {
-                <MudText Color="Color.Success">@SchemaText.NoChangesDetected</MudText>
-            }
-            else
-            {
-                <SchemaChangeTable Result="result" />
-
-                @if (result.ActionRequired)
-                {
-                    <MudAlert Severity="Severity.Warning" Class="mt-3">
-                        <strong>@SchemaText.ActionRequiredLabel</strong>
-                        @SchemaText.ActionRequiredText
-                    </MudAlert>
-                }
-            }
-        }
-        else
-        {
-            <MudText Color="Color.Error">@result.ErrorMessage</MudText>
-        }
-    </MudAlert>
-}
-
-@if (_schemaRefreshPreview != null)
-{
-    <SchemaRefreshPreviewPanel Result="_schemaRefreshPreview"
-                               Dependents="_schemaRefreshDependents"
-                               RemovalImpact="_schemaRefreshRemovalImpact"
-                               Busy="_schemaRefreshApplying"
-                               OnApply="HandleApplySchemaRefreshAsync"
-                               OnApplyWithDisables="HandleApplySchemaRefreshWithDisablesAsync"
-                               OnApplyWithRemovals="HandleApplySchemaRefreshWithRemovalsAsync"
-                               OnDiscard="HandleDiscardSchemaRefresh" />
-}
-
-<MudDialog @bind-Visible="_editSchemaAttributeDialogVisible" Options="_dialogOptions">
-    <TitleContent>
-        <MudText Typo="Typo.h6">
-            <MudIcon Icon="@Icons.Material.Filled.Edit" Class="mr-3" /> @SchemaText.EditSchemaAttributeTitle @_objectTypeAttributeBeingEdited?.Name
-        </MudText>
-    </TitleContent>
-    <DialogContent>
-        @if (ConnectedSystem.ConnectorDefinition.SupportsUserSelectedAttributeTypes)
-        {
-            @if (!_objectTypeAttributeBeingEditedIsEditable)
-            {
-                <MudAlert Severity="Severity.Error">
-                    @(SupportsPlurality ? SchemaText.DataTypeLockedPlural : SchemaText.DataTypeLocked)
-                </MudAlert>
-            }
-            else
-            {
-                <MudAlert Severity="Severity.Info">
-                    @SchemaText.DataTypeChangeable
-                    
-                </MudAlert>
-            }
-
-            <MudSelect
-                T="string"
-                Label="@SchemaText.ChooseDataType"
-                Required="true"
-                Variant="Variant.Outlined"
-                Class="mt-5"
-                Disabled="!_objectTypeAttributeBeingEditedIsEditable"
-                ToStringFunc="@(name => EnumDisplay.NameForDisplay<AttributeDataType>(name))"
-                @bind-Value="_objectTypeAttributeBeingEditedText">
-                @foreach (var type in Enum.GetValues<AttributeDataType>())
-                {
-                    if (type != AttributeDataType.NotSet)
+<SectionStack>
+    @if (ConnectedSystem.ObjectTypes == null || ConnectedSystem.ObjectTypes.Count == 0)
+    {
+        <MudAlert Severity="Severity.Info" data-testid="jim-schema-retrieve">
+            <SectionStack>
+                <MudText>@SchemaText.RetrieveSchemaIntro</MudText>
+                <AlertButton Severity="Severity.Info"
+                             Disabled="@(_schemaBeingRetrieved || _schemaRefreshPreview != null)"
+                             OnClick="HandleImportSchemaAsync"
+                             Class="align-self-start">
+                    @if (_schemaBeingRetrieved)
                     {
-                        <MudSelectItem Value="@type.ToString()">@type.ForDisplay()</MudSelectItem>
-                    }
-                }
-            </MudSelect>
-        }
-
-        @* ─── Plurality, where the Connector cannot read it from the schema (#2186) ─── *@
-        @if (SupportsPlurality)
-        {
-            var booleanChosen = !AttributeDataTypeCapabilities.SupportsMultiValued(EditedAttributeType());
-            <div class="mt-5" data-testid="jim-schema-attribute-plurality">
-                <MudSelect T="AttributePlurality"
-                           Label="@SchemaText.ValuesPerObject"
-                           Variant="Variant.Outlined"
-                           Disabled="@(!_objectTypeAttributeBeingEditedIsEditable || booleanChosen)"
-                           @bind-Value="_objectTypeAttributeBeingEditedPlurality">
-                    <MudSelectItem Value="@AttributePlurality.SingleValued">@SchemaText.SingleValued</MudSelectItem>
-                    <MudSelectItem Value="@AttributePlurality.MultiValued">@SchemaText.MultiValued</MudSelectItem>
-                </MudSelect>
-                <MudText Typo="Typo.body2" Class="mud-text-secondary mt-2">
-                    @if (booleanChosen)
-                    {
-                        @AttributeDataTypeCapabilities.MultiValuedBooleanRule
+                        <MudProgressCircular Class="ms-n1" Indeterminate="true" />
+                        <span class="ms-2">@SchemaText.RetrievingSchema</span>
                     }
                     else
                     {
-                        <span>@((MarkupString)string.Format(CultureInfo.CurrentCulture, SchemaText.MultiValuedColumnHelp, "<code>CN=Alice|CN=Bob</code>"))</span>
-                        @(_objectTypeAttributeBeingEdited?.PluralitySetByAdministrator == true
-                            ? " " + SchemaText.SetByAdministrator
-                            : " " + SchemaText.CurrentlyDiscoveredFromFile)
+                        <text>@SchemaText.RetrieveSchema</text>
                     }
-                </MudText>
-            </div>
-        }
+                </AlertButton>
+            </SectionStack>
+        </MudAlert>
+    }
 
-        @* ─── Case-exact declaration (#2051) ─── *@
-        @if (SchemaAttributeEdit.OffersCaseExact(EditedAttributeType()))
-        {
-            <div class="@(ConnectedSystem.ConnectorDefinition.SupportsUserSelectedAttributeTypes ? "mt-5" : string.Empty)" data-testid="jim-schema-attribute-case-exact">
-                <MudCheckBox T="bool" @bind-Value="_objectTypeAttributeBeingEditedCaseExact" Color="Color.Primary" Label="@SchemaText.ValuesCaseExact" />
-                <MudText Typo="Typo.body2" Class="mud-text-secondary ml-3">
-                    @((MarkupString)string.Format(CultureInfo.CurrentCulture, SchemaText.CaseExactHelp, "<code>JBloggs</code>", "<code>jbloggs</code>"))
-                    
-                    @(_objectTypeAttributeBeingEdited?.CaseExactSetByAdministrator == true
-                        ? SchemaText.SetByAdministrator
-                        : SchemaText.CurrentlyDiscoveredFromSchema)
-                </MudText>
-            </div>
-        }
-
-        @* ─── Date and time resolution (#2153) ─── *@
-        @if (SchemaAttributeEdit.OffersDateTimeResolution(EditedAttributeType()))
-        {
-            <div class="@(ConnectedSystem.ConnectorDefinition.SupportsUserSelectedAttributeTypes ? "mt-5" : string.Empty)" data-testid="jim-schema-attribute-date-time-resolution">
-                <MudSelect T="DateTimeResolution" Label="@SchemaText.DatesHeldTo" Variant="Variant.Outlined" @bind-Value="_objectTypeAttributeBeingEditedResolution">
-                    @foreach (var resolution in Enum.GetValues<DateTimeResolution>())
-                    {
-                        <MudSelectItem Value="@resolution">@SchemaAttributeEdit.Describe(resolution)</MudSelectItem>
-                    }
-                </MudSelect>
-                <MudText Typo="Typo.body2" Class="mud-text-secondary mt-2">
-                    @SchemaText.ResolutionHelp
-                    
-                    @(_objectTypeAttributeBeingEdited?.DateTimeResolutionSetByAdministrator == true
-                        ? SchemaText.SetByAdministrator
-                        : SchemaText.CurrentlyDiscoveredFromSchema)
-                </MudText>
-            </div>
-        }
-
-    </DialogContent>
-    <DialogActions>
-        <MudButton
-            DropShadow="false"
-            Variant="Variant.Text"
-            OnClick="@(() => _editSchemaAttributeDialogVisible = false)"
-            Class="ma-4">@CommonText.Cancel</MudButton>
-        <MudButton
-            Disabled="!CanConfirmAttributeEdit()"
-            DropShadow="false"
-            Variant="Variant.Filled"
-            Color="Color.Primary"
-            OnClick="HandleEditAttributeButtonClickAsync"
-            Class="ma-4">@SchemaText.ConfirmChange</MudButton>
-    </DialogActions>
-</MudDialog>
-
-@if (ConnectedSystem.ObjectTypes is { Count: > 0 })
-{
-    var selectedObjectTypes = GetSelectedObjectTypes();
-    <div class="schema-tabs">
-        <MudTabs Elevation="0"
-                 Rounded="true"
-                 Outlined="true"
-                 Border="true"
-                 ApplyEffectsToContainer="true"
-                 TabPanelsClass="pa-4"
-                 ActivePanelIndex="_activeSchemaTabIndex"
-                 ActivePanelIndexChanged="OnSchemaTabChanged"
-                 HeaderPosition="TabHeaderPosition.After">
-            @* The schema status sits after the tabs rather than in a panel above them. MudTabs keeps the header
-               outside the scrolling tab area, so Refresh Schema stays in view however many types are selected. *@
-            <Header Context="tabs">
-                <div class="schema-status d-flex align-center gap-2 px-3" data-testid="jim-schema-status">
-                    @* The same count the Object Types tab's "All" chip shows, so the two never disagree: internal
-                       types the Connector classified are held back from both until the administrator asks to see them. *@
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary text-no-wrap">
-                        @string.Format(CultureInfo.CurrentCulture, SchemaText.ObjectTypesAndSelected, GetVisibleObjectTypes().Count().ToString("N0", CultureInfo.CurrentCulture), GetSelectedObjectTypes().Count.ToString("N0", CultureInfo.CurrentCulture))
-                    </MudText>
-                    <InfoPopover Title="@SchemaText.SchemaInfoTitle">
-                        @SchemaText.SchemaInfoBody
-                        
-                        
-                        
-                        
-                    </InfoPopover>
-                    <MudButton
-                               Variant="Variant.Filled"
-                               Size="Size.Small"
-                               Class="text-no-wrap"
-                               Disabled="@(_schemaBeingRetrieved || _schemaRefreshPreview != null)"
-                               OnClick="HandleImportSchemaAsync"
-                               DropShadow="false">
-                        @if (_schemaBeingRetrieved)
-                        {
-                            <MudProgressCircular Class="ms-n1" Indeterminate="true" Size="Size.Small" />
-                            <span class="ms-2">@SchemaText.RefreshingSchema</span>
-                        }
-                        else
-                        {
-                            <text>@SchemaText.RefreshSchema</text>
-                        }
-                    </MudButton>
-                </div>
-            </Header>
-            <ChildContent>
-
-            @* ─── Object type discovery & selection ─── *@
-            <MudTabPanel Icon="@Icons.Material.Filled.Tune" Text="@SchemaText.ObjectTypesTab">
-                @{
-                    var visibleObjectTypeCount = GetVisibleObjectTypes().Count();
-                    var hiddenInternalCount = GetHiddenInternalObjectTypeCount();
-                }
-                <MudText Typo="Typo.subtitle1" Class="mb-1">@SchemaText.ChooseObjectTypes</MudText>
-                <MudText Typo="Typo.body1" Class="mud-text-secondary mb-4">
-                    @SchemaText.ChooseObjectTypesHelp
+    @if (_schemaRefreshResult != null)
+    {
+        var result = _schemaRefreshResult;
+        <MudAlert Severity="@(result.Success ? (result.HasChanges ? Severity.Info : Severity.Success) : Severity.Error)"
+                  Icon="@(result.Success ? Icons.Material.Filled.CheckCircle : Icons.Material.Filled.Error)"
+                  Class="jim-alert-schema-refresh"
+                  ShowCloseIcon="true"
+                  CloseIconClicked="HandleCloseSchemaRefreshResult">
+            <SectionStack>
+                <MudText Typo="Typo.subtitle1">
+                    <strong>@(result.Success ? SchemaText.RefreshCompleteTitle : SchemaText.RefreshFailedTitle)</strong>
                 </MudText>
 
-                <MudGrid>
-                    <MudItem xs="12" md="8">
-                        <SearchField @bind-Value="_objectTypeSearchString"
-                                     Label="@SchemaText.SearchObjectTypes"
-                                     HelperText="@SchemaText.SearchObjectTypesHelp"
-                                     IconSize="Size.Small"
-                                     Margin="Margin.None" />
-                    </MudItem>
-                    <MudItem xs="12" md="4" Class="d-flex align-center justify-md-end">
-                        <MudChipSet T="bool"
-                                    SelectionMode="SelectionMode.SingleSelection"
-                                    SelectedValue="_objectTypeSelectedFilter"
-                                    SelectedValueChanged="@((bool val) => _objectTypeSelectedFilter = val)">
-                            <MudChip Value="false"
-                                     Color="Color.Default"
-                                     Variant="@(!_objectTypeSelectedFilter ? Variant.Filled : Variant.Outlined)">
-                                @string.Format(CultureInfo.CurrentCulture, SchemaText.ChipAll, visibleObjectTypeCount)
-                            </MudChip>
-                            <MudChip Value="true"
-                                     Color="Color.Primary"
-                                     Variant="@(_objectTypeSelectedFilter ? Variant.Filled : Variant.Outlined)">
-                                @string.Format(CultureInfo.CurrentCulture, SchemaText.ChipSelected, selectedObjectTypes.Count)
-                            </MudChip>
-                        </MudChipSet>
-                    </MudItem>
-                </MudGrid>
-
-                @{
-                    var discoveryObjectTypes = GetFilteredDiscoveryObjectTypes().ToList();
-                }
-                @if (discoveryObjectTypes.Count == 0)
+                @if (result.Success)
                 {
-                    <MudText Class="mt-6 mb-2 mud-text-secondary" Align="Align.Center">@SchemaText.NoObjectTypesMatch</MudText>
+                    <MudText Class="jim-section-caption">
+                        @((MarkupString)string.Format(CultureInfo.CurrentCulture, SchemaText.FoundSummary,
+                            string.Format(CultureInfo.CurrentCulture, PluralRules.Choose(result.TotalObjectTypes, SchemaText.ObjectTypeCountOne, SchemaText.ObjectTypeCountOther), result.TotalObjectTypes.ToString("N0", CultureInfo.CurrentCulture)),
+                            string.Format(CultureInfo.CurrentCulture, PluralRules.Choose(result.TotalAttributes, SchemaText.AttributeCountOne, SchemaText.AttributeCountOther), result.TotalAttributes.ToString("N0", CultureInfo.CurrentCulture))))
+                    </MudText>
+
+                    @if (result.AttributesSelectedByConnector.Count > 0)
+                    {
+                        <MudAlert Severity="Severity.Info">
+                            <strong>@SchemaText.SelectedByConnector</strong>
+                            @(string.Join(", ", result.AttributesSelectedByConnector.SelectMany(kvp => kvp.Value).Distinct())).
+                            @SchemaText.SelectedByConnectorExplain
+                        </MudAlert>
+                    }
+
+                    @if (result.BlockedCredentialAttributeCount > 0)
+                    {
+                        <MudAlert Severity="Severity.Info">
+                            <strong>@string.Format(CultureInfo.CurrentCulture, PluralRules.Choose(result.BlockedCredentialAttributeCount, SchemaText.CredentialAttributesBlockedOne, SchemaText.CredentialAttributesBlockedOther), result.BlockedCredentialAttributeCount)</strong>
+                            @(string.Join(", ", result.BlockedCredentialAttributes.SelectMany(kvp => kvp.Value).Distinct())).
+                            @SchemaText.CredentialAttributesExplain
+                        </MudAlert>
+                    }
+
+                    @if (result.DiscoveryWarnings.Count > 0)
+                    {
+                        <MudAlert Severity="Severity.Warning">
+                            <div class="jim-line-stack">
+                                <div><strong>@SchemaText.DiscoveryWarningsLabel</strong> @SchemaText.DiscoveryWarningsText</div>
+                                <ul>
+                                    @foreach (var warning in result.DiscoveryWarnings)
+                                    {
+                                        <li>@warning</li>
+                                    }
+                                </ul>
+                            </div>
+                        </MudAlert>
+                    }
+
+                    @if (!result.HasChanges)
+                    {
+                        <MudText Color="Color.Success">@SchemaText.NoChangesDetected</MudText>
+                    }
+                    else
+                    {
+                        <SchemaChangeTable Result="result" />
+
+                        @if (result.ActionRequired)
+                        {
+                            <MudAlert Severity="Severity.Warning">
+                                <strong>@SchemaText.ActionRequiredLabel</strong>
+                                @SchemaText.ActionRequiredText
+                            </MudAlert>
+                        }
+                    }
                 }
                 else
                 {
-                    <MudGrid Spacing="2" Class="mt-2">
-                        @foreach (var objectType in discoveryObjectTypes)
-                        {
-                            var selectedAttributeCount = objectType.Attributes.Count(a => a.Selected);
-                            var totalAttributeCount = objectType.Attributes.Count;
-                            <MudItem xs="12" sm="6" md="4">
-                                <MudPaper Outlined="true" Class="@(objectType.Selected ? "schema-type-card schema-type-card-selected" : "schema-type-card")">
-                                    @* The whole card is the toggle target; the switch is presentational (read-only, no
-                                       pointer events) so deselecting can be confirmed before anything actually changes. *@
-                                    <div class="d-flex align-center pa-2 px-3" style="gap: 10px; cursor: pointer;"
-                                         @onclick="@(() => HandleObjectTypeGridToggleAsync(objectType, !objectType.Selected))">
-                                        <MudSwitch T="bool"
-                                                   Value="@objectType.Selected"
-                                                   Color="Color.Primary"
-                                                   ReadOnly="true"
-                                                   Style="pointer-events: none;" />
-                                        <span class="flex-grow-1 text-truncate">@objectType.Name</span>
-                                        <MudTooltip Text="@string.Format(CultureInfo.CurrentCulture, SchemaText.AttributesSelectedOf, selectedAttributeCount, totalAttributeCount)" Arrow="true" Placement="Placement.Top">
-                                            <MudText Typo="Typo.body2" Class="mud-text-secondary">@selectedAttributeCount / @totalAttributeCount</MudText>
-                                        </MudTooltip>
-                                    </div>
-                                </MudPaper>
-                            </MudItem>
-                        }
-                    </MudGrid>
-                    <MudText Typo="Typo.body1" Class="mt-4 mud-text-secondary d-block" Align="Align.Center">
-                        @string.Format(CultureInfo.CurrentCulture, SchemaText.ShowingObjectTypes, discoveryObjectTypes.Count, visibleObjectTypeCount)
-                    </MudText>
+                    <MudText Color="Color.Error" Class="jim-section-caption">@result.ErrorMessage</MudText>
                 }
+            </SectionStack>
+        </MudAlert>
+    }
 
-                @* Internal object types are hidden rather than discarded, so the count and the way back are stated
-                   plainly. Nothing here changes what was discovered or what is stored. *@
-                @if (hiddenInternalCount > 0)
-                {
-                    <MudAlert Severity="Severity.Normal" Dense="true" Class="mt-4">
-                        <div class="d-flex align-center flex-wrap" style="gap: 8px;">
-                            <span class="flex-grow-1">
-                                @string.Format(CultureInfo.CurrentCulture, PluralRules.Choose(hiddenInternalCount, SchemaText.InternalTypesHiddenOne, SchemaText.InternalTypesHiddenOther), hiddenInternalCount)
-                                @SchemaText.InternalTypesExplain
-                            </span>
-                            <AlertButton Severity="Severity.Normal"
-                                         StartIcon="@Icons.Material.Filled.Visibility"
-                                         OnClick="@(() => _showInternalObjectTypes = true)">
-                                @SchemaText.ShowInternalTypes
-                            </AlertButton>
-                        </div>
-                    </MudAlert>
-                }
-                else if (_showInternalObjectTypes && AnyInternalObjectTypes())
-                {
-                    <MudAlert Severity="Severity.Normal" Dense="true" Class="mt-4">
-                        <div class="d-flex align-center flex-wrap" style="gap: 8px;">
-                            <span class="flex-grow-1">@SchemaText.InternalTypesShown</span>
-                            <AlertButton Severity="Severity.Normal"
-                                         StartIcon="@Icons.Material.Filled.VisibilityOff"
-                                         OnClick="@(() => _showInternalObjectTypes = false)">
-                                @SchemaText.HideInternalTypes
-                            </AlertButton>
-                        </div>
-                    </MudAlert>
-                }
-            </MudTabPanel>
+    @if (_schemaRefreshPreview != null)
+    {
+        <SchemaRefreshPreviewPanel Result="_schemaRefreshPreview"
+                                   Dependents="_schemaRefreshDependents"
+                                   RemovalImpact="_schemaRefreshRemovalImpact"
+                                   Busy="_schemaRefreshApplying"
+                                   OnApply="HandleApplySchemaRefreshAsync"
+                                   OnApplyWithDisables="HandleApplySchemaRefreshWithDisablesAsync"
+                                   OnApplyWithRemovals="HandleApplySchemaRefreshWithRemovalsAsync"
+                                   OnDiscard="HandleDiscardSchemaRefresh" />
+    }
 
-            @* ─── One tab per selected object type ─── *@
-            @foreach (var objectType in selectedObjectTypes)
-            {
-                <MudTabPanel Text="@objectType.Name">
-                    @if (_selectedObjectType != null)
-                    {
-        @* Captured inside the guard so the markup below never dereferences the nullable field directly (see the
-           nullable-dereference rule in JIM.Web/CLAUDE.md). *@
-        var selectedObjectType = _selectedObjectType;
-
-        @* Panel order follows how often each is visited: what the Object Type is made of (one line), then the
-           attribute grid, which is what the tab exists for, then the settings, which are set once. Renders nothing
-           unless the Connected System hands class membership to JIM to compute, which is what makes merging an
-           auxiliary class mean anything. *@
-        <AuxiliaryClassesPanel
-            ConnectedSystem="ConnectedSystem"
-            ObjectType="selectedObjectType"
-            LatestDiscoveryRun="LatestAuxiliaryClassDiscoveryRun"
-            OnSchemaChanged="OnConnectedSystemChanged" />
-
-        <MudPaper Outlined="true" Class="pa-4 mt-5" data-testid="jim-schema-attribute-selection">
-            <MudText Typo="Typo.h6" Class="mb-3">@SchemaText.AttributeSelection</MudText>
-            <MudText>
-                @SchemaText.AttributeSelectionHelp
+    <MudDialog @bind-Visible="_editSchemaAttributeDialogVisible" Options="_dialogOptions">
+        <TitleContent>
+            <MudText Typo="Typo.h6">
+                <MudIcon Icon="@Icons.Material.Filled.Edit" Class="mr-3" /> @SchemaText.EditSchemaAttributeTitle @_objectTypeAttributeBeingEdited?.Name
             </MudText>
-
-            @* Filtering by name is the grid's own search box, not a second one here: two boxes narrowing the same
-               table is exactly the confusion the shared search convention exists to prevent. The grid's own
-               negative top margin cancels its item padding; mt-0 replaces it so the fields sit one Spacing="4"
-               step (16px) below the description, rather than stacking an extra margin on the full item padding. *@
-            <MudGrid Spacing="4" Class="mt-0">
-                @if (_selectedObjectTypeHasClasses)
+        </TitleContent>
+        <DialogContent>
+            <FieldStack>
+                @if (ConnectedSystem.ConnectorDefinition.SupportsUserSelectedAttributeTypes)
                 {
-                    <MudItem xs="6">
-                        <MudSelect
-                            T="string"
-                            Label="@SchemaText.FilterByClass"
-                            MultiSelection="true"
-                            @bind-SelectedValues="AttributeClassFilterSelectedValues"
-                            @bind-SelectedValues:after="OnSchemaClassFilterChangedAsync"
-                            Variant="Variant.Outlined"
-                            HelperText="@SchemaText.FilterByClassHelp"
-                            Adornment="Adornment.Start"
-                            AdornmentIcon="@Icons.Material.Filled.FilterAlt"
-                            IconSize="Size.Small">
-                            @foreach (var className in _selectedObjectType.Attributes.Select(a => a.ClassName).OfType<string>().Distinct().OrderBy(a => a))
-                            {
-                                <MudSelectItem T="string" Value="@className">@className</MudSelectItem>
-                            }
-                        </MudSelect>
-                    </MudItem>
-                }
+                    @if (!_objectTypeAttributeBeingEditedIsEditable)
+                    {
+                        <MudAlert Severity="Severity.Error">
+                            @(SupportsPlurality ? SchemaText.DataTypeLockedPlural : SchemaText.DataTypeLocked)
+                        </MudAlert>
+                    }
+                    else
+                    {
+                        <MudAlert Severity="Severity.Info">
+                            @SchemaText.DataTypeChangeable
+                    
+                        </MudAlert>
+                    }
 
-                <MudItem xs="@(_selectedObjectTypeHasClasses ? 6 : 12)">
-                    <MudTextField
-                        T="string"
-                        Label="@SchemaText.SelectAttributesCsv"
-                        @bind-Value="_attributeSelectionCsv"
-                        HelperText="@SchemaText.SelectAttributesCsvHelp"
-                        InputType="InputType.Text"
-                        Adornment="Adornment.End"
-                        AdornmentIcon="@Icons.Material.Filled.Check"
-                        OnAdornmentClick="HandleAttributeCsvSubmitAsync"
-                        IconSize="Size.Small"
-                        Variant="Variant.Outlined" />
-                </MudItem>
-            </MudGrid>
-
-            <MudStack Row="true" Spacing="6" Class="mt-4 flex-wrap" AlignItems="AlignItems.Start">
-                <div>
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">@SchemaText.TypeFilterLabel</MudText>
-                    <MudChipSet T="AttributeDataType"
-                                SelectionMode="SelectionMode.MultiSelection"
-                                SelectedValues="_selectedSchemaTypes"
-                                SelectedValuesChanged="OnSchemaTypeFilterChangedAsync">
-                        @foreach (var type in GetAvailableSchemaTypes())
-                        {
-                            <MudChip Value="@type.Key"
-                                     Color="Color.Primary"
-                                     Variant="@(_selectedSchemaTypes.Contains(type.Key) ? Variant.Filled : Variant.Outlined)">
-                                @DataTypeLabel(type.Key) (@type.Value)
-                            </MudChip>
-                        }
-                    </MudChipSet>
-                </div>
-
-                <div>
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">@SchemaText.PluralityFilterLabel</MudText>
-                    <MudChipSet T="AttributePlurality"
-                                SelectionMode="SelectionMode.MultiSelection"
-                                SelectedValues="_selectedSchemaPluralites"
-                                SelectedValuesChanged="OnSchemaPluralityFilterChangedAsync">
-                        @foreach (var plurality in GetAvailableSchemaPluralites())
-                        {
-                            <MudChip Value="@plurality.Key"
-                                     Color="Color.Info"
-                                     Variant="@(_selectedSchemaPluralites.Contains(plurality.Key) ? Variant.Filled : Variant.Outlined)">
-                                @(plurality.Key == AttributePlurality.SingleValued ? SchemaText.SingleValued : SchemaText.MultiValued) (@plurality.Value)
-                            </MudChip>
-                        }
-                    </MudChipSet>
-                </div>
-
-                @if (_selectedObjectTypeHasConstrainedAttributes)
-                {
-                    <div>
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">@SchemaText.WritabilityFilterLabel</MudText>
-                        <MudChipSet T="AttributeWritability"
-                                    SelectionMode="SelectionMode.MultiSelection"
-                                    SelectedValues="_selectedSchemaWritabilities"
-                                    SelectedValuesChanged="OnSchemaWritabilityFilterChangedAsync">
-                            @foreach (var writability in GetAvailableSchemaWritabilities())
-                            {
-                                <MudChip Value="@writability.Key"
-                                         Color="@Helpers.GetAttributeWritabilityChipColour(writability.Key)"
-                                         Variant="@(_selectedSchemaWritabilities.Contains(writability.Key) ? Variant.Filled : Variant.Outlined)">
-                                    @Helpers.GetAttributeWritabilityLabel(writability.Key) (@writability.Value)
-                                </MudChip>
-                            }
-                        </MudChipSet>
-                    </div>
-                }
-
-                @{
-                    var selectionCounts = GetSchemaSelectionCounts();
-                }
-                <div>
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">@SchemaText.SelectionFilterLabel</MudText>
-                    <MudChipSet T="bool"
-                                SelectionMode="SelectionMode.SingleSelection"
-                                SelectedValue="_attributeSelectedFilter"
-                                SelectedValueChanged="OnAttributeSelectedFilterChangedAsync">
-                        <MudChip Value="false"
-                                 Color="Color.Default"
-                                 Variant="@(!_attributeSelectedFilter ? Variant.Filled : Variant.Outlined)">
-                            @string.Format(CultureInfo.CurrentCulture, SchemaText.ChipAll, selectionCounts.allCount)
-                        </MudChip>
-                        <MudChip Value="true"
-                                 Color="Color.Default"
-                                 Variant="@(_attributeSelectedFilter ? Variant.Filled : Variant.Outlined)">
-                            @string.Format(CultureInfo.CurrentCulture, SchemaText.ChipSelectedOnly, selectionCounts.selectedCount)
-                        </MudChip>
-                    </MudChipSet>
-                </div>
-            </MudStack>
-
-            @* Operational attributes are held back rather than discarded, so the count and the way back are stated
-               plainly, as internal object types are on the Object Types tab. A selected one is always listed. *@
-            @{
-                var hiddenOperationalCount = GetHiddenOperationalAttributeCount();
-            }
-            @if (hiddenOperationalCount > 0)
-            {
-                <MudAlert Severity="Severity.Normal" Dense="true" Class="mt-4">
-                    <div class="d-flex align-center flex-wrap" style="gap: 8px;">
-                        <span class="flex-grow-1">
-                            @string.Format(CultureInfo.CurrentCulture, PluralRules.Choose(hiddenOperationalCount, SchemaText.OperationalAttributesHiddenOne, SchemaText.OperationalAttributesHiddenOther), hiddenOperationalCount)
-                            @SchemaText.OperationalAttributesExplain
-                        </span>
-                        <AlertButton Severity="Severity.Normal"
-                                     StartIcon="@Icons.Material.Filled.Visibility"
-                                     OnClick="@(() => SetShowOperationalAttributesAsync(true))">
-                            @SchemaText.ShowOperationalAttributes
-                        </AlertButton>
-                    </div>
-                </MudAlert>
-            }
-            else if (_showOperationalAttributes && selectedObjectType.Attributes.Any(a => a.IsOperational))
-            {
-                <MudAlert Severity="Severity.Normal" Dense="true" Class="mt-4">
-                    <div class="d-flex align-center flex-wrap" style="gap: 8px;">
-                        <span class="flex-grow-1">@SchemaText.OperationalAttributesShown</span>
-                        <AlertButton Severity="Severity.Normal"
-                                     StartIcon="@Icons.Material.Filled.VisibilityOff"
-                                     OnClick="@(() => SetShowOperationalAttributesAsync(false))">
-                            @SchemaText.HideOperationalAttributes
-                        </AlertButton>
-                    </div>
-                </MudAlert>
-            }
-        </MudPaper>
-
-        @* An Active Directory object type runs to several hundred attributes, which is what the infinite-scroll
-           grid is for. The rows are the object type's own attribute objects, sliced in memory, so the selection
-           switches still write straight through to what Save Changes persists. The chip filters above are the
-           page's own, so changing one re-counts the match set (see RefreshAttributeGridAsync). *@
-        <VirtualisedDataGrid @ref="_attributeGrid" T="ConnectedSystemObjectTypeAttribute"
-                             ContainerId="@($"schema-attributes-{selectedObjectType.Id}")"
-                             UrlParameterPrefix="@($"attr{selectedObjectType.Id}-")"
-                             StateKey="@selectedObjectType.Id.ToString()"
-                             DefaultSortBy="name"
-                             LoadWindow="LoadAttributeWindowAsync"
-                             SingularName="@SchemaText.AttributeSingular"
-                             PluralName="@SchemaText.AttributePlural"
-                             SearchPlaceholder="@SchemaText.SearchByName"
-                             AlwaysDense="true">
-            <Columns>
-                <TemplateColumn Title="@SchemaText.ColumnSelected" Sortable="false">
-                    <HeaderTemplate>
-                        <VirtualisedSortHeader Title="@SchemaText.ColumnSelected" Name="selected" />
-                    </HeaderTemplate>
-                    <CellTemplate>
-                        @if (CredentialAttributes.IsCredentialAttribute(context.Item.Name))
-                        {
-                            <MudTooltip Text="@SchemaText.CredentialAttributeTooltip" Arrow="true" Placement="Placement.Top">
-                                <MudSwitch Value="false" Color="@Color.Primary" Size="Size.Small" Disabled="true" />
-                            </MudTooltip>
-                        }
-                        else if (context.Item.IsExternalId || context.Item.IsSecondaryExternalId)
-                        {
-                            <MudTooltip Text="@SchemaText.ExternalIdUnselectable" Arrow="true" Placement="Placement.Top">
-                                <MudSwitch Value="@context.Item.Selected" Color="@Color.Primary" Size="Size.Small" Disabled="true" />
-                            </MudTooltip>
-                        }
-                        else if (context.Item.SelectionLocked && context.Item.Selected)
-                        {
-                            <MudTooltip Text="@SchemaText.ConnectorNeedsValuesUnselectable" Arrow="true" Placement="Placement.Top">
-                                <MudSwitch Value="true" Color="@Color.Primary" Size="Size.Small" Disabled="true" />
-                            </MudTooltip>
-                        }
-                        else
-                        {
-                            <MudSwitch @bind-Value="@context.Item.Selected" @bind-Value:after="OnAttributeSelectedChangedAsync" Color="@Color.Primary" Size="Size.Small" />
-                        }
-                    </CellTemplate>
-                </TemplateColumn>
-                <TemplateColumn Title="@SchemaText.ColumnExternalId" Sortable="false">
-                    <HeaderTemplate>
-                        <VirtualisedSortHeader Title="@SchemaText.ColumnExternalId" Name="externalid" />
-                    </HeaderTemplate>
-                    <CellTemplate>
-                        @if (context.Item.IsExternalId)
-                        {
-                            <MudChip T="string" Color="Color.Primary" Variant="Variant.Text">@SchemaText.ColumnExternalId</MudChip>
-                        }
-                        else if (context.Item.IsSecondaryExternalId)
-                        {
-                            <MudChip T="string" Color="Color.Secondary" Variant="Variant.Text">@SchemaText.SecondaryIdChip</MudChip>
-                        }
-                        else
-                        {
-                            <EmptyValue />
-                        }
-                    </CellTemplate>
-                </TemplateColumn>
-                <TemplateColumn Title="@CommonText.ColumnName" Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
-                    <HeaderTemplate>
-                        <VirtualisedSortHeader Title="@CommonText.ColumnName" Name="name" />
-                    </HeaderTemplate>
-                    <CellTemplate>
-                        @context.Item.Name
-                        <ConnectorDefinedChip Attribute="@context.Item" ConnectorName="@ConnectedSystem.ConnectorDefinition.Name" Class="ml-2" />
-                    </CellTemplate>
-                </TemplateColumn>
-                @* Hidden rather than omitted, here and on Writability and Description below: MudDataGrid orders its
-                   columns by the order they register with it, not by their position in this markup, so a column
-                   whose condition only becomes true after the grid has rendered (each of these three is derived
-                   from the selected Object Type's attributes, and the selection changes under the reader) would
-                   register last and render at the far right, whatever the markup says. *@
-                <TemplateColumn Title="@SchemaText.ColumnClass" Sortable="false" Hidden="@(!_selectedObjectTypeHasClasses)" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
-                    <HeaderTemplate>
-                        <VirtualisedSortHeader Title="@SchemaText.ColumnClass" Name="class" />
-                    </HeaderTemplate>
-                    <CellTemplate>
-                        @if (context.Item.IsOperational)
-                        {
-                            <MudTooltip Text="@SchemaText.OperationalTooltip" Arrow="true" Placement="Placement.Top">
-                                <MudChip T="string" Color="Color.Default" Variant="Variant.Text">@SchemaText.OperationalChip</MudChip>
-                            </MudTooltip>
-                        }
-                        else
-                        {
-                            @context.Item.ClassName
-                        }
-                    </CellTemplate>
-                </TemplateColumn>
-                <TemplateColumn Title="@CommonText.ColumnType" Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
-                    <HeaderTemplate>
-                        <VirtualisedSortHeader Title="@CommonText.ColumnType" Name="type" />
-                    </HeaderTemplate>
-                    <CellTemplate>
-                        @{
-                            // The Object Type a Reference attribute declares as its target (#1285): resolved from the
-                            // sibling list by id, so no navigation loading is relied upon.
-                            var referencedObjectTypeName = context.Item.Type == AttributeDataType.Reference && context.Item.ReferencedObjectTypeId.HasValue
-                                ? ConnectedSystem.ObjectTypes?.FirstOrDefault(ot => ot.Id == context.Item.ReferencedObjectTypeId.Value)?.Name
-                                : null;
-                        }
-                        @if (referencedObjectTypeName != null)
-                        {
-                            <MudTooltip Text="@string.Format(CultureInfo.CurrentCulture, SchemaText.ReferenceTypeTooltip, referencedObjectTypeName)" Arrow="true" Placement="Placement.Top">
-                                <MudChip T="string" Color="@Helpers.GetAttributeTypeChipColour(context.Item.Type)" Variant="Variant.Text">
-                                    @string.Format(CultureInfo.CurrentCulture, SchemaText.ReferenceChip, referencedObjectTypeName)
-                                </MudChip>
-                            </MudTooltip>
-                        }
-                        else
-                        {
-                            <MudChip T="string" Color="@Helpers.GetAttributeTypeChipColour(context.Item.Type)" Variant="Variant.Text">
-                                @DataTypeLabel(context.Item.Type)
-                            </MudChip>
-                        }
-                    </CellTemplate>
-                </TemplateColumn>
-                <TemplateColumn Title="@SchemaText.ColumnPlurality" Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
-                    <HeaderTemplate>
-                        <VirtualisedSortHeader Title="@SchemaText.ColumnPlurality" Name="plurality" />
-                    </HeaderTemplate>
-                    <CellTemplate>
-                        <MudTooltip Text="@(context.Item.PluralitySetByAdministrator ? SchemaText.PluralitySetTooltip : SchemaText.PluralityDiscoveredTooltip)" Arrow="true" Placement="Placement.Top">
-                            <MudChip T="string" Color="@Helpers.GetAttributePluralityChipColour(context.Item.AttributePlurality)" Variant="Variant.Text">
-                                @(context.Item.AttributePlurality == AttributePlurality.SingleValued ? SchemaText.SingleValued : SchemaText.MultiValued)
-                            </MudChip>
-                        </MudTooltip>
-                    </CellTemplate>
-                </TemplateColumn>
-                <TemplateColumn Title="@SchemaText.ColumnCaseExact" Sortable="false" Hidden="@(!_selectedObjectTypeHasCaseExactAttributes)" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
-                    <HeaderTemplate>
-                        <VirtualisedSortHeader Title="@SchemaText.ColumnCaseExact" Name="caseexact" />
-                    </HeaderTemplate>
-                    <CellTemplate>
-                        @if (context.Item.CaseExact)
-                        {
-                            <MudTooltip Text="@(context.Item.CaseExactSetByAdministrator ? SchemaText.CaseExactTooltipSet : SchemaText.CaseExactTooltipDiscovered)" Arrow="true" Placement="Placement.Top">
-                                <MudChip T="string" Color="Color.Warning" Variant="Variant.Text">@SchemaText.ColumnCaseExact</MudChip>
-                            </MudTooltip>
-                        }
-                        else
-                        {
-                            <EmptyValue />
-                        }
-                    </CellTemplate>
-                </TemplateColumn>
-                <TemplateColumn Title="@SchemaText.ColumnDateResolution" Sortable="false" Hidden="@(!_selectedObjectTypeHasDateAttributes)" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
-                    <HeaderTemplate>
-                        <VirtualisedSortHeader Title="@SchemaText.ColumnDateResolution" Name="dateresolution" />
-                    </HeaderTemplate>
-                    <CellTemplate>
-                        @if (SchemaAttributeEdit.OffersDateTimeResolution(context.Item.Type))
-                        {
-                            <MudTooltip Text="@(context.Item.DateTimeResolutionSetByAdministrator ? SchemaText.ResolutionTooltipSet : context.Item.DateTimeResolution.HasValue ? SchemaText.ResolutionTooltipDiscovered : SchemaText.ResolutionTooltipUndiscovered)" Arrow="true" Placement="Placement.Top">
-                                <MudChip T="string" Variant="Variant.Text">@SchemaAttributeEdit.Describe(SchemaAttributeEdit.EffectiveDateTimeResolution(context.Item))</MudChip>
-                            </MudTooltip>
-                        }
-                        else
-                        {
-                            <EmptyValue />
-                        }
-                    </CellTemplate>
-                </TemplateColumn>
-                <TemplateColumn Title="@SchemaText.ColumnWritability" Sortable="false" Hidden="@(!_selectedObjectTypeHasConstrainedAttributes)" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
-                    <HeaderTemplate>
-                        <VirtualisedSortHeader Title="@SchemaText.ColumnWritability" Name="writability" />
-                    </HeaderTemplate>
-                    <CellTemplate>
-                        <MudTooltip Text="@Helpers.GetAttributeWritabilityDescription(context.Item.Writability)" Arrow="true" Placement="Placement.Top">
-                            <MudChip T="string"
-                                     Color="@Helpers.GetAttributeWritabilityChipColour(context.Item.Writability)"
-                                     Variant="Variant.Text">
-                                @Helpers.GetAttributeWritabilityLabel(context.Item.Writability)
-                            </MudChip>
-                        </MudTooltip>
-                    </CellTemplate>
-                </TemplateColumn>
-                <TemplateColumn Title="@CommonText.ColumnDescription" Sortable="false" Hidden="@(!_selectedObjectTypeHasDescriptions)" HeaderClass="jim-fill-column" CellClass="jim-fill-column">
-                    <HeaderTemplate>
-                        <VirtualisedSortHeader Title="@CommonText.ColumnDescription" Name="description" />
-                    </HeaderTemplate>
-                    <CellTemplate>
-                        @* Raw imported LDAP/SCIM text, so its length is the directory's business, not JIM's:
-                           a row in a virtualised grid is one line, so it is clipped rather than wrapped, and
-                           the whole description is on the cell's title. The class is used directly here
-                           rather than through <OneLineText /> because the linkified RFC references are
-                           markup. *@
-                        @if (string.IsNullOrEmpty(context.Item.Description))
-                        {
-                            <EmptyValue />
-                        }
-                        else
-                        {
-                            var description = ConnectorSettingDisplay.AttributeDescription(ConnectedSystem.ConnectorDefinition.Identifier, _selectedObjectType?.Name, context.Item.Name, context.Item.Description)!;
-                            <span class="jim-one-line" title="@description">@((MarkupString)Helpers.LinkifyRfcReferences(description))</span>
-                        }
-                    </CellTemplate>
-                </TemplateColumn>
-                @* Every Connector offers an edit now: the case-exact declaration applies to any Text attribute (#2051). *@
-                <TemplateColumn Title="@SchemaText.ColumnAction" Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
-                    <HeaderTemplate>
-                        <MudText Typo="Typo.button">@SchemaText.ColumnAction</MudText>
-                    </HeaderTemplate>
-                    <CellTemplate>
-                        @if (SchemaAttributeEdit.CanEdit(context.Item, ConnectedSystem.ConnectorDefinition.SupportsUserSelectedAttributeTypes))
-                        {
-                            <MudButton
-                                DropShadow="false"
-                                Color="Color.Primary"
-                                Variant="Variant.Text"
-                                Size="Size.Small"
-                                OnClick="() => HandleShowEditAttributeDialogAsync(context.Item)"
-                                StartIcon="@Icons.Material.Filled.Edit">
-                                @CommonText.Edit
-                            </MudButton>
-                        }
-                    </CellTemplate>
-                </TemplateColumn>
-            </Columns>
-            <EmptyContent Context="grid">
-                @if (!string.IsNullOrWhiteSpace(grid.SearchText))
-                {
-                    <TableEmptyState Icon="@Icons.Material.Filled.SearchOff"
-                                     PrimaryText="@string.Format(CultureInfo.CurrentCulture, SchemaText.NoAttributesMatch, grid.SearchText)"
-                                     SecondaryText="@SchemaText.TryDifferentSearch"
-                                     ActionText="@CommonText.ClearSearch"
-                                     OnAction="@(() => grid.ClearSearchAsync())" />
-                }
-                else if (_attributeSelectedFilter)
-                {
-                    <TableEmptyState Icon="@Icons.Material.Filled.FilterAltOff"
-                                     PrimaryText="@SchemaText.NoAttributesSelected"
-                                     SecondaryText="@SchemaText.ChooseAllAbove" />
-                }
-                else if (AnySchemaFilterIsActive)
-                {
-                    <TableEmptyState Icon="@Icons.Material.Filled.FilterAltOff"
-                                     PrimaryText="@SchemaText.NoAttributesMatchFilters"
-                                     SecondaryText="@SchemaText.ClearFilterToWiden" />
-                }
-                else
-                {
-                    <TableEmptyState Icon="@Icons.Material.Filled.ListAlt"
-                                     PrimaryText="@SchemaText.NoAttributesDiscovered"
-                                     SecondaryText="@SchemaText.RetrieveAgainOnceReported" />
-                }
-            </EmptyContent>
-        </VirtualisedDataGrid>
-
-        @if (ConnectedSystem.ConnectorDefinition.SupportsUserSelectedExternalId || ConnectedSystem.SupportsImportMode())
-        {
-            <MudPaper Outlined="true" Class="pa-4 mt-5" data-testid="jim-schema-object-type-settings">
-                <MudText Typo="Typo.h6" Class="mb-3">@SchemaText.SettingsHeading</MudText>
-                @if (ConnectedSystem.ConnectorDefinition.SupportsUserSelectedExternalId)
-                {
-                    <MudText>@SchemaText.ExternalIdSelectRequired</MudText>
                     <MudSelect
-                        T="ConnectedSystemObjectTypeAttribute"
-                        Label="@SchemaText.ExternalIdAttributeLabel"
-                        Variant="Variant.Outlined"
-                        Class="mt-3 mb-4"
+                        T="string"
+                        Label="@SchemaText.ChooseDataType"
                         Required="true"
-                        RequiredError="@SchemaText.ExternalIdRequiredError"
-                        Value="_selectedObjectType.Attributes.SingleOrDefault(q => q.IsExternalId)"
-                        ValueChanged="HandleMakeExternalIdAsync">
-                        @foreach (var objectTypeAttribute in _selectedObjectType.Attributes.Where(q => q.AttributePlurality == AttributePlurality.SingleValued))
+                        Variant="Variant.Outlined"
+                        Disabled="!_objectTypeAttributeBeingEditedIsEditable"
+                        ToStringFunc="@(name => EnumDisplay.NameForDisplay<AttributeDataType>(name))"
+                        @bind-Value="_objectTypeAttributeBeingEditedText">
+                        @foreach (var type in Enum.GetValues<AttributeDataType>())
                         {
-                            <MudSelectItem Value="@objectTypeAttribute">@(objectTypeAttribute.Name)</MudSelectItem>
+                            if (type != AttributeDataType.NotSet)
+                            {
+                                <MudSelectItem Value="@type.ToString()">@type.ForDisplay()</MudSelectItem>
+                            }
                         }
                     </MudSelect>
                 }
-                @if (ConnectedSystem.SupportsImportMode())
+
+                @* ─── Plurality, where the Connector cannot read it from the schema (#2186) ─── *@
+                @if (SupportsPlurality)
                 {
-                    <MudSwitch
-                        @bind-Value="@_selectedObjectType.RemoveContributedAttributesOnObsoletion"
-                        Color="@Color.Primary"
-                        Label="@SchemaText.RemoveContributedLabel" />
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                        @SchemaText.RemoveContributedHelp
-                    </MudText>
+                    var booleanChosen = !AttributeDataTypeCapabilities.SupportsMultiValued(EditedAttributeType());
+                    <div data-testid="jim-schema-attribute-plurality">
+                        <FieldStack>
+                            <MudSelect T="AttributePlurality"
+                                       Label="@SchemaText.ValuesPerObject"
+                                       Variant="Variant.Outlined"
+                                       Disabled="@(!_objectTypeAttributeBeingEditedIsEditable || booleanChosen)"
+                                       @bind-Value="_objectTypeAttributeBeingEditedPlurality">
+                                <MudSelectItem Value="@AttributePlurality.SingleValued">@SchemaText.SingleValued</MudSelectItem>
+                                <MudSelectItem Value="@AttributePlurality.MultiValued">@SchemaText.MultiValued</MudSelectItem>
+                            </MudSelect>
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary jim-section-caption">
+                                @if (booleanChosen)
+                                {
+                                    @AttributeDataTypeCapabilities.MultiValuedBooleanRule
+                                }
+                                else
+                                {
+                                    <span>@((MarkupString)string.Format(CultureInfo.CurrentCulture, SchemaText.MultiValuedColumnHelp, "<code>CN=Alice|CN=Bob</code>"))</span>
+                                    @(_objectTypeAttributeBeingEdited?.PluralitySetByAdministrator == true
+                                        ? " " + SchemaText.SetByAdministrator
+                                        : " " + SchemaText.CurrentlyDiscoveredFromFile)
+                                }
+                            </MudText>
+                        </FieldStack>
+                    </div>
                 }
-            </MudPaper>
-        }
-                    }
-                </MudTabPanel>
-            }
-            </ChildContent>
-        </MudTabs>
-    </div>
 
-    <MudStack Row="true" Spacing="2" Class="mt-6">
-        @* Preview (#1475): deselecting an Object Type obsoletes its objects on the next Full Import, well after the
-           save (#1474), and deselecting an attribute has no visible effect at all. Either way this is the count an
-           administrator needs before saving, not afterwards. *@
-        <MudButton data-testid="jim-preview-schema-selection"
-                   Variant="Variant.Filled"
-                   StartIcon="@Icons.Material.Filled.Visibility"
-                   OnClick="PreviewSchemaSelectionAsync"
-                   Disabled="@_startingSchemaPreview"
-                   DropShadow="false">
-            @SchemaText.PreviewChanges
-        </MudButton>
-        <MudButton
-            Color="Color.Primary"
-            Variant="Variant.Filled"
-            OnClick="HandleObjectTypesAndAttributeSelectionSubmitAsync"
-            DropShadow="false"
-            Disabled="DisableSaveSchemaButton()">@CommonText.SaveChanges</MudButton>
-    </MudStack>
+                @* ─── Case-exact declaration (#2051) ─── *@
+                @if (SchemaAttributeEdit.OffersCaseExact(EditedAttributeType()))
+                {
+                    <div data-testid="jim-schema-attribute-case-exact">
+                        <OptionStack>
+                            <MudCheckBox T="bool" @bind-Value="_objectTypeAttributeBeingEditedCaseExact" Color="Color.Primary" Label="@SchemaText.ValuesCaseExact" />
+                            <OptionHelp>
+                                @((MarkupString)string.Format(CultureInfo.CurrentCulture, SchemaText.CaseExactHelp, "<code>JBloggs</code>", "<code>jbloggs</code>"))
+                    
+                                @(_objectTypeAttributeBeingEdited?.CaseExactSetByAdministrator == true
+                                    ? SchemaText.SetByAdministrator
+                                    : SchemaText.CurrentlyDiscoveredFromSchema)
+                            </OptionHelp>
+                        </OptionStack>
+                    </div>
+                }
 
-    @if (_schemaPreviewActivityId.HasValue)
+                @* ─── Date and time resolution (#2153) ─── *@
+                @if (SchemaAttributeEdit.OffersDateTimeResolution(EditedAttributeType()))
+                {
+                    <div data-testid="jim-schema-attribute-date-time-resolution">
+                        <FieldStack>
+                            <MudSelect T="DateTimeResolution" Label="@SchemaText.DatesHeldTo" Variant="Variant.Outlined" @bind-Value="_objectTypeAttributeBeingEditedResolution">
+                                @foreach (var resolution in Enum.GetValues<DateTimeResolution>())
+                                {
+                                    <MudSelectItem Value="@resolution">@SchemaAttributeEdit.Describe(resolution)</MudSelectItem>
+                                }
+                            </MudSelect>
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary jim-section-caption">
+                                @SchemaText.ResolutionHelp
+                    
+                                @(_objectTypeAttributeBeingEdited?.DateTimeResolutionSetByAdministrator == true
+                                    ? SchemaText.SetByAdministrator
+                                    : SchemaText.CurrentlyDiscoveredFromSchema)
+                            </MudText>
+                        </FieldStack>
+                    </div>
+                }
+            </FieldStack>
+        </DialogContent>
+        <DialogActions>
+            <MudButton
+                DropShadow="false"
+                Variant="Variant.Text"
+                OnClick="@(() => _editSchemaAttributeDialogVisible = false)">@CommonText.Cancel</MudButton>
+            <MudButton
+                Disabled="!CanConfirmAttributeEdit()"
+                DropShadow="false"
+                Variant="Variant.Filled"
+                Color="Color.Primary"
+                OnClick="HandleEditAttributeButtonClickAsync">@SchemaText.ConfirmChange</MudButton>
+        </DialogActions>
+    </MudDialog>
+
+    @if (ConnectedSystem.ObjectTypes is { Count: > 0 })
     {
-        var schemaPreviewActivityId = _schemaPreviewActivityId.Value;
+        var selectedObjectTypes = GetSelectedObjectTypes();
+        <div class="schema-tabs">
+            <MudTabs Elevation="0"
+                     Rounded="true"
+                     Outlined="true"
+                     Border="true"
+                     ApplyEffectsToContainer="true"
+                     TabPanelsClass="pa-4"
+                     ActivePanelIndex="_activeSchemaTabIndex"
+                     ActivePanelIndexChanged="OnSchemaTabChanged"
+                     HeaderPosition="TabHeaderPosition.After">
+                @* The schema status sits after the tabs rather than in a panel above them. MudTabs keeps the header
+                   outside the scrolling tab area, so Refresh Schema stays in view however many types are selected. *@
+                <Header Context="tabs">
+                    <div class="schema-status d-flex align-center gap-2 px-3" data-testid="jim-schema-status">
+                        @* The same count the Object Types tab's "All" chip shows, so the two never disagree: internal
+                           types the Connector classified are held back from both until the administrator asks to see them. *@
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary text-no-wrap">
+                            @string.Format(CultureInfo.CurrentCulture, SchemaText.ObjectTypesAndSelected, GetVisibleObjectTypes().Count().ToString("N0", CultureInfo.CurrentCulture), GetSelectedObjectTypes().Count.ToString("N0", CultureInfo.CurrentCulture))
+                        </MudText>
+                        <InfoPopover Title="@SchemaText.SchemaInfoTitle">
+                            @SchemaText.SchemaInfoBody
+                        
+                        
+                        
+                        
+                        </InfoPopover>
+                        <MudButton
+                                   Variant="Variant.Filled"
+                                   Size="Size.Small"
+                                   Class="text-no-wrap"
+                                   Disabled="@(_schemaBeingRetrieved || _schemaRefreshPreview != null)"
+                                   OnClick="HandleImportSchemaAsync"
+                                   DropShadow="false">
+                            @if (_schemaBeingRetrieved)
+                            {
+                                <MudProgressCircular Class="ms-n1" Indeterminate="true" Size="Size.Small" />
+                                <span class="ms-2">@SchemaText.RefreshingSchema</span>
+                            }
+                            else
+                            {
+                                <text>@SchemaText.RefreshSchema</text>
+                            }
+                        </MudButton>
+                    </div>
+                </Header>
+                <ChildContent>
 
-        @if (SchemaPreviewIsStale)
+                @* ─── Object type discovery & selection ─── *@
+                <MudTabPanel Icon="@Icons.Material.Filled.Tune" Text="@SchemaText.ObjectTypesTab">
+                    <SectionStack>
+                        @{
+                            var visibleObjectTypeCount = GetVisibleObjectTypes().Count();
+                            var hiddenInternalCount = GetHiddenInternalObjectTypeCount();
+                        }
+                        <MudText Typo="Typo.subtitle1">@SchemaText.ChooseObjectTypes</MudText>
+                        <MudText Typo="Typo.body1" Class="mud-text-secondary jim-section-caption">
+                            @SchemaText.ChooseObjectTypesHelp
+                        </MudText>
+
+                        <div>
+                            <MudGrid>
+                                <MudItem xs="12" md="8">
+                                    <SearchField @bind-Value="_objectTypeSearchString"
+                                                 Label="@SchemaText.SearchObjectTypes"
+                                                 HelperText="@SchemaText.SearchObjectTypesHelp"
+                                                 IconSize="Size.Small"
+                                                 Margin="Margin.None" />
+                                </MudItem>
+                                <MudItem xs="12" md="4" Class="d-flex align-center justify-md-end">
+                                    <MudChipSet T="bool"
+                                                SelectionMode="SelectionMode.SingleSelection"
+                                                SelectedValue="_objectTypeSelectedFilter"
+                                                SelectedValueChanged="@((bool val) => _objectTypeSelectedFilter = val)">
+                                        <MudChip Value="false"
+                                                 Color="Color.Default"
+                                                 Variant="@(!_objectTypeSelectedFilter ? Variant.Filled : Variant.Outlined)">
+                                            @string.Format(CultureInfo.CurrentCulture, SchemaText.ChipAll, visibleObjectTypeCount)
+                                        </MudChip>
+                                        <MudChip Value="true"
+                                                 Color="Color.Primary"
+                                                 Variant="@(_objectTypeSelectedFilter ? Variant.Filled : Variant.Outlined)">
+                                            @string.Format(CultureInfo.CurrentCulture, SchemaText.ChipSelected, selectedObjectTypes.Count)
+                                        </MudChip>
+                                    </MudChipSet>
+                                </MudItem>
+                            </MudGrid>
+                        </div>
+
+                        @{
+                            var discoveryObjectTypes = GetFilteredDiscoveryObjectTypes().ToList();
+                        }
+                        @if (discoveryObjectTypes.Count == 0)
+                        {
+                            <MudText Class="mud-text-secondary" Align="Align.Center">@SchemaText.NoObjectTypesMatch</MudText>
+                        }
+                        else
+                        {
+                            <div>
+                                <MudGrid Spacing="2">
+                                    @foreach (var objectType in discoveryObjectTypes)
+                                    {
+                                        var selectedAttributeCount = objectType.Attributes.Count(a => a.Selected);
+                                        var totalAttributeCount = objectType.Attributes.Count;
+                                        <MudItem xs="12" sm="6" md="4">
+                                            <MudPaper Outlined="true" Class="@(objectType.Selected ? "schema-type-card schema-type-card-selected" : "schema-type-card")">
+                                                @* The whole card is the toggle target; the switch is presentational (read-only, no
+                                                   pointer events) so deselecting can be confirmed before anything actually changes. *@
+                                                <div class="d-flex align-center pa-2 px-3" style="gap: 10px; cursor: pointer;"
+                                                     @onclick="@(() => HandleObjectTypeGridToggleAsync(objectType, !objectType.Selected))">
+                                                    <MudSwitch T="bool"
+                                                               Value="@objectType.Selected"
+                                                               Color="Color.Primary"
+                                                               ReadOnly="true"
+                                                               Style="pointer-events: none;" />
+                                                    <span class="flex-grow-1 text-truncate">@objectType.Name</span>
+                                                    <MudTooltip Text="@string.Format(CultureInfo.CurrentCulture, SchemaText.AttributesSelectedOf, selectedAttributeCount, totalAttributeCount)" Arrow="true" Placement="Placement.Top">
+                                                        <MudText Typo="Typo.body2" Class="mud-text-secondary">@selectedAttributeCount / @totalAttributeCount</MudText>
+                                                    </MudTooltip>
+                                                </div>
+                                            </MudPaper>
+                                        </MudItem>
+                                    }
+                                </MudGrid>
+                            </div>
+                            <MudText Typo="Typo.body1" Class="mud-text-secondary d-block jim-section-caption" Align="Align.Center">
+                                @string.Format(CultureInfo.CurrentCulture, SchemaText.ShowingObjectTypes, discoveryObjectTypes.Count, visibleObjectTypeCount)
+                            </MudText>
+                        }
+
+                        @* Internal object types are hidden rather than discarded, so the count and the way back are stated
+                           plainly. Nothing here changes what was discovered or what is stored. *@
+                        @if (hiddenInternalCount > 0)
+                        {
+                            <MudAlert Severity="Severity.Normal" Dense="true">
+                                <div class="d-flex align-center flex-wrap" style="gap: 8px;">
+                                    <span class="flex-grow-1">
+                                        @string.Format(CultureInfo.CurrentCulture, PluralRules.Choose(hiddenInternalCount, SchemaText.InternalTypesHiddenOne, SchemaText.InternalTypesHiddenOther), hiddenInternalCount)
+                                        @SchemaText.InternalTypesExplain
+                                    </span>
+                                    <AlertButton Severity="Severity.Normal"
+                                                 StartIcon="@Icons.Material.Filled.Visibility"
+                                                 OnClick="@(() => _showInternalObjectTypes = true)">
+                                        @SchemaText.ShowInternalTypes
+                                    </AlertButton>
+                                </div>
+                            </MudAlert>
+                        }
+                        else if (_showInternalObjectTypes && AnyInternalObjectTypes())
+                        {
+                            <MudAlert Severity="Severity.Normal" Dense="true">
+                                <div class="d-flex align-center flex-wrap" style="gap: 8px;">
+                                    <span class="flex-grow-1">@SchemaText.InternalTypesShown</span>
+                                    <AlertButton Severity="Severity.Normal"
+                                                 StartIcon="@Icons.Material.Filled.VisibilityOff"
+                                                 OnClick="@(() => _showInternalObjectTypes = false)">
+                                        @SchemaText.HideInternalTypes
+                                    </AlertButton>
+                                </div>
+                            </MudAlert>
+                        }
+                    </SectionStack>
+                </MudTabPanel>
+
+                @* ─── One tab per selected object type ─── *@
+                @foreach (var objectType in selectedObjectTypes)
+                {
+                    <MudTabPanel Text="@objectType.Name">
+                        @if (_selectedObjectType != null)
+                        {
+                            @* Captured inside the guard so the markup below never dereferences the nullable field directly (see the
+                               nullable-dereference rule in JIM.Web/CLAUDE.md). *@
+                            var selectedObjectType = _selectedObjectType;
+
+                            <SectionStack>
+                                @* Panel order follows how often each is visited: what the Object Type is made of (one line), then the
+                                   attribute grid, which is what the tab exists for, then the settings, which are set once. Renders nothing
+                                   unless the Connected System hands class membership to JIM to compute, which is what makes merging an
+                                   auxiliary class mean anything. *@
+                                <AuxiliaryClassesPanel
+                                    ConnectedSystem="ConnectedSystem"
+                                    ObjectType="selectedObjectType"
+                                    LatestDiscoveryRun="LatestAuxiliaryClassDiscoveryRun"
+                                    OnSchemaChanged="OnConnectedSystemChanged" />
+
+                                <MudPaper Outlined="true" Class="pa-4" data-testid="jim-schema-attribute-selection">
+                                    <SectionStack>
+                                        <MudText Typo="Typo.h6">@SchemaText.AttributeSelection</MudText>
+                                        <MudText Class="jim-section-caption">
+                                            @SchemaText.AttributeSelectionHelp
+                                        </MudText>
+
+                                        @* Filtering by name is the grid's own search box, not a second one here: two boxes narrowing the same
+                                           table is exactly the confusion the shared search convention exists to prevent. The grid sits in a
+                                           plain div so its own negative top margin cancels its item padding, leaving the stack's gap. *@
+                                        <div>
+                                            <MudGrid Spacing="4">
+                                                @if (_selectedObjectTypeHasClasses)
+                                                {
+                                                    <MudItem xs="6">
+                                                        <MudSelect
+                                                            T="string"
+                                                            Label="@SchemaText.FilterByClass"
+                                                            MultiSelection="true"
+                                                            @bind-SelectedValues="AttributeClassFilterSelectedValues"
+                                                            @bind-SelectedValues:after="OnSchemaClassFilterChangedAsync"
+                                                            Variant="Variant.Outlined"
+                                                            HelperText="@SchemaText.FilterByClassHelp"
+                                                            Adornment="Adornment.Start"
+                                                            AdornmentIcon="@Icons.Material.Filled.FilterAlt"
+                                                            IconSize="Size.Small">
+                                                            @foreach (var className in _selectedObjectType.Attributes.Select(a => a.ClassName).OfType<string>().Distinct().OrderBy(a => a))
+                                                            {
+                                                                <MudSelectItem T="string" Value="@className">@className</MudSelectItem>
+                                                            }
+                                                        </MudSelect>
+                                                    </MudItem>
+                                                }
+
+                                                <MudItem xs="@(_selectedObjectTypeHasClasses ? 6 : 12)">
+                                                    <MudTextField
+                                                        T="string"
+                                                        Label="@SchemaText.SelectAttributesCsv"
+                                                        @bind-Value="_attributeSelectionCsv"
+                                                        HelperText="@SchemaText.SelectAttributesCsvHelp"
+                                                        InputType="InputType.Text"
+                                                        Adornment="Adornment.End"
+                                                        AdornmentIcon="@Icons.Material.Filled.Check"
+                                                        OnAdornmentClick="HandleAttributeCsvSubmitAsync"
+                                                        IconSize="Size.Small"
+                                                        Variant="Variant.Outlined" />
+                                                </MudItem>
+                                            </MudGrid>
+                                        </div>
+
+                                        <MudStack Row="true" Spacing="6" Class="flex-wrap" AlignItems="AlignItems.Start">
+                                            <div class="jim-line-stack align-start">
+                                                <MudText Typo="Typo.body2" Class="mud-text-secondary">@SchemaText.TypeFilterLabel</MudText>
+                                                <MudChipSet T="AttributeDataType"
+                                                            SelectionMode="SelectionMode.MultiSelection"
+                                                            SelectedValues="_selectedSchemaTypes"
+                                                            SelectedValuesChanged="OnSchemaTypeFilterChangedAsync">
+                                                    @foreach (var type in GetAvailableSchemaTypes())
+                                                    {
+                                                        <MudChip Value="@type.Key"
+                                                                 Color="Color.Primary"
+                                                                 Variant="@(_selectedSchemaTypes.Contains(type.Key) ? Variant.Filled : Variant.Outlined)">
+                                                            @DataTypeLabel(type.Key) (@type.Value)
+                                                        </MudChip>
+                                                    }
+                                                </MudChipSet>
+                                            </div>
+
+                                            <div class="jim-line-stack align-start">
+                                                <MudText Typo="Typo.body2" Class="mud-text-secondary">@SchemaText.PluralityFilterLabel</MudText>
+                                                <MudChipSet T="AttributePlurality"
+                                                            SelectionMode="SelectionMode.MultiSelection"
+                                                            SelectedValues="_selectedSchemaPluralites"
+                                                            SelectedValuesChanged="OnSchemaPluralityFilterChangedAsync">
+                                                    @foreach (var plurality in GetAvailableSchemaPluralites())
+                                                    {
+                                                        <MudChip Value="@plurality.Key"
+                                                                 Color="Color.Info"
+                                                                 Variant="@(_selectedSchemaPluralites.Contains(plurality.Key) ? Variant.Filled : Variant.Outlined)">
+                                                            @(plurality.Key == AttributePlurality.SingleValued ? SchemaText.SingleValued : SchemaText.MultiValued) (@plurality.Value)
+                                                        </MudChip>
+                                                    }
+                                                </MudChipSet>
+                                            </div>
+
+                                            @if (_selectedObjectTypeHasConstrainedAttributes)
+                                            {
+                                                <div class="jim-line-stack align-start">
+                                                    <MudText Typo="Typo.body2" Class="mud-text-secondary">@SchemaText.WritabilityFilterLabel</MudText>
+                                                    <MudChipSet T="AttributeWritability"
+                                                                SelectionMode="SelectionMode.MultiSelection"
+                                                                SelectedValues="_selectedSchemaWritabilities"
+                                                                SelectedValuesChanged="OnSchemaWritabilityFilterChangedAsync">
+                                                        @foreach (var writability in GetAvailableSchemaWritabilities())
+                                                        {
+                                                            <MudChip Value="@writability.Key"
+                                                                     Color="@Helpers.GetAttributeWritabilityChipColour(writability.Key)"
+                                                                     Variant="@(_selectedSchemaWritabilities.Contains(writability.Key) ? Variant.Filled : Variant.Outlined)">
+                                                                @Helpers.GetAttributeWritabilityLabel(writability.Key) (@writability.Value)
+                                                            </MudChip>
+                                                        }
+                                                    </MudChipSet>
+                                                </div>
+                                            }
+
+                                            @{
+                                                var selectionCounts = GetSchemaSelectionCounts();
+                                            }
+                                            <div class="jim-line-stack align-start">
+                                                <MudText Typo="Typo.body2" Class="mud-text-secondary">@SchemaText.SelectionFilterLabel</MudText>
+                                                <MudChipSet T="bool"
+                                                            SelectionMode="SelectionMode.SingleSelection"
+                                                            SelectedValue="_attributeSelectedFilter"
+                                                            SelectedValueChanged="OnAttributeSelectedFilterChangedAsync">
+                                                    <MudChip Value="false"
+                                                             Color="Color.Default"
+                                                             Variant="@(!_attributeSelectedFilter ? Variant.Filled : Variant.Outlined)">
+                                                        @string.Format(CultureInfo.CurrentCulture, SchemaText.ChipAll, selectionCounts.allCount)
+                                                    </MudChip>
+                                                    <MudChip Value="true"
+                                                             Color="Color.Default"
+                                                             Variant="@(_attributeSelectedFilter ? Variant.Filled : Variant.Outlined)">
+                                                        @string.Format(CultureInfo.CurrentCulture, SchemaText.ChipSelectedOnly, selectionCounts.selectedCount)
+                                                    </MudChip>
+                                                </MudChipSet>
+                                            </div>
+                                        </MudStack>
+
+                                        @* Operational attributes are held back rather than discarded, so the count and the way back are stated
+                                           plainly, as internal object types are on the Object Types tab. A selected one is always listed. *@
+                                        @{
+                                            var hiddenOperationalCount = GetHiddenOperationalAttributeCount();
+                                        }
+                                        @if (hiddenOperationalCount > 0)
+                                        {
+                                            <MudAlert Severity="Severity.Normal" Dense="true">
+                                                <div class="d-flex align-center flex-wrap" style="gap: 8px;">
+                                                    <span class="flex-grow-1">
+                                                        @string.Format(CultureInfo.CurrentCulture, PluralRules.Choose(hiddenOperationalCount, SchemaText.OperationalAttributesHiddenOne, SchemaText.OperationalAttributesHiddenOther), hiddenOperationalCount)
+                                                        @SchemaText.OperationalAttributesExplain
+                                                    </span>
+                                                    <AlertButton Severity="Severity.Normal"
+                                                                 StartIcon="@Icons.Material.Filled.Visibility"
+                                                                 OnClick="@(() => SetShowOperationalAttributesAsync(true))">
+                                                        @SchemaText.ShowOperationalAttributes
+                                                    </AlertButton>
+                                                </div>
+                                            </MudAlert>
+                                        }
+                                        else if (_showOperationalAttributes && selectedObjectType.Attributes.Any(a => a.IsOperational))
+                                        {
+                                            <MudAlert Severity="Severity.Normal" Dense="true">
+                                                <div class="d-flex align-center flex-wrap" style="gap: 8px;">
+                                                    <span class="flex-grow-1">@SchemaText.OperationalAttributesShown</span>
+                                                    <AlertButton Severity="Severity.Normal"
+                                                                 StartIcon="@Icons.Material.Filled.VisibilityOff"
+                                                                 OnClick="@(() => SetShowOperationalAttributesAsync(false))">
+                                                        @SchemaText.HideOperationalAttributes
+                                                    </AlertButton>
+                                                </div>
+                                            </MudAlert>
+                                        }
+                                    </SectionStack>
+                                </MudPaper>
+
+                                @* An Active Directory object type runs to several hundred attributes, which is what the infinite-scroll
+                                   grid is for. The rows are the object type's own attribute objects, sliced in memory, so the selection
+                                   switches still write straight through to what Save Changes persists. The chip filters above are the
+                                   page's own, so changing one re-counts the match set (see RefreshAttributeGridAsync). *@
+                                <VirtualisedDataGrid @ref="_attributeGrid" T="ConnectedSystemObjectTypeAttribute"
+                                                     ContainerId="@($"schema-attributes-{selectedObjectType.Id}")"
+                                                     UrlParameterPrefix="@($"attr{selectedObjectType.Id}-")"
+                                                     StateKey="@selectedObjectType.Id.ToString()"
+                                                     DefaultSortBy="name"
+                                                     LoadWindow="LoadAttributeWindowAsync"
+                                                     SingularName="@SchemaText.AttributeSingular"
+                                                     PluralName="@SchemaText.AttributePlural"
+                                                     SearchPlaceholder="@SchemaText.SearchByName"
+                                                     AlwaysDense="true">
+                                    <Columns>
+                                        <TemplateColumn Title="@SchemaText.ColumnSelected" Sortable="false">
+                                            <HeaderTemplate>
+                                                <VirtualisedSortHeader Title="@SchemaText.ColumnSelected" Name="selected" />
+                                            </HeaderTemplate>
+                                            <CellTemplate>
+                                                @if (CredentialAttributes.IsCredentialAttribute(context.Item.Name))
+                                                {
+                                                    <MudTooltip Text="@SchemaText.CredentialAttributeTooltip" Arrow="true" Placement="Placement.Top">
+                                                        <MudSwitch Value="false" Color="@Color.Primary" Size="Size.Small" Disabled="true" />
+                                                    </MudTooltip>
+                                                }
+                                                else if (context.Item.IsExternalId || context.Item.IsSecondaryExternalId)
+                                                {
+                                                    <MudTooltip Text="@SchemaText.ExternalIdUnselectable" Arrow="true" Placement="Placement.Top">
+                                                        <MudSwitch Value="@context.Item.Selected" Color="@Color.Primary" Size="Size.Small" Disabled="true" />
+                                                    </MudTooltip>
+                                                }
+                                                else if (context.Item.SelectionLocked && context.Item.Selected)
+                                                {
+                                                    <MudTooltip Text="@SchemaText.ConnectorNeedsValuesUnselectable" Arrow="true" Placement="Placement.Top">
+                                                        <MudSwitch Value="true" Color="@Color.Primary" Size="Size.Small" Disabled="true" />
+                                                    </MudTooltip>
+                                                }
+                                                else
+                                                {
+                                                    <MudSwitch @bind-Value="@context.Item.Selected" @bind-Value:after="OnAttributeSelectedChangedAsync" Color="@Color.Primary" Size="Size.Small" />
+                                                }
+                                            </CellTemplate>
+                                        </TemplateColumn>
+                                        <TemplateColumn Title="@SchemaText.ColumnExternalId" Sortable="false">
+                                            <HeaderTemplate>
+                                                <VirtualisedSortHeader Title="@SchemaText.ColumnExternalId" Name="externalid" />
+                                            </HeaderTemplate>
+                                            <CellTemplate>
+                                                @if (context.Item.IsExternalId)
+                                                {
+                                                    <MudChip T="string" Color="Color.Primary" Variant="Variant.Text">@SchemaText.ColumnExternalId</MudChip>
+                                                }
+                                                else if (context.Item.IsSecondaryExternalId)
+                                                {
+                                                    <MudChip T="string" Color="Color.Secondary" Variant="Variant.Text">@SchemaText.SecondaryIdChip</MudChip>
+                                                }
+                                                else
+                                                {
+                                                    <EmptyValue />
+                                                }
+                                            </CellTemplate>
+                                        </TemplateColumn>
+                                        <TemplateColumn Title="@CommonText.ColumnName" Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
+                                            <HeaderTemplate>
+                                                <VirtualisedSortHeader Title="@CommonText.ColumnName" Name="name" />
+                                            </HeaderTemplate>
+                                            <CellTemplate>
+                                                @context.Item.Name
+                                                <ConnectorDefinedChip Attribute="@context.Item" ConnectorName="@ConnectedSystem.ConnectorDefinition.Name" Class="ml-2" />
+                                            </CellTemplate>
+                                        </TemplateColumn>
+                                        @* Hidden rather than omitted, here and on Writability and Description below: MudDataGrid orders its
+                                           columns by the order they register with it, not by their position in this markup, so a column
+                                           whose condition only becomes true after the grid has rendered (each of these three is derived
+                                           from the selected Object Type's attributes, and the selection changes under the reader) would
+                                           register last and render at the far right, whatever the markup says. *@
+                                        <TemplateColumn Title="@SchemaText.ColumnClass" Sortable="false" Hidden="@(!_selectedObjectTypeHasClasses)" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
+                                            <HeaderTemplate>
+                                                <VirtualisedSortHeader Title="@SchemaText.ColumnClass" Name="class" />
+                                            </HeaderTemplate>
+                                            <CellTemplate>
+                                                @if (context.Item.IsOperational)
+                                                {
+                                                    <MudTooltip Text="@SchemaText.OperationalTooltip" Arrow="true" Placement="Placement.Top">
+                                                        <MudChip T="string" Color="Color.Default" Variant="Variant.Text">@SchemaText.OperationalChip</MudChip>
+                                                    </MudTooltip>
+                                                }
+                                                else
+                                                {
+                                                    @context.Item.ClassName
+                                                }
+                                            </CellTemplate>
+                                        </TemplateColumn>
+                                        <TemplateColumn Title="@CommonText.ColumnType" Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
+                                            <HeaderTemplate>
+                                                <VirtualisedSortHeader Title="@CommonText.ColumnType" Name="type" />
+                                            </HeaderTemplate>
+                                            <CellTemplate>
+                                                @{
+                                                    // The Object Type a Reference attribute declares as its target (#1285): resolved from the
+                                                    // sibling list by id, so no navigation loading is relied upon.
+                                                    var referencedObjectTypeName = context.Item.Type == AttributeDataType.Reference && context.Item.ReferencedObjectTypeId.HasValue
+                                                        ? ConnectedSystem.ObjectTypes?.FirstOrDefault(ot => ot.Id == context.Item.ReferencedObjectTypeId.Value)?.Name
+                                                        : null;
+                                                }
+                                                @if (referencedObjectTypeName != null)
+                                                {
+                                                    <MudTooltip Text="@string.Format(CultureInfo.CurrentCulture, SchemaText.ReferenceTypeTooltip, referencedObjectTypeName)" Arrow="true" Placement="Placement.Top">
+                                                        <MudChip T="string" Color="@Helpers.GetAttributeTypeChipColour(context.Item.Type)" Variant="Variant.Text">
+                                                            @string.Format(CultureInfo.CurrentCulture, SchemaText.ReferenceChip, referencedObjectTypeName)
+                                                        </MudChip>
+                                                    </MudTooltip>
+                                                }
+                                                else
+                                                {
+                                                    <MudChip T="string" Color="@Helpers.GetAttributeTypeChipColour(context.Item.Type)" Variant="Variant.Text">
+                                                        @DataTypeLabel(context.Item.Type)
+                                                    </MudChip>
+                                                }
+                                            </CellTemplate>
+                                        </TemplateColumn>
+                                        <TemplateColumn Title="@SchemaText.ColumnPlurality" Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
+                                            <HeaderTemplate>
+                                                <VirtualisedSortHeader Title="@SchemaText.ColumnPlurality" Name="plurality" />
+                                            </HeaderTemplate>
+                                            <CellTemplate>
+                                                <MudTooltip Text="@(context.Item.PluralitySetByAdministrator ? SchemaText.PluralitySetTooltip : SchemaText.PluralityDiscoveredTooltip)" Arrow="true" Placement="Placement.Top">
+                                                    <MudChip T="string" Color="@Helpers.GetAttributePluralityChipColour(context.Item.AttributePlurality)" Variant="Variant.Text">
+                                                        @(context.Item.AttributePlurality == AttributePlurality.SingleValued ? SchemaText.SingleValued : SchemaText.MultiValued)
+                                                    </MudChip>
+                                                </MudTooltip>
+                                            </CellTemplate>
+                                        </TemplateColumn>
+                                        <TemplateColumn Title="@SchemaText.ColumnCaseExact" Sortable="false" Hidden="@(!_selectedObjectTypeHasCaseExactAttributes)" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
+                                            <HeaderTemplate>
+                                                <VirtualisedSortHeader Title="@SchemaText.ColumnCaseExact" Name="caseexact" />
+                                            </HeaderTemplate>
+                                            <CellTemplate>
+                                                @if (context.Item.CaseExact)
+                                                {
+                                                    <MudTooltip Text="@(context.Item.CaseExactSetByAdministrator ? SchemaText.CaseExactTooltipSet : SchemaText.CaseExactTooltipDiscovered)" Arrow="true" Placement="Placement.Top">
+                                                        <MudChip T="string" Color="Color.Warning" Variant="Variant.Text">@SchemaText.ColumnCaseExact</MudChip>
+                                                    </MudTooltip>
+                                                }
+                                                else
+                                                {
+                                                    <EmptyValue />
+                                                }
+                                            </CellTemplate>
+                                        </TemplateColumn>
+                                        <TemplateColumn Title="@SchemaText.ColumnDateResolution" Sortable="false" Hidden="@(!_selectedObjectTypeHasDateAttributes)" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
+                                            <HeaderTemplate>
+                                                <VirtualisedSortHeader Title="@SchemaText.ColumnDateResolution" Name="dateresolution" />
+                                            </HeaderTemplate>
+                                            <CellTemplate>
+                                                @if (SchemaAttributeEdit.OffersDateTimeResolution(context.Item.Type))
+                                                {
+                                                    <MudTooltip Text="@(context.Item.DateTimeResolutionSetByAdministrator ? SchemaText.ResolutionTooltipSet : context.Item.DateTimeResolution.HasValue ? SchemaText.ResolutionTooltipDiscovered : SchemaText.ResolutionTooltipUndiscovered)" Arrow="true" Placement="Placement.Top">
+                                                        <MudChip T="string" Variant="Variant.Text">@SchemaAttributeEdit.Describe(SchemaAttributeEdit.EffectiveDateTimeResolution(context.Item))</MudChip>
+                                                    </MudTooltip>
+                                                }
+                                                else
+                                                {
+                                                    <EmptyValue />
+                                                }
+                                            </CellTemplate>
+                                        </TemplateColumn>
+                                        <TemplateColumn Title="@SchemaText.ColumnWritability" Sortable="false" Hidden="@(!_selectedObjectTypeHasConstrainedAttributes)" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
+                                            <HeaderTemplate>
+                                                <VirtualisedSortHeader Title="@SchemaText.ColumnWritability" Name="writability" />
+                                            </HeaderTemplate>
+                                            <CellTemplate>
+                                                <MudTooltip Text="@Helpers.GetAttributeWritabilityDescription(context.Item.Writability)" Arrow="true" Placement="Placement.Top">
+                                                    <MudChip T="string"
+                                                             Color="@Helpers.GetAttributeWritabilityChipColour(context.Item.Writability)"
+                                                             Variant="Variant.Text">
+                                                        @Helpers.GetAttributeWritabilityLabel(context.Item.Writability)
+                                                    </MudChip>
+                                                </MudTooltip>
+                                            </CellTemplate>
+                                        </TemplateColumn>
+                                        <TemplateColumn Title="@CommonText.ColumnDescription" Sortable="false" Hidden="@(!_selectedObjectTypeHasDescriptions)" HeaderClass="jim-fill-column" CellClass="jim-fill-column">
+                                            <HeaderTemplate>
+                                                <VirtualisedSortHeader Title="@CommonText.ColumnDescription" Name="description" />
+                                            </HeaderTemplate>
+                                            <CellTemplate>
+                                                @* Raw imported LDAP/SCIM text, so its length is the directory's business, not JIM's:
+                                                   a row in a virtualised grid is one line, so it is clipped rather than wrapped, and
+                                                   the whole description is on the cell's title. The class is used directly here
+                                                   rather than through <OneLineText /> because the linkified RFC references are
+                                                   markup. *@
+                                                @if (string.IsNullOrEmpty(context.Item.Description))
+                                                {
+                                                    <EmptyValue />
+                                                }
+                                                else
+                                                {
+                                                    var description = ConnectorSettingDisplay.AttributeDescription(ConnectedSystem.ConnectorDefinition.Identifier, _selectedObjectType?.Name, context.Item.Name, context.Item.Description)!;
+                                                    <span class="jim-one-line" title="@description">@((MarkupString)Helpers.LinkifyRfcReferences(description))</span>
+                                                }
+                                            </CellTemplate>
+                                        </TemplateColumn>
+                                        @* Every Connector offers an edit now: the case-exact declaration applies to any Text attribute (#2051). *@
+                                        <TemplateColumn Title="@SchemaText.ColumnAction" Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
+                                            <HeaderTemplate>
+                                                <MudText Typo="Typo.button">@SchemaText.ColumnAction</MudText>
+                                            </HeaderTemplate>
+                                            <CellTemplate>
+                                                @if (SchemaAttributeEdit.CanEdit(context.Item, ConnectedSystem.ConnectorDefinition.SupportsUserSelectedAttributeTypes))
+                                                {
+                                                    <MudButton
+                                                        DropShadow="false"
+                                                        Color="Color.Primary"
+                                                        Variant="Variant.Text"
+                                                        Size="Size.Small"
+                                                        OnClick="() => HandleShowEditAttributeDialogAsync(context.Item)"
+                                                        StartIcon="@Icons.Material.Filled.Edit">
+                                                        @CommonText.Edit
+                                                    </MudButton>
+                                                }
+                                            </CellTemplate>
+                                        </TemplateColumn>
+                                    </Columns>
+                                    <EmptyContent Context="grid">
+                                        @if (!string.IsNullOrWhiteSpace(grid.SearchText))
+                                        {
+                                            <TableEmptyState Icon="@Icons.Material.Filled.SearchOff"
+                                                             PrimaryText="@string.Format(CultureInfo.CurrentCulture, SchemaText.NoAttributesMatch, grid.SearchText)"
+                                                             SecondaryText="@SchemaText.TryDifferentSearch"
+                                                             ActionText="@CommonText.ClearSearch"
+                                                             OnAction="@(() => grid.ClearSearchAsync())" />
+                                        }
+                                        else if (_attributeSelectedFilter)
+                                        {
+                                            <TableEmptyState Icon="@Icons.Material.Filled.FilterAltOff"
+                                                             PrimaryText="@SchemaText.NoAttributesSelected"
+                                                             SecondaryText="@SchemaText.ChooseAllAbove" />
+                                        }
+                                        else if (AnySchemaFilterIsActive)
+                                        {
+                                            <TableEmptyState Icon="@Icons.Material.Filled.FilterAltOff"
+                                                             PrimaryText="@SchemaText.NoAttributesMatchFilters"
+                                                             SecondaryText="@SchemaText.ClearFilterToWiden" />
+                                        }
+                                        else
+                                        {
+                                            <TableEmptyState Icon="@Icons.Material.Filled.ListAlt"
+                                                             PrimaryText="@SchemaText.NoAttributesDiscovered"
+                                                             SecondaryText="@SchemaText.RetrieveAgainOnceReported" />
+                                        }
+                                    </EmptyContent>
+                                </VirtualisedDataGrid>
+
+                                @if (ConnectedSystem.ConnectorDefinition.SupportsUserSelectedExternalId || ConnectedSystem.SupportsImportMode())
+                                {
+                                    <MudPaper Outlined="true" Class="pa-4" data-testid="jim-schema-object-type-settings">
+                                        <SectionStack>
+                                            <MudText Typo="Typo.h6">@SchemaText.SettingsHeading</MudText>
+                                            <FieldStack>
+                                                @if (ConnectedSystem.ConnectorDefinition.SupportsUserSelectedExternalId)
+                                                {
+                                                    <MudText>@SchemaText.ExternalIdSelectRequired</MudText>
+                                                    <MudSelect
+                                                        T="ConnectedSystemObjectTypeAttribute"
+                                                        Label="@SchemaText.ExternalIdAttributeLabel"
+                                                        Variant="Variant.Outlined"
+                                                        Required="true"
+                                                        RequiredError="@SchemaText.ExternalIdRequiredError"
+                                                        Value="_selectedObjectType.Attributes.SingleOrDefault(q => q.IsExternalId)"
+                                                        ValueChanged="HandleMakeExternalIdAsync">
+                                                        @foreach (var objectTypeAttribute in _selectedObjectType.Attributes.Where(q => q.AttributePlurality == AttributePlurality.SingleValued))
+                                                        {
+                                                            <MudSelectItem Value="@objectTypeAttribute">@(objectTypeAttribute.Name)</MudSelectItem>
+                                                        }
+                                                    </MudSelect>
+                                                }
+                                                @if (ConnectedSystem.SupportsImportMode())
+                                                {
+                                                    <OptionStack>
+                                                        <MudSwitch
+                                                            @bind-Value="@_selectedObjectType.RemoveContributedAttributesOnObsoletion"
+                                                            Color="@Color.Primary"
+                                                            Label="@SchemaText.RemoveContributedLabel" />
+                                                        <MudText Typo="Typo.caption" Class="mud-text-secondary jim-option-help">
+                                                            @SchemaText.RemoveContributedHelp
+                                                        </MudText>
+                                                    </OptionStack>
+                                                }
+                                            </FieldStack>
+                                        </SectionStack>
+                                    </MudPaper>
+                                }
+                            </SectionStack>
+                        }
+                    </MudTabPanel>
+                }
+                </ChildContent>
+            </MudTabs>
+        </div>
+
+        <MudStack Row="true" Spacing="2">
+            @* Preview (#1475): deselecting an Object Type obsoletes its objects on the next Full Import, well after the
+               save (#1474), and deselecting an attribute has no visible effect at all. Either way this is the count an
+               administrator needs before saving, not afterwards. *@
+            <MudButton data-testid="jim-preview-schema-selection"
+                       Variant="Variant.Filled"
+                       StartIcon="@Icons.Material.Filled.Visibility"
+                       OnClick="PreviewSchemaSelectionAsync"
+                       Disabled="@_startingSchemaPreview"
+                       DropShadow="false">
+                @SchemaText.PreviewChanges
+            </MudButton>
+            <MudButton
+                Color="Color.Primary"
+                Variant="Variant.Filled"
+                OnClick="HandleObjectTypesAndAttributeSelectionSubmitAsync"
+                DropShadow="false"
+                Disabled="DisableSaveSchemaButton()">@CommonText.SaveChanges</MudButton>
+        </MudStack>
+
+        @if (_schemaPreviewActivityId.HasValue)
         {
-            <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-6"
-                      data-testid="jim-schema-preview-stale">
-                @SchemaText.PreviewStale
-                
-            </MudAlert>
-        }
+            var schemaPreviewActivityId = _schemaPreviewActivityId.Value;
 
-        <ConfigurationChangePreviewPanel ActivityId="@schemaPreviewActivityId"
-                                         Title="@SchemaText.SchemaSelectionPreviewTitle"
-                                         OnPreviewChanged="OnSchemaPreviewChanged"
-                                         OnClose="DiscardSchemaPreview"
-                                         Class="mt-6" />
+            @if (SchemaPreviewIsStale)
+            {
+                <MudAlert Severity="Severity.Warning" Dense="true"
+                          data-testid="jim-schema-preview-stale">
+                    @SchemaText.PreviewStale
+                
+                </MudAlert>
+            }
+
+            <ConfigurationChangePreviewPanel ActivityId="@schemaPreviewActivityId"
+                                             Title="@SchemaText.SchemaSelectionPreviewTitle"
+                                             OnPreviewChanged="OnSchemaPreviewChanged"
+                                             OnClose="DiscardSchemaPreview" />
+        }
     }
-}
+</SectionStack>
 
 @code {
     [Parameter, EditorRequired]

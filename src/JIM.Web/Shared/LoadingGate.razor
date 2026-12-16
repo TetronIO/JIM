@@ -7,12 +7,18 @@
 {
     @if (_showSkeleton)
     {
-        @Loading
         @if (_showLongLoadMessage && LongLoadMessage != null)
         {
-            <div class="loading-gate-long-message mt-4">
-                @LongLoadMessage
-            </div>
+            <SectionStack>
+                @Loading
+                <div class="loading-gate-long-message">
+                    @LongLoadMessage
+                </div>
+            </SectionStack>
+        }
+        else
+        {
+            @Loading
         }
     }
 }

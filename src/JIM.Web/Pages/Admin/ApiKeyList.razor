@@ -16,7 +16,7 @@
 @* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
 
 <PageTitle>@AdminText.ApiKeyPageTitle</PageTitle>
-<MudText Typo="Typo.h3"><MudIcon Icon="@Icons.Material.Filled.Api" Size="Size.Large" Class="mr-2 mb-1" Style="vertical-align: middle;" />@AdminText.ApiKeyPageTitle
+<MudText Typo="Typo.h3"><MudIcon Icon="@Icons.Material.Filled.Api" Size="Size.Large" Class="jim-title-icon" />@AdminText.ApiKeyPageTitle
     <PageInfo Title="@AdminText.ApiKeyPageTitle" DocsPage="configuration/api-keys.md">
         @AdminText.ApiKeyPageInfo
     </PageInfo>
@@ -26,7 +26,7 @@
 @* The infinite-scroll machinery (URL state, scroll restore, window loading, the density toggle, the search box
    and the toolbar count) lives in the shared grid; this page loads the full list once (API keys are a small
    configuration list) and slices windows from it in memory. *@
-<VirtualisedDataGrid GridClass="mt-2" @ref="_grid" T="ApiKey"
+<VirtualisedDataGrid @ref="_grid" T="ApiKey"
                      ContainerId="api-key-list"
                      DefaultSortBy="name"
                      LoadWindow="LoadApiKeyWindowAsync"
@@ -200,22 +200,28 @@
         </MudText>
     </TitleContent>
     <DialogContent>
-        <MudTextField T="string" @bind-Value="_createName" Label="@CommonText.FieldName" Required="true"
-            RequiredError="@AdminText.ApiKeyNameRequired" Immediate="true" Variant="Variant.Outlined" Class="mt-3"
-            HelperText="@AdminText.ApiKeyNameHelper" />
-        <MudTextField T="string" @bind-Value="_createDescription" Label="@CommonText.FieldDescription" Lines="2" MaxLines="6" Sizing="InputSizing.Auto"
-            Variant="Variant.Outlined" Class="mt-4" HelperText="@AdminText.ApiKeyDescriptionHelper" />
-        <MudText Typo="Typo.subtitle2" Class="mt-5 mb-2">@AdminText.ApiKeyRoles</MudText>
-        <MudText Typo="Typo.caption" Class="mud-text-secondary mb-2">
-            @AdminText.ApiKeyRolesHint
-        </MudText>
-        @foreach (var role in _availableRoles)
-        {
-            <MudCheckBox T="bool" Value="@_createSelectedRoleIds.Contains(role.Id)"
-                ValueChanged="@(value => ToggleRole(role.Id, value))" Label="@BuiltInDisplay.RoleName(role.Name, role.BuiltIn)" Class="ml-n2" />
-        }
-        <MudDatePicker @bind-Date="_createExpiresAt" Label="@AdminText.ApiKeyExpiresOptional" Variant="Variant.Outlined" Class="mt-4"
-            HelperText="@AdminText.ApiKeyNoExpiryHint" Clearable="true" />
+        <SectionStack>
+            <FieldStack>
+                <MudTextField T="string" @bind-Value="_createName" Label="@CommonText.FieldName" Required="true"
+                    RequiredError="@AdminText.ApiKeyNameRequired" Immediate="true" Variant="Variant.Outlined"
+                    HelperText="@AdminText.ApiKeyNameHelper" />
+                <MudTextField T="string" @bind-Value="_createDescription" Label="@CommonText.FieldDescription" Lines="2" MaxLines="6" Sizing="InputSizing.Auto"
+                    Variant="Variant.Outlined" HelperText="@AdminText.ApiKeyDescriptionHelper" />
+                <div class="jim-line-stack">
+                    <MudText Typo="Typo.subtitle2">@AdminText.ApiKeyRoles</MudText>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                        @AdminText.ApiKeyRolesHint
+                    </MudText>
+                    @foreach (var role in _availableRoles)
+                    {
+                        <MudCheckBox T="bool" Value="@_createSelectedRoleIds.Contains(role.Id)"
+                            ValueChanged="@(value => ToggleRole(role.Id, value))" Label="@BuiltInDisplay.RoleName(role.Name, role.BuiltIn)" Class="ml-n2" />
+                    }
+                </div>
+                <MudDatePicker @bind-Date="_createExpiresAt" Label="@AdminText.ApiKeyExpiresOptional" Variant="Variant.Outlined"
+                    HelperText="@AdminText.ApiKeyNoExpiryHint" Clearable="true" />
+            </FieldStack>
+        </SectionStack>
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="() => _createDialogVisible = false" DropShadow="false">@CommonText.Cancel</MudButton>
@@ -242,19 +248,21 @@
         </MudText>
     </TitleContent>
     <DialogContent>
-        <MudAlert Severity="Severity.Warning" Class="mb-4">
-            @AdminText.ApiKeyCopyNowWarning
-        </MudAlert>
-        <MudTextField T="string" Value="@_createdFullKey" Label="@AdminText.ApiKeyNounSingular" ReadOnly="true" Variant="Variant.Outlined"
-            Adornment="Adornment.End" AdornmentIcon="@Icons.Material.Filled.ContentCopy"
-            OnAdornmentClick="CopyKeyToClipboard" />
-        <MudText Typo="Typo.caption" Class="mud-text-secondary mt-2">
-            @AdminText.ApiKeyBearerHint
-        </MudText>
-        <MudText Typo="Typo.body2" Class="mt-4">
-            <strong>@AdminText.ApiKeyExampleUsage</strong>
-        </MudText>
-        <pre class="jim-code-block mt-2"><code>@((MarkupString)Helpers.HighlightShell(ExampleCurlCommand, ShellLanguage.Bash))</code></pre>
+        <SectionStack>
+            <MudAlert Severity="Severity.Warning">
+                @AdminText.ApiKeyCopyNowWarning
+            </MudAlert>
+            <MudTextField T="string" Value="@_createdFullKey" Label="@AdminText.ApiKeyNounSingular" ReadOnly="true" Variant="Variant.Outlined"
+                Adornment="Adornment.End" AdornmentIcon="@Icons.Material.Filled.ContentCopy"
+                OnAdornmentClick="CopyKeyToClipboard" />
+            <MudText Typo="Typo.caption" Class="mud-text-secondary jim-section-caption">
+                @AdminText.ApiKeyBearerHint
+            </MudText>
+            <MudText Typo="Typo.body2">
+                <strong>@AdminText.ApiKeyExampleUsage</strong>
+            </MudText>
+            <pre class="jim-code-block"><code>@((MarkupString)Helpers.HighlightShell(ExampleCurlCommand, ShellLanguage.Bash))</code></pre>
+        </SectionStack>
     </DialogContent>
     <DialogActions>
         <MudButton Color="Color.Primary" Variant="Variant.Filled" DropShadow="false"
@@ -270,19 +278,24 @@
         </MudText>
     </TitleContent>
     <DialogContent>
-        <MudTextField T="string" @bind-Value="_editName" Label="@CommonText.FieldName" Required="true" RequiredError="@AdminText.ApiKeyNameRequired"
-            Immediate="true" Variant="Variant.Outlined" Class="mt-3" />
-        <MudTextField T="string" @bind-Value="_editDescription" Label="@CommonText.FieldDescription" Lines="2" MaxLines="6" Sizing="InputSizing.Auto" Variant="Variant.Outlined"
-            Class="mt-4" />
-        <MudText Typo="Typo.subtitle2" Class="mt-5 mb-2">@AdminText.ApiKeyRoles</MudText>
-        @foreach (var role in _availableRoles)
-        {
-            <MudCheckBox T="bool" Value="@_editSelectedRoleIds.Contains(role.Id)"
-                ValueChanged="@(value => ToggleEditRole(role.Id, value))" Label="@BuiltInDisplay.RoleName(role.Name, role.BuiltIn)" Class="ml-n2" />
-        }
-        <MudDatePicker @bind-Date="_editExpiresAt" Label="@AdminText.ApiKeyExpiresOptional" Variant="Variant.Outlined" Class="mt-4"
-            HelperText="@AdminText.ApiKeyNoExpiryHint" Clearable="true" />
-        <MudSwitch @bind-Value="_editEnabled" Color="Color.Primary" Label="@CommonText.Enabled" Class="mt-4" />
+        <SectionStack>
+            <FieldStack>
+                <MudTextField T="string" @bind-Value="_editName" Label="@CommonText.FieldName" Required="true" RequiredError="@AdminText.ApiKeyNameRequired"
+                    Immediate="true" Variant="Variant.Outlined" />
+                <MudTextField T="string" @bind-Value="_editDescription" Label="@CommonText.FieldDescription" Lines="2" MaxLines="6" Sizing="InputSizing.Auto" Variant="Variant.Outlined" />
+                <div class="jim-line-stack">
+                    <MudText Typo="Typo.subtitle2">@AdminText.ApiKeyRoles</MudText>
+                    @foreach (var role in _availableRoles)
+                    {
+                        <MudCheckBox T="bool" Value="@_editSelectedRoleIds.Contains(role.Id)"
+                            ValueChanged="@(value => ToggleEditRole(role.Id, value))" Label="@BuiltInDisplay.RoleName(role.Name, role.BuiltIn)" Class="ml-n2" />
+                    }
+                </div>
+                <MudDatePicker @bind-Date="_editExpiresAt" Label="@AdminText.ApiKeyExpiresOptional" Variant="Variant.Outlined"
+                    HelperText="@AdminText.ApiKeyNoExpiryHint" Clearable="true" />
+                <MudSwitch @bind-Value="_editEnabled" Color="Color.Primary" Label="@CommonText.Enabled" />
+            </FieldStack>
+        </SectionStack>
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="() => _editDialogVisible = false" DropShadow="false">@CommonText.Cancel</MudButton>

@@ -22,6 +22,10 @@ function Start-JIMSchedule {
         How long -Wait waits before it gives up with a warning. The Schedule
         Execution carries on in JIM.
 
+    .PARAMETER RunWhilePaused
+        Starts the Schedule even though synchronisation is paused. Without it, JIM refuses to start the run while
+        synchronisation is paused. The Activities of the run record that it was started while paused.
+
     .PARAMETER PassThru
         Returns the new Schedule Execution.
 
@@ -48,7 +52,13 @@ function Start-JIMSchedule {
 
         Triggers the schedule and waits up to 60 minutes for it to complete.
 
+    .EXAMPLE
+        Start-JIMSchedule -Id "12345678-1234-1234-1234-123456789012" -RunWhilePaused
+
+        Starts the schedule although synchronisation is paused, as a deliberate run by an administrator.
+
     .LINK
+        Get-JIMSynchronisationState
         Get-JIMSchedule
         Get-JIMScheduleExecution
         Stop-JIMScheduleExecution
@@ -59,6 +69,8 @@ function Start-JIMSchedule {
         [Parameter(Mandatory, ValueFromPipelineByPropertyName)]
         [Alias('ScheduleId')]
         [guid]$Id,
+
+        [switch]$RunWhilePaused,
 
         [switch]$Wait,
 
@@ -78,7 +90,9 @@ function Start-JIMSchedule {
             Write-Verbose "Starting Schedule: $Id"
 
             try {
-                $response = Invoke-JIMApi -Endpoint "/api/v1/schedules/$Id/run" -Method 'POST'
+                $runEndpoint = "/api/v1/schedules/$Id/run"
+                if ($RunWhilePaused) { $runEndpoint += '?runWhilePaused=true' }
+                $response = Invoke-JIMApi -Endpoint $runEndpoint -Method 'POST'
                 $executionId = $response.executionId
 
                 Write-Verbose "Started Schedule Execution: $executionId"

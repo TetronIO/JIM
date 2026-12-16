@@ -54,6 +54,13 @@
         - Restores the threshold setting and the User type's Deletion Rule (captured before the
           change) afterwards, so later scenarios are unaffected
 
+    Test 5: Clear with the pause, then a Full Import while paused
+        - Clear the connector space with -PauseSynchronisation: the response reports it paused and the state is paused
+        - A Full Import without -RunWhilePaused is refused
+        - A Full Import with -RunWhilePaused completes, its Activity is marked as started while paused, and it
+          re-creates the cleared objects
+        - Resume: the state is running again (a finally block resumes even when an assertion fails)
+
 .PARAMETER Step
     Which test step to execute
 
@@ -78,7 +85,7 @@
 
 param(
     [Parameter(Mandatory=$false)]
-    [ValidateSet("DeleteHistory", "KeepHistory", "EdgeCases", "StrandedSweep", "All")]
+    [ValidateSet("DeleteHistory", "KeepHistory", "EdgeCases", "StrandedSweep", "PauseAndClear", "All")]
     [string]$Step = "All",
 
     [Parameter(Mandatory=$false)]
@@ -562,6 +569,70 @@ try {
 
         Write-Host "  ✓ Test 4 PASSED: post-clear reconciliation refuses on a shortfall, then recalls values and applies Deletion Rules once re-imported" -ForegroundColor Green
         $testResults.Steps += @{ Name = "StrandedSweep"; Success = $true }
+    }
+
+    # =============================================================================================================
+    # Test 5: Pause synchronisation as the clear is queued, then re-import by hand while paused
+    # =============================================================================================================
+    if ($Step -eq "PauseAndClear" -or $Step -eq "All") {
+        Write-TestSection "Test 5: Clear With Pause, Then Full Import While Paused"
+
+        # The pause is JIM-wide and never lifts itself, so the resume sits in a finally block: a failed
+        # assertion must not leave synchronisation off for whatever runs next.
+        $pauseReason = "Integration Test - Scenario 007 clear"
+        $pauseClearError = $null
+
+        try {
+            # Step 5a: start from a running service, so a pause already in force fails here with a clear message
+            Write-TestStep "5a" "Confirm synchronisation is running"
+            $stateBefore = Get-JIMSynchronisationState
+            Assert-Equal -Expected $false -Actual ([bool]$stateBefore.isPaused) -Message "Synchronisation is running before the pause-and-clear test"
+            $pauseStartedAt = Get-Date
+
+            # Step 5b: clear with the pause; the pause and the clear are queued together
+            Write-TestStep "5b" "Clear connector space and pause synchronisation together"
+            $clearResult5 = Clear-JIMConnectedSystem -Id $config.CSVSystemId -PauseSynchronisation -PauseReason $pauseReason -Force -Wait -Timeout 300
+            Assert-ValidActivityId -ActivityId $clearResult5.ActivityId -Message "Clear with pause returned a valid Activity id"
+            Assert-Equal -Expected $true -Actual ([bool]$clearResult5.pausedSynchronisation) -Message "The clear's response reports it paused synchronisation"
+
+            $pausedState = Get-JIMSynchronisationState
+            Assert-Equal -Expected $true -Actual ([bool]$pausedState.isPaused) -Message "Synchronisation reports paused after the clear"
+            Assert-Equal -Expected $pauseReason -Actual $pausedState.pause.reason -Message "The pause records the reason given to the clear"
+
+            # Step 5c: a run without -RunWhilePaused is refused, so the Full Import below is the administrator's choice
+            Write-TestStep "5c" "A Full Import without -RunWhilePaused is refused"
+            Assert-RunRefusedWhilePaused -Name "Full Import without -RunWhilePaused" -ExpectedReason $pauseReason -Action {
+                Start-JIMRunProfile -ConnectedSystemId $config.CSVSystemId -RunProfileId $config.CSVImportProfileId
+            } | Out-Null
+
+            # Step 5d: run the Full Import by hand while paused; it completes and rebuilds the connector space
+            Write-TestStep "5d" "Full Import with -RunWhilePaused rebuilds the connector space"
+            $pausedImport = Start-JIMRunProfile -ConnectedSystemId $config.CSVSystemId -RunProfileId $config.CSVImportProfileId -RunWhilePaused -Wait -PassThru -Timeout 300
+            Assert-ActivitySuccess -ActivityId $pausedImport.activityId -Name "CSV Full Import while paused"
+            Assert-ActivityStartedWhilePaused -ActivityId $pausedImport.activityId -Name "CSV Full Import while paused" -ExpectedReason $pauseReason
+            $pausedImportStats = Get-JIMActivityStats -ActivityId $pausedImport.activityId
+            Assert-Condition -Condition ($pausedImportStats.totalCsoAdds -gt 0) -Message "The import run while paused re-created the cleared objects (got $($pausedImportStats.totalCsoAdds) adds)"
+
+            # Step 5e: resume
+            Write-TestStep "5e" "Resume synchronisation"
+            Resume-JIMSynchronisation -Note "Scenario 007 re-import complete" -Force | Out-Null
+            $resumedState = Get-JIMSynchronisationState
+            Assert-Equal -Expected $false -Actual ([bool]$resumedState.isPaused) -Message "Synchronisation reports running after the resume"
+
+            Write-Host "  ✓ Test 5 PASSED: the clear paused synchronisation, the Full Import ran while paused, and the resume restored it" -ForegroundColor Green
+            $testResults.Steps += @{ Name = "PauseAndClear"; Success = $true }
+        }
+        catch {
+            $pauseClearError = $_
+        }
+        finally {
+            Resume-SynchronisationIfPaused
+        }
+
+        if ($pauseClearError) {
+            # Rethrow after the resume so the scenario's own handler reports the failure.
+            throw $pauseClearError
+        }
     }
 
     # =============================================================================================================

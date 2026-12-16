@@ -14,6 +14,12 @@ namespace JIM.Models.Staging;
 /// the Connector advertised a feature the rest of JIM could not see. Declaring a capability on the interface is
 /// now the only step required.
 /// </para>
+/// <para>
+/// One declaration is not a flag and is not on that interface: the export settling window a Connector for an eventually
+/// consistent Connected System declares on <see cref="IConnectorExportSettling"/> (#3210). It is mirrored here with the
+/// flags (#3217), so that every path that stores a Connector's capabilities stores it too and no path can store one
+/// without the other.
+/// </para>
 /// </summary>
 public static class ConnectorCapabilityMirror
 {
@@ -33,6 +39,22 @@ public static class ConnectorCapabilityMirror
 
         foreach (var (sourceProperty, targetProperty) in Capabilities)
             targetProperty.SetValue(target, sourceProperty.GetValue(source));
+
+        target.ExportSettlingWindow = GetExportSettlingWindow(source);
+    }
+
+    /// <summary>
+    /// The export settling window a Connector declares, as it takes effect: the duration it returns from
+    /// <see cref="IConnectorExportSettling.ExportSettlingWindow"/>, or null when it does not implement that interface,
+    /// returns null, or returns a zero or negative duration, which that interface treats as no window.
+    /// </summary>
+    public static TimeSpan? GetExportSettlingWindow(IConnectorCapabilities source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+
+        return (source as IConnectorExportSettling)?.ExportSettlingWindow is { } window && window > TimeSpan.Zero
+            ? window
+            : null;
     }
 
     /// <summary>
@@ -43,7 +65,7 @@ public static class ConnectorCapabilityMirror
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(target);
 
-        return Capabilities.Any(capability =>
+        return ExportSettlingWindowDiffers(source, target) || Capabilities.Any(capability =>
             !Equals(capability.Source.GetValue(source), capability.Target.GetValue(target)));
     }
 
@@ -55,11 +77,19 @@ public static class ConnectorCapabilityMirror
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(target);
 
-        return Capabilities
+        var differences = Capabilities
             .Where(capability => !Equals(capability.Source.GetValue(source), capability.Target.GetValue(target)))
             .Select(capability => capability.Source.Name)
             .ToList();
+
+        if (ExportSettlingWindowDiffers(source, target))
+            differences.Add(nameof(IConnectorExportSettling.ExportSettlingWindow));
+
+        return differences;
     }
+
+    private static bool ExportSettlingWindowDiffers(IConnectorCapabilities source, ConnectorDefinition target) =>
+        GetExportSettlingWindow(source) != target.ExportSettlingWindow;
 
     private static (PropertyInfo Source, PropertyInfo Target)[] BuildCapabilityMap()
     {

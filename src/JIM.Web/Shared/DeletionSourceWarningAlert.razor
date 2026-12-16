@@ -9,26 +9,28 @@
 {
     var names = DerivedFlowWording.JoinNames(SystemNames);
     var several = SystemNames.Count > 1;
-    <MudAlert Severity="Severity.Warning" Class="mt-4" data-testid="jim-deletion-source-warning">
-        <MudText Typo="Typo.body1"><strong>@(several
-            ? string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectedSystemText.DsWarnHeadingMany, SystemNames.Count)
-            : string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectedSystemText.DsWarnHeadingSingle, names, ObjectTypeName))</strong></MudText>
-        <MudText Typo="Typo.body2" Class="mt-2">
-            @string.Format(System.Globalization.CultureInfo.CurrentCulture, several ? ConnectedSystemText.DsWarnBodyMany : ConnectedSystemText.DsWarnBodySingle, names, ObjectTypeName)
-        </MudText>
-        <ul class="mt-1 mb-0 pl-5">
-            <li><MudText Typo="Typo.body2"><strong>@ConnectedSystemText.DsWarnNeverLabel</strong> @string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectedSystemText.DsWarnNeverBody, ObjectTypeName, names)</MudText></li>
-            <li><MudText Typo="Typo.body2"><strong>@ConnectedSystemText.DsWarnDeletedLabel</strong> @string.Format(System.Globalization.CultureInfo.CurrentCulture, several ? ConnectedSystemText.DsWarnDeletedBodyMany : ConnectedSystemText.DsWarnDeletedBodySingle, ObjectTypeName, names)</MudText></li>
-        </ul>
-        @if (NoGracePeriod)
-        {
-            <MudText Typo="Typo.body2" Class="mt-2" data-testid="jim-deletion-source-no-grace">
-                @ConnectedSystemText.DsWarnNoGrace
+    <MudAlert Severity="Severity.Warning" data-testid="jim-deletion-source-warning">
+        <div class="jim-alert-paragraphs">
+            <MudText Typo="Typo.body1"><strong>@(several
+                ? string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectedSystemText.DsWarnHeadingMany, SystemNames.Count)
+                : string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectedSystemText.DsWarnHeadingSingle, names, ObjectTypeName))</strong></MudText>
+            <MudText Typo="Typo.body2">
+                @string.Format(System.Globalization.CultureInfo.CurrentCulture, several ? ConnectedSystemText.DsWarnBodyMany : ConnectedSystemText.DsWarnBodySingle, names, ObjectTypeName)
             </MudText>
-        }
-        <MudText Typo="Typo.body2" Class="mt-2">
-            @(several ? ConnectedSystemText.DsWarnSelectMany : ConnectedSystemText.DsWarnSelectSingle)
-        </MudText>
+            <ul class="mb-0 pl-5">
+                <li><MudText Typo="Typo.body2"><strong>@ConnectedSystemText.DsWarnNeverLabel</strong> @string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectedSystemText.DsWarnNeverBody, ObjectTypeName, names)</MudText></li>
+                <li><MudText Typo="Typo.body2"><strong>@ConnectedSystemText.DsWarnDeletedLabel</strong> @string.Format(System.Globalization.CultureInfo.CurrentCulture, several ? ConnectedSystemText.DsWarnDeletedBodyMany : ConnectedSystemText.DsWarnDeletedBodySingle, ObjectTypeName, names)</MudText></li>
+            </ul>
+            @if (NoGracePeriod)
+            {
+                <MudText Typo="Typo.body2" data-testid="jim-deletion-source-no-grace">
+                    @ConnectedSystemText.DsWarnNoGrace
+                </MudText>
+            }
+            <MudText Typo="Typo.body2">
+                @(several ? ConnectedSystemText.DsWarnSelectMany : ConnectedSystemText.DsWarnSelectSingle)
+            </MudText>
+        </div>
     </MudAlert>
 }
 

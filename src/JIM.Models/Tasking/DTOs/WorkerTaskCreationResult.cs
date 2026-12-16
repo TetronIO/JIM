@@ -37,6 +37,12 @@ public class WorkerTaskCreationResult
     public string? ErrorMessage { get; set; }
 
     /// <summary>
+    /// Why the task was refused, so callers can tell refusals apart without parsing <see cref="ErrorMessage"/>
+    /// (#1619). <see cref="WorkerTaskRefusal.None"/> unless the refusal has a dedicated code.
+    /// </summary>
+    public WorkerTaskRefusal Refusal { get; set; }
+
+    /// <summary>
     /// Creates a successful result with no warnings.
     /// </summary>
     public static WorkerTaskCreationResult Succeeded(Guid workerTaskId)
@@ -62,14 +68,15 @@ public class WorkerTaskCreationResult
     }
 
     /// <summary>
-    /// Creates a failed result with an error message.
+    /// Creates a failed result with an error message, and optionally the reason for the refusal.
     /// </summary>
-    public static WorkerTaskCreationResult Failed(string errorMessage)
+    public static WorkerTaskCreationResult Failed(string errorMessage, WorkerTaskRefusal refusal = WorkerTaskRefusal.None)
     {
         return new WorkerTaskCreationResult
         {
             Success = false,
-            ErrorMessage = errorMessage
+            ErrorMessage = errorMessage,
+            Refusal = refusal
         };
     }
 }

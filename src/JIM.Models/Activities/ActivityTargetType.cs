@@ -158,5 +158,11 @@ public enum ActivityTargetType
     /// credential, and is kept for the general history period like the export item it hangs from.
     /// </para>
     /// </summary>
-    ExchangeRecipient = 27
+    ExchangeRecipient = 27,
+
+    /// <summary>
+    /// The synchronisation service as a whole: pausing and resuming it (#1619). Not scoped to a single entity, and
+    /// categorised with the runs it stops and starts.
+    /// </summary>
+    Synchronisation = 28
 }

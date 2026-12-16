@@ -774,6 +774,22 @@
     <value>Exports Retrying</value>
     <comment>Label of exports being retried</comment>
   </data>
+  <data name="ActivityStatExportsAwaitingConfirmation" xml:space="preserve">
+    <value>Exports Awaiting Confirmation</value>
+    <comment>Label of the count of objects with an exported change this import did not show, held while an eventually consistent Connected System settles</comment>
+  </data>
+  <data name="ActivityStatExportsAwaitingConfirmationTitle" xml:space="preserve">
+    <value>Objects with an exported change this import does not show yet. The Connected System is eventually consistent, so nothing was sent again and the next import judges the change.</value>
+    <comment>Tooltip on the Exports Awaiting Confirmation count</comment>
+  </data>
+  <data name="ExecutionItemInformationHeading" xml:space="preserve">
+    <value>For information</value>
+    <comment>Heading of the alert on an execution item's page that carries a statement about the object which is not an error</comment>
+  </data>
+  <data name="ExecutionItemExportSettlingConnectorLink" xml:space="preserve">
+    <value>See how long this Connector holds an export</value>
+    <comment>Link under the statement that an export is awaiting confirmation, to the page of the Connector, which shows how long it holds an export its eventually consistent Connected System does not show yet</comment>
+  </data>
   <data name="ActivityStatCsoExportsFailedTitle" xml:space="preserve">
     <value>Connected System Object Exports Failed</value>
     <comment>Tooltip on the CSO Exports Failed count</comment>

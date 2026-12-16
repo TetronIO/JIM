@@ -50,6 +50,16 @@ public class PendingExportReconciliationResult
     public List<PendingExportAttributeValueChange> HeldForExchangeChanges { get; } = new();
 
     /// <summary>
+    /// Changes the import did not find confirmed that were last exported inside the settling window the Connected System's
+    /// Connector declares (<see cref="Interfaces.IConnectorExportSettling"/>, #3210): an eventually consistent system can
+    /// answer with earlier values for a while after a change, so the import not showing one says nothing yet. Left exactly
+    /// as they were: still awaiting confirmation, not retried, not reported as unconfirmed, and nothing to persist. Unlike
+    /// the other holds this one is stated on the object's Run Profile Execution Item, as information. Once the window has
+    /// passed, such a change is confirmed or retried like any other, and is counted there instead.
+    /// </summary>
+    public List<PendingExportAttributeValueChange> HeldForSettlingChanges { get; } = new();
+
+    /// <summary>
     /// Whether the PendingExport was deleted (all changes confirmed).
     /// </summary>
     public bool PendingExportDeleted { get; set; }
@@ -68,7 +78,8 @@ public class PendingExportReconciliationResult
 
     /// <summary>
     /// True if reconciliation changed anything that must be persisted. A hold changes nothing, so
-    /// <see cref="HeldChanges"/> alone does not count; a release does.
+    /// <see cref="HeldChanges"/>, <see cref="HeldForExchangeChanges"/> and <see cref="HeldForSettlingChanges"/> alone do
+    /// not count; a release does.
     /// </summary>
     public bool HasChanges => ConfirmedChanges.Count > 0 || RetryChanges.Count > 0 || ReleasedChanges.Count > 0;
 }

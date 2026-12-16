@@ -13,85 +13,93 @@
 @* Copyright (c) Tetron Limited. All rights reserved. *@
 @* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
 
-@* ─── Deletion impact (#134) ─── *@
-@* A deletion of a fenced system is already underway, so there is nothing left to preview. *@
-@if (ConnectedSystem.Status != ConnectedSystemStatus.Deleting)
-{
-    <MudPaper Class="pa-4" Outlined="true" data-testid="jim-deletion-impact">
-        <MudText Typo="Typo.h6">@ConnectedSystemText.DangerDeletionImpactHeading</MudText>
-        <MudText Class="mt-2">
-            @ConnectedSystemText.DangerDeletionImpactIntro
-        </MudText>
-        <div class="d-flex align-center flex-wrap gap-3 mt-4">
-            <MudButton Variant="Variant.Filled"
-                       DropShadow="false"
-                       StartIcon="@Icons.Material.Filled.Visibility"
-                       Disabled="@(_startingPreview || _previewState.Status == ConnectedSystemPreviewStatus.Running)"
-                       OnClick="StartPreviewAsync"
-                       data-testid="jim-preview-deletion-impact">
-                @(_previewActivityId.HasValue ? ConnectedSystemText.DeleteSystemRunAgain : ConnectedSystemText.DangerPreviewButton)
-            </MudButton>
-            @if (!_previewActivityId.HasValue)
-            {
-                <MudText Class="mud-text-secondary">@ConnectedSystemText.DangerNotPreviewed</MudText>
-            }
-        </div>
-    </MudPaper>
-
-    @if (_previewActivityId.HasValue)
+<SectionStack>
+    @* ─── Deletion impact (#134) ─── *@
+    @* A deletion of a fenced system is already underway, so there is nothing left to preview. *@
+    @if (ConnectedSystem.Status != ConnectedSystemStatus.Deleting)
     {
-        var previewActivityId = _previewActivityId.Value;
+        <MudPaper Class="pa-4" Outlined="true" data-testid="jim-deletion-impact">
+            <SectionStack>
+                <div class="jim-line-stack">
+                    <MudText Typo="Typo.h6">@ConnectedSystemText.DangerDeletionImpactHeading</MudText>
+                    <MudText>
+                        @ConnectedSystemText.DangerDeletionImpactIntro
+                    </MudText>
+                </div>
+                <div class="d-flex align-center flex-wrap gap-3">
+                    <MudButton Variant="Variant.Filled"
+                               DropShadow="false"
+                               StartIcon="@Icons.Material.Filled.Visibility"
+                               Disabled="@(_startingPreview || _previewState.Status == ConnectedSystemPreviewStatus.Running)"
+                               OnClick="StartPreviewAsync"
+                               data-testid="jim-preview-deletion-impact">
+                        @(_previewActivityId.HasValue ? ConnectedSystemText.DeleteSystemRunAgain : ConnectedSystemText.DangerPreviewButton)
+                    </MudButton>
+                    @if (!_previewActivityId.HasValue)
+                    {
+                        <MudText Class="mud-text-secondary">@ConnectedSystemText.DangerNotPreviewed</MudText>
+                    }
+                </div>
+            </SectionStack>
+        </MudPaper>
 
-        @if (_previewState.Status == ConnectedSystemPreviewStatus.Stale)
+        @if (_previewActivityId.HasValue)
         {
-            <MudAlert Severity="Severity.Warning" Class="mt-6" data-testid="jim-deletion-impact-stale">
-                @_previewState.StaleReason @ConnectedSystemText.DeleteSystemSinceThisPreviewRan <PreviewOvertakenBy Staleness="@_previewState.Staleness" />. @ConnectedSystemText.DangerStaleBody
-            </MudAlert>
+            var previewActivityId = _previewActivityId.Value;
+
+            @if (_previewState.Status == ConnectedSystemPreviewStatus.Stale)
+            {
+                <MudAlert Severity="Severity.Warning" data-testid="jim-deletion-impact-stale">
+                    @_previewState.StaleReason @ConnectedSystemText.DeleteSystemSinceThisPreviewRan <PreviewOvertakenBy Staleness="@_previewState.Staleness" />. @ConnectedSystemText.DangerStaleBody
+                </MudAlert>
+            }
+
+            <ConfigurationChangePreviewPanel ActivityId="@previewActivityId"
+                                             Title="@ConnectedSystemText.DeleteSystemPreviewHeading"
+                                             OnPreviewChanged="OnPreviewChangedAsync"
+                                             OnClose="DiscardPreview" />
         }
-
-        <ConfigurationChangePreviewPanel ActivityId="@previewActivityId"
-                                         Title="@ConnectedSystemText.DeleteSystemPreviewHeading"
-                                         OnPreviewChanged="OnPreviewChangedAsync"
-                                         OnClose="DiscardPreview"
-                                         Class="mt-6" />
-    }
-}
-
-<MudPaper Class="@(ConnectedSystem.Status == ConnectedSystemStatus.Deleting ? "pa-4 jim-paper-danger-zone" : "pa-4 mt-6 jim-paper-danger-zone")">
-    <MudText Typo="Typo.h6" Color="Color.Error">@ConnectedSystemText.DangerDeleteSystem</MudText>
-    <MudText Class="mt-2">
-        @ConnectedSystemText.DangerDeleteIntro
-    </MudText>
-    <ul class="mt-2 ml-4">
-        <li>@ConnectedSystemText.DangerListObjects</li>
-        <li>@ConnectedSystemText.DangerListRules</li>
-        <li>@ConnectedSystemText.DangerListProfiles</li>
-        <li>@ConnectedSystemText.DangerListPartitions</li>
-        <li>@ConnectedSystemText.DangerListExports</li>
-    </ul>
-    <MudText Class="mt-2">
-        @ConnectedSystemText.DangerJoinedText
-    </MudText>
-
-    @if (ConnectedSystem.Status == ConnectedSystemStatus.Deleting)
-    {
-        <MudText Class="mt-2">
-            @string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectedSystemText.DangerFencedNote, ConnectedSystemText.ConnectedSystemDeprovisionThroughSynchronisation, ConnectedSystemText.ConnectedSystemDeleteImmediatelyKeepData)
-        </MudText>
     }
 
-    @* Stays live for a fenced (Status = Deleting) system: the dialog's two modes become the retry and
-       finish-immediately exits (#809), and the server refuses anything that cannot proceed. *@
-    <MudButton
-        Variant="Variant.Outlined"
-        Color="Color.Error"
-        Class="mt-5"
-        DropShadow="false"
-        StartIcon="@Icons.Material.Filled.Delete"
-        OnClick="HandleShowDeleteConfirmationAsync">
-        @ConnectedSystemText.DangerDeleteSystem
-    </MudButton>
-</MudPaper>
+    <MudPaper Class="pa-4 jim-paper-danger-zone">
+        <SectionStack>
+            <div class="jim-line-stack">
+                <MudText Typo="Typo.h6" Color="Color.Error">@ConnectedSystemText.DangerDeleteSystem</MudText>
+                <MudText>
+                    @ConnectedSystemText.DangerDeleteIntro
+                </MudText>
+                <ul class="ml-4">
+                    <li>@ConnectedSystemText.DangerListObjects</li>
+                    <li>@ConnectedSystemText.DangerListRules</li>
+                    <li>@ConnectedSystemText.DangerListProfiles</li>
+                    <li>@ConnectedSystemText.DangerListPartitions</li>
+                    <li>@ConnectedSystemText.DangerListExports</li>
+                </ul>
+                <MudText>
+                    @ConnectedSystemText.DangerJoinedText
+                </MudText>
+
+                @if (ConnectedSystem.Status == ConnectedSystemStatus.Deleting)
+                {
+                    <MudText>
+                        @string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectedSystemText.DangerFencedNote, ConnectedSystemText.ConnectedSystemDeprovisionThroughSynchronisation, ConnectedSystemText.ConnectedSystemDeleteImmediatelyKeepData)
+                    </MudText>
+                }
+            </div>
+
+            @* Stays live for a fenced (Status = Deleting) system: the dialog's two modes become the retry and
+               finish-immediately exits (#809), and the server refuses anything that cannot proceed. *@
+            <MudButton
+                Variant="Variant.Outlined"
+                Color="Color.Error"
+                DropShadow="false"
+                StartIcon="@Icons.Material.Filled.Delete"
+                OnClick="HandleShowDeleteConfirmationAsync">
+                @ConnectedSystemText.DangerDeleteSystem
+            </MudButton>
+        </SectionStack>
+    </MudPaper>
+</SectionStack>
 
 @code {
     [Parameter, EditorRequired]

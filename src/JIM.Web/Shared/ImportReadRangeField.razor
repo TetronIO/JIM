@@ -28,65 +28,74 @@
             }
         }
 
-        <MudButton Variant="Variant.Text"
-                   Size="Size.Small"
-                   Color="Color.Inherit"
-                   DropShadow="false"
-                   Class="jim-import-read-range-toggle"
-                   StartIcon="@(_stateShown ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.ExpandMore)"
-                   OnClick="@(() => _stateShown = !_stateShown)">
-            @(_stateShown ? ConnectedSystemText.WatermarkHideState : ConnectedSystemText.WatermarkShowState)
-        </MudButton>
-
-        @if (_stateShown && HasPartitionWatermarks)
-        {
-            @* A Connector that keeps a watermark per partition (#2715): one row each, every value in full. What it keeps for
-               the Connected System as a whole holds no position, so the partitions are the state worth reading. *@
-            <MudText Typo="Typo.button" Class="mud-text-secondary d-block mt-2">@ConnectedSystemText.WatermarkPerPartition</MudText>
-            <div class="jim-import-partition-watermarks">
-                <MudSimpleTable Dense="true" Outlined="true" Elevation="0">
-                    <colgroup>
-                        <col class="jim-import-partition-watermarks-name-col" />
-                        <col />
-                        <col />
-                    </colgroup>
-                    <thead>
-                        <tr>
-                            <th scope="col">@ConnectedSystemText.PartitionLabel</th>
-                            <th scope="col">@ConnectedSystemText.WatermarkBeforeHeader</th>
-                            <th scope="col">@ConnectedSystemText.WatermarkAfterHeader</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var row in _partitionRows)
-                        {
-                            <tr @key="row.PartitionId" class="jim-import-partition-watermark-row">
-                                <th scope="row" class="jim-import-partition-watermark-name">@row.PartitionName</th>
-                                <td class="jim-import-partition-watermark-before" data-watermark-state="@StateName(row.BeforeState)">
-                                    @PartitionWatermarkCell(row.BeforeState, row.Before)
-                                </td>
-                                <td class="jim-import-partition-watermark-after" data-watermark-state="@StateName(row.AfterState)">
-                                    @PartitionWatermarkCell(row.AfterState, row.After)
-                                </td>
-                            </tr>
-                        }
-                    </tbody>
-                </MudSimpleTable>
-            </div>
-        }
-        else if (_stateShown)
-        {
-            @if (WatermarkFrom != null)
+        <div class="jim-line-stack">
+            <MudButton Variant="Variant.Text"
+                       Size="Size.Small"
+                       Color="Color.Inherit"
+                       DropShadow="false"
+                       Class="jim-import-read-range-toggle"
+                       StartIcon="@(_stateShown ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.ExpandMore)"
+                       OnClick="@(() => _stateShown = !_stateShown)">
+                @(_stateShown ? ConnectedSystemText.WatermarkHideState : ConnectedSystemText.WatermarkShowState)
+            </MudButton>
+            @if (_stateShown && HasPartitionWatermarks)
             {
-                <MudText Typo="Typo.button" Class="mud-text-secondary d-block mt-2">@ConnectedSystemText.WatermarkBeforeLabel</MudText>
-                <div class="jim-json-syntax jim-import-read-range-state">@((MarkupString)Helpers.HighlightJson(Helpers.FormatJson(WatermarkFrom)))</div>
+                @* A Connector that keeps a watermark per partition (#2715): one row each, every value in full. What it keeps for
+                   the Connected System as a whole holds no position, so the partitions are the state worth reading. *@
+                <div class="jim-line-stack">
+                    <MudText Typo="Typo.button" Class="mud-text-secondary d-block">@ConnectedSystemText.WatermarkPerPartition</MudText>
+                    <div class="jim-import-partition-watermarks">
+                        <MudSimpleTable Dense="true" Outlined="true" Elevation="0">
+                            <colgroup>
+                                <col class="jim-import-partition-watermarks-name-col" />
+                                <col />
+                                <col />
+                            </colgroup>
+                            <thead>
+                                <tr>
+                                    <th scope="col">@ConnectedSystemText.PartitionLabel</th>
+                                    <th scope="col">@ConnectedSystemText.WatermarkBeforeHeader</th>
+                                    <th scope="col">@ConnectedSystemText.WatermarkAfterHeader</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var row in _partitionRows)
+                                {
+                                    <tr @key="row.PartitionId" class="jim-import-partition-watermark-row">
+                                        <th scope="row" class="jim-import-partition-watermark-name">@row.PartitionName</th>
+                                        <td class="jim-import-partition-watermark-before" data-watermark-state="@StateName(row.BeforeState)">
+                                            @PartitionWatermarkCell(row.BeforeState, row.Before)
+                                        </td>
+                                        <td class="jim-import-partition-watermark-after" data-watermark-state="@StateName(row.AfterState)">
+                                            @PartitionWatermarkCell(row.AfterState, row.After)
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </MudSimpleTable>
+                    </div>
+                </div>
             }
-            @if (WatermarkTo != null)
+            else if (_stateShown)
             {
-                <MudText Typo="Typo.button" Class="mud-text-secondary d-block mt-2">@ConnectedSystemText.WatermarkAfterLabel</MudText>
-                <div class="jim-json-syntax jim-import-read-range-state">@((MarkupString)Helpers.HighlightJson(Helpers.FormatJson(WatermarkTo)))</div>
+                <FieldStack>
+                    @if (WatermarkFrom != null)
+                    {
+                        <div class="jim-line-stack">
+                            <MudText Typo="Typo.button" Class="mud-text-secondary d-block">@ConnectedSystemText.WatermarkBeforeLabel</MudText>
+                            <div class="jim-json-syntax jim-import-read-range-state">@((MarkupString)Helpers.HighlightJson(Helpers.FormatJson(WatermarkFrom)))</div>
+                        </div>
+                    }
+                    @if (WatermarkTo != null)
+                    {
+                        <div class="jim-line-stack">
+                            <MudText Typo="Typo.button" Class="mud-text-secondary d-block">@ConnectedSystemText.WatermarkAfterLabel</MudText>
+                            <div class="jim-json-syntax jim-import-read-range-state">@((MarkupString)Helpers.HighlightJson(Helpers.FormatJson(WatermarkTo)))</div>
+                        </div>
+                    }
+                </FieldStack>
             }
-        }
+        </div>
     </MudItem>
 }
 

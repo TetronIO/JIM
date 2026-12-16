@@ -90,10 +90,10 @@ print_step "Installing .NET Entity Framework Core tools..."
 # This handles cases where the tool cache becomes corrupted after container rebuilds
 rm -rf ~/.dotnet/tools/dotnet-ef ~/.dotnet/tools/.store/dotnet-ef 2>/dev/null || true
 # Use explicit version to avoid "Settings file not found" errors with latest package
-if dotnet tool install --global dotnet-ef --version 10.0.15; then
-    print_success "dotnet-ef 10.0.15 installed globally"
+if dotnet tool install --global dotnet-ef --version 10.0.16; then
+    print_success "dotnet-ef 10.0.16 installed globally"
 else
-    print_warning "dotnet-ef installation failed - you may need to install manually: dotnet tool install --global dotnet-ef --version 10.0.15"
+    print_warning "dotnet-ef installation failed - you may need to install manually: dotnet tool install --global dotnet-ef --version 10.0.16"
 fi
 
 # Add .NET tools to PATH
@@ -200,17 +200,21 @@ fi
 # PowerShell is installed as a NuGet global tool under ~/.dotnet/tools (added to
 # PATH after the EF tools install above) rather than relying on the copy bundled
 # in the base image, which is a preview (7.6.0-preview.4) and is stripped by the
-# Dockerfile. `dotnet tool install`/`update` resolves the latest *stable* release
-# by default (prereleases need an explicit --prerelease flag) and is
-# architecture-independent. The current stable (7.6.x) targets .NET 10, matching
-# the SDK in the Dockerfile; it stays runtime-compatible as long as it targets the
-# SDK's .NET major. Update a running container in place with:
-#   dotnet tool update --global PowerShell
-print_step "Installing PowerShell (.NET global tool)..."
-if dotnet tool install --global PowerShell 2>/dev/null || dotnet tool update --global PowerShell 2>/dev/null; then
+# Dockerfile. The tool package only installs on an SDK of the .NET major it
+# targets, so the version is held to the PowerShell line built on the SDK in the
+# Dockerfile: 7.6.x targets .NET 10. Left unpinned, `dotnet tool install` picks
+# the latest stable release, and 7.7 (December 2026) targets .NET 11, which fails
+# on the .NET 10 SDK with "Settings file 'DotnetToolSettings.xml' was not found in
+# the package". Move PWSH_VERSION_RANGE forward together with the SDK major.
+# Update a running container in place with:
+#   dotnet tool update --global PowerShell --version '7.6.*'
+PWSH_VERSION_RANGE='7.6.*'
+print_step "Installing PowerShell ${PWSH_VERSION_RANGE} (.NET global tool)..."
+if dotnet tool install --global PowerShell --version "$PWSH_VERSION_RANGE" \
+    || dotnet tool update --global PowerShell --version "$PWSH_VERSION_RANGE"; then
     print_success "PowerShell installed ($(pwsh -NoProfile -Command '$PSVersionTable.PSVersion.ToString()' 2>/dev/null))"
 else
-    print_warning "PowerShell installation failed - install manually: dotnet tool install --global PowerShell"
+    print_warning "PowerShell installation failed (see the error above) - install manually: dotnet tool install --global PowerShell --version '${PWSH_VERSION_RANGE}'"
 fi
 
 # 5a. Install PowerShell Pester module for testing (socat is in the Dockerfile)
@@ -237,7 +241,7 @@ print_step "Installing Playwright MCP browser (Chromium)..."
 # .mcp.json (its --executable-path, or its pinned @playwright/mcp version). Installing via the package's own
 # bundled playwright-core guarantees the revision matches. Idempotent (skips the download when already
 # present) and non-fatal (never blocks container creation).
-PLAYWRIGHT_MCP_VERSION="0.0.86"
+PLAYWRIGHT_MCP_VERSION="0.0.87"
 if npm install -g "@playwright/mcp@${PLAYWRIGHT_MCP_VERSION}" --silent 2>/dev/null \
     && PLAYWRIGHT_CORE_CLI="$(find "$(npm root -g)/@playwright/mcp" -path '*/playwright-core/cli.js' 2>/dev/null | head -1)" \
     && [ -n "$PLAYWRIGHT_CORE_CLI" ] \

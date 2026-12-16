@@ -7,11 +7,13 @@
    Clipboard API does not exist at all. The text arrives selected, so Ctrl+C (Cmd+C on a Mac) is all it takes. *@
 <MudDialog>
     <DialogContent>
-        <MudText Typo="Typo.body2" Class="mb-3">
-            @SharedText.CopyTextExplanation
-        </MudText>
-        <textarea @ref="_textArea" class="jim-copy-text-fallback" readonly rows="@Rows" aria-label="@SharedText.CopyTextAriaLabel"
-                  data-testid="jim-copy-text-fallback" value="@Text"></textarea>
+        <SectionStack>
+            <MudText Typo="Typo.body2">
+                @SharedText.CopyTextExplanation
+            </MudText>
+            <textarea @ref="_textArea" class="jim-copy-text-fallback" readonly rows="@Rows" aria-label="@SharedText.CopyTextAriaLabel"
+                      data-testid="jim-copy-text-fallback" value="@Text"></textarea>
+        </SectionStack>
     </DialogContent>
     <DialogActions>
         <MudButton Variant="Variant.Filled" Color="Color.Primary" DropShadow="false" OnClick="Close">@SharedText.CopyTextDone</MudButton>

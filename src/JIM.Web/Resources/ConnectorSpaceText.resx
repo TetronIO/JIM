@@ -1654,4 +1654,56 @@
     <value>[Binary data: {0} bytes]</value>
     <comment>A binary value; {0} is its length</comment>
   </data>
+  <data name="CsoExportRulesTitle" xml:space="preserve">
+    <value>Export rules for this object</value>
+    <comment>Panel title on the Connected System Object page.</comment>
+  </data>
+  <data name="CsoExportRulesIntro" xml:space="preserve">
+    <value>A rule deprovisions only an object it manages or has covered.</value>
+    <comment>Panel introduction.</comment>
+  </data>
+  <data name="CsoExportRulesColumnRule" xml:space="preserve">
+    <value>Synchronisation Rule</value>
+    <comment>Column header.</comment>
+  </data>
+  <data name="CsoExportRulesColumnRelationship" xml:space="preserve">
+    <value>Relationship</value>
+    <comment>Column header.</comment>
+  </data>
+  <data name="CsoExportRulesColumnSince" xml:space="preserve">
+    <value>Since</value>
+    <comment>Column header: when the relationship began.</comment>
+  </data>
+  <data name="CsoExportRulesColumnAction" xml:space="preserve">
+    <value>Deprovisioning Action</value>
+    <comment>Column header.</comment>
+  </data>
+  <data name="CsoExportRuleManages" xml:space="preserve">
+    <value>Manages</value>
+    <comment>Relationship chip: the rule provisioned the account or matched it on export.</comment>
+  </data>
+  <data name="CsoExportRuleCovers" xml:space="preserve">
+    <value>Covers</value>
+    <comment>Relationship chip: the rule writes attributes to the object without managing it.</comment>
+  </data>
+  <data name="CsoExportRuleNeverCovered" xml:space="preserve">
+    <value>Never covered</value>
+    <comment>Relationship chip: the rule has neither managed nor covered the object.</comment>
+  </data>
+  <data name="CsoExportRuleLeavingDelete" xml:space="preserve">
+    <value>Leaving: delete queued</value>
+    <comment>Relationship chip: a delete is queued for the object.</comment>
+  </data>
+  <data name="CsoExportRuleLeavingDisable" xml:space="preserve">
+    <value>Leaving: disable queued</value>
+    <comment>Relationship chip: a disable is queued for the object.</comment>
+  </data>
+  <data name="CsoExportRuleActionNotApplicable" xml:space="preserve">
+    <value>{0} (does not apply)</value>
+    <comment>Deprovisioning action of a rule that has never covered the object. {0} is the action.</comment>
+  </data>
+  <data name="CsoExportRulesEmpty" xml:space="preserve">
+    <value>No export Synchronisation Rule targets this object's type.</value>
+    <comment>Empty state of the export rules panel.</comment>
+  </data>
 </root>

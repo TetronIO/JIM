@@ -17,68 +17,72 @@
 }
 else if (!string.IsNullOrWhiteSpace(Expression))
 {
-    <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">
-        @SyncRuleText.ExprTestIntro
-    </MudText>
-
-    @if (_inputs.Count == 0)
-    {
+    <FieldStack>
         <MudText Typo="Typo.body2" Class="mud-text-secondary">
-            @SyncRuleText.ExprTestNoAttributes
+            @SyncRuleText.ExprTestIntro
         </MudText>
-    }
-    else
-    {
-        <MudGrid Spacing="2" Class="mt-1">
-            @foreach (var input in _inputs)
-            {
-                var accessor = input.Accessor;
-                <MudItem xs="12" sm="6">
-                    <MudTextField T="string" Label="@accessor" Variant="Variant.Outlined" Margin="Margin.Dense"
-                                  Immediate="true" Clearable="true"
-                                  Value="@GetSampleValue(accessor)"
-                                  ValueChanged="@(v => SetSampleValue(accessor, v))" />
-                </MudItem>
-            }
-        </MudGrid>
-    }
 
-    @if (_result != null)
-    {
-        @if (_result.IsValid)
+        @if (_inputs.Count == 0)
         {
-            <MudPaper Outlined="true" Class="pa-3 mt-3">
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">@SyncRuleText.ExprTestOutput</MudText>
-                @if (_outputLines.Count == 0)
-                {
-                    <MudText Typo="Typo.body1"><EmptyValue /></MudText>
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                        @SyncRuleText.ExprTestNoValue
-                    </MudText>
-                }
-                else
-                {
-                    @* One value per line, each as JIM writes it to a Text attribute *@
-                    @foreach (var line in _outputLines)
-                    {
-                        <MudText Typo="Typo.body1" Class="jim-expression-output">@line</MudText>
-                    }
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@string.Format(System.Globalization.CultureInfo.CurrentCulture, SyncRuleText.ExprTestResultType, _result.ResultType)</MudText>
-                }
-            </MudPaper>
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                @SyncRuleText.ExprTestNoAttributes
+            </MudText>
         }
         else
         {
-            <MudAlert Severity="Severity.Error" Class="mt-3">
-                @MessageDisplay.Show(_result.ErrorDetail, _result.ErrorMessage)
-                @if (_errorPosition.HasValue)
-                {
-                    var position = _errorPosition.Value;
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@string.Format(System.Globalization.CultureInfo.CurrentCulture, SyncRuleText.ExprTestPosition, position)</MudText>
-                }
-            </MudAlert>
+            <div>
+                <MudGrid Spacing="2">
+                    @foreach (var input in _inputs)
+                    {
+                        var accessor = input.Accessor;
+                        <MudItem xs="12" sm="6">
+                            <MudTextField T="string" Label="@accessor" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                          Immediate="true" Clearable="true"
+                                          Value="@GetSampleValue(accessor)"
+                                          ValueChanged="@(v => SetSampleValue(accessor, v))" />
+                        </MudItem>
+                    }
+                </MudGrid>
+            </div>
         }
-    }
+
+        @if (_result != null)
+        {
+            @if (_result.IsValid)
+            {
+                <MudPaper Outlined="true" Class="pa-3">
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@SyncRuleText.ExprTestOutput</MudText>
+                    @if (_outputLines.Count == 0)
+                    {
+                        <MudText Typo="Typo.body1"><EmptyValue /></MudText>
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                            @SyncRuleText.ExprTestNoValue
+                        </MudText>
+                    }
+                    else
+                    {
+                        @* One value per line, each as JIM writes it to a Text attribute *@
+                        @foreach (var line in _outputLines)
+                        {
+                            <MudText Typo="Typo.body1" Class="jim-expression-output">@line</MudText>
+                        }
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@string.Format(System.Globalization.CultureInfo.CurrentCulture, SyncRuleText.ExprTestResultType, _result.ResultType)</MudText>
+                    }
+                </MudPaper>
+            }
+            else
+            {
+                <MudAlert Severity="Severity.Error">
+                    @MessageDisplay.Show(_result.ErrorDetail, _result.ErrorMessage)
+                    @if (_errorPosition.HasValue)
+                    {
+                        var position = _errorPosition.Value;
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@string.Format(System.Globalization.CultureInfo.CurrentCulture, SyncRuleText.ExprTestPosition, position)</MudText>
+                    }
+                </MudAlert>
+            }
+        }
+    </FieldStack>
 }
 
 @code {

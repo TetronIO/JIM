@@ -26,42 +26,44 @@
         }
         else
         {
-        <div>
+        <SectionStack>
             <MudText Class="mud-text-secondary">
                 @SchemaText.AuxIntro
             </MudText>
 
-            <MudGrid Class="mt-2">
-                <MudItem xs="12" md="7">
-                    <SearchField @bind-Value="_search" Label="@SchemaText.AuxSearchLabel" Margin="Margin.None" IconSize="Size.Small" />
-                </MudItem>
-                <MudItem xs="12" md="5" Class="d-flex align-center justify-md-end">
-                    <MudChipSet T="OfferFilter"
-                                SelectionMode="SelectionMode.SingleSelection"
-                                SelectedValue="_filter"
-                                SelectedValueChanged="@((OfferFilter value) => _filter = value)">
-                        <MudChip Value="OfferFilter.Suggested" Color="Color.Primary" data-testid="jim-aux-filter-suggested"
-                                 Variant="@(_filter == OfferFilter.Suggested ? Variant.Filled : Variant.Outlined)">
-                            @string.Format(CultureInfo.CurrentCulture, SchemaText.AuxChipSuggested, SuggestedCount)
-                        </MudChip>
-                        <MudChip Value="OfferFilter.InUse" Color="Color.Primary" data-testid="jim-aux-filter-in-use"
-                                 Variant="@(_filter == OfferFilter.InUse ? Variant.Filled : Variant.Outlined)">
-                            @string.Format(CultureInfo.CurrentCulture, SchemaText.AuxChipInUse, InUseCount)
-                        </MudChip>
-                        <MudChip Value="OfferFilter.All" Color="Color.Default" data-testid="jim-aux-filter-all"
-                                 Variant="@(_filter == OfferFilter.All ? Variant.Filled : Variant.Outlined)">
-                            @string.Format(CultureInfo.CurrentCulture, SchemaText.ChipAll, Offers.Count)
-                        </MudChip>
-                    </MudChipSet>
-                </MudItem>
-            </MudGrid>
+            <div>
+                <MudGrid>
+                    <MudItem xs="12" md="7">
+                        <SearchField @bind-Value="_search" Label="@SchemaText.AuxSearchLabel" Margin="Margin.None" IconSize="Size.Small" />
+                    </MudItem>
+                    <MudItem xs="12" md="5" Class="d-flex align-center justify-md-end">
+                        <MudChipSet T="OfferFilter"
+                                    SelectionMode="SelectionMode.SingleSelection"
+                                    SelectedValue="_filter"
+                                    SelectedValueChanged="@((OfferFilter value) => _filter = value)">
+                            <MudChip Value="OfferFilter.Suggested" Color="Color.Primary" data-testid="jim-aux-filter-suggested"
+                                     Variant="@(_filter == OfferFilter.Suggested ? Variant.Filled : Variant.Outlined)">
+                                @string.Format(CultureInfo.CurrentCulture, SchemaText.AuxChipSuggested, SuggestedCount)
+                            </MudChip>
+                            <MudChip Value="OfferFilter.InUse" Color="Color.Primary" data-testid="jim-aux-filter-in-use"
+                                     Variant="@(_filter == OfferFilter.InUse ? Variant.Filled : Variant.Outlined)">
+                                @string.Format(CultureInfo.CurrentCulture, SchemaText.AuxChipInUse, InUseCount)
+                            </MudChip>
+                            <MudChip Value="OfferFilter.All" Color="Color.Default" data-testid="jim-aux-filter-all"
+                                     Variant="@(_filter == OfferFilter.All ? Variant.Filled : Variant.Outlined)">
+                                @string.Format(CultureInfo.CurrentCulture, SchemaText.ChipAll, Offers.Count)
+                            </MudChip>
+                        </MudChipSet>
+                    </MudItem>
+                </MudGrid>
+            </div>
 
             @{
                 var visible = VisibleOffers().ToList();
             }
             @if (visible.Count == 0)
             {
-                <MudText Class="mud-text-secondary mt-4" data-testid="jim-aux-none">
+                <MudText Class="mud-text-secondary" data-testid="jim-aux-none">
                     @(string.IsNullOrWhiteSpace(_search)
                         ? SchemaText.AuxNothingSuggested
                         : SchemaText.AuxNoMatch)
@@ -69,7 +71,7 @@
             }
             else
             {
-                <div class="jim-aux-list mt-3">
+                <div class="jim-aux-list">
                     @foreach (var offer in visible)
                     {
                         var isExpanded = _expanded.Contains(offer.ObjectType.Id);
@@ -143,7 +145,7 @@
             }
 
             @* ─── Discovery ─── *@
-            <MudDivider Class="my-4" />
+            <MudDivider />
             <div class="d-flex align-center flex-wrap gap-2">
                 @* The classes above come from the schema; discovery is a different read, of the entries, and says
                    which of those classes are in use. Said explicitly, because a list of classes beside "discovery
@@ -173,52 +175,55 @@
 
             @if (_discoveryOpen)
             {
-                <div class="mt-2" data-testid="jim-aux-discovery">
-                    <MudText Class="mb-2">
-                        @string.Format(CultureInfo.CurrentCulture, SchemaText.AuxDiscoveryIntro, ConnectedSystem.Name)
-                                                                    </MudText>
-                    <MudRadioGroup T="AuxiliaryClassDiscoveryScope" @bind-Value="_scope">
-                        <MudRadio T="AuxiliaryClassDiscoveryScope" Value="AuxiliaryClassDiscoveryScope.QuickSample" Color="Color.Primary">
-                            @SchemaText.AuxQuickSample
-                        </MudRadio>
-                        <MudText Typo="Typo.caption" Class="d-block ml-8 mb-2 mud-text-secondary">
-                            @SchemaText.AuxQuickSampleHelp
-                                                    </MudText>
-                        <MudRadio T="AuxiliaryClassDiscoveryScope" Value="AuxiliaryClassDiscoveryScope.FullScan" Color="Color.Primary">
-                            @SchemaText.AuxFullScan
-                        </MudRadio>
-                        <MudText Typo="Typo.caption" Class="d-block ml-8 mud-text-secondary">
-                            @SchemaText.AuxFullScanHelp
-                                                                                </MudText>
-                    </MudRadioGroup>
+                <div data-testid="jim-aux-discovery">
+                    <SectionStack>
+                        <MudText>
+                            @string.Format(CultureInfo.CurrentCulture, SchemaText.AuxDiscoveryIntro, ConnectedSystem.Name)
+                                                                        </MudText>
+                        <OptionStack>
+                            <MudRadioGroup T="AuxiliaryClassDiscoveryScope" @bind-Value="_scope">
+                                <MudRadio T="AuxiliaryClassDiscoveryScope" Value="AuxiliaryClassDiscoveryScope.QuickSample" Color="Color.Primary">
+                                    @SchemaText.AuxQuickSample
+                                </MudRadio>
+                                <OptionHelp>
+                                    @SchemaText.AuxQuickSampleHelp
+                                                            </OptionHelp>
+                                <MudRadio T="AuxiliaryClassDiscoveryScope" Value="AuxiliaryClassDiscoveryScope.FullScan" Color="Color.Primary">
+                                    @SchemaText.AuxFullScan
+                                </MudRadio>
+                                <OptionHelp>
+                                    @SchemaText.AuxFullScanHelp
+                                                                                        </OptionHelp>
+                            </MudRadioGroup>
+                        </OptionStack>
 
-                    @if (_scope == AuxiliaryClassDiscoveryScope.QuickSample)
-                    {
-                        <MudNumericField T="int"
-                                         @bind-Value="_sampleSizePerObjectType"
-                                         Label="@SchemaText.AuxEntriesPerType"
-                                         Variant="Variant.Outlined"
-                                         Min="1"
-                                         Max="1000000"
-                                         Immediate="true"
-                                         Class="mt-3"
-                                         Style="max-width: 20rem;" />
-                    }
+                        @if (_scope == AuxiliaryClassDiscoveryScope.QuickSample)
+                        {
+                            <MudNumericField T="int"
+                                             @bind-Value="_sampleSizePerObjectType"
+                                             Label="@SchemaText.AuxEntriesPerType"
+                                             Variant="Variant.Outlined"
+                                             Min="1"
+                                             Max="1000000"
+                                             Immediate="true"
+                                             Style="max-width: 20rem;" />
+                        }
 
-                    <MudButton Variant="Variant.Filled" Class="mt-3"
-                               Disabled="@(_startingDiscovery || !CanStartDiscovery())"
-                               OnClick="HandleRunDiscoveryAsync"
-                               data-testid="jim-aux-discovery-run">
-                        @SchemaText.AuxDiscoverInUse
-                    </MudButton>
+                        <MudButton Variant="Variant.Filled"
+                                   Disabled="@(_startingDiscovery || !CanStartDiscovery())"
+                                   OnClick="HandleRunDiscoveryAsync"
+                                   data-testid="jim-aux-discovery-run">
+                            @SchemaText.AuxDiscoverInUse
+                        </MudButton>
+                    </SectionStack>
                 </div>
             }
-        </div>
+        </SectionStack>
         }
     </DialogContent>
     <DialogActions>
-        <MudButton Variant="Variant.Text" OnClick="Cancel" Class="ma-4" DropShadow="false">@CommonText.Cancel</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="ma-4" DropShadow="false"
+        <MudButton Variant="Variant.Text" OnClick="Cancel" DropShadow="false">@CommonText.Cancel</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" DropShadow="false"
                    Disabled="@(_saving || !HasChanges)"
                    OnClick="ApplyAsync"
                    data-testid="jim-aux-apply">

@@ -16,8 +16,10 @@
     {
         <MudText Class="mx-2 mud-text-disabled">|</MudText>
     }
+    @* One line, and it keeps its width: in a crowded toolbar the count is the last thing that should give way, since
+       a count broken over three lines no longer reads as one. *@
     @* i18n: exempt - CSS class names, not text *@
-    <MudText Typo="Typo.body2" Class="@($"mud-text-secondary {Class}".TrimEnd())">@DisplayText(count)</MudText>
+    <MudText Typo="Typo.body2" Class="@($"mud-text-secondary jim-nowrap flex-shrink-0 {Class}".TrimEnd())">@DisplayText(count)</MudText>
 }
 
 @code {

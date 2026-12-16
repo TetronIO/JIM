@@ -34,23 +34,25 @@
             }
         </div>
 
-        <div class="pa-4">
-            @foreach (var sentence in IntroSentences())
-            {
-                <MudText Typo="Typo.body1" Class="mb-2">@sentence</MudText>
-            }
+        <SectionStack Class="pa-4">
+            <div class="jim-line-stack">
+                @foreach (var sentence in IntroSentences())
+                {
+                    <MudText Typo="Typo.body1">@sentence</MudText>
+                }
+            </div>
 
             @if (IsRunContext && RunCount == null && !string.IsNullOrEmpty(RecordedMessage))
             {
                 @* An item recorded before the count existed: its own message is the only record of what the run said. *@
-                <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">@string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectorSpaceText.UrefRecordedByRun, RecordedMessage)</MudText>
+                <MudText Typo="Typo.body2" Class="mud-text-secondary jim-section-caption">@string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectorSpaceText.UrefRecordedByRun, RecordedMessage)</MudText>
             }
 
             @if (_summary is { TotalCount: > 0 } summary && _context != null)
             {
                 @* Captured here: the table's cell templates are lambdas, which null-state does not flow into. *@
                 var objectTypeName = _context.ObjectTypeName;
-                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="flex-wrap mt-3">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="flex-wrap">
                     <MudText Typo="Typo.body2" Class="mud-text-secondary">@ConnectorSpaceText.UrefLikelyCause</MudText>
                     @foreach (var cause in summary.Causes)
                     {
@@ -61,11 +63,13 @@
                 </MudStack>
 
                 @* Every distinct next step in full, so the table below can keep each row to one line. *@
-                <MudText Typo="Typo.subtitle2" Class="mt-4 mb-1">@ConnectorSpaceText.UrefNextSteps</MudText>
-                <UnresolvedReferenceNextSteps Fixes="@summary.Fixes"
-                                              ConnectedSystemId="@ConnectedSystemId"
-                                              ConnectedSystemName="@_context.ConnectedSystemName"
-                                              ObjectTypeName="@objectTypeName" />
+                <div class="jim-line-stack">
+                    <MudText Typo="Typo.subtitle2">@ConnectorSpaceText.UrefNextSteps</MudText>
+                    <UnresolvedReferenceNextSteps Fixes="@summary.Fixes"
+                                                  ConnectedSystemId="@ConnectedSystemId"
+                                                  ConnectedSystemName="@_context.ConnectedSystemName"
+                                                  ObjectTypeName="@objectTypeName" />
+                </div>
 
                 <VirtualisedDataGrid T="ConnectedSystemObjectUnresolvedReference"
                                      ContainerId="@ContainerId"
@@ -75,7 +79,6 @@
                                      LoadWindow="LoadWindowAsync"
                                      ExpectedItemCount="@summary.TotalCount"
                                      MaxHeight="@GridMaxHeight"
-                                     GridClass="mt-4"
                                      SingularName="@ConnectorSpaceText.UrefSingular"
                                      PluralName="@ConnectorSpaceText.PexUnresolvedTitle"
                                      SearchPlaceholder="@ConnectorSpaceText.UrefSearchPlaceholder">
@@ -147,12 +150,12 @@
 
             @if (IsRunContext && ConnectedSystemObjectId is { } objectId && _context != null)
             {
-                <MudButton Variant="Variant.Text" Class="mt-3"
+                <MudButton Variant="Variant.Text"
                            Href="@($"/admin/connected-systems/{ConnectedSystemId}/connector-space/{objectId}")">
                     @ConnectorSpaceText.UrefViewObject
                 </MudButton>
             }
-        </div>
+        </SectionStack>
     </MudPaper>
 }
 

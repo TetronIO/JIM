@@ -154,18 +154,6 @@
     <value>How many times to retry a request that failed for a temporary reason, such as throttling (HTTP 429) or Graph being briefly unavailable, from 0 to 10. JIM waits as long as Graph asks before each retry.</value>
     <comment>The description of the "Maximum Retries" setting of the JIM Microsoft Entra ID Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
   </data>
-  <data name="Setting_Source_of_Authority_Label" xml:space="preserve">
-    <value>Source of Authority</value>
-    <comment>The label of the "Source of Authority" setting of the JIM Microsoft Entra ID Connector.</comment>
-  </data>
-  <data name="Setting_Track_Source_of_Authority_Changes_Label" xml:space="preserve">
-    <value>Track Source of Authority Changes</value>
-    <comment>The label of the "Track Source of Authority Changes" setting of the JIM Microsoft Entra ID Connector.</comment>
-  </data>
-  <data name="Setting_Track_Source_of_Authority_Changes_Description" xml:space="preserve">
-    <value>Whether to read, for each object synchronised from Active Directory, whether its Source of Authority has been switched to Entra ID, or switched back, so sourceOfAuthority shows where it is managed now. Turn it on in a hybrid tenant whose objects have their Source of Authority switched. It needs the User-OnPremisesSyncBehavior.ReadWrite.All and Group-OnPremisesSyncBehavior.ReadWrite.All permissions, the only ones Microsoft offers for reading it, which also allow changing it. Off, an object synchronised from Active Directory always reads as onPremisesDirectory.</value>
-    <comment>The description of the "Track Source of Authority Changes" setting of the JIM Microsoft Entra ID Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
-  </data>
   <data name="Schema_user_id_Description" xml:space="preserve">
     <value>The object's identifier, assigned by Entra ID and never changed. The External ID.</value>
     <comment>The description of the Microsoft Entra ID Connector's "id" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
@@ -383,7 +371,7 @@
     <comment>The description of the Microsoft Entra ID Connector's "extensionAttribute15" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
   </data>
   <data name="Schema_user_sourceOfAuthority_Description" xml:space="preserve">
-    <value>Where the user is managed, derived by JIM: cloud (in Entra ID, so JIM can write to it through Microsoft Graph), onPremisesDirectory (synchronised from Active Directory, so most attributes are written there instead) or externalEntraDirectory (a guest from another tenant). An object whose Source of Authority was switched to Entra ID reads as cloud only with Track Source of Authority Changes on. Flow it into a Metaverse Attribute to scope export Synchronisation Rules on it.</value>
+    <value>Where the user is managed, derived by JIM: cloud (in Entra ID, so JIM can write to it through Microsoft Graph), onPremisesDirectory (synchronised from Active Directory, so most attributes are written there instead) or externalEntraDirectory (a guest from another tenant). An object whose Source of Authority is switched to Entra ID reads as cloud. Flow it into a Metaverse Attribute to scope export Synchronisation Rules on it.</value>
     <comment>The description of the Microsoft Entra ID Connector's "sourceOfAuthority" user attribute, shown on the Schema tab. Attribute names stay in English.</comment>
   </data>
   <data name="Schema_group_id_Description" xml:space="preserve">
@@ -471,7 +459,7 @@
     <comment>The description of the Microsoft Entra ID Connector's "onPremisesDomainName" group attribute, shown on the Schema tab. Attribute names stay in English.</comment>
   </data>
   <data name="Schema_group_sourceOfAuthority_Description" xml:space="preserve">
-    <value>Where the group is managed, derived by JIM: cloud (in Entra ID, so JIM can write to it through Microsoft Graph), onPremisesDirectory (synchronised from Active Directory, so most attributes are written there instead) or externalEntraDirectory (a guest from another tenant). An object whose Source of Authority was switched to Entra ID reads as cloud only with Track Source of Authority Changes on. Flow it into a Metaverse Attribute to scope export Synchronisation Rules on it.</value>
+    <value>Where the group is managed, derived by JIM: cloud (in Entra ID, so JIM can write to it through Microsoft Graph), onPremisesDirectory (synchronised from Active Directory, so most attributes are written there instead) or externalEntraDirectory (a guest from another tenant). An object whose Source of Authority is switched to Entra ID reads as cloud. Flow it into a Metaverse Attribute to scope export Synchronisation Rules on it.</value>
     <comment>The description of the Microsoft Entra ID Connector's "sourceOfAuthority" group attribute, shown on the Schema tab. Attribute names stay in English.</comment>
   </data>
   <data name="Phase_graph_prepare" xml:space="preserve">
@@ -534,17 +522,9 @@
     <value>The selected attributes of {0}, or the Connector's permission to read hidden group membership, have changed since the last Full Import, and Microsoft Graph reports changes only to what was read then.</value>
     <comment>Why a Delta Import read every object. {0} = users or groups (a Collection_ message).</comment>
   </data>
-  <data name="Import_SourceOfAuthoritySwitched" xml:space="preserve">
-    <value>The Source of Authority of some {0} has been switched between Active Directory and Entra ID since the last import, or tracking it was turned on or off, which Microsoft Graph's changes do not report, so every one is read to bring its sourceOfAuthority up to date.</value>
-    <comment>Why a Delta Import read every object. {0} = users or groups (a Collection_ message). sourceOfAuthority is an attribute name; do not translate it.</comment>
-  </data>
   <data name="Import_DeltaLinkRefused" xml:space="preserve">
     <value>Microsoft Graph no longer honours the delta link for {0} ({1}). A link expires after seven days without use, and Graph can also ask for every object to be read again after maintenance on the tenant; run a Delta Import at least weekly to keep the link alive.</value>
     <comment>Why a Delta Import read every object. {0} = users or groups (a Collection_ message), {1} = Graph's error code or HTTP status.</comment>
-  </data>
-  <data name="Import_SourceOfAuthorityUnreadable" xml:space="preserve">
-    <value>{0} is on, but Microsoft Graph would not say which synchronised {1} have had their Source of Authority switched to Entra ID ({2}), so a switched one reads as onPremisesDirectory. Grant the {3} application permission, or turn the setting off.</value>
-    <comment>Import warning. {0} = the Track Source of Authority Changes setting's name, {1} = users or groups (a Collection_ message), {2} = Graph's error code or HTTP status, {3} = an application permission. onPremisesDirectory is a value; do not translate it.</comment>
   </data>
   <data name="Export_NotUserOrGroup" xml:space="preserve">
     <value>The Microsoft Entra ID Connector writes users and groups; this change is for '{0}'.</value>

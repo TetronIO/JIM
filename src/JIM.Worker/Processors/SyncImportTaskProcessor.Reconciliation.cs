@@ -12,6 +12,7 @@ using JIM.Application.Services;
 using JIM.Models.Activities;
 using JIM.Models.Enums;
 using JIM.Models.Exceptions;
+using JIM.Models.Interfaces;
 using JIM.Models.Staging;
 using JIM.Models.Transactional;
 using JIM.Models.Utility;
@@ -98,8 +99,32 @@ public partial class SyncImportTaskProcessor
         public int TotalRetry;
         public int TotalHeld;
         public int TotalHeldForExchange;
+        public int TotalHeldForSettling;
         public int TotalReleased;
         public int ExportsDeleted;
+    }
+
+    /// <summary>
+    /// The instant after which an export is still inside the settling window this Connected System's Connector declares
+    /// (<see cref="IConnectorExportSettling"/>, #3210), or null when it declares none, which is every Connector whose
+    /// Connected System is not eventually consistent. Null until <see cref="RecordExportSettlingCutoffAtImportStart"/> runs.
+    /// </summary>
+    private DateTime? _exportSettlingCutoff;
+
+    /// <summary>
+    /// Works out, before the Connector reads anything, which exports this import is too early to judge (#3210). What an
+    /// import returns can be as old as its start, so the Connector's settling window is measured back from here and not
+    /// from when each object is reconciled: an object read nine minutes after its export is no less stale for being
+    /// judged two minutes later.
+    /// </summary>
+    private void RecordExportSettlingCutoffAtImportStart()
+    {
+        var window = (_connector as IConnectorExportSettling)?.ExportSettlingWindow;
+        _exportSettlingCutoff = SyncEngine.GetExportSettlingCutoff(window, _time.GetUtcNow().UtcDateTime);
+        if (_exportSettlingCutoff is { } cutoff)
+            Log.Debug("RecordExportSettlingCutoffAtImportStart: The Connector of Connected System {ConnectedSystemId} declares an export settling " +
+                "window of {Window}; an exported change this import does not show is held if it was last exported after {Cutoff:o}",
+                _connectedSystem.Id, window, cutoff);
     }
 
     /// <summary>
@@ -527,7 +552,8 @@ public partial class SyncImportTaskProcessor
 
                     var result = new PendingExportReconciliationResult();
                     _syncEngine.ReconcileCsoAgainstPendingExport(cso, pendingExport, result, metaverseObjectIdsOwedPassword,
-                        connectedSystemObjectIdsWithExchangeChange, probedValuesByCsoId.GetValueOrDefault(cso.Id), run.DeletedObjectIds);
+                        connectedSystemObjectIdsWithExchangeChange, probedValuesByCsoId.GetValueOrDefault(cso.Id), run.DeletedObjectIds,
+                        _exportSettlingCutoff);
                     run.ReconciledObjectIds.TryAdd(cso.Id, 0);
 
                     if (isFirstBatch)
@@ -694,7 +720,9 @@ public partial class SyncImportTaskProcessor
     /// <summary>
     /// Records what reconciliation decided for one object: counts it, collects its Pending Export for deletion or update,
     /// and merges an ExportConfirmed or ExportFailed outcome onto the object's execution item from the import, or raises
-    /// an item of its own where the import changed nothing about the object (one item per object). Thread-safe.
+    /// an item of its own where the import changed nothing about the object (one item per object). A change held while an
+    /// eventually consistent Connected System settles (#3210) is stated on the item the same way, as information.
+    /// Thread-safe.
     /// </summary>
     private void RecordReconciliationResult(PendingExportReconciliationRun run, ConnectedSystemObject cso, PendingExport? pendingExport,
         PendingExportReconciliationResult result, Dictionary<Guid, ActivityRunProfileExecutionItem> importItemsByCsoId,
@@ -706,33 +734,43 @@ public partial class SyncImportTaskProcessor
         Interlocked.Add(ref run.TotalHeld, result.HeldChanges.Count);
         // Likewise a change Exchange still owes (#2021).
         Interlocked.Add(ref run.TotalHeldForExchange, result.HeldForExchangeChanges.Count);
+        // A change held while an eventually consistent Connected System settles (#3210) changes nothing either, but it is
+        // never silent: it is stated on the object's item below.
+        Interlocked.Add(ref run.TotalHeldForSettling, result.HeldForSettlingChanges.Count);
 
-        if (!result.HasChanges)
+        if (!result.HasChanges && result.HeldForSettlingChanges.Count == 0)
             return;
 
-        Interlocked.Add(ref run.TotalConfirmed, result.ConfirmedChanges.Count);
-        Interlocked.Add(ref run.TotalRetry, result.RetryChanges.Count);
-        // A release is persisted with the Pending Export below, but raises no item: the interim value was written on
-        // purpose, so it is not an unconfirmed export (#2039).
-        Interlocked.Add(ref run.TotalReleased, result.ReleasedChanges.Count);
-
-        if (result.PendingExportToDelete != null)
+        // A hold alone leaves the Pending Export exactly as it is, so there is nothing of it to write.
+        if (result.HasChanges)
         {
-            pendingExportsToDelete.Add(result.PendingExportToDelete);
-            Interlocked.Increment(ref run.ExportsDeleted);
-        }
-        else if (result.PendingExportToUpdate != null)
-        {
-            pendingExportsToUpdate.Add(result.PendingExportToUpdate);
+            Interlocked.Add(ref run.TotalConfirmed, result.ConfirmedChanges.Count);
+            Interlocked.Add(ref run.TotalRetry, result.RetryChanges.Count);
+            // A release is persisted with the Pending Export below, but raises no item: the interim value was written on
+            // purpose, so it is not an unconfirmed export (#2039).
+            Interlocked.Add(ref run.TotalReleased, result.ReleasedChanges.Count);
 
-            // Loaded untracked, so EF Core detects no collection removals: confirmed changes are deleted explicitly.
-            foreach (var confirmedChange in result.ConfirmedChanges)
-                confirmedAttrChangesToDelete.Add(confirmedChange);
+            if (result.PendingExportToDelete != null)
+            {
+                pendingExportsToDelete.Add(result.PendingExportToDelete);
+                Interlocked.Increment(ref run.ExportsDeleted);
+            }
+            else if (result.PendingExportToUpdate != null)
+            {
+                pendingExportsToUpdate.Add(result.PendingExportToUpdate);
+
+                // Loaded untracked, so EF Core detects no collection removals: confirmed changes are deleted explicitly.
+                foreach (var confirmedChange in result.ConfirmedChanges)
+                    confirmedAttrChangesToDelete.Add(confirmedChange);
+            }
         }
 
         // Outcomes merge onto the object's execution item from the import where it has one (one item per object);
         // otherwise (a confirming import that changed nothing about the object) reconciliation raises one.
         importItemsByCsoId.TryGetValue(cso.Id, out var existingRpei);
+
+        // The item reconciliation raised for this object's confirmed changes, which a held change is stated on too.
+        ActivityRunProfileExecutionItem? raisedForConfirmation = null;
 
         if (result.ConfirmedChanges.Count > 0)
         {
@@ -769,8 +807,12 @@ public partial class SyncImportTaskProcessor
                 RecordExportConfirmationCause(executionItem, confirmedOutcome, pendingExport, cso);
 
                 raisedItems.Add(executionItem);
+                raisedForConfirmation = executionItem;
             }
         }
+
+        if (result.HeldForSettlingChanges.Count > 0)
+            RecordChangesHeldForSettling(cso, result.HeldForSettlingChanges, existingRpei, raisedForConfirmation, raisedItems, modifiedImportItems);
 
         // Changes not confirmed: reported at every import that misses them (#2119).
         if (result.RetryChanges.Count == 0)
@@ -819,6 +861,91 @@ public partial class SyncImportTaskProcessor
 
             raisedItems.Add(executionItem);
         }
+    }
+
+    /// <summary>
+    /// States on the object's execution item that exported changes the import does not show were held because the
+    /// Connected System is eventually consistent and has not caught up with them (#3210). The statement is information: no
+    /// error type is set, so the item is not counted as an error and the Activity does not complete with a warning on its
+    /// account. It is recorded whatever the sync outcome tracking level; the ExportAwaitingConfirmation outcome, which is
+    /// what the Activity's statistics count, is recorded only where outcomes are tracked. Merged onto the import's own item
+    /// for the object, else onto the item raised for its confirmed changes, else onto an item raised here. Thread-safe.
+    /// </summary>
+    private void RecordChangesHeldForSettling(ConnectedSystemObject cso, List<PendingExportAttributeValueChange> heldChanges,
+        ActivityRunProfileExecutionItem? importItem, ActivityRunProfileExecutionItem? raisedForConfirmation,
+        ConcurrentBag<ActivityRunProfileExecutionItem> raisedItems, ConcurrentDictionary<Guid, ActivityRunProfileExecutionItem> modifiedImportItems)
+    {
+        var heldAttrNames = string.Join(", ", heldChanges
+            .GroupBy(c => c.Attribute?.Name ?? "unknown")
+            .Select(g => g.Count() > 1 ? $"{g.Key} (x{g.Count()})" : g.Key));
+        var statement = ActivityMessage.Create(nameof(ActivityMessages.ExportAwaitingConfirmation), ActivityMessage.Plain(heldChanges.Count), heldAttrNames);
+
+        var item = importItem ?? raisedForConfirmation;
+        if (item == null)
+        {
+            item = new ActivityRunProfileExecutionItem
+            {
+                Activity = _activity,
+                ConnectedSystemObject = cso,
+                ConnectedSystemObjectId = cso.Id,
+                ObjectChangeType = ObjectChangeType.Updated
+            };
+            item.SnapshotCsoDisplayFields(cso);
+            raisedItems.Add(item);
+        }
+        else if (importItem != null)
+        {
+            modifiedImportItems.TryAdd(importItem.Id, importItem);
+        }
+
+        item.InformationMessageDetail = statement;
+        if (_syncOutcomeTrackingLevel != ActivityRunProfileExecutionItemSyncOutcomeTrackingLevel.None)
+        {
+            SyncOutcomeBuilder.AddRootOutcome(item,
+                ActivityRunProfileExecutionItemSyncOutcomeType.ExportAwaitingConfirmation,
+                detailCount: heldChanges.Count);
+        }
+    }
+
+    /// <summary>
+    /// How many exported Creates this run held because a complete read did not list their objects and the Create was last
+    /// sent inside the Connector's settling window (#3210), for the run's summary.
+    /// </summary>
+    private int _exportedCreatesHeldForSettling;
+
+    /// <summary>
+    /// States, on an execution item raised for each object, that its exported Create was held: a complete read did not list
+    /// the object, and the Connected System is eventually consistent and was sent the Create too recently for that to mean
+    /// anything (#3210). As for a held change (<see cref="RecordChangesHeldForSettling"/>), the statement is information: no
+    /// error type is set, so the item is not counted as an error and the Activity does not complete with a warning on its
+    /// account; it is recorded whatever the sync outcome tracking level, and the ExportAwaitingConfirmation outcome the
+    /// Activity's statistics count is recorded only where outcomes are tracked. Nothing is written for the Pending Exports,
+    /// which stay exactly as they were. The import raised no item of its own for these objects: it did not read them.
+    /// </summary>
+    private void RecordExportedCreatesHeldForSettling(List<PendingExport> heldCreates)
+    {
+        foreach (var pendingExport in heldCreates)
+        {
+            var cso = pendingExport.ConnectedSystemObject!;
+            var executionItem = new ActivityRunProfileExecutionItem
+            {
+                Activity = _activity,
+                ConnectedSystemObject = cso,
+                ConnectedSystemObjectId = cso.Id,
+                ObjectChangeType = ObjectChangeType.Updated,
+                InformationMessageDetail = ActivityMessage.Create(nameof(ActivityMessages.ExportedCreateAwaitingConfirmation))
+            };
+            executionItem.SnapshotCsoDisplayFields(cso);
+
+            if (_syncOutcomeTrackingLevel != ActivityRunProfileExecutionItemSyncOutcomeTrackingLevel.None)
+                SyncOutcomeBuilder.AddRootOutcome(executionItem, ActivityRunProfileExecutionItemSyncOutcomeType.ExportAwaitingConfirmation);
+
+            _activityRunProfileExecutionItems.Add(executionItem);
+        }
+
+        _exportedCreatesHeldForSettling += heldCreates.Count;
+        Log.Information("RecordExportedCreatesHeldForSettling: {Count} exported Create(s) not seen by this complete read were last sent inside the " +
+            "Connector's settling window; held while the Connected System settles, not marked for retry.", heldCreates.Count);
     }
 
     /// <summary>
@@ -901,10 +1028,13 @@ public partial class SyncImportTaskProcessor
         Log.Information("CompletePendingExportReconciliation: Reconciled {Reconciled} Connected System Objects with Pending Exports over {Batches} " +
             "update batch(es): {Held} judged from the values the import held as saved, {Reloaded} reloaded ({ReloadReasons}). Confirmed: {Confirmed}, " +
             "Retry: {Retry}, Held awaiting Initial Password: {HeldForPassword}, Released (no Initial Password owed): {Released}, " +
-            "Held awaiting Exchange: {HeldForExchange}, Exports deleted: {Deleted}. Pending Exports loaded: {Loaded}, the most in one load: {LargestLoad}",
+            "Held awaiting Exchange: {HeldForExchange}, Held while the Connected System settles: {HeldForSettling} " +
+            "(and {HeldCreates} exported Create(s) a complete read did not list), Exports deleted: {Deleted}. " +
+            "Pending Exports loaded: {Loaded}, the most in one load: {LargestLoad}",
             run.ReconciledCount, run.BatchCount, run.JudgedFromHeldValuesCount, run.ReloadedCount,
             run.ReloadsByReason.Count == 0 ? "none" : string.Join(", ", run.ReloadsByReason.OrderBy(r => r.Key).Select(r => $"{r.Key}={r.Value}")),
-            run.TotalConfirmed, run.TotalRetry, run.TotalHeld, run.TotalReleased, run.TotalHeldForExchange, run.ExportsDeleted,
+            run.TotalConfirmed, run.TotalRetry, run.TotalHeld, run.TotalReleased, run.TotalHeldForExchange, run.TotalHeldForSettling,
+            _exportedCreatesHeldForSettling, run.ExportsDeleted,
             run.PendingExportsLoaded, run.LargestPendingExportLoad);
     }
 

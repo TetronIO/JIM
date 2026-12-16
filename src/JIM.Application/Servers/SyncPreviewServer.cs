@@ -862,17 +862,23 @@ public class SyncPreviewServer
                     {
                         if (refreshCacheForWorkingMvo)
                             await previewServer.RefreshExportEvaluationCacheForPageAsync(context.Cache, [typeMatchedMvo.Id]);
-                        if (await previewServer.RecordPreviewedJoinAsync(context.Cache, typeMatchedMvo.Id, cso.TypeId, joined: true))
-                        {
-                            var outboundForJoin = await previewServer.EvaluateOutboundPreviewForMaterialisedMvosAsync(
-                                [CloneForPreview(typeMatchedMvo)], context.Cache, synchronisationChanges: ([], null));
+                        var movesConnectionScope = await previewServer.RecordPreviewedJoinAsync(context.Cache, typeMatchedMvo.Id, cso.TypeId, joined: true);
+                        var coversAccount = await previewServer.RecordPreviewedAccountJoinAsync(context.Cache, cso, typeMatchedMvo.Id, ConnectedSystemObjectJoinMethod.InboundMatching);
+                        var outboundForJoin = movesConnectionScope || coversAccount
+                            ? await previewServer.EvaluateOutboundPreviewForMaterialisedMvosAsync(
+                                [CloneForPreview(typeMatchedMvo)], context.Cache, synchronisationChanges: ([], null))
+                            : null;
+                        if (outboundForJoin != null)
                             ComposeOutbound(result, outboundForJoin);
-                            BuildOutboundOutcomeNodes(joinedRoot.Children, outboundForJoin, context.SystemNames);
-                        }
-                    }
 
-                    if (asTheRunWould)
-                        AddDriftCorrectionRoot(result, await ProposeDriftCorrectionsAsync(result, cso, CloneForPreview(typeMatchedMvo), context));
+                        // The correction is worked out before the outbound nodes, as the run stages it before it evaluates
+                        // exports: an Update for this object merges into the correction and is recorded by it alone.
+                        var (driftedOnJoinCount, driftChangesOnJoin) = await ProposeDriftCorrectionsAsync(result, cso, CloneForPreview(typeMatchedMvo), context);
+                        if (outboundForJoin != null)
+                            BuildOutboundOutcomeNodes(joinedRoot.Children, outboundForJoin, context.SystemNames,
+                                driftCorrection: driftedOnJoinCount > 0 ? (cso.Id, driftChangesOnJoin) : null);
+                        AddDriftCorrectionRoot(result, driftedOnJoinCount);
+                    }
                     return result;
                 }
             }
@@ -895,7 +901,7 @@ public class SyncPreviewServer
                 {
                     inbound.AlreadyJoinedMetaverseObjectId = cso.MetaverseObjectId;
                     DescribeMetaverseObject(inbound, joinedMvo);
-                    AddDriftCorrectionRoot(result, await ProposeDriftCorrectionsAsync(result, cso, CloneForPreview(joinedMvo), context));
+                    AddDriftCorrectionRoot(result, (await ProposeDriftCorrectionsAsync(result, cso, CloneForPreview(joinedMvo), context)).DriftedCount);
                 }
             }
             return result;
@@ -1226,13 +1232,19 @@ public class SyncPreviewServer
         var joinMovesConnectionScope = (inbound.WouldProject || inbound.WouldJoinMetaverseObjectId.HasValue) &&
             await previewServer.RecordPreviewedJoinAsync(context.Cache, workingMvo.Id, cso.TypeId, joined: true);
 
+        // The same join to an Object Type an export rule writes to is evaluated too (#3170), so the rule covers the account
+        // and sends it everything it writes. The account is joined only in memory, so it is put in front of the evaluation.
+        var joinCoversAccount = asTheRunWould && (inbound.WouldProject || inbound.WouldJoinMetaverseObjectId.HasValue) &&
+            await previewServer.RecordPreviewedAccountJoinAsync(context.Cache, cso, workingMvo.Id,
+                inbound.WouldProject ? ConnectedSystemObjectJoinMethod.Projection : ConnectedSystemObjectJoinMethod.InboundMatching);
+
         OutboundPreviewResult outbound;
         if (!asTheRunWould)
             outbound = await previewServer.EvaluateOutboundPreviewForMaterialisedMvosAsync([workingMvo], context.Cache);
         else if (changedAttributes.Count > 0)
             outbound = await previewServer.EvaluateOutboundPreviewForMaterialisedMvosAsync([workingMvo], context.Cache,
                 synchronisationChanges: (changedAttributes, removedAttributes));
-        else if (flaggedForScopeReview || joinMovesConnectionScope)
+        else if (flaggedForScopeReview || joinMovesConnectionScope || joinCoversAccount)
             outbound = await previewServer.EvaluateOutboundPreviewForMaterialisedMvosAsync([workingMvo], context.Cache,
                 synchronisationChanges: ([], null));
         else
@@ -1243,7 +1255,9 @@ public class SyncPreviewServer
 
         // Drift correction, as the run would: this object's own values, where an export rule to this Connected System
         // enforces state, against what the Metaverse Object says they should be.
-        var driftedAttributeCount = asTheRunWould ? await ProposeDriftCorrectionsAsync(result, cso, workingMvo, context) : 0;
+        var (driftedAttributeCount, driftCorrectionChanges) = asTheRunWould
+            ? await ProposeDriftCorrectionsAsync(result, cso, workingMvo, context)
+            : (0, []);
 
         foreach (var rule in inScopeRules.Where(rule => result.AffectedSyncRules.All(r => r.Id != rule.Id)))
             result.AffectedSyncRules.Add(new SyncPreviewSyncRuleReference { Id = rule.Id, Name = rule.Name });
@@ -1348,7 +1362,8 @@ public class SyncPreviewServer
             // is exported is caused by what flowed in. Fidelity (PRD requirement 9, the paired test)
             // mirrors what a real run RECORDS rather than what its comments intend, so this line follows
             // the real builder in SyncTaskProcessorBase; keep the two moving together (#1428).
-            BuildOutboundOutcomeNodes(attributeFlowChild?.Children ?? root.Children, outbound, context.SystemNames);
+            BuildOutboundOutcomeNodes(attributeFlowChild?.Children ?? root.Children, outbound, context.SystemNames, rootSiblings: result.OutcomeTree,
+                driftCorrection: driftedAttributeCount > 0 ? (cso.Id, driftCorrectionChanges) : null);
         }
         else
         {
@@ -1383,7 +1398,8 @@ public class SyncPreviewServer
                 result.OutcomeTree.Add(scopeExitRoot);
             }
 
-            BuildOutboundOutcomeNodes(result.OutcomeTree, outbound, context.SystemNames);
+            BuildOutboundOutcomeNodes(result.OutcomeTree, outbound, context.SystemNames,
+                driftCorrection: driftedAttributeCount > 0 ? (cso.Id, driftCorrectionChanges) : null);
         }
 
         AddDriftCorrectionRoot(result, driftedAttributeCount);
@@ -1460,16 +1476,18 @@ public class SyncPreviewServer
     /// correction for an object the export evaluation already proposes an update for is folded into that update, as
     /// the run merges the two Pending Exports for one object. For an object holding a change until its Initial Password
     /// is delivered, no correction restating the held change is proposed, as the run stages none (#2039, #2501;
-    /// <see cref="DriftDetectionService.DropCorrectionsRestatingHeldChanges"/>).
+    /// <see cref="DriftDetectionService.DropCorrectionsRestatingHeldChanges"/>); nor for one holding a change an
+    /// eventually consistent Connected System has not caught up with, inside the window its Connector declares (#3210).
     /// </summary>
-    /// <returns>How many attributes the run would correct; zero when nothing enforces state in this Connected System.</returns>
-    private async Task<int> ProposeDriftCorrectionsAsync(SyncPreviewResult result, ConnectedSystemObject cso, MetaverseObject workingMvo,
+    /// <returns>How many attributes the run would correct (zero when nothing enforces state in this Connected System), and the
+    /// changes the correction carries.</returns>
+    private async Task<(int DriftedCount, IReadOnlyList<PendingExportAttributeValueChange> Changes)> ProposeDriftCorrectionsAsync(SyncPreviewResult result, ConnectedSystemObject cso, MetaverseObject workingMvo,
         CsoPreviewContext context)
     {
         // Not only for an object already joined: the run evaluates drift for every object it leaves joined, the one
         // this synchronisation joins or projects included, against the Metaverse Object as Attribute Flow left it.
         if (context.DriftExportRules.Count == 0)
-            return 0;
+            return (0, []);
 
         DriftDetectionResult drift;
         try
@@ -1490,7 +1508,7 @@ public class SyncPreviewServer
                 LocalisedDetail = JimMessage.Create(ApplicationMessageCatalogues.Preview, nameof(PreviewMessages.SyncPreviewDriftNotChecked), scopingEx.Message),
                 ConnectedSystemId = context.ConnectedSystemId
             });
-            return 0;
+            return (0, []);
         }
         catch (SyncExpressionEvaluationException expressionEx)
         {
@@ -1503,7 +1521,7 @@ public class SyncPreviewServer
                 ConnectedSystemId = context.ConnectedSystemId,
                 AttributeName = expressionEx.TargetAttributeName
             });
-            return 0;
+            return (0, []);
         }
         catch (SyncExpressionMissingInputException missingInputEx)
         {
@@ -1514,7 +1532,7 @@ public class SyncPreviewServer
                 ConnectedSystemId = context.ConnectedSystemId,
                 AttributeName = missingInputEx.TargetAttributeName
             });
-            return 0;
+            return (0, []);
         }
 
         // A mapping-level error leaves its attribute uncorrected, and the run records it against the object (#2180).
@@ -1536,20 +1554,28 @@ public class SyncPreviewServer
             AddExportRuleOverlapError(result, drift.RuleOverlap);
 
         if (!drift.HasDrift)
-            return 0;
+            return (0, []);
 
         // For an object holding a change until its Initial Password is delivered, the run stages no correction restating
         // the held change, and corrects everything else (#2501). Asked only once drift is found, so an object with nothing
         // to correct costs no lookup; the run's own per-page lookup reads the same partial index.
-        // A connector-defined change awaiting Exchange is held the same way (#2021).
+        // A connector-defined change awaiting Exchange is held the same way (#2021), and so is a change an eventually
+        // consistent Connected System has not caught up with, inside the window its Connector declares (#3210); that
+        // last is asked only when the Connector declares a window.
+        var exportSettlingCutoff = context.Cache.GetExportSettlingCutoff(context.ConnectedSystemId);
         if (cso.Id != Guid.Empty &&
             ((await context.GuardedRepository.GetConnectedSystemObjectIdsAwaitingInitialPasswordAsync(context.ConnectedSystemId, [cso.Id])).Count > 0 ||
-             (await context.GuardedRepository.GetConnectedSystemObjectIdsAwaitingExchangeAsync(context.ConnectedSystemId, [cso.Id])).Count > 0) &&
+             (await context.GuardedRepository.GetConnectedSystemObjectIdsAwaitingExchangeAsync(context.ConnectedSystemId, [cso.Id])).Count > 0 ||
+             (exportSettlingCutoff is { } cutoff &&
+              (await context.GuardedRepository.GetConnectedSystemObjectIdsAwaitingConfirmationSinceAsync(context.ConnectedSystemId, [cso.Id], cutoff)).Count > 0)) &&
             await context.GuardedRepository.GetPendingExportLightweightByConnectedSystemObjectIdAsync(cso.Id) is { } heldPendingExport)
         {
-            DriftDetectionService.DropCorrectionsRestatingHeldChanges(drift, heldPendingExport);
+            DriftDetectionService.DropCorrectionsRestatingHeldChanges(drift, heldPendingExport, exportSettlingCutoff,
+                await ExportEvaluationServer.ReadMetaverseObjectsOfReferencesHeldForSettlingAsync(context.GuardedRepository,
+                    heldPendingExport.AttributeValueChanges, exportSettlingCutoff,
+                    drift.CorrectiveExports.SelectMany(correction => correction.AttributeValueChanges)));
             if (!drift.HasDrift)
-                return 0;
+                return (0, []);
         }
 
         // Detection stages each change by attribute id alone, which is all the run persists; the preview names the
@@ -1592,7 +1618,7 @@ public class SyncPreviewServer
                 .Where(change => proposed.AttributeValueChanges.All(existing => existing.AttributeId != change.AttributeId)));
         }
 
-        return drift.DriftedAttributes.Count;
+        return (drift.DriftedAttributes.Count, correctiveChanges);
     }
 
     /// <summary>
@@ -2566,6 +2592,11 @@ public class SyncPreviewServer
             ? await context.GuardedRepository.GetPendingExportsLightweightByConnectedSystemObjectIdsAsync(pendingProvisioningCsoIds)
             : [];
 
+        // The export rules recorded as covering each downstream object (#3170), in one read for the Metaverse Object's objects:
+        // where no export rule manages an object, only a rule that has covered it decides its fate.
+        var coverageByCsoId = await context.GuardedRepository.GetExportRuleCoveragesAsync(
+            [.. joinedCsos.Where(c => c.Id != disconnectingCsoId).Select(c => c.Id)]);
+
         foreach (var downstreamCso in joinedCsos.Where(c => c.Id != disconnectingCsoId))
         {
             if (_syncEngine.IsProvisioningNeverExported(downstreamCso, existingPesByCsoId.GetValueOrDefault(downstreamCso.Id)))
@@ -2582,7 +2613,8 @@ public class SyncPreviewServer
             }
 
             var exportDecision = _syncEngine.DecideMvoDeletionExport(
-                downstreamCso, mvoTypeId, exportRulesByMvoTypeId, existingPendingExport: null);
+                downstreamCso, mvoTypeId, exportRulesByMvoTypeId, existingPendingExport: null,
+                coverageByCsoId.TryGetValue(downstreamCso.Id, out var coveringRuleIds) ? coveringRuleIds : []);
             context.SystemNames.TryGetValue(downstreamCso.ConnectedSystemId, out var targetSystemName);
 
             if (!exportDecision.ShouldStageDeprovisioningExport)
@@ -2609,7 +2641,12 @@ public class SyncPreviewServer
                 result.Warnings.Add(new SyncPreviewMessage
                 {
                     Code = SyncPreviewMessageCode.DownstreamDisconnectOnly,
-                    LocalisedDetail = JimMessage.Create(ApplicationMessageCatalogues.Preview, nameof(PreviewMessages.SyncPreviewDownstreamDisconnectOnly), targetSystemName ?? downstreamCso.ConnectedSystemId.ToString()),
+                    // A rule that matches but never covered the account has no say over it (#3170), which is not the same as no rule matching.
+                    LocalisedDetail = JimMessage.Create(ApplicationMessageCatalogues.Preview,
+                        exportDecision.Reason == MvoDeletionExportReason.NoCoveringExportRule
+                            ? nameof(PreviewMessages.SyncPreviewDownstreamDisconnectOnlyNoCoverage)
+                            : nameof(PreviewMessages.SyncPreviewDownstreamDisconnectOnly),
+                        targetSystemName ?? downstreamCso.ConnectedSystemId.ToString()),
                     ConnectedSystemId = downstreamCso.ConnectedSystemId
                 });
                 continue;
@@ -2900,6 +2937,64 @@ public class SyncPreviewServer
         });
     }
 
+    /// <summary>
+    /// Explains what the preview leaves alone, and since when a rule has had a say over an account it deprovisions (#3170).
+    /// None of these is an outcome (the run records nothing for them), and none changes how the preview is categorised or
+    /// counted: a rule that never covered an account is a notice, an unfinished coverage record is a warning because the
+    /// preview may then be missing a deprovisioning.
+    /// </summary>
+    private static void AddScopeExitNotices(SyncPreviewResult result, OutboundPreviewResult outbound)
+    {
+        foreach (var note in outbound.ScopeExitNotes)
+        {
+            var neverCovered = note.Kind == ExportRuleScopeExitNoteKind.NeverCovered;
+            var message = new SyncPreviewMessage
+            {
+                Code = neverCovered ? SyncPreviewMessageCode.ExportRuleNeverCovered : SyncPreviewMessageCode.ExportRuleCoverageNotRecorded,
+                SyncRuleId = note.SyncRuleId,
+                SyncRuleName = note.SyncRuleName,
+                ConnectedSystemId = note.ConnectedSystemId,
+                LocalisedDetail = neverCovered
+                    ? JimMessage.Create(ApplicationMessageCatalogues.Preview, nameof(PreviewMessages.ExportRuleNeverCovered),
+                        note.SyncRuleName, DescribeDeprovisionAction(note.DeprovisionAction))
+                    : JimMessage.Create(ApplicationMessageCatalogues.Preview, nameof(PreviewMessages.ExportRuleCoverageNotRecorded),
+                        note.SyncRuleName)
+            };
+            var list = neverCovered ? result.Notices : result.Warnings;
+            if (!list.Exists(m => m.Code == message.Code && m.SyncRuleId == message.SyncRuleId && m.ConnectedSystemId == message.ConnectedSystemId))
+                list.Add(message);
+        }
+
+        // When the rule came to have its say over each account it deprovisions: managed (it created or matched the account)
+        // or covered (it has had the account in scope since the coverage was recorded). Said only beside an outcome: where
+        // a Delete or Disable sent under an earlier action already finishes the deprovisioning, nothing more is done and
+        // the preview shows nothing, so a note saying the action applies would stand alone.
+        foreach (var entry in outbound.Entries.Where(e => e is { Kind: OutboundPreviewEntryKind.Deprovisioning, RuleRelationshipSince: not null }
+                     && e.DeprovisioningDecision?.Action is OutOfScopeDeprovisioningAction.Disconnect or OutOfScopeDeprovisioningAction.StageDeprovisioningExport))
+        {
+            var managed = entry.RuleRelationship == ExportRuleRelationship.Manages;
+            var since = entry.RuleRelationshipSince!.Value;
+            var notice = new SyncPreviewMessage
+            {
+                Code = managed ? SyncPreviewMessageCode.ExportRuleManagedSince : SyncPreviewMessageCode.ExportRuleCoveredSince,
+                SyncRuleId = entry.SyncRuleId,
+                SyncRuleName = entry.SyncRuleName,
+                ConnectedSystemId = entry.ConnectedSystemId,
+                LocalisedDetail = JimMessage.Create(ApplicationMessageCatalogues.Preview,
+                    managed ? nameof(PreviewMessages.ExportRuleManagedSince) : nameof(PreviewMessages.ExportRuleCoveredSince),
+                    entry.SyncRuleName, since)
+            };
+            result.Notices.Add(notice);
+        }
+    }
+
+    private static JimMessage DescribeDeprovisionAction(OutboundDeprovisionAction action) => action switch
+    {
+        OutboundDeprovisionAction.Delete => JimMessage.Create(ApplicationMessageCatalogues.Preview, nameof(PreviewMessages.ExportDeprovisionActionDelete)),
+        OutboundDeprovisionAction.Disable => JimMessage.Create(ApplicationMessageCatalogues.Preview, nameof(PreviewMessages.ExportDeprovisionActionDisable)),
+        _ => JimMessage.Create(ApplicationMessageCatalogues.Preview, nameof(PreviewMessages.ExportDeprovisionActionDisconnect))
+    };
+
     private static void ComposeOutbound(SyncPreviewResult result, OutboundPreviewResult outbound)
     {
         result.OutboundDecisions = outbound;
@@ -2908,6 +3003,8 @@ public class SyncPreviewServer
         // records the clash, so the preview reports it; everything else they write is proposed below.
         foreach (var overlap in outbound.RuleOverlaps)
             AddExportRuleOverlapError(result, overlap);
+
+        AddScopeExitNotices(result, outbound);
 
         foreach (var entry in outbound.Entries)
         {
@@ -2983,11 +3080,58 @@ public class SyncPreviewServer
     /// node where it would update one, a Deprovision Queued node where an out-of-scope object would
     /// have a Delete staged, and a Target Disconnected node where it would be disconnected instead.
     /// </summary>
+    /// <param name="rootSiblings">Where the run records a cancelled provisioning when the other nodes nest under an Attribute
+    /// Flow child: at root level, beside it, as the run records it on the object's own item. Null puts it with the others.</param>
+    /// <param name="driftCorrection">The synchronised object and the changes of the drift correction the run would stage for it,
+    /// when it would. The run stages the correction before it evaluates exports, and an Update for the same object merges into the
+    /// correction's Pending Export, so the Drift Correction outcome records the correction and a Pending Export queued node counts
+    /// only what the merge adds that the Pending Export did not already carry (#3214, #3227); none where it adds nothing.</param>
     private static void BuildOutboundOutcomeNodes(
         List<SyncOutcomeNode> siblings,
         OutboundPreviewResult outbound,
-        IReadOnlyDictionary<int, string> connectedSystemNames)
+        IReadOnlyDictionary<int, string> connectedSystemNames,
+        List<SyncOutcomeNode>? rootSiblings = null,
+        (Guid ConnectedSystemObjectId, IReadOnlyList<PendingExportAttributeValueChange> Changes)? driftCorrection = null)
     {
+        // The run records one Pending Export queued outcome per Pending Export, and an account has one: several rules staging an
+        // Update for it in one evaluation (a rule starting to cover it, and the clears of one that stopped) are one node here
+        // too, in the position of the first, counting all their changes and naming a rule only while one rule contributed (#3214).
+        var updateNodesByAccount = new Dictionary<Guid, SyncOutcomeNode>();
+
+        // What the correction's Pending Export carries, which each rule's Update for that object adds to as it merges in, so a
+        // later rule restating an earlier one's change adds nothing, as in the run.
+        var correctedObjectId = driftCorrection?.ConnectedSystemObjectId;
+        var queuedForCorrectedObject = driftCorrection is { } correction ? new List<PendingExportAttributeValueChange>(correction.Changes) : null;
+
+        // The one place an Update's node is built, or extended with a later rule's changes to the same account, counting
+        // <paramref name="changeCount"/> of the entry's changes.
+        void AddOrExtendUpdateNode(OutboundPreviewEntry entry, string? systemName, int changeCount)
+        {
+            if (entry.ExistingTargetCsoId is { } accountId && entry.EffectiveChangeType == PendingExportChangeType.Update &&
+                updateNodesByAccount.TryGetValue(accountId, out var accountUpdateNode))
+            {
+                accountUpdateNode.DetailCount = (accountUpdateNode.DetailCount ?? 0) + changeCount;
+                accountUpdateNode.SyncRuleId = null;
+                accountUpdateNode.SyncRuleName = null;
+                return;
+            }
+
+            var updateNode = new SyncOutcomeNode
+            {
+                OutcomeType = ActivityRunProfileExecutionItemSyncOutcomeType.PendingExportCreated,
+                TargetEntityDescription = systemName,
+                SyncRuleId = entry.SyncRuleId,
+                SyncRuleName = entry.SyncRuleName,
+                DetailCount = changeCount,
+                DetailMessage = entry.ConnectedSystemId.ToString(),
+                StagedChangeType = entry.EffectiveChangeType,
+                Ordinal = siblings.Count
+            };
+            siblings.Add(updateNode);
+            if (entry.EffectiveChangeType == PendingExportChangeType.Update && entry.ExistingTargetCsoId is { } firstStagedAccountId)
+                updateNodesByAccount[firstStagedAccountId] = updateNode;
+        }
+
         foreach (var entry in outbound.Entries)
         {
             connectedSystemNames.TryGetValue(entry.ConnectedSystemId, out var systemName);
@@ -3015,18 +3159,23 @@ public class SyncPreviewServer
                     siblings.Add(provisioned);
                     break;
 
+                // An Update for the object a drift correction is staged for merges into the correction's Pending Export, so only what the
+                // merge adds to it is counted, and nothing is built where it adds nothing (#3227).
+                case OutboundPreviewEntryKind.Staging when entry.EffectiveChangeType == PendingExportChangeType.Update &&
+                                                          queuedForCorrectedObject != null && entry.ExistingTargetCsoId == correctedObjectId:
+                    var addedToCorrection = SyncEngine.ChangesNotAlreadyQueued(entry.AttributeChanges, queuedForCorrectedObject);
+                    queuedForCorrectedObject.AddRange(addedToCorrection);
+                    if (addedToCorrection.Count > 0)
+                        AddOrExtendUpdateNode(entry, systemName, addedToCorrection.Count);
+                    break;
+
+                case OutboundPreviewEntryKind.Staging when entry.EffectiveChangeType == PendingExportChangeType.Update && entry.AttributeChanges.Count > 0 &&
+                                                          entry.ExistingTargetCsoId is { } stagedAccountId && updateNodesByAccount.ContainsKey(stagedAccountId):
+                    AddOrExtendUpdateNode(entry, systemName, entry.AttributeChanges.Count);
+                    break;
+
                 case OutboundPreviewEntryKind.Staging when entry.EffectiveChangeType.HasValue && entry.AttributeChanges.Count > 0:
-                    siblings.Add(new SyncOutcomeNode
-                    {
-                        OutcomeType = ActivityRunProfileExecutionItemSyncOutcomeType.PendingExportCreated,
-                        TargetEntityDescription = systemName,
-                        SyncRuleId = entry.SyncRuleId,
-                        SyncRuleName = entry.SyncRuleName,
-                        DetailCount = entry.AttributeChanges.Count,
-                        DetailMessage = entry.ConnectedSystemId.ToString(),
-                        StagedChangeType = entry.EffectiveChangeType,
-                        Ordinal = siblings.Count
-                    });
+                    AddOrExtendUpdateNode(entry, systemName, entry.AttributeChanges.Count);
                     break;
 
                 // A Disconnect stages nothing, but the real run still records the disconnection on the object's item
@@ -3062,15 +3211,31 @@ public class SyncPreviewServer
                     });
                     break;
 
-                case OutboundPreviewEntryKind.ProvisioningCancelled:
+                // The run leaves a join an import rule holds in place and records why, on the same item (#3170); the preview
+                // proposes the same node, attributed to the same rule, and no export.
+                case OutboundPreviewEntryKind.JoinKept when entry.JoinKept is { } joinKept:
                     siblings.Add(new SyncOutcomeNode
+                    {
+                        OutcomeType = ActivityRunProfileExecutionItemSyncOutcomeType.ExportJoinKept,
+                        TargetEntityId = joinKept.ConnectedSystemObjectId,
+                        TargetEntityDescription = systemName,
+                        SyncRuleId = joinKept.ExportSyncRuleId ?? joinKept.HoldingImportSyncRuleId,
+                        SyncRuleName = joinKept.ExportSyncRuleName ?? joinKept.HoldingImportSyncRuleName,
+                        DetailMessage = joinKept.DescribeForAdministrator(),
+                        Ordinal = siblings.Count
+                    });
+                    break;
+
+                case OutboundPreviewEntryKind.ProvisioningCancelled:
+                    var cancelledSiblings = rootSiblings ?? siblings;
+                    cancelledSiblings.Add(new SyncOutcomeNode
                     {
                         OutcomeType = ActivityRunProfileExecutionItemSyncOutcomeType.ProvisioningCancelled,
                         TargetEntityDescription = systemName,
                         SyncRuleId = entry.SyncRuleId,
                         SyncRuleName = entry.SyncRuleName,
                         DetailMessage = entry.ConnectedSystemId.ToString(),
-                        Ordinal = siblings.Count
+                        Ordinal = cancelledSiblings.Count
                     });
                     break;
             }
@@ -3078,7 +3243,7 @@ public class SyncPreviewServer
             // Changes queued on the target's Pending Export that the run would withdraw, because the target already
             // holds the values (#2001). The run records them after what it stages for the object, whether or not it
             // stages anything new, so the node follows the entry's own export node.
-            if (entry is { Kind: OutboundPreviewEntryKind.Staging, WithdrawnChanges.Count: > 0 })
+            if (entry is { Kind: OutboundPreviewEntryKind.Staging or OutboundPreviewEntryKind.JoinKept, WithdrawnChanges.Count: > 0 })
             {
                 siblings.Add(new SyncOutcomeNode
                 {

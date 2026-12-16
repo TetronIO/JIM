@@ -1846,4 +1846,8 @@
     <value>Server</value>
     <comment>Role of a certificate in a chain</comment>
   </data>
+  <data name="SettingsTestSignIn" xml:space="preserve">
+    <value>Test sign-in settings</value>
+    <comment>A button on the Service Settings page.</comment>
+  </data>
 </root>

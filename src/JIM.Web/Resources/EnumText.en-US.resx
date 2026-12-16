@@ -38,4 +38,7 @@
   <data name="ConnectedSystemRunType_DeltaSynchronisation" xml:space="preserve">
     <value>Delta Synchronization</value>
   </data>
+  <data name="ActivityTargetType_Synchronisation" xml:space="preserve">
+    <value>Synchronization</value>
+  </data>
 </root>

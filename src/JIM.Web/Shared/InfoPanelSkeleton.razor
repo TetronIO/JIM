@@ -21,8 +21,8 @@
     public int Rows { get; set; } = 4;
 
     /// <summary>
-    /// When true, omits the standard <c>mt-6</c> top margin to match the first-panel-on-page
-    /// convention from src/CLAUDE.md.
+    /// Retained so existing call sites keep compiling. The panel carries no margin of its own: the stack it sits in
+    /// supplies the gap above it, so there is no top margin to omit.
     /// </summary>
     [Parameter]
     public bool OmitTopMargin { get; set; }
@@ -36,5 +36,5 @@
     [Parameter]
     public Animation Animation { get; set; } = Animation.Wave;
 
-    private string PaperClass => OmitTopMargin ? "pa-4" : "pa-4 mt-6";
+    private static string PaperClass => "pa-4";
 }

@@ -15,7 +15,7 @@
     <DialogContent>
         @if (_loaded)
         {
-            <MudStack Spacing="4">
+            <FieldStack>
                 <MudSelect T="MetaverseAttribute" Label="@ExampleDataText.MetaverseAttribute" Variant="Variant.Outlined"
                            Value="@_draft.Attribute" ValueChanged="OnAttributeChanged"
                            ToStringFunc="@(a => a == null ? string.Empty : $"{a.Name} ({a.Type.ForDisplay()})")"
@@ -52,50 +52,52 @@
 
                     @if (_draft.TextSource is ExampleDataTextSource.DataSets or ExampleDataTextSource.Pattern)
                     {
-                        <div>
+                        <FieldStack>
                             <MudText Typo="Typo.subtitle2">@ExampleDataText.ExampleDataSets</MudText>
                             @if (_draft.TextSource == ExampleDataTextSource.DataSets)
                             {
-                                <MudText Typo="Typo.body2" Class="mud-text-secondary">@ExampleDataText.EachValuePickedFromSets</MudText>
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary jim-section-caption">@ExampleDataText.EachValuePickedFromSets</MudText>
                             }
-                            @for (var i = 0; i < _draft.DataSets.Count; i++)
-                            {
-                                var index = i;
-                                var dataSet = _draft.DataSets[index];
-                                <div @key="dataSet.Id" class="d-flex align-center gap-2 mt-1">
-                                    @if (_draft.TextSource == ExampleDataTextSource.Pattern)
-                                    {
-                                        <MudChip T="string" Variant="Variant.Text" Color="Color.Primary">{@index}</MudChip>
-                                    }
-                                    <MudText>@dataSet.Name</MudText>
-                                    <MudSpacer />
-                                    <MudTooltip Text="@CommonText.Remove" Arrow="true" Placement="Placement.Top">
-                                        <MudIconButton Icon="@Icons.Material.Filled.Close" aria-label="@string.Format(CultureInfo.CurrentCulture, ExampleDataText.RemoveNamed, dataSet.Name)"
-                                                       OnClick="@(() => _draft.DataSets.RemoveAt(index))" />
-                                    </MudTooltip>
-                                </div>
-                            }
+                            <div class="jim-line-stack">
+                                @for (var i = 0; i < _draft.DataSets.Count; i++)
+                                {
+                                    var index = i;
+                                    var dataSet = _draft.DataSets[index];
+                                    <div @key="dataSet.Id" class="d-flex align-center gap-2">
+                                        @if (_draft.TextSource == ExampleDataTextSource.Pattern)
+                                        {
+                                            <MudChip T="string" Variant="Variant.Text" Color="Color.Primary">{@index}</MudChip>
+                                        }
+                                        <MudText>@dataSet.Name</MudText>
+                                        <MudSpacer />
+                                        <MudTooltip Text="@CommonText.Remove" Arrow="true" Placement="Placement.Top">
+                                            <MudIconButton Icon="@Icons.Material.Filled.Close" aria-label="@string.Format(CultureInfo.CurrentCulture, ExampleDataText.RemoveNamed, dataSet.Name)"
+                                                           OnClick="@(() => _draft.DataSets.RemoveAt(index))" />
+                                        </MudTooltip>
+                                    </div>
+                                }
+                            </div>
                             @* keyed on the count so the picker empties again once a set is added. *@
-                            <MudSelect @key="_draft.DataSets.Count" T="ExampleDataSet" Label="@ExampleDataText.AddExampleDataSet" Variant="Variant.Outlined" Class="mt-2"
+                            <MudSelect @key="_draft.DataSets.Count" T="ExampleDataSet" Label="@ExampleDataText.AddExampleDataSet" Variant="Variant.Outlined"
                                        Value="@((ExampleDataSet?)null)" ValueChanged="AddDataSet" ToStringFunc="@(s => s?.Name ?? string.Empty)">
                                 @foreach (var dataSet in _dataSets.Where(s => _draft.DataSets.All(chosen => chosen.Id != s.Id)))
                                 {
                                     <MudSelectItem T="ExampleDataSet" Value="@dataSet">@dataSet.Name</MudSelectItem>
                                 }
                             </MudSelect>
-                        </div>
+                        </FieldStack>
                     }
 
                     @if (_draft.TextSource == ExampleDataTextSource.WeightedValues)
                     {
-                        <div>
+                        <FieldStack>
                             <MudText Typo="Typo.subtitle2">@ExampleDataText.WeightedValues</MudText>
-                            <MudText Typo="Typo.body2" Class="mud-text-secondary">@ExampleDataText.EachValuePickedByWeight</MudText>
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary jim-section-caption">@ExampleDataText.EachValuePickedByWeight</MudText>
                             @for (var i = 0; i < _draft.WeightedValues.Count; i++)
                             {
                                 var index = i;
                                 var weighted = _draft.WeightedValues[index];
-                                <div class="d-flex align-center gap-2 mt-2">
+                                <div class="d-flex align-center gap-2">
                                     <MudTextField T="string" Label="@ExampleDataText.Value" Variant="Variant.Outlined" Immediate="true" @bind-Value="weighted.Value" Class="flex-grow-1" />
                                     <MudNumericField T="float" Label="@ExampleDataText.Weight" Variant="Variant.Outlined" Immediate="true" @bind-Value="weighted.Weight" Min="0" Step="0.1f" Style="max-width: 9rem" />
                                     <MudTooltip Text="@CommonText.Remove" Arrow="true" Placement="Placement.Top">
@@ -104,9 +106,9 @@
                                     </MudTooltip>
                                 </div>
                             }
-                            <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Add" Class="mt-2"
+                            <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Add" Class="align-self-start"
                                        OnClick="@(() => _draft.WeightedValues.Add(new ExampleDataWeightedValueDraft()))">@ExampleDataText.AddValue</MudButton>
-                        </div>
+                        </FieldStack>
                     }
 
                     @if (_draft.TextSource == ExampleDataTextSource.Expression)
@@ -182,7 +184,7 @@
                                Label="@ExampleDataText.OnlyWhenAttributeHasValue" />
                     @if (_conditionChoices.Count == 0)
                     {
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary mt-n3">@ExampleDataText.AddAnotherAttributeFirst</MudText>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary jim-section-caption">@ExampleDataText.AddAnotherAttributeFirst</MudText>
                     }
 
                     @if (_draft.HasCondition)
@@ -227,7 +229,7 @@
                 {
                     <MudAlert Severity="Severity.Error">@_saveError</MudAlert>
                 }
-            </MudStack>
+            </FieldStack>
         }
         else
         {

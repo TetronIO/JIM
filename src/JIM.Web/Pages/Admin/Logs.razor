@@ -14,138 +14,144 @@
 @* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
 
 <PageTitle>@AdminText.LogsPageTitle</PageTitle>
-<MudText Typo="Typo.h3"><MudIcon Icon="@Icons.Custom.FileFormats.FileDocument" Size="Size.Large" Class="mr-2 mb-1" Style="vertical-align: middle;" />@AdminText.LogsPageTitle
+<MudText Typo="Typo.h3"><MudIcon Icon="@Icons.Custom.FileFormats.FileDocument" Size="Size.Large" Class="jim-title-icon" />@AdminText.LogsPageTitle
     <PageInfo Title="@AdminText.LogsPageTitle" DocsPage="administration/logs.md">
         @AdminText.LogsPageInfo
     </PageInfo>
 </MudText>
 <MudBreadcrumbs Items="_breadcrumbs" Class="ps-0"></MudBreadcrumbs>
 
-<MudPaper Elevation="0" Class="pa-4 mt-2" Outlined="true">
-    <MudGrid>
-        <MudItem xs="12" sm="6" md="4">
-            <MudSelect T="string" @bind-Value="_selectedService" Label="@AdminText.LogsService" Variant="Variant.Outlined"
-                Dense="true" Clearable="true" Placeholder="@AdminText.LogsAllServices">
-                @* i18n: exempt - service name, a product name that is not translated (engineering/LOCALISATION.md) *@
-                <MudSelectItem T="string" Value="@("web")">Web</MudSelectItem>
-                <MudSelectItem T="string" Value="@("worker")">Worker</MudSelectItem>
-                @* i18n: exempt - service name, a product name that is not translated (engineering/LOCALISATION.md) *@
-                <MudSelectItem T="string" Value="@("scheduler")">Scheduler</MudSelectItem>
-                <MudSelectItem T="string" Value="@("database")">Database</MudSelectItem>
-            </MudSelect>
-        </MudItem>
-        <MudItem xs="12" sm="6" md="4">
-            <MudDatePicker @bind-Date="_selectedDate" Label="@AdminText.LogsDate" Variant="Variant.Outlined"
-                MaxDate="DateTime.Today" Clearable="true" Placeholder="@AdminText.LogsToday" />
-        </MudItem>
-        <MudItem xs="12" sm="6" md="4">
-            <MudSelect T="string" @bind-SelectedValues="_selectedLevels" Label="@AdminText.LogsLevels" Variant="Variant.Outlined"
-                Dense="true" Clearable="true" Placeholder="@AdminText.LogsAllLevels" MultiSelection="true"
-                MultiSelectionTextFunc="@(new Func<IReadOnlyList<string>, string>(GetSelectedLevelsText))">
-                <MudSelectItem T="string" Value="@("Verbose")">@AdminText.LogsLevelVerbose</MudSelectItem>
-                <MudSelectItem T="string" Value="@("Debug")">@AdminText.LogsLevelDebug</MudSelectItem>
-                <MudSelectItem T="string" Value="@("Information")">@AdminText.LogsLevelInformation</MudSelectItem>
-                <MudSelectItem T="string" Value="@("Warning")">@AdminText.LogsLevelWarning</MudSelectItem>
-                <MudSelectItem T="string" Value="@("Error")">@AdminText.LogsLevelError</MudSelectItem>
-                <MudSelectItem T="string" Value="@("Fatal")">@AdminText.LogsLevelFatal</MudSelectItem>
-            </MudSelect>
-        </MudItem>
-    </MudGrid>
-    <div class="d-flex align-center gap-3 mt-4">
-        <MudButton OnClick="RefreshAsync" StartIcon="@Icons.Material.Filled.Refresh" Variant="Variant.Filled"
-            Color="Color.Primary" DropShadow="false">
-            @CommonText.Refresh
-        </MudButton>
-        <MudSwitch T="bool" Value="_autoRefresh" ValueChanged="OnAutoRefreshChanged" Color="Color.Primary" Label="@AdminText.LogsAutoRefresh" />
-    </div>
-</MudPaper>
+<SectionStack>
+    <MudPaper Elevation="0" Class="pa-4" Outlined="true">
+        <SectionStack>
+            <div>
+                <MudGrid>
+                    <MudItem xs="12" sm="6" md="4">
+                        <MudSelect T="string" @bind-Value="_selectedService" Label="@AdminText.LogsService" Variant="Variant.Outlined"
+                            Dense="true" Clearable="true" Placeholder="@AdminText.LogsAllServices">
+                            @* i18n: exempt - service name, a product name that is not translated (engineering/LOCALISATION.md) *@
+                            <MudSelectItem T="string" Value="@("web")">Web</MudSelectItem>
+                            <MudSelectItem T="string" Value="@("worker")">Worker</MudSelectItem>
+                            @* i18n: exempt - service name, a product name that is not translated (engineering/LOCALISATION.md) *@
+                            <MudSelectItem T="string" Value="@("scheduler")">Scheduler</MudSelectItem>
+                            <MudSelectItem T="string" Value="@("database")">Database</MudSelectItem>
+                        </MudSelect>
+                    </MudItem>
+                    <MudItem xs="12" sm="6" md="4">
+                        <MudDatePicker @bind-Date="_selectedDate" Label="@AdminText.LogsDate" Variant="Variant.Outlined"
+                            MaxDate="DateTime.Today" Clearable="true" Placeholder="@AdminText.LogsToday" />
+                    </MudItem>
+                    <MudItem xs="12" sm="6" md="4">
+                        <MudSelect T="string" @bind-SelectedValues="_selectedLevels" Label="@AdminText.LogsLevels" Variant="Variant.Outlined"
+                            Dense="true" Clearable="true" Placeholder="@AdminText.LogsAllLevels" MultiSelection="true"
+                            MultiSelectionTextFunc="@(new Func<IReadOnlyList<string>, string>(GetSelectedLevelsText))">
+                            <MudSelectItem T="string" Value="@("Verbose")">@AdminText.LogsLevelVerbose</MudSelectItem>
+                            <MudSelectItem T="string" Value="@("Debug")">@AdminText.LogsLevelDebug</MudSelectItem>
+                            <MudSelectItem T="string" Value="@("Information")">@AdminText.LogsLevelInformation</MudSelectItem>
+                            <MudSelectItem T="string" Value="@("Warning")">@AdminText.LogsLevelWarning</MudSelectItem>
+                            <MudSelectItem T="string" Value="@("Error")">@AdminText.LogsLevelError</MudSelectItem>
+                            <MudSelectItem T="string" Value="@("Fatal")">@AdminText.LogsLevelFatal</MudSelectItem>
+                        </MudSelect>
+                    </MudItem>
+                </MudGrid>
+            </div>
+            <div class="d-flex align-center gap-3">
+                <MudButton OnClick="RefreshAsync" StartIcon="@Icons.Material.Filled.Refresh" Variant="Variant.Filled"
+                    Color="Color.Primary" DropShadow="false">
+                    @CommonText.Refresh
+                </MudButton>
+                <MudSwitch T="bool" Value="_autoRefresh" ValueChanged="OnAutoRefreshChanged" Color="Color.Primary" Label="@AdminText.LogsAutoRefresh" />
+            </div>
+        </SectionStack>
+    </MudPaper>
 
-@* The infinite-scroll machinery (URL state, scroll restore, window loading, the toolbar count, the live search
-   box) lives in the shared grid; this page supplies the columns, the window loader honouring the applied filter
-   snapshot above, and the empty states. Free-text search is the grid's own box, filtering as the reader types;
-   the service, date and level filters stay form-owned and apply on Refresh. *@
-<VirtualisedDataGrid @ref="_grid" T="LogEntry"
-                     ContainerId="log-entry-list"
-                     DefaultSortBy="Timestamp"
-                     LoadWindow="LoadWindowAsync"
-                     RowClicked="HandleRowClicked"
-                     SingularName="@AdminText.LogsNounSingular"
-                     PluralName="@AdminText.LogsNounPlural"
-                     SearchPlaceholder="@AdminText.LogsSearchPlaceholder">
-    <Columns>
-        <TemplateColumn T="LogEntry" Title="@AdminText.LogsColumnTime" Sortable="false" HeaderStyle="width: 100px;" CellStyleFunc="@GetRowStyle">
-            <CellTemplate>
-                <MudTooltip Text="@context.Item.Timestamp.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss.fff")" Arrow="true" Placement="Placement.Top">
-                    <span class="jim-text-code">@context.Item.Timestamp.ToLocalTime().ToString("HH:mm:ss.fff")</span>
-                </MudTooltip>
-            </CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn T="LogEntry" Title="@AdminText.LogsColumnLevel" Sortable="false" HeaderStyle="width: 70px;" CellStyleFunc="@GetRowStyle">
-            <CellTemplate>
-                <MudChip T="string" Variant="Variant.Text" Color="@GetLevelColor(context.Item.Level)"
-                    Class="ma-0" Style="min-width: 50px; justify-content: center;">
-                    @context.Item.LevelShort
-                </MudChip>
-            </CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn T="LogEntry" Title="@AdminText.LogsService" Sortable="false" HeaderStyle="width: 80px;" CellStyleFunc="@GetRowStyle">
-            <CellTemplate>
-                <span class="jim-text-code">@context.Item.Service</span>
-            </CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn T="LogEntry" Title="@AdminText.LogsColumnMessage" Sortable="false" CellStyleFunc="@GetRowStyle">
-            <CellTemplate>
-                @* A row in a virtualised grid is one line, so the message is clipped rather than wrapped, and the
-                   exception and property markers beside it never give way to a long one. A log line is what the
-                   reader is here to read, so the loss is covered twice over rather than accepted: the whole
-                   message is on the cell's title, and the row already opens the entry in full, selectable and
-                   copyable, in the detail panel below. *@
-                <div class="jim-one-line-list">
-                    <span class="jim-one-line-list-value" title="@MessageTooltip(context.Item.Message)">@FlattenMessage(context.Item.Message)</span>
-                    @if (!string.IsNullOrEmpty(context.Item.Exception))
-                    {
-                        <MudIcon Icon="@Icons.Material.Filled.Error" Color="Color.Error"
-                            Title="@AdminText.LogsHasException" />
-                    }
-                    @if (context.Item.Properties != null && context.Item.Properties.Count > 0)
-                    {
-                        <MudChip T="string" Variant="Variant.Text" Color="Color.Default"
-                            Class="ma-0" Style="font-size: 0.7rem;">
-                            @FormatCount(context.Item.Properties.Count, AdminText.LogsPropertyCountOne, AdminText.LogsPropertyCountOther)
-                        </MudChip>
-                    }
-                </div>
-            </CellTemplate>
-        </TemplateColumn>
-    </Columns>
-    <EmptyContent Context="grid">
-        @* An empty list means one of three things, and the message says which: the grid's live search matched
-           nothing, the form filters applied by the last Refresh matched nothing, or there are simply no log
-           entries to show. The filter state is the applied snapshot, because the form only applies on Refresh. *@
-        @if (!string.IsNullOrWhiteSpace(grid.SearchText))
-        {
-            <TableEmptyState Icon="@Icons.Material.Filled.SearchOff"
-                             PrimaryText="@string.Format(CultureInfo.CurrentCulture, AdminText.LogsEmptySearch, grid.SearchText)"
-                             SecondaryText="@CommonText.TrySearchAgain"
-                             ActionText="@CommonText.ClearSearch"
-                             OnAction="@(() => grid.ClearSearchAsync())" />
-        }
-        else if (AppliedFiltersActive)
-        {
-            <TableEmptyState Icon="@Icons.Material.Filled.FilterAlt"
-                             PrimaryText="@AdminText.LogsEmptyFilters"
-                             SecondaryText="@AdminText.LogsEmptyFiltersHint"
-                             ActionText="@AdminText.SchemaClearFilters"
-                             OnAction="ClearFiltersAsync" />
-        }
-        else
-        {
-            <TableEmptyState Icon="@Icons.Custom.FileFormats.FileDocument"
-                             PrimaryText="@AdminText.LogsEmptyNone"
-                             SecondaryText="@AdminText.LogsEmptyNoneHint" />
-        }
-    </EmptyContent>
-</VirtualisedDataGrid>
+    @* The infinite-scroll machinery (URL state, scroll restore, window loading, the toolbar count, the live search
+       box) lives in the shared grid; this page supplies the columns, the window loader honouring the applied filter
+       snapshot above, and the empty states. Free-text search is the grid's own box, filtering as the reader types;
+       the service, date and level filters stay form-owned and apply on Refresh. *@
+    <VirtualisedDataGrid @ref="_grid" T="LogEntry"
+                         ContainerId="log-entry-list"
+                         DefaultSortBy="Timestamp"
+                         LoadWindow="LoadWindowAsync"
+                         RowClicked="HandleRowClicked"
+                         SingularName="@AdminText.LogsNounSingular"
+                         PluralName="@AdminText.LogsNounPlural"
+                         SearchPlaceholder="@AdminText.LogsSearchPlaceholder">
+        <Columns>
+            <TemplateColumn T="LogEntry" Title="@AdminText.LogsColumnTime" Sortable="false" HeaderStyle="width: 100px;" CellStyleFunc="@GetRowStyle">
+                <CellTemplate>
+                    <MudTooltip Text="@context.Item.Timestamp.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss.fff")" Arrow="true" Placement="Placement.Top">
+                        <span class="jim-text-code">@context.Item.Timestamp.ToLocalTime().ToString("HH:mm:ss.fff")</span>
+                    </MudTooltip>
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn T="LogEntry" Title="@AdminText.LogsColumnLevel" Sortable="false" HeaderStyle="width: 70px;" CellStyleFunc="@GetRowStyle">
+                <CellTemplate>
+                    <MudChip T="string" Variant="Variant.Text" Color="@GetLevelColor(context.Item.Level)"
+                        Class="ma-0" Style="min-width: 50px; justify-content: center;">
+                        @context.Item.LevelShort
+                    </MudChip>
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn T="LogEntry" Title="@AdminText.LogsService" Sortable="false" HeaderStyle="width: 80px;" CellStyleFunc="@GetRowStyle">
+                <CellTemplate>
+                    <span class="jim-text-code">@context.Item.Service</span>
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn T="LogEntry" Title="@AdminText.LogsColumnMessage" Sortable="false" CellStyleFunc="@GetRowStyle">
+                <CellTemplate>
+                    @* A row in a virtualised grid is one line, so the message is clipped rather than wrapped, and the
+                       exception and property markers beside it never give way to a long one. A log line is what the
+                       reader is here to read, so the loss is covered twice over rather than accepted: the whole
+                       message is on the cell's title, and the row already opens the entry in full, selectable and
+                       copyable, in the detail panel below. *@
+                    <div class="jim-one-line-list">
+                        <span class="jim-one-line-list-value" title="@MessageTooltip(context.Item.Message)">@FlattenMessage(context.Item.Message)</span>
+                        @if (!string.IsNullOrEmpty(context.Item.Exception))
+                        {
+                            <MudIcon Icon="@Icons.Material.Filled.Error" Color="Color.Error"
+                                Title="@AdminText.LogsHasException" />
+                        }
+                        @if (context.Item.Properties != null && context.Item.Properties.Count > 0)
+                        {
+                            <MudChip T="string" Variant="Variant.Text" Color="Color.Default"
+                                Class="ma-0" Style="font-size: 0.7rem;">
+                                @FormatCount(context.Item.Properties.Count, AdminText.LogsPropertyCountOne, AdminText.LogsPropertyCountOther)
+                            </MudChip>
+                        }
+                    </div>
+                </CellTemplate>
+            </TemplateColumn>
+        </Columns>
+        <EmptyContent Context="grid">
+            @* An empty list means one of three things, and the message says which: the grid's live search matched
+               nothing, the form filters applied by the last Refresh matched nothing, or there are simply no log
+               entries to show. The filter state is the applied snapshot, because the form only applies on Refresh. *@
+            @if (!string.IsNullOrWhiteSpace(grid.SearchText))
+            {
+                <TableEmptyState Icon="@Icons.Material.Filled.SearchOff"
+                                 PrimaryText="@string.Format(CultureInfo.CurrentCulture, AdminText.LogsEmptySearch, grid.SearchText)"
+                                 SecondaryText="@CommonText.TrySearchAgain"
+                                 ActionText="@CommonText.ClearSearch"
+                                 OnAction="@(() => grid.ClearSearchAsync())" />
+            }
+            else if (AppliedFiltersActive)
+            {
+                <TableEmptyState Icon="@Icons.Material.Filled.FilterAlt"
+                                 PrimaryText="@AdminText.LogsEmptyFilters"
+                                 SecondaryText="@AdminText.LogsEmptyFiltersHint"
+                                 ActionText="@AdminText.SchemaClearFilters"
+                                 OnAction="ClearFiltersAsync" />
+            }
+            else
+            {
+                <TableEmptyState Icon="@Icons.Custom.FileFormats.FileDocument"
+                                 PrimaryText="@AdminText.LogsEmptyNone"
+                                 SecondaryText="@AdminText.LogsEmptyNoneHint" />
+            }
+        </EmptyContent>
+    </VirtualisedDataGrid>
+</SectionStack>
 
 @* Log Entry Detail Panel with Overlay *@
 <MudOverlay @bind-Visible="_drawerOpen" DarkBackground="true" AutoClose="true" ZIndex="1250" />
@@ -174,8 +180,10 @@
 
             @* Message *@
             <MudPaper Elevation="0" Class="pa-3" Outlined="true">
-                <MudText Typo="Typo.subtitle2" Class="mb-2" Color="Color.Primary">@AdminText.LogsColumnMessage</MudText>
-                <MudText Typo="Typo.body1" Style="word-break: break-word; white-space: pre-wrap;">@_selectedEntry.Message</MudText>
+                <div class="jim-line-stack">
+                    <MudText Typo="Typo.subtitle2" Color="Color.Primary">@AdminText.LogsColumnMessage</MudText>
+                    <MudText Typo="Typo.body1" Style="word-break: break-word; white-space: pre-wrap;">@_selectedEntry.Message</MudText>
+                </div>
             </MudPaper>
 
             @* Properties *@
@@ -216,13 +224,15 @@
                             </div>
                         </TitleContent>
                         <ChildContent>
-                            <div class="d-flex justify-end mb-2">
-                                <MudButton StartIcon="@Icons.Material.Filled.ContentCopy"
-                                    Variant="Variant.Text" OnClick="@CopyExceptionAsync">
-                                    @CommonText.Copy
-                                </MudButton>
+                            <div class="jim-line-stack">
+                                <div class="d-flex justify-end">
+                                    <MudButton StartIcon="@Icons.Material.Filled.ContentCopy"
+                                        Variant="Variant.Text" OnClick="@CopyExceptionAsync">
+                                        @CommonText.Copy
+                                    </MudButton>
+                                </div>
+                                <pre class="jim-text-code" style="white-space: pre-wrap; word-break: break-word; font-size: 0.8rem; margin: 0; padding: 12px; background: var(--mud-palette-background); border-radius: 4px; overflow-x: auto;">@_selectedEntry.Exception</pre>
                             </div>
-                            <pre class="jim-text-code" style="white-space: pre-wrap; word-break: break-word; font-size: 0.8rem; margin: 0; padding: 12px; background: var(--mud-palette-background); border-radius: 4px; overflow-x: auto;">@_selectedEntry.Exception</pre>
                         </ChildContent>
                     </MudExpansionPanel>
                 </MudExpansionPanels>
@@ -231,13 +241,15 @@
             @* Raw JSON *@
             <MudExpansionPanels Elevation="0">
                 <MudExpansionPanel Text="@AdminText.LogsRawJson">
-                    <div class="d-flex justify-end mb-2">
-                        <MudButton StartIcon="@Icons.Material.Filled.ContentCopy"
-                            Variant="Variant.Text" OnClick="@CopyRawJsonAsync">
-                            @CommonText.Copy
-                        </MudButton>
+                    <div class="jim-line-stack">
+                        <div class="d-flex justify-end">
+                            <MudButton StartIcon="@Icons.Material.Filled.ContentCopy"
+                                Variant="Variant.Text" OnClick="@CopyRawJsonAsync">
+                                @CommonText.Copy
+                            </MudButton>
+                        </div>
+                        <div class="jim-json-syntax">@((MarkupString)GetHighlightedJson(_selectedEntry))</div>
                     </div>
-                    <div class="jim-json-syntax">@((MarkupString)GetHighlightedJson(_selectedEntry))</div>
                 </MudExpansionPanel>
             </MudExpansionPanels>
         </div>

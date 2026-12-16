@@ -4381,6 +4381,109 @@ function Assert-ParallelExecutionTiming {
     Write-Host "  ✓ $Name parallel execution validated ($validatedGroupCount/$parallelGroupCount parallel groups confirmed concurrent)" -ForegroundColor Green
 }
 
+function Assert-RunRefusedWhilePaused {
+    <#
+    .SYNOPSIS
+        Assert that a request to start a run is refused because synchronisation is paused.
+
+    .DESCRIPTION
+        Runs the supplied script block, which starts a Run Profile or a Schedule without asking to run while
+        paused, and asserts that it fails with the paused refusal (HTTP 409, whose message reads "Synchronisation
+        is paused by <who> since <when>: <reason>") rather than queueing anything. Returns the refusal's message.
+
+    .PARAMETER Action
+        The request that must be refused, for example { Start-JIMRunProfile -ConnectedSystemId 1 -RunProfileId 2 }.
+
+    .PARAMETER Name
+        A friendly name for the request, used in assertion messages.
+
+    .PARAMETER ExpectedReason
+        Text the refusal's message must contain, normally the reason the pause was given.
+    #>
+    param(
+        [Parameter(Mandatory=$true)]
+        [scriptblock]$Action,
+
+        [Parameter(Mandatory=$true)]
+        [string]$Name,
+
+        [Parameter(Mandatory=$false)]
+        [string]$ExpectedReason
+    )
+
+    $refusal = $null
+    try {
+        & $Action | Out-Null
+    }
+    catch {
+        $refusal = $_.Exception.Message
+    }
+
+    Assert-NotNull -Value $refusal -Message "$Name is refused while synchronisation is paused"
+    Assert-Condition -Condition ($refusal -match '\(409\)' -and $refusal -match 'Synchronisation is paused') -Message "$Name is refused with the paused conflict (got: $refusal)"
+    if ($ExpectedReason) {
+        Assert-Condition -Condition ($refusal -like "*$ExpectedReason*") -Message "The refusal of $Name names the reason for the pause"
+    }
+
+    return $refusal
+}
+
+function Assert-ActivityStartedWhilePaused {
+    <#
+    .SYNOPSIS
+        Assert that an Activity records it was started while synchronisation was paused.
+
+    .PARAMETER ActivityId
+        The Activity to check.
+
+    .PARAMETER Name
+        A friendly name for the Activity, used in assertion messages.
+
+    .PARAMETER ExpectedReason
+        The reason the pause was given; the Activity must record it.
+    #>
+    param(
+        [Parameter(Mandatory=$true)]
+        [string]$ActivityId,
+
+        [Parameter(Mandatory=$true)]
+        [string]$Name,
+
+        [Parameter(Mandatory=$false)]
+        [string]$ExpectedReason
+    )
+
+    $activity = Get-JIMActivity -Id $ActivityId
+    Assert-NotNull -Value $activity -Message "$Name Activity is readable"
+    Assert-Condition -Condition (-not [string]::IsNullOrWhiteSpace([string]$activity.startedWhilePausedBy)) -Message "$Name Activity records who paused synchronisation (startedWhilePausedBy)"
+    Assert-NotNull -Value $activity.startedWhilePausedActivityId -Message "$Name Activity links the pause's Activity (startedWhilePausedActivityId)"
+    if ($ExpectedReason) {
+        Assert-Equal -Expected $ExpectedReason -Actual $activity.startedWhilePausedReason -Message "$Name Activity records the reason for the pause"
+    }
+}
+
+function Resume-SynchronisationIfPaused {
+    <#
+    .SYNOPSIS
+        Resume synchronisation if it is paused. For a scenario's cleanup, so a failed assertion cannot leave it off.
+
+    .DESCRIPTION
+        A pause is JIM-wide and never lifts itself. A scenario that pauses synchronisation calls this from a finally
+        block so that a failure part-way through leaves it running for whatever runs next. It never throws: a
+        failure to resume is reported as a warning, since it must not hide the failure that brought it here.
+    #>
+    try {
+        $state = Get-JIMSynchronisationState
+        if ($state -and $state.isPaused) {
+            Write-Host "  Resuming synchronisation (the scenario left it paused)..." -ForegroundColor Yellow
+            Resume-JIMSynchronisation -Note "Integration scenario cleanup" -Force | Out-Null
+        }
+    }
+    catch {
+        Write-Host "  WARNING: could not confirm synchronisation is running again: $($_.Exception.Message)" -ForegroundColor Yellow
+    }
+}
+
 function Assert-ActivityOutcomeStats {
     <#
     .SYNOPSIS

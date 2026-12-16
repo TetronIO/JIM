@@ -1266,6 +1266,16 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
     /// </remarks>
     public async Task UpdateObjectMatchingRuleAsync(ObjectMatchingRule rule)
     {
+        await StageObjectMatchingRuleUpdateAsync(rule);
+        await Repository.Database.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// Marks an existing Object Matching Rule, and its sources as a set, for update, without saving. Shared by the
+    /// single-rule update and the rule set save so the two cannot drift on how sources are reconciled.
+    /// </summary>
+    private async Task StageObjectMatchingRuleUpdateAsync(ObjectMatchingRule rule)
+    {
         var keptIds = rule.Sources.Where(source => source.Id != 0).Select(source => source.Id).ToList();
         var removedIds = await Repository.Database.ObjectMatchingRuleSources
             .Where(source => source.ObjectMatchingRuleId == rule.Id && !keptIds.Contains(source.Id))
@@ -1310,8 +1320,103 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
         {
             Repository.Database.ChangeTracker.AutoDetectChangesEnabled = previousAutoDetect;
         }
+    }
 
-        await Repository.Database.SaveChangesAsync();
+    /// <summary>
+    /// Makes the stored Simple mode Object Matching Rules of each Object Type the rules of its set, in one transaction.
+    /// </summary>
+    /// <remarks>
+    /// Nothing is unique on <c>ObjectMatchingRules.Order</c> (see the model snapshot), so one save can reorder, add and
+    /// remove in any statement order. Removed rules are deleted by their id, and their sources, and any configuration
+    /// test case that covers them, go with them by the database's cascades, exactly as a single rule's deletion does; a
+    /// Connected System Object's join provenance pointing at one is set null.
+    /// <para>
+    /// The rules arrive detached (JIM.Web runs NoTracking), so every entity is attached with an explicit state and the
+    /// change tracker's DetectChanges is switched off for the whole method, including the save: the states are all
+    /// explicit, and it would otherwise walk the navigations hanging off the rules (Object Type, Metaverse attribute,
+    /// source attributes) and attach those already-stored rows, which a save may then write again. One transaction is
+    /// opened unless the caller holds one, which the work joins.
+    /// </para>
+    /// </remarks>
+    public async Task SaveObjectMatchingRuleSetsAsync(IReadOnlyCollection<ObjectMatchingRuleSet> ruleSets)
+    {
+        ArgumentNullException.ThrowIfNull(ruleSets);
+        if (ruleSets.Count == 0)
+            return;
+
+        var database = Repository.Database;
+        var relational = database.Database.IsRelational();
+        await using var transaction = relational && database.Database.CurrentTransaction == null
+            ? await database.Database.BeginTransactionAsync()
+            : null;
+
+        // Everything is checked before anything is staged, against what is stored inside the transaction.
+        var storedIdsByObjectType = new Dictionary<int, List<int>>();
+        foreach (var ruleSet in ruleSets)
+        {
+            if (storedIdsByObjectType.ContainsKey(ruleSet.ConnectedSystemObjectTypeId))
+                throw new InvalidDataException($"Connected System Object Type {ruleSet.ConnectedSystemObjectTypeId} appears in more than one rule set.");
+
+            var objectTypeId = ruleSet.ConnectedSystemObjectTypeId;
+            var storedIds = await database.ObjectMatchingRules
+                .Where(rule => rule.ConnectedSystemObjectTypeId == objectTypeId)
+                .Select(rule => rule.Id)
+                .ToListAsync();
+            storedIdsByObjectType[objectTypeId] = storedIds;
+
+            var seen = new HashSet<int>();
+            foreach (var rule in ruleSet.Rules)
+            {
+                if (rule.SyncRuleId.HasValue || rule.SyncRule != null)
+                    throw new InvalidDataException("Only Simple mode Object Matching Rules, which belong to a Connected System Object Type, can be saved as a rule set.");
+                if (rule.ConnectedSystemObjectTypeId.HasValue && rule.ConnectedSystemObjectTypeId.Value != objectTypeId)
+                    throw new InvalidDataException($"An Object Matching Rule names Connected System Object Type {rule.ConnectedSystemObjectTypeId} but is in the rule set of {objectTypeId}.");
+                if (rule.Id != 0 && !storedIds.Contains(rule.Id))
+                    throw new InvalidDataException($"Object Matching Rule {rule.Id} is not stored on Connected System Object Type {objectTypeId}; it may have been deleted since it was read.");
+                if (rule.Id != 0 && !seen.Add(rule.Id))
+                    throw new InvalidDataException($"Object Matching Rule {rule.Id} appears more than once in the rule set of Connected System Object Type {objectTypeId}.");
+            }
+        }
+
+        var previousAutoDetect = database.ChangeTracker.AutoDetectChangesEnabled;
+        database.ChangeTracker.AutoDetectChangesEnabled = false;
+        try
+        {
+            foreach (var ruleSet in ruleSets)
+            {
+                var keptIds = ruleSet.Rules.Where(rule => rule.Id != 0).Select(rule => rule.Id).ToHashSet();
+                foreach (var removedId in storedIdsByObjectType[ruleSet.ConnectedSystemObjectTypeId].Where(id => !keptIds.Contains(id)))
+                {
+                    var removed = database.ObjectMatchingRules.Local.FirstOrDefault(candidate => candidate.Id == removedId)
+                                  ?? new ObjectMatchingRule { Id = removedId };
+                    database.Entry(removed).State = EntityState.Deleted;
+                }
+
+                foreach (var rule in ruleSet.Rules)
+                {
+                    rule.ConnectedSystemObjectTypeId = ruleSet.ConnectedSystemObjectTypeId;
+                    if (rule.Id != 0)
+                    {
+                        await StageObjectMatchingRuleUpdateAsync(rule);
+                        continue;
+                    }
+
+                    // Entry() rather than Add(): no graph traversal, as in CreateObjectMatchingRuleAsync.
+                    database.Entry(rule).State = EntityState.Added;
+                    foreach (var source in rule.Sources)
+                        database.Entry(source).State = EntityState.Added;
+                }
+            }
+
+            await database.SaveChangesAsync();
+        }
+        finally
+        {
+            database.ChangeTracker.AutoDetectChangesEnabled = previousAutoDetect;
+        }
+
+        if (transaction != null)
+            await transaction.CommitAsync();
     }
 
     /// <summary>
@@ -4204,33 +4309,43 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
             .AsAsyncEnumerable();
 
     /// <inheritdoc />
+    /// <remarks>
+    /// Read a page at a time and never as one open result set, because the previews that walk this run further statements on
+    /// the same connection as they go: see <see cref="PagedByIdStream"/>.
+    /// </remarks>
     public IAsyncEnumerable<ConnectedSystemObject> StreamJoinedConnectedSystemObjects(int connectedSystemId, int connectedSystemObjectTypeId) =>
-        Repository.Database.ConnectedSystemObjects
-            .AsNoTracking()
-            .Include(cso => cso.Type)
-            .Include(cso => cso.AttributeValues)
-            .Where(cso => cso.ConnectedSystemId == connectedSystemId &&
-                          cso.TypeId == connectedSystemObjectTypeId &&
-                          cso.MetaverseObjectId != null)
-            .OrderBy(cso => cso.Id)
-            .AsAsyncEnumerable();
+        PagedByIdStream.ReadAsync(
+            Repository.Database.ConnectedSystemObjects
+                .AsNoTracking()
+                .Include(cso => cso.Type)
+                .Include(cso => cso.AttributeValues)
+                .Where(cso => cso.ConnectedSystemId == connectedSystemId &&
+                              cso.TypeId == connectedSystemObjectTypeId &&
+                              cso.MetaverseObjectId != null),
+            cso => cso.Id,
+            (query, last) => query.Where(cso => cso.Id > last));
 
     /// <inheritdoc />
+    /// <remarks>
+    /// Read a page at a time and never as one open result set, because the previews that walk this run further statements on
+    /// the same connection as they go: see <see cref="PagedByIdStream"/>.
+    /// </remarks>
     public IAsyncEnumerable<ConnectedSystemObject> StreamConnectedSystemObjectsOfType(int connectedSystemId, int connectedSystemObjectTypeId) =>
-        Repository.Database.ConnectedSystemObjects
-            .AsNoTracking()
-            .Include(cso => cso.Type)
-            // The attribute ENTITY behind each value, not just the value (#1450). ConnectedSystemObject.Name ranks
-            // candidate naming attributes by the attribute's own name, so without this every candidate is null and
-            // the object falls through to its External ID: for a directory that is a GUID, so a Configuration
-            // Change Preview's drill-down rendered a column of them for the objects an administrator opened it to
-            // recognise. The sibling delta query above already includes it; this one was written without.
-            .Include(cso => cso.AttributeValues)
-                .ThenInclude(av => av.Attribute)
-            .Where(cso => cso.ConnectedSystemId == connectedSystemId &&
-                          cso.TypeId == connectedSystemObjectTypeId)
-            .OrderBy(cso => cso.Id)
-            .AsAsyncEnumerable();
+        PagedByIdStream.ReadAsync(
+            Repository.Database.ConnectedSystemObjects
+                .AsNoTracking()
+                .Include(cso => cso.Type)
+                // The attribute ENTITY behind each value, not just the value (#1450). ConnectedSystemObject.Name ranks
+                // candidate naming attributes by the attribute's own name, so without this every candidate is null and
+                // the object falls through to its External ID: for a directory that is a GUID, so a Configuration
+                // Change Preview's drill-down rendered a column of them for the objects an administrator opened it to
+                // recognise. The sibling delta query above already includes it; this one was written without.
+                .Include(cso => cso.AttributeValues)
+                    .ThenInclude(av => av.Attribute)
+                .Where(cso => cso.ConnectedSystemId == connectedSystemId &&
+                              cso.TypeId == connectedSystemObjectTypeId),
+            cso => cso.Id,
+            (query, last) => query.Where(cso => cso.Id > last));
 
     /// <inheritdoc />
     public async Task<int> GetConnectedSystemObjectCountOfTypeAsync(int connectedSystemId, int connectedSystemObjectTypeId)
@@ -7395,6 +7510,41 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
         return (pendingExport, changeCount);
     }
 
+    public async Task<ConnectedSystemObjectExportRuleSource?> GetConnectedSystemObjectExportRuleSourceAsync(Guid connectedSystemObjectId)
+    {
+        var source = await Repository.Database.ConnectedSystemObjects
+            .AsNoTracking()
+            .Where(cso => cso.Id == connectedSystemObjectId)
+            .Select(cso => new ConnectedSystemObjectExportRuleSource
+            {
+                ConnectedSystemId = cso.ConnectedSystemId,
+                ConnectedSystemObjectTypeId = cso.TypeId,
+                MetaverseObjectTypeId = cso.MetaverseObject == null ? null : cso.MetaverseObject.Type.Id,
+                JoinType = cso.JoinType,
+                JoinMethod = cso.JoinMethod,
+                JoinSyncRuleId = cso.JoinSyncRuleId,
+                DateJoined = cso.DateJoined
+            })
+            .SingleOrDefaultAsync();
+
+        if (source == null)
+            return null;
+
+        source.Coverage = await Repository.Database.ExportRuleCoverages
+            .AsNoTracking()
+            .Where(coverage => coverage.ConnectedSystemObjectId == connectedSystemObjectId)
+            .Select(coverage => new ExportRuleCoverageEntry(coverage.SyncRuleId, coverage.Recorded))
+            .ToListAsync();
+
+        source.QueuedChangeType = await Repository.Database.PendingExports
+            .AsNoTracking()
+            .Where(pe => pe.ConnectedSystemObjectId == connectedSystemObjectId)
+            .Select(pe => (PendingExportChangeType?)pe.ChangeType)
+            .FirstOrDefaultAsync();
+
+        return source;
+    }
+
     public async Task<PendingExport?> GetPendingExportByConnectedSystemObjectIdAsync(Guid connectedSystemObjectId)
     {
         return await Repository.Database.PendingExports
@@ -7443,10 +7593,10 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
 
         // Lightweight query: only load AttributeValueChanges with Attribute (needed for reconciliation comparison).
         // Skip ConnectedSystemObject (caller already has CSOs in memory), ConnectedSystem, and SourceMetaverseObject.
-        // AsNoTracking: every caller treats these as read-only snapshots (the duplicate self-heal
-        // below and the deferred-export reconciliation both already assume it), and tracked
-        // Pending Exports on the worker's long-lived context become a hazard once raw SQL
-        // deletes their rows (see DeletePendingExportsByConnectedSystemObjectIdsAsync).
+        // AsNoTracking: every caller treats these as read-only snapshots (the deferred-export
+        // reconciliation assumes it), and tracked Pending Exports on the worker's long-lived context
+        // become a hazard once raw SQL deletes their rows (see DeletePendingExportsByConnectedSystemObjectIdsAsync).
+        // This method only reads: previews call it, and a preview must change nothing.
         // The changes and their attributes are read on their own (GetPendingExportChangesAsync, #2884) rather than
         // Included through a join the planner answers by reading every change in the table once its statistics say the
         // table is empty, as they do after every Export. Asked once per synchronisation page, so that whole-table read was
@@ -7461,59 +7611,8 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
             AttachPendingExportChanges(pendingExports, changes);
         }
 
-        // Build dictionary mapping CSO ID to Pending Export using the FK property (no navigation needed).
-        // If duplicates are found (indicating a previous data integrity issue), self-heal by keeping
-        // the newest PE and deleting the older one(s) via raw SQL (since these are AsNoTracking entities).
-        var result = new Dictionary<Guid, PendingExport>();
-        var duplicateIdsToDelete = new List<Guid>();
-
-        foreach (var pe in pendingExports.Where(pe => pe.ConnectedSystemObjectId != null))
-        {
-            var csoId = pe.ConnectedSystemObjectId!.Value;
-            if (result.ContainsKey(csoId))
-            {
-                // Duplicate detected — keep the newer PE (by CreatedAt), queue the older one for deletion
-                var existing = result[csoId];
-                PendingExport keeper, discard;
-
-                if (pe.CreatedAt >= existing.CreatedAt)
-                {
-                    keeper = pe;
-                    discard = existing;
-                }
-                else
-                {
-                    keeper = existing;
-                    discard = pe;
-                }
-
-                Log.Warning("GetPendingExportsLightweightByConnectedSystemObjectIdsAsync: DUPLICATE PENDING EXPORT detected for CSO {CsoId}. " +
-                    "Keeping PE {KeeperId} (created {KeeperDate}), deleting stale PE {DiscardId} (created {DiscardDate}). " +
-                    "This indicates a previous data integrity issue that has been self-healed.",
-                    csoId, keeper.Id, keeper.CreatedAt, discard.Id, discard.CreatedAt);
-
-                duplicateIdsToDelete.Add(discard.Id);
-                result[csoId] = keeper;
-            }
-            else
-            {
-                result[csoId] = pe;
-            }
-        }
-
-        // Delete any duplicate PEs found. Use raw SQL since entities are AsNoTracking.
-        if (duplicateIdsToDelete.Count > 0)
-        {
-            await Repository.Database.Database.ExecuteSqlRawAsync(
-                @"DELETE FROM ""PendingExportAttributeValueChanges"" WHERE ""PendingExportId"" = ANY({0})",
-                duplicateIdsToDelete.ToArray());
-            await Repository.Database.Database.ExecuteSqlRawAsync(
-                @"DELETE FROM ""PendingExports"" WHERE ""Id"" = ANY({0})",
-                duplicateIdsToDelete.ToArray());
-
-            Log.Information("GetPendingExportsLightweightByConnectedSystemObjectIdsAsync: Self-healed {Count} duplicate Pending Export(s)",
-                duplicateIdsToDelete.Count);
-        }
+        // Keyed by the FK property (no navigation needed); throws if two Pending Exports share a CSO.
+        var result = BuildPendingExportsByCsoId(pendingExports, nameof(GetPendingExportsLightweightByConnectedSystemObjectIdsAsync));
 
         return result;
     }
@@ -7541,7 +7640,7 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
         //
         // AsNoTracking throughout: callers only read the results (the reconciliation pre-load runs
         // on a background context that is disposed immediately, which already detached these
-        // entities), and the duplicate self-heal below deletes via raw SQL, not SaveChanges.
+        // entities), and this method only reads (it never deletes, so nothing here needs detaching).
         var effectiveChunkSize = chunkSize ?? PendingExportPreloadChunkSize;
         if (effectiveChunkSize <= 0)
             throw new ArgumentOutOfRangeException(nameof(chunkSize), chunkSize, "Chunk size must be positive.");
@@ -7601,54 +7700,38 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
             pendingExports.AddRange(page);
         }
 
-        // Build dictionary mapping CSO ID to Pending Export, with duplicate self-healing.
-        var result = new Dictionary<Guid, PendingExport>();
-        var duplicateIdsToDelete = new List<Guid>();
+        // Checked across the whole accumulated result, not per chunk: a duplicate may span two chunks.
+        var result = BuildPendingExportsByCsoId(pendingExports, nameof(GetPendingExportsLightweightByConnectedSystemIdAsync));
 
-        foreach (var pe in pendingExports)
+        return result;
+    }
+
+    /// <summary>
+    /// Keys Pending Exports by their Connected System Object. The unique index on ConnectedSystemObjectId means two
+    /// Pending Exports for one object cannot exist in a healthy database; if they do, the data integrity is already
+    /// broken and choosing one silently would hide it, so this logs an error and throws, leaving the rows for an
+    /// administrator to inspect (#3196). Never writes: the callers are reads, which previews use.
+    /// </summary>
+    /// <param name="pendingExports">Every Pending Export fetched, across all chunks.</param>
+    /// <param name="callerName">The calling method, named in the log and the exception message.</param>
+    /// <exception cref="DuplicatePendingExportException">Two Pending Exports share a Connected System Object.</exception>
+    private static Dictionary<Guid, PendingExport> BuildPendingExportsByCsoId(IEnumerable<PendingExport> pendingExports, string callerName)
+    {
+        var result = new Dictionary<Guid, PendingExport>();
+
+        foreach (var pe in pendingExports.Where(pe => pe.ConnectedSystemObjectId != null))
         {
             var csoId = pe.ConnectedSystemObjectId!.Value;
-            if (result.ContainsKey(csoId))
+            if (result.TryGetValue(csoId, out var existing))
             {
-                var existing = result[csoId];
-                PendingExport keeper, discard;
-
-                if (pe.CreatedAt >= existing.CreatedAt)
-                {
-                    keeper = pe;
-                    discard = existing;
-                }
-                else
-                {
-                    keeper = existing;
-                    discard = pe;
-                }
-
-                Log.Warning("GetPendingExportsLightweightByConnectedSystemIdAsync: DUPLICATE PENDING EXPORT detected for CSO {CsoId}. " +
-                    "Keeping PE {KeeperId} (created {KeeperDate}), deleting stale PE {DiscardId} (created {DiscardDate}). " +
-                    "This indicates a previous data integrity issue that has been self-healed.",
-                    csoId, keeper.Id, keeper.CreatedAt, discard.Id, discard.CreatedAt);
-
-                duplicateIdsToDelete.Add(discard.Id);
-                result[csoId] = keeper;
+                Log.Error("{Method}: duplicate Pending Exports for Connected System Object {CsoId}: {FirstId} and {SecondId}",
+                    callerName, csoId, existing.Id, pe.Id);
+                throw new DuplicatePendingExportException(
+                    $"{callerName}: more than one Pending Export exists for Connected System Object {csoId} (Pending Exports {existing.Id} and {pe.Id}). " +
+                    "At most one is allowed; the database has been left unchanged.");
             }
-            else
-            {
-                result[csoId] = pe;
-            }
-        }
 
-        if (duplicateIdsToDelete.Count > 0)
-        {
-            await Repository.Database.Database.ExecuteSqlRawAsync(
-                @"DELETE FROM ""PendingExportAttributeValueChanges"" WHERE ""PendingExportId"" = ANY({0})",
-                duplicateIdsToDelete.ToArray());
-            await Repository.Database.Database.ExecuteSqlRawAsync(
-                @"DELETE FROM ""PendingExports"" WHERE ""Id"" = ANY({0})",
-                duplicateIdsToDelete.ToArray());
-
-            Log.Information("GetPendingExportsLightweightByConnectedSystemIdAsync: Self-healed {Count} duplicate Pending Export(s)",
-                duplicateIdsToDelete.Count);
+            result[csoId] = pe;
         }
 
         return result;
@@ -7757,19 +7840,20 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
 
     /// <inheritdoc />
     public async Task<List<ConnectedSystemObjectAttributeValue>> GetConnectedSystemObjectAttributeValuesAsync(
-        IReadOnlyCollection<Guid> connectedSystemObjectIds, IReadOnlyCollection<int> attributeIds)
+        IReadOnlyCollection<Guid> connectedSystemObjectIds, IReadOnlyCollection<int>? attributeIds)
     {
-        if (connectedSystemObjectIds.Count == 0 || attributeIds.Count == 0)
+        if (connectedSystemObjectIds.Count == 0 || attributeIds is { Count: 0 })
             return [];
 
         var csoIds = connectedSystemObjectIds.ToList();
-        var attributeIdList = attributeIds.ToList();
+        var allAttributes = attributeIds == null;
+        var attributeIdList = attributeIds?.ToList() ?? [];
 
         // Unordered, as synchronisation's own loads are: scoping compares an attribute's first value as the database
         // returns it (#1923).
         var rows = await Repository.Database.ConnectedSystemObjectAttributeValues
             .AsNoTracking()
-            .Where(av => csoIds.Contains(av.ConnectedSystemObject.Id) && attributeIdList.Contains(av.AttributeId))
+            .Where(av => csoIds.Contains(av.ConnectedSystemObject.Id) && (allAttributes || attributeIdList.Contains(av.AttributeId)))
             .Select(av => new
             {
                 av.Id,

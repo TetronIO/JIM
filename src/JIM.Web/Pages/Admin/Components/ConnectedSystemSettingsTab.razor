@@ -11,299 +11,309 @@
 @* Copyright (c) Tetron Limited. All rights reserved. *@
 @* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
 
-<MudText Class="mud-text-secondary">
-    @ConnectedSystemText.SettingsTabIntro
-</MudText>
-
-<MudForm @ref="_settingsForm" @bind-IsValid="@IsSettingsFormValid" @bind-Errors="@SettingsFormErrors">
-    <PrefilledFormValidator />
-    <MudExpansionPanels MultiExpansion="true" Elevation="0" Class="mt-5 jim-expansion-panel">
-        @if (SettingCategories != null)
-        {
-            @for (var i = 0; i < SettingCategories.Count; i++)
-            {
-                var settingCategory = SettingCategories[i];
-                var categoryKey = settingCategory.ToString();
-                <MudExpansionPanel Expanded="@GetCategoryExpanded(categoryKey)"
-                                   ExpandedChanged="@(expanded => OnCategoryExpandedChanged(categoryKey, expanded))">
-                    <TitleContent>
-                        <MudText Typo="Typo.h5">@settingCategory.ForDisplay()</MudText>
-                    </TitleContent>
-                    <ChildContent>
-                        @{
-                            // settings whose RequiredWhen condition is not met are irrelevant; hide them entirely
-                            var categorySettings = ConnectedSystem.SettingValues
-                                .Where(sv => sv.Setting.Category == settingCategory)
-                                .Where(sv => ConnectorSettingValidator.IsConditionMet(ConnectedSystem.SettingValues, sv.Setting))
-                                .Where(sv => !_unavailableSettingIds.Contains(sv.Setting.Id))
-                                .OrderBy(sv => sv.Setting.DisplayOrder)
-                                .ThenBy(sv => sv.Setting.Id)
-                                .ToList();
-                            var headingCount = categorySettings.Count(sv => sv.Setting.Type == ConnectedSystemSettingType.Heading);
-                            var headingsRendered = 0;
-                            var j = 0;
-                        }
-                        @while (j < categorySettings.Count)
-                        {
-                            var settingValue = categorySettings[j];
-                            var requiredGroup = settingValue.Setting.RequiredGroup;
-
-                            if (!string.IsNullOrEmpty(requiredGroup))
-                            {
-                                // consecutive settings sharing a RequiredGroup render together: at least one of them must be supplied.
-                                // categorySettings has already dropped the members whose condition is unmet, so a group with no
-                                // applicable members contributes nothing here and its container is never drawn.
-                                var groupMembers = new List<ConnectedSystemSettingValue>();
-                                while (j < categorySettings.Count && categorySettings[j].Setting.RequiredGroup == requiredGroup)
-                                {
-                                    groupMembers.Add(categorySettings[j]);
-                                    j++;
-                                }
-                                var groupSpacingClass = j >= categorySettings.Count ? "pa-4" : "pa-4 mb-5";
-                                var groupSatisfied = ConnectorSettingValidator.IsGroupSatisfied(ConnectedSystem.SettingValues, requiredGroup);
-
-                                // read the cardinality from the group's applicable members rather than the run rendered here, so the
-                                // caption states the same rule the save gate and the validation message enforce
-                                var groupCardinality = ConnectorSettingValidator.GetGroupCardinality(
-                                    ConnectorSettingValidator.GetApplicableGroupMembers(ConnectedSystem.SettingValues, requiredGroup));
-                                var groupCaption = groupCardinality == ConnectorSettingRequiredGroupCardinality.ExactlyOne
-                                    ? ConnectedSystemText.SettingsTabGroupExactly
-                                    : ConnectedSystemText.SettingsTabGroupAtLeast;
-                                <MudPaper Outlined="true" Class="@groupSpacingClass">
-                                    <MudText Typo="Typo.h6">@ConnectorSettingDisplay.Group(ConnectedSystem.ConnectorDefinition?.Identifier, requiredGroup)</MudText>
-                                    @if (groupSatisfied)
-                                    {
-                                        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">@groupCaption</MudText>
-                                    }
-                                    else
-                                    {
-                                        <MudText Typo="Typo.body2" Color="Color.Error" Class="mb-4">@groupCaption</MudText>
-                                    }
-                                    @for (var k = 0; k < groupMembers.Count; k++)
-                                    {
-                                        <ConnectedSystemSettingField @key="groupMembers[k].Setting.Id"
-                                                                     SettingValue="@groupMembers[k]"
-                                                                     CssClass="@(k == groupMembers.Count - 1 ? "" : "mb-5")"
-                                                                     Immediate="true"
-                                                                     IsExportOnlyMode="@ConnectedSystem.IsExportOnlyMode()"
-                                                                     ValueChanged="OnSettingValueChanged"
-                                                                     FileSelected="OnFileSelectedAsync"
-                                                                     ShowDirectoryServerDiscovery="@ShowDirectoryServerDiscoveryFor(groupMembers[k])"
-                                                                     DirectoryServerDiscoveryEnabled="@CanDiscoverDirectoryServers()"
-                                                                     DirectoryServerDiscoveryDraftSettings="DiscoveryDraftSettingValues"
-                                                                     DirectoryServerTerm="@DirectoryServerTermFor(groupMembers[k])"
-                                                                     ConnectedSystemId="@ConnectedSystem.Id"
-                                                                     ConnectorIdentifier="@ConnectedSystem.ConnectorDefinition?.Identifier" />
-                                    }
-                                </MudPaper>
-                            }
-                            else
-                            {
-                                if (settingValue.Setting.Type == ConnectedSystemSettingType.Heading)
-                                {
-                                    // separate second-level setting headings from each other when a category has more than one
-                                    if (headingsRendered > 0 && headingCount > 1)
-                                    {
-                                        <MudDivider Class="my-4" />
-                                    }
-                                    headingsRendered++;
-                                }
-
-                                @if (IsCatalogueDocument(settingValue))
-                                {
-                                    @* The setting the Connector's catalogue helps write, edited as a structured
-                                       document rather than as text (#2570). The Connector names it, so nothing
-                                       here knows which Connector it is or what its setting is called. *@
-                                    <SqlObjectTypesEditor @key="settingValue.Setting.Id"
-                                                          SettingValue="@settingValue"
-                                                          SettingValues="@ConnectedSystem.SettingValues"
-                                                          SelectedObjectTypeNames="@SelectedObjectTypeNames"
-                                                          ConnectorIdentifier="@ConnectedSystem.ConnectorDefinition?.Identifier"
-                                                          Catalogue="@_catalogueSource"
-                                                          ValueChanged="OnSettingValueChanged"
-                                                          HasProblemsChanged="OnCatalogueDocumentProblemsChangedAsync"
-                                                          Class="@(j == categorySettings.Count - 1 ? "" : "mb-5")" />
-                                    j++;
-                                    continue;
-                                }
-
-                                <ConnectedSystemSettingField @key="settingValue.Setting.Id"
-                                                             SettingValue="@settingValue"
-                                                             CssClass="@(j == categorySettings.Count - 1 ? "" : "mb-5")"
-                                                             IsRequired="@ConnectorSettingValidator.IsSettingRequired(ConnectedSystem.SettingValues, settingValue.Setting)"
-                                                             Immediate="true"
-                                                             IsExportOnlyMode="@ConnectedSystem.IsExportOnlyMode()"
-                                                             ValueChanged="OnSettingValueChanged"
-                                                             FileSelected="OnFileSelectedAsync"
-                                                             ShowDirectoryServerDiscovery="@ShowDirectoryServerDiscoveryFor(settingValue)"
-                                                             DirectoryServerDiscoveryEnabled="@CanDiscoverDirectoryServers()"
-                                                             DirectoryServerDiscoveryDraftSettings="DiscoveryDraftSettingValues"
-                                                             DirectoryServerTerm="@DirectoryServerTermFor(settingValue)"
-                                                             ConnectedSystemId="@ConnectedSystem.Id"
-                                                                     ConnectorIdentifier="@ConnectedSystem.ConnectorDefinition?.Identifier" />
-                                j++;
-                            }
-                        }
-                        @* The certificate belongs to the connection, so any Connector that can read its endpoint's
-                           certificate gets this at the end of its Connectivity settings; nothing here knows which
-                           Connector it is. *@
-                        @if (_supportsCertificateFetch && settingCategory == ConnectedSystemSettingCategory.Connectivity)
-                        {
-                            @CertificateFetch
-                        }
-                    </ChildContent>
-                </MudExpansionPanel>
-            }
-        }
-
-        @* Only show the Import Behaviour panel if the connector supports full or delta import *@
-        @if (ConnectedSystem.ConnectorDefinition is { } connectorDefinition && (connectorDefinition.SupportsFullImport || connectorDefinition.SupportsDeltaImport))
-        {
-            <MudExpansionPanel Expanded="@GetCategoryExpanded("import-behaviour")"
-                               ExpandedChanged="@(expanded => OnCategoryExpandedChanged("import-behaviour", expanded))">
-                <TitleContent>
-                    <MudText Typo="Typo.h5">@ConnectedSystemText.SettingsTabImportBehaviour</MudText>
-                </TitleContent>
-                <ChildContent>
-                    <MudText Class="mud-text-secondary mb-5">
-                        @ConnectedSystemText.SettingsTabImportBehaviourIntro
-                    </MudText>
-                    <MudSelect T="UnresolvedReferenceHandling"
-                               Label="@ConnectedSystemText.SettingsTabUnresolvedReferenceHandling"
-                               @bind-Value="ConnectedSystem.UnresolvedReferenceHandling"
-                               HelperText="@ConnectedSystemText.SettingsTabUnresolvedReferenceHelp"
-                               Variant="Variant.Outlined">
-                        <MudSelectItem T="UnresolvedReferenceHandling" Value="UnresolvedReferenceHandling.Error">@ConnectedSystemText.SettingsTabUnresolvedError</MudSelectItem>
-                        <MudSelectItem T="UnresolvedReferenceHandling" Value="UnresolvedReferenceHandling.Warn">@ConnectedSystemText.SettingsTabUnresolvedWarn</MudSelectItem>
-                        <MudSelectItem T="UnresolvedReferenceHandling" Value="UnresolvedReferenceHandling.Ignore">@ConnectedSystemText.SettingsTabUnresolvedIgnore</MudSelectItem>
-                    </MudSelect>
-                </ChildContent>
-            </MudExpansionPanel>
-        }
-
-        @if (ConnectedSystem.ConnectorDefinition is { SupportsExport: true, SupportsParallelExport: true })
-        {
-            <MudExpansionPanel Expanded="@GetCategoryExpanded("export-performance")"
-                               ExpandedChanged="@(expanded => OnCategoryExpandedChanged("export-performance", expanded))">
-                <TitleContent>
-                    <MudText Typo="Typo.h5">@ConnectedSystemText.SettingsTabExportPerformance</MudText>
-                </TitleContent>
-                <ChildContent>
-                    <MudText Class="mud-text-secondary mb-5">
-                        @ConnectedSystemText.SettingsTabExportPerformanceIntro
-                    </MudText>
-                    <MudTextField T="int?"
-                                  Label="@ConnectedSystemText.SettingsTabMaxExportParallelism"
-                                  @bind-Value="ConnectedSystem.MaxExportParallelism"
-                                  HelperText="@ConnectedSystemText.SettingsTabMaxExportParallelismHelp"
-                                  InputType="InputType.Number"
-                                  Variant="Variant.Outlined" />
-                </ChildContent>
-            </MudExpansionPanel>
-        }
-
-        @* Only meaningful where the Connector can set a password at all; without that no account is ever owed one. *@
-        @if (ConnectedSystem.ConnectorDefinition is { SupportsPasswordSet: true })
-        {
-            <MudExpansionPanel Expanded="@GetCategoryExpanded("Passwords")"
-                               ExpandedChanged="@(expanded => OnCategoryExpandedChanged("Passwords", expanded))">
-                <TitleContent>
-                    <MudText Typo="Typo.h5">@ConnectedSystemText.SettingsTabPasswords</MudText>
-                </TitleContent>
-                <ChildContent>
-                    @* Both settings here govern every password JIM sends to this system: the initial password on
-                       an account it provisions, one an administrator sets by hand, and a synchronised password
-                       change. That is why they live on the Connected System rather than on any one feature's
-                       configuration, and why this panel is not named after one of them. *@
-                    <MudText Class="mud-text-secondary mb-5">
-                        @ConnectedSystemText.SettingsTabPasswordsIntro
-                    </MudText>
-
-                    <MudSwitch T="bool" @bind-Value="ConnectedSystem.RequireSecureTransport" Color="Color.Primary"
-                               Label="@ConnectedSystemText.SettingsTabRequireSecureTransport" />
-
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary ml-12 mb-6" Style="margin-top: -8px;">
-                        @ConnectedSystemText.SettingsTabSecureTransportHelp
-                    </MudText>
-
-                    <MudNumericField T="int?"
-                                     Label="@ConnectedSystemText.SettingsTabGiveUpAfter"
-                                     Value="@InitialPasswordTimeToLiveDays"
-                                     ValueChanged="@OnInitialPasswordTimeToLiveDaysChanged"
-                                     Immediate="true"
-                                     Min="1"
-                                     Max="365"
-                                     Adornment="Adornment.End"
-                                     AdornmentText="@ConnectedSystemText.SettingsTabDays"
-                                     HelperText="@ConnectedSystemText.SettingsTabGiveUpHelp"
-                                     Variant="Variant.Outlined" />
-                </ChildContent>
-            </MudExpansionPanel>
-        }
-    </MudExpansionPanels>
-
-    @if (SettingsFormCustomErrors.Count > 0)
-    {
-        <MudAlert Severity="Severity.Error" Class="mt-5">
-            <MudText>@ConnectedSystemText.SettingsTabIssues</MudText>
-            <ul class="mt-5">
-                @foreach (var error in SettingsFormCustomErrors)
-                {
-                    <li>@string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectedSystemText.SettingsTabErrorLine, error.Key, error.Value)</li>
-                }
-            </ul>
-        </MudAlert>
-
-        @* When the directory refused the connection because of its certificate, show the certificate itself: which
-           one was presented, and what to do about it, is the whole answer here. *@
-        @if (_serverCertificate != null)
-        {
-            @* The settings that produced this failure are the ones on screen, and they are not saved: JIM does not
-               save settings that fail validation, and a certificate it does not trust is a validation failure. They
-               are handed to the action so the certificate trusted belongs to the endpoint the administrator is
-               configuring, rather than to whatever was saved last. *@
-            <ServerCertificateCard Diagnostic="_serverCertificate" Compact="true"
-                                   ConnectedSystemId="@(ConnectedSystem.Id > 0 ? ConnectedSystem.Id : null)"
-                                   ConnectedSystemName="@ConnectedSystem.Name"
-                                   DraftSettingValues="@DraftSettingValues()"
-                                   OnTrusted="HandleValidSettingsSubmitAsync" />
-        }
-    }
-
-    @* What the last save raised that did not stop it: the settings are saved, and these say what will not work as
-       they stand. Kept until the next save, so it is still there once the administrator has read the snackbar. *@
-    @if (_settingWarnings.Count > 0)
-    {
-        <MudAlert Severity="Severity.Warning" Class="mt-5" data-testid="jim-settings-warnings">
-            <MudText>@ConnectedSystemText.SettingsTabSavedWithWarnings</MudText>
-            <ul class="mt-3">
-                @foreach (var warning in _settingWarnings)
-                {
-                    <li>@(warning.SettingValue?.Setting?.Name is { } settingName ? string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectedSystemText.SettingsTabErrorLine, SettingLabelFor(settingName), warning.Describe(ConnectedSystem.ConnectorDefinition?.Identifier)) : warning.Describe(ConnectedSystem.ConnectorDefinition?.Identifier))</li>
-                }
-            </ul>
-        </MudAlert>
-    }
-
-</MudForm>
-<MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!IsSettingsFormValid || !AreSettingGroupsSatisfied() || _catalogueDocumentHasProblems || _settingsBeingSaved)" Class="mt-5" DropShadow="false" OnClick="HandleValidSettingsSubmitAsync" data-testid="jim-settings-save">
-    @if (_settingsBeingSaved)
-    {
-        <MudProgressCircular Class="ms-n1" Indeterminate="true" />
-        <span class="ms-2">@ConnectedSystemText.SettingsTabProcessing</span>
-    }
-    else
-    {
-        <text>@ConnectedSystemText.SettingsTabSave</text>
-    }
-</MudButton>
-@if (_catalogueDocumentHasProblems)
-{
-    @* Saving would be refused with the same problems, which the editor lists beside the document. *@
-    <MudText Typo="Typo.body2" Class="mud-text-secondary mt-2" data-testid="jim-settings-save-blocked">
-        @string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectedSystemText.SettingsTabFixBeforeSave, _catalogueDeclaration?.DocumentSettingName)
+<SectionStack>
+    <MudText Class="mud-text-secondary">
+        @ConnectedSystemText.SettingsTabIntro
     </MudText>
-}
+
+    <MudForm @ref="_settingsForm" @bind-IsValid="@IsSettingsFormValid" @bind-Errors="@SettingsFormErrors">
+        <SectionStack>
+            <PrefilledFormValidator />
+            <MudExpansionPanels MultiExpansion="true" Elevation="0" Class="jim-expansion-panel">
+                @if (SettingCategories != null)
+                {
+                    @for (var i = 0; i < SettingCategories.Count; i++)
+                    {
+                        var settingCategory = SettingCategories[i];
+                        var categoryKey = settingCategory.ToString();
+                        <MudExpansionPanel Expanded="@GetCategoryExpanded(categoryKey)"
+                                           ExpandedChanged="@(expanded => OnCategoryExpandedChanged(categoryKey, expanded))">
+                            <TitleContent>
+                                <MudText Typo="Typo.h5">@settingCategory.ForDisplay()</MudText>
+                            </TitleContent>
+                            <ChildContent>
+                                <FieldStack>
+                                    @{
+                                        // settings whose RequiredWhen condition is not met are irrelevant; hide them entirely
+                                        var categorySettings = ConnectedSystem.SettingValues
+                                            .Where(sv => sv.Setting.Category == settingCategory)
+                                            .Where(sv => ConnectorSettingValidator.IsConditionMet(ConnectedSystem.SettingValues, sv.Setting))
+                                            .Where(sv => !_unavailableSettingIds.Contains(sv.Setting.Id))
+                                            .OrderBy(sv => sv.Setting.DisplayOrder)
+                                            .ThenBy(sv => sv.Setting.Id)
+                                            .ToList();
+                                        var headingCount = categorySettings.Count(sv => sv.Setting.Type == ConnectedSystemSettingType.Heading);
+                                        var headingsRendered = 0;
+                                        var j = 0;
+                                    }
+                                    @while (j < categorySettings.Count)
+                                    {
+                                        var settingValue = categorySettings[j];
+                                        var requiredGroup = settingValue.Setting.RequiredGroup;
+
+                                        if (!string.IsNullOrEmpty(requiredGroup))
+                                        {
+                                            // consecutive settings sharing a RequiredGroup render together: at least one of them must be supplied.
+                                            // categorySettings has already dropped the members whose condition is unmet, so a group with no
+                                            // applicable members contributes nothing here and its container is never drawn.
+                                            var groupMembers = new List<ConnectedSystemSettingValue>();
+                                            while (j < categorySettings.Count && categorySettings[j].Setting.RequiredGroup == requiredGroup)
+                                            {
+                                                groupMembers.Add(categorySettings[j]);
+                                                j++;
+                                            }
+                                            var groupSatisfied = ConnectorSettingValidator.IsGroupSatisfied(ConnectedSystem.SettingValues, requiredGroup);
+
+                                            // read the cardinality from the group's applicable members rather than the run rendered here, so the
+                                            // caption states the same rule the save gate and the validation message enforce
+                                            var groupCardinality = ConnectorSettingValidator.GetGroupCardinality(
+                                                ConnectorSettingValidator.GetApplicableGroupMembers(ConnectedSystem.SettingValues, requiredGroup));
+                                            var groupCaption = groupCardinality == ConnectorSettingRequiredGroupCardinality.ExactlyOne
+                                                ? ConnectedSystemText.SettingsTabGroupExactly
+                                                : ConnectedSystemText.SettingsTabGroupAtLeast;
+                                            <MudPaper Outlined="true" Class="pa-4">
+                                                <MudText Typo="Typo.h6">@ConnectorSettingDisplay.Group(ConnectedSystem.ConnectorDefinition?.Identifier, requiredGroup)</MudText>
+                                                @if (groupSatisfied)
+                                                {
+                                                    <MudText Typo="Typo.body2" Class="mud-text-secondary jim-section-caption">@groupCaption</MudText>
+                                                }
+                                                else
+                                                {
+                                                    <MudText Typo="Typo.body2" Color="Color.Error" Class="jim-section-caption">@groupCaption</MudText>
+                                                }
+                                                @for (var k = 0; k < groupMembers.Count; k++)
+                                                {
+                                                    <ConnectedSystemSettingField @key="groupMembers[k].Setting.Id"
+                                                                                 SettingValue="@groupMembers[k]"
+                                                                                 Immediate="true"
+                                                                                 IsExportOnlyMode="@ConnectedSystem.IsExportOnlyMode()"
+                                                                                 ValueChanged="OnSettingValueChanged"
+                                                                                 FileSelected="OnFileSelectedAsync"
+                                                                                 ShowDirectoryServerDiscovery="@ShowDirectoryServerDiscoveryFor(groupMembers[k])"
+                                                                                 DirectoryServerDiscoveryEnabled="@CanDiscoverDirectoryServers()"
+                                                                                 DirectoryServerDiscoveryDraftSettings="DiscoveryDraftSettingValues"
+                                                                                 DirectoryServerTerm="@DirectoryServerTermFor(groupMembers[k])"
+                                                                                 ConnectedSystemId="@ConnectedSystem.Id"
+                                                                                 ConnectorIdentifier="@ConnectedSystem.ConnectorDefinition?.Identifier" />
+                                                }
+                                            </MudPaper>
+                                        }
+                                        else
+                                        {
+                                            if (settingValue.Setting.Type == ConnectedSystemSettingType.Heading)
+                                            {
+                                                // separate second-level setting headings from each other when a category has more than one
+                                                if (headingsRendered > 0 && headingCount > 1)
+                                                {
+                                                    <MudDivider />
+                                                }
+                                                headingsRendered++;
+                                            }
+
+                                            @if (IsCatalogueDocument(settingValue))
+                                            {
+                                                @* The setting the Connector's catalogue helps write, edited as a structured
+                                                   document rather than as text (#2570). The Connector names it, so nothing
+                                                   here knows which Connector it is or what its setting is called. *@
+                                                <SqlObjectTypesEditor @key="settingValue.Setting.Id"
+                                                                      SettingValue="@settingValue"
+                                                                      SettingValues="@ConnectedSystem.SettingValues"
+                                                                      SelectedObjectTypeNames="@SelectedObjectTypeNames"
+                                                                      ConnectorIdentifier="@ConnectedSystem.ConnectorDefinition?.Identifier"
+                                                                      Catalogue="@_catalogueSource"
+                                                                      ValueChanged="OnSettingValueChanged"
+                                                                      HasProblemsChanged="OnCatalogueDocumentProblemsChangedAsync" />
+                                                j++;
+                                                continue;
+                                            }
+
+                                            <ConnectedSystemSettingField @key="settingValue.Setting.Id"
+                                                                         SettingValue="@settingValue"
+                                                                         IsRequired="@ConnectorSettingValidator.IsSettingRequired(ConnectedSystem.SettingValues, settingValue.Setting)"
+                                                                         Immediate="true"
+                                                                         IsExportOnlyMode="@ConnectedSystem.IsExportOnlyMode()"
+                                                                         ValueChanged="OnSettingValueChanged"
+                                                                         FileSelected="OnFileSelectedAsync"
+                                                                         ShowDirectoryServerDiscovery="@ShowDirectoryServerDiscoveryFor(settingValue)"
+                                                                         DirectoryServerDiscoveryEnabled="@CanDiscoverDirectoryServers()"
+                                                                         DirectoryServerDiscoveryDraftSettings="DiscoveryDraftSettingValues"
+                                                                         DirectoryServerTerm="@DirectoryServerTermFor(settingValue)"
+                                                                         ConnectedSystemId="@ConnectedSystem.Id"
+                                                                                 ConnectorIdentifier="@ConnectedSystem.ConnectorDefinition?.Identifier" />
+                                            j++;
+                                        }
+                                    }
+                                    @* The certificate belongs to the connection, so any Connector that can read its endpoint's
+                                       certificate gets this at the end of its Connectivity settings; nothing here knows which
+                                       Connector it is. *@
+                                    @if (_supportsCertificateFetch && settingCategory == ConnectedSystemSettingCategory.Connectivity)
+                                    {
+                                        @CertificateFetch
+                                    }
+                                </FieldStack>
+                            </ChildContent>
+                        </MudExpansionPanel>
+                    }
+                }
+
+                @* Only show the Import Behaviour panel if the connector supports full or delta import *@
+                @if (ConnectedSystem.ConnectorDefinition is { } connectorDefinition && (connectorDefinition.SupportsFullImport || connectorDefinition.SupportsDeltaImport))
+                {
+                    <MudExpansionPanel Expanded="@GetCategoryExpanded("import-behaviour")"
+                                       ExpandedChanged="@(expanded => OnCategoryExpandedChanged("import-behaviour", expanded))">
+                        <TitleContent>
+                            <MudText Typo="Typo.h5">@ConnectedSystemText.SettingsTabImportBehaviour</MudText>
+                        </TitleContent>
+                        <ChildContent>
+                            <FieldStack>
+                                <MudText Class="mud-text-secondary">
+                                    @ConnectedSystemText.SettingsTabImportBehaviourIntro
+                                </MudText>
+                                <MudSelect T="UnresolvedReferenceHandling"
+                                           Label="@ConnectedSystemText.SettingsTabUnresolvedReferenceHandling"
+                                           @bind-Value="ConnectedSystem.UnresolvedReferenceHandling"
+                                           HelperText="@ConnectedSystemText.SettingsTabUnresolvedReferenceHelp"
+                                           Variant="Variant.Outlined">
+                                    <MudSelectItem T="UnresolvedReferenceHandling" Value="UnresolvedReferenceHandling.Error">@ConnectedSystemText.SettingsTabUnresolvedError</MudSelectItem>
+                                    <MudSelectItem T="UnresolvedReferenceHandling" Value="UnresolvedReferenceHandling.Warn">@ConnectedSystemText.SettingsTabUnresolvedWarn</MudSelectItem>
+                                    <MudSelectItem T="UnresolvedReferenceHandling" Value="UnresolvedReferenceHandling.Ignore">@ConnectedSystemText.SettingsTabUnresolvedIgnore</MudSelectItem>
+                                </MudSelect>
+                            </FieldStack>
+                        </ChildContent>
+                    </MudExpansionPanel>
+                }
+
+                @if (ConnectedSystem.ConnectorDefinition is { SupportsExport: true, SupportsParallelExport: true })
+                {
+                    <MudExpansionPanel Expanded="@GetCategoryExpanded("export-performance")"
+                                       ExpandedChanged="@(expanded => OnCategoryExpandedChanged("export-performance", expanded))">
+                        <TitleContent>
+                            <MudText Typo="Typo.h5">@ConnectedSystemText.SettingsTabExportPerformance</MudText>
+                        </TitleContent>
+                        <ChildContent>
+                            <FieldStack>
+                                <MudText Class="mud-text-secondary">
+                                    @ConnectedSystemText.SettingsTabExportPerformanceIntro
+                                </MudText>
+                                <MudTextField T="int?"
+                                              Label="@ConnectedSystemText.SettingsTabMaxExportParallelism"
+                                              @bind-Value="ConnectedSystem.MaxExportParallelism"
+                                              HelperText="@ConnectedSystemText.SettingsTabMaxExportParallelismHelp"
+                                              InputType="InputType.Number"
+                                              Variant="Variant.Outlined" />
+                            </FieldStack>
+                        </ChildContent>
+                    </MudExpansionPanel>
+                }
+
+                @* Only meaningful where the Connector can set a password at all; without that no account is ever owed one. *@
+                @if (ConnectedSystem.ConnectorDefinition is { SupportsPasswordSet: true })
+                {
+                    <MudExpansionPanel Expanded="@GetCategoryExpanded("Passwords")"
+                                       ExpandedChanged="@(expanded => OnCategoryExpandedChanged("Passwords", expanded))">
+                        <TitleContent>
+                            <MudText Typo="Typo.h5">@ConnectedSystemText.SettingsTabPasswords</MudText>
+                        </TitleContent>
+                        <ChildContent>
+                            <FieldStack>
+                                @* Both settings here govern every password JIM sends to this system: the initial password on
+                                   an account it provisions, one an administrator sets by hand, and a synchronised password
+                                   change. That is why they live on the Connected System rather than on any one feature's
+                                   configuration, and why this panel is not named after one of them. *@
+                                <MudText Class="mud-text-secondary">
+                                    @ConnectedSystemText.SettingsTabPasswordsIntro
+                                </MudText>
+
+                                <OptionStack>
+                                    <MudSwitch T="bool" @bind-Value="ConnectedSystem.RequireSecureTransport" Color="Color.Primary"
+                                               Label="@ConnectedSystemText.SettingsTabRequireSecureTransport" />
+                                    <OptionHelp>@ConnectedSystemText.SettingsTabSecureTransportHelp</OptionHelp>
+                                </OptionStack>
+
+                                <MudNumericField T="int?"
+                                                 Label="@ConnectedSystemText.SettingsTabGiveUpAfter"
+                                                 Value="@InitialPasswordTimeToLiveDays"
+                                                 ValueChanged="@OnInitialPasswordTimeToLiveDaysChanged"
+                                                 Immediate="true"
+                                                 Min="1"
+                                                 Max="365"
+                                                 Adornment="Adornment.End"
+                                                 AdornmentText="@ConnectedSystemText.SettingsTabDays"
+                                                 HelperText="@ConnectedSystemText.SettingsTabGiveUpHelp"
+                                                 Variant="Variant.Outlined" />
+                            </FieldStack>
+                        </ChildContent>
+                    </MudExpansionPanel>
+                }
+            </MudExpansionPanels>
+
+            @if (SettingsFormCustomErrors.Count > 0)
+            {
+                <MudAlert Severity="Severity.Error">
+                    <div class="jim-line-stack">
+                        <MudText>@ConnectedSystemText.SettingsTabIssues</MudText>
+                        <ul>
+                            @foreach (var error in SettingsFormCustomErrors)
+                            {
+                                <li>@string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectedSystemText.SettingsTabErrorLine, error.Key, error.Value)</li>
+                            }
+                        </ul>
+                    </div>
+                </MudAlert>
+
+                @* When the directory refused the connection because of its certificate, show the certificate itself: which
+                   one was presented, and what to do about it, is the whole answer here. *@
+                @if (_serverCertificate != null)
+                {
+                    @* The settings that produced this failure are the ones on screen, and they are not saved: JIM does not
+                       save settings that fail validation, and a certificate it does not trust is a validation failure. They
+                       are handed to the action so the certificate trusted belongs to the endpoint the administrator is
+                       configuring, rather than to whatever was saved last. *@
+                    <ServerCertificateCard Diagnostic="_serverCertificate" Compact="true"
+                                           ConnectedSystemId="@(ConnectedSystem.Id > 0 ? ConnectedSystem.Id : null)"
+                                           ConnectedSystemName="@ConnectedSystem.Name"
+                                           DraftSettingValues="@DraftSettingValues()"
+                                           OnTrusted="HandleValidSettingsSubmitAsync" />
+                }
+            }
+
+            @* What the last save raised that did not stop it: the settings are saved, and these say what will not work as
+               they stand. Kept until the next save, so it is still there once the administrator has read the snackbar. *@
+            @if (_settingWarnings.Count > 0)
+            {
+                <MudAlert Severity="Severity.Warning" data-testid="jim-settings-warnings">
+                    <div class="jim-line-stack">
+                        <MudText>@ConnectedSystemText.SettingsTabSavedWithWarnings</MudText>
+                        <ul>
+                            @foreach (var warning in _settingWarnings)
+                            {
+                                <li>@(warning.SettingValue?.Setting?.Name is { } settingName ? string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectedSystemText.SettingsTabErrorLine, SettingLabelFor(settingName), warning.Describe(ConnectedSystem.ConnectorDefinition?.Identifier)) : warning.Describe(ConnectedSystem.ConnectorDefinition?.Identifier))</li>
+                            }
+                        </ul>
+                    </div>
+                </MudAlert>
+            }
+        </SectionStack>
+    </MudForm>
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!IsSettingsFormValid || !AreSettingGroupsSatisfied() || _catalogueDocumentHasProblems || _settingsBeingSaved)" Class="align-self-start" DropShadow="false" OnClick="HandleValidSettingsSubmitAsync" data-testid="jim-settings-save">
+        @if (_settingsBeingSaved)
+        {
+            <MudProgressCircular Class="ms-n1" Indeterminate="true" />
+            <span class="ms-2">@ConnectedSystemText.SettingsTabProcessing</span>
+        }
+        else
+        {
+            <text>@ConnectedSystemText.SettingsTabSave</text>
+        }
+    </MudButton>
+    @if (_catalogueDocumentHasProblems)
+    {
+        @* Saving would be refused with the same problems, which the editor lists beside the document. *@
+        <MudText Typo="Typo.body2" Class="mud-text-secondary jim-section-caption" data-testid="jim-settings-save-blocked">
+            @string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectedSystemText.SettingsTabFixBeforeSave, _catalogueDeclaration?.DocumentSettingName)
+        </MudText>
+    }
+</SectionStack>
 
 @code {
     /// <summary>
@@ -318,54 +328,56 @@
     private RenderFragment CertificateFetch => __builder =>
     {
         <div data-testid="jim-certificate-fetch">
-            <MudDivider Class="my-4" />
-            <MudText Typo="Typo.h6">@ConnectedSystemText.SettingsTabServerCertificate</MudText>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
-                @ConnectedSystemText.SettingsTabCertificateIntro
-            </MudText>
-            <MudButton Variant="Variant.Filled" Size="Size.Small" DropShadow="false"
-                       StartIcon="@(_fetchingCertificate ? null : Icons.Material.Filled.Search)"
-                       Disabled="_fetchingCertificate"
-                       OnClick="FetchServerCertificateAsync" data-testid="jim-fetch-server-certificate">
-                @if (_fetchingCertificate)
-                {
-                    <MudProgressCircular Class="ms-n1" Size="Size.Small" Indeterminate="true" />
-                    <span class="ms-2">@ConnectedSystemText.SettingsTabFetchingCertificate</span>
-                }
-                else
-                {
-                    <text>@ConnectedSystemText.SettingsTabFetchCertificate</text>
-                }
-            </MudButton>
-
-            @if (_certificateFetchMessage != null)
-            {
-                <MudAlert Severity="Severity.Warning" Class="mt-3" ShowCloseIcon="true"
-                          CloseIconClicked="@(() => _certificateFetchMessage = null)"
-                          data-testid="jim-certificate-fetch-failed">
-                    @_certificateFetchMessage
-                </MudAlert>
-            }
-
-            @if (_fetchedCertificate != null)
-            {
-                <MudAlert Severity="Severity.Info" Class="mt-3">
-                    @if (_fetchedCertificate.FailureReason == ServerCertificateFailureReason.None)
+            <SectionStack>
+                <MudDivider />
+                <MudText Typo="Typo.h6">@ConnectedSystemText.SettingsTabServerCertificate</MudText>
+                <MudText Typo="Typo.body2" Class="mud-text-secondary jim-section-caption">
+                    @ConnectedSystemText.SettingsTabCertificateIntro
+                </MudText>
+                <MudButton Variant="Variant.Filled" Size="Size.Small" DropShadow="false" Class="align-self-start"
+                           StartIcon="@(_fetchingCertificate ? null : Icons.Material.Filled.Search)"
+                           Disabled="_fetchingCertificate"
+                           OnClick="FetchServerCertificateAsync" data-testid="jim-fetch-server-certificate">
+                    @if (_fetchingCertificate)
                     {
-                        <text>@ConnectedSystemText.SettingsTabCertificateTrusted</text>
+                        <MudProgressCircular Class="ms-n1" Size="Size.Small" Indeterminate="true" />
+                        <span class="ms-2">@ConnectedSystemText.SettingsTabFetchingCertificate</span>
                     }
                     else
                     {
-                        <text>@ConnectedSystemText.SettingsTabCertificateNotTrusted</text>
+                        <text>@ConnectedSystemText.SettingsTabFetchCertificate</text>
                     }
-                </MudAlert>
+                </MudButton>
 
-                <ServerCertificateCard Diagnostic="_fetchedCertificate" Compact="true"
-                                       ConnectedSystemId="@(ConnectedSystem.Id > 0 ? ConnectedSystem.Id : null)"
-                                       ConnectedSystemName="@ConnectedSystem.Name"
-                                       DraftSettingValues="@DraftSettingValues()"
-                                       OnTrusted="FetchServerCertificateAsync" />
-            }
+                @if (_certificateFetchMessage != null)
+                {
+                    <MudAlert Severity="Severity.Warning" ShowCloseIcon="true"
+                              CloseIconClicked="@(() => _certificateFetchMessage = null)"
+                              data-testid="jim-certificate-fetch-failed">
+                        @_certificateFetchMessage
+                    </MudAlert>
+                }
+
+                @if (_fetchedCertificate != null)
+                {
+                    <MudAlert Severity="Severity.Info">
+                        @if (_fetchedCertificate.FailureReason == ServerCertificateFailureReason.None)
+                        {
+                            <text>@ConnectedSystemText.SettingsTabCertificateTrusted</text>
+                        }
+                        else
+                        {
+                            <text>@ConnectedSystemText.SettingsTabCertificateNotTrusted</text>
+                        }
+                    </MudAlert>
+
+                    <ServerCertificateCard Diagnostic="_fetchedCertificate" Compact="true"
+                                           ConnectedSystemId="@(ConnectedSystem.Id > 0 ? ConnectedSystem.Id : null)"
+                                           ConnectedSystemName="@ConnectedSystem.Name"
+                                           DraftSettingValues="@DraftSettingValues()"
+                                           OnTrusted="FetchServerCertificateAsync" />
+                }
+            </SectionStack>
         </div>
     };
 

@@ -8,7 +8,8 @@
 @* Copyright (c) Tetron Limited. All rights reserved. *@
 @* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
 
-<MudAlert Severity="Severity.Info">@ConnectedSystemText.RunProfilesIntro</MudAlert>
+<SectionStack>
+    <MudAlert Severity="Severity.Info">@ConnectedSystemText.RunProfilesIntro</MudAlert>
 
     @* A Connected System's Run Profiles are a short configuration list held on the system already loaded by the
        page, so the grid's windows are sliced from it in memory rather than from a database range read. *@
@@ -211,6 +212,7 @@
             }
         </EmptyContent>
     </VirtualisedDataGrid>
+</SectionStack>
 
     @* New Run Profile Dialog *@
     <MudDialog @bind-Visible="_newRunProfileDialogVisible" Options="_newRunProfileDialogOptions">
@@ -221,137 +223,146 @@
         </TitleContent>
         <DialogContent>
             <MudForm @bind-IsValid="@IsNewRunProfileFormValid">
-                <MudTextField T="string" @bind-Value="_newRunProfile.Name" Label="@CommonText.FieldName" Variant="Variant.Outlined"
-                              Class="mt-3" Required="true" RequiredError="@ConnectedSystemText.RunProfileNameRequired" Immediate="true" />
+                <FieldStack>
+                    <MudTextField T="string" @bind-Value="_newRunProfile.Name" Label="@CommonText.FieldName" Variant="Variant.Outlined"
+                                  Required="true" RequiredError="@ConnectedSystemText.RunProfileNameRequired" Immediate="true" />
 
-                <MudSelect T="ConnectedSystemRunType" @bind-Value="_newRunProfile.RunType" Label="@ConnectedSystemText.RunType"
-                           Variant="Variant.Outlined" AnchorOrigin="Origin.BottomLeft" Class="mt-5" Required="true"
-                           RequiredError="@ConnectedSystemText.RunProfileTypeRequired"
-                           Validation="@(new Func<ConnectedSystemRunType, string?>(ValidateRunType))" Immediate="true">
-                    <MudSelectItem Value="ConnectedSystemRunType.NotSet" Disabled="true">@ConnectedSystemText.RunProfileSelectRunType</MudSelectItem>
-                    @foreach (ConnectedSystemRunType runType in Enum.GetValues(typeof(ConnectedSystemRunType)))
-                    {
-                        if (runType == ConnectedSystemRunType.NotSet)
-                            continue;
-
-                        var runTypeSupported = true;
-                        switch (runType)
+                    <MudSelect T="ConnectedSystemRunType" @bind-Value="_newRunProfile.RunType" Label="@ConnectedSystemText.RunType"
+                               Variant="Variant.Outlined" AnchorOrigin="Origin.BottomLeft" Required="true"
+                               RequiredError="@ConnectedSystemText.RunProfileTypeRequired"
+                               Validation="@(new Func<ConnectedSystemRunType, string?>(ValidateRunType))" Immediate="true">
+                        <MudSelectItem Value="ConnectedSystemRunType.NotSet" Disabled="true">@ConnectedSystemText.RunProfileSelectRunType</MudSelectItem>
+                        @foreach (ConnectedSystemRunType runType in Enum.GetValues(typeof(ConnectedSystemRunType)))
                         {
-                            case ConnectedSystemRunType.Export when !ConnectedSystem.ConnectorDefinition.SupportsExport:
-                            case ConnectedSystemRunType.DeltaImport when !ConnectedSystem.ConnectorDefinition.SupportsDeltaImport:
-                            case ConnectedSystemRunType.FullImport when !ConnectedSystem.ConnectorDefinition.SupportsFullImport:
-                                runTypeSupported = false;
-                                break;
-                            case ConnectedSystemRunType.FullSynchronisation:
-                            case ConnectedSystemRunType.DeltaSynchronisation:
-                                break;
-                        }
+                            if (runType == ConnectedSystemRunType.NotSet)
+                                continue;
 
-                        <MudSelectItem Value="@runType" Disabled="@(!runTypeSupported)">
-                            @runType.ForDisplay()
-                            @if (!runTypeSupported)
+                            var runTypeSupported = true;
+                            switch (runType)
                             {
-                                <span> @ConnectedSystemText.RunProfileTypeNotSupported</span>
+                                case ConnectedSystemRunType.Export when !ConnectedSystem.ConnectorDefinition.SupportsExport:
+                                case ConnectedSystemRunType.DeltaImport when !ConnectedSystem.ConnectorDefinition.SupportsDeltaImport:
+                                case ConnectedSystemRunType.FullImport when !ConnectedSystem.ConnectorDefinition.SupportsFullImport:
+                                    runTypeSupported = false;
+                                    break;
+                                case ConnectedSystemRunType.FullSynchronisation:
+                                case ConnectedSystemRunType.DeltaSynchronisation:
+                                    break;
                             }
-                        </MudSelectItem>
-                    }
-                </MudSelect>
 
-                @if (ConnectedSystem.ConnectorDefinition.SupportsFilePaths &&
-                     IsImportRunType(_newRunProfile.RunType))
-                {
-                    <MudTextField T="string" @bind-Value="_newRunProfile.FilePath" Label="@ConnectedSystemText.FilePathLabel" Variant="Variant.Outlined"
-                                  Class="mt-3"
-                                  HelperText="@ConnectedSystemText.FilePathHelp" />
-                }
-
-                @if (IsImportRunType(_newRunProfile.RunType) && ConnectedSystem.ConnectorDefinition.SupportsPartitions && ConnectedSystem.Partitions != null)
-                {
-                    <MudSelect T="ConnectedSystemPartition" @bind-Value="_newRunProfile.Partition" Label="@ConnectedSystemText.PartitionLabel"
-                               Variant="Variant.Outlined" Class="mt-5" AnchorOrigin="Origin.BottomLeft" Clearable="true"
-                               HelperText="@ConnectedSystemText.PartitionOptionalHelp">
-                        @foreach (var partition in ConnectedSystem.Partitions.Where(p => p.Selected))
-                        {
-                            <MudSelectItem Value="@partition" />
+                            <MudSelectItem Value="@runType" Disabled="@(!runTypeSupported)">
+                                @runType.ForDisplay()
+                                @if (!runTypeSupported)
+                                {
+                                    <span> @ConnectedSystemText.RunProfileTypeNotSupported</span>
+                                }
+                            </MudSelectItem>
                         }
                     </MudSelect>
-                }
 
-                @if (IsImportRunType(_newRunProfile.RunType) && ConnectedSystem.ConnectorDefinition.SupportsPaging)
-                {
-                    <MudNumericField @bind-Value="_newRunProfile.PageSize" Label="@ConnectedSystemText.PageSizeLabel" Variant="Variant.Outlined"
-                                     Class="mt-3" Min="0" Step="100" Required="true" Immediate="true"
-                                     RequiredError="@ConnectedSystemText.PageSizeRequired" />
-                }
+                    @if (ConnectedSystem.ConnectorDefinition.SupportsFilePaths &&
+                         IsImportRunType(_newRunProfile.RunType))
+                    {
+                        <MudTextField T="string" @bind-Value="_newRunProfile.FilePath" Label="@ConnectedSystemText.FilePathLabel" Variant="Variant.Outlined"
+                                      HelperText="@ConnectedSystemText.FilePathHelp" />
+                    }
 
-                @if (_newRunProfile.RunType == ConnectedSystemRunType.FullImport)
-                {
-                    <div class="d-flex align-center mt-3">
-                        <MudCheckBox T="bool" @bind-Value="_newRunProfile.VerifyImportContentHashes" Label="@ConnectedSystemText.VerificationMode" />
-                        <MudTooltip Text="@ConnectedSystemText.RunProfileVerificationModeHelp"
-                                    Arrow="true" Placement="Placement.Top">
-                            <MudIcon Icon="@Icons.Material.Filled.Info" Size="Size.Small" Class="ms-1 mud-text-secondary" />
-                        </MudTooltip>
-                    </div>
+                    @if (IsImportRunType(_newRunProfile.RunType) && ConnectedSystem.ConnectorDefinition.SupportsPartitions && ConnectedSystem.Partitions != null)
+                    {
+                        <MudSelect T="ConnectedSystemPartition" @bind-Value="_newRunProfile.Partition" Label="@ConnectedSystemText.PartitionLabel"
+                                   Variant="Variant.Outlined" AnchorOrigin="Origin.BottomLeft" Clearable="true"
+                                   HelperText="@ConnectedSystemText.PartitionOptionalHelp">
+                            @foreach (var partition in ConnectedSystem.Partitions.Where(p => p.Selected))
+                            {
+                                <MudSelectItem Value="@partition" />
+                            }
+                        </MudSelect>
+                    }
 
-                    @if (OffersAllowObjectTypeChanges(_newRunProfile.RunType, alreadyAllowed: false))
+                    @if (IsImportRunType(_newRunProfile.RunType) && ConnectedSystem.ConnectorDefinition.SupportsPaging)
+                    {
+                        <MudNumericField @bind-Value="_newRunProfile.PageSize" Label="@ConnectedSystemText.PageSizeLabel" Variant="Variant.Outlined"
+                                         Min="0" Step="100" Required="true" Immediate="true"
+                                         RequiredError="@ConnectedSystemText.PageSizeRequired" />
+                    }
+
+                    @if (_newRunProfile.RunType == ConnectedSystemRunType.FullImport)
                     {
                         <div class="d-flex align-center">
-                            <MudCheckBox T="bool" @bind-Value="_newRunProfile.AllowObjectTypeChanges" Label="@ConnectedSystemText.AllowObjectTypeChangesLabel"
-                                         data-testid="jim-allow-object-type-changes" />
-                            <MudTooltip Arrow="true" Placement="Placement.Top">
-                                <TooltipContent><TooltipText Text="@AllowObjectTypeChangesExplanation" /></TooltipContent>
-                                <ChildContent>
-                                    <MudIcon Icon="@Icons.Material.Filled.Info" Size="Size.Small" Class="ms-1 mud-text-secondary" />
-                                </ChildContent>
+                            <MudCheckBox T="bool" @bind-Value="_newRunProfile.VerifyImportContentHashes" Label="@ConnectedSystemText.VerificationMode" />
+                            <MudTooltip Text="@ConnectedSystemText.RunProfileVerificationModeHelp"
+                                        Arrow="true" Placement="Placement.Top">
+                                <MudIcon Icon="@Icons.Material.Filled.Info" Size="Size.Small" Class="ms-1 mud-text-secondary" />
                             </MudTooltip>
                         </div>
+
+                        @if (OffersAllowObjectTypeChanges(_newRunProfile.RunType, alreadyAllowed: false))
+                        {
+                            <div class="d-flex align-center">
+                                <MudCheckBox T="bool" @bind-Value="_newRunProfile.AllowObjectTypeChanges" Label="@ConnectedSystemText.AllowObjectTypeChangesLabel"
+                                             data-testid="jim-allow-object-type-changes" />
+                                <MudTooltip Arrow="true" Placement="Placement.Top">
+                                    <TooltipContent><TooltipText Text="@AllowObjectTypeChangesExplanation" /></TooltipContent>
+                                    <ChildContent>
+                                        <MudIcon Icon="@Icons.Material.Filled.Info" Size="Size.Small" Class="ms-1 mud-text-secondary" />
+                                    </ChildContent>
+                                </MudTooltip>
+                            </div>
+                        }
                     }
-                }
 
-                @if (IsImportRunType(_newRunProfile.RunType))
-                {
-                    <MudPaper Outlined="true" Class="pa-4 mt-5">
-                        <MudText Typo="Typo.subtitle2">@ConnectedSystemText.SafeguardsTitle</MudText>
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">@DeletionLimitsSummary(_newRunProfile.RunType)</MudText>
-                        <MudGrid Spacing="3">
-                            <MudItem xs="6">
-                                <MudNumericField T="int?" @bind-Value="_newRunProfile.MaxDetectedDeletions" Label="@ConnectedSystemText.MaxDetectedDeletionsLabel"
-                                                 Variant="Variant.Outlined" Min="0" Clearable="true" Placeholder="@ConnectedSystemText.RunProfileNoLimit" />
-                            </MudItem>
-                            <MudItem xs="6">
-                                <MudNumericField T="int?" @bind-Value="_newRunProfile.MaxDetectedDeletionsPercent" Label="@ConnectedSystemText.MaxDetectedDeletionsPercentLabel"
-                                                 Variant="Variant.Outlined" Min="0" Max="100" Clearable="true" Placeholder="@ConnectedSystemText.RunProfileNoLimit" />
-                            </MudItem>
-                        </MudGrid>
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary mt-2">@DeletionLimitsCaption(_newRunProfile.RunType)</MudText>
-                    </MudPaper>
-                }
+                    @if (IsImportRunType(_newRunProfile.RunType))
+                    {
+                        <MudPaper Outlined="true" Class="pa-4">
+                            <FieldStack>
+                                <MudText Typo="Typo.subtitle2">@ConnectedSystemText.SafeguardsTitle</MudText>
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary jim-section-caption">@DeletionLimitsSummary(_newRunProfile.RunType)</MudText>
+                                <div>
+                                    <MudGrid Spacing="3">
+                                        <MudItem xs="6">
+                                            <MudNumericField T="int?" @bind-Value="_newRunProfile.MaxDetectedDeletions" Label="@ConnectedSystemText.MaxDetectedDeletionsLabel"
+                                                             Variant="Variant.Outlined" Min="0" Clearable="true" Placeholder="@ConnectedSystemText.RunProfileNoLimit" />
+                                        </MudItem>
+                                        <MudItem xs="6">
+                                            <MudNumericField T="int?" @bind-Value="_newRunProfile.MaxDetectedDeletionsPercent" Label="@ConnectedSystemText.MaxDetectedDeletionsPercentLabel"
+                                                             Variant="Variant.Outlined" Min="0" Max="100" Clearable="true" Placeholder="@ConnectedSystemText.RunProfileNoLimit" />
+                                        </MudItem>
+                                    </MudGrid>
+                                </div>
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary jim-section-caption">@DeletionLimitsCaption(_newRunProfile.RunType)</MudText>
+                            </FieldStack>
+                        </MudPaper>
+                    }
 
-                @if (_newRunProfile.RunType == ConnectedSystemRunType.Export)
-                {
-                    <MudPaper Outlined="true" Class="pa-4 mt-5">
-                        <MudText Typo="Typo.subtitle2">@ConnectedSystemText.SafeguardsTitle</MudText>
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">@ConnectedSystemText.RunProfileExportLimitsIntro</MudText>
-                        <MudGrid Spacing="3">
-                            <MudItem xs="4">
-                                <MudNumericField T="int?" @bind-Value="_newRunProfile.MaxCreates" Label="@ConnectedSystemText.RunProfileMaxCreates"
-                                                 Variant="Variant.Outlined" Min="0" Clearable="true" Placeholder="@ConnectedSystemText.RunProfileNoLimit" />
-                            </MudItem>
-                            <MudItem xs="4">
-                                <MudNumericField T="int?" @bind-Value="_newRunProfile.MaxUpdates" Label="@ConnectedSystemText.RunProfileMaxUpdates"
-                                                 Variant="Variant.Outlined" Min="0" Clearable="true" Placeholder="@ConnectedSystemText.RunProfileNoLimit" />
-                            </MudItem>
-                            <MudItem xs="4">
-                                <MudNumericField T="int?" @bind-Value="_newRunProfile.MaxDeletes" Label="@ConnectedSystemText.RunProfileMaxDeletes"
-                                                 Variant="Variant.Outlined" Min="0" Clearable="true" Placeholder="@ConnectedSystemText.RunProfileNoLimit" />
-                            </MudItem>
-                        </MudGrid>
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary mt-2">
-                            @ConnectedSystemText.RunProfileExportLimitsCaption
-                        </MudText>
-                    </MudPaper>
-                }
+                    @if (_newRunProfile.RunType == ConnectedSystemRunType.Export)
+                    {
+                        <MudPaper Outlined="true" Class="pa-4">
+                            <FieldStack>
+                                <MudText Typo="Typo.subtitle2">@ConnectedSystemText.SafeguardsTitle</MudText>
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary jim-section-caption">@ConnectedSystemText.RunProfileExportLimitsIntro</MudText>
+                                <div>
+                                    <MudGrid Spacing="3">
+                                        <MudItem xs="4">
+                                            <MudNumericField T="int?" @bind-Value="_newRunProfile.MaxCreates" Label="@ConnectedSystemText.RunProfileMaxCreates"
+                                                             Variant="Variant.Outlined" Min="0" Clearable="true" Placeholder="@ConnectedSystemText.RunProfileNoLimit" />
+                                        </MudItem>
+                                        <MudItem xs="4">
+                                            <MudNumericField T="int?" @bind-Value="_newRunProfile.MaxUpdates" Label="@ConnectedSystemText.RunProfileMaxUpdates"
+                                                             Variant="Variant.Outlined" Min="0" Clearable="true" Placeholder="@ConnectedSystemText.RunProfileNoLimit" />
+                                        </MudItem>
+                                        <MudItem xs="4">
+                                            <MudNumericField T="int?" @bind-Value="_newRunProfile.MaxDeletes" Label="@ConnectedSystemText.RunProfileMaxDeletes"
+                                                             Variant="Variant.Outlined" Min="0" Clearable="true" Placeholder="@ConnectedSystemText.RunProfileNoLimit" />
+                                        </MudItem>
+                                    </MudGrid>
+                                </div>
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary jim-section-caption">
+                                    @ConnectedSystemText.RunProfileExportLimitsCaption
+                                </MudText>
+                            </FieldStack>
+                        </MudPaper>
+                    }
+                </FieldStack>
             </MudForm>
         </DialogContent>
         <DialogActions>
@@ -374,142 +385,151 @@
         </TitleContent>
         <DialogContent>
             <MudForm @ref="_editForm" @bind-IsValid="@_isEditRunProfileFormValid">
-                <PrefilledFormValidator />
-                @if (_editRunProfileOriginal is { Enabled: false } disabledRunProfile)
-                {
-                    <MudAlert Severity="Severity.Warning" Class="mt-3" data-testid="jim-run-profile-disabled-reason">
-                        @string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectedSystemText.RunProfileDisabledExplanation, disabledRunProfile.DescribeWhyDisabled())
-                    </MudAlert>
-                }
-                <MudTextField T="string" @bind-Value="_editRunProfile.Name" Label="@CommonText.FieldName" Variant="Variant.Outlined"
-                              Class="mt-3" Required="true" RequiredError="@ConnectedSystemText.RunProfileNameRequired" Immediate="true" />
+                <FieldStack>
+                    <PrefilledFormValidator />
+                    @if (_editRunProfileOriginal is { Enabled: false } disabledRunProfile)
+                    {
+                        <MudAlert Severity="Severity.Warning" data-testid="jim-run-profile-disabled-reason">
+                            @string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectedSystemText.RunProfileDisabledExplanation, disabledRunProfile.DescribeWhyDisabled())
+                        </MudAlert>
+                    }
+                    <MudTextField T="string" @bind-Value="_editRunProfile.Name" Label="@CommonText.FieldName" Variant="Variant.Outlined"
+                                  Required="true" RequiredError="@ConnectedSystemText.RunProfileNameRequired" Immediate="true" />
 
-                <MudSwitch T="bool" @bind-Value="_editRunProfile.Enabled" @bind-Value:after="RevalidateEditFormAsync"
-                           Label="@CommonText.Enabled" Color="Color.Primary" Class="mt-3" data-testid="jim-run-profile-enabled" />
+                    <MudSwitch T="bool" @bind-Value="_editRunProfile.Enabled" @bind-Value:after="RevalidateEditFormAsync"
+                               Label="@CommonText.Enabled" Color="Color.Primary" data-testid="jim-run-profile-enabled" />
 
-                <MudTextField T="string" Value="@_editRunProfile.RunType.ForDisplay()" Label="@ConnectedSystemText.RunType"
-                              Variant="Variant.Outlined" Class="mt-5" Disabled="true"
-                              HelperText="@ConnectedSystemText.RunTypeLockedHelp" />
+                    <MudTextField T="string" Value="@_editRunProfile.RunType.ForDisplay()" Label="@ConnectedSystemText.RunType"
+                                  Variant="Variant.Outlined" Disabled="true"
+                                  HelperText="@ConnectedSystemText.RunTypeLockedHelp" />
 
-                @if (ConnectedSystem.ConnectorDefinition.SupportsFilePaths &&
-                     IsImportRunType(_editRunProfile.RunType))
-                {
-                    <MudTextField T="string" @bind-Value="_editRunProfile.FilePath" Label="@ConnectedSystemText.FilePathLabel" Variant="Variant.Outlined"
-                                  Class="mt-3"
-                                  HelperText="@ConnectedSystemText.FilePathHelp" />
-                }
+                    @if (ConnectedSystem.ConnectorDefinition.SupportsFilePaths &&
+                         IsImportRunType(_editRunProfile.RunType))
+                    {
+                        <MudTextField T="string" @bind-Value="_editRunProfile.FilePath" Label="@ConnectedSystemText.FilePathLabel" Variant="Variant.Outlined"
+                                      HelperText="@ConnectedSystemText.FilePathHelp" />
+                    }
 
-                @if (EditNeedsScopeChoice)
-                {
-                    @* Enabling a Run Profile that a hierarchy refresh disabled, by removing its partition (#2740). Its
-                       partition was cleared, so leaving the box empty would quietly have it read every selected
-                       partition. A required choice, gated by the form, makes "all selected partitions" a decision. *@
-                    <MudSelect T="string" @bind-Value="_editScopeChoice" Label="@ConnectedSystemText.PartitionLabel" Variant="Variant.Outlined"
-                               Class="mt-5" AnchorOrigin="Origin.BottomLeft" Required="true"
-                               RequiredError="@ConnectedSystemText.RunProfilePartitionChoiceRequired"
-                               HelperText="@ConnectedSystemText.RunProfilePartitionRemovedRequiredHelp"
-                               data-testid="jim-run-profile-scope-choice">
-                        <MudSelectItem Value="@AllSelectedPartitionsChoice">@ConnectedSystemText.AllSelectedPartitions</MudSelectItem>
-                        @foreach (var partition in (ConnectedSystem.Partitions ?? []).Where(p => p.Selected))
-                        {
-                            <MudSelectItem Value="@partition.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)">@partition.Name</MudSelectItem>
-                        }
-                    </MudSelect>
-                }
-                else if (IsImportRunType(_editRunProfile.RunType) && ConnectedSystem.ConnectorDefinition.SupportsPartitions && ConnectedSystem.Partitions != null)
-                {
-                    <MudSelect T="ConnectedSystemPartition" @bind-Value="_editRunProfile.Partition" Label="@ConnectedSystemText.PartitionLabel"
-                               Variant="Variant.Outlined" Class="mt-5" AnchorOrigin="Origin.BottomLeft" Clearable="true"
-                               HelperText="@ConnectedSystemText.PartitionOptionalHelp">
-                        @foreach (var partition in ConnectedSystem.Partitions.Where(p => p.Selected))
-                        {
-                            <MudSelectItem Value="@partition" />
-                        }
-                    </MudSelect>
-                }
+                    @if (EditNeedsScopeChoice)
+                    {
+                        @* Enabling a Run Profile that a hierarchy refresh disabled, by removing its partition (#2740). Its
+                           partition was cleared, so leaving the box empty would quietly have it read every selected
+                           partition. A required choice, gated by the form, makes "all selected partitions" a decision. *@
+                        <MudSelect T="string" @bind-Value="_editScopeChoice" Label="@ConnectedSystemText.PartitionLabel" Variant="Variant.Outlined"
+                                   AnchorOrigin="Origin.BottomLeft" Required="true"
+                                   RequiredError="@ConnectedSystemText.RunProfilePartitionChoiceRequired"
+                                   HelperText="@ConnectedSystemText.RunProfilePartitionRemovedRequiredHelp"
+                                   data-testid="jim-run-profile-scope-choice">
+                            <MudSelectItem Value="@AllSelectedPartitionsChoice">@ConnectedSystemText.AllSelectedPartitions</MudSelectItem>
+                            @foreach (var partition in (ConnectedSystem.Partitions ?? []).Where(p => p.Selected))
+                            {
+                                <MudSelectItem Value="@partition.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)">@partition.Name</MudSelectItem>
+                            }
+                        </MudSelect>
+                    }
+                    else if (IsImportRunType(_editRunProfile.RunType) && ConnectedSystem.ConnectorDefinition.SupportsPartitions && ConnectedSystem.Partitions != null)
+                    {
+                        <MudSelect T="ConnectedSystemPartition" @bind-Value="_editRunProfile.Partition" Label="@ConnectedSystemText.PartitionLabel"
+                                   Variant="Variant.Outlined" AnchorOrigin="Origin.BottomLeft" Clearable="true"
+                                   HelperText="@ConnectedSystemText.PartitionOptionalHelp">
+                            @foreach (var partition in ConnectedSystem.Partitions.Where(p => p.Selected))
+                            {
+                                <MudSelectItem Value="@partition" />
+                            }
+                        </MudSelect>
+                    }
 
-                @if (IsImportRunType(_editRunProfile.RunType) && ConnectedSystem.ConnectorDefinition.SupportsPaging)
-                {
-                    <MudNumericField @bind-Value="_editRunProfile.PageSize" Label="@ConnectedSystemText.PageSizeLabel" Variant="Variant.Outlined"
-                                     Class="mt-3" Min="0" Step="100" Required="true" Immediate="true"
-                                     RequiredError="@ConnectedSystemText.PageSizeRequired" />
-                }
+                    @if (IsImportRunType(_editRunProfile.RunType) && ConnectedSystem.ConnectorDefinition.SupportsPaging)
+                    {
+                        <MudNumericField @bind-Value="_editRunProfile.PageSize" Label="@ConnectedSystemText.PageSizeLabel" Variant="Variant.Outlined"
+                                         Min="0" Step="100" Required="true" Immediate="true"
+                                         RequiredError="@ConnectedSystemText.PageSizeRequired" />
+                    }
 
-                @if (_editRunProfile.RunType == ConnectedSystemRunType.FullImport)
-                {
-                    <div class="d-flex align-center mt-3">
-                        <MudCheckBox T="bool" @bind-Value="_editRunProfile.VerifyImportContentHashes" Label="@ConnectedSystemText.VerificationMode" />
-                        <MudTooltip Text="@ConnectedSystemText.RunProfileVerificationModeHelp"
-                                    Arrow="true" Placement="Placement.Top">
-                            <MudIcon Icon="@Icons.Material.Filled.Info" Size="Size.Small" Class="ms-1 mud-text-secondary" />
-                        </MudTooltip>
-                    </div>
-
-                    @* Visibility follows the saved value rather than the box being edited, so unticking it does not make it vanish. *@
-                    @if (OffersAllowObjectTypeChanges(_editRunProfile.RunType, alreadyAllowed: _editRunProfileOriginal?.AllowObjectTypeChanges == true))
+                    @if (_editRunProfile.RunType == ConnectedSystemRunType.FullImport)
                     {
                         <div class="d-flex align-center">
-                            <MudCheckBox T="bool" @bind-Value="_editRunProfile.AllowObjectTypeChanges" Label="@ConnectedSystemText.AllowObjectTypeChangesLabel"
-                                         data-testid="jim-allow-object-type-changes" />
-                            <MudTooltip Arrow="true" Placement="Placement.Top">
-                                <TooltipContent><TooltipText Text="@AllowObjectTypeChangesExplanation" /></TooltipContent>
-                                <ChildContent>
-                                    <MudIcon Icon="@Icons.Material.Filled.Info" Size="Size.Small" Class="ms-1 mud-text-secondary" />
-                                </ChildContent>
+                            <MudCheckBox T="bool" @bind-Value="_editRunProfile.VerifyImportContentHashes" Label="@ConnectedSystemText.VerificationMode" />
+                            <MudTooltip Text="@ConnectedSystemText.RunProfileVerificationModeHelp"
+                                        Arrow="true" Placement="Placement.Top">
+                                <MudIcon Icon="@Icons.Material.Filled.Info" Size="Size.Small" Class="ms-1 mud-text-secondary" />
                             </MudTooltip>
                         </div>
-                        @if (!ConnectedSystem.ConnectorDefinition.ExternalIdsUniqueAcrossObjectTypes)
+
+                        @* Visibility follows the saved value rather than the box being edited, so unticking it does not make it vanish. *@
+                        @if (OffersAllowObjectTypeChanges(_editRunProfile.RunType, alreadyAllowed: _editRunProfileOriginal?.AllowObjectTypeChanges == true))
                         {
-                            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block" data-testid="jim-allow-object-type-changes-no-effect">
-                                @ConnectedSystemText.RunProfileConnectorNoObjectTypeDetection
-                            </MudText>
+                            <div class="d-flex align-center">
+                                <MudCheckBox T="bool" @bind-Value="_editRunProfile.AllowObjectTypeChanges" Label="@ConnectedSystemText.AllowObjectTypeChangesLabel"
+                                             data-testid="jim-allow-object-type-changes" />
+                                <MudTooltip Arrow="true" Placement="Placement.Top">
+                                    <TooltipContent><TooltipText Text="@AllowObjectTypeChangesExplanation" /></TooltipContent>
+                                    <ChildContent>
+                                        <MudIcon Icon="@Icons.Material.Filled.Info" Size="Size.Small" Class="ms-1 mud-text-secondary" />
+                                    </ChildContent>
+                                </MudTooltip>
+                            </div>
+                            @if (!ConnectedSystem.ConnectorDefinition.ExternalIdsUniqueAcrossObjectTypes)
+                            {
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary d-block jim-section-caption" data-testid="jim-allow-object-type-changes-no-effect">
+                                    @ConnectedSystemText.RunProfileConnectorNoObjectTypeDetection
+                                </MudText>
+                            }
                         }
                     }
-                }
 
-                @if (IsImportRunType(_editRunProfile.RunType))
-                {
-                    <MudPaper Outlined="true" Class="pa-4 mt-5">
-                        <MudText Typo="Typo.subtitle2">@ConnectedSystemText.SafeguardsTitle</MudText>
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">@DeletionLimitsSummary(_editRunProfile.RunType)</MudText>
-                        <MudGrid Spacing="3">
-                            <MudItem xs="6">
-                                <MudNumericField T="int?" @bind-Value="_editRunProfile.MaxDetectedDeletions" Label="@ConnectedSystemText.MaxDetectedDeletionsLabel"
-                                                 Variant="Variant.Outlined" Min="0" Clearable="true" Placeholder="@ConnectedSystemText.RunProfileNoLimit" />
-                            </MudItem>
-                            <MudItem xs="6">
-                                <MudNumericField T="int?" @bind-Value="_editRunProfile.MaxDetectedDeletionsPercent" Label="@ConnectedSystemText.MaxDetectedDeletionsPercentLabel"
-                                                 Variant="Variant.Outlined" Min="0" Max="100" Clearable="true" Placeholder="@ConnectedSystemText.RunProfileNoLimit" />
-                            </MudItem>
-                        </MudGrid>
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary mt-2">@DeletionLimitsCaption(_editRunProfile.RunType)</MudText>
-                    </MudPaper>
-                }
+                    @if (IsImportRunType(_editRunProfile.RunType))
+                    {
+                        <MudPaper Outlined="true" Class="pa-4">
+                            <FieldStack>
+                                <MudText Typo="Typo.subtitle2">@ConnectedSystemText.SafeguardsTitle</MudText>
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary jim-section-caption">@DeletionLimitsSummary(_editRunProfile.RunType)</MudText>
+                                <div>
+                                    <MudGrid Spacing="3">
+                                        <MudItem xs="6">
+                                            <MudNumericField T="int?" @bind-Value="_editRunProfile.MaxDetectedDeletions" Label="@ConnectedSystemText.MaxDetectedDeletionsLabel"
+                                                             Variant="Variant.Outlined" Min="0" Clearable="true" Placeholder="@ConnectedSystemText.RunProfileNoLimit" />
+                                        </MudItem>
+                                        <MudItem xs="6">
+                                            <MudNumericField T="int?" @bind-Value="_editRunProfile.MaxDetectedDeletionsPercent" Label="@ConnectedSystemText.MaxDetectedDeletionsPercentLabel"
+                                                             Variant="Variant.Outlined" Min="0" Max="100" Clearable="true" Placeholder="@ConnectedSystemText.RunProfileNoLimit" />
+                                        </MudItem>
+                                    </MudGrid>
+                                </div>
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary jim-section-caption">@DeletionLimitsCaption(_editRunProfile.RunType)</MudText>
+                            </FieldStack>
+                        </MudPaper>
+                    }
 
-                @if (_editRunProfile.RunType == ConnectedSystemRunType.Export)
-                {
-                    <MudPaper Outlined="true" Class="pa-4 mt-5">
-                        <MudText Typo="Typo.subtitle2">@ConnectedSystemText.SafeguardsTitle</MudText>
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">@ConnectedSystemText.RunProfileExportLimitsIntro</MudText>
-                        <MudGrid Spacing="3">
-                            <MudItem xs="4">
-                                <MudNumericField T="int?" @bind-Value="_editRunProfile.MaxCreates" Label="@ConnectedSystemText.RunProfileMaxCreates"
-                                                 Variant="Variant.Outlined" Min="0" Clearable="true" Placeholder="@ConnectedSystemText.RunProfileNoLimit" />
-                            </MudItem>
-                            <MudItem xs="4">
-                                <MudNumericField T="int?" @bind-Value="_editRunProfile.MaxUpdates" Label="@ConnectedSystemText.RunProfileMaxUpdates"
-                                                 Variant="Variant.Outlined" Min="0" Clearable="true" Placeholder="@ConnectedSystemText.RunProfileNoLimit" />
-                            </MudItem>
-                            <MudItem xs="4">
-                                <MudNumericField T="int?" @bind-Value="_editRunProfile.MaxDeletes" Label="@ConnectedSystemText.RunProfileMaxDeletes"
-                                                 Variant="Variant.Outlined" Min="0" Clearable="true" Placeholder="@ConnectedSystemText.RunProfileNoLimit" />
-                            </MudItem>
-                        </MudGrid>
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary mt-2">
-                            @ConnectedSystemText.RunProfileExportLimitsCaption
-                        </MudText>
-                    </MudPaper>
-                }
+                    @if (_editRunProfile.RunType == ConnectedSystemRunType.Export)
+                    {
+                        <MudPaper Outlined="true" Class="pa-4">
+                            <FieldStack>
+                                <MudText Typo="Typo.subtitle2">@ConnectedSystemText.SafeguardsTitle</MudText>
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary jim-section-caption">@ConnectedSystemText.RunProfileExportLimitsIntro</MudText>
+                                <div>
+                                    <MudGrid Spacing="3">
+                                        <MudItem xs="4">
+                                            <MudNumericField T="int?" @bind-Value="_editRunProfile.MaxCreates" Label="@ConnectedSystemText.RunProfileMaxCreates"
+                                                             Variant="Variant.Outlined" Min="0" Clearable="true" Placeholder="@ConnectedSystemText.RunProfileNoLimit" />
+                                        </MudItem>
+                                        <MudItem xs="4">
+                                            <MudNumericField T="int?" @bind-Value="_editRunProfile.MaxUpdates" Label="@ConnectedSystemText.RunProfileMaxUpdates"
+                                                             Variant="Variant.Outlined" Min="0" Clearable="true" Placeholder="@ConnectedSystemText.RunProfileNoLimit" />
+                                        </MudItem>
+                                        <MudItem xs="4">
+                                            <MudNumericField T="int?" @bind-Value="_editRunProfile.MaxDeletes" Label="@ConnectedSystemText.RunProfileMaxDeletes"
+                                                             Variant="Variant.Outlined" Min="0" Clearable="true" Placeholder="@ConnectedSystemText.RunProfileNoLimit" />
+                                        </MudItem>
+                                    </MudGrid>
+                                </div>
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary jim-section-caption">
+                                    @ConnectedSystemText.RunProfileExportLimitsCaption
+                                </MudText>
+                            </FieldStack>
+                        </MudPaper>
+                    }
+                </FieldStack>
             </MudForm>
         </DialogContent>
         <DialogActions>

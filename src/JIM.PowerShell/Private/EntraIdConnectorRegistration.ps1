@@ -29,8 +29,6 @@ $script:JIMEntraIdTokenExchangeAudience = 'api://AzureADTokenExchange'
 # A certificate is renewed when it has less than this long to run, which is also when the Connector starts warning.
 $script:JIMEntraIdCertificateRenewalDays = 30
 
-$script:JIMEntraIdTrackSourceOfAuthoritySetting = 'Track Source of Authority Changes'
-
 function Resolve-JIMEntraIdConnectorOption {
     <#
     .SYNOPSIS
@@ -58,11 +56,10 @@ function Resolve-JIMEntraIdConnectorOption {
     $settings = if ($Current.ConnectedSystem) { $Current.ConnectedSystem.Settings } else { @{} }
 
     $kept = @{
-        ReadOnly               = [bool]($existing -and -not (& $holds 'User.ReadWrite.All') -and (& $holds 'User.Read.All'))
-        SkipHiddenMembership   = [bool]($existing -and -not (& $holds 'Member.Read.Hidden'))
-        DirectoryExtensions    = [bool](& $holds 'Directory.Read.All')
-        PasswordManagement     = [bool](& $holds 'User-PasswordProfile.ReadWrite.All')
-        TrackSourceOfAuthority = [bool]((& $holds 'User-OnPremisesSyncBehavior.ReadWrite.All') -or $settings[$script:JIMEntraIdTrackSourceOfAuthoritySetting] -eq $true)
+        ReadOnly             = [bool]($existing -and -not (& $holds 'User.ReadWrite.All') -and (& $holds 'User.Read.All'))
+        SkipHiddenMembership = [bool]($existing -and -not (& $holds 'Member.Read.Hidden'))
+        DirectoryExtensions  = [bool](& $holds 'Directory.Read.All')
+        PasswordManagement   = [bool](& $holds 'User-PasswordProfile.ReadWrite.All')
     }
     $options = @{}
     foreach ($name in $kept.Keys) {
@@ -95,19 +92,12 @@ function Get-JIMEntraIdConnectorPermission {
         [switch]$ReadOnly,
         [switch]$SkipHiddenMembership,
         [switch]$DirectoryExtensions,
-        [switch]$PasswordManagement,
-        [switch]$TrackSourceOfAuthority
+        [switch]$PasswordManagement
     )
 
     $permissions = [System.Collections.Generic.List[string]]::new()
     $permissions.Add($(if ($ReadOnly) { 'User.Read.All' } else { 'User.ReadWrite.All' }))
     $permissions.Add($(if ($ReadOnly) { 'Group.Read.All' } else { 'Group.ReadWrite.All' }))
-    # Microsoft offers no read-only form of these, and they also allow switching an object's Source of Authority, so
-    # they are asked for only where tracking it is wanted.
-    if ($TrackSourceOfAuthority) {
-        $permissions.Add('User-OnPremisesSyncBehavior.ReadWrite.All')
-        $permissions.Add('Group-OnPremisesSyncBehavior.ReadWrite.All')
-    }
     if (-not $SkipHiddenMembership) { $permissions.Add('Member.Read.Hidden') }
     if ($DirectoryExtensions) { $permissions.Add('Directory.Read.All') }
     if ($PasswordManagement) { $permissions.Add('User-PasswordProfile.ReadWrite.All') }
@@ -139,7 +129,6 @@ function Get-JIMEntraIdConnectorPlan {
         [switch]$SkipHiddenMembership,
         [switch]$DirectoryExtensions,
         [switch]$PasswordManagement,
-        [switch]$TrackSourceOfAuthority,
         [switch]$CheckRole,
         [string]$ManagedIdentityClientId,
         [switch]$ResetCertificate
@@ -164,7 +153,7 @@ function Get-JIMEntraIdConnectorPlan {
     }
 
     $permissions = Get-JIMEntraIdConnectorPermission -ReadOnly:$ReadOnly -SkipHiddenMembership:$SkipHiddenMembership `
-        -DirectoryExtensions:$DirectoryExtensions -PasswordManagement:$PasswordManagement -TrackSourceOfAuthority:$TrackSourceOfAuthority
+        -DirectoryExtensions:$DirectoryExtensions -PasswordManagement:$PasswordManagement
     $roles = $Current.GraphServicePrincipal.Roles
     $roleIds = @($permissions | ForEach-Object {
         if (-not $roles.ContainsKey($_)) { throw "Microsoft Graph in this tenant offers no application permission called $_." }
@@ -262,7 +251,6 @@ function Get-JIMEntraIdConnectorPlan {
     $method = if ($useManagedIdentity) { 'Federated Credential' } else { 'Certificate' }
     $wanted = [ordered]@{ 'Tenant ID' = $Current.TenantId; 'Authentication Method' = $method }
     if ($useManagedIdentity) { $wanted['Managed Identity Client ID'] = $ManagedIdentityClientId }
-    $wanted[$script:JIMEntraIdTrackSourceOfAuthoritySetting] = [bool]$TrackSourceOfAuthority
     if (-not $system) {
         $changes.Add((New-JIMEntraIdChange -Action 'NewConnectedSystem' -Target $ConnectedSystemName `
             -Description "Create the Connected System, authenticating with a $($method.ToLowerInvariant())" `
@@ -270,9 +258,7 @@ function Get-JIMEntraIdConnectorPlan {
     }
     else {
         $settings = @{}
-        # A tick box left unset reads as unticked.
-        $differs = { param($entry) if ($entry.Value -is [bool]) { [bool]$system.Settings[$entry.Key] -ne $entry.Value } else { [string]$system.Settings[$entry.Key] -ne [string]$entry.Value } }
-        foreach ($entry in $wanted.GetEnumerator() | Where-Object { & $differs $_ }) {
+        foreach ($entry in $wanted.GetEnumerator() | Where-Object { [string]$system.Settings[$_.Key] -ne [string]$_.Value }) {
             $settings[$entry.Key] = $entry.Value
         }
         $setsClientId = -not $app -or [string]$system.Settings['Client ID'] -ne [string]$app.AppId
@@ -381,11 +367,11 @@ function Get-JIMEntraIdConnectorState {
         Where-Object name -eq $ConnectedSystemName | Select-Object -First 1
     if ($found) {
         $detail = Invoke-JIMApi -Endpoint "/api/v1/synchronisation/connected-systems/$($found.id)"
-        # A tick box comes back as checkboxValue; an encrypted setting only as whether a value is held.
+        # An encrypted setting comes back only as whether a value is held.
         $settings = @{}
         $held = @{}
         foreach ($value in @($detail.settingValues)) {
-            $settings[[string]$value.name] = if ($null -ne $value.checkboxValue) { [bool]$value.checkboxValue } else { [string]$value.stringValue }
+            $settings[[string]$value.name] = [string]$value.stringValue
             $held[[string]$value.name] = [bool]$value.hasValue
         }
         $system = [PSCustomObject]@{
@@ -526,7 +512,7 @@ function Invoke-JIMEntraIdConnectorChange {
             }
             $values = @{}
             foreach ($entry in $arguments.Settings.GetEnumerator()) {
-                $values[[string]$settingIds[$entry.Key]] = if ($entry.Value -is [bool]) { @{ checkboxValue = $entry.Value } } else { @{ stringValue = [string]$entry.Value } }
+                $values[[string]$settingIds[$entry.Key]] = @{ stringValue = [string]$entry.Value }
             }
             if ($arguments.SetsClientId) { $values[[string]$settingIds['Client ID']] = @{ stringValue = $Connection.AppId } }
             if ($arguments.SetsCertificate) {

@@ -3854,6 +3854,10 @@ public partial class MetaverseRepository : IMetaverseRepository
         // The join record (#348) goes with the join; JoinType and DateJoined are left as they always have been here.
         using (var detachSpan = ActivitySource.StartActivity("Mvo.Delete.DetachJoins"))
         {
+            // A coverage row never outlives the join it was recorded under (#3170): cleared before the join is broken.
+            await Repository.Database.Database.ExecuteSqlRawAsync(
+                @"DELETE FROM ""ExportRuleCoverages"" WHERE ""ConnectedSystemObjectId"" IN (SELECT ""Id"" FROM ""ConnectedSystemObjects"" WHERE ""MetaverseObjectId"" = {0})",
+                metaverseObject.Id);
             var rowsAffected = await Repository.Database.Database.ExecuteSqlRawAsync(
                 @"UPDATE ""ConnectedSystemObjects"" SET ""MetaverseObjectId"" = NULL, ""JoinMethod"" = NULL, ""JoinSyncRuleId"" = NULL, ""JoinSyncRuleName"" = NULL, ""JoinObjectMatchingRuleId"" = NULL, ""JoinMatchValue"" = NULL WHERE ""MetaverseObjectId"" = {0}",
                 metaverseObject.Id);
@@ -4185,15 +4189,20 @@ public partial class MetaverseRepository : IMetaverseRepository
             .AsAsyncEnumerable();
 
     /// <inheritdoc />
+    /// <remarks>
+    /// Read a page at a time and never as one open result set, because the previews that walk this run further statements on
+    /// the same connection as they go: see <see cref="PagedByIdStream"/>.
+    /// </remarks>
     public IAsyncEnumerable<MetaverseObject> StreamMetaverseObjectsOfType(int metaverseObjectTypeId) =>
-        Repository.Database.MetaverseObjects
-            .AsNoTracking()
-            .Include(mvo => mvo.Type)
-            .Include(mvo => mvo.AttributeValues)
-            .Include(mvo => mvo.ConnectedSystemObjects)
-            .Where(mvo => mvo.Type.Id == metaverseObjectTypeId)
-            .OrderBy(mvo => mvo.Id)
-            .AsAsyncEnumerable();
+        PagedByIdStream.ReadAsync(
+            Repository.Database.MetaverseObjects
+                .AsNoTracking()
+                .Include(mvo => mvo.Type)
+                .Include(mvo => mvo.AttributeValues)
+                .Include(mvo => mvo.ConnectedSystemObjects)
+                .Where(mvo => mvo.Type.Id == metaverseObjectTypeId),
+            mvo => mvo.Id,
+            (query, last) => query.Where(mvo => mvo.Id > last));
 
     /// <inheritdoc />
     public async Task<List<MetaverseObjectDisconnectionCandidate>> GetMetaverseObjectDisconnectionCandidatesAsync(

@@ -12,7 +12,7 @@
 @* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
 
 <PageTitle>@ConnectedSystemText.CsListHeading</PageTitle>
-<MudText Typo="Typo.h3"><MudIcon Icon="@Icons.Material.Filled.Cable" Size="Size.Large" Class="mr-2 mb-1" Style="vertical-align: middle;" />@ConnectedSystemText.CsListHeading
+<MudText Typo="Typo.h3"><MudIcon Icon="@Icons.Material.Filled.Cable" Size="Size.Large" Class="jim-title-icon" />@ConnectedSystemText.CsListHeading
     <PageInfo Title="@ConnectedSystemText.CsListHeading" DocsPage="configuration/connected-systems.md">
         @ConnectedSystemText.CsListInfoBody
         @if (_connectedSystemHeaders == null || _connectedSystemHeaders.Count == 0)
@@ -23,151 +23,153 @@
 </MudText>
 <MudBreadcrumbs Items="_breadcrumbs" Class="ps-0"></MudBreadcrumbs>
 
-<SegmentedToggle TValue="string" Options="@SiblingPages.ConnectedSystems" Value="@("systems")"
-                 AriaLabel="@ConnectedSystemText.CsListToggleLabel" Class="mt-3" />
+<SectionStack>
+    <SegmentedToggle TValue="string" Options="@SiblingPages.ConnectedSystems" Value="@("systems")"
+                     AriaLabel="@ConnectedSystemText.CsListToggleLabel" />
 
-@* Tracking off is a global condition, so it is stated once here rather than repeated on every row. *@
-@if (_drift != null && _drift.Values.Any(d => d.TrackingDisabled))
-{
-    <MudAlert Severity="Severity.Info" Class="mt-5">
-        @ConnectedSystemText.CsListTrackingOff
-    </MudAlert>
-}
+    @* Tracking off is a global condition, so it is stated once here rather than repeated on every row. *@
+    @if (_drift != null && _drift.Values.Any(d => d.TrackingDisabled))
+    {
+        <MudAlert Severity="Severity.Info">
+            @ConnectedSystemText.CsListTrackingOff
+        </MudAlert>
+    }
 
-@* The infinite-scroll machinery (URL state, scroll restore, window loading, the toolbar count, the search box)
-   lives in the shared grid; this page loads the small configuration list once and windows it in memory. *@
-<VirtualisedDataGrid @ref="_grid" T="ConnectedSystemHeader"
-                     ContainerId="connected-system-list"
-                     DefaultSortBy="name"
-                     LoadWindow="LoadWindowAsync"
-                     SingularName="@ConnectedSystemText.CsListNounSingular"
-                     PluralName="@ConnectedSystemText.CsListNounPlural">
-    <ToolBarExtras>
-        <MudButton StartIcon="@Icons.Material.Filled.Add" Variant="Variant.Filled" Href="/admin/connected-systems/new"
-                   Color="Color.Primary" DropShadow="false">@ConnectedSystemText.CsListCreate</MudButton>
-    </ToolBarExtras>
-    <Columns>
-        <TemplateColumn Title="@CommonText.ColumnName" Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
-            <HeaderTemplate>
-                <VirtualisedSortHeader Title="@CommonText.ColumnName" Name="name" />
-            </HeaderTemplate>
-            <CellTemplate>
-                <MudLink Href="@(Utilities.GetConnectedSystemHref(context.Item))">@context.Item.Name</MudLink>
-            </CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn Title="@CommonText.ColumnDescription" Sortable="false" HeaderClass="jim-fill-column" CellClass="jim-fill-column">
-            <HeaderTemplate>
-                <VirtualisedSortHeader Title="@CommonText.ColumnDescription" Name="description" />
-            </HeaderTemplate>
-            <CellTemplate>
-                @* A row in a virtualised grid is one line, so a long description is clipped rather than wrapped;
-                   it is available in full on hover, and on the Connected System's own page. *@
-                <OneLineText Text="@context.Item.Description" />
-            </CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn Title="@ConnectedSystemText.CsListColumnStats" Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
-            <HeaderTemplate>
-                <MudText Typo="Typo.button">@ConnectedSystemText.CsListColumnStats</MudText>
-            </HeaderTemplate>
-            <CellTemplate>
-                <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
-                    <MudTooltip Text="@ConnectedSystemText.CsListObjectsTooltip" Arrow="true" Placement="Placement.Top">
-                        <MudChip T="string" Color="Color.Default" Variant="Variant.Text"
-                                 Icon="@Icons.Material.Filled.Storage" Class="jim-stat-chip">
-                            @context.Item.ObjectCount.ToString("N0")
-                        </MudChip>
+    @* The infinite-scroll machinery (URL state, scroll restore, window loading, the toolbar count, the search box)
+       lives in the shared grid; this page loads the small configuration list once and windows it in memory. *@
+    <VirtualisedDataGrid @ref="_grid" T="ConnectedSystemHeader"
+                         ContainerId="connected-system-list"
+                         DefaultSortBy="name"
+                         LoadWindow="LoadWindowAsync"
+                         SingularName="@ConnectedSystemText.CsListNounSingular"
+                         PluralName="@ConnectedSystemText.CsListNounPlural">
+        <ToolBarExtras>
+            <MudButton StartIcon="@Icons.Material.Filled.Add" Variant="Variant.Filled" Href="/admin/connected-systems/new"
+                       Color="Color.Primary" DropShadow="false">@ConnectedSystemText.CsListCreate</MudButton>
+        </ToolBarExtras>
+        <Columns>
+            <TemplateColumn Title="@CommonText.ColumnName" Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
+                <HeaderTemplate>
+                    <VirtualisedSortHeader Title="@CommonText.ColumnName" Name="name" />
+                </HeaderTemplate>
+                <CellTemplate>
+                    <MudLink Href="@(Utilities.GetConnectedSystemHref(context.Item))">@context.Item.Name</MudLink>
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn Title="@CommonText.ColumnDescription" Sortable="false" HeaderClass="jim-fill-column" CellClass="jim-fill-column">
+                <HeaderTemplate>
+                    <VirtualisedSortHeader Title="@CommonText.ColumnDescription" Name="description" />
+                </HeaderTemplate>
+                <CellTemplate>
+                    @* A row in a virtualised grid is one line, so a long description is clipped rather than wrapped;
+                       it is available in full on hover, and on the Connected System's own page. *@
+                    <OneLineText Text="@context.Item.Description" />
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn Title="@ConnectedSystemText.CsListColumnStats" Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
+                <HeaderTemplate>
+                    <MudText Typo="Typo.button">@ConnectedSystemText.CsListColumnStats</MudText>
+                </HeaderTemplate>
+                <CellTemplate>
+                    <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
+                        <MudTooltip Text="@ConnectedSystemText.CsListObjectsTooltip" Arrow="true" Placement="Placement.Top">
+                            <MudChip T="string" Color="Color.Default" Variant="Variant.Text"
+                                     Icon="@Icons.Material.Filled.Storage" Class="jim-stat-chip">
+                                @context.Item.ObjectCount.ToString("N0")
+                            </MudChip>
+                        </MudTooltip>
+                        @if (context.Item.ConnectorsCount > 0)
+                        {
+                            <MudTooltip Text="@string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectedSystemText.CsListConnectedObjectsTooltip, GetPercentage(context.Item.ObjectCount, context.Item.ConnectorsCount))" Arrow="true" Placement="Placement.Top">
+                                <MudChip T="string" Color="Color.Success" Variant="Variant.Text"
+                                         Icon="@Icons.Material.Filled.Link" Class="jim-stat-chip">
+                                    @context.Item.ConnectorsCount.ToString("N0")
+                                </MudChip>
+                            </MudTooltip>
+                        }
+                        @if (context.Item.PendingExportObjectsCount > 0)
+                        {
+                            <MudTooltip Text="@string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectedSystemText.CsListPendingExportsTooltip, GetPercentage(context.Item.ObjectCount, context.Item.PendingExportObjectsCount))" Arrow="true" Placement="Placement.Top">
+                                <MudChip T="string" Color="Color.Warning" Variant="Variant.Text"
+                                         Icon="@Icons.Material.Filled.Upload" Class="jim-stat-chip">
+                                    @context.Item.PendingExportObjectsCount.ToString("N0")
+                                </MudChip>
+                            </MudTooltip>
+                        }
+                        <ConfigurationDriftIndicator Status="@GetDrift(context.Item.Id)" ConnectedSystemName="@context.Item.Name" />
+                        <GeneratedValueAttentionIndicator Attention="@GetGeneratedValueAttention(context.Item.Id)" ConnectedSystemId="@context.Item.Id" />
+                    </MudStack>
+                </CellTemplate>
+            </TemplateColumn>
+            @* Its own column rather than another chip in Stats, because unlike the counts beside it this one has a
+               state as well as a size, and the column is what the sort header can hang off (requirement 26). *@
+            <TemplateColumn Title="@ConnectedSystemText.CsListColumnPasswordSync" Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
+                <HeaderTemplate>
+                    @* The page's only own filter narrows this one column, so it sits on the column's header rather
+                       than crowding the toolbar's primary action or taking a filter row of its own. *@
+                    <VirtualisedFilterHeader TValue="PasswordSynchronisationFilter" Title="@ConnectedSystemText.CsListColumnPasswordSync" Name="passwordsync"
+                                             Options="PasswordSynchronisationFilterOptions"
+                                             UnfilteredValue="PasswordSynchronisationFilter.Any"
+                                             Value="_passwordSyncFilter"
+                                             ValueChanged="OnPasswordSynchronisationFilterChangedAsync" />
+                </HeaderTemplate>
+                <CellTemplate>
+                    <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
+                        <PasswordSynchronisationIndicator State="@GetPasswordSynchronisationState(context.Item.Id)"
+                                                          Attention="@GetPasswordQueueAttention(context.Item.Id)"
+                                                          ConnectedSystemName="@context.Item.Name" />
+                    </MudStack>
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn Title="@ConnectedSystemText.CsListColumnConnector" Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
+                <HeaderTemplate>
+                    <VirtualisedSortHeader Title="@ConnectedSystemText.CsListColumnConnector" Name="connector" />
+                </HeaderTemplate>
+                <CellTemplate>
+                    @context.Item.ConnectorName
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn Title="@CommonText.ColumnCreated" Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
+                <HeaderTemplate>
+                    <VirtualisedSortHeader Title="@CommonText.ColumnCreated" Name="created" />
+                </HeaderTemplate>
+                <CellTemplate>
+                    <MudTooltip Text="@context.Item.Created.ToLocalTime().ToFriendlyDate()" Arrow="true" Placement="Placement.Top">
+                        @context.Item.Created.ToLocalTime().ToRelativeTime()
                     </MudTooltip>
-                    @if (context.Item.ConnectorsCount > 0)
-                    {
-                        <MudTooltip Text="@string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectedSystemText.CsListConnectedObjectsTooltip, GetPercentage(context.Item.ObjectCount, context.Item.ConnectorsCount))" Arrow="true" Placement="Placement.Top">
-                            <MudChip T="string" Color="Color.Success" Variant="Variant.Text"
-                                     Icon="@Icons.Material.Filled.Link" Class="jim-stat-chip">
-                                @context.Item.ConnectorsCount.ToString("N0")
-                            </MudChip>
-                        </MudTooltip>
-                    }
-                    @if (context.Item.PendingExportObjectsCount > 0)
-                    {
-                        <MudTooltip Text="@string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectedSystemText.CsListPendingExportsTooltip, GetPercentage(context.Item.ObjectCount, context.Item.PendingExportObjectsCount))" Arrow="true" Placement="Placement.Top">
-                            <MudChip T="string" Color="Color.Warning" Variant="Variant.Text"
-                                     Icon="@Icons.Material.Filled.Upload" Class="jim-stat-chip">
-                                @context.Item.PendingExportObjectsCount.ToString("N0")
-                            </MudChip>
-                        </MudTooltip>
-                    }
-                    <ConfigurationDriftIndicator Status="@GetDrift(context.Item.Id)" ConnectedSystemName="@context.Item.Name" />
-                    <GeneratedValueAttentionIndicator Attention="@GetGeneratedValueAttention(context.Item.Id)" ConnectedSystemId="@context.Item.Id" />
-                </MudStack>
-            </CellTemplate>
-        </TemplateColumn>
-        @* Its own column rather than another chip in Stats, because unlike the counts beside it this one has a
-           state as well as a size, and the column is what the sort header can hang off (requirement 26). *@
-        <TemplateColumn Title="@ConnectedSystemText.CsListColumnPasswordSync" Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
-            <HeaderTemplate>
-                @* The page's only own filter narrows this one column, so it sits on the column's header rather
-                   than crowding the toolbar's primary action or taking a filter row of its own. *@
-                <VirtualisedFilterHeader TValue="PasswordSynchronisationFilter" Title="@ConnectedSystemText.CsListColumnPasswordSync" Name="passwordsync"
-                                         Options="PasswordSynchronisationFilterOptions"
-                                         UnfilteredValue="PasswordSynchronisationFilter.Any"
-                                         Value="_passwordSyncFilter"
-                                         ValueChanged="OnPasswordSynchronisationFilterChangedAsync" />
-            </HeaderTemplate>
-            <CellTemplate>
-                <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
-                    <PasswordSynchronisationIndicator State="@GetPasswordSynchronisationState(context.Item.Id)"
-                                                      Attention="@GetPasswordQueueAttention(context.Item.Id)"
-                                                      ConnectedSystemName="@context.Item.Name" />
-                </MudStack>
-            </CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn Title="@ConnectedSystemText.CsListColumnConnector" Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
-            <HeaderTemplate>
-                <VirtualisedSortHeader Title="@ConnectedSystemText.CsListColumnConnector" Name="connector" />
-            </HeaderTemplate>
-            <CellTemplate>
-                @context.Item.ConnectorName
-            </CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn Title="@CommonText.ColumnCreated" Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
-            <HeaderTemplate>
-                <VirtualisedSortHeader Title="@CommonText.ColumnCreated" Name="created" />
-            </HeaderTemplate>
-            <CellTemplate>
-                <MudTooltip Text="@context.Item.Created.ToLocalTime().ToFriendlyDate()" Arrow="true" Placement="Placement.Top">
-                    @context.Item.Created.ToLocalTime().ToRelativeTime()
-                </MudTooltip>
-            </CellTemplate>
-        </TemplateColumn>
-        <TemplateColumn Title="@ConnectedSystemText.CsListColumnAction" Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
-            <HeaderTemplate>
-                <MudText Typo="Typo.button">@ConnectedSystemText.CsListColumnAction</MudText>
-            </HeaderTemplate>
-            <CellTemplate>
-                <MudTooltip Text="@ConnectedSystemText.CsListViewObjects" Arrow="true" Placement="Placement.Top">
-                    <MudIconButton Href="@Utilities.GetConnectedSystemObjectsHref(context.Item)"
-                                   Icon="@Icons.Material.Filled.List"
-                                   Variant="Variant.Filled" />
-                </MudTooltip>
-            </CellTemplate>
-        </TemplateColumn>
-    </Columns>
-    <EmptyContent Context="grid">
-        @if (!string.IsNullOrWhiteSpace(grid.SearchText))
-        {
-            <TableEmptyState Icon="@Icons.Material.Filled.SearchOff"
-                             PrimaryText="@string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectedSystemText.CsListNoMatch, grid.SearchText)"
-                             SecondaryText="@ConnectedSystemText.CsListNoMatchHint"
-                             ActionText="@CommonText.ClearSearch"
-                             OnAction="@(() => grid.ClearSearchAsync())" />
-        }
-        else
-        {
-            <TableEmptyState Icon="@Icons.Material.Filled.Cable"
-                             PrimaryText="@ConnectedSystemText.CsListNoneYet"
-                             SecondaryText="@ConnectedSystemText.CsListNoneYetHint" />
-        }
-    </EmptyContent>
-</VirtualisedDataGrid>
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn Title="@ConnectedSystemText.CsListColumnAction" Sortable="false" HeaderClass="jim-nowrap" CellClass="jim-nowrap">
+                <HeaderTemplate>
+                    <MudText Typo="Typo.button">@ConnectedSystemText.CsListColumnAction</MudText>
+                </HeaderTemplate>
+                <CellTemplate>
+                    <MudTooltip Text="@ConnectedSystemText.CsListViewObjects" Arrow="true" Placement="Placement.Top">
+                        <MudIconButton Href="@Utilities.GetConnectedSystemObjectsHref(context.Item)"
+                                       Icon="@Icons.Material.Filled.List"
+                                       Variant="Variant.Filled" />
+                    </MudTooltip>
+                </CellTemplate>
+            </TemplateColumn>
+        </Columns>
+        <EmptyContent Context="grid">
+            @if (!string.IsNullOrWhiteSpace(grid.SearchText))
+            {
+                <TableEmptyState Icon="@Icons.Material.Filled.SearchOff"
+                                 PrimaryText="@string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectedSystemText.CsListNoMatch, grid.SearchText)"
+                                 SecondaryText="@ConnectedSystemText.CsListNoMatchHint"
+                                 ActionText="@CommonText.ClearSearch"
+                                 OnAction="@(() => grid.ClearSearchAsync())" />
+            }
+            else
+            {
+                <TableEmptyState Icon="@Icons.Material.Filled.Cable"
+                                 PrimaryText="@ConnectedSystemText.CsListNoneYet"
+                                 SecondaryText="@ConnectedSystemText.CsListNoneYetHint" />
+            }
+        </EmptyContent>
+    </VirtualisedDataGrid>
+</SectionStack>
 
 @code {
     private VirtualisedDataGrid<ConnectedSystemHeader>? _grid;

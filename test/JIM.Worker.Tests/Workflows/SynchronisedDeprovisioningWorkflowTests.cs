@@ -497,6 +497,84 @@ public class SynchronisedDeprovisioningWorkflowTests : SynchronisedDeprovisionin
     }
 
     [Test]
+    public async Task ExecuteSynchronisedDeprovisioningAsync_RecallKeepsAnImportJoinedAccountsJoinWhileAChangeIsQueued_RecordsTheWithdrawalBesideTheKeptJoinAsync()
+    {
+        // The export rule's scope depends on Description, which only HR contributes, and it Disconnects what leaves it. An import
+        // rule on the target holds the account's join, so the join is kept (#3170) and the change the export rule queued while the
+        // account was in scope is withdrawn. The run must say so on the object's item, beside the kept join, and count it.
+        var (ctx, targetCso, queued) = await ArrangeImportJoinedAccountWithAQueuedChangeAsync();
+
+        var (task, activity) = await FenceSystemAndBuildTaskAsync(ctx.Hr);
+        var result = await Jim.ConnectedSystems.ExecuteSynchronisedDeprovisioningAsync(task);
+
+        var item = activity.RunProfileExecutionItems.Single();
+        var withdrawals = item.SyncOutcomes
+            .Where(o => o.OutcomeType == ActivityRunProfileExecutionItemSyncOutcomeType.PendingExportChangesWithdrawn).ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(item.SyncOutcomes.Any(o => o.OutcomeType == ActivityRunProfileExecutionItemSyncOutcomeType.ExportJoinKept), Is.True,
+                "arrange: the join is kept: " + string.Join(", ", item.SyncOutcomes.Select(o => o.OutcomeType)));
+            Assert.That(targetCso.MetaverseObjectId, Is.Not.Null, "the join is kept");
+            Assert.That(SyncRepo.PendingExports.ContainsKey(queued.Id), Is.False, "the queued change is withdrawn");
+            Assert.That(withdrawals, Has.Count.EqualTo(1), "the withdrawal is recorded on the object's item");
+            Assert.That(withdrawals.SingleOrDefault()?.TargetEntityId, Is.EqualTo(targetCso.Id));
+            Assert.That(withdrawals.SingleOrDefault()?.DetailCount, Is.EqualTo(1));
+            Assert.That(withdrawals.SingleOrDefault()?.SyncRuleName, Is.EqualTo("AD Export"));
+            Assert.That(result.PendingExportChangesWithdrawn, Is.EqualTo(1), "and the run's summary statistics");
+        }
+    }
+
+    [Test]
+    public async Task ExecuteSyncRuleDeletionRecallAsync_RecallKeepsAnImportJoinedAccountsJoinWhileAChangeIsQueued_RecordsTheWithdrawalBesideTheKeptJoinAsync()
+    {
+        // As above, for deleting the Synchronisation Rule that contributes the value the export rule's scope depends on.
+        var (ctx, targetCso, queued) = await ArrangeImportJoinedAccountWithAQueuedChangeAsync();
+
+        var hrRule = SyncRepo.SyncRules.Values.Single(r => r.Id == ctx.HrImportRule.Id);
+        foreach (var entry in DbContext.ChangeTracker.Entries().Where(e => e.State == Microsoft.EntityFrameworkCore.EntityState.Modified).ToList())
+            entry.State = Microsoft.EntityFrameworkCore.EntityState.Detached;
+        hrRule.Enabled = false;
+        hrRule.DisabledReason = "Deletion in progress: contributed attribute values are being recalled.";
+        var activity = new Activity
+        {
+            TargetName = hrRule.Name,
+            TargetType = ActivityTargetType.SynchronisationRule,
+            TargetOperationType = ActivityTargetOperationType.RecallAttributeValues,
+            Status = ActivityStatus.InProgress,
+            ConnectedSystemId = hrRule.ConnectedSystemId,
+            Executed = DateTime.UtcNow
+        };
+        DbContext.Activities.Add(activity);
+        await DbContext.SaveChangesAsync();
+        var task = new DeleteSyncRuleWorkerTask(hrRule.Id, recallContributedValues: true)
+        {
+            InitiatedByType = ActivityInitiatorType.User,
+            InitiatedById = Guid.NewGuid(),
+            InitiatedByName = "Test Administrator",
+            Activity = activity
+        };
+
+        var result = await Jim.ConnectedSystems.ExecuteSyncRuleDeletionRecallAsync(task);
+
+        var outcomes = DbContext.ActivityRunProfileExecutionItems.Where(item => item.ActivityId == activity.Id)
+            .SelectMany(item => item.SyncOutcomes).ToList();
+        var withdrawals = outcomes
+            .Where(o => o.OutcomeType == ActivityRunProfileExecutionItemSyncOutcomeType.PendingExportChangesWithdrawn).ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcomes.Any(o => o.OutcomeType == ActivityRunProfileExecutionItemSyncOutcomeType.ExportJoinKept), Is.True,
+                "arrange: the join is kept: " + string.Join(", ", outcomes.Select(o => o.OutcomeType)));
+            Assert.That(targetCso.MetaverseObjectId, Is.Not.Null, "the join is kept");
+            Assert.That(SyncRepo.PendingExports.ContainsKey(queued.Id), Is.False, "the queued change is withdrawn");
+            Assert.That(withdrawals, Has.Count.EqualTo(1), "the withdrawal is recorded on the object's item");
+            Assert.That(withdrawals.SingleOrDefault()?.TargetEntityId, Is.EqualTo(targetCso.Id));
+            Assert.That(withdrawals.SingleOrDefault()?.DetailCount, Is.EqualTo(1));
+            Assert.That(withdrawals.SingleOrDefault()?.SyncRuleName, Is.EqualTo("AD Export"));
+            Assert.That(result.PendingExportChangesWithdrawn, Is.EqualTo(1), "and the run's summary statistics");
+        }
+    }
+
+    [Test]
     public async Task ExecuteSynchronisedDeprovisioningAsync_QueuedChangeWithdrawnFromTheDeletedSystemsOwnObject_RecordsNothingForItAsync()
     {
         // HR also writes Description back to its own objects, and a writeback is queued for its object. The deletion

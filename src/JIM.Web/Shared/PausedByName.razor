@@ -1,0 +1,27 @@
+@using JIM.Models.Activities
+@using JIM.Models.Core
+
+@* Copyright (c) Tetron Limited. All rights reserved. *@
+@* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
+
+@* Who paused synchronisation (#1619), wherever the portal says so (the status bar, the Resume dialog, the note on a run).
+   A person is a Metaverse Object, so their name links to it, as an Activity's initiator does; an API key's name is plain
+   text, because it has no page a run's reader could use. *@
+@if (Href is { } href)
+{
+    <MudLink Href="@href" data-testid="paused-by-link">@Name</MudLink>
+}
+else
+{
+    <span data-testid="paused-by-name">@Name</span>
+}
+
+@code {
+    /// <summary>The pause whose principal is named.</summary>
+    [Parameter, EditorRequired]
+    public SynchronisationPause Pause { get; set; } = null!;
+
+    private string Name => string.IsNullOrWhiteSpace(Pause.PausedByName) ? SynchronisationStateText.BarUnknownPrincipal : Pause.PausedByName;
+
+    private string? Href => Pause.PausedByType == ActivityInitiatorType.User ? Helpers.GetInitiatorHref(Pause.PausedByType, Pause.PausedById) : null;
+}

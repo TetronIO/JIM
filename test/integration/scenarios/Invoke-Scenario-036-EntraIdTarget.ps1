@@ -20,7 +20,8 @@
 
       1  Provision         24 people and four groups (one with more than the 20 members Graph takes on a create, one
                            whose members are groups) are created, with every exported attribute, manager and member
-                           read back from Graph.
+                           read back from Graph. One Export sends all of it, the group of groups with its member
+                           groups included (#3221): nothing is left for a second Export to send.
       2  Initial Password  Every user's Initial Password, generated from the policy JIM discovered, is delivered through
                            the password channel; none is parked or expires.
       3  Update            A job title, a user principal name and a manager change.
@@ -29,7 +30,21 @@
                            disconnected.
       6  Leaver (delete)   With it switched to Delete, a person leaving scope is deleted, and is in deleted items.
       7  Idempotence       Synchronising again with nothing changed queues no Pending Exports.
-      8  Untouchable       The tenant's own accounts are imported, stay disconnected, and are unchanged afterwards.
+      8  Back to back      A job title and a membership change are exported and confirmed by a Delta Import straight
+                           after, with no wait, as a Schedule runs them. JIM settles within a few such rounds with
+                           no warning: a change an import does not show yet is held and stated on its execution item.
+      9  Untouchable       The tenant's own accounts are imported, stay disconnected, and are unchanged afterwards.
+
+    No confirming import in any step may complete with a warning. Entra ID is eventually consistent, and the Connector
+    declares a settling window of ten minutes (#3210): a change, or an object JIM created, that an import does not show
+    that soon after its export is held, not reported as not confirmed and not sent again, and each step records how many
+    execution items said so (the outcome ExportAwaitingConfirmation).
+
+    A held export has to stay held through the synchronisation that follows the import, which finds the object holding
+    the value from before the export. So wherever an import held something, the scenario checks that the
+    synchronisation left every export awaiting confirmation as it was, still Exported and not queued again, and, where
+    nothing else was left to send, that the next round's export wrote to nothing. Each step records the Pending Exports
+    each round left and how many following exports sent nothing.
 
     Everything the run made carries its prefix and is deleted at the end, whatever happened; the snapshot is then
     compared, and a difference fails the run. The harness's certificate is removed as the CI app.
@@ -220,41 +235,212 @@ function Invoke-HrImportAndSync {
     Assert-ActivitySuccess -ActivityId $result.activityId -Name "HR Full Synchronisation ($Label)"
 }
 
-# Exports to Entra ID, then reads it back, until no Pending Export is left. Graph's lists lag its writes, and a confirming
-# import that misses a create has JIM send it again, which for a group (no unique name) makes a second one. So before
-# each confirming import the harness waits until Graph itself shows what the step expects ($Expected, returning what
-# still differs), as an administrator's schedule would leave time for. A change referring to something not yet
-# exported goes out in a later round.
-function Invoke-EntraExportAndConfirm {
-    param([string]$Label, [scriptblock]$Expected, [int]$MaximumRounds = 4)
+# How many execution items of an import said an export was awaiting confirmation: a change, or an object's creation,
+# that the import did not show and JIM held because Entra ID is eventually consistent (#3210).
+function Get-ExportAwaitingConfirmationCount {
+    param([Parameter(Mandatory)][string]$ActivityId)
+    # outcomeSummary is left out of an item that has no outcome, so it is read through PSObject under strict mode.
+    return @(Get-JIMActivity -Id $ActivityId -ExecutionItems |
+        Where-Object { "$($_.PSObject.Properties['outcomeSummary']?.Value)" -match 'ExportAwaitingConfirmation:' }).Count
+}
 
+# What a step's detail says of the exports its confirming imports held: how many execution items said so, the Pending
+# Exports each round left, and how many following exports had only held exports before them and sent nothing.
+function Get-AwaitingConfirmationDetail {
+    $detail = "$script:ExportsAwaitingConfirmation execution item(s) said an export was awaiting confirmation"
+    if ($script:RoundLeftovers.Count -gt 0) { $detail += "; Pending Exports left: $($script:RoundLeftovers -join '; ')" }
+    if ($script:ExportsThatSentNothing -gt 0) { $detail += "; $script:ExportsThatSentNothing following export(s) sent nothing, everything left being held" }
+    return $detail
+}
+
+# --- Exports held awaiting confirmation, through the synchronisation and the next export (#3210) ---
+# A held export keeps its Pending Export as the export left it, Exported, and is not sent again inside the settling
+# window. The import that held it wrote the value it read onto the object, so the synchronisation after it finds the
+# object differing from what was exported. It must leave the held export alone: queued again there (a Drift Correction
+# restating it), the change would go out a second time at the next export, which is the redundant write the hold exists
+# to spare the tenant. The import cannot show this, since it reports the hold either way; the Pending Exports do.
+
+# Starts a step's record of what its rounds held and left.
+function Reset-HeldExportRecord {
+    $script:ExportsAwaitingConfirmation = 0
+    $script:AwaitingAfterImport = @()
+    $script:OnlyAwaitingExportsLeft = 0
+    $script:RoundLeftovers = [System.Collections.Generic.List[string]]::new()
+    $script:ExportsThatSentNothing = 0
+}
+Reset-HeldExportRecord
+
+# How many of each change type and status a set of Pending Exports holds, for a round's line and a step's detail.
+function Get-PendingExportSummary {
+    param([object[]]$PendingExports)
+    return (@($PendingExports) | Group-Object { "$($_.changeType) $($_.status)" } | Sort-Object Name |
+        ForEach-Object { "$($_.Count) $($_.Name)" }) -join ', '
+}
+
+# The object a Pending Export is for, or the Pending Export itself where it names none.
+function Get-PendingExportObjectKey {
+    param([Parameter(Mandatory)]$PendingExport)
+    $objectId = $PendingExport.PSObject.Properties['connectedSystemObjectId']?.Value
+    if ($objectId) { return "$objectId" }
+    return "export:$($PendingExport.id)"
+}
+
+# How many objects an export wrote to: its Exported outcomes, as the Activity counts them.
+function Get-ExportedObjectCount {
+    param([Parameter(Mandatory)][string]$ActivityId)
+    $stats = (Get-JIMActivity -Id $ActivityId).PSObject.Properties['executionStats']?.Value
+    if (-not $stats) { return 0 }
+    return [int]$stats.totalExported
+}
+
+# After a round's import, where it said it held something: remembers every Create and Update still Exported, which is
+# every export the import neither confirmed nor reported. The synchronisation that follows has no business with them.
+function Save-ExportsAwaitingConfirmation {
+    param([int]$Held)
+    $script:AwaitingAfterImport = @()
+    if ($Held -eq 0) { return }
+    $script:AwaitingAfterImport = @(Get-JIMPendingExport -ConnectedSystemId $entraSystem.id -All |
+        Where-Object { "$($_.status)" -eq 'Exported' -and "$($_.changeType)" -in @('Create', 'Update') })
+}
+
+# After a round's synchronisation: records what the round left, and fails if an object whose export was awaiting
+# confirmation after the import has an export that is no longer Exported, which is the synchronisation queueing a held
+# change to be sent again. An object left with no Pending Export at all is not that, and is not judged. Where every
+# export left is Exported, the next round's export has nothing to send, and Assert-NothingSentForHeldExports checks it.
+function Assert-HeldExportsSurvivedSynchronisation {
+    param([object[]]$PendingExports, [Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][int]$Round, [switch]$RecordOnly)
+
+    $left = @($PendingExports)
+    $awaiting = @($script:AwaitingAfterImport)
+    $script:AwaitingAfterImport = @()
+    $script:OnlyAwaitingExportsLeft = 0
+    if ($left.Count -gt 0) { $script:RoundLeftovers.Add("round ${Round}: $(Get-PendingExportSummary -PendingExports $left)") }
+    if ($RecordOnly -or $awaiting.Count -eq 0) { return }
+
+    $statusByObject = @{}
+    foreach ($pendingExport in $left) { $statusByObject[(Get-PendingExportObjectKey -PendingExport $pendingExport)] = "$($pendingExport.status)" }
+    $queuedAgain = @($awaiting | Where-Object {
+        $status = $statusByObject[(Get-PendingExportObjectKey -PendingExport $_)]
+        $status -and $status -ne 'Exported'
+    })
+    if ($queuedAgain.Count -gt 0) {
+        $examples = ($queuedAgain | Select-Object -First 5 | ForEach-Object {
+            "$($_.changeType) of $($_.PSObject.Properties['targetObjectIdentifier']?.Value) is $($statusByObject[(Get-PendingExportObjectKey -PendingExport $_)])"
+        }) -join '; '
+        throw "$Name queued $($queuedAgain.Count) export(s) again that the import before it left Exported and awaiting confirmation: $examples. A change held while Entra ID settles stays held through the synchronisation, or it is sent a second time (#3210)."
+    }
+
+    if (@($left | Where-Object { "$($_.status)" -ne 'Exported' }).Count -eq 0) { $script:OnlyAwaitingExportsLeft = $left.Count }
+}
+
+# After a round's export: where the round before left nothing but exports already sent and awaiting confirmation, this
+# export had nothing to send, and fails if it wrote to anything.
+function Assert-NothingSentForHeldExports {
+    param([Parameter(Mandatory)][string]$ActivityId, [Parameter(Mandatory)][string]$Name)
+    $awaiting = $script:OnlyAwaitingExportsLeft
+    $script:OnlyAwaitingExportsLeft = 0
+    if ($awaiting -eq 0) { return }
+    $sent = Get-ExportedObjectCount -ActivityId $ActivityId
+    if ($sent -ne 0) {
+        throw "$Name wrote to $sent object(s), although the round before left only $awaiting Pending Export(s), each already exported and awaiting confirmation: a held change is not sent again inside the settling window (#3210). ActivityId: $ActivityId"
+    }
+    $script:ExportsThatSentNothing++
+    Write-Host "    The export sent nothing: the $awaiting Pending Export(s) left by the round before are held, awaiting confirmation" -ForegroundColor DarkGray
+}
+
+# The Pending Exports JIM has still to send: every one that is not Exported, which is one sent and awaiting its
+# confirming import. With -InitialPasswordsOutstanding a user's are left out, unless a reference in it is still owed: a
+# new account's enable is held until its Initial Password is delivered, and a delivery can release it for the next
+# Export at any moment. A group is owed no password and a password releases no reference, so nothing excuses a group's
+# Pending Export, or a user's that still owes its manager.
+function Get-UnsentPendingExport {
+    param([object[]]$PendingExports, [switch]$InitialPasswordsOutstanding)
+    $unsent = @(@($PendingExports) | Where-Object { "$($_.status)" -ne 'Exported' })
+    if ($InitialPasswordsOutstanding) {
+        $unsent = @($unsent | Where-Object {
+            "$($_.PSObject.Properties['sourceMetaverseObjectTypePluralName']?.Value)" -ne $script:UserTypePluralName -or
+            $_.PSObject.Properties['hasUnresolvedReferences']?.Value -eq $true
+        })
+    }
+    return $unsent
+}
+
+# What a set of Pending Exports is, by object, for a message: the first five, and how many more there are.
+function Get-PendingExportExample {
+    param([object[]]$PendingExports)
+    $all = @($PendingExports)
+    $examples = ($all | Select-Object -First 5 | ForEach-Object {
+        "$($_.changeType) $($_.status) of $($_.PSObject.Properties['sourceMetaverseObjectDisplayName']?.Value ?? $_.PSObject.Properties['targetObjectIdentifier']?.Value ?? $_.id)"
+    }) -join '; '
+    if ($all.Count -gt 5) { $examples += "; and $($all.Count - 5) more" }
+    return $examples
+}
+
+# Exports to Entra ID, then reads it back, until no Pending Export is left. Graph's lists lag its writes, so before each
+# confirming import the harness waits until Graph itself shows what the step expects ($Expected, returning what still
+# differs), as an administrator's schedule would leave time for. An Export sends everything queued for it, each object
+# after the objects it refers to (#3221), so a later round has nothing new to send: it confirms what an earlier import
+# did not show yet, or sends an enable that an Initial Password's delivery released. Sets
+# $script:ExportsAwaitingConfirmation to how many execution items of its imports said an
+# export was awaiting confirmation, for the step's detail, and checks that what an import held stayed held through the
+# synchronisation and the next export (see Assert-HeldExportsSurvivedSynchronisation). With
+# -InitialPasswordsOutstanding the rounds are recorded but not judged: while the new accounts' Initial Passwords are
+# still being delivered, a delivery can release an account's held enable between an import and its synchronisation,
+# and that export changing is no fault.
+# With -OneExportSendsEverything the first round's Export must leave nothing still to send, and neither may the
+# synchronisation after it (Get-UnsentPendingExport): a group written without its member groups, the rest left for a
+# second Export, fails the step there (#3221). Exports sent and awaiting confirmation are not that, and go round again.
+function Invoke-EntraExportAndConfirm {
+    param([string]$Label, [scriptblock]$Expected, [int]$MaximumRounds = 4, [switch]$InitialPasswordsOutstanding, [switch]$OneExportSendsEverything)
+
+    Reset-HeldExportRecord
     for ($round = 1; $round -le $MaximumRounds; $round++) {
         $result = Start-JIMRunProfile -ConnectedSystemId $entraSystem.id -RunProfileName "Export" -Wait -PassThru
         Assert-ExportSuccess -ActivityId $result.activityId -Name "Entra ID Export ($Label, round $round)"
+        Assert-NothingSentForHeldExports -ActivityId $result.activityId -Name "Entra ID Export ($Label, round $round)"
 
-        if ($Expected) {
-            # Not fatal here: what a later round still has to export cannot show yet. The import's check is what fails.
+        # What the Export left unsent, Graph cannot show: waiting for it would spend the whole timeout on JIM, not on Graph.
+        $unsent = @(Get-UnsentPendingExport -PendingExports @(Get-JIMPendingExport -ConnectedSystemId $entraSystem.id -All) `
+            -InitialPasswordsOutstanding:$InitialPasswordsOutstanding)
+        if ($unsent.Count -gt 0 -and $OneExportSendsEverything -and $round -eq 1) {
+            throw "Entra ID Export ($Label, round $round) left $($unsent.Count) Pending Export(s) still to send: $(Get-PendingExportExample -PendingExports $unsent). One Export sends everything queued for it, each object after the objects it refers to, so a group is written with the groups the same Export creates (#3221). ActivityId: $($result.activityId)"
+        }
+        if ($unsent.Count -gt 0) {
+            Write-Host "    Not waiting for Graph: the Export left $($unsent.Count) Pending Export(s) still to send ($(Get-PendingExportExample -PendingExports $unsent)), which Graph cannot show" -ForegroundColor DarkGray
+        }
+        elseif ($Expected) {
+            # Not fatal here: JIM has sent everything, and Graph may not show all of it yet. The import's check is what fails.
             try { Wait-EntraState -Description "Graph to show the export ($Label, round $round)" -Check $Expected -TimeoutSeconds 120 }
             catch { Write-Host "    $($_.Exception.Message)" -ForegroundColor DarkGray }
         }
 
         $result = Start-JIMRunProfile -ConnectedSystemId $entraSystem.id -RunProfileName "Full Import" -Wait -PassThru
-        if ($round -lt $MaximumRounds) {
-            # Graph's lists lag differently from one query to the next, so the import can still miss an object the wait
-            # above saw listed. JIM then reports the export unconfirmed and sends it again next round, where the
-            # Connector finds the object it created rather than creating a second; that is what a later round is for.
-            # Only that shape passes, and the last round allows nothing.
-            Assert-ActivitySuccess -ActivityId $result.activityId -Name "Entra ID Confirming Full Import ($Label, round $round)" `
-                -AllowWarnings -AllowedWarningTypes @('ExportNotConfirmed')
-        }
-        else {
-            Assert-ActivitySuccess -ActivityId $result.activityId -Name "Entra ID Confirming Full Import ($Label, round $round)"
-        }
+        # Graph's lists lag differently from one query to the next, so the import can still miss an object, or a value,
+        # the wait above saw. The Connector declares a settling window of ten minutes (#3210), and a round's import begins
+        # at most 120 seconds of waiting after that round's export, well inside it. So JIM holds what the import does not
+        # show (a change, or an object it created that is not listed yet), sends nothing again and says so on an
+        # execution item, which is counted here; a later round's import confirms it. No round may warn.
+        # What is held is not sent again, so its window runs from the round that exported it. The waits before the third
+        # round's import add up to 390 seconds at most, inside the window; only the last round's import can begin more
+        # than ten minutes after a first-round export (525 seconds of waiting, and the runs between). A change still not
+        # shown by then is reported, as it should be, and fails the step, which the last round always did.
+        Assert-ActivitySuccess -ActivityId $result.activityId -Name "Entra ID Confirming Full Import ($Label, round $round)"
+        $held = Get-ExportAwaitingConfirmationCount -ActivityId $result.activityId
+        $script:ExportsAwaitingConfirmation += $held
+        if (-not $InitialPasswordsOutstanding) { Save-ExportsAwaitingConfirmation -Held $held }
         $result = Start-JIMRunProfile -ConnectedSystemId $entraSystem.id -RunProfileName "Full Synchronisation" -Wait -PassThru
         Assert-ActivitySuccess -ActivityId $result.activityId -Name "Entra ID Full Synchronisation ($Label, round $round)"
 
         $pending = @(Get-JIMPendingExport -ConnectedSystemId $entraSystem.id -All)
+        Assert-HeldExportsSurvivedSynchronisation -PendingExports $pending -Round $round -RecordOnly:$InitialPasswordsOutstanding `
+            -Name "Entra ID Full Synchronisation ($Label, round $round)"
         if ($pending.Count -eq 0) { return }
+        if ($OneExportSendsEverything -and $round -eq 1) {
+            $unsent = @(Get-UnsentPendingExport -PendingExports $pending -InitialPasswordsOutstanding:$InitialPasswordsOutstanding)
+            if ($unsent.Count -gt 0) {
+                throw "Entra ID export ($Label) had $($unsent.Count) Pending Export(s) still to send after its first round: $(Get-PendingExportExample -PendingExports $unsent). The first Export sends everything, so a later round has only exports already sent to confirm (#3221)."
+            }
+        }
         $summary = ($pending | Select-Object -First 5 | ForEach-Object { "$($_.changeType) $($_.status)" }) -join "; "
         Write-Host "    $($pending.Count) Pending Export(s) left after round ${round}: $summary" -ForegroundColor DarkGray
         Start-Sleep -Seconds 15
@@ -323,6 +509,9 @@ try {
     $entraSystem = $systems | Where-Object { $_.id -eq $registration.ConnectedSystemId }
     if (-not $hrSystem -or -not $entraSystem) { throw "The scenario's Connected Systems were not found after setup." }
     $exportRule = @(Get-JIMSyncRule) | Where-Object { $_.name -eq $script:Scenario036UserExportRuleName }
+    # How a Pending Export says its source Metaverse Object is a user, the only kind of object owed an Initial Password.
+    $script:UserTypePluralName = "$((Get-JIMMetaverseObjectType | Where-Object { $_.name -eq 'User' } | Select-Object -First 1).pluralName)"
+    if (-not $script:UserTypePluralName) { throw "The Metaverse Object Type 'User' was not found, or has no plural name." }
 
     $people = @(New-Scenario036People -Prefix $prefix -Domain $Domain)
     $groups = @(New-Scenario036Groups -Prefix $prefix -People $people)
@@ -342,14 +531,14 @@ try {
         $listed = @(Get-EntraIdConnectorLabGraphCollection -Token $script:HarnessToken -Path "/users?`$filter=startswith(displayName,'$prefix')&`$select=id")
         if ($listed.Count -ne $people.Count) { "Graph lists $($listed.Count) of the run's $($people.Count) users" }
     }
-    Invoke-EntraExportAndConfirm -Label "provision" -Expected $provisioned
+    Invoke-EntraExportAndConfirm -Label "provision" -Expected $provisioned -InitialPasswordsOutstanding -OneExportSendsEverything
 
     Wait-EntraState -Description "the people in Entra ID" -Check { foreach ($person in $people) { Get-PersonMismatch -Person $person -Key $person.Upn } }
     foreach ($person in $people) { $entraIds[$person.AccountName] = (Get-GraphObject -Path "/users/$($person.Upn)?`$select=id").id }
     Wait-EntraState -Description "the groups in Entra ID" -Check { foreach ($group in $groups) { Get-GroupMismatch -Group $group } }
 
     $staff = $groups | Where-Object { $_.Key -eq "Staff" }
-    Add-StepResult -Name "Provision" -Passed $true -Detail "$($people.Count) users with attributes and managers; $($groups.Count) groups, Staff with $($staff.Members.Count) members, one nested"
+    Add-StepResult -Name "Provision" -Passed $true -Detail "$($people.Count) users with attributes and managers; $($groups.Count) groups, Staff with $($staff.Members.Count) members, one nested, all sent by one Export; $(Get-AwaitingConfirmationDetail)"
     Write-Host "  OK Users, managers, groups and members read back from Graph" -ForegroundColor Green
 
     # --- 2: Initial Password ---
@@ -382,7 +571,7 @@ try {
     Invoke-EntraExportAndConfirm -Label "update" -Expected $updated
     Wait-EntraState -Description "the updates in Entra ID" -Check $updated
 
-    Add-StepResult -Name "Update" -Passed $true -Detail "jobTitle, userPrincipalName and manager changed"
+    Add-StepResult -Name "Update" -Passed $true -Detail "jobTitle, userPrincipalName and manager changed; $(Get-AwaitingConfirmationDetail)"
     Write-Host "  OK Attribute, user principal name and manager changes read back from Graph" -ForegroundColor Green
 
     # --- 4: Membership ---
@@ -398,7 +587,7 @@ try {
     Invoke-EntraExportAndConfirm -Label "membership" -Expected { Get-GroupMismatch -Group $engineering }
     Wait-EntraState -Description "the membership change in Entra ID" -Check { Get-GroupMismatch -Group $engineering }
 
-    Add-StepResult -Name "Membership" -Passed $true -Detail "One member added and one removed"
+    Add-StepResult -Name "Membership" -Passed $true -Detail "One member added and one removed; $(Get-AwaitingConfirmationDetail)"
     Write-Host "  OK Membership change read back from Graph" -ForegroundColor Green
 
     # --- 5: Leaver, Deprovisioning Action Disable ---
@@ -421,7 +610,7 @@ try {
     Assert-Condition -Condition ($null -ne $disabledObject -and "$($disabledObject.joinType)" -eq 'NotJoined') `
         -Message "$($disabled.AccountName)'s account is kept in JIM, disconnected (join: $($disabledObject.joinType))"
 
-    Add-StepResult -Name "LeaverDisable" -Passed $true -Detail "$($disabled.AccountName) disabled, kept and disconnected"
+    Add-StepResult -Name "LeaverDisable" -Passed $true -Detail "$($disabled.AccountName) disabled, kept and disconnected; $(Get-AwaitingConfirmationDetail)"
     Write-Host "  OK $($disabled.AccountName) disabled in Entra ID, not deleted" -ForegroundColor Green
 
     # --- 6: Leaver, Deprovisioning Action Delete ---
@@ -443,7 +632,7 @@ try {
     Invoke-EntraExportAndConfirm -Label "leaver delete" -Expected $deletedCheck
     Wait-EntraState -Description "$($deleted.AccountName) deleted" -Check $deletedCheck
 
-    Add-StepResult -Name "LeaverDelete" -Passed $true -Detail "$($deleted.AccountName) deleted, and in deleted items"
+    Add-StepResult -Name "LeaverDelete" -Passed $true -Detail "$($deleted.AccountName) deleted, and in deleted items; $(Get-AwaitingConfirmationDetail)"
     Write-Host "  OK $($deleted.AccountName) deleted, and restorable from deleted items" -ForegroundColor Green
 
     # --- 7: Idempotence ---
@@ -460,7 +649,62 @@ try {
     Add-StepResult -Name "Idempotence" -Passed $true -Detail "No Pending Exports"
     Write-Host "  OK Nothing to export when nothing changed" -ForegroundColor Green
 
-    # --- 8: Untouchable accounts ---
+    # --- 8: An export confirmed straight away by a Delta Import ---
+    Write-TestStep "BackToBack" "An export confirmed by a Delta Import straight after it, as a Schedule runs them"
+
+    # Every step above waits for Graph to show an export before the import that confirms it, and confirms with a Full
+    # Import. A Schedule does neither: it runs the Export, a Delta Import and a Delta Synchronisation one after the
+    # other. Entra ID is eventually consistent, and gives an application no way to read its own writes, so the Delta
+    # Import can be answered from before the export, or not be told of it yet. JIM must settle by itself within a few
+    # such rounds with no warning at all (#3210): the Connector declares a settling window, so a change an import does
+    # not show this soon after its export is held, not reported as not confirmed and not sent again, and the object's
+    # execution item says so with the outcome ExportAwaitingConfirmation. No round may warn, whether of an export not
+    # confirmed or of a fall back to reading everything; the held changes are counted for the step's detail. What an
+    # import held must also stay held through the Delta Synchronisation after it, and not be sent again by the next
+    # round's export (see Assert-HeldExportsSurvivedSynchronisation).
+    $promoted = $people[7]; $promoted.JobTitle = "Principal Analyst"
+    $null = $engineering.Members.Remove($joiningGroup)
+    $engineering.Members.Add($leavingGroup)
+    Write-HrCsv
+    Invoke-HrImportAndSync -Label "back to back"
+    $backToBack = {
+        Get-PersonMismatch -Person $promoted -Key $entraIds[$promoted.AccountName]
+        Get-GroupMismatch -Group $engineering
+    }
+
+    $backToBackMaximum = 6
+    $backToBackRounds = 0
+    Reset-HeldExportRecord
+    for ($round = 1; $round -le $backToBackMaximum; $round++) {
+        $backToBackRounds = $round
+        $result = Start-JIMRunProfile -ConnectedSystemId $entraSystem.id -RunProfileName "Export" -Wait -PassThru
+        Assert-ExportSuccess -ActivityId $result.activityId -Name "Entra ID Export (back to back, round $round)"
+        Assert-NothingSentForHeldExports -ActivityId $result.activityId -Name "Entra ID Export (back to back, round $round)"
+
+        $result = Start-JIMRunProfile -ConnectedSystemId $entraSystem.id -RunProfileName "Delta Import" -Wait -PassThru
+        Assert-ActivitySuccess -ActivityId $result.activityId -Name "Entra ID Confirming Delta Import (back to back, round $round)"
+        $held = Get-ExportAwaitingConfirmationCount -ActivityId $result.activityId
+        $script:ExportsAwaitingConfirmation += $held
+        Save-ExportsAwaitingConfirmation -Held $held
+
+        $result = Start-JIMRunProfile -ConnectedSystemId $entraSystem.id -RunProfileName "Delta Synchronisation" -Wait -PassThru
+        Assert-ActivitySuccess -ActivityId $result.activityId -Name "Entra ID Delta Synchronisation (back to back, round $round)"
+
+        $pending = @(Get-JIMPendingExport -ConnectedSystemId $entraSystem.id -All)
+        Assert-HeldExportsSurvivedSynchronisation -PendingExports $pending -Round $round -Name "Entra ID Delta Synchronisation (back to back, round $round)"
+        if ($pending.Count -eq 0) { break }
+        $summary = ($pending | Select-Object -First 5 | ForEach-Object { "$($_.changeType) $($_.status)" }) -join "; "
+        Write-Host "    $($pending.Count) Pending Export(s) left after round ${round}: $summary" -ForegroundColor DarkGray
+        if ($round -eq $backToBackMaximum) {
+            throw "Entra ID export (back to back) still had $($pending.Count) Pending Export(s) after $backToBackMaximum rounds with no wait: $summary"
+        }
+    }
+    Wait-EntraState -Description "the back-to-back changes in Entra ID" -Check $backToBack
+
+    Add-StepResult -Name "BackToBack" -Passed $true -Detail "Confirmed by Delta Imports with no wait and no warning in $backToBackRounds round(s); $(Get-AwaitingConfirmationDetail)"
+    Write-Host "  OK Export, Delta Import and Delta Synchronisation run back to back settled in $backToBackRounds round(s) with no warning; $script:ExportsAwaitingConfirmation execution item(s) said an export was awaiting confirmation" -ForegroundColor Green
+
+    # --- 9: Untouchable accounts ---
     Write-TestStep "Untouchable" "The tenant's own accounts are imported, and stay out of every rule"
 
     $ownIds = @($snapshotBefore.Keys | Where-Object { $_ -like 'user:*' } | ForEach-Object { $_.Substring(5) })

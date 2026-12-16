@@ -50,4 +50,10 @@
   <data name="AwsRunDelta" xml:space="preserve">
     <value>Delta Synchronization</value>
   </data>
+  <data name="CsoExportRulesColumnRule" xml:space="preserve">
+    <value>Synchronization Rule</value>
+  </data>
+  <data name="CsoExportRulesEmpty" xml:space="preserve">
+    <value>No export Synchronization Rule targets this object's type.</value>
+  </data>
 </root>

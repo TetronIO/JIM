@@ -1,6 +1,7 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using JIM.Models.Core;
 using JIM.Models.Tasking;
 using JIM.Models.Tasking.DTOs;
 namespace JIM.Data.Repositories;
@@ -123,4 +124,47 @@ public interface ITaskingRepository
     /// for a schedule execution. Returns null if no waiting tasks remain (execution complete).
     /// </summary>
     public Task<int?> GetNextWaitingStepIndexAsync(Guid scheduleExecutionId);
+
+    // -----------------------------------------------------------------------------------------------------------------
+    // Synchronisation Pause (#1619)
+    // -----------------------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// The pause row, read without tracking, or null when synchronisation is on (the absence of the row is the
+    /// "on" state).
+    /// </summary>
+    public Task<SynchronisationPause?> GetSynchronisationPauseAsync();
+
+    /// <summary>
+    /// Pauses synchronisation by inserting the pause row, giving it its fixed key. Returns true when this call
+    /// created the row and false when a row already exists (someone else paused first), leaving that row as it was.
+    /// The instance is always left detached afterwards, because the other pause methods are set-based and a tracked
+    /// instance would go stale. Any failure other than the row already existing propagates.
+    /// </summary>
+    public Task<bool> TryCreateSynchronisationPauseAsync(SynchronisationPause pause);
+
+    /// <summary>
+    /// Resumes synchronisation by deleting the pause row in one atomic statement, and returns the row as it was when
+    /// removed (so the resume can report its final counters), or null when synchronisation was already on. Two
+    /// concurrent resumes cannot both receive the row.
+    /// </summary>
+    public Task<SynchronisationPause?> DeleteSynchronisationPauseAsync();
+
+    /// <summary>
+    /// Adds one to the pause's count of skipped Schedule runs. Returns true when the pause row was updated and false
+    /// when synchronisation is on.
+    /// </summary>
+    public Task<bool> IncrementSkippedScheduleRunsAsync();
+
+    /// <summary>
+    /// Adds one to the pause's count of runs started by administrators while paused. Returns true when the pause row
+    /// was updated and false when synchronisation is on.
+    /// </summary>
+    public Task<bool> IncrementRunsStartedByAdministratorsAsync();
+
+    /// <summary>
+    /// The number of Worker Tasks, in any status, of the types <see cref="SynchronisationWork"/> counts as
+    /// synchronisation work: the "runs under way" number.
+    /// </summary>
+    public Task<int> GetSynchronisationRunsUnderWayCountAsync();
 }

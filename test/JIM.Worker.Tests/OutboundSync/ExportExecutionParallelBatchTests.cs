@@ -259,11 +259,20 @@ public class ExportExecutionParallelBatchTests
         var targetSystem = ConnectedSystemsData.Single(s => s.Name == "Dummy Target System");
         SeedFreshExports(targetSystem, 8);
 
+        // A worker opens its Connector with the first batch it takes, so the second worker has to take one for there to be
+        // a Connector to count. Each export call therefore waits (bounded) until a second is in flight: without that, one
+        // worker can run all eight batches before the other is scheduled, and no second Connector is ever opened.
         var exportCalls = 0;
-        Task<List<ConnectedSystemExportResult>> Succeed(IList<PendingExport> exports)
+        var inFlight = 0;
+        var secondInFlight = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        async Task<List<ConnectedSystemExportResult>> Succeed(IList<PendingExport> exports)
         {
             Interlocked.Increment(ref exportCalls);
-            return Task.FromResult(exports.Select(_ => ConnectedSystemExportResult.Succeeded()).ToList());
+            if (Interlocked.Increment(ref inFlight) >= 2)
+                secondInFlight.TrySetResult();
+            await Task.WhenAny(secondInFlight.Task, Task.Delay(TimeSpan.FromSeconds(10)));
+            Interlocked.Decrement(ref inFlight);
+            return exports.Select(_ => ConnectedSystemExportResult.Succeeded()).ToList();
         }
 
         var primaryConnector = CreateAsyncScriptedConnector(Succeed);

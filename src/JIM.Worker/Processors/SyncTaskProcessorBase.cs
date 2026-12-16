@@ -193,6 +193,13 @@ public abstract class SyncTaskProcessorBase
     private readonly List<ExportRuleCoverage> _provisionedAccountCoverageStarted = [];
     private readonly List<(Guid ConnectedSystemObjectId, int SyncRuleId)> _exportRuleCoverageEnded = [];
 
+    // The accounts each export rule left alone this run because it never covered them and no export rule manages them
+    // (#3170), by rule: summarised once per rule at the end of the run, never per object.
+    private readonly Dictionary<int, (string Name, HashSet<Guid> AccountIds)> _neverCoveredAccountsByRule = [];
+
+    // The export rules met this run whose coverage JIM has not finished recording (#3170): warned about once per rule per run.
+    private readonly Dictionary<int, string> _rulesWithUnrecordedCoverage = [];
+
     // Batch collection for deferred CSO deletions (avoid per-CSO database calls)
     protected readonly List<(ConnectedSystemObject Cso, ActivityRunProfileExecutionItem ExecutionItem)> _obsoleteCsosToDelete = [];
 
@@ -3212,7 +3219,10 @@ public abstract class SyncTaskProcessorBase
                 }
 
                 if (wasProjected || wasJoined)
+                {
                     QueueConnectionScopeEvaluation(connectedSystemObject, connectedSystemObject.MetaverseObject);
+                    QueueJoinCoverageEvaluation(connectedSystemObject, connectedSystemObject.MetaverseObject);
+                }
             }
 
             // Queue drift detection for the page flush, AFTER Metaverse Objects are persisted.
@@ -4467,6 +4477,14 @@ public abstract class SyncTaskProcessorBase
                 }
             }
 
+            // Changes appended onto the Create of an account whose Create may already have been sent (#3213) are staged exports
+            // like any other, and are reported where the Update to an account that exists would be: before the withdrawals.
+            if (result.AppendedChanges.Count > 0)
+            {
+                _mvoIdsChangedByExportEvaluation.Add(mvo.Id);
+                await ReportPendingExportChangesAppendedAsync(mvo.Id, objectItem, exportOutcomeParent, result.AppendedChanges);
+            }
+
             // Changes queued on the object's Pending Exports that the targets no longer need were withdrawn (#2001).
             // That changes what the next export does, so it is a change made by this evaluation, and is recorded.
             if (result.Withdrawals.Count > 0)
@@ -4481,6 +4499,15 @@ public abstract class SyncTaskProcessorBase
             {
                 _mvoIdsChangedByExportEvaluation.Add(mvo.Id);
                 ReportExportRuleHandOvers(mvo.Id, objectItem, exportOutcomeParent, result.HandOvers);
+            }
+
+            // The rule that was creating an account left the object's scope before the account existed, and another provisioning
+            // rule still covers it (#3197): the queued Create was withdrawn and that rule provisions afresh, reported above as
+            // Provisioned. The cancellation is a change this evaluation made, and is recorded beside it.
+            if (result.CancelledProvisionings.Count > 0)
+            {
+                _mvoIdsChangedByExportEvaluation.Add(mvo.Id);
+                ReportProvisioningCancellations(mvo, result.CancelledProvisionings);
             }
 
             // A rule set to Recall its values stopped covering an account that stays (#2826): what it wrote is cleared, and
@@ -4503,7 +4530,8 @@ public abstract class SyncTaskProcessorBase
                 deprovisionPendingExports = await _syncServer.EvaluateOutOfScopeExportsAsync(
                     mvo,
                     _exportEvaluationCache!,
-                    outOfScopeWorkingSet);
+                    outOfScopeWorkingSet,
+                    existingPendingExports: _pendingExportsToCreate);
             }
             catch (ScopingCriterionFailedException scopingEx)
             {
@@ -4512,6 +4540,10 @@ public abstract class SyncTaskProcessorBase
                 RecordExportScopingFailure(mvo, scopingEx);
                 return;
             }
+
+            CountNeverCoveredAccounts(outOfScopeWorkingSet);
+            _exportRuleCoverageEnded.AddRange(outOfScopeWorkingSet.CoverageEnds.Where(end => end.SyncRuleId.HasValue)
+                .Select(end => (end.ConnectedSystemObjectId, end.SyncRuleId!.Value)));
 
             // Track CSOs deprovisioned this page (newly staged or reused Delete Pending Exports; they
             // always reference a CSO) so the stale Delete Pending Export cancellation at the page flush
@@ -4527,35 +4559,53 @@ public abstract class SyncTaskProcessorBase
                 _mvoIdsChangedByExportEvaluation.Add(mvo.Id);
             }
 
-            if ((deprovisionPendingExports.Count > 0 || outOfScopeWorkingSet.Disconnections.Count > 0) && objectItem != null)
+            if ((deprovisionPendingExports.Count > 0 || outOfScopeWorkingSet.Disconnections.Count > 0 || outOfScopeWorkingSet.JoinsKept.Count > 0) && objectItem != null)
                 await ReportScopeExitDeprovisioningAsync(objectItem, exportOutcomeParent, deprovisionPendingExports, outOfScopeWorkingSet);
+
+            // A kept join exports nothing, so what the departing rule had queued for the account was withdrawn (#3170).
+            if (outOfScopeWorkingSet.Withdrawals.Count > 0)
+            {
+                _mvoIdsChangedByExportEvaluation.Add(mvo.Id);
+                await ReportPendingExportChangeWithdrawalsAsync(mvo.Id, objectItem, exportOutcomeParent, outOfScopeWorkingSet.Withdrawals);
+            }
 
             // Provisioning cancellations: a never-exported Pending Provisioning CSO this
             // object fell out of scope for. There is no deletion outcome to nest under here (the Metaverse
             // Object itself is not being deleted), so each is a root outcome on the object's own item,
             // alongside the Pending Export outcomes above.
-            if (outOfScopeWorkingSet.CancelledProvisionings.Count > 0
-                && _syncOutcomeTrackingLevel != ActivityRunProfileExecutionItemSyncOutcomeTrackingLevel.None
-                && _mvoIdToRpei.TryGetValue(mvo.Id, out var scopeOutRpei))
-            {
-                var csNameLookup = _exportEvaluationCache!.ExportRulesByMvoTypeId.Values
-                    .SelectMany(rules => rules)
-                    .Where(sr => sr.ConnectedSystem != null)
-                    .GroupBy(sr => sr.ConnectedSystemId)
-                    .ToDictionary(g => g.Key, g => g.First().ConnectedSystem.Name);
-                var typeNames = ExportTargetTypeNames.From(_exportEvaluationCache);
+            ReportProvisioningCancellations(mvo, outOfScopeWorkingSet.CancelledProvisionings);
+        }
+    }
 
-                foreach (var cancellation in outOfScopeWorkingSet.CancelledProvisionings)
-                {
-                    csNameLookup.TryGetValue(cancellation.ConnectedSystemId, out var targetSystemName);
-                    var cancelledCsoTypeName = typeNames.Resolve(cancellation.ConnectedSystemId,
-                        objectTypeId: cancellation.ConnectedSystemObjectTypeId, metaverseObjectTypeId: mvo.Type?.Id);
-                    SyncOutcomeBuilder.AddRootOutcome(scopeOutRpei,
-                        ActivityRunProfileExecutionItemSyncOutcomeType.ProvisioningCancelled,
-                        targetEntityDescription: targetSystemName,
-                        detailMessage: SyncOutcomeBuilder.FormatCsoLinkDetailMessage(cancellation.ConnectedSystemId, cancelledCsoTypeName));
-                }
-            }
+    /// <summary>
+    /// Reports each cancelled provisioning (a never-exported Pending Provisioning Connected System Object withdrawn, whether
+    /// because the object fell out of scope or because another provisioning rule took over before the account existed) as a
+    /// root ProvisioningCancelled outcome on the object's own item. There is no deletion outcome to nest under (the
+    /// Metaverse Object itself is not being deleted), so they sit beside the Pending Export outcomes.
+    /// </summary>
+    private void ReportProvisioningCancellations(MetaverseObject mvo, IReadOnlyList<CancelledProvisioning> cancellations)
+    {
+        if (cancellations.Count == 0
+            || _syncOutcomeTrackingLevel == ActivityRunProfileExecutionItemSyncOutcomeTrackingLevel.None
+            || !_mvoIdToRpei.TryGetValue(mvo.Id, out var rpei))
+            return;
+
+        var csNameLookup = _exportEvaluationCache!.ExportRulesByMvoTypeId.Values
+            .SelectMany(rules => rules)
+            .Where(sr => sr.ConnectedSystem != null)
+            .GroupBy(sr => sr.ConnectedSystemId)
+            .ToDictionary(g => g.Key, g => g.First().ConnectedSystem.Name);
+        var typeNames = ExportTargetTypeNames.From(_exportEvaluationCache);
+
+        foreach (var cancellation in cancellations)
+        {
+            csNameLookup.TryGetValue(cancellation.ConnectedSystemId, out var targetSystemName);
+            var cancelledCsoTypeName = typeNames.Resolve(cancellation.ConnectedSystemId,
+                objectTypeId: cancellation.ConnectedSystemObjectTypeId, metaverseObjectTypeId: mvo.Type?.Id);
+            SyncOutcomeBuilder.AddRootOutcome(rpei,
+                ActivityRunProfileExecutionItemSyncOutcomeType.ProvisioningCancelled,
+                targetEntityDescription: targetSystemName,
+                detailMessage: SyncOutcomeBuilder.FormatCsoLinkDetailMessage(cancellation.ConnectedSystemId, cancelledCsoTypeName));
         }
     }
 
@@ -4645,6 +4695,27 @@ public abstract class SyncTaskProcessorBase
                     stagedChangeType: delete.ChangeType);
 
             await SnapshotPendingExportChangesAsync(outcome, delete);
+        }
+
+        foreach (var joinKept in workingSet.JoinsKept)
+        {
+            exportRuleBySystem.TryGetValue(joinKept.ConnectedSystemId, out var keptExportRule);
+            var keptSystemName = keptExportRule?.ConnectedSystem?.Name;
+            var keptMessage = joinKept.DescribeForAdministrator();
+            if (_syncOutcomeTrackingLevel == ActivityRunProfileExecutionItemSyncOutcomeTrackingLevel.Detailed && detailedParent != null)
+                SyncOutcomeBuilder.AddChildOutcome(item, detailedParent, ActivityRunProfileExecutionItemSyncOutcomeType.ExportJoinKept,
+                    targetEntityId: joinKept.ConnectedSystemObjectId,
+                    targetEntityDescription: keptSystemName,
+                    detailMessage: keptMessage,
+                    syncRuleId: joinKept.ExportSyncRuleId ?? joinKept.HoldingImportSyncRuleId,
+                    syncRuleName: joinKept.ExportSyncRuleName ?? joinKept.HoldingImportSyncRuleName);
+            else
+                SyncOutcomeBuilder.AddRootOutcome(item, ActivityRunProfileExecutionItemSyncOutcomeType.ExportJoinKept,
+                    targetEntityId: joinKept.ConnectedSystemObjectId,
+                    targetEntityDescription: keptSystemName,
+                    detailMessage: keptMessage,
+                    syncRuleId: joinKept.ExportSyncRuleId ?? joinKept.HoldingImportSyncRuleId,
+                    syncRuleName: joinKept.ExportSyncRuleName ?? joinKept.HoldingImportSyncRuleName);
         }
 
         foreach (var disconnection in disconnections)
@@ -4763,7 +4834,7 @@ public abstract class SyncTaskProcessorBase
 
     /// <summary>
     /// Reports the changes an object's export evaluation withdrew from its Pending Exports, because the targets already
-    /// hold the values the Metaverse now wants (#2001), as one Pending Export Changes Withdrawn outcome per target
+    /// hold the values the Metaverse now wants (#2001) or because a kept join exports nothing (#3170), as one Pending Export Changes Withdrawn outcome per target
     /// object on the object's execution item. Placed where the evaluation's staged exports go (nested under the
     /// object's export parent in Detailed mode, else at root level), and carrying a snapshot of the withdrawn values so
     /// the Activity shows what will no longer be exported. The Sync Preview and the Full Synchronisation preview
@@ -4828,6 +4899,73 @@ public abstract class SyncTaskProcessorBase
                 ConnectedSystemObjectId = withdrawal.ConnectedSystemObjectId,
                 ChangeType = PendingExportChangeType.Update,
                 AttributeValueChanges = [.. withdrawal.Changes]
+            });
+        }
+    }
+
+    /// <summary>
+    /// Reports the changes an object's export evaluation appended onto the Create Pending Export of an account whose Create
+    /// may already have been sent (#3213), as one Pending Export Created outcome per Pending Export staging an Update: the
+    /// changes travel as an Update once the Create is confirmed, so the run records what it would for an account that exists.
+    /// Appends from several rules onto one Create in one evaluation are combined into the one outcome, since the run records
+    /// one node per Pending Export. Placed where the evaluation's staged exports go (nested under the object's export parent in
+    /// Detailed mode, else at root level), carrying a snapshot of the appended changes.
+    /// </summary>
+    /// <param name="mvoId">The Metaverse Object whose evaluation appended the changes.</param>
+    /// <param name="item">The object's execution item; null when none was registered for it.</param>
+    /// <param name="detailedParent">The outcome to nest under in Detailed mode; null records the outcomes at root level.</param>
+    /// <param name="appended">The appends the evaluation made, one per rule and Pending Export.</param>
+    private async Task ReportPendingExportChangesAppendedAsync(
+        Guid mvoId,
+        ActivityRunProfileExecutionItem? item,
+        ActivityRunProfileExecutionItemSyncOutcome? detailedParent,
+        IReadOnlyList<PendingExportChangesAppended> appended)
+    {
+        if (_syncOutcomeTrackingLevel == ActivityRunProfileExecutionItemSyncOutcomeTrackingLevel.None)
+            return;
+
+        if (item == null)
+        {
+            Log.Warning("ReportPendingExportChangesAppendedAsync: No execution item registered for Metaverse Object {MvoId}; " +
+                "{Count} Pending Export append(s) were made but cannot be recorded on the Activity",
+                mvoId, appended.Count);
+            return;
+        }
+
+        var exportRulesById = _exportEvaluationCache!.ExportRulesByMvoTypeId.Values
+            .SelectMany(rules => rules)
+            .GroupBy(rule => rule.Id)
+            .ToDictionary(group => group.Key, group => group.First());
+
+        foreach (var forPendingExport in appended.GroupBy(entry => entry.PendingExportId))
+        {
+            var first = forPendingExport.First();
+            var changes = forPendingExport.SelectMany(entry => entry.Changes).ToList();
+            exportRulesById.TryGetValue(first.SyncRuleId, out var exportRule);
+            var targetSystemName = exportRule?.ConnectedSystem?.Name;
+            var detailMessage = SyncOutcomeBuilder.FormatCsoLinkDetailMessage(first.ConnectedSystemId, exportRule?.ConnectedSystemObjectType?.Name);
+
+            var outcome = _syncOutcomeTrackingLevel == ActivityRunProfileExecutionItemSyncOutcomeTrackingLevel.Detailed && detailedParent != null
+                ? SyncOutcomeBuilder.AddChildOutcome(item, detailedParent, ActivityRunProfileExecutionItemSyncOutcomeType.PendingExportCreated,
+                    targetEntityId: first.PendingExportId,
+                    targetEntityDescription: targetSystemName,
+                    detailCount: changes.Count,
+                    detailMessage: detailMessage,
+                    stagedChangeType: PendingExportChangeType.Update)
+                : SyncOutcomeBuilder.AddRootOutcome(item, ActivityRunProfileExecutionItemSyncOutcomeType.PendingExportCreated,
+                    targetEntityId: first.PendingExportId,
+                    targetEntityDescription: targetSystemName,
+                    detailCount: changes.Count,
+                    detailMessage: detailMessage,
+                    stagedChangeType: PendingExportChangeType.Update);
+
+            // A shell, never the tracked Pending Export, as the withdrawal reporter does.
+            await SnapshotPendingExportChangesAsync(outcome, new PendingExport
+            {
+                ConnectedSystemId = first.ConnectedSystemId,
+                ConnectedSystemObjectId = first.ConnectedSystemObjectId,
+                ChangeType = PendingExportChangeType.Update,
+                AttributeValueChanges = [.. changes]
             });
         }
     }
@@ -6895,6 +7033,7 @@ public abstract class SyncTaskProcessorBase
         // Accounts left in place: a Disconnect Deprovisioning Action broke the join and exported nothing, so this is
         // the only record that the deletion did anything to them (#1811).
         ReportDeletionDisconnections(exportEvaluationWorkingSet);
+        CountNeverCoveredAccounts(exportEvaluationWorkingSet);
 
         // Reference recall (#908): stage membership-removal Pending Exports for Metaverse Objects
         // that referenced the deleted objects. Without this, referencing groups' target CSOs never
@@ -7231,6 +7370,42 @@ public abstract class SyncTaskProcessorBase
     /// </summary>
     /// <param name="workingSet">The flush's working set, carrying every disconnection the bulk evaluation and (where
     /// it ran) the per-MVO fallback made.</param>
+    /// <summary>
+    /// Adds the accounts an export rule left alone because it never covered them (#3170) to the run's tally, once per account
+    /// and rule however many pages or evaluations reached it.
+    /// </summary>
+    private void CountNeverCoveredAccounts(ExportEvaluationWorkingSet workingSet)
+    {
+        foreach (var rule in workingSet.UnrecordedCoverageRules)
+            _rulesWithUnrecordedCoverage[rule.SyncRuleId] = rule.SyncRuleName;
+
+        foreach (var neverCovered in workingSet.NeverCoveredAccounts)
+        {
+            if (!_neverCoveredAccountsByRule.TryGetValue(neverCovered.SyncRuleId, out var tally))
+                _neverCoveredAccountsByRule[neverCovered.SyncRuleId] = tally = (neverCovered.SyncRuleName, []);
+            tally.AccountIds.Add(neverCovered.ConnectedSystemObjectId);
+        }
+    }
+
+    /// <summary>
+    /// One line per export rule that left accounts alone this run because it never covered them (#3170); nothing when there
+    /// were none. The accounts are not reported individually: each is a Debug line when it is decided.
+    /// </summary>
+    protected void LogNeverCoveredSummary()
+    {
+        foreach (var (ruleId, name) in _rulesWithUnrecordedCoverage.OrderBy(entry => entry.Key))
+            Log.Warning("Synchronisation: export Synchronisation Rule {SyncRuleName} ({SyncRuleId}) deprovisioned nothing in {ConnectedSystemName} " +
+                "for accounts no export Synchronisation Rule manages, because JIM has not finished recording which accounts the rule covers",
+                LogSanitiser.Sanitise(name), ruleId, _connectedSystem.Name);
+        _rulesWithUnrecordedCoverage.Clear();
+
+        foreach (var (ruleId, (name, accountIds)) in _neverCoveredAccountsByRule.OrderBy(entry => entry.Key))
+            Log.Information("Synchronisation: export Synchronisation Rule {SyncRuleName} ({SyncRuleId}) left {Count} account(s) in " +
+                "{ConnectedSystemName} alone, because it has never covered them and no export Synchronisation Rule manages them",
+                LogSanitiser.Sanitise(name), ruleId, accountIds.Count, _connectedSystem.Name);
+        _neverCoveredAccountsByRule.Clear();
+    }
+
     private void ReportDeletionDisconnections(ExportEvaluationWorkingSet workingSet)
     {
         if (workingSet.Disconnections.Count == 0)
@@ -8027,6 +8202,21 @@ public abstract class SyncTaskProcessorBase
     {
         if (metaverseObject == null || _exportEvaluationCache == null ||
             !_exportEvaluationCache.ConnectionCriteriaObjectTypeIds.Contains(connectedSystemObject.TypeId))
+            return;
+
+        MergeOrAddPendingExportEvaluation(metaverseObject, [], null);
+    }
+
+    /// <summary>
+    /// Queues the Metaverse Object for export evaluation when it has just gained a join to an Object Type an enabled export
+    /// rule writes to (#3170), even though no attribute changed. The evaluation records coverage for the rule and makes the
+    /// full send, so the rule can deprovision the account when the person later leaves its scope. See
+    /// <see cref="SyncEngine.JoinNeedsExportEvaluation"/>.
+    /// </summary>
+    private void QueueJoinCoverageEvaluation(ConnectedSystemObject connectedSystemObject, MetaverseObject? metaverseObject)
+    {
+        if (metaverseObject == null || _exportEvaluationCache == null ||
+            !SyncEngine.JoinNeedsExportEvaluation(connectedSystemObject.TypeId, _exportEvaluationCache.ExportTargetObjectTypeIds))
             return;
 
         MergeOrAddPendingExportEvaluation(metaverseObject, [], null);
@@ -9042,8 +9232,16 @@ public abstract class SyncTaskProcessorBase
             using (Diagnostics.Sync.StartSpan("Drift.PrefetchGeneratedAssignments"))
                 await PrefetchGeneratedExportAssignmentsForDriftAsync();
             IReadOnlyDictionary<Guid, PendingExport> heldPendingExports;
+            IReadOnlyDictionary<Guid, Guid>? heldReferenceMetaverseObjectIds;
             using (Diagnostics.Sync.StartSpan("Drift.HeldPendingExports"))
+            {
                 heldPendingExports = await GetPendingExportsHoldingChangesAsync();
+
+                // A reference held for settling names the object it was resolved to, where a correction names the
+                // Metaverse Object (#3210): one read for the page says which is which, and only when one is held.
+                heldReferenceMetaverseObjectIds = await ExportEvaluationServer.ReadMetaverseObjectsOfReferencesHeldForSettlingAsync(
+                    _syncRepo, heldPendingExports.Values.SelectMany(held => held.AttributeValueChanges), ExportSettlingCutoff);
+            }
             IReadOnlyDictionary<Guid, IReadOnlyCollection<DriftHeldReferenceAnswer>> heldReferenceAnswers;
             using (Diagnostics.Sync.StartSpan("Drift.HeldReferenceQuestions"))
                 heldReferenceAnswers = await AskDriftHeldReferenceQuestionsAsync();
@@ -9066,7 +9264,8 @@ public abstract class SyncTaskProcessorBase
             using (Diagnostics.Sync.StartSpan("Drift.EvaluateObjects").SetTag("count", _pendingDriftEvaluations.Count))
             {
                 foreach (var (cso, mvo) in _pendingDriftEvaluations)
-                    EvaluateDriftAndEnforceState(cso, mvo, heldPendingExports.GetValueOrDefault(cso.Id), heldReferenceAnswers.GetValueOrDefault(cso.Id), connections);
+                    EvaluateDriftAndEnforceState(cso, mvo, heldPendingExports.GetValueOrDefault(cso.Id), heldReferenceAnswers.GetValueOrDefault(cso.Id), connections,
+                        heldReferenceMetaverseObjectIds);
             }
         }
 
@@ -9182,6 +9381,13 @@ public abstract class SyncTaskProcessorBase
     }
 
     /// <summary>
+    /// The instant settling is judged from for this run's Connected System (#3210): when the run built its export
+    /// evaluation cache, less the window the Connected System's Connector declares. Null when the Connector declares no
+    /// window, or the run evaluates no exports (and so detects no drift).
+    /// </summary>
+    private DateTime? ExportSettlingCutoff => _exportEvaluationCache?.GetExportSettlingCutoff(_connectedSystem.Id);
+
+    /// <summary>
     /// The Pending Exports of the page's queued Connected System Objects that hold a change written with an interim
     /// value until an Initial Password is delivered (#2039), or a connector-defined change awaiting Exchange (#2021),
     /// keyed by object. Drift Detection still corrects such an
@@ -9190,6 +9396,13 @@ public abstract class SyncTaskProcessorBase
     /// so the held change has to travel with it. The first query reads the partial index on the flag, so a page with
     /// nothing held costs one cheap query, and none at all when this run detects no drift; the Pending Exports are read
     /// only for the objects it names.
+    /// <para>
+    /// A change an eventually consistent Connected System has not caught up with is held the same way (#3210), inside
+    /// the window its Connector declares: the import that held it wrote the value from before the export onto the
+    /// object, which reads as drift, and the correction would send the value a second time. Asked only when this
+    /// Connected System's Connector declares a window, in one more query per page, bounded by the page; a Connector
+    /// that declares none adds nothing.
+    /// </para>
     /// </summary>
     private async Task<IReadOnlyDictionary<Guid, PendingExport>> GetPendingExportsHoldingChangesAsync()
     {
@@ -9208,6 +9421,12 @@ public abstract class SyncTaskProcessorBase
         // declared value, so a correction would restate it on every synchronisation.
         var heldConnectedSystemObjectIds = await _syncRepo.GetConnectedSystemObjectIdsAwaitingInitialPasswordAsync(_connectedSystem.Id, connectedSystemObjectIds);
         heldConnectedSystemObjectIds.UnionWith(await _syncRepo.GetConnectedSystemObjectIdsAwaitingExchangeAsync(_connectedSystem.Id, connectedSystemObjectIds));
+        if (ExportSettlingCutoff is { } exportSettlingCutoff)
+        {
+            heldConnectedSystemObjectIds.UnionWith(await _syncRepo.GetConnectedSystemObjectIdsAwaitingConfirmationSinceAsync(
+                _connectedSystem.Id, connectedSystemObjectIds, exportSettlingCutoff));
+        }
+
         if (heldConnectedSystemObjectIds.Count == 0)
             return new Dictionary<Guid, PendingExport>();
 
@@ -9260,12 +9479,17 @@ public abstract class SyncTaskProcessorBase
     /// <param name="cso">The Connected System Object that was just processed.</param>
     /// <param name="mvo">The Metaverse Object the CSO is joined to.</param>
     /// <param name="heldPendingExport">The object's Pending Export when it holds a change until an Initial Password is
-    /// delivered (#2039), whose held change the correction must neither restate nor drop (#2501); otherwise null.</param>
+    /// delivered (#2039), until Exchange acts (#2021), or while an eventually consistent Connected System catches up,
+    /// inside the window its Connector declares (#3210), whose held change the correction must neither restate nor drop
+    /// (#2501); otherwise null.</param>
     /// <param name="heldReferenceAnswers">The database's answers for the attributes the page load left out of the object
     /// (#2818); null for an object loaded whole.</param>
     /// <param name="connections">The batch's connections, for an enforcing rule scoped by connection (#2021, #2820).</param>
+    /// <param name="heldReferenceMetaverseObjectIds">For each object a reference held for settling names on the page, the
+    /// Metaverse Object it is joined to (#3210); null when the page holds none.</param>
     protected void EvaluateDriftAndEnforceState(ConnectedSystemObject cso, MetaverseObject? mvo, PendingExport? heldPendingExport = null,
-        IReadOnlyCollection<DriftHeldReferenceAnswer>? heldReferenceAnswers = null, MetaverseObjectConnections? connections = null)
+        IReadOnlyCollection<DriftHeldReferenceAnswer>? heldReferenceAnswers = null, MetaverseObjectConnections? connections = null,
+        IReadOnlyDictionary<Guid, Guid>? heldReferenceMetaverseObjectIds = null)
     {
         // Skip if no drift detection export rules exist
         if (_driftDetectionExportRules == null || _driftDetectionExportRules.Count == 0)
@@ -9371,7 +9595,7 @@ public abstract class SyncTaskProcessorBase
 
         if (heldPendingExport != null)
         {
-            DriftDetectionService.DropCorrectionsRestatingHeldChanges(result, heldPendingExport);
+            DriftDetectionService.DropCorrectionsRestatingHeldChanges(result, heldPendingExport, ExportSettlingCutoff, heldReferenceMetaverseObjectIds);
             DriftDetectionService.CarryOverReplacedPendingExport(result, heldPendingExport);
         }
 

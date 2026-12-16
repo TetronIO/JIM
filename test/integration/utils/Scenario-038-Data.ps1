@@ -19,27 +19,103 @@
 
     The seed is small and shaped by what it proves:
 
-      p01        stays synchronised from Active Directory throughout. The export rule writes its job title, which
-                 Entra ID refuses.
-      p02        has its Source of Authority switched to Entra ID, and back.
+      p01        stays synchronised from Active Directory throughout. An export rule naming it writes its job title,
+                 which Entra ID refuses.
+      p02        has its Source of Authority switched to Entra ID, and back: it must read as cloud, then as
+                 onPremisesDirectory again once Cloud Sync has taken it over. While Entra ID manages it, the export
+                 rule scoped to cloud-managed users writes its department.
       p03        a member of both groups.
+      p04        has its Source of Authority switched to Entra ID with p02, and stays there: it is still JIM's to
+                 write at the end, and still holds what JIM wrote.
       Staff      a security group of p01, p02 and p03, synchronised throughout.
-      Switched   a security group of p03, whose Source of Authority is switched to Entra ID, and back.
+      Switched   a security group of p03, whose Source of Authority is switched to Entra ID, and back, with p02. While
+                 Entra ID manages it, the export rule scoped to cloud-managed groups writes its description.
 
     Dot-source after utils/EntraIdConnectorLab-Helpers.ps1.
 #>
 
 $script:Scenario038EntraSystemName = "Entra ID (Scenario 038)"
-# The permanent app registration in the hybrid test tenant, made once by its administrator with
-# Register-JIMEntraIdConnector -TrackSourceOfAuthority (test/integration/ad-lab/README.md, The hybrid forest).
+# The permanent app registration in the hybrid test tenant, made once by its administrator as
+# Register-JIMEntraIdConnector makes it (test/integration/ad-lab/README.md, The hybrid forest).
 $script:Scenario038ApplicationName = "JIM Entra ID Connector (CI)"
 
 $script:Scenario038UserImportRuleName = "Entra ID Users Import (Entra ID -> MV)"
 $script:Scenario038GroupImportRuleName = "Entra ID Groups Import (Entra ID -> MV)"
 $script:Scenario038UserExportRuleName = "Entra ID Users Export (MV -> Entra ID)"
+$script:Scenario038CloudUserExportRuleName = "Entra ID Cloud-Managed Users Export (MV -> Entra ID)"
+$script:Scenario038CloudGroupExportRuleName = "Entra ID Cloud-Managed Groups Export (MV -> Entra ID)"
 
 # The job title the export rule writes to p01, which Entra ID must refuse because Active Directory owns it.
 $script:Scenario038ExportedJobTitle = "Written by JIM integration Scenario 038"
+
+# The Metaverse Attribute the inbound rules flow sourceOfAuthority into, and the value the cloud-managed export rules
+# scope on, as docs/connectors/jim-graph-connector.md tells an administrator to configure it.
+$script:Scenario038AuthorityAttributeName = "Source of Authority"
+$script:Scenario038CloudAuthority = "cloud"
+# What those rules write to a user and to a group Entra ID manages.
+$script:Scenario038CloudDepartment = "Managed by JIM integration Scenario 038"
+$script:Scenario038CloudDescription = "Managed by JIM integration Scenario 038"
+
+# The tenant's directory synchronisation settings, which hold the block below. Microsoft documents the feature on the
+# beta endpoint only.
+$script:Scenario038SynchronisationPath = 'https://graph.microsoft.com/beta/directory/onPremisesSynchronization'
+# It stops a synchronisation client taking over an object Entra ID manages, and Microsoft's procedure for a switch back
+# is to turn it off, switch, and turn it on again once the client has the object:
+# https://learn.microsoft.com/entra/identity/hybrid/how-to-user-source-of-authority-configure#roll-back-soa-update
+# That page says it blocks a switch back by default. The lab's tenant, new and never changed, was found with it off on
+# every run (2026-12-13 onwards), and switched back without it being touched. So a run changes it only where it finds
+# it on, and records what Graph returned for it (Get-Scenario038TakeoverBlockReading).
+$script:Scenario038TakeoverBlockFeature = 'blockCloudObjectTakeoverThroughHardMatchEnabled'
+
+function Test-Scenario038TakeoverBlocked {
+    <#
+    .SYNOPSIS
+        Whether the tenant blocks a synchronisation client taking over a cloud-managed object, from its directory
+        synchronisation settings as Graph returns them. False when the feature is off, left out, or nothing was read:
+        the scenario turns the block off, and on again, only where it found it on.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param(
+        [AllowNull()][object]$Synchronisation
+    )
+
+    $features = Get-EntraIdConnectorLabValue -Object $Synchronisation -Name 'features'
+    return [bool](Get-EntraIdConnectorLabValue -Object $features -Name $script:Scenario038TakeoverBlockFeature)
+}
+
+function Get-Scenario038TakeoverBlockReading {
+    <#
+    .SYNOPSIS
+        What Graph returned for the tenant's takeover block: 'true', 'false', or 'not returned' when the feature, the
+        features or the settings themselves were left out. Test-Scenario038TakeoverBlocked reads all but 'true' as off;
+        this tells them apart for the run's record.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [AllowNull()][object]$Synchronisation
+    )
+
+    $features = Get-EntraIdConnectorLabValue -Object $Synchronisation -Name 'features'
+    $value = Get-EntraIdConnectorLabValue -Object $features -Name $script:Scenario038TakeoverBlockFeature
+    if ($null -eq $value) { return 'not returned' }
+    return "$([bool]$value)".ToLowerInvariant()
+}
+
+function Get-Scenario038TakeoverBlockBody {
+    <#
+    .SYNOPSIS
+        The body that turns the tenant's takeover block on or off, and changes no other synchronisation feature.
+    #>
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param(
+        [Parameter(Mandatory)][bool]$Enabled
+    )
+
+    return @{ features = @{ $script:Scenario038TakeoverBlockFeature = $Enabled } }
+}
 
 function Get-Scenario038AccountTag {
     <#
@@ -99,7 +175,7 @@ function Get-Scenario038RunOuDn {
 function New-Scenario038People {
     <#
     .SYNOPSIS
-        The scenario's three people, as the harness creates them in Active Directory and JIM is expected to project them.
+        The scenario's four people, as the harness creates them in Active Directory and JIM is expected to project them.
     #>
     [CmdletBinding()]
     param(
@@ -107,9 +183,9 @@ function New-Scenario038People {
         [Parameter(Mandatory)][string]$RunOuDn
     )
 
-    $roles = @('Stays synchronised', 'Switched and back', 'Member of both')
+    $roles = @('Stays synchronised', 'Switched and back', 'Member of both', 'Switched and stays')
     $people = @()
-    for ($number = 1; $number -le 3; $number++) {
+    for ($number = 1; $number -le $roles.Count; $number++) {
         $displayName = "{0}Person {1:D2}" -f $Prefix, $number
         $people += [PSCustomObject]@{
             Key            = "p{0:D2}" -f $number
@@ -147,4 +223,39 @@ function New-Scenario038Groups {
                 Members        = $group.Members
             }
         })
+}
+
+function Get-Scenario038ChangeLdif {
+    <#
+    .SYNOPSIS
+        The LDIF that changes one attribute, description, on each object in Active Directory.
+
+    .DESCRIPTION
+        Cloud Sync reads changes. An object switched back to Active Directory has not changed there, so the scenario
+        changes it, to give Cloud Sync a reason to visit it and take it over again.
+
+        The names and the description are the harness's own and plain ASCII, which LDIF carries as written; anything
+        else is refused rather than encoded.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)][string[]]$Dn,
+        [Parameter(Mandatory)][string]$Description
+    )
+
+    $plain = '^[\x21-\x39\x3B\x3D-\x7E]([\x20-\x7E]*[\x21-\x7E])?$'
+    foreach ($value in @($Dn) + $Description) {
+        if ($value -notmatch $plain) { throw "'$value' is not plain ASCII that LDIF carries as written." }
+    }
+
+    $lines = foreach ($name in $Dn) {
+        "dn: $name"
+        'changetype: modify'
+        'replace: description'
+        "description: $Description"
+        '-'
+        ''
+    }
+    return $lines -join "`n"
 }

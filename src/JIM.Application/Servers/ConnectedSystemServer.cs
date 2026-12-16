@@ -88,6 +88,64 @@ public partial class ConnectedSystemServer
         return connector;
     }
 
+    /// <summary>
+    /// The export settling window (<see cref="IConnectorExportSettling"/>, #3210) the Connector of each Connected System
+    /// declares, by Connected System id, for those that declare one. Each Connector is created through the Connector
+    /// factory, once per Connector Definition, and never connected: the window is a property of the Connector, not of
+    /// its target, so nothing here reaches a Connected System. A Connector Definition this JIM has no Connector for
+    /// declares nothing.
+    /// </summary>
+    /// <param name="connectorDefinitionNames">The name of each Connected System's Connector Definition, by Connected
+    /// System id.</param>
+    internal Dictionary<int, TimeSpan> GetExportSettlingWindows(IReadOnlyDictionary<int, string> connectorDefinitionNames)
+    {
+        ArgumentNullException.ThrowIfNull(connectorDefinitionNames);
+
+        var windows = new Dictionary<int, TimeSpan>();
+        var windowsByDefinition = new Dictionary<string, TimeSpan?>(StringComparer.Ordinal);
+        foreach (var (connectedSystemId, connectorDefinitionName) in connectorDefinitionNames)
+        {
+            if (!windowsByDefinition.TryGetValue(connectorDefinitionName, out var window))
+            {
+                window = ReadExportSettlingWindow(connectorDefinitionName);
+                windowsByDefinition[connectorDefinitionName] = window;
+            }
+
+            if (window is { } declared && declared > TimeSpan.Zero)
+                windows[connectedSystemId] = declared;
+        }
+
+        return windows;
+    }
+
+    /// <summary>
+    /// The export settling window the Connector of a Connector Definition declares, or null when it declares none, or
+    /// when this JIM has no Connector of that name. The Connector is built only to be asked, and released afterwards.
+    /// </summary>
+    private TimeSpan? ReadExportSettlingWindow(string connectorDefinitionName)
+    {
+        IConnector connector;
+        try
+        {
+            connector = ConnectorFactory.Create(connectorDefinitionName);
+        }
+        catch (NotSupportedException)
+        {
+            Log.Debug("ReadExportSettlingWindow: No Connector exists for Connector Definition {Name}, so it declares no export settling window.",
+                LogSanitiser.Sanitise(connectorDefinitionName));
+            return null;
+        }
+
+        try
+        {
+            return (connector as IConnectorExportSettling)?.ExportSettlingWindow;
+        }
+        finally
+        {
+            (connector as IDisposable)?.Dispose();
+        }
+    }
+
     // -----------------------------------------------------------------------------------------------------------------
     // Configuration change capture
     // Captures a redacted, versioned configuration snapshot onto a configuration-change Activity. Called after the
@@ -10446,6 +10504,32 @@ public partial class ConnectedSystemServer
     public async Task<PendingExport?> GetPendingExportForObjectAsync(Guid connectedSystemObjectId)
     {
         return await Application.Repository.ConnectedSystems.GetPendingExportByConnectedSystemObjectIdAsync(connectedSystemObjectId);
+    }
+
+    /// <summary>
+    /// How each export Synchronisation Rule that targets a Connected System Object's system and types relates to it: which
+    /// rule manages it, which cover it, and which have never covered it, with the deprovisioning each would do and any
+    /// deprovisioning already queued. Empty when the object is not joined to a Metaverse Object, or does not exist.
+    /// </summary>
+    /// <param name="connectedSystemObjectId">The unique identifier of the Connected System Object.</param>
+    public async Task<List<ConnectedSystemObjectExportRuleRelationship>> GetConnectedSystemObjectExportRuleRelationshipsAsync(
+        Guid connectedSystemObjectId)
+    {
+        var source = await Application.Repository.ConnectedSystems.GetConnectedSystemObjectExportRuleSourceAsync(connectedSystemObjectId);
+        if (source?.MetaverseObjectTypeId == null)
+            return [];
+
+        var exportRules = await Application.Repository.ConnectedSystems.GetSyncRuleHeadersAsync(
+            source.MetaverseObjectTypeId, SyncRuleDirection.Export);
+
+        var managingRuleId = SyncEngine.ManagingExportRuleId(new ConnectedSystemObject
+        {
+            JoinType = source.JoinType,
+            JoinMethod = source.JoinMethod,
+            JoinSyncRuleId = source.JoinSyncRuleId
+        });
+
+        return ConnectedSystemObjectExportRuleRelationshipClassifier.Classify(source, managingRuleId, exportRules);
     }
 
     /// <summary>

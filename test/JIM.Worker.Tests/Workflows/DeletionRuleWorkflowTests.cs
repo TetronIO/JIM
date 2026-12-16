@@ -11,6 +11,8 @@ using JIM.Models.Sync;
 using JIM.Worker.Processors;
 using NUnit.Framework;
 
+using JIM.Worker.Tests.Support;
+
 namespace JIM.Worker.Tests.Workflows;
 
 /// <summary>
@@ -425,7 +427,7 @@ public class DeletionRuleWorkflowTests : WorkflowTestBase
         // Create Synchronisation Rules; the export rule's Delete action drives the delete export
         // when the MVO is deleted (issue #655)
         await CreateImportSyncRuleAsync(sourceSystem.Id, sourceType, mvType, "HR Import");
-        await CreateExportSyncRuleAsync(targetSystem.Id, targetType, mvType, "AD Export",
+        var adExportRule = await CreateExportSyncRuleAsync(targetSystem.Id, targetType, mvType, "AD Export",
             deprovisionAction: OutboundDeprovisionAction.Delete);
 
         // Create matching rules
@@ -453,6 +455,8 @@ public class DeletionRuleWorkflowTests : WorkflowTestBase
         targetCso.JoinType = ConnectedSystemObjectJoinType.Provisioned;
         targetCso.DateJoined = DateTime.UtcNow;
         SyncRepo.RefreshCsoMvoIndex(targetCso);
+        // The export rule has covered the account it provisioned, so its Delete applies to it (#3170)
+        SyncRepo.RecordCoverage(adExportRule, targetCso);
 
         // Verify both CSOs are joined
         targetCso = await ReloadEntityAsync(targetCso);
@@ -613,7 +617,7 @@ public class DeletionRuleWorkflowTests : WorkflowTestBase
 
         // Create export Synchronisation Rule for AD; its Delete action drives the delete export
         // when the MVO is deleted (issue #655)
-        await CreateExportSyncRuleAsync(adSystem.Id, adUserType, mvType, "AD Export",
+        var adExportRule = await CreateExportSyncRuleAsync(adSystem.Id, adUserType, mvType, "AD Export",
             deprovisionAction: OutboundDeprovisionAction.Delete);
 
         // Create HR CSO and run Full Sync to project to MVO
@@ -642,6 +646,7 @@ public class DeletionRuleWorkflowTests : WorkflowTestBase
         adCso.JoinType = ConnectedSystemObjectJoinType.Provisioned;
         adCso.DateJoined = DateTime.UtcNow;
         SyncRepo.RefreshCsoMvoIndex(adCso);
+        SyncRepo.RecordCoverage(adExportRule, adCso); // the rule has covered the account it provisioned (#3170)
 
         // Verify all three CSOs are joined to the same MVO
         trainingCso = await ReloadEntityAsync(trainingCso);

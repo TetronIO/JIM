@@ -14,6 +14,7 @@ using JIM.Models.Security;
 using JIM.Models.Staging;
 using JIM.Models.Tasking;
 using JIM.Models.Tasking.DTOs;
+using JIM.Utilities;
 using Serilog;
 
 namespace JIM.Application.Servers
@@ -69,8 +70,21 @@ namespace JIM.Application.Servers
         /// Creates an activity from a worker task, using the initiator triad from the task.
         /// Also copies schedule execution context if the task is part of a scheduled execution.
         /// </summary>
-        private async Task CreateActivityFromWorkerTaskAsync(Activity activity, WorkerTask workerTask)
+        /// <param name="activity">The Activity to create.</param>
+        /// <param name="workerTask">The task it tracks.</param>
+        /// <param name="readPause">How to read the pause in force, once per request; null where the task cannot have been flagged to run while paused.</param>
+        private async Task CreateActivityFromWorkerTaskAsync(Activity activity, WorkerTask workerTask, Func<Task<SynchronisationPause?>>? readPause = null)
         {
+            // A run the request said to start even though synchronisation is paused is marked on its own Activity (#1619), because
+            // an Activity's message is the Worker's progress line and is cleared when the run ends. A task without the flag is never
+            // marked, paused or not.
+            if (workerTask.RunWhilePaused && readPause != null && await readPause() is { } pauseInForce)
+            {
+                activity.StartedWhilePausedBy = ActivityMessage.PausedByName(pauseInForce);
+                activity.StartedWhilePausedReason = pauseInForce.Reason;
+                activity.StartedWhilePausedActivityId = pauseInForce.PauseActivityId;
+            }
+
             // Copy schedule execution context so that Activities survive worker task deletion
             // and the scheduler can query step outcomes directly from Activities.
             if (workerTask.ScheduleExecutionId.HasValue)
@@ -105,6 +119,22 @@ namespace JIM.Application.Servers
         {
             var warnings = new List<string>();
             string? citedPreviewWarning = null;
+
+            // The pause (#1619) is read at most once per request, and only when something here needs it: a hand-queued Run Profile
+            // run (to refuse it), or a task flagged to run while paused (to mark its Activity). With synchronisation on, nothing
+            // else reads it.
+            SynchronisationPause? pause = null;
+            var pauseRead = false;
+            async Task<SynchronisationPause?> ReadPauseAsync()
+            {
+                if (!pauseRead)
+                {
+                    pause = await Application.Repository.Tasking.GetSynchronisationPauseAsync();
+                    pauseRead = true;
+                }
+
+                return pause;
+            }
 
             if (workerTask is SynchronisationWorkerTask synchronisationWorkerTask)
             {
@@ -151,11 +181,30 @@ namespace JIM.Application.Servers
                     return WorkerTaskCreationResult.Failed(refusal);
                 }
 
+                // While synchronisation is paused, a run requested by hand is refused unless the request says to run while paused
+                // (#1619). Placed after every other refusal, so only a run that would otherwise have been queued is refused for the
+                // pause, and before its Activity exists, so a refused run leaves no Run Profile Activity for run history to mistake for
+                // a run. A Schedule step is never refused here, flagged or not: whether the Schedule may run was decided when it started,
+                // and one already running when the pause was applied must finish every step.
+                if (synchronisationWorkerTask.ScheduleExecutionId == null
+                    && !synchronisationWorkerTask.RunWhilePaused
+                    && await ReadPauseAsync() is { } pauseRefusing)
+                {
+                    var pausedRefusal = ActivityMessage.SynchronisationPausedRefusal(pauseRefusing);
+                    var pausedMessage = pausedRefusal.ToEnglish();
+                    Log.Warning("CreateWorkerTaskAsync: Blocking execution of Run Profile {RunProfileId} on Connected System {ConnectedSystemId} - synchronisation is paused by {PausedBy}",
+                        synchronisationWorkerTask.ConnectedSystemRunProfileId, synchronisationWorkerTask.ConnectedSystemId, LogSanitiser.Sanitise(pauseRefusing.PausedByName));
+                    await Application.SynchronisationState.RecordRefusedRunAsync(pauseRefusing, pausedRefusal,
+                        synchronisationWorkerTask.InitiatedByType, synchronisationWorkerTask.InitiatedById, synchronisationWorkerTask.InitiatedByName,
+                        runProfile.Name, connectedSystem?.Name, runProfile.Id, scheduleId: null);
+                    return WorkerTaskCreationResult.Failed(pausedMessage, WorkerTaskRefusal.SynchronisationPaused);
+                }
+
                 var activity = NewRunProfileExecutionActivity(synchronisationWorkerTask.ConnectedSystemId, connectedSystem?.Name, runProfile);
 
                 // Judged before the run's own Activity exists, so the run cannot count as having overtaken its preview.
                 citedPreviewWarning = await Application.ConfigurationChangePreviews.RecordCitedPreviewAsync(activity, synchronisationWorkerTask.PreviewActivityId);
-                await CreateActivityFromWorkerTaskAsync(activity, workerTask);
+                await CreateActivityFromWorkerTaskAsync(activity, workerTask, ReadPauseAsync);
 
                 // associate the activity with the worker task so the worker task processor can complete the activity when done.
                 workerTask.Activity = activity;
@@ -177,7 +226,7 @@ namespace JIM.Application.Servers
                     TargetOperationType = ActivityTargetOperationType.Execute,
                     ExampleDataTemplateId = template.Id
                 };
-                await CreateActivityFromWorkerTaskAsync(activity, workerTask);
+                await CreateActivityFromWorkerTaskAsync(activity, workerTask, ReadPauseAsync);
 
                 // associate the activity with the worker task so the worker task processor can complete the activity when done.
                 workerTask.Activity = activity;
@@ -205,7 +254,7 @@ namespace JIM.Application.Servers
                     TargetOperationType = ActivityTargetOperationType.Clear,
                     ConnectedSystemId = clearConnectedSystemObjectsTask.ConnectedSystemId,
                 };
-                await CreateActivityFromWorkerTaskAsync(activity, workerTask);
+                await CreateActivityFromWorkerTaskAsync(activity, workerTask, ReadPauseAsync);
 
                 // associate the activity with the worker task so the worker task processor can complete the activity when done.
                 workerTask.Activity = activity;
@@ -243,7 +292,7 @@ namespace JIM.Application.Servers
                 if (deleteConnectedSystemTask.AbandonsDeprovisioningRun)
                     activity.MessageDetail = ActivityMessage.Create(nameof(ActivityMessages.SynchronisedDeprovisioningAbandoned));
 
-                await CreateActivityFromWorkerTaskAsync(activity, workerTask);
+                await CreateActivityFromWorkerTaskAsync(activity, workerTask, ReadPauseAsync);
 
                 // associate the activity with the worker task so the worker task processor can complete the activity when done.
                 workerTask.Activity = activity;
@@ -261,7 +310,7 @@ namespace JIM.Application.Servers
                     TargetOperationType = ActivityTargetOperationType.SchemaRefreshRemoval,
                     ConnectedSystemId = schemaRefreshRemovalTask.ConnectedSystemId,
                 };
-                await CreateActivityFromWorkerTaskAsync(activity, workerTask);
+                await CreateActivityFromWorkerTaskAsync(activity, workerTask, ReadPauseAsync);
 
                 // associate the activity with the worker task so the worker task processor can complete the activity when done.
                 workerTask.Activity = activity;
@@ -292,7 +341,7 @@ namespace JIM.Application.Servers
                 if (!string.IsNullOrWhiteSpace(deleteSyncRuleTask.ChangeReason))
                     activity.ChangeReason = deleteSyncRuleTask.ChangeReason.Trim();
 
-                await CreateActivityFromWorkerTaskAsync(activity, workerTask);
+                await CreateActivityFromWorkerTaskAsync(activity, workerTask, ReadPauseAsync);
 
                 // associate the activity with the worker task so the worker task processor can complete the activity when done.
                 workerTask.Activity = activity;
@@ -314,7 +363,7 @@ namespace JIM.Application.Servers
                     SyncRuleId = syncRule?.Id,
                     ConnectedSystemId = syncRule?.ConnectedSystemId
                 };
-                await CreateActivityFromWorkerTaskAsync(activity, workerTask);
+                await CreateActivityFromWorkerTaskAsync(activity, workerTask, ReadPauseAsync);
                 workerTask.Activity = activity;
             }
             else if (workerTask is ConfigurationChangePreviewWorkerTask)
@@ -337,7 +386,7 @@ namespace JIM.Application.Servers
                     TargetOperationType = ActivityTargetOperationType.DiscoverAuxiliaryClasses,
                     ConnectedSystemId = auxiliaryClassDiscoveryTask.ConnectedSystemId
                 };
-                await CreateActivityFromWorkerTaskAsync(activity, workerTask);
+                await CreateActivityFromWorkerTaskAsync(activity, workerTask, ReadPauseAsync);
 
                 // associate the activity with the worker task so the worker task processor can complete the activity when done.
                 workerTask.Activity = activity;
@@ -347,7 +396,7 @@ namespace JIM.Application.Servers
                 // The Temporal Scope Reconciler sweep (issue #892) is a system-wide maintenance operation not
                 // scoped to a single entity, so it is tracked with a system-targeted activity for audit purposes.
                 var activity = NewTemporalScopeReconciliationActivity();
-                await CreateActivityFromWorkerTaskAsync(activity, workerTask);
+                await CreateActivityFromWorkerTaskAsync(activity, workerTask, ReadPauseAsync);
 
                 // associate the activity with the worker task so the worker task processor can complete the activity when done.
                 workerTask.Activity = activity;
@@ -359,13 +408,28 @@ namespace JIM.Application.Servers
                 // API-initiated cleanups use. That is what keeps one deployment's retention history in one place
                 // however it was triggered.
                 var activity = NewHistoryRetentionCleanupActivity();
-                await CreateActivityFromWorkerTaskAsync(activity, workerTask);
+                await CreateActivityFromWorkerTaskAsync(activity, workerTask, ReadPauseAsync);
 
                 // associate the activity with the worker task so the worker task processor can complete the activity when done.
                 workerTask.Activity = activity;
             }
 
             await Application.Repository.Tasking.CreateWorkerTaskAsync(workerTask);
+
+            // A Run Profile run started by hand while synchronisation is paused is counted for the resume Activity to report. A
+            // Schedule step is not counted here: the Schedule's start counts once. The run is already queued, so a failure to
+            // count it is logged and does not turn a queued run into an error.
+            if (workerTask is SynchronisationWorkerTask { ScheduleExecutionId: null, RunWhilePaused: true } && pause != null)
+            {
+                try
+                {
+                    await Application.Repository.Tasking.IncrementRunsStartedByAdministratorsAsync();
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    Log.Error(ex, "CreateWorkerTaskAsync: Could not count the run started by an administrator while synchronisation is paused.");
+                }
+            }
 
             var result = warnings.Count > 0
                 ? WorkerTaskCreationResult.SucceededWithWarnings(workerTask.Id, [.. warnings])

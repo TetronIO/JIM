@@ -7,7 +7,7 @@ audience: administrator
 
 # Deprovisioning
 
-Provisioning's counterpart: each export rule's **Deprovisioning Action** determines what happens to the object in the Connected System when its Metaverse Object leaves the rule's scope or is deleted (for example, when a leaver's Metaverse Object is removed by a [deletion rule](../concepts/jml-lifecycle.md#deletion-rules)). A Metaverse Object is either in or out of an export rule's scope, and the rule acts on each change of state:
+Provisioning's counterpart: each export rule's **Deprovisioning Action** determines what happens to the object in the Connected System when its Metaverse Object leaves the rule's scope or is deleted (for example, when a leaver's Metaverse Object is removed by a [deletion rule](../concepts/jml-lifecycle.md#deletion-rules)). A rule applies its action only to an account it **manages** (it provisioned the account, or matched it on export) or has **covered** (the account's Metaverse Object has been in the rule's scope while JIM was recording it). An account that was never in the rule's scope is left alone: nothing is disconnected, disabled or deleted, and nothing is reported against the object. That holds even when the account is on a Connected System the rule's own Connected System imports from. A Metaverse Object is either in or out of an export rule's scope, and the rule acts on each change of state:
 
 ```jim-diagram
 archetype: lifecycle
@@ -23,22 +23,26 @@ transitions:
 end: {from: in, label: 'leaves scope: Delete', state: {label: Account deleted, sub: on the next export run}}
 ```
 
-What happens on leaving depends first on whether JIM ever sent the account:
+What happens on leaving depends first on whether the rule manages or has covered the account, then on whether JIM ever sent it:
 
 ```jim-diagram
 archetype: decision
 title: What happens when a Metaverse Object leaves an export rule's scope
-desc: 'When a Metaverse Object leaves an export rule''s scope or is deleted, it matters first whether a Create was ever sent for its Connected System Object. If not, JIM cancels the provisioning: the unsent Create Pending Export and the Connected System Object are removed, and nothing is exported. If it was, the Deprovisioning Action decides: that of the export rule that manages the account, or, for an account no export rule manages, the strongest of the rules covering it: Delete, then Disable, then Disconnect. Disconnect, the default, breaks the join and leaves the object in place in the Connected System; Disable queues a disable, and once the next export run has disabled the object JIM breaks the join; Delete queues a delete that removes it on the next export run.'
+desc: 'When a Metaverse Object leaves an export rule''s scope or is deleted, it matters first whether the rule managed or covered the account, and then whether a Create was ever sent for its Connected System Object. An account the rule never managed or covered is left alone: nothing is exported and the account stays as it is. For an account it did manage or cover, if no Create was sent, JIM cancels the provisioning: the unsent Create Pending Export and the Connected System Object are removed, and nothing is exported. If a Create was sent, the Deprovisioning Action decides: that of the export rule that manages the account, or, for an account no export rule manages, the strongest of the rules that covered it: Delete, then Disable, then Disconnect. Disconnect, the default, breaks the join and leaves the object in place in the Connected System; Disable queues a disable, and once the next export run has disabled the object JIM breaks the join; Delete queues a delete that removes it on the next export run.'
 start: {label: Leaves scope or is deleted}
 questions:
+- {id: covered, label: 'Managed or covered?', sub: by this export rule}
 - {id: sent, label: 'Create sent?', sub: confirmed or not}
 - {id: action, label: Deprovisioning Action, sub: "the managing rule's, else the strongest"}
 outcomes:
+- {id: left, label: Left alone, sub: nothing exported; account stays}
 - {id: cancelled, label: Provisioning cancelled, sub: unsent Create and object removed}
 - {id: disconnected, label: Disconnected, sub: join broken; object left in place}
 - {id: disabled, label: Disable queued, sub: disabled next export run; then disconnected}
 - {id: deleted, label: Delete queued, sub: removed on the next export run}
 answers:
+- {from: covered, to: left, label: 'no: never covered'}
+- {from: covered, to: sent, label: 'yes'}
 - {from: sent, to: cancelled, label: 'no: Pending Provisioning'}
 - {from: sent, to: action, label: 'yes'}
 - {from: action, to: disconnected, label: Disconnect (default)}
@@ -52,11 +56,15 @@ answers:
 
 A Run Profile's **Max Deletes** limit counts disables as well as deletes.
 
-**Which rule's action applies** depends on whether an export rule manages the account. The export rule that provisioned it, or matched it on export, manages it, and only that rule's Deprovisioning Action applies to it, both when its Metaverse Object leaves the rule's scope and when its Metaverse Object is deleted. Another export rule covering the same account never deprovisions it, whatever its own action says. Nor can it keep the account once the managing rule stops covering it, unless it provisions too: then it takes the account over (see [Several rules for the same objects](scoping-criteria.md#several-rules-for-the-same-objects)). An account no export rule manages, such as one an import rule joined, is deprovisioned when no export rule covers it any more, and if the rules it leaves carry different actions, the strongest wins: Delete, then Disable, then Disconnect.
+**Which rule's action applies** depends on which export rules managed or covered the account. The export rule that provisioned it, or matched it on export, manages it, and only that rule's Deprovisioning Action applies to it, both when its Metaverse Object leaves the rule's scope and when its Metaverse Object is deleted. Another export rule covering the same account never deprovisions it, whatever its own action says. Nor can it keep the account once the managing rule stops covering it, unless it provisions too: then it takes the account over (see [Several rules for the same objects](scoping-criteria.md#several-rules-for-the-same-objects)). An account no export rule manages, such as one an import rule joined, is deprovisioned when no export rule covers it any more, and if the rules it leaves carry different actions, the strongest wins: Delete, then Disable, then Disconnect. Only rules that covered the account take part. A rule that never had the account in scope has no say.
 
-**Changing the action** reaches objects that have already left the rule's scope at the next synchronisation (see [below](#when-a-change-to-an-export-rule-takes-effect)), not only future leavers. Switching from Delete or Disable to Disconnect withdraws each delete or disable the rule queued that has not been exported yet, including one waiting to be retried after a failure, and disconnects the object instead, so its account stays as it is. One already exported, or being exported at that moment, goes ahead as queued. Switching between Delete and Disable replaces a queued delete or disable not yet exported with the other. Switching from Disconnect to Delete or Disable queues deletes or disables for joined objects already outside the rule's scope.
+Deleting a Metaverse Object follows the same rule. The managing rule alone decides if there is one; otherwise the strongest action among the rules that covered each account decides. If no rule managed or covered an account, JIM disconnects it from the deleted Metaverse Object and leaves it in place.
 
-One case sits outside the action altogether: provisioning that was **never exported**. If JIM has staged a new object for the Connected System (a Connected System Object in **Pending Provisioning** status, carrying a Create Pending Export) and the Metaverse Object leaves scope or is deleted before any export has run, there is nothing in the Connected System for either action to apply to. JIM cancels the provisioning instead: the unsent Create Pending Export and the Connected System Object are removed together, and nothing is exported. Once a Create has been sent, confirmed or not, the object may exist in the Connected System and the Deprovisioning Action applies as described above. The cancellation is reported on the Activity as a [**Provisioning cancelled**](activity-execution-items.md) outcome, so it is visible in the causality tree and Table view rather than only in logs.
+**A rule covers an account until its deprovisioning is settled:** the join is broken, the join is kept, or the account is deleted. While a Delete or Disable is still queued, the rule still covers the account, so a failed delete is retried, and switching the rule's action from Delete to Disconnect withdraws the queued Delete.
+
+**Changing the action** applies to accounts the rule manages or covers, at the next synchronisation (see [below](#when-a-change-to-an-export-rule-takes-effect)), not only to future leavers. Switching from Delete or Disable to Disconnect withdraws each delete or disable the rule queued that has not been exported yet, including one waiting to be retried after a failure, and disconnects the object instead, so its account stays as it is. One already exported, or being exported at that moment, goes ahead as queued. Switching between Delete and Disable replaces a queued delete or disable not yet exported with the other. Switching from Disconnect to Delete or Disable does not reach objects that left the rule's scope earlier: those were settled when they left (disconnected, or their join kept), and the rule no longer covers them. To deprovision them, see [Removing accounts no rule ever covered](#removing-accounts-no-rule-ever-covered).
+
+One case sits outside the action altogether: provisioning that was **never exported**. If JIM has staged a new object for the Connected System (a Connected System Object in **Pending Provisioning** status, carrying a Create Pending Export) and the Metaverse Object leaves scope or is deleted before any export has run, there is nothing in the Connected System for either action to apply to. JIM cancels the provisioning instead: the unsent Create Pending Export and the Connected System Object are removed together, and nothing is exported. The same happens when the rule that was creating the object stops covering the person while another export rule that provisions still covers them: JIM cancels the queued creation, and the remaining rule creates the object with its own values in the same synchronisation. Once a Create has been sent, confirmed or not, the object may exist in the Connected System and the Deprovisioning Action applies as described above. The cancellation is reported on the Activity as a [**Provisioning cancelled**](activity-execution-items.md) outcome, so it is visible in the causality tree and Table view rather than only in logs.
 
 Configure the action in the export section of the Synchronisation Rule editor. To review the deprovisioning behaviour of every export rule for an object type in one place, use the **Downstream Deprovisioning** panel on the Metaverse Object Type page (Admin, Schema, then the object type), where the action can also be changed inline.
 
@@ -86,6 +94,8 @@ answers:
 - **Recall this rule's values** (the default): the same synchronisation clears each attribute the rule wrote, on the account's Pending Export. The object's execution item records **Values recalled**, naming the rule and the attributes.
 - **Leave the values in place**: nothing is staged. The values stay as they are, and JIM no longer manages them.
 
+Under either action, a change the rule had queued for the account and not yet exported is withdrawn when the object leaves its scope, so the rule sends nothing after it has left. If the account has not been created yet, JIM still creates it, but without the values this rule queued for it. The exception is the rule that creates the account: its values stay, because the creation needs them. The object's execution item records **Pending Export changes withdrawn**, and [Sync Preview](sync-preview.md) and the scope-change preview list it beforehand. Changes other rules queued are untouched, and a change a Connector is already exporting, or a creation it has already attempted, is left to finish; that creation may have written the rule's values, so **Recall this rule's values** queues their clears behind it.
+
 Recall never clears:
 
 - an attribute another rule covering the account still writes; that rule's value stands
@@ -93,7 +103,7 @@ Recall never clears:
 - a [Connector-defined attribute](connected-system-schema.md#connector-defined-attributes), where no value means "let the Connected System decide"
 - an attribute the account holds no value for
 
-Recall acts only on accounts the rule wrote to. JIM records which export rules cover each account, and a rule that does not manage an account recalls only from accounts in that record, never from one it never covered, whatever that account holds. Until JIM has recorded the accounts a rule already covers, it recalls nothing from them. A rule that manages an account recalls when another provisioning rule takes the account over. Disabling a rule is a pause: nothing is recalled, and the values stay for when it is switched back on.
+Recall acts only on accounts the rule wrote to. JIM records which export rules cover each account, and a rule that does not manage an account recalls only from accounts in that record, never from one it never covered, whatever that account holds. A rule recalls nothing from an account until JIM has recorded that the rule covers it; after an upgrade, [recording finishes first](../administration/upgrading.md#after-the-upgrade-export-rule-coverage). A rule that manages an account recalls when another provisioning rule takes the account over. Disabling a rule is a pause: nothing is recalled, and the values stay for when it is switched back on.
 
 Changing the setting applies the next time an object leaves the rule's scope; no synchronisation is needed, and accounts that have already left keep what they have. The [Configuration Change Preview](configuration-changes.md) of a scope change shows the accounts whose values would be recalled.
 
@@ -105,6 +115,18 @@ Deleting an export rule whose values are on accounts another rule keeps shows ho
 - **Keep the attribute values**: the rule is deleted at once and the values stay, and JIM no longer manages them. The choice is recorded on the deletion's Activity.
 
 Removing an export Attribute Flow offers the same choice for its attribute; with **Recall**, saving the rule queues the operation that clears it. On the other surfaces, `Remove-JIMSyncRule` and `Remove-JIMSyncRuleMapping` take `-KeepContributedValues`, and the REST delete endpoints a `keepContributedValues` query parameter; see the [PowerShell reference](../powershell/synchronisation-rules.md) and the [interactive API reference](../../api/reference/).
+
+## :material-link-lock: When an import rule holds the join
+
+A join an import Synchronisation Rule made is protected from an export rule's Deprovisioning Action. When an export rule set to **Disconnect** (or set to **Disable**, once the disable has been exported) would break the join of an account, and the join was made by an import rule that is enabled and still has the object in scope, JIM keeps the join instead:
+
+- under Disconnect nothing is exported; under Disable only the disable is, and the attribute values stay as they are
+- a change the export rule queued for the account while the object was in scope, and not yet exported, is withdrawn
+- the import rule's Out-of-Scope Action is not triggered
+- the export rule stops covering the account
+- the Activity records it once as **Left export scope, join kept**, naming the export rule and the import rule that holds the join
+
+**Disable** still disables the account, and **Delete** is unaffected: the account is deleted. If JIM cannot decide whether the import rule still has the object in scope, it keeps the join and reports that, rather than break a join it cannot show is safe to break.
 
 ## :material-clock-outline: When a change to an export rule takes effect
 
@@ -151,9 +173,44 @@ Two of a Synchronisation Rule's settings can turn a routine scope exit into some
 
 The **Preview Deprovisioning Impact** button, which appears beside the editor's save button once you have edited either action, starts a [Configuration Change Preview](configuration-changes.md#previewing-a-change-before-you-make-it) of the toggles as they stand on the form, evaluated against the rule's saved configuration, changing nothing. It answers two different questions and keeps them apart:
 
-- **What the next synchronisation would do differently.** Objects the rule already has something to act on: a joined object whose Metaverse Object is already outside an export rule's scope would be deleted from the target system rather than disconnected (or the reverse; an object whose delete has already been exported is left out, because the delete goes ahead either way), and a joined object outside import scope, or already marked obsolete, would be disconnected rather than keep its join (or the reverse). Where those disconnections would take a Metaverse Object's last connector, the preview follows the chain and reports which identities would become eligible for deletion.
-- **What changes for every object the rule manages.** Flipping an export rule's action to Delete deletes nothing today, but it changes what every future scope exit means for every managed object. The preview states that exposure as its own count ("scope-exit action changes"), so "3,400 objects in this system move from Disconnect to Delete" reads at a glance without overstating what the save itself does.
+- **What the next synchronisation would do differently.** Objects the rule already has something to act on: an account the rule manages or covers, whose Metaverse Object is already outside the rule's scope with its deprovisioning not yet settled, would be deleted from the target system rather than disconnected (or the reverse; an object whose delete has already been exported is left out, because the delete goes ahead either way). Accounts the rule never covered are not counted, and a joined object outside import scope, or already marked obsolete, would be disconnected rather than keep its join (or the reverse). Where those disconnections would take a Metaverse Object's last connector, the preview follows the chain and reports which identities would become eligible for deletion.
+- **What changes for every object the rule manages.** Flipping an export rule's action to Delete deletes nothing today, but it changes what every future scope exit means for every account the rule manages or covers. The preview states that exposure as its own count ("scope-exit action changes"), so "3,400 objects in this system move from Disconnect to Delete" reads at a glance without overstating what the save itself does.
 
 Where several import rules cover the same object type, an object that leaves the last of them keeps its join if any rule that held it says Remain joined (see [Scoping Criteria](scoping-criteria.md#several-rules-for-the-same-objects)). So switching a rule to Disconnect while another says Remain joined disconnects only the objects that other rule never held: the preview says so by name, and counts only those.
 
 Saving with a current preview on screen states its counts on the confirmation and records the preview against the change's [Activity](activities.md); edit either toggle afterwards and the preview is marked stale and contributes nothing. Automation gets the same evaluation through [`New-JIMConfigurationChangePreview -SyncRuleId`](../powershell/previews.md) and the REST API's `POST sync-rules/{id}/destructive-toggles/preview` endpoint.
+
+[Sync Preview](sync-preview.md#objects-outside-an-export-rules-scope) explains an object outside an export rule's scope: a note reading **Outside the scope of** the rule **: left alone** when the rule never covered it; the outcome **Left export scope, join kept** when an import rule holds the join; and, beside a deprovisioning outcome, a note reading **Managed since** or **Covered since** a date. The scope-change preview and the Deprovisioning Action change preview count only accounts the rule manages or covers. Those previews, and the preview of deleting a Connected System, list **Left export scope, join kept** for an account whose join an import rule holds, with any queued changes the run would withdraw for it. Each run also logs one summary line per rule counting the accounts it left alone.
+
+## :material-table-search: Which export rules hold an account
+
+A Connected System Object's page has an **Export rules for this object** panel listing each enabled export rule that targets its Object Type, with these columns:
+
+| Column | Shows |
+|--------|-------|
+| **Synchronisation Rule** | The export rule |
+| **Relationship** | **Manages**, **Covers**, **Never covered**, or **Leaving: delete queued** |
+| **Since** | When the rule began managing or covering the account |
+| **Deprovisioning Action** | What the rule does when the account leaves its scope |
+
+The REST API and the PowerShell module return the same information for a Connected System Object. Check it before changing a rule's action, to see which accounts the change would reach.
+
+## :material-update: After upgrading from v1.0.0 or earlier {#after-upgrading}
+
+The first synchronisation, or scheduled Metaverse Object deletion, after the upgrade first finishes recording which accounts each existing export Synchronisation Rule already covers. A synchronisation shows it in its Activity as a step named **Recording export rule coverage**; it runs once per rule, and on a large deployment it adds time to that first run. If it cannot be completed, the synchronisation fails, and a scheduled deletion waits and tries again. The worker also records it in the background while idle, so it may already be complete.
+
+Until a rule's coverage is recorded, a rule starting to cover an account sends only changed attributes, not [everything it writes](scoping-criteria.md#several-rules-for-the-same-objects). Accounts in a rule's scope when it is recorded count as covered, so a leaver in the first synchronisation after the upgrade is still deprovisioned.
+
+Deletes and disables queued before the upgrade still export. Wherever a scoped export rule targets a Connected System that JIM also imports from, review the queued Pending Exports of type Delete before the first export after upgrading: an earlier release may have queued deletes for accounts the rule never covered.
+
+## :material-broom: Removing accounts no rule ever covered
+
+Accounts that no export rule ever managed or covered are not cleaned up automatically, by design: JIM cannot tell a stale account from one it was never meant to touch. To deprovision such accounts, make a rule cover them first, then take them out of its scope:
+
+1. Create an export Synchronisation Rule for the Connected System and Object Type, with **Provision to Connected System** off, or temporarily widen an existing one. Set its scope to include the Metaverse Objects of the stale accounts, and set its **Deprovisioning Action** to the one you want (Delete, Disable or Disconnect).
+2. Run a synchronisation, so the rule covers those accounts.
+3. Open a few of the accounts' Connected System Objects: the **Export rules for this object** panel should list the rule as **Covers**, with the date it began.
+4. Change the rule's scope to exclude those Metaverse Objects, and synchronise again. The rule deprovisions each account with its action.
+5. Review the queued Pending Exports before the next export, then disable or delete the temporary rule.
+
+An account an enabled import rule joined, with that rule still holding the object in scope, keeps its join under Disconnect or Disable; see [When an import rule holds the join](#when-an-import-rule-holds-the-join).

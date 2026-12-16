@@ -441,6 +441,7 @@ public class Worker : BackgroundService
                                                         }
                                                         case ConnectedSystemRunType.FullSynchronisation:
                                                         {
+                                                            await EnsureExportRuleCoverageForSynchronisationAsync(syncRepo, newWorkerTask.Activity, phaseReporter, cancellationTokenSource.Token);
                                                             var syncEngine = new JIM.Application.Servers.SyncEngine();
                                                             var syncFullSyncTaskProcessor = new SyncFullSyncTaskProcessor(syncEngine, syncServer, syncRepo, connectedSystem, runProfile, newWorkerTask.Activity, cancellationTokenSource, phaseReporter, _uniqueValueReservations,
                                                                 new JIM.Worker.UniqueValues.WorkerUniquenessProbeSessionHost(_jimFactory, _connectorFactory),
@@ -471,6 +472,7 @@ public class Worker : BackgroundService
                                                         }
                                                         case ConnectedSystemRunType.DeltaSynchronisation:
                                                         {
+                                                            await EnsureExportRuleCoverageForSynchronisationAsync(syncRepo, newWorkerTask.Activity, phaseReporter, cancellationTokenSource.Token);
                                                             var syncEngine = new JIM.Application.Servers.SyncEngine();
                                                             var syncDeltaSyncTaskProcessor = new SyncDeltaSyncTaskProcessor(syncEngine, syncServer, syncRepo, connectedSystem, runProfile, newWorkerTask.Activity, cancellationTokenSource, phaseReporter, _uniqueValueReservations,
                                                                 new JIM.Worker.UniqueValues.WorkerUniquenessProbeSessionHost(_jimFactory, _connectorFactory),
@@ -660,6 +662,7 @@ public class Worker : BackgroundService
                                             // the server owns the recall and the final rule deletion (value
                                             // withdrawal by provenance, re-election, Pending Export staging,
                                             // per-object results); this boundary owns the Activity's fate.
+                                            await EnsureExportRuleCoverageRecordedAsync("DeleteSyncRuleWorkerTask", cancellationTokenSource.Token);
                                             await taskJim.ConnectedSystems.ExecuteSyncRuleDeletionRecallAsync(deleteSyncRuleTask);
                                             await taskJim.Activities.CompleteActivityAsync(newWorkerTask.Activity);
                                         }
@@ -703,6 +706,7 @@ public class Worker : BackgroundService
                                             // the server owns the deprovisioning run itself (per-object obsoletion,
                                             // residue recall, checkpointing, the final deletion, per-object results);
                                             // this boundary owns the Activity's fate.
+                                            await EnsureExportRuleCoverageRecordedAsync("DeleteConnectedSystemWorkerTask", cancellationTokenSource.Token);
                                             await taskJim.ConnectedSystems.ExecuteSynchronisedDeprovisioningAsync(deleteConnectedSystemTask);
                                             await taskJim.Activities.CompleteActivityAsync(newWorkerTask.Activity);
                                         }
@@ -1207,6 +1211,51 @@ public class Worker : BackgroundService
     }
 
     /// <summary>
+    /// Finishes recording export rule coverage before a Full or Delta Synchronisation reads a Synchronisation Rule (#3170).
+    /// While an enabled export rule is waiting, an account no rule manages is left alone when its Metaverse Object leaves
+    /// the rule's scope, so the first run after an upgrade would otherwise miss the very leavers it exists to deprovision.
+    /// Shown as its own step, only when something is waiting; a failure propagates and fails the Activity.
+    /// </summary>
+    /// <remarks>
+    /// Runs on a JimApplication of its own, not the task's: the task's context tracks every rule it reads, a tracked rule is
+    /// not refreshed from a later query, and the processor would then see <c>CoverageRecordedAt</c> still null. The
+    /// baseline's own reads (tracked Connected System Object values) also stay out of the run's change tracker. Disposed
+    /// here, so the processor, which loads its rules after this returns, reads the recorded state.
+    /// </remarks>
+    internal async Task EnsureExportRuleCoverageForSynchronisationAsync(ISyncRepository syncRepo, Activity activity,
+        ActivityPhaseReporter phaseReporter, CancellationToken cancellationToken)
+    {
+        using var coverageJim = _jimFactory.Create();
+        if (await coverageJim.SyncRepository.CountExportRulesAwaitingCoverageAsync() == 0)
+            return;
+
+        await phaseReporter.EnterAsync(RunPhaseKeys.SyncRecordCoverage);
+        var recording = await coverageJim.ExportEvaluation.EnsureExportRuleCoverageRecordedAsync(cancellationToken, async accountsLookedAt =>
+        {
+            activity.ObjectsProcessed = accountsLookedAt;
+            await syncRepo.UpdateActivityAsync(activity);
+        });
+        activity.ObjectsProcessed = 0;
+        Log.Information("EnsureExportRuleCoverageForSynchronisationAsync: Recorded the existing coverage of {RuleCount} export rule(s) from {AccountCount} account(s) before synchronising",
+            recording.RulesRecorded, recording.AccountsLookedAt);
+    }
+
+    /// <summary>
+    /// Finishes recording export rule coverage before work that evaluates a scope exit or a Metaverse Object deletion
+    /// outside a synchronisation run (#3170), on a JimApplication of its own so the caller's context, which tracks every
+    /// rule it reads, never holds a stale <c>CoverageRecordedAt</c>. Logs what it recorded; throws on failure so the caller
+    /// fails its task or skips its batch.
+    /// </summary>
+    internal async Task EnsureExportRuleCoverageRecordedAsync(string caller, CancellationToken cancellationToken = default)
+    {
+        using var coverageJim = _jimFactory.Create();
+        var recording = await coverageJim.ExportEvaluation.EnsureExportRuleCoverageRecordedAsync(cancellationToken);
+        if (!recording.NothingRecorded)
+            Log.Information("{Caller}: Recorded the existing coverage of {RuleCount} export rule(s) from {AccountCount} account(s) before evaluating scope exits and deletions",
+                caller, recording.RulesRecorded, recording.AccountsLookedAt);
+    }
+
+    /// <summary>
     /// Accounts the coverage baseline looks at per idle tick: a synchronisation page's worth, so a tick stays short and a
     /// queued task waits no longer for it than for one page.
     /// </summary>
@@ -1236,12 +1285,36 @@ public class Worker : BackgroundService
 
         try
         {
+            // While synchronisation is paused (#1619) idle-time deletion stops too: a background job must not act on
+            // changes made during the pause. If the pause cannot be read the catch below logs it and nothing is deleted;
+            // the next tick asks again.
+            if (await jim.SynchronisationState.IsPausedAsync())
+            {
+                Log.Debug("PerformHousekeepingAsync: Synchronisation is paused; skipping idle-time deletion");
+                return;
+            }
+
             // Get MVOs that are eligible for deletion (grace period has passed)
             var mvosToDelete = await jim.Metaverse.GetMetaverseObjectsEligibleForDeletionAsync(maxResults: 50);
 
             // Only a batch with work to do is recorded as an Activity (#1020); a quiet idle tick stays silent.
             if (mvosToDelete.Count > 0)
+            {
+                // A Metaverse Object deleted while an export rule is still waiting to have its coverage recorded leaves
+                // the account no rule manages behind for good (#3170), so the batch waits for the baseline. A failure
+                // skips this batch, never deletes without it; the next tick tries both again.
+                try
+                {
+                    await EnsureExportRuleCoverageRecordedAsync(nameof(PerformHousekeepingAsync));
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    Log.Error(ex, "PerformHousekeepingAsync: Could not finish recording export rule coverage; skipping this batch of {Count} Metaverse Object deletion(s) and retrying on the next tick", mvosToDelete.Count);
+                    return;
+                }
+
                 await PerformMetaverseObjectHousekeepingAsync(jim, mvosToDelete);
+            }
         }
         catch (Exception ex)
         {
@@ -1317,6 +1390,9 @@ public class Worker : BackgroundService
             // instead of the bare name or id, matching the sync engine's own naming.
             var typeNames = ExportTargetTypeNames.From(exportEvaluationCache);
 
+            // The accounts each export rule left alone because it never covered them (#3170), by rule, for one line per rule
+            var neverCoveredAccountsByRule = new Dictionary<int, (string Name, HashSet<Guid> AccountIds)>();
+
             foreach (var mvo in mvosToDelete)
             {
                 try
@@ -1332,6 +1408,12 @@ public class Worker : BackgroundService
                     // below alongside the delete exports.
                     var mvoWorkingSet = new ExportEvaluationWorkingSet();
                     var deletePendingExports = await jim.ExportEvaluation.EvaluateMvoDeletionAsync(mvo, exportEvaluationCache, mvoWorkingSet);
+                    foreach (var neverCovered in mvoWorkingSet.NeverCoveredAccounts)
+                    {
+                        if (!neverCoveredAccountsByRule.TryGetValue(neverCovered.SyncRuleId, out var tally))
+                            neverCoveredAccountsByRule[neverCovered.SyncRuleId] = tally = (neverCovered.SyncRuleName, []);
+                        tally.AccountIds.Add(neverCovered.ConnectedSystemObjectId);
+                    }
 
                     // The item recording this deletion is created after it, but its id is fixed now so the Deleted
                     // change record can name it (#2460).
@@ -1476,6 +1558,11 @@ public class Worker : BackgroundService
                     });
                 }
             }
+
+            foreach (var (ruleId, (ruleName, accountIds)) in neverCoveredAccountsByRule.OrderBy(entry => entry.Key))
+                Log.Information("PerformMetaverseObjectHousekeepingAsync: Export Synchronisation Rule {SyncRuleName} ({SyncRuleId}) left {Count} account(s) alone, " +
+                    "because it has never covered them and no export Synchronisation Rule manages them",
+                    LogSanitiser.Sanitise(ruleName), ruleId, accountIds.Count);
 
             // Reference recall (#908): stage membership-removal Pending Exports for objects that
             // referenced the deleted MVOs, so targets without referential integrity converge too.
