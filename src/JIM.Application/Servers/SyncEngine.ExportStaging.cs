@@ -2398,41 +2398,123 @@ public partial class SyncEngine
     /// Object change, so this restatement is the ordinary case for every change to the person between the account's
     /// creation and its password's delivery. An incoming change with a different value is a genuine change and still
     /// supersedes the held one.
+    /// <para>
+    /// A change an eventually consistent Connected System has not caught up with is held the same way (#3210), for as
+    /// long as it is inside the window the system's Connector declares (<see cref="IsInsideExportSettlingWindow"/>). The
+    /// import that held it wrote the value from before the export back onto the object, so until the system shows the
+    /// change every evaluation finds it outstanding; merged in, the restatement would send again, inside the window, the
+    /// very write the hold exists to spare the system. Two things differ for such a change, because any attribute can
+    /// carry one. It is compared by attribute, value and change type alone, since a Drift Correction names its attribute
+    /// by id only and so cannot say whether the attribute is multi-valued. And a reference it carries was resolved when
+    /// it was exported, so it names the referenced object, where an evaluation names the Metaverse Object: the caller
+    /// says which Metaverse Object each of those objects is joined to
+    /// (<paramref name="referencedMetaverseObjectIds"/>, for the objects <see cref="GetReferencedObjectsHeldForSettling"/>
+    /// lists), and the two are then the same reference.
+    /// </para>
     /// </summary>
     /// <typeparam name="TChanges">The collection the changes are held in; a filtered result is a new one of the same type.</typeparam>
     /// <param name="incomingChanges">The newly evaluated export changes.</param>
     /// <param name="existingChanges">The changes on the Pending Export they are about to be merged into.</param>
+    /// <param name="exportSettlingCutoff">The instant settling is judged from for the Pending Export's Connected System
+    /// (<see cref="GetExportSettlingCutoff"/>), or null when its Connector declares no window: an awaited change last
+    /// exported after it is held.</param>
+    /// <param name="referencedMetaverseObjectIds">For each object a reference held for settling names, the Metaverse
+    /// Object it is joined to. Null, or without an entry, when unknown: that reference is then compared as it is written,
+    /// which a restatement naming the Metaverse Object does not match.</param>
     /// <returns><paramref name="incomingChanges"/> itself when nothing is held (the ordinary case, allocation-free),
     /// otherwise a new list without the restatements, in their original order.</returns>
     internal static TChanges WithoutChangesRestatingAHeldChange<TChanges>(
         TChanges incomingChanges,
-        IEnumerable<PendingExportAttributeValueChange> existingChanges)
+        IEnumerable<PendingExportAttributeValueChange> existingChanges,
+        DateTime? exportSettlingCutoff = null,
+        IReadOnlyDictionary<Guid, Guid>? referencedMetaverseObjectIds = null)
         where TChanges : ICollection<PendingExportAttributeValueChange>, new()
     {
         ArgumentNullException.ThrowIfNull(incomingChanges);
         ArgumentNullException.ThrowIfNull(existingChanges);
 
-        var heldAssertions = existingChanges
-            .Where(IsHeldAgainstRestatement)
-            .Select(HeldChangeAssertion)
-            .ToHashSet();
-        if (heldAssertions.Count == 0)
+        HashSet<(string MergeKey, string ValueKey, PendingExportAttributeChangeType ChangeType)>? heldAssertions = null;
+        HashSet<(string ValueKey, PendingExportAttributeChangeType ChangeType)>? settlingAssertions = null;
+        foreach (var existing in existingChanges)
+        {
+            if (IsAwaitingInitialPassword(existing) || IsAwaitingExchange(existing))
+                (heldAssertions ??= []).Add(HeldChangeAssertion(existing));
+
+            if (!IsInsideExportSettlingWindow(existing, exportSettlingCutoff))
+                continue;
+
+            (settlingAssertions ??= []).Add((GetAttributeChangeKey(existing), existing.ChangeType));
+            if (existing.ResolvedReferenceCsoId is { } referencedObjectId &&
+                referencedMetaverseObjectIds != null &&
+                referencedMetaverseObjectIds.TryGetValue(referencedObjectId, out var metaverseObjectId))
+            {
+                // As an evaluation states the same reference: by the Metaverse Object, before export resolution.
+                settlingAssertions.Add(($"{existing.AttributeId}:{metaverseObjectId}", existing.ChangeType));
+            }
+        }
+
+        if (heldAssertions == null && settlingAssertions == null)
             return incomingChanges;
 
         var kept = new TChanges();
-        foreach (var change in incomingChanges.Where(change => !heldAssertions.Contains(HeldChangeAssertion(change))))
-            kept.Add(change);
+        foreach (var change in incomingChanges)
+        {
+            var restatesAHeldChange =
+                (heldAssertions != null && heldAssertions.Contains(HeldChangeAssertion(change))) ||
+                (settlingAssertions != null && settlingAssertions.Contains((GetAttributeChangeKey(change), change.ChangeType)));
+            if (!restatesAHeldChange)
+                kept.Add(change);
+        }
+
         return kept;
     }
 
     /// <summary>
-    /// A change whose asserted value the target is not recorded as holding while it waits, so an evaluation restates it:
-    /// one held until an Initial Password is delivered (<see cref="IsAwaitingInitialPassword"/>, #2039), or a
-    /// connector-defined change awaiting Exchange (<see cref="IsAwaitingExchange"/>, #2021), whose value optimistic apply
-    /// never records. A restatement of either is dropped rather than merged (<see cref="WithoutChangesRestatingAHeldChange"/>).
+    /// The objects named by the references a Pending Export holds for settling (#3210): each resolved reference change
+    /// last exported inside the window its Connected System's Connector declares, by the object it names. The caller
+    /// learns which Metaverse Object each is joined to and hands the answer to
+    /// <see cref="WithoutChangesRestatingAHeldChange"/>, which can then recognise an evaluation's restatement of the
+    /// reference. Empty when the Connector declares no window, and for a Pending Export holding no such reference, which
+    /// is the ordinary case and costs the caller nothing.
     /// </summary>
-    private static bool IsHeldAgainstRestatement(PendingExportAttributeValueChange change) =>
-        IsAwaitingInitialPassword(change) || IsAwaitingExchange(change);
+    /// <param name="existingChanges">The changes on the Pending Export.</param>
+    /// <param name="exportSettlingCutoff">The instant settling is judged from, or null when no window is declared.</param>
+    /// <param name="incomingChanges">The newly evaluated changes, where the caller has them: only a held reference on an
+    /// attribute for which one of them names a Metaverse Object can be restated, so only those are listed. Null lists
+    /// every held reference.</param>
+    public static HashSet<Guid> GetReferencedObjectsHeldForSettling(
+        IEnumerable<PendingExportAttributeValueChange> existingChanges, DateTime? exportSettlingCutoff,
+        IEnumerable<PendingExportAttributeValueChange>? incomingChanges = null)
+    {
+        ArgumentNullException.ThrowIfNull(existingChanges);
+
+        var referencedObjectIds = new HashSet<Guid>();
+        if (exportSettlingCutoff == null)
+            return referencedObjectIds;
+
+        HashSet<int>? restatableAttributeIds = null;
+        if (incomingChanges != null)
+        {
+            restatableAttributeIds = incomingChanges
+                .Where(change => NamedMetaverseObjectId(change) != null)
+                .Select(change => change.AttributeId)
+                .ToHashSet();
+            if (restatableAttributeIds.Count == 0)
+                return referencedObjectIds;
+        }
+
+        foreach (var change in existingChanges)
+        {
+            if (change.ResolvedReferenceCsoId is { } referencedObjectId &&
+                (restatableAttributeIds == null || restatableAttributeIds.Contains(change.AttributeId)) &&
+                IsInsideExportSettlingWindow(change, exportSettlingCutoff))
+            {
+                referencedObjectIds.Add(referencedObjectId);
+            }
+        }
+
+        return referencedObjectIds;
+    }
 
     /// <summary>
     /// What a change asserts, for <see cref="WithoutChangesRestatingAHeldChange"/>: its merge key (the attribute, plus

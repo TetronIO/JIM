@@ -33,6 +33,7 @@ public class WorkflowTestHarness : IDisposable
     private readonly SyncServer _syncServer;
     private readonly Dictionary<string, ConnectedSystem> _connectedSystems = new();
     private readonly Dictionary<string, MockCallConnector> _connectors = new();
+    private readonly HarnessConnectorFactory _connectorFactory = new();
     private readonly Dictionary<string, ConnectedSystemObjectType> _objectTypes = new();
     private readonly List<WorkflowStateSnapshot> _snapshots = new();
 
@@ -71,7 +72,7 @@ public class WorkflowTestHarness : IDisposable
         _dbContext = new JimDbContext(options);
         _repository = new PostgresDataRepository(_dbContext);
         _syncRepo = new JIM.InMemoryData.SyncRepository();
-        _jim = new JimApplication(_repository, syncRepository: _syncRepo);
+        _jim = new JimApplication(_repository, syncRepository: _syncRepo, connectorFactory: _connectorFactory);
         _syncServer = new SyncServer(_jim);
     }
 
@@ -80,11 +81,20 @@ public class WorkflowTestHarness : IDisposable
     /// <summary>
     /// Creates a Connected System with a mock connector.
     /// </summary>
+    /// <param name="connector">The Connector to give it, for a test that needs one declaring more than
+    /// <see cref="MockCallConnector"/> does; a plain one when omitted. A Connector given here gets a Connector
+    /// Definition of its own, which the application's Connector factory resolves to it, so what the application asks
+    /// of a Connector by its definition is answered by this one.</param>
     public async Task<ConnectedSystem> CreateConnectedSystemAsync(
         string name,
-        Action<MockCallConnector>? configureConnector = null)
+        Action<MockCallConnector>? configureConnector = null,
+        MockCallConnector? connector = null)
     {
-        var connector = new MockCallConnector();
+        var connectorDefinitionName = connector == null ? "JIM Test Connector" : $"JIM Test Connector ({name})";
+        if (connector != null)
+            _connectorFactory.Register(connectorDefinitionName, connector);
+
+        connector ??= new MockCallConnector();
         configureConnector?.Invoke(connector);
 
         // Stub ConnectorDefinition so processors that tag diagnostic spans with
@@ -94,7 +104,7 @@ public class WorkflowTestHarness : IDisposable
         // and would otherwise leave the navigation property null).
         var connectorDefinition = new ConnectorDefinition
         {
-            Name = "JIM Test Connector",
+            Name = connectorDefinitionName,
             BuiltIn = true
         };
 

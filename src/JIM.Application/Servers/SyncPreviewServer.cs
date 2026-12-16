@@ -1468,7 +1468,8 @@ public class SyncPreviewServer
     /// correction for an object the export evaluation already proposes an update for is folded into that update, as
     /// the run merges the two Pending Exports for one object. For an object holding a change until its Initial Password
     /// is delivered, no correction restating the held change is proposed, as the run stages none (#2039, #2501;
-    /// <see cref="DriftDetectionService.DropCorrectionsRestatingHeldChanges"/>).
+    /// <see cref="DriftDetectionService.DropCorrectionsRestatingHeldChanges"/>); nor for one holding a change an
+    /// eventually consistent Connected System has not caught up with, inside the window its Connector declares (#3210).
     /// </summary>
     /// <returns>How many attributes the run would correct; zero when nothing enforces state in this Connected System.</returns>
     private async Task<int> ProposeDriftCorrectionsAsync(SyncPreviewResult result, ConnectedSystemObject cso, MetaverseObject workingMvo,
@@ -1549,13 +1550,21 @@ public class SyncPreviewServer
         // For an object holding a change until its Initial Password is delivered, the run stages no correction restating
         // the held change, and corrects everything else (#2501). Asked only once drift is found, so an object with nothing
         // to correct costs no lookup; the run's own per-page lookup reads the same partial index.
-        // A connector-defined change awaiting Exchange is held the same way (#2021).
+        // A connector-defined change awaiting Exchange is held the same way (#2021), and so is a change an eventually
+        // consistent Connected System has not caught up with, inside the window its Connector declares (#3210); that
+        // last is asked only when the Connector declares a window.
+        var exportSettlingCutoff = context.Cache.GetExportSettlingCutoff(context.ConnectedSystemId);
         if (cso.Id != Guid.Empty &&
             ((await context.GuardedRepository.GetConnectedSystemObjectIdsAwaitingInitialPasswordAsync(context.ConnectedSystemId, [cso.Id])).Count > 0 ||
-             (await context.GuardedRepository.GetConnectedSystemObjectIdsAwaitingExchangeAsync(context.ConnectedSystemId, [cso.Id])).Count > 0) &&
+             (await context.GuardedRepository.GetConnectedSystemObjectIdsAwaitingExchangeAsync(context.ConnectedSystemId, [cso.Id])).Count > 0 ||
+             (exportSettlingCutoff is { } cutoff &&
+              (await context.GuardedRepository.GetConnectedSystemObjectIdsAwaitingConfirmationSinceAsync(context.ConnectedSystemId, [cso.Id], cutoff)).Count > 0)) &&
             await context.GuardedRepository.GetPendingExportLightweightByConnectedSystemObjectIdAsync(cso.Id) is { } heldPendingExport)
         {
-            DriftDetectionService.DropCorrectionsRestatingHeldChanges(drift, heldPendingExport);
+            DriftDetectionService.DropCorrectionsRestatingHeldChanges(drift, heldPendingExport, exportSettlingCutoff,
+                await ExportEvaluationServer.ReadMetaverseObjectsOfReferencesHeldForSettlingAsync(context.GuardedRepository,
+                    heldPendingExport.AttributeValueChanges, exportSettlingCutoff,
+                    drift.CorrectiveExports.SelectMany(correction => correction.AttributeValueChanges)));
             if (!drift.HasDrift)
                 return 0;
         }
