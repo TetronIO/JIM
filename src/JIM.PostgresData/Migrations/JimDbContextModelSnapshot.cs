@@ -4590,6 +4590,9 @@ namespace JIM.PostgresData.Migrations
                     b.Property<string>("Description")
                         .HasColumnType("text");
 
+                    b.Property<TimeSpan?>("ExportSettlingWindow")
+                        .HasColumnType("interval");
+
                     b.Property<bool>("ExternalIdsUniqueAcrossObjectTypes")
                         .HasColumnType("boolean");
 

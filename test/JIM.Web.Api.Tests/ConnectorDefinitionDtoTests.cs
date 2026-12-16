@@ -113,6 +113,47 @@ public class ConnectorDefinitionDtoTests
     }
 
     /// <summary>
+    /// The export settling window (#3217): how long the Connector holds an export its Connected System does not show
+    /// yet. A client reads it as a duration, and null where the Connector declares none.
+    /// </summary>
+    [Test]
+    public void FromEntity_MapsTheExportSettlingWindow()
+    {
+        var definition = BuildDefinition();
+        definition.ExportSettlingWindow = TimeSpan.FromMinutes(10);
+
+        var dto = ConnectorDefinitionDto.FromEntity(definition);
+
+        Assert.That(dto.ExportSettlingWindow, Is.EqualTo(TimeSpan.FromMinutes(10)));
+    }
+
+    [Test]
+    public void FromEntity_WithNoExportSettlingWindow_MapsNull()
+    {
+        var dto = ConnectorDefinitionDto.FromEntity(BuildDefinition());
+
+        Assert.That(dto.ExportSettlingWindow, Is.Null);
+    }
+
+    [Test]
+    public void Serialised_TheExportSettlingWindowIsADurationOrNull()
+    {
+        var withWindow = BuildDefinition();
+        withWindow.ExportSettlingWindow = TimeSpan.FromMinutes(10);
+        var options = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
+        ApiJsonConfiguration.Configure(options);
+
+        var declared = System.Text.Json.JsonSerializer.Serialize(ConnectorDefinitionDto.FromEntity(withWindow), options);
+        var none = System.Text.Json.JsonSerializer.Serialize(ConnectorDefinitionDto.FromEntity(BuildDefinition()), options);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(declared, Does.Contain("\"exportSettlingWindow\":\"00:10:00\""));
+            Assert.That(none, Does.Contain("\"exportSettlingWindow\":null"));
+        }
+    }
+
+    /// <summary>
     /// Whether an External ID names one object across every Object Type (#2049) decides whether an Allow Object Type
     /// Changes Run Profile has any effect on a Connected System, so a client has to be able to read it.
     /// </summary>

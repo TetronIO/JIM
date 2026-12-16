@@ -163,6 +163,16 @@ public class ConnectorDefinitionDto
     public bool SupportsDisable { get; set; }
 
     /// <summary>
+    /// How long the Connector holds an export that its Connected System does not show yet, as a duration such as
+    /// 00:10:00, where that system is eventually consistent; null when the Connector declares no such window. Until
+    /// it has passed, an exported change an import does not show is held: it is not reported and not sent again.
+    /// </summary>
+    /// <remarks>
+    /// #3210, #3217.
+    /// </remarks>
+    public TimeSpan? ExportSettlingWindow { get; set; }
+
+    /// <summary>
     /// Whether an external ID identifies one object across every Object Type of a Connected System using the
     /// Connector. When true, an import refuses an object that has changed Object Type, rather than treating it as a
     /// deletion and a new object, unless the Full Import Run Profile allows Object Type changes. When false, a Run
@@ -215,6 +225,7 @@ public class ConnectorDefinitionDto
             SupportsUniquenessProbe = entity.SupportsUniquenessProbe,
             SupportsUniquenessRejectionClassification = entity.SupportsUniquenessRejectionClassification,
             SupportsDisable = entity.SupportsDisable,
+            ExportSettlingWindow = entity.ExportSettlingWindow,
             ExternalIdsUniqueAcrossObjectTypes = entity.ExternalIdsUniqueAcrossObjectTypes,
             SchemaStandard = entity.SchemaStandard.ToString()
         };

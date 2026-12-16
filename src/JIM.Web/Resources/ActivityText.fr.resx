@@ -593,6 +593,9 @@
   <data name="ExecutionItemInformationHeading" xml:space="preserve">
     <value>Pour information</value>
   </data>
+  <data name="ExecutionItemExportSettlingConnectorLink" xml:space="preserve">
+    <value>Voir combien de temps ce connecteur retient une exportation</value>
+  </data>
   <data name="ActivityStatCsoExportsFailedTitle" xml:space="preserve">
     <value>Exportations d’objets de systèmes connectés en échec</value>
   </data>

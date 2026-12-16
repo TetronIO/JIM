@@ -121,6 +121,100 @@ public class ConnectorCapabilityMirrorTests
         Assert.That(ConnectorCapabilityMirror.Differs(source, target), Is.False);
     }
 
+    // -- The export settling window (#3217) --------------------------------------------------------------------------
+    // Declared on its own interface, IConnectorExportSettling, and not as a flag on IConnectorCapabilities, so the
+    // reflection above does not reach it. It is stored with the capabilities all the same, and a Connector Definition
+    // that never gained it, or kept one its Connector had dropped, would tell an administrator something untrue.
+
+    [Test]
+    public void CopyTo_ConnectorDeclaringAnExportSettlingWindow_CopiesIt()
+    {
+        var target = new ConnectorDefinition { Name = "Test Connector" };
+
+        ConnectorCapabilityMirror.CopyTo(SettlingCapabilityStub.Declaring(TimeSpan.FromMinutes(10)), target);
+
+        Assert.That(target.ExportSettlingWindow, Is.EqualTo(TimeSpan.FromMinutes(10)));
+    }
+
+    [Test]
+    public void CopyTo_ConnectorThatStoppedDeclaringAWindow_ClearsTheStoredOne()
+    {
+        var target = new ConnectorDefinition { Name = "Test Connector", ExportSettlingWindow = TimeSpan.FromMinutes(10) };
+
+        ConnectorCapabilityMirror.CopyTo(SettlingCapabilityStub.Declaring(null), target);
+
+        Assert.That(target.ExportSettlingWindow, Is.Null);
+    }
+
+    [Test]
+    public void CopyTo_ConnectorWithoutTheExportSettlingInterface_ClearsTheStoredOne()
+    {
+        var target = new ConnectorDefinition { Name = "Test Connector", ExportSettlingWindow = TimeSpan.FromMinutes(10) };
+
+        ConnectorCapabilityMirror.CopyTo(CapabilityStub.WithAll(false), target);
+
+        Assert.That(target.ExportSettlingWindow, Is.Null);
+    }
+
+    /// <summary>
+    /// IConnectorExportSettling treats a zero or negative duration as no window, and the synchronisation does too. What
+    /// is stored is what takes effect, so neither is stored as a window.
+    /// </summary>
+    [TestCase(0)]
+    [TestCase(-300)]
+    public void CopyTo_ZeroOrNegativeWindow_StoresNone(int seconds)
+    {
+        var target = new ConnectorDefinition { Name = "Test Connector", ExportSettlingWindow = TimeSpan.FromMinutes(10) };
+
+        ConnectorCapabilityMirror.CopyTo(SettlingCapabilityStub.Declaring(TimeSpan.FromSeconds(seconds)), target);
+
+        Assert.That(target.ExportSettlingWindow, Is.Null);
+    }
+
+    /// <summary>
+    /// Differs() and GetDifferences() gate whether anything is written back, so a window they did not compare would
+    /// never reach a Connector Definition that already exists: the upgrade case.
+    /// </summary>
+    [Test]
+    public void Differs_WithOnlyTheExportSettlingWindowChanged_DetectsIt()
+    {
+        var target = new ConnectorDefinition { Name = "Test Connector" };
+        var source = SettlingCapabilityStub.Declaring(TimeSpan.FromMinutes(10));
+        var withoutTheWindow = SettlingCapabilityStub.Declaring(null);
+        ConnectorCapabilityMirror.CopyTo(withoutTheWindow, target);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ConnectorCapabilityMirror.Differs(source, target), Is.True);
+            Assert.That(ConnectorCapabilityMirror.GetDifferences(source, target), Is.EqualTo(new[] { nameof(IConnectorExportSettling.ExportSettlingWindow) }));
+        }
+    }
+
+    [Test]
+    public void Differs_WithTheSameExportSettlingWindow_ReportsNoDifference()
+    {
+        var target = new ConnectorDefinition { Name = "Test Connector" };
+        var source = SettlingCapabilityStub.Declaring(TimeSpan.FromMinutes(10));
+        ConnectorCapabilityMirror.CopyTo(source, target);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ConnectorCapabilityMirror.Differs(source, target), Is.False);
+            Assert.That(ConnectorCapabilityMirror.GetDifferences(source, target), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void Differs_ZeroWindowAgainstNoneStored_ReportsNoDifference()
+    {
+        // Otherwise a Connector declaring zero would be written back at every startup, changing nothing each time.
+        var target = new ConnectorDefinition { Name = "Test Connector" };
+        var source = SettlingCapabilityStub.Declaring(TimeSpan.Zero);
+        ConnectorCapabilityMirror.CopyTo(source, target);
+
+        Assert.That(ConnectorCapabilityMirror.Differs(source, target), Is.False);
+    }
+
     private static object? ReadCapability(ConnectorDefinition definition, string name)
     {
         var property = typeof(ConnectorDefinition).GetProperty(name)
@@ -153,17 +247,21 @@ public class ConnectorCapabilityMirrorTests
     /// <summary>
     /// A capabilities source whose flags are set by name, so the tests never have to enumerate them by hand.
     /// </summary>
-    private sealed class CapabilityStub : IConnectorCapabilities
+    private class CapabilityStub : IConnectorCapabilities
     {
         private readonly Dictionary<string, object> _values = new();
 
         public static CapabilityStub WithAll(bool on)
         {
             var stub = new CapabilityStub();
-            foreach (var property in CapabilityProperties)
-                stub._values[property.Name] = DistinctValue(property.PropertyType, on ? 1 : 0);
-
+            stub.SetAll(on);
             return stub;
+        }
+
+        protected void SetAll(bool on)
+        {
+            foreach (var property in CapabilityProperties)
+                _values[property.Name] = DistinctValue(property.PropertyType, on ? 1 : 0);
         }
 
         public void Set(string name, bool on)
@@ -212,5 +310,20 @@ public class ConnectorCapabilityMirrorTests
         public bool ExternalIdsUniqueAcrossObjectTypes => Get<bool>(nameof(ExternalIdsUniqueAcrossObjectTypes));
 
         public bool SupportsDisable => Get<bool>(nameof(SupportsDisable));
+    }
+
+    /// <summary>
+    /// A Connector for an eventually consistent Connected System: every flag off, and an export settling window.
+    /// </summary>
+    private sealed class SettlingCapabilityStub : CapabilityStub, IConnectorExportSettling
+    {
+        public TimeSpan? ExportSettlingWindow { get; private init; }
+
+        public static SettlingCapabilityStub Declaring(TimeSpan? window)
+        {
+            var stub = new SettlingCapabilityStub { ExportSettlingWindow = window };
+            stub.SetAll(false);
+            return stub;
+        }
     }
 }

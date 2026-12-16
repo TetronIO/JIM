@@ -786,6 +786,10 @@
     <value>For information</value>
     <comment>Heading of the alert on an execution item's page that carries a statement about the object which is not an error</comment>
   </data>
+  <data name="ExecutionItemExportSettlingConnectorLink" xml:space="preserve">
+    <value>See how long this Connector holds an export</value>
+    <comment>Link under the statement that an export is awaiting confirmation, to the page of the Connector, which shows how long it holds an export its eventually consistent Connected System does not show yet</comment>
+  </data>
   <data name="ActivityStatCsoExportsFailedTitle" xml:space="preserve">
     <value>Connected System Object Exports Failed</value>
     <comment>Tooltip on the CSO Exports Failed count</comment>

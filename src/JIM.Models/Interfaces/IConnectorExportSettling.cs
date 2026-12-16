@@ -22,6 +22,12 @@ namespace JIM.Models.Interfaces;
 /// import after them. Declare a window only for a system documented to be eventually consistent, and keep it as short
 /// as that system's own guidance allows: a real mismatch is reported one window later than it would be with none.
 /// </para>
+/// <para>
+/// The declaration is also copied onto the Connector's <see cref="Staging.ConnectorDefinition"/> with its capability
+/// flags (<see cref="Staging.ConnectorCapabilityMirror"/>, #3217), at every startup, so that the Connector's page, the
+/// REST API and a configuration snapshot show it. That copy is for people to read: an import and a synchronisation ask
+/// the Connector itself.
+/// </para>
 /// </summary>
 public interface IConnectorExportSettling
 {
