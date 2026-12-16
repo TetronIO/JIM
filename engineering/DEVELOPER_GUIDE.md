@@ -858,12 +858,13 @@ This workflow is enforced because a test written after a fix cannot prove the fi
 - Located in `test/JIM.Worker.Tests/`
 
 ### Workflow Tests
-Workflow tests sit between unit tests and integration tests - they test multi-step sync scenarios using real business logic but with mock connectors and in-memory database.
+Workflow tests sit between unit tests and integration tests - they test multi-step sync scenarios using real business logic but with mock connectors (or a product Connector on an in-process transport) and in-memory database.
 
 **Key Components** (in `test/JIM.Workflow.Tests/`):
 - `WorkflowTestHarness`: Orchestrates multi-step test execution
 - `WorkflowStateSnapshot`: Captures MVO, CSO, and PendingExport state after each step
 - `MockCallConnector`: Call-based mock connector in `src/JIM.Connectors/Mock/`
+- `InProcessGraphConnector`: the Microsoft Entra ID Connector itself, its requests answered in process by `MockGraphTenant` (the simulated tenant in `test/JIM.TestGraphService`), for tests of what JIM does with the Connector that ships; `WorkflowTestHarness.CreateConnectedSystemAsync(name, connector, settingValues)` gives a Connected System any product Connector
 
 **Benefits**:
 - Fast execution (seconds vs minutes for integration tests)
