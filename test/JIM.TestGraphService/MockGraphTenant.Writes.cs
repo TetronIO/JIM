@@ -67,6 +67,7 @@ public partial class MockGraphTenant
             user[name] = value?.DeepClone();
         Users.Add(user);
         IndexUserPrincipalName(user);
+        HoldBackCreation("users", (string)user["id"]!);
         Recorded("users", (string)user["id"]!);
         return (201, user.DeepClone());
     }
@@ -86,14 +87,18 @@ public partial class MockGraphTenant
 
         Members[id] = [];
         Owners[id] = [];
-        Recorded("groups", id);
+        Groups.Add(group);
+        if (!HoldBackCreation("groups", id))
+            HoldBackMembersOfNewGroup(id);
         foreach (var (relationship, urls) in binds)
         {
             foreach (var reference in urls.Select(Referenced))
                 AddReference(id, relationship, reference);
         }
 
-        Groups.Add(group);
+        // Recorded once it holds what it was made with, so the round reports its members and owners with it, as Graph does.
+        if (RecordsWrites && IsReported(id))
+            _deltaEntries["groups"].Add(AsFirstReported(id));
         return (201, group.DeepClone());
     }
 
@@ -114,6 +119,8 @@ public partial class MockGraphTenant
                 return result;
         }
 
+        if (properties.Count > 0)
+            HoldBackObject(target);
         foreach (var (name, value) in properties)
         {
             if (name == "onPremisesExtensionAttributes" && value is JsonObject extensions)
@@ -131,7 +138,10 @@ public partial class MockGraphTenant
 
         if (collection == "users")
             IndexUserPrincipalName(target);
-        Recorded(collection, id);
+
+        // A request that only binds references has recorded them already, with who was added.
+        if (properties.Count > 0)
+            Recorded(collection, id);
         return (204, null);
     }
 
@@ -140,6 +150,7 @@ public partial class MockGraphTenant
         if (!Collection(collection).Remove(id))
             return Error(HttpStatusCode.NotFound, "Request_ResourceNotFound", $"Resource '{id}' does not exist or one of its queried reference-property objects are not present.");
 
+        ForgetLag(id);
         if (RecordsWrites)
             RemoveEverywhere(collection, id);
 
@@ -193,20 +204,31 @@ public partial class MockGraphTenant
         if (references.Any(r => Holds(groupId, relationship, r)))
             return Error(HttpStatusCode.BadRequest, "Request_BadRequest", $"One or more added object references already exist for the following modified properties: '{relationship}'.");
 
+        if (relationship == "members")
+            HoldBackMembers(groupId);
         foreach (var reference in references)
             AddReference(groupId, relationship, reference);
-        Recorded("groups", groupId);
+        RecordedReferences(groupId, relationship, added: references, removed: []);
         return (204, null);
     }
 
     private (int, JsonNode?) RemoveReference(string groupId, string relationship, string reference)
     {
-        var removed = relationship == "members"
-            ? Members.GetValueOrDefault(groupId)?.Remove(reference) ?? false
-            : Owners.GetValueOrDefault(groupId)?.Remove(reference) ?? false;
-        if (removed)
+        if (Holds(groupId, relationship, reference))
         {
-            Recorded("groups", groupId);
+            // Named before it leaves: what it is cannot be told afterwards.
+            var removed = Typed(groupId, relationship, reference);
+            if (relationship == "members")
+            {
+                HoldBackMembers(groupId);
+                Members[groupId].Remove(reference);
+            }
+            else
+            {
+                Owners[groupId].Remove(reference);
+            }
+
+            RecordedReferences(groupId, relationship, added: [], removed: [removed]);
             return (204, null);
         }
 
@@ -266,11 +288,44 @@ public partial class MockGraphTenant
             _userPrincipalNames[userPrincipalName] = (string)user["id"]!;
     }
 
-    /// <summary>Records a write for the next delta round, when the tenant records its own writes.</summary>
+    /// <summary>
+    /// Records a write for the next delta round, when the tenant records its own writes. A write to an object no list
+    /// holds yet is not recorded: the round that reports the object once it is listed reports it as it then stands.
+    /// </summary>
     private void Recorded(string collection, string id)
     {
-        if (RecordsWrites)
+        if (RecordsWrites && IsReported(id))
             RecordChange(collection, id);
+    }
+
+    /// <summary>
+    /// Records a membership or ownership write for the next delta round, with who was added and who removed, as Graph
+    /// reports a changed relationship (<c>members@delta</c>, <c>owners@delta</c>).
+    /// </summary>
+    private void RecordedReferences(string groupId, string relationship, IEnumerable<string> added, IEnumerable<(string Type, string Id)> removed)
+    {
+        if (RecordsWrites && IsReported(groupId))
+            RecordRelationshipChange("groups", groupId, relationship, added.Select(id => Typed(groupId, relationship, id)), removed);
+    }
+
+    /// <summary>A member or owner with what it is, as a delta round names it.</summary>
+    private (string Type, string Id) Typed(string groupId, string relationship, string id) =>
+        relationship == "members" && Members.GetValueOrDefault(groupId) is { } members && members.TryGet(id, out var member)
+            ? member
+            : (User(id) != null ? "user" : "group", id);
+
+    /// <summary>
+    /// A group as the first delta round to report it does: with everyone it holds as a member and as an owner, as Graph
+    /// reports a group a round has not reported before.
+    /// </summary>
+    private JsonObject AsFirstReported(string groupId)
+    {
+        var entry = new JsonObject { ["id"] = groupId };
+        if (Members.GetValueOrDefault(groupId) is { Count: > 0 } members)
+            entry["members@delta"] = new JsonArray(members.Select(m => (JsonNode)new JsonObject { ["@odata.type"] = $"#microsoft.graph.{m.Type}", ["id"] = m.Id }).ToArray());
+        if (Owners.GetValueOrDefault(groupId) is { Count: > 0 } owners)
+            entry["owners@delta"] = new JsonArray(owners.Select(o => (JsonNode)new JsonObject { ["@odata.type"] = "#microsoft.graph.user", ["id"] = o }).ToArray());
+        return entry;
     }
 
     private bool Exists(string id) => User(id) != null || Group(id) != null;

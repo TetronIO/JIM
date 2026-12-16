@@ -54,7 +54,8 @@ public static class GraphServiceHost
 
     /// <summary>
     /// The harness's controls: seed a population, change it as the scenario's steps do, throttle the next Graph requests
-    /// as Graph does (#1468), and summarise the tenant.
+    /// as Graph does (#1468), have reads lag the writes that follow as Graph's do (#3220: set a lag, see what it holds
+    /// back, catch the tenant up, and have it fall behind again), and summarise the tenant.
     /// </summary>
     private static async Task ControlAsync(WebApplication app, MockGraphTenant tenant, HttpContext context, string control)
     {
@@ -65,6 +66,12 @@ public static class GraphServiceHost
             ("POST", "/changes") => tenant.ApplyChanges(),
             ("POST", "/throttle") => Throttle(tenant, await JsonSerializer.DeserializeAsync<GraphThrottle>(context.Request.Body, ControlJson)
                 ?? throw new BadHttpRequestException("A throttle needs a body.")),
+            ("POST", "/lag") => tenant.LagReads(await JsonSerializer.DeserializeAsync<GraphLag>(context.Request.Body, ControlJson)
+                ?? throw new BadHttpRequestException("A lag needs a body.")),
+            ("GET", "/lag") => tenant.LagStatus,
+            ("POST", "/lag/catch-up") => tenant.CatchUp(),
+            ("POST", "/lag/fall-behind") => tenant.FallBehind((await JsonSerializer.DeserializeAsync<GraphLagFallBehind>(context.Request.Body, ControlJson)
+                ?? throw new BadHttpRequestException("Falling behind needs a body.")).Reads),
             ("GET", "/summary") => new { users = tenant.Users.Count, groups = tenant.Groups.Count },
             _ => null
         };

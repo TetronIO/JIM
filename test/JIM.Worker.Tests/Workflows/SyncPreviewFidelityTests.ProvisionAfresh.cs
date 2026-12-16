@@ -89,6 +89,8 @@ public partial class SyncPreviewFidelityTests
                 Is.EqualTo(new[] { "DisplayName" }), "arrange: as a clear of what it wrote");
             Assert.That(previewedTypes, Does.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled), "the preview proposes the recall");
             Assert.That(previewedTypes, Does.Not.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.ProvisioningCancelled));
+            Assert.That(DescribeTree(preview.OutcomeTree), Is.EqualTo(DescribeTree(MapRealOutcomeTree(activity))),
+                "the tree is the real run's, the hand-over, the recall and the covering rule's full send alike");
             Assert.That(RecallAndHandOverNodes(preview.OutcomeTree), Is.EqualTo(RecallAndHandOverNodes(MapRealOutcomeTree(activity))),
                 "the preview names the hand-over and the recall as the real run does, down to the rule and the message");
             Assert.That(remainingRule.Id, Is.Not.EqualTo(creatingRule.Id));
@@ -98,7 +100,7 @@ public partial class SyncPreviewFidelityTests
     /// <summary>
     /// An add-on rule set to Recall its values stops covering an account whose Create was attempted (#3213). The clear is appended
     /// behind the Create, and the run records it as a Pending Export staged as an Update, as the preview proposes it: the whole tree
-    /// is the same. (This case involves no rule starting to cover an account, whose full send the preview does not model.)
+    /// is the same.
     /// </summary>
     [Test]
     public async Task PreviewSyncForCsoAsync_AddOnRuleSetToRecallStopsCoveringWhileTheCreateWasAttempted_TreeMatchesTheRealSyncAsync()
@@ -229,8 +231,7 @@ public partial class SyncPreviewFidelityTests
         }
     }
 
-    // Only these two nodes: the remaining difference from the run is that Sync Preview does not propose a rule's full send when it
-    // starts covering an account (the run appends it behind a Create that may have been sent).
+    // The rule and the message of the recall and hand-over nodes, which the tree's shape does not compare.
     private static List<(ActivityRunProfileExecutionItemSyncOutcomeType Type, int? SyncRuleId, string? Message)> RecallAndHandOverNodes(
         IEnumerable<SyncOutcomeNode> tree) =>
         [.. Flatten(tree)

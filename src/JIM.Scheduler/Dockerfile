@@ -31,8 +31,10 @@ WORKDIR /app
 # with the stale layer underneath. See engineering/DEPENDENCY_PINNING.md.
 ARG APT_REFRESH
 RUN echo "apt refresh: ${APT_REFRESH}" \
-    && apt-get update \
+    && attempt=0 \
+    && until ( apt-get update \
     && apt-get upgrade -y \
+    ); do attempt=$((attempt + 1)); if [ "$attempt" -ge 5 ]; then exit 1; fi; echo "apt: attempt $attempt of 5 failed; trying again in 20 seconds"; sleep 20; done \
     && rm -rf /var/lib/apt/lists/*
 
 # Create data directories writeable by non-root user before switching

@@ -1687,7 +1687,18 @@ The Connected System writes at 20 a second, Graph's limit for an application in 
 
 **Purpose**: how JIM performs reading a large tenant, at every template up to `Scale1m80Groups`: how long a Full Import, a Delta Import and their synchronisations take, and how many objects a second each moves. It measures reading only. The Connector writes no faster than Graph's 20 writes a second per application whatever answers it, so a million users would take days to provision whatever the tenant; writing at scale is Scenario 039's, against the real tenant.
 
-**The stand-in**: `test/JIM.TestGraphService`, which serves `MockGraphTenant`, the simulated tenant the unit suite drives in process (as the SCIM test service provider serves `MockScimProvider`), indexed so a million objects cost no scans. The runner builds it and starts it (compose profile `graph`) for Scenario 040 only. On `jim-network` it answers for `login.microsoftonline.com` and `graph.microsoft.com`, from a certificate it makes at start for those names, which the scenario adds to JIM's Trusted Certificates, so JIM runs unchanged. While it runs nothing on the network reaches the real Microsoft Graph, which is why it never starts alongside Scenarios 036 to 039. It records its own writes for delta rounds, and a deleted object leaves its groups and its reports' manager, as in Graph. Its harness controls (`/_stand-in/seed`, `/_stand-in/changes`, `/_stand-in/summary`) are published on the host's loopback only.
+**The stand-in**: `test/JIM.TestGraphService`, which serves `MockGraphTenant`, the simulated tenant the unit suite drives in process (as the SCIM test service provider serves `MockScimProvider`), indexed so a million objects cost no scans. The runner builds it and starts it (compose profile `graph`) for Scenario 040 only. On `jim-network` it answers for `login.microsoftonline.com` and `graph.microsoft.com`, from a certificate it makes at start for those names, which the scenario adds to JIM's Trusted Certificates, so JIM runs unchanged. While it runs nothing on the network reaches the real Microsoft Graph, which is why it never starts alongside Scenarios 036 to 039. It records its own writes for delta rounds, a membership or ownership write with who was added and who removed (`members@delta`, `owners@delta`), and a deleted object leaves its groups and its reports' manager, as in Graph. Its harness controls (`/_stand-in/seed`, `/_stand-in/changes`, `/_stand-in/throttle`, `/_stand-in/lag` and `/_stand-in/summary`) are published on the host's loopback only.
+
+**Answering late** ([#3220](https://github.com/TetronIO/JIM/issues/3220)): the stand-in can be told to answer reads from before the writes that precede them, as Microsoft Graph does while its replicas catch up. A live tenant answers late only when it happens to, so until the stand-in could do it on purpose, what JIM does about it had been seen working in live runs and never proven by a test. It is off unless set, and Scenario 040 does not set it.
+
+| Control | What it does |
+|---------|--------------|
+| `POST /_stand-in/lag` with `{"properties": true, "creations": true, "members": true, "reads": 0}` | Sets which reads lag the writes that follow. `properties`: a changed object still reads as it was, in a list and by its id, while a delta round reports its new values. `creations`: a created object is in no list and no delta round, though a read by its id finds it. `members`: a group's members read as they were while a delta round reports who was added and removed, and a read of the members of a group made meanwhile is answered 404. `reads` is how many reads of each object answer so; zero holds them until caught up. A kind switched off shows what it held back. |
+| `GET /_stand-in/lag` | The lag in force and how many objects, creations and memberships it holds back. |
+| `POST /_stand-in/lag/catch-up` | Shows every read everything held back, as replicas that have all received the writes answer. |
+| `POST /_stand-in/lag/fall-behind` with `{"reads": 1}` | Answers reads of what had caught up from before its write again, as a replica that never received the write answers a later read. |
+
+Not lagged: a deletion, a user's manager, a group's owners, and counts. The controls are unit tested on the tenant (`MockGraphTenantLagTests`) and over a socket (`GraphServiceHostTests`), and what JIM does when Graph answers late is proven in process by `EntraIdAnswersLateWorkflowTests` (see [Workflow Tests vs Integration Tests](#workflow-tests-vs-integration-tests)): the Entra ID Connector as it ships, against the same simulated tenant, through JIM's own import, synchronisation and export. No scenario uses the controls yet; they are there for one that needs a real Worker and PostgreSQL behind the same proof.
 
 **Scripts**: `test/integration/scenarios/Invoke-Scenario-040-EntraIdScaleStandIn.ps1`, with Scenario 037's configuration (`Setup-Scenario-037.ps1`). The Connected System signs in with a client secret, which the stand-in accepts from anyone; the sign-ins are 036 and 037's.
 
@@ -2781,7 +2792,7 @@ For many debugging and development scenarios, **Workflow Tests** provide a faste
 | Aspect | Workflow Tests | Integration Tests |
 |--------|---------------|-------------------|
 | **Execution time** | Seconds | Minutes to hours |
-| **External dependencies** | None (in-memory DB, mock connectors) | Real systems (Samba AD, databases) |
+| **External dependencies** | None (in-memory DB, mock connectors, or a product Connector on an in-process transport) | Real systems (Samba AD, databases) |
 | **State inspection** | Snapshots after each step | Limited to logs and queries |
 | **Debugging** | Easy - run in IDE with breakpoints | Complex - Docker containers |
 | **Scale testing** | 1000+ objects in seconds | Depends on external system performance |
@@ -2792,6 +2803,8 @@ For many debugging and development scenarios, **Workflow Tests** provide a faste
 - Testing multi-step scenarios (import -> sync -> export -> confirming import)
 - Validating state transitions (CSO status changes, PendingExport reconciliation)
 - Fast iteration during development
+
+**A product Connector in a workflow test:** `EntraIdAnswersLateWorkflowTests` runs the Microsoft Entra ID Connector itself (`InProcessGraphConnector`, the Connector with its requests answered in process by `MockGraphTenant`, the tenant the stand-in Graph service serves) through the harness's import, synchronisation and export. It is how JIM's handling of a Graph that answers late is proven ([#3220](https://github.com/TetronIO/JIM/issues/3220)): the tenant is told to lag (`MockGraphTenant.LagReads`), the test asserts what JIM reports, holds and sends from the tenant's own request log, and the tenant catches up when the test says so. Nothing waits: the Connector's waits return at once. The settling window is passed by moving a change's export time back, since the import takes a clock but the synchronisation and the export read the system's.
 
 **When to use Integration Tests:**
 - Validating real connector behaviour (LDAP, CSV, database)
