@@ -38,13 +38,16 @@ ENV DEBIAN_FRONTEND=noninteractive
 # change is made the way Windows makes it, by Kerberos password change (RFC 3244). The harness writes
 # a krb5.conf for each forest into /tmp (Set-LDAPUserPasswordAsAccountHolder, #2286). It installs
 # without asking for a default realm because DEBIAN_FRONTEND is noninteractive.
-RUN apt-get update \
+# Tried up to five times: Ubuntu's mirrors can list a package minutes before every address serves it.
+RUN attempt=0 \
+    && until ( apt-get update \
     && apt-get install -y --no-install-recommends \
         ldap-utils \
         openssl \
         ca-certificates \
         krb5-user \
         curl \
+    ); do attempt=$((attempt + 1)); if [ "$attempt" -ge 5 ]; then exit 1; fi; echo "apt: attempt $attempt of 5 failed; trying again in 20 seconds"; sleep 20; done \
     && rm -rf /var/lib/apt/lists/*
 
 # PowerShell, for the AD FS sign-in checks (#2441). They run here because this container is the lab's stand-in for
