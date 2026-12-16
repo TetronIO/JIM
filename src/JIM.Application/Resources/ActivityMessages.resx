@@ -1757,6 +1757,14 @@
     <value>We exported the creation of this object, and this import read every object and does not list it yet. This is expected of an eventually consistent Connected System, which can take a while to list an object it has just created. Nothing has been sent again, and the next import will judge it again.</value>
     <comment>Information, not an error, on an item of an import of an eventually consistent Connected System such as Microsoft Entra ID, for an object JIM created there that the import, which read every object, did not list.</comment>
   </data>
+  <data name="ExportedCreateNotReturnedAwaitingConfirmation" xml:space="preserve">
+    <value>We exported the creation of this object, and this import did not return it yet. This is expected of an eventually consistent Connected System, which can take a while to show an object it has just created. Nothing has been sent again, and the next import will judge it again.</value>
+    <comment>Information, not an error, on an item of an import of an eventually consistent Connected System such as Microsoft Entra ID, for an object JIM created there that the import did not return. The import did not read every object, so it is not said to have.</comment>
+  </data>
+  <data name="ExportedCreateNotReturnedNotConfirmed" xml:space="preserve">
+    <value>The Create export succeeded, but this import did not return the object, and the time its Connector allows for the Connected System to show it has passed. The Create will be retried on the next export.</value>
+    <comment>An error on an item of an import of an eventually consistent Connected System such as Microsoft Entra ID, for an object JIM created there that no import has returned within the time the Connector allows. The import did not read every object, so it is not said to have.</comment>
+  </data>
   <data name="ImportAmbiguity" xml:space="preserve">
     <value>This object matches {0} Metaverse Objects, so {1}. A Connected System Object can join only one Metaverse Object: correct the data, or the Object Matching Rule, so that its values identify one.</value>
     <comment>An error when an import's matching found several Metaverse Objects for one Connected System Object. {0}: how many, as plain digits, {1}: one of ImportOutcomeWasNot and ImportOutcomeWouldNot (starts lower case, no full stop).</comment>

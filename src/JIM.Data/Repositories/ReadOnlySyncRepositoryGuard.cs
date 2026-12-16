@@ -399,6 +399,9 @@ public sealed class ReadOnlySyncRepositoryGuard(ISyncRepository inner) : ISyncRe
         DateTime exportedAfter)
         => _inner.GetConnectedSystemObjectIdsAwaitingConfirmationSinceAsync(connectedSystemId, connectedSystemObjectIds, exportedAfter);
 
+    public Task<List<ExportAwaitingConfirmationSummary>> GetExportAwaitingConfirmationSummariesAsync(int connectedSystemId, int? partitionId = null)
+        => _inner.GetExportAwaitingConfirmationSummariesAsync(connectedSystemId, partitionId);
+
     public Task<Dictionary<Guid, Guid>> GetMetaverseObjectIdsByConnectedSystemObjectIdAsync(IReadOnlyCollection<Guid> connectedSystemObjectIds)
         => _inner.GetMetaverseObjectIdsByConnectedSystemObjectIdAsync(connectedSystemObjectIds);
 

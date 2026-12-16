@@ -39,6 +39,9 @@ public partial class SyncEngine
     /// <param name="exportSettlingCutoff">The instant after which an export is still inside the settling window the
     /// Connected System's Connector declares (<see cref="GetExportSettlingCutoff"/>), or null when it declares none: an
     /// unconfirmed change last exported after it is held (see <see cref="IsInsideExportSettlingWindow"/>).</param>
+    /// <param name="unreadableAttributeIds">The attributes of this object the import could not read, and so left as JIM
+    /// already held them, or null when it read them all: a change to one is not confirmed by what the object holds,
+    /// which for a change just exported is the value the export itself wrote there (#3224).</param>
     public void ReconcileCsoAgainstPendingExport(
         ConnectedSystemObject connectedSystemObject,
         PendingExport? pendingExport,
@@ -47,7 +50,8 @@ public partial class SyncEngine
         IReadOnlySet<Guid>? connectedSystemObjectIdsWithExchangeChange = null,
         IReadOnlyDictionary<int, ProbedAttributeValues>? probedValuesByAttributeId = null,
         IReadOnlySet<Guid>? deletedObjectIds = null,
-        DateTime? exportSettlingCutoff = null)
+        DateTime? exportSettlingCutoff = null,
+        IReadOnlySet<int>? unreadableAttributeIds = null)
     {
         if (pendingExport == null)
         {
@@ -126,9 +130,12 @@ public partial class SyncEngine
             // loaded with the object, which leave it out.
             ProbedValueLookup? probed = null;
             var isProbed = probedLookupByAttrId != null && probedLookupByAttrId.TryGetValue(attrChange.AttributeId, out probed);
-            var confirmed = IsRemovalOfReferenceToDeletedObject(attrChange, deletedObjectIds) || (isProbed
+            // An attribute the import could not read was left as JIM held it, so what the object holds for it shows
+            // nothing of the Connected System: the change is not shown, and is held or retried below like any other.
+            var unreadable = unreadableAttributeIds != null && unreadableAttributeIds.Contains(attrChange.AttributeId);
+            var confirmed = IsRemovalOfReferenceToDeletedObject(attrChange, deletedObjectIds) || (!unreadable && (isProbed
                 ? IsAttributeChangeConfirmedOverProbe(probed!, attrChange)
-                : IsAttributeChangeConfirmedFast(attrIndexByAttrId, attrChange));
+                : IsAttributeChangeConfirmedFast(attrIndexByAttrId, attrChange)));
 
             if (Log.IsEnabled(Serilog.Events.LogEventLevel.Verbose))
             {
@@ -988,6 +995,86 @@ public partial class SyncEngine
             result.PendingExportToDelete = pendingExport;
             return;
         }
+
+        UpdatePendingExportStatus(pendingExport);
+        result.PendingExportToUpdate = pendingExport;
+    }
+
+    /// <summary>
+    /// Whether a change is one an import of an eventually consistent Connected System judges for settling (#3224):
+    /// exported and not judged since (<see cref="PendingExportAttributeChangeStatus.ExportedPendingConfirmation"/>), and
+    /// held neither until an Initial Password is delivered (#2039) nor while Exchange may still owe it (#2021), each of
+    /// which has a judge of its own.
+    /// </summary>
+    public static bool IsAwaitingConfirmationForSettling(PendingExportAttributeValueChange change) =>
+        change.Status == PendingExportAttributeChangeStatus.ExportedPendingConfirmation && !change.AwaitsInitialPassword && !change.AwaitsExchange;
+
+    /// <summary>
+    /// Judges the changes a Pending Export has awaiting confirmation when the import that has just run did not return its
+    /// Connected System Object, for a Connected System whose Connector declares an export settling window (#3224). An
+    /// import judges a change only on an object it returns, and an eventually consistent Connected System need not
+    /// return one: its changes report an object once, and a read of an object it cannot find yet returns nothing. Without
+    /// this, a change such an import held would wait for ever, neither confirmed nor reported nor sent again.
+    /// <list type="bullet">
+    /// <item><b>Held</b> while the change was last exported inside the window (<see cref="IsInsideExportSettlingWindow"/>):
+    /// left exactly as it is, for the caller to state on an execution item, as reconciliation holds it.</item>
+    /// <item><b>Not confirmed</b> once the window has passed: marked
+    /// <see cref="PendingExportAttributeChangeStatus.ExportedNotConfirmed"/>, so the caller reports it and the next export
+    /// sends it again, exactly as for a change an import returned and did not show.</item>
+    /// </list>
+    /// Never confirmed: the import did not read the object, and what JIM holds for it includes the values the export
+    /// itself wrote there. Its last imported value is left as it was for the same reason.
+    /// <para>
+    /// A Create no import has confirmed is judged whole, as a complete read that does not list its object judges it
+    /// (<see cref="IsExportedCreateInsideExportSettlingWindow"/>): held while any of its changes is inside the window, and
+    /// otherwise every one is marked to be sent again, still as a Create, since nothing shows the object exists.
+    /// </para>
+    /// <para>
+    /// The Pending Exports reconciliation leaves alone are left alone here too (Parked and Executing), and so is every
+    /// change with a judge of its own (<see cref="IsAwaitingConfirmationForSettling"/>). Nothing at all is judged when the
+    /// Connector declares no window (a null cutoff): absence from its import says nothing, as it always has.
+    /// </para>
+    /// </summary>
+    public void JudgeChangesAwaitingConfirmationNotReconciled(PendingExport pendingExport, PendingExportReconciliationResult result, DateTime? exportSettlingCutoff)
+    {
+        ArgumentNullException.ThrowIfNull(pendingExport);
+        ArgumentNullException.ThrowIfNull(result);
+
+        if (exportSettlingCutoff == null)
+            return;
+
+        if (pendingExport.Status is PendingExportStatus.Parked or PendingExportStatus.Executing)
+        {
+            Log.Debug("JudgeChangesAwaitingConfirmationNotReconciled: Pending Export {ExportId} status is {Status}; its change(s) awaiting " +
+                "confirmation are left as they are", pendingExport.Id, pendingExport.Status);
+            return;
+        }
+
+        var awaiting = pendingExport.AttributeValueChanges.Where(IsAwaitingConfirmationForSettling).ToList();
+        if (awaiting.Count == 0)
+            return;
+
+        var createIsInsideTheWindow = pendingExport.ChangeType == PendingExportChangeType.Create &&
+            awaiting.Any(change => IsInsideExportSettlingWindow(change, exportSettlingCutoff));
+
+        foreach (var change in awaiting)
+        {
+            if (createIsInsideTheWindow || IsInsideExportSettlingWindow(change, exportSettlingCutoff))
+            {
+                result.HeldForSettlingChanges.Add(change);
+                continue;
+            }
+
+            change.Status = PendingExportAttributeChangeStatus.ExportedNotConfirmed;
+            result.RetryChanges.Add(change);
+        }
+
+        Log.Debug("JudgeChangesAwaitingConfirmationNotReconciled: Pending Export {ExportId} ({ChangeType}) on CSO {CsoId}, which the import did " +
+            "not return: {Held} change(s) held inside the Connector's settling window, {Retry} not confirmed and to be sent again",
+            pendingExport.Id, pendingExport.ChangeType, pendingExport.ConnectedSystemObjectId, result.HeldForSettlingChanges.Count, result.RetryChanges.Count);
+
+        if (result.RetryChanges.Count == 0)
+            return;
 
         UpdatePendingExportStatus(pendingExport);
         result.PendingExportToUpdate = pendingExport;

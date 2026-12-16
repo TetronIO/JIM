@@ -41,11 +41,21 @@ public abstract class GraphImportTestBase
         RunAsync(connectedSystem, ConnectedSystemRunType.FullImport, null, pageSize);
 
     /// <summary>Pages through an import as JIM does, replaying the pagination tokens until none come back.</summary>
-    protected async Task<List<ConnectedSystemImportResult>> RunAsync(ConnectedSystem connectedSystem, ConnectedSystemRunType runType,
-        string? persistedConnectorData, int pageSize = 100)
+    protected Task<List<ConnectedSystemImportResult>> RunAsync(ConnectedSystem connectedSystem, ConnectedSystemRunType runType,
+        string? persistedConnectorData, int pageSize = 100) =>
+        RunAsync(new StubbedTransportGraphConnector(Tenant.Handler), connectedSystem, runType, persistedConnectorData, pageSize);
+
+    /// <summary>
+    /// Runs one import through a Connector the test keeps, as JIM does: the objects to read again are handed over, if
+    /// there are any, before the import connection opens (#3224).
+    /// </summary>
+    private protected async Task<List<ConnectedSystemImportResult>> RunAsync(GraphConnector connector, ConnectedSystem connectedSystem,
+        ConnectedSystemRunType runType, string? persistedConnectorData, int pageSize = 100,
+        IReadOnlyDictionary<string, IReadOnlyList<string>>? objectsToReadAgain = null)
     {
-        var connector = new StubbedTransportGraphConnector(Tenant.Handler);
         var runProfile = new ConnectedSystemRunProfile { Name = runType.ToString(), RunType = runType, PageSize = pageSize };
+        if (objectsToReadAgain != null)
+            connector.SetObjectsToReadAgain(objectsToReadAgain);
         connector.OpenImportConnection(connectedSystem.SettingValues, persistedConnectorData, Logger);
         var results = new List<ConnectedSystemImportResult>();
         var tokens = new List<ConnectedSystemPaginationToken>();

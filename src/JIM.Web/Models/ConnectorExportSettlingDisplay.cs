@@ -27,7 +27,8 @@ public static class ConnectorExportSettlingDisplay
     private static readonly HashSet<string> HeldForSettlingKeys = new(StringComparer.Ordinal)
     {
         nameof(ActivityMessages.ExportAwaitingConfirmation),
-        nameof(ActivityMessages.ExportedCreateAwaitingConfirmation)
+        nameof(ActivityMessages.ExportedCreateAwaitingConfirmation),
+        nameof(ActivityMessages.ExportedCreateNotReturnedAwaitingConfirmation)
     };
 
     /// <summary>

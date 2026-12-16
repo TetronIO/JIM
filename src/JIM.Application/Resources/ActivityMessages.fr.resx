@@ -1338,6 +1338,12 @@
   <data name="ExportedCreateAwaitingConfirmation" xml:space="preserve">
     <value>Nous avons exporté la création de cet objet, et cette importation a lu tous les objets sans le lister pour l’instant. C’est normal pour un système connecté à cohérence à terme, qui peut mettre un certain temps à lister un objet qu’il vient de créer. Rien n’a été renvoyé, et la prochaine importation l’évaluera de nouveau.</value>
   </data>
+  <data name="ExportedCreateNotReturnedAwaitingConfirmation" xml:space="preserve">
+    <value>Nous avons exporté la création de cet objet, et cette importation ne l’a pas encore renvoyé. C’est normal pour un système connecté à cohérence à terme, qui peut mettre un certain temps à montrer un objet qu’il vient de créer. Rien n’a été renvoyé, et la prochaine importation l’évaluera de nouveau.</value>
+  </data>
+  <data name="ExportedCreateNotReturnedNotConfirmed" xml:space="preserve">
+    <value>L’exportation de création a réussi, mais cette importation n’a pas renvoyé l’objet, et le délai que son connecteur accorde au système connecté pour le montrer est écoulé. La création sera retentée lors de la prochaine exportation.</value>
+  </data>
   <data name="ImportAmbiguity" xml:space="preserve">
     <value>Cet objet correspond à {0} objets Metaverse ; {1}. Un objet de système connecté ne peut être joint qu’à un seul objet Metaverse : corrigez les données, ou la règle de correspondance d’objets, afin que ses valeurs en identifient un seul.</value>
   </data>

@@ -55,6 +55,29 @@ public partial class SyncImportTaskProcessor
     // anything held at the start stays held until the next import. Empty until RecordHoldsStandingAtImportStartAsync runs.
     private IReadOnlySet<Guid> _exchangeHoldsQueuedAtImportStart = new HashSet<Guid>();
     private IReadOnlySet<Guid> _metaverseObjectsOwedPasswordAtImportStart = new HashSet<Guid>();
+
+    // The objects with an exported change awaiting confirmation when the Connector began reading, for a Connected System
+    // whose Connector declares an export settling window (#3224). Such an import judges every one of them, whether or not
+    // it returns the object: a Full Import does not pass one over as unchanged, a Delta Import has the Connector read them
+    // again where it can, and whichever the import still does not return are judged from what JIM holds
+    // (JudgeUnreconciledSettlingHoldsAsync). Empty for every other Connector, and until
+    // RecordHoldsStandingAtImportStartAsync runs.
+    private IReadOnlySet<Guid> _exportsAwaitingConfirmationAtImportStart = new HashSet<Guid>();
+
+    // The same objects with their Object Type and External ID, kept only until they are handed to the Connector.
+    private List<ExportAwaitingConfirmationSummary>? _exportAwaitingConfirmationSummaries;
+
+    // The attributes of each object this run could not read and so left as JIM held them, for a Connected System whose
+    // Connector declares an export settling window (#3224): what JIM holds for one is no evidence that an exported change
+    // to it took, since the export itself wrote it there. Only objects with such an attribute are named, which is
+    // nearly none.
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, IReadOnlySet<int>> _unreadableAttributeIdsByCsoId = new();
+
+    // Whether this run read every object in its scope, and at least one, so RetryUnconfirmedExportedCreatesAsync judged the
+    // exported Creates it did not list (#1695, #3210). The judge of the objects the import did not return then leaves
+    // every Create to that step: a complete read is the better witness of an object's absence, and neither states the
+    // other's verdict a second time.
+    private bool _completeReadJudgedExportedCreates;
     private readonly IDbContextFactory<JIM.PostgresData.JimDbContext>? _dbContextFactory;
 
     /// <summary>
@@ -658,6 +681,15 @@ public partial class SyncImportTaskProcessor
                 if (callBasedImportConnector is IConnectorObjectTypeReadOrder readOrderConnector && _connectedSystemRunProfile.RunType == ConnectedSystemRunType.FullImport)
                     await HandTheConnectorTheObjectTypeReadOrderAsync(readOrderConnector);
 
+                // #3224: a Delta Import of an eventually consistent Connected System hands a Connector that can read one
+                // object again the objects with an export awaiting confirmation, likewise before the connection opens,
+                // so each is judged from a real read whether or not the Connected System reports it as changed. A Full
+                // Import reads every object anyway.
+                if (callBasedImportConnector is IConnectorObjectsToReadAgain readAgainConnector && _exportSettlingCutoff != null &&
+                    _connectedSystemRunProfile.RunType == ConnectedSystemRunType.DeltaImport)
+                    HandTheConnectorTheObjectsAwaitingConfirmation(readAgainConnector);
+                _exportAwaitingConfirmationSummaries = null;
+
                 // Tracks whether the import phase below completed without throwing. Read from the
                 // finally block to decide whether a failure while persisting CloseImportConnection's
                 // return value may safely propagate on its own, or must be logged and swallowed so it
@@ -1214,6 +1246,13 @@ public partial class SyncImportTaskProcessor
         using (Diagnostics.Sync.StartSpan("JudgeUnreconciledExchangeHolds"))
         {
             await JudgeUnreconciledExchangeHoldsAsync(updatedCsoIds);
+        }
+
+        // Likewise an exported change an eventually consistent Connected System has not shown, on an object this import
+        // did not return (#3224): held and stated inside the Connector's settling window, reported and sent again after.
+        using (Diagnostics.Sync.StartSpan("JudgeUnreconciledSettlingHolds"))
+        {
+            await JudgeUnreconciledSettlingHoldsAsync(updatedCsoIds);
         }
         reconcileSw.Stop();
         Log.Information("PerformImportAsync: PHASE TIMING — Reconciliation: {ReconcileSeconds:F1}s ({UpdateCount} CSOs)",
@@ -2525,6 +2564,7 @@ public partial class SyncImportTaskProcessor
         if (!_syncEngine.IsExportedCreateUnseenByCompleteRead(ReadEveryObjectInScope, totalObjectsImported, wasSeen: false))
             return;
 
+        _completeReadJudgedExportedCreates = true;
         var processedCsoIds = new HashSet<Guid>(updatedCsoIds);
         processedCsoIds.UnionWith(_csoIdsHeldUnderAnotherObjectType);
         var retried = new List<PendingExport>();
@@ -3407,7 +3447,12 @@ public partial class SyncImportTaskProcessor
                 && matchedEntry.PartitionId == PartitionIdToRecord(result.Placements.GetValueOrDefault(importObject), matchedEntry.PartitionId)
                 // An object the Connector flagged is never skipped (#2066): a skipped object gets no execution item, so
                 // the error would go unreported, and an unreadable value can leave the readable content unchanged.
-                && importObject.ErrorType is null or ConnectedSystemImportObjectError.NotSet;
+                && importObject.ErrorType is null or ConnectedSystemImportObjectError.NotSet
+                // Nor is an object with an export awaiting confirmation, on an eventually consistent Connected System
+                // (#3224): the import that held the change stamped the object with what it read, the value from before
+                // the change, so the same answer again would pass for unchanged and the change would never be judged
+                // again. Diffed, it is reconciled like any object the import returns. Empty for every other Connector.
+                && !_exportsAwaitingConfirmationAtImportStart.Contains(matchedEntry.CsoId);
 
             if (skipEligible)
             {
@@ -4250,6 +4295,11 @@ public partial class SyncImportTaskProcessor
                         connectedSystemObject.PendingImportStateStampRequested = true;
                     }
 
+                    // #3224: which attributes the run left as JIM held them, for reconciliation of an eventually
+                    // consistent Connected System's exports, which must not take such a value for one the import read.
+                    if (_exportSettlingCutoff != null)
+                        RecordUnreadableAttributes(connectedSystemObject.Id, importObject, csObjectType);
+
                     // SPEC-1082 D10: Verification Mode never skips (enforced in HydrateCsoPageAsync),
                     // so every matched object reaches this honest diff. Compare the stored hash and
                     // fingerprint against the freshly computed incoming hash and the diff's own findings.
@@ -4489,6 +4539,26 @@ public partial class SyncImportTaskProcessor
         importObject.AttributeValueErrors is { Count: > 0 } unreadableValues
             ? unreadableValues.Select(v => v.AttributeName).ToHashSet(StringComparer.OrdinalIgnoreCase)
             : [];
+
+    /// <summary>
+    /// Records which of an object's attributes this run could not read (#3224), replacing what an earlier page's copy of
+    /// the same object recorded. Nothing is kept for an object whose attributes were all read, which is nearly every one.
+    /// </summary>
+    private void RecordUnreadableAttributes(Guid connectedSystemObjectId, ConnectedSystemImportObject importObject, ConnectedSystemObjectType objectType)
+    {
+        var unreadableAttributeNames = UnreadableAttributeNames(importObject);
+        if (unreadableAttributeNames.Count == 0)
+        {
+            if (!_unreadableAttributeIdsByCsoId.IsEmpty)
+                _unreadableAttributeIdsByCsoId.TryRemove(connectedSystemObjectId, out _);
+            return;
+        }
+
+        _unreadableAttributeIdsByCsoId[connectedSystemObjectId] = objectType.Attributes
+            .Where(attribute => unreadableAttributeNames.Contains(attribute.Name))
+            .Select(attribute => attribute.Id)
+            .ToHashSet();
+    }
 
     /// <summary>
     /// Drops what the Connector read of each attribute it also found an unreadable value on (#2066). Part of a set read
@@ -6836,6 +6906,38 @@ public partial class SyncImportTaskProcessor
     }
 
     /// <summary>
+    /// #3224: hands a Connector for an eventually consistent Connected System the objects with an exported change awaiting
+    /// confirmation, by Object Type, for the Delta Import about to run to read as well as those the Connected System
+    /// reports as changed. Handed on every such Delta Import, with nothing in it when nothing awaits confirmation, so the
+    /// Connector never reads from an earlier run's objects. Only selected Object Types are named, and only objects that
+    /// have an External ID to be read by: one JIM created that has none yet cannot be asked for.
+    /// </summary>
+    private void HandTheConnectorTheObjectsAwaitingConfirmation(IConnectorObjectsToReadAgain connector)
+    {
+        var selectedTypeNamesById = (_connectedSystem.ObjectTypes ?? []).Where(type => type.Selected).ToDictionary(type => type.Id, type => type.Name);
+        var externalIdsByObjectType = new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase);
+        var handed = 0;
+        foreach (var ofType in (_exportAwaitingConfirmationSummaries ?? []).GroupBy(awaiting => awaiting.ObjectTypeId))
+        {
+            if (!selectedTypeNamesById.TryGetValue(ofType.Key, out var objectTypeName))
+                continue;
+
+            var externalIds = ofType.Select(awaiting => awaiting.ExternalIdAsText()).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
+            if (externalIds.Count == 0)
+                continue;
+
+            externalIdsByObjectType[objectTypeName] = externalIds;
+            handed += externalIds.Count;
+        }
+
+        connector.SetObjectsToReadAgain(externalIdsByObjectType);
+        if (handed > 0)
+            Log.Information("PerformImportAsync: Handed the Connector {Count} object(s) with an export awaiting confirmation to read in this Delta " +
+                "Import, whether or not the Connected System reports them as changed. Connected System {ConnectedSystemId}, Run Profile {RunProfileId}.",
+                handed, _connectedSystem.Id, _connectedSystemRunProfile.Id);
+    }
+
+    /// <summary>
     /// #2715: hands a Connector that keeps a Delta Import watermark per Partition the watermark JIM holds for each
     /// Partition the run targets, null where it holds none, and records those values on the Activity as where each
     /// Partition's read started. The values are fixed for the run from here: the Connector is handed a read-only map,
@@ -7594,6 +7696,19 @@ public partial class SyncImportTaskProcessor
     {
         // Likewise which exports the import is too early to judge, for an eventually consistent Connected System (#3210).
         RecordExportSettlingCutoffAtImportStart();
+
+        // And, for such a Connected System only, which objects have an export awaiting confirmation: this import judges
+        // every one of them, returned or not (#3224). One read, asked of no other Connector.
+        if (_exportSettlingCutoff != null)
+        {
+            _exportAwaitingConfirmationSummaries = await _syncRepo.GetExportAwaitingConfirmationSummariesAsync(
+                _connectedSystem.Id, _connectedSystemRunProfile.Partition?.Id);
+            _exportsAwaitingConfirmationAtImportStart = _exportAwaitingConfirmationSummaries.Select(awaiting => awaiting.ConnectedSystemObjectId).ToHashSet();
+            if (_exportsAwaitingConfirmationAtImportStart.Count > 0)
+                Log.Debug("RecordHoldsStandingAtImportStartAsync: Connected System {ConnectedSystemId} starts its import with {Count} object(s) holding " +
+                    "an exported change awaiting confirmation; each is judged by this import whether or not it returns the object",
+                    _connectedSystem.Id, _exportsAwaitingConfirmationAtImportStart.Count);
+        }
 
         _exchangeHoldsQueuedAtImportStart = await _syncRepo.GetConnectedSystemObjectIdsWithQueuedExchangeHoldsAsync(_connectedSystem.Id);
 

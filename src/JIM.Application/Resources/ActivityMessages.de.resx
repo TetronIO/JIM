@@ -1336,6 +1336,12 @@
   <data name="ExportedCreateAwaitingConfirmation" xml:space="preserve">
     <value>Wir haben das Erstellen dieses Objekts exportiert, und dieser Import hat alle Objekte gelesen und führt es noch nicht auf. Das ist bei einem letztendlich konsistenten verbundenen System zu erwarten, das eine Weile brauchen kann, bis es ein gerade erstelltes Objekt auflistet. Es wurde nichts erneut gesendet, und der nächste Import beurteilt es erneut.</value>
   </data>
+  <data name="ExportedCreateNotReturnedAwaitingConfirmation" xml:space="preserve">
+    <value>Wir haben das Erstellen dieses Objekts exportiert, und dieser Import hat es noch nicht zurückgegeben. Das ist bei einem letztendlich konsistenten verbundenen System zu erwarten, das eine Weile brauchen kann, bis es ein gerade erstelltes Objekt zeigt. Es wurde nichts erneut gesendet, und der nächste Import beurteilt es erneut.</value>
+  </data>
+  <data name="ExportedCreateNotReturnedNotConfirmed" xml:space="preserve">
+    <value>Der Create-Export war erfolgreich, aber dieser Import hat das Objekt nicht zurückgegeben, und die Zeit, die sein Connector dem verbundenen System einräumt, um es zu zeigen, ist abgelaufen. Das Erstellen wird beim nächsten Export erneut versucht.</value>
+  </data>
   <data name="ImportAmbiguity" xml:space="preserve">
     <value>Dieses Objekt entspricht {0} Metaverse-Objekten, daher gilt: {1}. Ein Objekt im verbundenen System kann nur mit einem Metaverse-Objekt verknüpft werden: Korrigieren Sie die Daten oder die Objektabgleichsregel, sodass seine Werte genau eines identifizieren.</value>
   </data>

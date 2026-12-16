@@ -258,6 +258,10 @@ public interface ISyncEngine
     /// the Connector declares no window, in which case nothing is held on that account. A held change keeps its status,
     /// is listed in <see cref="PendingExportReconciliationResult.HeldForSettlingChanges"/>, and is the caller's to state
     /// on the object's execution item.</param>
+    /// <param name="unreadableAttributeIds">The attributes of this object the import could not read, and so left as JIM
+    /// already held them, or null when it read them all. A change to one is never confirmed by what the object holds,
+    /// which for a change just exported is the value the export itself wrote there (#3224): it is held or retried as
+    /// any change the import does not show.</param>
     void ReconcileCsoAgainstPendingExport(
         ConnectedSystemObject connectedSystemObject,
         PendingExport? pendingExport,
@@ -266,7 +270,24 @@ public interface ISyncEngine
         IReadOnlySet<Guid>? connectedSystemObjectIdsWithExchangeChange = null,
         IReadOnlyDictionary<int, ProbedAttributeValues>? probedValuesByAttributeId = null,
         IReadOnlySet<Guid>? deletedObjectIds = null,
-        DateTime? exportSettlingCutoff = null);
+        DateTime? exportSettlingCutoff = null,
+        IReadOnlySet<int>? unreadableAttributeIds = null);
+
+    /// <summary>
+    /// Judges the changes a Pending Export has awaiting confirmation when the import that has just run did not return its
+    /// Connected System Object, for a Connected System whose Connector declares an export settling window (#3224): each
+    /// is held while it was last exported inside the window, and otherwise marked not confirmed, to be reported and sent
+    /// again. Never confirmed, since the import did not read the object. A Create no import has confirmed is judged
+    /// whole; a Parked or Executing export, and a change held for an Initial Password or for Exchange, are left as they
+    /// are; and nothing is judged when <paramref name="exportSettlingCutoff"/> is null.
+    /// This method does NOT perform any database operations; the caller persists <c>result.PendingExportToUpdate</c>.
+    /// </summary>
+    /// <param name="pendingExport">The object's Pending Export.</param>
+    /// <param name="result">Receives the held changes, the changes not confirmed, and the Pending Export to persist when
+    /// any was not confirmed.</param>
+    /// <param name="exportSettlingCutoff">The instant after which an export is still inside the Connector's settling
+    /// window (<c>SyncEngine.GetExportSettlingCutoff</c>), or null when the Connector declares none.</param>
+    void JudgeChangesAwaitingConfirmationNotReconciled(PendingExport pendingExport, PendingExportReconciliationResult result, DateTime? exportSettlingCutoff);
 
     /// <summary>
     /// Judges the connector-defined changes a Pending Export holds while Exchange may still owe them (#2021) when the

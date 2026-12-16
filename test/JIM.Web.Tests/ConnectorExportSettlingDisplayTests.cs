@@ -163,6 +163,9 @@ public class ConnectorExportSettlingDisplayTests
     private static JimMessage HeldCreate() =>
         ActivityMessage.Create(nameof(ActivityMessages.ExportedCreateAwaitingConfirmation));
 
+    private static JimMessage HeldCreateNotReturned() =>
+        ActivityMessage.Create(nameof(ActivityMessages.ExportedCreateNotReturnedAwaitingConfirmation));
+
     [Test]
     public void ConnectorPageFor_AHeldChange_ForAnAdministrator_IsTheConnectorsPage()
     {
@@ -174,6 +177,13 @@ public class ConnectorExportSettlingDisplayTests
     public void ConnectorPageFor_AHeldCreate_ForAnAdministrator_IsTheConnectorsPage()
     {
         Assert.That(ConnectorExportSettlingDisplay.ConnectorPageFor(HeldCreate(), EntraId, isAdministrator: true),
+            Is.EqualTo("/admin/connected-systems/connectors/6"));
+    }
+
+    [Test]
+    public void ConnectorPageFor_AHeldCreateTheImportDidNotReturn_ForAnAdministrator_IsTheConnectorsPage()
+    {
+        Assert.That(ConnectorExportSettlingDisplay.ConnectorPageFor(HeldCreateNotReturned(), EntraId, isAdministrator: true),
             Is.EqualTo("/admin/connected-systems/connectors/6"));
     }
 

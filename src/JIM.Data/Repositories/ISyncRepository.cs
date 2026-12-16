@@ -2207,6 +2207,25 @@ public interface ISyncRepository
         DateTime exportedAfter);
 
     /// <summary>
+    /// Every Connected System Object of a Connected System with an exported change no import has judged since it was last
+    /// sent (<see cref="PendingExportAttributeChangeStatus.ExportedPendingConfirmation"/>), one row per object with its
+    /// Object Type and its primary External ID. A change held until an Initial Password is delivered (#2039) or while
+    /// Exchange may still owe it (#2021) does not count: each has a judge of its own.
+    /// <para>
+    /// Asked once per import, before the Connector reads anything, and only for a Connected System whose Connector
+    /// declares an export settling window (#3224). Such an import judges every change it holds for settling whether or
+    /// not it returns the object: a Full Import does not pass these objects over as unchanged, a Delta Import has the
+    /// Connector read them again, and whichever of them the import still does not return are judged from what JIM
+    /// holds. Reads the Connected System's Pending Exports through their index on the Connected System, and each
+    /// one's changes through their foreign key's index, so it is bounded by what the Connected System has queued.
+    /// </para>
+    /// </summary>
+    /// <param name="connectedSystemId">The Connected System the import reads.</param>
+    /// <param name="partitionId">The Partition the import is scoped to, or null when it reads the whole Connected
+    /// System. Only objects in that Partition are returned: an import of one Partition says nothing of another's.</param>
+    Task<List<ExportAwaitingConfirmationSummary>> GetExportAwaitingConfirmationSummariesAsync(int connectedSystemId, int? partitionId = null);
+
+    /// <summary>
     /// The Metaverse Object each given Connected System Object is joined to, by Connected System Object id; an object
     /// joined to none, or that no longer exists, is left out. Asked only for the objects named by references a Pending
     /// Export holds for settling (#3210): a reference is resolved to the object it names when it is exported, where an
