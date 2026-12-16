@@ -529,9 +529,10 @@ try {
     Write-TestStep "Restore" "The deleted user, restored from deleted items, comes back to the group"
 
     # Restoring a user needs User.DeleteRestore.All, which the CI app holds and the Connector app does not. Entra ID
-    # restores the user under the id they had, with the memberships they had.
+    # restores the user under the id they had, with the memberships they had. The request takes a JSON body, empty
+    # here: Microsoft Graph refuses one with no content type (415).
     $restoreToken = Get-EntraIdLabGraphToken -TenantId $tenantId -ClientId $ciClientId
-    $null = Invoke-EntraIdConnectorLabGraph -Token $restoreToken -Method Post -Path "/directory/deletedItems/$($entraIds[$leaver.AccountName])/restore"
+    $null = Invoke-EntraIdConnectorLabGraph -Token $restoreToken -Method Post -Path "/directory/deletedItems/$($entraIds[$leaver.AccountName])/restore" -Body @{}
     $leavers.Members.Add($leaver.AccountName)
 
     Wait-EntraState -Description "Graph to show the restored user and their membership" -Check {
