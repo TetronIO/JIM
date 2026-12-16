@@ -72,6 +72,10 @@ jobs:
           $text = (Get-Content -LiteralPath .env.example -Raw) -replace '(?m)^JIM_DB_PASSWORD=.*$', "JIM_DB_PASSWORD=$password"
           Set-Content -LiteralPath .env -Value $text -NoNewline
 
+      # Docker Hub images come through the mirror first, as in CI (#3234).
+      - name: Pull Docker Hub images through a mirror
+        uses: ./.github/actions/docker-hub-mirror
+
       # Docker Hub refuses a runner address for a while when others on it have failed to sign in (429, "too many failed
       # login attempts for username or IP address"), and the image builds and the volume-seeding sidecar then fail before a
       # scenario starts. Pull the sidecar images up front, waiting out a refusal, as the lab workflow does.
