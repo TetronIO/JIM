@@ -93,6 +93,26 @@ So there are two routes for JIM to manage an object in Entra ID:
 
 The object moves into or out of an export rule's scope on the import that reads the change. After a takeover, Microsoft's directory synchronisation writes Active Directory's values over what JIM wrote while Entra ID managed the object. JIM never switches an object's Source of Authority, and the Connector does not ask for the permissions that would let it (`User-OnPremisesSyncBehavior.ReadWrite.All` and `Group-OnPremisesSyncBehavior.ReadWrite.All`).
 
+### Eventual consistency
+
+Entra ID is eventually consistent. It keeps copies of a tenant's directory in several datacentres: a change is written to one, reaches the others afterwards, and Microsoft Graph can answer a request from a copy the change has not reached. An application that signs in as itself, as this Connector does, is not promised that a read sees the write before it, as Microsoft describes under [Data consistency](https://learn.microsoft.com/entra/architecture/architecture#data-consistency). The delay is often a few seconds, and Microsoft says it [can be several minutes](https://learn.microsoft.com/troubleshoot/entra/entra-id/app-integration/404-not-found-error-manage-objects-microsoft-graph). It is how the service works in every tenant, not a fault in one.
+
+A Connected System that JIM reads and writes on one server differs: the [JIM LDAP Connector](jim-ldap-connector.md), for one, pins a domain controller, which answers a read with what was last written to it. So a run against Entra ID can meet answers that are behind, where a run against such a system does not. The Connector asks again where it can tell an answer is behind, and what it cannot settle within a run, the next run picks up with nothing to repeat by hand:
+
+| Entra ID | Within the run, the Connector | The next run |
+|----------|-------------------------------|--------------|
+| Refuses a write that refers to an object created moments before, as not found | Sends the write again after 2, 5 and 10 seconds | The next export sends it again, as a Missing Dependency ([Export](#export)) |
+| Does not list an object JIM created, when the import after the export runs | Stages what Entra ID lists | If JIM sends the create again, the Connector finds the object already made and updates it, so nothing is created twice ([Export](#export)) |
+| Answers a read of a changed object with its values from before the change | Compares the read with the change Microsoft Graph reported, and reads the object again while they differ | The next Delta Import reads the object again ([Full and Delta Import](#full-and-delta-import)) |
+| Lists a group created moments ago, and answers that it does not exist when asked for its members or owners | Asks again after 2, 5 and 10 seconds | The next Delta Import reads the group again ([Full and Delta Import](#full-and-delta-import)) |
+| Does not report a change made moments ago to a Delta Import | Has nothing to read | The next Delta Import is told of the change |
+
+So read one import as what Entra ID answered at that moment, not as the last word on a change made just before it:
+
+- **Run Delta Imports on a [Schedule](../configuration/schedules.md).** Each one reads what the one before could not.
+- **Before concluding that a change was missed, run another Delta Import.**
+- **In a tenant that synchronises from Active Directory, allow for Microsoft's directory synchronisation as well.** A change made in Active Directory reaches Entra ID on its next cycle, and only then can an import read it ([Source of Authority](#source-of-authority)).
+
 ### Full and Delta Import
 
 A Full Import reads every user and group, and records where the next Delta Import starts from. A Delta Import asks Microsoft Graph what changed since then, reads each changed object again in full, and stages a removed object as deleted.
