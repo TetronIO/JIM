@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - ✨ Pause synchronisation for the whole of JIM while you make a change: due Schedules are skipped, runs requested by scripts are refused with who paused and why, work under way finishes, and administrators can still start runs by hand. Pause and resume from the portal's new status bar, the REST API or `Suspend-JIMSynchronisation` and `Resume-JIMSynchronisation`. (#1619)
 - ✨ Test sign-in settings before you change them: **Test sign-in settings** on **Admin > Service Settings**, `Test-JIMSsoConfiguration` and the REST API check them, client secret included, against your identity provider and the Metaverse, and change nothing. (#3151)
 - ✨ An export Microsoft Entra ID has not caught up with yet, a change it does not show or a created object it does not list, is held for ten minutes, not warned about and sent again: the object's execution item says so, and the Activity counts such exports. (#3210)
+- ✨ A Connector's page, the REST API, `Get-JIMConnectorDefinition` and configuration snapshots show how long the Connector holds an export its eventually consistent Connected System does not show yet: ten minutes for Microsoft Entra ID. (#3217)
 
 ### Changed
 

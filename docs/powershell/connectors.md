@@ -112,6 +112,7 @@ The Connectors, or with `-Id` or `-Name` the one Connector, with its settings an
 | `SupportsUniquenessProbe` | `bool` | Whether the Connector can search the Connected System for values already in use, so that generating a unique value can avoid one held by an account JIM has never imported. |
 | `SupportsUniquenessRejectionClassification` | `bool` | Whether the Connector reports an export refused because a value is already in use as that, rather than as an ordinary export failure, so that JIM can generate another value. |
 | `SupportsDisable` | `bool` | Whether the Connector can disable an account rather than delete it, so an export Synchronisation Rule may deprovision with Disable. |
+| `ExportSettlingWindow` | `string` | How long the Connector holds an export that its Connected System does not show yet, as a duration such as 00:10:00, where that system is eventually consistent; empty when the Connector declares no such window. Until it has passed, an exported change an import does not show is held: it is not reported and not sent again. |
 | `ExternalIdsUniqueAcrossObjectTypes` | `bool` | Whether an external ID identifies one object across every Object Type of a Connected System using the Connector. When true, an import refuses an object that has changed Object Type, rather than treating it as a deletion and a new object, unless the Full Import Run Profile allows Object Type changes. When false, a Run Profile's Allow Object Type Changes setting has no effect. |
 | `SchemaStandard` | `string` | Which standard's attribute names the Connector's schema follows, such as Scim or Ldap; NotSet when it follows none. JIM uses it to suggest Standard Mappings. |
 <!-- END GENERATED: Get-JIMConnectorDefinition -->
@@ -136,6 +137,12 @@ Get-JIMConnectorDefinition -Id 1
 Get-JIMConnectorDefinition |
     ForEach-Object { Get-JIMConnectorDefinition -Id $_.Id } |
     Where-Object { $_.SupportsDeltaImport }
+```
+
+```powershell title="See how long a Connector holds an export its Connected System does not show yet"
+# A duration such as 00:10:00 for a Connector whose Connected System is
+# eventually consistent; empty for every other Connector.
+(Get-JIMConnectorDefinition -Name "JIM Microsoft Entra ID Connector").ExportSettlingWindow
 ```
 
 ---

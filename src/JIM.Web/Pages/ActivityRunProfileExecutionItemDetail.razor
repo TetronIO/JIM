@@ -373,6 +373,14 @@
                             @ActivityText.ExecutionItemInformationHeading
                         </MudText>
                         <MudText Typo="Typo.body1">@MessageDisplay.Show(_activityRunProfileExecutionItem.InformationMessageDetail, _activityRunProfileExecutionItem.InformationMessage)</MudText>
+                        @* Where the statement is that an export is awaiting confirmation, the Connector's page says for how
+                           long (#3217). That page is for administrators, so the link is offered to them alone. *@
+                        @if (ConnectorExportSettlingDisplay.ConnectorPageFor(_activityRunProfileExecutionItem.InformationMessageDetail, _runConnectedSystemHeader ?? _connectedSystemHeader, _isAdministrator) is { } connectorPage)
+                        {
+                            <MudText Typo="Typo.body1">
+                                <MudLink Href="@connectorPage" data-testid="jim-export-settling-connector-link">@ActivityText.ExecutionItemExportSettlingConnectorLink</MudLink>
+                            </MudText>
+                        }
                     </div>
                 </MudAlert>
             }

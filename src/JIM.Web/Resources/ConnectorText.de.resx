@@ -96,6 +96,15 @@
   <data name="Disable" xml:space="preserve">
     <value>Deaktivieren</value>
   </data>
+  <data name="EventuallyConsistent" xml:space="preserve">
+    <value>Letztendlich konsistent</value>
+  </data>
+  <data name="EventuallyConsistentWithin" xml:space="preserve">
+    <value>Letztendlich konsistent: Exporte brauchen bis zu {0}</value>
+  </data>
+  <data name="EventuallyConsistentHelp" xml:space="preserve">
+    <value>Ein letztendlich konsistentes verbundenes System kann eine Weile brauchen, bis es eine angenommene Änderung zeigt. Gibt der Connector an, wie lange, wird ein Export, den ein Import noch nicht zeigt, so lange zurückgehalten, bevor er gemeldet und erneut gesendet wird.</value>
+  </data>
   <data name="Hierarchy" xml:space="preserve">
     <value>Hierarchie</value>
   </data>

@@ -98,6 +98,15 @@
   <data name="Disable" xml:space="preserve">
     <value>Désactivation</value>
   </data>
+  <data name="EventuallyConsistent" xml:space="preserve">
+    <value>Cohérence à terme</value>
+  </data>
+  <data name="EventuallyConsistentWithin" xml:space="preserve">
+    <value>Cohérence à terme : les exportations apparaissent dans un délai de {0}</value>
+  </data>
+  <data name="EventuallyConsistentHelp" xml:space="preserve">
+    <value>Un système connecté à cohérence à terme peut mettre un certain temps à montrer une modification qu’il a acceptée. Lorsque le connecteur indique ce délai, une exportation qu’une importation ne montre pas encore est retenue pendant ce délai avant d’être signalée et renvoyée.</value>
+  </data>
   <data name="Hierarchy" xml:space="preserve">
     <value>Hiérarchie</value>
   </data>

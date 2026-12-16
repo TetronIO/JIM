@@ -135,6 +135,92 @@ public class ConnectorDeclarationSyncTests
         Assert.That(definition.SupportsPaging, Is.False);
     }
 
+    /// <summary>
+    /// A Connector for an eventually consistent Connected System, as the seeding pass sees it: its flags, and the
+    /// export settling window it declares on IConnectorExportSettling (#3210).
+    /// </summary>
+    private sealed class DeclaredCapabilitiesWithSettling : IConnectorCapabilities, IConnectorExportSettling
+    {
+        public bool SupportsFullImport => true;
+        public bool SupportsDeltaImport => true;
+        public bool SupportsExport => true;
+        public bool SupportsPartitions => false;
+        public bool SupportsPartitionContainers => false;
+        public bool SupportsSecondaryExternalId => false;
+        public bool SupportsUserSelectedExternalId => false;
+        public bool SupportsUserSelectedAttributeTypes => false;
+        public bool SupportsUserSelectedAttributePlurality => false;
+        public bool SupportsAutoConfirmExport => false;
+        public bool SupportsParallelExport => true;
+        public bool SupportsPaging => true;
+        public bool SupportsFilePaths => false;
+        public bool SupportsPasswordSet => false;
+        public bool SupportsPasswordPolicyDiscovery => false;
+        public bool SupportsUniquenessProbe => false;
+        public bool SupportsUniquenessRejectionClassification => false;
+        public TimeSpan? ExportSettlingWindow { get; init; }
+    }
+
+    [Test]
+    public void ApplyConnectorDeclarations_ExportSettlingWindow_IsCopiedWithTheCapabilities()
+    {
+        var definition = new ConnectorDefinition { Name = "Test Connector" };
+        var declared = new DeclaredCapabilitiesWithSettling { ExportSettlingWindow = TimeSpan.FromMinutes(10) };
+
+        var changed = SeedingServer.ApplyConnectorDeclarations(declared, definition);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(changed, Is.True);
+            Assert.That(definition.ExportSettlingWindow, Is.EqualTo(TimeSpan.FromMinutes(10)));
+        }
+    }
+
+    [Test]
+    public void ApplyConnectorDeclarations_DefinitionFromBeforeTheWindowWasStored_GainsItAndReportsAChange()
+    {
+        // A deployment upgraded from a JIM version that did not store the window (#3217): every flag is already as
+        // the Connector declares it, and the window alone is missing.
+        var declared = new DeclaredCapabilitiesWithSettling { ExportSettlingWindow = TimeSpan.FromMinutes(10) };
+        var definition = new ConnectorDefinition { Name = "Test Connector" };
+        SeedingServer.ApplyConnectorDeclarations(declared, definition);
+        definition.ExportSettlingWindow = null;
+
+        var changed = SeedingServer.ApplyConnectorDeclarations(declared, definition);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(changed, Is.True, "a change must be reported, or the definition is never written back");
+            Assert.That(definition.ExportSettlingWindow, Is.EqualTo(TimeSpan.FromMinutes(10)));
+        }
+    }
+
+    [Test]
+    public void ApplyConnectorDeclarations_WindowTheConnectorNoLongerDeclares_IsCleared()
+    {
+        var definition = new ConnectorDefinition { Name = "Test Connector", ExportSettlingWindow = TimeSpan.FromMinutes(10) };
+
+        var changed = SeedingServer.ApplyConnectorDeclarations(new DeclaredCapabilities(), definition);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(changed, Is.True);
+            Assert.That(definition.ExportSettlingWindow, Is.Null);
+        }
+    }
+
+    [Test]
+    public void ApplyConnectorDeclarations_ConvergedWindow_ReportsNoChange()
+    {
+        var declared = new DeclaredCapabilitiesWithSettling { ExportSettlingWindow = TimeSpan.FromMinutes(10) };
+        var definition = new ConnectorDefinition { Name = "Test Connector" };
+        SeedingServer.ApplyConnectorDeclarations(declared, definition);
+
+        var changed = SeedingServer.ApplyConnectorDeclarations(declared, definition);
+
+        Assert.That(changed, Is.False);
+    }
+
     [Test]
     public void LdapConnector_DeclaresTheLdapVocabulary()
     {

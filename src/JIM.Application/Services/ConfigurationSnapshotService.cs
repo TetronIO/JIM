@@ -1319,6 +1319,9 @@ public class ConfigurationSnapshotService
         Add(children, "supportsUserSelectedAttributeTypes", Render(definition.SupportsUserSelectedAttributeTypes), "User-selected attribute types");
         Add(children, "supportsUserSelectedAttributePlurality", Render(definition.SupportsUserSelectedAttributePlurality), "User-selected attribute plurality");
         Add(children, "supportsAutoConfirmExport", Render(definition.SupportsAutoConfirmExport), "Auto-confirm export");
+        // How long an export an import does not show yet is held before it is reported and sent again (#3210, #3217).
+        // Recorded only where the Connector declares a window, as a duration ("00:10:00"); no node means no window.
+        Add(children, "exportSettlingWindow", Render(definition.ExportSettlingWindow), "Export settling window");
         Add(children, "supportsParallelExport", Render(definition.SupportsParallelExport), "Parallel export");
         Add(children, "supportsPaging", Render(definition.SupportsPaging), "Paging");
         Add(children, "supportsFilePaths", Render(definition.SupportsFilePaths), "File paths");

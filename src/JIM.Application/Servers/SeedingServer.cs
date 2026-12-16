@@ -1623,9 +1623,10 @@ internal class SeedingServer
     }
 
     /// <summary>
-    /// Copies everything a Connector declares about itself (capability flags and the advisory schema standard)
-    /// onto its Connector Definition, and reports whether anything actually changed so the caller can decide
-    /// whether to persist and audit an update.
+    /// Copies everything a Connector declares about itself (capability flags, the advisory schema standard, and the
+    /// export settling window of a Connector for an eventually consistent Connected System, #3217) onto its Connector
+    /// Definition, and reports whether anything actually changed so the caller can decide whether to persist and
+    /// audit an update.
     /// Shared by the create and startup-reconcile paths: a declaration added to <see cref="IConnectorCapabilities"/>
     /// is applied to fresh installs and existing deployments alike, from one place.
     /// </summary>

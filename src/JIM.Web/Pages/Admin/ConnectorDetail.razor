@@ -77,6 +77,16 @@
                                     <MudCheckBox @bind-Value="@_connector.SupportsAutoConfirmExport" Disabled="true">@ConnectorText.AutoConfirmExport</MudCheckBox>
                                     <MudCheckBox @bind-Value="@_connector.SupportsParallelExport" Disabled="true">@ConnectorText.ParallelExport</MudCheckBox>
                                     <MudCheckBox @bind-Value="@_connector.SupportsDisable" Disabled="true">@ConnectorText.Disable</MudCheckBox>
+                                    @* Not a flag but a duration the Connector declares (#3210, #3217): ticked with the window
+                                       where it declares one, unticked without it where it does not. Read-only as every
+                                       capability is, so the tick is bound one way. The help sits beside the label and not
+                                       inside it, because a disabled tick box's label does not take a click. *@
+                                    <div class="d-flex align-center">
+                                        <MudCheckBox T="bool" Value="@ConnectorExportSettlingDisplay.IsDeclared(_connector.ExportSettlingWindow)" Disabled="true">@ConnectorExportSettlingDisplay.Label(_connector.ExportSettlingWindow)</MudCheckBox>
+                                        <InfoPopover Title="@ConnectorText.EventuallyConsistent">
+                                            @ConnectorText.EventuallyConsistentHelp
+                                        </InfoPopover>
+                                    </div>
                                 </MudItem>
                                 <MudItem xs="12" sm="6" md="3">
                                     <MudText Typo="Typo.subtitle2">@ConnectorText.Hierarchy</MudText>

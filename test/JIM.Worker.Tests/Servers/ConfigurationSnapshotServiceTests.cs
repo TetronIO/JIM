@@ -1255,6 +1255,34 @@ public class ConfigurationSnapshotServiceTests
     }
 
     [Test]
+    public void CreateSnapshot_ConnectorDefinition_CapturesTheExportSettlingWindowWithTheCapabilities()
+    {
+        // How long the Connector holds an export its Connected System does not show yet (#3210) decides when a
+        // mismatch is reported, so a Connector upgrade that changes it belongs in the definition's history (#3217).
+        var definition = new ConnectorDefinition { Id = 7, Name = "Entra ID", ExportSettlingWindow = TimeSpan.FromMinutes(10) };
+
+        var snapshot = _service.CreateSnapshot(definition, HashKey);
+
+        var capabilities = Child(snapshot.Root, "capabilities")!;
+        var window = Child(capabilities, "exportSettlingWindow");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(window?.Value, Is.EqualTo("00:10:00"));
+            Assert.That(window?.Label, Is.EqualTo("Export settling window"));
+        }
+    }
+
+    [Test]
+    public void CreateSnapshot_ConnectorDefinition_WithNoExportSettlingWindow_RecordsNone()
+    {
+        var definition = new ConnectorDefinition { Id = 7, Name = "LDAP" };
+
+        var snapshot = _service.CreateSnapshot(definition, HashKey);
+
+        Assert.That(Child(Child(snapshot.Root, "capabilities")!, "exportSettlingWindow"), Is.Null);
+    }
+
+    [Test]
     public void CreateSnapshot_ConnectorDefinition_CapturesMetadataCapabilitiesSettingsAndFiles()
     {
         var definition = new ConnectorDefinition
