@@ -157,6 +157,7 @@ nav:
       - Run Profiles: configuration/run-profiles.md
       - Synchronisation Rules: configuration/synchronisation-rules.md
       - Scoping Criteria: configuration/scoping-criteria.md
+      - Testing and Previewing Scope: configuration/testing-and-previewing-scope.md
       - Object Matching Rules: configuration/object-matching-rules.md
       - Attribute Mappings: configuration/attribute-mappings.md
       - Configuration Tests: configuration/configuration-tests.md

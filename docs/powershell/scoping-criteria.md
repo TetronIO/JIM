@@ -476,7 +476,7 @@ Remove-JIMScopingCriterion -SyncRuleId 5 -GroupId 2 -CriterionId 7
 
 ## :material-test-tube: Test-JIMScope
 
-Tests whether an object would be in scope of a Synchronisation Rule, criterion by criterion, as of a chosen time, and when that would change. See [Testing a scope](../configuration/scoping-criteria.md#testing-a-scope).
+Tests whether an object would be in scope of a Synchronisation Rule, criterion by criterion, as of a chosen time, and when that would change. See [Testing a scope](../configuration/testing-and-previewing-scope.md#testing-a-scope).
 
 <!-- BEGIN GENERATED: Test-JIMScope -->
 ### Syntax

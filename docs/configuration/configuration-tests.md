@@ -133,7 +133,7 @@ A Synchronisation Rule holds at most 200 test cases, and so do a Connected Syste
 ## :material-book-open-variant-outline: Related
 
 - [Expressions](../concepts/expressions.md#testing-an-expression): testing an Attribute Flow's expression as you write it
-- [Scoping Criteria](scoping-criteria.md#testing-a-scope): testing a Scope
+- [Scoping Criteria](testing-and-previewing-scope.md#testing-a-scope): testing a Scope
 - [Object Matching Rules](object-matching-rules.md#testing-a-rule): testing an Object Matching Rule
 - [Generated Values](generated-values.md)
 - [Configuration Tests cmdlets](../powershell/configuration-tests.md)
