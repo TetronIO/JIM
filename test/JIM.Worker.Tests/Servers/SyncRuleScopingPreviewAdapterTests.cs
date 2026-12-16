@@ -115,9 +115,15 @@ public class SyncRuleScopingPreviewAdapterTests
             .ReturnsAsync((IReadOnlyCollection<Guid> ids) => ids.ToDictionary(id => id, _ => new HashSet<int> { RuleId }));
         // The import rules that can hold a join an export rule's Disconnect would break (#3170) are read from the same store.
         coverageRepo.Setup(r => r.GetSyncRulesAsync(It.IsAny<int>(), It.IsAny<bool>(), It.IsAny<bool>())).ReturnsAsync(() => _rules);
+        // An identity entering an export rule's scope with an account is put to the preview engine (#3228). This fixture's
+        // repository is a stub that holds no accounts' values, so the engine finds nothing to answer with; the values it
+        // reports are asserted in SyncRuleScopingPreviewExportValuesTests, which runs the engine over a real repository.
+        coverageRepo.Setup(r => r.GetAllSyncRulesAsync(It.IsAny<bool>())).ReturnsAsync(() => _rules);
+        coverageRepo.Setup(r => r.GetMetaverseObjectsByIdsNoTrackingAsync(It.IsAny<IEnumerable<Guid>>())).ReturnsAsync([]);
+        coverageRepo.Setup(r => r.GetConnectorDefinitionNamesAsync(It.IsAny<IReadOnlyCollection<int>>())).ReturnsAsync([]);
         _repo.Setup(r => r.Sync).Returns(coverageRepo.Object);
 
-        _jim = new JimApplication(_repo.Object);
+        _jim = new JimApplication(_repo.Object, syncRepository: coverageRepo.Object);
     }
 
     [TearDown]

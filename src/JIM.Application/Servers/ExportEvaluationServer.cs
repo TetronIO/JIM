@@ -690,6 +690,8 @@ public class ExportEvaluationServer
         {
             // The Pending Export this group has staged so far in this evaluation, so the next rule's changes merge into it.
             PendingExport? groupPendingExport = null;
+            // Whether it was staged by this evaluation (and so is reported whole through its own outcome) or came from the caller's batch.
+            var groupPendingExportStagedHere = false;
 
             foreach (var exportRule in group.OrderedRules)
             {
@@ -720,7 +722,8 @@ public class ExportEvaluationServer
                         stageEveryMapping: fullSends != null &&
                             cache.CsoLookup.TryGetValue((mvo.Id, exportRule.ConnectedSystemId), out var coveredAccount) &&
                             fullSends.Contains((coveredAccount.Id, exportRule.Id)),
-                        appendedChanges: result.AppendedChanges);
+                        appendedChanges: result.AppendedChanges,
+                        groupPendingExportStagedHere: groupPendingExportStagedHere);
 
                     result.CsoAlreadyCurrentCount += csoAlreadyCurrentCount;
 
@@ -728,6 +731,7 @@ public class ExportEvaluationServer
                     {
                         result.PendingExports.Add(pendingExport);
                         groupPendingExport = pendingExport;
+                        groupPendingExportStagedHere = true;
                     }
 
                     // Merged into an already-staged Pending Export (#242): never added to PendingExports (it
@@ -739,7 +743,11 @@ public class ExportEvaluationServer
                         if (!result.PendingExports.Contains(mergedExistingPendingExport) &&
                             !result.MergedExistingPendingExports.Contains(mergedExistingPendingExport))
                             result.MergedExistingPendingExports.Add(mergedExistingPendingExport);
-                        groupPendingExport ??= mergedExistingPendingExport;
+                        if (groupPendingExport == null)
+                        {
+                            groupPendingExport = mergedExistingPendingExport;
+                            groupPendingExportStagedHere = false;
+                        }
                     }
 
                     // Collect provisioning CSOs for batch creation when deferSave is true, recording
@@ -905,7 +913,8 @@ public class ExportEvaluationServer
                 mvo, planned.Rule, changedAttributes: [], cache, deferSave, existingPendingExports: existingPendingExports,
                 withdrawals: result.Withdrawals,
                 groupPendingExport: stagedForAccount.GetValueOrDefault(planned.Account.Id), recallChanges: planned.Changes,
-                withdrawQueuedChangesOfRuleId: planned.Rule.Id, appendedChanges: result.AppendedChanges);
+                withdrawQueuedChangesOfRuleId: planned.Rule.Id, appendedChanges: result.AppendedChanges,
+                groupPendingExportStagedHere: stagedForAccount.TryGetValue(planned.Account.Id, out var stagedHere) && result.PendingExports.Contains(stagedHere));
 
             if (pendingExport != null)
             {
@@ -3632,7 +3641,8 @@ public class ExportEvaluationServer
         bool stageEveryMapping = false,
         List<PendingExportAttributeValueChange>? recallChanges = null,
         int? withdrawQueuedChangesOfRuleId = null,
-        List<PendingExportChangesAppended>? appendedChanges = null)
+        List<PendingExportChangesAppended>? appendedChanges = null,
+        bool groupPendingExportStagedHere = false)
     {
         // Find existing CSO using cached lookup instead of database query
         var lookupKey = (mvo.Id, exportRule.ConnectedSystemId);
@@ -3938,6 +3948,15 @@ public class ExportEvaluationServer
                     LogDepartedRuleWithdrawal(withdrawnFromInMemory, existingPendingExport.Id, csoId.Value, exportRule, mvo.Id, inMemory: true);
                 }
 
+                // What the run reports as newly queued (#3227): the changes this merge adds that the Pending Export did not already
+                // carry, worked out before the merge changes its list. Only for a Pending Export the caller's batch already held
+                // (a drift correction staged earlier on the page, or one an earlier rule of this evaluation merged into): one this
+                // evaluation staged is reported in full with its own Pending Export, so a report here would count the changes twice.
+                var existingIsStagedHere = groupPendingExportStagedHere && ReferenceEquals(existingPendingExport, groupPendingExportForCso);
+                var changesNotAlreadyQueuedInMemory = appendedChanges != null && !existingIsStagedHere
+                    ? SyncEngine.ChangesNotAlreadyQueued(changesToMergeInMemory, existingPendingExport.AttributeValueChanges)
+                    : [];
+
                 var mergeResult = _syncEngine.MergeAttributeChangesIntoPendingExport(existingPendingExport, changesToMergeInMemory);
                 var withdrawnInMemory = _syncEngine.WithdrawChangesAlreadyCurrent(existingPendingExport, alreadyCurrentChanges, exportRule.ConnectedSystemObjectType);
                 RecordWithdrawal(withdrawals, csoId.Value, exportRule, mvo.Id, withdrawnInMemory);
@@ -3953,6 +3972,12 @@ public class ExportEvaluationServer
                 {
                     Log.Debug("CreateOrUpdatePendingExportWithNoNetChangeAsync: All attribute changes for CSO {CsoId} already present in existing PendingExport {ExistingPeId}. No merge needed.",
                         csoId.Value, existingPendingExport.Id);
+                }
+
+                if (appendedChanges != null && changesNotAlreadyQueuedInMemory.Count > 0)
+                {
+                    appendedChanges.Add(new PendingExportChangesAppended(
+                        existingPendingExport.Id, csoId.Value, exportRule.ConnectedSystemId, exportRule.Id, exportRule.Name, mvo.Id, changesNotAlreadyQueuedInMemory));
                 }
 
                 // Return null for PendingExport since we merged into an existing one (no new PE to batch-create),
