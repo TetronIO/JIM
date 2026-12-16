@@ -35,6 +35,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 🔄 A SCIM 2.0 Client or Microsoft Entra ID import or export slowed by rate limiting, by at least a tenth of the run and ten seconds, now completes with a warning saying how often JIM waited and for how long; lighter throttling is still only logged. (#1468)
 - 🔄 `Register-JIMIdentityProvider -Provider EntraId` signs you in through your browser, so it works in tenants whose Conditional Access blocks device code sign-in, as Microsoft recommends; add `-UseDeviceCode` on a computer with no browser. (#3021)
 
+### Security
+
+- 🔒 The installer now creates its certificate authority and server certificate with P-384 keys and SHA-384 signatures, as current guidance asks of a certificate authority. An existing installation keeps its certificates until you run the installer again to create a new certificate authority.
+
 ### Fixed
 
 - 🐛 An export Synchronisation Rule that starts covering an account, because the person moves into its scope or the rule is created or switched on, now sends every attribute it writes, not only those that changed since. (#2826)
