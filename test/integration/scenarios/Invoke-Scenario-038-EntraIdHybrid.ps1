@@ -619,7 +619,16 @@ try {
         }
         foreach ($group in $groups) {
             if (-not $entraIds.ContainsKey($group.DisplayName)) { continue }
-            $members = @(Get-EntraIdConnectorLabGraphCollection -Token $script:HarnessToken -Path "/groups/$($entraIds[$group.DisplayName])/members?`$select=displayName")
+            # A group Cloud Sync has just made can be listed before its members can be read (404, as on the nightly of
+            # 2026-12-16, run 49692241418): not there yet, so keep waiting.
+            try {
+                $members = @(Get-EntraIdConnectorLabGraphCollection -Token $script:HarnessToken -Path "/groups/$($entraIds[$group.DisplayName])/members?`$select=displayName")
+            }
+            catch {
+                if ("$($_.Exception.Message)" -notmatch '\(404\)') { throw }
+                "the members of $($group.DisplayName) cannot be read yet"
+                continue
+            }
             if ($members.Count -ne $group.Members.Count) { "$($group.DisplayName) has $($members.Count) of its $($group.Members.Count) members in Entra ID" }
         }
     }
