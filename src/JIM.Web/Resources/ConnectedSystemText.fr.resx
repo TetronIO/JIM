@@ -155,6 +155,9 @@
   <data name="RunProfileTypeNotSupported" xml:space="preserve">
     <value>(non pris en charge par le connecteur)</value>
   </data>
+  <data name="RunProfileNameTaken" xml:space="preserve">
+    <value>Ce système connecté possède déjà un profil d’exécution nommé « {0} ». Les noms sont comparés sans tenir compte de la casse ni des espaces en début ou en fin de nom.</value>
+  </data>
   <data name="RunProfileNameRequired" xml:space="preserve">
     <value>Un nom de profil d’exécution est requis</value>
   </data>

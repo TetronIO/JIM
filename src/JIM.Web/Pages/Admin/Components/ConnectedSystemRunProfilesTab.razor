@@ -1,4 +1,6 @@
+@using JIM.Application.Exceptions
 @using JIM.Models.Staging
+@using JIM.Models.Staging.DTOs
 @using JIM.Utilities
 @using JIM.Web.Models
 @inject IJimApplicationFactory JimFactory
@@ -222,10 +224,12 @@
             </MudText>
         </TitleContent>
         <DialogContent>
-            <MudForm @bind-IsValid="@IsNewRunProfileFormValid">
+            <MudForm @ref="_newForm" @bind-IsValid="@IsNewRunProfileFormValid">
                 <FieldStack>
                     <MudTextField T="string" @bind-Value="_newRunProfile.Name" Label="@CommonText.FieldName" Variant="Variant.Outlined"
-                                  Required="true" RequiredError="@ConnectedSystemText.RunProfileNameRequired" Immediate="true" />
+                                  Required="true" RequiredError="@ConnectedSystemText.RunProfileNameRequired" Immediate="true"
+                                  Validation="@(new Func<string?, string?>(ValidateNewRunProfileName))"
+                                  data-testid="jim-run-profile-create-name" />
 
                     <MudSelect T="ConnectedSystemRunType" @bind-Value="_newRunProfile.RunType" Label="@ConnectedSystemText.RunType"
                                Variant="Variant.Outlined" AnchorOrigin="Origin.BottomLeft" Required="true"
@@ -394,7 +398,9 @@
                         </MudAlert>
                     }
                     <MudTextField T="string" @bind-Value="_editRunProfile.Name" Label="@CommonText.FieldName" Variant="Variant.Outlined"
-                                  Required="true" RequiredError="@ConnectedSystemText.RunProfileNameRequired" Immediate="true" />
+                                  Required="true" RequiredError="@ConnectedSystemText.RunProfileNameRequired" Immediate="true"
+                                  Validation="@(new Func<string?, string?>(ValidateEditRunProfileName))"
+                                  data-testid="jim-run-profile-edit-name" />
 
                     <MudSwitch T="bool" @bind-Value="_editRunProfile.Enabled" @bind-Value:after="RevalidateEditFormAsync"
                                Label="@CommonText.Enabled" Color="Color.Primary" data-testid="jim-run-profile-enabled" />
@@ -560,6 +566,7 @@
     private VirtualisedDataGrid<ConnectedSystemRunProfile>? _grid;
 
     private bool IsNewRunProfileFormValid { get; set; }
+    private MudForm? _newForm;
     private ConnectedSystemRunProfile _newRunProfile = new() { RunType = ConnectedSystemRunType.NotSet };
     private readonly DialogOptions _newRunProfileDialogOptions = new() { FullWidth = true, MaxWidth = MaxWidth.Small };
     private bool _newRunProfileDialogVisible;
@@ -686,6 +693,48 @@
         ? ConnectedSystemText.RunProfileDeltaLimitTooltip
         : ConnectedSystemText.RunProfileFullLimitTooltip;
 
+    /// <summary>
+    /// A name the server refused because another Run Profile on the Connected System has it (#3269), with the server's
+    /// refusal, kept so the name field goes on showing it until the name changes. It covers a Run Profile saved by
+    /// someone else since this page loaded, which the in-memory check cannot see.
+    /// </summary>
+    private (string Name, string Refusal)? _serverRefusedName;
+
+    private string? ValidateNewRunProfileName(string? name) => DescribeRunProfileNameClash(name, excludeRunProfileId: null);
+
+    private string? ValidateEditRunProfileName(string? name) => DescribeRunProfileNameClash(name, _editRunProfile.Id);
+
+    /// <summary>
+    /// Flags, as it is typed, a name another Run Profile on this Connected System already has (#3269), by the rule the
+    /// server applies: case and leading or trailing spaces are ignored, and a Run Profile never clashes with itself, so
+    /// keeping a name or changing only its case is fine.
+    /// </summary>
+    private string? DescribeRunProfileNameClash(string? name, int? excludeRunProfileId)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            return null;
+
+        if (_serverRefusedName is { } refused && RunProfileNames.AreSame(refused.Name, name))
+            return refused.Refusal;
+
+        var existing = (ConnectedSystem.RunProfiles ?? []).Select(rp => new ConnectedSystemRunProfileName(rp.Id, rp.Name));
+        var clash = RunProfileNames.FindClash(existing, name, excludeRunProfileId);
+        return clash == null
+            ? null
+            : string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectedSystemText.RunProfileNameTaken, clash);
+    }
+
+    /// <summary>
+    /// Shows the server's refusal of a name against the name field, re-validating the form so the field and the save
+    /// button both reflect it.
+    /// </summary>
+    private async Task ShowRunProfileNameRefusalAsync(RunProfileNameConflictException ex, MudForm? form)
+    {
+        _serverRefusedName = (ex.RequestedName, ex.ToDisplayText());
+        if (form != null)
+            await form.ValidateAsync();
+    }
+
     private string? ValidateRunType(ConnectedSystemRunType runType)
     {
         if (runType == ConnectedSystemRunType.NotSet)
@@ -697,6 +746,7 @@
     private Task HandleShowNewRunProfileDialogAsync()
     {
         _newRunProfile = new ConnectedSystemRunProfile { RunType = ConnectedSystemRunType.NotSet };
+        _serverRefusedName = null;
         _newRunProfileDialogVisible = true;
         return Task.CompletedTask;
     }
@@ -742,6 +792,11 @@
             _newRunProfile = new ConnectedSystemRunProfile { RunType = ConnectedSystemRunType.NotSet };
             await RefreshGridAsync();
         }
+        catch (RunProfileNameConflictException ex)
+        {
+            // The dialog stays open with the refusal against the name, so the administrator can choose another.
+            await ShowRunProfileNameRefusalAsync(ex, _newForm);
+        }
         catch
         {
             Snackbar.Add(ConnectedSystemText.RunProfileCreateFailed, Severity.Error);
@@ -770,6 +825,7 @@
             MaxDetectedDeletionsPercent = runProfile.MaxDetectedDeletionsPercent
         };
         _editScopeChoice = null;
+        _serverRefusedName = null;
         _editRunProfileDialogVisible = true;
         return Task.CompletedTask;
     }
@@ -797,6 +853,7 @@
             }
         }
 
+        var originalName = _editRunProfileOriginal.Name;
         _editRunProfileOriginal.Name = _editRunProfile.Name;
         _editRunProfileOriginal.Enabled = _editRunProfile.Enabled;
         _editRunProfileOriginal.PageSize = _editRunProfile.PageSize;
@@ -829,6 +886,13 @@
             Snackbar.Add(ConnectedSystemText.RunProfileUpdatedSnackbar, Severity.Success);
             _editRunProfileDialogVisible = false;
             await RefreshGridAsync();
+        }
+        catch (RunProfileNameConflictException ex)
+        {
+            // The grid shows the Run Profile it holds, so it must not show a name that was never saved (#3269). The
+            // dialog stays open with the refusal against the name.
+            _editRunProfileOriginal.Name = originalName;
+            await ShowRunProfileNameRefusalAsync(ex, _editForm);
         }
         catch (ArgumentException ex)
         {
