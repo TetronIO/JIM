@@ -53,7 +53,10 @@ RUN echo "apt refresh: ${APT_REFRESH}" \
     # Symlink for System.DirectoryServices.Protocols compatibility
     # .NET 10 managed LDAP code loads libldap-2.5.so.0 by name; Ubuntu ships libldap.so.2
     # See: https://github.com/dotnet/runtime/issues/123676
-    && ln -sf /usr/lib/$(uname -m)-linux-gnu/libldap.so.2 /usr/lib/$(uname -m)-linux-gnu/libldap-2.5.so.0
+    && ln -sf /usr/lib/$(uname -m)-linux-gnu/libldap.so.2 /usr/lib/$(uname -m)-linux-gnu/libldap-2.5.so.0 \
+    # Ubuntu 26.04 base images ship Pebble, a service manager JIM never runs (each image's entrypoint is dotnet). It is
+    # removed so its Go runtime cannot carry vulnerabilities into JIM's images (#3239).
+    && rm -f /usr/bin/pebble && rm -rf /var/lib/pebble
 
 # Create data directories writable by non-root user before switching.
 # /connector-files is the formal File Connector mount point; creating it here

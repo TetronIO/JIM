@@ -38,7 +38,10 @@ RUN echo "apt refresh: ${APT_REFRESH}" \
     && until ( apt-get update \
     && apt-get upgrade -y \
     ); do attempt=$((attempt + 1)); if [ "$attempt" -ge 5 ]; then exit 1; fi; echo "apt: attempt $attempt of 5 failed; trying again in 20 seconds"; sleep 20; done \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    # Ubuntu 26.04 base images ship Pebble, a service manager JIM never runs (each image's entrypoint is dotnet). It is
+    # removed so its Go runtime cannot carry vulnerabilities into JIM's images (#3239).
+    && rm -f /usr/bin/pebble && rm -rf /var/lib/pebble
 
 # Create data directories writeable by non-root user before switching
 # Note: no LDAP/Kerberos packages needed; Scheduler only queues WorkerTasks,
