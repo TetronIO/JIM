@@ -1978,15 +1978,116 @@ certificate_first_name() {
 
 # --- Configure the HTTPS port ---
 
-# Whether something on this host other than JIM already listens on the port.
-port_in_use() {
+# The address JIM_WEB_PORT publishes on, such as 10.0.0.5 in 10.0.0.5:443; empty when it publishes on every address.
+web_port_address() {
+    [[ "$1" == *:* ]] && printf '%s' "${1%:*}"
+    return 0
+}
+
+# An address in one written form, so that two spellings of it compare equal: IPv4 as written, IPv6 expanded to eight
+# groups of four lower-case digits, an IPv4-mapped IPv6 address as its IPv4 address, and every wildcard (empty,
+# 0.0.0.0, *, ::) as *. Drops the brackets and any interface (%eth0) ss prints.
+normalise_address() {
+    local address="${1,,}"
+    address="${address#[}"
+    address="${address%]}"
+    address="${address%%%*}"
+    case "$address" in
+        ""|"*"|0.0.0.0) printf '*'; return ;;
+    esac
+    if [[ "$address" =~ ^(::ffff:|(0{1,4}:){5}ffff:)([0-9.]+)$ ]]; then
+        printf '%s' "${BASH_REMATCH[3]}"
+        return
+    fi
+    [[ "$address" == *:* ]] || { printf '%s' "$address"; return; }
+
+    local head="$address" tail=""
+    if [[ "$address" == *::* ]]; then
+        head="${address%%::*}"
+        tail="${address#*::}"
+    fi
+    local -a groups=() head_groups=() tail_groups=()
+    [ -n "$head" ] && IFS=: read -ra head_groups <<< "$head"
+    [ -n "$tail" ] && IFS=: read -ra tail_groups <<< "$tail"
+    groups=("${head_groups[@]}")
+    local missing=$((8 - ${#head_groups[@]} - ${#tail_groups[@]})) i
+    for ((i = 0; i < missing; i++)); do groups+=(0); done
+    groups+=("${tail_groups[@]}")
+
+    local expanded="" group
+    for group in "${groups[@]}"; do
+        # Not an address this can read: compare it as written.
+        [[ "$group" =~ ^[0-9a-f]{1,4}$ ]] || { printf '%s' "$address"; return; }
+        expanded+=$(printf '%04x:' "0x${group}")
+    done
+    [ "$expanded" = "0000:0000:0000:0000:0000:0000:0000:0000:" ] && { printf '*'; return; }
+    printf '%s' "${expanded%:}"
+}
+
+# The local address of every TCP socket listening on the port, one per line.
+listening_addresses() {
     local port="$1"
     if command -v ss >/dev/null 2>&1; then
-        [ -n "$(ss -Hltn "sport = :${port}" 2>/dev/null)" ] || return 1
+        # The fourth column is the local address and port, such as 127.0.0.1:443, [::]:443 or *:443.
+        local local_address
+        while read -r _ _ _ local_address _; do
+            [ -n "$local_address" ] && printf '%s\n' "${local_address%:*}"
+        done < <(ss -Hltn "sport = :${port}" 2>/dev/null)
     else
-        # Without ss, try connecting: whatever accepts on the loopback address holds the port.
-        timeout 2 bash -c "exec 3<>/dev/tcp/127.0.0.1/${port}" 2>/dev/null || return 1
+        proc_listening_addresses "$port" /proc/net/tcp /proc/net/tcp6
     fi
+}
+
+# The same, read from the kernel's socket tables (/proc/net/tcp and tcp6) where ss is not installed. They give each
+# address in hexadecimal, a 32-bit word at a time in the host's byte order, which is little-endian on every
+# architecture JIM ships for.
+proc_listening_addresses() {
+    local port="$1"
+    shift
+    local wanted
+    wanted=$(printf '%04X' "$port")
+    local file local_address state hex
+    for file in "$@"; do
+        [ -r "$file" ] || continue
+        # Skip the header; 0A is the LISTEN state.
+        while read -r _ local_address _ state _; do
+            [ "$state" = "0A" ] && [ "${local_address##*:}" = "$wanted" ] || continue
+            hex="${local_address%:*}"
+            if [ "${#hex}" -eq 8 ]; then
+                printf '%d.%d.%d.%d\n' "0x${hex:6:2}" "0x${hex:4:2}" "0x${hex:2:2}" "0x${hex:0:2}"
+            else
+                local bytes="" word
+                for word in 0 8 16 24; do
+                    bytes+="${hex:word+6:2}${hex:word+4:2}${hex:word+2:2}${hex:word:2}"
+                done
+                bytes="${bytes,,}"
+                if [ "${bytes:0:24}" = "00000000000000000000ffff" ]; then
+                    printf '%d.%d.%d.%d\n' "0x${bytes:24:2}" "0x${bytes:26:2}" "0x${bytes:28:2}" "0x${bytes:30:2}"
+                else
+                    printf '%s:%s:%s:%s:%s:%s:%s:%s\n' "${bytes:0:4}" "${bytes:4:4}" "${bytes:8:4}" "${bytes:12:4}" \
+                        "${bytes:16:4}" "${bytes:20:4}" "${bytes:24:4}" "${bytes:28:4}"
+                fi
+            fi
+        done < <(tail -n +2 "$file")
+    done
+}
+
+# Whether something on this host other than JIM already listens where JIM would publish: on the address given, or on
+# every address when none is. A listener on every address holds the port on each of them, and JIM publishing on every
+# address needs the port free on each.
+port_in_use() {
+    local port="$1"
+    local address
+    address=$(normalise_address "${2:-}")
+    local listener conflict=false
+    while IFS= read -r listener; do
+        listener=$(normalise_address "$listener")
+        if [ "$address" = "*" ] || [ "$listener" = "*" ] || [ "$listener" = "$address" ]; then
+            conflict=true
+            break
+        fi
+    done < <(listening_addresses "$port")
+    [ "$conflict" = "true" ] || return 1
     # A reinstall finds JIM itself on the port, which is no conflict.
     ! jim_holds_port "$port"
 }
@@ -2004,13 +2105,18 @@ jim_holds_port() {
     fi
 }
 
-# Why the port cannot be used, or nothing if it can.
+# Why the port cannot be used, or nothing if it can. The address is the one JIM publishes on; empty for every address.
 port_problem() {
     local port="$1"
+    local address="${2:-}"
     if ! [[ "$port" =~ ^[0-9]+$ ]] || [ "$port" -lt 1 ] || [ "$port" -gt 65535 ]; then
         printf '%s is not a port number' "$port"
-    elif port_in_use "$port"; then
-        printf 'Port %s is already in use on this host' "$port"
+    elif port_in_use "$port" "$address"; then
+        if [ -n "$address" ]; then
+            printf 'Port %s on %s is already in use on this host' "$port" "$address"
+        else
+            printf 'Port %s is already in use on this host' "$port"
+        fi
     elif [ "$RUNTIME" = "podman" ]; then
         # Rootless Podman cannot publish a port below the kernel's unprivileged-port threshold. Run as root, the
         # installer lowers the threshold (allow_unprivileged_port); run as the account itself, it cannot.
@@ -2041,7 +2147,7 @@ configure_port() {
     while true; do
         prompt_value "JIM_WEB_PORT" "  HTTPS port" "$DEFAULT_WEB_PORT"
         # JIM_WEB_PORT set in the environment may carry an address prefix, such as 127.0.0.1:443.
-        problem=$(port_problem "${JIM_WEB_PORT##*:}")
+        problem=$(port_problem "${JIM_WEB_PORT##*:}" "$(web_port_address "$JIM_WEB_PORT")")
         [ -z "$problem" ] && break
         [ "$from_environment" = "true" ] && fatal "$problem"
         warn "$problem"

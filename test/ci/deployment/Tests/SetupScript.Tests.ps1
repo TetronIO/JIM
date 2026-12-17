@@ -347,6 +347,152 @@ apparmor_parser() {
     }
 }
 
+Describe 'setup.sh port_in_use' -Skip:$script:NoBash {
+    BeforeAll {
+        # ss reporting a listener on each given local address, as ss -Hltn prints them; JIM itself holds nothing.
+        function Get-ListenerArrangement {
+            param([string[]]$Listeners)
+            $lines = ($Listeners | ForEach-Object { "printf 'LISTEN 0 4096 %s 0.0.0.0:*\n' '$_'" }) -join '; '
+            if (-not $lines) { $lines = ':' }
+            @"
+RUNTIME=docker
+ss() { $lines; }
+jim_holds_port() { return 1; }
+"@
+        }
+    }
+
+    It 'finds the port free for JIM on one address when another service holds it on a different address only' {
+        $result = Invoke-SetupFunction 'port_in_use 443 10.0.0.5' (Get-ListenerArrangement @('127.0.0.1:443'))
+
+        $result.ExitCode | Should -Not -Be 0 -Because $result.Output
+    }
+
+    It 'finds the port in use for JIM on one address when another service holds <Listener>, which covers every address' -ForEach @(
+        @{ Listener = '0.0.0.0:443' }, @{ Listener = '*:443' }, @{ Listener = '[::]:443' }, @{ Listener = '0.0.0.0%eth0:443' }
+    ) {
+        $result = Invoke-SetupFunction 'port_in_use 443 10.0.0.5' (Get-ListenerArrangement @($Listener))
+
+        $result.ExitCode | Should -Be 0 -Because $result.Output
+    }
+
+    It 'finds the port in use for JIM on one address when another service holds the same address' {
+        $result = Invoke-SetupFunction 'port_in_use 443 10.0.0.5' (Get-ListenerArrangement @('127.0.0.1:443', '10.0.0.5:443'))
+
+        $result.ExitCode | Should -Be 0 -Because $result.Output
+    }
+
+    It 'finds the port in use for JIM on every address (''<Address>'') when another service holds <Listener> only' -ForEach @(
+        @{ Address = ''; Listener = '10.0.0.5:443' }, @{ Address = '0.0.0.0'; Listener = '10.0.0.5:443' },
+        @{ Address = ''; Listener = '[::1]:443' }
+    ) {
+        $result = Invoke-SetupFunction "port_in_use 443 '$Address'" (Get-ListenerArrangement @($Listener))
+
+        $result.ExitCode | Should -Be 0 -Because $result.Output
+    }
+
+    It 'finds the port free when nothing listens on it' {
+        $result = Invoke-SetupFunction 'port_in_use 443' (Get-ListenerArrangement @())
+
+        $result.ExitCode | Should -Not -Be 0 -Because $result.Output
+    }
+
+    It 'matches an IPv6 address however it is written' {
+        $result = Invoke-SetupFunction "port_in_use 443 '[2001:DB8:0::5]'" (Get-ListenerArrangement @('[2001:db8::5]:443'))
+
+        $result.ExitCode | Should -Be 0 -Because $result.Output
+    }
+
+    It 'matches an IPv4 address that a listener holds as an IPv4-mapped IPv6 address' {
+        $result = Invoke-SetupFunction 'port_in_use 443 127.0.0.1' (Get-ListenerArrangement @('[::ffff:127.0.0.1]:443'))
+
+        $result.ExitCode | Should -Be 0 -Because $result.Output
+    }
+
+    It 'tells IPv6 addresses apart' {
+        $result = Invoke-SetupFunction "port_in_use 443 '[::1]'" (Get-ListenerArrangement @('[2001:db8::5]:443'))
+
+        $result.ExitCode | Should -Not -Be 0 -Because $result.Output
+    }
+
+    It 'finds no conflict when the listener is JIM itself, as on a reinstall' {
+        $arrange = (Get-ListenerArrangement @('0.0.0.0:443')) + "`njim_holds_port() { return 0; }"
+
+        $result = Invoke-SetupFunction 'port_in_use 443' $arrange
+
+        $result.ExitCode | Should -Not -Be 0 -Because $result.Output
+    }
+}
+
+Describe 'setup.sh proc_listening_addresses' -Skip:$script:NoBash {
+    # Where ss is missing, the installer reads the kernel's socket tables, which hold each address in hexadecimal
+    # in the host's byte order.
+    It 'lists the address of each socket listening on the port, from both tables' {
+        $tcp = Join-Path $TestDrive 'tcp'
+        $tcp6 = Join-Path $TestDrive 'tcp6'
+        @(
+            '  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode'
+            '   0: 0100007F:01BB 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 1001 1'
+            '   1: 0500000A:01BB 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 1002 1'
+            '   2: 00000000:0050 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 1003 1'
+            '   3: 0600000A:01BB 0700000A:D431 01 00000000:00000000 00:00000000 00000000     0        0 1004 1'
+        ) | Set-Content $tcp
+        @(
+            '  sl  local_address                         remote_address                        st tx_queue rx_queue'
+            '   0: 00000000000000000000000000000000:01BB 00000000000000000000000000000000:0000 0A 00000000:00000000'
+            '   1: 00000000000000000000000001000000:01BB 00000000000000000000000000000000:0000 0A 00000000:00000000'
+            '   2: 0000000000000000FFFF00000900000A:01BB 00000000000000000000000000000000:0000 0A 00000000:00000000'
+            '   3: B80D0120000000000000000005000000:01BB 00000000000000000000000000000000:0000 0A 00000000:00000000'
+        ) | Set-Content $tcp6
+
+        $result = Invoke-SetupFunction "proc_listening_addresses 443 '$tcp' '$tcp6'"
+
+        $result.ExitCode | Should -Be 0 -Because $result.Output
+        @($result.Output.Trim() -split "`n") | Should -Be @(
+            '127.0.0.1', '10.0.0.5', '0000:0000:0000:0000:0000:0000:0000:0000', '0000:0000:0000:0000:0000:0000:0000:0001',
+            '10.0.0.9', '2001:0db8:0000:0000:0000:0000:0000:0005'
+        )
+    }
+
+    It 'lists nothing when a table cannot be read' {
+        $result = Invoke-SetupFunction "proc_listening_addresses 443 '$(Join-Path $TestDrive 'missing')'"
+
+        $result.ExitCode | Should -Be 0 -Because $result.Output
+        $result.Output.Trim() | Should -BeNullOrEmpty
+    }
+}
+
+Describe 'setup.sh configure_port' -Skip:$script:NoBash {
+    It 'accepts a port given with an address that another service holds the port on a different address of' {
+        $arrange = @'
+RUNTIME=docker
+JIM_WEB_PORT=10.0.0.5:443
+ss() { printf 'LISTEN 0 4096 127.0.0.1:443 0.0.0.0:*\n'; }
+docker() { return 1; }
+set_setting() { :; }
+'@
+
+        $result = Invoke-SetupFunction 'configure_port' $arrange
+
+        $result.ExitCode | Should -Be 0 -Because $result.Output
+    }
+
+    It 'stops, naming the address, when another service holds the port on every address' {
+        $arrange = @'
+RUNTIME=docker
+JIM_WEB_PORT=10.0.0.5:443
+ss() { printf 'LISTEN 0 4096 0.0.0.0:443 0.0.0.0:*\n'; }
+docker() { return 1; }
+set_setting() { :; }
+'@
+
+        $result = Invoke-SetupFunction 'configure_port' $arrange
+
+        $result.ExitCode | Should -Not -Be 0
+        $result.Output | Should -BeLike '*10.0.0.5*'
+    }
+}
+
 Describe 'setup.sh configure_firewall' -Skip:$script:NoBash {
     It 'opens the port now and for good without reloading firewalld, which would take the network from running containers' {
         $log = Join-Path $TestDrive 'firewall-cmd.log'
