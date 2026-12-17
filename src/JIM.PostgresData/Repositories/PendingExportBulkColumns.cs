@@ -22,18 +22,23 @@ internal static class PendingExportBulkColumns
         "ErrorCount", "FailingSince", "LastAttemptedAt",
         "LastErrorMessage", "LastErrorStackTrace", "SourceMetaverseObjectId",
         "HasUnresolvedReferences", "CreatedAt", "ProvisioningSyncRuleId",
-        "QueuedByRunProfileExecutionItemId", "StagedByRunProfileExecutionItemIds", "LastErrorMessageDetailJson"
+        "QueuedByRunProfileExecutionItemId", "StagedByRunProfileExecutionItemIds", "LastErrorMessageDetailJson",
+        "NotConfirmedCount", "NotConfirmedSince", "LastNotConfirmedAt"
     ];
 
     /// <summary>
     /// Update columns for the retry/reconciliation bulk update (SyncRepository.CsOperations.cs):
     /// the status and failure fields mutated when Pending Exports are re-evaluated. LastErrorMessageDetailJson, the
-    /// message behind LastErrorMessage (#3094), travels with the English so the two can never disagree.
+    /// message behind LastErrorMessage (#3094), travels with the English so the two can never disagree. The run of
+    /// imports that found an exported change not confirmed (NotConfirmedCount, NotConfirmedSince, LastNotConfirmedAt,
+    /// #3247) is counted by the import that reports the change and ended by the one that confirms it, both through this
+    /// update. The export-result update leaves it alone: sending a change again neither counts nor ends the run.
     /// </summary>
     internal static readonly string[] PendingExportsRetryUpdate =
     [
         "Status", "ChangeType", "ErrorCount", "FailingSince", "LastAttemptedAt",
-        "LastErrorMessage", "LastErrorStackTrace", "HasUnresolvedReferences", "LastErrorMessageDetailJson"
+        "LastErrorMessage", "LastErrorStackTrace", "HasUnresolvedReferences", "LastErrorMessageDetailJson",
+        "NotConfirmedCount", "NotConfirmedSince", "LastNotConfirmedAt"
     ];
 
     /// <summary>

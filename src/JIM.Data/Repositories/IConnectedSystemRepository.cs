@@ -1908,7 +1908,7 @@ public interface IConnectedSystemRepository
 
     /// <summary>
     /// Returns every Pending Export for the given Connected System Object Type (and optionally
-    /// partition) that is a Create, Status Exported, targeting a Connected System Object still Status
+    /// partition) that is a Create, Status Exported or ExportNotConfirmed (an earlier complete read already found it unlisted, #3247), targeting a Connected System Object still Status
     /// PendingProvisioning. See <see cref="ISyncRepository.GetExportedCreatePendingExportsForPendingProvisioningCsosAsync"/>
     /// for the full rationale.
     /// </summary>

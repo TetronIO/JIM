@@ -1341,7 +1341,7 @@ public partial class SyncRepository : ISyncRepository
         var result = _pendingExports.Values
             .Where(pe => pe.ConnectedSystemId == connectedSystemId
                       && pe.ChangeType == PendingExportChangeType.Create
-                      && pe.Status == PendingExportStatus.Exported
+                      && pe.Status is PendingExportStatus.Exported or PendingExportStatus.ExportNotConfirmed
                       && pe.ConnectedSystemObject != null
                       && pe.ConnectedSystemObject.Status == ConnectedSystemObjectStatus.PendingProvisioning
                       && pe.ConnectedSystemObject.TypeId == objectTypeId
@@ -1372,7 +1372,7 @@ public partial class SyncRepository : ISyncRepository
         var result = _pendingExports.Values
             .Where(pe => pe.ConnectedSystemId == connectedSystemId
                       && pe.ChangeType == PendingExportChangeType.Create
-                      && pe.Status == PendingExportStatus.Exported
+                      && pe.Status is PendingExportStatus.Exported or PendingExportStatus.ExportNotConfirmed
                       && pe.ConnectedSystemObject != null
                       && pe.ConnectedSystemObject.Status == ConnectedSystemObjectStatus.PendingProvisioning
                       && pe.ConnectedSystemObject.TypeId == objectTypeId
@@ -3970,21 +3970,35 @@ public partial class SyncRepository : ISyncRepository
 
     /// <summary>
     /// How many times <see cref="GetExportAwaitingConfirmationSummariesAsync"/> has been called, so a test can prove an
-    /// import asks only for a Connected System whose Connector declares a settling window (#3224).
+    /// import asks once per run.
     /// </summary>
     public int GetExportAwaitingConfirmationSummariesCallCount { get; private set; }
 
-    public Task<List<ExportAwaitingConfirmationSummary>> GetExportAwaitingConfirmationSummariesAsync(int connectedSystemId, int? partitionId = null)
+    /// <summary>
+    /// How many of those calls asked for the changes awaiting their first judgement too, so a test can prove an import
+    /// asks for them only of a Connected System whose Connector declares a settling window (#3224).
+    /// </summary>
+    public int GetExportAwaitingFirstJudgementSummariesCallCount { get; private set; }
+
+    public Task<List<ExportAwaitingConfirmationSummary>> GetExportAwaitingConfirmationSummariesAsync(int connectedSystemId,
+        bool includeChangesAwaitingFirstJudgement, int? partitionId = null)
     {
         GetExportAwaitingConfirmationSummariesCallCount++;
+        if (includeChangesAwaitingFirstJudgement)
+            GetExportAwaitingFirstJudgementSummariesCallCount++;
+
+        static bool HasJudgeOfItsOwn(PendingExportAttributeValueChange change) => change.AwaitsInitialPassword || change.AwaitsExchange;
+        bool AwaitsFirstJudgement(PendingExport pe) => includeChangesAwaitingFirstJudgement
+            && pe.AttributeValueChanges.Any(c => c.Status == PendingExportAttributeChangeStatus.ExportedPendingConfirmation && !HasJudgeOfItsOwn(c));
+        static bool FoundNotConfirmed(PendingExport pe) =>
+            pe.AttributeValueChanges.Any(c => c.Status == PendingExportAttributeChangeStatus.ExportedNotConfirmed && !HasJudgeOfItsOwn(c));
 
         // Joined to the Connected System Object, as the PostgreSQL query is: a Pending Export whose object is gone has
         // nothing for an import to return or a Connector to read.
         var awaiting = GetPendingExportsForSystem(connectedSystemId)
             .Where(pe => pe.ConnectedSystemObjectId.HasValue && _csos.TryGetValue(pe.ConnectedSystemObjectId.Value, out var held)
                          && (!partitionId.HasValue || held.PartitionId == partitionId)
-                         && pe.AttributeValueChanges.Any(c => c.Status == PendingExportAttributeChangeStatus.ExportedPendingConfirmation
-                                                              && !c.AwaitsInitialPassword && !c.AwaitsExchange))
+                         && (FoundNotConfirmed(pe) || AwaitsFirstJudgement(pe)))
             .Select(pe =>
             {
                 var cso = _csos[pe.ConnectedSystemObjectId!.Value];
@@ -3993,6 +4007,7 @@ public partial class SyncRepository : ISyncRepository
                 {
                     ConnectedSystemObjectId = cso.Id,
                     ObjectTypeId = cso.TypeId,
+                    AwaitsFirstJudgement = AwaitsFirstJudgement(pe),
                     ExternalIdStringValue = externalId?.StringValue,
                     ExternalIdIntValue = externalId?.IntValue,
                     ExternalIdLongValue = externalId?.LongValue,

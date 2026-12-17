@@ -475,7 +475,7 @@ public interface ISyncRepository
 
     /// <summary>
     /// Returns every Pending Export for the given Connected System Object Type (and optionally
-    /// partition) that is a Create, Status Exported, targeting a Connected System Object still Status
+    /// partition) that is a Create, Status Exported or ExportNotConfirmed (an earlier complete read already found it unlisted, #3247), targeting a Connected System Object still Status
     /// PendingProvisioning: an exported Create whose confirming import has not yet reported the object
     /// back. Ordinary deletion detection excludes PendingProvisioning Connected System Objects outright
     /// (they have no External ID yet to compare), so this is a separate, deliberately narrow query used
@@ -496,7 +496,7 @@ public interface ISyncRepository
 
     /// <summary>
     /// Lean, Summary-tier equivalent of <see cref="GetExportedCreatePendingExportsForPendingProvisioningCsosAsync"/>:
-    /// identical eligibility (Connected System, Create, Status Exported, Connected System Object not null
+    /// identical eligibility (Connected System, Create, Status Exported or ExportNotConfirmed, Connected System Object not null
     /// and Pending Provisioning, Object Type, optional partition), but returns only the Pending Export id,
     /// the Connected System Object id, and the Connected System Object's primary External Id value as
     /// typed nullable columns - never the full Pending Export / attribute-change / Connected System
@@ -2213,23 +2213,32 @@ public interface ISyncRepository
         DateTime exportedAfter);
 
     /// <summary>
-    /// Every Connected System Object of a Connected System with an exported change no import has judged since it was last
-    /// sent (<see cref="PendingExportAttributeChangeStatus.ExportedPendingConfirmation"/>), one row per object with its
-    /// Object Type and its primary External ID. A change held until an Initial Password is delivered (#2039) or while
-    /// Exchange may still owe it (#2021) does not count: each has a judge of its own.
+    /// Every Connected System Object of a Connected System with an exported change an import has still to judge, one row
+    /// per object with its Object Type and its primary External ID: a change an import found not confirmed
+    /// (<see cref="PendingExportAttributeChangeStatus.ExportedNotConfirmed"/>), which every import judges and reports
+    /// again until one shows it or the next export sends it again (#3247), and, where
+    /// <paramref name="includeChangesAwaitingFirstJudgement"/> is set, a change no import has judged since it was last
+    /// sent (<see cref="PendingExportAttributeChangeStatus.ExportedPendingConfirmation"/>). A change held until an Initial
+    /// Password is delivered (#2039) or while Exchange may still owe it (#2021) does not count: each has a judge of its
+    /// own.
     /// <para>
-    /// Asked once per import, before the Connector reads anything, and only for a Connected System whose Connector
-    /// declares an export settling window (#3224). Such an import judges every change it holds for settling whether or
-    /// not it returns the object: a Full Import does not pass these objects over as unchanged, a Delta Import has the
-    /// Connector read them again, and whichever of them the import still does not return are judged from what JIM
-    /// holds. Reads the Connected System's Pending Exports through their index on the Connected System, and each
-    /// one's changes through their foreign key's index, so it is bounded by what the Connected System has queued.
+    /// Asked once per import, before the Connector reads anything. The import judges every such change whether or not it
+    /// returns the object: a Full Import does not pass these objects over as unchanged, and whichever of them the import
+    /// does not return are judged from what JIM holds. The changes found not confirmed are read through a partial index
+    /// that holds only them, so an import of a Connected System with none pays one probe of an all but empty index. The
+    /// changes awaiting their first judgement are wanted only by an import of a Connected System whose Connector declares
+    /// an export settling window (#3224), which also has the Connector read them again on a Delta Import; they are read
+    /// through the Connected System's Pending Exports and each one's changes, so that arm is bounded by what the Connected
+    /// System has queued.
     /// </para>
     /// </summary>
     /// <param name="connectedSystemId">The Connected System the import reads.</param>
+    /// <param name="includeChangesAwaitingFirstJudgement">Whether to include the objects whose only outstanding change
+    /// has not been judged since it was last sent: true only for a Connector that declares an export settling window.</param>
     /// <param name="partitionId">The Partition the import is scoped to, or null when it reads the whole Connected
     /// System. Only objects in that Partition are returned: an import of one Partition says nothing of another's.</param>
-    Task<List<ExportAwaitingConfirmationSummary>> GetExportAwaitingConfirmationSummariesAsync(int connectedSystemId, int? partitionId = null);
+    Task<List<ExportAwaitingConfirmationSummary>> GetExportAwaitingConfirmationSummariesAsync(int connectedSystemId,
+        bool includeChangesAwaitingFirstJudgement, int? partitionId = null);
 
     /// <summary>
     /// The Metaverse Object each given Connected System Object is joined to, by Connected System Object id; an object
