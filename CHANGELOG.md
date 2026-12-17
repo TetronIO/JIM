@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - ✨ An export Microsoft Entra ID has not caught up with yet, a change it does not show or a created object it does not list, is held for ten minutes, not warned about and sent again: the object's execution item says so, and the Activity counts such exports. (#3210)
 - ✨ A Connector's page, the REST API, `Get-JIMConnectorDefinition` and configuration snapshots show how long the Connector holds an export its eventually consistent Connected System does not show yet: ten minutes for Microsoft Entra ID. (#3217)
 - ✨ `JIM_DB_SSL_MODE` and `JIM_DB_SSL_ROOT_CERT` set whether JIM's connection to PostgreSQL uses TLS and checks the server's certificate; each service logs at start how its connection is protected, as a warning when the certificate is not checked. (#3240)
+- ✨ Administrators are warned above every page from 60 days before JIM's HTTPS certificate or its database certificate expires, with the command that renews it ready to copy; the Operations page lists every certificate's expiry, and the REST API and `Get-JIMCertificateExpiry` report it too. (#3259)
 
 ### Changed
 

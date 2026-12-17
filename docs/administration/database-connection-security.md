@@ -77,7 +77,7 @@ On Podman, the installer also stores the certificate and key as the secret `jim-
 
 ### Renewing the Certificate
 
-The certificate and its authority last ten years. The installer prints the expiry date at the end of every install and upgrade; to read it later:
+The certificate and its authority last ten years. From 60 days before either expires, administrators see a notice above every page of the portal with the command below, and the [Operations page](../configuration/operations.md#certificates) lists both dates at any time. The installer also prints the expiry date at the end of every install and upgrade; to read it on the server:
 
 ```bash
 openssl x509 -in /opt/jim/database-tls/server/server.crt -noout -enddate

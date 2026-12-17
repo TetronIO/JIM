@@ -91,12 +91,33 @@ Every service writes its heartbeat every 5 seconds. Both Worker services are pre
 
 The strip refreshes every 10 seconds, so a change of status appears within roughly one refresh of it happening.
 
+## :material-certificate-outline: Certificates
+
+The **Certificates** panel, below Service Health, lists the certificates JIM itself depends on, with when each expires, its status, and whether JIM's installer issued it or your organisation did. JIM reads them every hour.
+
+- **JIM's HTTPS certificate**<br /> The certificate browsers and scripts are given. See [TLS and Reverse Proxy](../administration/tls-and-reverse-proxy.md#renewing-the-certificate).
+- **Database certificate**<br /> The certificate PostgreSQL presents to JIM's services. Where the connection to the database is not encrypted there is none, and the row reads **Not using TLS**. See [Database Connection Security](../administration/database-connection-security.md#renewing-the-certificate).
+- **Database certificate authority**<br /> The authority JIM's services check the database's certificate against, where one is configured.
+
+A certificate's status is **Valid** until 60 days before it expires, then **Renew within 60 days**, **Renew within 30 days**, **Renew within 7 days** and **Expired**. **Could not be read** means JIM found the setting but not a certificate it could read; hover over it for why.
+
+From 60 days before any of them expires, administrators see a notice above every page of the portal, saying when, and with the command that renews it and a **Copy** button where JIM has one to offer:
+
+| Certificate | Issued by JIM's installer | Issued by your organisation |
+|-------------|---------------------------|-----------------------------|
+| HTTPS | `sudo /opt/jim/setup.sh --renew-certificate` | `sudo /opt/jim/setup.sh --certificate`, once your certificate authority has issued the renewed one |
+| Database, or its authority | `sudo /opt/jim/setup.sh --renew-database-certificate` | None: renew it as your organisation renews its other certificates |
+
+The installer records where it is installed, so the command names the right folder. On an installation set up before it did, the command assumes `/opt/jim` and says so; run the next install or upgrade and it records the folder (see [`JIM_SETUP_COMMAND`](../administration/tls-and-reverse-proxy.md#renewing-the-certificate)).
+
+Closing a notice hides it in that browser until the certificate reaches its next stage, so it comes back at 30 days and again at 7. A notice for an expired certificate cannot be closed. JIM's service log records each change of stage too, as a warning that includes the command.
+
 ## :material-monitor-dashboard: Watching from outside the portal
 
 The same report is available to monitoring and scripts, and comes from the same rules, so a script and an administrator at the portal always agree.
 
-- **REST API**<br /> `GET /api/v1/system/health` (Administrator role) returns `overall`, `webVersion`, `generatedAt` and one entry per service under `services`, each with `status`, `condition`, `reason`, `currentWork`, `lastSeenAt`, `hostName`, `version` and the other fields the cards show. The response is marked `Cache-Control: no-store`. See the [interactive API reference](../../api/reference/).
-- **PowerShell**<br /> [`Get-JIMServiceHealth`](../powershell/system.md#get-jimservicehealth) returns one object per service, or one summary object with `-Summary` whose `Overall` is the worst status present.
+- **REST API**<br /> `GET /api/v1/system/health` (Administrator role) returns `overall`, `webVersion`, `generatedAt` and one entry per service under `services`, each with `status`, `condition`, `reason`, `currentWork`, `lastSeenAt`, `hostName`, `version` and the other fields the cards show, and the certificates under `certificates`, with when JIM last read them in `certificatesCheckedAt`. The certificates do not affect `overall`. The response is marked `Cache-Control: no-store`. See the [interactive API reference](../../api/reference/).
+- **PowerShell**<br /> [`Get-JIMServiceHealth`](../powershell/system.md#get-jimservicehealth) returns one object per service, or one summary object with `-Summary` whose `Overall` is the worst status present. [`Get-JIMCertificateExpiry`](../powershell/system.md#get-jimcertificateexpiry) returns one object per certificate.
 
 ```powershell title="Fail a monitoring check when any service is unhealthy"
 $health = Get-JIMServiceHealth -Summary
