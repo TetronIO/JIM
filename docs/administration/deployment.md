@@ -256,7 +256,7 @@ Then carry on at [After Installing](#after-installing).
 
 `setup.sh` installs JIM on Docker or Podman, whichever the server has, asking which where both are installed (or pass `--runtime docker` or `--runtime podman`). It installs in `/opt/jim` (or `./jim` when not run as root) and asks, in turn:
 
-1. **Database**: the bundled PostgreSQL, whose password it generates and whose memory it sizes to the host (see [Bundled PostgreSQL Memory](configuration.md#bundled-postgresql-memory)), or your own server
+1. **Database**: the bundled PostgreSQL, whose password it generates, whose memory it sizes to the host (see [Bundled PostgreSQL Memory](configuration.md#bundled-postgresql-memory)) and whose connections it secures with TLS (see [Database Connection Security](database-connection-security.md)); or your own server
 2. **Identity provider**: the settings from your client registration
 3. **HTTPS port**: 443 unless you choose another. It checks nothing else on the server already uses the port.
 4. **Certificate**: one it creates, from a certificate authority of its own, or your organisation's certificate and key, which it checks before installing (see [TLS and Reverse Proxy](#tls-and-reverse-proxy))
@@ -271,6 +271,7 @@ It then starts JIM, waits until JIM is ready, and prints JIM's address and what 
 ```bash
 sudo /opt/jim/setup.sh --renew-certificate   # a certificate the installer created, before it expires
 sudo /opt/jim/setup.sh --certificate         # change its names, or move to your organisation's certificate
+sudo /opt/jim/setup.sh --renew-database-certificate   # the bundled database's certificate
 ```
 
 On Docker, it also upgrades JIM, to the latest release or, run inside a newer release's bundle, to that release; see [Upgrading with the installer](upgrading.md#with-the-installer).
@@ -482,6 +483,7 @@ Before going live:
 - [ ] HTTPS certificate issued for every name users reach JIM at, and trusted by their browsers (your organisation's certificate, or the installer's certificate authority distributed)
 - [ ] Certificate renewal scheduled before the expiry date (`openssl x509 -in tls/tls.crt -noout -enddate`)
 - [ ] Strong, unique database password set
+- [ ] JIM verifies the database's certificate (see [Database Connection Security](database-connection-security.md))
 - [ ] SSO configured and tested with your identity provider
 - [ ] Initial admin user can log in and access the administration UI
 - [ ] Database backup strategy in place and tested

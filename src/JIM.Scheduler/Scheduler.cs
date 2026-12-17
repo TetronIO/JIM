@@ -9,6 +9,7 @@ using JIM.Models.Activities;
 using JIM.Models.Core;
 using JIM.Models.Operations;
 using JIM.Models.Tasking;
+using JIM.PostgresData;
 using JIM.Utilities;
 using Serilog;
 using Serilog.Formatting.Compact;
@@ -62,6 +63,7 @@ public class Scheduler : BackgroundService
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         InitialiseLogging();
+        DatabaseTransportSecurity.LogConfiguration();
 
         Log.Information("Starting JIM.Scheduler...");
 

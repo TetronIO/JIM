@@ -119,6 +119,18 @@ TLS_CA_DAYS=3650
 TLS_KEY_CURVE="P-384"
 TLS_DIGEST="sha384"
 
+# The bundled database's certificate, which JIM verifies against a certificate authority of its own: not the one
+# above, which may only sign the names users reach JIM at, and which an organisation's certificate replaces. Both
+# last ten years, so there is nothing to renew in the meantime (--renew-database-certificate replaces both); the
+# server certificate ends a day before its certificate authority, which must outlive it. The authority may sign only
+# the bundled database's names: jim.database on Docker, jim-database on Podman.
+DATABASE_TLS_DIR="database-tls"
+DATABASE_TLS_CA_DAYS=3650
+DATABASE_TLS_SERVER_DAYS=3649
+DATABASE_TLS_NAMES="DNS:jim.database,DNS:jim-database"
+# Where JIM's services read the certificate authority's certificate, on both runtimes (JIM_DB_SSL_ROOT_CERT).
+DATABASE_CA_PATH="/run/jim-database-ca/ca.crt"
+
 # The standard HTTPS port, so that users and identity provider registrations need no port in JIM's address.
 DEFAULT_WEB_PORT=443
 
@@ -1964,6 +1976,169 @@ certificate_expiry() {
     openssl x509 -in "$1" -noout -enddate | cut -d= -f2
 }
 
+# --- The bundled database's certificate ---
+# The folder holds the certificate authority's key (ca.key), which signs nothing else and is never mounted in a
+# container; server/, the database's certificate and key, which the database mounts; and trust/, the certificate
+# authority's certificate, which JIM's services mount and check the database against.
+
+# Whether the installation has a database certificate that has more than 30 days to run.
+database_certificate_current() {
+    local folder="$1/${DATABASE_TLS_DIR}"
+    [ -f "${folder}/ca.key" ] && [ -f "${folder}/trust/ca.crt" ] \
+        && [ -f "${folder}/server/server.crt" ] && [ -f "${folder}/server/server.key" ] \
+        && openssl x509 -in "${folder}/server/server.crt" -noout -checkend $((30 * 86400)) >/dev/null 2>&1
+}
+
+# Creates a certificate authority and the database's certificate from it, replacing any there were. Each file is
+# written beside its folder first and moved into place, so a failure leaves the previous ones as they were.
+create_database_certificate() {
+    local folder="$1/${DATABASE_TLS_DIR}"
+    local work
+    work=$(mktemp -d)
+
+    cat > "${work}/ca.cnf" <<EOF
+[req]
+distinguished_name = dn
+x509_extensions = ext
+prompt = no
+[dn]
+O = JIM
+CN = JIM database certificate authority ($(date -u +%Y-%m-%d))
+[ext]
+basicConstraints = critical,CA:TRUE,pathlen:0
+keyUsage = critical,keyCertSign,cRLSign
+subjectKeyIdentifier = hash
+nameConstraints = critical,permitted;${DATABASE_TLS_NAMES//,/,permitted;}
+EOF
+
+    cat > "${work}/csr.cnf" <<EOF
+[req]
+distinguished_name = dn
+prompt = no
+[dn]
+CN = jim.database
+EOF
+
+    cat > "${work}/ext.cnf" <<EOF
+basicConstraints = critical,CA:FALSE
+keyUsage = critical,digitalSignature
+extendedKeyUsage = serverAuth
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid:always
+subjectAltName = ${DATABASE_TLS_NAMES}
+EOF
+
+    if ! { (umask 077 && openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:"$TLS_KEY_CURVE" -out "${work}/ca.key") \
+        && openssl req -new -x509 -config "${work}/ca.cnf" -key "${work}/ca.key" "-${TLS_DIGEST}" \
+            -days "$DATABASE_TLS_CA_DAYS" -out "${work}/ca.crt" \
+        && (umask 077 && openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:"$TLS_KEY_CURVE" -out "${work}/server.key") \
+        && openssl req -new -config "${work}/csr.cnf" -key "${work}/server.key" -out "${work}/server.csr" \
+        && openssl x509 -req -in "${work}/server.csr" -CA "${work}/ca.crt" -CAkey "${work}/ca.key" \
+            -set_serial "0x$(openssl rand -hex 16)" -days "$DATABASE_TLS_SERVER_DAYS" "-${TLS_DIGEST}" \
+            -extfile "${work}/ext.cnf" -out "${work}/server.crt"; } 2> "${work}/openssl.log"; then
+        cat "${work}/openssl.log" >&2
+        rm -rf "$work"
+        fatal "Failed to create the database's certificate"
+    fi
+
+    # The folders are readable by their owner alone, except trust/, which JIM's services read inside their
+    # containers as their own non-root user.
+    mkdir -p "${folder}/server" "${folder}/trust"
+    chmod 700 "$folder" "${folder}/server"
+    chmod 755 "${folder}/trust"
+    chmod 400 "${work}/ca.key" "${work}/server.key"
+    chmod 644 "${work}/ca.crt" "${work}/server.crt"
+    mv -f "${work}/ca.key" "${folder}/ca.key"
+    mv -f "${work}/server.key" "${folder}/server/server.key"
+    mv -f "${work}/server.crt" "${folder}/server/server.crt"
+    mv -f "${work}/ca.crt" "${folder}/trust/ca.crt"
+    rm -rf "$work"
+}
+
+# The bundled database serves only TLS, with a certificate JIM verifies, so that nothing on the network between them
+# can read or change what passes, or pose as the database. A certificate made by an earlier run is kept: the running
+# database still serves it. Your own PostgreSQL server's TLS is set with JIM_DB_SSL_MODE and JIM_DB_SSL_ROOT_CERT; on
+# Docker, a certificate authority certificate placed in database-tls/trust is at DATABASE_CA_PATH in JIM's services.
+configure_database_tls() {
+    local install_dir="$1"
+
+    if [ "$USE_BUNDLED_DB" != "true" ]; then
+        # Compose mounts the folder in JIM's services whichever database JIM uses, and would otherwise create it
+        # itself, belonging to root.
+        if [ "$RUNTIME" = "docker" ]; then
+            mkdir -p "${install_dir}/${DATABASE_TLS_DIR}/trust"
+            chmod 755 "${install_dir}/${DATABASE_TLS_DIR}/trust"
+        fi
+        return
+    fi
+
+    if database_certificate_current "$install_dir"; then
+        info "Keeping the database's existing certificate"
+    else
+        create_database_certificate "$install_dir"
+        success "Created a certificate for the database; it expires on $(certificate_expiry "${install_dir}/${DATABASE_TLS_DIR}/server/server.crt")"
+    fi
+    set_setting "JIM_DB_SSL_MODE" "VerifyFull"
+    set_setting "JIM_DB_SSL_ROOT_CERT" "$DATABASE_CA_PATH"
+}
+
+# Podman: stores the database's certificate and key as the secret jim-database-tls, which the database pod mounts,
+# and the certificate authority's certificate as jim-database-ca, which JIM's pod mounts.
+store_database_tls_secrets() {
+    local install_dir="$1"
+    local folder="${install_dir}/${DATABASE_TLS_DIR}"
+    printf 'apiVersion: v1\nkind: Secret\nmetadata:\n  name: jim-database-tls\ndata:\n  server.crt: %s\n  server.key: %s\n' \
+        "$(base64 -w0 "${folder}/server/server.crt")" "$(base64 -w0 "${folder}/server/server.key")" \
+        | as_jim_account podman kube play --replace - >/dev/null || fatal "Failed to store the database's certificate in Podman"
+    printf 'apiVersion: v1\nkind: Secret\nmetadata:\n  name: jim-database-ca\ndata:\n  ca.crt: %s\n' \
+        "$(base64 -w0 "${folder}/trust/ca.crt")" \
+        | as_jim_account podman kube play --replace - >/dev/null || fatal "Failed to store the database's certificate authority in Podman"
+}
+
+# --- Replace the database's certificate ---
+renew_database_certificate() {
+    local install_dir
+    install_dir=$(resolve_install_dir)
+    load_installation "$install_dir"
+
+    [ -f "${install_dir}/${DATABASE_TLS_DIR}/ca.key" ] \
+        || fatal "This installation has no database certificate from this script to replace. Either JIM uses your own PostgreSQL server, whose certificate is yours to renew, or the installation predates database certificates: upgrade it, which creates one ($(installer_command "$install_dir") --upgrade)."
+    command -v openssl >/dev/null 2>&1 || fatal "openssl is required but not installed."
+
+    create_database_certificate "$install_dir"
+    success "Created a new certificate for the database; it expires on $(certificate_expiry "${install_dir}/${DATABASE_TLS_DIR}/server/server.crt")"
+    restart_database "$install_dir"
+}
+
+# Restarts the database so that it serves its new certificate. On Docker, JIM's services read the new certificate
+# authority from the folder they mount, at their next connection; on Podman, they restart to mount it.
+restart_database() {
+    local install_dir="$1"
+
+    if [ "$RUNTIME" = "podman" ]; then
+        store_database_tls_secrets "$install_dir"
+        if [ "$(as_jim_account podman pod exists jim-database >/dev/null 2>&1 && echo yes)" != "yes" ]; then
+            info "The database is not running; it will use the new certificate when it starts"
+            return
+        fi
+        USE_BUNDLED_DB="true"
+        info "Restarting the database and JIM to load it..."
+        start_podman "$install_dir"
+        success "Restarted the database and JIM with the new certificate"
+        return
+    fi
+
+    local -a compose=(docker compose "${COMPOSE_FILES[@]}" --profile with-db)
+    if [ -z "$(cd "$install_dir" && "${compose[@]}" ps -q jim.database 2>/dev/null)" ]; then
+        info "The database is not running; it will use the new certificate when it starts"
+        return
+    fi
+    info "Restarting the database to load it..."
+    (cd "$install_dir" && "${compose[@]}" restart jim.database) \
+        || fatal "Failed to restart the database. Restart it yourself: cd ${install_dir} && ${compose[*]} restart jim.database"
+    success "Restarted the database with the new certificate"
+}
+
 # The first DNS name in a certificate, or its first IP address; empty if it has neither.
 certificate_first_name() {
     local names
@@ -2684,6 +2859,9 @@ show_summary() {
     fi
     echo "  ${BOLD}Address:${RESET}      ${url}"
     echo "  ${BOLD}Certificate:${RESET}  expires on $(certificate_expiry "${tls_dir}/tls.crt")"
+    if [ "$USE_BUNDLED_DB" = "true" ]; then
+        echo "  ${BOLD}Database certificate:${RESET} expires on $(certificate_expiry "${install_dir}/${DATABASE_TLS_DIR}/server/server.crt")"
+    fi
     echo
     local installer
     installer=$(installer_command "$install_dir")
@@ -2704,6 +2882,9 @@ show_summary() {
         echo "    ${installer} --renew-certificate    before the certificate expires"
     fi
     echo "    ${installer} --certificate          to change its names, or use your organisation's certificate"
+    if [ "$USE_BUNDLED_DB" = "true" ]; then
+        echo "    ${installer} --renew-database-certificate    before the database's certificate expires"
+    fi
     if [ "$RUNTIME" = "podman" ]; then
         local systemctl_command
         systemctl_command=$(jim_systemctl_command)
@@ -2735,7 +2916,7 @@ show_summary() {
 
 show_help() {
     echo "Usage: setup.sh [--runtime docker|podman] [--rootless]"
-    echo "       setup.sh --renew-certificate | --certificate | --upgrade | --help"
+    echo "       setup.sh --renew-certificate | --certificate | --renew-database-certificate | --upgrade | --help"
     echo
     echo "Installs JIM with Docker or Podman, asking for anything not set in the environment. Run from an"
     echo "extracted release bundle, it installs from the bundle and needs no internet connection."
@@ -2747,6 +2928,9 @@ show_help() {
     echo "                       script created, for the same names, and restart JIM's web service."
     echo "  --certificate        Create or install JIM's certificate again, for example to change its"
     echo "                       names or to use your organisation's certificate, and restart JIM's web service."
+    echo "  --renew-database-certificate"
+    echo "                       Replace the bundled database's certificate and its certificate authority, and"
+    echo "                       restart the database. Run it while no Run Profile is running."
     echo "  --upgrade            Docker only: upgrade the installation to the latest release, or to the release"
     echo "                       bundle this script is in, keeping its settings, and restart JIM."
     echo "  --help               Show this help."
@@ -2832,6 +3016,7 @@ UPGRADE_INSTALL_DIR=""
 UPGRADE_SWAPPED=""
 UPGRADE_STARTED=""
 UPGRADE_ASIDE=""  # where an earlier upgrade's own files are, while this one may put them back
+UPGRADE_CREATED_DATABASE_TLS=""  # "true" when the upgrade created the database certificate's folder
 # The files an upgrade adds beside the installation's own: the previous release's files, for going back, and the new
 # release's template of .env.
 UPGRADE_OWN_FILES=("${SHIPPED_COMPOSE_FILES[@]/%/.previous}" .env.previous .env.example)
@@ -2863,6 +3048,9 @@ finish_upgrade() {
                     cp -p "${UPGRADE_INSTALL_DIR}/${name}.previous" "${UPGRADE_INSTALL_DIR}/${name}"
                 fi
             done
+        fi
+        if [ "$UPGRADE_CREATED_DATABASE_TLS" = "true" ]; then
+            rm -rf "${UPGRADE_INSTALL_DIR:?}/${DATABASE_TLS_DIR}"
         fi
         if [ -n "$UPGRADE_ASIDE" ]; then
             for name in "${UPGRADE_OWN_FILES[@]}"; do
@@ -2969,6 +3157,10 @@ upgrade_installation() {
     if [ "$USE_BUNDLED_DB" = "true" ]; then
         size_database keep
     fi
+    # The database serves TLS from this release on; an installation from an earlier release has no certificate yet.
+    # Created here, the folder goes again if the upgrade fails, with the rest of what it changed.
+    [ -e "${install_dir}/${DATABASE_TLS_DIR}" ] || UPGRADE_CREATED_DATABASE_TLS="true"
+    configure_database_tls "$install_dir"
 
     local -a profile=()
     if [ "$USE_BUNDLED_DB" = "true" ]; then
@@ -3019,7 +3211,7 @@ upgrade_installation() {
 # (on Podman, jim-config.yaml) with the release's template before the questions and checks that fill it in, so a run
 # that stopped part way, refusing a setting or at Ctrl+C, used to leave a running JIM whose next start read the
 # template (#1994). Until the run goes on to start JIM, they are set aside, and put back if it stops.
-INSTALLATION_FILES=("${SHIPPED_COMPOSE_FILES[@]}" .env "$COMPOSE_CHECKSUMS" "${PODMAN_FILES[@]}" setup.sh tls)
+INSTALLATION_FILES=("${SHIPPED_COMPOSE_FILES[@]}" .env "$COMPOSE_CHECKSUMS" "${PODMAN_FILES[@]}" setup.sh tls "$DATABASE_TLS_DIR")
 SET_ASIDE_DIR=""      # where they are, while the run may still put them back
 SET_ASIDE_ABSENT=""   # those the installation did not have, which putting it back removes
 SET_ASIDE_CREATED=""  # "true" when the run created the installation's folder
@@ -3053,6 +3245,11 @@ set_aside_installation() {
         if [ -d "${aside}/${name}" ]; then
             mkdir -m 700 "${install_dir}/${name}"
             for file in "${aside}/${name}"/*; do
+                # The database certificate's folders, whose files all belong to whoever runs this script.
+                if [ -d "$file" ]; then
+                    cp -pR "$file" "${install_dir}/${name}/"
+                    continue
+                fi
                 [ -f "$file" ] && [ -r "$file" ] || continue
                 cp -p "$file" "${install_dir}/${name}/"
             done
@@ -3136,6 +3333,10 @@ main() {
                 action="certificate"
                 shift
                 ;;
+            --renew-database-certificate)
+                action="renew-database-certificate"
+                shift
+                ;;
             --upgrade)
                 action="upgrade"
                 shift
@@ -3157,6 +3358,10 @@ main() {
             ;;
         certificate)
             change_certificate
+            exit 0
+            ;;
+        renew-database-certificate)
+            renew_database_certificate
             exit 0
             ;;
         upgrade)
@@ -3247,6 +3452,7 @@ main() {
     fi
     configure_port
     configure_certificate "$install_dir"
+    configure_database_tls "$install_dir"
     configure_proxy
     configure_outbound_proxy
     # The host's last questions and checks, before anything is stored in Podman, which putting the installation
@@ -3262,6 +3468,9 @@ main() {
     if [ "$RUNTIME" = "podman" ]; then
         store_podman_secrets
         store_tls_secret "$install_dir"
+        if [ "$USE_BUNDLED_DB" = "true" ]; then
+            store_database_tls_secrets "$install_dir"
+        fi
         if [ "$PODMAN_SYSTEMD" = "true" ]; then
             install_podman_units "$install_dir"
         fi

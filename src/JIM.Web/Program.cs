@@ -128,6 +128,7 @@ try
 
     // Configure database connection
     var connectionString = JimDbContext.BuildConnectionString();
+    DatabaseTransportSecurity.LogConfiguration();
 
     // Use DbContextFactory for Blazor Server to avoid concurrent DbContext access issues
     // Blazor Server pre-rendering and interactive rendering can happen concurrently

@@ -191,6 +191,7 @@ nav:
       - Portal Language: administration/portal-language.md
       - Deployment: administration/deployment.md
       - TLS and Reverse Proxy: administration/tls-and-reverse-proxy.md
+      - Database Connection Security: administration/database-connection-security.md
       - Running on Podman: administration/podman.md
       - Installing on Podman by Hand: administration/podman-by-hand.md
       - Deploying on RHEL with Ansible: administration/deploying-with-ansible.md

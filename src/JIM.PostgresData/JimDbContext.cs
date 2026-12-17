@@ -177,7 +177,7 @@ public class JimDbContext : DbContext
         if (logSensitiveInfo)
             connectionString += ";Include Error Detail=True";
 
-        return connectionString;
+        return ApplyTransportSecurity(connectionString);
     }
 
     /// <summary>
@@ -202,9 +202,17 @@ public class JimDbContext : DbContext
         if (string.IsNullOrEmpty(dbPassword))
             throw new Exception($"{Constants.Config.DatabasePassword} environment variable missing");
 
-        return $"Host={dbHostName};Database={dbName};Username={dbUsername};Password={dbPassword}" +
-               ";Pooling=false;Keepalive=30";
+        return ApplyTransportSecurity($"Host={dbHostName};Database={dbName};Username={dbUsername};Password={dbPassword}" +
+               ";Pooling=false;Keepalive=30");
     }
+
+    /// <summary>
+    /// Applies JIM_DB_SSL_MODE and JIM_DB_SSL_ROOT_CERT (#3240) to a connection string. An invalid combination throws,
+    /// which stops the service at startup, where every service first builds its connection string. Each service logs
+    /// the outcome once its logging is configured (<see cref="DatabaseTransportSecurity.LogConfiguration"/>).
+    /// </summary>
+    private static string ApplyTransportSecurity(string connectionString) =>
+        DatabaseTransportSecurity.AppendTo(connectionString, DatabaseTransportSecurity.FromEnvironment());
 
     // Parameterless constructor for migrations and manual instantiation
     public JimDbContext()
