@@ -78,6 +78,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 🐛 A user or group deleted in a source system and then restored there, as from Microsoft Entra ID's deleted items, now comes back to its groups at the next synchronisation. JIM kept the member's identifier on each group but never linked it to the restored account. (#3205)
 - 🐛 An export held while Microsoft Entra ID catches up stays held through the synchronisation after the import: Drift Detection and export evaluation queued it again, so it was sent a second time inside the ten minutes, and previews proposed that export. (#3210)
 - 🐛 Every import now judges an export held while Microsoft Entra ID catches up, whether or not it returns the object: one still not shown after the ten minutes is reported and sent again, where it could wait unseen for ever. (#3224)
+- 🐛 An export of a value the target already held, such as a change someone also made there, is now confirmed or reported by the next Full Import; it could wait for confirmation indefinitely. (#3247)
+- 🐛 An import that could not read an attribute no longer confirms an export that changed it: the change is reported and sent again until an import reads it. Microsoft Entra ID already worked this way; other Connectors did not. (#3247)
 - 🐛 A group whose members are groups created by the same Export, however deeply nested, is now written with them in that one Export where the Connected System issues each new object its identifier, as Microsoft Entra ID does; it sometimes needed a second Export. (#3221)
 
 ### Security

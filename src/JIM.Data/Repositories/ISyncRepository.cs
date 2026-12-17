@@ -700,6 +700,12 @@ public interface ISyncRepository
     /// attribute values outside the Full Import stamp path (D6/D7), so any stored hash describing
     /// the CSO's prior content is no longer trustworthy.
     /// </para>
+    /// <para>
+    /// <paramref name="affectedCsoIds"/> is every object the batch exported to, including one with
+    /// nothing to add or remove (#3247): its export awaits confirmation, and with its hash cleared the
+    /// next Full Import compares it rather than skipping it as unchanged. With no values to write the
+    /// call still clears those objects' import state.
+    /// </para>
     /// </summary>
     Task ApplyExportedAttributeValuesAsync(List<ConnectedSystemObjectAttributeValue> additions, List<Guid> removalValueIds, IReadOnlyCollection<Guid> affectedCsoIds);
 

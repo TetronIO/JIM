@@ -74,7 +74,11 @@ The SQL Connector's messages begin `The database refused the change (...)`, nami
 
 ## :material-clock-alert-outline: **Export Pending**: `We exported a change, but did not get confirmation of it`
 
-**What it means.** JIM exported a change, but the confirming import read back a different value, or none. The Connected System changed the value as it stored it (often its case), or the import does not return that attribute. JIM exports the change again at every Export run, and reports it on every confirming import that does not see it.
+**What it means.** JIM exported a change, but the confirming import read back a different value, or none. The Connected System changed the value as it stored it (often its case), the import does not return that attribute, or the system accepted the write and did not keep it. JIM exports the change again at the next Export run, and the import after each Export that sends it reports it again until it shows. A further import before that Export reads the same answer and does not report it a second time: the change is already marked to be sent again, and the object's Pending Export shows that status in the meantime. An import that shows the value confirms the change without it being sent again.
+
+The same applies where the import could not read the attribute, so the item also lists it under **Attribute Values Not Imported**: an export is never confirmed by a value the import did not read.
+
+**Which import reports it.** A Full Import reads every object in its scope, so it judges every exported change there. A Delta Import judges only the objects the Connected System reports as changed (Entra ID, below, is the exception): a write the system accepted and lost changes nothing there, so Delta Imports say nothing of it, and the change waits, neither reported nor sent again, until the next Full Import. Schedule a regular Full Import of each Connected System you export to: the time between them is the longest such a change can wait. A change someone overwrote in the system is a change there, so a Delta Import reports it.
 
 **How to fix.** Compare what JIM exported with what the Connected System holds. Where the system changes the case, see [When a target changes the case of a value](../concepts/case-sensitivity.md#when-a-target-changes-the-case-of-a-value); where the import cannot see the attribute, select it on the Connected System's schema.
 

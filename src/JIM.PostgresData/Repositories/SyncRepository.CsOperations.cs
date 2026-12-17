@@ -552,7 +552,9 @@ public partial class SyncRepository
     /// </remarks>
     public async Task ApplyExportedAttributeValuesAsync(List<ConnectedSystemObjectAttributeValue> additions, List<Guid> removalValueIds, IReadOnlyCollection<Guid> affectedCsoIds)
     {
-        if (additions.Count == 0 && removalValueIds.Count == 0)
+        // Nothing to record can still leave import state to clear: an object whose every exported change it already held
+        // (#3247).
+        if (additions.Count == 0 && removalValueIds.Count == 0 && affectedCsoIds.Count == 0)
             return;
 
         var relational = _context.Database.IsRelational();

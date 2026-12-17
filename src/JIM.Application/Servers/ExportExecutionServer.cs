@@ -4400,22 +4400,20 @@ public class ExportExecutionServer
                 delta = OptimisticExportApplyCalculator.CalculateDelta(
                     successfulNonDeleteExports.Select(pe => AsWrittenForOptimisticApply(pe, reportedAnchorAttributes)).ToList());
 
-                // SPEC-1082 D9: any CSO whose attribute values this optimistic apply is about to mutate
-                // outside the Full Import stamp path (D6/D7) must have its stored ImportStateHash and
-                // ImportStateFingerprint nulled in the SAME persistence call, so a subsequent Full
-                // Import never trusts a hash describing values that no longer match. Computed precisely
-                // from the removal value IDs (matched against each export's CSO's current in-memory
-                // AttributeValues, before removal) plus every addition's owning CSO.
+                // SPEC-1082 D9: every CSO this batch exported to has its stored ImportStateHash and
+                // ImportStateFingerprint nulled in the SAME persistence call, so the next Full Import
+                // compares it rather than passing it over as unchanged. A CSO whose values the apply
+                // mutates needs it because the hash no longer describes them. One whose every change
+                // the apply skipped (the object already held each value, so recording it changed
+                // nothing) needs it too (#3247): its export awaits confirmation, which only an import
+                // that compares the object gives, and with the hash left as it was a Full Import that
+                // reads the same content again skips it, so the export would await confirmation for
+                // ever. An object with no stamp is not rewritten (see NullImportStateForCsosAsync).
                 removalIdSet = new HashSet<Guid>(delta.RemovalValueIds);
-                affectedCsoIds = new HashSet<Guid>(delta.Additions.Select(a => a.ConnectedSystemObject.Id));
-                if (removalIdSet.Count > 0)
-                {
-                    affectedCsoIds.UnionWith(successfulNonDeleteExports
-                        .Select(pe => pe.ConnectedSystemObject)
-                        .Where(cso => cso != null && cso.AttributeValues.Any(av => removalIdSet.Contains(av.Id)))
-                        .Select(cso => cso!.Id)
-                        .Distinct());
-                }
+                affectedCsoIds = successfulNonDeleteExports
+                    .Where(pe => !pe.ChangeType.IsDeprovisioning() && pe.ConnectedSystemObject != null)
+                    .Select(pe => pe.ConnectedSystemObject!.Id)
+                    .ToHashSet();
 
                 // The values the calculation read (#2816): bounded by the changes where a group was loaded in part.
                 calculateSpan.SetTag("objectAttributeValueCount", successfulNonDeleteExports
@@ -4435,7 +4433,9 @@ public class ExportExecutionServer
                 .SetTag("removalCount", delta.RemovalValueIds.Count)
                 .SetTag("affectedObjectCount", affectedCsoIds.Count))
             {
-                if (delta.Additions.Count > 0 || delta.RemovalValueIds.Count > 0)
+                // Called whenever the batch exported to an object, though nothing may be left to record: the import
+                // state is still cleared (#3247, above).
+                if (affectedCsoIds.Count > 0)
                     await repository.ApplyExportedAttributeValuesAsync(delta.Additions, delta.RemovalValueIds, affectedCsoIds);
             }
 
