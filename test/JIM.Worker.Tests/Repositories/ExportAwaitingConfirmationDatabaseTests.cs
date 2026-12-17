@@ -13,10 +13,11 @@ using NUnit.Framework;
 namespace JIM.Worker.Tests.Repositories;
 
 /// <summary>
-/// Real-PostgreSQL coverage for the read an import of an eventually consistent Connected System makes before its
-/// Connector reads anything (#3224): every object of the Connected System with an exported change no import has judged
-/// since it was sent, with its Object Type and its External ID. It is raw SQL, which the in-memory provider cannot
-/// check: a wrong table, column, parameter type or join only shows against PostgreSQL.
+/// Real-PostgreSQL coverage for the read every import makes before its Connector reads anything: every object of the
+/// Connected System with an exported change an import found not confirmed (#3247) and, for an eventually consistent
+/// Connected System, with one no import has judged since it was sent (#3224), with its Object Type and its External ID.
+/// It is raw SQL, which the in-memory provider cannot check: a wrong table, column, parameter type or join only shows
+/// against PostgreSQL.
 /// Opt-in via <c>JIM_TEST_RESET_*</c>; ignored when absent. <c>SetUp</c> TRUNCATEs every table.
 /// </summary>
 [TestFixture]
@@ -58,12 +59,13 @@ public class ExportAwaitingConfirmationDatabaseTests
     }
 
     /// <summary>
-    /// Only an object with a change awaiting confirmation counts: not one whose change is already reported as not
-    /// confirmed, still queued, held until an Initial Password is delivered or while Exchange may still owe it, nor one
-    /// on another Connected System.
+    /// For an eventually consistent Connected System, an object with a change awaiting its first judgement counts, and so
+    /// does one whose change an import already found not confirmed (#3247), each marked for what it holds: not one whose
+    /// change is still queued, held until an Initial Password is delivered or while Exchange may still owe it, nor one on
+    /// another Connected System.
     /// </summary>
     [Test]
-    public async Task GetExportAwaitingConfirmationSummariesAsync_MixedObjects_ReturnsOnlyThoseWithAChangeAwaitingConfirmationAsync()
+    public async Task GetExportAwaitingConfirmationSummariesAsync_MixedObjects_ReturnsThoseWithAChangeStillToBeConfirmedAsync()
     {
         var s = await SeedAsync(connectedSystemObjectCount: 6);
         var other = await SeedAsync(connectedSystemObjectCount: 1, systemName: "Panoply Directory");
@@ -82,13 +84,78 @@ public class ExportAwaitingConfirmationDatabaseTests
         }
 
         await using var read = NewContext();
-        var found = await new PostgresDataRepository(read).Sync.GetExportAwaitingConfirmationSummariesAsync(s.SystemId);
+        var found = await new PostgresDataRepository(read).Sync.GetExportAwaitingConfirmationSummariesAsync(s.SystemId, includeChangesAwaitingFirstJudgement: true);
+
+        var byObject = found.ToDictionary(summary => summary.ConnectedSystemObjectId);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(byObject.Keys, Is.EquivalentTo(new[] { s.CsoIds[0], s.CsoIds[1] }),
+                "one row for each object with a change still to be confirmed");
+            Assert.That(found.Select(summary => summary.ObjectTypeId), Is.All.EqualTo(s.ObjectTypeId));
+            Assert.That(byObject[s.CsoIds[0]].AwaitsFirstJudgement, Is.True);
+            Assert.That(byObject[s.CsoIds[1]].AwaitsFirstJudgement, Is.False, "an import already found its change not confirmed");
+        }
+    }
+
+    /// <summary>
+    /// For a Connected System whose Connector declares no settling window, only an object whose change an import already
+    /// found not confirmed counts (#3247): a change awaiting its first judgement is judged when an import returns its
+    /// object, as it always was. One held for an Initial Password or for Exchange has a judge of its own.
+    /// </summary>
+    [Test]
+    public async Task GetExportAwaitingConfirmationSummariesAsync_WithoutChangesAwaitingFirstJudgement_ReturnsOnlyThoseFoundNotConfirmedAsync()
+    {
+        var s = await SeedAsync(connectedSystemObjectCount: 5);
+        var other = await SeedAsync(connectedSystemObjectCount: 1, systemName: "Panoply Directory");
+        var awaiting = Exported(s.SystemId, s.CsoIds[0], s.AttributeId);
+        var reportedNotConfirmed = Exported(s.SystemId, s.CsoIds[1], s.AttributeId, PendingExportAttributeChangeStatus.ExportedNotConfirmed);
+        var notConfirmedHeldForAPassword = Exported(s.SystemId, s.CsoIds[2], s.AttributeId, PendingExportAttributeChangeStatus.ExportedNotConfirmed);
+        notConfirmedHeldForAPassword.AttributeValueChanges[0].AwaitsInitialPassword = true;
+        var notConfirmedHeldForExchange = Exported(s.SystemId, s.CsoIds[3], s.AttributeId, PendingExportAttributeChangeStatus.ExportedNotConfirmed);
+        notConfirmedHeldForExchange.AttributeValueChanges[0].AwaitsExchange = true;
+        var both = Exported(s.SystemId, s.CsoIds[4], s.AttributeId, PendingExportAttributeChangeStatus.ExportedNotConfirmed);
+        both.AttributeValueChanges.Add(Change(s.ExternalIdAttributeId, PendingExportAttributeChangeStatus.ExportedPendingConfirmation));
+        var onAnotherSystem = Exported(other.SystemId, other.CsoIds[0], other.AttributeId, PendingExportAttributeChangeStatus.ExportedNotConfirmed);
+        await using (var write = NewContext())
+        {
+            await new PostgresDataRepository(write).Sync.CreatePendingExportsAsync(
+                [awaiting, reportedNotConfirmed, notConfirmedHeldForAPassword, notConfirmedHeldForExchange, both, onAnotherSystem]);
+        }
+
+        await using var read = NewContext();
+        var found = await new PostgresDataRepository(read).Sync.GetExportAwaitingConfirmationSummariesAsync(s.SystemId, includeChangesAwaitingFirstJudgement: false);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(found.Select(summary => summary.ConnectedSystemObjectId), Is.EqualTo(new[] { s.CsoIds[0] }),
-                "one row for the one object with a change awaiting confirmation");
-            Assert.That(found.Select(summary => summary.ObjectTypeId), Is.EqualTo(new[] { s.ObjectTypeId }));
+            Assert.That(found.Select(summary => summary.ConnectedSystemObjectId), Is.EquivalentTo(new[] { s.CsoIds[1], s.CsoIds[4] }));
+            Assert.That(found.Select(summary => summary.AwaitsFirstJudgement), Is.All.False,
+                "the changes awaiting their first judgement were not asked about");
+        }
+    }
+
+    /// <summary>
+    /// An object with a change found not confirmed and another awaiting its first judgement is returned once, marked as
+    /// awaiting its first judgement, so a Delta Import of an eventually consistent Connected System still has it read again.
+    /// </summary>
+    [Test]
+    public async Task GetExportAwaitingConfirmationSummariesAsync_ObjectWithAChangeFoundNotConfirmedAndOneAwaiting_IsReturnedOnceAsync()
+    {
+        var s = await SeedAsync(connectedSystemObjectCount: 1);
+        var pendingExport = Exported(s.SystemId, s.CsoIds[0], s.AttributeId, PendingExportAttributeChangeStatus.ExportedNotConfirmed);
+        pendingExport.AttributeValueChanges.Add(Change(s.ExternalIdAttributeId, PendingExportAttributeChangeStatus.ExportedNotConfirmed));
+        pendingExport.AttributeValueChanges.Add(Change(s.AttributeId, PendingExportAttributeChangeStatus.ExportedPendingConfirmation));
+        await using (var write = NewContext())
+        {
+            await new PostgresDataRepository(write).Sync.CreatePendingExportsAsync([pendingExport]);
+        }
+
+        await using var read = NewContext();
+        var found = await new PostgresDataRepository(read).Sync.GetExportAwaitingConfirmationSummariesAsync(s.SystemId, includeChangesAwaitingFirstJudgement: true);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(found.Select(summary => summary.ConnectedSystemObjectId), Is.EqualTo(new[] { s.CsoIds[0] }));
+            Assert.That(found.Single().AwaitsFirstJudgement, Is.True);
         }
     }
 
@@ -109,7 +176,7 @@ public class ExportAwaitingConfirmationDatabaseTests
         }
 
         await using var read = NewContext();
-        var found = await new PostgresDataRepository(read).Sync.GetExportAwaitingConfirmationSummariesAsync(s.SystemId);
+        var found = await new PostgresDataRepository(read).Sync.GetExportAwaitingConfirmationSummariesAsync(s.SystemId, includeChangesAwaitingFirstJudgement: true);
 
         Assert.That(found.Select(summary => summary.ConnectedSystemObjectId), Is.EqualTo(new[] { s.CsoIds[0] }));
     }
@@ -136,7 +203,7 @@ public class ExportAwaitingConfirmationDatabaseTests
         }
 
         await using var read = NewContext();
-        var found = (await new PostgresDataRepository(read).Sync.GetExportAwaitingConfirmationSummariesAsync(s.SystemId))
+        var found = (await new PostgresDataRepository(read).Sync.GetExportAwaitingConfirmationSummariesAsync(s.SystemId, includeChangesAwaitingFirstJudgement: true))
             .ToDictionary(summary => summary.ConnectedSystemObjectId);
 
         using (Assert.EnterMultipleScope())
@@ -175,8 +242,8 @@ public class ExportAwaitingConfirmationDatabaseTests
         }
 
         await using var read = NewContext();
-        var scoped = await new PostgresDataRepository(read).Sync.GetExportAwaitingConfirmationSummariesAsync(s.SystemId, s.PartitionIds[0]);
-        var whole = await new PostgresDataRepository(read).Sync.GetExportAwaitingConfirmationSummariesAsync(s.SystemId);
+        var scoped = await new PostgresDataRepository(read).Sync.GetExportAwaitingConfirmationSummariesAsync(s.SystemId, includeChangesAwaitingFirstJudgement: true, s.PartitionIds[0]);
+        var whole = await new PostgresDataRepository(read).Sync.GetExportAwaitingConfirmationSummariesAsync(s.SystemId, includeChangesAwaitingFirstJudgement: true);
 
         using (Assert.EnterMultipleScope())
         {
@@ -196,7 +263,7 @@ public class ExportAwaitingConfirmationDatabaseTests
         }
 
         await using var read = NewContext();
-        var found = await new PostgresDataRepository(read).Sync.GetExportAwaitingConfirmationSummariesAsync(s.SystemId);
+        var found = await new PostgresDataRepository(read).Sync.GetExportAwaitingConfirmationSummariesAsync(s.SystemId, includeChangesAwaitingFirstJudgement: true);
 
         Assert.That(found, Is.Empty);
     }

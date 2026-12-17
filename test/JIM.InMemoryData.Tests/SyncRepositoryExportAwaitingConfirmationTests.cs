@@ -8,10 +8,10 @@ using JIM.Models.Transactional;
 namespace JIM.InMemoryData.Tests;
 
 /// <summary>
-/// The in-memory twin of the read an import of an eventually consistent Connected System makes before its Connector
-/// reads anything (#3224) must answer exactly as the PostgreSQL one does, because the unit and workflow tests of the
-/// import run over it: every object of the Connected System with an exported change no import has judged since it was
-/// sent, with its Object Type and its External ID.
+/// The in-memory twin of the read every import makes before its Connector reads anything must answer exactly as the
+/// PostgreSQL one does, because the unit and workflow tests of the import run over it: every object of the Connected
+/// System with an exported change an import found not confirmed (#3247) and, for an eventually consistent Connected
+/// System, with one no import has judged since it was sent (#3224), with its Object Type and its External ID.
 /// </summary>
 [TestFixture]
 public class SyncRepositoryExportAwaitingConfirmationTests
@@ -29,7 +29,7 @@ public class SyncRepositoryExportAwaitingConfirmationTests
     }
 
     [Test]
-    public async Task GetExportAwaitingConfirmationSummariesAsync_MixedObjects_ReturnsOnlyThoseWithAChangeAwaitingConfirmationAsync()
+    public async Task GetExportAwaitingConfirmationSummariesAsync_MixedObjects_ReturnsThoseWithAChangeStillToBeConfirmedAsync()
     {
         var awaiting = await AddPendingExportAsync(SystemId, PendingExportAttributeChangeStatus.ExportedPendingConfirmation);
         var reportedNotConfirmed = await AddPendingExportAsync(SystemId, PendingExportAttributeChangeStatus.ExportedNotConfirmed);
@@ -39,17 +39,38 @@ public class SyncRepositoryExportAwaitingConfirmationTests
         var onAnotherSystem = await AddPendingExportAsync(OtherSystemId, PendingExportAttributeChangeStatus.ExportedPendingConfirmation);
         var objectGone = await AddPendingExportAsync(SystemId, PendingExportAttributeChangeStatus.ExportedPendingConfirmation, seedObject: false);
 
-        var found = (await _repo.GetExportAwaitingConfirmationSummariesAsync(SystemId)).Select(summary => summary.ConnectedSystemObjectId).ToList();
+        var found = (await _repo.GetExportAwaitingConfirmationSummariesAsync(SystemId, includeChangesAwaitingFirstJudgement: true))
+            .ToDictionary(summary => summary.ConnectedSystemObjectId);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(found, Is.EqualTo(new[] { awaiting }), "one row for the one object with a change awaiting confirmation");
-            Assert.That(found, Does.Not.Contain(reportedNotConfirmed), "a change already reported is sent again by the next export");
-            Assert.That(found, Does.Not.Contain(stillQueued));
-            Assert.That(found, Does.Not.Contain(heldForAPassword), "a change held for an Initial Password has a judge of its own");
-            Assert.That(found, Does.Not.Contain(heldForExchange), "a change awaiting Exchange has a judge of its own");
-            Assert.That(found, Does.Not.Contain(onAnotherSystem));
-            Assert.That(found, Does.Not.Contain(objectGone), "a Pending Export whose object is gone has nothing to read");
+            Assert.That(found.Keys, Is.EquivalentTo(new[] { awaiting, reportedNotConfirmed }), "one row for each object with a change still to be confirmed");
+            Assert.That(found[awaiting].AwaitsFirstJudgement, Is.True);
+            Assert.That(found[reportedNotConfirmed].AwaitsFirstJudgement, Is.False, "an import already found its change not confirmed (#3247)");
+            Assert.That(found.Keys, Does.Not.Contain(stillQueued));
+            Assert.That(found.Keys, Does.Not.Contain(heldForAPassword), "a change held for an Initial Password has a judge of its own");
+            Assert.That(found.Keys, Does.Not.Contain(heldForExchange), "a change awaiting Exchange has a judge of its own");
+            Assert.That(found.Keys, Does.Not.Contain(onAnotherSystem));
+            Assert.That(found.Keys, Does.Not.Contain(objectGone), "a Pending Export whose object is gone has nothing to read");
+        }
+    }
+
+    [Test]
+    public async Task GetExportAwaitingConfirmationSummariesAsync_WithoutChangesAwaitingFirstJudgement_ReturnsOnlyThoseFoundNotConfirmedAsync()
+    {
+        await AddPendingExportAsync(SystemId, PendingExportAttributeChangeStatus.ExportedPendingConfirmation);
+        var reportedNotConfirmed = await AddPendingExportAsync(SystemId, PendingExportAttributeChangeStatus.ExportedNotConfirmed);
+        await AddPendingExportAsync(SystemId, PendingExportAttributeChangeStatus.ExportedNotConfirmed, awaitsInitialPassword: true);
+        await AddPendingExportAsync(SystemId, PendingExportAttributeChangeStatus.ExportedNotConfirmed, awaitsExchange: true);
+        await AddPendingExportAsync(OtherSystemId, PendingExportAttributeChangeStatus.ExportedNotConfirmed);
+
+        var found = await _repo.GetExportAwaitingConfirmationSummariesAsync(SystemId, includeChangesAwaitingFirstJudgement: false);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(found.Select(summary => summary.ConnectedSystemObjectId), Is.EqualTo(new[] { reportedNotConfirmed }),
+                "a Connector with no settling window has only the changes found not confirmed judged again (#3247)");
+            Assert.That(found.Single().AwaitsFirstJudgement, Is.False);
         }
     }
 
@@ -66,7 +87,7 @@ public class SyncRepositoryExportAwaitingConfirmationTests
             Status = PendingExportAttributeChangeStatus.ExportedPendingConfirmation
         });
 
-        var found = await _repo.GetExportAwaitingConfirmationSummariesAsync(SystemId);
+        var found = await _repo.GetExportAwaitingConfirmationSummariesAsync(SystemId, includeChangesAwaitingFirstJudgement: true);
 
         Assert.That(found.Select(summary => summary.ConnectedSystemObjectId), Is.EqualTo(new[] { csoId }));
     }
@@ -83,7 +104,7 @@ public class SyncRepositoryExportAwaitingConfirmationTests
             externalId: value => value.LongValue = 9_000_000_001);
         var withNoIdYet = await AddPendingExportAsync(SystemId, PendingExportAttributeChangeStatus.ExportedPendingConfirmation, externalId: null);
 
-        var found = (await _repo.GetExportAwaitingConfirmationSummariesAsync(SystemId)).ToDictionary(summary => summary.ConnectedSystemObjectId);
+        var found = (await _repo.GetExportAwaitingConfirmationSummariesAsync(SystemId, includeChangesAwaitingFirstJudgement: true)).ToDictionary(summary => summary.ConnectedSystemObjectId);
 
         using (Assert.EnterMultipleScope())
         {
@@ -103,8 +124,8 @@ public class SyncRepositoryExportAwaitingConfirmationTests
         var inAnotherPartition = await AddPendingExportAsync(SystemId, PendingExportAttributeChangeStatus.ExportedPendingConfirmation, partitionId: 6);
         var inNoPartition = await AddPendingExportAsync(SystemId, PendingExportAttributeChangeStatus.ExportedPendingConfirmation);
 
-        var scoped = (await _repo.GetExportAwaitingConfirmationSummariesAsync(SystemId, partitionId: 5)).Select(summary => summary.ConnectedSystemObjectId);
-        var whole = (await _repo.GetExportAwaitingConfirmationSummariesAsync(SystemId)).Select(summary => summary.ConnectedSystemObjectId);
+        var scoped = (await _repo.GetExportAwaitingConfirmationSummariesAsync(SystemId, includeChangesAwaitingFirstJudgement: true, partitionId: 5)).Select(summary => summary.ConnectedSystemObjectId);
+        var whole = (await _repo.GetExportAwaitingConfirmationSummariesAsync(SystemId, includeChangesAwaitingFirstJudgement: true)).Select(summary => summary.ConnectedSystemObjectId);
 
         using (Assert.EnterMultipleScope())
         {
@@ -118,7 +139,7 @@ public class SyncRepositoryExportAwaitingConfirmationTests
     {
         await AddPendingExportAsync(SystemId, PendingExportAttributeChangeStatus.Pending);
 
-        Assert.That(await _repo.GetExportAwaitingConfirmationSummariesAsync(SystemId), Is.Empty);
+        Assert.That(await _repo.GetExportAwaitingConfirmationSummariesAsync(SystemId, includeChangesAwaitingFirstJudgement: true), Is.Empty);
     }
 
     private async Task<Guid> AddPendingExportAsync(int systemId, PendingExportAttributeChangeStatus status, bool awaitsInitialPassword = false,
