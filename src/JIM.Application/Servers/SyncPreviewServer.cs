@@ -881,7 +881,7 @@ public class SyncPreviewServer
                             await previewServer.RefreshExportEvaluationCacheForPageAsync(context.Cache, [typeMatchedMvo.Id]);
                         else
                             await EnsureMetaverseObjectInCacheAsync(previewServer, context, typeMatchedMvo.Id);
-                        var movesConnectionScope = await previewServer.RecordPreviewedJoinAsync(context.Cache, typeMatchedMvo.Id, cso.TypeId, joined: true);
+                        var movesConnectionScope = await previewServer.RecordJoinChangeInCacheAsync(context.Cache, typeMatchedMvo.Id, cso.TypeId, joined: true);
                         var coversAccount = await previewServer.RecordPreviewedAccountJoinAsync(context.Cache, cso, typeMatchedMvo.Id, ConnectedSystemObjectJoinMethod.InboundMatching);
                         var outboundForJoin = movesConnectionScope || coversAccount
                             ? await previewServer.EvaluateOutboundPreviewForMaterialisedMvosAsync(
@@ -1251,7 +1251,7 @@ public class SyncPreviewServer
         // with nothing flowing, and the run evaluates the object's exports for it. The join is made only in memory here,
         // so it is recorded in the cache's connections.
         var joinMovesConnectionScope = (inbound.WouldProject || inbound.WouldJoinMetaverseObjectId.HasValue) &&
-            await previewServer.RecordPreviewedJoinAsync(context.Cache, workingMvo.Id, cso.TypeId, joined: true);
+            await previewServer.RecordJoinChangeInCacheAsync(context.Cache, workingMvo.Id, cso.TypeId, joined: true);
 
         // The same join to an Object Type an export rule writes to is evaluated too (#3170), so the rule covers the account
         // and sends it everything it writes. The account is joined only in memory, so it is put in front of the evaluation.
@@ -2325,7 +2325,7 @@ public class SyncPreviewServer
                 if (refreshCacheForWorkingMvo)
                     await context.PreviewServer.RefreshExportEvaluationCacheForPageAsync(context.Cache, [workingMvo.Id]);
                 if (!keepJoin)
-                    await context.PreviewServer.RecordPreviewedJoinAsync(context.Cache, workingMvo.Id, cso.TypeId, joined: false);
+                    await context.PreviewServer.RecordJoinChangeInCacheAsync(context.Cache, workingMvo.Id, cso.TypeId, joined: false);
                 ComposeOutbound(result, await context.PreviewServer.EvaluateOutboundPreviewForMaterialisedMvosAsync([workingMvo], context.Cache,
                     synchronisationChanges: (changedAttributes, removedAttributes)));
             }
@@ -2338,7 +2338,7 @@ public class SyncPreviewServer
         {
             if (refreshCacheForWorkingMvo)
                 await context.PreviewServer.RefreshExportEvaluationCacheForPageAsync(context.Cache, [workingMvo.Id]);
-            if (await context.PreviewServer.RecordPreviewedJoinAsync(context.Cache, workingMvo.Id, cso.TypeId, joined: false))
+            if (await context.PreviewServer.RecordJoinChangeInCacheAsync(context.Cache, workingMvo.Id, cso.TypeId, joined: false))
                 ComposeOutbound(result, await context.PreviewServer.EvaluateOutboundPreviewForMaterialisedMvosAsync([workingMvo], context.Cache,
                     synchronisationChanges: ([], null)));
         }

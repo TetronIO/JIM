@@ -44,6 +44,20 @@ public class SyncRuleDeletionRecallResult
     public int PendingExportChangesWithdrawn { get; set; }
 
     /// <summary>
+    /// How many times an export Synchronisation Rule set to Recall its values had them cleared from an account it stopped
+    /// covering because the recall took the Metaverse Object out of its scope (#3255), as a synchronisation clears them.
+    /// Only counted where the recall is a Connected System's deletion. Each is recorded on its object's execution item.
+    /// </summary>
+    public int ExportRuleValuesRecalled { get; set; }
+
+    /// <summary>
+    /// How many accounts another export Synchronisation Rule took over because the recall took the Metaverse Object out of
+    /// the scope of the rule managing them (#3255), as a synchronisation hands them over. Only counted where the recall is a
+    /// Connected System's deletion. Each is recorded on its object's execution item.
+    /// </summary>
+    public int AccountsHandedToAnotherExportRule { get; set; }
+
+    /// <summary>
     /// How many Metaverse Objects had their recall skipped because no remaining joined Connected System
     /// carries an enabled import Synchronisation Rule for the object's type (#1570 last-known-state
     /// preservation): their values were kept as-is rather than withdrawn. Only ever non-zero when the recall
