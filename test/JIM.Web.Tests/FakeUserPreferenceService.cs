@@ -92,4 +92,16 @@ public sealed class FakeUserPreferenceService : IUserPreferenceService
     public Task<bool?> GetServiceHealthCollapsedAsync() => Task.FromResult<bool?>(null);
 
     public Task SetServiceHealthCollapsedAsync(bool collapsed) => Task.CompletedTask;
+
+    /// <summary>The certificate notices this browser has dismissed, as the banner last saved them.</summary>
+    public List<string> DismissedCertificateNotices { get; set; } = [];
+
+    public Task<IReadOnlyList<string>> GetDismissedCertificateNoticesAsync() =>
+        Task.FromResult<IReadOnlyList<string>>(DismissedCertificateNotices.ToList());
+
+    public Task SetDismissedCertificateNoticesAsync(IReadOnlyCollection<string> keys)
+    {
+        DismissedCertificateNotices = keys.ToList();
+        return Task.CompletedTask;
+    }
 }

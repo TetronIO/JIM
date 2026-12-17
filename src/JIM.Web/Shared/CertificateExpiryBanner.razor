@@ -1,0 +1,123 @@
+@using JIM.Models.Operations
+@using JIM.Web.Models
+@using JIM.Web.Services
+@using Microsoft.JSInterop
+@implements IDisposable
+@inject ICertificateExpiryMonitor CertificateExpiry
+@inject IUserPreferenceService PreferenceService
+@inject IJSRuntime JsRuntime
+@inject ISnackbar Snackbar
+
+@* Copyright (c) Tetron Limited. All rights reserved. *@
+@* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
+
+@* Warns administrators, on every page, from 60 days before a certificate JIM depends on expires (#3259), with the
+   command that renews it ready to copy. A notice can be dismissed until the certificate reaches its next stage (30 days,
+   then 7); an expired certificate's cannot be dismissed. It reads the background monitor's last check rather than
+   reading the certificates itself, and renders nothing until the browser has said which notices it has dismissed, so
+   a dismissed notice never flashes up and away. *@
+
+@if (_dismissedLoaded)
+{
+    @foreach (var notice in _notices)
+    {
+        <MudAlert @key="@CertificateExpiryDisplay.DismissKey(notice.Certificate)" Severity="@notice.Severity" Dense="true"
+                  Class="jim-cert-expiry-notice" ShowCloseIcon="@notice.Dismissible"
+                  CloseIconClicked="@(() => DismissAsync(notice))">
+            <div class="jim-cert-expiry-notice-body">
+                <span class="jim-cert-expiry-notice-headline">@notice.Headline</span>
+                <span>@notice.Instruction</span>
+                @if (notice.Command is { } command)
+                {
+                    <span class="jim-cert-expiry-command">
+                        <code class="jim-code-inline jim-cert-expiry-command-text">@command</code>
+                        <AlertButton Severity="@notice.Severity" Size="Size.Small" StartIcon="@Icons.Material.Filled.ContentCopy"
+                                     OnClick="@(() => CopyAsync(command))">@HealthText.CertExpiryCopy</AlertButton>
+                    </span>
+                    @if (notice.AssumesDefaultLocation)
+                    {
+                        <span class="jim-cert-expiry-notice-caveat">@HealthText.CertExpiryDefaultLocation</span>
+                    }
+                }
+                <span class="jim-service-health-banner-links">
+                    <MudLink Href="@CertificateExpiryDisplay.DocsUrl(notice.Certificate.Certificate)" Target="_blank" Color="Color.Inherit" Underline="Underline.Always">@HealthText.CertExpiryHowToRenew</MudLink>
+                    <MudLink Href="/admin/operations" Color="Color.Inherit" Underline="Underline.Always">@HealthText.CertExpiryCertificatesLink</MudLink>
+                </span>
+            </div>
+        </MudAlert>
+    }
+}
+
+@code {
+    /// <summary>
+    /// How often the banner re-reads the monitor. A memory read, so cheap; the monitor itself reads the certificates
+    /// hourly.
+    /// </summary>
+    private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(60);
+
+    private List<CertificateExpiryNotice> _notices = [];
+    private HashSet<string> _dismissed = new(StringComparer.Ordinal);
+    private bool _dismissedLoaded;
+    private Timer? _pollTimer;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+
+        _dismissed = new HashSet<string>(await PreferenceService.GetDismissedCertificateNoticesAsync(), StringComparer.Ordinal);
+        _dismissedLoaded = true;
+        Refresh();
+        StateHasChanged();
+
+        _pollTimer = new Timer(_ => InvokeAsync(() =>
+        {
+            Refresh();
+            StateHasChanged();
+        }), null, PollInterval, PollInterval);
+    }
+
+    private void Refresh() => _notices = CertificateExpiryDisplay.Notices(CertificateExpiry.Current, _dismissed);
+
+    private async Task DismissAsync(CertificateExpiryNotice notice)
+    {
+        if (!notice.Dismissible)
+            return;
+
+        _dismissed.Add(CertificateExpiryDisplay.DismissKey(notice.Certificate));
+
+        // Only keys for certificates as they stand are kept, so the stored list cannot grow with every stage and renewal.
+        var kept = CertificateExpiryDisplay.KeepDismissed(_dismissed, CertificateExpiry.Current);
+        _dismissed = new HashSet<string>(kept, StringComparer.Ordinal);
+        Refresh();
+        await PreferenceService.SetDismissedCertificateNoticesAsync(kept);
+    }
+
+    /// <summary>
+    /// Copies the command and says so. A failure is reported too: the command is on screen, so the fallback is to
+    /// select it by hand.
+    /// </summary>
+    private async Task CopyAsync(string command)
+    {
+        bool copied;
+        try
+        {
+            copied = await JsRuntime.InvokeAsync<bool>("jimInterop.copyToClipboard", command);
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or InvalidOperationException)
+        {
+            copied = false;
+        }
+
+        if (copied)
+            Snackbar.Add(HealthText.CertExpiryCopied, Severity.Success);
+        else
+            Snackbar.Add(HealthText.CertExpiryCopyFailed, Severity.Warning);
+    }
+
+    public void Dispose()
+    {
+        _pollTimer?.Dispose();
+        _pollTimer = null;
+    }
+}

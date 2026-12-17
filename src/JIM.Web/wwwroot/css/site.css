@@ -7527,6 +7527,52 @@ html[lang] .jim-scope-text .mud-input-slot {
 }
 
 /* ---------------------------------------------------------------------------
+   Certificate expiry notice (<CertificateExpiryBanner />, #3259)
+
+   Unlike the one-line service health banner, the notice stacks its lines: when, what to do, the command with its Copy
+   button, the caveat about the install folder, then the links. The command is the one thing an administrator acts
+   on, so it sits in a monospaced box of its own rather than inline in a sentence.
+   --------------------------------------------------------------------------- */
+html[lang] .jim-cert-expiry-notice .mud-alert-message {
+    width: 100%;
+}
+
+.jim-cert-expiry-notice-body {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.375rem;
+}
+
+.jim-cert-expiry-notice-headline {
+    font-weight: 600;
+}
+
+.jim-cert-expiry-command {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    max-width: 100%;
+}
+
+.jim-cert-expiry-command-text {
+    overflow-wrap: anywhere;
+}
+
+.jim-cert-expiry-notice-caveat {
+    opacity: 0.85;
+    font-size: 0.875rem;
+}
+
+/* The Operations page's Certificates panel: four short columns, so the table takes the width it needs rather than
+   stretching each column across the panel. */
+.jim-cert-expiry-table table {
+    width: auto;
+    min-width: 32rem;
+}
+
+/* ---------------------------------------------------------------------------
    Password history timeline (<MetaverseObjectPasswordPanel />, Recent password changes)
 
    A heading per day, then a MudTimeline whose items are entries rather than cards: a head line (time, kind chip,

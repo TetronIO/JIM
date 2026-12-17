@@ -127,9 +127,10 @@ public sealed class CertificateExpiryMonitor : BackgroundService, ICertificateEx
     private static void LogStageChange(CertificateExpiry certificate)
     {
         var location = LogSanitiser.Sanitise(certificate.Location);
+        // i18n: exempt - service log text, written in en-GB like every other log line, not portal text
         var renewal = certificate.RenewalCommand == null
             ? "Renew it the way your organisation renews its certificates."
-            : $"Renew it on the JIM server with: {certificate.RenewalCommand}";
+            : $"Renew it on the JIM server with: {certificate.RenewalCommand}"; // i18n: exempt - service log text
         switch (certificate.Status)
         {
             case CertificateExpiryStatus.Valid:

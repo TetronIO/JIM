@@ -38,6 +38,9 @@
                             @bind-Collapsed="_healthCollapsed" @bind-Collapsed:after="SaveHealthCollapsedAsync" />
     }
 
+    @* The certificates JIM depends on and when each expires, always listed (#3259). *@
+    <OperationsCertificatesPanel Demo="_demoMode" />
+
     @* The tab panels take the section gap as padding (pt-6); each tab lays out its own blocks in a <SectionStack> (#3095). *@
     @* Demo mode reaches every tab through one cascade, so no section reads the query string itself. *@
     <CascadingValue Value="_demoMode" Name="OperationsDemoMode" IsFixed="true">

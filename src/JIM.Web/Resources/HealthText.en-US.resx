@@ -20,4 +20,13 @@
   <data name="StoppedSynchronised" xml:space="preserve">
     <value>synchronized</value>
   </data>
+  <data name="CertExpiryRenewDatabase" xml:space="preserve">
+    <value>Renew it by running this on the JIM server while nothing is synchronizing: the database restarts.</value>
+  </data>
+  <data name="CertExpiryRenewOrganisationDatabase" xml:space="preserve">
+    <value>Your organization issued it, so renew it the way your organization renews its other certificates.</value>
+  </data>
+  <data name="CertExpiryIssuedByOrganisation" xml:space="preserve">
+    <value>Your organization</value>
+  </data>
 </root>
