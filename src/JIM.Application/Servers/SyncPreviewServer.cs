@@ -2507,14 +2507,17 @@ public class SyncPreviewServer
             .OrderBy(outcome => outcome.Ordinal)
             .Select(SyncOutcomeNode.FromSyncOutcome));
 
-        // The recall's exports, queued by the core as the run queues them. The run records no outcome node for them on
-        // the obsolete object's item, so they are proposed without one.
+        // The recall's exports, queued by the core as the run queues them, with the outcomes the run records for them on the
+        // obsolete object's own item (what it staged, and each export rule's values recalled, queued changes withdrawn or
+        // account handed over as the object leaves its scope).
         if (teardown.ExportEvaluation is { } exportEvaluation)
         {
             if (refreshCacheForWorkingMvo)
                 await context.PreviewServer.RefreshExportEvaluationCacheForPageAsync(context.Cache, [exportEvaluation.Mvo.Id]);
-            ComposeOutbound(result, await context.PreviewServer.EvaluateOutboundPreviewForMaterialisedMvosAsync([exportEvaluation.Mvo], context.Cache,
-                synchronisationChanges: (exportEvaluation.ChangedAttributes, exportEvaluation.RemovedAttributes)));
+            var recallOutbound = await context.PreviewServer.EvaluateOutboundPreviewForMaterialisedMvosAsync([exportEvaluation.Mvo], context.Cache,
+                synchronisationChanges: (exportEvaluation.ChangedAttributes, exportEvaluation.RemovedAttributes));
+            ComposeOutbound(result, recallOutbound);
+            BuildObsoleteOutboundOutcomeNodes(result, recallOutbound, context);
         }
         else if (workingMvo != null && teardown.ExecutionItems.Count > 0 &&
                  context.Cache.ConnectionCriteriaObjectTypeIds.Contains(cso.TypeId) &&
@@ -2525,8 +2528,10 @@ public class SyncPreviewServer
             // deprovisioned below instead. An Obsolete object is not a connection, so the read already leaves it out.
             if (refreshCacheForWorkingMvo)
                 await context.PreviewServer.RefreshExportEvaluationCacheForPageAsync(context.Cache, [workingMvo.Id]);
-            ComposeOutbound(result, await context.PreviewServer.EvaluateOutboundPreviewForMaterialisedMvosAsync([workingMvo], context.Cache,
-                synchronisationChanges: ([], null)));
+            var connectionOutbound = await context.PreviewServer.EvaluateOutboundPreviewForMaterialisedMvosAsync([workingMvo], context.Cache,
+                synchronisationChanges: ([], null));
+            ComposeOutbound(result, connectionOutbound);
+            BuildObsoleteOutboundOutcomeNodes(result, connectionOutbound, context);
         }
 
         // The re-provisioning the run's export scope review makes (#2318), where a provisioning export rule targets the
@@ -2553,6 +2558,18 @@ public class SyncPreviewServer
         Log.Debug("PreviewObsoleteCsoAsync: Previewed the teardown of obsolete CSO {CsoId} in system {SystemId}: deletion fate {Fate}, {ExportCount} export(s) proposed.",
             cso.Id, context.ConnectedSystemId, teardown.MvoDeletionDecision?.Fate, result.Outbound.ProposedExports.Count);
         return result;
+    }
+
+    /// <summary>
+    /// Adds the outcomes an obsolete object's export evaluation records on its item, nested where the run nests them: under
+    /// the Attribute Flow child where the object's item has one, else under its root outcome
+    /// (<c>SyncTaskProcessorBase.FindExportOutcomeParent</c>), with a cancelled provisioning beside them at root level.
+    /// </summary>
+    private static void BuildObsoleteOutboundOutcomeNodes(SyncPreviewResult result, OutboundPreviewResult outbound, CsoPreviewContext context)
+    {
+        var root = result.OutcomeTree.FirstOrDefault();
+        var parent = root?.Children.FirstOrDefault(n => n.OutcomeType == ActivityRunProfileExecutionItemSyncOutcomeType.AttributeFlow) ?? root;
+        BuildOutboundOutcomeNodes(parent?.Children ?? result.OutcomeTree, outbound, context.SystemNames, rootSiblings: result.OutcomeTree);
     }
 
     /// <summary>

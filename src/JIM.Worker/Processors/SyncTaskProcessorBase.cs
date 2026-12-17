@@ -2377,7 +2377,16 @@ public abstract class SyncTaskProcessorBase
         if (result.ExportEvaluation is { } exportEvaluation)
             _pendingExportEvaluations.Add((exportEvaluation.Mvo, exportEvaluation.ChangedAttributes, exportEvaluation.RemovedAttributes));
         if (result.DisconnectedMetaverseObjectId is { } disconnectedMvoId)
+        {
             _pendingDisconnectedMvoIds.Add(disconnectedMvoId);
+
+            // The obsoleted object's item is the item for the Metaverse Object it left, so the export evaluation queued
+            // above (the recall's, or the connection scope's) records what it did on it: the rule's values recalled, its
+            // queued changes withdrawn, the account handed to another rule, as it does for an ordinary scope exit. An item
+            // another object of the page already registered for this Metaverse Object keeps it.
+            if (result.ExecutionItems.Count > 0)
+                _mvoIdToRpei.TryAdd(disconnectedMvoId, result.ExecutionItems[0]);
+        }
         if (result.ScopeReviewMetaverseObjectId is { } reviewMvoId)
             _pendingReProvisioningReviewMvoIds.Add(reviewMvoId);
 
