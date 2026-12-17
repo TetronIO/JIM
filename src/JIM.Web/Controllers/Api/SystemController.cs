@@ -7,6 +7,7 @@ using JIM.Models.Activities;
 using JIM.Models.Utility;
 using JIM.Utilities;
 using JIM.Web.Models.Api;
+using JIM.Web.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -23,10 +24,12 @@ namespace JIM.Web.Controllers.Api;
 [ApiVersion("1.0")]
 [Authorize(Roles = "Administrator")]
 [Produces("application/json")]
-public class SystemController(ILogger<SystemController> logger, JimApplication application) : ApiControllerBase(application, logger)
+public class SystemController(ILogger<SystemController> logger, JimApplication application, ICertificateExpiryMonitor certificateExpiry)
+    : ApiControllerBase(application, logger)
 {
     private readonly ILogger<SystemController> _logger = logger;
     private readonly JimApplication _application = application;
+    private readonly ICertificateExpiryMonitor _certificateExpiry = certificateExpiry;
 
     /// <summary>
     /// Factory reset
@@ -120,6 +123,13 @@ public class SystemController(ILogger<SystemController> logger, JimApplication a
     /// The unauthenticated <c>/api/v1/health</c> endpoints report only the web tier that answers them and say
     /// nothing about the Worker or the Scheduler; this endpoint is how those are observed. The response is marked
     /// <c>Cache-Control: no-store</c> because a cached verdict is a wrong one.
+    ///
+    /// <c>certificates</c> says when the certificates JIM depends on expire: the HTTPS certificate JIM serves, the
+    /// database server's and the certificate authority JIM checks it against, each where JIM is configured with it.
+    /// JIM reads them every hour (<c>certificatesCheckedAt</c>). Each entry's <c>status</c> is **Valid**,
+    /// **Within60Days**, **Within30Days**, **Within7Days**, **Expired** or **Unavailable** (it could not be read;
+    /// <c>reason</c> says why), and <c>renewalCommand</c> is the command to run on the JIM server to renew it.
+    /// Certificates do not affect <c>overall</c>, so a script that also watches certificates reads their statuses.
     /// </remarks>
     /// <returns>The health of every background service, with the worst status as the overall verdict.</returns>
     /// <response code="200">Returns the service health report.</response>
@@ -133,6 +143,6 @@ public class SystemController(ILogger<SystemController> logger, JimApplication a
     {
         var report = await _application.SystemHealth.GetServiceHealthAsync(DateTime.UtcNow);
         Response.Headers.CacheControl = "no-store, no-cache, max-age=0";
-        return Ok(ServiceHealthResponse.FromReport(report));
+        return Ok(ServiceHealthResponse.FromReport(report, _certificateExpiry.Current, _certificateExpiry.CheckedAt));
     }
 }

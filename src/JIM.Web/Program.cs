@@ -580,6 +580,11 @@ try
     // and the Activity detail page derive their throughput estimates from the same sample history.
     builder.Services.AddSingleton(TimeProvider.System);
     builder.Services.AddSingleton<IActivityEtaTracker, ActivityEtaTracker>();
+    // Reads when JIM's certificates expire every hour, for the administrators' notice, the Operations page and the API
+    // (#3259).
+    builder.Services.AddSingleton<CertificateExpiryMonitor>();
+    builder.Services.AddSingleton<ICertificateExpiryMonitor>(sp => sp.GetRequiredService<CertificateExpiryMonitor>());
+    builder.Services.AddHostedService(sp => sp.GetRequiredService<CertificateExpiryMonitor>());
 
     var app = builder.Build();
 

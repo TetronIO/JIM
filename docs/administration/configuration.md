@@ -97,6 +97,12 @@ JIM's certificate is not set in `.env`. The production compose file reads it fro
 
 To point `jim.web` at them, `docker-compose.production.yml` sets `ASPNETCORE_URLS` (HTTPS on `8443`, plus plain HTTP on the container's loopback interface for its health check) and `ASPNETCORE_Kestrel__Certificates__Default__Path` and `__KeyPath` (the files, mounted at `/run/jim-tls/`). A compose file's settings take precedence over `.env`, so setting these in `.env` has no effect. On Podman, the pod file sets the same settings, and JIM reads the pair from the Podman secret `jim-tls`, mounted at the same path. See [TLS and Reverse Proxy](tls-and-reverse-proxy.md) for providing, creating and renewing the certificate.
 
+From 60 days before this certificate, the database's or its certificate authority's expires, JIM warns administrators above every portal page, with the command that renews it. `setup.sh` records where that command is:
+
+| Variable | Description | Default | Example |
+|----------|-------------|---------|---------|
+| `JIM_SETUP_COMMAND` | The command that runs the installation's copy of `setup.sh`, which `setup.sh` records on installing and upgrading. JIM adds the option that renews a certificate to it in the warning. | `sudo /opt/jim/setup.sh` | `sudo /srv/jim/setup.sh` |
+
 ---
 
 ## :material-database-outline: Database

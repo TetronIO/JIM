@@ -14,6 +14,7 @@ using JIM.Utilities;
 using JIM.Web.Controllers.Api;
 using JIM.Web.Middleware.Api;
 using JIM.Web.Models.Api;
+using JIM.Web.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -139,7 +140,7 @@ public class SystemControllerTests
         mockRepository.Setup(r => r.ConnectedSystems).Returns(mockConnectedSystemRepo.Object);
 
         var application = new JimApplication(mockRepository.Object);
-        var controller = new SystemController(NullLogger<SystemController>.Instance, application)
+        var controller = new SystemController(NullLogger<SystemController>.Instance, application, new StubCertificateExpiryMonitor())
         {
             ControllerContext = new ControllerContext
             {
@@ -357,7 +358,10 @@ public class SystemControllerTests
 
     #region GetServiceHealthAsync tests
 
-    private static SystemController BuildHealthController(params ServiceHeartbeat[] heartbeats)
+    private static SystemController BuildHealthController(params ServiceHeartbeat[] heartbeats) =>
+        BuildHealthController(new StubCertificateExpiryMonitor(), heartbeats);
+
+    private static SystemController BuildHealthController(ICertificateExpiryMonitor certificateExpiry, params ServiceHeartbeat[] heartbeats)
     {
         // The health read is a pure function of the newest heartbeat rows, so only the system repository needs a
         // stand-in; the reset helper above wires the whole seeding pipeline, which health never touches.
@@ -368,7 +372,7 @@ public class SystemControllerTests
         mockRepository.Setup(r => r.ServiceSettings).Returns(new JIM.TestSupport.InMemoryServiceSettingsRepository());
 
         var application = new JimApplication(mockRepository.Object);
-        return new SystemController(NullLogger<SystemController>.Instance, application)
+        return new SystemController(NullLogger<SystemController>.Instance, application, certificateExpiry)
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
         };
@@ -497,6 +501,85 @@ public class SystemControllerTests
         Assert.That(scheduler.Status, Is.EqualTo(ServiceHealthStatus.Degraded));
         Assert.That(scheduler.Condition, Is.EqualTo(ServiceHealthCondition.HeartbeatOverdue));
         Assert.That(response.Overall, Is.EqualTo(ServiceHealthStatus.Degraded));
+    }
+
+    [Test]
+    public async Task GetServiceHealthAsync_ReportsWhenJimsCertificatesExpireWithoutChangingTheOverallVerdictAsync()
+    {
+        var now = DateTime.UtcNow;
+        var checkedAt = now.AddMinutes(-20);
+        var certificates = new StubCertificateExpiryMonitor(checkedAt,
+            new CertificateExpiry
+            {
+                Certificate = JimCertificate.WebServer,
+                Status = CertificateExpiryStatus.Expired,
+                Location = "/run/jim-tls/tls.crt",
+                Subject = "CN=jim.example.org",
+                Issuer = "CN=JIM certificate authority for jim.example.org (2025-12-01), O=JIM",
+                NotAfter = now.AddDays(-1),
+                DaysRemaining = -1,
+                Thumbprint = "AB12",
+                IssuedByInstaller = true,
+                RenewalCommand = "sudo /opt/jim/setup.sh --renew-certificate",
+                RenewalCommandAssumesDefaultLocation = true
+            },
+            new CertificateExpiry
+            {
+                Certificate = JimCertificate.DatabaseServer,
+                Status = CertificateExpiryStatus.Unavailable,
+                Location = "db.example.org:5432",
+                Reason = "Connection refused"
+            });
+        var controller = BuildHealthController(certificates,
+            Heartbeat(JimService.WorkerSync, now.AddSeconds(-2)),
+            Heartbeat(JimService.WorkerDelivery, now.AddSeconds(-2)),
+            Heartbeat(JimService.WorkerExchange, now.AddSeconds(-2)),
+            Heartbeat(JimService.Scheduler, now.AddSeconds(-2)));
+
+        var result = await controller.GetServiceHealthAsync();
+
+        var response = (ServiceHealthResponse)((OkObjectResult)result).Value!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(response.Overall, Is.EqualTo(ServiceHealthStatus.Healthy));
+            Assert.That(response.CertificatesCheckedAt, Is.EqualTo(checkedAt));
+            Assert.That(response.Certificates.Select(c => c.Certificate),
+                Is.EqualTo(new[] { JimCertificate.WebServer, JimCertificate.DatabaseServer }));
+            var web = response.Certificates[0];
+            Assert.That(web.Status, Is.EqualTo(CertificateExpiryStatus.Expired));
+            Assert.That(web.Location, Is.EqualTo("/run/jim-tls/tls.crt"));
+            Assert.That(web.Subject, Is.EqualTo("CN=jim.example.org"));
+            Assert.That(web.Issuer, Does.StartWith("CN=JIM certificate authority"));
+            Assert.That(web.NotAfter, Is.EqualTo(now.AddDays(-1)));
+            Assert.That(web.DaysRemaining, Is.EqualTo(-1));
+            Assert.That(web.Thumbprint, Is.EqualTo("AB12"));
+            Assert.That(web.IssuedByInstaller, Is.True);
+            Assert.That(web.RenewalCommand, Is.EqualTo("sudo /opt/jim/setup.sh --renew-certificate"));
+            Assert.That(web.RenewalCommandAssumesDefaultLocation, Is.True);
+            Assert.That(response.Certificates[1].Reason, Is.EqualTo("Connection refused"));
+        }
+    }
+
+    [Test]
+    public async Task GetServiceHealthAsync_CertificatesNotYetChecked_ReportsNoneAndNoCheckTimeAsync()
+    {
+        var controller = BuildHealthController();
+
+        var result = await controller.GetServiceHealthAsync();
+
+        var response = (ServiceHealthResponse)((OkObjectResult)result).Value!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(response.Certificates, Is.Empty);
+            Assert.That(response.CertificatesCheckedAt, Is.Null);
+        }
+    }
+
+    private sealed class StubCertificateExpiryMonitor(DateTime? checkedAt = null, params CertificateExpiry[] certificates) : ICertificateExpiryMonitor
+    {
+        public IReadOnlyList<CertificateExpiry> Current { get; } = certificates;
+
+        public DateTime? CheckedAt { get; } = checkedAt;
     }
 
     [Test]
