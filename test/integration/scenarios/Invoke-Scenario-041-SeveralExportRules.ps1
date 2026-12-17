@@ -33,14 +33,19 @@
                              employeeType is withdrawn from her unsent Create, and the account is created without it
         DeleteAddOn (PRD 10) - Cat back in Operations, the add-on rule is deleted with Recall: a queued operation clears
                              her employeeType and then deletes the rule
+        HandOver   (#3250) - a second provisioning rule, "Sales Accounts", is added and the base rule's scope excludes
+                             Sales; Ana moves to Sales: the Sales rule takes her account over, nothing is deleted, and it
+                             writes its own employeeType
+        ProvisionAfresh (#3250) - Eve joins in Information Technology and moves to Sales before her account exists: the
+                             base rule's unsent Create is cancelled and the Sales rule creates the account with its values
 
-    PRD Scenarios 6, 7 and 8 (leavers, and a hand-over between provisioning rules) are covered by workflow tests: they
-    need a second provisioning rule with a scope of its own, which Scenario 001's configuration does not have.
+    PRD Scenarios 6 and 7 (leavers) are covered by workflow tests.
 
     OpenLDAP only: the behaviour is directory-independent, and one directory covers it. Always Nano-sized data.
 
 .PARAMETER Step
-    Which test step to execute (Joiner, Promotion, BothCover, Clash, Drift, StepDown, Leave, NewStarter, DeleteAddOn, All). Each
+    Which test step to execute (Joiner, Promotion, BothCover, Clash, Drift, StepDown, Leave, NewStarter, DeleteAddOn,
+    HandOver, ProvisionAfresh, All). Each
     step builds on the ones before it.
 
 .PARAMETER Template
@@ -64,7 +69,7 @@
 
 param(
     [Parameter(Mandatory=$false)]
-    [ValidateSet("Joiner", "Promotion", "BothCover", "Clash", "Drift", "StepDown", "Leave", "NewStarter", "DeleteAddOn", "All")]
+    [ValidateSet("Joiner", "Promotion", "BothCover", "Clash", "Drift", "StepDown", "Leave", "NewStarter", "DeleteAddOn", "HandOver", "ProvisionAfresh", "All")]
     [string]$Step = "All",
 
     [Parameter(Mandatory=$false)]
@@ -260,7 +265,7 @@ try {
     Write-Host "  ✓ '$addOnRuleName': no provisioning, Enforce State off, Operations only, writes employeeType" -ForegroundColor Green
 
     # --- Joiner (PRD Scenario 2) ---
-    if ($Step -in "Joiner", "All", "Promotion", "BothCover", "Clash", "Drift", "StepDown", "Leave", "NewStarter", "DeleteAddOn") {
+    if ($Step -in "Joiner", "All", "Promotion", "BothCover", "Clash", "Drift", "StepDown", "Leave", "NewStarter", "DeleteAddOn", "HandOver", "ProvisionAfresh") {
         Write-TestSection "Joiner: one Create carries both rules' attributes"
         Invoke-HrCycle -Config $config -Label "Joiner" | Out-Null
 
@@ -279,7 +284,7 @@ try {
     }
 
     # --- Promotion (PRD Scenario 1) ---
-    if ($Step -in "Promotion", "All", "BothCover", "Clash", "Drift", "StepDown", "Leave", "NewStarter", "DeleteAddOn") {
+    if ($Step -in "Promotion", "All", "BothCover", "Clash", "Drift", "StepDown", "Leave", "NewStarter", "DeleteAddOn", "HandOver", "ProvisionAfresh") {
         Write-TestSection "Promotion: an add-on rule starting to cover an account sends everything it writes"
         Set-HrValue -AccountName $people.Cat.AccountName -Values @{ department = 'Operations' }
         Invoke-HrCycle -Config $config -Label "Promotion" | Out-Null
@@ -294,7 +299,7 @@ try {
     }
 
     # --- BothCover (PRD Scenario 3) ---
-    if ($Step -in "BothCover", "All", "Clash", "Drift", "StepDown", "Leave", "NewStarter", "DeleteAddOn") {
+    if ($Step -in "BothCover", "All", "Clash", "Drift", "StepDown", "Leave", "NewStarter", "DeleteAddOn", "HandOver", "ProvisionAfresh") {
         Write-TestSection "Both cover: a change to the base rule's attribute stages only that"
         Set-HrValue -AccountName $people.Ben.AccountName -Values @{ title = 'Operations Director' }
         Invoke-HrCycle -Config $config -Label "BothCover" | Out-Null
@@ -309,7 +314,7 @@ try {
     }
 
     # --- Clash (PRD Scenario 5) ---
-    if ($Step -in "Clash", "All", "Drift", "StepDown", "Leave", "NewStarter", "DeleteAddOn") {
+    if ($Step -in "Clash", "All", "Drift", "StepDown", "Leave", "NewStarter", "DeleteAddOn", "HandOver", "ProvisionAfresh") {
         Write-TestSection "Clash: an attribute both rules write is exported by neither"
         $saveWarnings = @()
         New-JIMSyncRuleMapping -SyncRuleId $addOnRule.id -TargetConnectedSystemAttributeId $titleAttribute.id `
@@ -339,7 +344,7 @@ try {
     }
 
     # --- Drift (PRD Scenario 9) ---
-    if ($Step -in "Drift", "All", "StepDown", "Leave", "NewStarter", "DeleteAddOn") {
+    if ($Step -in "Drift", "All", "StepDown", "Leave", "NewStarter", "DeleteAddOn", "HandOver", "ProvisionAfresh") {
         Write-TestSection "Drift: each rule enforces only what it writes, by its own Enforce State"
         $benDn = (Get-LDAPUser -UserIdentifier $people.Ben.AccountName -DirectoryConfig $DirectoryConfig).dn
         $expectedMail = Get-DirectoryValue -AccountName $people.Ben.AccountName -AttributeName 'mail'
@@ -363,7 +368,7 @@ try {
     }
 
     # --- StepDown (PRD Scenario 4, Recall) ---
-    if ($Step -in "StepDown", "All", "Leave", "NewStarter", "DeleteAddOn") {
+    if ($Step -in "StepDown", "All", "Leave", "NewStarter", "DeleteAddOn", "HandOver", "ProvisionAfresh") {
         Write-TestSection "Step down: the add-on rule recalls what it wrote; an account it never covered is untouched"
         # Bob's part: Ana was never in the add-on's scope, and someone types an employeeType onto her account.
         $anaDn = (Get-LDAPUser -UserIdentifier $people.Ana.AccountName -DirectoryConfig $DirectoryConfig).dn
@@ -392,7 +397,7 @@ try {
     }
 
     # --- Leave (PRD Scenario 4, Leave) ---
-    if ($Step -in "Leave", "All", "NewStarter", "DeleteAddOn") {
+    if ($Step -in "Leave", "All", "NewStarter", "DeleteAddOn", "HandOver", "ProvisionAfresh") {
         Write-TestSection "Leave: with Leave the values in place, nothing is recalled"
         Set-JIMSyncRule -Id $addOnRule.id -OutboundOutOfScopeAction LeaveValues | Out-Null
 
@@ -421,7 +426,7 @@ try {
     }
 
     # --- NewStarter (#3195) ---
-    if ($Step -in "NewStarter", "All", "DeleteAddOn") {
+    if ($Step -in "NewStarter", "All", "DeleteAddOn", "HandOver", "ProvisionAfresh") {
         Write-TestSection "New starter: leaving the add-on's scope before the account exists withdraws its value from the Create"
         $csvPath = "$(Get-IntegrationTestDataPath)/hr-users.csv"
         $rows = @(Import-Csv $csvPath)
@@ -460,7 +465,7 @@ try {
     }
 
     # --- DeleteAddOn (PRD Scenario 10) ---
-    if ($Step -in "DeleteAddOn", "All") {
+    if ($Step -in "DeleteAddOn", "All", "HandOver", "ProvisionAfresh") {
         Write-TestSection "Delete the add-on rule: Recall clears what it wrote, then deletes it"
         Set-HrValue -AccountName $people.Cat.AccountName -Values @{ department = 'Operations' }
         Invoke-HrCycle -Config $config -Label "DeleteAddOn" | Out-Null
@@ -482,6 +487,117 @@ try {
         $catEmployeeType = Get-DirectoryValue -AccountName $people.Cat.AccountName -AttributeName 'employeeType'
         Assert-Condition -Condition ($null -eq $catEmployeeType) -Message "Cat's employeeType was cleared (found '$catEmployeeType')"
         $testResults.Steps += @{ Name = "DeleteAddOn"; Success = $true }
+    }
+
+    # --- A second provisioning rule (#3250) ---
+    # A "Sales Accounts" rule provisions the same Object Type as the base rule, with the same Attribute Flows plus a fixed
+    # employeeType of its own, scoped to the Sales department; the base rule's scope gains "Department is not Sales", so
+    # every person is covered by exactly one of the two. Nobody is in Sales yet, so the change itself moves no account.
+    if ($Step -in "HandOver", "ProvisionAfresh", "All") {
+        Write-TestSection "A second rule that provisions the same accounts"
+        $baseRuleName = "$($DirectoryConfig.ConnectedSystemName) Export Users"
+        $baseRule = @(Get-JIMSyncRule -Name $baseRuleName) | Select-Object -First 1
+        if (-not $baseRule) { throw "The base rule '$baseRuleName' was not found" }
+        $baseScope = @(Get-JIMScopingCriteria -SyncRuleId $baseRule.id) | Select-Object -First 1
+        if (-not $baseScope) { throw "The base rule has no scoping criteria group" }
+        New-JIMScopingCriterion -SyncRuleId $baseRule.id -GroupId $baseScope.id -MetaverseAttributeName 'Department' `
+            -ComparisonType NotEquals -StringValue 'Sales' | Out-Null
+
+        $salesRuleName = "$($DirectoryConfig.ConnectedSystemName) Sales Accounts"
+        $salesRule = New-JIMSyncRule -Name $salesRuleName -ConnectedSystemId $config.LDAPSystemId `
+            -ConnectedSystemObjectTypeId $ldapUserType.id -MetaverseObjectTypeId $mvUserType.id -Direction Export `
+            -ProvisionToConnectedSystem -OutboundDeprovisionAction Delete -PassThru
+        $salesScope = New-JIMScopingCriteriaGroup -SyncRuleId $salesRule.id -Type All -PassThru
+        New-JIMScopingCriterion -SyncRuleId $salesRule.id -GroupId $salesScope.id -MetaverseAttributeName 'Employee ID' `
+            -ComparisonType HasValue | Out-Null
+        New-JIMScopingCriterion -SyncRuleId $salesRule.id -GroupId $salesScope.id -MetaverseAttributeName 'Department' `
+            -ComparisonType Equals -StringValue 'Sales' | Out-Null
+        foreach ($mapping in @(Get-JIMSyncRuleMapping -SyncRuleId $baseRule.id)) {
+            $source = @($mapping.sources)[0]
+            if ($source.expression) {
+                New-JIMSyncRuleMapping -SyncRuleId $salesRule.id -TargetConnectedSystemAttributeId $mapping.targetConnectedSystemAttributeId `
+                    -Expression $source.expression | Out-Null
+            }
+            else {
+                New-JIMSyncRuleMapping -SyncRuleId $salesRule.id -TargetConnectedSystemAttributeId $mapping.targetConnectedSystemAttributeId `
+                    -SourceMetaverseAttributeId $source.metaverseAttributeId | Out-Null
+            }
+        }
+        # A value only this rule writes, so the directory shows which rule manages an account.
+        New-JIMSyncRuleMapping -SyncRuleId $salesRule.id -TargetConnectedSystemAttributeId $employeeTypeAttribute.id `
+            -Expression '"Sales"' | Out-Null
+        Write-Host "  ✓ '$salesRuleName': provisions, Sales only, the base rule's Attribute Flows plus employeeType 'Sales'" -ForegroundColor Green
+    }
+
+    # --- HandOver (#2822) ---
+    if ($Step -in "HandOver", "ProvisionAfresh", "All") {
+        Write-TestSection "Hand-over: leaving the base rule for the Sales rule keeps the account"
+        $anaDnBefore = (Get-LDAPUser -UserIdentifier $people.Ana.AccountName -DirectoryConfig $DirectoryConfig).dn
+        Set-HrValue -AccountName $people.Ana.AccountName -Values @{ department = 'Sales' }
+        $handOverActivityId = Invoke-HrCycle -Config $config -Label "HandOver"
+
+        $handedOver = @(Get-JIMActivity -Id $handOverActivityId -ExecutionItems |
+            Where-Object { $_.PSObject.Properties['outcomeSummary'] -and "$($_.outcomeSummary)" -match 'HandedToAnotherExportRule' })
+        Assert-Equal -Expected 1 -Actual $handedOver.Count -Message "One execution item records Handed to another rule for Ana"
+        $anaStaged = @(Get-StagedExports -Config $config -DisplayName $people.Ana.DisplayName)
+        Assert-Condition -Condition (@($anaStaged | Where-Object { $_.ChangeType -eq 'Delete' }).Count -eq 0) `
+            -Message "No Delete is staged for Ana's account (staged: $(($anaStaged | ForEach-Object { $_.ChangeType }) -join ', '))"
+        Assert-OneExport -Staged $anaStaged -ChangeType 'Update' -Includes @('departmentNumber', 'employeeType') `
+            -Label "Ana's Update from the Sales rule"
+
+        Invoke-ExportAndConfirm -Config $config -Label "HandOver"
+        $anaAfter = Get-LDAPUser -UserIdentifier $people.Ana.AccountName -DirectoryConfig $DirectoryConfig
+        Assert-Condition -Condition ($null -ne $anaAfter -and "$($anaAfter.dn)" -eq "$anaDnBefore") `
+            -Message "Ana's account is the one she had ($anaDnBefore), not deleted or re-created"
+        Assert-Equal -Expected 'Sales' -Actual (Get-DirectoryValue -AccountName $people.Ana.AccountName -AttributeName 'employeeType') `
+            -Message "The Sales rule manages Ana's account and wrote its employeeType"
+        Assert-Equal -Expected 'Sales' -Actual (Get-DirectoryValue -AccountName $people.Ana.AccountName -AttributeName 'departmentNumber') `
+            -Message "Ana's department was exported"
+        $testResults.Steps += @{ Name = "HandOver"; Success = $true }
+    }
+
+    # --- ProvisionAfresh (#3197) ---
+    if ($Step -in "ProvisionAfresh", "All") {
+        Write-TestSection "Provision afresh: a Create the base rule never sent is cancelled, and the Sales rule creates the account"
+        $csvPath = "$(Get-IntegrationTestDataPath)/hr-users.csv"
+        $rows = @(Import-Csv $csvPath)
+        $eve = $rows[0].PSObject.Copy()
+        $eve.employeeId = 'EMP041005'
+        $eve.firstName = 'Eve'
+        $eve.lastName = 'Afresh'
+        $eve.email = 'eve.afresh@panoply.local'
+        $eve.department = 'Information Technology'
+        $eve.title = 'Engineer'
+        $eve.samAccountName = 'eve.afresh'
+        $eve.displayName = 'Eve Afresh'
+        $eve.userPrincipalName = 'eve.afresh@panoply.local'
+        $eve.employeeType = 'Employee'
+        @($rows) + $eve | Export-Csv -Path $csvPath -NoTypeInformation -Encoding UTF8
+        Copy-CsvToConnectorFiles -SourcePath $csvPath
+        Remove-DirectoryEntry -DirectoryConfig $DirectoryConfig -Dn "$($DirectoryConfig.UserRdnAttr)=eve.afresh,$($DirectoryConfig.UserContainer)" | Out-Null
+
+        Invoke-HrCycle -Config $config -Label "ProvisionAfresh (joins)" | Out-Null
+        Assert-OneExport -Staged (Get-StagedExports -Config $config -DisplayName 'Eve Afresh') -ChangeType 'Create' `
+            -Includes @('uid', 'mail') -Excludes @('employeeType') -Label "Eve's Create from the base rule"
+
+        # She moves to Sales while the base rule's Create is still unsent: there is no account to hand over.
+        Set-HrValue -AccountName 'eve.afresh' -Values @{ department = 'Sales' }
+        $afreshActivityId = Invoke-HrCycle -Config $config -Label "ProvisionAfresh (moves to Sales)"
+        $afreshItems = @(Get-JIMActivity -Id $afreshActivityId -ExecutionItems |
+            Where-Object { $_.PSObject.Properties['outcomeSummary'] -and $_.outcomeSummary })
+        $cancelled = @($afreshItems | Where-Object { "$($_.outcomeSummary)" -match 'ProvisioningCancelled' })
+        Assert-Equal -Expected 1 -Actual $cancelled.Count -Message "One execution item records the base rule's provisioning cancelled"
+        Assert-Condition -Condition ("$($cancelled[0].outcomeSummary)" -match 'Provisioned') `
+            -Message "The same item records the Sales rule provisioning the account (outcomes: $($cancelled[0].outcomeSummary))"
+        Assert-Equal -Expected 0 -Actual @($afreshItems | Where-Object { "$($_.outcomeSummary)" -match 'HandedToAnotherExportRule' }).Count `
+            -Message "Nothing is handed over: the account was never created"
+        Assert-OneExport -Staged (Get-StagedExports -Config $config -DisplayName 'Eve Afresh') -ChangeType 'Create' `
+            -Includes @('uid', 'mail', 'employeeType') -Label "Eve's Create from the Sales rule"
+
+        Invoke-ExportAndConfirm -Config $config -Label "ProvisionAfresh"
+        Assert-Equal -Expected 'Sales' -Actual (Get-DirectoryValue -AccountName 'eve.afresh' -AttributeName 'employeeType') `
+            -Message "Eve's account was created by the Sales rule"
+        $testResults.Steps += @{ Name = "ProvisionAfresh"; Success = $true }
     }
 
     $testResults.Success = $true
