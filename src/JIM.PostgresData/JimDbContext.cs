@@ -855,6 +855,13 @@ public class JimDbContext : DbContext
             .HasDefaultValue(true)
             .HasSentinel(true);
 
+        // #3269: a Run Profile's name is unique within its Connected System, ignoring case and leading or trailing spaces,
+        // so a script or Schedule step that names one always finds exactly one. That is an expression index on
+        // ("ConnectedSystemId", lower(btrim("Name"))), "IX_ConnectedSystemRunProfiles_ConnectedSystemId_LowerTrimName",
+        // which EF cannot model; the UniqueRunProfileNamesPerConnectedSystem migration creates it as raw SQL. The server
+        // checks first (RunProfileNames), so the index only decides a race, which ConnectedSystemRepository reports as a
+        // RunProfileNameNotUniqueException.
+
         // An ObjectMatchingRule belongs to either a SyncRule or a ConnectedSystemObjectType, never both, and which
         // one decides what the rule is: owned by an Object Type it matches every account of that type (Simple
         // mode), owned by a Synchronisation Rule it matches only what that rule brings in (Advanced mode). Either

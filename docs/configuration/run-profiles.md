@@ -31,6 +31,8 @@ footer: 'Export flushes the Pending Exports either way: it has no Full or Delta 
 
 Run Profiles are the building blocks of [Schedules](schedules.md): each step of a Schedule runs a Run Profile. A Run Profile can also be run directly, even [while paused](pausing-synchronisation.md).
 
+Run Profile names are unique per Connected System, ignoring case and leading or trailing spaces, so a script naming one finds exactly one. A taken name is refused (`409 Conflict` from the REST API), but a Run Profile's own name can change case.
+
 ## :material-play-circle-outline: Run types
 
 A Run Profile is one of:
@@ -99,9 +101,9 @@ Set-JIMRunProfile -ConnectedSystemId 1 -RunProfileId 12 -MaxDeletes $null
 
 ### Letting a legitimate mass change through
 
-A limit exists to stop a run nobody meant to be this big; it is not meant to be raised every time a genuine bulk operation comes along. If you know in advance that a run will legitimately exceed a limit (a planned bulk deprovisioning, a large onboarding batch), run a **second Export Run Profile against the same Connected System with no limit set**, and trigger it by hand rather than adding it to a Schedule. This gets the large, deliberate change through without touching the limited Run Profile that protects your regular scheduled runs. The same applies to an import's deletion limits: a second **Full Import** or **Delta Import** Run Profile with no deletion limit, run by hand, lets a deliberate bulk deletion through. For a Delta Import this is also how you let through deletions a limited run has withheld (see [Delta Import](#delta-import)).
+A limit exists to stop a run nobody meant to be this big; it is not meant to be raised every time a genuine bulk operation comes along. If you know in advance that a run will legitimately exceed a limit (a planned bulk deprovisioning, a large onboarding batch), run a **second Export Run Profile against the same Connected System with no limit set**, and trigger it by hand rather than adding it to a Schedule. The same applies to an import's deletion limits: a second **Full Import** or **Delta Import** Run Profile with no deletion limit, run by hand, lets a deliberate bulk deletion through. For a Delta Import this is also how you let through deletions a limited run has withheld (see [Delta Import](#delta-import)).
 
-Raising or clearing the limited Run Profile's own limit works too, but is the weaker option: it is easy to forget to put the limit back, and until you do, every run that Run Profile makes is unguarded. An unlimited Run Profile kept out of Schedules runs only when you choose.
+Raising or clearing the limited Run Profile's own limit works too, but is the weaker option: the limit is easily left off, leaving every later run unguarded.
 
 ### Full Import
 

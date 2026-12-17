@@ -3673,11 +3673,13 @@ public class SynchronisationController(
     /// <response code="201">Run Profile created successfully.</response>
     /// <response code="400">Invalid request, run type not supported by connector, or a setting that is not valid for the Run Type (for example AllowObjectTypeChanges on anything other than a Full Import).</response>
     /// <response code="404">Connected System not found.</response>
+    /// <response code="409">The Connected System already has a Run Profile with that name. Names are compared ignoring case and leading or trailing spaces.</response>
     /// <response code="401">User could not be identified from authentication token.</response>
     [HttpPost("connected-systems/{connectedSystemId:int}/run-profiles", Name = "CreateRunProfile")]
     [ProducesResponseType(typeof(RunProfileDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> CreateRunProfileAsync(int connectedSystemId, [FromBody] CreateRunProfileRequest request)
     {
@@ -3745,6 +3747,11 @@ public class SynchronisationController(
 
             return CreatedAtRoute("GetRunProfiles", new { connectedSystemId }, RunProfileDto.FromEntity(runProfile));
         }
+        catch (RunProfileNameConflictException ex)
+        {
+            _logger.LogWarning("Refused to create Run Profile: {Message}", LogSanitiser.Sanitise(ex.Message));
+            return Conflict(ApiErrorResponse.Conflict(ex.Message));
+        }
         catch (ArgumentException ex)
         {
             _logger.LogWarning(ex, "Failed to create Run Profile: {Message}", LogSanitiser.Sanitise(ex.Message));
@@ -3762,11 +3769,13 @@ public class SynchronisationController(
     /// <response code="200">Run Profile updated successfully.</response>
     /// <response code="400">Invalid request; a setting that is not valid for the Run Profile's Run Type (for example AllowObjectTypeChanges on anything other than a Full Import); both <c>partitionId</c> and <c>allSelectedPartitions</c>; or <c>enabled</c> true for a Run Profile a hierarchy refresh disabled by removing its partition, without <c>partitionId</c> or <c>allSelectedPartitions</c>.</response>
     /// <response code="404">Connected System or Run Profile not found.</response>
+    /// <response code="409">Another Run Profile on the Connected System already has the new name. Names are compared ignoring case and leading or trailing spaces, so changing only a name's case is allowed.</response>
     /// <response code="401">User could not be identified from authentication token.</response>
     [HttpPut("connected-systems/{connectedSystemId:int}/run-profiles/{runProfileId:int}", Name = "UpdateRunProfile")]
     [ProducesResponseType(typeof(RunProfileDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> UpdateRunProfileAsync(int connectedSystemId, int runProfileId, [FromBody] UpdateRunProfileRequest request)
     {
@@ -3864,6 +3873,11 @@ public class SynchronisationController(
             _logger.LogInformation("Updated Run Profile: {Id} ({Name})", runProfile.Id, LogSanitiser.Sanitise(runProfile.Name));
 
             return Ok(RunProfileDto.FromEntity(runProfile));
+        }
+        catch (RunProfileNameConflictException ex)
+        {
+            _logger.LogWarning("Refused to rename Run Profile {Id}: {Message}", runProfileId, LogSanitiser.Sanitise(ex.Message));
+            return Conflict(ApiErrorResponse.Conflict(ex.Message));
         }
         catch (ArgumentException ex)
         {

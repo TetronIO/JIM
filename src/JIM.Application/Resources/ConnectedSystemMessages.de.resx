@@ -189,6 +189,9 @@
   <data name="RunProfileVerifyFullImportOnly" xml:space="preserve">
     <value>VerifyImportContentHashes kann nur in einem Ausführungsprofil für einen vollständigen Import aktiviert werden.</value>
   </data>
+  <data name="RunProfileNameNotUnique" xml:space="preserve">
+    <value>„{1}“ hat bereits ein Ausführungsprofil namens „{0}“. Die Namen von Ausführungsprofilen müssen innerhalb eines verbundenen Systems eindeutig sein; Groß- und Kleinschreibung sowie Leerzeichen am Anfang oder Ende werden nicht berücksichtigt.</value>
+  </data>
   <data name="RunProfileNoConnectedSystem" xml:space="preserve">
     <value>Dieses verbundene System wurde nicht gefunden!</value>
   </data>
