@@ -121,6 +121,24 @@ public class PostgresDataRepository : IRepository
     }
 
     /// <summary>
+    /// How long reading the database server's certificate may take before it is reported as unreachable.
+    /// </summary>
+    private static readonly TimeSpan CertificateReadTimeout = TimeSpan.FromSeconds(10);
+
+    public async Task<DatabaseServerCertificateReading> ReadDatabaseServerCertificateAsync(CancellationToken cancellationToken)
+    {
+        var server = new NpgsqlConnectionStringBuilder(Database.Database.GetConnectionString());
+        var (host, port) = DatabaseServerCertificateProbe.FirstEndpoint(server.Host ?? string.Empty, server.Port);
+
+        // Disable never encrypts and Allow encrypts only when the server insists, which the bundled PostgreSQL and a
+        // VerifyFull configuration never rely on: either way there is no certificate JIM depends on.
+        if (server.SslMode is SslMode.Disable or SslMode.Allow)
+            return DatabaseServerCertificateReading.NotUsingTls($"{host}:{port}");
+
+        return await DatabaseServerCertificateProbe.ReadAsync(host, port, CertificateReadTimeout, cancellationToken);
+    }
+
+    /// <summary>
     /// The server as configured, followed by the address Npgsql tried when the configured host is a name. A name stands
     /// for whatever it resolved to on that attempt (Npgsql resolves it afresh for every new connection), so the address
     /// is what tells a name still pointing at a server that has moved from an address something is refusing (#2009).

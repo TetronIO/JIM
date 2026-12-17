@@ -1285,4 +1285,63 @@ public class UserPreferenceServiceTests
     }
 
     #endregion
+
+    #region Dismissed certificate notices
+
+    [Test]
+    public async Task GetDismissedCertificateNoticesAsync_WhenNothingStored_ReturnsEmptyAsync()
+    {
+        _mockJsRuntime
+            .Setup(x => x.InvokeAsync<string?>("jimPreferences.get", It.IsAny<object[]>()))
+            .ReturnsAsync((string?)null);
+
+        Assert.That(await _service.GetDismissedCertificateNoticesAsync(), Is.Empty);
+    }
+
+    [Test]
+    public async Task GetDismissedCertificateNoticesAsync_WhenStored_ReturnsTheKeysAsync()
+    {
+        _mockJsRuntime
+            .Setup(x => x.InvokeAsync<string?>("jimPreferences.get", It.IsAny<object[]>()))
+            .ReturnsAsync("[\"WebServer|AB12|Within30Days\",\"DatabaseServer|CD34|Within60Days\"]");
+
+        Assert.That(await _service.GetDismissedCertificateNoticesAsync(),
+            Is.EquivalentTo(new[] { "WebServer|AB12|Within30Days", "DatabaseServer|CD34|Within60Days" }));
+    }
+
+    [Test]
+    public async Task GetDismissedCertificateNoticesAsync_WhenStoredValueIsNotAList_ReturnsEmptyAsync()
+    {
+        _mockJsRuntime
+            .Setup(x => x.InvokeAsync<string?>("jimPreferences.get", It.IsAny<object[]>()))
+            .ReturnsAsync("not json");
+
+        Assert.That(await _service.GetDismissedCertificateNoticesAsync(), Is.Empty);
+    }
+
+    [Test]
+    public async Task GetDismissedCertificateNoticesAsync_WhenJsInteropUnavailable_ReturnsEmptyAsync()
+    {
+        _mockJsRuntime
+            .Setup(x => x.InvokeAsync<string?>("jimPreferences.get", It.IsAny<object[]>()))
+            .ThrowsAsync(new InvalidOperationException());
+
+        Assert.That(await _service.GetDismissedCertificateNoticesAsync(), Is.Empty);
+    }
+
+    [Test]
+    public async Task SetDismissedCertificateNoticesAsync_StoresTheKeysAsAListAsync()
+    {
+        string? stored = null;
+        _mockJsRuntime
+            .Setup(x => x.InvokeAsync<Microsoft.JSInterop.Infrastructure.IJSVoidResult>("jimPreferences.set", It.IsAny<object[]>()))
+            .Callback<string, object[]>((_, args) => stored = args[1] as string)
+            .ReturnsAsync((Microsoft.JSInterop.Infrastructure.IJSVoidResult)null!);
+
+        await _service.SetDismissedCertificateNoticesAsync(["WebServer|AB12|Within30Days"]);
+
+        Assert.That(stored, Is.EqualTo("[\"WebServer|AB12|Within30Days\"]"));
+    }
+
+    #endregion
 }

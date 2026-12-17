@@ -311,6 +311,7 @@
 
         # System
         'Get-JIMHealth',
+        'Get-JIMCertificateExpiry',
         'Get-JIMServiceHealth',
         'Get-JIMVersion',
         'Get-JIMAuthConfig',

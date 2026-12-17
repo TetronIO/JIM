@@ -121,7 +121,7 @@ Get-JIMServiceHealth -Summary
 
 | Name | Type | Required | Default | Description |
 |------|------|----------|---------|-------------|
-| `Summary` | `switch` | Yes (Summary) |  | Returns one object carrying Overall, WebVersion, GeneratedAt and Services, instead of one object per service. |
+| `Summary` | `switch` | Yes (Summary) |  | Returns one object carrying Overall, WebVersion, GeneratedAt, Services and Certificates, instead of one object per service. |
 
 ### Output
 
@@ -156,6 +156,8 @@ One object per service the deployment runs, in the order WorkerSync, WorkerDeliv
 | `WebVersion` | `string` | The version of the web tier that answered, for comparison with each service's own version; a mismatch means a partial upgrade. |
 | `GeneratedAt` | `datetime` | When (UTC) the verdicts were derived. Every "last seen n seconds ago" reason is relative to this moment. |
 | `Services` | `object[]` | One entry per service the deployment runs, in the order WorkerSync, WorkerDelivery, WorkerExchange, Scheduler. A service that has never reported is present as Unhealthy (NeverStarted) rather than missing. Each has `Service`, `Status`, `Condition`, `Reason`, `InstanceId`, `HostName`, `Version`, `StartedAt`, `LastSeenAt`, `CurrentWork`, `CurrentWorkStartedAt`, `LastProgressAt`, `Detail`, `ProcessMemoryBytes`, `MemoryTotalBytes` and `MemoryAvailableBytes`. |
+| `Certificates` | `object[]` | When the certificates JIM depends on expire: the HTTPS certificate JIM serves, the database server's, and the certificate authority JIM checks the database server against, each where JIM is configured with it. They do not affect `overall`. Empty until JIM has first read them, shortly after it starts. Each has `Certificate`, `Status`, `Location`, `Subject`, `Issuer`, `NotAfter`, `DaysRemaining`, `Thumbprint`, `IssuedByInstaller`, `RenewalCommand`, `RenewalCommandAssumesDefaultLocation` and `Reason`. |
+| `CertificatesCheckedAt` | `datetime` | When (UTC) JIM last read its certificates, which it does every hour; empty before it first has. |
 <!-- END GENERATED: Get-JIMServiceHealth -->
 
 ### Examples
@@ -192,6 +194,66 @@ $health.Services | Where-Object { $_.Version -and $_.Version -ne $health.WebVers
 - `Healthy` means a heartbeat within the last 15 seconds. `Degraded` is `HeartbeatOverdue` (more than 15 seconds) or `Stalled` (the current work has not moved forward for 10 minutes). `Unhealthy` is `NoHeartbeat` (more than 60 seconds for the Worker services, 120 seconds for the Scheduler) or `NeverStarted`. `Overall` is the worst status present, so a monitoring script needs to read nothing else.
 - `HeartbeatOverdue` is worth a glance, not an alarm: a slow database or a paused process produces it. `Unhealthy` and `Stalled` are what the portal raises its administrator banner for.
 - Calls `GET /api/v1/system/health`, which is marked `Cache-Control: no-store`; every call is a fresh verdict.
+
+---
+
+## :material-certificate-outline: Get-JIMCertificateExpiry
+
+Reports when the certificates JIM itself depends on expire, with the command that renews each: the HTTPS certificate JIM serves, the database server's certificate, and the certificate authority JIM checks the database server's certificate against. These are the certificates the notice above every portal page and the Certificates panel on [Operations](../configuration/operations.md) are about. Requires an active `Connect-JIM` session with the **Administrator** role.
+
+The certificates JIM trusts when it connects to Connected Systems are a different set: see [Get-JIMCertificate](certificates.md#get-jimcertificate).
+
+<!-- BEGIN GENERATED: Get-JIMCertificateExpiry -->
+### Syntax
+
+```powershell
+Get-JIMCertificateExpiry
+```
+
+### Parameters
+
+None.
+
+### Output
+
+One object per certificate, in the order WebServer, DatabaseServer, DatabaseCertificateAuthority, leaving out any JIM is not configured with: there is no WebServer certificate when a reverse proxy in front of JIM serves HTTPS, and no database certificates when JIM's connection to the database does not use TLS. Nothing until JIM has first read them, shortly after it starts.
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `Certificate` | `string` | Which certificate this is: WebServer (the HTTPS certificate JIM serves), DatabaseServer (the database server's) or DatabaseCertificateAuthority (the certificate authority JIM checks the database server's certificate against). One of `WebServer`, `DatabaseServer` or `DatabaseCertificateAuthority`. |
+| `Status` | `string` | How close it is to expiring: Valid (more than 60 days left), Within60Days, Within30Days, Within7Days, Expired, or Unavailable when it could not be read (see `reason`). One of `Valid`, `Within60Days`, `Within30Days`, `Within7Days`, `Expired` or `Unavailable`. |
+| `Location` | `string` | Where JIM read it: a file path inside JIM's container, or the database server's host and port. |
+| `Subject` | `string` | The certificate's subject, or empty when it could not be read. |
+| `Issuer` | `string` | The certificate's issuer, or empty when it could not be read. |
+| `NotAfter` | `datetime` | When (UTC) the certificate expires, or empty when it could not be read. |
+| `DaysRemaining` | `int` | Whole days until the certificate expires, negative once it has; empty when it could not be read. |
+| `Thumbprint` | `string` | The certificate's SHA-256 thumbprint, which changes when it is renewed; empty when it could not be read. |
+| `IssuedByInstaller` | `bool` | Whether JIM's installer created the certificate, in which case one installer command renews it. |
+| `RenewalCommand` | `string` | The command to run on the JIM server to renew the certificate, or to install your organisation's renewed one; empty for your own database server's certificate, which is renewed the way your organisation renews any other. |
+| `RenewalCommandAssumesDefaultLocation` | `bool` | Whether `renewalCommand` assumes JIM is installed in the default folder, /opt/jim, because the installation does not record where it is (JIM_SETUP_COMMAND is not set). |
+| `Reason` | `string` | Why the certificate could not be read, when `status` is Unavailable; otherwise empty. |
+<!-- END GENERATED: Get-JIMCertificateExpiry -->
+
+### Examples
+
+```powershell title="When each certificate expires, and how to renew it"
+Get-JIMCertificateExpiry | Format-Table Certificate, Status, DaysRemaining, NotAfter, RenewalCommand
+```
+
+```powershell title="Alert when a certificate expires within a week, has expired or cannot be read"
+$due = Get-JIMCertificateExpiry | Where-Object Status -in 'Within7Days', 'Expired', 'Unavailable'
+if ($due) {
+    $due | Format-List Certificate, Status, NotAfter, RenewalCommand, Reason
+    exit 1
+}
+```
+
+### Notes
+
+- Requires an active connection via [Connect-JIM](connection.md#connect-jim) and the **Administrator** role.
+- JIM reads its certificates when it starts and every hour after, so `DaysRemaining` is as of that reading. Nothing comes back until the first reading, shortly after JIM starts.
+- Renewing restarts the database or the web tier, so run `RenewalCommand` on the JIM server outside a synchronisation run. `RenewalCommand` is empty for your own database server's certificate, which you renew the way your organisation renews any other.
+- Reads `GET /api/v1/system/health`, whose `certificates` list this is. Certificates do not affect the `Overall` that `Get-JIMServiceHealth -Summary` returns.
 
 ---
 

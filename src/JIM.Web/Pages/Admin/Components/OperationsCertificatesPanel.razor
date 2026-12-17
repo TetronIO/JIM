@@ -1,0 +1,134 @@
+@using JIM.Models.Operations
+@using JIM.Web.Models
+@using JIM.Web.Services
+@implements IDisposable
+@inject ICertificateExpiryMonitor CertificateExpiry
+
+@* Copyright (c) Tetron Limited. All rights reserved. *@
+@* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
+
+@* The certificates JIM itself depends on, always listed, below Service Health on the Operations page (#3259). The notice
+   above every page speaks only when one is due; this is where an administrator looks to see that nothing is. It reads
+   the background monitor's last check rather than the certificates, so it costs a memory read. A database connection
+   without TLS has no database certificate to list, and says so rather than leaving a gap. *@
+
+<MudPaper Outlined="true" Class="pa-4" data-testid="operations-certificates">
+    <SectionStack>
+        <div>
+            <MudText Typo="Typo.h6">@HealthText.CertExpiryPanelTitle</MudText>
+            <SectionCaption>@HealthText.CertExpiryPanelCaption</SectionCaption>
+        </div>
+
+        @if (_checkedAt == null)
+        {
+            <MudText Class="mud-text-secondary">@HealthText.CertExpiryNotYetRead</MudText>
+        }
+        else
+        {
+            <MudSimpleTable Dense="true" Elevation="0">
+                <thead>
+                    <tr>
+                        <th>@HealthText.CertExpiryColumnCertificate</th>
+                        <th>@HealthText.CertExpiryColumnExpires</th>
+                        <th>@HealthText.CertExpiryColumnStatus</th>
+                        <th>@HealthText.CertExpiryColumnIssuedBy</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var certificate in _certificates)
+                    {
+                        var date = CertificateExpiryDisplay.ExpiryDate(certificate);
+                        var distance = CertificateExpiryDisplay.Distance(certificate);
+                        <tr @key="certificate.Certificate" data-certificate="@certificate.Certificate" data-status="@certificate.Status">
+                            <td>
+                                <MudTooltip Arrow="true" Placement="Placement.Top" Text="@(certificate.Subject ?? certificate.Location)">
+                                    <span>@CertificateExpiryDisplay.Name(certificate.Certificate)</span>
+                                </MudTooltip>
+                            </td>
+                            <td>
+                                @if (date == null)
+                                {
+                                    <EmptyValue />
+                                }
+                                else
+                                {
+                                    <span>@date</span>
+                                    <span class="mud-text-secondary"> · @distance</span>
+                                }
+                            </td>
+                            <td>
+                                @if (certificate.Status == CertificateExpiryStatus.Unavailable && certificate.Reason is { } reason)
+                                {
+                                    <MudTooltip Arrow="true" Placement="Placement.Top" Text="@reason">
+                                        <MudChip T="string" Variant="Variant.Text" Color="@CertificateExpiryDisplay.StatusColour(certificate.Status)">@CertificateExpiryDisplay.StatusText(certificate.Status)</MudChip>
+                                    </MudTooltip>
+                                }
+                                else
+                                {
+                                    <MudChip T="string" Variant="Variant.Text" Color="@CertificateExpiryDisplay.StatusColour(certificate.Status)">@CertificateExpiryDisplay.StatusText(certificate.Status)</MudChip>
+                                }
+                            </td>
+                            <td>@CertificateExpiryDisplay.IssuedBy(certificate)</td>
+                        </tr>
+                    }
+                    @if (CertificateExpiryDisplay.DatabaseNotUsingTls(_certificates, _checkedAt))
+                    {
+                        <tr data-certificate="DatabaseServer" data-status="NotUsingTls">
+                            <td>@CertificateExpiryDisplay.Name(JimCertificate.DatabaseServer)</td>
+                            <td><EmptyValue /></td>
+                            <td>
+                                <MudTooltip Arrow="true" Placement="Placement.Top" Text="@HealthText.CertExpiryNotUsingTlsHint">
+                                    <MudChip T="string" Variant="Variant.Text" Color="Color.Default">@HealthText.CertExpiryNotUsingTls</MudChip>
+                                </MudTooltip>
+                            </td>
+                            <td><EmptyValue /></td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        }
+    </SectionStack>
+</MudPaper>
+
+@code {
+    private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(60);
+
+    /// <summary>
+    /// Shows sample certificates instead of the monitor's, for the Operations page's demo mode.
+    /// </summary>
+    [Parameter]
+    public bool Demo { get; set; }
+
+    private IReadOnlyList<CertificateExpiry> _certificates = [];
+    private DateTime? _checkedAt;
+    private Timer? _pollTimer;
+
+    protected override void OnInitialized()
+    {
+        Refresh();
+        _pollTimer = new Timer(_ => InvokeAsync(() =>
+        {
+            Refresh();
+            StateHasChanged();
+        }), null, PollInterval, PollInterval);
+    }
+
+    private void Refresh()
+    {
+        if (Demo)
+        {
+            _checkedAt = DateTime.UtcNow;
+            _certificates = OperationsCertificateDemoData.Build(DateTime.UtcNow);
+            return;
+        }
+
+        _checkedAt = CertificateExpiry.CheckedAt;
+        _certificates = CertificateExpiry.Current.OrderBy(c => c.Certificate).ToList();
+    }
+
+    public void Dispose()
+    {
+        _pollTimer?.Dispose();
+        _pollTimer = null;
+    }
+}

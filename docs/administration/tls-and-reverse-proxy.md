@@ -111,7 +111,7 @@ The PowerShell module relies on the operating system's list, so machines that ru
 
 ## :material-update: Renewing the Certificate
 
-JIM sends browsers an HSTS header, which tells them to refuse plain HTTP and certificate errors for JIM's name. Once a browser trusts JIM's certificate, an **expired** certificate therefore blocks access outright, with no option to continue. Renew before the expiry date, which the installer prints at install; to read it later:
+JIM sends browsers an HSTS header, which tells them to refuse plain HTTP and certificate errors for JIM's name. Once a browser trusts JIM's certificate, an **expired** certificate therefore blocks access outright, with no option to continue. Renew before the expiry date. From 60 days before it, administrators see a notice above every page of the portal with the command that renews the certificate, ready to copy, and the [Operations page](../configuration/operations.md#certificates) lists the date at any time. The installer also prints it at install; to read it on the server:
 
 ```bash
 openssl x509 -in /opt/jim/tls/tls.crt -noout -enddate
@@ -124,6 +124,12 @@ openssl x509 -in /opt/jim/tls/tls.crt -noout -enddate
     ```
 
 - **Your organisation's certificate**<br /> Install the renewed one as in [Replacing the certificate](#replacing-the-certificate).
+
+The notice names the installation's own copy of the installer, which `setup.sh` records in `.env` (on Podman, `jim-config.yaml`) each time it installs or upgrades:
+
+| Variable | Description | Default | Example |
+|----------|-------------|---------|---------|
+| `JIM_SETUP_COMMAND` | The command that runs the installation's copy of `setup.sh`. JIM adds the option that renews a certificate to it in the notice. | `sudo /opt/jim/setup.sh` | `sudo /srv/jim/setup.sh` |
 
 ## :material-swap-horizontal: Replacing the Certificate
 

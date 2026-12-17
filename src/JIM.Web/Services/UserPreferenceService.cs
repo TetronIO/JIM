@@ -1,6 +1,7 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using System.Text.Json;
 using Microsoft.JSInterop;
 
 namespace JIM.Web.Services;
@@ -165,6 +166,18 @@ public interface IUserPreferenceService
     /// </summary>
     /// <param name="collapsed">Whether the panel is collapsed.</param>
     Task SetServiceHealthCollapsedAsync(bool collapsed);
+
+    /// <summary>
+    /// Gets the certificate expiry notices the user has dismissed, each named by its dismiss key.
+    /// </summary>
+    /// <returns>The keys; empty when nothing is stored or the stored value cannot be read.</returns>
+    Task<IReadOnlyList<string>> GetDismissedCertificateNoticesAsync();
+
+    /// <summary>
+    /// Sets the certificate expiry notices the user has dismissed, replacing what was stored.
+    /// </summary>
+    /// <param name="keys">The dismiss keys to keep.</param>
+    Task SetDismissedCertificateNoticesAsync(IReadOnlyCollection<string> keys);
 }
 
 /// <summary>
@@ -181,6 +194,7 @@ public class UserPreferenceService : IUserPreferenceService
     private const string TableDenseKey = "tableDense";
     private const string CausalityViewKey = "causalityView";
     private const string ServiceHealthCollapsedKey = "serviceHealthCollapsed";
+    private const string DismissedCertificateNoticesKey = "dismissedCertificateNotices";
     private const int DefaultRowsPerPage = 10;
 
     /// <summary>
@@ -729,6 +743,50 @@ public class UserPreferenceService : IUserPreferenceService
         try
         {
             await _jsRuntime.InvokeVoidAsync("jimPreferences.set", ServiceHealthCollapsedKey, collapsed ? "true" : "false");
+        }
+        catch (JSDisconnectedException)
+        {
+            // Circuit disconnected, ignore
+        }
+        catch (InvalidOperationException)
+        {
+            // JS interop not available (e.g., during prerendering), ignore
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<string>> GetDismissedCertificateNoticesAsync()
+    {
+        try
+        {
+            var value = await _jsRuntime.InvokeAsync<string?>("jimPreferences.get", DismissedCertificateNoticesKey);
+            if (!string.IsNullOrEmpty(value))
+                return JsonSerializer.Deserialize<List<string>>(value)?.Where(k => !string.IsNullOrEmpty(k)).ToList() ?? [];
+        }
+        catch (JsonException)
+        {
+            // Not a list we wrote; treat as nothing dismissed
+        }
+        catch (JSDisconnectedException)
+        {
+            // Circuit disconnected, return default
+        }
+        catch (InvalidOperationException)
+        {
+            // JS interop not available (e.g., during prerendering), return default
+        }
+
+        return [];
+    }
+
+    /// <inheritdoc />
+    public async Task SetDismissedCertificateNoticesAsync(IReadOnlyCollection<string> keys)
+    {
+        ArgumentNullException.ThrowIfNull(keys);
+
+        try
+        {
+            await _jsRuntime.InvokeVoidAsync("jimPreferences.set", DismissedCertificateNoticesKey, JsonSerializer.Serialize(keys));
         }
         catch (JSDisconnectedException)
         {

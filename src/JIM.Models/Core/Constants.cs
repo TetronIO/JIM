@@ -16,6 +16,12 @@ public static class Constants
         public static string DatabaseSslMode => "JIM_DB_SSL_MODE";
         public static string DatabaseSslRootCertificate => "JIM_DB_SSL_ROOT_CERT";
 
+        /// <summary>
+        /// The command that runs JIM's installer on the server JIM is installed on, for example "sudo /opt/jim/setup.sh".
+        /// The installer records it, so a certificate expiry warning can give the exact renewal command.
+        /// </summary>
+        public static string SetupCommand => "JIM_SETUP_COMMAND";
+
         // Logging
         public static string LogLevel => "JIM_LOG_LEVEL";
         public static string LogPath => "JIM_LOG_PATH";

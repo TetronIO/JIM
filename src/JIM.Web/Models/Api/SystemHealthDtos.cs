@@ -36,18 +36,38 @@ public class ServiceHealthResponse
     public List<ServiceHealthEntryResponse> Services { get; set; } = [];
 
     /// <summary>
+    /// When the certificates JIM depends on expire: the HTTPS certificate JIM serves, the database server's, and the
+    /// certificate authority JIM checks the database server against, each where JIM is configured with it. They do not
+    /// affect <c>overall</c>. Empty until JIM has first read them, shortly after it starts.
+    /// </summary>
+    public List<CertificateExpiryResponse> Certificates { get; set; } = [];
+
+    /// <summary>
+    /// When (UTC) JIM last read its certificates, which it does every hour; null before it first has.
+    /// </summary>
+    public DateTime? CertificatesCheckedAt { get; set; }
+
+    /// <summary>
     /// Projects the application's report for the API.
     /// </summary>
-    public static ServiceHealthResponse FromReport(ServiceHealthReport report)
+    public static ServiceHealthResponse FromReport(ServiceHealthReport report) => FromReport(report, [], null);
+
+    /// <summary>
+    /// Projects the application's report, and the latest reading of JIM's certificates, for the API.
+    /// </summary>
+    public static ServiceHealthResponse FromReport(ServiceHealthReport report, IEnumerable<CertificateExpiry> certificates, DateTime? certificatesCheckedAt)
     {
         ArgumentNullException.ThrowIfNull(report);
+        ArgumentNullException.ThrowIfNull(certificates);
 
         return new ServiceHealthResponse
         {
             Overall = report.Overall,
             WebVersion = report.WebVersion,
             GeneratedAt = report.GeneratedAt,
-            Services = report.Services.Select(ServiceHealthEntryResponse.FromHealth).ToList()
+            Services = report.Services.Select(ServiceHealthEntryResponse.FromHealth).ToList(),
+            Certificates = certificates.Select(CertificateExpiryResponse.FromExpiry).ToList(),
+            CertificatesCheckedAt = certificatesCheckedAt
         };
     }
 }

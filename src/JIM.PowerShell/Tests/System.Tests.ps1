@@ -278,6 +278,117 @@ Describe 'Get-JIMUserInfo' {
     }
 }
 
+Describe 'Get-JIMCertificateExpiry' {
+
+    Context 'Module export' {
+
+        It 'Is exported by the manifest' {
+            (Get-Module JIM).ExportedFunctions.Keys | Should -Contain 'Get-JIMCertificateExpiry'
+        }
+    }
+
+    Context 'Requires Connection' {
+
+        BeforeEach {
+            Disconnect-JIM
+        }
+
+        It 'Should throw when not connected' {
+            { Get-JIMCertificateExpiry -ErrorAction Stop } | Should -Throw '*Connect-JIM*'
+        }
+    }
+
+    Context 'Output' {
+
+        BeforeEach {
+            InModuleScope JIM {
+                $script:JIMConnection = [PSCustomObject]@{ Url = 'https://jim.example.com'; AuthMethod = 'ApiKey' }
+                $script:capturedEndpoint = $null
+                # GET /api/v1/system/health as Invoke-JIMApi returns it: names already PascalCase.
+                $script:healthResponse = [PSCustomObject]@{
+                    Overall               = 'Healthy'
+                    WebVersion            = '1.2.3'
+                    GeneratedAt           = '2026-12-17T10:00:00Z'
+                    Services              = @()
+                    CertificatesCheckedAt = '2026-12-17T09:40:00Z'
+                    Certificates          = @(
+                        [PSCustomObject]@{
+                            Certificate = 'WebServer'; Status = 'Within30Days'; Location = '/run/jim-tls/tls.crt'
+                            Subject = 'CN=jim.example.org'; Issuer = 'CN=JIM certificate authority for jim.example.org, O=JIM'
+                            NotAfter = '2027-01-10T00:00:00Z'; DaysRemaining = 23; Thumbprint = 'AB12'
+                            IssuedByInstaller = $true; RenewalCommand = 'sudo /opt/jim/setup.sh --renew-certificate'
+                            RenewalCommandAssumesDefaultLocation = $false; Reason = $null
+                        },
+                        [PSCustomObject]@{
+                            Certificate = 'DatabaseServer'; Status = 'Unavailable'; Location = 'db.example.org:5432'
+                            Subject = $null; Issuer = $null; NotAfter = $null; DaysRemaining = $null; Thumbprint = $null
+                            IssuedByInstaller = $false; RenewalCommand = $null; RenewalCommandAssumesDefaultLocation = $false
+                            Reason = 'Connection refused'
+                        }
+                    )
+                }
+            }
+        }
+
+        It 'Calls GET /api/v1/system/health' {
+            InModuleScope JIM {
+                Mock Invoke-JIMApi { $script:capturedEndpoint = $Endpoint; $script:healthResponse }
+
+                Get-JIMCertificateExpiry | Out-Null
+
+                $script:capturedEndpoint | Should -Be '/api/v1/system/health'
+            }
+        }
+
+        It 'Emits one JIM.CertificateExpiry object per certificate, as the API returns it' {
+            InModuleScope JIM {
+                Mock Invoke-JIMApi { $script:healthResponse }
+
+                $certificates = @(Get-JIMCertificateExpiry)
+
+                $certificates.Count | Should -Be 2
+                $certificates[0].PSObject.TypeNames[0] | Should -Be 'JIM.CertificateExpiry'
+                $certificates.Certificate | Should -Be @('WebServer', 'DatabaseServer')
+                $certificates[0].DaysRemaining | Should -Be 23
+                $certificates[0].RenewalCommand | Should -Be 'sudo /opt/jim/setup.sh --renew-certificate'
+                $certificates[1].Reason | Should -Be 'Connection refused'
+            }
+        }
+
+        It 'Emits nothing when JIM has not yet read its certificates' {
+            InModuleScope JIM {
+                $script:healthResponse.Certificates = @()
+                Mock Invoke-JIMApi { $script:healthResponse }
+
+                @(Get-JIMCertificateExpiry).Count | Should -Be 0
+            }
+        }
+
+        It 'Emits nothing when the API returns nothing' {
+            InModuleScope JIM {
+                Mock Invoke-JIMApi { }
+
+                @(Get-JIMCertificateExpiry).Count | Should -Be 0
+            }
+        }
+    }
+
+    Context 'Help Documentation' {
+
+        BeforeAll {
+            $help = Get-Help Get-JIMCertificateExpiry -Full
+        }
+
+        It 'Should have a synopsis' {
+            $help.Synopsis | Should -Not -BeNullOrEmpty
+        }
+
+        It 'Should have examples' {
+            $help.Examples.Example.Count | Should -BeGreaterThan 0
+        }
+    }
+}
+
 Describe 'Get-JIMServiceHealth' {
 
     Context 'Module export' {
@@ -342,6 +453,8 @@ Describe 'Get-JIMServiceHealth' {
                     overall      = 'Unhealthy'
                     webVersion   = '1.2.3'
                     generatedAt  = '2026-09-05T10:00:00Z'
+                    certificatesCheckedAt = '2026-09-05T09:40:00Z'
+                    certificates = @([PSCustomObject]@{ certificate = 'WebServer'; status = 'Valid' })
                     services     = @(
                         [PSCustomObject]@{
                             service = 'WorkerSync'; status = 'Healthy'; condition = 'Heartbeating'; reason = 'Heartbeat 2 seconds ago'
@@ -437,7 +550,10 @@ Describe 'Get-JIMServiceHealth' {
 
                 $summary.Count | Should -Be 1
                 $summary[0].PSObject.TypeNames[0] | Should -Be 'JIM.ServiceHealthSummary'
-                $summary[0].PSObject.Properties.Name | Should -Be @('Overall', 'WebVersion', 'GeneratedAt', 'Services')
+                $summary[0].PSObject.Properties.Name |
+                    Should -Be @('Overall', 'WebVersion', 'GeneratedAt', 'Services', 'Certificates', 'CertificatesCheckedAt')
+                $summary[0].CertificatesCheckedAt | Should -Be '2026-09-05T09:40:00Z'
+                @($summary[0].Certificates).Certificate | Should -Be @('WebServer')
                 $summary[0].Overall | Should -Be 'Unhealthy'
                 $summary[0].WebVersion | Should -Be '1.2.3'
                 @($summary[0].Services).Count | Should -Be 3

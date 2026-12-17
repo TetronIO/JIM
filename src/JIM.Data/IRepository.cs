@@ -41,6 +41,13 @@ public interface IRepository : IDisposable
     /// </summary>
     public Task<DatabaseConnectionResult> TryConnectAsync(CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Reads the certificate the database server presents, with a TLS handshake on a connection of its own that sends no
+    /// credentials. Reports that the connection does not use TLS when JIM_DB_SSL_MODE turns it off (Disable, Allow) or
+    /// the server does not offer it, and why when the server cannot be reached. Never throws for those.
+    /// </summary>
+    public Task<DatabaseServerCertificateReading> ReadDatabaseServerCertificateAsync(CancellationToken cancellationToken);
+
     public Task InitialiseDatabaseAsync();
     public Task InitialisationCompleteAsync();
 

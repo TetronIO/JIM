@@ -36,17 +36,18 @@ function Get-JIMServiceHealth {
         (its container's memory limit when one is set, otherwise the host's memory) and MemoryAvailableBytes how much
         of that was still free. All three are null for a service that has not reported them.
 
-        With -Summary, one object is returned instead: Overall (the worst status present), WebVersion, GeneratedAt
-        and the per-service objects under Services. A monitoring script that alerts on anything other than Healthy
-        needs to read nothing but Overall.
+        With -Summary, one object is returned instead: Overall (the worst status present), WebVersion, GeneratedAt,
+        the per-service objects under Services, and when JIM's own certificates expire under Certificates (as
+        Get-JIMCertificateExpiry returns them, which do not affect Overall). A monitoring script that alerts on
+        anything other than Healthy needs to read nothing but Overall.
 
         Get-JIMHealth answers a different question: it probes the web tier only, without authentication, and says
         nothing about the Worker or the Scheduler. This cmdlet needs a Connect-JIM session with the Administrator
         role.
 
     .PARAMETER Summary
-        Returns one object carrying Overall, WebVersion, GeneratedAt and Services, instead of one object per
-        service.
+        Returns one object carrying Overall, WebVersion, GeneratedAt, Services and Certificates, instead of one object
+        per service.
 
     .OUTPUTS
         One object per service the deployment runs, in the order WorkerSync, WorkerDelivery, WorkerExchange,
@@ -148,10 +149,12 @@ function Get-JIMServiceHealth {
 
         if ($PSCmdlet.ParameterSetName -eq 'Summary') {
             $summaryObject = [PSCustomObject]@{
-                Overall     = $response.overall
-                WebVersion  = $response.webVersion
-                GeneratedAt = $response.generatedAt
-                Services    = @($services)
+                Overall               = $response.overall
+                WebVersion            = $response.webVersion
+                GeneratedAt           = $response.generatedAt
+                Services              = @($services)
+                Certificates          = @($response.certificates)
+                CertificatesCheckedAt = $response.certificatesCheckedAt
             }
             $summaryObject.PSObject.TypeNames.Insert(0, 'JIM.ServiceHealthSummary')
             $summaryObject

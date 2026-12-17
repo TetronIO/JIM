@@ -167,4 +167,145 @@
   <data name="MemoryDetail" xml:space="preserve">
     <value>{0} occupés · {1} de {2} utilisés</value>
   </data>
+  <data name="CertExpiryNameWebServer" xml:space="preserve">
+    <value>Certificat HTTPS de JIM</value>
+  </data>
+  <data name="CertExpiryNameDatabaseServer" xml:space="preserve">
+    <value>Certificat de la base de données</value>
+  </data>
+  <data name="CertExpiryNameDatabaseAuthority" xml:space="preserve">
+    <value>Autorité de certification de la base de données</value>
+  </data>
+  <data name="CertExpiryWebServerExpiresOne" xml:space="preserve">
+    <value>Le certificat HTTPS de JIM expire dans {0} jour, le {1}.</value>
+  </data>
+  <data name="CertExpiryWebServerExpiresOther" xml:space="preserve">
+    <value>Le certificat HTTPS de JIM expire dans {0} jours, le {1}.</value>
+  </data>
+  <data name="CertExpiryWebServerExpiresToday" xml:space="preserve">
+    <value>Le certificat HTTPS de JIM expire aujourd’hui, le {0}.</value>
+  </data>
+  <data name="CertExpiryWebServerExpired" xml:space="preserve">
+    <value>Le certificat HTTPS de JIM a expiré le {0}. Les navigateurs et les scripts refusent un certificat expiré.</value>
+  </data>
+  <data name="CertExpiryDatabaseServerExpiresOne" xml:space="preserve">
+    <value>Le certificat de la base de données expire dans {0} jour, le {1}.</value>
+  </data>
+  <data name="CertExpiryDatabaseServerExpiresOther" xml:space="preserve">
+    <value>Le certificat de la base de données expire dans {0} jours, le {1}.</value>
+  </data>
+  <data name="CertExpiryDatabaseServerExpiresToday" xml:space="preserve">
+    <value>Le certificat de la base de données expire aujourd’hui, le {0}.</value>
+  </data>
+  <data name="CertExpiryDatabaseServerExpired" xml:space="preserve">
+    <value>Le certificat de la base de données a expiré le {0}. Les services de JIM ne peuvent plus ouvrir de connexion à la base de données.</value>
+  </data>
+  <data name="CertExpiryDatabaseAuthorityExpiresOne" xml:space="preserve">
+    <value>L’autorité de certification de la base de données expire dans {0} jour, le {1}.</value>
+  </data>
+  <data name="CertExpiryDatabaseAuthorityExpiresOther" xml:space="preserve">
+    <value>L’autorité de certification de la base de données expire dans {0} jours, le {1}.</value>
+  </data>
+  <data name="CertExpiryDatabaseAuthorityExpiresToday" xml:space="preserve">
+    <value>L’autorité de certification de la base de données expire aujourd’hui, le {0}.</value>
+  </data>
+  <data name="CertExpiryDatabaseAuthorityExpired" xml:space="preserve">
+    <value>L’autorité de certification de la base de données a expiré le {0}. Les services de JIM ne peuvent plus ouvrir de connexion à la base de données.</value>
+  </data>
+  <data name="CertExpiryRenewWebServer" xml:space="preserve">
+    <value>Renouvelez-le en exécutant cette commande sur le serveur JIM. Le service web de JIM redémarre, ce qui prend quelques secondes.</value>
+  </data>
+  <data name="CertExpiryRenewDatabase" xml:space="preserve">
+    <value>Renouvelez-le en exécutant cette commande sur le serveur JIM lorsqu’aucune synchronisation n’est en cours : la base de données redémarre.</value>
+  </data>
+  <data name="CertExpiryInstallOrganisation" xml:space="preserve">
+    <value>Lorsque votre autorité de certification a émis le certificat renouvelé, installez-le en exécutant cette commande sur le serveur JIM :</value>
+  </data>
+  <data name="CertExpiryRenewOrganisationDatabase" xml:space="preserve">
+    <value>Votre organisation l’a émis : renouvelez-le comme votre organisation renouvelle ses autres certificats.</value>
+  </data>
+  <data name="CertExpiryDefaultLocation" xml:space="preserve">
+    <value>Cette commande suppose que JIM est installé dans /opt/jim. S’il est installé ailleurs, exécutez plutôt le setup.sh de ce dossier.</value>
+  </data>
+  <data name="CertExpiryCopy" xml:space="preserve">
+    <value>Copier</value>
+  </data>
+  <data name="CertExpiryCopied" xml:space="preserve">
+    <value>Commande copiée</value>
+  </data>
+  <data name="CertExpiryCopyFailed" xml:space="preserve">
+    <value>Le navigateur n’a pas pu copier la commande. Sélectionnez-la et copiez-la vous-même.</value>
+  </data>
+  <data name="CertExpiryHowToRenew" xml:space="preserve">
+    <value>Comment renouveler</value>
+  </data>
+  <data name="CertExpiryCertificatesLink" xml:space="preserve">
+    <value>Certificats</value>
+  </data>
+  <data name="CertExpiryPanelTitle" xml:space="preserve">
+    <value>Certificats</value>
+  </data>
+  <data name="CertExpiryPanelCaption" xml:space="preserve">
+    <value>Les certificats dont JIM dépend lui-même, relus toutes les heures. À partir de 60 jours avant l’expiration de l’un d’eux, JIM avertit les administrateurs en haut de chaque page.</value>
+  </data>
+  <data name="CertExpiryColumnCertificate" xml:space="preserve">
+    <value>Certificat</value>
+  </data>
+  <data name="CertExpiryColumnExpires" xml:space="preserve">
+    <value>Expire</value>
+  </data>
+  <data name="CertExpiryColumnStatus" xml:space="preserve">
+    <value>Statut</value>
+  </data>
+  <data name="CertExpiryColumnIssuedBy" xml:space="preserve">
+    <value>Émis par</value>
+  </data>
+  <data name="CertExpiryIssuedByInstaller" xml:space="preserve">
+    <value>Le programme d’installation de JIM</value>
+  </data>
+  <data name="CertExpiryIssuedByOrganisation" xml:space="preserve">
+    <value>Votre organisation</value>
+  </data>
+  <data name="CertExpiryStatusValid" xml:space="preserve">
+    <value>Valide</value>
+  </data>
+  <data name="CertExpiryStatusWithin60Days" xml:space="preserve">
+    <value>À renouveler sous 60 jours</value>
+  </data>
+  <data name="CertExpiryStatusWithin30Days" xml:space="preserve">
+    <value>À renouveler sous 30 jours</value>
+  </data>
+  <data name="CertExpiryStatusWithin7Days" xml:space="preserve">
+    <value>À renouveler sous 7 jours</value>
+  </data>
+  <data name="CertExpiryStatusExpired" xml:space="preserve">
+    <value>Expiré</value>
+  </data>
+  <data name="CertExpiryStatusUnavailable" xml:space="preserve">
+    <value>Illisible</value>
+  </data>
+  <data name="CertExpiryInDaysOne" xml:space="preserve">
+    <value>dans {0} jour</value>
+  </data>
+  <data name="CertExpiryInDaysOther" xml:space="preserve">
+    <value>dans {0} jours</value>
+  </data>
+  <data name="CertExpiryDaysAgoOne" xml:space="preserve">
+    <value>il y a {0} jour</value>
+  </data>
+  <data name="CertExpiryDaysAgoOther" xml:space="preserve">
+    <value>il y a {0} jours</value>
+  </data>
+  <data name="CertExpiryToday" xml:space="preserve">
+    <value>aujourd’hui</value>
+  </data>
+  <data name="CertExpiryNotUsingTls" xml:space="preserve">
+    <value>Sans TLS</value>
+  </data>
+  <data name="CertExpiryNotUsingTlsHint" xml:space="preserve">
+    <value>La connexion de JIM à la base de données n’est pas chiffrée : il n’y a donc aucun certificat de base de données à surveiller.</value>
+  </data>
+  <data name="CertExpiryNotYetRead" xml:space="preserve">
+    <value>JIM n’a pas encore lu ses certificats. Il le fait peu après son démarrage.</value>
+  </data>
 </root>

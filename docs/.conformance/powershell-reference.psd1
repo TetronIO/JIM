@@ -26,6 +26,7 @@
     # are tabled under the name, followed by any the cmdlet adds and lists in its .OUTPUTS help. An entry
     # no cmdlet declares fails the check.
     OutputTypeSchemas = @{
+        'JIM.CertificateExpiry'            = 'CertificateExpiryResponse'
         'JIM.ExampleDataTemplateExecution' = 'ExampleDataTemplateExecutionResponse'
         'JIM.ObjectTypeMatchingRule'       = 'ObjectMatchingRuleDto'
         'JIM.ScheduleExecution'            = 'ScheduleExecutionDetailDto'
