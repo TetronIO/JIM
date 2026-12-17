@@ -24,6 +24,7 @@ using JIM.Models.Sync;
 using JIM.Models.Tasking;
 using JIM.Models.Transactional;
 using JIM.Models.Utility;
+using JIM.PostgresData;
 using JIM.Utilities;
 using JIM.Worker.Processors;
 using Serilog;
@@ -105,6 +106,7 @@ public class Worker : BackgroundService
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         InitialiseLogging();
+        DatabaseTransportSecurity.LogConfiguration();
 
         // Enable performance diagnostics - logs span completions with timing info
         // Threshold of 100ms means operations taking longer will be logged at Warning level

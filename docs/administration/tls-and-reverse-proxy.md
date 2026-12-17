@@ -149,6 +149,10 @@ On Podman, put the new files in `tls/` the same way (no `chown` needed), store t
 
 When you move away from a certificate the installer created, delete `tls/ca.key`, and remove the JIM certificate authority from the machines that trusted it.
 
+## :material-database-lock-outline: The Database's Certificate
+
+The bundled PostgreSQL has a certificate of its own, separate from `jim.web`'s, which the installer creates and renews: see [Database Connection Security](database-connection-security.md#the-bundled-postgresql).
+
 ## :material-server-network-outline: Behind a Reverse Proxy
 
 JIM does not need a reverse proxy, but you may already route web applications through one. A load balancer in front of JIM is a reverse proxy here, set up the same way. JIM runs a single web container (`jim.web`), so spreading the portal and REST API across several JIM servers behind a load balancer is not supported. Two configurations are supported:

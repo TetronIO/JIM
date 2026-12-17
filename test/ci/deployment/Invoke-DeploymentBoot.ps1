@@ -486,6 +486,24 @@ try {
     }
     Write-Step 'PostgreSQL runs with JIT compilation off'
 
+    # And over TLS only (#3240): the installer gave the database a certificate and JIM the certificate authority to
+    # verify it with, so every session JIM's services hold is encrypted, and a connection without TLS is refused. JIM
+    # running at all shows its verification passed: a certificate it cannot verify fails every connection it makes.
+    if ($settingsText -notmatch 'JIM_DB_SSL_MODE[=:] *"?VerifyFull') {
+        throw "The installer did not set JIM_DB_SSL_MODE to VerifyFull in $settingsFile"
+    }
+    $sessions = Invoke-Sql "SELECT count(*) FILTER (WHERE s.ssl) || ' ' || count(*) FILTER (WHERE NOT s.ssl) FROM pg_stat_activity a JOIN pg_stat_ssl s USING (pid) WHERE a.backend_type = 'client backend' AND a.client_addr IS NOT NULL;"
+    $encrypted, $unencrypted = $sessions.Split(' ')
+    if ([int]$encrypted -eq 0 -or [int]$unencrypted -ne 0) {
+        throw "JIM's sessions with PostgreSQL are not all encrypted: $encrypted encrypted, $unencrypted not"
+    }
+    $plaintext = Invoke-Runtime @('exec', $containers.database, 'sh', '-c',
+        'PGPASSWORD="$POSTGRES_PASSWORD" psql "host=127.0.0.1 user=jim dbname=jim sslmode=disable" -Atc "SELECT 1" 2>&1; echo "exit=$?"')
+    if ($plaintext -notmatch 'no encryption' -or $plaintext -match 'exit=0') {
+        throw "PostgreSQL accepted, or did not refuse as expected, a connection without TLS: $plaintext"
+    }
+    Write-Step "PostgreSQL serves TLS only: JIM's $encrypted sessions are all encrypted, and a connection without TLS is refused"
+
     # 6. The key backup and restore that Backup & Disaster Recovery gives work as written, with JIM stopped as the page
     # and the upgrade guide have it, and fetch no image. Until #1949 the Docker ones ran an image JIM does not ship,
     # which an air-gapped host cannot fetch; until #1954 the Podman backup wrote an empty archive rootless, and said

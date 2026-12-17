@@ -26,17 +26,34 @@ spec:
       # The logs volume's root belongs to root, so this wrapper creates a folder PostgreSQL may write its logs to
       # before handing over to the image's own entrypoint. It also adds the settings read from jim-config.yaml, with
       # the same defaults as docker-compose.yml.
+      # With the database's certificate (the secret jim-database-tls, which setup.sh stores), PostgreSQL serves TLS
+      # only: the wrapper copies the certificate and key to a folder in memory that PostgreSQL's own user owns
+      # (PostgreSQL refuses a key that others can read), and points PostgreSQL at them and at a pg_hba.conf that
+      # refuses any connection over the network without TLS. The probes use PostgreSQL's socket.
       command:
         - /bin/bash
         - -c
-        - >-
-          mkdir -p /var/log/jim/database && chown postgres:postgres /var/log/jim/database &&
-          exec docker-entrypoint.sh "$@"
-          -c "shared_buffers=${JIM_DB_SHARED_BUFFERS:-1GB}"
-          -c "effective_cache_size=${JIM_DB_EFFECTIVE_CACHE_SIZE:-2GB}"
-          -c "maintenance_work_mem=${JIM_DB_MAINTENANCE_WORK_MEM:-256MB}"
-          -c "work_mem=${JIM_DB_WORK_MEM:-4MB}"
-          -c "log_min_duration_statement=${JIM_DB_LOG_MIN_DURATION:-1000}"
+        - |
+          set -e
+          mkdir -p /var/log/jim/database
+          chown postgres:postgres /var/log/jim/database
+          if [ -f /etc/jim/database-tls/server.key ]; then
+            install -d -o postgres -g postgres -m 700 /run/jim-database-tls
+            install -o postgres -g postgres -m 600 /etc/jim/database-tls/server.key /run/jim-database-tls/server.key
+            install -o postgres -g postgres -m 644 /etc/jim/database-tls/server.crt /run/jim-database-tls/server.crt
+            printf '%s\n' 'local all all trust' 'hostssl all all all scram-sha-256' 'hostnossl all all all reject' \
+              > /run/jim-database-tls/pg_hba.conf
+            chown postgres:postgres /run/jim-database-tls/pg_hba.conf
+            set -- "$@" -c ssl=on -c ssl_min_protocol_version=TLSv1.2 \
+              -c ssl_cert_file=/run/jim-database-tls/server.crt -c ssl_key_file=/run/jim-database-tls/server.key \
+              -c hba_file=/run/jim-database-tls/pg_hba.conf
+          fi
+          exec docker-entrypoint.sh "$@" \
+            -c "shared_buffers=${JIM_DB_SHARED_BUFFERS:-1GB}" \
+            -c "effective_cache_size=${JIM_DB_EFFECTIVE_CACHE_SIZE:-2GB}" \
+            -c "maintenance_work_mem=${JIM_DB_MAINTENANCE_WORK_MEM:-256MB}" \
+            -c "work_mem=${JIM_DB_WORK_MEM:-4MB}" \
+            -c "log_min_duration_statement=${JIM_DB_LOG_MIN_DURATION:-1000}"
         - --
       args:
         - postgres
@@ -141,8 +158,15 @@ spec:
       volumeMounts:
         - { name: jim-db, mountPath: /var/lib/postgresql }
         - { name: jim-logs, mountPath: /var/log/jim }
+        - { name: jim-database-tls, mountPath: /etc/jim/database-tls, readOnly: true }
+        - { name: jim-database-tls-run, mountPath: /run/jim-database-tls }
   volumes:
     - name: jim-db
       persistentVolumeClaim: { claimName: jim-db-volume }
     - name: jim-logs
       persistentVolumeClaim: { claimName: jim-logs-volume }
+    # Optional, so that the database still starts where the secret was never stored, without TLS.
+    - name: jim-database-tls
+      secret: { secretName: jim-database-tls, optional: true }
+    - name: jim-database-tls-run
+      emptyDir: { medium: Memory }

@@ -1212,6 +1212,8 @@ Configuration via environment variables (defined in `.env`). See `.env.example` 
 - `JIM_DB_USERNAME`: Database user
 - `JIM_DB_PASSWORD`: Database password
 - `JIM_DB_LOG_SENSITIVE_INFO`: Log sensitive SQL data (development only)
+- `JIM_DB_SSL_MODE`: TLS on the database connection (`Disable` to `VerifyFull`); unset is `Prefer`, deprecated in favour of `VerifyFull` from 2.0. Parsed strictly by `DatabaseTransportSecurity` (JIM.PostgresData) and applied to both the pooled and the `LISTEN` connection strings; each host logs the result once at start via `DatabaseTransportSecurity.LogConfiguration()`, after its logging is configured. The devcontainer leaves it unset, so local runs log the `Prefer` warning
+- `JIM_DB_SSL_ROOT_CERT`: The CA file JIM verifies the server against (only with `VerifyCA`/`VerifyFull`). The production installer creates a name-constrained CA for the bundled database (`database-tls/` in the installation) and points this at `/run/jim-database-ca/ca.crt`
 
 ### SSO/Authentication (IDP-Agnostic)
 JIM works with any OIDC-compliant Identity Provider (Entra ID, Okta, Auth0, Keycloak, AD FS, etc.).

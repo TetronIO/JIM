@@ -13,6 +13,8 @@ public static class Constants
         public static string DatabaseUsername => "JIM_DB_USERNAME";
         public static string DatabasePassword => "JIM_DB_PASSWORD";
         public static string DatabaseLogSensitiveInformation => "JIM_DB_LOG_SENSITIVE_INFO";
+        public static string DatabaseSslMode => "JIM_DB_SSL_MODE";
+        public static string DatabaseSslRootCertificate => "JIM_DB_SSL_ROOT_CERT";
 
         // Logging
         public static string LogLevel => "JIM_LOG_LEVEL";

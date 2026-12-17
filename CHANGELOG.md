@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - ✨ Test sign-in settings before you change them: **Test sign-in settings** on **Admin > Service Settings**, `Test-JIMSsoConfiguration` and the REST API check them, client secret included, against your identity provider and the Metaverse, and change nothing. (#3151)
 - ✨ An export Microsoft Entra ID has not caught up with yet, a change it does not show or a created object it does not list, is held for ten minutes, not warned about and sent again: the object's execution item says so, and the Activity counts such exports. (#3210)
 - ✨ A Connector's page, the REST API, `Get-JIMConnectorDefinition` and configuration snapshots show how long the Connector holds an export its eventually consistent Connected System does not show yet: ten minutes for Microsoft Entra ID. (#3217)
+- ✨ `JIM_DB_SSL_MODE` and `JIM_DB_SSL_ROOT_CERT` set whether JIM's connection to PostgreSQL uses TLS and checks the server's certificate; each service logs at start how its connection is protected, as a warning when the certificate is not checked. (#3240)
 
 ### Changed
 
@@ -43,10 +44,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 🔄 A Connected System's Matching tab now holds Object Matching Rule changes until you select **Save Changes**: add, remove and reorder rules, preview them together, then save them as one change, or **Reset** to put them back. (#3145)
 - 🔄 A join an import Synchronisation Rule made is now protected from an export rule's Disconnect, and from Disable once exported: JIM keeps the join, withdraws any change the rule had queued, exports nothing more and records **Left export scope, join kept**. Switching an action from Disconnect to Delete or Disable no longer reaches objects that left the rule's scope earlier. The first run after upgrading finishes a one-off **Recording export rule coverage** step, and queued deletes should be reviewed before the first export wherever a scoped export rule targets a system JIM also imports from; each Connected System Object gains an **Export rules for this object** panel, and Sync Preview says when a rule leaves an account alone. (#3170)
 - 🔄 An account an import Synchronisation Rule joins is now evaluated by export rules at the join: a rule with the person in scope starts covering the account there and sends every attribute it writes whose value differs, not at the person's next change. (#3170)
+- 🔄 Leaving `JIM_DB_SSL_MODE` unset, which encrypts the database connection where the server offers TLS but checks no certificate, is deprecated: from JIM 2.0, unset means `VerifyFull`. Set it now to the mode you need. (#3240)
 
 ### Security
 
 - 🔒 The installer now creates its certificate authority and server certificate with P-384 keys and SHA-384 signatures, as current guidance asks of a certificate authority. An existing installation keeps its certificates until you run the installer again to create a new certificate authority.
+- 🔒 The bundled PostgreSQL now accepts TLS connections only, with a certificate from a certificate authority the installer creates for it alone, and JIM verifies it. New installations and upgrades with the installer set this up; `setup.sh --renew-database-certificate` renews it. (#3240)
 
 ### Fixed
 

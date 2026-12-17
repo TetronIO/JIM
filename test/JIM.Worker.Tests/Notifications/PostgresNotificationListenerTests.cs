@@ -2,6 +2,7 @@
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
 using JIM.PostgresData;
+using Npgsql;
 using NUnit.Framework;
 
 namespace JIM.Worker.Tests.Notifications;
@@ -62,8 +63,14 @@ public class PostgresNotificationListenerTests
 
         var connectionString = JimDbContext.BuildListenerConnectionString();
 
-        Assert.That(connectionString, Does.Contain("Pooling=false"));
-        Assert.That(connectionString, Does.Contain("Keepalive=30"));
-        Assert.That(connectionString, Does.Not.Contain("Minimum Pool Size"));
+        // Parsed rather than matched as text: the TLS settings are applied through NpgsqlConnectionStringBuilder, which
+        // normalises how keywords and values are written.
+        var builder = new NpgsqlConnectionStringBuilder(connectionString);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(builder.Pooling, Is.False);
+            Assert.That(builder.KeepAlive, Is.EqualTo(30));
+            Assert.That(connectionString, Does.Not.Contain("Minimum Pool Size"));
+        }
     }
 }

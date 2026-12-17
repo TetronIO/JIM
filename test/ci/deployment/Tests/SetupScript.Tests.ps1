@@ -927,6 +927,160 @@ Describe 'setup.sh configure_database' -Skip:$script:NoBash {
     }
 }
 
+Describe 'setup.sh configure_database_tls' -Skip:$script:NoBash {
+    BeforeAll {
+        function New-DatabaseTlsArrangement {
+            param([ValidateSet('docker', 'podman')][string]$Runtime = 'docker', [string]$Database = 'true')
+            $dir = Join-Path $TestDrive ([Guid]::NewGuid().ToString('N'))
+            New-Item -ItemType Directory -Path $dir | Out-Null
+            $config = if ($Runtime -eq 'podman') { Join-Path $dir 'jim-config.yaml' } else { Join-Path $dir '.env' }
+            if ($Runtime -eq 'podman') {
+                Copy-Item (Join-Path $PSScriptRoot '..' '..' '..' '..' 'deploy' 'podman' 'jim-config.yaml') $config
+            }
+            else {
+                Copy-Item (Join-Path $PSScriptRoot '..' '..' '..' '..' '.env.example') $config
+            }
+            [pscustomobject]@{
+                Dir = $dir
+                Config = $config
+                Arrange = "RUNTIME=$Runtime`nUSE_BUNDLED_DB=$Database`nCONFIG_FILE='$config'"
+            }
+        }
+    }
+
+    It 'creates a certificate for the bundled database that verifies against its own certificate authority, for both runtimes'' names' {
+        $arrangement = New-DatabaseTlsArrangement
+
+        $result = Invoke-SetupFunction "configure_database_tls '$($arrangement.Dir)'" $arrangement.Arrange
+
+        $result.ExitCode | Should -Be 0 -Because $result.Output
+        $folder = Join-Path $arrangement.Dir 'database-tls'
+        & openssl verify -CAfile (Join-Path $folder 'trust/ca.crt') (Join-Path $folder 'server/server.crt') | Should -BeLike '*: OK'
+        $server = & openssl x509 -in (Join-Path $folder 'server/server.crt') -noout -ext subjectAltName | Out-String
+        $server | Should -BeLike '*DNS:jim.database*'
+        $server | Should -BeLike '*DNS:jim-database*'
+        $constraints = & openssl x509 -in (Join-Path $folder 'trust/ca.crt') -noout -ext nameConstraints | Out-String
+        $constraints | Should -BeLike '*critical*'
+        $constraints | Should -BeLike '*DNS:jim.database*'
+        $constraints | Should -BeLike '*DNS:jim-database*'
+    }
+
+    It 'makes the certificate outlast nine years, and end before its certificate authority' {
+        $arrangement = New-DatabaseTlsArrangement
+
+        $result = Invoke-SetupFunction "configure_database_tls '$($arrangement.Dir)'" $arrangement.Arrange
+
+        $result.ExitCode | Should -Be 0 -Because $result.Output
+        $folder = Join-Path $arrangement.Dir 'database-tls'
+        & openssl x509 -in (Join-Path $folder 'server/server.crt') -noout -checkend (9 * 365 * 86400) | Out-Null
+        $LASTEXITCODE | Should -Be 0
+        $serverEnd = [datetime]::ParseExact(((& openssl x509 -in (Join-Path $folder 'server/server.crt') -noout -enddate) -replace '^notAfter=' -replace '\s+GMT$' -replace '\s+', ' '), 'MMM d HH:mm:ss yyyy', [Globalization.CultureInfo]::InvariantCulture)
+        $caEnd = [datetime]::ParseExact(((& openssl x509 -in (Join-Path $folder 'trust/ca.crt') -noout -enddate) -replace '^notAfter=' -replace '\s+GMT$' -replace '\s+', ' '), 'MMM d HH:mm:ss yyyy', [Globalization.CultureInfo]::InvariantCulture)
+        $serverEnd | Should -BeLessThan $caEnd
+    }
+
+    It 'keeps the private keys readable by their owner alone, and the certificate authority''s certificate readable by JIM''s services' {
+        $arrangement = New-DatabaseTlsArrangement
+
+        $result = Invoke-SetupFunction "configure_database_tls '$($arrangement.Dir)'" $arrangement.Arrange
+
+        $result.ExitCode | Should -Be 0 -Because $result.Output
+        $folder = Join-Path $arrangement.Dir 'database-tls'
+        & stat -c '%a' (Join-Path $folder 'ca.key') | Should -Be '400'
+        & stat -c '%a' (Join-Path $folder 'server/server.key') | Should -Be '400'
+        & stat -c '%a' (Join-Path $folder 'server') | Should -Be '700'
+        & stat -c '%a' (Join-Path $folder 'trust') | Should -Be '755'
+        & stat -c '%a' (Join-Path $folder 'trust/ca.crt') | Should -Be '644'
+    }
+
+    It 'tells JIM to verify the database against it' {
+        $arrangement = New-DatabaseTlsArrangement
+
+        $result = Invoke-SetupFunction "configure_database_tls '$($arrangement.Dir)'" $arrangement.Arrange
+
+        $result.ExitCode | Should -Be 0 -Because $result.Output
+        Get-Content $arrangement.Config | Should -Contain 'JIM_DB_SSL_MODE=VerifyFull'
+        Get-Content $arrangement.Config | Should -Contain 'JIM_DB_SSL_ROOT_CERT=/run/jim-database-ca/ca.crt'
+    }
+
+    It 'on Podman, writes the settings to jim-config.yaml' {
+        $arrangement = New-DatabaseTlsArrangement -Runtime podman
+
+        $result = Invoke-SetupFunction "configure_database_tls '$($arrangement.Dir)'" $arrangement.Arrange
+
+        $result.ExitCode | Should -Be 0 -Because $result.Output
+        Get-Content $arrangement.Config | Should -Contain '  JIM_DB_SSL_MODE: "VerifyFull"'
+        Get-Content $arrangement.Config | Should -Contain '  JIM_DB_SSL_ROOT_CERT: "/run/jim-database-ca/ca.crt"'
+    }
+
+    It 'keeps a certificate an earlier run made, which the running database still serves' {
+        $arrangement = New-DatabaseTlsArrangement
+        Invoke-SetupFunction "configure_database_tls '$($arrangement.Dir)'" $arrangement.Arrange | Out-Null
+        $before = Get-Content -Raw (Join-Path $arrangement.Dir 'database-tls/server/server.crt')
+
+        $result = Invoke-SetupFunction "configure_database_tls '$($arrangement.Dir)'" $arrangement.Arrange
+
+        $result.ExitCode | Should -Be 0 -Because $result.Output
+        $result.Output | Should -BeLike '*Keeping the database''s existing certificate*'
+        Get-Content -Raw (Join-Path $arrangement.Dir 'database-tls/server/server.crt') | Should -BeExactly $before
+    }
+
+    It 'replaces a certificate that expires within 30 days' {
+        $arrangement = New-DatabaseTlsArrangement
+        Invoke-SetupFunction "configure_database_tls '$($arrangement.Dir)'" "$($arrangement.Arrange)`nDATABASE_TLS_SERVER_DAYS=10" | Out-Null
+        $before = Get-Content -Raw (Join-Path $arrangement.Dir 'database-tls/server/server.crt')
+
+        $result = Invoke-SetupFunction "configure_database_tls '$($arrangement.Dir)'" $arrangement.Arrange
+
+        $result.ExitCode | Should -Be 0 -Because $result.Output
+        $result.Output | Should -BeLike '*Created a certificate for the database*'
+        Get-Content -Raw (Join-Path $arrangement.Dir 'database-tls/server/server.crt') | Should -Not -BeExactly $before
+    }
+
+    It 'creates no certificate and sets nothing for your own PostgreSQL server, but leaves Docker a folder for its certificate authority' {
+        $arrangement = New-DatabaseTlsArrangement -Database 'false'
+
+        $result = Invoke-SetupFunction "configure_database_tls '$($arrangement.Dir)'" $arrangement.Arrange
+
+        $result.ExitCode | Should -Be 0 -Because $result.Output
+        Join-Path $arrangement.Dir 'database-tls/trust' | Should -Exist
+        Join-Path $arrangement.Dir 'database-tls/ca.key' | Should -Not -Exist
+        Get-Content $arrangement.Config | Where-Object { $_ -like 'JIM_DB_SSL_*' } | Should -BeNullOrEmpty
+    }
+}
+
+Describe 'setup.sh renew_database_certificate' -Skip:$script:NoBash {
+    It 'replaces the certificate and its certificate authority, and restarts the database' {
+        $dir = Join-Path $TestDrive ([Guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $dir | Out-Null
+        "JIM_DB_HOSTNAME=jim.database`n" | Set-Content -NoNewline (Join-Path $dir '.env')
+        $arrange = "JIM_INSTALL_DIR='$dir'`nRUNTIME=docker`nUSE_BUNDLED_DB=true`nCONFIG_FILE='$dir/.env'`nrestart_database() { echo 'restarted the database'; }"
+        Invoke-SetupFunction "configure_database_tls '$dir'" $arrange | Out-Null
+        $caBefore = Get-Content -Raw (Join-Path $dir 'database-tls/trust/ca.crt')
+        $serverBefore = Get-Content -Raw (Join-Path $dir 'database-tls/server/server.crt')
+
+        $result = Invoke-SetupFunction 'renew_database_certificate' $arrange
+
+        $result.ExitCode | Should -Be 0 -Because $result.Output
+        $result.Output | Should -BeLike '*restarted the database*'
+        Get-Content -Raw (Join-Path $dir 'database-tls/trust/ca.crt') | Should -Not -BeExactly $caBefore
+        Get-Content -Raw (Join-Path $dir 'database-tls/server/server.crt') | Should -Not -BeExactly $serverBefore
+        & openssl verify -CAfile (Join-Path $dir 'database-tls/trust/ca.crt') (Join-Path $dir 'database-tls/server/server.crt') | Should -BeLike '*: OK'
+    }
+
+    It 'refuses, changing nothing, for an installation with no database certificate from this script' {
+        $dir = Join-Path $TestDrive ([Guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $dir | Out-Null
+        "JIM_DB_HOSTNAME=db.example.test`n" | Set-Content -NoNewline (Join-Path $dir '.env')
+
+        $result = Invoke-SetupFunction 'renew_database_certificate' "JIM_INSTALL_DIR='$dir'"
+
+        $result.ExitCode | Should -Not -Be 0
+        $result.Output | Should -BeLike '*no database certificate from this script*'
+        Join-Path $dir 'database-tls' | Should -Not -Exist
+    }
+}
+
 Describe 'setup.sh wait_for_jim, when JIM does not become ready' -Skip:$script:NoBash {
     BeforeAll {
         # An installation whose web service never passes its health check, on a runtime faked from a table of each
@@ -1565,6 +1719,27 @@ wait_for_jim() { JIM_READY=true; }
         Get-Content $arrangement.Env | Where-Object { $_ -like 'JIM_DB_SHARED_BUFFERS=*' } | Should -BeNullOrEmpty
     }
 
+    It 'gives the bundled database a certificate and has JIM verify it, where the earlier release had none' {
+        $arrangement = New-SizingUpgradeArrangement -DatabaseHost 'jim.database'
+
+        $result = Invoke-SetupFunction 'upgrade_installation' $arrangement.Arrange
+
+        $result.ExitCode | Should -Be 0 -Because $result.Output
+        $installation = Split-Path $arrangement.Env
+        Join-Path $installation 'database-tls/server/server.crt' | Should -Exist
+        Get-Content $arrangement.Env | Should -Contain 'JIM_DB_SSL_MODE=VerifyFull'
+        Get-Content $arrangement.Env | Should -Contain 'JIM_DB_SSL_ROOT_CERT=/run/jim-database-ca/ca.crt'
+    }
+
+    It 'leaves your own PostgreSQL server''s connection settings as they were' {
+        $arrangement = New-SizingUpgradeArrangement -DatabaseHost 'db.example.test'
+
+        $result = Invoke-SetupFunction 'upgrade_installation' $arrangement.Arrange
+
+        $result.ExitCode | Should -Be 0 -Because $result.Output
+        Get-Content $arrangement.Env | Where-Object { $_ -like 'JIM_DB_SSL_*' } | Should -BeNullOrEmpty
+    }
+
     It 'keeps the PostgreSQL image JIM runs before loading the release''s, for rolling back' {
         $arrangement = New-SizingUpgradeArrangement -DatabaseHost 'jim.database'
         $arrange = $arrangement.Arrange + @"
@@ -1788,6 +1963,7 @@ as_jim_account() { return 1; }
 verify_podman_images() { :; }
 store_podman_secrets() { echo "stored the secrets in Podman"; }
 store_tls_secret() { echo "stored the certificate in Podman"; }
+store_database_tls_secrets() { echo "stored the database's certificate in Podman"; }
 install_podman_units() { echo "installed the systemd units"; }
 '@
             }
@@ -1879,7 +2055,7 @@ $Environment
         Get-Content -Raw (Join-Path $arrangement.Installation 'docker-compose.yml') | Should -BeExactly "# v1.1.0's docker-compose.yml"
         Get-Content (Join-Path $arrangement.Installation 'tls/names') | Should -Be 'jim.example.org'
         Get-ChildItem -Force -Name $arrangement.Installation | Sort-Object |
-            Should -Be (@('.env', 'compose-files.sha256', 'docker-compose.production.yml', 'docker-compose.yml', 'setup.sh', 'tls') | Sort-Object)
+            Should -Be (@('.env', 'compose-files.sha256', 'database-tls', 'docker-compose.production.yml', 'docker-compose.yml', 'setup.sh', 'tls') | Sort-Object)
     }
 
     It 'leaves nothing behind when a first installation stops, so that running it again does not keep the template''s database password' {

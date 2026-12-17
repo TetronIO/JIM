@@ -8,7 +8,9 @@
 # Your settings live elsewhere:
 #   - jim-config.yaml     the settings, with the same names as the Docker path's .env
 #   - Podman secrets      jim-secrets (the database password, the identity provider's client secret and the
-#                         optional infrastructure API key) and jim-tls (JIM's certificate and private key)
+#                         optional infrastructure API key), jim-tls (JIM's certificate and private key) and
+#                         jim-database-ca (the certificate authority JIM checks the bundled database's certificate
+#                         against, at /run/jim-database-ca/ca.crt: JIM_DB_SSL_ROOT_CERT in jim-config.yaml)
 #   - jim.kube            the HTTPS port users reach JIM on (PublishPort=)
 #
 # The hardening matches docker-compose.yml: each container runs as the image's non-root user, with a read-only
@@ -91,6 +93,7 @@ spec:
         - { name: tmp-web, mountPath: /tmp }
         - { name: jim-logs, mountPath: /var/log/jim }
         - { name: jim-keys, mountPath: /data/keys }
+        - { name: jim-database-ca, mountPath: /run/jim-database-ca, readOnly: true }
         - { name: jim-connector-files, mountPath: /connector-files }
         # Not under /run/secrets: on RHEL and its derivatives, Podman mounts a read-only /run/secrets of its own.
         - { name: jim-tls, mountPath: /run/jim-tls, readOnly: true }
@@ -140,6 +143,7 @@ spec:
         - { name: tmp-worker, mountPath: /tmp }
         - { name: jim-logs, mountPath: /var/log/jim }
         - { name: jim-keys, mountPath: /data/keys }
+        - { name: jim-database-ca, mountPath: /run/jim-database-ca, readOnly: true }
         - { name: jim-connector-files, mountPath: /connector-files }
 
     - name: scheduler
@@ -183,6 +187,7 @@ spec:
         - { name: tmp-scheduler, mountPath: /tmp }
         - { name: jim-logs, mountPath: /var/log/jim }
         - { name: jim-keys, mountPath: /data/keys }
+        - { name: jim-database-ca, mountPath: /run/jim-database-ca, readOnly: true }
 
   volumes:
     - name: tmp-web
@@ -202,3 +207,6 @@ spec:
       persistentVolumeClaim: { claimName: jim-connector-files-volume }
     - name: jim-tls
       secret: { secretName: jim-tls }
+    # Optional: only the bundled database has one; JIM checks your own server against what JIM_DB_SSL_ROOT_CERT names.
+    - name: jim-database-ca
+      secret: { secretName: jim-database-ca, optional: true }
