@@ -77,7 +77,7 @@ updates:
   # its docker ecosystem only parses FROM lines, not `pkg=version` inside RUN.
   #
   # Polled daily so that upstream base image rebuilds (Microsoft rebuilds .NET
-  # images within 12 hours of an Ubuntu noble update, and on the second Tuesday
+  # images within 12 hours of an Ubuntu update, and on the second Tuesday
   # of each month for lower-severity CVEs) are picked up promptly. JIM's own
   # release cadence acts as the natural cooling-off window.
 

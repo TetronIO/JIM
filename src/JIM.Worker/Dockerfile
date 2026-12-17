@@ -7,7 +7,10 @@
 
 ARG VERSION=dev
 
-FROM mcr.microsoft.com/dotnet/runtime:10.0-noble@sha256:521b9fe16b7ddb58d74c6b8c2a9a5cce1c1b75cfa9a76a51086a88362a10f4d8 AS base
+# Ubuntu 26.04 (resolute), for its OpenSSL 3.5: with it every TLS connection JIM accepts or makes offers hybrid
+# post-quantum key exchange (X25519MLKEM768) and uses it wherever the other end supports it (#3239). An older Ubuntu
+# loses that silently; deployment-boot fails if it is lost.
+FROM mcr.microsoft.com/dotnet/runtime:10.0-resolute@sha256:60782e3937e2a7a7d4ea8e436adf0b3c4d005736e120702b20f7318b58337c4c AS base
 ARG VERSION
 
 LABEL org.opencontainers.image.title="JIM Worker"
@@ -20,12 +23,12 @@ WORKDIR /app
 
 # Pin apt package versions for reproducible builds
 # Update these versions when bumping base image digests
-# Note: libldap-2.5-0 was renamed to libldap2 in Ubuntu Noble (OpenLDAP 2.6)
+# Note: libldap-2.5-0 was renamed to libldap2 in Ubuntu 24.04 (OpenLDAP 2.6)
 # libgssapi-krb5-2 (MIT Kerberos) also carries PowerShell remoting's Kerberos sign-in and message encryption to
 # Exchange (#2021); the web image pins the same version for the same reason.
 #
 # Apply Ubuntu's published fixes at build time. Microsoft rebuilds the base image on its own
-# cadence, so a digest can trail the noble archive by weeks; upgrading here is what makes the
+# cadence, so a digest can trail the Ubuntu archive by weeks; upgrading here is what makes the
 # shipped image carry the fixes rather than wait for the rebuild. It runs before the pinned
 # installs so a pin is never silently moved: a pin older than what the upgrade installed fails
 # the build outright (and apt-pin-check will already have proposed the bump).
@@ -41,14 +44,14 @@ RUN echo "apt refresh: ${APT_REFRESH}" \
     && until ( apt-get update \
     && apt-get upgrade -y \
     && apt-get install -y --no-install-recommends \
-        libldap-common=2.6.10+dfsg-0ubuntu0.24.04.1 \
-        libldap2=2.6.10+dfsg-0ubuntu0.24.04.1 \
-        cifs-utils=2:7.0-2ubuntu0.6 \
-        libgssapi-krb5-2=1.20.1-6ubuntu2.12 \
+        libldap-common=2.6.13+dfsg-0ubuntu0.26.04.1 \
+        libldap2=2.6.13+dfsg-0ubuntu0.26.04.1 \
+        cifs-utils=2:7.4-1ubuntu0.26.04.4 \
+        libgssapi-krb5-2=1.22.1-2ubuntu4.3 \
     ); do attempt=$((attempt + 1)); if [ "$attempt" -ge 5 ]; then exit 1; fi; echo "apt: attempt $attempt of 5 failed; trying again in 20 seconds"; sleep 20; done \
     && rm -rf /var/lib/apt/lists/* \
     # Symlink for System.DirectoryServices.Protocols compatibility
-    # .NET 10 managed LDAP code loads libldap-2.5.so.0 by name; Noble ships libldap.so.2
+    # .NET 10 managed LDAP code loads libldap-2.5.so.0 by name; Ubuntu ships libldap.so.2
     # See: https://github.com/dotnet/runtime/issues/123676
     && ln -sf /usr/lib/$(uname -m)-linux-gnu/libldap.so.2 /usr/lib/$(uname -m)-linux-gnu/libldap-2.5.so.0
 
@@ -69,7 +72,7 @@ ENV XDG_CACHE_HOME=/tmp/.cache \
 # Run as non-root for security (built-in 'app' user, UID 1654)
 USER app
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0-noble@sha256:aff8e56307cc2389d1b07d60a2d9512402361d445be6e24630e1edf89ae50bcd AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0-resolute@sha256:a291396c6f8008e53f2feae3c2b1a5f6e7413207ca56b21e72536e41a6215ac1 AS build
 # Corporate networks routinely inspect outbound TLS by re-signing it with their own authority, which
 # breaks certificate validation for every package restore inside the build. Supplying that authority
 # here (base64 of a PEM bundle) lets the build trust it; empty (the default) is a no-op. Build-stage

@@ -7,7 +7,10 @@
 
 ARG VERSION=dev
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble@sha256:e4f02c02f087efd118ac2d279306df7ef2c686945dd9e42e53a5666564830cd7 AS base
+# Ubuntu 26.04 (resolute), for its OpenSSL 3.5: with it every TLS connection JIM accepts or makes offers hybrid
+# post-quantum key exchange (X25519MLKEM768) and uses it wherever the other end supports it (#3239). An older Ubuntu
+# loses that silently; deployment-boot fails if it is lost.
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-resolute@sha256:624589046f9171f87f3976dedc1467a3d1ae34898cf3fbe7056e7164b86271eb AS base
 ARG VERSION
 
 LABEL org.opencontainers.image.title="JIM Web"
@@ -24,13 +27,13 @@ EXPOSE 8443 8080
 
 # Pin functional dependency versions for reproducible builds
 # Update these versions when bumping base image digests
-# Note: libldap-2.5-0 was renamed to libldap2 in Ubuntu Noble (OpenLDAP 2.6)
+# Note: libldap-2.5-0 was renamed to libldap2 in Ubuntu 24.04 (OpenLDAP 2.6)
 # libgssapi-krb5-2 (MIT Kerberos) is for Exchange: saving a Connected System's Exchange settings signs in to
 # Exchange from this process, as the LDAP connectivity check reaches the directory from it (#2021). Keep it at
 # the Worker image's version.
 #
 # Apply Ubuntu's published fixes at build time. Microsoft rebuilds the base image on its own
-# cadence, so a digest can trail the noble archive by weeks; upgrading here is what makes the
+# cadence, so a digest can trail the Ubuntu archive by weeks; upgrading here is what makes the
 # shipped image carry the fixes rather than wait for the rebuild. It runs before the pinned
 # installs so a pin is never silently moved: a pin older than what the upgrade installed fails
 # the build outright (and apt-pin-check will already have proposed the bump).
@@ -46,16 +49,16 @@ RUN echo "apt refresh: ${APT_REFRESH}" \
     && until ( apt-get update \
     && apt-get upgrade -y \
     && apt-get install -y --no-install-recommends \
-        libldap-common=2.6.10+dfsg-0ubuntu0.24.04.1 \
-        libldap2=2.6.10+dfsg-0ubuntu0.24.04.1 \
-        libgssapi-krb5-2=1.20.1-6ubuntu2.12 \
+        libldap-common=2.6.13+dfsg-0ubuntu0.26.04.1 \
+        libldap2=2.6.13+dfsg-0ubuntu0.26.04.1 \
+        libgssapi-krb5-2=1.22.1-2ubuntu4.3 \
     && apt-get install -y --no-install-recommends \
         iputils-ping \
         curl \
     ); do attempt=$((attempt + 1)); if [ "$attempt" -ge 5 ]; then exit 1; fi; echo "apt: attempt $attempt of 5 failed; trying again in 20 seconds"; sleep 20; done \
     && rm -rf /var/lib/apt/lists/* \
     # Symlink for System.DirectoryServices.Protocols compatibility
-    # .NET 10 managed LDAP code loads libldap-2.5.so.0 by name; Noble ships libldap.so.2
+    # .NET 10 managed LDAP code loads libldap-2.5.so.0 by name; Ubuntu ships libldap.so.2
     # See: https://github.com/dotnet/runtime/issues/123676
     && ln -sf /usr/lib/$(uname -m)-linux-gnu/libldap.so.2 /usr/lib/$(uname -m)-linux-gnu/libldap-2.5.so.0
 
@@ -78,7 +81,7 @@ ENV XDG_CACHE_HOME=/tmp/.cache \
 # Run as non-root for security (built-in 'app' user, UID 1654)
 USER app
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0-noble@sha256:e180aaae898a345ae78ff75c972c67f5ab4ea94c20587f57f0ac11aa8a04b08a AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0-resolute@sha256:a291396c6f8008e53f2feae3c2b1a5f6e7413207ca56b21e72536e41a6215ac1 AS build
 # Corporate networks routinely inspect outbound TLS by re-signing it with their own authority, which
 # breaks certificate validation for every package restore inside the build. Supplying that authority
 # here (base64 of a PEM bundle) lets the build trust it; empty (the default) is a no-op. Build-stage
@@ -139,7 +142,7 @@ RUN dotnet publish "JIM.Web.csproj" -c Release -o /app/publish /p:UseAppHost=fal
 # takes seconds (COPY 1.8 s and generation 2.0 s on a CI runner, #1798), and the skip only
 # meant a local build proved less than a release build. jim-openapi-generate still refreshes
 # the static document on disk when the API surface changes.
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble@sha256:e4f02c02f087efd118ac2d279306df7ef2c686945dd9e42e53a5666564830cd7 AS openapi-gen
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-resolute@sha256:624589046f9171f87f3976dedc1467a3d1ae34898cf3fbe7056e7164b86271eb AS openapi-gen
 WORKDIR /app/publish
 COPY --from=publish /app/publish .
 # DOTNET_gcServer=0 for the same reason scripts/Generate-OpenApiDoc.ps1 sets it: generation

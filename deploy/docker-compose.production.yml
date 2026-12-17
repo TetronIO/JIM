@@ -63,7 +63,9 @@ services:
     # in memory that PostgreSQL's own user owns (PostgreSQL refuses a key that others can read), and points PostgreSQL
     # at them and at a pg_hba.conf that refuses any connection over the network without TLS. Connections inside the
     # container, such as the health check's, use PostgreSQL's socket. Without the certificate, PostgreSQL starts as
-    # docker-compose.yml has it. The rest is docker-compose.yml's wrapper.
+    # docker-compose.yml has it. ssl_groups puts hybrid post-quantum key exchange first, which JIM's services use
+    # (#3239); PostgreSQL's own default offers only X25519 and P-256, which a client without it still gets. The rest is
+    # docker-compose.yml's wrapper.
     entrypoint:
       - /bin/bash
       - -c
@@ -78,7 +80,7 @@ services:
           printf '%s\n' 'local all all trust' 'hostssl all all all scram-sha-256' 'hostnossl all all all reject' \
             > /run/jim-database-tls/pg_hba.conf
           chown postgres:postgres /run/jim-database-tls/pg_hba.conf
-          set -- "$$@" -c ssl=on -c ssl_min_protocol_version=TLSv1.2 \
+          set -- "$$@" -c ssl=on -c ssl_min_protocol_version=TLSv1.2 -c ssl_groups=X25519MLKEM768:X25519:prime256v1 \
             -c ssl_cert_file=/run/jim-database-tls/server.crt -c ssl_key_file=/run/jim-database-tls/server.key \
             -c hba_file=/run/jim-database-tls/pg_hba.conf
         fi

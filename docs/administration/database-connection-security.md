@@ -65,7 +65,7 @@ Where the server supports it, as PostgreSQL does for password sign-in over TLS, 
 
 ## :material-database-lock-outline: The Bundled PostgreSQL
 
-The bundled PostgreSQL serves TLS only, at TLS 1.2 or later, and refuses any connection over the network without it. The installer gives it a certificate at install, or on the first `--upgrade` of an installation that has none, from a certificate authority that exists only for it: the authority can sign certificates for `jim.database` and `jim-database` and nothing else, so it cannot be used to impersonate any other host. Nothing outside the installation needs to trust it, and there is nothing to distribute. The installer sets `JIM_DB_SSL_MODE=VerifyFull` and `JIM_DB_SSL_ROOT_CERT=/run/jim-database-ca/ca.crt`.
+The bundled PostgreSQL serves TLS only, at TLS 1.2 or later, and refuses any connection over the network without it. It prefers hybrid post-quantum key exchange, which JIM's connections to it use (see [Key Exchange](tls-and-reverse-proxy.md#key-exchange)). The installer gives it a certificate at install, or on the first `--upgrade` of an installation that has none, from a certificate authority that exists only for it: the authority can sign certificates for `jim.database` and `jim-database` and nothing else, so it cannot be used to impersonate any other host. Nothing outside the installation needs to trust it, and there is nothing to distribute. The installer sets `JIM_DB_SSL_MODE=VerifyFull` and `JIM_DB_SSL_ROOT_CERT=/run/jim-database-ca/ca.crt`.
 
 | File in `/opt/jim/database-tls/` | What it is |
 |-----------------------------------|------------|

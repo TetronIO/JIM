@@ -126,7 +126,7 @@ foreach ($dockerfile in $dockerfiles) {
         # Orphaned categories are never scanned again, so their alerts could never
         # auto-close; they stayed open forever showing stale package versions.
         # Keying by repository makes the category stable so fixed findings close.
-        #   mcr.microsoft.com/dotnet/aspnet:10.0-noble@sha256:... -> mcr-microsoft-com-dotnet-aspnet
+        #   mcr.microsoft.com/dotnet/aspnet:10.0-resolute@sha256:... -> mcr-microsoft-com-dotnet-aspnet
         $repository = (($imageRef -split '@')[0]) -replace ':[^/:]+$', ''
         $imageName  = ($repository -replace '[^A-Za-z0-9]+', '-').Trim('-')
 
