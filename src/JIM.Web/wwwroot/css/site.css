@@ -7565,13 +7565,6 @@ html[lang] .jim-cert-expiry-notice .mud-alert-message {
     font-size: 0.875rem;
 }
 
-/* The Operations page's Certificates panel: four short columns, so the table takes the width it needs rather than
-   stretching each column across the panel. */
-.jim-cert-expiry-table table {
-    width: auto;
-    min-width: 32rem;
-}
-
 /* ---------------------------------------------------------------------------
    Password history timeline (<MetaverseObjectPasswordPanel />, Recent password changes)
 
