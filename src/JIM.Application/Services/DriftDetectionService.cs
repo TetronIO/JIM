@@ -1495,6 +1495,7 @@ public class DriftDetectionService
             var change = new PendingExportAttributeValueChange
             {
                 Id = TimeOrderedIds.New(),
+                Attribute = drifted.Attribute,
                 AttributeId = drifted.Attribute.Id,
                 ChangeType = PendingExportAttributeChangeType.Update,
                 SyncRuleId = exportRule.Id,
@@ -1514,12 +1515,19 @@ public class DriftDetectionService
     /// (<see cref="BuildCorrectiveChanges"/>, and <see cref="EvaluateHeldReferenceDrift"/> for an attribute compared in the
     /// database) build a change, so the two stage the same.
     /// </summary>
+    /// <remarks>
+    /// Every corrective change carries its attribute, as export staging's changes do: export evaluation merges its changes
+    /// into the correction's Pending Export by a key that tells a multi-valued attribute (keyed by value) from a single-valued
+    /// one (keyed by attribute) through the attribute, so a change without it is keyed as single-valued and never meets the
+    /// same value staged by export evaluation. A value both stage is then sent twice, which a directory refuses.
+    /// </remarks>
     private static PendingExportAttributeValueChange NewCorrectiveChange(ConnectedSystemObjectTypeAttribute attribute,
         PendingExportAttributeChangeType changeType, object value, SyncRule exportRule)
     {
         var change = new PendingExportAttributeValueChange
         {
             Id = TimeOrderedIds.New(),
+            Attribute = attribute,
             AttributeId = attribute.Id,
             ChangeType = changeType,
             SyncRuleId = exportRule.Id,
@@ -1531,9 +1539,14 @@ public class DriftDetectionService
 
     /// <summary>
     /// Adds the class membership values a corrective export must write, where the Connected System has the
-    /// concept (#492). The drift path's changes carry attribute ids without navigations, so the plan is
-    /// computed from the drifted attributes themselves rather than from the changes.
+    /// concept (#492), planned from the drifted attributes themselves.
     /// </summary>
+    /// <remarks>
+    /// The class add carries the class membership attribute, as every corrective change carries its attribute (see
+    /// <see cref="NewCorrectiveChange"/>). Without it, export evaluation staging the same class for an account its rule has
+    /// just started covering (a full send, #2826) merged a second add of the class into the correction, and the directory
+    /// refused the modify: "objectClass: value #0 provided more than once" (Scenario 019).
+    /// </remarks>
     private static void AddClassMembershipCorrections(
         SyncRule exportRule,
         ConnectedSystemObject cso,
@@ -1586,6 +1599,7 @@ public class DriftDetectionService
             attributeChanges.Add(new PendingExportAttributeValueChange
             {
                 Id = TimeOrderedIds.New(),
+                Attribute = classAttribute,
                 AttributeId = classAttribute.Id,
                 StringValue = className,
 
