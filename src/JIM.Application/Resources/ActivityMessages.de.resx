@@ -1474,4 +1474,7 @@
   <data name="SynchronisationPauseWarnAfterNotPositive" xml:space="preserve">
     <value>Die Zeit, nach der gewarnt wird, dass die Synchronisierung noch angehalten ist, muss größer als null sein.</value>
   </data>
+  <data name="SyncRuleDeletionRecalledWithScopeExits" xml:space="preserve">
+    <value>{0} Attributwerte in {1} Metaverse-Objekten zurückgerufen: {2} auf eine verbleibende Beitragsquelle neu bestimmt, {3} geleert (keine Beitragsquelle mehr); {4} ausstehende Exporte vorgemerkt, {5} Exportregel-Rückrufe von Werten aus verbleibenden Konten, {6} Konten an eine andere Exportregel übergeben. Die Synchronisierungsregel wurde gelöscht.</value>
+  </data>
 </root>

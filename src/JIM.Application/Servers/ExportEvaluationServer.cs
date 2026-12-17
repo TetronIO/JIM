@@ -576,8 +576,8 @@ public class ExportEvaluationServer
     /// existing Delete export wins (reference recall #1003, a Synchronisation Rule's deletion, a Connected System's deletion).
     /// On its own a recall asserts nothing about who manages an object, so it takes no account over and records no coverage.</param>
     /// <param name="evaluatesScopeChange">True alongside <paramref name="recallSemantics"/> when the recall can move the Metaverse
-    /// Object's scope for the export rules, as a synchronisation's own change does (a Connected System's deletion takes its
-    /// values and connection from every identity): the hand-over of an account, the coverage record and the clearing of a rule's
+    /// Object's scope for the export rules, as a synchronisation's own change does (a Connected System's or Synchronisation Rule's
+    /// deletion, the stranded-value sweep): the hand-over of an account, the coverage record and the clearing of a rule's
     /// values from an account it no longer covers then run exactly as they do in a synchronisation, so the two cannot drift.
     /// Still never provisions.</param>
     /// <returns>ExportEvaluationResult containing Pending Exports and no-net-change counts.</returns>

@@ -31,23 +31,8 @@ namespace JIM.Worker.Tests.Workflows;
 /// Pending Exports are applied to the account as the target's export would). Nothing is hand-seeded.
 /// </remarks>
 [TestFixture]
-public class ConnectedSystemDeletionExportRuleScopeExitWorkflowTests : SynchronisedDeprovisioningTestBase
+public class ConnectedSystemDeletionExportRuleScopeExitWorkflowTests : ExportRuleScopeExitWorkflowTestBase
 {
-    private enum AddOnScope
-    {
-        /// <summary>The add-on rule covers everyone, so only the base rule's scope can move.</summary>
-        None,
-
-        /// <summary>In scope while the Metaverse Object's EmployeeId starts with "EMP".</summary>
-        EmployeeIdStartsWithEmp,
-
-        /// <summary>In scope while the identity holds a Connected System Object of the HR Object Type (a connection criterion).</summary>
-        ConnectionToHr
-    }
-
-    private sealed record Arrangement(ConnectedSystem Hr, ConnectedSystemObject JaneHrObject, ConnectedSystem Ad, SyncRule Base, SyncRule AddOn,
-        ConnectedSystemObjectType HrType, SyncRule HrImport);
-
     // ------------------------------------------------------------------------------------------------------------------
     // Variant A: attribute scope. The add-on rule (writes EmployeeId) leaves scope because HR's EmployeeId is recalled; the
     // base rule keeps managing the account.
@@ -373,110 +358,8 @@ public class ConnectedSystemDeletionExportRuleScopeExitWorkflowTests : Synchroni
     }
 
     // ------------------------------------------------------------------------------------------------------------------
-    // Arrangement and helpers
+    // Helpers specific to the deletion of a Connected System
     // ------------------------------------------------------------------------------------------------------------------
-
-    private async Task<Arrangement> ArrangeAsync(OutboundOutOfScopeAction action, AddOnScope addOnScope, bool recallOnObsoletion = true,
-        bool addOnProvisions = false, bool baseScopedOnDisplayName = false, bool adHasImportRule = false)
-    {
-        var mvType = await CreateMvObjectTypeAsync("Person");
-        var mvDisplayName = mvType.Attributes.First(x => x.Name == "DisplayName");
-        var mvEmployeeId = mvType.Attributes.First(x => x.Name == "EmployeeId");
-
-        var hr = await CreateConnectedSystemAsync("HR");
-        var hrType = await CreateCsoTypeAsync(hr.Id, "User",
-        [
-            new ConnectedSystemObjectTypeAttribute { Name = "ExternalId", Type = AttributeDataType.Guid, IsExternalId = true, Selected = true },
-            new ConnectedSystemObjectTypeAttribute { Name = "DisplayName", Type = AttributeDataType.Text, Selected = true },
-            new ConnectedSystemObjectTypeAttribute { Name = "EmployeeId", Type = AttributeDataType.Text, Selected = true }
-        ]);
-        hrType.RemoveContributedAttributesOnObsoletion = recallOnObsoletion;
-        var hrImport = await CreateImportSyncRuleAsync(hr.Id, hrType, mvType, "HR Import");
-        hrImport.AttributeFlowRules.Add(BuildDirectImportMapping(hrImport, mvDisplayName, hrType.Attributes.Single(x => x.Name == "DisplayName")));
-        hrImport.AttributeFlowRules.Add(BuildDirectImportMapping(hrImport, mvEmployeeId, hrType.Attributes.Single(x => x.Name == "EmployeeId")));
-        var jane = await CreateCsoAsync(hr.Id, hrType, "Jane Smith", "EMP001");
-
-        var ad = await CreateConnectedSystemAsync("AD");
-        var adType = await CreateCsoTypeAsync(ad.Id, "user",
-        [
-            new ConnectedSystemObjectTypeAttribute { Name = "ExternalId", Type = AttributeDataType.Guid, IsExternalId = true, Selected = true },
-            new ConnectedSystemObjectTypeAttribute { Name = "DisplayName", Type = AttributeDataType.Text, Selected = true },
-            new ConnectedSystemObjectTypeAttribute { Name = "EmployeeId", Type = AttributeDataType.Text, Selected = true }
-        ]);
-        // A second import source for the Person type: while one remains, a synchronisation recalls what an obsoleted object
-        // contributed (#1570); with HR the only source it keeps the values as last known state, which is not what a deletion does.
-        if (adHasImportRule)
-            await CreateImportSyncRuleAsync(ad.Id, adType, mvType, "AD Import");
-        var baseRule = await CreateExportSyncRuleAsync(ad.Id, adType, mvType, "AD Base Accounts");
-        AddExportFlow(baseRule, adType, "DisplayName", mvDisplayName);
-        var addOn = await CreateExportSyncRuleAsync(ad.Id, adType, mvType, "AD Manager Attributes", enableProvisioning: addOnProvisions);
-        AddExportFlow(addOn, adType, "EmployeeId", mvEmployeeId);
-        addOn.OutboundOutOfScopeAction = action;
-        baseRule.OutboundOutOfScopeAction = action;
-
-        switch (addOnScope)
-        {
-            case AddOnScope.EmployeeIdStartsWithEmp:
-                addOn.ObjectScopingCriteriaGroups.Add(new SyncRuleScopingCriteriaGroup
-                {
-                    Type = SearchGroupType.All,
-                    Criteria = [new SyncRuleScopingCriteria { MetaverseAttribute = mvEmployeeId, ComparisonType = SearchComparisonType.StartsWith, StringValue = "EMP", CaseSensitive = true }]
-                });
-                break;
-            case AddOnScope.ConnectionToHr:
-                addOn.ObjectScopingCriteriaGroups.Add(new SyncRuleScopingCriteriaGroup
-                {
-                    Type = SearchGroupType.All,
-                    Criteria = [new SyncRuleScopingCriteria { ConnectedObjectType = hrType, ConnectedObjectTypeId = hrType.Id, ComparisonType = SearchComparisonType.HasValue }]
-                });
-                break;
-        }
-
-        if (baseScopedOnDisplayName)
-        {
-            baseRule.ObjectScopingCriteriaGroups.Add(new SyncRuleScopingCriteriaGroup
-            {
-                Type = SearchGroupType.All,
-                Criteria = [new SyncRuleScopingCriteria { MetaverseAttribute = mvDisplayName, ComparisonType = SearchComparisonType.Equals, StringValue = "Jane Smith", CaseSensitive = true }]
-            });
-        }
-
-        // Rules created since coverage recording began; each sends everything when it starts covering an account.
-        baseRule.CoverageRecordedAt = DateTime.UtcNow;
-        addOn.CoverageRecordedAt = DateTime.UtcNow;
-        await DbContext.SaveChangesAsync();
-
-        var arrangement = new Arrangement(hr, jane, ad, baseRule, addOn, hrType, hrImport);
-
-        // Real synchronisation provisions the account; applying its Pending Exports is what the target's export does.
-        await RunSyncAsync(hr, "Joiner");
-        ApplyStagedExports(ad);
-        return arrangement;
-    }
-
-    /// <summary>
-    /// A real synchronisation in which the add-on rule, still in scope, queues an Update for the account that is not exported:
-    /// HR's EmployeeId moves from EMP001 to EMP002.
-    /// </summary>
-    private async Task QueueAddOnChangeAsync(Arrangement a)
-    {
-        SetHrValue(a, "EmployeeId", "EMP002");
-        await ModifyCsoAsync(a.JaneHrObject);
-        await RunSyncAsync(a.Hr, "Queue a change");
-    }
-
-    private void SetHrValue(Arrangement a, string attributeName, string value) =>
-        a.JaneHrObject.AttributeValues.Single(v => v.Attribute?.Name == attributeName).StringValue = value;
-
-    private async Task<Activity> RunSyncAsync(ConnectedSystem system, string label)
-    {
-        var profile = await CreateRunProfileAsync(system.Id, label, ConnectedSystemRunType.FullSynchronisation);
-        var reloaded = await ReloadEntityAsync(system);
-        var activity = await CreateActivityAsync(reloaded.Id, profile, ConnectedSystemRunType.FullSynchronisation);
-        await new SyncFullSyncTaskProcessor(new SyncEngine(), new SyncServer(Jim), SyncRepo, reloaded, profile, activity, new CancellationTokenSource())
-            .PerformFullSyncAsync();
-        return activity;
-    }
 
     private async Task<Activity> ExecuteDeletionAsync(Arrangement a)
     {
@@ -491,64 +374,5 @@ public class ConnectedSystemDeletionExportRuleScopeExitWorkflowTests : Synchroni
         await foreach (var delta in Jim.ConnectedSystems.PreviewSynchronisedDeprovisioningAsync(system.Id))
             deltas.Add(delta);
         return deltas;
-    }
-
-    private static HashSet<string?> UpdatedAttributes(IEnumerable<PreviewDelta> deltas, Guid accountId) =>
-        deltas.Where(d => d.TransitionType == ActivityRunProfileExecutionItemSyncOutcomeType.WouldStageUpdateExport && d.ConnectedSystemObjectId == accountId)
-            .Select(d => d.AttributeName).ToHashSet();
-
-    private ConnectedSystemObject AdAccount(Arrangement a) =>
-        SyncRepo.ConnectedSystemObjects.Values.Single(c => c.ConnectedSystemId == a.Ad.Id);
-
-    private IEnumerable<PendingExportAttributeValueChange> PendingChanges(Arrangement a) =>
-        SyncRepo.PendingExports.Values
-            .Where(pe => pe.ConnectedSystemObjectId == AdAccount(a).Id && pe.ChangeType == PendingExportChangeType.Update)
-            .SelectMany(pe => pe.AttributeValueChanges);
-
-    private HashSet<string?> StagedAttributeNames(Arrangement a) => PendingChanges(a).Select(c => c.Attribute?.Name).ToHashSet();
-
-    /// <summary>The attributes a Pending Export on the account clears: a RemoveAll, or an all-null Update (how a single-valued attribute is cleared).</summary>
-    private HashSet<string?> ClearedAttributeNames(Arrangement a) =>
-        PendingChanges(a).Where(c => c.ChangeType == PendingExportAttributeChangeType.RemoveAll ||
-                                     (c.ChangeType == PendingExportAttributeChangeType.Update && c.StringValue == null))
-            .Select(c => c.Attribute?.Name).ToHashSet();
-
-    private List<PendingExportAttributeValueChange> QueuedAddOnChanges(Arrangement a) =>
-        PendingChanges(a)
-            .Where(c => c.SyncRuleId == a.AddOn.Id && c.Status is PendingExportAttributeChangeStatus.Pending or PendingExportAttributeChangeStatus.ExportedNotConfirmed
-                        && c.ChangeType is PendingExportAttributeChangeType.Add or PendingExportAttributeChangeType.Update
-                        && c.StringValue != null)
-            .ToList();
-
-    private static string Describe(PendingExportAttributeValueChange change) =>
-        $"{change.Attribute?.Name}={change.StringValue ?? "(null)"} [{change.ChangeType}, {change.Status}, rule {change.SyncRuleId}]";
-
-    private static List<ActivityRunProfileExecutionItemSyncOutcomeType> OutcomeTypes(Activity activity)
-    {
-        var types = new List<ActivityRunProfileExecutionItemSyncOutcomeType>();
-        void Walk(IEnumerable<ActivityRunProfileExecutionItemSyncOutcome> outcomes)
-        {
-            foreach (var outcome in outcomes)
-            {
-                types.Add(outcome.OutcomeType);
-                Walk(outcome.Children);
-            }
-        }
-        foreach (var item in activity.RunProfileExecutionItems)
-            Walk(item.SyncOutcomes);
-        return types;
-    }
-
-    private static void AddExportFlow(SyncRule rule, ConnectedSystemObjectType csoType, string csAttributeName, MetaverseAttribute source)
-    {
-        var target = csoType.Attributes.Single(x => x.Name == csAttributeName);
-        rule.AttributeFlowRules.Add(new SyncRuleMapping
-        {
-            SyncRule = rule,
-            SyncRuleId = rule.Id,
-            TargetConnectedSystemAttribute = target,
-            TargetConnectedSystemAttributeId = target.Id,
-            Sources = { new SyncRuleMappingSource { Order = 0, MetaverseAttribute = source, MetaverseAttributeId = source.Id } }
-        });
     }
 }

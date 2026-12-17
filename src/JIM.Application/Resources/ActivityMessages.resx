@@ -1941,4 +1941,8 @@
     <value>The time after which to warn that synchronisation is still paused must be longer than zero.</value>
     <comment>Why pausing synchronisation was refused: the warning threshold was zero or negative.</comment>
   </data>
+  <data name="SyncRuleDeletionRecalledWithScopeExits" xml:space="preserve">
+    <value>Recalled {0} attribute value(s) across {1} Metaverse Object(s): {2} re-elected to a surviving contributor, {3} cleared (no remaining contributor); {4} Pending Export(s) staged, {5} export rule recall(s) of values from surviving accounts, {6} account(s) handed to another export rule. The Synchronisation Rule has been deleted.</value>
+    <comment>Activity summary of a Synchronisation Rule deletion that recalled its values, with the scope exits it caused (#3256); the earlier SyncRuleDeletionRecalled key stays for Activities recorded before it. {0}: values recalled, {1}: Metaverse Objects processed, {2}: attributes re-elected, {3}: attributes cleared, {4}: Pending Exports staged, {5}: export rule recalls of values from surviving accounts, {6}: accounts handed to another export rule.</comment>
+  </data>
 </root>

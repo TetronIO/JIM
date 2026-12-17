@@ -145,14 +145,17 @@ public partial class ConnectedSystemServer
         // completion call itself, exactly as it does for the other queued task types).
         activity.MessageDetail = exportRecall
             ? ActivityMessage.Create(nameof(ActivityMessages.ExportRuleDeletionRecalled), result.AttributesCleared, result.MetaverseObjectsProcessed, result.PendingExportsStaged)
-            : ActivityMessage.Create(nameof(ActivityMessages.SyncRuleDeletionRecalled), result.ValuesRecalled, result.MetaverseObjectsProcessed, result.AttributesReElected, result.AttributesCleared, result.PendingExportsStaged);
+            : ActivityMessage.Create(nameof(ActivityMessages.SyncRuleDeletionRecalledWithScopeExits), result.ValuesRecalled, result.MetaverseObjectsProcessed, result.AttributesReElected, result.AttributesCleared, result.PendingExportsStaged,
+                result.ExportRuleValuesRecalled, result.AccountsHandedToAnotherExportRule);
 
         Log.Information(
             "ExecuteSyncRuleDeletionRecallAsync: Synchronisation Rule {SyncRuleId}: {ObjectCount} Metaverse Object(s) processed, " +
             "{ValueCount} value(s) recalled, {ReElectedCount} attribute(s) re-elected, {ClearedCount} attribute(s) cleared, " +
-            "{PendingExportCount} Pending Export(s) staged, {WithdrawnCount} queued Pending Export change(s) withdrawn as already current; rule deleted.",
+            "{PendingExportCount} Pending Export(s) staged, {WithdrawnCount} queued Pending Export change(s) withdrawn as already current, " +
+            "{ExportRuleRecallCount} export rule recall(s) of values from surviving accounts, {HandedOverCount} account(s) handed to another export rule; rule deleted.",
             task.SyncRuleId, result.MetaverseObjectsProcessed, result.ValuesRecalled, result.AttributesReElected,
-            result.AttributesCleared, result.PendingExportsStaged, result.PendingExportChangesWithdrawn);
+            result.AttributesCleared, result.PendingExportsStaged, result.PendingExportChangesWithdrawn,
+            result.ExportRuleValuesRecalled, result.AccountsHandedToAnotherExportRule);
 
         return result;
     }
@@ -190,11 +193,8 @@ public partial class ConnectedSystemServer
     /// with no remaining enabled import source for its type keeps its values instead of being recalled. Null
     /// (the #1537/#809 callers) preserves today's behaviour: the gate is never consulted.</param>
     /// <param name="preservedDetailMessage">The outcome wording for values preserved by the gate above.</param>
-    /// <param name="deletedConnectedSystemId">Set only by a Connected System's deletion (#3255): the recall then takes identities
-    /// out of the scope of export rules on other systems as a synchronisation's own change would, so the export evaluation hands
-    /// over, records coverage and clears a rule's values from an account it stops covering exactly as a synchronisation does,
-    /// recorded on the object's item, and the deleted system's own accounts are left out. Null (a Synchronisation Rule's deletion,
-    /// the stranded-value sweep) evaluates as a plain recall.</param>
+    /// <param name="deletedConnectedSystemId">Set only by a Connected System's deletion (#3255): the deleted system's own accounts
+    /// are left out of the evaluation and of what is recorded, as they go with the system. Null leaves nothing out.</param>
     internal async Task<SyncRuleDeletionRecallResult> RecallSyncRuleContributedValuesAsync(
         int syncRuleId,
         ContributorRecallScope recallScope,
@@ -324,7 +324,7 @@ public partial class ConnectedSystemServer
                 var exportEvaluation = await Application.ExportEvaluation.EvaluateExportRulesWithNoNetChangeDetectionAsync(
                     mvo, changedAttributes, exportEvaluationCache, deferSave: true,
                     removedAttributes: removedAttributes, existingPendingExports: stagedPendingExports,
-                    recallSemantics: true, evaluatesScopeChange: deletedConnectedSystemId.HasValue);
+                    recallSemantics: true, evaluatesScopeChange: true);
                 // The evaluation can return an export it merged into rather than a new one; only genuinely
                 // new instances join the batch's staging list.
                 var newlyStagedExports = exportEvaluation.PendingExports
@@ -336,21 +336,14 @@ public partial class ConnectedSystemServer
                 executionItems.Add(executionItem);
                 scopeExitCandidates.Add((mvo, executionItem));
 
-                // Changes queued for the object's targets that they no longer need were withdrawn (#2011). That changes
-                // what the next export does, so it is recorded on the object's item, as synchronisation records it.
-                if (deletedConnectedSystemId is { } deletedId)
-                {
-                    var scopeChange = await RecordExportScopeChangeAsync(executionItem, exportEvaluation, exportEvaluationCache, activity, deletedId,
-                        recordOutcomes: true, snapshotChanges: csoChangeTrackingEnabled, coverageStarted, coverageEnded);
-                    result.PendingExportChangesWithdrawn += scopeChange.Withdrawn;
-                    result.ExportRuleValuesRecalled += scopeChange.Recalled;
-                    result.AccountsHandedToAnotherExportRule += scopeChange.HandedOver;
-                }
-                else
-                {
-                    result.PendingExportChangesWithdrawn += await RecordRecallWithdrawalsAsync(executionItem, exportEvaluation.Withdrawals,
-                        exportEvaluationCache, activity, recordOutcomes: true, snapshotChanges: csoChangeTrackingEnabled);
-                }
+                // What the recall did to the object's accounts besides updating them, recorded on its item as synchronisation
+                // records it: queued changes withdrawn (#2011), a rule's values recalled and accounts handed over as the object
+                // leaves an export rule's scope (#3255, #3256).
+                var scopeChange = await RecordExportScopeChangeAsync(executionItem, exportEvaluation, exportEvaluationCache, activity, deletedConnectedSystemId,
+                    recordOutcomes: true, snapshotChanges: csoChangeTrackingEnabled, coverageStarted, coverageEnded);
+                result.PendingExportChangesWithdrawn += scopeChange.Withdrawn;
+                result.ExportRuleValuesRecalled += scopeChange.Recalled;
+                result.AccountsHandedToAnotherExportRule += scopeChange.HandedOver;
 
                 result.MetaverseObjectsProcessed++;
                 result.ValuesRecalled += recalledValues.Count;
@@ -634,7 +627,7 @@ public partial class ConnectedSystemServer
     }
 
     /// <summary>
-    /// What a Connected System's deletion does to an identity's accounts besides updating them (#3255), taken from the same
+    /// What a recall that moves an identity's scope does to its accounts besides updating them (#3255, #3256), taken from the same
     /// export evaluation a synchronisation runs and recorded on the object's execution item as a synchronisation records it:
     /// the values a rule set to Recall its values clears from an account it stopped covering, the accounts another rule takes
     /// over, and the queued changes withdrawn. The coverage the evaluation started and ended is collected for
@@ -643,7 +636,7 @@ public partial class ConnectedSystemServer
     /// </summary>
     /// <param name="executionItem">The object's execution item.</param>
     /// <param name="evaluation">What the export evaluation decided for the object.</param>
-    /// <param name="deletedConnectedSystemId">The system being deleted.</param>
+    /// <param name="deletedConnectedSystemId">The system being deleted, whose accounts are left out; null for a recall that deletes no system.</param>
     /// <param name="coverageStarted">Collects the coverage the evaluation started.</param>
     /// <param name="coverageEnded">Collects the coverage the evaluation ended.</param>
     private async Task<(int Withdrawn, int Recalled, int HandedOver)> RecordExportScopeChangeAsync(
@@ -651,7 +644,7 @@ public partial class ConnectedSystemServer
         ExportEvaluationResult evaluation,
         ExportEvaluationCache exportEvaluationCache,
         Activity activity,
-        int deletedConnectedSystemId,
+        int? deletedConnectedSystemId,
         bool recordOutcomes,
         bool snapshotChanges,
         List<ExportRuleCoverage> coverageStarted,
