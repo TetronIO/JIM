@@ -97,6 +97,31 @@ public class PreviewsControllerTests
     }
 
     [Test]
+    public void FromEntity_GroupAndDeltaNamingASynchronisationRule_CarryItsIdAndName()
+    {
+        var group = ConfigurationChangePreviewGroupResponse.FromEntity(new ConfigurationChangePreviewGroup
+        {
+            TransitionType = ActivityRunProfileExecutionItemSyncOutcomeType.HandedToAnotherExportRule,
+            SyncRuleId = 12,
+            SyncRuleName = "Covering Rule"
+        });
+        var delta = ConfigurationChangePreviewDeltaResponse.FromEntity(new ConfigurationChangePreviewDelta
+        {
+            TransitionType = ActivityRunProfileExecutionItemSyncOutcomeType.HandedToAnotherExportRule,
+            SyncRuleId = 12,
+            SyncRuleName = "Covering Rule"
+        });
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(group.SyncRuleId, Is.EqualTo(12));
+            Assert.That(group.SyncRuleName, Is.EqualTo("Covering Rule"));
+            Assert.That(delta.SyncRuleId, Is.EqualTo(12));
+            Assert.That(delta.SyncRuleName, Is.EqualTo("Covering Rule"));
+        }
+    }
+
+    [Test]
     public async Task GetPreviewAsync_FailedPreview_SaysSoRatherThanLookingUnfinishedAsync()
     {
         GivenPreview(p =>

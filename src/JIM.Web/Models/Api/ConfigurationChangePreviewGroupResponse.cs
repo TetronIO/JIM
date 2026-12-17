@@ -34,6 +34,18 @@ public class ConfigurationChangePreviewGroupResponse
     public string? NewValue { get; set; }
 
     /// <summary>
+    /// The Synchronisation Rule this outcome names: the rule that would take the account over or provision it. Null
+    /// where the outcome names no rule.
+    /// </summary>
+    public int? SyncRuleId { get; set; }
+
+    /// <summary>
+    /// The name of that Synchronisation Rule as it was when the preview ran, so the preview stays readable after the
+    /// rule is renamed or deleted. Null where the outcome names no rule.
+    /// </summary>
+    public string? SyncRuleName { get; set; }
+
+    /// <summary>
     /// What kind of edit this group describes, as a stable identifier: EmailDomainChanged, ContainerChanged,
     /// CasingChanged, PrefixAdded, PrefixRemoved, SuffixAdded or SuffixRemoved. Null where nothing recognised the
     /// change, and also where the group's objects did not all make the same kind of edit: a named pattern is a
@@ -68,6 +80,8 @@ public class ConfigurationChangePreviewGroupResponse
             AttributeName = group.AttributeName,
             OldValue = group.OldValue,
             NewValue = group.NewValue,
+            SyncRuleId = group.SyncRuleId,
+            SyncRuleName = group.SyncRuleName,
             PatternKey = group.PatternKey,
             ObjectCount = group.ObjectCount,
             DeltasSampled = group.DeltasSampled

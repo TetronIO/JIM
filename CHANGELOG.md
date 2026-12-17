@@ -55,6 +55,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- 🐛 Previewing a narrower export Synchronisation Rule scope now shows an account another rule takes over as **Handed to another rule**, naming that rule, and names the rule that provisions afresh; the REST API and PowerShell add `SyncRuleId` and `SyncRuleName`. (#3251)
 - 🐛 When an object deleted at its source takes a person out of an export Synchronisation Rule's scope, the synchronisation's Activity and Sync Preview now record the values recalled, queued changes withdrawn and account handed over, as for any other scope exit. (#3263)
 - 🐛 When a person leaves an export Synchronisation Rule's scope while another export rule keeps their account, the changes the rule had queued and not yet exported are now withdrawn, not sent after it has left; the Activity records **Pending Export changes withdrawn**. (#3192)
 - 🐛 An account that has not been created yet is no longer created with an export Synchronisation Rule's values once the person has left that rule's scope: the values the rule queued for the new account are withdrawn. (#3195)

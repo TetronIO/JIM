@@ -268,7 +268,8 @@
                                                        not own; the system it belongs to is prose beside that. *@
                                                     @* One line, as every cell of a virtualised grid must be; the whole phrase is the tooltip.
                                                        A takeover's system is where the value now comes from, not where the objects are. *@
-                                                    var systemClause = ConfigurationChangePreviewWording.SystemClause(row.Item.TransitionType, row.Item.ConnectedSystemName);
+                                                    var systemClause = ConfigurationChangePreviewWording.SystemClause(row.Item.TransitionType, row.Item.ConnectedSystemName)
+                                                        + ConfigurationChangePreviewWording.RuleClause(row.Item.TransitionType, row.Item.SyncRuleName);
                                                     <span class="jim-one-line" title="@string.Format(System.Globalization.CultureInfo.CurrentCulture, ActivityText.ActivityPreviewObjectsOf, row.Item.MetaverseObjectTypeName, systemClause)">
                                                         <span class="jim-code-inline">@row.Item.MetaverseObjectTypeName</span>
                                                         <span> @ActivityText.ActivityPreviewObjectsWord</span>
@@ -877,6 +878,7 @@
                 Helpers.GetOutcomeTypePlainName(g.TransitionType).Contains(search, StringComparison.OrdinalIgnoreCase) ||
                 g.MetaverseObjectTypeName?.Contains(search, StringComparison.OrdinalIgnoreCase) == true ||
                 g.ConnectedSystemName?.Contains(search, StringComparison.OrdinalIgnoreCase) == true ||
+                g.SyncRuleName?.Contains(search, StringComparison.OrdinalIgnoreCase) == true ||
                 g.AttributeName?.Contains(search, StringComparison.OrdinalIgnoreCase) == true ||
                 g.OldValue?.Contains(search, StringComparison.OrdinalIgnoreCase) == true ||
                 g.NewValue?.Contains(search, StringComparison.OrdinalIgnoreCase) == true);
@@ -1217,7 +1219,8 @@
         if (string.IsNullOrEmpty(group.MetaverseObjectTypeName))
             return group.ConnectedSystemName ?? string.Empty;
 
-        return string.Format(System.Globalization.CultureInfo.CurrentCulture, ActivityText.ActivityPreviewObjectsOf, group.MetaverseObjectTypeName, ConfigurationChangePreviewWording.SystemClause(group.TransitionType, group.ConnectedSystemName));
+        return string.Format(System.Globalization.CultureInfo.CurrentCulture, ActivityText.ActivityPreviewObjectsOf, group.MetaverseObjectTypeName, ConfigurationChangePreviewWording.SystemClause(group.TransitionType, group.ConnectedSystemName)
+            + ConfigurationChangePreviewWording.RuleClause(group.TransitionType, group.SyncRuleName));
     }
 
     private static IEnumerable<(string Name, ConfigurationChangePreviewStageStatus Status)> Stages(ConfigurationChangePreview preview) =>

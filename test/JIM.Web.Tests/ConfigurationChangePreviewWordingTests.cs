@@ -133,6 +133,41 @@ public class ConfigurationChangePreviewWordingTests
         }
     }
 
+    [TestCase(ActivityRunProfileExecutionItemSyncOutcomeType.HandedToAnotherExportRule)]
+    [TestCase(ActivityRunProfileExecutionItemSyncOutcomeType.Provisioned)]
+    public void RuleClause_RowNamingARule_NamesIt(ActivityRunProfileExecutionItemSyncOutcomeType transition)
+    {
+        Assert.That(ConfigurationChangePreviewWording.RuleClause(transition, "Covering Rule"), Does.Contain("Covering Rule"));
+    }
+
+    [Test]
+    public void RuleClause_HandOverAndProvisioning_AreWordedDifferently()
+    {
+        Assert.That(ConfigurationChangePreviewWording.RuleClause(ActivityRunProfileExecutionItemSyncOutcomeType.HandedToAnotherExportRule, "R"),
+            Is.Not.EqualTo(ConfigurationChangePreviewWording.RuleClause(ActivityRunProfileExecutionItemSyncOutcomeType.Provisioned, "R")));
+    }
+
+    [TestCase(null)]
+    [TestCase("")]
+    public void RuleClause_RowNamingNoRule_SaysNothing(string? name)
+    {
+        Assert.That(ConfigurationChangePreviewWording.RuleClause(ActivityRunProfileExecutionItemSyncOutcomeType.HandedToAnotherExportRule, name), Is.Empty);
+    }
+
+    [Test]
+    public void ValueColumnTitles_HandOver_AreNotTheGenericCurrentAndProposed()
+    {
+        const ConfigurationChangePreviewSurface surface = ConfigurationChangePreviewSurface.SynchronisationRule;
+        var handOver = ConfigurationChangePreviewWording.ValueColumnTitles(surface, ActivityRunProfileExecutionItemSyncOutcomeType.HandedToAnotherExportRule);
+        var other = ConfigurationChangePreviewWording.ValueColumnTitles(surface, ActivityRunProfileExecutionItemSyncOutcomeType.WouldStageUpdateExport);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(handOver.Current, Is.Not.EqualTo(other.Current));
+            Assert.That(handOver.Proposed, Is.Not.EqualTo(other.Proposed));
+        }
+    }
+
     private static ConfigurationChangePreviewGroup Group(ActivityRunProfileExecutionItemSyncOutcomeType transition, int objects) =>
         new() { TransitionType = transition, ObjectCount = objects };
 }

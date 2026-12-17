@@ -94,7 +94,7 @@ public class PreviewSummariser
         TotalDeltas++;
 
         var key = new GroupKey(delta.TransitionType, delta.MetaverseObjectTypeId, delta.ObjectTypeName,
-            delta.ConnectedSystemId, delta.AttributeName);
+            delta.ConnectedSystemId, delta.AttributeName, delta.SyncRuleId, delta.SyncRuleName);
 
         if (!_groups.TryGetValue(key, out var accumulator))
         {
@@ -237,6 +237,8 @@ public class PreviewSummariser
                 ? name
                 : null,
             AttributeName = key.AttributeName,
+            SyncRuleId = key.SyncRuleId,
+            SyncRuleName = key.SyncRuleName,
             OldValue = candidate.OldValue,
             NewValue = candidate.NewValue,
             PatternKey = candidate.PatternKey,
@@ -256,6 +258,8 @@ public class PreviewSummariser
             ObjectDisplayName = d.ObjectDisplayName,
             ObjectTypeName = d.ObjectTypeName,
             AttributeName = d.AttributeName,
+            SyncRuleId = d.SyncRuleId,
+            SyncRuleName = d.SyncRuleName,
             OldValue = d.OldValue,
             NewValue = d.NewValue,
             // Detected here rather than carried from Add: a collapsed group's rows do not share a pattern, and the
@@ -283,7 +287,9 @@ public class PreviewSummariser
         int? MetaverseObjectTypeId,
         string? ObjectTypeName,
         int? ConnectedSystemId,
-        string? AttributeName);
+        string? AttributeName,
+        int? SyncRuleId,
+        string? SyncRuleName);
 
     /// <summary>
     /// The fine grouping dimension. Compared ordinally (the record's default for strings), so a change that only

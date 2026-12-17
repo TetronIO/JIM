@@ -51,6 +51,23 @@ public static class ConfigurationChangePreviewWording
     }
 
     /// <summary>
+    /// What follows the system clause on a summary row that names a Synchronisation Rule: ", taken over by X" for an
+    /// account handed to another export rule, and ", by X" for one a rule provisions afresh. Empty where the row names
+    /// no rule.
+    /// </summary>
+    public static string RuleClause(ActivityRunProfileExecutionItemSyncOutcomeType transition, string? syncRuleName)
+    {
+        if (string.IsNullOrEmpty(syncRuleName))
+            return string.Empty;
+
+        return string.Format(CultureInfo.CurrentCulture,
+            transition == ActivityRunProfileExecutionItemSyncOutcomeType.HandedToAnotherExportRule
+                ? ActivityText.ActivityWordingTakenOverBy
+                : ActivityText.ActivityWordingProvisionedBy,
+            syncRuleName);
+    }
+
+    /// <summary>
     /// The Connected System a drill-down value came from, where the reader needs it to tell two values apart, or null.
     /// On a deletion preview the current value of a recalled attribute is the deleted system's, and a takeover's
     /// proposed value is its new contributor's (the row's Connected System); a target system's own values, and every
@@ -107,6 +124,9 @@ public static class ConfigurationChangePreviewWording
     {
         if (transition == ActivityRunProfileExecutionItemSyncOutcomeType.PendingExportChangesWithdrawn)
             return (ActivityText.ActivityWordingQueued, ActivityText.ActivityWordingTargetKeeps);
+
+        if (transition == ActivityRunProfileExecutionItemSyncOutcomeType.HandedToAnotherExportRule)
+            return (ActivityText.ActivityWordingManagedBy, ActivityText.ActivityWordingTakenOverByColumn);
 
         return surface == ConfigurationChangePreviewSurface.ConnectedSystemFullSynchronisation
             ? (ActivityText.ActivityWordingNow, ActivityText.ActivityWordingAfterSynchronisation)

@@ -401,6 +401,9 @@ public class SyncRuleScopingPreviewAdapter : IConfigurationChangePreviewAdapter
             .Where(sibling => sibling.Id != rule.Id && sibling.Direction == SyncRuleDirection.Export &&
                               sibling.ConnectedSystemObjectTypeId == rule.ConnectedSystemObjectTypeId &&
                               sibling.MetaverseObjectTypeId == rule.MetaverseObjectTypeId)
+            // By id, the order the run plans an export group in (SyncEngine.PlanExportGroups): with the departing rule gone, the
+            // group's lead is its first provisioning rule by id, and that lead is the one rule the run hands the account to (#3251).
+            .OrderBy(sibling => sibling.Id)
             .ToList();
 
         var joinBreakEvaluator = new ExportJoinBreakEvaluator(_application.SyncRepository, _application.ScopingEvaluation);
@@ -514,26 +517,48 @@ public class SyncRuleScopingPreviewAdapter : IConfigurationChangePreviewAdapter
                     var coveredByRule = coverageByCsoId.TryGetValue(targetObject.Id, out var coveringRuleIds) && coveringRuleIds.Contains(rule.Id);
                     if (SyncEngine.DecideExportScopeExit(rule, targetObject, coveringSiblings, coveredByRule).Outcome != ExportScopeExitOutcome.Deprovision)
                     {
-                        // The rule was creating an account that does not exist yet and a provisioning rule still covers the identity, so
-                        // the run withdraws the queued Create and that rule provisions afresh (#3197) rather than taking it over.
-                        if (FindRuleThatWouldProvisionAfresh(rule, mvo, targetObject, coveringSiblings, queuedByCsoId.GetValueOrDefault(targetObject.Id)) is { } provisioningAfresh)
+                        // A covering rule that provisions takes the account over (a hand-over) or, for an account not created yet whose Create
+                        // was never sent, provisions afresh (#3197); the engine's own hand-over and verdict decide which, as in the run.
+                        var handOverFound = FindExportRuleHandOver(rule, mvo, targetObject, coveringSiblings, queuedByCsoId.GetValueOrDefault(targetObject.Id));
+                        if (handOverFound is { Verdict: ExportRuleHandOverVerdict.ProvisionAfresh } provisioningAfresh)
                         {
                             yield return MetaverseScopeDelta(ActivityRunProfileExecutionItemSyncOutcomeType.ProvisioningCancelled,
                                 rule, mvo, targetObject, InScopeValue, OutOfScopeValue);
 
                             // The run records the account the covering rule creates in its place beside the cancellation, so the
                             // preview does too: the same delta as for an identity entering a provisioning rule's scope with no
-                            // account. A delta does not name its rule, only the Connected System, which the two rules share.
+                            // account, naming the covering rule that provisions it.
                             yield return MetaverseScopeDelta(ActivityRunProfileExecutionItemSyncOutcomeType.Provisioned,
-                                provisioningAfresh, mvo, null, OutOfScopeValue, InScopeValue);
+                                provisioningAfresh.CoveringRule, mvo, null, OutOfScopeValue, InScopeValue,
+                                provisioningAfresh.CoveringRule.Id, provisioningAfresh.CoveringRule.Name);
                             continue;
                         }
 
                         // The account stays; a rule set to Recall its values clears what it wrote there (#2826).
-                        var exitOutcome = WouldRecall(rule, standIn, targetObject, coveringSiblings, coveredByRule, queuedByCsoId.GetValueOrDefault(targetObject.Id))
-                            ? ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled
-                            : ActivityRunProfileExecutionItemSyncOutcomeType.WouldLeaveExportScope;
-                        yield return MetaverseScopeDelta(exitOutcome, rule, mvo, targetObject, InScopeValue, OutOfScopeValue);
+                        var wouldRecall = WouldRecall(rule, standIn, targetObject, coveringSiblings, coveredByRule, queuedByCsoId.GetValueOrDefault(targetObject.Id));
+                        if (wouldRecall)
+                            yield return MetaverseScopeDelta(ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled,
+                                rule, mvo, targetObject, InScopeValue, OutOfScopeValue);
+
+                        // A covering rule that takes the account over is a hand-over, not a scope exit that reads as a deprovisioning: it
+                        // names the rule that takes the account over, as the run's HandedToAnotherExportRule outcome does. The run records
+                        // it after what it stages for the object, so it follows the recall here. A scope exit stands alone only where
+                        // another rule keeps the account without a hand-over (it already manages it, or the rule never managed it).
+                        if (handOverFound is { } takenOver)
+                            yield return new PreviewDelta(ActivityRunProfileExecutionItemSyncOutcomeType.HandedToAnotherExportRule,
+                                ObjectDisplayName: mvo.NameOrId,
+                                ObjectTypeName: mvo.Type?.Name,
+                                MetaverseObjectTypeId: rule.MetaverseObjectTypeId,
+                                MetaverseObjectId: mvo.Id,
+                                ConnectedSystemObjectId: targetObject.Id,
+                                ConnectedSystemId: rule.ConnectedSystemId,
+                                OldValue: takenOver.HandOver.DepartedSyncRuleName,
+                                NewValue: takenOver.HandOver.CoveringSyncRuleName,
+                                SyncRuleId: takenOver.HandOver.CoveringSyncRuleId,
+                                SyncRuleName: takenOver.HandOver.CoveringSyncRuleName);
+                        else if (!wouldRecall)
+                            yield return MetaverseScopeDelta(ActivityRunProfileExecutionItemSyncOutcomeType.WouldLeaveExportScope,
+                                rule, mvo, targetObject, InScopeValue, OutOfScopeValue);
 
                         // A rule that covered the account stops having a say over it: what it queued and had not exported is
                         // withdrawn under either Out-of-Scope Action, less what its own clears replace (#3192).
@@ -653,22 +678,26 @@ public class SyncRuleScopingPreviewAdapter : IConfigurationChangePreviewAdapter
         SyncEngine.ManagingExportRuleId(account) == rule.Id;
 
     /// <summary>
-    /// The covering rule that would provision the account afresh, or null when the run would hand the account over (or the rule
-    /// does not manage an account not created yet). The run withdraws the account's queued Create and that rule creates the
-    /// account in its place, rather than taking it over (#3197); the engine's own hand-over and verdict decide it, so the preview
-    /// cannot drift from the run.
+    /// The hand-over the run would make of the account as the rule leaves it: the first covering rule (in the run's own sibling
+    /// order) that takes it over, with the engine's verdict on it (#2822, #3197), or null when no covering rule does. A verdict of
+    /// <see cref="ExportRuleHandOverVerdict.ProvisionAfresh"/> applies only to an account the rule has not created yet; the
+    /// engine's own hand-over and verdict decide it all, so the preview cannot drift from the run.
     /// </summary>
-    private static SyncRule? FindRuleThatWouldProvisionAfresh(SyncRule rule, MetaverseObject mvo, ConnectedSystemObject account,
-        IReadOnlyList<SyncRule> coveringSiblings, PendingExport? persistedPendingExport)
-    {
-        if (!RuleManagesAnAccountNotCreatedYet(rule, account))
-            return null;
+    private sealed record ExportRuleHandOverDecision(SyncRule CoveringRule, ExportRuleHandOver HandOver, ExportRuleHandOverVerdict Verdict);
 
+    private static ExportRuleHandOverDecision? FindExportRuleHandOver(
+        SyncRule rule, MetaverseObject mvo, ConnectedSystemObject account, IReadOnlyList<SyncRule> coveringSiblings, PendingExport? persistedPendingExport)
+    {
         foreach (var sibling in coveringSiblings)
         {
             var handOver = SyncEngine.FindExportRuleHandOver(mvo, sibling, account, [rule, .. coveringSiblings], coveringSiblings);
-            if (handOver != null)
-                return SyncEngine.DecideExportRuleHandOver(handOver, account, persistedPendingExport) == ExportRuleHandOverVerdict.ProvisionAfresh ? sibling : null;
+            if (handOver == null)
+                continue;
+
+            var verdict = SyncEngine.DecideExportRuleHandOver(handOver, account, persistedPendingExport);
+            return verdict == ExportRuleHandOverVerdict.ProvisionAfresh && !RuleManagesAnAccountNotCreatedYet(rule, account)
+                ? null
+                : new ExportRuleHandOverDecision(sibling, handOver, verdict);
         }
 
         return null;
@@ -767,7 +796,8 @@ public class SyncRuleScopingPreviewAdapter : IConfigurationChangePreviewAdapter
             NewValue: newValue);
 
     private static PreviewDelta MetaverseScopeDelta(ActivityRunProfileExecutionItemSyncOutcomeType transition,
-        SyncRule rule, MetaverseObject mvo, ConnectedSystemObject? targetObject, string oldValue, string newValue) =>
+        SyncRule rule, MetaverseObject mvo, ConnectedSystemObject? targetObject, string oldValue, string newValue,
+        int? syncRuleId = null, string? syncRuleName = null) =>
         new(transition,
             ObjectDisplayName: mvo.NameOrId,
             ObjectTypeName: mvo.Type?.Name,
@@ -777,7 +807,9 @@ public class SyncRuleScopingPreviewAdapter : IConfigurationChangePreviewAdapter
             ConnectedSystemId: rule.ConnectedSystemId,
             AttributeName: ScopeAttributeName,
             OldValue: oldValue,
-            NewValue: newValue);
+            NewValue: newValue,
+            SyncRuleId: syncRuleId,
+            SyncRuleName: syncRuleName);
 
     private static PreviewDelta MetaverseStagedUpdateDelta(SyncRule rule, MetaverseObject mvo, ConnectedSystemObject targetObject,
         string attributeName, string? oldValue, string? newValue) =>

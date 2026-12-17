@@ -40,7 +40,8 @@ function Get-JIMConfigurationChangePreviewDelta {
     .OUTPUTS
         Each row: what the proposed change would do to one object. PatternKey takes the same values as on a summary
         group (see Get-JIMConfigurationChangePreview). MatchCandidates is empty unless the row is
-        WouldMatchAmbiguously.
+        WouldMatchAmbiguously. SyncRuleId and SyncRuleName name the Synchronisation Rule the row concerns, where it
+        names one (the rule that takes an account over or provisions it afresh), and are empty otherwise.
 
     .EXAMPLE
         Get-JIMConfigurationChangePreviewDelta -ActivityId $activityId

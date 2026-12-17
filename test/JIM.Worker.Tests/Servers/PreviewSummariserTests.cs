@@ -28,6 +28,53 @@ public class PreviewSummariserTests
             OldValue: oldValue,
             NewValue: newValue);
 
+    private static PreviewDelta HandOverDelta(int ruleId, string ruleName) =>
+        new(ActivityRunProfileExecutionItemSyncOutcomeType.HandedToAnotherExportRule,
+            ObjectDisplayName: "Jane",
+            ObjectTypeName: "User",
+            MetaverseObjectTypeId: 1,
+            ConnectedSystemId: 5,
+            OldValue: "Departing",
+            NewValue: ruleName,
+            SyncRuleId: ruleId,
+            SyncRuleName: ruleName);
+
+    [Test]
+    public void BuildGroups_HandOversToDifferentRules_FormSeparateGroupsEachNamingItsRule()
+    {
+        var summariser = new PreviewSummariser(maximumDeltasPerGroup: null);
+        summariser.Add(HandOverDelta(10, "Rule A"));
+        summariser.Add(HandOverDelta(10, "Rule A"));
+        summariser.Add(HandOverDelta(11, "Rule B"));
+
+        var groups = summariser.BuildGroups(Guid.CreateVersion7(), NoConnectedSystems);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(groups.Select(g => (g.SyncRuleId, g.SyncRuleName, g.ObjectCount)),
+                Is.EquivalentTo(new[] { ((int?)10, (string?)"Rule A", 2), ((int?)11, (string?)"Rule B", 1) }));
+            Assert.That(groups.SelectMany(g => g.Deltas).Select(d => (d.SyncRuleId, d.SyncRuleName)),
+                Is.EquivalentTo(new[] { ((int?)10, (string?)"Rule A"), ((int?)10, (string?)"Rule A"), ((int?)11, (string?)"Rule B") }));
+        }
+    }
+
+    [Test]
+    public void BuildGroups_HandOversToTheSameRule_GroupTogetherWithItsRule()
+    {
+        var summariser = new PreviewSummariser(maximumDeltasPerGroup: null);
+        summariser.Add(HandOverDelta(10, "Rule A"));
+        summariser.Add(HandOverDelta(10, "Rule A"));
+
+        var group = summariser.BuildGroups(Guid.CreateVersion7(), NoConnectedSystems).Single();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(group.ObjectCount, Is.EqualTo(2));
+            Assert.That(group.SyncRuleId, Is.EqualTo(10));
+            Assert.That(group.SyncRuleName, Is.EqualTo("Rule A"));
+        }
+    }
+
     [Test]
     public void BuildGroups_DeltaWithMatchCandidates_KeepsThemOnItsRowInOrder()
     {
