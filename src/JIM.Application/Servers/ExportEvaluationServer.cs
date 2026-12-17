@@ -3011,6 +3011,49 @@ public class ExportEvaluationServer
     }
 
     /// <summary>
+    /// Adds a Metaverse Object's target accounts, their values, queued exports and coverage to a cache built for other
+    /// objects, leaving what it already holds as it is (a join a preview recorded in memory must not be replaced by the
+    /// database's older view). For a preview that meets an object joining a Metaverse Object the page's cache was not
+    /// built for.
+    /// </summary>
+    internal async Task MergeMetaverseObjectIntoExportEvaluationCacheAsync(ExportEvaluationCache cache, Guid metaverseObjectId)
+    {
+        if (metaverseObjectId == Guid.Empty || cache.TargetSystemIds.Count == 0)
+            return;
+
+        // The object's existing connections, for a rule scoped on a connection to an Object Type (#2021). Added only where the
+        // cache holds none for it: a join a preview already recorded in memory is the newer answer and is kept.
+        if (cache.ConnectionCriteriaObjectTypeIds.Count > 0 &&
+            !cache.ConnectionCriteriaObjectTypeIds.Any(typeId => cache.Connections?.Has(metaverseObjectId, typeId) != null))
+        {
+            var typeIds = cache.ConnectionCriteriaObjectTypeIds;
+            var existing = await SyncRepo.GetMetaverseObjectConnectionsAsync([metaverseObjectId], [.. typeIds]);
+            cache.Connections = (cache.Connections ?? new MetaverseObjectConnections([], [], typeIds))
+                .WithObject(metaverseObjectId, existing.JoinedObjectTypeIds(metaverseObjectId));
+        }
+
+        var accounts = await SyncRepo.GetConnectedSystemObjectsByMvoIdsAndTargetSystemsAsync([metaverseObjectId], cache.TargetSystemIds);
+        // Only the accounts this adds are loaded further: one the cache already holds has its values, and appending them again
+        // would double every value the evaluation reads. They are loaded whole, so none is a partially loaded attribute.
+        var accountIds = accounts.Where(entry => cache.CsoLookup.TryAdd(entry.Key, entry.Value)).Select(entry => entry.Value.Id).ToList();
+        if (accountIds.Count == 0)
+            return;
+
+        var values = await SyncRepo.GetCsoAttributeValuesByCsoIdsAsync(accountIds);
+        if (cache.CsoAttributeValues is not AppendableLookup<(Guid CsoId, int AttributeId), ConnectedSystemObjectAttributeValue> appendable)
+            cache.CsoAttributeValues = appendable = AppendableLookup<(Guid CsoId, int AttributeId), ConnectedSystemObjectAttributeValue>.From(cache.CsoAttributeValues);
+        foreach (var value in values)
+            appendable.Append((value.ConnectedSystemObject.Id, value.AttributeId), value);
+
+        if (cache.CsoIdsWithPersistedPendingExports != null)
+            cache.CsoIdsWithPersistedPendingExports.UnionWith(await SyncRepo.GetConnectedSystemObjectIdsWithPendingExportsAsync(accountIds));
+
+        cache.Coverage ??= [];
+        foreach (var (accountId, ruleIds) in await SyncRepo.GetExportRuleCoveragesAsync(accountIds))
+            cache.Coverage.TryAdd(accountId, ruleIds);
+    }
+
+    /// <summary>
     /// Puts an account a preview joins or projects only in memory in front of the export evaluation as the account it
     /// would be (#3170). The run evaluates the Metaverse Object of every join to an Object Type an enabled export rule
     /// writes to (<see cref="SyncEngine.JoinNeedsExportEvaluation"/>), and by then the account is joined in the database.

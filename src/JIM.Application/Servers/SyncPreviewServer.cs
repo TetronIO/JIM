@@ -529,6 +529,8 @@ public class SyncPreviewServer
                 .Where(c => c.MetaverseObjectId.HasValue)
                 .Select(c => c.MetaverseObjectId!.Value)
                 .ToList();
+            context.MetaverseObjectsInCache.Clear();
+            context.MetaverseObjectsInCache.UnionWith(joinedMvoIds);
             if (joinedMvoIds.Count > 0)
             {
                 await previewServer.RefreshExportEvaluationCacheForPageAsync(context.Cache, joinedMvoIds);
@@ -592,6 +594,21 @@ public class SyncPreviewServer
         // The run drains the export scope review once its own objects are processed, so the preview does too.
         await foreach (var reviewed in StreamExportScopeReviewAsync(context, previewServer, guardedRepository, options, stopwatch, cancellationToken))
             yield return reviewed;
+    }
+
+    /// <summary>
+    /// Puts the target accounts of a Metaverse Object an unjoined object would join in this walk into the page's outbound
+    /// cache, as the run has them once the join is made. The page's cache is built from the objects already joined, so
+    /// without this an account the identity already holds elsewhere (a badge another rule manages, the one a recall
+    /// would clear) is invisible to the evaluation, which then proposes creating it afresh and recalls nothing. Merged
+    /// in rather than reloaded, so the rest of the page's cache is kept.
+    /// </summary>
+    private static async Task EnsureMetaverseObjectInCacheAsync(ExportEvaluationServer previewServer, CsoPreviewContext context, Guid metaverseObjectId)
+    {
+        if (metaverseObjectId == Guid.Empty || !context.MetaverseObjectsInCache.Add(metaverseObjectId))
+            return;
+
+        await previewServer.MergeMetaverseObjectIntoExportEvaluationCacheAsync(context.Cache, metaverseObjectId);
     }
 
     private static FullSyncPreviewItem Truncation(FullSyncPreviewTruncationReason reason) =>
@@ -862,6 +879,8 @@ public class SyncPreviewServer
                     {
                         if (refreshCacheForWorkingMvo)
                             await previewServer.RefreshExportEvaluationCacheForPageAsync(context.Cache, [typeMatchedMvo.Id]);
+                        else
+                            await EnsureMetaverseObjectInCacheAsync(previewServer, context, typeMatchedMvo.Id);
                         var movesConnectionScope = await previewServer.RecordPreviewedJoinAsync(context.Cache, typeMatchedMvo.Id, cso.TypeId, joined: true);
                         var coversAccount = await previewServer.RecordPreviewedAccountJoinAsync(context.Cache, cso, typeMatchedMvo.Id, ConnectedSystemObjectJoinMethod.InboundMatching);
                         var outboundForJoin = movesConnectionScope || coversAccount
@@ -1225,6 +1244,8 @@ public class SyncPreviewServer
         // drains in the same synchronisation.
         if (refreshCacheForWorkingMvo && workingMvo.Id != Guid.Empty)
             await previewServer.RefreshExportEvaluationCacheForPageAsync(context.Cache, [workingMvo.Id]);
+        else if (inbound.WouldJoinMetaverseObjectId.HasValue)
+            await EnsureMetaverseObjectInCacheAsync(previewServer, context, workingMvo.Id);
 
         // A join or projection to an Object Type a connection criterion names (#2021) can move an export rule's scope
         // with nothing flowing, and the run evaluates the object's exports for it. The join is made only in memory here,
@@ -2745,6 +2766,12 @@ public class SyncPreviewServer
         /// outbound (#1530), so the review after a full-system walk does not propose their exports a second time.
         /// </summary>
         public HashSet<Guid> ScopeReviewedMetaverseObjectIds { get; } = [];
+
+        /// <summary>
+        /// The Metaverse Objects whose target accounts the outbound cache holds for the walk's current page: those the
+        /// page's objects are already joined to, and those an unjoined object would join in this walk (added as it joins).
+        /// </summary>
+        public HashSet<Guid> MetaverseObjectsInCache { get; } = [];
     }
 
     /// <summary>
