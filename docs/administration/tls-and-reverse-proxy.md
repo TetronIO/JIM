@@ -78,7 +78,7 @@ If your key is encrypted, decrypt it first with `openssl pkey -in encrypted.key 
 
 ## :material-key-chain-variant: Key Exchange
 
-JIM uses hybrid post-quantum key exchange, `X25519MLKEM768`, wherever the other end of a connection supports it: for browsers and scripts reaching the portal and REST API, and for every connection JIM makes, to its database, to Connected Systems and to the identity provider. It combines the classical X25519 with ML-KEM-768, the key encapsulation standardised in FIPS 203, so traffic recorded today stays protected even if X25519 is later broken by a quantum computer. There is nothing to set.
+JIM uses hybrid post-quantum key exchange, `X25519MLKEM768`, wherever the other end of a connection supports it: for browsers and scripts reaching the portal and REST API, and for JIM's connections to its database, to LDAP directories, to the identity provider and to Connected Systems it reaches over HTTPS, such as SCIM. Any other connection can be checked as shown below. It combines the classical X25519 with ML-KEM-768, the key encapsulation standardised in FIPS 203, so traffic recorded today stays protected even if X25519 is later broken by a quantum computer. There is nothing to set.
 
 Where the other end does not support it, as many servers and older browsers do not yet, the connection uses classical key exchange instead, as it always has. JIM fixes no cipher suites or key exchange groups of its own: they are the defaults of the OpenSSL 3.5 in JIM's containers. The bundled PostgreSQL is set to prefer `X25519MLKEM768`, so JIM's connections to it use it.
 
