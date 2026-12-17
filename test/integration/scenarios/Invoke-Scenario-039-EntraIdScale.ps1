@@ -307,8 +307,8 @@ try {
             Start-Sleep -Seconds 15
         }
     }
-    New-JIMRunProfile -ConnectedSystemId $entraSystem.id -Name "Delta Import" -RunType DeltaImport | Out-Null
-    New-JIMRunProfile -ConnectedSystemId $entraSystem.id -Name "Delta Synchronisation" -RunType DeltaSynchronisation | Out-Null
+    # Setup-Scenario-036.ps1 creates the Entra ID system's Delta Import and Delta Synchronisation profiles (#3206); creating
+    # them here as well left two of each name, and Start-JIMRunProfile refuses an ambiguous name.
     $exportRule = @(Get-JIMSyncRule) | Where-Object { $_.name -eq $script:Scenario036UserExportRuleName }
     Set-JIMSyncRule -Id $exportRule.id -OutboundDeprovisionAction Delete | Out-Null
     Write-Host "  OK Writing at $($script:Scenario039WritesPerSecond) a second; leavers are deleted" -ForegroundColor Green
