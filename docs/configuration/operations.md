@@ -108,6 +108,8 @@ From 60 days before any of them expires, administrators see a notice above every
 | HTTPS | `sudo /opt/jim/setup.sh --renew-certificate` | `sudo /opt/jim/setup.sh --certificate`, once your certificate authority has issued the renewed one |
 | Database, or its authority | `sudo /opt/jim/setup.sh --renew-database-certificate` | None: renew it as your organisation renews its other certificates |
 
+Each command restarts the database or the web tier (on Podman, the whole JIM pod), so run it on the JIM server outside a synchronisation run.
+
 The installer records where it is installed, so the command names the right folder. On an installation set up before it did, the command assumes `/opt/jim` and says so; run the next install or upgrade and it records the folder (see [`JIM_SETUP_COMMAND`](../administration/tls-and-reverse-proxy.md#renewing-the-certificate)).
 
 Closing a notice hides it in that browser until the certificate reaches its next stage, so it comes back at 30 days and again at 7. A notice for an expired certificate cannot be closed. JIM's service log records each change of stage too, as a warning that includes the command.
