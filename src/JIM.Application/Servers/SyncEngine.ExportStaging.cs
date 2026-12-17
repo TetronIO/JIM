@@ -713,6 +713,11 @@ public partial class SyncEngine
         if (newChanges.Any(ac => !string.IsNullOrEmpty(ac.UnresolvedReferenceValue)))
             stagedPendingExport.HasUnresolvedReferences = true;
 
+        // A run of imports that found an exported change not confirmed (#3247) describes that change: once a new value has
+        // superseded every such change, the run ends with it.
+        if (superseded.Count > 0)
+            stagedPendingExport.ClearNotConfirmedRunIfSuperseded();
+
         return new PendingExportMergeResult { ReplacedCount = replacedCount, AddedCount = addedCount };
     }
 

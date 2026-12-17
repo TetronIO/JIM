@@ -4247,9 +4247,13 @@ public class ExportEvaluationServer
         };
 
         // It carries every change the original did that this run did not supersede, so the runs that staged those
-        // are its stagers too. The run staging it now is recorded after them, by the caller.
+        // are its stagers too. The run staging it now is recorded after them, by the caller. Where one of those is an
+        // exported change still unconfirmed, the run of imports that found it not confirmed carries over with it (#3247).
         if (continuedPendingExport != null)
+        {
             pendingExport.InheritStagersFrom(continuedPendingExport);
+            pendingExport.ContinueNotConfirmedRunOf(continuedPendingExport);
+        }
 
         if (hasUnresolvedReferences)
         {
