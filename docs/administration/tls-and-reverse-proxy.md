@@ -84,7 +84,23 @@ Where the other end does not support it, as many servers and older browsers do n
 
 Behind a reverse proxy, browsers get what the proxy negotiates, and the proxy's own connection to JIM gets what the proxy offers. A proxy built with OpenSSL 3.5 or later can offer `X25519MLKEM768`; check its documentation for how to turn it on.
 
-To see what a connection negotiates, run OpenSSL 3.5 from one of JIM's containers against the server, offering only `X25519MLKEM768`. `Negotiated TLS1.3 group: X25519MLKEM768` means the server supports it; no such line means it does not. For JIM's own HTTPS listener, connect to `127.0.0.1:8443`; for a directory, its LDAPS port:
+To see what a connection negotiates, run `openssl s_client` (OpenSSL 3.5, included in JIM's images) from one of JIM's containers, offering only `X25519MLKEM768`. `Negotiated TLS1.3 group: X25519MLKEM768` means the server supports it; no such line means it does not. For JIM's own HTTPS listener, run it in the web container against `127.0.0.1:8443`:
+
+=== "Docker"
+
+    ```bash
+    docker exec jim.web sh -c 'openssl s_client -connect 127.0.0.1:8443 -groups X25519MLKEM768 < /dev/null 2>&1' \
+      | grep 'Negotiated TLS1.3 group'
+    ```
+
+=== "Podman"
+
+    ```bash
+    sudo podman exec jim-web sh -c 'openssl s_client -connect 127.0.0.1:8443 -groups X25519MLKEM768 < /dev/null 2>&1' \
+      | grep 'Negotiated TLS1.3 group'
+    ```
+
+For a directory, run it in the worker container against the directory's LDAPS port:
 
 === "Docker"
 
