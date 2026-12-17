@@ -82,6 +82,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 🐛 An export of a value the target already held, such as a change someone also made there, is now confirmed or reported by the next Full Import; it could wait for confirmation indefinitely. (#3247)
 - 🐛 An import that could not read an attribute no longer confirms an export that changed it: the change is reported and sent again until an import reads it. Microsoft Entra ID already worked this way; other Connectors did not. (#3247)
 - 🐛 A group whose members are groups created by the same Export, however deeply nested, is now written with them in that one Export where the Connected System issues each new object its identifier, as Microsoft Entra ID does; it sometimes needed a second Export. (#3221)
+- 🐛 The installer's HTTPS port check now considers the address JIM publishes on: it no longer refuses a port another service holds on a different address, nor accepts one held on any address when JIM publishes on every address, which left JIM unable to start. (#3252)
 
 ### Security
 
