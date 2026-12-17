@@ -611,6 +611,7 @@ public class ExportRuleConfigurationChangeWorkflowTests : WorkflowTestBase
         public JIM.Data.Repositories.ISyncRepository Sync => inner.Sync;
 
         public Task<JIM.Models.Operations.DatabaseConnectionResult> TryConnectAsync(CancellationToken cancellationToken) => inner.TryConnectAsync(cancellationToken);
+        public Task<JIM.Models.Operations.DatabaseServerCertificateReading> ReadDatabaseServerCertificateAsync(CancellationToken cancellationToken) => inner.ReadDatabaseServerCertificateAsync(cancellationToken);
 
         public Task InitialiseDatabaseAsync() => inner.InitialiseDatabaseAsync();
 

@@ -1900,6 +1900,21 @@ load_bundle_images() { echo 'loaded the release images'; }
         $result.Output | Should -BeLike '*kept the previous PostgreSQL image*loaded the release images*'
     }
 
+    It 'records the command that runs the installation''s new copy of the installer, for JIM to show in its renewal notices' {
+        $arrangement = New-SizingUpgradeArrangement -DatabaseHost 'jim.database'
+        $installation = Split-Path $arrangement.Env
+        $arrange = $arrangement.Arrange + @"
+
+save_installer_copy() { printf '#!/bin/bash\n' > "`$1/setup.sh"; chmod 755 "`$1/setup.sh"; }
+"@
+        $prefix = if ((& id -u) -eq '0') { 'sudo ' } else { '' }
+
+        $result = Invoke-SetupFunction 'upgrade_installation' $arrange
+
+        $result.ExitCode | Should -Be 0 -Because $result.Output
+        Get-Content $arrangement.Env | Should -Contain "JIM_SETUP_COMMAND=$prefix$installation/setup.sh"
+    }
+
     It 'keeps no PostgreSQL image for your own PostgreSQL server' {
         $arrangement = New-SizingUpgradeArrangement -DatabaseHost 'db.example.test'
         $arrange = $arrangement.Arrange + @"
@@ -2202,6 +2217,28 @@ $Environment
         Get-Content (Join-Path $arrangement.Installation 'tls/names') | Should -Be 'jim.example.org'
         Get-ChildItem -Force -Name $arrangement.Installation | Sort-Object |
             Should -Be (@('.env', 'compose-files.sha256', 'database-tls', 'docker-compose.production.yml', 'docker-compose.yml', 'setup.sh', 'tls') | Sort-Object)
+    }
+
+    It 'records the command that runs the installation''s copy of the installer, for JIM to show in its renewal notices' {
+        $arrangement = New-ReinstallArrangement -Fresh
+        $prefix = if ((& id -u) -eq '0') { 'sudo ' } else { '' }
+
+        $result = Invoke-SetupFunction 'main' $arrangement.Arrange
+
+        $result.Output | Should -BeLike '*started JIM*'
+        Get-Content (Join-Path $arrangement.Installation '.env') |
+            Should -Contain "JIM_SETUP_COMMAND=$prefix$($arrangement.Installation)/setup.sh"
+    }
+
+    It 'on Podman, records the installer''s command in jim-config.yaml' {
+        $arrangement = New-ReinstallArrangement -Fresh -Runtime podman -Environment 'configure_apparmor() { :; }; configure_firewall() { :; }; keep_network_through_firewall_reload() { :; }; keep_podman_veths_from_networkmanager() { :; }'
+        $prefix = if ((& id -u) -eq '0') { 'sudo ' } else { '' }
+
+        $result = Invoke-SetupFunction 'main' $arrangement.Arrange
+
+        $result.Output | Should -BeLike '*started JIM*'
+        Get-Content (Join-Path $arrangement.Installation 'jim-config.yaml') |
+            Should -Contain "  JIM_SETUP_COMMAND: `"$prefix$($arrangement.Installation)/setup.sh`""
     }
 
     It 'leaves nothing behind when a first installation stops, so that running it again does not keep the template''s database password' {

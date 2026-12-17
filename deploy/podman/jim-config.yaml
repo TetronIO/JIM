@@ -25,6 +25,9 @@ metadata:
 data:
   # Locale for dates and times in the JIM services (the bundled PostgreSQL always uses C.UTF-8).
   LANG: en_GB.UTF-8
+  # The command that runs this installation's copy of setup.sh, which setup.sh records. JIM shows it in the notice
+  # that warns before a certificate the installer created expires; unset, it shows sudo /opt/jim/setup.sh.
+  # JIM_SETUP_COMMAND: sudo /opt/jim/setup.sh
 
   # --- Database ---
   # jim-database for the bundled PostgreSQL, otherwise your server's name. Port 5432 is assumed; append another,

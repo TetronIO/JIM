@@ -1,6 +1,8 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using JIM.Application.Services;
 using JIM.Models.Core;
 using JIM.Application.Localisation;
@@ -95,6 +97,78 @@ public class SystemHealthServer
         JimService.Scheduler => TimeSpan.FromSeconds(SchedulerNoHeartbeatAfterSeconds),
         _ => TimeSpan.FromSeconds(WorkerNoHeartbeatAfterSeconds)
     };
+
+    /// <summary>
+    /// When each certificate JIM depends on expires, as of <paramref name="now"/> (UTC): JIM's HTTPS certificate, the
+    /// database server's certificate and the certificate authority it is checked against, in that order. A certificate
+    /// that does not apply (no HTTPS certificate configured, a database connection without TLS, no
+    /// JIM_DB_SSL_ROOT_CERT) is left out; one that applies but cannot be read is reported as
+    /// <see cref="CertificateExpiryStatus.Unavailable"/>, with the reason.
+    /// </summary>
+    public async Task<List<CertificateExpiry>> GetCertificateExpiryAsync(CertificateExpirySources sources, DateTime now, CancellationToken cancellationToken)
+    {
+        var results = new List<CertificateExpiry>();
+
+        if (!string.IsNullOrWhiteSpace(sources.WebServerCertificatePath))
+            results.Add(EvaluateFile(JimCertificate.WebServer, sources.WebServerCertificatePath.Trim(), now, sources.SetupCommand));
+
+        var database = await Application.Repository.ReadDatabaseServerCertificateAsync(cancellationToken);
+        if (database.Certificate is { } presented)
+        {
+            using (presented)
+                results.Add(CertificateExpiryEvaluator.Evaluate(JimCertificate.DatabaseServer, presented, database.Location, now, sources.SetupCommand));
+        }
+        else if (!database.NotEncrypted)
+        {
+            results.Add(CertificateExpiryEvaluator.Unavailable(JimCertificate.DatabaseServer, database.Location, database.Error ?? "The certificate could not be read."));
+        }
+
+        if (!string.IsNullOrWhiteSpace(sources.DatabaseRootCertificatePath))
+            results.Add(EvaluateFile(JimCertificate.DatabaseCertificateAuthority, sources.DatabaseRootCertificatePath.Trim(), now, sources.SetupCommand));
+
+        return results;
+    }
+
+    /// <summary>
+    /// Reads the first certificate in a PEM file (a full chain file starts with the certificate itself), or a DER file,
+    /// and describes it.
+    /// </summary>
+    private static CertificateExpiry EvaluateFile(JimCertificate certificate, string path, DateTime now, string? setupCommand)
+    {
+        if (!File.Exists(path))
+            return CertificateExpiryEvaluator.Unavailable(certificate, path, "The file does not exist.");
+
+        try
+        {
+            var collection = new X509Certificate2Collection();
+            collection.ImportFromPemFile(path);
+            try
+            {
+                if (collection.Count > 0)
+                    return CertificateExpiryEvaluator.Evaluate(certificate, collection[0], path, now, setupCommand);
+
+                using var der = X509CertificateLoader.LoadCertificateFromFile(path);
+                return CertificateExpiryEvaluator.Evaluate(certificate, der, path, now, setupCommand);
+            }
+            finally
+            {
+                foreach (var loaded in collection)
+                    loaded.Dispose();
+            }
+        }
+        catch (CryptographicException)
+        {
+            return CertificateExpiryEvaluator.Unavailable(certificate, path, "The file does not hold a certificate JIM can read (PEM or DER).");
+        }
+        catch (IOException ex)
+        {
+            return CertificateExpiryEvaluator.Unavailable(certificate, path, ex.Message);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return CertificateExpiryEvaluator.Unavailable(certificate, path, ex.Message);
+        }
+    }
 
     /// <summary>
     /// Builds the health report as of <paramref name="asOf"/> (UTC). Every expected service is present, in a fixed

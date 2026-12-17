@@ -78,4 +78,32 @@ public class RepositoryTryConnectDatabaseTests
 
         Assert.That(ex!.SqlState, Is.EqualTo(PostgresErrorCodes.InvalidPassword));
     }
+
+    [Test]
+    public async Task ReadDatabaseServerCertificateAsync_RealServer_ReadsItsCertificateOrFindsItDoesNotOfferTlsAsync()
+    {
+        // The test server may or may not have TLS turned on; either answer is a successful reading, and a failure means
+        // the probe could not speak PostgreSQL's TLS negotiation to a real server.
+        var connectionString = new NpgsqlConnectionStringBuilder(_connectionString.ConnectionString) { SslMode = SslMode.Prefer };
+        using var repository = NewRepository(connectionString);
+
+        var reading = await repository.ReadDatabaseServerCertificateAsync(CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(reading.Error, Is.Null);
+            Assert.That(reading.Certificate != null || reading.NotEncrypted, Is.True);
+        }
+    }
+
+    [Test]
+    public async Task ReadDatabaseServerCertificateAsync_TlsDisabled_ReportsNotEncryptedAsync()
+    {
+        var connectionString = new NpgsqlConnectionStringBuilder(_connectionString.ConnectionString) { SslMode = SslMode.Disable };
+        using var repository = NewRepository(connectionString);
+
+        var reading = await repository.ReadDatabaseServerCertificateAsync(CancellationToken.None);
+
+        Assert.That(reading.NotEncrypted, Is.True);
+    }
 }

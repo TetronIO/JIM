@@ -692,6 +692,13 @@ installer_command() {
     fi
 }
 
+# Records the command that runs this installation's copy of the installer (JIM_SETUP_COMMAND), so that JIM can show
+# administrators the exact command to renew a certificate before it expires. Run after save_installer_copy, which
+# decides whether there is a copy to run.
+record_setup_command() {
+    set_setting "JIM_SETUP_COMMAND" "$(installer_command "$1")"
+}
+
 # Keeps a copy of this script in the installation, so that looking after it later needs nothing else.
 save_installer_copy() {
     local install_dir="$1"
@@ -3194,6 +3201,7 @@ upgrade_installation() {
     # copy, this script is the previous release's, so fetch the new one rather than keep it.
     [ -n "$BUNDLE_DIR" ] || SCRIPT_PATH=""
     save_installer_copy "$install_dir"
+    record_setup_command "$install_dir"
 
     info "Restarting JIM on v${target}; any database upgrade the release brings is applied as it starts..."
     (cd "$install_dir" && docker compose "${UPGRADE_COMPOSE_FILES[@]}" ${profile[@]+"${profile[@]}"} up -d --pull never) \
@@ -3427,6 +3435,7 @@ main() {
         CONFIG_FILE="${install_dir}/.env"
     fi
     save_installer_copy "$install_dir"
+    record_setup_command "$install_dir"
 
     configure_database
     configure_sso
