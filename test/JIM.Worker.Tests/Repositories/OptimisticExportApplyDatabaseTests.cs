@@ -361,6 +361,34 @@ public class OptimisticExportApplyDatabaseTests
     }
 
     /// <summary>
+    /// #3247: an object the export wrote to whose every change it already held has no values to add or remove, and its
+    /// import stamp is still cleared, so the next Full Import compares it and judges the export awaiting confirmation
+    /// instead of skipping the object as unchanged. Its values and LastUpdated are left as they were.
+    /// </summary>
+    [Test]
+    public async Task ApplyExportedAttributeValuesAsync_NothingToAddOrRemove_StillNullsImportStateOfTheObjectExportedToAsync()
+    {
+        var (_, csoId) = await SeedCsoAsync("same@example.com");
+        await using (var stampCtx = NewContext())
+            await new PostgresDataRepository(stampCtx).Sync.StampImportStateAsync([(csoId, Guid.NewGuid(), Guid.NewGuid())]);
+
+        await using (var ctx = NewContext())
+            await new PostgresDataRepository(ctx).Sync.ApplyExportedAttributeValuesAsync([], [], [csoId]);
+
+        await using var verify = NewContext();
+        var storedCso = await verify.ConnectedSystemObjects.AsNoTracking().SingleAsync(c => c.Id == csoId);
+        var storedValues = await verify.ConnectedSystemObjectAttributeValues.AsNoTracking()
+            .Where(av => av.ConnectedSystemObject.Id == csoId).Select(av => av.StringValue).ToListAsync();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(storedCso.ImportStateHash, Is.Null, "the import content hash must be cleared though nothing was written");
+            Assert.That(storedCso.ImportStateFingerprint, Is.Null, "and the schema fingerprint with it");
+            Assert.That(storedCso.LastUpdated, Is.Null, "optimistic apply must never stamp LastUpdated (D2)");
+            Assert.That(storedValues, Is.EquivalentTo(new[] { "same@example.com" }), "the values are left as they were");
+        }
+    }
+
+    /// <summary>
     /// #2894: the delete, the COPY and the import-state update are one transaction. A COPY that fails after the delete
     /// has run (here an addition naming an attribute that does not exist, which the foreign key refuses) must leave the
     /// object exactly as it was: the superseded value still present, nothing new written, the import stamp intact, and

@@ -159,10 +159,12 @@ public class ExportRenameAnchorPersistenceDatabaseTests
 
     /// <summary>
     /// The ordinary LDAP Create: written under exactly the name provisioning planned, which the Connector reports back.
-    /// Nothing is written: the stored row is the one provisioning wrote, and the object's import-state hash stands.
+    /// No value is written: the stored row is the one provisioning wrote. The object's import-state hash is cleared all the
+    /// same, as for every object an export wrote to (#3247), so the next Full Import compares the object and confirms the
+    /// Create rather than skipping it as unchanged.
     /// </summary>
     [Test]
-    public async Task ExecuteExportsAsync_CreateReportedUnderItsPlannedName_LeavesTheStoredNameAndImportStateUntouchedAsync()
+    public async Task ExecuteExportsAsync_CreateReportedUnderItsPlannedName_KeepsTheStoredNameAndClearsTheImportStateAsync()
     {
         var s = await SeedSchemaAsync();
         var user = await SeedProvisionedUserAsync(s, plannedName: OldName, externalId: null);
@@ -181,7 +183,9 @@ public class ExportRenameAnchorPersistenceDatabaseTests
         {
             Assert.That(rows.Select(row => (row.Id, row.StringValue)), Is.EqualTo(new[] { (plannedRowId, (string?)OldName) }),
                 "the row provisioning wrote is kept, not replaced by an identical one");
-            Assert.That((stored.ImportStateHash, stored.ImportStateFingerprint), Is.EqualTo(importState), "nothing changed, so the import-state hash stands");
+            Assert.That(importState.Hash, Is.Not.Null, "the object was stamped before the export");
+            Assert.That((stored.ImportStateHash, stored.ImportStateFingerprint), Is.EqualTo(((Guid?)null, (Guid?)null)),
+                "an export wrote to the object, so the next Full Import must compare it to confirm the export (#3247)");
         }
     }
 

@@ -4295,10 +4295,9 @@ public partial class SyncImportTaskProcessor
                         connectedSystemObject.PendingImportStateStampRequested = true;
                     }
 
-                    // #3224: which attributes the run left as JIM held them, for reconciliation of an eventually
-                    // consistent Connected System's exports, which must not take such a value for one the import read.
-                    if (_exportSettlingCutoff != null)
-                        RecordUnreadableAttributes(connectedSystemObject.Id, importObject, csObjectType);
+                    // #3224, #3247: which attributes the run left as JIM held them, for reconciliation, which must not
+                    // take such a value for one the import read: after an export it is the value the export wrote.
+                    RecordUnreadableAttributes(connectedSystemObject.Id, importObject, csObjectType);
 
                     // SPEC-1082 D10: Verification Mode never skips (enforced in HydrateCsoPageAsync),
                     // so every matched object reaches this honest diff. Compare the stored hash and
@@ -4542,18 +4541,19 @@ public partial class SyncImportTaskProcessor
 
     /// <summary>
     /// Records which of an object's attributes this run could not read (#3224), replacing what an earlier page's copy of
-    /// the same object recorded. Nothing is kept for an object whose attributes were all read, which is nearly every one.
+    /// the same object recorded. Nothing is kept for an object whose attributes were all read, which is nearly every one,
+    /// and such an object costs one check and nothing allocated, since every object an import compares comes here (#3247).
     /// </summary>
     private void RecordUnreadableAttributes(Guid connectedSystemObjectId, ConnectedSystemImportObject importObject, ConnectedSystemObjectType objectType)
     {
-        var unreadableAttributeNames = UnreadableAttributeNames(importObject);
-        if (unreadableAttributeNames.Count == 0)
+        if (importObject.AttributeValueErrors is not { Count: > 0 })
         {
             if (!_unreadableAttributeIdsByCsoId.IsEmpty)
                 _unreadableAttributeIdsByCsoId.TryRemove(connectedSystemObjectId, out _);
             return;
         }
 
+        var unreadableAttributeNames = UnreadableAttributeNames(importObject);
         _unreadableAttributeIdsByCsoId[connectedSystemObjectId] = objectType.Attributes
             .Where(attribute => unreadableAttributeNames.Contains(attribute.Name))
             .Select(attribute => attribute.Id)
