@@ -1424,4 +1424,80 @@ public class SynchronisationControllerRunProfileTests
     }
 
     #endregion
+
+    #region Unique names (#3269)
+
+    /// <summary>
+    /// Gives Connected System <paramref name="connectedSystemId"/> the Run Profiles the name check reads.
+    /// </summary>
+    private void SetUpRunProfileNames(int connectedSystemId, params (int Id, string Name)[] runProfiles) =>
+        _mockConnectedSystemRepo.Setup(r => r.GetConnectedSystemRunProfileNamesAsync(connectedSystemId))
+            .ReturnsAsync(runProfiles.Select(rp => new JIM.Models.Staging.DTOs.ConnectedSystemRunProfileName(rp.Id, rp.Name)).ToList());
+
+    [TestCase("Full Import")]
+    [TestCase("full import")]
+    [TestCase(" FULL IMPORT ")]
+    public async Task CreateRunProfileAsync_NameTakenOnTheConnectedSystem_ReturnsConflictNamingTheClashAsync(string name)
+    {
+        _mockConnectedSystemRepo.Setup(r => r.GetConnectedSystemCoreAsync(1, It.IsAny<bool>()))
+            .ReturnsAsync(BuildSystemSupportingEveryRunType(1));
+        SetUpRunProfileNames(1, (10, "Full Import"));
+
+        var result = await _controller.CreateRunProfileAsync(1, new CreateRunProfileRequest { Name = name, RunType = ConnectedSystemRunType.FullImport });
+
+        var error = (result as ConflictObjectResult)?.Value as ApiErrorResponse;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result, Is.InstanceOf<ConflictObjectResult>());
+            Assert.That(error?.Code, Is.EqualTo("CONFLICT"));
+            Assert.That(error?.Message, Does.StartWith("'Contoso AD' already has a Run Profile named 'Full Import'."),
+                "the refusal names the Connected System and the Run Profile that already has the name");
+        }
+        _mockConnectedSystemRepo.Verify(r => r.CreateConnectedSystemRunProfileAsync(It.IsAny<ConnectedSystemRunProfile>()), Times.Never);
+    }
+
+    [Test]
+    public async Task CreateRunProfileAsync_NameFree_CreatesAsync()
+    {
+        _mockConnectedSystemRepo.Setup(r => r.GetConnectedSystemCoreAsync(1, It.IsAny<bool>()))
+            .ReturnsAsync(BuildSystemSupportingEveryRunType(1));
+        SetUpRunProfileNames(1, (10, "Full Import"));
+
+        var result = await _controller.CreateRunProfileAsync(1, new CreateRunProfileRequest { Name = "Delta Import", RunType = ConnectedSystemRunType.DeltaImport });
+
+        Assert.That(result, Is.InstanceOf<CreatedAtRouteResult>());
+    }
+
+    [TestCase("Delta Import")]
+    [TestCase("delta import")]
+    public async Task UpdateRunProfileAsync_RenamedToAnotherRunProfilesName_ReturnsConflictAsync(string name)
+    {
+        SetUpOneRunProfile(1, 10);
+        SetUpRunProfileNames(1, (10, "Full Import (Glitterband)"), (11, "Delta Import"));
+
+        var result = await _controller.UpdateRunProfileAsync(1, 10, new UpdateRunProfileRequest { Name = name });
+
+        var error = (result as ConflictObjectResult)?.Value as ApiErrorResponse;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result, Is.InstanceOf<ConflictObjectResult>());
+            Assert.That(error?.Code, Is.EqualTo("CONFLICT"));
+            Assert.That(error?.Message, Does.StartWith("'Contoso AD' already has a Run Profile named 'Delta Import'."));
+        }
+        _mockConnectedSystemRepo.Verify(r => r.UpdateConnectedSystemRunProfileAsync(It.IsAny<ConnectedSystemRunProfile>()), Times.Never);
+    }
+
+    [TestCase("Full Import (Glitterband)")]
+    [TestCase("FULL IMPORT (GLITTERBAND)")]
+    public async Task UpdateRunProfileAsync_KeepingItsOwnNameOrChangingOnlyItsCase_UpdatesAsync(string name)
+    {
+        SetUpOneRunProfile(1, 10);
+        SetUpRunProfileNames(1, (10, "Full Import (Glitterband)"), (11, "Delta Import"));
+
+        var result = await _controller.UpdateRunProfileAsync(1, 10, new UpdateRunProfileRequest { Name = name });
+
+        Assert.That(((result as OkObjectResult)?.Value as RunProfileDto)?.Name, Is.EqualTo(name));
+    }
+
+    #endregion
 }

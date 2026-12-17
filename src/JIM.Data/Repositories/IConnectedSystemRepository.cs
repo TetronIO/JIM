@@ -1,4 +1,4 @@
-﻿// Copyright (c) Tetron Limited. All rights reserved.
+// Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
 using JIM.Models.Core;
@@ -1272,6 +1272,13 @@ public interface IConnectedSystemRepository
     public Task<List<ConnectedSystemRunProfile>> GetConnectedSystemRunProfilesAsync(int connectedSystemId);
 
     /// <summary>
+    /// The Id and name of every Run Profile on a Connected System, read as a projection so a new or renamed Run Profile's
+    /// name can be checked for a clash (#3269) without loading the Run Profiles, or returning a tracked instance an update
+    /// has already edited.
+    /// </summary>
+    public Task<IEnumerable<ConnectedSystemRunProfileName>> GetConnectedSystemRunProfileNamesAsync(int connectedSystemId);
+
+    /// <summary>
     /// A Run Profile's enabled state as it is stored (#2740), read as a projection so that it never returns a tracked
     /// instance an update has already edited. Null when there is no such Run Profile.
     /// </summary>
@@ -1923,6 +1930,12 @@ public interface IConnectedSystemRepository
 
     public Task CreateConnectorDefinitionFileAsync(ConnectorDefinitionFile connectorDefinitionFile);
     public Task CreateConnectorDefinitionAsync(ConnectorDefinition connectorDefinition);
+    /// <summary>
+    /// Creates a Run Profile.
+    /// </summary>
+    /// <exception cref="JIM.Models.Exceptions.RunProfileNameNotUniqueException">Another Run Profile on the Connected
+    /// System already has the name (#3269): the database's unique index refused it, typically because the clash was
+    /// saved between the caller's check and this write.</exception>
     public Task CreateConnectedSystemRunProfileAsync(ConnectedSystemRunProfile runProfile);
     public Task CreateConnectedSystemPartitionAsync(ConnectedSystemPartition connectedSystemPartition);
     public Task CreateConnectedSystemObjectAsync(ConnectedSystemObject connectedSystemObject);
@@ -1934,6 +1947,12 @@ public interface IConnectedSystemRepository
 
 
     public Task UpdateConnectorDefinitionAsync(ConnectorDefinition connectorDefinition);
+    /// <summary>
+    /// Saves a Run Profile's changes.
+    /// </summary>
+    /// <exception cref="JIM.Models.Exceptions.RunProfileNameNotUniqueException">Another Run Profile on the Connected
+    /// System already has the new name (#3269): the database's unique index refused it, typically because the clash was
+    /// saved between the caller's check and this write.</exception>
     public Task UpdateConnectedSystemRunProfileAsync(ConnectedSystemRunProfile connectedSystemRunProfile);
     public Task UpdateConnectedSystemObjectAsync(ConnectedSystemObject connectedSystemObject);
     public Task UpdateConnectedSystemObjectsAsync(
