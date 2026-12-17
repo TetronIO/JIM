@@ -114,9 +114,9 @@
       },
       "MudBlazor": {
         "type": "Direct",
-        "requested": "[9.15.0, )",
-        "resolved": "9.15.0",
-        "contentHash": "deUniKGLhJYGtR+atp9iL4ZG9oJU8q8pmg92cvY5gDMRBQWWa+uIYbyQN2bGgzdriN1uYv46o7UY1h6XuplJkg=="
+        "requested": "[9.16.0, )",
+        "resolved": "9.16.0",
+        "contentHash": "nFXZLEAaVGGhnDqjHP86Z8kiuEzpkGvUD4FPaDxrrsWPGGoctI6KhTQjjdhy4pwcxiv4uXd1BHXzWm2piDDefw=="
       },
       "Scalar.AspNetCore": {
         "type": "Direct",
