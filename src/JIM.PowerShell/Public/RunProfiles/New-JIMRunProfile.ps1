@@ -17,7 +17,7 @@ function New-JIMRunProfile {
         The name of the Connected System to create the Run Profile on. Must be an exact match.
 
     .PARAMETER Name
-        The name for the Run Profile.
+        The name for the Run Profile. It must be unique within the Connected System, ignoring case and leading or trailing spaces; a name already in use is refused.
 
     .PARAMETER RunType
         The operation the Run Profile carries out: an import from the Connected System, a synchronisation with the

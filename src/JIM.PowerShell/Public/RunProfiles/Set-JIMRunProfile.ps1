@@ -23,7 +23,7 @@ function Set-JIMRunProfile {
         The Run Profile to update, as Get-JIMRunProfile returns it.
 
     .PARAMETER Name
-        The new name.
+        The new name. It must be unique within the Connected System, ignoring case and leading or trailing spaces; a name another Run Profile has is refused. Changing only the case of the Run Profile's own name is allowed.
 
     .PARAMETER PageSize
         How many items to process in one batch.

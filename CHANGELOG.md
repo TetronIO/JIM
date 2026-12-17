@@ -47,6 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 🔄 An account an import Synchronisation Rule joins is now evaluated by export rules at the join: a rule with the person in scope starts covering the account there and sends every attribute it writes whose value differs, not at the person's next change. (#3170)
 - 🔄 Leaving `JIM_DB_SSL_MODE` unset, which encrypts the database connection where the server offers TLS but checks no certificate, is deprecated: from JIM 2.0, unset means `VerifyFull`. Set it now to the mode you need. (#3240)
 - 🔄 Every import that still does not show an exported change now reports it, not only the first after each Export, and says how many imports in a row have missed it and since when; it is still sent again once, at the next Export. (#3247)
+- 🔄 Run Profile names must now be unique within a Connected System, ignoring case and surrounding spaces. Upgrading renames existing duplicates, keeping the oldest and numbering the rest (" (2)", " (3)"), so update any script that starts a renamed Run Profile by name. (#3269)
 
 ### Security
 
