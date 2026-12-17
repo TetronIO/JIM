@@ -52,6 +52,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - 🔒 The installer now creates its certificate authority and server certificate with P-384 keys and SHA-384 signatures, as current guidance asks of a certificate authority. An existing installation keeps its certificates until you run the installer again to create a new certificate authority.
 - 🔒 The bundled PostgreSQL now accepts TLS connections only, with a certificate from a certificate authority the installer creates for it alone, and JIM verifies it. New installations and upgrades with the installer set this up; `setup.sh --renew-database-certificate` renews it. (#3240)
+- 🔒 JIM's containers now run on Ubuntu 26.04, whose OpenSSL 3.5 negotiates hybrid post-quantum key exchange (X25519MLKEM768) for the portal and REST API and for JIM's connections to its database, LDAP directories, the identity provider and HTTPS services, wherever the other end supports it, so traffic recorded today cannot later be decrypted by breaking classical key exchange alone. Servers and browsers without it still connect as before. (#3239)
 
 ### Fixed
 

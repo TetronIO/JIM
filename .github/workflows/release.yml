@@ -246,7 +246,7 @@ jobs:
       # argument a RUN reads is part of that layer's cache key. They differed until #1792 (APT_REFRESH reached
       # only the local build), so each release re-ran apt-get upgrade after testing and shipped an image nobody
       # had scanned. Today's date is part of the apt upgrade layer's cache key, so the release image carries
-      # what the noble archive holds today rather than what it held when the cached layer was last built (see
+      # what the Ubuntu archive holds today rather than what it held when the cached layer was last built (see
       # the same step on the scan-images job in ci.yml for why a no-cache filter is not enough). The SDK build
       # stage still comes from the cache. The version goes in via env rather than being interpolated into the
       # script.
