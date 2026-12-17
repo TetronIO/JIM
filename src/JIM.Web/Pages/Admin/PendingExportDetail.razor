@@ -231,6 +231,52 @@
             </MudItem>
         }
 
+        @if (_pendingExport.NotConfirmedCount > 0)
+        {
+            @* ─── Not Confirmed by Import ─── *@
+            @* How many imports in a row have not shown a change this export sent, and since when (#3247). Kept apart
+               from the failure record above, which is about attempts to write the change: these writes succeeded, and
+               no import has shown them yet. *@
+            <MudItem xs="12">
+                <MudAlert Severity="Severity.Warning" Class="mt-0" Style="align-items: flex-start;">
+                    <div class="jim-line-stack">
+                    <MudText Typo="Typo.h6" Style="line-height: 1.5rem;">@ConnectorSpaceText.PexNotConfirmedInformation</MudText>
+                    <MudSimpleTable Hover="true" Dense="true" Elevation="0" Style="background: transparent;">
+                        <tbody>
+                            <tr>
+                                <td style="width: 200px;"><strong>@ConnectorSpaceText.PexLabelNotConfirmedImports</strong></td>
+                                <td>
+                                    <MudChip T="string" Variant="Variant.Text" Color="Color.Warning">
+                                        @_pendingExport.NotConfirmedCount
+                                    </MudChip>
+                                    <span class="mud-text-secondary">@ConnectorSpaceText.PexNotConfirmedSentAgain</span>
+                                </td>
+                            </tr>
+                            @if (_pendingExport.NotConfirmedSince is { } notConfirmedSince)
+                            {
+                                <tr>
+                                    <td><strong>@ConnectorSpaceText.PexLabelNotConfirmedSince</strong></td>
+                                    <td>
+                                        <MudTooltip Text="@notConfirmedSince.ToLocalTime().ToFriendlyDate()" Arrow="true" Placement="Placement.Top">
+                                            <span>@notConfirmedSince.ToLocalTime().ToRelativeTime()</span>
+                                        </MudTooltip>
+                                    </td>
+                                </tr>
+                            }
+                            @if (_pendingExport.LastNotConfirmedAt is { } lastNotConfirmedAt)
+                            {
+                                <tr>
+                                    <td><strong>@ConnectorSpaceText.PexLabelLastNotConfirmed</strong></td>
+                                    <td>@lastNotConfirmedAt.ToFriendlyDate()</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </MudSimpleTable>
+                    </div>
+                </MudAlert>
+            </MudItem>
+        }
+
         @if (_unresolvedReferences.Count > 0)
         {
             @* ─── Unresolved References ─── *@

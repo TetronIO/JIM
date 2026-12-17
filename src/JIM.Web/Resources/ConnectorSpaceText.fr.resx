@@ -446,6 +446,21 @@
   <data name="PexLabelFailingSince" xml:space="preserve">
     <value>En échec depuis</value>
   </data>
+  <data name="PexNotConfirmedInformation" xml:space="preserve">
+    <value>Non confirmée par l’importation</value>
+  </data>
+  <data name="PexLabelNotConfirmedImports" xml:space="preserve">
+    <value>Importations sans confirmation</value>
+  </data>
+  <data name="PexNotConfirmedSentAgain" xml:space="preserve">
+    <value>Chaque importation qui ne montre toujours pas la modification la signale, et JIM la renvoie lors de la prochaine exécution d’exportation.</value>
+  </data>
+  <data name="PexLabelNotConfirmedSince" xml:space="preserve">
+    <value>Non confirmée depuis</value>
+  </data>
+  <data name="PexLabelLastNotConfirmed" xml:space="preserve">
+    <value>Dernière non-confirmation</value>
+  </data>
   <data name="PexLabelLastAttempted" xml:space="preserve">
     <value>Dernière tentative</value>
   </data>
