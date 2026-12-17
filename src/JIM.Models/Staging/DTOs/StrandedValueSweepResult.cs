@@ -66,6 +66,20 @@ public class StrandedValueSweepResult
     public int PendingExportChangesWithdrawn { get; set; }
 
     /// <summary>
+    /// How many times an export Synchronisation Rule set to Recall its values had them cleared from an account it stopped
+    /// covering because the value recall took the Metaverse Object out of its scope (#3256), as a synchronisation clears them.
+    /// Each is recorded on its object's execution item.
+    /// </summary>
+    public int ExportRuleValuesRecalled { get; set; }
+
+    /// <summary>
+    /// How many accounts another export Synchronisation Rule took over because the value recall took the Metaverse Object out
+    /// of the scope of the rule managing them (#3256), as a synchronisation hands them over. Each is recorded on its object's
+    /// execution item.
+    /// </summary>
+    public int AccountsHandedToAnotherExportRule { get; set; }
+
+    /// <summary>
     /// True when the sweep was armed but the #1605 Full Import gate was closed, so nothing above was
     /// touched: no recall, no marking, nothing staged. The arming stays in place for the next run. Every
     /// counter above is zero when this is true.

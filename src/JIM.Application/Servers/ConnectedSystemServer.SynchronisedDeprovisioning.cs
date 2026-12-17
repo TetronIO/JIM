@@ -236,7 +236,8 @@ public partial class ConnectedSystemServer
                     reElectedDetailMessage: $"Connected System '{connectedSystem.Name}' is being deprovisioned; a surviving contributor was re-elected for the recalled attribute value(s).",
                     clearedDetailMessage: $"Connected System '{connectedSystem.Name}' is being deprovisioned; the recalled attribute value(s) had no remaining contributor and were cleared.",
                     trackActivityProgress: false,
-                    skipMetaverseObjectsPendingDeletion: true);
+                    skipMetaverseObjectsPendingDeletion: true,
+                    deletedConnectedSystemId: task.ConnectedSystemId);
 
                 result.ResidueMetaverseObjectsProcessed += residueResult.MetaverseObjectsProcessed;
                 result.ResidueValuesRecalled += residueResult.ValuesRecalled;
@@ -244,6 +245,8 @@ public partial class ConnectedSystemServer
                 result.AttributesCleared += residueResult.AttributesCleared;
                 result.PendingExportsStaged += residueResult.PendingExportsStaged;
                 result.PendingExportChangesWithdrawn += residueResult.PendingExportChangesWithdrawn;
+                result.ExportRuleValuesRecalled += residueResult.ExportRuleValuesRecalled;
+                result.AccountsHandedToAnotherExportRule += residueResult.AccountsHandedToAnotherExportRule;
 
                 // An object the residue recall held back (#2336) still carries this system's provenance, which the final
                 // deletion would sever. Fail as the object pass does, the system fenced and the next run starting over.
@@ -285,16 +288,19 @@ public partial class ConnectedSystemServer
             $"{result.AttributesCleared:N0} cleared (no remaining contributor); " +
             $"{result.MetaverseObjectsDeleted:N0} Metaverse Object(s) deleted and {result.MetaverseObjectsMarkedForDeletion:N0} marked for deletion by Deletion Rules; " +
             $"{result.ResidueValuesRecalled:N0} residual value(s) recalled by provenance across {result.ResidueMetaverseObjectsProcessed:N0} Metaverse Object(s); " +
-            $"{result.PendingExportsStaged:N0} Pending Export(s) staged. The Connected System has been deleted.";
+            $"{result.PendingExportsStaged:N0} Pending Export(s) staged, {result.ExportRuleValuesRecalled:N0} export rule recall(s) of values from surviving accounts, " +
+            $"{result.AccountsHandedToAnotherExportRule:N0} account(s) handed to another export rule. The Connected System has been deleted.";
 
         Log.Information(
             "ExecuteSynchronisedDeprovisioningAsync: Connected System {ConnectedSystemId}: {CsoCount} Connected System Object(s) processed, " +
             "{ReElectedCount} attribute(s) re-elected, {ClearedCount} attribute(s) cleared, {MvoDeletedCount} Metaverse Object(s) deleted, " +
             "{MvoMarkedCount} Metaverse Object(s) marked for deletion, {ResidueValueCount} residual value(s) recalled across {ResidueObjectCount} object(s), " +
-            "{PendingExportCount} Pending Export(s) staged, {WithdrawnCount} queued Pending Export change(s) withdrawn as already current; system deleted.",
+            "{PendingExportCount} Pending Export(s) staged, {WithdrawnCount} queued Pending Export change(s) withdrawn, " +
+            "{ExportRuleRecallCount} export rule recall(s) of values from surviving accounts, {HandedOverCount} account(s) handed to another export rule; system deleted.",
             task.ConnectedSystemId, result.ConnectedSystemObjectsProcessed, result.AttributesReElected, result.AttributesCleared,
             result.MetaverseObjectsDeleted, result.MetaverseObjectsMarkedForDeletion, result.ResidueValuesRecalled,
-            result.ResidueMetaverseObjectsProcessed, result.PendingExportsStaged, result.PendingExportChangesWithdrawn);
+            result.ResidueMetaverseObjectsProcessed, result.PendingExportsStaged, result.PendingExportChangesWithdrawn,
+            result.ExportRuleValuesRecalled, result.AccountsHandedToAnotherExportRule);
 
         return result;
     }
@@ -348,6 +354,8 @@ public partial class ConnectedSystemServer
         var pendingMvoDeletions = new List<(MetaverseObject Mvo, List<MetaverseObjectAttributeValue> FinalAttributeValues)>();
         var preRecallAttributeSnapshots = new Dictionary<Guid, List<MetaverseObjectAttributeValue>>();
         var scopeExitCandidates = new List<(MetaverseObject Mvo, ActivityRunProfileExecutionItem ExecutionItem)>();
+        var coverageStarted = new List<ExportRuleCoverage>();
+        var coverageEnded = new List<(Guid ConnectedSystemObjectId, int SyncRuleId)>();
 
         // The Metaverse Object deletion rule delegate: evaluates and applies the marking fields via the
         // shared applier (also used by the post-clear reconciliation sweep, #1605), then queues the fate at
@@ -422,6 +430,9 @@ public partial class ConnectedSystemServer
             var statusBeforeObsoletion = connectedSystemObject.Status;
             connectedSystemObject.Status = ConnectedSystemObjectStatus.Obsolete;
 
+            // Held before the core breaks the join: a connection-scoped export rule is re-evaluated for this identity below.
+            var joinedMetaverseObject = connectedSystemObject.MetaverseObject;
+
             var obsoletionResult = await ConnectedSystemObjectObsoletionService.ProcessObsoleteConnectedSystemObjectAsync(
                 connectedSystemObject,
                 systemSyncRules,
@@ -455,6 +466,17 @@ public partial class ConnectedSystemServer
                 continue;
             }
 
+            // The identity no longer holds this system's object, which a synchronisation's export evaluation sees because it runs
+            // after the page has deleted it. Here the object is deleted later in the batch, so the evaluation is told: the
+            // system's own account for the identity is forgotten (its rules have nothing to say about rows that are going), and
+            // the connection is dropped from the connection criteria's answers (#2021).
+            if (obsoletionResult.DisconnectedMetaverseObjectId is { } disconnectedMetaverseObjectId)
+            {
+                ForgetDeletedSystemAccounts(exportEvaluationCache, [disconnectedMetaverseObjectId], task.ConnectedSystemId);
+                await Application.ExportEvaluation.RecordJoinChangeInCacheAsync(exportEvaluationCache, disconnectedMetaverseObjectId,
+                    connectedSystemObject.TypeId, joined: false);
+            }
+
             quietCsoDeletions.AddRange(obsoletionResult.QuietCsoDeletions);
             csoDeletions.AddRange(obsoletionResult.CsoDeletions);
             executionItems.AddRange(obsoletionResult.ExecutionItems);
@@ -468,17 +490,31 @@ public partial class ConnectedSystemServer
                 derivedInputMarks.Collect(mvoChange.Mvo, mvoChange.Additions.Concat(mvoChange.Removals));
             }
 
-            ExportEvaluationResult? exportEvaluation = null;
-            if (obsoletionResult.ExportEvaluation is { } exportEvaluationInput)
+            // What the export rules are asked about the identity: the values the recall changed, or, where the recall changed none,
+            // only the scope question, because the lost connection alone can move a connection-scoped rule, as a synchronisation
+            // asks it (SyncTaskProcessorBase.QueueConnectionScopeEvaluation). An identity about to be deleted is not asked: its
+            // deletion cascade stages its deprovisioning.
+            var exportEvaluationQuestion = obsoletionResult.ExportEvaluation;
+            if (exportEvaluationQuestion == null && joinedMetaverseObject != null && obsoletionResult.DisconnectedMetaverseObjectId != null &&
+                obsoletionResult.MvoDeletionDecision?.Fate != MvoDeletionFate.DeletedImmediately &&
+                exportEvaluationCache.ConnectionCriteriaObjectTypeIds.Contains(connectedSystemObject.TypeId))
             {
-                // Stage the resulting export changes for mapped target systems. Recall semantics: the
-                // deprovisioning updates existing target objects and never provisions new ones.
+                exportEvaluationQuestion = (joinedMetaverseObject, [], []);
+            }
+
+            ExportEvaluationResult? exportEvaluation = null;
+            if (exportEvaluationQuestion is { } exportEvaluationInput)
+            {
+                // Stage the resulting export changes for mapped target systems. Recall semantics: the deprovisioning updates
+                // existing target objects and never provisions new ones. It does take the identity out of export scope as a
+                // synchronisation's own change would, so the evaluation also hands accounts over, records coverage and clears
+                // what a rule set to Recall its values wrote, exactly as synchronisation does (#3255).
                 try
                 {
                     exportEvaluation = await Application.ExportEvaluation.EvaluateExportRulesWithNoNetChangeDetectionAsync(
                         exportEvaluationInput.Mvo, exportEvaluationInput.ChangedAttributes, exportEvaluationCache,
                         deferSave: true, removedAttributes: exportEvaluationInput.RemovedAttributes,
-                        existingPendingExports: stagedPendingExports, recallSemantics: true);
+                        existingPendingExports: stagedPendingExports, recallSemantics: true, evaluatesScopeChange: true);
                 }
                 catch (ScopingCriterionFailedException scopingEx)
                 {
@@ -493,32 +529,34 @@ public partial class ConnectedSystemServer
                 }
             }
 
-            if (obsoletionResult.ExportEvaluation is { } evaluatedInput && exportEvaluation is not null)
+            if (exportEvaluationQuestion is { } evaluatedInput && exportEvaluation is not null)
             {
                 var newlyStagedExports = exportEvaluation.PendingExports
                     .Where(pendingExport => !stagedPendingExports.Contains(pendingExport))
                     .ToList();
                 stagedPendingExports.AddRange(newlyStagedExports);
 
-                // Gated as synchronisation gates its scope-exit evaluation: only an object whose values changed is
-                // re-evaluated, and one about to be deleted immediately has no export evaluation here at all (its
-                // deletion cascade stages its deprovisioning instead). Evaluated after the batch persists; see Step 5.
-                if (obsoletionResult.MvoAttributeChange is { } changeForOutcomes)
-                {
-                    scopeExitCandidates.Add((evaluatedInput.Mvo, changeForOutcomes.ExecutionItem));
+                // The identity's own item records what the export evaluation did, beside its scope exits, as synchronisation
+                // records them; the object's item is the one the obsoletion core opened for it (one per object).
+                var outcomeItem = obsoletionResult.MvoAttributeChange?.ExecutionItem ?? obsoletionResult.ExecutionItems.FirstOrDefault()
+                    ?? throw new InvalidOperationException(
+                        $"ProcessDeprovisioningBatchAsync: Connected System Object {connectedSystemObject.Id} was disconnected from Metaverse Object {evaluatedInput.Mvo.Id} " +
+                        "but the obsoletion core recorded no execution item for it, so the export evaluation's outcomes cannot be recorded.");
 
-                    // Changes queued for the object's targets that they no longer need were withdrawn (#2011), recorded on
-                    // the object's item beside its scope exits, as synchronisation records them. Not for the system being
-                    // deleted: its objects are deleted in this batch (Step 2), so the record would name, and its snapshot
-                    // reference, rows that are gone; they go with the system, as the preview says of every export to it.
-                    var withdrawals = exportEvaluation.Withdrawals
-                        .Where(withdrawal => withdrawal.ConnectedSystemId != task.ConnectedSystemId)
-                        .ToList();
-                    result.PendingExportChangesWithdrawn += await RecordRecallWithdrawalsAsync(changeForOutcomes.ExecutionItem,
-                        withdrawals, exportEvaluationCache, activity,
-                        recordOutcomes: syncOutcomeTrackingLevel != ActivityRunProfileExecutionItemSyncOutcomeTrackingLevel.None,
-                        snapshotChanges: csoChangeTrackingEnabled);
-                }
+                // Evaluated after the batch persists; see Step 5.
+                scopeExitCandidates.Add((evaluatedInput.Mvo, outcomeItem));
+
+                // Changes queued for the object's targets that they no longer need were withdrawn (#2011), the values a rule
+                // recalled and the accounts handed over (#3255), recorded on the object's item beside its scope exits. Not for
+                // the system being deleted: its objects are deleted in this batch (Step 2), so the record would name, and its
+                // snapshot reference, rows that are gone; they go with the system, as the preview says of every export to it.
+                var scopeChange = await RecordExportScopeChangeAsync(outcomeItem, exportEvaluation, exportEvaluationCache, activity,
+                    task.ConnectedSystemId,
+                    recordOutcomes: syncOutcomeTrackingLevel != ActivityRunProfileExecutionItemSyncOutcomeTrackingLevel.None,
+                    snapshotChanges: csoChangeTrackingEnabled, coverageStarted, coverageEnded);
+                result.PendingExportChangesWithdrawn += scopeChange.Withdrawn;
+                result.ExportRuleValuesRecalled += scopeChange.Recalled;
+                result.AccountsHandedToAnotherExportRule += scopeChange.HandedOver;
             }
 
             result.ConnectedSystemObjectsProcessed++;
@@ -581,6 +619,9 @@ public partial class ConnectedSystemServer
         // Connected System's own next synchronisation resolves it normally and reasserts the value (FR 10,
         // Sticky). See StripUnresolvedGeneratedExportMarkers (ConnectedSystemServer.SyncRuleDeletionRecall.cs).
         StripUnresolvedGeneratedExportMarkers(stagedPendingExports, nameof(ProcessDeprovisioningBatchAsync));
+
+        // The export rule coverage the batch's evaluations started and ended (#3255), written as the worker's page flush writes it.
+        await PersistExportRuleCoverageAsync(coverageStarted, coverageEnded);
 
         if (stagedPendingExports.Count > 0)
         {

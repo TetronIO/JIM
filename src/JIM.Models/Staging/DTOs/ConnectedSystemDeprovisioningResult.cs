@@ -69,4 +69,18 @@ public class ConnectedSystemDeprovisioningResult
     /// execution item.
     /// </summary>
     public int PendingExportChangesWithdrawn { get; set; }
+
+    /// <summary>
+    /// How many times an export Synchronisation Rule set to Recall its values had them cleared from an account it stopped
+    /// covering because the recall took the Metaverse Object out of its scope (#3255), as a synchronisation clears them.
+    /// Only counted where the recall is a Connected System's deletion. Each is recorded on its object's execution item.
+    /// </summary>
+    public int ExportRuleValuesRecalled { get; set; }
+
+    /// <summary>
+    /// How many accounts another export Synchronisation Rule took over because the recall took the Metaverse Object out of
+    /// the scope of the rule managing them (#3255), as a synchronisation hands them over. Only counted where the recall is a
+    /// Connected System's deletion. Each is recorded on its object's execution item.
+    /// </summary>
+    public int AccountsHandedToAnotherExportRule { get; set; }
 }
