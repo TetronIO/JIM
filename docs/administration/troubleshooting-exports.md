@@ -74,7 +74,14 @@ The SQL Connector's messages begin `The database refused the change (...)`, nami
 
 ## :material-clock-alert-outline: **Export Pending**: `We exported a change, but did not get confirmation of it`
 
-**What it means.** JIM exported a change, but the confirming import read back a different value, or none. The Connected System changed the value as it stored it (often its case), the import does not return that attribute, or the system accepted the write and did not keep it. Every import that still does not show the change reports it again, Full or Delta, whether or not it returns the object, and JIM sends it again once, at the next Export run, however many imports reported it in between. From the second such import in a row, the item also says how many imports in a row have not confirmed the export and when the first of them ran, and the object's Pending Export shows the same under **Not Confirmed by Import** (in the REST API and `Get-JIMPendingExport`, `NotConfirmedCount`, `NotConfirmedSince` and `LastNotConfirmedAt`). A count that keeps rising means the Connected System keeps not holding the value, so look at it rather than waiting for the next Export. An import that shows the value confirms the change without it being sent again, and the count ends with it.
+**What it means.** JIM exported a change, but the confirming import read back a different value, or none. The Connected System changed the value as it stored it (often its case), the import does not return that attribute, or the system accepted the write and did not keep it.
+
+**What JIM does.**
+
+- Every import that still does not show the change reports it again.
+- JIM sends the change again once, at the next Export run, however many imports reported it in between.
+- From the second such import in a row, the item says how many imports in a row have not confirmed the export and when the first of them ran. The object's Pending Export shows the same under **Not Confirmed by Import**, and [Get-JIMPendingExport](../powershell/pending-exports.md) returns it. A count that keeps rising means the Connected System keeps not holding the value: look at it rather than waiting for the next Export.
+- An import that shows the value confirms the change without sending it again, and the count ends.
 
 The same applies where the import could not read the attribute, so the item also lists it under **Attribute Values Not Imported**: an export is never confirmed by a value the import did not read.
 
