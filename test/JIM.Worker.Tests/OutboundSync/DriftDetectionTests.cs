@@ -732,6 +732,72 @@ public class DriftDetectionTests
     }
 
     /// <summary>
+    /// Export evaluation merges into a correction's Pending Export by a key that reads each change's attribute to tell a
+    /// multi-valued attribute (keyed by value) from a single-valued one. A correction's changes without their attribute were
+    /// keyed as single-valued, so the class add export evaluation staged for the same value did not meet the correction's,
+    /// and the export carried the class twice; the directory refused it (Scenario 019, "objectClass: value #0 provided more
+    /// than once").
+    /// </summary>
+    [Test]
+    public void EvaluateDrift_DriftedAttributeContributedByAMergedClass_ExportEvaluationsClassAddMergesIntoTheCorrectionsOne()
+    {
+        // Arrange - as above: the drifted attribute belongs to a merged auxiliary class the object does not carry yet.
+        var objectClassAttr = new ConnectedSystemObjectTypeAttribute
+        {
+            Id = 7960, Name = "objectClass", Type = AttributeDataType.Text,
+            AttributePlurality = AttributePlurality.MultiValued, ClassName = TargetUserType.Name
+        };
+        TargetUserType.Attributes.Add(objectClassAttr);
+        TargetUserType.Tags.Add(new ConnectedSystemObjectTypeTag { Key = ObjectTypeTags.Keys.ClassMembershipAttribute, Value = "objectClass" });
+        var badgeHolder = new ConnectedSystemObjectType { Id = 7961, Name = "badgeHolder", ConnectedSystemId = TargetSystem.Id };
+        TargetUserType.Extensions.Add(new ConnectedSystemObjectTypeExtension
+        {
+            BaseObjectTypeId = TargetUserType.Id,
+            ExtensionObjectTypeId = badgeHolder.Id,
+            ExtensionObjectType = badgeHolder
+        });
+        DisplayNameCsoAttr.ClassName = "badgeHolder";
+
+        var mvo = CreateTestMvo();
+        mvo.AttributeValues.Add(new MetaverseObjectAttributeValue
+        {
+            Id = Guid.NewGuid(), MetaverseObject = mvo, Attribute = DisplayNameMvAttr, AttributeId = DisplayNameMvAttr.Id, StringValue = "John Doe"
+        });
+        var cso = CreateTestCso(mvo);
+        cso.AttributeValues.Add(new ConnectedSystemObjectAttributeValue
+        {
+            ConnectedSystemObject = cso, Attribute = objectClassAttr, AttributeId = objectClassAttr.Id, StringValue = TargetUserType.Name
+        });
+        mvo.ConnectedSystemObjects.Add(cso);
+        var exportRule = CreateExportRule(enforceState: true);
+        var correction = Jim.DriftDetection.EvaluateDrift(cso, mvo, new List<SyncRule> { exportRule }, null).CorrectiveExports.Single();
+
+        // Act - export evaluation's own staging for the same rule: the value, and the class add it obliges, each with its attribute.
+        new SyncEngine().MergeAttributeChangesIntoPendingExport(correction,
+        [
+            new PendingExportAttributeValueChange
+            {
+                Id = Guid.NewGuid(), Attribute = DisplayNameCsoAttr, AttributeId = DisplayNameCsoAttr.Id, StringValue = "John Doe",
+                ChangeType = PendingExportAttributeChangeType.Update, SyncRuleId = exportRule.Id
+            },
+            new PendingExportAttributeValueChange
+            {
+                Id = Guid.NewGuid(), Attribute = objectClassAttr, AttributeId = objectClassAttr.Id, StringValue = "badgeHolder",
+                ChangeType = PendingExportAttributeChangeType.Add, SyncRuleId = exportRule.Id
+            }
+        ]);
+
+        // Assert
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(correction.AttributeValueChanges.Where(c => c.AttributeId == objectClassAttr.Id).Select(c => c.StringValue),
+                Is.EqualTo(new[] { "badgeHolder" }), "the class is added once");
+            Assert.That(correction.AttributeValueChanges.Count(c => c.AttributeId == DisplayNameCsoAttr.Id), Is.EqualTo(1),
+                "and the value is sent once");
+        }
+    }
+
+    /// <summary>
     /// An Initial Export Only mapping (#223) leaves its target attribute unmanaged once the Connected
     /// System Object is past provisioning, so a diverged value must not be flagged as drift.
     /// </summary>

@@ -156,6 +156,71 @@ public partial class SyncPreviewFidelityTests
         }
     }
 
+    [Test]
+    public async Task FullSync_DriftCorrectionAndFullSendBothFlowAMergedClassesAttribute_PendingExportAddsTheClassOnceAsync()
+    {
+        // Scenario 019's join: the account first joins in the synchronisation that also finds its merged auxiliary class's attribute
+        // drifted, so the correction adds the class with the value; the enforcing rule, starting to cover the account, sends the same
+        // value and the same class add. Merged with the class add twice, the modify was refused ("objectClass: value #0 provided more
+        // than once"), and the connector's fallback in parts then sent the class apart from the attribute its MUST requires.
+        ConnectedSystemObjectTypeAttribute? objectClass = null;
+        var (target, targetCso, _) = await ArrangeDirectoryAccountMatchedByItsTypeAsync(simpleMode: true, importRule: true,
+            configureBeforeSync: async (mvType, directoryType) =>
+            {
+                objectClass = new ConnectedSystemObjectTypeAttribute
+                {
+                    Name = "objectClass", Type = AttributeDataType.Text, AttributePlurality = AttributePlurality.MultiValued, Selected = true,
+                    ConnectedSystemObjectType = directoryType
+                };
+                var badgeNumber = new ConnectedSystemObjectTypeAttribute
+                {
+                    Name = "BadgeNumber", Type = AttributeDataType.Text, Selected = true, ClassName = "badgeHolder", Required = true,
+                    ConnectedSystemObjectType = directoryType
+                };
+                directoryType.Attributes.Add(objectClass);
+                directoryType.Attributes.Add(badgeNumber);
+                var badgeHolder = await CreateCsoTypeAsync(directoryType.ConnectedSystemId, "badgeHolder", []);
+                badgeHolder.Selected = false;
+                directoryType.Tags.Add(new ConnectedSystemObjectTypeTag { Key = ObjectTypeTags.Keys.ClassMembershipAttribute, Value = "objectClass" });
+                directoryType.Extensions.Add(new ConnectedSystemObjectTypeExtension
+                {
+                    BaseObjectTypeId = directoryType.Id,
+                    ExtensionObjectTypeId = badgeHolder.Id,
+                    ExtensionObjectType = badgeHolder
+                });
+                await DbContext.SaveChangesAsync();
+
+                var adExport = await CreateExportSyncRuleAsync(directoryType.ConnectedSystemId, directoryType, mvType, "AD Export", enableProvisioning: false);
+                adExport.CoverageRecordedAt = DateTime.UtcNow;
+                FlowToAttribute(adExport, badgeNumber, mvType.Attributes.First(a => a.Name == "EmployeeId"));
+                await DbContext.SaveChangesAsync();
+            });
+
+        // The account carries its structural class and no badge yet.
+        var account = SyncRepo.ConnectedSystemObjects[targetCso.Id];
+        account.AttributeValues.Add(new ConnectedSystemObjectAttributeValue
+        {
+            Id = Guid.NewGuid(), ConnectedSystemObject = account, Attribute = objectClass!, AttributeId = objectClass!.Id, StringValue = "user"
+        });
+
+        var activity = await RunFullSyncAsync(await ReloadEntityAsync(target));
+
+        var real = Flatten(MapRealOutcomeTree(activity)).ToList();
+        var staged = SyncRepo.PendingExports.Values.Where(pe => pe.ConnectedSystemObjectId == targetCso.Id).ToList();
+        var classChanges = staged.SelectMany(pe => pe.AttributeValueChanges).Where(c => c.AttributeId == objectClass.Id).ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(real.Select(n => n.OutcomeType), Does.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.DriftCorrection),
+                "arrange: the run corrects the badge the account lacks");
+            Assert.That(staged, Has.Count.EqualTo(1), "one Pending Export for the account");
+            Assert.That(classChanges.Select(c => (c.ChangeType, c.StringValue)),
+                Is.EqualTo(new[] { (PendingExportAttributeChangeType.Add, (string?)"badgeHolder") }),
+                "the class the badge obliges is added once, however many of the run's stagings obliged it");
+            Assert.That(staged.Single().AttributeValueChanges.Count(c => c.AttributeId != objectClass.Id), Is.EqualTo(1),
+                "with the badge itself, once");
+        }
+    }
+
     /// <summary>
     /// A directory account, already joined to its Metaverse Object, that holds a drifted display name (an enforcing rule corrects it) and the
     /// Employee ID an add-on rule, set to Recall its values, wrote. Synchronising it flows its Title into the Metaverse Type, which
