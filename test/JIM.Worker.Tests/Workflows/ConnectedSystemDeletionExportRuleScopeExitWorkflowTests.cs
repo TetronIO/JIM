@@ -258,8 +258,8 @@ public class ConnectedSystemDeletionExportRuleScopeExitWorkflowTests : ExportRul
     // ------------------------------------------------------------------------------------------------------------------
     // Fair controls: the object leaves through an ordinary synchronisation as it does in real life (it is deleted in the source,
     // so its Connected System Object is obsoleted, imported and synchronised), which recalls what it contributed. The deletion
-    // must produce what these produce. (An obsoleted object's own item does not carry the export outcomes in a synchronisation,
-    // which records them only on an item registered for the Metaverse Object, so these controls assert the staged state.)
+    // must produce what these produce. (These controls assert the staged state; the outcomes the synchronisation records for the
+    // obsoleted object are asserted in ObsoletedObjectExportRuleScopeExitWorkflowTests.)
     // ------------------------------------------------------------------------------------------------------------------
 
     [Test]
