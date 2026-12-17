@@ -57,6 +57,19 @@ public class ConfigurationChangePreviewGroup
     public string? NewValue { get; set; }
 
     /// <summary>
+    /// The Synchronisation Rule the outcome names: the rule that takes the account over or provisions it. Null where
+    /// the outcome names no rule.
+    /// </summary>
+    /// <remarks>
+    /// A plain column with no foreign key: the rule may be deleted after the preview ran, and the preview must stay
+    /// readable (the same reasoning as an audit row naming an object by plain id).
+    /// </remarks>
+    public int? SyncRuleId { get; set; }
+
+    /// <summary>The rule's name as it was when the preview ran, snapshotted for the same reason.</summary>
+    public string? SyncRuleName { get; set; }
+
+    /// <summary>
     /// The pattern a detector recognised across this group's deltas ("email domain changed", "moved to a different
     /// OU"), or null when none did. The column exists from the start so the detector registry needs no migration;
     /// nothing populates it yet.

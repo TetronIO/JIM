@@ -1970,4 +1970,16 @@
   <data name="ActivityEffectScopeExit" xml:space="preserve">
     <value>La modification de {0} s’applique la prochaine fois qu’un objet Metaverse sort du périmètre de cette règle. Aucune synchronisation n’est nécessaire, et les objets déjà sortis ne sont pas concernés.</value>
   </data>
+  <data name="ActivityWordingTakenOverBy" xml:space="preserve">
+    <value>, repris par {0}</value>
+  </data>
+  <data name="ActivityWordingProvisionedBy" xml:space="preserve">
+    <value>, par {0}</value>
+  </data>
+  <data name="ActivityWordingManagedBy" xml:space="preserve">
+    <value>Géré par</value>
+  </data>
+  <data name="ActivityWordingTakenOverByColumn" xml:space="preserve">
+    <value>Repris par</value>
+  </data>
 </root>

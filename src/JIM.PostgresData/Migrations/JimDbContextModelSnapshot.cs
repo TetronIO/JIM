@@ -2566,6 +2566,12 @@ namespace JIM.PostgresData.Migrations
                     b.Property<string>("PatternKey")
                         .HasColumnType("text");
 
+                    b.Property<int?>("SyncRuleId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("SyncRuleName")
+                        .HasColumnType("text");
+
                     b.Property<int>("TransitionType")
                         .HasColumnType("integer");
 
@@ -2669,6 +2675,12 @@ namespace JIM.PostgresData.Migrations
                         .HasColumnType("text");
 
                     b.Property<string>("PatternKey")
+                        .HasColumnType("text");
+
+                    b.Property<int?>("SyncRuleId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("SyncRuleName")
                         .HasColumnType("text");
 
                     b.Property<int>("TransitionType")

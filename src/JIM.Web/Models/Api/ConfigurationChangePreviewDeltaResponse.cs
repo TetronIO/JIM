@@ -62,6 +62,18 @@ public class ConfigurationChangePreviewDeltaResponse
     public string? NewValue { get; set; }
 
     /// <summary>
+    /// The Synchronisation Rule this outcome names: the rule that would take the account over or provision it. Null
+    /// where the outcome names no rule.
+    /// </summary>
+    public int? SyncRuleId { get; set; }
+
+    /// <summary>
+    /// The name of that Synchronisation Rule as it was when the preview ran, so the preview stays readable after the
+    /// rule is renamed or deleted. Null where the outcome names no rule.
+    /// </summary>
+    public string? SyncRuleName { get; set; }
+
+    /// <summary>
     /// What kind of edit this row describes, taking the same values as a group's own key. Per row, so a group that
     /// covers a mixture of edits can still be read by the kind each object makes. Null where nothing recognised it.
     /// </summary>
@@ -91,6 +103,8 @@ public class ConfigurationChangePreviewDeltaResponse
             AttributeName = delta.AttributeName,
             OldValue = delta.OldValue,
             NewValue = delta.NewValue,
+            SyncRuleId = delta.SyncRuleId,
+            SyncRuleName = delta.SyncRuleName,
             PatternKey = delta.PatternKey,
             MatchCandidates = [.. delta.MatchCandidates.OrderBy(c => c.Ordinal).Select(MatchCandidateDto.FromModel)]
         };

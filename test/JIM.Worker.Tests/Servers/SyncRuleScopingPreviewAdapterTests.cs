@@ -770,6 +770,82 @@ public class SyncRuleScopingPreviewAdapterTests
         Assert.That(deltas.Select(d => d.TransitionType), Does.Not.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.PendingExportChangesWithdrawn));
     }
 
+    [Test]
+    public async Task EvaluateDeltasAsync_ExportNarrowingOfTheManagingRuleWhileAProvisioningRuleCovers_ReportsTheHandOverNamingTheCoveringRuleAsync()
+    {
+        var account = GivenCreatingRuleThatAProvisioningRuleWouldTakeTheAccountOverFrom(OutboundOutOfScopeAction.LeaveValues);
+        account.Status = ConnectedSystemObjectStatus.Normal;
+
+        var deltas = await EvaluateAsync(ProposalScopedTo("Marketing"));
+
+        var handOver = deltas.Where(d => d.TransitionType == ActivityRunProfileExecutionItemSyncOutcomeType.HandedToAnotherExportRule).ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(handOver, Has.Count.EqualTo(1));
+            Assert.That(handOver[0].SyncRuleId, Is.EqualTo(SiblingRuleId));
+            Assert.That(handOver[0].SyncRuleName, Is.EqualTo("Manager Attributes"));
+            Assert.That(handOver[0].OldValue, Is.EqualTo(_rule.Name));
+            Assert.That(handOver[0].NewValue, Is.EqualTo("Manager Attributes"));
+            Assert.That(handOver[0].ConnectedSystemObjectId, Is.EqualTo(account.Id));
+            Assert.That(handOver[0].ConnectedSystemId, Is.EqualTo(SystemId));
+            Assert.That(deltas.Select(d => d.TransitionType), Does.Not.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.WouldLeaveExportScope));
+        }
+    }
+
+    [Test]
+    public async Task EvaluateDeltasAsync_ExportNarrowingOfTheManagingRuleWhileTwoProvisioningRulesCover_NamesTheRuleTheRunHandsTheAccountToAsync()
+    {
+        // The run hands the account to its group's lead, the first provisioning rule by id (SyncEngine.PlanExportGroups), so the
+        // preview must name that rule whatever order the Connected System's rules are read in.
+        var account = GivenCreatingRuleThatAProvisioningRuleWouldTakeTheAccountOverFrom(OutboundOutOfScopeAction.LeaveValues);
+        account.Status = ConnectedSystemObjectStatus.Normal;
+        var laterRule = AddOnSibling();
+        laterRule.Id = SiblingRuleId + 1;
+        laterRule.Name = "Later Provisioning Rule";
+        laterRule.ProvisionToConnectedSystem = true;
+        _rules.Insert(0, laterRule);
+
+        var deltas = await EvaluateAsync(ProposalScopedTo("Marketing"));
+
+        var handOver = deltas.Single(d => d.TransitionType == ActivityRunProfileExecutionItemSyncOutcomeType.HandedToAnotherExportRule);
+        Assert.That(handOver.SyncRuleId, Is.EqualTo(SiblingRuleId));
+    }
+
+    [Test]
+    public async Task EvaluateDeltasAsync_ExportNarrowingOfTheManagingRuleSetToRecallWhileAProvisioningRuleCovers_ReportsTheRecallThenTheHandOverAsync()
+    {
+        var account = GivenCreatingRuleThatAProvisioningRuleWouldTakeTheAccountOverFrom(OutboundOutOfScopeAction.RecallValues);
+        account.Status = ConnectedSystemObjectStatus.Normal;
+        GivenRuleUnderEditWritesDepartment();
+
+        var deltas = await EvaluateAsync(ProposalScopedTo("Marketing"));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(deltas.Select(d => d.TransitionType), Is.EqualTo(new[]
+            {
+                ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled,
+                ActivityRunProfileExecutionItemSyncOutcomeType.HandedToAnotherExportRule
+            }));
+            Assert.That(deltas.Last().SyncRuleId, Is.EqualTo(SiblingRuleId));
+        }
+    }
+
+    [Test]
+    public async Task EvaluateDeltasAsync_ExportNarrowingOfAnAddOnRuleOnAnAccountAnotherRuleManages_NamesNoRuleOnTheScopeExitAsync()
+    {
+        GivenAddOnRuleThatCoveredAnAccountThatStays(OutboundOutOfScopeAction.LeaveValues);
+
+        var deltas = await EvaluateAsync(ProposalScopedTo("Marketing"));
+
+        var exit = deltas.Single(d => d.TransitionType == ActivityRunProfileExecutionItemSyncOutcomeType.WouldLeaveExportScope);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(exit.SyncRuleId, Is.Null);
+            Assert.That(deltas.Select(d => d.TransitionType), Does.Not.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.HandedToAnotherExportRule));
+        }
+    }
+
     [TestCase(OutboundOutOfScopeAction.LeaveValues, TestName = "EvaluateDeltasAsync_ExportNarrowingOfTheCreatingRuleWhileAProvisioningRuleCoversAndTheCreateIsUnsent_ReportsTheProvisioningAsCancelledUnderLeaveAsync")]
     [TestCase(OutboundOutOfScopeAction.RecallValues, TestName = "EvaluateDeltasAsync_ExportNarrowingOfTheCreatingRuleWhileAProvisioningRuleCoversAndTheCreateIsUnsent_ReportsTheProvisioningAsCancelledUnderRecallAsync")]
     public async Task EvaluateDeltasAsync_ExportNarrowingOfTheCreatingRuleWhileAProvisioningRuleCoversAndTheCreateIsUnsent_ReportsTheProvisioningAsCancelledAsync(OutboundOutOfScopeAction action)
@@ -789,6 +865,9 @@ public class SyncRuleScopingPreviewAdapterTests
                 "and so is the account the covering rule creates in its place, as no existing account (the run records both)");
             Assert.That(deltas.Select(d => d.TransitionType), Does.Not.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.WouldLeaveExportScope),
                 "and the account is not treated as kept by the covering rule");
+            Assert.That(deltas.Single(d => d.TransitionType == ActivityRunProfileExecutionItemSyncOutcomeType.Provisioned).SyncRuleId, Is.EqualTo(SiblingRuleId),
+                "and the account's creation names the rule that provisions it");
+            Assert.That(deltas.Single(d => d.TransitionType == ActivityRunProfileExecutionItemSyncOutcomeType.Provisioned).SyncRuleName, Is.EqualTo("Manager Attributes"));
         }
     }
 
@@ -805,7 +884,8 @@ public class SyncRuleScopingPreviewAdapterTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(deltas.Select(d => d.TransitionType), Does.Not.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.ProvisioningCancelled));
-            Assert.That(deltas.Select(d => d.TransitionType), Does.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.WouldLeaveExportScope), "the covering rule takes it over, as before");
+            Assert.That(deltas.Select(d => d.TransitionType), Does.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.HandedToAnotherExportRule), "the covering rule takes it over");
+            Assert.That(deltas.Select(d => d.TransitionType), Does.Not.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.WouldLeaveExportScope), "which is not a deprovisioning");
         }
     }
 
@@ -829,7 +909,7 @@ public class SyncRuleScopingPreviewAdapterTests
     }
 
     [Test]
-    public async Task EvaluateDeltasAsync_ExportNarrowingOfTheCreatingRuleSetToRecallWhileTheCreateWasSentWithoutTheRulesValue_ReportsAScopeExitOnlyAsync()
+    public async Task EvaluateDeltasAsync_ExportNarrowingOfTheCreatingRuleSetToRecallWhileTheCreateWasSentWithoutTheRulesValue_ReportsTheHandOverOnlyAsync()
     {
         // The Create that may have been sent carries nothing for the attribute, so the account cannot hold a value to clear.
         var account = GivenCreatingRuleThatAProvisioningRuleWouldTakeTheAccountOverFrom(OutboundOutOfScopeAction.RecallValues);
@@ -840,7 +920,7 @@ public class SyncRuleScopingPreviewAdapterTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(deltas.Select(d => d.TransitionType), Does.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.WouldLeaveExportScope));
+            Assert.That(deltas.Select(d => d.TransitionType), Does.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.HandedToAnotherExportRule));
             Assert.That(deltas.Select(d => d.TransitionType), Does.Not.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled));
         }
     }

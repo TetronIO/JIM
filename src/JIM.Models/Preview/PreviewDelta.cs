@@ -35,6 +35,13 @@ namespace JIM.Models.Preview;
 /// <param name="MatchCandidates">
 /// For a predicted ambiguous match, the objects it would find (#2052), as an Activity item would record them.
 /// </param>
+/// <param name="SyncRuleId">
+/// The Synchronisation Rule the outcome names: the rule that takes the account over or provisions it. Null where the
+/// outcome names no rule.
+/// </param>
+/// <param name="SyncRuleName">
+/// The name of that rule, snapshotted so the preview stays readable after the rule is renamed or deleted.
+/// </param>
 public record PreviewDelta(
     ActivityRunProfileExecutionItemSyncOutcomeType TransitionType,
     string? ObjectDisplayName = null,
@@ -46,4 +53,6 @@ public record PreviewDelta(
     string? AttributeName = null,
     string? OldValue = null,
     string? NewValue = null,
-    IReadOnlyList<MatchCandidateSnapshot>? MatchCandidates = null);
+    IReadOnlyList<MatchCandidateSnapshot>? MatchCandidates = null,
+    int? SyncRuleId = null,
+    string? SyncRuleName = null);

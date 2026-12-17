@@ -2622,4 +2622,20 @@
     <value>The change to {0} applies the next time a Metaverse Object leaves this rule's scope. No synchronisation is needed, and objects that have already left are unaffected.</value>
     <comment>{0} is the list of changed settings</comment>
   </data>
+  <data name="ActivityWordingTakenOverBy" xml:space="preserve">
+    <value>, taken over by {0}</value>
+    <comment>Appended to a summary row for an account handed to another export rule: {0} is the Synchronisation Rule that takes it over</comment>
+  </data>
+  <data name="ActivityWordingProvisionedBy" xml:space="preserve">
+    <value>, by {0}</value>
+    <comment>Appended to a summary row for an account created afresh: {0} is the Synchronisation Rule that provisions it</comment>
+  </data>
+  <data name="ActivityWordingManagedBy" xml:space="preserve">
+    <value>Managed by</value>
+    <comment>Column heading in a preview drill-down for a hand-over: the rule that managed the account</comment>
+  </data>
+  <data name="ActivityWordingTakenOverByColumn" xml:space="preserve">
+    <value>Taken over by</value>
+    <comment>Column heading in a preview drill-down for a hand-over: the rule that takes the account over</comment>
+  </data>
 </root>

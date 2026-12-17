@@ -627,7 +627,9 @@ public partial class ConnectedSystemServer
                 ConnectedSystemObjectId: handOver.ConnectedSystemObjectId,
                 ConnectedSystemId: handOver.ConnectedSystemId,
                 OldValue: handOver.DepartedSyncRuleName,
-                NewValue: handOver.CoveringSyncRuleName);
+                NewValue: handOver.CoveringSyncRuleName,
+                SyncRuleId: handOver.CoveringSyncRuleId,
+                SyncRuleName: handOver.CoveringSyncRuleName);
         }
 
         foreach (var recall in outbound.Recalls.Where(recall => recall.ConnectedSystemId != pass.ConnectedSystemId))

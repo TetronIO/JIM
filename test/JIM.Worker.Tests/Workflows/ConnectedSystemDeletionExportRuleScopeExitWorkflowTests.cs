@@ -341,6 +341,23 @@ public class ConnectedSystemDeletionExportRuleScopeExitWorkflowTests : ExportRul
     }
 
     [Test]
+    public async Task Preview_ManagingRuleLeavesScope_HandOverNamesTheCoveringRuleAsync()
+    {
+        var a = await ArrangeAsync(OutboundOutOfScopeAction.RecallValues, AddOnScope.None, addOnProvisions: true, baseScopedOnDisplayName: true);
+
+        var handOver = (await PreviewAsync(a.Hr))
+            .Single(d => d.TransitionType == ActivityRunProfileExecutionItemSyncOutcomeType.HandedToAnotherExportRule &&
+                         d.ConnectedSystemObjectId == AdAccount(a).Id);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(handOver.SyncRuleId, Is.EqualTo(a.AddOn.Id));
+            Assert.That(handOver.SyncRuleName, Is.EqualTo(a.AddOn.Name));
+            Assert.That(handOver.NewValue, Is.EqualTo(a.AddOn.Name));
+        }
+    }
+
+    [Test]
     public async Task PreviewEqualsExecution_AddOnRuleLeavesScopeBecauseTheConnectionIsLost_PreviewStatesTheClearAsync()
     {
         var a = await ArrangeAsync(OutboundOutOfScopeAction.RecallValues, AddOnScope.ConnectionToHr, recallOnObsoletion: false);
