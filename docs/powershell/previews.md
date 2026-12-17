@@ -149,7 +149,7 @@ Without `-Wait`, the result of starting the preview: its Activity id, and what v
 | `HasFailed` | `bool` | True when any stage failed. Nothing in this response should be read as authoritative when it is: a preview that failed part-way has seen an arbitrary subset of the population. |
 | `ValidationFindings` | `object[]` | What stage 1 found about the proposal itself. Each has `Severity`, `Message`, `PropertyName` and `MetaverseAttributeName`. |
 | `ImpactCounts` | `object[]` | Stage 2's counts per transition, taken over every object the change could affect. Separate from the summary groups, which come from evaluating each object; a preview may report one and not the other. Each has `TransitionType`, `ObjectCount`, `ConnectedSystemId` and `MetaverseObjectTypeId`. |
-| `Groups` | `object[]` | The summary groups, largest first. Counts here are exact even where drill-down rows were capped. Each has `Id`, `TransitionType`, `MetaverseObjectTypeId`, `MetaverseObjectTypeName`, `ConnectedSystemId`, `ConnectedSystemName`, `AttributeName`, `OldValue`, `NewValue`, `PatternKey`, `ObjectCount` and `DeltasSampled`. |
+| `Groups` | `object[]` | The summary groups, largest first. Counts here are exact even where drill-down rows were capped. Each has `Id`, `TransitionType`, `MetaverseObjectTypeId`, `MetaverseObjectTypeName`, `ConnectedSystemId`, `ConnectedSystemName`, `AttributeName`, `OldValue`, `NewValue`, `SyncRuleId`, `SyncRuleName`, `PatternKey`, `ObjectCount` and `DeltasSampled`. |
 | `EstimatedAffectedObjects` | `int` | How many objects the change was expected to touch, estimated before evaluation began. |
 | `EstimatedDeltaRows` | `long` | How many drill-down rows the change was expected to produce, estimated before evaluation began. |
 | `DeltaPersistence` | `string` | Whether drill-down rows were kept in full or capped per group. Group counts are exact either way; this says only how much can be drilled into. One of `Full` or `Capped`. |
@@ -322,7 +322,7 @@ Get-JIMConfigurationChangePreview -ActivityId <guid>
 
 ### Output
 
-The preview, with each stage's results as far as it has got; it is safe to read while the preview runs. IsComplete means every stage that was going to run has finished: an empty summary means nothing would change only once it is `$true`.
+The preview, with each stage's results as far as it has got; it is safe to read while the preview runs. IsComplete means every stage that was going to run has finished: an empty summary means nothing would change only once it is `$true`. Each group names the Synchronisation Rule it concerns in SyncRuleId and SyncRuleName, where it names one: the rule that takes an account over (HandedToAnotherExportRule) or provisions it afresh. Both are empty where the group names no rule.
 
 Properties as under [New-JIMConfigurationChangePreview](#new-jimconfigurationchangepreview).
 <!-- END GENERATED: Get-JIMConfigurationChangePreview -->
@@ -385,7 +385,7 @@ Get-JIMConfigurationChangePreviewDelta -ActivityId <guid> -All [-GroupId <guid>]
 
 ### Output
 
-Each row: what the proposed change would do to one object. PatternKey takes the same values as on a summary group (see `Get-JIMConfigurationChangePreview`). MatchCandidates is empty unless the row is WouldMatchAmbiguously.
+Each row: what the proposed change would do to one object. PatternKey takes the same values as on a summary group (see `Get-JIMConfigurationChangePreview`). MatchCandidates is empty unless the row is WouldMatchAmbiguously. SyncRuleId and SyncRuleName name the Synchronisation Rule the row concerns, where it names one (the rule that takes an account over or provisions it afresh), and are empty otherwise.
 
 | Property | Type | Description |
 |----------|------|-------------|
@@ -400,6 +400,8 @@ Each row: what the proposed change would do to one object. PatternKey takes the 
 | `AttributeName` | `string` | The attribute whose value would change, for an Attribute Flow change; empty otherwise. |
 | `OldValue` | `string` | The attribute's value before the change, for an Attribute Flow change; empty where it has none. |
 | `NewValue` | `string` | The attribute's value after the change, for an Attribute Flow change; empty where it would have none. |
+| `SyncRuleId` | `int` | The Synchronisation Rule this outcome names: the rule that would take the account over or provision it. Empty where the outcome names no rule. |
+| `SyncRuleName` | `string` | The name of that Synchronisation Rule as it was when the preview ran, so the preview stays readable after the rule is renamed or deleted. Empty where the outcome names no rule. |
 | `PatternKey` | `string` | What kind of edit this row describes, taking the same values as a group's own key. Per row, so a group that covers a mixture of edits can still be read by the kind each object makes. Empty where nothing recognised it. |
 | `MatchCandidates` | `object[]` | For a row predicting an ambiguous match, the objects it would find, in recorded order: at most ten, each carrying the full count in `candidateTotal`. Empty for every other row. The same shape as an Activity item's `matchCandidates`. Each has `CandidateKind`, `CandidateId`, `DisplayNameSnapshot`, `TypeNameSnapshot`, `ConnectedSystemId`, `ConnectedSystemNameSnapshot`, `MatchedValue`, `ObjectMatchingRuleId`, `ObjectMatchingRuleDescriptionSnapshot`, `Ordinal` and `CandidateTotal`. |
 <!-- END GENERATED: Get-JIMConfigurationChangePreviewDelta -->
