@@ -503,6 +503,74 @@ public class ExportSettlingWorkflowTests
     }
 
     /// <summary>
+    /// Every import after the window reports the change again, not only the first (#3247), and counts it: inside the
+    /// window an import holds the change, says so, and counts nothing; once the window has passed, each Delta Import that
+    /// still does not show the change reports it, one more import in a row each time, dated from the first. The next
+    /// export sends it once; inside the window that export opens, the change is held again and the count stands; once
+    /// that window has passed too, the next import counts on from it; and the import that shows the values confirms
+    /// the export.
+    /// </summary>
+    [Test]
+    public async Task HeldAttributeChange_EveryImportAfterTheWindow_ReportsItAgainWithHowManyImportsHaveNotShownItAsync()
+    {
+        await SetUpAsync(enforceState: false);
+        await ProvisionAsync();
+
+        _sourceUsers[Ada] = ("Senior Analyst", "Research");
+        await ImportAndSynchroniseSourceAsync();
+        await _harness.ExecuteExportAsync("Target");
+        var ada = TargetCso(Ada);
+        var exported = ExportedChanges(ada, "title", "jobSummary");
+
+        var import = await _harness.ExecuteDeltaImportAsync("Target");
+        AssertHeld(import, ada, exported);
+        Assert.That(PendingExportsOf(ada).Single().NotConfirmedCount, Is.Zero, "an import inside the window counts nothing");
+
+        MoveTimePastTheSettlingWindow(ada.Id);
+        var first = await _harness.ExecuteDeltaImportAsync("Target");
+        var second = await _harness.ExecuteDeltaImportAsync("Target");
+        await _harness.TakeSnapshotAsync("After two Delta Imports outside the window that returned nothing");
+        var pendingExport = PendingExportsOf(ada).Single();
+        var firstItems = ItemsOf(first);
+        var secondItems = ItemsOf(second);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(firstItems.Select(item => item.ErrorType), Is.EqualTo(new[] { (ActivityRunProfileExecutionItemErrorType?)ActivityRunProfileExecutionItemErrorType.ExportNotConfirmed }),
+                "the first import after the window reports the export as not confirmed");
+            Assert.That(firstItems.Select(item => item.ErrorMessage), Has.None.Contains("imports in a row"), "with no count, since it is the first");
+            Assert.That(secondItems.Select(item => item.ErrorType), Is.EqualTo(new[] { (ActivityRunProfileExecutionItemErrorType?)ActivityRunProfileExecutionItemErrorType.ExportNotConfirmed }),
+                "and so does the next, which reads it no better");
+            Assert.That(secondItems.Select(item => item.ErrorMessage), Has.All.Contains("2 imports in a row have now not confirmed this export"));
+            Assert.That(pendingExport.NotConfirmedCount, Is.EqualTo(2), "two imports in a row have not confirmed it");
+            Assert.That(pendingExport.NotConfirmedSince, Is.Not.Null);
+            Assert.That(pendingExport.LastNotConfirmedAt, Is.GreaterThanOrEqualTo(pendingExport.NotConfirmedSince ?? DateTime.MaxValue), "dated from the first of them");
+        }
+
+        var since = pendingExport.NotConfirmedSince;
+        var sentBefore = _sentToTarget.Count;
+        await _harness.ExecuteExportAsync("Target");
+        Assert.That(_sentToTarget.Skip(sentBefore).Count(sent => sent.ConnectedSystemObjectId == ada.Id), Is.EqualTo(1), "the next export sends it once");
+
+        import = await _harness.ExecuteDeltaImportAsync("Target");
+        AssertHeld(import, ada, ExportedChanges(ada, "title", "jobSummary"));
+        Assert.That(PendingExportsOf(ada).Single().NotConfirmedCount, Is.EqualTo(2), "inside the window the send opens, the count stands");
+
+        MoveTimePastTheSettlingWindow(ada.Id);
+        var third = await _harness.ExecuteDeltaImportAsync("Target");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ItemsOf(third).Select(item => item.ErrorMessage), Has.All.Contains("3 imports in a row have now not confirmed this export"));
+            Assert.That(PendingExportsOf(ada).Single().NotConfirmedCount, Is.EqualTo(3), "and once it has passed, the next import counts on");
+            Assert.That(PendingExportsOf(ada).Single().NotConfirmedSince, Is.EqualTo(since), "from the same first import");
+        }
+
+        await _harness.ExecuteExportAsync("Target");
+        _targetUsers[Ada] = _sourceUsers[Ada];
+        await ImportTargetAsync();
+        Assert.That(PendingExportsOf(ada), Is.Empty, "an import that shows the values confirms the export");
+    }
+
+    /// <summary>
     /// The same for a member added to a group (#3224): a Delta Import that does not return the group holds the addition
     /// inside the window and says so, and reports it as not confirmed once the window has passed.
     /// </summary>
@@ -623,8 +691,8 @@ public class ExportSettlingWorkflowTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(ItemsOf(import), Is.Empty, "the import reports nothing");
-            Assert.That(_harness.SyncRepo.GetExportAwaitingConfirmationSummariesCallCount, Is.Zero,
-                "and no import of a Connector with no window asks which exports await confirmation");
+            Assert.That(_harness.SyncRepo.GetExportAwaitingFirstJudgementSummariesCallCount, Is.Zero,
+                "and no import of a Connector with no window asks which exports await their first judgement");
             Assert.That(PendingExportsOf(ada).Select(pe => pe.Status), Is.EqualTo(new[] { PendingExportStatus.Exported }));
             Assert.That(PendingExportsOf(ada).SelectMany(pe => pe.AttributeValueChanges).Select(c => c.Status),
                 Is.All.EqualTo(PendingExportAttributeChangeStatus.ExportedPendingConfirmation), "and the changes still await confirmation");

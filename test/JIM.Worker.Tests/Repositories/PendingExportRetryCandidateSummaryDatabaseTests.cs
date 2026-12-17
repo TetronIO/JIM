@@ -276,6 +276,33 @@ public class PendingExportRetryCandidateSummaryDatabaseTests
         Assert.That(result, Is.Empty);
     }
 
+    /// <summary>
+    /// A Create an earlier complete read already found not listed is a candidate again (#3247): every complete read that
+    /// still does not list the object reports it, until the next export sends the Create again.
+    /// </summary>
+    [Test]
+    public async Task GetExportedCreatePendingExportRetryCandidateSummariesAsync_ExportNotConfirmedStatus_IsIncludedAsync()
+    {
+        await using var seed = NewContext();
+        var (system, type, attribute) = await SeedSystemAndTypeAsync(seed);
+        var cso = CreatePendingProvisioningCso(system, type, attribute, "EMP0001");
+        var pendingExport = CreateExportedCreate(system, cso, status: PendingExportStatus.ExportNotConfirmed);
+        seed.Add(pendingExport);
+        await seed.SaveChangesAsync();
+
+        await using var ctx = NewContext();
+        var repository = new PostgresDataRepository(ctx);
+
+        var summaries = await repository.ConnectedSystems.GetExportedCreatePendingExportRetryCandidateSummariesAsync(system.Id, type.Id);
+        var loaded = await repository.ConnectedSystems.GetExportedCreatePendingExportsForPendingProvisioningCsosAsync(system.Id, type.Id);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(summaries.Select(summary => summary.PendingExportId), Is.EqualTo(new[] { pendingExport.Id }));
+            Assert.That(loaded.Select(pe => pe.Id), Is.EqualTo(new[] { pendingExport.Id }));
+        }
+    }
+
     [Test]
     public async Task GetExportedCreatePendingExportRetryCandidateSummariesAsync_PendingStatus_IsExcludedAsync()
     {

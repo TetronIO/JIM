@@ -97,6 +97,9 @@ The Pending Exports, the one Pending Export, its value changes for `-AttributeNa
 | `ErrorCount` | `int` | How many export attempts in a row have failed; zero once an attempt succeeds. A failing Pending Export is attempted again at every export run, however many attempts have failed. |
 | `FailingSince` | `datetime` | When the first of the current run of failed attempts was made (UTC); empty when the last attempt did not fail. |
 | `LastErrorMessage` | `string` | The error from the last failed attempt; empty when none has failed. |
+| `NotConfirmedCount` | `int` | How many imports in a row have found an exported change of this Pending Export not confirmed; zero when none has, or once an import confirms the change or a new value replaces it. The change stays queued and is sent again at the next export run, however many imports have not confirmed it. |
+| `NotConfirmedSince` | `datetime` | When the first import of the current run of imports that did not confirm the exported change began (UTC); empty when NotConfirmedCount is zero. |
+| `LastNotConfirmedAt` | `datetime` | When the latest import that did not confirm the exported change began (UTC); empty when NotConfirmedCount is zero. |
 | `HasUnresolvedReferences` | `bool` | Whether any reference change cannot be written yet, because its target has no object in the Connected System. |
 | `UnresolvedReferenceCount` | `int` | How many of the attribute changes are references still owed to the Connected System: their targets have no object there yet, so they were not written with the rest of the export. |
 | `TargetObjectIdentifier` | `string` | The target Connected System Object's external identifier, when it has one. |
@@ -120,6 +123,9 @@ The Pending Exports, the one Pending Export, its value changes for `-AttributeNa
 | `FailingSince` | `datetime` | When the first of the current run of failed attempts was made (UTC); empty when the last attempt did not fail. |
 | `LastAttemptedAt` | `datetime` | When the last export attempt was made (UTC); empty before the first. |
 | `LastErrorMessage` | `string` | The error from the last failed attempt; empty when none has failed. |
+| `NotConfirmedCount` | `int` | How many imports in a row have found an exported change of this Pending Export not confirmed; zero when none has, or once an import confirms the change or a new value replaces it. The change stays queued and is sent again at the next export run, however many imports have not confirmed it. |
+| `NotConfirmedSince` | `datetime` | When the first import of the current run of imports that did not confirm the exported change began (UTC); empty when NotConfirmedCount is zero. |
+| `LastNotConfirmedAt` | `datetime` | When the latest import that did not confirm the exported change began (UTC); empty when NotConfirmedCount is zero. |
 | `HasUnresolvedReferences` | `bool` | Whether any reference change cannot be written yet, because its target has no object in the Connected System. |
 | `ConnectedSystemObjectId` | `guid` | The target Connected System Object, if one exists. |
 | `ConnectedSystemObjectDisplayName` | `string` | The target Connected System Object's display name; empty when there is no target yet, or it has none. |

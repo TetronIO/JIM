@@ -1540,6 +1540,9 @@ public partial class SyncRepository
                     tracked.LastErrorStackTrace = pe.LastErrorStackTrace;
                     tracked.LastErrorMessageDetailJson = pe.LastErrorMessageDetailJson;
                     tracked.HasUnresolvedReferences = pe.HasUnresolvedReferences;
+                    tracked.NotConfirmedCount = pe.NotConfirmedCount;
+                    tracked.NotConfirmedSince = pe.NotConfirmedSince;
+                    tracked.LastNotConfirmedAt = pe.LastNotConfirmedAt;
                 }
 
                 foreach (var attrChange in pe.AttributeValueChanges)
@@ -1588,7 +1591,10 @@ public partial class SyncRepository
                     "LastErrorMessage" text,
                     "LastErrorStackTrace" text,
                     "HasUnresolvedReferences" boolean,
-                    "LastErrorMessageDetailJson" text
+                    "LastErrorMessageDetailJson" text,
+                    "NotConfirmedCount" int,
+                    "NotConfirmedSince" timestamptz,
+                    "LastNotConfirmedAt" timestamptz
                 ) ON COMMIT PRESERVE ROWS;
                 TRUNCATE _pe_bulk_update
                 """;
@@ -1625,6 +1631,15 @@ public partial class SyncRepository
                 await writer.WriteAsync(pe.HasUnresolvedReferences, NpgsqlTypes.NpgsqlDbType.Boolean);
                 if (pe.LastErrorMessageDetailJson is not null)
                     await writer.WriteAsync(pe.LastErrorMessageDetailJson, NpgsqlTypes.NpgsqlDbType.Text);
+                else
+                    await writer.WriteNullAsync();
+                await writer.WriteAsync(pe.NotConfirmedCount, NpgsqlTypes.NpgsqlDbType.Integer);
+                if (pe.NotConfirmedSince.HasValue)
+                    await writer.WriteAsync(pe.NotConfirmedSince.Value, NpgsqlTypes.NpgsqlDbType.TimestampTz);
+                else
+                    await writer.WriteNullAsync();
+                if (pe.LastNotConfirmedAt.HasValue)
+                    await writer.WriteAsync(pe.LastNotConfirmedAt.Value, NpgsqlTypes.NpgsqlDbType.TimestampTz);
                 else
                     await writer.WriteNullAsync();
             }
@@ -1836,32 +1851,59 @@ public partial class SyncRepository
             new NpgsqlParameter("exportedAfter", NpgsqlTypes.NpgsqlDbType.TimestampTz) { Value = exportedAfter });
     }
 
-    public async Task<List<ExportAwaitingConfirmationSummary>> GetExportAwaitingConfirmationSummariesAsync(int connectedSystemId, int? partitionId = null)
+    public async Task<List<ExportAwaitingConfirmationSummary>> GetExportAwaitingConfirmationSummariesAsync(int connectedSystemId,
+        bool includeChangesAwaitingFirstJudgement, int? partitionId = null)
     {
-        // Raw SQL, asked once per import and only for a Connected System whose Connector declares an export settling
-        // window (#3224). Led by the Connected System's Pending Exports (IX_PendingExports_ConnectedSystemId_Status); each
-        // one's changes are probed through their foreign key's index (IX_PendingExportAttributeValueChanges_PendingExportId),
-        // and the probe stops at the first that awaits confirmation. A Pending Export has at most one object, and the
-        // object at most one External ID value, so each object is returned once. One still being written across the
-        // parallel connections (PendingExportStatus.Incomplete, #2919) has no object yet, so the join leaves it out. A
-        // read-side projection, so exempt from the bulk column list rule. The Partition filter is the one the exported
-        // Create retry candidates are read with (GetExportedCreatePendingExportRetryCandidateSummariesAsync).
+        // Raw SQL, asked once per import of every Connected System (#3247), so it must cost next to nothing where nothing
+        // is outstanding. The changes an import found not confirmed are found through their partial index
+        // (IX_PendingExportAttributeValueChanges_PendingExportId_ExportedNotConfirmed), which holds only changes in that
+        // status, between the import that found them and the next export, so the arm reads nothing at all on a Connected
+        // System with none. The changes no import has judged since they were sent are wanted only by an import of a
+        // Connected System whose Connector declares an export settling window (#3224); that arm is led by the Connected
+        // System's Pending Exports (IX_PendingExports_ConnectedSystemId_Status), each one's changes probed through their
+        // foreign key's index, the probe stopping at the first that awaits confirmation. A Pending Export has at most one
+        // object, and the object at most one External ID value, so each object is returned once. One still being written
+        // across the parallel connections (PendingExportStatus.Incomplete, #2919) has no object yet, so the join leaves it
+        // out. A read-side projection, so exempt from the bulk column list rule. The Partition filter is the one the
+        // exported Create retry candidates are read with (GetExportedCreatePendingExportRetryCandidateSummariesAsync).
         var partitionFilter = partitionId.HasValue ? """AND cso."PartitionId" = @partitionId""" : string.Empty;
+        var awaitingFirstJudgementArm = includeChangesAwaitingFirstJudgement
+            ? """
+
+                UNION ALL
+                SELECT pe."Id", true
+                FROM "PendingExports" pe
+                WHERE pe."ConnectedSystemId" = @connectedSystemId
+                  AND EXISTS (
+                      SELECT 1
+                      FROM "PendingExportAttributeValueChanges" avc
+                      WHERE avc."PendingExportId" = pe."Id"
+                        AND avc."Status" = @awaitingConfirmation
+                        AND NOT avc."AwaitsInitialPassword"
+                        AND NOT avc."AwaitsExchange")
+              """
+            : string.Empty;
         var sql = $"""
-            SELECT cso."Id", cso."TypeId", av."StringValue", av."IntValue", av."LongValue", av."DecimalValue", av."GuidValue"
-            FROM "PendingExports" pe
+            WITH candidate ("PendingExportId", "AwaitsFirstJudgement") AS (
+                SELECT DISTINCT avc."PendingExportId", false
+                FROM "PendingExportAttributeValueChanges" avc
+                WHERE avc."Status" = @notConfirmed
+                  AND NOT avc."AwaitsInitialPassword"
+                  AND NOT avc."AwaitsExchange"{awaitingFirstJudgementArm}
+            ), by_pending_export AS (
+                SELECT "PendingExportId", bool_or("AwaitsFirstJudgement") AS "AwaitsFirstJudgement"
+                FROM candidate
+                GROUP BY "PendingExportId"
+            )
+            SELECT cso."Id", cso."TypeId", av."StringValue", av."IntValue", av."LongValue", av."DecimalValue", av."GuidValue",
+                   b."AwaitsFirstJudgement"
+            FROM by_pending_export b
+            JOIN "PendingExports" pe ON pe."Id" = b."PendingExportId"
             JOIN "ConnectedSystemObjects" cso ON cso."Id" = pe."ConnectedSystemObjectId"
             LEFT JOIN "ConnectedSystemObjectAttributeValues" av
                 ON av."ConnectedSystemObjectId" = cso."Id" AND av."AttributeId" = cso."ExternalIdAttributeId"
             WHERE pe."ConnectedSystemId" = @connectedSystemId
               {partitionFilter}
-              AND EXISTS (
-                  SELECT 1
-                  FROM "PendingExportAttributeValueChanges" avc
-                  WHERE avc."PendingExportId" = pe."Id"
-                    AND avc."Status" = @awaitingConfirmation
-                    AND NOT avc."AwaitsInitialPassword"
-                    AND NOT avc."AwaitsExchange")
             """;
 
         var connection = (NpgsqlConnection)_context.Database.GetDbConnection();
@@ -1869,10 +1911,17 @@ public partial class SyncRepository
         var transaction = (NpgsqlTransaction?)_context.Database.CurrentTransaction?.GetDbTransaction();
 
         await using var command = new NpgsqlCommand(sql, connection, transaction);
-        command.Parameters.Add(new NpgsqlParameter("awaitingConfirmation", NpgsqlTypes.NpgsqlDbType.Integer)
+        command.Parameters.Add(new NpgsqlParameter("notConfirmed", NpgsqlTypes.NpgsqlDbType.Integer)
         {
-            Value = (int)PendingExportAttributeChangeStatus.ExportedPendingConfirmation
+            Value = (int)PendingExportAttributeChangeStatus.ExportedNotConfirmed
         });
+        if (includeChangesAwaitingFirstJudgement)
+        {
+            command.Parameters.Add(new NpgsqlParameter("awaitingConfirmation", NpgsqlTypes.NpgsqlDbType.Integer)
+            {
+                Value = (int)PendingExportAttributeChangeStatus.ExportedPendingConfirmation
+            });
+        }
         command.Parameters.Add(new NpgsqlParameter("connectedSystemId", NpgsqlTypes.NpgsqlDbType.Integer) { Value = connectedSystemId });
         if (partitionId.HasValue)
             command.Parameters.Add(new NpgsqlParameter("partitionId", NpgsqlTypes.NpgsqlDbType.Integer) { Value = partitionId.Value });
@@ -1889,7 +1938,8 @@ public partial class SyncRepository
                 ExternalIdIntValue = await reader.IsDBNullAsync(3) ? null : reader.GetInt32(3),
                 ExternalIdLongValue = await reader.IsDBNullAsync(4) ? null : reader.GetInt64(4),
                 ExternalIdDecimalValue = await reader.IsDBNullAsync(5) ? null : reader.GetDecimal(5),
-                ExternalIdGuidValue = await reader.IsDBNullAsync(6) ? null : reader.GetGuid(6)
+                ExternalIdGuidValue = await reader.IsDBNullAsync(6) ? null : reader.GetGuid(6),
+                AwaitsFirstJudgement = reader.GetBoolean(7)
             });
         }
 
@@ -2122,6 +2172,15 @@ public partial class SyncRepository
                 NpgsqlTypes.NpgsqlDbType.Array | NpgsqlTypes.NpgsqlDbType.Uuid);
             if (pe.LastErrorMessageDetailJson is not null)
                 await writer.WriteAsync(pe.LastErrorMessageDetailJson, NpgsqlTypes.NpgsqlDbType.Text);
+            else
+                await writer.WriteNullAsync();
+            await writer.WriteAsync(pe.NotConfirmedCount, NpgsqlTypes.NpgsqlDbType.Integer);
+            if (pe.NotConfirmedSince.HasValue)
+                await writer.WriteAsync(pe.NotConfirmedSince.Value, NpgsqlTypes.NpgsqlDbType.TimestampTz);
+            else
+                await writer.WriteNullAsync();
+            if (pe.LastNotConfirmedAt.HasValue)
+                await writer.WriteAsync(pe.LastNotConfirmedAt.Value, NpgsqlTypes.NpgsqlDbType.TimestampTz);
             else
                 await writer.WriteNullAsync();
         }

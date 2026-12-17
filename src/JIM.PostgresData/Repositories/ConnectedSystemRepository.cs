@@ -5312,7 +5312,7 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
 
     /// <summary>
     /// Returns every Pending Export for the given Connected System Object Type (and optionally
-    /// partition) that is a Create, Status Exported, targeting a Connected System Object still Status
+    /// partition) that is a Create, Status Exported or ExportNotConfirmed (an earlier complete read already found it unlisted, #3247), targeting a Connected System Object still Status
     /// PendingProvisioning. Deliberately the inverse scope of <see cref="BuildDeletionDetectionQuery"/>
     /// (which excludes PendingProvisioning outright, since those CSOs have no External ID yet to
     /// compare): a Full Import cannot prove absence for an object deletion detection never looks at, so
@@ -5342,7 +5342,7 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
             .Where(pe =>
                 pe.ConnectedSystemId == connectedSystemId &&
                 pe.ChangeType == PendingExportChangeType.Create &&
-                pe.Status == PendingExportStatus.Exported &&
+                (pe.Status == PendingExportStatus.Exported || pe.Status == PendingExportStatus.ExportNotConfirmed) &&
                 pe.ConnectedSystemObject != null &&
                 pe.ConnectedSystemObject.Status == ConnectedSystemObjectStatus.PendingProvisioning &&
                 pe.ConnectedSystemObject.Type.Id == objectTypeId);
@@ -5392,7 +5392,7 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
                 ON av."ConnectedSystemObjectId" = cso."Id" AND av."AttributeId" = cso."ExternalIdAttributeId"
             WHERE pe."ConnectedSystemId" = @connectedSystemId
               AND pe."ChangeType" = @createChangeType
-              AND pe."Status" = @exportedStatus
+              AND pe."Status" IN (@exportedStatus, @exportNotConfirmedStatus)
               AND cso."TypeId" = @objectTypeId
               AND cso."Status" = @pendingProvisioningStatus
               {partitionFilter}
@@ -5406,6 +5406,7 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
         command.Parameters.Add(new NpgsqlParameter("connectedSystemId", NpgsqlTypes.NpgsqlDbType.Integer) { Value = connectedSystemId });
         command.Parameters.Add(new NpgsqlParameter("createChangeType", NpgsqlTypes.NpgsqlDbType.Integer) { Value = (int)PendingExportChangeType.Create });
         command.Parameters.Add(new NpgsqlParameter("exportedStatus", NpgsqlTypes.NpgsqlDbType.Integer) { Value = (int)PendingExportStatus.Exported });
+        command.Parameters.Add(new NpgsqlParameter("exportNotConfirmedStatus", NpgsqlTypes.NpgsqlDbType.Integer) { Value = (int)PendingExportStatus.ExportNotConfirmed });
         command.Parameters.Add(new NpgsqlParameter("objectTypeId", NpgsqlTypes.NpgsqlDbType.Integer) { Value = objectTypeId });
         command.Parameters.Add(new NpgsqlParameter("pendingProvisioningStatus", NpgsqlTypes.NpgsqlDbType.Integer) { Value = (int)ConnectedSystemObjectStatus.PendingProvisioning });
         if (partitionId.HasValue)

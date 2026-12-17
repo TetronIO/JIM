@@ -27,10 +27,12 @@ namespace JIM.Workflow.Tests.Scenarios.Sync;
 /// </para>
 /// <list type="bullet">
 /// <item>the Full Import after an export compares every object the export wrote to, whatever JIM held for it before;</item>
-/// <item>a change reported as not confirmed is reported once for each export that sends it, not by every import;</item>
-/// <item>a Delta Import judges the objects it returns, and says nothing of the others, which the next Full Import
-/// judges (that a Connector that can read one object again is handed the objects to read, window or no window, is
-/// proposed and pinned as a known failure);</item>
+/// <item>a change reported as not confirmed is reported again by every import that still does not show it, Full or
+/// Delta, returned or not, with how many imports in a row have not shown it and since when; the next export sends it
+/// once;</item>
+/// <item>a Delta Import judges a change no import has judged since it was sent only on the objects it returns, and says
+/// nothing of the others, which the next Full Import judges (that a Connector that can read one object again is handed
+/// the objects to read, window or no window, is proposed and pinned as a known failure);</item>
 /// <item>a value the import could not read confirms nothing.</item>
 /// </list>
 /// <see cref="ExportSettlingWorkflowTests"/> proves the same for a Connector that declares a window.
@@ -145,14 +147,15 @@ public class ExportConfirmationNoWindowWorkflowTests
     #region (b) A further import before the next export
 
     /// <summary>
-    /// What an administrator sees across import, import, export, import when a write does not take. The first import
-    /// after the export reads the earlier value, reports the export as not confirmed and marks it to be sent again. A
-    /// further Full Import before the next export reads the same object again and does not repeat the report: the change
-    /// is already marked and queued, and the report belongs to the export that sent it. The next export sends the change
-    /// again, and the import after that reports it again if it still does not show.
+    /// What an administrator sees across import, import, import, export, import when a write does not take. The first
+    /// import after the export reads the earlier value, reports the export as not confirmed and marks it to be sent again.
+    /// Every further Full Import before the next export reads the same object again and reports it again (#3247), each
+    /// counting one more import in a row that has not confirmed it, dated from the first: an import does not pass the
+    /// object over as unchanged while its change is outstanding. The reports send nothing; the next export sends the
+    /// change once, the import after that counts on if it still does not show, and the import that shows it confirms it.
     /// </summary>
     [Test]
-    public async Task UnconfirmedChange_AFurtherFullImportBeforeTheNextExport_DoesNotRepeatTheReportAndTheImportAfterTheNextExportDoesAsync()
+    public async Task UnconfirmedChange_EveryFurtherFullImportBeforeTheNextExport_ReportsItAgainWithACountAndTheNextExportSendsItOnceAsync()
     {
         await SetUpAsync(enforceState: true);
         await ProvisionAsync();
@@ -165,33 +168,62 @@ public class ExportConfirmationNoWindowWorkflowTests
         // The target accepted the write and did not keep it: it still answers with the earlier values.
         var first = await ImportTargetAsync();
         AssertReportedNotConfirmed(first, ada, "the first import after the export");
-
-        var second = await ImportTargetAsync();
-        await _harness.TakeSnapshotAsync("After a further Full Import before the next export");
+        var since = PendingExportsOf(ada).Single().NotConfirmedSince;
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(ItemsOf(second).Where(item => item.ConnectedSystemObjectId == ada.Id), Is.Empty,
-                "a further import before the next export reports nothing more for the object");
-            Assert.That(second.WarningMessage, Is.Null, "and its Activity carries no warning");
-            Assert.That(PendingExportsOf(ada).Select(pe => pe.Status), Is.EqualTo(new[] { PendingExportStatus.ExportNotConfirmed }),
-                "the export is still marked not confirmed");
-            Assert.That(PendingExportsOf(ada).SelectMany(pe => pe.AttributeValueChanges).Select(c => c.Status),
-                Is.All.EqualTo(PendingExportAttributeChangeStatus.ExportedNotConfirmed), "and its changes are still to be sent again");
+            Assert.That(PendingExportsOf(ada).Single().NotConfirmedCount, Is.EqualTo(1), "one import has not confirmed it");
+            Assert.That(since, Is.Not.Null, "dated from that import");
+            Assert.That(ItemsOf(first).Single(item => item.ConnectedSystemObjectId == ada.Id).ErrorMessage, Does.Not.Contain("imports in a row"),
+                "the first report carries no count");
         }
 
         var sentBefore = _sentToTarget.Count;
-        await _harness.ExecuteExportAsync("Target");
-        Assert.That(_sentToTarget.Skip(sentBefore).Where(sent => sent.ConnectedSystemObjectId == ada.Id).SelectMany(sent => sent.Attributes),
-            Is.EquivalentTo(new[] { "title", "jobSummary" }), "the next export sends the change again");
+        for (var count = 2; count <= 3; count++)
+        {
+            var further = await ImportTargetAsync();
+            await _harness.TakeSnapshotAsync($"After further Full Import {count} before the next export");
+            AssertReportedNotConfirmed(further, ada, $"further Full Import {count}");
+            var pendingExport = PendingExportsOf(ada).Single();
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(ItemsOf(further).Single(item => item.ConnectedSystemObjectId == ada.Id).ErrorMessage,
+                    Does.Contain($"{count} imports in a row have now not confirmed this export"), $"further Full Import {count} says how many imports have not shown it");
+                Assert.That(further.Status, Is.EqualTo(first.Status), "and its Activity completes as the first import's did");
+                Assert.That(pendingExport.NotConfirmedCount, Is.EqualTo(count), "the Pending Export counts each import in a row");
+                Assert.That(pendingExport.NotConfirmedSince, Is.EqualTo(since), "dated from the first of them");
+                Assert.That(pendingExport.LastNotConfirmedAt, Is.GreaterThanOrEqualTo(since));
+            }
+        }
 
-        var third = await ImportTargetAsync();
-        AssertReportedNotConfirmed(third, ada, "the import after the export that sent it again");
+        Assert.That(_sentToTarget.Skip(sentBefore), Is.Empty, "reporting it again sends nothing");
+
+        await _harness.ExecuteExportAsync("Target");
+        Assert.That(_sentToTarget.Skip(sentBefore).Where(sent => sent.ConnectedSystemObjectId == ada.Id).Select(sent => sent.Attributes).ToList(),
+            Has.Count.EqualTo(1).And.All.EquivalentTo(new[] { "title", "jobSummary" }), "the next export sends the change again, once");
+        Assert.That(PendingExportsOf(ada).Single().NotConfirmedCount, Is.EqualTo(3), "sending it again does not end the run");
+
+        var afterExport = await ImportTargetAsync();
+        AssertReportedNotConfirmed(afterExport, ada, "the import after the export that sent it again");
+        Assert.That(PendingExportsOf(ada).Single().NotConfirmedCount, Is.EqualTo(4), "which counts on from the run");
 
         // This time the target keeps the write.
         await _harness.ExecuteExportAsync("Target");
         _targetUsers[Ada] = _sourceUsers[Ada];
         await ImportTargetAsync();
-        Assert.That(PendingExportsOf(ada), Is.Empty, "an import that shows the values confirms the export");
+        Assert.That(PendingExportsOf(ada), Is.Empty, "an import that shows the values confirms the export, and the run ends with it");
+
+        // A later change that does not take starts a run of its own.
+        _sourceUsers[Ada] = ("Principal Analyst", "Research");
+        await ImportAndSynchroniseSourceAsync();
+        await _harness.ExecuteExportAsync("Target");
+        _targetUsers[Ada] = ("Senior Analyst", "Research");
+        var next = await ImportTargetAsync();
+        AssertReportedNotConfirmed(next, ada, "the first import after a later export");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(PendingExportsOf(ada).Single().NotConfirmedCount, Is.EqualTo(1), "counted from one again");
+            Assert.That(ItemsOf(next).Single(item => item.ConnectedSystemObjectId == ada.Id).ErrorMessage, Does.Not.Contain("imports in a row"));
+        }
     }
 
     /// <summary>
@@ -229,13 +261,15 @@ public class ExportConfirmationNoWindowWorkflowTests
     #region (c) A Delta Import
 
     /// <summary>
-    /// A write the target accepted and lost changes nothing there, so a Delta Import is told nothing of the object. Such
-    /// an import cannot tell an object that was not changed from one it was not told of, so it reports nothing and the
-    /// export goes on awaiting confirmation, however many Delta Imports run. The next Full Import reads the object, finds
-    /// the earlier value, reports the export as not confirmed, and the next export sends it again.
+    /// A write the target accepted and lost changes nothing there, so a Delta Import is told nothing of the object. Until
+    /// an import has read the object, such an import cannot tell an object that was not changed from one it was not told
+    /// of, so it reports nothing and the export goes on awaiting confirmation, however many Delta Imports run. The next
+    /// Full Import reads the object, finds the earlier value and reports the export as not confirmed. From then on every
+    /// Delta Import reports it again, though it is told nothing of the object (#3247), judging it from what JIM holds and
+    /// counting one more import in a row each time; the reports send nothing, and the next export sends the change once.
     /// </summary>
     [Test]
-    public async Task ExportedChange_DeltaImportsAreToldNothingOfTheObject_AwaitsConfirmationUntilTheNextFullImportReportsItAndItIsSentAgainAsync()
+    public async Task ExportedChange_DeltaImportsAreToldNothingOfTheObject_AwaitConfirmationUntilAFullImportReportsItAndThenEachReportsItAgainAsync()
     {
         await SetUpAsync(enforceState: true);
         await ProvisionAsync();
@@ -260,17 +294,31 @@ public class ExportConfirmationNoWindowWorkflowTests
             }
         }
 
-        Assert.That(_harness.SyncRepo.GetExportAwaitingConfirmationSummariesCallCount, Is.Zero,
-            "no import of a Connector with no window, that cannot read an object again, asks which exports await confirmation");
+        Assert.That(_harness.SyncRepo.GetExportAwaitingFirstJudgementSummariesCallCount, Is.Zero,
+            "no import of a Connector with no window asks which exports await their first judgement");
 
         var full = await ImportTargetAsync();
         await _harness.TakeSnapshotAsync("After the Full Import that reads the earlier value");
         AssertReportedNotConfirmed(full, ada, "the next Full Import");
 
-        var sentBeforeRetry = _sentToTarget.Count;
+        var sentBeforeDeltas = _sentToTarget.Count;
+        for (var count = 2; count <= 3; count++)
+        {
+            var delta = await _harness.ExecuteDeltaImportAsync("Target");
+            await _harness.TakeSnapshotAsync($"After Delta Import {count} that was told nothing of the object");
+            AssertReportedNotConfirmed(delta, ada, $"Delta Import {count}, told nothing of the object");
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(ItemsOf(delta).Single(item => item.ConnectedSystemObjectId == ada.Id).ErrorMessage,
+                    Does.Contain($"{count} imports in a row have now not confirmed this export"));
+                Assert.That(PendingExportsOf(ada).Single().NotConfirmedCount, Is.EqualTo(count));
+            }
+        }
+
+        Assert.That(_sentToTarget.Skip(sentBeforeDeltas), Is.Empty, "reporting it again sends nothing");
         await _harness.ExecuteExportAsync("Target");
-        Assert.That(_sentToTarget.Skip(sentBeforeRetry).Where(sent => sent.ConnectedSystemObjectId == ada.Id).SelectMany(sent => sent.Attributes),
-            Is.EquivalentTo(new[] { "title", "jobSummary" }), "and the next export sends the change again");
+        Assert.That(_sentToTarget.Skip(sentBeforeDeltas).Where(sent => sent.ConnectedSystemObjectId == ada.Id).Select(sent => sent.Attributes).ToList(),
+            Has.Count.EqualTo(1).And.All.EquivalentTo(new[] { "title", "jobSummary" }), "and the next export sends the change again, once");
     }
 
     /// <summary>
@@ -344,6 +392,18 @@ public class ExportConfirmationNoWindowWorkflowTests
             Assert.That(items.Select(item => item.ErrorMessage), Has.All.StartsWith(CreateNotListedStatement));
             Assert.That(afterFull.Select(pe => (pe.ChangeType, pe.Status)), Is.EqualTo(new[] { (PendingExportChangeType.Create, PendingExportStatus.ExportNotConfirmed) }),
                 "and marks it to be sent again, still as a creation");
+        }
+
+        // A further Full Import before the next export still does not list it, and reports it again (#3247).
+        var further = await ImportTargetAsync();
+        var furtherItems = ItemsOf(further).Where(item => item.ConnectedSystemObjectId == linusId).ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(furtherItems.Select(item => item.ErrorType), Is.EqualTo(new[] { (ActivityRunProfileExecutionItemErrorType?)ActivityRunProfileExecutionItemErrorType.ExportNotConfirmed }),
+                "a further Full Import reports the creation as not confirmed again");
+            Assert.That(furtherItems.Select(item => item.ErrorMessage), Has.All.StartsWith(CreateNotListedStatement)
+                .And.All.Contains("2 imports in a row have now not confirmed this export"));
+            Assert.That(_harness.SyncRepo.PendingExports.Values.Single(pe => pe.ConnectedSystemObjectId == linusId).NotConfirmedCount, Is.EqualTo(2));
         }
 
         var sentBeforeRetry = _sentToTarget.Count;

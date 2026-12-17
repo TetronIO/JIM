@@ -172,4 +172,36 @@ public class PendingExportLastErrorDetailDatabaseTests
             Assert.That(stored.LastErrorMessageDetailJson, Is.Null);
         }
     }
+
+    /// <summary>
+    /// The run of imports that found an exported change not confirmed (#3247) is written by the import that counts it and
+    /// cleared by the one that confirms the change, both through this writer.
+    /// </summary>
+    [Test]
+    public async Task UpdateUntrackedPendingExportsAsync_NotConfirmedRunCountedThenEnded_PersistsEachAsync()
+    {
+        var export = await SeedPendingExportAsync();
+        var firstImport = new DateTime(2026, 12, 16, 9, 30, 0, DateTimeKind.Utc);
+        export.RecordNotConfirmedImport(firstImport);
+        export.RecordNotConfirmedImport(firstImport.AddHours(1));
+        await using (var context = NewContext())
+            await new PostgresDataRepository(context).Sync.UpdateUntrackedPendingExportsAsync([export]);
+
+        var counted = await ReadAsync(export.Id);
+
+        export.ClearNotConfirmedRun();
+        await using (var context = NewContext())
+            await new PostgresDataRepository(context).Sync.UpdateUntrackedPendingExportsAsync([export]);
+
+        var ended = await ReadAsync(export.Id);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(counted.NotConfirmedCount, Is.EqualTo(2));
+            Assert.That(counted.NotConfirmedSince, Is.EqualTo(firstImport));
+            Assert.That(counted.LastNotConfirmedAt, Is.EqualTo(firstImport.AddHours(1)));
+            Assert.That(ended.NotConfirmedCount, Is.Zero);
+            Assert.That(ended.NotConfirmedSince, Is.Null);
+            Assert.That(ended.LastNotConfirmedAt, Is.Null);
+        }
+    }
 }

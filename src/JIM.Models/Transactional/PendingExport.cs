@@ -128,6 +128,100 @@ public class PendingExport
 
     #endregion
 
+    #region Confirmation Tracking
+
+    // An exported change an import does not show is reported on every import that still does not show it, not only on
+    // the first import after each export (#3247), and is sent again at the next export run. These fields describe the
+    // current run of such imports, for reporting only, as the failure fields above describe a run of failed attempts;
+    // none of them decides whether the export is sent. They live on the Pending Export rather than on each change because
+    // an import reports one warning per Pending Export, and a change is replaced whenever a new value supersedes it.
+
+    /// <summary>
+    /// How many imports in a row have found an exported change of this Pending Export not confirmed: each raised the
+    /// Export Not Confirmed warning for it. Zero when no import has, or once an import confirms what was exported or a
+    /// new value supersedes it. An import that holds the change while an eventually consistent Connected System settles
+    /// neither counts nor resets it.
+    /// </summary>
+    public int NotConfirmedCount { get; set; }
+
+    /// <summary>
+    /// When the first import of the current run found an exported change not confirmed (when that import began
+    /// reading, UTC), or null when <see cref="NotConfirmedCount"/> is zero. Shows an administrator how long the export
+    /// has gone unconfirmed.
+    /// </summary>
+    public DateTime? NotConfirmedSince { get; set; }
+
+    /// <summary>
+    /// When the latest import of the current run found an exported change not confirmed (when that import began
+    /// reading, UTC), or null when <see cref="NotConfirmedCount"/> is zero.
+    /// </summary>
+    public DateTime? LastNotConfirmedAt { get; set; }
+
+    /// <summary>
+    /// Counts one more import that found an exported change of this Pending Export not confirmed.
+    /// </summary>
+    /// <param name="importStartedAt">When that import began reading (UTC).</param>
+    public void RecordNotConfirmedImport(DateTime importStartedAt)
+    {
+        if (NotConfirmedCount <= 0 || NotConfirmedSince == null)
+        {
+            NotConfirmedCount = 0;
+            NotConfirmedSince = importStartedAt;
+        }
+
+        NotConfirmedCount++;
+        LastNotConfirmedAt = importStartedAt;
+    }
+
+    /// <summary>
+    /// Ends the current run of imports that found an exported change not confirmed: an import confirmed what was
+    /// exported, or a new value superseded it.
+    /// </summary>
+    public void ClearNotConfirmedRun()
+    {
+        NotConfirmedCount = 0;
+        NotConfirmedSince = null;
+        LastNotConfirmedAt = null;
+    }
+
+    /// <summary>
+    /// Whether this Pending Export carries an exported change no import has confirmed yet: one awaiting its confirming
+    /// import, or one an import found not confirmed. A run of imports that found an exported change not confirmed only
+    /// means something while one does.
+    /// </summary>
+    public bool HasExportedChangeNotConfirmed() =>
+        AttributeValueChanges.Any(change => change.Status is PendingExportAttributeChangeStatus.ExportedPendingConfirmation
+            or PendingExportAttributeChangeStatus.ExportedNotConfirmed);
+
+    /// <summary>
+    /// Ends the run of imports that found an exported change not confirmed once nothing exported remains unconfirmed: a
+    /// merge replaced every such change with a new value that has not been sent yet, so the run described a change that
+    /// is gone.
+    /// </summary>
+    public void ClearNotConfirmedRunIfSuperseded()
+    {
+        if (NotConfirmedCount != 0 && !HasExportedChangeNotConfirmed())
+            ClearNotConfirmedRun();
+    }
+
+    /// <summary>
+    /// Continues the run of imports that found an exported change of <paramref name="replaced"/> not confirmed, where
+    /// this Pending Export replaces it and carries over at least one of its exported changes still unconfirmed. Where it
+    /// carries none (each was superseded by a new value), the run ends with the Pending Export it described.
+    /// </summary>
+    public void ContinueNotConfirmedRunOf(PendingExport replaced)
+    {
+        ArgumentNullException.ThrowIfNull(replaced);
+        if (replaced.NotConfirmedCount <= 0 || !HasExportedChangeNotConfirmed())
+            return;
+
+        NotConfirmedCount = replaced.NotConfirmedCount;
+        NotConfirmedSince = replaced.NotConfirmedSince;
+        LastNotConfirmedAt = replaced.LastNotConfirmedAt;
+    }
+
+    #endregion
+
     #region MVO Tracking (Q1 Decision)
 
     /// <summary>
