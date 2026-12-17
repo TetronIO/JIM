@@ -5844,7 +5844,7 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
     /// Profile names unique within a Connected System (#3269). EF Core cannot model an expression index, so it is
     /// created by raw SQL in the <c>UniqueRunProfileNamesPerConnectedSystem</c> migration.
     /// </summary>
-    public const string RunProfileNameUniqueIndexName = "IX_ConnectedSystemRunProfiles_ConnectedSystemId_LowerTrimName_Unique";
+    public const string RunProfileNameUniqueIndexName = "IX_ConnectedSystemRunProfiles_ConnectedSystemId_LowerTrimName";
 
     private static bool IsRunProfileNameClash(DbUpdateException ex) =>
         ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: RunProfileNameUniqueIndexName };

@@ -145,6 +145,17 @@ public class ConnectedSystemRunProfileNameUniquenessTests
         }
     }
 
+    /// <summary>
+    /// PostgreSQL cuts an identifier to 63 bytes, so a longer index name is stored shortened and the repository, which
+    /// recognises the index's refusal by its name, would never match it: a taken name would surface as a raw database error.
+    /// </summary>
+    [Test]
+    public void RunProfileNameUniqueIndexName_FitsPostgresIdentifierLimit()
+    {
+        Assert.That(System.Text.Encoding.UTF8.GetByteCount(JIM.PostgresData.Repositories.ConnectedSystemRepository.RunProfileNameUniqueIndexName),
+            Is.LessThanOrEqualTo(63));
+    }
+
     [Test]
     public async Task CreateConnectedSystemRunProfileAsync_NameOnlyOnAnotherConnectedSystem_CreatesAsync()
     {

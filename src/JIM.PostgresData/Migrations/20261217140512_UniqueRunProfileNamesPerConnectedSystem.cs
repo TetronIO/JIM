@@ -78,7 +78,7 @@ namespace JIM.PostgresData.Migrations
                 """);
 
             migrationBuilder.Sql("""
-                CREATE UNIQUE INDEX "IX_ConnectedSystemRunProfiles_ConnectedSystemId_LowerTrimName_Unique"
+                CREATE UNIQUE INDEX "IX_ConnectedSystemRunProfiles_ConnectedSystemId_LowerTrimName"
                 ON "ConnectedSystemRunProfiles" ("ConnectedSystemId", lower(btrim("Name")));
                 """);
         }
@@ -88,7 +88,7 @@ namespace JIM.PostgresData.Migrations
         {
             // Only the index goes: the renames are kept, because nothing records which names were duplicates, and putting
             // them back would bring back the ambiguity this migration removes.
-            migrationBuilder.Sql("""DROP INDEX IF EXISTS "IX_ConnectedSystemRunProfiles_ConnectedSystemId_LowerTrimName_Unique";""");
+            migrationBuilder.Sql("""DROP INDEX IF EXISTS "IX_ConnectedSystemRunProfiles_ConnectedSystemId_LowerTrimName";""");
         }
     }
 }

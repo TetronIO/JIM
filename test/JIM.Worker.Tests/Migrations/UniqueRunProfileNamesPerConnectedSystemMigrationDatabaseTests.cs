@@ -162,7 +162,7 @@ public class UniqueRunProfileNamesPerConnectedSystemMigrationDatabaseTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(ex!.SqlState, Is.EqualTo(PostgresErrorCodes.UniqueViolation));
-            Assert.That(ex.ConstraintName, Is.EqualTo("IX_ConnectedSystemRunProfiles_ConnectedSystemId_LowerTrimName_Unique"));
+            Assert.That(ex.ConstraintName, Is.EqualTo("IX_ConnectedSystemRunProfiles_ConnectedSystemId_LowerTrimName"));
             Assert.That((await ReadNamesAsync()).Keys, Does.Not.Contain(900));
         }
     }
