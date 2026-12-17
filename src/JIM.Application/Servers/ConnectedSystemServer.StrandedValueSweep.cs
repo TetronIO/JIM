@@ -194,6 +194,8 @@ public partial class ConnectedSystemServer
             result.ValuesPreserved += ruleResult.ValuesPreserved;
             result.PendingExportsStaged += ruleResult.PendingExportsStaged;
             result.PendingExportChangesWithdrawn += ruleResult.PendingExportChangesWithdrawn;
+            result.ExportRuleValuesRecalled += ruleResult.ExportRuleValuesRecalled;
+            result.AccountsHandedToAnotherExportRule += ruleResult.AccountsHandedToAnotherExportRule;
             heldBackCount += ruleResult.MetaverseObjectsHeldBack;
         }
 
@@ -239,11 +241,13 @@ public partial class ConnectedSystemServer
             "{ClearedCount} attribute(s) cleared, {PreservedObjectCount} Metaverse Object(s) preserved ({PreservedValueCount} value(s)); " +
             "{EvaluatedCount} Metaverse Object(s) evaluated against their Deletion Rules ({MarkedCount} marked, {DeletedCount} deleted); " +
             "{NoConnectorCount} object(s) with no connector remaining marked for deletion; {PendingExportCount} Pending Export(s) staged, " +
-            "{WithdrawnCount} queued Pending Export change(s) withdrawn as already current.",
+            "{WithdrawnCount} queued Pending Export change(s) withdrawn as already current, " +
+            "{ExportRuleRecallCount} export rule recall(s) of values from surviving accounts, {HandedOverCount} account(s) handed to another export rule.",
             connectedSystem.Id, result.SyncRulesSwept, result.MetaverseObjectsProcessed, result.ValuesRecalled,
             result.AttributesReElected, result.AttributesCleared, result.MetaverseObjectsPreserved, result.ValuesPreserved,
             result.MetaverseObjectsEvaluatedForDeletion, result.MetaverseObjectsMarkedForDeletion, result.MetaverseObjectsDeleted,
-            result.MetaverseObjectsMarkedWithNoConnector, result.PendingExportsStaged, result.PendingExportChangesWithdrawn);
+            result.MetaverseObjectsMarkedWithNoConnector, result.PendingExportsStaged, result.PendingExportChangesWithdrawn,
+            result.ExportRuleValuesRecalled, result.AccountsHandedToAnotherExportRule);
 
         return result;
     }
@@ -534,7 +538,9 @@ public partial class ConnectedSystemServer
             $"{result.MetaverseObjectsMarkedWithNoConnector:N0} object(s) with no connector remaining marked for deletion";
 
         return "Stranded-value sweep executed (armed by a Connector Space clear): " +
-            $"{recallClause}; {deletionRuleClause}; {result.PendingExportsStaged:N0} Pending Export(s) staged.";
+            $"{recallClause}; {deletionRuleClause}; {result.PendingExportsStaged:N0} Pending Export(s) staged, " +
+            $"{result.ExportRuleValuesRecalled:N0} export rule recall(s) of values from surviving accounts, " +
+            $"{result.AccountsHandedToAnotherExportRule:N0} account(s) handed to another export rule.";
     }
 
     /// <summary>

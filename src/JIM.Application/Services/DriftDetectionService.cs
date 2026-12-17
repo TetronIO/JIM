@@ -1025,6 +1025,10 @@ public class DriftDetectionService
             correction.ReusesReplacedExportId = true;
         }
         correction.InheritStagersFrom(existingPendingExport);
+
+        // Where an exported change still unconfirmed survives into the correction, so does the run of imports that found it
+        // not confirmed (#3247).
+        correction.ContinueNotConfirmedRunOf(existingPendingExport);
     }
 
     /// <summary>

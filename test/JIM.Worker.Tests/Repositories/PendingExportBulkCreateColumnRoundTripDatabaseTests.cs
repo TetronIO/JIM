@@ -123,6 +123,8 @@ public class PendingExportBulkCreateColumnRoundTripDatabaseTests
         // round-trip through the database silently drops. Truncate so the comparison is exact.
         var lastAttemptedAt = TruncateToMicroseconds(DateTime.UtcNow.AddMinutes(-10));
         var failingSince = TruncateToMicroseconds(DateTime.UtcNow.AddMinutes(-30));
+        var notConfirmedSince = TruncateToMicroseconds(DateTime.UtcNow.AddMinutes(-50));
+        var lastNotConfirmedAt = TruncateToMicroseconds(DateTime.UtcNow.AddMinutes(-5));
         var createdAt = TruncateToMicroseconds(DateTime.UtcNow.AddHours(-1));
         var lastExportedAt = TruncateToMicroseconds(DateTime.UtcNow.AddMinutes(-2));
         var sourceMvoId = s.SourceMvoId;
@@ -149,7 +151,10 @@ public class PendingExportBulkCreateColumnRoundTripDatabaseTests
             SourceMetaverseObjectId = sourceMvoId,
             HasUnresolvedReferences = true,
             CreatedAt = createdAt,
-            ProvisioningSyncRuleId = provisioningSyncRuleId
+            ProvisioningSyncRuleId = provisioningSyncRuleId,
+            NotConfirmedCount = 3,
+            NotConfirmedSince = notConfirmedSince,
+            LastNotConfirmedAt = lastNotConfirmedAt
         };
         pendingExport.RecordStager(earlierStagerId);
         pendingExport.RecordStager(queueingItemId);
@@ -215,6 +220,9 @@ public class PendingExportBulkCreateColumnRoundTripDatabaseTests
             Assert.That(storedExport.ProvisioningSyncRuleId, Is.EqualTo(provisioningSyncRuleId));
             Assert.That(storedExport.QueuedByRunProfileExecutionItemId, Is.EqualTo(queueingItemId));
             Assert.That(storedExport.StagedByRunProfileExecutionItemIds, Is.EqualTo(new[] { earlierStagerId, queueingItemId }));
+            Assert.That(storedExport.NotConfirmedCount, Is.EqualTo(3));
+            Assert.That(storedExport.NotConfirmedSince, Is.EqualTo(notConfirmedSince));
+            Assert.That(storedExport.LastNotConfirmedAt, Is.EqualTo(lastNotConfirmedAt));
         }
 
         var storedChanges = await readContext.PendingExportAttributeValueChanges

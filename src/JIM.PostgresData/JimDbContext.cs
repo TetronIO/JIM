@@ -1075,6 +1075,15 @@ public class JimDbContext : DbContext
             .HasIndex(avc => avc.PendingExportId, "IX_PendingExportAttributeValueChanges_PendingExportId_AwaitsExchange")
             .HasFilter("\"AwaitsExchange\"");
 
+        // The exported changes an import found not confirmed, which every import of their Connected System judges again
+        // and reports again whether or not it returns the object (#3247; ISyncRepository.GetExportAwaitingConfirmationSummariesAsync).
+        // Partial for the same reason as the two indexes above: a change is in that status only between the import that
+        // found it not shown and the next export, so the index is all but empty and an import of a Connected System with
+        // nothing outstanding pays one probe of it, whatever the number of Pending Exports.
+        modelBuilder.Entity<PendingExportAttributeValueChange>()
+            .HasIndex(avc => avc.PendingExportId, "IX_PendingExportAttributeValueChanges_PendingExportId_ExportedNotConfirmed")
+            .HasFilter($"\"Status\" = {(int)PendingExportAttributeChangeStatus.ExportedNotConfirmed}");
+
         // The Password Synchronisation queue (#1119). Foreign keys with no navigations on either end, following
         // ConnectedSystemPasswordSynchronisation: nothing needs to walk from a queue row back to the identity or
         // the system, and a navigation would close a schema cycle the OpenAPI document build cannot collapse.

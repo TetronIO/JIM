@@ -275,11 +275,12 @@ public interface ISyncEngine
 
     /// <summary>
     /// Judges the changes a Pending Export has awaiting confirmation when the import that has just run did not return its
-    /// Connected System Object, for a Connected System whose Connector declares an export settling window (#3224): each
-    /// is held while it was last exported inside the window, and otherwise marked not confirmed, to be reported and sent
-    /// again. Never confirmed, since the import did not read the object. A Create no import has confirmed is judged
-    /// whole; a Parked or Executing export, and a change held for an Initial Password or for Exchange, are left as they
-    /// are; and nothing is judged when <paramref name="exportSettlingCutoff"/> is null.
+    /// Connected System Object. A change an earlier import found not confirmed is judged for every Connector, and reported
+    /// again (#3247); a change not judged since it was last sent is judged only where the Connector declares an export
+    /// settling window (#3224), held while it was last exported inside the window and otherwise marked not confirmed, to
+    /// be reported and sent again. Never confirmed, since the import did not read the object. A Create no import has
+    /// confirmed is judged whole; a Parked or Executing export, and a change held for an Initial Password or for
+    /// Exchange, are left as they are.
     /// This method does NOT perform any database operations; the caller persists <c>result.PendingExportToUpdate</c>.
     /// </summary>
     /// <param name="pendingExport">The object's Pending Export.</param>

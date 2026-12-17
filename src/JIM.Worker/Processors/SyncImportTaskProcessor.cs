@@ -56,15 +56,17 @@ public partial class SyncImportTaskProcessor
     private IReadOnlySet<Guid> _exchangeHoldsQueuedAtImportStart = new HashSet<Guid>();
     private IReadOnlySet<Guid> _metaverseObjectsOwedPasswordAtImportStart = new HashSet<Guid>();
 
-    // The objects with an exported change awaiting confirmation when the Connector began reading, for a Connected System
-    // whose Connector declares an export settling window (#3224). Such an import judges every one of them, whether or not
-    // it returns the object: a Full Import does not pass one over as unchanged, a Delta Import has the Connector read them
-    // again where it can, and whichever the import still does not return are judged from what JIM holds
-    // (JudgeUnreconciledSettlingHoldsAsync). Empty for every other Connector, and until
-    // RecordHoldsStandingAtImportStartAsync runs.
+    // The objects with an exported change still to be confirmed when the Connector began reading: on every Connected
+    // System, those with a change an earlier import found not confirmed (#3247), and where the Connector declares an
+    // export settling window, also those with a change no import has judged since it was sent (#3224). The import judges
+    // every one of them, whether or not it returns the object: a Full Import does not pass one over as unchanged, a Delta
+    // Import of an eventually consistent Connected System has the Connector read the latter again where it can, and
+    // whichever the import still does not return are judged from what JIM holds (JudgeUnreconciledSettlingHoldsAsync).
+    // Empty until RecordHoldsStandingAtImportStartAsync runs.
     private IReadOnlySet<Guid> _exportsAwaitingConfirmationAtImportStart = new HashSet<Guid>();
 
-    // The same objects with their Object Type and External ID, kept only until they are handed to the Connector.
+    // Those awaiting their first judgement, with their Object Type and External ID, kept only until they are handed to the
+    // Connector to read again.
     private List<ExportAwaitingConfirmationSummary>? _exportAwaitingConfirmationSummaries;
 
     // The attributes of each object this run could not read and so left as JIM held them, for a Connected System whose
@@ -2615,6 +2617,7 @@ public partial class SyncImportTaskProcessor
                     }
 
                     MarkExportedCreateForRetry(pendingExport);
+                    pendingExport.RecordNotConfirmedImport(_importStartedAt);
                     retried.Add(pendingExport);
                 }
             }
@@ -2638,7 +2641,7 @@ public partial class SyncImportTaskProcessor
                 ConnectedSystemObjectId = cso.Id,
                 ObjectChangeType = ObjectChangeType.Updated,
                 ErrorType = ActivityRunProfileExecutionItemErrorType.ExportNotConfirmed,
-                ErrorMessageDetail = ActivityMessage.Create(nameof(ActivityMessages.ExportedCreateNotConfirmed))
+                ErrorMessageDetail = WithNotConfirmedRun(ActivityMessage.Create(nameof(ActivityMessages.ExportedCreateNotConfirmed)), pendingExport)
             };
             executionItem.SnapshotCsoDisplayFields(cso);
 
@@ -3448,10 +3451,11 @@ public partial class SyncImportTaskProcessor
                 // An object the Connector flagged is never skipped (#2066): a skipped object gets no execution item, so
                 // the error would go unreported, and an unreadable value can leave the readable content unchanged.
                 && importObject.ErrorType is null or ConnectedSystemImportObjectError.NotSet
-                // Nor is an object with an export awaiting confirmation, on an eventually consistent Connected System
-                // (#3224): the import that held the change stamped the object with what it read, the value from before
-                // the change, so the same answer again would pass for unchanged and the change would never be judged
-                // again. Diffed, it is reconciled like any object the import returns. Empty for every other Connector.
+                // Nor is an object with an exported change still to be confirmed: one an earlier import found not
+                // confirmed, on any Connected System (#3247), or one awaiting its first judgement on an eventually
+                // consistent one (#3224). The import that judged it stamped the object with what it read, the value from
+                // before the change, so the same answer again would pass for unchanged and the change would never be
+                // judged, or reported, again. Diffed, it is reconciled like any object the import returns.
                 && !_exportsAwaitingConfirmationAtImportStart.Contains(matchedEntry.CsoId);
 
             if (skipEligible)
@@ -7697,18 +7701,21 @@ public partial class SyncImportTaskProcessor
         // Likewise which exports the import is too early to judge, for an eventually consistent Connected System (#3210).
         RecordExportSettlingCutoffAtImportStart();
 
-        // And, for such a Connected System only, which objects have an export awaiting confirmation: this import judges
-        // every one of them, returned or not (#3224). One read, asked of no other Connector.
-        if (_exportSettlingCutoff != null)
-        {
-            _exportAwaitingConfirmationSummaries = await _syncRepo.GetExportAwaitingConfirmationSummariesAsync(
-                _connectedSystem.Id, _connectedSystemRunProfile.Partition?.Id);
-            _exportsAwaitingConfirmationAtImportStart = _exportAwaitingConfirmationSummaries.Select(awaiting => awaiting.ConnectedSystemObjectId).ToHashSet();
-            if (_exportsAwaitingConfirmationAtImportStart.Count > 0)
-                Log.Debug("RecordHoldsStandingAtImportStartAsync: Connected System {ConnectedSystemId} starts its import with {Count} object(s) holding " +
-                    "an exported change awaiting confirmation; each is judged by this import whether or not it returns the object",
-                    _connectedSystem.Id, _exportsAwaitingConfirmationAtImportStart.Count);
-        }
+        // And which objects have an exported change this import must judge whether or not it returns the object: for every
+        // Connected System, each with a change an earlier import found not confirmed, which every import reports again
+        // until one shows it (#3247); for an eventually consistent one, also each with a change no import has judged since
+        // it was sent (#3224). One read, answered from a partial index on the first kind, so an import with nothing
+        // outstanding pays next to nothing.
+        var awaitingConfirmation = await _syncRepo.GetExportAwaitingConfirmationSummariesAsync(
+            _connectedSystem.Id, includeChangesAwaitingFirstJudgement: _exportSettlingCutoff != null, _connectedSystemRunProfile.Partition?.Id);
+        _exportsAwaitingConfirmationAtImportStart = awaitingConfirmation.Select(awaiting => awaiting.ConnectedSystemObjectId).ToHashSet();
+        // Only the objects awaiting their first judgement are handed to a Connector to read again (#3224): one an import
+        // has already found not confirmed is reported again from what JIM holds, and sent again at the next export.
+        _exportAwaitingConfirmationSummaries = awaitingConfirmation.Where(awaiting => awaiting.AwaitsFirstJudgement).ToList();
+        if (_exportsAwaitingConfirmationAtImportStart.Count > 0)
+            Log.Debug("RecordHoldsStandingAtImportStartAsync: Connected System {ConnectedSystemId} starts its import with {Count} object(s) holding " +
+                "an exported change still to be confirmed ({AwaitingFirstJudgement} not judged since sent); each is judged by this import whether " +
+                "or not it returns the object", _connectedSystem.Id, _exportsAwaitingConfirmationAtImportStart.Count, _exportAwaitingConfirmationSummaries.Count);
 
         _exchangeHoldsQueuedAtImportStart = await _syncRepo.GetConnectedSystemObjectIdsWithQueuedExchangeHoldsAsync(_connectedSystem.Id);
 

@@ -232,6 +232,14 @@ public partial class ConnectedSystemServer
             if (undecidable != null)
                 progress.HeldBack.Add(original.Id);
 
+            // As the run does after the core: the identity no longer holds this system's object, so the system's own account is
+            // forgotten and the connection dropped from the connection criteria's answers (#3255).
+            if (undecidable == null && result.DisconnectedMetaverseObjectId is { } disconnectedMetaverseObjectId)
+            {
+                ForgetDeletedSystemAccounts(pass.ExportEvaluationCache, [disconnectedMetaverseObjectId], pass.ConnectedSystemId);
+                await previewExportServer.RecordJoinChangeInCacheAsync(pass.ExportEvaluationCache, disconnectedMetaverseObjectId, original.TypeId, joined: false);
+            }
+
             if (mvo == null || objectName == null)
                 continue;
 
@@ -286,10 +294,21 @@ public partial class ConnectedSystemServer
                 }
             }
 
-            if (result.ExportEvaluation is { } exportEvaluation)
+            // The question the run asks the export rules: the values the recall changed, or only the scope question where it changed
+            // none and a lost connection can move a connection-scoped rule.
+            var exportEvaluationQuestion = result.ExportEvaluation;
+            if (exportEvaluationQuestion == null && result.DisconnectedMetaverseObjectId != null &&
+                result.MvoDeletionDecision?.Fate != MvoDeletionFate.DeletedImmediately &&
+                pass.ExportEvaluationCache.ConnectionCriteriaObjectTypeIds.Contains(original.TypeId))
+            {
+                exportEvaluationQuestion = (mvo, [], []);
+            }
+
+            if (exportEvaluationQuestion is { } exportEvaluation)
             {
                 var outbound = await previewExportServer.EvaluateOutboundPreviewForMaterialisedMvosAsync(
-                    [exportEvaluation.Mvo], pass.ExportEvaluationCache, (exportEvaluation.ChangedAttributes, exportEvaluation.RemovedAttributes));
+                    [exportEvaluation.Mvo], pass.ExportEvaluationCache, (exportEvaluation.ChangedAttributes, exportEvaluation.RemovedAttributes),
+                    recallEvaluatesScopeChange: true);
                 var outboundDeltas = ClassifyOutbound(pass, exportEvaluation.Mvo, objectName, outbound).ToList();
                 deltas.AddRange(outboundDeltas);
                 if (await PreviewLastConnectorDisconnectAsync(pass, exportEvaluation.Mvo, objectName, outboundDeltas, progress) is { } eligibility)
@@ -314,6 +333,7 @@ public partial class ConnectedSystemServer
 
         var metaverseObjects = await pass.Guard.GetMetaverseObjectsByIdsNoTrackingAsync(batch);
         await previewExportServer.RefreshExportEvaluationCacheForPageAsync(pass.ExportEvaluationCache, batch);
+        ForgetDeletedSystemAccounts(pass.ExportEvaluationCache, batch, pass.ConnectedSystemId);
 
         foreach (var original in metaverseObjects.Where(mvo => mvo.LastConnectorDisconnectedDate == null))
         {
@@ -347,7 +367,7 @@ public partial class ConnectedSystemServer
             deltas.AddRange(ClassifyRecall(mvo, objectName, additions, removals));
 
             var outbound = await previewExportServer.EvaluateOutboundPreviewForMaterialisedMvosAsync(
-                [mvo], pass.ExportEvaluationCache, (changedAttributes, removals.ToHashSet()));
+                [mvo], pass.ExportEvaluationCache, (changedAttributes, removals.ToHashSet()), recallEvaluatesScopeChange: true);
             var outboundDeltas = ClassifyOutbound(pass, mvo, objectName, outbound).ToList();
             deltas.AddRange(outboundDeltas);
             if (await PreviewLastConnectorDisconnectAsync(pass, mvo, objectName, outboundDeltas, progress) is { } eligibility)
@@ -593,6 +613,34 @@ public partial class ConnectedSystemServer
                     yield return OutboundDelta(ActivityRunProfileExecutionItemSyncOutcomeType.ProvisioningCancelled, mvo, objectName, entry, entry.ExistingTargetCsoId);
                     break;
             }
+        }
+
+        // The accounts another export rule would take over as the identity leaves the rule managing them, and the values a rule
+        // set to Recall its values would clear from an account it stops covering: what the run records beside what it stages (#3255).
+        foreach (var handOver in outbound.HandOvers.Where(handOver => handOver.ConnectedSystemId != pass.ConnectedSystemId))
+        {
+            yield return new PreviewDelta(ActivityRunProfileExecutionItemSyncOutcomeType.HandedToAnotherExportRule,
+                ObjectDisplayName: objectName,
+                ObjectTypeName: mvo.Type?.Name,
+                MetaverseObjectTypeId: mvo.Type?.Id,
+                MetaverseObjectId: mvo.Id,
+                ConnectedSystemObjectId: handOver.ConnectedSystemObjectId,
+                ConnectedSystemId: handOver.ConnectedSystemId,
+                OldValue: handOver.DepartedSyncRuleName,
+                NewValue: handOver.CoveringSyncRuleName);
+        }
+
+        foreach (var recall in outbound.Recalls.Where(recall => recall.ConnectedSystemId != pass.ConnectedSystemId))
+        {
+            yield return new PreviewDelta(ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled,
+                ObjectDisplayName: objectName,
+                ObjectTypeName: mvo.Type?.Name,
+                MetaverseObjectTypeId: mvo.Type?.Id,
+                MetaverseObjectId: mvo.Id,
+                ConnectedSystemObjectId: recall.ConnectedSystemObjectId,
+                ConnectedSystemId: recall.ConnectedSystemId,
+                OldValue: recall.SyncRuleName,
+                NewValue: string.Join(", ", recall.AttributeNames));
         }
     }
 

@@ -572,6 +572,14 @@ public class ExportEvaluationServer
     /// <param name="existingPendingExports">Optional list of Pending Exports already staged for batch save (e.g., from drift detection).
     /// Used to merge attribute changes into existing PEs instead of creating duplicates for the same CSO.
     /// Export evaluation values take precedence over existing values on attribute conflicts.</param>
+    /// <param name="recallSemantics">True for a recall, which updates existing accounts and never provisions, and in which an
+    /// existing Delete export wins (reference recall #1003, a Synchronisation Rule's deletion, a Connected System's deletion).
+    /// On its own a recall asserts nothing about who manages an object, so it takes no account over and records no coverage.</param>
+    /// <param name="evaluatesScopeChange">True alongside <paramref name="recallSemantics"/> when the recall can move the Metaverse
+    /// Object's scope for the export rules, as a synchronisation's own change does (a Connected System's or Synchronisation Rule's
+    /// deletion, the stranded-value sweep): the hand-over of an account, the coverage record and the clearing of a rule's
+    /// values from an account it no longer covers then run exactly as they do in a synchronisation, so the two cannot drift.
+    /// Still never provisions.</param>
     /// <returns>ExportEvaluationResult containing Pending Exports and no-net-change counts.</returns>
     public async Task<ExportEvaluationResult> EvaluateExportRulesWithNoNetChangeDetectionAsync(
         MetaverseObject mvo,
@@ -581,7 +589,8 @@ public class ExportEvaluationServer
         HashSet<MetaverseObjectAttributeValue>? removedAttributes = null,
         List<PendingExport>? existingPendingExports = null,
         Dictionary<Guid, Dictionary<int, ResolvedRecallReference>>? preResolvedReferences = null,
-        bool recallSemantics = false)
+        bool recallSemantics = false,
+        bool evaluatesScopeChange = false)
     {
         var result = new ExportEvaluationResult();
 
@@ -673,13 +682,13 @@ public class ExportEvaluationServer
         // longer covers the object (#2822): its join is re-pointed, and the covering rule's Attribute Flows stage below as
         // for any account it manages. Only each group's lead can take it over: the first rule there that provisions, since
         // the managing rule has left. Not on a recall, which asserts nothing about who manages an object.
-        if (!recallSemantics)
+        if (!recallSemantics || evaluatesScopeChange)
             await AdoptHandedOverObjectsAsync(mvo, cache, exportRules, inScopeExportRules, groups.Select(group => group.OrderedRules[0]).ToList(), existingPendingExports, result);
 
         // Which rules cover each of the object's accounts besides the one managing it (#2826): a rule starting to cover one
-        // sends every attribute it writes, once. Not on a recall, and not where the page did not load the record (a caller
+        // sends every attribute it writes, once. Not on a recall (unless it moves scope), and not where the page did not load the record (a caller
         // outside synchronisation), since a start can only be told from a steady state by reading it.
-        var fullSends = recallSemantics || cache.Coverage == null
+        var fullSends = (recallSemantics && !evaluatesScopeChange) || cache.Coverage == null
             ? null
             : RecordExportRuleCoverage(mvo, cache, exportRules, groups, result);
 
@@ -2986,13 +2995,13 @@ public class ExportEvaluationServer
     }
 
     /// <summary>
-    /// Records in the cache a join a preview has made or broken in memory (#2021), which the database read behind the
-    /// cache's connections cannot see: the Metaverse Object's connections are read afresh (none for a projection not yet
+    /// Records in the cache a join made or broken in memory (#2021) that the database read behind the cache's connections
+    /// cannot see yet: a preview's, or a Connected System deletion's, whose run breaks the join before it deletes the object: the Metaverse Object's connections are read afresh (none for a projection not yet
     /// saved) and the join applied. Nothing is done when no export rule has a connection criterion, or the object's type
     /// is not one a criterion names. Returns whether the object's connections changed, so the caller can evaluate its
     /// exports as the run does.
     /// </summary>
-    internal async Task<bool> RecordPreviewedJoinAsync(ExportEvaluationCache cache, Guid metaverseObjectId, int connectedSystemObjectTypeId, bool joined)
+    internal async Task<bool> RecordJoinChangeInCacheAsync(ExportEvaluationCache cache, Guid metaverseObjectId, int connectedSystemObjectTypeId, bool joined)
     {
         if (!cache.ConnectionCriteriaObjectTypeIds.Contains(connectedSystemObjectTypeId))
             return false;
@@ -4290,9 +4299,13 @@ public class ExportEvaluationServer
         };
 
         // It carries every change the original did that this run did not supersede, so the runs that staged those
-        // are its stagers too. The run staging it now is recorded after them, by the caller.
+        // are its stagers too. The run staging it now is recorded after them, by the caller. Where one of those is an
+        // exported change still unconfirmed, the run of imports that found it not confirmed carries over with it (#3247).
         if (continuedPendingExport != null)
+        {
             pendingExport.InheritStagersFrom(continuedPendingExport);
+            pendingExport.ContinueNotConfirmedRunOf(continuedPendingExport);
+        }
 
         if (hasUnresolvedReferences)
         {
@@ -4850,6 +4863,11 @@ public class ExportEvaluationServer
     /// changed values are considered, a removal clears its target attribute, and recall semantics apply (existing
     /// target objects are updated; none is provisioned). Null asks the state-assertion question.
     /// </param>
+    /// <param name="recallEvaluatesScopeChange">
+    /// With <paramref name="recall"/>, whether the recall can move the object's scope for the export rules as a synchronisation's
+    /// change does (a Connected System's deletion): the hand-over, coverage and recall of an export rule's values are then
+    /// answered as the run answers them (<c>evaluatesScopeChange</c> of the export evaluation). Still never provisions.
+    /// </param>
     /// <param name="synchronisationChanges">
     /// The change a synchronisation's inbound evaluation made to the one Metaverse Object passed (#1530): its changed
     /// values (additions, then removals) and the removals themselves. When given, the evaluation answers as the run's
@@ -4861,7 +4879,8 @@ public class ExportEvaluationServer
         IReadOnlyCollection<MetaverseObject> mvos,
         ExportEvaluationCache cache,
         (List<MetaverseObjectAttributeValue> ChangedAttributes, HashSet<MetaverseObjectAttributeValue> RemovedAttributes)? recall = null,
-        (List<MetaverseObjectAttributeValue> ChangedAttributes, HashSet<MetaverseObjectAttributeValue>? RemovedAttributes)? synchronisationChanges = null)
+        (List<MetaverseObjectAttributeValue> ChangedAttributes, HashSet<MetaverseObjectAttributeValue>? RemovedAttributes)? synchronisationChanges = null,
+        bool recallEvaluatesScopeChange = false)
     {
         if (recall != null && mvos.Count != 1)
             throw new ArgumentException("A recall change describes one Metaverse Object, so exactly one must be passed with it.", nameof(recall));
@@ -4909,7 +4928,8 @@ public class ExportEvaluationServer
             // the covering rule provisions afresh (#3197), so the preview reports the cancellation and stages as for no account. It
             // forgets nothing in the shared cache (previews are read-only); the account is set aside here instead.
             var cancelledAccountIds = new HashSet<Guid>();
-            if (recall == null)
+            var assertsScope = recall == null || recallEvaluatesScopeChange;
+            if (assertsScope)
             {
                 foreach (var (rule, account, handOver) in standaloneExportRules
                     .Select(rule => (Rule: rule, Account: cache.CsoLookup.TryGetValue((mvo.Id, rule.ConnectedSystemId), out var cso) ? cso : null))
@@ -4938,7 +4958,7 @@ public class ExportEvaluationServer
 
             // The (account, rule) pairs that start covering an account and so send everything they write (#2826, #3214), worked out
             // as the run works them out but recorded nowhere: the throwaway result takes what the run would write to its page.
-            var fullSends = recall != null || cache.Coverage == null
+            var fullSends = !assertsScope || cache.Coverage == null
                 ? null
                 : RecordExportRuleCoverage(mvo, cache, exportRules, groups, new ExportEvaluationResult { HandOvers = [.. result.HandOvers] }, cancelledAccountIds);
 
@@ -4962,8 +4982,8 @@ public class ExportEvaluationServer
             }
 
             // What a rule set to Recall its values would clear from an account it no longer covers (#2826), as the run
-            // stages it: its clears join the account's proposed Update. Not on a recall, as in the run.
-            if (recall == null)
+            // stages it: its clears join the account's proposed Update. Not on a recall that moves no scope, as in the run.
+            if (assertsScope)
             {
                 // The Pending Export of each account not created yet, read-only, from what the page's load says is persisted: the preview
                 // sees no batch, so a Create held only in one (unsent by definition) is not among them.

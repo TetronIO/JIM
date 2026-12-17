@@ -1330,6 +1330,9 @@
   <data name="ExportNotConfirmedByImport" xml:space="preserve">
     <value>Wir haben eine Änderung exportiert, aber bei einem bestätigenden Import keine Bestätigung dafür erhalten. Details: {0} Attribut(e): {1}. Die Änderung wird beim nächsten Exportlauf erneut durchgesetzt.</value>
   </data>
+  <data name="ExportNotConfirmedRun" xml:space="preserve">
+    <value>{0} Importe in Folge haben diesen Export nicht bestätigt, der erste davon am {1}.</value>
+  </data>
   <data name="ExportAwaitingConfirmation" xml:space="preserve">
     <value>Wir haben eine Änderung exportiert, und dieser Import zeigt sie noch nicht. Details: {0} Attribut(e): {1}. Das ist bei einem letztendlich konsistenten verbundenen System zu erwarten, das nach einer Änderung noch eine Zeit lang mit früheren Werten antworten kann. Es wurde nichts erneut gesendet, und der nächste Import beurteilt die Änderung erneut.</value>
   </data>
@@ -1473,5 +1476,8 @@
   </data>
   <data name="SynchronisationPauseWarnAfterNotPositive" xml:space="preserve">
     <value>Die Zeit, nach der gewarnt wird, dass die Synchronisierung noch angehalten ist, muss größer als null sein.</value>
+  </data>
+  <data name="SyncRuleDeletionRecalledWithScopeExits" xml:space="preserve">
+    <value>{0} Attributwerte in {1} Metaverse-Objekten zurückgerufen: {2} auf eine verbleibende Beitragsquelle neu bestimmt, {3} geleert (keine Beitragsquelle mehr); {4} ausstehende Exporte vorgemerkt, {5} Exportregel-Rückrufe von Werten aus verbleibenden Konten, {6} Konten an eine andere Exportregel übergeben. Die Synchronisierungsregel wurde gelöscht.</value>
   </data>
 </root>

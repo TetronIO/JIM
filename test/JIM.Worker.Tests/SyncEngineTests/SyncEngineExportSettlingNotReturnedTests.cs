@@ -181,10 +181,11 @@ public class SyncEngineExportSettlingNotReturnedTests
         AssertLeftAlone(result, pendingExport, change);
     }
 
-    [TestCase(PendingExportAttributeChangeStatus.Pending)]
-    [TestCase(PendingExportAttributeChangeStatus.ExportedNotConfirmed)]
-    public void JudgeChangesAwaitingConfirmationNotReconciled_ChangeNotAwaitingConfirmation_IsLeftAlone(PendingExportAttributeChangeStatus status)
+    [Test]
+    public void JudgeChangesAwaitingConfirmationNotReconciled_ChangeNotSentYet_IsLeftAlone()
     {
+        // A change an import found not confirmed is judged again by every import (#3247; SyncEngineNotConfirmedRunTests).
+        const PendingExportAttributeChangeStatus status = PendingExportAttributeChangeStatus.Pending;
         var (pendingExport, change) = Arrange(exportedBeforeImport: TimeSpan.FromMinutes(11));
         change.Status = status;
         var result = new PendingExportReconciliationResult();

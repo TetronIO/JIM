@@ -5306,6 +5306,15 @@ namespace JIM.PostgresData.Migrations
                     b.Property<string>("LastErrorStackTrace")
                         .HasColumnType("text");
 
+                    b.Property<DateTime?>("LastNotConfirmedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("NotConfirmedCount")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("NotConfirmedSince")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int?>("ProvisioningSyncRuleId")
                         .HasColumnType("integer");
 
@@ -5431,6 +5440,9 @@ namespace JIM.PostgresData.Migrations
 
                     b.HasIndex(new[] { "PendingExportId" }, "IX_PendingExportAttributeValueChanges_PendingExportId_AwaitsInitialPassword")
                         .HasFilter("\"AwaitsInitialPassword\"");
+
+                    b.HasIndex(new[] { "PendingExportId" }, "IX_PendingExportAttributeValueChanges_PendingExportId_ExportedNotConfirmed")
+                        .HasFilter("\"Status\" = 2");
 
                     b.ToTable("PendingExportAttributeValueChanges");
                 });

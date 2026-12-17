@@ -1010,20 +1010,37 @@ public partial class SyncEngine
         change.Status == PendingExportAttributeChangeStatus.ExportedPendingConfirmation && !change.AwaitsInitialPassword && !change.AwaitsExchange;
 
     /// <summary>
+    /// Whether a change is one an import found not confirmed and the next export has still to send again
+    /// (<see cref="PendingExportAttributeChangeStatus.ExportedNotConfirmed"/>), held neither until an Initial Password is
+    /// delivered (#2039) nor while Exchange may still owe it (#2021): every import of its Connected System judges it and,
+    /// until one shows it, reports it again (#3247).
+    /// </summary>
+    public static bool IsFoundNotConfirmed(PendingExportAttributeValueChange change) =>
+        change.Status == PendingExportAttributeChangeStatus.ExportedNotConfirmed && !change.AwaitsInitialPassword && !change.AwaitsExchange;
+
+    /// <summary>
     /// Judges the changes a Pending Export has awaiting confirmation when the import that has just run did not return its
-    /// Connected System Object, for a Connected System whose Connector declares an export settling window (#3224). An
-    /// import judges a change only on an object it returns, and an eventually consistent Connected System need not
-    /// return one: its changes report an object once, and a read of an object it cannot find yet returns nothing. Without
-    /// this, a change such an import held would wait for ever, neither confirmed nor reported nor sent again.
+    /// Connected System Object. An import judges a change only on an object it returns, and an import need not return one:
+    /// a Delta Import returns only what changed, and an eventually consistent Connected System reports a change once, while
+    /// a read of an object it cannot find yet returns nothing. Without this, a change an import found not confirmed would
+    /// go unreported until the next export (#3247), and a change an eventually consistent Connected System's import held
+    /// would wait for ever, neither confirmed nor reported nor sent again (#3224).
     /// <list type="bullet">
-    /// <item><b>Held</b> while the change was last exported inside the window (<see cref="IsInsideExportSettlingWindow"/>):
-    /// left exactly as it is, for the caller to state on an execution item, as reconciliation holds it.</item>
-    /// <item><b>Not confirmed</b> once the window has passed: marked
-    /// <see cref="PendingExportAttributeChangeStatus.ExportedNotConfirmed"/>, so the caller reports it and the next export
-    /// sends it again, exactly as for a change an import returned and did not show.</item>
+    /// <item><b>Held</b> while the change was last exported inside the Connector's settling window
+    /// (<see cref="IsInsideExportSettlingWindow"/>): left exactly as it is, for the caller to state on an execution item, as
+    /// reconciliation holds it.</item>
+    /// <item><b>Not confirmed</b> otherwise: marked <see cref="PendingExportAttributeChangeStatus.ExportedNotConfirmed"/>
+    /// (a change an earlier import found not confirmed already is), so the caller reports it and the next export sends it
+    /// again, exactly as for a change an import returned and did not show.</item>
     /// </list>
     /// Never confirmed: the import did not read the object, and what JIM holds for it includes the values the export
     /// itself wrote there. Its last imported value is left as it was for the same reason.
+    /// <para>
+    /// Every Connector's changes found not confirmed are judged (<see cref="IsFoundNotConfirmed"/>). Changes not judged
+    /// since they were last sent (<see cref="IsAwaitingConfirmationForSettling"/>) are judged only where the Connector
+    /// declares a settling window (a cutoff): for any other Connector, absence from its import says nothing of them, as it
+    /// always has, and the next import that returns the object judges them.
+    /// </para>
     /// <para>
     /// A Create no import has confirmed is judged whole, as a complete read that does not list its object judges it
     /// (<see cref="IsExportedCreateInsideExportSettlingWindow"/>): held while any of its changes is inside the window, and
@@ -1031,17 +1048,13 @@ public partial class SyncEngine
     /// </para>
     /// <para>
     /// The Pending Exports reconciliation leaves alone are left alone here too (Parked and Executing), and so is every
-    /// change with a judge of its own (<see cref="IsAwaitingConfirmationForSettling"/>). Nothing at all is judged when the
-    /// Connector declares no window (a null cutoff): absence from its import says nothing, as it always has.
+    /// change with a judge of its own.
     /// </para>
     /// </summary>
     public void JudgeChangesAwaitingConfirmationNotReconciled(PendingExport pendingExport, PendingExportReconciliationResult result, DateTime? exportSettlingCutoff)
     {
         ArgumentNullException.ThrowIfNull(pendingExport);
         ArgumentNullException.ThrowIfNull(result);
-
-        if (exportSettlingCutoff == null)
-            return;
 
         if (pendingExport.Status is PendingExportStatus.Parked or PendingExportStatus.Executing)
         {
@@ -1050,7 +1063,9 @@ public partial class SyncEngine
             return;
         }
 
-        var awaiting = pendingExport.AttributeValueChanges.Where(IsAwaitingConfirmationForSettling).ToList();
+        var awaiting = pendingExport.AttributeValueChanges
+            .Where(change => IsFoundNotConfirmed(change) || (exportSettlingCutoff != null && IsAwaitingConfirmationForSettling(change)))
+            .ToList();
         if (awaiting.Count == 0)
             return;
 
@@ -1078,6 +1093,43 @@ public partial class SyncEngine
 
         UpdatePendingExportStatus(pendingExport);
         result.PendingExportToUpdate = pendingExport;
+    }
+
+    /// <summary>
+    /// Keeps a Pending Export's run of imports that found an exported change not confirmed (#3247;
+    /// <see cref="PendingExport.NotConfirmedCount"/>) in step with what one import has just decided about it, whether by
+    /// reconciling an object the import returned, by judging one it did not, or by a complete read not listing an exported
+    /// Create.
+    /// <list type="bullet">
+    /// <item>The import found a change not confirmed (any in <see cref="PendingExportReconciliationResult.RetryChanges"/>):
+    /// one more import is counted, dated <paramref name="importStartedAt"/>, and the first of the run's date is kept.</item>
+    /// <item>Nothing exported is left unconfirmed (everything the import judged was confirmed, or the Pending Export is
+    /// gone): the run ends.</item>
+    /// <item>Otherwise (every unconfirmed change was held, for settling, for an Initial Password or for Exchange): the run
+    /// is left as it is, neither counted nor ended, since a hold is no verdict.</item>
+    /// </list>
+    /// The caller persists the Pending Export with the rest of the result: one the import found a change on not confirmed
+    /// is always in <see cref="PendingExportReconciliationResult.PendingExportToUpdate"/>, and one whose run ends here is
+    /// there or deleted whenever the import confirmed anything. Returns whether the run changed.
+    /// </summary>
+    public static bool TrackNotConfirmedRun(PendingExport pendingExport, PendingExportReconciliationResult result, DateTime importStartedAt)
+    {
+        ArgumentNullException.ThrowIfNull(pendingExport);
+        ArgumentNullException.ThrowIfNull(result);
+
+        if (result.RetryChanges.Count > 0)
+        {
+            pendingExport.RecordNotConfirmedImport(importStartedAt);
+            return true;
+        }
+
+        if (pendingExport.NotConfirmedCount != 0 && (result.PendingExportDeleted || !pendingExport.HasExportedChangeNotConfirmed()))
+        {
+            pendingExport.ClearNotConfirmedRun();
+            return true;
+        }
+
+        return false;
     }
 
     /// <summary>

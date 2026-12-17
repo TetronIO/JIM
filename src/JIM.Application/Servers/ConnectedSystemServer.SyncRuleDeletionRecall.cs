@@ -12,6 +12,7 @@ using JIM.Models.Enums;
 using JIM.Models.Exceptions;
 using JIM.Models.Logic;
 using JIM.Models.Logic.DTOs;
+using JIM.Models.Staging;
 using JIM.Models.Tasking;
 using JIM.Models.Transactional;
 using JIM.Models.Utility;
@@ -144,14 +145,17 @@ public partial class ConnectedSystemServer
         // completion call itself, exactly as it does for the other queued task types).
         activity.MessageDetail = exportRecall
             ? ActivityMessage.Create(nameof(ActivityMessages.ExportRuleDeletionRecalled), result.AttributesCleared, result.MetaverseObjectsProcessed, result.PendingExportsStaged)
-            : ActivityMessage.Create(nameof(ActivityMessages.SyncRuleDeletionRecalled), result.ValuesRecalled, result.MetaverseObjectsProcessed, result.AttributesReElected, result.AttributesCleared, result.PendingExportsStaged);
+            : ActivityMessage.Create(nameof(ActivityMessages.SyncRuleDeletionRecalledWithScopeExits), result.ValuesRecalled, result.MetaverseObjectsProcessed, result.AttributesReElected, result.AttributesCleared, result.PendingExportsStaged,
+                result.ExportRuleValuesRecalled, result.AccountsHandedToAnotherExportRule);
 
         Log.Information(
             "ExecuteSyncRuleDeletionRecallAsync: Synchronisation Rule {SyncRuleId}: {ObjectCount} Metaverse Object(s) processed, " +
             "{ValueCount} value(s) recalled, {ReElectedCount} attribute(s) re-elected, {ClearedCount} attribute(s) cleared, " +
-            "{PendingExportCount} Pending Export(s) staged, {WithdrawnCount} queued Pending Export change(s) withdrawn as already current; rule deleted.",
+            "{PendingExportCount} Pending Export(s) staged, {WithdrawnCount} queued Pending Export change(s) withdrawn as already current, " +
+            "{ExportRuleRecallCount} export rule recall(s) of values from surviving accounts, {HandedOverCount} account(s) handed to another export rule; rule deleted.",
             task.SyncRuleId, result.MetaverseObjectsProcessed, result.ValuesRecalled, result.AttributesReElected,
-            result.AttributesCleared, result.PendingExportsStaged, result.PendingExportChangesWithdrawn);
+            result.AttributesCleared, result.PendingExportsStaged, result.PendingExportChangesWithdrawn,
+            result.ExportRuleValuesRecalled, result.AccountsHandedToAnotherExportRule);
 
         return result;
     }
@@ -189,6 +193,8 @@ public partial class ConnectedSystemServer
     /// with no remaining enabled import source for its type keeps its values instead of being recalled. Null
     /// (the #1537/#809 callers) preserves today's behaviour: the gate is never consulted.</param>
     /// <param name="preservedDetailMessage">The outcome wording for values preserved by the gate above.</param>
+    /// <param name="deletedConnectedSystemId">Set only by a Connected System's deletion (#3255): the deleted system's own accounts
+    /// are left out of the evaluation and of what is recorded, as they go with the system. Null leaves nothing out.</param>
     internal async Task<SyncRuleDeletionRecallResult> RecallSyncRuleContributedValuesAsync(
         int syncRuleId,
         ContributorRecallScope recallScope,
@@ -204,7 +210,8 @@ public partial class ConnectedSystemServer
         bool skipMetaverseObjectsPendingDeletion = false,
         IReadOnlyList<Guid>? affectedMetaverseObjectIds = null,
         RemainingImportSourceEvaluator? remainingImportSourceEvaluator = null,
-        string? preservedDetailMessage = null)
+        string? preservedDetailMessage = null,
+        int? deletedConnectedSystemId = null)
     {
         const int batchSize = 500;
         var result = new SyncRuleDeletionRecallResult();
@@ -223,7 +230,11 @@ public partial class ConnectedSystemServer
             // test provider always tracks and cannot catch it.
             var metaverseObjects = await Application.SyncRepo.GetMetaverseObjectsByIdsForUpdateAsync(batch);
             await Application.ExportEvaluation.RefreshExportEvaluationCacheForPageAsync(exportEvaluationCache, batch);
+            if (deletedConnectedSystemId is { } deletedSystemId)
+                ForgetDeletedSystemAccounts(exportEvaluationCache, batch, deletedSystemId);
 
+            var coverageStarted = new List<ExportRuleCoverage>();
+            var coverageEnded = new List<(Guid ConnectedSystemObjectId, int SyncRuleId)>();
             var changedMvos = new List<MetaverseObject>();
             var removedValueIds = new List<Guid>();
             var stagedPendingExports = new List<PendingExport>();
@@ -313,7 +324,7 @@ public partial class ConnectedSystemServer
                 var exportEvaluation = await Application.ExportEvaluation.EvaluateExportRulesWithNoNetChangeDetectionAsync(
                     mvo, changedAttributes, exportEvaluationCache, deferSave: true,
                     removedAttributes: removedAttributes, existingPendingExports: stagedPendingExports,
-                    recallSemantics: true);
+                    recallSemantics: true, evaluatesScopeChange: true);
                 // The evaluation can return an export it merged into rather than a new one; only genuinely
                 // new instances join the batch's staging list.
                 var newlyStagedExports = exportEvaluation.PendingExports
@@ -325,10 +336,14 @@ public partial class ConnectedSystemServer
                 executionItems.Add(executionItem);
                 scopeExitCandidates.Add((mvo, executionItem));
 
-                // Changes queued for the object's targets that they no longer need were withdrawn (#2011). That changes
-                // what the next export does, so it is recorded on the object's item, as synchronisation records it.
-                result.PendingExportChangesWithdrawn += await RecordRecallWithdrawalsAsync(executionItem, exportEvaluation.Withdrawals,
-                    exportEvaluationCache, activity, recordOutcomes: true, snapshotChanges: csoChangeTrackingEnabled);
+                // What the recall did to the object's accounts besides updating them, recorded on its item as synchronisation
+                // records it: queued changes withdrawn (#2011), a rule's values recalled and accounts handed over as the object
+                // leaves an export rule's scope (#3255, #3256).
+                var scopeChange = await RecordExportScopeChangeAsync(executionItem, exportEvaluation, exportEvaluationCache, activity, deletedConnectedSystemId,
+                    recordOutcomes: true, snapshotChanges: csoChangeTrackingEnabled, coverageStarted, coverageEnded);
+                result.PendingExportChangesWithdrawn += scopeChange.Withdrawn;
+                result.ExportRuleValuesRecalled += scopeChange.Recalled;
+                result.AccountsHandedToAnotherExportRule += scopeChange.HandedOver;
 
                 result.MetaverseObjectsProcessed++;
                 result.ValuesRecalled += recalledValues.Count;
@@ -366,6 +381,9 @@ public partial class ConnectedSystemServer
                 await Application.SyncRepo.CreatePendingExportsAsync(stagedPendingExports);
                 result.PendingExportsStaged += stagedPendingExports.Count;
             }
+
+            // The coverage the batch's evaluations started and ended, written as the worker's page flush writes it (#3255).
+            await PersistExportRuleCoverageAsync(coverageStarted, coverageEnded);
 
             // The export rules the recall took objects out of: deprovisioned as a synchronisation would (#134). Only
             // now, with the batch's Metaverse changes and staged exports persisted, mirroring synchronisation's own
@@ -606,6 +624,99 @@ public partial class ConnectedSystemServer
             recordOutcomes, snapshotChanges);
 
         return (deprovisioningExports.Count, withdrawn);
+    }
+
+    /// <summary>
+    /// What a recall that moves an identity's scope does to its accounts besides updating them (#3255, #3256), taken from the same
+    /// export evaluation a synchronisation runs and recorded on the object's execution item as a synchronisation records it:
+    /// the values a rule set to Recall its values clears from an account it stopped covering, the accounts another rule takes
+    /// over, and the queued changes withdrawn. The coverage the evaluation started and ended is collected for
+    /// <see cref="PersistExportRuleCoverageAsync"/>, to be written with the batch. Everything about the system being deleted is
+    /// left out: its accounts go with it.
+    /// </summary>
+    /// <param name="executionItem">The object's execution item.</param>
+    /// <param name="evaluation">What the export evaluation decided for the object.</param>
+    /// <param name="deletedConnectedSystemId">The system being deleted, whose accounts are left out; null for a recall that deletes no system.</param>
+    /// <param name="coverageStarted">Collects the coverage the evaluation started.</param>
+    /// <param name="coverageEnded">Collects the coverage the evaluation ended.</param>
+    private async Task<(int Withdrawn, int Recalled, int HandedOver)> RecordExportScopeChangeAsync(
+        ActivityRunProfileExecutionItem executionItem,
+        ExportEvaluationResult evaluation,
+        ExportEvaluationCache exportEvaluationCache,
+        Activity activity,
+        int? deletedConnectedSystemId,
+        bool recordOutcomes,
+        bool snapshotChanges,
+        List<ExportRuleCoverage> coverageStarted,
+        List<(Guid ConnectedSystemObjectId, int SyncRuleId)> coverageEnded)
+    {
+        coverageStarted.AddRange(evaluation.CoverageStarted);
+        coverageEnded.AddRange(evaluation.CoverageEnded);
+
+        var withdrawn = await RecordRecallWithdrawalsAsync(executionItem,
+            evaluation.Withdrawals.Where(withdrawal => withdrawal.ConnectedSystemId != deletedConnectedSystemId).ToList(),
+            exportEvaluationCache, activity, recordOutcomes, snapshotChanges);
+
+        var handOvers = evaluation.HandOvers.Where(handOver => handOver.ConnectedSystemId != deletedConnectedSystemId).ToList();
+        var recalls = evaluation.Recalls.Where(recall => recall.ConnectedSystemId != deletedConnectedSystemId).ToList();
+
+        if (recordOutcomes && (handOvers.Count > 0 || recalls.Count > 0))
+        {
+            var exportRules = exportEvaluationCache.ExportRulesByMvoTypeId.Values.SelectMany(rules => rules).ToList();
+            string? SystemName(int ruleId) => exportRules.FirstOrDefault(rule => rule.Id == ruleId)?.ConnectedSystem?.Name;
+
+            foreach (var handOver in handOvers)
+            {
+                SyncOutcomeBuilder.AddRootOutcome(executionItem,
+                    ActivityRunProfileExecutionItemSyncOutcomeType.HandedToAnotherExportRule,
+                    targetEntityId: handOver.ConnectedSystemObjectId,
+                    targetEntityDescription: SystemName(handOver.CoveringSyncRuleId),
+                    detailMessage: handOver.DescribeForAdministrator(),
+                    syncRuleId: handOver.CoveringSyncRuleId,
+                    syncRuleName: handOver.CoveringSyncRuleName);
+            }
+
+            foreach (var recall in recalls)
+            {
+                SyncOutcomeBuilder.AddRootOutcome(executionItem,
+                    ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled,
+                    targetEntityId: recall.ConnectedSystemObjectId,
+                    targetEntityDescription: SystemName(recall.SyncRuleId),
+                    detailMessage: recall.DescribeForAdministrator(),
+                    syncRuleId: recall.SyncRuleId,
+                    syncRuleName: recall.SyncRuleName);
+            }
+
+            SyncOutcomeBuilder.BuildOutcomeSummary(executionItem);
+        }
+
+        return (withdrawn, recalls.Count, handOvers.Count);
+    }
+
+    /// <summary>
+    /// Writes the export rule coverage a batch's export evaluations started and ended (#2826), as the worker's page flush does
+    /// on the synchronisation path: without it a rule that has started or stopped covering an account would be judged against
+    /// a record that no longer says so.
+    /// </summary>
+    private async Task PersistExportRuleCoverageAsync(List<ExportRuleCoverage> started, List<(Guid ConnectedSystemObjectId, int SyncRuleId)> ended)
+    {
+        if (started.Count == 0 && ended.Count == 0)
+            return;
+
+        await Application.SyncRepo.AddExportRuleCoveragesAsync(started);
+        await Application.SyncRepo.DeleteExportRuleCoveragesAsync(ended);
+        Log.Debug("PersistExportRuleCoverageAsync: Recorded {Started} export rule coverage start(s) and {Ended} end(s)", started.Count, ended.Count);
+    }
+
+    /// <summary>
+    /// Forgets, for the Metaverse Objects given, the accounts they hold in the Connected System being deleted, which a
+    /// synchronisation's export evaluation would not find either once its object is deleted: the system's own export rules
+    /// then neither stage for them, take them over, nor clear them, and nothing is recorded about rows that are about to go.
+    /// </summary>
+    private static void ForgetDeletedSystemAccounts(ExportEvaluationCache cache, IEnumerable<Guid> metaverseObjectIds, int deletedConnectedSystemId)
+    {
+        foreach (var metaverseObjectId in metaverseObjectIds)
+            cache.CsoLookup.Remove((metaverseObjectId, deletedConnectedSystemId));
     }
 
     /// <summary>

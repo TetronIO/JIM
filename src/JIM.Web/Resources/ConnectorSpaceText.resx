@@ -590,6 +590,26 @@
     <value>Failing Since</value>
     <comment>Error table row label</comment>
   </data>
+  <data name="PexNotConfirmedInformation" xml:space="preserve">
+    <value>Not Confirmed by Import</value>
+    <comment>Alert heading: imports in a row have not shown a change this Pending Export exported</comment>
+  </data>
+  <data name="PexLabelNotConfirmedImports" xml:space="preserve">
+    <value>Imports Not Confirming</value>
+    <comment>Not-confirmed table row label: how many imports in a row have not shown the exported change</comment>
+  </data>
+  <data name="PexNotConfirmedSentAgain" xml:space="preserve">
+    <value>Every import that still does not show the change reports it, and JIM sends it again at the next export run.</value>
+    <comment>Not-confirmed table note</comment>
+  </data>
+  <data name="PexLabelNotConfirmedSince" xml:space="preserve">
+    <value>Not Confirmed Since</value>
+    <comment>Not-confirmed table row label: when the first of the imports began</comment>
+  </data>
+  <data name="PexLabelLastNotConfirmed" xml:space="preserve">
+    <value>Last Not Confirmed</value>
+    <comment>Not-confirmed table row label: when the latest of the imports began</comment>
+  </data>
   <data name="PexLabelLastAttempted" xml:space="preserve">
     <value>Last Attempted</value>
     <comment>Error table row label</comment>

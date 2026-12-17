@@ -14,6 +14,7 @@ using JIM.Models.Core;
 using JIM.Models.Enums;
 using JIM.Models.Exceptions;
 using JIM.Models.Interfaces;
+using JIM.Models.Localisation;
 using JIM.Models.Staging;
 using JIM.Models.Transactional;
 using JIM.Models.Utility;
@@ -113,6 +114,13 @@ public partial class SyncImportTaskProcessor
     private DateTime? _exportSettlingCutoff;
 
     /// <summary>
+    /// When this import began reading (UTC), recorded by <see cref="RecordExportSettlingCutoffAtImportStart"/>: the instant
+    /// a Pending Export's run of imports that found an exported change not confirmed is dated by (#3247), so every object
+    /// the import reports is dated alike, however late in the run it is judged.
+    /// </summary>
+    private DateTime _importStartedAt;
+
+    /// <summary>
     /// Works out, before the Connector reads anything, which exports this import is too early to judge (#3210). What an
     /// import returns can be as old as its start, so the Connector's settling window is measured back from here and not
     /// from when each object is reconciled: an object read nine minutes after its export is no less stale for being
@@ -121,7 +129,8 @@ public partial class SyncImportTaskProcessor
     private void RecordExportSettlingCutoffAtImportStart()
     {
         var window = (_connector as IConnectorExportSettling)?.ExportSettlingWindow;
-        _exportSettlingCutoff = SyncEngine.GetExportSettlingCutoff(window, _time.GetUtcNow().UtcDateTime);
+        _importStartedAt = _time.GetUtcNow().UtcDateTime;
+        _exportSettlingCutoff = SyncEngine.GetExportSettlingCutoff(window, _importStartedAt);
         if (_exportSettlingCutoff is { } cutoff)
             Log.Debug("RecordExportSettlingCutoffAtImportStart: The Connector of Connected System {ConnectedSystemId} declares an export settling " +
                 "window of {Window}; an exported change this import does not show is held if it was last exported after {Cutoff:o}",
@@ -739,6 +748,11 @@ public partial class SyncImportTaskProcessor
         // never silent: it is stated on the object's item below.
         Interlocked.Add(ref run.TotalHeldForSettling, result.HeldForSettlingChanges.Count);
 
+        // The run of imports that found an exported change not confirmed (#3247) is counted, or ended, before anything is
+        // written: the Pending Export it is kept on is persisted below with the rest of the result.
+        if (pendingExport != null)
+            SyncEngine.TrackNotConfirmedRun(pendingExport, result, _importStartedAt);
+
         if (!result.HasChanges && result.HeldForSettlingChanges.Count == 0)
             return;
 
@@ -819,10 +833,9 @@ public partial class SyncImportTaskProcessor
         if (result.RetryChanges.Count == 0)
             return;
 
-        var retryAttrNames = string.Join(", ", result.RetryChanges
-            .GroupBy(c => c.Attribute?.Name ?? "unknown")
-            .Select(g => g.Count() > 1 ? $"{g.Key} (x{g.Count()})" : g.Key));
-        var errorMessage = ActivityMessage.Create(nameof(ActivityMessages.ExportNotConfirmedByImport), ActivityMessage.Plain(result.RetryChanges.Count), retryAttrNames);
+        var errorMessage = WithNotConfirmedRun(
+            ActivityMessage.Create(nameof(ActivityMessages.ExportNotConfirmedByImport), ActivityMessage.Plain(result.RetryChanges.Count), DescribeAttributes(result.RetryChanges)),
+            pendingExport);
 
         if (existingRpei != null)
         {
@@ -951,7 +964,7 @@ public partial class SyncImportTaskProcessor
 
     /// <summary>
     /// How many exported changes this run held, and how many it reported as not confirmed, on objects the import did not
-    /// return (#3224), for the run's summary and for tests.
+    /// return (#3224, #3247), for the run's summary and for tests.
     /// </summary>
     internal int ChangesHeldForSettlingOnObjectsNotReturned { get; private set; }
 
@@ -959,32 +972,32 @@ public partial class SyncImportTaskProcessor
     internal int ChangesNotConfirmedOnObjectsNotReturned { get; private set; }
 
     /// <summary>
-    /// Judges every exported change awaiting confirmation on an object this import did not return, for a Connected System
-    /// whose Connector declares an export settling window (#3224), after ordinary reconciliation has judged the objects it
-    /// did return. An import judges a change only on an object it returns, and an eventually consistent Connected System
-    /// need not return one: Microsoft Entra ID reports a change once, so an object that then reads as it did before the
-    /// change never comes back to a Delta Import, and a read by id of an object it cannot find yet returns nothing.
-    /// Without this, a change the import held would wait for ever: not confirmed, not reported and not sent again.
+    /// Judges every exported change still to be confirmed on an object this import did not return, after ordinary
+    /// reconciliation has judged the objects it did return. An import judges a change only on an object it returns, and an
+    /// import need not return one: a Delta Import returns only what changed, and an eventually consistent Connected System
+    /// such as Microsoft Entra ID reports a change once, so an object that then reads as it did before the change never
+    /// comes back to a Delta Import, and a read by id of an object it cannot find yet returns nothing.
     /// <para>
-    /// Each change is held while it was last exported inside the window, and stated on an execution item raised for its
-    /// object, exactly as reconciliation states a hold; once the window has passed it is marked not confirmed, reported
-    /// as an Export Not Confirmed error, and sent again at the next export
-    /// (<see cref="ISyncEngine.JudgeChangesAwaitingConfirmationNotReconciled"/>). Never confirmed: the import did not read
-    /// the object. An exported Create no import has confirmed is judged whole, with statements of its own that do not
-    /// claim the import read every object; where the run did read every object, its Creates are left to the step that
-    /// judges them by that (<see cref="RetryUnconfirmedExportedCreatesAsync"/>).
+    /// On every Connected System, a change an earlier import found not confirmed is reported again as an Export Not
+    /// Confirmed error, with how many imports in a row have now found it so (#3247), and stays queued to be sent again at the
+    /// next export. Where the Connector declares an export settling window, a change no import has judged since it was sent
+    /// is judged too (#3224): held while it was last exported inside the window, and stated on an execution item raised for
+    /// its object, exactly as reconciliation states a hold; once the window has passed it is marked not confirmed, reported
+    /// and sent again at the next export (<see cref="ISyncEngine.JudgeChangesAwaitingConfirmationNotReconciled"/>). Never
+    /// confirmed: the import did not read the object. An exported Create no import has confirmed is judged whole, with
+    /// statements of its own that do not claim the import read every object; where the run did read every object, its
+    /// Creates are left to the step that judges them by that (<see cref="RetryUnconfirmedExportedCreatesAsync"/>).
     /// </para>
     /// <para>
-    /// The objects are those found awaiting confirmation when the import began reading, so the cost is bounded by what is
-    /// held: their Pending Exports and, for the items, the objects themselves without their reference values. Nothing is
-    /// read for a Connector that declares no window, and nothing more when the import returned every such object, which
-    /// is the ordinary case for a Connector that can read an object again.
+    /// The objects are those found with such a change when the import began reading, so the cost is bounded by what is
+    /// outstanding: their Pending Exports and, for the items, the objects themselves without their reference values.
+    /// Nothing is read when nothing is outstanding, and nothing more when the import returned every such object.
     /// </para>
     /// </summary>
     /// <param name="reconciledIds">The ids of the objects this import updated, which reconciliation has judged.</param>
     private async Task JudgeUnreconciledSettlingHoldsAsync(IReadOnlySet<Guid> reconciledIds)
     {
-        if (_exportSettlingCutoff == null || _exportsAwaitingConfirmationAtImportStart.Count == 0)
+        if (_exportsAwaitingConfirmationAtImportStart.Count == 0)
             return;
 
         var notReturned = _exportsAwaitingConfirmationAtImportStart
@@ -1030,6 +1043,7 @@ public partial class SyncImportTaskProcessor
 
                 var result = new PendingExportReconciliationResult();
                 _syncEngine.JudgeChangesAwaitingConfirmationNotReconciled(pendingExport, result, _exportSettlingCutoff);
+                SyncEngine.TrackNotConfirmedRun(pendingExport, result, _importStartedAt);
                 if (result.HeldForSettlingChanges.Count > 0)
                 {
                     heldObjects++;
@@ -1041,7 +1055,7 @@ public partial class SyncImportTaskProcessor
                 {
                     notConfirmedObjectIds.Add(cso.Id);
                     ChangesNotConfirmedOnObjectsNotReturned += result.RetryChanges.Count;
-                    RaiseItemForChangesNotConfirmedOnObjectNotReturned(cso, result.RetryChanges, isCreate);
+                    RaiseItemForChangesNotConfirmedOnObjectNotReturned(cso, pendingExport, result.RetryChanges, isCreate);
                 }
 
                 if (result.PendingExportToUpdate != null)
@@ -1059,8 +1073,8 @@ public partial class SyncImportTaskProcessor
             notReturned.Count, ChangesHeldForSettlingOnObjectsNotReturned, heldObjects, ChangesNotConfirmedOnObjectsNotReturned, notConfirmedObjectIds.Count);
         if (notConfirmedObjectIds.Count > 0)
         {
-            Log.Warning("JudgeUnreconciledSettlingHoldsAsync: {Count} exported change(s) on Connected System {ConnectedSystemId} were not shown by any " +
-                "import within the Connector's settling window, on objects this import did not return; they will be exported again. " +
+            Log.Warning("JudgeUnreconciledSettlingHoldsAsync: {Count} exported change(s) on Connected System {ConnectedSystemId} are still not confirmed, " +
+                "on objects this import did not return; they will be exported again. " +
                 "Connected System Objects: {ConnectedSystemObjectIds}",
                 ChangesNotConfirmedOnObjectsNotReturned, _connectedSystem.Id, string.Join(", ", notConfirmedObjectIds));
         }
@@ -1100,7 +1114,8 @@ public partial class SyncImportTaskProcessor
     /// once the Connector's settling window has passed (#3224): the same error an import raises for a change it does not
     /// show on an object it did return.
     /// </summary>
-    private void RaiseItemForChangesNotConfirmedOnObjectNotReturned(ConnectedSystemObject cso, List<PendingExportAttributeValueChange> retryChanges, bool isCreate)
+    private void RaiseItemForChangesNotConfirmedOnObjectNotReturned(ConnectedSystemObject cso, PendingExport pendingExport,
+        List<PendingExportAttributeValueChange> retryChanges, bool isCreate)
     {
         var item = new ActivityRunProfileExecutionItem
         {
@@ -1109,9 +1124,10 @@ public partial class SyncImportTaskProcessor
             ConnectedSystemObjectId = cso.Id,
             ObjectChangeType = ObjectChangeType.Updated,
             ErrorType = ActivityRunProfileExecutionItemErrorType.ExportNotConfirmed,
-            ErrorMessageDetail = isCreate
+            ErrorMessageDetail = WithNotConfirmedRun(isCreate
                 ? ActivityMessage.Create(nameof(ActivityMessages.ExportedCreateNotReturnedNotConfirmed))
-                : ActivityMessage.Create(nameof(ActivityMessages.ExportNotConfirmedByImport), ActivityMessage.Plain(retryChanges.Count), DescribeAttributes(retryChanges))
+                : ActivityMessage.Create(nameof(ActivityMessages.ExportNotConfirmedByImport), ActivityMessage.Plain(retryChanges.Count), DescribeAttributes(retryChanges)),
+                pendingExport)
         };
         item.SnapshotCsoDisplayFields(cso);
 
@@ -1134,6 +1150,18 @@ public partial class SyncImportTaskProcessor
         string.Join(", ", changes
             .GroupBy(change => change.Attribute?.Name ?? "unknown")
             .Select(group => group.Count() > 1 ? $"{group.Key} (x{group.Count()})" : group.Key));
+
+    /// <summary>
+    /// The message reporting an exported change not confirmed, followed, once more than one import in a row has found it
+    /// so, by how many have and since when (#3247; <see cref="PendingExport.NotConfirmedCount"/>), so an administrator can
+    /// tell a change that has just been missed from one that has gone unconfirmed for days. The first import of a run
+    /// reports the message alone, as every import did before. Call after <see cref="SyncEngine.TrackNotConfirmedRun"/>.
+    /// </summary>
+    internal static JimMessage WithNotConfirmedRun(JimMessage notConfirmed, PendingExport? pendingExport) =>
+        pendingExport is { NotConfirmedCount: > 1, NotConfirmedSince: { } since }
+            ? ActivityMessage.Spaced(notConfirmed, ActivityMessage.Create(nameof(ActivityMessages.ExportNotConfirmedRun),
+                pendingExport.NotConfirmedCount, DateTime.SpecifyKind(since, DateTimeKind.Utc)))
+            : notConfirmed;
 
     /// <summary>
     /// Writes one batch's Pending Export changes: the deletions, the confirmed changes taken off the Pending Exports kept,

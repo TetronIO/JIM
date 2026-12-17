@@ -69,6 +69,25 @@ public class PendingExportDetailDto
     public string? LastErrorMessage { get; set; }
 
     /// <summary>
+    /// How many imports in a row have found an exported change of this Pending Export not confirmed; zero when none has,
+    /// or once an import confirms the change or a new value replaces it. The change stays queued and is sent again at the
+    /// next export run, however many imports have not confirmed it.
+    /// </summary>
+    public int NotConfirmedCount { get; set; }
+
+    /// <summary>
+    /// When the first import of the current run of imports that did not confirm the exported change began (UTC); null
+    /// when <see cref="NotConfirmedCount"/> is zero.
+    /// </summary>
+    public DateTime? NotConfirmedSince { get; set; }
+
+    /// <summary>
+    /// When the latest import that did not confirm the exported change began (UTC); null when
+    /// <see cref="NotConfirmedCount"/> is zero.
+    /// </summary>
+    public DateTime? LastNotConfirmedAt { get; set; }
+
+    /// <summary>
     /// Whether any reference change cannot be written yet, because its target has no object in the Connected
     /// System.
     /// </summary>
@@ -146,6 +165,9 @@ public class PendingExportDetailDto
             FailingSince = pe.FailingSince,
             LastAttemptedAt = pe.LastAttemptedAt,
             LastErrorMessage = pe.LastErrorMessage,
+            NotConfirmedCount = pe.NotConfirmedCount,
+            NotConfirmedSince = pe.NotConfirmedSince,
+            LastNotConfirmedAt = pe.LastNotConfirmedAt,
             HasUnresolvedReferences = pe.HasUnresolvedReferences,
             ConnectedSystemObjectId = pe.ConnectedSystemObjectId,
             ConnectedSystemObjectDisplayName = pe.ConnectedSystemObject?.NameOrId,
