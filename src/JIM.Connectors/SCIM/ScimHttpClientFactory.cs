@@ -45,7 +45,7 @@ public static class ScimHttpClientFactory
 
         if (ShouldSkipCertificateValidation(settingValues))
         {
-            logger.Warning("Certificate validation is disabled for this SCIM Connected System. The connection is not protected against interception and this must not be used in production.");
+            logger.Warning("Certificate validation is disabled for this SCIM Connected System by the deprecated Skip Validation (Insecure) option, which will be removed in JIM 2.0. The connection is not protected against interception and this must not be used in production. Switch to Full Validation and trust the certificate the service provider presents.");
             handler.SslOptions.RemoteCertificateValidationCallback = (_, _, _, _) => true;
         }
         else
@@ -142,7 +142,7 @@ public static class ScimHttpClientFactory
     /// Certificate validation is skipped only on an exact match for the insecure option, so a
     /// misconfigured or unrecognised value fails safe into full validation.
     /// </summary>
-    private static bool ShouldSkipCertificateValidation(List<ConnectedSystemSettingValue> settingValues)
+    internal static bool ShouldSkipCertificateValidation(List<ConnectedSystemSettingValue> settingValues)
     {
         var value = settingValues
             .SingleOrDefault(s => s.Setting.Name == ScimConnectorConstants.SettingCertificateValidation)?.StringValue;

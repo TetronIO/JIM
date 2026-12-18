@@ -43,7 +43,7 @@ public static class CertificateStoreTrust
         IEnumerable<X509Certificate2> sentByServer,
         IReadOnlyCollection<X509Certificate2> trustedCertificates)
     {
-        return VouchingThumbprints(certificate, sentByServer, trustedCertificates).Count > 0;
+        return VouchingCertificates(certificate, sentByServer, trustedCertificates).Count > 0;
     }
 
     /// <summary>
@@ -58,14 +58,14 @@ public static class CertificateStoreTrust
         IEnumerable<X509Certificate2> sentByServer,
         IReadOnlyCollection<X509Certificate2> trustedCertificates)
     {
-        var vouching = VouchingThumbprints(certificate, sentByServer, trustedCertificates);
+        var vouching = VouchingCertificates(certificate, sentByServer, trustedCertificates);
         if (vouching.Count == 0)
             return false;
 
-        // The thumbprints come leaf first, so the last is the highest trusted certificate in the chain. The chain has
+        // The certificates come leaf first, so the last is the highest trusted certificate in the chain. The chain has
         // already been built and validated, so it vouches as a root exactly when it is self-signed, which also makes it
         // the top of the chain.
-        var highest = trustedCertificates.First(c => string.Equals(c.Thumbprint, vouching[^1], StringComparison.OrdinalIgnoreCase));
+        var highest = vouching[^1];
         return string.Equals(highest.Subject, highest.Issuer, StringComparison.Ordinal);
     }
 
@@ -97,20 +97,20 @@ public static class CertificateStoreTrust
             ? []
             : chain.ChainPolicy.ExtraStore.Cast<X509Certificate2>()
                 .Concat(chain.ChainElements.Select(element => element.Certificate))
-                .Where(c => !string.Equals(c.Thumbprint, certificate.Thumbprint, StringComparison.OrdinalIgnoreCase))
+                .Where(c => !CertificateIdentity.SameCertificate(c, certificate))
                 .ToList();
 
-        var vouching = VouchingThumbprints(certificate, sentByServer, trustedCertificates);
+        var vouching = VouchingCertificates(certificate, sentByServer, trustedCertificates);
         return vouching.Count > 0
-            ? new CertificateStoreTrustDecision(CertificateStoreTrustOutcome.TrustedByJimCertificateStore, vouching)
+            ? new CertificateStoreTrustDecision(CertificateStoreTrustOutcome.TrustedByJimCertificateStore, vouching.Select(c => c.Thumbprint).ToList())
             : new CertificateStoreTrustDecision(CertificateStoreTrustOutcome.Untrusted, []);
     }
 
     /// <summary>
-    /// The thumbprints of the store's certificates in the chain, leaf first; empty when the chain is invalid or
-    /// reaches nothing in the store.
+    /// The store's certificates in the chain, leaf first; empty when the chain is invalid or reaches nothing in the
+    /// store.
     /// </summary>
-    private static List<string> VouchingThumbprints(
+    private static List<X509Certificate2> VouchingCertificates(
         X509Certificate2 certificate,
         IEnumerable<X509Certificate2> sentByServer,
         IReadOnlyCollection<X509Certificate2> trustedCertificates)
@@ -132,10 +132,11 @@ public static class CertificateStoreTrust
 
         // Building under AllowUnknownCertificateAuthority proves the chain is valid, not that it is trusted: it has to
         // reach something an administrator added.
-        var trusted = trustedCertificates.Select(c => c.Thumbprint).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // Each element is matched on the whole certificate, not the SHA-1 thumbprint (see CertificateIdentity), and the
+        // store's own instance is returned.
         return chain.ChainElements
-            .Select(element => element.Certificate.Thumbprint)
-            .Where(trusted.Contains)
+            .Select(element => trustedCertificates.FirstOrDefault(trusted => CertificateIdentity.SameCertificate(trusted, element.Certificate)))
+            .OfType<X509Certificate2>()
             .ToList();
     }
 }

@@ -147,7 +147,7 @@
     <comment>The label of the "Certificate Validation" setting of the JIM SCIM 2.0 Client Connector.</comment>
   </data>
   <data name="Setting_Certificate_Validation_Description" xml:space="preserve">
-    <value>How to validate the service provider's TLS certificate. Full Validation uses the system CA store plus any certificates added in Admin &gt; Certificates. When a connection test fails on trust, JIM shows you the certificate the provider presented so you can add it there: that trusts one specific certificate, and stops trusting it if the provider ever presents a different one. Skip Validation trusts whatever is presented, now and in future, and should be a last resort.</value>
+    <value>How to validate the service provider's TLS certificate. Full Validation uses the system CA store plus any certificates added in Admin &gt; Certificates. When a connection test fails on trust, JIM shows you the certificate the provider presented so you can add it there: that trusts one specific certificate, and stops trusting it if the provider ever presents a different one. Skip Validation trusts whatever is presented, now and in future; it is deprecated and will be removed in JIM 2.0.</value>
     <comment>The description of the "Certificate Validation" setting of the JIM SCIM 2.0 Client Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
   </data>
   <data name="Setting_Certificate_Validation_Option_Full_Validation" xml:space="preserve">
@@ -157,6 +157,10 @@
   <data name="Setting_Certificate_Validation_Option_Skip_Validation_Insecure" xml:space="preserve">
     <value>Skip Validation (Insecure)</value>
     <comment>A choice of the "Certificate Validation" setting of the JIM SCIM 2.0 Client Connector. The English text is what is stored; this is only how it reads.</comment>
+  </data>
+  <data name="Setting_Certificate_Validation_Skip_Deprecated" xml:space="preserve">
+    <value>Skip Validation (Insecure) is deprecated and will be removed in JIM 2.0. Switch to Full Validation and trust the certificate the service provider presents: test the connection and choose what to trust from the failure, or add it in Admin &gt; Certificates.</value>
+    <comment>A warning shown when the settings of a JIM SCIM 2.0 Client Connector Connected System are saved with Certificate Validation set to "Skip Validation (Insecure)". The settings still save. Name the two choices as the Certificate Validation setting's choices read in this language.</comment>
   </data>
   <data name="Setting_Minimum_TLS_Version_Label" xml:space="preserve">
     <value>Minimum TLS Version</value>

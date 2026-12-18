@@ -164,7 +164,7 @@ public class ScimConnector : IConnector, IConnectorCapabilities, IConnectorImpor
             new() { Name = ScimConnectorConstants.SettingAuthenticationHeaderValue, RequiredWhenSetting = ScimConnectorConstants.SettingAuthenticationMethod, RequiredWhenValue = ScimConnectorConstants.AuthMethodCustomHeader, Description = "The value to send in the authentication header.", Category = ConnectedSystemSettingCategory.Connectivity, Type = ConnectedSystemSettingType.StringEncrypted },
 
             new() { Name = "Transport Security", Category = ConnectedSystemSettingCategory.Connectivity, Type = ConnectedSystemSettingType.Heading },
-            new() { Name = ScimConnectorConstants.SettingCertificateValidation, Required = false, DefaultStringValue = ScimConnectorConstants.CertValidationFull, Description = "How to validate the service provider's TLS certificate. Full Validation uses the system CA store plus any certificates added in Admin > Certificates. When a connection test fails on trust, JIM shows you the certificate the provider presented so you can add it there: that trusts one specific certificate, and stops trusting it if the provider ever presents a different one. Skip Validation trusts whatever is presented, now and in future, and should be a last resort.", Category = ConnectedSystemSettingCategory.Connectivity, Type = ConnectedSystemSettingType.DropDown, DropDownValues = new List<string> { ScimConnectorConstants.CertValidationFull, ScimConnectorConstants.CertValidationSkip } },
+            new() { Name = ScimConnectorConstants.SettingCertificateValidation, Required = false, DefaultStringValue = ScimConnectorConstants.CertValidationFull, Description = "How to validate the service provider's TLS certificate. Full Validation uses the system CA store plus any certificates added in Admin > Certificates. When a connection test fails on trust, JIM shows you the certificate the provider presented so you can add it there: that trusts one specific certificate, and stops trusting it if the provider ever presents a different one. Skip Validation trusts whatever is presented, now and in future; it is deprecated and will be removed in JIM 2.0.", Category = ConnectedSystemSettingCategory.Connectivity, Type = ConnectedSystemSettingType.DropDown, DropDownValues = new List<string> { ScimConnectorConstants.CertValidationFull, ScimConnectorConstants.CertValidationSkip } },
             new() { Name = ScimConnectorConstants.SettingMinimumTlsVersion, Required = false, DefaultStringValue = ScimConnectorConstants.TlsVersion12, Description = "The minimum TLS protocol version to accept when connecting to the SCIM service provider.", Category = ConnectedSystemSettingCategory.Connectivity, Type = ConnectedSystemSettingType.DropDown, DropDownValues = new List<string> { ScimConnectorConstants.TlsVersion12, ScimConnectorConstants.TlsVersion13 } },
             new() { Name = ScimConnectorConstants.SettingConnectionTimeout, Required = true, DefaultIntValue = ScimConnectorConstants.DefaultConnectionTimeoutSeconds, Description = "How long to wait, in seconds, for a response from the SCIM service provider before giving up.", Category = ConnectedSystemSettingCategory.Connectivity, Type = ConnectedSystemSettingType.Integer },
 
@@ -206,6 +206,25 @@ public class ScimConnector : IConnector, IConnectorCapabilities, IConnectorImpor
     public List<ConnectorSettingValueValidationResult> ValidateSettingValues(List<ConnectedSystemSettingValue> settingValues, ILogger logger)
     {
         logger.Verbose($"ValidateSettingValues() called for {Name}");
+        var response = ValidateConnectionSettings(settingValues, logger);
+
+        // A warning, so the settings still save; reported whatever else is wrong, so it is never hidden behind another
+        // finding.
+        var certificateValidationSetting = settingValues.SingleOrDefault(q => q.Setting.Name == ScimConnectorConstants.SettingCertificateValidation);
+        if (ScimHttpClientFactory.ShouldSkipCertificateValidation(settingValues))
+        {
+            response.Add(ConnectorSettingValueValidationResult.Warning(certificateValidationSetting,
+                JimMessage.Create(BuiltInConnectorCatalogues.ScimClient, nameof(ScimClientConnectorMessages.Setting_Certificate_Validation_Skip_Deprecated))));
+        }
+
+        return response;
+    }
+
+    /// <summary>
+    /// The address checks and the connectivity test.
+    /// </summary>
+    private List<ConnectorSettingValueValidationResult> ValidateConnectionSettings(List<ConnectedSystemSettingValue> settingValues, ILogger logger)
+    {
         var response = new List<ConnectorSettingValueValidationResult>();
 
         // generic required, required-group and required-when validation is handled centrally by ConnectorSettingValidator

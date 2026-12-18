@@ -273,7 +273,9 @@ Every Service Setting that changes how JIM behaves is listed below. The Preview 
 
 ## :material-key-outline: Encryption Keys
 
-JIM encrypts secrets at rest (Connected System credentials, the SSO secret, Schedule SQL-step connection strings) with keys stored on the filesystem. All three services (`jim.web`, `jim.worker`, `jim.scheduler`) must resolve to the same key location so they can decrypt each other's data.
+JIM encrypts secrets at rest (Connected System credentials, the SSO secret, Schedule SQL-step connection strings) with AES-256-GCM, under keys stored on the filesystem. All three services (`jim.web`, `jim.worker`, `jim.scheduler`) must resolve to the same key location so they can decrypt each other's data.
+
+A key encrypts new values for ten years, and JIM does not replace keys on a schedule. When a key expires, JIM creates a new one for new values and keeps the expired key to decrypt what it encrypted, so the key directory can hold more than one key.
 
 | Variable                  | Description                                                                                                                                                                                 | Default                          | Example        |
 |---------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------|----------------|

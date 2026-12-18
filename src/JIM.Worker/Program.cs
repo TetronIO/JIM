@@ -9,9 +9,6 @@ using JIM.Connectors;
 using JIM.Data;
 using JIM.PostgresData;
 using JIM.Worker;
-using Microsoft.AspNetCore.DataProtection;
-using Microsoft.AspNetCore.DataProtection.AuthenticatedEncryption;
-using Microsoft.AspNetCore.DataProtection.AuthenticatedEncryption.ConfigurationModel;
 using Microsoft.EntityFrameworkCore;
 
 var host = Host.CreateDefaultBuilder(args)
@@ -42,17 +39,8 @@ var host = Host.CreateDefaultBuilder(args)
                     Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning,
                     Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.MultipleCollectionIncludeWarning)));
 
-        // Data Protection + Credential Protection — matches JIM.Web's encryption configuration
-        var dataProtectionKeysPath = Environment.GetEnvironmentVariable("JIM_ENCRYPTION_KEY_PATH") ?? "/data/keys";
-        services.AddDataProtection()
-            .SetApplicationName("JIM")
-            .UseCryptographicAlgorithms(new AuthenticatedEncryptorConfiguration
-            {
-                EncryptionAlgorithm = EncryptionAlgorithm.AES_256_GCM,
-                ValidationAlgorithm = ValidationAlgorithm.HMACSHA256
-            })
-            .PersistKeysToFileSystem(new DirectoryInfo(dataProtectionKeysPath))
-            .SetDefaultKeyLifetime(TimeSpan.FromDays(3650));
+        // Data Protection + Credential Protection: the one configuration every JIM service shares.
+        services.AddJimDataProtection();
         services.AddSingleton<ICredentialProtectionService, CredentialProtectionService>();
 
         // Repository — transient, one per JimApplication instance
