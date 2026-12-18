@@ -823,6 +823,89 @@ Describe 'Remove-JIMSyncRule' {
             }
         }
 
+        It 'Sends previewActivityId, with the keep choice and the reason, in one query string' {
+            InModuleScope JIM {
+                $script:JIMConnection = [PSCustomObject]@{ Url = 'https://jim.example.com'; AuthMethod = 'ApiKey' }
+                $previewActivityId = [guid]::NewGuid()
+                Mock Invoke-JIMApi {
+                    if ($Method -eq 'DELETE') { return }
+                    [PSCustomObject]@{ id = 1; name = 'HR Import' }
+                }
+
+                Remove-JIMSyncRule -Id 1 -Force -KeepContributedValues -ChangeReason 'Decommissioned' -PreviewActivityId $previewActivityId
+
+                Should -Invoke Invoke-JIMApi -Times 1 -Exactly -ParameterFilter {
+                    $Method -eq 'DELETE' -and
+                    $Endpoint -match 'keepContributedValues=true' -and
+                    $Endpoint -match 'changeReason=Decommissioned' -and
+                    $Endpoint -match "previewActivityId=$previewActivityId" -and
+                    @($Endpoint -split '\?').Count -eq 2
+                }
+            }
+        }
+
+        It 'Omits previewActivityId when no preview was run' {
+            InModuleScope JIM {
+                $script:JIMConnection = [PSCustomObject]@{ Url = 'https://jim.example.com'; AuthMethod = 'ApiKey' }
+                Mock Invoke-JIMApi {
+                    if ($Method -eq 'DELETE') { return }
+                    [PSCustomObject]@{ id = 1; name = 'HR Import' }
+                }
+
+                Remove-JIMSyncRule -Id 1 -Force
+
+                Should -Invoke Invoke-JIMApi -Times 1 -Exactly -ParameterFilter {
+                    $Method -eq 'DELETE' -and $Endpoint -notmatch 'previewActivityId'
+                }
+            }
+        }
+
+        It 'Refuses a preview id that is not a GUID before deleting anything' {
+            InModuleScope JIM {
+                $script:JIMConnection = [PSCustomObject]@{ Url = 'https://jim.example.com'; AuthMethod = 'ApiKey' }
+                Mock Invoke-JIMApi { }
+
+                { Remove-JIMSyncRule -Id 1 -PreviewActivityId 'last-week' -Force -ErrorAction Stop } |
+                    Should -Throw -ErrorId 'ParameterArgumentTransformationError,Remove-JIMSyncRule'
+                Should -Invoke Invoke-JIMApi -Times 0 -Exactly
+            }
+        }
+
+        It 'Writes the warnings an immediate deletion returns, such as the preview being out of date' {
+            InModuleScope JIM {
+                $script:JIMConnection = [PSCustomObject]@{ Url = 'https://jim.example.com'; AuthMethod = 'ApiKey' }
+                $outOfDate = 'The preview was out of date (Run Profile ran after it started).'
+                Mock Invoke-JIMApi {
+                    if ($Method -eq 'DELETE') {
+                        return [PSCustomObject]@{ affectedValueCount = 0; affectedObjectCount = 0; dependentDerivedFlows = @(); warnings = @($outOfDate) }
+                    }
+                    [PSCustomObject]@{ id = 1; name = 'HR Import' }
+                }
+
+                Remove-JIMSyncRule -Id 1 -KeepContributedValues -PreviewActivityId ([guid]::NewGuid()) -Force -WarningVariable written -WarningAction SilentlyContinue | Out-Null
+
+                @($written | ForEach-Object { "$_" }) | Should -Contain $outOfDate
+            }
+        }
+
+        It 'Writes the warnings a queued recall returns, and still returns the tracking object' {
+            InModuleScope JIM {
+                $script:JIMConnection = [PSCustomObject]@{ Url = 'https://jim.example.com'; AuthMethod = 'ApiKey' }
+                $outOfDate = 'The preview was out of date (Run Profile ran after it started).'
+                Mock Invoke-JIMApi {
+                    if ($Method -eq 'DELETE') {
+                        return [PSCustomObject]@{ recallActivityId = [guid]::NewGuid(); affectedValueCount = 3; affectedObjectCount = 2; dependentDerivedFlows = @(); warnings = @($outOfDate) }
+                    }
+                    [PSCustomObject]@{ id = 1; name = 'HR Import' }
+                }
+
+                $result = Remove-JIMSyncRule -Id 1 -PreviewActivityId ([guid]::NewGuid()) -Force -WarningVariable written -WarningAction SilentlyContinue
+
+                @($written | ForEach-Object { "$_" }) | Should -Contain $outOfDate
+                $result.RecallActivityId | Should -Not -BeNullOrEmpty
+            }
+        }
+
         It 'Combines keepContributedValues and changeReason into one query string' {
             InModuleScope JIM {
                 $script:JIMConnection = [PSCustomObject]@{ Url = 'https://jim.example.com'; AuthMethod = 'ApiKey' }

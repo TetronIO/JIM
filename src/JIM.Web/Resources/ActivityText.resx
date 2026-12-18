@@ -2638,4 +2638,16 @@
     <value>Taken over by</value>
     <comment>Column heading in a preview drill-down for a hand-over: the rule that takes the account over</comment>
   </data>
+  <data name="ActivityWordingSyncRuleDeletionNoChange" xml:space="preserve">
+    <value>Deleting this Synchronisation Rule would change nothing for any object: no Metaverse Object or Connected System Object would lose or change a value, no queued change would be withdrawn, and nothing would be exported. Only the rule itself is removed.</value>
+    <comment>Sentence on a Synchronisation Rule deletion preview that found nothing to change</comment>
+  </data>
+  <data name="ActivityWordingRuleColumn" xml:space="preserve">
+    <value>Rule</value>
+    <comment>Column heading in a Synchronisation Rule deletion preview drill-down: the export rule whose values are recalled</comment>
+  </data>
+  <data name="ActivityWordingAttributesCleared" xml:space="preserve">
+    <value>Attributes cleared</value>
+    <comment>Column heading in a Synchronisation Rule deletion preview drill-down: the attributes the rule's deletion clears</comment>
+  </data>
 </root>

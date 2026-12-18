@@ -33,6 +33,15 @@ function New-JIMConfigurationChangePreview {
           drift. -ProjectToMetaverse, -ProvisionToConnectedSystem and -EnforceState are optional and merge
           with the stored rule. Direction cannot be previewed: a saved rule's mappings are written for the
           direction it has, so a flip comes back with a blocking finding.
+        - -SyncRuleId with -Deletion previews deleting that Synchronisation Rule, which is what
+          Remove-JIMSyncRule does. By default that recalls the values the rule contributed: an import rule's
+          Metaverse attribute values are re-elected to another contributor or cleared, with the resulting
+          updates for other Connected Systems and the Metaverse Objects that would become eligible for
+          deletion; an export rule's values are cleared from the Connected System Objects it covers, except
+          those another rule still writes. Changes the rule has queued are withdrawn either way. An object
+          the recall could not safely decide is listed as one that would fail: the real deletion would
+          then stop and leave the rule disabled. Add -KeepContributedValues to preview deleting the rule and leaving its values in place.
+          Delete with the same choice, passing -PreviewActivityId to Remove-JIMSyncRule.
         - -ConnectedSystemId with -MatchingRule previews a change to that system's Object Matching Rules:
           which of its unjoined objects would join a different Metaverse Object, join instead of projecting
           a new identity, project instead of joining, or match ambiguously and fail. Add
@@ -87,7 +96,14 @@ function New-JIMConfigurationChangePreview {
         selects another.
 
     .PARAMETER Deletion
-        Previews deleting the Connected System named by -ConnectedSystemId, rather than changing it.
+        Previews deleting the Connected System named by -ConnectedSystemId, or the Synchronisation Rule
+        named by -SyncRuleId, rather than changing it.
+
+    .PARAMETER KeepContributedValues
+        With -SyncRuleId and -Deletion, previews deleting the rule and keeping the values it contributed
+        (they stay with no provenance and are never recalled), rather than recalling them. Delete with the
+        same choice (Remove-JIMSyncRule -KeepContributedValues), or the preview is not accepted as the one
+        behind the deletion.
 
     .PARAMETER FullSynchronisation
         Previews running a Full Synchronisation of the Connected System named by -ConnectedSystemId. The
@@ -151,7 +167,8 @@ function New-JIMConfigurationChangePreview {
 
     .PARAMETER SyncRuleId
         The Synchronisation Rule whose destructive toggles are being proposed. Selects the destructive
-        toggles surface.
+        toggles surface, unless -ScopingCriteriaGroup, -AttributeFlowMapping, -RuleState or -Deletion
+        selects another.
 
     .PARAMETER OutboundDeprovisionAction
         The proposed action for a joined target object whose Metaverse Object leaves this export rule's
@@ -417,6 +434,22 @@ function New-JIMConfigurationChangePreview {
         deletion's Activity, so the audit shows the consequences were looked at first.
 
     .EXAMPLE
+        $preview = New-JIMConfigurationChangePreview -SyncRuleId 42 -Deletion -Wait
+        $preview.ImpactCounts
+
+        Previews deleting a Synchronisation Rule and recalling the values it contributed, and reports, per
+        consequence, how many objects it reaches.
+
+    .EXAMPLE
+        $preview = New-JIMConfigurationChangePreview -SyncRuleId 42 -Deletion -KeepContributedValues -Wait
+        if ($preview.IsComplete) {
+            Remove-JIMSyncRule -Id 42 -KeepContributedValues -PreviewActivityId $preview.ActivityId -Force
+        }
+
+        Previews deleting a Synchronisation Rule and keeping the values it contributed, then deletes it with
+        the same choice and records the preview on the deletion's Activity.
+
+    .EXAMPLE
         $preview = New-JIMConfigurationChangePreview -ConnectedSystemId 3 -FullSynchronisation -Wait
         $preview.ImpactCounts | Format-Table TransitionType, ObjectCount
         $preview.Groups | Format-Table TransitionType, ConnectedSystemName, AttributeName, OldValue, NewValue, ObjectCount
@@ -499,7 +532,11 @@ function New-JIMConfigurationChangePreview {
         # Mandatory so that it, and only it, selects the deletion set: -ConnectedSystemId on its own keeps meaning
         # the scope selection, and a deletion is never previewed because a caller left something out.
         [Parameter(Mandatory, ParameterSetName = 'ConnectedSystemDeletion')]
+        [Parameter(Mandatory, ParameterSetName = 'SyncRuleDeletion')]
         [switch]$Deletion,
+
+        [Parameter(ParameterSetName = 'SyncRuleDeletion')]
+        [switch]$KeepContributedValues,
 
         # Mandatory for the same reason as -Deletion: it alone selects the Full Synchronisation set.
         [Parameter(Mandatory, ParameterSetName = 'ConnectedSystemFullSynchronisation')]
@@ -523,6 +560,7 @@ function New-JIMConfigurationChangePreview {
         [Parameter(Mandatory, ParameterSetName = 'SyncRuleScopingCriteria', ValueFromPipelineByPropertyName)]
         [Parameter(Mandatory, ParameterSetName = 'SyncRuleAttributeFlow', ValueFromPipelineByPropertyName)]
         [Parameter(Mandatory, ParameterSetName = 'SyncRuleBehaviour', ValueFromPipelineByPropertyName)]
+        [Parameter(Mandatory, ParameterSetName = 'SyncRuleDeletion', ValueFromPipelineByPropertyName)]
         [int]$SyncRuleId,
 
         [Parameter(ParameterSetName = 'SyncRuleDestructiveToggles')]
@@ -688,6 +726,11 @@ function New-JIMConfigurationChangePreview {
             $body.maxObjects = $MaxObjects
         }
 
+        if ($PSCmdlet.ParameterSetName -eq 'SyncRuleDeletion') {
+            # Always sent, so the option the preview was made for is explicit rather than the server's default.
+            $body.keepContributedValues = [bool]$KeepContributedValues
+        }
+
         if ($FullDataSet) {
             $body.deltaPersistence = 'Full'
         }
@@ -724,6 +767,10 @@ function New-JIMConfigurationChangePreview {
             # The deletion has no settings to propose, so the body carries only -FullDataSet's choice, if any.
             $endpoint = "/api/v1/synchronisation/connected-systems/$ConnectedSystemId/deletion/preview"
             $subject = "the deletion of Connected System $ConnectedSystemId"
+        }
+        elseif ($PSCmdlet.ParameterSetName -eq 'SyncRuleDeletion') {
+            $endpoint = "/api/v1/synchronisation/sync-rules/$SyncRuleId/deletion/preview"
+            $subject = "the deletion of Synchronisation Rule $SyncRuleId"
         }
         elseif ($PSCmdlet.ParameterSetName -eq 'ConnectedSystemFullSynchronisation') {
             $endpoint = "/api/v1/synchronisation/connected-systems/$ConnectedSystemId/full-synchronisation/preview"

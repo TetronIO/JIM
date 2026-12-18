@@ -321,8 +321,9 @@ public partial class ConnectedSystemServer
 
     /// <summary>
     /// One batch of the residue pass for one import rule, inside its own rolled-back scope: mirrors
-    /// <see cref="RecallSyncRuleContributedValuesAsync"/> for the deleted-system scope (no preservation gate, objects
-    /// pending deletion left alone), on clones.
+    /// <see cref="RecallSyncRuleContributedValuesAsync"/> (no preservation gate), on clones. For a deleted Connected System,
+    /// objects pending deletion are left alone and the system's own accounts are forgotten; for a deleted Synchronisation
+    /// Rule (<see cref="PreviewSyncRuleDeletionAsync"/>) neither applies, as the real recall does neither.
     /// </summary>
     private async Task<List<PreviewDelta>> PreviewResidueBatchAsync(DeprovisioningPreviewPass pass, int syncRuleId, Guid[] batch,
         DeprovisioningPreviewProgress progress)
@@ -333,9 +334,10 @@ public partial class ConnectedSystemServer
 
         var metaverseObjects = await pass.Guard.GetMetaverseObjectsByIdsNoTrackingAsync(batch);
         await previewExportServer.RefreshExportEvaluationCacheForPageAsync(pass.ExportEvaluationCache, batch);
-        ForgetDeletedSystemAccounts(pass.ExportEvaluationCache, batch, pass.ConnectedSystemId);
+        if (pass.ForgetsDeletedSystemAccounts)
+            ForgetDeletedSystemAccounts(pass.ExportEvaluationCache, batch, pass.ConnectedSystemId);
 
-        foreach (var original in metaverseObjects.Where(mvo => mvo.LastConnectorDisconnectedDate == null))
+        foreach (var original in metaverseObjects.Where(mvo => !pass.SkipsMetaverseObjectsPendingDeletion || mvo.LastConnectorDisconnectedDate == null))
         {
             var mvo = ObsoletionPreviewClone.Of(original);
             var objectName = original.NameOrId;
@@ -677,7 +679,9 @@ public partial class ConnectedSystemServer
         List<ConnectedSystemObjectType> SurvivorObjectTypes,
         ExportEvaluationCache ExportEvaluationCache,
         List<SyncRule> FallibleImportRules,
-        List<SyncRule> FallibleExportRules);
+        List<SyncRule> FallibleExportRules,
+        bool ForgetsDeletedSystemAccounts = true,
+        bool SkipsMetaverseObjectsPendingDeletion = true);
 
     /// <summary>
     /// The delta for an object the run would hold back because a scope it depends on cannot be decided (#2250, #2336): the

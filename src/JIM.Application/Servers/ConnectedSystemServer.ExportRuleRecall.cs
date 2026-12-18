@@ -28,6 +28,9 @@ public partial class ConnectedSystemServer
 {
     private const int ExportRecallPageSize = 500;
 
+    /// <summary>The most not-found covered Connected System Objects logged one by one; the rest are counted in the summary.</summary>
+    private const int ExportRecallMaxNotFoundLogged = 50;
+
     /// <summary>
     /// Executes a queued <see cref="RecallExportMappingValuesWorkerTask"/> (#2826), on the worker: clears the attribute the
     /// removed mapping wrote from each account the rule covers, unless another rule covering the account, or the rule itself
@@ -93,16 +96,14 @@ public partial class ConnectedSystemServer
             return result;
 
         var allSyncRules = await Application.SyncRepo.GetAllSyncRulesAsync();
-        var otherExportRules = allSyncRules
-            .Where(rule => rule.Enabled && rule.Direction == SyncRuleDirection.Export && rule.Id != syncRule.Id &&
-                           rule.ConnectedSystemId == syncRule.ConnectedSystemId && rule.ConnectedSystemObjectTypeId == syncRule.ConnectedSystemObjectTypeId)
-            .ToList();
-        var cache = await Application.ExportEvaluation.BuildExportEvaluationCacheAsync(allSyncRules);
+        var otherExportRules = OtherEnabledExportRules(allSyncRules, syncRule);
+        var cache = await Application.ExportEvaluation.BuildExportEvaluationCacheAsync(allSyncRules, [syncRule.ConnectedSystemId]);
 
         activity.ObjectsToProcess = (await Application.SyncRepo.GetExportRuleCoveredValueCountsAsync(syncRule.Id, recallableAttributeIds)).AccountCount;
         activity.ObjectsProcessed = 0;
         await Application.Repository.Activity.UpdateActivityAsync(activity);
 
+        var notFound = 0;
         var after = Guid.Empty;
         while (true)
         {
@@ -116,16 +117,28 @@ public partial class ConnectedSystemServer
             var mvos = (await Application.SyncRepo.GetMetaverseObjectsByIdsNoTrackingAsync(mvoIds)).ToDictionary(mvo => mvo.Id);
 
             var items = new List<ActivityRunProfileExecutionItem>();
-            var accounts = page
-                .Select(entry => (Mvo: mvos.GetValueOrDefault(entry.MetaverseObjectId),
+            var pairs = page
+                .Select(entry => (Entry: entry, Mvo: mvos.GetValueOrDefault(entry.MetaverseObjectId),
                     Account: cache.CsoLookup.TryGetValue((entry.MetaverseObjectId, syncRule.ConnectedSystemId), out var account) && account.Id == entry.ConnectedSystemObjectId ? account : null))
+                .ToList();
+
+            // A covered Connected System Object the cache cannot supply is not recalled. That can be legitimate (the object was
+            // re-joined elsewhere since coverage was recorded), so the run carries on, but it is never skipped silently.
+            foreach (var missing in pairs.Where(pair => pair.Mvo == null || pair.Account == null))
+            {
+                notFound++;
+                if (notFound <= ExportRecallMaxNotFoundLogged)
+                    Log.Warning("RecallExportRuleValuesAsync: Synchronisation Rule {SyncRuleId} covers Connected System Object {ConnectedSystemObjectId} " +
+                                "(Metaverse Object {MetaverseObjectId}) but it was not found for recall; nothing was recalled from it.",
+                        syncRule.Id, missing.Entry.ConnectedSystemObjectId, missing.Entry.MetaverseObjectId);
+            }
+
+            var accounts = pairs
                 .Where(pair => pair.Mvo != null && pair.Account is { Status: ConnectedSystemObjectStatus.Normal })
                 .Select(pair => (Mvo: pair.Mvo!, Account: pair.Account!));
             foreach (var (mvo, account) in accounts)
             {
-                var recorded = cache.Coverage!.TryGetValue(account.Id, out var held) ? held : [];
-                var managingRuleId = SyncEngine.ManagingExportRuleId(account);
-                var stillCovering = otherExportRules.Where(rule => rule.Id == managingRuleId || recorded.Contains(rule.Id));
+                var stillCovering = ExportRulesStillCoveringAccount(otherExportRules, account, cache);
                 var changes = SyncEngine.PlanExportRuleRecall(departing, stillCovering, attributeId =>
                     cache.CsoAttributeValues[(account.Id, attributeId)].Any() ||
                     cache.PartiallyLoadedCsoAttributeValues.ContainsKey((account.Id, attributeId)));
@@ -151,7 +164,37 @@ public partial class ConnectedSystemServer
             await Application.Repository.Activity.UpdateActivityAsync(activity);
         }
 
+        if (notFound > 0)
+            Log.Warning("RecallExportRuleValuesAsync: Synchronisation Rule {SyncRuleId}: {NotFoundCount} covered Connected System Object(s) were not found " +
+                        "and nothing was recalled from them.", syncRule.Id, notFound);
+        Log.Information("RecallExportRuleValuesAsync: Synchronisation Rule {SyncRuleId}: {Processed} Connected System Object(s) changed, " +
+                        "{PendingExportCount} Pending Export(s) staged, {NotFoundCount} not found.",
+            syncRule.Id, result.MetaverseObjectsProcessed, result.PendingExportsStaged, notFound);
         return result;
+    }
+
+    /// <summary>
+    /// The other enabled export rules that write the same Object Type of the same Connected System as
+    /// <paramref name="syncRule"/>: the only rules that can still cover an account it covers. One selection, shared by the
+    /// recall and by its preview, so the two cannot disagree about which rules count.
+    /// </summary>
+    internal static List<SyncRule> OtherEnabledExportRules(IEnumerable<SyncRule> allSyncRules, SyncRule syncRule) =>
+        allSyncRules
+            .Where(rule => rule.Enabled && rule.Direction == SyncRuleDirection.Export && rule.Id != syncRule.Id &&
+                           rule.ConnectedSystemId == syncRule.ConnectedSystemId && rule.ConnectedSystemObjectTypeId == syncRule.ConnectedSystemObjectTypeId)
+            .ToList();
+
+    /// <summary>
+    /// Of <paramref name="otherExportRules"/>, those still covering <paramref name="account"/>: its managing rule and any rule
+    /// the account's coverage record lists. What these write is not cleared when a rule leaves. One selection, shared by the
+    /// recall and by its preview.
+    /// </summary>
+    internal static List<SyncRule> ExportRulesStillCoveringAccount(IEnumerable<SyncRule> otherExportRules, ConnectedSystemObject account,
+        ExportEvaluationCache cache)
+    {
+        var recorded = cache.Coverage!.TryGetValue(account.Id, out var held) ? held : [];
+        var managingRuleId = SyncEngine.ManagingExportRuleId(account);
+        return otherExportRules.Where(rule => rule.Id == managingRuleId || recorded.Contains(rule.Id)).ToList();
     }
 
     /// <summary>

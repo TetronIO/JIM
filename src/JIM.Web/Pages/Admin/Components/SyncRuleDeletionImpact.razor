@@ -1,0 +1,176 @@
+@using JIM.Models.Activities
+@using JIM.Models.Logic
+@using JIM.Models.Preview
+@using JIM.Web.Models
+@using JIM.Web.Services
+@using Serilog
+@inject IJimApplicationFactory JimFactory
+@inject IConfigurationChangePreviewStarter PreviewStarter
+@inject ISnackbar Snackbar
+
+@* Copyright (c) Tetron Limited. All rights reserved. *@
+@* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
+
+@* ─── Deletion impact (#3282) ─── *@
+@* The Danger Zone's preview of deleting a Synchronisation Rule: starts one, shows it, and reattaches to the latest when the *@
+@* page is revisited. The delete flow on the page asks it to start a preview (for the option the administrator had chosen) *@
+@* or to show the latest one.                                                                                              *@
+<SectionStack>
+    <MudPaper Class="pa-4" Outlined="true" data-testid="jim-sync-rule-deletion-impact">
+        <SectionStack>
+            <div class="jim-line-stack">
+                <MudText Typo="Typo.h6">@SyncRuleText.DeletionImpactHeading</MudText>
+                <MudText>@SyncRuleText.DeletionImpactIntro</MudText>
+            </div>
+            <div class="d-flex align-center flex-wrap gap-3">
+                <MudButton Variant="Variant.Filled"
+                           DropShadow="false"
+                           StartIcon="@Icons.Material.Filled.Visibility"
+                           Disabled="@(_startingPreview || _previewState.State.Status == ConnectedSystemPreviewStatus.Running)"
+                           OnClick="StartShownPreviewAsync"
+                           data-testid="jim-preview-sync-rule-deletion-impact">
+                    @(_previewActivityId.HasValue ? SyncRuleText.DeletionPreviewRunAgain : SyncRuleText.DeletionImpactButton)
+                </MudButton>
+                @if (!_previewActivityId.HasValue)
+                {
+                    <MudText Class="mud-text-secondary">@SyncRuleText.DeletionImpactNotPreviewed</MudText>
+                }
+            </div>
+        </SectionStack>
+    </MudPaper>
+
+    @if (_previewActivityId.HasValue)
+    {
+        var previewActivityId = _previewActivityId.Value;
+
+        @if (_previewState.State.Status == ConnectedSystemPreviewStatus.Stale)
+        {
+            <MudAlert Severity="Severity.Warning" data-testid="jim-sync-rule-deletion-impact-stale">
+                @_previewState.State.StaleReason @ConnectedSystemText.DeleteSystemSinceThisPreviewRan <PreviewOvertakenBy Staleness="@_previewState.State.Staleness" />. @SyncRuleText.DeletionImpactStaleBody
+            </MudAlert>
+        }
+
+        <ConfigurationChangePreviewPanel ActivityId="@previewActivityId"
+                                         Title="@PanelTitle"
+                                         OnPreviewChanged="OnPreviewChangedAsync"
+                                         OnClose="DiscardPreview" />
+    }
+</SectionStack>
+
+@code {
+    /// <summary>
+    /// The Synchronisation Rule whose deletion is previewed. Only its id and name are read.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public SyncRule SyncRule { get; set; } = null!;
+
+    // The preview on show: the one started here, or the latest one found on arrival, so a preview keeps running and is
+    // reattached to when the administrator navigates away and comes back.
+    private Guid? _previewActivityId;
+    private SyncRuleDeletionPreviewState _previewState = SyncRuleDeletionPreviewState.None;
+    private bool _previewSettled;
+    private bool _startingPreview;
+
+    private string PanelTitle => string.Format(System.Globalization.CultureInfo.CurrentCulture, SyncRuleText.DeletionPreviewTitle,
+        _previewState.RunAgainKeepContributedValues ? SyncRuleText.DeletionOptionKeep : SyncRuleText.DeletionOptionRecall);
+
+    protected override async Task OnInitializedAsync() => await ReloadPreviewStateAsync(attachToLatest: true);
+
+    /// <summary>
+    /// Shows the rule's latest deletion preview (the delete dialog sends the administrator here to read it, or wait for it).
+    /// </summary>
+    public async Task ShowLatestAsync()
+    {
+        await ReloadPreviewStateAsync(attachToLatest: true);
+        StateHasChanged();
+    }
+
+    /// <summary>
+    /// Starts a preview of deleting the rule with the given option (keep or recall its contributed values) and shows it.
+    /// Does nothing while another start is in flight.
+    /// </summary>
+    public async Task StartPreviewAsync(bool keepContributedValues)
+    {
+        if (_startingPreview)
+            return;
+
+        _startingPreview = true;
+        StateHasChanged();
+        try
+        {
+            using var jim = JimFactory.Create();
+            var user = await Helpers.GetUserAsync(jim, AuthenticationStateTask);
+
+            // The starter, not StartAndDispatchPreviewAsync: it owns asking whether a large preview keeps every
+            // drill-down row, so that question is asked the same way on every surface.
+            var activityId = await PreviewStarter.StartAsync(new ConfigurationChangePreviewRequest
+            {
+                Surface = ConfigurationChangePreviewSurface.SynchronisationRuleDeletion,
+                TargetId = SyncRule.Id,
+                TargetName = SyncRule.Name,
+                ProposedConfiguration = new SyncRuleDeletionProposal(keepContributedValues),
+                InitiatedByType = ActivityInitiatorType.User,
+                InitiatedById = user.Id,
+                InitiatedByName = user.Name
+            });
+
+            // Null means the administrator declined the data-set size question, which is a decision not to preview.
+            if (activityId == null)
+                return;
+
+            _previewActivityId = activityId;
+            _previewState = new SyncRuleDeletionPreviewState(
+                new ConnectedSystemPreviewState(ConnectedSystemPreviewStatus.Running, activityId), keepContributedValues);
+            _previewSettled = false;
+        }
+        catch (Exception ex) when (ex is System.Data.Common.DbException or InvalidOperationException)
+        {
+            Log.Error(ex, "Failed to start a deletion impact preview for Synchronisation Rule {SyncRuleId}", SyncRule.Id);
+            Snackbar.Add(string.Format(System.Globalization.CultureInfo.CurrentCulture, SyncRuleText.DeletionPreviewStartFailed, ex.Message), Severity.Error);
+        }
+        finally
+        {
+            _startingPreview = false;
+            StateHasChanged();
+        }
+    }
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationStateTask { get; set; }
+
+    /// <summary>
+    /// The button's action: run the preview on show again with its own option, or the default (recall) where none is shown.
+    /// </summary>
+    private Task StartShownPreviewAsync() => StartPreviewAsync(_previewState.RunAgainKeepContributedValues);
+
+    private async Task ReloadPreviewStateAsync(bool attachToLatest)
+    {
+        using var jim = JimFactory.Create();
+        _previewState = await SyncRuleDeletionPreviewState.LoadAsync(jim, SyncRule.Id);
+        _previewSettled = _previewState.State.Status is not (ConnectedSystemPreviewStatus.Running or ConnectedSystemPreviewStatus.NotPreviewed);
+        if (attachToLatest && _previewState.State.ActivityId is { } latestActivityId)
+            _previewActivityId = latestActivityId;
+    }
+
+    /// <summary>
+    /// Re-reads the preview's state when it settles (finishes, fails or is cancelled), so Run again re-enables and
+    /// staleness is judged. Re-renders only on that one transition: the panel re-reads on every parameter set and raises
+    /// this on every read, so re-rendering on every call would restart its poll indefinitely.
+    /// </summary>
+    private async Task OnPreviewChangedAsync(ConfigurationChangePreview? preview)
+    {
+        var settled = preview is { IsComplete: true } || preview is { HasFailed: true } || preview == null;
+        if (settled == _previewSettled)
+            return;
+
+        await ReloadPreviewStateAsync(attachToLatest: false);
+        StateHasChanged();
+    }
+
+    private void DiscardPreview()
+    {
+        _previewActivityId = null;
+        _previewState = SyncRuleDeletionPreviewState.None;
+        _previewSettled = false;
+    }
+}

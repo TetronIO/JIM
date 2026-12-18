@@ -55,6 +55,13 @@ public class ConfigurationChangePreviewRepository : IConfigurationChangePreviewR
             .OrderByDescending(p => p.Activity.Created)
             .FirstOrDefaultAsync();
 
+    public async Task<ConfigurationChangePreview?> GetLatestSyncRulePreviewAsync(ConfigurationChangePreviewSurface surface, int syncRuleId) =>
+        await _database.ConfigurationChangePreviews
+            .Include(p => p.Activity)
+            .Where(p => p.Surface == surface && p.Activity.SyncRuleId == syncRuleId)
+            .OrderByDescending(p => p.Activity.Created)
+            .FirstOrDefaultAsync();
+
     public async Task<List<ConfigurationChangePreviewGroup>> GetPreviewGroupsAsync(Guid activityId) =>
         await _database.ConfigurationChangePreviewGroups
             .Where(g => g.ActivityId == activityId)

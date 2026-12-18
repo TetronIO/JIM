@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- ✨ Preview what deleting a Synchronisation Rule would do before you delete it: which values are recalled or kept, the export changes that follow and the queued changes withdrawn. The deletion records the preview it was based on, in the portal, REST API and PowerShell (#3282).
 - ✨ The portal is now available in French, German and American English: it follows each browser's preferred language, anyone can choose another from the user menu, and the REST API and PowerShell module stay unchanged (#3030).
 - ✨ What JIM's Connectors say now reads in the portal's language too: their settings and run steps, and the errors, warnings and progress the LDAP, SQL, SCIM, Microsoft Entra ID and File Connectors report (#3103).
 - ✨ The JIM Microsoft Entra ID Connector synchronises users and groups with Microsoft Entra ID through Microsoft Graph, passwords included; `Register-JIMEntraIdConnector` sets up its app registration, permissions and certificate in one command. (#361)
@@ -60,6 +61,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- 🐛 Deleting an export Synchronisation Rule with Recall now clears its values from the Connected System Objects it covered even when it was the only enabled export rule for that system; before, nothing was cleared although the Activity reported success (#3285).
 - 🐛 The JIM SCIM 2.0 Client Connector and JIM Microsoft Entra ID Connector now accept a server trusted through a root CA in the JIM certificate store when the server presents an issuing CA under that root, the usual internal PKI arrangement. They refused it before, while the certificate diagnosis reported the server as trusted. Like the JIM LDAP Connector, the JIM SQL Connector and sign-in, they now judge the chain from what the server sends and what the store holds, and no longer download an issuing CA the server leaves out; trusting the certificate from the connection test stores any such CA for you. (#3286)
 - 🐛 Previewing a narrower export Synchronisation Rule scope now shows an account another rule takes over as **Handed to another rule**, naming that rule, and names the rule that provisions afresh; the REST API and PowerShell add `SyncRuleId` and `SyncRuleName`. (#3251)
 - 🐛 When an object deleted at its source takes a person out of an export Synchronisation Rule's scope, the synchronisation's Activity and Sync Preview now record the values recalled, queued changes withdrawn and account handed over, as for any other scope exit. (#3263)

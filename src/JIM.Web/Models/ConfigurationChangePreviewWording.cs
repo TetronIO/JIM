@@ -81,7 +81,9 @@ public static class ConfigurationChangePreviewWording
     public static string? ValueContributor(ConfigurationChangePreviewSurface surface, ActivityRunProfileExecutionItemSyncOutcomeType transition,
         bool proposedValue, string? previewTargetName, string? groupSystemName)
     {
-        if (surface != ConfigurationChangePreviewSurface.ConnectedSystemDeletion)
+        // A Synchronisation Rule's deletion is the same question asked of one rule: a recalled value's current value is the
+        // deleted rule's, and a takeover's proposed value is its new contributor's.
+        if (surface is not (ConfigurationChangePreviewSurface.ConnectedSystemDeletion or ConfigurationChangePreviewSurface.SynchronisationRuleDeletion))
             return null;
 
         if (proposedValue)
@@ -93,13 +95,15 @@ public static class ConfigurationChangePreviewWording
     /// <summary>
     /// What a completed preview that found nothing says. The generic line is false for a deletion, whose own
     /// Connected System Objects go with it whatever else happens, so that surface says what it means: nothing outside
-    /// the system changes. A Full Synchronisation is not a change at all, so it says what the run would do.
+    /// the system changes. A Synchronisation Rule's deletion says no object would change; only the rule goes. A Full
+    /// Synchronisation is not a change at all, so it says what the run would do.
     /// </summary>
     /// <param name="surface">The surface the preview was of.</param>
     /// <param name="previewTargetName">The name of the object the preview was about, where the sentence names it.</param>
     public static string NothingWouldChange(ConfigurationChangePreviewSurface surface, string? previewTargetName = null) => surface switch
     {
         ConfigurationChangePreviewSurface.ConnectedSystemDeletion => ActivityText.ActivityWordingDeletionNoChange,
+        ConfigurationChangePreviewSurface.SynchronisationRuleDeletion => ActivityText.ActivityWordingSyncRuleDeletionNoChange,
         ConfigurationChangePreviewSurface.ConnectedSystemFullSynchronisation =>
             string.Format(CultureInfo.CurrentCulture, ActivityText.ActivityWordingFullSyncNoChange,
                 string.IsNullOrEmpty(previewTargetName) ? ActivityText.ActivityWordingThisConnectedSystem : previewTargetName),
@@ -127,6 +131,12 @@ public static class ConfigurationChangePreviewWording
 
         if (transition == ActivityRunProfileExecutionItemSyncOutcomeType.HandedToAnotherExportRule)
             return (ActivityText.ActivityWordingManagedBy, ActivityText.ActivityWordingTakenOverByColumn);
+
+        // A Synchronisation Rule deletion's recall row names the rule in its first value and the attributes it clears in the
+        // second, not a current and a proposed value. Scoped to this surface: other surfaces' recall rows keep their headings.
+        if (surface == ConfigurationChangePreviewSurface.SynchronisationRuleDeletion
+            && transition == ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled)
+            return (ActivityText.ActivityWordingRuleColumn, ActivityText.ActivityWordingAttributesCleared);
 
         return surface == ConfigurationChangePreviewSurface.ConnectedSystemFullSynchronisation
             ? (ActivityText.ActivityWordingNow, ActivityText.ActivityWordingAfterSynchronisation)

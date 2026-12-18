@@ -26,6 +26,7 @@ public static class ConfigurationChangePreviewSurfaces
         ConfigurationChangePreviewSurface.SynchronisationRuleScope => ActivityTargetType.SynchronisationRule,
         ConfigurationChangePreviewSurface.SynchronisationRuleAttributeFlow => ActivityTargetType.SynchronisationRule,
         ConfigurationChangePreviewSurface.SynchronisationRuleBehaviour => ActivityTargetType.SynchronisationRule,
+        ConfigurationChangePreviewSurface.SynchronisationRuleDeletion => ActivityTargetType.SynchronisationRule,
         ConfigurationChangePreviewSurface.ConnectedSystem => ActivityTargetType.ConnectedSystem,
         ConfigurationChangePreviewSurface.ConnectedSystemSchema => ActivityTargetType.ConnectedSystem,
         ConfigurationChangePreviewSurface.ConnectedSystemDeletion => ActivityTargetType.ConnectedSystem,

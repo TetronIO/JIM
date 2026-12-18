@@ -278,4 +278,19 @@
   <data name="ExportRuleDeletionQueuedOther" xml:space="preserve">
     <value>Synchronization Rule deletion queued: clearing its values from {0:N0} accounts.</value>
   </data>
+  <data name="DeletionImpactIntro" xml:space="preserve">
+    <value>See what deleting this Synchronization Rule would do before you do it: which values would be recalled or cleared, which Metaverse Objects and Connected System Objects would change, and what would be exported or withdrawn. Nothing changes while the preview runs, and you can leave this page while it does.</value>
+  </data>
+  <data name="DeletionPreviewTitle" xml:space="preserve">
+    <value>Deleting this Synchronization Rule: {0}</value>
+  </data>
+  <data name="DeletionPreviewDefaultBody" xml:space="preserve">
+    <value>See what deleting this Synchronization Rule would do to Metaverse Objects and Connected System Objects, and what would be exported, before you delete. The deletion's Activity will record that it went ahead without a preview.</value>
+  </data>
+  <data name="DeletionPreviewNoChange" xml:space="preserve">
+    <value>Deleting this Synchronization Rule would change nothing beyond the rule itself.</value>
+  </data>
+  <data name="ContributedKeepHelp" xml:space="preserve">
+    <value>The values stay in place. Each still records the Connected System it came from, and its change history still names this Synchronization Rule, but JIM can no longer recall them; a new inbound Attribute Flow would be needed to change them later.</value>
+  </data>
 </root>

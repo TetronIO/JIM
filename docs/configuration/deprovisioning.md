@@ -109,7 +109,7 @@ Changing the setting applies the next time an object leaves the rule's scope; no
 
 ### Deleting an export rule, or one of its Attribute Flows
 
-Deleting an export rule whose values are on accounts another rule keeps shows how many accounts hold each attribute it wrote, and offers the same choice as [deleting an import rule](synchronisation-rules.md#deleting-a-synchronisation-rule):
+Deleting an export rule whose values are on accounts another rule keeps shows how many accounts hold each attribute it wrote, and offers the same choice as [deleting an import rule](removing-a-synchronisation-rule.md):
 
 - **Recall the attribute values** (the default): the rule is disabled at once, and a background operation clears those attributes on each account, except any another rule covering the account still writes, stages the changes as Pending Exports, and deletes the rule as its last step. Each account is recorded as **Values recalled** on the operation's Activity.
 - **Keep the attribute values**: the rule is deleted at once and the values stay, and JIM no longer manages them. The choice is recorded on the deletion's Activity.

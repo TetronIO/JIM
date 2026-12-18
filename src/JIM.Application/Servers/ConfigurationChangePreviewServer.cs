@@ -146,6 +146,46 @@ public class ConfigurationChangePreviewServer
     }
 
     /// <summary>
+    /// The most recently started preview of <paramref name="surface"/> for a Synchronisation Rule, with its Activity, or null
+    /// when there has been none. How a host finds the deletion preview it started again after the administrator has navigated
+    /// away and come back, so a running preview is reattached rather than started twice.
+    /// </summary>
+    public async Task<ConfigurationChangePreview?> GetLatestSyncRulePreviewAsync(ConfigurationChangePreviewSurface surface, int syncRuleId) =>
+        await _application.Repository.ConfigurationChangePreviews.GetLatestSyncRulePreviewAsync(surface, syncRuleId);
+
+    /// <summary>
+    /// Whether <paramref name="activityId"/> is a preview of <paramref name="surface"/> for the given Synchronisation Rule that
+    /// previewed the same option the change is making. How a deletion citing a preview is checked at the boundary: the
+    /// deletion's two options do different things, so a Recall preview recorded against a Keep deletion (or another rule's
+    /// preview, or one of a different kind of change) would make the audit trail say something untrue.
+    /// </summary>
+    /// <param name="keepContributedValues">The deletion's option. The previewed option is read from the proposal the preview
+    /// stored, and a preview that stored none cannot be shown to match, so it is not accepted.</param>
+    public async Task<bool> IsSyncRulePreviewAsync(Guid activityId, ConfigurationChangePreviewSurface surface, int syncRuleId, bool keepContributedValues)
+    {
+        var preview = await _application.Repository.ConfigurationChangePreviews.GetPreviewAsync(activityId);
+        if (preview?.Surface != surface)
+            return false;
+
+        var activity = await _application.Repository.Activity.GetActivityAsync(activityId);
+        if (activity is not { TargetOperationType: ActivityTargetOperationType.Preview } || activity.SyncRuleId != syncRuleId)
+            return false;
+
+        if (string.IsNullOrWhiteSpace(preview.ProposedConfigurationSnapshot))
+            return false;
+
+        try
+        {
+            var proposal = JsonSerializer.Deserialize<SyncRuleDeletionProposal>(preview.ProposedConfigurationSnapshot);
+            return proposal != null && proposal.KeepContributedValues == keepContributedValues;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
     /// Whether anything has happened since the preview started that could change its answer: a run or object edit
     /// (the data it read has moved), or a configuration change that can change synchronisation outcomes (#134).
     /// Measured from the start, not the finish, because a run during the preview moved data it may already have read.
@@ -319,7 +359,7 @@ public class ConfigurationChangePreviewServer
         {
             ActivityId = activity.Id,
             Surface = request.Surface,
-            ProposedConfigurationSnapshot = request.ProposedConfigurationSnapshot,
+            ProposedConfigurationSnapshot = request.ProposedConfigurationSnapshot ?? SnapshotOf(request.ProposedConfiguration),
             RequestedDeltaPersistence = request.DeltaPersistence,
             ValidationStatus = ConfigurationChangePreviewStageStatus.InProgress,
             ValidationStarted = DateTime.UtcNow
@@ -664,6 +704,7 @@ public class ConfigurationChangePreviewServer
             case ConfigurationChangePreviewSurface.SynchronisationRuleScope:
             case ConfigurationChangePreviewSurface.SynchronisationRuleBehaviour:
             case ConfigurationChangePreviewSurface.SynchronisationRuleAttributeFlow:
+            case ConfigurationChangePreviewSurface.SynchronisationRuleDeletion:
                 activity.SyncRuleId = request.TargetId;
                 break;
             // Every Connected System surface lands in the same column, for the same reason as the Synchronisation
@@ -706,6 +747,14 @@ public class ConfigurationChangePreviewServer
         InitiatedById = request.InitiatedById,
         InitiatedByName = request.InitiatedByName
     };
+
+    /// <summary>
+    /// The proposal as stored with the preview, for the proposals a later change has to be checked against. Only a
+    /// Synchronisation Rule deletion's, which a deletion citing the preview compares its own option with; every other surface
+    /// stores a snapshot only when its caller supplies one.
+    /// </summary>
+    private static string? SnapshotOf(object? proposedConfiguration) =>
+        proposedConfiguration is SyncRuleDeletionProposal proposal ? JsonSerializer.Serialize(proposal) : null;
 
     private static string Serialise<T>(List<T> values) => JsonSerializer.Serialize(values);
 

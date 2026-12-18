@@ -1982,4 +1982,13 @@
   <data name="ActivityWordingTakenOverByColumn" xml:space="preserve">
     <value>Repris par</value>
   </data>
+  <data name="ActivityWordingSyncRuleDeletionNoChange" xml:space="preserve">
+    <value>La suppression de cette règle de synchronisation ne modifierait aucun objet : aucun objet Metaverse ni aucun objet de systèmes connectés ne perdrait ni ne modifierait de valeur, aucune modification en file d’attente ne serait retirée, et rien ne serait exporté. Seule la règle elle-même est supprimée.</value>
+  </data>
+  <data name="ActivityWordingRuleColumn" xml:space="preserve">
+    <value>Règle</value>
+  </data>
+  <data name="ActivityWordingAttributesCleared" xml:space="preserve">
+    <value>Attributs effacés</value>
+  </data>
 </root>

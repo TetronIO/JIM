@@ -11547,14 +11547,14 @@ public partial class ConnectedSystemServer
             .DistinctBy(attribute => attribute.Id)
             .ToDictionary(attribute => attribute.Id, attribute => attribute.Name);
 
-    public Task<SyncRuleDeletionResult> DeleteSyncRuleAsync(SyncRule syncRule, MetaverseObject? initiatedBy, string? changeReason = null, Guid? parentActivityId = null, bool recallContributedValues = true)
-        => DeleteSyncRuleInternalAsync(syncRule, initiatedBy, initiatedByApiKey: null, changeReason, parentActivityId, recallContributedValues);
+    public Task<SyncRuleDeletionResult> DeleteSyncRuleAsync(SyncRule syncRule, MetaverseObject? initiatedBy, string? changeReason = null, Guid? parentActivityId = null, bool recallContributedValues = true, Guid? previewActivityId = null)
+        => DeleteSyncRuleInternalAsync(syncRule, initiatedBy, initiatedByApiKey: null, changeReason, parentActivityId, recallContributedValues, previewActivityId);
 
     /// <summary>
     /// Deletes a Synchronisation Rule (initiated by API key).
     /// </summary>
-    public Task<SyncRuleDeletionResult> DeleteSyncRuleAsync(SyncRule syncRule, ApiKey initiatedByApiKey, string? changeReason = null, Guid? parentActivityId = null, bool recallContributedValues = true)
-        => DeleteSyncRuleInternalAsync(syncRule, initiatedBy: null, initiatedByApiKey, changeReason, parentActivityId, recallContributedValues);
+    public Task<SyncRuleDeletionResult> DeleteSyncRuleAsync(SyncRule syncRule, ApiKey initiatedByApiKey, string? changeReason = null, Guid? parentActivityId = null, bool recallContributedValues = true, Guid? previewActivityId = null)
+        => DeleteSyncRuleInternalAsync(syncRule, initiatedBy: null, initiatedByApiKey, changeReason, parentActivityId, recallContributedValues, previewActivityId);
 
     /// <summary>
     /// Deletes a Synchronisation Rule with the recall-or-keep choice for its contributed Metaverse attribute
@@ -11565,7 +11565,9 @@ public partial class ConnectedSystemServer
     /// Exports) and deletes the rule as its final step, and the returned result carries the queued Activity id.
     /// Keep, or a rule with no contributed values, deletes synchronously exactly as before (the ON DELETE SET
     /// NULL foreign key produces the keep end state); a keep chosen with values present is recorded on the
-    /// deletion Activity so the choice is auditable.
+    /// deletion Activity so the choice is auditable. The deletion preview the administrator read, when one informed the
+    /// deletion, is recorded on whichever Activity records the deletion (the delete Activity, or the recall's), with whether it
+    /// was out of date; the caller has already checked that it previewed this rule and this option.
     /// </summary>
     private async Task<SyncRuleDeletionResult> DeleteSyncRuleInternalAsync(
         SyncRule syncRule,
@@ -11573,7 +11575,8 @@ public partial class ConnectedSystemServer
         ApiKey? initiatedByApiKey,
         string? changeReason,
         Guid? parentActivityId,
-        bool recallContributedValues)
+        bool recallContributedValues,
+        Guid? previewActivityId = null)
     {
         // FR 3 (#1750): the derived flows the deletion leaves with a missing input, read while the rule still exists.
         // A queued deletion disables the rule straight away, which starves a derived flow just as the deletion does.
@@ -11634,7 +11637,9 @@ public partial class ConnectedSystemServer
                 };
             }
             recallTask.ChangeReason = changeReason;
-            _ = await Application.Tasking.CreateWorkerTaskAsync(recallTask);
+            recallTask.PreviewActivityId = previewActivityId;
+            var recallTaskResult = await Application.Tasking.CreateWorkerTaskAsync(recallTask);
+            result.WithWarning(recallTaskResult.CitedPreviewWarning);
 
             // The other contributors that moved up to close the gap get their own configuration version (#2630), on
             // children of the recall task's Activity, which exists only now. The renumbering is persisted above, before the
@@ -11682,6 +11687,9 @@ public partial class ConnectedSystemServer
                 ? ActivityMessage.Create(nameof(ActivityMessages.ExportValuesKept), result.AffectedValueCount, result.AffectedObjectCount)
                 : ActivityMessage.Create(nameof(ActivityMessages.ContributedValuesKept), result.AffectedValueCount, result.AffectedObjectCount);
         }
+
+        // The preview that informed the deletion, and whether it was out of date, recorded before the Activity is saved.
+        result.WithWarning(await Application.ConfigurationChangePreviews.RecordCitedPreviewAsync(activity, previewActivityId));
 
         if (initiatedByApiKey != null)
             await Application.Activities.CreateActivityAsync(activity, initiatedByApiKey);

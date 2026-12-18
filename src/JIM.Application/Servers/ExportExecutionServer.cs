@@ -494,7 +494,7 @@ public class ExportExecutionServer
     /// The class membership attribute of each Object Type the Connected System's Synchronisation Rules cover. Class
     /// membership is JIM-computed, so it has no Attribute Flow of its own.
     /// </summary>
-    private static HashSet<int> ClassMembershipAttributeIds(IEnumerable<SyncRule> syncRules)
+    internal static HashSet<int> ClassMembershipAttributeIds(IEnumerable<SyncRule> syncRules)
     {
         var ids = new HashSet<int>();
         foreach (var objectType in syncRules.Select(r => r.ConnectedSystemObjectType).OfType<ConnectedSystemObjectType>().DistinctBy(t => t.Id))
