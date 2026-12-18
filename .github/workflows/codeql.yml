@@ -4,7 +4,7 @@
 #
 # Languages: actions (GitHub Actions workflows), csharp, javascript-typescript
 
-name: CodeQL
+name: "JIM CI: CodeQL"
 
 on:
   push:

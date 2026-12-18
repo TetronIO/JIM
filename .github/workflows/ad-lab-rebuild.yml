@@ -36,7 +36,7 @@
 # (test/integration/ad-lab/README.md, Monthly rebuild). Unlike ad-lab.yml it posts no commit status: the nightly
 # does, on the rebuilt set, the night after.
 
-name: jim-ad-lab-rebuild
+name: "JIM Lab: AD rebuild"
 
 on:
   schedule:

@@ -1,4 +1,4 @@
-name: JIM-Bench Schema Sync
+name: "JIM Deps: JIM-Bench schema sync"
 
 # Notify the JIM-Bench repo when JIM-side span enrichment, submission payload,
 # or host fingerprinting contracts change. The receiver workflow in JIM-Bench

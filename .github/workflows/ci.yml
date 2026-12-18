@@ -1,7 +1,7 @@
 # CI workflow - builds, tests, and scans for vulnerabilities
 # Runs on pushes to main and all pull requests, and nightly on main (image jobs only)
 
-name: CI
+name: "JIM CI: Build and test"
 
 on:
   push:

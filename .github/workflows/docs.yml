@@ -1,4 +1,4 @@
-name: docs
+name: "JIM Docs: Publish site"
 
 # Build and publish the documentation site to GitHub Pages on every docs change.
 #

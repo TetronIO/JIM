@@ -1,4 +1,4 @@
-name: changelog-lint
+name: "JIM CI: Changelog lint"
 
 # Mechanical backstops for the documentation rules in engineering/CLAUDE.md:
 #   1. Changelog quality: every [Unreleased] entry must lead with a canonical
