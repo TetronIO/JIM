@@ -1,0 +1,150 @@
+---
+title: Cryptography
+description: Every place JIM encrypts, signs, hashes or verifies, with the algorithm, who chooses it, and how it stands against quantum computers.
+type: concept
+audience: security-assessor
+---
+
+# Cryptography
+
+JIM holds credentials for the systems it manages and moves identity data between them, so the algorithms protecting that data are part of what an organisation approves when it deploys JIM. This page lists every place JIM encrypts, signs, hashes or verifies, what each protects, whether JIM or something outside it chooses the algorithm, and where each stands against a large quantum computer. It is written to answer a supplier questionnaire on cryptography and post-quantum readiness without further correspondence.
+
+```jim-diagram
+archetype: comparison
+title: What a quantum computer threatens, and where JIM stands
+desc: "A large quantum computer threatens the three kinds of cryptography differently. Symmetric encryption and hashes are weakened but not broken: JIM uses AES-256-GCM, SHA-256 and HMAC-SHA-256, which keep a wide margin, and JIM chooses them. Key exchange is the urgent case, because traffic recorded today could be decrypted later: JIM offers hybrid X25519MLKEM768 first on every TLS connection, and the other end decides whether it is used. Signatures could be forged once such a computer exists, but not before, so recorded traffic is not at risk: certificates and tokens use RSA or ECDSA, JIM accepts ML-DSA certificates, and the certificate authorities and identity provider an organisation uses decide which algorithm signs."
+columns:
+  - { label: Encryption and hashes, sub: "data at rest, keys, integrity" }
+  - { label: Key exchange, sub: TLS sessions }
+  - { label: Signatures, sub: "certificates, tokens" }
+rows:
+  - label: The quantum threat
+    cells:
+      - { text: weakened, sub: a wide margin remains }
+      - { text: recorded traffic decrypted later, sub: the urgent case }
+      - { text: forgery, sub: "only once the computer exists" }
+  - label: What JIM uses
+    cells:
+      - { text: "AES-256-GCM, SHA-256" }
+      - { text: hybrid X25519MLKEM768 first }
+      - { text: "RSA and ECDSA", sub: ML-DSA certificates accepted }
+  - label: Who chooses
+    cells:
+      - { text: JIM }
+      - { text: JIM and the other end }
+      - { text: your CAs and identity provider }
+```
+
+## :material-shield-check-outline: Post-quantum position
+
+A cryptographically relevant quantum computer would break today's public-key algorithms (RSA, elliptic curves and classical Diffie-Hellman) and weaken, without breaking, symmetric encryption and hashes. JIM's exposure divides the same way:
+
+- **Symmetric encryption and hashes: unaffected**<br /> Everything JIM stores encrypted uses AES-256-GCM, and every hash JIM relies on for a security decision is SHA-256 or stronger. SHA-1 appears only in certificate thumbprints, which identify a certificate to a person and never decide trust, and inside the Kerberos AES encryption types, where it is part of an HMAC. A quantum search roughly halves their effective strength, which leaves AES-256 and SHA-256 with a margin no foreseeable machine closes. Nothing needs to change, and JIM chooses these algorithms itself.
+- **Key exchange: hybrid post-quantum wherever the other end supports it**<br /> Every TLS connection JIM accepts or makes offers `X25519MLKEM768` first. It combines classical X25519 with ML-KEM-768, the key encapsulation mechanism standardised in FIPS 203, so a session stays confidential unless both are broken. This is the protection against "harvest now, decrypt later", where traffic is recorded today to be decrypted once a quantum computer exists. A peer without the hybrid group gets classical X25519 or another elliptic curve group, which is exposed to that attack; the browsers, directories and databases an organisation runs decide which. [TLS and Reverse Proxy](tls-and-reverse-proxy.md#key-exchange) shows how to check what a connection negotiates.
+- **Signatures: classical, chosen by third parties**<br /> Certificates and tokens are signed with RSA or ECDSA by the certificate authorities and identity provider an organisation uses. A forged signature needs a quantum computer at the moment of the attack, so recorded traffic is not at risk from it. JIM's certificate store, chain building and the connections that check a server's certificate accept ML-DSA certificates (FIPS 204) beside classical ones, so an organisation can introduce an ML-DSA private CA without changing JIM. Mainstream browsers do not accept ML-DSA certificates from public certificate authorities, so the installer issues P-384 certificates.
+- **Kerberos: symmetric**<br /> JIM's Kerberos sign-in to Exchange uses AES only. Kerberos with a password involves no public-key cryptography, so it is not exposed to a quantum computer; its strength is the account password's.
+- **Release signing: classical, chosen by the signing service**<br /> JIM's container images are signed with Sigstore's keyless signing, which uses ECDSA. No post-quantum signing is available in that toolchain.
+
+What JIM does next on each line is listed, without dates, under [Post-quantum readiness](../reference/roadmap.md#post-quantum-readiness) on the roadmap.
+
+## :material-format-list-checks: Cryptographic inventory
+
+Each table lists where cryptography is used, the algorithm, what it protects, who chooses the algorithm, and its quantum status:
+
+- :material-check-circle-outline:{ .jim-yes role="img" aria-label="Unaffected" } **Unaffected**: symmetric or hash-based, with a wide margin.
+- :material-check-circle-outline:{ .jim-yes role="img" aria-label="Hybrid" } **Hybrid**: post-quantum key exchange wherever the other end supports it, classical otherwise.
+- :material-alert-outline:{ .jim-warn role="img" aria-label="Classical" } **Classical**: a public-key algorithm a large quantum computer would break.
+- :material-close-circle-outline:{ .jim-no role="img" aria-label="None" } **None**: no cryptography, unless an administrator turns it on.
+
+### Data at rest
+
+| Where | Algorithm | Protects | Chosen by | Quantum status |
+|-------|-----------|----------|-----------|----------------|
+| Stored secrets: Connected System credentials, the SSO client secret, Schedule SQL step connection strings, encrypted Service Settings | AES-256-GCM, with a 256-bit key held in JIM's encryption key set | Secrets in the database, and in its backups | JIM | :material-check-circle-outline:{ .jim-yes role="img" aria-label="Unaffected" } Unaffected |
+| Passwords awaiting delivery by Password Synchronisation | AES-256-GCM, under a key purpose separate from other secrets | A user's new password between capture and delivery to each Connected System | JIM | :material-check-circle-outline:{ .jim-yes role="img" aria-label="Unaffected" } Unaffected |
+| Sign-in cookies and anti-forgery tokens | AES-256-GCM, from the same key set | A signed-in session, against tampering and reading | JIM | :material-check-circle-outline:{ .jim-yes role="img" aria-label="Unaffected" } Unaffected |
+| The encryption key set itself | Files in `jim-keys-volume`, or the path in `JIM_ENCRYPTION_KEY_PATH`; not encrypted by JIM | Everything above | The operator, through file system and volume protection | Not applicable |
+| Secrets recorded in Configuration Change History | HMAC-SHA-256, with a 256-bit random key stored encrypted | Shows that a secret changed without storing or revealing it | JIM | :material-check-circle-outline:{ .jim-yes role="img" aria-label="Unaffected" } Unaffected |
+| The database files | None from JIM | Data on disk | The operator: volume or disk encryption | Depends on the operator's choice |
+
+The encryption key set is generated by JIM on first start and does not rotate on its own; it must be backed up with the database ([Encryption Keys](configuration.md#encryption-keys), [Backup & Disaster Recovery](backup-recovery.md)).
+
+### Credentials JIM issues
+
+| Where | Algorithm | Protects | Chosen by | Quantum status |
+|-------|-----------|----------|-----------|----------------|
+| REST API keys and SCIM Service Provider keys | 256 bits from the operating system's cryptographic random number generator; only a SHA-256 hash is stored | API access; a stolen database yields no usable key | JIM | :material-check-circle-outline:{ .jim-yes role="img" aria-label="Unaffected" } Unaffected |
+| Generated passwords: Initial Passwords and generated unique values | The operating system's cryptographic random number generator, drawn without bias | Unpredictability of new passwords and tokens | JIM | :material-check-circle-outline:{ .jim-yes role="img" aria-label="Unaffected" } Unaffected |
+
+### Connections to JIM
+
+| Where | Algorithm | Protects | Chosen by | Quantum status |
+|-------|-----------|----------|-----------|----------------|
+| HTTPS to the portal, REST API and SCIM Service Provider | TLS 1.2 or 1.3; `X25519MLKEM768` offered first; the platform's default cipher suites | Everything a browser, script or SCIM client sends and receives | Key exchange: JIM and the client. Protocol versions: JIM | :material-check-circle-outline:{ .jim-yes role="img" aria-label="Hybrid" } Hybrid |
+| JIM's HTTPS certificate, from the installer | ECDSA P-384, issued by a P-384 certificate authority the installer creates, or a certificate the organisation supplies | The server's identity to browsers and scripts | The installer, or the organisation | :material-alert-outline:{ .jim-warn role="img" aria-label="Classical" } Classical |
+| Behind a reverse proxy | Whatever the proxy is configured for | The browser's connection to the proxy | The organisation | Depends on the proxy |
+
+### Sign-in
+
+| Where | Algorithm | Protects | Chosen by | Quantum status |
+|-------|-----------|----------|-----------|----------------|
+| The connection to the identity provider | TLS 1.2 or 1.3, `X25519MLKEM768` offered first | Discovery, token and key requests | JIM and the identity provider | :material-check-circle-outline:{ .jim-yes role="img" aria-label="Hybrid" } Hybrid |
+| ID tokens and access tokens for the REST API | Verified against the identity provider's published keys: RSA or ECDSA signatures | Who the user is, and what the token grants | The identity provider | :material-alert-outline:{ .jim-warn role="img" aria-label="Classical" } Classical |
+| The authorisation code exchange | PKCE with the S256 method (SHA-256) | Against an intercepted authorisation code | JIM | :material-check-circle-outline:{ .jim-yes role="img" aria-label="Unaffected" } Unaffected |
+
+### Connections JIM makes
+
+| Where | Algorithm | Protects | Chosen by | Quantum status |
+|-------|-----------|----------|-----------|----------------|
+| JIM's database | TLS 1.2 or later, `X25519MLKEM768` offered and preferred by the bundled PostgreSQL; certificate verified with `JIM_DB_SSL_MODE=VerifyFull`; SCRAM authentication bound to the TLS session | Every identity, credential and setting JIM stores, in transit | The installer for the bundled PostgreSQL; the operator for their own | :material-check-circle-outline:{ .jim-yes role="img" aria-label="Hybrid" } Hybrid |
+| JIM LDAP Connector, with **Use Secure Connection (LDAPS)?** on | TLS, `X25519MLKEM768` offered first | Directory reads, writes and passwords | JIM and the directory server | :material-check-circle-outline:{ .jim-yes role="img" aria-label="Hybrid" } Hybrid |
+| JIM LDAP Connector, with LDAPS off (the default) | None | Nothing | The administrator | :material-close-circle-outline:{ .jim-no role="img" aria-label="None" } None |
+| Exchange remote PowerShell, over `http` (the default) | Kerberos message encryption with AES-256 or AES-128 (`aes256-cts-hmac-sha1-96`, `aes128-cts-hmac-sha1-96`); RC4 and DES refused; an unencrypted session refused | Recipient commands sent to Exchange | JIM limits the set; the domain picks from it | :material-check-circle-outline:{ .jim-yes role="img" aria-label="Unaffected" } Unaffected |
+| Exchange remote PowerShell, over `https` | TLS, `X25519MLKEM768` offered first, inside which Kerberos signs in | The same | JIM and the Exchange server | :material-check-circle-outline:{ .jim-yes role="img" aria-label="Hybrid" } Hybrid |
+| JIM SQL Connector, SQL Server with TLS | TLS, `X25519MLKEM768` offered first | Queries, results and the sign-in | JIM and the database server | :material-check-circle-outline:{ .jim-yes role="img" aria-label="Hybrid" } Hybrid |
+| JIM SQL Connector, Oracle Database over TCPS | TLS, `X25519MLKEM768` offered first; the root CA must be in JIM's certificate store | Queries, results and the sign-in | JIM and the database server | :material-check-circle-outline:{ .jim-yes role="img" aria-label="Hybrid" } Hybrid |
+| JIM SQL Connector, Oracle Native Network Encryption | AES-256, AES-192 or AES-128 encryption, with SHA-512, SHA-384 or SHA-256 integrity, both required; session keys agreed by classical Diffie-Hellman | Queries, results and the sign-in | JIM limits the set; the server picks from it | :material-alert-outline:{ .jim-warn role="img" aria-label="Classical" } Classical key agreement |
+| JIM SQL Connector, encryption set to none | None required; a server that insists on encryption still gets it | Nothing JIM insists on | The administrator | :material-close-circle-outline:{ .jim-no role="img" aria-label="None" } None |
+| JIM SCIM 2.0 Client Connector | TLS, `X25519MLKEM768` offered first; plain HTTP refused except to a loopback address | Resources, and the client secret or token | JIM and the service provider | :material-check-circle-outline:{ .jim-yes role="img" aria-label="Hybrid" } Hybrid |
+| JIM Microsoft Entra ID Connector | TLS to Microsoft's endpoints, `X25519MLKEM768` offered first | Directory data and the access token | JIM and Microsoft | :material-check-circle-outline:{ .jim-yes role="img" aria-label="Hybrid" } Hybrid |
+| JIM Microsoft Entra ID Connector, certificate sign-in | A client assertion signed with RSA-PSS and SHA-256 (PS256), from an RSA key of at least 2,048 bits | The Connector's identity to Microsoft Entra ID | Microsoft Entra ID, which requires RSA | :material-alert-outline:{ .jim-warn role="img" aria-label="Classical" } Classical |
+| JIM File Connector | None from JIM | Files on storage mounted into the container | The storage's own protection | Depends on the storage |
+
+Every encrypted connection in this table checks the server's certificate: its chain to a certificate authority the operating system or [JIM's certificate store](../configuration/certificates.md) trusts, its validity period and its name.
+
+### Certificates and trust
+
+| Where | Algorithm | Protects | Chosen by | Quantum status |
+|-------|-----------|----------|-----------|----------------|
+| Certificate authorities trusted in JIM's certificate store | Any the platform validates: RSA, ECDSA and ML-DSA | Which servers JIM's connections accept | The organisation | ML-DSA: unaffected. RSA and ECDSA: :material-alert-outline:{ .jim-warn role="img" aria-label="Classical" } Classical |
+| Deciding a certificate is trusted | The whole certificate is compared, never a fingerprint | Against a certificate posing as one already trusted | JIM | Not applicable |
+| Certificate thumbprints shown in the portal and API | SHA-1 | Identifying a certificate to a person; never a trust decision | JIM | Not applicable |
+| The bundled database's certificate authority and server certificate | ECDSA P-384, ten years, name-constrained to the database's container names | The database's identity to JIM's services | The installer | :material-alert-outline:{ .jim-warn role="img" aria-label="Classical" } Classical |
+
+### Release and supply chain
+
+| Where | Algorithm | Protects | Chosen by | Quantum status |
+|-------|-----------|----------|-----------|----------------|
+| Container image signatures | Sigstore keyless signing: ECDSA, with a short-lived certificate tied to the release workflow | That an image came from JIM's release workflow | Sigstore | :material-alert-outline:{ .jim-warn role="img" aria-label="Classical" } Classical |
+| Container image digests | SHA-256 | That the image pulled is the image signed and listed in the SBOM | The container image format | :material-check-circle-outline:{ .jim-yes role="img" aria-label="Unaffected" } Unaffected |
+
+## :material-tune-variant: What you can configure
+
+Most of JIM's cryptography needs no setting. These are the choices that are yours, and the stronger option for each:
+
+- **Turn on LDAPS for every directory**<br /> **Use Secure Connection (LDAPS)?** is off by default, and plain LDAP carries directory data unencrypted. With it on, the connection gains hybrid key exchange wherever the directory server supports it. See [JIM LDAP Connector](../connectors/jim-ldap-connector.md).
+- **For Oracle Database, prefer TCPS to Native Network Encryption**<br /> Native Network Encryption agrees its session keys with classical Diffie-Hellman, so traffic recorded today is exposed to a future quantum computer. TCPS is TLS, which gains hybrid key exchange wherever the database server's TLS supports it, and verifies the server's certificate. TCPS needs a certificate and a TCPS listener on the database; see [JIM SQL Connector Security](../connectors/jim-sql-connector-security.md#encryption-in-transit).
+- **Verify your own PostgreSQL's certificate**<br /> The installer sets `JIM_DB_SSL_MODE=VerifyFull` for the bundled database. For your own server, set it too, and offer `X25519MLKEM768` in its TLS configuration. See [Database Connection Security](database-connection-security.md).
+- **Allow AES-256 Kerberos for Exchange**<br /> JIM allows AES-256 and AES-128 and the domain chooses between them. Enabling AES-256 for JIM's account and the Exchange server makes AES-256 the one used. See [Exchange recipients](../connectors/jim-ldap-connector-exchange.md).
+- **Prefer a federated credential or certificate for Microsoft Entra ID**<br /> A federated credential holds no secret at all; a certificate keeps its private key with JIM. A client secret is sent with every token request. See [JIM Microsoft Entra ID Connector](../connectors/jim-graph-connector.md).
+- **Choose your certificates' algorithms**<br /> JIM's HTTPS certificate can be one your organisation issues, with any algorithm your users' browsers accept. Server certificates JIM checks can chain to an ML-DSA certificate authority in JIM's certificate store. See [TLS and Reverse Proxy](tls-and-reverse-proxy.md#the-certificate) and [Certificates](../configuration/certificates.md).
+- **Protect the encryption key set as you protect the database**<br /> It is what makes the database's secrets readable. Keep it on encrypted storage, restrict access to it, and back it up with the database. See [Backup & Disaster Recovery](backup-recovery.md).
+- **Check what is negotiated**<br /> `openssl s_client`, run from one of JIM's containers, shows whether any connection uses `X25519MLKEM768`. See [TLS and Reverse Proxy](tls-and-reverse-proxy.md#key-exchange).
+
+## :material-book-open-variant-outline: Related
+
+- [TLS and Reverse Proxy](tls-and-reverse-proxy.md): JIM's HTTPS certificate and post-quantum key exchange
+- [Database Connection Security](database-connection-security.md): the database connection's encryption and certificate checks
+- [Certificates](../configuration/certificates.md): the certificate authorities JIM trusts for Connectors and sign-in
+- [Security Headers](security-headers.md) and [Security Audit Events](security-audit-events.md): JIM's other security controls
+- [Post-quantum readiness](../reference/roadmap.md#post-quantum-readiness): what comes next
