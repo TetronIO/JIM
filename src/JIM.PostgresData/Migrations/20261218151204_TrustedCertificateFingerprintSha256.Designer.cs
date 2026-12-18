@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace JIM.PostgresData.Migrations
 {
     [DbContext(typeof(JimDbContext))]
-    [Migration("20261218134240_TrustedCertificateFingerprintSha256")]
+    [Migration("20261218151204_TrustedCertificateFingerprintSha256")]
     partial class TrustedCertificateFingerprintSha256
     {
         /// <inheritdoc />
