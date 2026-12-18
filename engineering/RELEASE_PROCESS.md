@@ -144,7 +144,7 @@ git push origin main --tags
 
    **The Active Directory lab gate** (only while `JIM_AD_LAB_GATE_ENFORCED` is `true`; check with `gh variable get JIM_AD_LAB_GATE_ENFORCED`, and skip it while it is unset): once the release commit is on `main`, dispatch the lab on it and wait for it to finish, then confirm the gate script passes for that commit. Dispatch it as soon as the release PR merges, so it runs alongside the pre-release suite.
    ```bash
-   gh workflow run ad-lab.yml --ref main        # runs on the head of main: it must be the release commit
+   ./scripts/Start-AdLabRun.ps1        # waits for the lab to be free, then runs on the head of main: it must be the release commit
    gh run watch "$(gh run list --workflow ad-lab.yml --limit 1 --json databaseId --jq '.[0].databaseId')"
    pwsh -File ./scripts/Test-ReleaseGate.ps1 -Context jim-ad-lab -Sha "$(git rev-parse origin/main)"
    # only while JIM_AD_LAB_ADFS_GATE_ENFORCED is true: the same run's AD FS sign-in checks
