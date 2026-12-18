@@ -2280,6 +2280,7 @@ public partial class ActivityRepository : IActivityRepository
             TotalObjectTypes = totalObjectTypes,
             ObjectTypeCounts = objectTypeCounts,
             ErrorTypeCounts = errorTypeCounts,
+            OutcomeTypeCounts = new Dictionary<ActivityRunProfileExecutionItemSyncOutcomeType, int>(aggregation.OutcomeTypeCounts),
             EntriesDiscardedByExcludedContainer = aggregation.ExclusionDiscardCounts,
 
             // Import stats

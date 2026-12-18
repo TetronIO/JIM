@@ -43,11 +43,11 @@ Get-JIMActivityStats -Id <guid>
 
 | Name | Type | Required | Default | Description |
 |------|------|----------|---------|-------------|
-| `Id` | `guid` | Yes |  | The Run Profile Activity to get statistics for. Accepts pipeline input by property name, `Id` or `ActivityId`. |
+| `Id` | `guid` | Yes |  | The activity to get statistics for. Accepts pipeline input by property name, `Id` or `ActivityId`. |
 
 ### Output
 
-The Run Profile execution's statistics.
+The activity's execution statistics.
 
 | Property | Type | Description |
 |----------|------|-------------|
@@ -83,6 +83,7 @@ The Run Profile execution's statistics.
 | `EntriesDiscardedByExcludedContainer` | `hashtable` | How many entries this import read from the Connected System and discarded because an excluded Container carved them out, keyed by that Container's id. |
 | `TotalEntriesDiscardedByExclusion` | `int` | Entries discarded across every exclusion, which is the figure that answers "why was this import slow?". |
 | `FollowUps` | `object[]` | Where the work the run set in motion stands now, counted by kind and state: the Initial Passwords and Exchange recipient changes its exports queued. Unlike the counts above, which are final once the run has finished, these change as the work is delivered. Empty for a run that set nothing in motion. Each has `Kind`, `State` and `Count`. |
+| `OutcomeTypeCounts` | `object[]` | How many outcomes of each type the Activity's execution items record, ordered by outcome type, for every type present. Counts every outcome, including those nested under another, so one item can add to several types. Covers outcome types no other total names, and is the only breakdown an Activity that is not a Run Profile execution has, such as the recall a Synchronisation Rule deletion runs. Each has `OutcomeType` and `Count`. |
 <!-- END GENERATED: Get-JIMActivityStats -->
 
 An import that discarded entries because a [Container Scope exclusion](../connectors/jim-ldap-connector-topology.md#excluding-a-container) carved them out counts them in `TotalEntriesDiscardedByExclusion` and `EntriesDiscardedByExcludedContainer`, the latter keyed by the excluded Container's ID because the Container can be renamed after the run. Resolve an ID to a name with [`Get-JIMConnectedSystemPartition`](partitions-and-containers.md#get-jimconnectedsystempartition).

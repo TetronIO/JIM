@@ -72,7 +72,7 @@ function Get-JIMActivity {
         Return only the Activities these Schedules produced.
 
     .PARAMETER ExecutionItems
-        Return the Activity's Run Profile Execution Items: what happened to each object.
+        Return the Activity's Execution Items: what happened to each object. Any Activity that records them has them, such as the recall a deleted Synchronisation Rule runs, not only Run Profile executions.
 
     .PARAMETER Follow
         Follow the Activity's progress until it finishes, like tail -f, showing the step it is on, object counts,
@@ -87,7 +87,7 @@ function Get-JIMActivity {
 
     .OUTPUTS
         A list returns each Activity's header, and -Id the Activity in full. -ExecutionItems returns each of the
-        Activity's Run Profile Execution Items. -Follow shows progress while it follows, then returns the Activity
+        Activity's Execution Items. -Follow shows progress while it follows, then returns the Activity
         in full.
 
         An Activity read in full carries ConfigurationChangeSynchronisations. For a configuration change Activity
@@ -163,7 +163,7 @@ function Get-JIMActivity {
     .EXAMPLE
         Get-JIMActivity -Id "a1b2c3d4-e5f6-7890-abcd-ef1234567890" -ExecutionItems
 
-        Gets the execution items for a specific run profile activity.
+        Gets the execution items for a specific activity.
 
     .EXAMPLE
         Get-JIMActivity -Id "a1b2c3d4-e5f6-7890-abcd-ef1234567890" -Follow

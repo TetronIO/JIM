@@ -777,7 +777,7 @@
             {
                 @* Collision Remediation on an export run (#242, release 4): what became of the generated values the target
                    rejected as already in use, before the counts. *@
-                @if (IsExportRun())
+                @if (IsRunActivity && IsExportRun())
                 {
                     <GeneratedValueExportSummary Corrected="_activityRunProfileExecutionStats.TotalGeneratedValuesRemediated"
                                                  NeedingDecision="_activityRunProfileExecutionStats.TotalGeneratedValuesNeedingDecision"
@@ -785,199 +785,202 @@
                 }
 
                 @* What the export set in motion, and where it stands now (#2021, Phase 6). *@
-                <RunFollowUpSummaryPanel Lines="_followUpLines" />
+                @if (IsRunActivity)
+                {
+                    <RunFollowUpSummaryPanel Lines="_followUpLines" />
 
-                @* Summary Section *@
-                <MudText Typo="Typo.h5">@ActivityText.ActivityStatsHeading</MudText>
-                <MudStack Row="true" Class="flex-wrap" Spacing="3">
-                    @* Housekeeping-specific cards - Metaverse Object deletion batches *@
-                    @if (IsHousekeepingActivity)
-                    {
-                        <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Red.Default}; min-width: 120px;")">
-                            <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatMvoDeletedTitle">@ActivityText.ActivityStatMvoDeleted</MudText>
-                            <MudText Typo="Typo.h4" Color="Color.Error">@_activityRunProfileExecutionStats.TotalMvoDeleted.ToString("N0")</MudText>
-                        </MudPaper>
-                        @if (_activityRunProfileExecutionStats.TotalPendingExports > 0)
-                        {
-                            <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Teal.Default}; min-width: 120px;")">
-                                <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityStatRecallPendingExports</MudText>
-                                <MudText Typo="Typo.h4" Color="Color.Info">@_activityRunProfileExecutionStats.TotalPendingExports.ToString("N0")</MudText>
-                            </MudPaper>
-                        }
-                    }
-
-                    @* Import-specific cards *@
-                    @if (IsImportRun())
-                    {
-                        <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Green.Default}; min-width: 120px;")">
-                            <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatCsoAddedTitle">@ActivityText.ActivityStatCsoAdded</MudText>
-                            <MudText Typo="Typo.h4" Color="Color.Success">@_activityRunProfileExecutionStats.TotalCsoAdds.ToString("N0")</MudText>
-                        </MudPaper>
-                        <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Teal.Default}; min-width: 120px;")">
-                            <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatCsoUpdatedTitle">@ActivityText.ActivityStatCsoUpdated</MudText>
-                            <MudText Typo="Typo.h4" Color="Color.Info">@_activityRunProfileExecutionStats.TotalCsoUpdates.ToString("N0")</MudText>
-                        </MudPaper>
-                        <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Red.Default}; min-width: 120px;")">
-                            <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatCsoDeletionsDetectedTitle">@ActivityText.ActivityStatCsoDeletionsDetected</MudText>
-                            <MudText Typo="Typo.h4" Color="Color.Error">@_activityRunProfileExecutionStats.TotalCsoDeletes.ToString("N0")</MudText>
-                        </MudPaper>
-
-                        @* Pending Export confirmation stats - shown during confirming import *@
-                        @if (_activityRunProfileExecutionStats.TotalPendingExportsConfirmed > 0)
-                        {
-                            <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Green.Default}; min-width: 120px;")">
-                                <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatCsoExportsConfirmedTitle">@ActivityText.ActivityStatCsoExportsConfirmed</MudText>
-                                <MudText Typo="Typo.h4" Color="Color.Success">@_activityRunProfileExecutionStats.TotalPendingExportsConfirmed.ToString("N0")</MudText>
-                            </MudPaper>
-                        }
-                        @* Held while an eventually consistent Connected System settles (#3210): information, not a warning *@
-                        @if (_activityRunProfileExecutionStats.TotalPendingExportsAwaitingConfirmation > 0)
-                        {
-                            <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid var(--mud-palette-info); min-width: 120px;")">
-                                <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatExportsAwaitingConfirmationTitle">@ActivityText.ActivityStatExportsAwaitingConfirmation</MudText>
-                                <MudText Typo="Typo.h4" Color="Color.Info">@_activityRunProfileExecutionStats.TotalPendingExportsAwaitingConfirmation.ToString("N0")</MudText>
-                            </MudPaper>
-                        }
-                        @if (_activityRunProfileExecutionStats.TotalPendingExportsRetrying > 0)
-                        {
-                            <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Orange.Default}; min-width: 120px;")">
-                                <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityStatExportsRetrying</MudText>
-                                <MudText Typo="Typo.h4" Color="Color.Warning">@_activityRunProfileExecutionStats.TotalPendingExportsRetrying.ToString("N0")</MudText>
-                            </MudPaper>
-                        }
-                        @if (_activityRunProfileExecutionStats.TotalPendingExportsFailed > 0)
-                        {
-                            <MudPaper Class="pa-4" Outlined="true" Style="@($"background-color: {Colors.Red.Default}; color: {Colors.Shades.White}; border-left: 4px solid {Colors.Red.Darken3}; min-width: 120px;")">
-                                <MudText Typo="Typo.button" Style="@($"color: {Colors.Shades.White};")" title="@ActivityText.ActivityStatCsoExportsFailedTitle">@ActivityText.ActivityStatCsoExportsFailed</MudText>
-                                <MudText Typo="Typo.h4" Style="@($"color: {Colors.Shades.White};")">@_activityRunProfileExecutionStats.TotalPendingExportsFailed.ToString("N0")</MudText>
-                            </MudPaper>
-                        }
-                    }
-
-                    @* Sync-specific cards *@
-                    @if (IsSyncRun())
-                    {
-                        <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid var(--mud-palette-secondary); min-width: 120px;")">
-                            <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatCsosJoinedTitle">@ActivityText.ActivityStatCsosJoined</MudText>
-                            <MudText Typo="Typo.h4" Color="Color.Secondary">@_activityRunProfileExecutionStats.TotalJoins.ToString("N0")</MudText>
-                        </MudPaper>
-                        <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid var(--mud-palette-primary); min-width: 120px;")">
-                            <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatMvosProjectedTitle">@ActivityText.ActivityStatMvosProjected</MudText>
-                            <MudText Typo="Typo.h4" Color="Color.Primary">@_activityRunProfileExecutionStats.TotalProjections.ToString("N0")</MudText>
-                        </MudPaper>
-                        <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid var(--mud-palette-tertiary); min-width: 120px;")">
-                            <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatMvosAttributeFlowTitle">@ActivityText.ActivityStatMvosAttributeFlow</MudText>
-                            <MudText Typo="Typo.h4" Color="Color.Tertiary">@_activityRunProfileExecutionStats.TotalAttributeFlows.ToString("N0")</MudText>
-                        </MudPaper>
-
-                        @* Values Generated - Unique Value Generation (#242) *@
-                        @if (_activityRunProfileExecutionStats.TotalGeneratedValues > 0)
-                        {
-                            <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid var(--mud-palette-primary); min-width: 120px;")">
-                                <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityStatValuesGenerated</MudText>
-                                <MudText Typo="Typo.h4" Color="Color.Primary">@_activityRunProfileExecutionStats.TotalGeneratedValues.ToString("N0")</MudText>
-                            </MudPaper>
-                        }
-
-                        @* CSOs Provisioned - new CSOs created in target systems via export evaluation *@
-                        @if (_activityRunProfileExecutionStats.TotalProvisioned > 0)
-                        {
-                            <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid var(--mud-palette-primary); min-width: 120px;")">
-                                <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatCsosProvisionedTitle">@ActivityText.ActivityStatCsosProvisioned</MudText>
-                                <MudText Typo="Typo.h4" Color="Color.Primary">@_activityRunProfileExecutionStats.TotalProvisioned.ToString("N0")</MudText>
-                            </MudPaper>
-                        }
-
-                        @* Pending Exports - surfaced during sync to show what's awaiting confirmation *@
-                        @if (_activityRunProfileExecutionStats.TotalPendingExports > 0)
-                        {
-                            <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Teal.Default}; min-width: 120px;")">
-                                <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatCsoPendingExportsTitle">@ActivityText.ActivityStatCsoPendingExports</MudText>
-                                <MudText Typo="Typo.h4" Color="Color.Info">@_activityRunProfileExecutionStats.TotalPendingExports.ToString("N0")</MudText>
-                            </MudPaper>
-                        }
-
-                        <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid var(--mud-palette-warning); min-width: 120px;")">
-                            <MudText Typo="Typo.button" Class="mud-text-secondary" title="@GetDisconnectedTileTitle(_activityRunProfileExecutionStats)">@ActivityText.ActivityStatCsosDisconnected</MudText>
-                            <MudText Typo="Typo.h4" Color="Color.Warning">@_activityRunProfileExecutionStats.TotalDisconnectionsIncludingOutOfScope.ToString("N0")</MudText>
-                        </MudPaper>
-
-                        @* CSOs Deleted - CSOs finalised as deleted during sync *@
-                        @if (_activityRunProfileExecutionStats.TotalCsoDeletes > 0)
+                    @* Summary Section *@
+                    <MudText Typo="Typo.h5">@ActivityText.ActivityStatsHeading</MudText>
+                    <MudStack Row="true" Class="flex-wrap" Spacing="3">
+                        @* Housekeeping-specific cards - Metaverse Object deletion batches *@
+                        @if (IsHousekeepingActivity)
                         {
                             <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Red.Default}; min-width: 120px;")">
-                                <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatCsosDeletedTitle">@ActivityText.ActivityStatCsosDeleted</MudText>
+                                <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatMvoDeletedTitle">@ActivityText.ActivityStatMvoDeleted</MudText>
+                                <MudText Typo="Typo.h4" Color="Color.Error">@_activityRunProfileExecutionStats.TotalMvoDeleted.ToString("N0")</MudText>
+                            </MudPaper>
+                            @if (_activityRunProfileExecutionStats.TotalPendingExports > 0)
+                            {
+                                <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Teal.Default}; min-width: 120px;")">
+                                    <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityStatRecallPendingExports</MudText>
+                                    <MudText Typo="Typo.h4" Color="Color.Info">@_activityRunProfileExecutionStats.TotalPendingExports.ToString("N0")</MudText>
+                                </MudPaper>
+                            }
+                        }
+
+                        @* Import-specific cards *@
+                        @if (IsImportRun())
+                        {
+                            <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Green.Default}; min-width: 120px;")">
+                                <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatCsoAddedTitle">@ActivityText.ActivityStatCsoAdded</MudText>
+                                <MudText Typo="Typo.h4" Color="Color.Success">@_activityRunProfileExecutionStats.TotalCsoAdds.ToString("N0")</MudText>
+                            </MudPaper>
+                            <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Teal.Default}; min-width: 120px;")">
+                                <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatCsoUpdatedTitle">@ActivityText.ActivityStatCsoUpdated</MudText>
+                                <MudText Typo="Typo.h4" Color="Color.Info">@_activityRunProfileExecutionStats.TotalCsoUpdates.ToString("N0")</MudText>
+                            </MudPaper>
+                            <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Red.Default}; min-width: 120px;")">
+                                <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatCsoDeletionsDetectedTitle">@ActivityText.ActivityStatCsoDeletionsDetected</MudText>
                                 <MudText Typo="Typo.h4" Color="Color.Error">@_activityRunProfileExecutionStats.TotalCsoDeletes.ToString("N0")</MudText>
                             </MudPaper>
+
+                            @* Pending Export confirmation stats - shown during confirming import *@
+                            @if (_activityRunProfileExecutionStats.TotalPendingExportsConfirmed > 0)
+                            {
+                                <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Green.Default}; min-width: 120px;")">
+                                    <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatCsoExportsConfirmedTitle">@ActivityText.ActivityStatCsoExportsConfirmed</MudText>
+                                    <MudText Typo="Typo.h4" Color="Color.Success">@_activityRunProfileExecutionStats.TotalPendingExportsConfirmed.ToString("N0")</MudText>
+                                </MudPaper>
+                            }
+                            @* Held while an eventually consistent Connected System settles (#3210): information, not a warning *@
+                            @if (_activityRunProfileExecutionStats.TotalPendingExportsAwaitingConfirmation > 0)
+                            {
+                                <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid var(--mud-palette-info); min-width: 120px;")">
+                                    <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatExportsAwaitingConfirmationTitle">@ActivityText.ActivityStatExportsAwaitingConfirmation</MudText>
+                                    <MudText Typo="Typo.h4" Color="Color.Info">@_activityRunProfileExecutionStats.TotalPendingExportsAwaitingConfirmation.ToString("N0")</MudText>
+                                </MudPaper>
+                            }
+                            @if (_activityRunProfileExecutionStats.TotalPendingExportsRetrying > 0)
+                            {
+                                <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Orange.Default}; min-width: 120px;")">
+                                    <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityStatExportsRetrying</MudText>
+                                    <MudText Typo="Typo.h4" Color="Color.Warning">@_activityRunProfileExecutionStats.TotalPendingExportsRetrying.ToString("N0")</MudText>
+                                </MudPaper>
+                            }
+                            @if (_activityRunProfileExecutionStats.TotalPendingExportsFailed > 0)
+                            {
+                                <MudPaper Class="pa-4" Outlined="true" Style="@($"background-color: {Colors.Red.Default}; color: {Colors.Shades.White}; border-left: 4px solid {Colors.Red.Darken3}; min-width: 120px;")">
+                                    <MudText Typo="Typo.button" Style="@($"color: {Colors.Shades.White};")" title="@ActivityText.ActivityStatCsoExportsFailedTitle">@ActivityText.ActivityStatCsoExportsFailed</MudText>
+                                    <MudText Typo="Typo.h4" Style="@($"color: {Colors.Shades.White};")">@_activityRunProfileExecutionStats.TotalPendingExportsFailed.ToString("N0")</MudText>
+                                </MudPaper>
+                            }
                         }
 
-                        @* Drift Corrections - shown when drift was detected and corrective exports staged *@
-                        @if (_activityRunProfileExecutionStats.TotalDriftCorrections > 0)
+                        @* Sync-specific cards *@
+                        @if (IsSyncRun())
                         {
-                            <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Orange.Default}; min-width: 120px;")">
-                                <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatCsosDriftCorrectedTitle">@ActivityText.ActivityStatCsosDriftCorrected</MudText>
-                                <MudText Typo="Typo.h4" Color="Color.Warning">@_activityRunProfileExecutionStats.TotalDriftCorrections.ToString("N0")</MudText>
+                            <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid var(--mud-palette-secondary); min-width: 120px;")">
+                                <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatCsosJoinedTitle">@ActivityText.ActivityStatCsosJoined</MudText>
+                                <MudText Typo="Typo.h4" Color="Color.Secondary">@_activityRunProfileExecutionStats.TotalJoins.ToString("N0")</MudText>
+                            </MudPaper>
+                            <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid var(--mud-palette-primary); min-width: 120px;")">
+                                <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatMvosProjectedTitle">@ActivityText.ActivityStatMvosProjected</MudText>
+                                <MudText Typo="Typo.h4" Color="Color.Primary">@_activityRunProfileExecutionStats.TotalProjections.ToString("N0")</MudText>
+                            </MudPaper>
+                            <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid var(--mud-palette-tertiary); min-width: 120px;")">
+                                <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatMvosAttributeFlowTitle">@ActivityText.ActivityStatMvosAttributeFlow</MudText>
+                                <MudText Typo="Typo.h4" Color="Color.Tertiary">@_activityRunProfileExecutionStats.TotalAttributeFlows.ToString("N0")</MudText>
+                            </MudPaper>
+
+                            @* Values Generated - Unique Value Generation (#242) *@
+                            @if (_activityRunProfileExecutionStats.TotalGeneratedValues > 0)
+                            {
+                                <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid var(--mud-palette-primary); min-width: 120px;")">
+                                    <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityStatValuesGenerated</MudText>
+                                    <MudText Typo="Typo.h4" Color="Color.Primary">@_activityRunProfileExecutionStats.TotalGeneratedValues.ToString("N0")</MudText>
+                                </MudPaper>
+                            }
+
+                            @* CSOs Provisioned - new CSOs created in target systems via export evaluation *@
+                            @if (_activityRunProfileExecutionStats.TotalProvisioned > 0)
+                            {
+                                <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid var(--mud-palette-primary); min-width: 120px;")">
+                                    <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatCsosProvisionedTitle">@ActivityText.ActivityStatCsosProvisioned</MudText>
+                                    <MudText Typo="Typo.h4" Color="Color.Primary">@_activityRunProfileExecutionStats.TotalProvisioned.ToString("N0")</MudText>
+                                </MudPaper>
+                            }
+
+                            @* Pending Exports - surfaced during sync to show what's awaiting confirmation *@
+                            @if (_activityRunProfileExecutionStats.TotalPendingExports > 0)
+                            {
+                                <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Teal.Default}; min-width: 120px;")">
+                                    <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatCsoPendingExportsTitle">@ActivityText.ActivityStatCsoPendingExports</MudText>
+                                    <MudText Typo="Typo.h4" Color="Color.Info">@_activityRunProfileExecutionStats.TotalPendingExports.ToString("N0")</MudText>
+                                </MudPaper>
+                            }
+
+                            <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid var(--mud-palette-warning); min-width: 120px;")">
+                                <MudText Typo="Typo.button" Class="mud-text-secondary" title="@GetDisconnectedTileTitle(_activityRunProfileExecutionStats)">@ActivityText.ActivityStatCsosDisconnected</MudText>
+                                <MudText Typo="Typo.h4" Color="Color.Warning">@_activityRunProfileExecutionStats.TotalDisconnectionsIncludingOutOfScope.ToString("N0")</MudText>
+                            </MudPaper>
+
+                            @* CSOs Deleted - CSOs finalised as deleted during sync *@
+                            @if (_activityRunProfileExecutionStats.TotalCsoDeletes > 0)
+                            {
+                                <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Red.Default}; min-width: 120px;")">
+                                    <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatCsosDeletedTitle">@ActivityText.ActivityStatCsosDeleted</MudText>
+                                    <MudText Typo="Typo.h4" Color="Color.Error">@_activityRunProfileExecutionStats.TotalCsoDeletes.ToString("N0")</MudText>
+                                </MudPaper>
+                            }
+
+                            @* Drift Corrections - shown when drift was detected and corrective exports staged *@
+                            @if (_activityRunProfileExecutionStats.TotalDriftCorrections > 0)
+                            {
+                                <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Orange.Default}; min-width: 120px;")">
+                                    <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatCsosDriftCorrectedTitle">@ActivityText.ActivityStatCsosDriftCorrected</MudText>
+                                    <MudText Typo="Typo.h4" Color="Color.Warning">@_activityRunProfileExecutionStats.TotalDriftCorrections.ToString("N0")</MudText>
+                                </MudPaper>
+                            }
+                        }
+
+                        @* Export-specific cards *@
+                        @if (IsExportRun())
+                        {
+                            <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Teal.Default}; min-width: 120px;")">
+                                <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatCsosExportedTitle">@ActivityText.ActivityStatCsosExported</MudText>
+                                <MudText Typo="Typo.h4" Color="Color.Info">@_activityRunProfileExecutionStats.TotalExported.ToString("N0")</MudText>
+                            </MudPaper>
+                            <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Red.Default}; min-width: 120px;")">
+                                <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatCsosDeprovisionedTitle">@ActivityText.ActivityStatCsosDeprovisioned</MudText>
+                                <MudText Typo="Typo.h4" Color="Color.Error">@_activityRunProfileExecutionStats.TotalDeprovisioned.ToString("N0")</MudText>
+                            </MudPaper>
+
+                            @* Collision Remediation (#242, release 4): generated values the target rejected as already in use *@
+                            @if (_activityRunProfileExecutionStats.TotalGeneratedValuesRemediated > 0)
+                            {
+                                <MudPaper Class="pa-4" Outlined="true" Style="border-left: 4px solid var(--mud-palette-warning); min-width: 120px;">
+                                    <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityStatValuesCorrected</MudText>
+                                    <MudText Typo="Typo.h4" Color="Color.Warning">@_activityRunProfileExecutionStats.TotalGeneratedValuesRemediated.ToString("N0")</MudText>
+                                </MudPaper>
+                            }
+                            @if (_activityRunProfileExecutionStats.TotalGeneratedValuesNeedingDecision > 0)
+                            {
+                                <MudPaper Class="pa-4" Outlined="true" Style="border-left: 4px solid var(--mud-palette-error); min-width: 120px;">
+                                    <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityStatNeedsDecision</MudText>
+                                    <MudText Typo="Typo.h4" Color="Color.Error">@_activityRunProfileExecutionStats.TotalGeneratedValuesNeedingDecision.ToString("N0")</MudText>
+                                </MudPaper>
+                            }
+                        }
+
+                        @* Unchanged card - always show for Run Profile executions (housekeeping deletes MVOs, not CSOs) *@
+                        @if (!IsHousekeepingActivity)
+                        {
+                            <MudPaper Class="pa-4" Outlined="true" Style="border-left: 4px solid var(--mud-palette-grey-light); min-width: 120px;">
+                                <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatCsosUnchangedTitle">@ActivityText.ActivityStatCsosUnchanged</MudText>
+                                <MudText Typo="Typo.h4" Class="mud-text-secondary">@_activityRunProfileExecutionStats.TotalUnchanged.ToString("N0")</MudText>
                             </MudPaper>
                         }
-                    }
 
-                    @* Export-specific cards *@
-                    @if (IsExportRun())
-                    {
-                        <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Teal.Default}; min-width: 120px;")">
-                            <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatCsosExportedTitle">@ActivityText.ActivityStatCsosExported</MudText>
-                            <MudText Typo="Typo.h4" Color="Color.Info">@_activityRunProfileExecutionStats.TotalExported.ToString("N0")</MudText>
-                        </MudPaper>
-                        <MudPaper Class="pa-4" Outlined="true" Style="@($"border-left: 4px solid {Colors.Red.Default}; min-width: 120px;")">
-                            <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatCsosDeprovisionedTitle">@ActivityText.ActivityStatCsosDeprovisioned</MudText>
-                            <MudText Typo="Typo.h4" Color="Color.Error">@_activityRunProfileExecutionStats.TotalDeprovisioned.ToString("N0")</MudText>
+                        @* Object Types card *@
+                        <MudPaper Class="pa-4" Outlined="true" Style="min-width: 120px;">
+                            <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityStatObjectTypes</MudText>
+                            <MudText Typo="Typo.h4">@_activityRunProfileExecutionStats.TotalObjectTypes.ToString("N0")</MudText>
                         </MudPaper>
 
-                        @* Collision Remediation (#242, release 4): generated values the target rejected as already in use *@
-                        @if (_activityRunProfileExecutionStats.TotalGeneratedValuesRemediated > 0)
-                        {
-                            <MudPaper Class="pa-4" Outlined="true" Style="border-left: 4px solid var(--mud-palette-warning); min-width: 120px;">
-                                <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityStatValuesCorrected</MudText>
-                                <MudText Typo="Typo.h4" Color="Color.Warning">@_activityRunProfileExecutionStats.TotalGeneratedValuesRemediated.ToString("N0")</MudText>
-                            </MudPaper>
-                        }
-                        @if (_activityRunProfileExecutionStats.TotalGeneratedValuesNeedingDecision > 0)
-                        {
-                            <MudPaper Class="pa-4" Outlined="true" Style="border-left: 4px solid var(--mud-palette-error); min-width: 120px;">
-                                <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityStatNeedsDecision</MudText>
-                                <MudText Typo="Typo.h4" Color="Color.Error">@_activityRunProfileExecutionStats.TotalGeneratedValuesNeedingDecision.ToString("N0")</MudText>
-                            </MudPaper>
-                        }
-                    }
-
-                    @* Unchanged card - always show for Run Profile executions (housekeeping deletes MVOs, not CSOs) *@
-                    @if (!IsHousekeepingActivity)
-                    {
-                        <MudPaper Class="pa-4" Outlined="true" Style="border-left: 4px solid var(--mud-palette-grey-light); min-width: 120px;">
-                            <MudText Typo="Typo.button" Class="mud-text-secondary" title="@ActivityText.ActivityStatCsosUnchangedTitle">@ActivityText.ActivityStatCsosUnchanged</MudText>
-                            <MudText Typo="Typo.h4" Class="mud-text-secondary">@_activityRunProfileExecutionStats.TotalUnchanged.ToString("N0")</MudText>
+                        @* Errors card - green border when 0, red background when > 0 *@
+                        <MudPaper Class="pa-4" Outlined="true"
+                                  Style="@(_activityRunProfileExecutionStats.TotalObjectErrors > 0
+                                         ? $"background-color: {Colors.Red.Default}; color: {Colors.Shades.White}; border-left: 4px solid {Colors.Red.Darken3}; min-width: 120px;"
+                                         : $"border-left: 4px solid {Colors.Green.Default}; min-width: 120px;")">
+                            <MudText Typo="Typo.button" Class="mud-text-secondary" Style="@(_activityRunProfileExecutionStats.TotalObjectErrors > 0 ? $"color: {Colors.Shades.White};" : "")">@ActivityText.ActivityStatErrors</MudText>
+                            <MudText Typo="Typo.h4" Style="@(_activityRunProfileExecutionStats.TotalObjectErrors > 0 ? $"color: {Colors.Shades.White};" : "")">@_activityRunProfileExecutionStats.TotalObjectErrors.ToString("N0")</MudText>
                         </MudPaper>
-                    }
-
-                    @* Object Types card *@
-                    <MudPaper Class="pa-4" Outlined="true" Style="min-width: 120px;">
-                        <MudText Typo="Typo.button" Class="mud-text-secondary">@ActivityText.ActivityStatObjectTypes</MudText>
-                        <MudText Typo="Typo.h4">@_activityRunProfileExecutionStats.TotalObjectTypes.ToString("N0")</MudText>
-                    </MudPaper>
-
-                    @* Errors card - green border when 0, red background when > 0 *@
-                    <MudPaper Class="pa-4" Outlined="true"
-                              Style="@(_activityRunProfileExecutionStats.TotalObjectErrors > 0
-                                     ? $"background-color: {Colors.Red.Default}; color: {Colors.Shades.White}; border-left: 4px solid {Colors.Red.Darken3}; min-width: 120px;"
-                                     : $"border-left: 4px solid {Colors.Green.Default}; min-width: 120px;")">
-                        <MudText Typo="Typo.button" Class="mud-text-secondary" Style="@(_activityRunProfileExecutionStats.TotalObjectErrors > 0 ? $"color: {Colors.Shades.White};" : "")">@ActivityText.ActivityStatErrors</MudText>
-                        <MudText Typo="Typo.h4" Style="@(_activityRunProfileExecutionStats.TotalObjectErrors > 0 ? $"color: {Colors.Shades.White};" : "")">@_activityRunProfileExecutionStats.TotalObjectErrors.ToString("N0")</MudText>
-                    </MudPaper>
-                </MudStack>
+                    </MudStack>
+                }
             }
 
             @* ─── Container Scope exclusions (#1255) ─── *@
-            @if (DiscardedEntriesThroughAnExclusion)
+            @if (IsRunActivity && DiscardedEntriesThroughAnExclusion)
             {
                 var exclusionStats = _activityRunProfileExecutionStats!;
                 <MudPaper Class="pa-4" Outlined="true">
@@ -1130,8 +1133,8 @@
                                  StateKey="@Id.ToString()"
                                  DefaultSortBy="@DefaultExecutionItemSort"
                                  LoadWindow="LoadExecutionItemWindowAsync"
-                                 SingularName="@ActivityText.ActivityExecutionItemSingular"
-                                 PluralName="@ActivityText.ActivityExecutionItemPlural"
+                                 SingularName="@(IsRunActivity ? ActivityText.ActivityExecutionItemSingular : ActivityText.ActivityExecutionItemNeutralSingular)"
+                                 PluralName="@(IsRunActivity ? ActivityText.ActivityExecutionItemPlural : ActivityText.ActivityExecutionItemNeutralPlural)"
                                  SearchPlaceholder="@ActivityText.ActivitySearchExecutionItems">
                 <Columns>
                     <TemplateColumn T="ActivityRunProfileExecutionItemHeader" Sortable="false">
@@ -1460,12 +1463,23 @@
     /// <summary>
     /// Whether this activity records per-object Run Profile Execution Items and so renders the
     /// results section (stats cards, filter chips, items table). True for Run Profile executions
-    /// and for Metaverse Object Housekeeping batches (#1020), which reuse the same item model.
+    /// and for Metaverse Object Housekeeping batches (#1020), which reuse the same item model, and for any
+    /// other Activity that recorded at least one item.
     /// </summary>
     private bool ShowsExecutionItems =>
         _activity != null
-        && _activity.TargetOperationType == ActivityTargetOperationType.Execute
-        && _activity.TargetType is ActivityTargetType.ConnectedSystemRunProfile or ActivityTargetType.MetaverseObjectHousekeeping;
+        && ActivityExecutionItemVisibility.ShowsExecutionItems(
+            _activity.TargetType, _activity.TargetOperationType, _activityRunProfileExecutionStats?.TotalObjectChangeCount ?? 0);
+
+    /// <summary>
+    /// Whether this Activity is a run (a Run Profile execution or a Housekeeping batch). Only a run shows the
+    /// statistics cards, the follow-up panel and the other content that means something for a run alone; any other
+    /// Activity that recorded Run Profile Execution Items (a recall, a Keep hand-over, a Synchronised Deprovisioning
+    /// or Schema Refresh removal) shows just the filter chips and the items table.
+    /// </summary>
+    private bool IsRunActivity =>
+        _activity != null
+        && ActivityExecutionItemVisibility.IsRunActivity(_activity.TargetType, _activity.TargetOperationType);
 
     private bool IsHousekeepingActivity => _activity?.TargetType == ActivityTargetType.MetaverseObjectHousekeeping;
 
@@ -1620,9 +1634,11 @@
                 _informingPreviewLines = ConfigurationChangePreviewVerdict.Lines(informingPreview.ReadImpactCounts());
         }
 
+        // Read for every Activity, not only runs: its item total is how a recall or removal Activity that recorded
+        // execution items is told from a configuration change that recorded none.
+        _activityRunProfileExecutionStats = await jim.Activities.GetActivityRunProfileExecutionStatsAsync(_activity.Id);
         if (ShowsExecutionItems)
         {
-            _activityRunProfileExecutionStats = await jim.Activities.GetActivityRunProfileExecutionStatsAsync(_activity.Id);
             _phases = await jim.Activities.GetActivityPhasesAsync(_activity.Id);
             await LoadExcludedContainerNamesAsync(jim);
             await LoadFollowUpSummaryAsync(jim, _activity.Id);
@@ -1877,7 +1893,16 @@
     /// Returns the outcome types that have at least one occurrence in this activity, with their counts.
     /// Derived from the stats model. Ordered logically: Import → Sync → Export.
     /// </summary>
-    private IEnumerable<(ActivityRunProfileExecutionItemSyncOutcomeType Type, int Count)> GetAvailableOutcomeTypes()
+    private IEnumerable<(ActivityRunProfileExecutionItemSyncOutcomeType Type, int Count)> GetAvailableOutcomeTypes() =>
+        _activityRunProfileExecutionStats == null
+            ? []
+            : ActivityOutcomeChips.WithRecordedOutcomes(GetNamedOutcomeTypes(), _activityRunProfileExecutionStats.OutcomeTypeCounts);
+
+    /// <summary>
+    /// The outcome types named by a run's statistics, in the order they are listed. <see cref="GetAvailableOutcomeTypes"/>
+    /// adds any other outcome type the Activity's items record.
+    /// </summary>
+    private IEnumerable<(ActivityRunProfileExecutionItemSyncOutcomeType Type, int Count)> GetNamedOutcomeTypes()
     {
         if (_activityRunProfileExecutionStats == null)
             yield break;
@@ -1936,6 +1961,10 @@
     /// </summary>
     private bool IsImportRun()
     {
+        // Run-kind heuristics (run type, target name, stats shape) mean nothing for an Activity that is not a run.
+        if (!IsRunActivity)
+            return false;
+
         // Housekeeping batches have no run type; the heuristics below must not classify them.
         if (IsHousekeepingActivity)
             return false;
@@ -1967,6 +1996,10 @@
     /// </summary>
     private bool IsSyncRun()
     {
+        // Run-kind heuristics (run type, target name, stats shape) mean nothing for an Activity that is not a run.
+        if (!IsRunActivity)
+            return false;
+
         if (IsHousekeepingActivity)
             return false;
 
@@ -2012,6 +2045,10 @@
 
     private bool IsExportRun()
     {
+        // Run-kind heuristics (run type, target name, stats shape) mean nothing for an Activity that is not a run.
+        if (!IsRunActivity)
+            return false;
+
         if (IsHousekeepingActivity)
             return false;
 
@@ -2158,9 +2195,9 @@
 
             // Refresh child activities and stats alongside the activity itself
             _childActivityCount = (await jim.Activities.GetChildActivityCountsAsync([updated.Id])).GetValueOrDefault(updated.Id);
+            _activityRunProfileExecutionStats = await jim.Activities.GetActivityRunProfileExecutionStatsAsync(updated.Id);
             if (ShowsExecutionItems)
             {
-                _activityRunProfileExecutionStats = await jim.Activities.GetActivityRunProfileExecutionStatsAsync(updated.Id);
                 _phases = await jim.Activities.GetActivityPhasesAsync(updated.Id);
                 await LoadExcludedContainerNamesAsync(jim);
                 await LoadFollowUpSummaryAsync(jim, updated.Id);

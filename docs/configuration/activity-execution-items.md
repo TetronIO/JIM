@@ -7,7 +7,7 @@ audience: operator
 
 # Execution Items
 
-For Run Profile activities, JIM stores a per-object record of what happened (with any error details) for the most recent run. These let you go from a high-level error counter to the specific Connected System Objects that failed and the reason for each failure. Execution items are the right place to look when diagnosing why a particular identity didn't sync as expected.
+JIM stores a per-object record of what happened (with any error details) for the most recent run of a Run Profile, and for other Activities that act on objects, such as the recall a deleted Synchronisation Rule runs. These let you go from a high-level error counter to the specific Connected System Objects that failed and the reason for each failure. Execution items are the right place to look when diagnosing why a particular identity didn't sync as expected.
 
 ```jim-diagram
 archetype: comparison
@@ -123,6 +123,12 @@ A follow-up never changes its run's status. A password parked hours after a run 
 The REST API returns an item's follow-ups with `include=followups` (`GET /api/v1/activities/items/{id}?include=followups`), and PowerShell with `Get-JIMActivityExecutionItem -IncludeFollowUps`.
 
 An export run's Activity counts its items' follow-ups in a **Follow-up** panel, by state, and its row on the Activity list shows how many are done, still running and waiting for a person. The counts change as the work is delivered. The REST API returns them as `followUps` in a run's statistics (`GET /api/v1/activities/{id}/stats`), as does `Get-JIMActivityStats`.
+
+## :material-format-list-numbered: Execution items outside Run Profile runs
+
+Run Profile runs are not the only Activities that record execution items. The recall a deleted Synchronisation Rule runs, the recall when an export Attribute Flow is removed, a rule deleted with **Keep**, a Connected System deleted with Synchronised Deprovisioning and a Schema Refresh that removes objects each record one item per object they touched. The REST API serves them like any other Activity's: `GET /api/v1/activities/{id}/items` lists the items, and an Activity with none returns an empty page.
+
+`GET /api/v1/activities/{id}/stats` (and `Get-JIMActivityStats`) returns `outcomeTypeCounts` for any Activity: how many outcomes of each type its items record, ordered by outcome type. It counts outcomes nested under another outcome too, and covers outcome types no other total names, such as **Handed to another rule** and **Values recalled**.
 
 ## :material-arrow-decision-outline: Causes and consequences
 

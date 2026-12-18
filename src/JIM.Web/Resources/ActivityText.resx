@@ -2650,4 +2650,12 @@
     <value>Attributes cleared</value>
     <comment>Column heading in a Synchronisation Rule deletion preview drill-down: the attributes the rule's deletion clears</comment>
   </data>
+  <data name="ActivityExecutionItemNeutralSingular" xml:space="preserve">
+    <value>Execution Item</value>
+    <comment>Singular name of an Execution Item recorded by an Activity that is not a run, used in the grid's count</comment>
+  </data>
+  <data name="ActivityExecutionItemNeutralPlural" xml:space="preserve">
+    <value>Execution Items</value>
+    <comment>Plural name of Execution Items recorded by an Activity that is not a run, used in the grid's count</comment>
+  </data>
 </root>
