@@ -39,6 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- 🔄 The Microsoft Entra ID Connector, Exchange remote PowerShell and the SCIM Connector at **Minimum TLS Version** TLS 1.2 now accept the TLS versions the container's OpenSSL configuration allows, as JIM's other connections already did: TLS 1.2 and 1.3 by default, or only TLS 1.3 where an OpenSSL configuration of your own requires it. (#3244)
 - 🖥️ Every portal page, tab and dialog now spaces its sections, form fields and helper text by the same rules, so the gaps between them no longer vary from page to page.
 - 🔄 The LDAP Connector's **Delete Behaviour** and **Disable Attribute** settings are removed: a delete always deletes. To disable leavers instead, set the export Synchronisation Rule's Deprovisioning Action to **Disable**. (#2085)
 - 🔄 Deleting an export Synchronisation Rule now hands each Connected System Object it manages to another enabled export rule that provisions the same Object Type and covers it, recording each as **Handed to another export rule**. An object no rule takes over stays joined, managed by no export rule, and is never deprovisioned; the deletion dialog, `Remove-JIMSyncRule` and the REST API say how many of each. (#3293)

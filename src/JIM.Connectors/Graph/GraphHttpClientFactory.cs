@@ -35,16 +35,7 @@ internal static class GraphHttpClientFactory
         ArgumentNullException.ThrowIfNull(logger);
 
         var cloud = ResolveCloud(settingValues);
-        var validator = new TrustedCertificateValidator(trustedCertificates, logger);
-        var handler = new SocketsHttpHandler
-        {
-            // Graph supports TLS 1.2 and 1.3; nothing older is ever offered.
-            SslOptions =
-            {
-                EnabledSslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13,
-                RemoteCertificateValidationCallback = (_, certificate, chain, errors) => validator.Validate(certificate as X509Certificate2, chain, errors)
-            }
-        };
+        var handler = CreateHandler(new TrustedCertificateValidator(trustedCertificates, logger));
 
         var timeoutSeconds = ReadInt(settingValues, GraphConnectorConstants.SettingConnectionTimeout) ?? GraphConnectorConstants.DefaultConnectionTimeoutSeconds;
         var httpClient = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(Math.Clamp(timeoutSeconds, 1, GraphConnectorConstants.MaximumConnectionTimeoutSeconds)) };
@@ -66,6 +57,20 @@ internal static class GraphHttpClientFactory
         return new GraphHttpClient(httpClient, cloud, authentication, CreateRetryPolicy(settingValues), CreatePacer(settingValues), logger, ownedCredential,
             describeCertificateFailure: describeCertificateFailure);
     }
+
+    /// <summary>
+    /// Creates the transport shared by Graph and its token service. The TLS versions are left to the platform:
+    /// its OpenSSL configuration, whose floor in JIM's images is TLS 1.2, decides, so an administrator who raises
+    /// that floor is obeyed rather than overridden by a list named here.
+    /// </summary>
+    internal static SocketsHttpHandler CreateHandler(TrustedCertificateValidator validator) => new()
+    {
+        SslOptions =
+        {
+            EnabledSslProtocols = SslProtocols.None,
+            RemoteCertificateValidationCallback = (_, certificate, chain, errors) => validator.Validate(certificate as X509Certificate2, chain, errors)
+        }
+    };
 
     /// <param name="ownedCredential">
     /// What the credential holds open, for the caller to dispose with the client: the loaded certificate, or the client the

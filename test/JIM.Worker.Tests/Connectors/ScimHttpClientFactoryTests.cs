@@ -67,13 +67,13 @@ public class ScimHttpClientFactoryTests
     }
 
     [Test]
-    public void CreateHandler_MinimumTls12_EnablesTls12AndAbove()
+    public void CreateHandler_MinimumTls12_FollowsThePlatformsTlsVersions()
     {
         using var handler = ScimHttpClientFactory.CreateHandler(CreateSettings(minimumTls: ScimConnectorConstants.TlsVersion12), [], _logger);
 
-        // Asserted as an exact set: anything below TLS 1.2 is prohibited outright, not merely
-        // deprioritised, and an exact match proves no older protocol crept in.
-        Assert.That(handler.SslOptions.EnabledSslProtocols, Is.EqualTo(SslProtocols.Tls12 | SslProtocols.Tls13));
+        // None hands the choice to the platform's OpenSSL configuration, whose floor in JIM's images is TLS 1.2,
+        // so an administrator who raises it there is obeyed rather than overridden.
+        Assert.That(handler.SslOptions.EnabledSslProtocols, Is.EqualTo(SslProtocols.None));
     }
 
     [Test]
@@ -89,13 +89,13 @@ public class ScimHttpClientFactoryTests
     }
 
     [Test]
-    public void CreateHandler_NoTlsSettingValue_DefaultsToTls12()
+    public void CreateHandler_NoTlsSettingValue_FollowsThePlatformsTlsVersions()
     {
         var settings = new List<ConnectedSystemSettingValue> { Setting(ScimConnectorConstants.SettingBaseUrl, "https://provider.example.com") };
 
         using var handler = ScimHttpClientFactory.CreateHandler(settings, [], _logger);
 
-        Assert.That(handler.SslOptions.EnabledSslProtocols, Is.EqualTo(SslProtocols.Tls12 | SslProtocols.Tls13));
+        Assert.That(handler.SslOptions.EnabledSslProtocols, Is.EqualTo(SslProtocols.None));
     }
 
     [Test]
