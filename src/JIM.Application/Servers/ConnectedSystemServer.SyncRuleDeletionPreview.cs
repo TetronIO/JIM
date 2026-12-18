@@ -280,7 +280,7 @@ public partial class ConnectedSystemServer
             yield break;
 
         var otherExportRules = OtherEnabledExportRules(allSyncRules, rule);
-        var cache = await new ExportEvaluationServer(Application, guard).BuildExportEvaluationCacheAsync(allSyncRules);
+        var cache = await new ExportEvaluationServer(Application, guard).BuildExportEvaluationCacheAsync(allSyncRules, [rule.ConnectedSystemId]);
 
         var after = Guid.Empty;
         while (true)
