@@ -1773,6 +1773,14 @@ public interface ISyncRepository
     Task<JIM.Models.Logic.DTOs.ExportRuleCoveredValueCounts> GetExportRuleCoveredValueCountsAsync(int syncRuleId, IReadOnlyCollection<int> attributeIds);
 
     /// <summary>
+    /// How many live Connected System Objects the export rule manages: the accounts whose join the rule made, by provisioning
+    /// the object or matching it on export, so that only the rule decides whether the account exists
+    /// (<c>SyncEngine.ManagingExportRuleId</c>). A count query only, for stating what deleting the rule leaves behind: deleting
+    /// it clears the join's rule, and no export rule manages the account any more.
+    /// </summary>
+    Task<int> GetExportRuleManagedObjectCountAsync(int syncRuleId);
+
+    /// <summary>
     /// A page of the accounts an export rule is recorded as covering (#2826), in id order after <paramref name="afterId"/>,
     /// each with the Metaverse Object it is joined to. Read by the recall that deleting the rule or one of its mappings
     /// queues. An account no longer joined is left out.

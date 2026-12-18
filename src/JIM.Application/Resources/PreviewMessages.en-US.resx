@@ -185,4 +185,13 @@
   <data name="SyncPreviewDownstreamDisconnectOnlyNoCoverage" xml:space="preserve">
     <value>The Metaverse Object's deletion would disconnect its Connected System Object in '{0}' without deprovisioning it (the matching export Synchronization Rule has never covered this account, so its Deprovisioning Action does not apply).</value>
   </data>
+  <data name="SyncRuleDeletionRuleGone" xml:space="preserve">
+    <value>This Synchronization Rule no longer exists, so there is no deletion to preview.</value>
+  </data>
+  <data name="SyncRuleDeletionAlreadyDeleting" xml:space="preserve">
+    <value>This Synchronization Rule is already being deleted: its recall is queued or running. Part of what a preview would describe has already happened, so it cannot be previewed; the recall Activity reports the progress.</value>
+  </data>
+  <data name="SyncRuleDeletionDerivedFlow" xml:space="preserve">
+    <value>The derived flow on {0} ({1}) writes '{2}' from values this deletion leaves without a contributor, so its Missing Input Behavior decides what it contributes. The deletion marks the objects affected so the flow recomputes at the next synchronization of the system hosting it; this preview does not show the derived values that follow.</value>
+  </data>
 </root>

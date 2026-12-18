@@ -35,6 +35,14 @@ public class DeleteSyncRuleWorkerTask : WorkerTask
     [NotMapped]
     public string? ChangeReason { get; set; }
 
+    /// <summary>
+    /// The deletion preview the administrator read before deleting, when one informed the deletion. Transient (never
+    /// persisted on the task): it is recorded on the task's Activity when the task is created, so the audit trail records what
+    /// the person deleting was told the deletion would do, and whether that was out of date. Null when no preview informed it.
+    /// </summary>
+    [NotMapped]
+    public Guid? PreviewActivityId { get; set; }
+
     public DeleteSyncRuleWorkerTask()
     {
         // for use by EntityFramework to construct db-sourced objects.

@@ -93,10 +93,7 @@ public partial class ConnectedSystemServer
             return result;
 
         var allSyncRules = await Application.SyncRepo.GetAllSyncRulesAsync();
-        var otherExportRules = allSyncRules
-            .Where(rule => rule.Enabled && rule.Direction == SyncRuleDirection.Export && rule.Id != syncRule.Id &&
-                           rule.ConnectedSystemId == syncRule.ConnectedSystemId && rule.ConnectedSystemObjectTypeId == syncRule.ConnectedSystemObjectTypeId)
-            .ToList();
+        var otherExportRules = OtherEnabledExportRules(allSyncRules, syncRule);
         var cache = await Application.ExportEvaluation.BuildExportEvaluationCacheAsync(allSyncRules);
 
         activity.ObjectsToProcess = (await Application.SyncRepo.GetExportRuleCoveredValueCountsAsync(syncRule.Id, recallableAttributeIds)).AccountCount;
@@ -123,9 +120,7 @@ public partial class ConnectedSystemServer
                 .Select(pair => (Mvo: pair.Mvo!, Account: pair.Account!));
             foreach (var (mvo, account) in accounts)
             {
-                var recorded = cache.Coverage!.TryGetValue(account.Id, out var held) ? held : [];
-                var managingRuleId = SyncEngine.ManagingExportRuleId(account);
-                var stillCovering = otherExportRules.Where(rule => rule.Id == managingRuleId || recorded.Contains(rule.Id));
+                var stillCovering = ExportRulesStillCoveringAccount(otherExportRules, account, cache);
                 var changes = SyncEngine.PlanExportRuleRecall(departing, stillCovering, attributeId =>
                     cache.CsoAttributeValues[(account.Id, attributeId)].Any() ||
                     cache.PartiallyLoadedCsoAttributeValues.ContainsKey((account.Id, attributeId)));
@@ -152,6 +147,30 @@ public partial class ConnectedSystemServer
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// The other enabled export rules that write the same Object Type of the same Connected System as
+    /// <paramref name="syncRule"/>: the only rules that can still cover an account it covers. One selection, shared by the
+    /// recall and by its preview, so the two cannot disagree about which rules count.
+    /// </summary>
+    internal static List<SyncRule> OtherEnabledExportRules(IEnumerable<SyncRule> allSyncRules, SyncRule syncRule) =>
+        allSyncRules
+            .Where(rule => rule.Enabled && rule.Direction == SyncRuleDirection.Export && rule.Id != syncRule.Id &&
+                           rule.ConnectedSystemId == syncRule.ConnectedSystemId && rule.ConnectedSystemObjectTypeId == syncRule.ConnectedSystemObjectTypeId)
+            .ToList();
+
+    /// <summary>
+    /// Of <paramref name="otherExportRules"/>, those still covering <paramref name="account"/>: its managing rule and any rule
+    /// the account's coverage record lists. What these write is not cleared when a rule leaves. One selection, shared by the
+    /// recall and by its preview.
+    /// </summary>
+    internal static List<SyncRule> ExportRulesStillCoveringAccount(IEnumerable<SyncRule> otherExportRules, ConnectedSystemObject account,
+        ExportEvaluationCache cache)
+    {
+        var recorded = cache.Coverage!.TryGetValue(account.Id, out var held) ? held : [];
+        var managingRuleId = SyncEngine.ManagingExportRuleId(account);
+        return otherExportRules.Where(rule => rule.Id == managingRuleId || recorded.Contains(rule.Id)).ToList();
     }
 
     /// <summary>

@@ -341,6 +341,10 @@ namespace JIM.Application.Servers
                 if (!string.IsNullOrWhiteSpace(deleteSyncRuleTask.ChangeReason))
                     activity.ChangeReason = deleteSyncRuleTask.ChangeReason.Trim();
 
+                // Likewise the preview that informed the deletion, so the recall's Activity answers whether the administrator
+                // looked first however the task ends, and whether that preview was out of date.
+                citedPreviewWarning = await Application.ConfigurationChangePreviews.RecordCitedPreviewAsync(activity, deleteSyncRuleTask.PreviewActivityId);
+
                 await CreateActivityFromWorkerTaskAsync(activity, workerTask, ReadPauseAsync);
 
                 // associate the activity with the worker task so the worker task processor can complete the activity when done.

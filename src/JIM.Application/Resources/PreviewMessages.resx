@@ -518,4 +518,18 @@
     <value>The Metaverse Object's deletion would disconnect its Connected System Object in '{0}' without deprovisioning it (the matching export Synchronisation Rule has never covered this account, so its Deprovisioning Action does not apply).</value>
     <comment>{0} is a Connected System's name, or its id where the name is not known. Used when a matching export rule exists but has never covered the account.</comment>
   </data>
+  <data name="SyncRuleDeletionRuleGone" xml:space="preserve">
+    <value>This Synchronisation Rule no longer exists, so there is no deletion to preview.</value>
+  </data>
+  <data name="SyncRuleDeletionAlreadyDeleting" xml:space="preserve">
+    <value>This Synchronisation Rule is already being deleted: its recall is queued or running. Part of what a preview would describe has already happened, so it cannot be previewed; the recall Activity reports the progress.</value>
+  </data>
+  <data name="SyncRuleDeletionDerivedFlow" xml:space="preserve">
+    <value>The derived flow on {0} ({1}) writes '{2}' from values this deletion leaves without a contributor, so its Missing Input Behaviour decides what it contributes. The deletion marks the objects affected so the flow recomputes at the next synchronisation of the system hosting it; this preview does not show the derived values that follow.</value>
+    <comment>{0} is a Synchronisation Rule name; {1} is a Connected System name; {2} is a Metaverse Attribute name. Keep the straight quotes around {2}: the portal swaps that quoted name for an attribute chip.</comment>
+  </data>
+  <data name="SyncRuleDeletionUnmanagedObjects" xml:space="preserve">
+    <value>Connected System Objects left managed by no export rule: {0}. Deleting an export rule does not hand its Connected System Objects to another export rule; they stay where they are, and later scope exits are decided by the coverage the other export rules record.</value>
+    <comment>{0} is a count.</comment>
+  </data>
 </root>

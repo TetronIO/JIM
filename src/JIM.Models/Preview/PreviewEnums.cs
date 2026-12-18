@@ -110,7 +110,18 @@ public enum ConfigurationChangePreviewSurface
     /// because a Full Synchronisation is how saved configuration reaches existing objects, and the moment
     /// configuration becomes consequence is the moment an administrator most needs to read it first.
     /// </summary>
-    ConnectedSystemFullSynchronisation = 11
+    ConnectedSystemFullSynchronisation = 11,
+
+    /// <summary>
+    /// Deleting a Synchronisation Rule: what recalling the values it contributed (or, for an export rule, wrote), or
+    /// keeping them, would do to Metaverse Objects and Connected System Objects, before the administrator confirms.
+    /// </summary>
+    /// <remarks>
+    /// A surface of its own rather than a change to <see cref="SynchronisationRule"/>'s, because a deletion is not an edit of
+    /// the rule's settings, and its two options (Recall or Keep) do different things to different objects. The option is part
+    /// of what was previewed, so it travels in the proposal.
+    /// </remarks>
+    SynchronisationRuleDeletion = 12
 }
 
 /// <summary>

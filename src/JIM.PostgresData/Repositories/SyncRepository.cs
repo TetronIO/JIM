@@ -867,6 +867,14 @@ public partial class SyncRepository : ISyncRepository
         return counts;
     }
 
+    public async Task<int> GetExportRuleManagedObjectCountAsync(int syncRuleId) =>
+        await _context.ConnectedSystemObjects.AsNoTracking()
+            .Where(cso => cso.JoinSyncRuleId == syncRuleId && cso.Status == ConnectedSystemObjectStatus.Normal &&
+                          (cso.JoinType == ConnectedSystemObjectJoinType.Provisioned ||
+                           cso.JoinMethod == ConnectedSystemObjectJoinMethod.Provisioning ||
+                           cso.JoinMethod == ConnectedSystemObjectJoinMethod.ExportMatching))
+            .CountAsync();
+
     public async Task<List<(Guid ConnectedSystemObjectId, Guid MetaverseObjectId)>> GetExportRuleCoveredAccountPageAsync(int syncRuleId, Guid afterId, int take)
     {
         // Keyset paging over the coverage record's key, so each page costs the same however far the recall has got.
