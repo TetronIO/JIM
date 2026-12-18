@@ -11,6 +11,14 @@ public class TrustedCertificateHeader
     public Guid Id { get; set; }
     public string Name { get; set; } = null!;
     public string Thumbprint { get; set; } = null!;
+
+    /// <summary>
+    /// The certificate's SHA-256 fingerprint, uppercase hexadecimal with no separators: the fingerprint to compare
+    /// against the one a certificate authority publishes. Null where JIM could not read the certificate to work it out
+    /// (a certificate registered by file path whose file is missing).
+    /// </summary>
+    public string? FingerprintSha256 { get; set; }
+
     public string Subject { get; set; } = null!;
     public string Issuer { get; set; } = null!;
     public DateTime ValidFrom { get; set; }
@@ -44,6 +52,7 @@ public class TrustedCertificateHeader
             Id = cert.Id,
             Name = cert.Name,
             Thumbprint = cert.Thumbprint,
+            FingerprintSha256 = cert.FingerprintSha256,
             Subject = cert.Subject,
             Issuer = cert.Issuer,
             ValidFrom = cert.ValidFrom,

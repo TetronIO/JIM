@@ -240,7 +240,7 @@ Where JIM reaches the internet through a proxy, set `HTTPS_PROXY`, and `NO_PROXY
 | What you see | What to do |
 |--------------|------------|
 | Saving the settings names a missing permission | Add it under the app registration's **API permissions**, as an application permission, and grant admin consent. |
-| Saving the settings, or a run, shows a certificate JIM does not trust | A proxy is inspecting TLS traffic. Compare the thumbprint with the proxy's certificate authority, then trust it with **Choose what to trust**. See [Security Considerations](#security-considerations). |
+| Saving the settings, or a run, shows a certificate JIM does not trust | A proxy is inspecting TLS traffic. Check its SHA-256 fingerprint against the one for the proxy's certificate authority, then trust it with **Choose what to trust**. See [Security Considerations](#security-considerations). |
 | `AADSTS7000215` | The **Client Secret** is not valid: supply the secret's **Value**, not its **Secret ID**. |
 | `AADSTS700027` | The certificate is not on the app registration: upload its public part under **Certificates & secrets**. Entra ID takes several minutes to apply a certificate uploaded moments ago, and can accept it and then refuse it again in that time, so JIM asks again before reporting this: for up to ten minutes during an import or export, and for about half a minute when testing the connection. Each wait is logged as a warning. If the refusal persists after that, try again a few minutes later before changing anything. |
 | `AADSTS700213`, `AADSTS70021` | No federated credential matches the managed identity: add one for the identity in **Managed Identity Client ID**. |

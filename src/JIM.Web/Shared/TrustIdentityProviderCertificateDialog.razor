@@ -61,10 +61,7 @@
                         </MudText>
                     }
 
-                    <div class="jim-trust-compare">
-                        <div class="jim-trust-compare-label">@SharedText.TrustDialogThumbprintToCheck</div>
-                        <div class="jim-trust-compare-value">@CertificateDisplay.FormatThumbprint(_selectedThumbprint)</div>
-                    </div>
+                    <CertificateFingerprintCompare FingerprintSha256="@Selected?.FingerprintSha256" Thumbprint="@_selectedThumbprint" />
 
                     <MudTextField @bind-Value="_changeReason" Label="@SharedText.TrustDialogChangeReason" Variant="Variant.Outlined"
                                   Lines="2" MaxLines="6" Sizing="InputSizing.Auto"
@@ -129,7 +126,15 @@
     private string Title => _step == Step.Failed
         ? SharedText.TrustDialogTitleFailed
         : string.Format(CultureInfo.CurrentCulture, SharedText.TrustDialogTitleConfirm,
-            _options.FirstOrDefault(o => o.Thumbprint == _selectedThumbprint)?.CommonName ?? SharedText.TrustDialogThisCertificate);
+            Selected?.CommonName ?? SharedText.TrustDialogThisCertificate);
+
+    private IdentityProviderCertificate? Selected => _options.FirstOrDefault(o => o.Thumbprint == _selectedThumbprint);
+
+    /// <summary>
+    /// What names the chosen certificate to JIM: its SHA-256 fingerprint, or its SHA-1 thumbprint where the status was
+    /// read before JIM reported fingerprints.
+    /// </summary>
+    private string? SelectedFingerprint => Selected is { FingerprintSha256.Length: > 0 } selected ? selected.FingerprintSha256 : _selectedThumbprint;
 
     private static string DescribeDurability(IdentityProviderCertificate option) => string.Format(
         CultureInfo.CurrentCulture,
@@ -138,7 +143,8 @@
 
     private async Task TrustAsync()
     {
-        if (_busy || string.IsNullOrEmpty(_selectedThumbprint))
+        var fingerprint = SelectedFingerprint;
+        if (_busy || string.IsNullOrEmpty(fingerprint))
             return;
 
         _busy = true;
@@ -146,7 +152,7 @@
         {
             using var jim = JimFactory.Create();
             var user = await Helpers.GetUserAsync(jim, AuthenticationStateTask);
-            var result = await jim.IdentityProviderTrust.TrustPresentedCertificateAsync(_selectedThumbprint, user, changeReason: _changeReason);
+            var result = await jim.IdentityProviderTrust.TrustPresentedCertificateAsync(fingerprint, user, changeReason: _changeReason);
 
             if (result.Outcome is IdentityProviderCertificateTrustOutcome.Trusted
                 or IdentityProviderCertificateTrustOutcome.TrustedForSignInAsWell

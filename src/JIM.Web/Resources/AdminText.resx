@@ -422,10 +422,6 @@
     <value>Valid To</value>
     <comment>Details field label</comment>
   </data>
-  <data name="CertificateThumbprint" xml:space="preserve">
-    <value>Thumbprint</value>
-    <comment>Details field label</comment>
-  </data>
   <data name="CertificateSerialNumber" xml:space="preserve">
     <value>Serial Number</value>
     <comment>Details field label</comment>
@@ -1849,5 +1845,13 @@
   <data name="SettingsTestSignIn" xml:space="preserve">
     <value>Test sign-in settings</value>
     <comment>A button on the Service Settings page.</comment>
+  </data>
+  <data name="CertificateFingerprintSha256" xml:space="preserve">
+    <value>SHA-256 Fingerprint</value>
+    <comment>Field label in the trusted certificate store's detail panel.</comment>
+  </data>
+  <data name="CertificateThumbprintSha1" xml:space="preserve">
+    <value>SHA-1 Thumbprint</value>
+    <comment>Field label in the trusted certificate store's detail panel.</comment>
   </data>
 </root>

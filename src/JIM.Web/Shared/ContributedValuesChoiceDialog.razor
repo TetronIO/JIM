@@ -30,6 +30,20 @@
                 </div>
             </MudAlert>
 
+            @* ─── What happens to the objects an export rule manages (#3293) ─── *@
+            @if (ManagedObjectLines.Count > 0)
+            {
+                <MudPaper Outlined="true" Class="pa-4" data-testid="jim-recall-choice-managed">
+                    <div class="jim-line-stack">
+                        <MudText Typo="Typo.body1"><b>@SyncRuleText.ExportManagedHeading</b></MudText>
+                        @foreach (var line in ManagedObjectLines)
+                        {
+                            <MudText Typo="Typo.body2" data-testid="jim-recall-choice-managed-line">@line</MudText>
+                        }
+                    </div>
+                </MudPaper>
+            }
+
             @* The choice and, for a rule deletion, the pause offer: one list of options, each with its help under its label. *@
             <OptionStack>
                 <MudRadioGroup T="bool" @bind-Value="_keepValues">
@@ -194,6 +208,21 @@
     public ContributedValuesHolder Holder { get; set; } = ContributedValuesHolder.MetaverseObjects;
 
     /// <summary>
+    /// Export rule deletion only (#3293): the Connected System Objects the rule manages, and how many of them another export
+    /// rule would take over. Zero for every other surface, which shows no panel about managed objects.
+    /// </summary>
+    [Parameter]
+    public int ManagedObjects { get; set; }
+
+    /// <summary>
+    /// How many of <see cref="ManagedObjects"/> are handed to another export rule; the rest stay joined and unmanaged.
+    /// </summary>
+    [Parameter]
+    public int ObjectsToHandOver { get; set; }
+
+    private IReadOnlyList<string> ManagedObjectLines => ManagedObjectSentences(ManagedObjects, ObjectsToHandOver);
+
+    /// <summary>
     /// Helper text under the recall option, stating when and how the recall happens on this surface.
     /// </summary>
     [Parameter]
@@ -280,10 +309,31 @@
         return ShowAsync(dialogService, SyncRuleText.DeleteSyncRuleButton, SyncRuleDeleteParameters(summary, connectedSystemName, pauseOffer, previewState: null));
     }
 
+    /// <summary>
+    /// What happens to the Connected System Objects an export rule manages when it is deleted, one sentence per outcome that
+    /// applies: those handed to another export rule, and those that stay joined with no export rule managing them. A
+    /// sentence is left out when its count is zero, and both are when the rule manages nothing.
+    /// </summary>
+    /// <param name="managedObjects">How many Connected System Objects the rule manages.</param>
+    /// <param name="objectsToHandOver">How many of them another enabled export rule would take over.</param>
+    public static IReadOnlyList<string> ManagedObjectSentences(int managedObjects, int objectsToHandOver)
+    {
+        var handedOver = Math.Clamp(objectsToHandOver, 0, Math.Max(managedObjects, 0));
+        var unmanaged = Math.Max(managedObjects, 0) - handedOver;
+        var lines = new List<string>();
+        if (handedOver > 0)
+            lines.Add(string.Format(CultureInfo.CurrentCulture,
+                PluralRules.Choose(handedOver, SyncRuleText.ExportManagedHandedOverOne, SyncRuleText.ExportManagedHandedOverOther), handedOver));
+        if (unmanaged > 0)
+            lines.Add(string.Format(CultureInfo.CurrentCulture,
+                PluralRules.Choose(unmanaged, SyncRuleText.ExportManagedUnmanagedOne, SyncRuleText.ExportManagedUnmanagedOther), unmanaged));
+        return lines;
+    }
+
     private static DialogParameters<ContributedValuesChoiceDialog> SyncRuleDeleteParameters(
         ContributedValuesSummary summary, string? connectedSystemName, PauseOfferChoice? pauseOffer, SyncRuleDeletionPreviewState? previewState)
     {
-        // An export rule's values are on the accounts it covers alongside other rules (#2826).
+        // An export rule's values are on the Connected System Objects it covers or manages (#2826, #3293).
         var export = summary.Holder == ContributedValuesHolder.ConnectedSystemObjects;
         return new DialogParameters<ContributedValuesChoiceDialog>
         {
@@ -295,6 +345,8 @@
                     ObjectCount(summary.TotalObjects)) },
             { x => x.AttributeBreakdown, summary.Attributes },
             { x => x.Holder, summary.Holder },
+            { x => x.ManagedObjects, export ? summary.ManagedObjects : 0 },
+            { x => x.ObjectsToHandOver, export ? summary.ObjectsToHandOver : 0 },
             { x => x.RecallHelperText, (MarkupString)WebUtility.HtmlEncode(export ? SyncRuleText.ExportRuleRecallHelp : SyncRuleText.ContributedRuleRecallHelp) },
             { x => x.KeepHelperText, export ? SyncRuleText.ExportKeepHelp : SyncRuleText.ContributedKeepHelp },
             { x => x.KeepWarningText, export ? SyncRuleText.ExportRuleKeepWarning : SyncRuleText.ContributedRuleKeepWarning },

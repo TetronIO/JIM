@@ -294,6 +294,9 @@ public class JimApplication : IDisposable
         // Encrypts any Connected System credential stored in clear (#2680) before anything can read one: credential
         // decryption refuses an unencrypted value, so this has to run ahead of every Connector that might.
         await ConnectedSystems.ProtectStoredCredentialsAsync();
+        // Gives certificates added before JIM recorded SHA-256 fingerprints (#3289) theirs, so every certificate in
+        // the store can be checked against the fingerprint its certificate authority publishes.
+        await Certificates.RecordMissingFingerprintsAsync();
         // Converges the database towards the built-in configuration this release ships, creating whatever is
         // absent and leaving everything else alone. Runs on every start, not just the first, so a built-in
         // introduced in a later release reaches deployments that already exist. The pass ordering, and the

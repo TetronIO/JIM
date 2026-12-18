@@ -1788,6 +1788,51 @@ public interface ISyncRepository
     Task<List<(Guid ConnectedSystemObjectId, Guid MetaverseObjectId)>> GetExportRuleCoveredAccountPageAsync(int syncRuleId, Guid afterId, int take);
 
     /// <summary>
+    /// A page of the Connected System Objects an export rule MANAGES (#3293), in id order after <paramref name="afterId"/>, each with
+    /// the Metaverse Object it is joined to: the live objects whose join the rule made, by provisioning the object or matching
+    /// it on export (the set <see cref="GetExportRuleManagedObjectCountAsync"/> counts, joined to a Metaverse Object). They are never
+    /// in the rule's coverage record, which lists only the objects it covers without managing, so recall pages both.
+    /// </summary>
+    Task<List<(Guid ConnectedSystemObjectId, Guid MetaverseObjectId)>> GetExportRuleManagedAccountPageAsync(int syncRuleId, Guid afterId, int take);
+
+    /// <summary>
+    /// How many values of each of <paramref name="attributeIds"/> the Connected System Objects <paramref name="syncRuleId"/> manages
+    /// hold, and how many of those objects hold any (#3293): <see cref="GetExportRuleCoveredValueCountsAsync"/> for the managed set.
+    /// The two sets are disjoint, so the counts add.
+    /// </summary>
+    Task<JIM.Models.Logic.DTOs.ExportRuleCoveredValueCounts> GetExportRuleManagedValueCountsAsync(int syncRuleId, IReadOnlyCollection<int> attributeIds);
+
+    /// <summary>
+    /// How many Connected System Objects the departing export rule manages that deleting it hands to another export rule (#3293):
+    /// live, joined by provisioning or export matching, and covered, in the coverage record, by one of the candidates.
+    /// Distinct objects, however many candidates cover each.
+    /// </summary>
+    /// <param name="departingSyncRuleId">The export rule being deleted.</param>
+    /// <param name="candidateSyncRuleIds">The rules that may take an object over (<c>ConnectedSystemServer.ExportRuleHandOverCandidates</c>).</param>
+    Task<int> CountExportRuleHandOversAsync(int departingSyncRuleId, IReadOnlyCollection<int> candidateSyncRuleIds);
+
+    /// <summary>
+    /// A page of the hand-overs deleting an export rule would make (#3293), in object id order after <paramref name="afterId"/>: each
+    /// object with the Metaverse Object it is joined to and the candidate that would manage it (the lowest rule id covering it).
+    /// Read only, for the deletion preview; <see cref="HandOverExportRuleManagedObjectsAsync"/> makes the same selection.
+    /// </summary>
+    Task<List<(Guid ConnectedSystemObjectId, Guid MetaverseObjectId, int SyncRuleId)>> GetExportRuleHandOverPageAsync(
+        int departingSyncRuleId, IReadOnlyCollection<int> candidateSyncRuleIds, Guid afterId, int take);
+
+    /// <summary>
+    /// Hands the departing export rule's managed Connected System Objects to the candidate that covers each (#3293), as the rule is
+    /// deleted: the object's join now records that rule as the one managing it, and that rule's coverage row for the object is
+    /// removed, since it manages the object rather than covering it. Where several candidates cover an object the lowest rule id
+    /// wins. Nothing else about the object changes, and nothing is deprovisioned. One statement, so one transaction. Tracked
+    /// instances are brought into line with the new state.
+    /// </summary>
+    /// <param name="departingSyncRuleId">The export rule being deleted.</param>
+    /// <param name="candidates">The rules that may take an object over, with their names.</param>
+    /// <returns>Each object handed over, with the Metaverse Object it is joined to and the rule that now manages it.</returns>
+    Task<List<(Guid ConnectedSystemObjectId, Guid MetaverseObjectId, int SyncRuleId)>> HandOverExportRuleManagedObjectsAsync(
+        int departingSyncRuleId, IReadOnlyList<SyncRule> candidates);
+
+    /// <summary>
     /// Records export rule coverage (#2826). A row already held is left as it is.
     /// </summary>
     Task AddExportRuleCoveragesAsync(IReadOnlyCollection<ExportRuleCoverage> coverages);

@@ -1046,7 +1046,7 @@ public class ConfigurationSnapshotService
 
     /// <summary>
     /// Builds a metadata-only snapshot of a Trusted Certificate (a Guid-keyed configuration object): its name, the
-    /// public X.509 identity fields (thumbprint, subject, issuer, serial number, validity window), its source, enabled
+    /// public X.509 identity fields (SHA-1 thumbprint, SHA-256 fingerprint, subject, issuer, serial number, validity window), its source, enabled
     /// state, what it is trusted for, and notes. The raw certificate material (DER/PEM bytes) is never captured in any form; the thumbprint
     /// already identifies the exact certificate, so a swap is always detectable from metadata alone. Trusted
     /// Certificates carry no secrets; <paramref name="hashKey"/> keeps the signature uniform with the other builders.
@@ -1058,6 +1058,7 @@ public class ConfigurationSnapshotService
         var children = new List<ConfigurationSnapshotNode>();
         Add(children, "name", certificate.Name, "Name");
         Add(children, "thumbprint", certificate.Thumbprint, "Thumbprint");
+        Add(children, "fingerprintSha256", certificate.FingerprintSha256, "SHA-256 fingerprint");
         Add(children, "subject", certificate.Subject, "Subject");
         Add(children, "issuer", certificate.Issuer, "Issuer");
         Add(children, "serialNumber", certificate.SerialNumber, "Serial number");

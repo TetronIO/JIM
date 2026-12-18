@@ -320,6 +320,28 @@ public enum CertificateStoreTrustOutcome
 }
 
 /// <summary>
+/// Which kind of fingerprint a value identifying a certificate is, recognised by its length once separators are
+/// removed.
+/// </summary>
+public enum CertificateFingerprintKind
+{
+    /// <summary>
+    /// Not a fingerprint JIM recognises: neither 40 nor 64 hexadecimal characters.
+    /// </summary>
+    Unrecognised = 0,
+
+    /// <summary>
+    /// A SHA-1 thumbprint: 40 hexadecimal characters.
+    /// </summary>
+    Sha1 = 1,
+
+    /// <summary>
+    /// A SHA-256 fingerprint: 64 hexadecimal characters.
+    /// </summary>
+    Sha256 = 2
+}
+
+/// <summary>
 /// Categories for service settings in the admin UI.
 /// </summary>
 public enum ServiceSettingCategory

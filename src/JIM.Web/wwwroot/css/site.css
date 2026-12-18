@@ -5064,6 +5064,23 @@ html[lang] .jim-kv-table td:first-child {
     color: var(--mud-palette-warning);
 }
 
+.jim-trust-compare-divider {
+    border-top: 1px solid var(--mud-palette-lines-default);
+    margin-block: 8px;
+}
+
+/* A fingerprint's lines stack, each kept whole: CertificateDisplay.FingerprintLines decides where a line breaks,
+   so the same value breaks in the same place on every screen and two can be compared line by line. */
+.jim-fingerprint {
+    display: inline-flex;
+    flex-direction: column;
+    font-family: "IBM Plex Mono", "Lucida Console", "Courier New", monospace;
+}
+
+.jim-fingerprint-line {
+    white-space: nowrap;
+}
+
 /* ─── Test sign-in settings (dialog) ─── */
 
 /* One row per check: the outcome icon, the check's name and what it found. A problem opens beneath its row to show

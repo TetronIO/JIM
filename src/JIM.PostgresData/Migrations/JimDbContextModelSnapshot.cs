@@ -1431,6 +1431,9 @@ namespace JIM.PostgresData.Migrations
                     b.Property<string>("FilePath")
                         .HasColumnType("text");
 
+                    b.Property<string>("FingerprintSha256")
+                        .HasColumnType("text");
+
                     b.Property<bool>("IsEnabled")
                         .HasColumnType("boolean");
 
@@ -1482,6 +1485,9 @@ namespace JIM.PostgresData.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("FingerprintSha256")
+                        .IsUnique();
 
                     b.HasIndex("Thumbprint")
                         .IsUnique();

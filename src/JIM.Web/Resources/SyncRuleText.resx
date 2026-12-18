@@ -3182,8 +3182,8 @@
     <comment>Shown above the Deprovisioning options of an export rule that does not provision.</comment>
   </data>
   <data name="ExportRuleRecallHelp" xml:space="preserve">
-    <value>JIM disables the rule and queues a recall operation: it clears the attributes this rule wrote on those Connected System Objects, except any another rule still writes, and stages the changes for export. The rule is deleted when the recall finishes. Progress can be monitored from the Operations page.</value>
-  </data>
+    <value>JIM disables the rule and queues a recall operation: it clears the attributes this rule wrote on the Connected System Objects it covers or manages, except any another rule still writes, and stages the changes for export. It never clears naming or anchor attributes, attributes written only on create, or Initial Export Only attributes. The rule is deleted when the recall finishes. Progress can be monitored from the Operations page.</value>
+  <comment>Recall help on export rule deletion</comment></data>
   <data name="ExportKeepHelp" xml:space="preserve">
     <value>The values stay in the Connected System, and JIM no longer manages them. A manual edit, or another rule that writes them, would be needed to change them later.</value>
   </data>
@@ -3256,12 +3256,12 @@
     <comment>A counted phrase that always follows a preposition (on, across; German in, so dative): several objects. {0} is the count.</comment>
   </data>
   <data name="ExportRuleImpactOne" xml:space="preserve">
-    <value>This rule writes attributes to {0:N0} Connected System Object in {1} that stays without it: another Synchronisation Rule manages it, or it was joined on import.</value>
-    <comment>One account. {0}: accounts; {1}: Connected System name, shown as code</comment>
+    <value>This rule writes attributes to {0:N0} Connected System Object in {1}.</value>
+    <comment>Export rule deletion impact (one)</comment>
   </data>
   <data name="ExportRuleImpactOther" xml:space="preserve">
-    <value>This rule writes attributes to {0:N0} Connected System Objects in {1} that stay without it: another Synchronisation Rule manages them, or they were joined on import.</value>
-    <comment>Several accounts. {0}: accounts; {1}: Connected System name, shown as code</comment>
+    <value>This rule writes attributes to {0:N0} Connected System Objects in {1}.</value>
+    <comment>Export rule deletion impact (other)</comment>
   </data>
   <data name="ExportBreakdownOne" xml:space="preserve">
     <value>{0}: {1:N0} Connected System Object</value>
@@ -3272,12 +3272,12 @@
     <comment>Several accounts. {0}: attribute name, shown as code; {1}: accounts</comment>
   </data>
   <data name="ExportFlowImpactOne" xml:space="preserve">
-    <value>This Attribute Flow writes {0} to {1:N0} Connected System Object this rule covers alongside other rules.</value>
-    <comment>One account. {0}: attribute name, shown as code; {1}: accounts</comment>
+    <value>This Attribute Flow writes {0} to {1:N0} Connected System Object.</value>
+    <comment>Export mapping removal impact (one)</comment>
   </data>
   <data name="ExportFlowImpactOther" xml:space="preserve">
-    <value>This Attribute Flow writes {0} to {1:N0} Connected System Objects this rule covers alongside other rules.</value>
-    <comment>Several accounts. {0}: attribute name, shown as code; {1}: accounts</comment>
+    <value>This Attribute Flow writes {0} to {1:N0} Connected System Objects.</value>
+    <comment>Export mapping removal impact (other)</comment>
   </data>
   <data name="SyncRuleDeletionQueuedOne" xml:space="preserve">
     <value>Synchronisation Rule deletion queued: recalling values from {0:N0} Metaverse Object.</value>
@@ -3386,5 +3386,25 @@
   <data name="DeletionPreviewMoreLines" xml:space="preserve">
     <value>The full preview lists {0} more.</value>
     <comment>{0} is how many verdict lines are not shown</comment>
+  </data>
+  <data name="ExportManagedHeading" xml:space="preserve">
+    <value>What happens to the Connected System Objects this rule manages</value>
+    <comment>Heading of the managed-objects panel</comment>
+  </data>
+  <data name="ExportManagedHandedOverOne" xml:space="preserve">
+    <value>{0:N0} Connected System Object will be handed to another export rule that provisions the same Object Type and covers it.</value>
+    <comment>Hand-over line (one)</comment>
+  </data>
+  <data name="ExportManagedHandedOverOther" xml:space="preserve">
+    <value>{0:N0} Connected System Objects will be handed to another export rule that provisions the same Object Type and covers them.</value>
+    <comment>Hand-over line (other)</comment>
+  </data>
+  <data name="ExportManagedUnmanagedOne" xml:space="preserve">
+    <value>{0:N0} Connected System Object will stay joined, managed by no export rule. JIM will not deprovision it.</value>
+    <comment>Stays-joined line (one)</comment>
+  </data>
+  <data name="ExportManagedUnmanagedOther" xml:space="preserve">
+    <value>{0:N0} Connected System Objects will stay joined, managed by no export rule. JIM will not deprovision them.</value>
+    <comment>Stays-joined line (other)</comment>
   </data>
 </root>

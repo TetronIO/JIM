@@ -2,6 +2,7 @@
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
 using JIM.TestSupport;
+using JIM.Utilities;
 using JIM.Connectors;
 using JIM.Models.Connectors;
 using NUnit.Framework;
@@ -196,6 +197,13 @@ public class ServerCertificateProbeChainTests
             Assert.That(reading.Diagnostic.RootThumbprint, Is.EqualTo(_root.Thumbprint));
             Assert.That(reading.Diagnostic.RootSubject, Is.EqualTo(_root.Subject));
             Assert.That(reading.Diagnostic.IssuerThumbprint, Is.EqualTo(intermediate.Thumbprint));
+            Assert.That(reading.Diagnostic.FingerprintSha256, Is.EqualTo(CertificateFingerprint.Sha256(leaf)));
+            Assert.That(reading.Diagnostic.IssuerFingerprintSha256, Is.EqualTo(CertificateFingerprint.Sha256(intermediate)));
+            Assert.That(reading.Diagnostic.RootFingerprintSha256, Is.EqualTo(CertificateFingerprint.Sha256(_root)));
+            Assert.That(reading.Diagnostic.Chain.Select(element => element.FingerprintSha256), Is.EqualTo(new[]
+            {
+                CertificateFingerprint.Sha256(leaf), CertificateFingerprint.Sha256(intermediate), CertificateFingerprint.Sha256(_root)
+            }));
             Assert.That(reading.Diagnostic.Chain[2].DownloadedFrom, Is.EqualTo(download.Url));
             Assert.That(reading.Chain!.Root!.Thumbprint, Is.EqualTo(_root.Thumbprint));
             Assert.That(reading.Chain!.Root!.Source, Is.EqualTo(ServerCertificateChainElementSource.Downloaded));

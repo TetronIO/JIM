@@ -40,9 +40,9 @@ There is no per Connected System option to relax any of this.
 
 **The quickest route is the certificate JIM already shows you.** When an LDAPS connection is refused because JIM does not trust the issuer, the certificate card shows the certificate chain JIM found, from the root down to the directory server's own certificate, and where each came from: sent by the server, or downloaded from the address the certificate below it names. Its **Choose what to trust** action lets you trust any certificate in that chain. JIM reads the chain from the directory server again, checks your choice is still in it, and adds it to the Trusted Certificates store. There is nothing to obtain, export or upload.
 
-You are asked to confirm first, because this is a security decision: compare the thumbprint against the one the directory's administrator gives you. Every choice makes the connection work; they differ in how long the decision lasts. JIM recommends the root, because it survives the renewal of every certificate beneath it, including the directory server's own. Trusting the server's own certificate has to be repeated each time it is renewed. Where JIM had to download an intermediate authority to reach the one you chose, it stores that alongside, because the LDAP connection does not download certificates itself. A self-signed certificate has no separate authority, so there is only one thing to trust.
+You are asked to confirm first, because this is a security decision: compare the SHA-256 fingerprint against the one the directory's administrator gives you, or the SHA-1 thumbprint if that is all they have. Every choice makes the connection work; they differ in how long the decision lasts. JIM recommends the root, because it survives the renewal of every certificate beneath it, including the directory server's own. Trusting the server's own certificate has to be repeated each time it is renewed. Where JIM had to download an intermediate authority to reach the one you chose, it stores that alongside, because the LDAP connection does not download certificates itself. A self-signed certificate has no separate authority, so there is only one thing to trust.
 
-Reading the certificate again at the moment you confirm is what makes a change detectable. If the server is presenting something other than what you were shown, JIM trusts nothing and shows you both thumbprints; expected after a renewal, worth investigating otherwise.
+Reading the certificate again at the moment you confirm is what makes a change detectable. If the server is presenting something other than what you were shown, JIM trusts nothing and shows you both fingerprints; expected after a renewal, worth investigating otherwise.
 
 **Fetch certificate** on the Connected System's settings does the same reading before anything has failed, so setting a new system up does not mean saving, failing and coming back. Fetching stores nothing.
 
@@ -60,7 +60,7 @@ $reading = Get-JIMConnectedSystemServerCertificate -ConnectedSystemId 42
 $reading.certificate.chain | Format-Table subject, source, downloadedFrom
 
 Approve-JIMConnectedSystemServerCertificate -ConnectedSystemId 42 `
-    -Thumbprint $reading.certificate.rootThumbprint `
+    -FingerprintSha256 $reading.certificate.rootFingerprintSha256 `
     -ChangeReason 'Trusting the corporate root CA.'
 ```
 

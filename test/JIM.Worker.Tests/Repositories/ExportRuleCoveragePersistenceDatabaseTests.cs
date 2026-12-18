@@ -271,6 +271,197 @@ public class ExportRuleCoveragePersistenceDatabaseTests
         }
     }
 
+    // -- Managed objects and the hand-over (#3293) -----------------------------------------------------------------------
+
+    [Test]
+    public async Task GetExportRuleManagedAccountPageAsync_PagesOnlyTheLiveObjectsTheRuleJoinedByProvisioningOrExportMatchingAsync()
+    {
+        var (csoIds, ruleIds) = await SeedAsync(objects: 6, rules: 2);
+        var mvoIds = await JoinAsync(csoIds);
+        await ManageAsync(csoIds[0], ruleIds[0], ConnectedSystemObjectJoinMethod.Provisioning, ConnectedSystemObjectJoinType.Provisioned);
+        await ManageAsync(csoIds[1], ruleIds[0], ConnectedSystemObjectJoinMethod.ExportMatching, ConnectedSystemObjectJoinType.Joined);
+        await ManageAsync(csoIds[2], ruleIds[0], ConnectedSystemObjectJoinMethod.InboundMatching, ConnectedSystemObjectJoinType.Joined);       // an import join
+        await ManageAsync(csoIds[3], ruleIds[1], ConnectedSystemObjectJoinMethod.Provisioning, ConnectedSystemObjectJoinType.Provisioned);    // another rule's
+        await ManageAsync(csoIds[4], ruleIds[0], ConnectedSystemObjectJoinMethod.Provisioning, ConnectedSystemObjectJoinType.Provisioned, ConnectedSystemObjectStatus.Obsolete);
+        // csoIds[5] is managed by no rule.
+
+        await using var context = NewContext();
+        var sync = new PostgresDataRepository(context).Sync;
+        var first = await sync.GetExportRuleManagedAccountPageAsync(ruleIds[0], Guid.Empty, take: 1);
+        var second = await sync.GetExportRuleManagedAccountPageAsync(ruleIds[0], first[0].ConnectedSystemObjectId, take: 1);
+        var third = await sync.GetExportRuleManagedAccountPageAsync(ruleIds[0], second[0].ConnectedSystemObjectId, take: 1);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(first.Concat(second).ToList(), Is.EquivalentTo(csoIds.Take(2).Zip(mvoIds).ToList()), "provisioned and export matched, each with its Metaverse Object");
+            Assert.That(third, Is.Empty, "an import join, another rule's object, an obsolete one and an unmanaged one are left out");
+            Assert.That(await sync.GetExportRuleManagedObjectCountAsync(ruleIds[0]), Is.EqualTo(2), "the page and the count agree");
+        }
+    }
+
+    [Test]
+    public async Task GetExportRuleManagedValueCountsAsync_CountsTheValuesAndObjectsOfTheManagedSetAsync()
+    {
+        var (csoIds, ruleIds) = await SeedAsync(objects: 3, rules: 1);
+        await JoinAsync(csoIds);
+        await ManageAsync(csoIds[0], ruleIds[0], ConnectedSystemObjectJoinMethod.Provisioning, ConnectedSystemObjectJoinType.Provisioned);
+        await ManageAsync(csoIds[1], ruleIds[0], ConnectedSystemObjectJoinMethod.Provisioning, ConnectedSystemObjectJoinType.Provisioned);
+        int attributeId;
+        await using (var write = NewContext())
+        {
+            var csType = await write.ConnectedSystemObjects.Where(o => o.Id == csoIds[0]).Select(o => o.Type).SingleAsync();
+            var attribute = new ConnectedSystemObjectTypeAttribute { Name = "employeeType", Type = AttributeDataType.Text, ConnectedSystemObjectType = csType };
+            write.Add(attribute);
+            await write.SaveChangesAsync();
+            attributeId = attribute.Id;
+            ConnectedSystemObjectAttributeValue Value(Guid csoId, string text) => new()
+            {
+                Id = JIM.Models.Utility.TimeOrderedIds.New(), ConnectedSystemObject = write.ConnectedSystemObjects.Find(csoId)!,
+                Attribute = attribute, AttributeId = attribute.Id, StringValue = text
+            };
+            write.AddRange(Value(csoIds[0], "Manager"), Value(csoIds[1], "Manager"), Value(csoIds[1], "Director"), Value(csoIds[2], "Manager")); // csoIds[2] is not managed
+            await write.SaveChangesAsync();
+        }
+
+        await using var read = NewContext();
+        var counts = await new PostgresDataRepository(read).Sync.GetExportRuleManagedValueCountsAsync(ruleIds[0], [attributeId]);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(counts.Attributes, Is.EqualTo(new[] { (attributeId, 3, 2) }));
+            Assert.That(counts.AccountCount, Is.EqualTo(2));
+        }
+    }
+
+    [Test]
+    public async Task CountAndPageExportRuleHandOversAsync_AgreeAndChooseTheLowestCoveringCandidateAsync()
+    {
+        var (csoIds, ruleIds) = await SeedAsync(objects: 4, rules: 3); // ruleIds[0] departs; [1] and [2] may take over
+        var mvoIds = await JoinAsync(csoIds);
+        foreach (var id in csoIds)
+            await ManageAsync(id, ruleIds[0], ConnectedSystemObjectJoinMethod.Provisioning, ConnectedSystemObjectJoinType.Provisioned);
+        await ManageAsync(csoIds[3], ruleIds[0], ConnectedSystemObjectJoinMethod.Provisioning, ConnectedSystemObjectJoinType.Provisioned, ConnectedSystemObjectStatus.Obsolete);
+        await using (var write = NewContext())
+        {
+            await new PostgresDataRepository(write).Sync.AddExportRuleCoveragesAsync(
+            [
+                Cover(csoIds[0], ruleIds[1]), Cover(csoIds[0], ruleIds[2]), // both cover: the lower wins
+                Cover(csoIds[1], ruleIds[2]),
+                Cover(csoIds[3], ruleIds[1])                                // obsolete: never handed over
+                // csoIds[2] is covered by nobody
+            ]);
+        }
+
+        await using var context = NewContext();
+        var sync = new PostgresDataRepository(context).Sync;
+        var candidates = new[] { ruleIds[1], ruleIds[2] };
+        var count = await sync.CountExportRuleHandOversAsync(ruleIds[0], candidates);
+        var first = await sync.GetExportRuleHandOverPageAsync(ruleIds[0], candidates, Guid.Empty, take: 1);
+        var second = await sync.GetExportRuleHandOverPageAsync(ruleIds[0], candidates, first[0].ConnectedSystemObjectId, take: 1);
+        var third = await sync.GetExportRuleHandOverPageAsync(ruleIds[0], candidates, second[0].ConnectedSystemObjectId, take: 1);
+        var onlyOne = await sync.CountExportRuleHandOversAsync(ruleIds[0], [ruleIds[1]]);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(count, Is.EqualTo(2), "distinct objects, not (object, rule) pairs");
+            Assert.That(first.Concat(second).ToList(), Is.EquivalentTo(new[] { (csoIds[0], mvoIds[0], ruleIds[1]), (csoIds[1], mvoIds[1], ruleIds[2]) }));
+            Assert.That(third, Is.Empty);
+            Assert.That(onlyOne, Is.EqualTo(1));
+            Assert.That(await sync.CountExportRuleHandOversAsync(ruleIds[0], []), Is.Zero);
+        }
+    }
+
+    [Test]
+    public async Task HandOverExportRuleManagedObjectsAsync_RepointsTheJoinAndDropsTheNewManagersCoverageAsync()
+    {
+        var (csoIds, ruleIds) = await SeedAsync(objects: 3, rules: 3);
+        var mvoIds = await JoinAsync(csoIds);
+        foreach (var id in csoIds)
+            await ManageAsync(id, ruleIds[0], ConnectedSystemObjectJoinMethod.Provisioning, ConnectedSystemObjectJoinType.Provisioned);
+        await using (var write = NewContext())
+        {
+            await new PostgresDataRepository(write).Sync.AddExportRuleCoveragesAsync(
+                [Cover(csoIds[0], ruleIds[1]), Cover(csoIds[0], ruleIds[2]), Cover(csoIds[1], ruleIds[2])]);
+        }
+
+        List<(Guid ConnectedSystemObjectId, Guid MetaverseObjectId, int SyncRuleId)> handedOver;
+        await using (var write = NewContext())
+        {
+            var candidates = await write.SyncRules.AsNoTracking().Where(r => r.Id == ruleIds[1] || r.Id == ruleIds[2]).ToListAsync();
+            handedOver = await new PostgresDataRepository(write).Sync.HandOverExportRuleManagedObjectsAsync(ruleIds[0], candidates);
+        }
+
+        await using var read = NewContext();
+        var csos = await read.ConnectedSystemObjects.AsNoTracking().Where(o => csoIds.Contains(o.Id)).ToDictionaryAsync(o => o.Id);
+        var coverage = await read.ExportRuleCoverages.AsNoTracking().Where(c => csoIds.Contains(c.ConnectedSystemObjectId))
+            .Select(c => new { c.ConnectedSystemObjectId, c.SyncRuleId }).ToListAsync();
+        var newManagerName = (await read.SyncRules.AsNoTracking().SingleAsync(r => r.Id == ruleIds[1])).Name;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(handedOver.OrderBy(h => h.ConnectedSystemObjectId).ToList(),
+                Is.EqualTo(new[] { (csoIds[0], mvoIds[0], ruleIds[1]), (csoIds[1], mvoIds[1], ruleIds[2]) }.OrderBy(h => h.Item1).ToList()));
+            Assert.That(csos[csoIds[0]].JoinSyncRuleId, Is.EqualTo(ruleIds[1]), "the lowest covering rule manages it now");
+            Assert.That(csos[csoIds[0]].JoinSyncRuleName, Is.EqualTo(newManagerName));
+            Assert.That(csos[csoIds[1]].JoinSyncRuleId, Is.EqualTo(ruleIds[2]));
+            Assert.That(csos[csoIds[2]].JoinSyncRuleId, Is.EqualTo(ruleIds[0]), "nothing covers it, so it stays joined to the departing rule");
+            Assert.That(csos[csoIds[0]].JoinMethod, Is.EqualTo(ConnectedSystemObjectJoinMethod.Provisioning), "how the object was joined is not rewritten");
+            Assert.That(csos[csoIds[0]].MetaverseObjectId, Is.EqualTo(mvoIds[0]));
+            Assert.That(coverage.Select(c => (c.ConnectedSystemObjectId, c.SyncRuleId)), Is.EquivalentTo(new[] { (csoIds[0], ruleIds[2]) }),
+                "the new manager's own rows go; the other candidate's stays");
+        }
+    }
+
+    [Test]
+    public async Task HandOverExportRuleManagedObjectsAsync_ThenDeletingTheRuleThroughEf_KeepsTheHandOverOnTrackedObjectsAsync()
+    {
+        // The deletion that follows removes the rule through EF, whose client-side SetNull fix-up would overwrite the hand-over on a
+        // tracked object still pointing at the departed rule. The raw write must fix tracked objects up, and detach the coverage it removed.
+        var (csoIds, ruleIds) = await SeedAsync(objects: 1, rules: 2);
+        await JoinAsync(csoIds);
+        await ManageAsync(csoIds[0], ruleIds[0], ConnectedSystemObjectJoinMethod.Provisioning, ConnectedSystemObjectJoinType.Provisioned);
+        await using (var write = NewContext())
+            await new PostgresDataRepository(write).Sync.AddExportRuleCoveragesAsync([Cover(csoIds[0], ruleIds[1])]);
+
+        await using (var worker = NewContext())
+        {
+            worker.ChangeTracker.QueryTrackingBehavior = QueryTrackingBehavior.TrackAll;
+            var trackedCso = await worker.ConnectedSystemObjects.SingleAsync(o => o.Id == csoIds[0]);
+            var trackedCoverage = await worker.ExportRuleCoverages.SingleAsync(c => c.ConnectedSystemObjectId == csoIds[0]);
+            var departing = await worker.SyncRules.SingleAsync(r => r.Id == ruleIds[0]);
+            var candidate = await worker.SyncRules.AsNoTracking().SingleAsync(r => r.Id == ruleIds[1]);
+
+            await new PostgresDataRepository(worker).Sync.HandOverExportRuleManagedObjectsAsync(ruleIds[0], [candidate]);
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(trackedCso.JoinSyncRuleId, Is.EqualTo(ruleIds[1]), "the tracked object is fixed up");
+                Assert.That(trackedCso.JoinSyncRuleName, Is.EqualTo(candidate.Name));
+                Assert.That(worker.Entry(trackedCoverage).State, Is.EqualTo(EntityState.Detached), "the removed coverage row is detached");
+            }
+
+            worker.SyncRules.Remove(departing);
+            await worker.SaveChangesAsync();
+        }
+
+        await using var read = NewContext();
+        var cso = await read.ConnectedSystemObjects.AsNoTracking().SingleAsync(o => o.Id == csoIds[0]);
+        Assert.That(cso.JoinSyncRuleId, Is.EqualTo(ruleIds[1]), "deleting the departed rule left the hand-over in place");
+    }
+
+    private static ExportRuleCoverage Cover(Guid csoId, int ruleId) => new() { ConnectedSystemObjectId = csoId, SyncRuleId = ruleId, Recorded = DateTime.UtcNow };
+
+    private async Task ManageAsync(Guid csoId, int ruleId, ConnectedSystemObjectJoinMethod method, ConnectedSystemObjectJoinType joinType,
+        ConnectedSystemObjectStatus status = ConnectedSystemObjectStatus.Normal)
+    {
+        await using var context = NewContext();
+        var name = (await context.SyncRules.AsNoTracking().SingleAsync(r => r.Id == ruleId)).Name;
+        await context.ConnectedSystemObjects.Where(o => o.Id == csoId).ExecuteUpdateAsync(setters => setters
+            .SetProperty(o => o.JoinSyncRuleId, ruleId)
+            .SetProperty(o => o.JoinSyncRuleName, name)
+            .SetProperty(o => o.JoinMethod, method)
+            .SetProperty(o => o.JoinType, joinType)
+            .SetProperty(o => o.Status, status));
+    }
+
     public enum JoinBreakPath { JoinStateFlush, Disconnect, MetaverseObjectDeletion }
 
     [TestCase(JoinBreakPath.JoinStateFlush)]

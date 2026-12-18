@@ -20,6 +20,12 @@ public class PresentedServerCertificate
     /// </summary>
     public string Thumbprint { get; init; } = string.Empty;
 
+    /// <summary>
+    /// SHA-256 fingerprint, uppercase and unseparated, worked out from <see cref="Data"/>. Empty where there is no
+    /// data.
+    /// </summary>
+    public string FingerprintSha256 => Data.Length == 0 ? string.Empty : Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Data));
+
     public string Subject { get; init; } = string.Empty;
 
     public string Issuer { get; init; } = string.Empty;

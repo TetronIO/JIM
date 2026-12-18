@@ -1949,4 +1949,20 @@
     <value>Recalled {0} attribute value(s) across {1} Metaverse Object(s): {2} re-elected to a surviving contributor, {3} cleared (no remaining contributor); {4} Pending Export(s) staged, {5} export rule recall(s) of values from surviving Connected System Objects, {6} Connected System Object(s) handed to another export rule. The Synchronisation Rule has been deleted.</value>
     <comment>Activity summary of a Synchronisation Rule deletion that recalled its values, with the scope exits it caused (#3256); the earlier SyncRuleDeletionRecalled key stays for Activities recorded before it. {0}: values recalled, {1}: Metaverse Objects processed, {2}: attributes re-elected, {3}: attributes cleared, {4}: Pending Exports staged, {5}: export rule recalls of values from surviving accounts, {6}: accounts handed to another export rule.</comment>
   </data>
+  <data name="ExportRuleDeletionRecalledWithHandOver" xml:space="preserve">
+    <value>Cleared {0} attribute value(s) the export Synchronisation Rule wrote, from {1} Connected System Object(s), {2} of them managed by it; {3} Pending Export(s) staged; {4} Connected System Object(s) handed to another export rule. The Synchronisation Rule has been deleted.</value>
+    <comment>{0}: attribute values cleared, {1}: Connected System Objects changed, {2}: of those, managed by the rule, {3}: Pending Exports staged, {4}: Connected System Objects handed to another export rule</comment>
+  </data>
+  <data name="ExportValuesKeptWithHandOver" xml:space="preserve">
+    <value>The values were kept: {0} value(s) on {1} Connected System Object(s) remain in place. {2} Connected System Object(s) were handed to another export rule, which manages them from now on.</value>
+    <comment>{0}: values kept, {1}: Connected System Objects holding them, {2}: Connected System Objects handed to another export rule</comment>
+  </data>
+  <data name="ExportRuleObjectsHandedOverOnDeletion" xml:space="preserve">
+    <value>{0} Connected System Object(s) the export Synchronisation Rule managed were handed to another export rule, which manages them from now on.</value>
+    <comment>{0}: Connected System Objects handed to another export rule</comment>
+  </data>
+  <data name="ExportRuleRecallObjectsNotFound" xml:space="preserve">
+    <value>{0} Connected System Object(s) the Synchronisation Rule covered were not found, so nothing was recalled from them. Their identifiers are in the service log.</value>
+    <comment>{0}: Connected System Objects not found by the recall</comment>
+  </data>
 </root>

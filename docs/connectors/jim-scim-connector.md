@@ -202,13 +202,13 @@ Every secret is encrypted at rest and is never written to a log.
 
 #### When a connection test fails on the certificate
 
-A provider using a certificate JIM does not yet trust (an internal certificate authority, or a self-signed certificate) fails the connection test. JIM shows you the certificate the provider presented: its subject, the names it was issued for, its issuer, validity dates and thumbprint, along with which check it failed and what to do about it. The same detail appears on a failed Activity and on the Activity's `errorDetail` field in the REST API.
+A provider using a certificate JIM does not yet trust (an internal certificate authority, or a self-signed certificate) fails the connection test. JIM shows you the certificate the provider presented: its subject, the names it was issued for, its issuer, validity dates and SHA-256 fingerprint (with its SHA-1 thumbprint), along with which check it failed and what to do about it. The same detail appears on a failed Activity and on the Activity's `errorDetail` field in the REST API.
 
 **Trusting the certificate is the recommended way to unblock this, and JIM offers it on the certificate itself.** The card shows the certificate chain JIM found, from the root down to the provider's own certificate, and where each came from. Select **Choose what to trust** (or **Trust this certificate**, where JIM found only the provider's own), and JIM reads the chain from the provider again, checks your choice is still in it, and adds it to the Trusted Certificates store. You never have to obtain the certificate file by other means, which for a hosted service is often the hardest part of the exercise.
 
-You are asked to confirm before anything is added, because this is a security decision. Compare the thumbprint against the one the provider's administrator gives you first. Every certificate in the chain makes the connection work; they differ in how long the decision lasts. JIM recommends the root, which survives the renewal of every certificate beneath it, whereas trusting the provider's own certificate has to be repeated each time it is renewed. A self-signed certificate has no separate authority, so there is only one thing to trust.
+You are asked to confirm before anything is added, because this is a security decision. Compare the SHA-256 fingerprint against the one the provider's administrator gives you first, or the SHA-1 thumbprint if that is all they have. Every certificate in the chain makes the connection work; they differ in how long the decision lasts. JIM recommends the root, which survives the renewal of every certificate beneath it, whereas trusting the provider's own certificate has to be repeated each time it is renewed. A self-signed certificate has no separate authority, so there is only one thing to trust.
 
-Reading the certificate again at the moment you confirm is what makes a change detectable. If the provider is presenting something other than what you were shown, JIM trusts nothing and shows you both thumbprints, which is expected after a renewal and worth investigating otherwise.
+Reading the certificate again at the moment you confirm is what makes a change detectable. If the provider is presenting something other than what you were shown, JIM trusts nothing and shows you both fingerprints, which is expected after a renewal and worth investigating otherwise.
 
 **You do not have to wait for a failure.** **Fetch certificate** on the Connected System's settings reads and shows what the provider is presenting before anything has been saved, so configuring a new system is not a cycle of save, fail, come back. Fetching stores nothing; trusting is still the separate, confirmed step.
 
@@ -226,7 +226,7 @@ $reading = Get-JIMConnectedSystemServerCertificate -ConnectedSystemId 42
 $reading.certificate.chain | Format-Table subject, source, downloadedFrom
 
 Approve-JIMConnectedSystemServerCertificate -ConnectedSystemId 42 `
-    -Thumbprint ($reading.certificate.rootThumbprint ?? $reading.certificate.thumbprint) `
+    -FingerprintSha256 ($reading.certificate.rootFingerprintSha256 ?? $reading.certificate.fingerprintSha256) `
     -ChangeReason 'Unblocking the HR Cloud connection test.'
 ```
 

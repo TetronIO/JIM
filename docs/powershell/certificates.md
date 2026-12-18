@@ -69,6 +69,7 @@ Listing returns each certificate's summary; `-Id` returns the certificate in ful
 | `Id` | `guid` |  |
 | `Name` | `string` |  |
 | `Thumbprint` | `string` |  |
+| `FingerprintSha256` | `string` | The certificate's SHA-256 fingerprint, uppercase hexadecimal with no separators: the fingerprint to compare against the one a certificate authority publishes. Empty where JIM could not read the certificate to work it out (a certificate registered by file path whose file is missing). |
 | `Subject` | `string` |  |
 | `Issuer` | `string` |  |
 | `ValidFrom` | `datetime` |  |
@@ -89,6 +90,7 @@ Listing returns each certificate's summary; `-Id` returns the certificate in ful
 | `Id` | `guid` |  |
 | `Name` | `string` |  |
 | `Thumbprint` | `string` |  |
+| `FingerprintSha256` | `string` | The certificate's SHA-256 fingerprint, uppercase hexadecimal with no separators: the fingerprint to compare against the one a certificate authority publishes. Empty where JIM could not read the certificate to work it out (a certificate registered by file path whose file is missing). |
 | `Subject` | `string` |  |
 | `Issuer` | `string` |  |
 | `SerialNumber` | `string` |  |
@@ -144,7 +146,7 @@ Adds a certificate to the trusted store.
 Add-JIMCertificate -Name <string> -Path <string> [-TrustedFor <string[]>] [-Notes <string>] [-ChangeReason <string>] [-PassThru] [-WhatIf] [-Confirm]
 
 # FromIdentityProvider
-Add-JIMCertificate -FromIdentityProvider [-Name <string>] [-Thumbprint <string>] [-ChangeReason <string>] [-Force] [-PassThru] [-WhatIf] [-Confirm]
+Add-JIMCertificate -FromIdentityProvider [-Name <string>] [-FingerprintSha256 <string>] [-Thumbprint <string>] [-ChangeReason <string>] [-Force] [-PassThru] [-WhatIf] [-Confirm]
 
 # FromBase64
 Add-JIMCertificate -Name <string> -CertificateBase64 <string> [-TrustedFor <string[]>] [-Notes <string>] [-ChangeReason <string>] [-PassThru] [-WhatIf] [-Confirm]
@@ -162,11 +164,12 @@ Add-JIMCertificate -Name <string> -CertificateData <byte[]> [-TrustedFor <string
 | `CertificateData` | `byte[]` | Yes (FromData) |  | Raw certificate data as a byte array. |
 | `CertificateBase64` | `string` | Yes (FromBase64) |  | Certificate data as a Base64-encoded string. |
 | `FromIdentityProvider` | `switch` | Yes (FromIdentityProvider) |  | Trusts a certificate JIM's identity provider presents now, for sign-in. |
-| `Thumbprint` | `string` | No (FromIdentityProvider) |  | With `-FromIdentityProvider`, the thumbprint of the certificate to trust, as `Get-JIMIdentityProviderTrust` shows it. Spaces and colons are ignored. Without it, the cmdlet suggests one and asks first. |
+| `FingerprintSha256` | `string` | No (FromIdentityProvider) |  | With `-FromIdentityProvider`, the SHA-256 fingerprint of the certificate to trust, as `Get-JIMIdentityProviderTrust` shows it. Spaces and colons are ignored. Give this or Thumbprint, not both; without either, the cmdlet suggests a certificate and asks first. |
+| `Thumbprint` | `string` | No (FromIdentityProvider) |  | With `-FromIdentityProvider`, the SHA-1 thumbprint of the certificate to trust: the alternative to FingerprintSha256. Spaces and colons are ignored. |
 | `TrustedFor` | `string[]` | No (FromFile, FromBase64, FromData) |  | What the certificate is trusted for: Connectors, SignIn, or both. Connectors when not given. One of `Connectors` or `SignIn`. |
 | `Notes` | `string` | No (FromFile, FromBase64, FromData) |  | Optional notes about the certificate. |
 | `ChangeReason` | `string` | No |  | Optional reason for the change, recorded on the audit Activity and shown in the certificate's Configuration Change History. |
-| `Force` | `switch` | No (FromIdentityProvider) |  | With `-FromIdentityProvider` and no `-Thumbprint`, trusts the suggested certificate without asking. |
+| `Force` | `switch` | No (FromIdentityProvider) |  | With `-FromIdentityProvider` and neither `-FingerprintSha256` nor `-Thumbprint`, trusts the suggested certificate without asking. |
 | `PassThru` | `switch` | No |  | Returns the certificate added, or with `-FromIdentityProvider` the outcome. |
 
 ### Output
@@ -181,8 +184,8 @@ With `-PassThru`, the certificate added, or with `-FromIdentityProvider` the out
 |----------|------|-------------|
 | `Outcome` | `string` | What happened. Only `Trusted` and `TrustedForSignInAsWell` change anything. One of `Trusted`, `TrustedForSignInAsWell`, `AlreadyTrusted`, `ThumbprintNotPresented`, `NameMismatch`, `InvalidChain` or `IdentityProviderUnavailable`. |
 | `Message` | `string` | A sentence explaining the outcome. |
-| `Certificate` | `object` | The certificate as it now sits in the JIM certificate store, where it is there. It has `Id`, `Name`, `Thumbprint`, `Subject`, `Issuer`, `SerialNumber`, `ValidFrom`, `ValidTo`, `SourceType`, `FilePath`, `IsEnabled`, `CreatedAt`, `CreatedBy`, `Notes`, `IsExpired`, `IsExpiringSoon`, `DaysUntilExpiry`, `TrustedFor`, `UsedBySignIn` and `SignInDependsOnIt`. |
-| `Status` | `object` | The identity provider's status after the request: `Trusted` once a certificate that vouches for it is trusted. It has `State`, `Host`, `TrustedBy`, `Message`, `CheckedUtc`, `PresentedChain`, `UnsentIssuer`, `SuggestedThumbprint`, `VouchingCertificates` and `TrustExpiresSoon`. |
+| `Certificate` | `object` | The certificate as it now sits in the JIM certificate store, where it is there. It has `Id`, `Name`, `Thumbprint`, `FingerprintSha256`, `Subject`, `Issuer`, `SerialNumber`, `ValidFrom`, `ValidTo`, `SourceType`, `FilePath`, `IsEnabled`, `CreatedAt`, `CreatedBy`, `Notes`, `IsExpired`, `IsExpiringSoon`, `DaysUntilExpiry`, `TrustedFor`, `UsedBySignIn` and `SignInDependsOnIt`. |
+| `Status` | `object` | The identity provider's status after the request: `Trusted` once a certificate that vouches for it is trusted. It has `State`, `Host`, `TrustedBy`, `Message`, `CheckedUtc`, `PresentedChain`, `UnsentIssuer`, `SuggestedThumbprint`, `SuggestedFingerprintSha256`, `VouchingCertificates` and `TrustExpiresSoon`. |
 <!-- END GENERATED: Add-JIMCertificate -->
 
 ### Examples
@@ -491,10 +494,11 @@ The identity provider's trust status.
 | `TrustedBy` | `string` | What trusts the certificate: the operating system, or the JIM certificate store. Empty unless the state is `Trusted`. One of `TrustedByOperatingSystem`, `TrustedByJimCertificateStore`, `Untrusted`, `NameMismatch` or `NoCertificate`. |
 | `Message` | `string` | A sentence explaining the state. |
 | `CheckedUtc` | `datetime` | When JIM last checked. |
-| `PresentedChain` | `object[]` | The chain as presented, the identity provider's own certificate first. Each has `Subject`, `CommonName`, `Issuer`, `Thumbprint`, `ValidFrom`, `ValidTo`, `IsServerCertificate`, `TrustedCertificateId` and `TrustedFor`. |
+| `PresentedChain` | `object[]` | The chain as presented, the identity provider's own certificate first. Each has `Subject`, `CommonName`, `Issuer`, `Thumbprint`, `FingerprintSha256`, `ValidFrom`, `ValidTo`, `IsServerCertificate`, `TrustedCertificateId` and `TrustedFor`. |
 | `UnsentIssuer` | `string` | The certificate authority that issued the top of the presented chain, where the identity provider did not send it. That is usually the root, which outlasts every other certificate in the chain, so it is the best one to trust; fetch it from your certificate authority and add it with `POST /api/v1/certificates/upload`. |
 | `SuggestedThumbprint` | `string` | The thumbprint of the highest certificate the identity provider presented: the one to name when trusting a certificate it presents. |
-| `VouchingCertificates` | `object[]` | The certificates in the JIM certificate store that vouch for the identity provider now. Returned to administrators only; empty otherwise. Each has `Subject`, `CommonName`, `Issuer`, `Thumbprint`, `ValidFrom`, `ValidTo`, `IsServerCertificate`, `TrustedCertificateId` and `TrustedFor`. |
+| `SuggestedFingerprintSha256` | `string` | The SHA-256 fingerprint of the same certificate as `suggestedThumbprint`: the one to name when trusting a certificate it presents. |
+| `VouchingCertificates` | `object[]` | The certificates in the JIM certificate store that vouch for the identity provider now. Returned to administrators only; empty otherwise. Each has `Subject`, `CommonName`, `Issuer`, `Thumbprint`, `FingerprintSha256`, `ValidFrom`, `ValidTo`, `IsServerCertificate`, `TrustedCertificateId` and `TrustedFor`. |
 | `TrustExpiresSoon` | `bool` | Whether every certificate that vouches for the identity provider expires within 30 days. Returned to administrators only; empty otherwise. |
 <!-- END GENERATED: Get-JIMIdentityProviderTrust -->
 
@@ -542,7 +546,7 @@ The certificate the server presented, the chain JIM built from it, which check i
 
 | Property | Type | Description |
 |----------|------|-------------|
-| `Certificate` | `object` | The certificate the server presented and which check it fails, judged as the connection will be: with the JIM certificate store taken into account, counting only a root trusted there where the connection needs one (`TrustAnchorMustBeRoot`). It has `Host`, `Port`, `FailureReason`, `Subject`, `Issuer`, `SubjectAlternativeNames`, `ValidFrom`, `ValidTo`, `Thumbprint`, `SignatureAlgorithm`, `IsSelfSigned`, `IssuerThumbprint`, `IsIssuerCertificateAvailable`, `Chain`, `IsChainComplete`, `MissingIssuer`, `RootThumbprint`, `RootSubject`, `Remediation`, `TrustAnchorMustBeRoot`, `IsExpired` and `IsNotYetValid`. |
+| `Certificate` | `object` | The certificate the server presented and which check it fails, judged as the connection will be: with the JIM certificate store taken into account, counting only a root trusted there where the connection needs one (`TrustAnchorMustBeRoot`). It has `Host`, `Port`, `FailureReason`, `Subject`, `Issuer`, `SubjectAlternativeNames`, `ValidFrom`, `ValidTo`, `Thumbprint`, `FingerprintSha256`, `SignatureAlgorithm`, `IsSelfSigned`, `IssuerThumbprint`, `IssuerFingerprintSha256`, `IsIssuerCertificateAvailable`, `Chain`, `IsChainComplete`, `MissingIssuer`, `RootThumbprint`, `RootFingerprintSha256`, `RootSubject`, `Remediation`, `TrustAnchorMustBeRoot`, `IsExpired` and `IsNotYetValid`. |
 | `ReadAt` | `datetime` | When the server was asked, so a caller knows how current the answer is. |
 <!-- END GENERATED: Get-JIMConnectedSystemServerCertificate -->
 
@@ -584,6 +588,10 @@ JIM reads the certificate from the server again, checks it against the thumbprin
 ### Syntax
 
 ```powershell
+# BySha256 (default)
+Approve-JIMConnectedSystemServerCertificate -ConnectedSystemId <int> -FingerprintSha256 <string> [-ChangeReason <string>] [-SettingValues <hashtable>] [-PassThru] [-WhatIf] [-Confirm]
+
+# ByThumbprint
 Approve-JIMConnectedSystemServerCertificate -ConnectedSystemId <int> -Thumbprint <string> [-ChangeReason <string>] [-SettingValues <hashtable>] [-PassThru] [-WhatIf] [-Confirm]
 ```
 
@@ -592,7 +600,8 @@ Approve-JIMConnectedSystemServerCertificate -ConnectedSystemId <int> -Thumbprint
 | Name | Type | Required | Default | Description |
 |------|------|----------|---------|-------------|
 | `ConnectedSystemId` | `int` | Yes |  | The ID of the Connected System whose server is asked. Accepts pipeline input by property name, `ConnectedSystemId` or `Id`. |
-| `Thumbprint` | `string` | Yes |  | The thumbprint to trust, as read from the server. JIM reads the server again and trusts whichever certificate in the chain matches. Spaces and colons between the pairs are ignored. |
+| `FingerprintSha256` | `string` | Yes (BySha256) |  | The SHA-256 fingerprint of the certificate to trust, as read from the server. JIM reads the server again and trusts whichever certificate in the chain matches. Spaces and colons between the pairs are ignored. |
+| `Thumbprint` | `string` | Yes (ByThumbprint) |  | The SHA-1 thumbprint of the certificate to trust: the alternative to FingerprintSha256, matched the same way. Spaces and colons between the pairs are ignored. |
 | `ChangeReason` | `string` | No |  | Why the certificate was trusted, recorded on the Activity and in the certificate's change history. JIM records a sentence naming the Connected System when none is given. |
 | `SettingValues` | `hashtable` | No |  | Connectivity settings entered but not yet saved, keyed by setting ID, as for `Get-JIMConnectedSystemServerCertificate`. |
 | `PassThru` | `switch` | No |  | Returns the outcome, with the certificate as it now sits in the certificate store. |
@@ -603,12 +612,14 @@ With `-PassThru`, the outcome; otherwise nothing.
 
 | Property | Type | Description |
 |----------|------|-------------|
-| `Outcome` | `string` | What happened: Trusted when the certificate was added to the certificate store, AlreadyTrusted when it was there already, ThumbprintMismatch when the server presented a different certificate from the one named. The other values say why nothing could be trusted. One of `Trusted`, `AlreadyTrusted`, `ThumbprintMismatch`, `ConnectedSystemNotFound`, `NotConfiguredForSecureConnection`, `ServerUnreachable`, `InvalidChain` or `RootRequired`. |
+| `Outcome` | `string` | What happened: Trusted when the certificate was added to the certificate store, AlreadyTrusted when it was there already, ThumbprintMismatch when the server presented a different certificate from the one named (by fingerprint or thumbprint). The other values say why nothing could be trusted. One of `Trusted`, `AlreadyTrusted`, `ThumbprintMismatch`, `ConnectedSystemNotFound`, `NotConfiguredForSecureConnection`, `ServerUnreachable`, `InvalidChain` or `RootRequired`. |
 | `Message` | `string` | A sentence explaining the outcome. |
-| `Certificate` | `object` | The certificate as it now sits in the certificate store; empty unless the Outcome is Trusted. It has `Id`, `Name`, `Thumbprint`, `Subject`, `Issuer`, `SerialNumber`, `ValidFrom`, `ValidTo`, `SourceType`, `FilePath`, `IsEnabled`, `CreatedAt`, `CreatedBy`, `Notes`, `IsExpired`, `IsExpiringSoon`, `DaysUntilExpiry`, `TrustedFor`, `UsedBySignIn` and `SignInDependsOnIt`. |
-| `ExpectedThumbprint` | `string` | The thumbprint named in the request; set when the Outcome is ThumbprintMismatch. |
+| `Certificate` | `object` | The certificate as it now sits in the certificate store; empty unless the Outcome is Trusted. It has `Id`, `Name`, `Thumbprint`, `FingerprintSha256`, `Subject`, `Issuer`, `SerialNumber`, `ValidFrom`, `ValidTo`, `SourceType`, `FilePath`, `IsEnabled`, `CreatedAt`, `CreatedBy`, `Notes`, `IsExpired`, `IsExpiringSoon`, `DaysUntilExpiry`, `TrustedFor`, `UsedBySignIn` and `SignInDependsOnIt`. |
+| `ExpectedThumbprint` | `string` | The thumbprint named in the request, without separators; set when the Outcome is ThumbprintMismatch and the request named a thumbprint. |
+| `ExpectedFingerprintSha256` | `string` | The SHA-256 fingerprint named in the request, without separators; set when the Outcome is ThumbprintMismatch and the request named a SHA-256 fingerprint. |
 | `PresentedThumbprint` | `string` | The thumbprint of the certificate the server presents now; set when the Outcome is ThumbprintMismatch, so the two can be compared. |
-| `StoredIntermediates` | `object[]` | The certificate authorities JIM stored with the certificate because it downloaded them rather than the server sending them; without them a connection could not link the two. Empty unless the Outcome is Trusted. Each has `Id`, `Name`, `Thumbprint`, `Subject`, `Issuer`, `SerialNumber`, `ValidFrom`, `ValidTo`, `SourceType`, `FilePath`, `IsEnabled`, `CreatedAt`, `CreatedBy`, `Notes`, `IsExpired`, `IsExpiringSoon`, `DaysUntilExpiry`, `TrustedFor`, `UsedBySignIn` and `SignInDependsOnIt`. |
+| `PresentedFingerprintSha256` | `string` | The SHA-256 fingerprint of the certificate the server presents now; set when the Outcome is ThumbprintMismatch, so the two can be compared. |
+| `StoredIntermediates` | `object[]` | The certificate authorities JIM stored with the certificate because it downloaded them rather than the server sending them; without them a connection could not link the two. Empty unless the Outcome is Trusted. Each has `Id`, `Name`, `Thumbprint`, `FingerprintSha256`, `Subject`, `Issuer`, `SerialNumber`, `ValidFrom`, `ValidTo`, `SourceType`, `FilePath`, `IsEnabled`, `CreatedAt`, `CreatedBy`, `Notes`, `IsExpired`, `IsExpiringSoon`, `DaysUntilExpiry`, `TrustedFor`, `UsedBySignIn` and `SignInDependsOnIt`. |
 <!-- END GENERATED: Approve-JIMConnectedSystemServerCertificate -->
 
 ### Examples

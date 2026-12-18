@@ -206,4 +206,13 @@
   <data name="SyncRuleDeletionRecalledWithScopeExits" xml:space="preserve">
     <value>Recalled {0} attribute value(s) across {1} Metaverse Object(s): {2} re-elected to a surviving contributor, {3} cleared (no remaining contributor); {4} Pending Export(s) staged, {5} export rule recall(s) of values from surviving Connected System Objects, {6} Connected System Object(s) handed to another export rule. The Synchronization Rule has been deleted.</value>
   </data>
+  <data name="ExportRuleDeletionRecalledWithHandOver" xml:space="preserve">
+    <value>Cleared {0} attribute value(s) the export Synchronization Rule wrote, from {1} Connected System Object(s), {2} of them managed by it; {3} Pending Export(s) staged; {4} Connected System Object(s) handed to another export rule. The Synchronization Rule has been deleted.</value>
+  </data>
+  <data name="ExportRuleObjectsHandedOverOnDeletion" xml:space="preserve">
+    <value>{0} Connected System Object(s) the export Synchronization Rule managed were handed to another export rule, which manages them from now on.</value>
+  </data>
+  <data name="ExportRuleRecallObjectsNotFound" xml:space="preserve">
+    <value>{0} Connected System Object(s) the Synchronization Rule covered were not found, so nothing was recalled from them. Their identifiers are in the service log.</value>
+  </data>
 </root>

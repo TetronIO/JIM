@@ -59,7 +59,7 @@ JIM's cryptography is listed, with its quantum status, on [Cryptography](../admi
 | Hybrid post-quantum key exchange | `X25519MLKEM768` offered first on every TLS connection JIM accepts or makes | :material-check-circle-outline:{ .jim-yes role="img" aria-label="Yes" } Available |
 | ML-DSA certificate authorities | Servers JIM connects to can chain to an ML-DSA certificate authority in JIM's certificate store | :material-check-circle-outline:{ .jim-yes role="img" aria-label="Yes" } Available |
 | ML-DSA-signed tokens | Sign-in and REST API tokens signed by an identity provider with ML-DSA | Planned |
-| SHA-256 certificate fingerprints | A SHA-256 fingerprint shown and accepted beside each certificate's SHA-1 thumbprint | Planned |
+| SHA-256 certificate fingerprints | A SHA-256 fingerprint shown and accepted beside each certificate's SHA-1 thumbprint | :material-check-circle-outline:{ .jim-yes role="img" aria-label="Yes" } Available |
 | Replaceable algorithms | API key hashing, Connectors and token validation can move to a different algorithm without invalidating existing API keys or breaking sign-in | Planned |
 | An ML-DSA certificate from the installer | The installer's HTTPS certificate signed with ML-DSA | Depends on browsers accepting ML-DSA certificates |
 | Post-quantum release signing | Container images signed with a post-quantum algorithm | Depends on the signing service supporting one |

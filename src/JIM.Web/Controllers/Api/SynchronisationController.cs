@@ -3424,20 +3424,20 @@ public class SynchronisationController(
     /// Trust the certificate a Connected System's server presents
     /// </summary>
     /// <remarks>
-    /// Reads the certificate from the server again, checks it against the thumbprint supplied, and adds it to the
-    /// JIM certificate store through the audited path. The thumbprint is required and a mismatch is refused: reading
-    /// again at the moment of the decision is what makes a certificate that changed since it was shown detectable
-    /// rather than waved through. Any certificate in the server's chain can be named: the server's own, an
-    /// intermediate certificate authority, or the root (<c>rootThumbprint</c> in the read), which survives the renewal
-    /// of everything beneath it. Intermediates JIM had to download, rather than the server sending them, are stored
+    /// Reads the certificate from the server again, checks it against the SHA-256 fingerprint (or SHA-1 thumbprint)
+    /// supplied, and adds it to the JIM certificate store through the audited path. One of the two is required and a
+    /// mismatch is refused: reading again at the moment of the decision is what makes a certificate that changed
+    /// since it was shown detectable rather than waved through. Any certificate in the server's chain can be named:
+    /// the server's own, an intermediate certificate authority, or the root (<c>rootFingerprintSha256</c> in the
+    /// read), which survives the renewal of everything beneath it. Intermediates JIM had to download, rather than the server sending them, are stored
     /// alongside a certificate above them and listed in <c>storedIntermediates</c>.
     /// </remarks>
     /// <param name="connectedSystemId">The Connected System whose server is asked.</param>
-    /// <param name="request">The thumbprint being trusted, and optionally why.</param>
+    /// <param name="request">The fingerprint or thumbprint being trusted, and optionally why.</param>
     /// <returns>The outcome, including the certificate as it now sits in the store.</returns>
     /// <response code="201">The certificate was added to the JIM certificate store.</response>
     /// <response code="200">The certificate was already in the store, so there was nothing to do.</response>
-    /// <response code="400">No thumbprint was supplied, the Connected System is not configured to make an encrypted connection, a certificate authority in the server's chain cannot be relied on (outcome <c>InvalidChain</c>), or the connection accepts only the root of the chain, as Oracle Database over TCPS does, and something else was chosen (outcome <c>RootRequired</c>).</response>
+    /// <response code="400">Neither a fingerprint nor a thumbprint was supplied, both were, the fingerprint is not a SHA-256 fingerprint, the Connected System is not configured to make an encrypted connection, a certificate authority in the server's chain cannot be relied on (outcome <c>InvalidChain</c>), or the connection accepts only the root of the chain, as Oracle Database over TCPS does, and something else was chosen (outcome <c>RootRequired</c>).</response>
     /// <response code="404">No Connected System with that identifier exists.</response>
     /// <response code="409">The server is presenting a different certificate from the one named, so nothing was trusted.</response>
     /// <response code="502">The server could not be reached to read its certificate again, so nothing was trusted.</response>
@@ -3451,15 +3451,15 @@ public class SynchronisationController(
     [ProducesResponseType(typeof(TrustServerCertificateResponse), StatusCodes.Status502BadGateway)]
     public async Task<IActionResult> TrustServerCertificateAsync(int connectedSystemId, [FromBody] TrustServerCertificateRequest request)
     {
-        if (string.IsNullOrWhiteSpace(request.Thumbprint))
-            return BadRequest(ApiErrorResponse.ValidationError("A thumbprint is required. JIM will not trust whatever a server happens to be presenting."));
+        if (!CertificateSelection.TryResolve(request.Thumbprint, request.FingerprintSha256, "a server", out var expectedFingerprint, out var selectionError))
+            return BadRequest(ApiErrorResponse.ValidationError(selectionError!));
 
         _logger.LogInformation("Trusting the server certificate for Connected System: {Id}", connectedSystemId);
         var drafts = ServerCertificateDraftSettings.ToDrafts(request.SettingValues);
         var apiKey = await GetCurrentApiKeyAsync();
         var result = apiKey != null
-            ? await _application.Certificates.TrustServerCertificateAsync(connectedSystemId, request.Thumbprint, apiKey, request.ChangeReason, drafts)
-            : await _application.Certificates.TrustServerCertificateAsync(connectedSystemId, request.Thumbprint, await GetCurrentUserAsync(), request.ChangeReason, drafts);
+            ? await _application.Certificates.TrustServerCertificateAsync(connectedSystemId, expectedFingerprint, apiKey, request.ChangeReason, drafts)
+            : await _application.Certificates.TrustServerCertificateAsync(connectedSystemId, expectedFingerprint, await GetCurrentUserAsync(), request.ChangeReason, drafts);
 
         var response = TrustServerCertificateResponse.FromResult(result);
 
@@ -4896,7 +4896,9 @@ public class SynchronisationController(
     /// Quantifies the values the Synchronisation Rule's Attribute Flow mappings currently contribute to the
     /// Metaverse: per-attribute value and object counts plus totals. Use it before deleting the rule to
     /// understand what a recall would withdraw, or what a keep would leave in place with no provenance.
-    /// Count queries only; no value rows are materialised.
+    /// Count queries only; no value rows are materialised. For an export rule it also reports how many Connected System
+    /// Objects the rule manages, and how many of those another export rule would take over on deletion; the rest stay
+    /// joined, managed by no export rule, and are never deprovisioned.
     /// </remarks>
     /// <param name="id">The unique identifier of the Synchronisation Rule.</param>
     /// <returns>The contributed-values summary.</returns>

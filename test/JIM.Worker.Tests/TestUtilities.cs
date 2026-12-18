@@ -115,12 +115,15 @@ public static class TestUtilities
     /// <summary>
     /// Stubs the two reads a configuration change makes after an export Synchronisation Rule or Attribute Flow is saved,
     /// disabled or deleted: the check for queued Pending Export changes the change left without authority reads the
-    /// Connected System's rules and the candidate queue. Both answer empty, so the check finds nothing to withdraw. Call
-    /// it straight after creating the mock, before any more specific setup, which then takes precedence.
+    /// Connected System's rules and the candidate queue. Both answer empty, so the check finds nothing to withdraw. Deleting
+    /// an export rule also reads every rule for the hand-over of the objects it manages (#3293), which likewise answers empty,
+    /// so nothing is handed over. Call it straight after creating the mock, before any more specific setup, which then takes
+    /// precedence.
     /// </summary>
     public static Mock<ISyncRepository> StubQueuedChangeWithdrawal(Mock<ISyncRepository> syncRepository)
     {
         syncRepository.Setup(r => r.GetSyncRulesAsync(It.IsAny<int>(), It.IsAny<bool>(), It.IsAny<bool>())).ReturnsAsync([]);
+        syncRepository.Setup(r => r.GetAllSyncRulesAsync(It.IsAny<bool>())).ReturnsAsync([]);
         syncRepository.Setup(r => r.GetUpdatePendingExportsWithQueuedChangesPossiblyWithoutAuthorityAsync(It.IsAny<int>(), It.IsAny<IReadOnlyCollection<int>>()))
             .ReturnsAsync([]);
         return syncRepository;

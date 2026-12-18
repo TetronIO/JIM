@@ -141,4 +141,70 @@ Describe 'Get-JIMContributedValuesImpactText' {
             $text | Should -Be '1 attribute(s) on 312 Connected System Object(s) will be KEPT, and JIM will no longer manage these values'
         }
     }
+
+    It 'States the hand-over and the objects left unmanaged for an export rule that manages objects (#3293)' {
+        InModuleScope JIM {
+            $valueSummary = [PSCustomObject]@{
+                Attributes        = @([PSCustomObject]@{ AttributeId = 7; AttributeName = 'employeeType'; ValueCount = 10; ObjectCount = 10 })
+                TotalValues       = 10
+                TotalObjects      = 10
+                Holder            = 'ConnectedSystemObjects'
+                ManagedObjects    = 10
+                ObjectsToHandOver = 4
+            }
+
+            $text = Get-JIMContributedValuesImpactText -Summary $valueSummary
+
+            $text | Should -Match '4 Connected System Object\(s\) it manages will be handed to another export rule'
+            $text | Should -Match '6 Connected System Object\(s\) it manages will stay joined, managed by no export rule \(not deprovisioned\)'
+        }
+    }
+
+    It 'Leaves out a hand-over clause whose count is zero' {
+        InModuleScope JIM {
+            $valueSummary = [PSCustomObject]@{
+                Attributes        = @([PSCustomObject]@{ AttributeId = 7; AttributeName = 'employeeType'; ValueCount = 3; ObjectCount = 3 })
+                TotalValues       = 3
+                TotalObjects      = 3
+                Holder            = 'ConnectedSystemObjects'
+                ManagedObjects    = 3
+                ObjectsToHandOver = 3
+            }
+
+            $text = Get-JIMContributedValuesImpactText -Summary $valueSummary
+
+            $text | Should -Match 'handed to another export rule'
+            $text | Should -Not -Match 'stay joined'
+        }
+    }
+
+    It 'Still describes the managed objects when the export rule wrote no value to recall' {
+        InModuleScope JIM {
+            $valueSummary = [PSCustomObject]@{
+                Attributes        = @()
+                TotalValues       = 0
+                TotalObjects      = 5
+                Holder            = 'ConnectedSystemObjects'
+                ManagedObjects    = 5
+                ObjectsToHandOver = 0
+            }
+
+            $text = Get-JIMContributedValuesImpactText -Summary $valueSummary
+
+            $text | Should -Be '5 Connected System Object(s) it manages will stay joined, managed by no export rule (not deprovisioned)'
+        }
+    }
+
+    It 'Says nothing about managed objects for an import rule' {
+        InModuleScope JIM {
+            $valueSummary = [PSCustomObject]@{
+                Attributes   = @([PSCustomObject]@{ AttributeId = 1; AttributeName = 'Department'; ValueCount = 2; ObjectCount = 2 })
+                TotalValues  = 2
+                TotalObjects = 2
+                Holder       = 'MetaverseObjects'
+            }
+
+            Get-JIMContributedValuesImpactText -Summary $valueSummary | Should -Not -Match 'manages'
+        }
+    }
 }

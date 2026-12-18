@@ -84,4 +84,7 @@
   <data name="ExportJoinKeptAfterDisableScopeUndecided" xml:space="preserve">
     <value>Das Konto wurde deaktiviert, aber seine Verknüpfung blieb erhalten: JIM konnte nicht entscheiden, ob eine Importregel das Objekt weiterhin abdeckt.</value>
   </data>
+  <data name="ExportRuleHandOverOnDeletion" xml:space="preserve">
+    <value>„{0}“ wurde gelöscht. „{1}“ deckt dieses Objekt ab und verwaltet es daher ab sofort.</value>
+  </data>
 </root>

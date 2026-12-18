@@ -1530,10 +1530,6 @@
     <value>unknown</value>
     <comment>Shown in place of a date the certificate does not give</comment>
   </data>
-  <data name="CertFieldThumbprint" xml:space="preserve">
-    <value>Thumbprint</value>
-    <comment>Field label for the certificate thumbprint</comment>
-  </data>
   <data name="CertFieldSignature" xml:space="preserve">
     <value>Signature</value>
     <comment>Field label for the signature algorithm</comment>
@@ -1715,7 +1711,7 @@
     <comment>Closes the sentence after the store link</comment>
   </data>
   <data name="TrustCheckThumbprint" xml:space="preserve">
-    <value>Check the thumbprint against the one the server's administrator gives you before you continue.</value>
+    <value>Check its SHA-256 fingerprint against the one the server's administrator gives you before you continue, or its SHA-1 thumbprint if that is all they have.</value>
     <comment>Last sentence of the confirmation</comment>
   </data>
   <data name="TrustTableTrusting" xml:space="preserve">
@@ -1725,10 +1721,6 @@
   <data name="TrustPresentedBy" xml:space="preserve">
     <value>Presented by</value>
     <comment>Table row label naming the server that presents the certificate</comment>
-  </data>
-  <data name="TrustThumbprintToCheck" xml:space="preserve">
-    <value>Thumbprint to check</value>
-    <comment>Label of the thumbprint the administrator compares</comment>
   </data>
   <data name="TrustChangeReasonLabel" xml:space="preserve">
     <value>Change reason</value>
@@ -2453,5 +2445,13 @@
   <data name="SettingsTabGroupAtLeast" xml:space="preserve">
     <value>Provide a value for at least one of the following settings:</value>
     <comment>Caption of a required group that needs at least one value</comment>
+  </data>
+  <data name="CertFieldFingerprintSha256" xml:space="preserve">
+    <value>SHA-256</value>
+    <comment>Label of a certificate's SHA-256 fingerprint on the server certificate card.</comment>
+  </data>
+  <data name="CertFieldThumbprintSha1" xml:space="preserve">
+    <value>SHA-1</value>
+    <comment>Label of a certificate's SHA-1 thumbprint on the server certificate card.</comment>
   </data>
 </root>
