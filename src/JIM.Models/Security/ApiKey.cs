@@ -31,7 +31,8 @@ public class ApiKey : IAuditable
     public string? Description { get; set; }
 
     /// <summary>
-    /// SHA256 hash of the API key. The plaintext key is never stored.
+    /// The hash of the API key's secret, prefixed with the algorithm that made it (for example <c>sha384$</c>); a hash
+    /// with no prefix is SHA-256. The secret itself is never stored.
     /// </summary>
     public string KeyHash { get; set; } = string.Empty;
 

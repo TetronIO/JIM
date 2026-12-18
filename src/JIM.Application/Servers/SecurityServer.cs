@@ -384,11 +384,52 @@ public class SecurityServer
     }
 
     /// <summary>
-    /// Gets an API key by its hash. Used for authentication.
+    /// Finds the API key a secret belongs to, whichever algorithm its stored hash was made with. Used for
+    /// authentication.
     /// </summary>
-    public async Task<ApiKey?> GetApiKeyByHashAsync(string keyHash)
+    /// <returns>The key, or null when no key has this secret.</returns>
+    /// <exception cref="InvalidOperationException">More than one key has this secret, so neither can be trusted.</exception>
+    public async Task<ApiKey?> FindApiKeyAsync(string secret)
     {
-        return await Application.Repository.ApiKeys.GetByHashAsync(keyHash);
+        var matches = await Application.Repository.ApiKeys.GetByHashesAsync(ApiKeyMaterial.CandidateHashes(secret));
+        return matches.Count switch
+        {
+            0 => null,
+            1 => matches[0],
+            // A random 256-bit secret cannot collide by chance, so two matches mean something stored one secret
+            // twice. Authenticating as either would be a guess, so refuse and name the keys for the administrator.
+            _ => throw new InvalidOperationException(
+                $"{matches.Count} API keys have the same secret ({string.Join(", ", matches.Select(k => k.KeyPrefix))}); delete all but one.")
+        };
+    }
+
+    /// <summary>
+    /// Rewrites an API key's stored hash with <see cref="ApiKeyMaterial.CurrentHashAlgorithm"/> when it was made with an
+    /// older algorithm, using the secret the key was just presented with. Called after the key authenticates, so keys
+    /// move to the current algorithm as they are used, without being reissued.
+    /// </summary>
+    /// <param name="apiKey">The key, as found by <see cref="FindApiKeyAsync"/>.</param>
+    /// <param name="secret">The secret it was presented with.</param>
+    /// <returns>Whether the stored hash was rewritten; false when it was already current, or another request rewrote it
+    /// first.</returns>
+    /// <exception cref="ArgumentException">The secret is not this key's.</exception>
+    public async Task<bool> UpgradeApiKeyHashAsync(ApiKey apiKey, string secret)
+    {
+        if (!ApiKeyMaterial.NeedsRehash(apiKey.KeyHash))
+            return false;
+
+        // Never write a hash the key was not found by: that would replace a working credential with another secret's.
+        if (!ApiKeyMaterial.CandidateHashes(secret).Contains(apiKey.KeyHash, StringComparer.Ordinal))
+            throw new ArgumentException("The secret is not this API key's.", nameof(secret));
+
+        var newHash = ApiKeyMaterial.Hash(secret);
+        if (!await Application.Repository.ApiKeys.UpgradeKeyHashAsync(apiKey.Id, apiKey.KeyHash, newHash))
+            return false;
+
+        Log.Information("UpgradeApiKeyHashAsync: Moved API key (prefix: {KeyPrefix}) from {OldAlgorithm} to {NewAlgorithm}.",
+            apiKey.KeyPrefix, ApiKeyMaterial.AlgorithmOf(apiKey.KeyHash), ApiKeyMaterial.CurrentHashAlgorithm);
+        apiKey.KeyHash = newHash;
+        return true;
     }
 
     /// <summary>
@@ -398,16 +439,19 @@ public class SecurityServer
 
     /// <summary>
     /// Makes sure the infrastructure API key named by the JIM_INFRASTRUCTURE_API_KEY environment variable can be used,
-    /// called at every JIM.Web startup. Creates the key with the Administrator role when none has this hash, and
+    /// called at every JIM.Web startup. Creates the key with the Administrator role when none has this secret, and
     /// renews its expiry when it has expired, so that restarting JIM always restores a working recovery key (for
     /// example after a Factory Reset removed every administrator). A key an administrator disabled stays disabled,
     /// and a key that has not yet expired, or never expires, is left as it is.
     /// </summary>
-    public async Task<InfrastructureApiKeyOutcome> EnsureInfrastructureApiKeyAsync(string keyHash, string keyPrefix)
+    /// <param name="secret">The key's secret, the environment variable's value.</param>
+    public async Task<InfrastructureApiKeyOutcome> EnsureInfrastructureApiKeyAsync(string secret)
     {
-        var existingKey = await GetApiKeyByHashAsync(keyHash);
+        var existingKey = await FindApiKeyAsync(secret);
         if (existingKey != null)
         {
+            await UpgradeApiKeyHashAsync(existingKey, secret);
+
             if (!existingKey.IsEnabled)
                 return InfrastructureApiKeyOutcome.Disabled;
 
@@ -429,8 +473,8 @@ public class SecurityServer
             Id = Guid.NewGuid(),
             Name = "Infrastructure Key",
             Description = "Auto-created from the JIM_INFRASTRUCTURE_API_KEY environment variable. It works for 24 hours, and restarting JIM renews it once it has expired.",
-            KeyHash = keyHash,
-            KeyPrefix = keyPrefix,
+            KeyHash = ApiKeyMaterial.Hash(secret),
+            KeyPrefix = secret[..12],
             ExpiresAt = DateTime.UtcNow.Add(InfrastructureApiKeyLifetime),
             IsEnabled = true,
             IsInfrastructureKey = true,

@@ -17,3 +17,15 @@ public enum ConfigurationSnapshotNodeType
     /// <summary>A collection of object nodes, each typically carrying a stable <see cref="ConfigurationSnapshotNode.ItemId"/>.</summary>
     Collection
 }
+
+/// <summary>
+/// The keyed-hash algorithm that stands in for a secret value in a configuration snapshot.
+/// </summary>
+public enum ConfigurationSecretHashAlgorithm
+{
+    /// <summary>HMAC-SHA-256, stored unmarked: every secret recorded so far is in this form.</summary>
+    HmacSha256 = 0,
+
+    /// <summary>HMAC-SHA-384, stored marked <c>hmac-sha384$</c>.</summary>
+    HmacSha384 = 1
+}

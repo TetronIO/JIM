@@ -12,7 +12,7 @@ audience: administrator
 ```jim-diagram
 archetype: anatomy
 title: What an API key is made of
-desc: "An API key is the prefix jim_ak_, which stays visible so you can tell keys apart, followed by a random secret that is shown once, when the key is created. JIM stores only a SHA-256 hash of the secret, so a lost secret means a new key. Each key also carries its Roles, which decide what it may do; an expiry date or none; an enabled flag; and the time and source IP of its last use."
+desc: "An API key is the prefix jim_ak_, which stays visible so you can tell keys apart, followed by a random secret that is shown once, when the key is created. JIM stores only a SHA-384 hash of the secret, so a lost secret means a new key. Each key also carries its Roles, which decide what it may do; an expiry date or none; an enabled flag; and the time and source IP of its last use."
 subject:
   kind: value
   parts:
@@ -28,7 +28,7 @@ properties:
 
 ## :material-eye-outline: One-time disclosure
 
-The full secret value of an API key is returned **only once**, at the moment the key is created. After that, only the key prefix is visible. JIM stores only a SHA-256 hash of the key; the plaintext is never persisted, and there is no way to recover it.
+The full secret value of an API key is returned **only once**, at the moment the key is created. After that, only the key prefix is visible. JIM stores only a SHA-384 hash of the key; the plaintext is never persisted, and there is no way to recover it. A key created by an earlier version of JIM has a SHA-256 hash; it keeps working, and JIM replaces its hash with SHA-384 the first time the key is used, with nothing for you to do.
 
 If you lose the secret, you must delete the key and create a new one.
 
@@ -60,7 +60,7 @@ JIM records the timestamp and source IP of each successful authentication. This 
 
 ## :material-history: Change history
 
-Every change to an API key is recorded in [Configuration Change History](activities.md#configuration-change-history): creating, editing, enabling, disabling, or deleting a key captures a versioned snapshot of its metadata (name, description, key prefix, expiry, enabled state, infrastructure flag, and Role assignments) alongside who made the change, when, and an optional reason. The key secret is never captured in any form, not even a hash: JIM stores only the SHA-256 hash used for authentication on the key itself, and that hash is not part of the change history payload. Last-used tracking (timestamp and source IP) is operational state, not configuration, so it is not part of the history either.
+Every change to an API key is recorded in [Configuration Change History](activities.md#configuration-change-history): creating, editing, enabling, disabling, or deleting a key captures a versioned snapshot of its metadata (name, description, key prefix, expiry, enabled state, infrastructure flag, and Role assignments) alongside who made the change, when, and an optional reason. The key secret is never captured in any form, not even a hash: JIM stores only the hash used for authentication on the key itself, and that hash is not part of the change history payload. Last-used tracking (timestamp and source IP) is operational state, not configuration, so it is not part of the history either.
 
 Open a key's history from the Changes tab on its detail page, or retrieve it with `Get-JIMConfigurationChangeHistory -Type ApiKey` or the REST API. The optional "Reason for change" prompt appears when creating, editing, or deleting a key in the admin portal; automation can pass the same reason via `-ChangeReason` on the API key write cmdlets.
 

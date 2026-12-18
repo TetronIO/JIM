@@ -21,9 +21,10 @@ public interface IApiKeyRepository
     Task<ApiKey?> GetByIdAsync(Guid id);
 
     /// <summary>
-    /// Gets an API key by its hash. Used for authentication.
+    /// Gets the API keys whose stored hash is any of the given ones, with their roles. Used for authentication, where
+    /// the presented secret is hashed with every algorithm a stored hash may have been made with.
     /// </summary>
-    Task<ApiKey?> GetByHashAsync(string keyHash);
+    Task<List<ApiKey>> GetByHashesAsync(IReadOnlyCollection<string> keyHashes);
 
     /// <summary>
     /// Creates a new API key.
@@ -61,4 +62,12 @@ public interface IApiKeyRepository
     /// into a write per request; LastUsedAt is a coarse recently-used indicator, not a request log.
     /// </summary>
     Task RecordUsageAsync(Guid id, string? ipAddress);
+
+    /// <summary>
+    /// Replaces an API key's stored hash, only if it still holds <paramref name="currentHash"/>, so two requests
+    /// upgrading the same key cannot overwrite each other. Not a configuration change: the hash is never part of a key's
+    /// change history.
+    /// </summary>
+    /// <returns>Whether the hash was replaced.</returns>
+    Task<bool> UpgradeKeyHashAsync(Guid id, string currentHash, string newHash);
 }
