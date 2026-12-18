@@ -677,8 +677,9 @@ not a verified domain is given the tenant's `onmicrosoft.com` suffix, which the 
 5. **Switching users back: nothing to set.**
    [Microsoft's procedure for a switch back](https://learn.microsoft.com/entra/identity/hybrid/how-to-user-source-of-authority-configure#roll-back-soa-update)
    first turns the tenant's `blockCloudObjectTakeoverThroughHardMatchEnabled` off, saying it blocks a switch back by
-   default. The lab's tenant, new and never changed, has been found with it off on every run, and switches back
-   without it being touched. Leave it as the tenant has it, so the tenant stays a default hybrid tenant. The scenario
+   default. The lab's tenant, new, was found with it off, and switched back without it being touched, until it was
+   turned on by hand on 2026-12-18 to prove the path that turns it off; it has stayed on since. Either way, leave it as
+   the tenant has it. The scenario
    prints what Graph returns for it, turns it off for its last step only if it finds it on, and then turns it on
    again in its cleanup, whatever happened; a block it could not turn on again fails the run and says so. It does that
    as the CI app (step 6).
@@ -703,14 +704,15 @@ not a verified domain is given the tenant's `onmicrosoft.com` suffix, which the 
      `a94a502d-0281-4d15-8cd2-682ac9362c4c`, and `Group-OnPremisesSyncBehavior.ReadWrite.All` is
      `2d9bd318-b883-40be-9df7-63ec4fcdc424`.
 
-   Exercised once (2026-12-18, run 50322749212, the block turned on by hand for it): Microsoft's page for the call says
-   only a signed-in Global Administrator may make it, but the CI app's application permission was enough. The run
-   found the block on, turned it off, and the switch back went through. Turning it on again in the cleanup, Entra ID
-   accepted the change, but a read straight after still returned it off; a run now waits up to five minutes for Graph
-   to read each change, and records how long it took. Nothing in JIM depends on any of this: the Connector never
-   switches an object. A run prints what Graph returned and what it did under "The tenant's block on taking over a
-   cloud-managed object". Should the app ever be refused, the fallback is to turn the block off by hand for a run,
-   signed in as a Global Administrator, and on again after:
+   Proven on 2026-12-18, with the block turned on by hand for it: Microsoft's page for the call says only a signed-in
+   Global Administrator may make it, but the CI app's application permission is enough. Run 50322749212 found the block
+   on, turned it off, and the switch back went through; turning it on again in the cleanup, Entra ID accepted the change,
+   but a read straight after still returned it off. A run now waits up to five minutes for Graph to read each change,
+   and records how long it took: run 50350936926 passed, Graph reading the block off and on again after 10 seconds
+   each. Nothing in JIM depends on any of this: the Connector never switches an object. A run prints what Graph
+   returned and what it did under "The tenant's block on taking over a cloud-managed object". Should the app ever be
+   refused, the fallback is to turn the block off by hand for a run, signed in as a Global Administrator, and on again
+   after:
    `PATCH https://graph.microsoft.com/beta/directory/onPremisesSynchronization/{id}` with
    `{"features":{"blockCloudObjectTakeoverThroughHardMatchEnabled":false}}`. The scenario leaves a block it finds off
    as it found it.
