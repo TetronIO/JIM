@@ -45,9 +45,9 @@ public class CertificateExpiry
     public int? DaysRemaining { get; set; }
 
     /// <summary>
-    /// The certificate's SHA-256 thumbprint, which changes when it is renewed; null when it could not be read.
+    /// The certificate's SHA-256 fingerprint, which changes when it is renewed; null when it could not be read.
     /// </summary>
-    public string? Thumbprint { get; set; }
+    public string? FingerprintSha256 { get; set; }
 
     /// <summary>
     /// Whether JIM's installer created the certificate, in which case one installer command renews it.

@@ -4,6 +4,7 @@
 using System;
 using JIM.Models.Core;
 using JIM.Models.Core.DTOs;
+using JIM.Models.Security;
 using JIM.Web.Models.Api;
 using NUnit.Framework;
 
@@ -34,6 +35,21 @@ public class TrustedCertificateFingerprintDtoTests
     public void TrustedCertificateDetailDto_FromEntity_FingerprintNotKnown_IsNull()
     {
         Assert.That(TrustedCertificateDetailDto.FromEntity(Certificate(null)).FingerprintSha256, Is.Null);
+    }
+
+    [Test]
+    public void IdentityProviderTrustStatusDto_FromStatus_CarriesEachPresentedCertificatesSha256FingerprintAndTheSuggestedOne()
+    {
+        var presented = new IdentityProviderCertificate { Thumbprint = "AB", FingerprintSha256 = Fingerprint };
+        var status = new IdentityProviderTrustStatus { PresentedChain = [presented] };
+
+        var dto = IdentityProviderTrustStatusDto.FromStatus(status, includeStoreDetail: false);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(dto.PresentedChain[0].FingerprintSha256, Is.EqualTo(Fingerprint));
+            Assert.That(dto.SuggestedFingerprintSha256, Is.EqualTo(Fingerprint));
+        }
     }
 
     private static TrustedCertificate Certificate(string? fingerprint) => new()

@@ -221,4 +221,37 @@ public class ServerCertificateTrustOptionTests
 
         Assert.That(ServerCertificateTrustOption.For(diagnostic).Select(o => o.Thumbprint), Is.EqualTo(new[] { "DD" }));
     }
+
+    [Test]
+    public void Selector_WhereTheSha256FingerprintIsKnown_IsTheFingerprint()
+    {
+        var element = Element("Corp Root CA", "Corp Root CA", "CC");
+        element.FingerprintSha256 = new string('C', 64);
+
+        var option = ServerCertificateTrustOption.For(Diagnostic(element)).Single();
+
+        Assert.That(option.Selector, Is.EqualTo(new string('C', 64)));
+    }
+
+    [Test]
+    public void Selector_ReadingRecordedBeforeFingerprints_IsTheThumbprint()
+    {
+        var option = ServerCertificateTrustOption.For(Diagnostic(Root)).Single();
+
+        Assert.That(option.Selector, Is.EqualTo("CC"));
+    }
+
+    [Test]
+    public void Chain_ReadingRecordedBeforeJimDescribedChains_CarriesTheSha256FingerprintsItHas()
+    {
+        var diagnostic = Diagnostic(Server, IssuingCa);
+        diagnostic.Chain = [];
+        diagnostic.FingerprintSha256 = new string('A', 64);
+        diagnostic.IssuerThumbprint = "BB";
+        diagnostic.IssuerFingerprintSha256 = new string('B', 64);
+
+        var chain = ServerCertificateTrustOption.Chain(diagnostic);
+
+        Assert.That(chain.Select(o => o.Selector), Is.EqualTo(new[] { new string('B', 64), new string('A', 64) }));
+    }
 }

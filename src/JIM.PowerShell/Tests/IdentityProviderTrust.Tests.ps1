@@ -51,9 +51,10 @@ Describe 'Add-JIMCertificate -FromIdentityProvider' {
             state = 'Untrusted'
             host = 'adfs.corp.contoso.com'
             suggestedThumbprint = '8F3A91D06B2E47C2C21D'
+            suggestedFingerprintSha256 = 'C21D9F0E8F3A91D06B2E47C2C21D9F0E1A2B3C4D5E6F7A8B9C0D1E2F3A4B5C6D'
             presentedChain = @(
-                [PSCustomObject]@{ commonName = 'adfs.corp.contoso.com'; thumbprint = 'AA11'; isServerCertificate = $true; validTo = '2027-02-02T00:00:00Z' }
-                [PSCustomObject]@{ commonName = 'Contoso Issuing CA 01'; thumbprint = '8F3A91D06B2E47C2C21D'; isServerCertificate = $false; validTo = '2031-03-14T00:00:00Z' }
+                [PSCustomObject]@{ commonName = 'adfs.corp.contoso.com'; thumbprint = 'AA11'; fingerprintSha256 = 'BB22'; isServerCertificate = $true; validTo = '2027-02-02T00:00:00Z' }
+                [PSCustomObject]@{ commonName = 'Contoso Issuing CA 01'; thumbprint = '8F3A91D06B2E47C2C21D'; fingerprintSha256 = 'C21D9F0E8F3A91D06B2E47C2C21D9F0E1A2B3C4D5E6F7A8B9C0D1E2F3A4B5C6D'; isServerCertificate = $false; validTo = '2031-03-14T00:00:00Z' }
             )
         }
     }
@@ -115,7 +116,51 @@ Describe 'Add-JIMCertificate -FromIdentityProvider' {
         }
     }
 
-    Context 'Without -Thumbprint' {
+    Context 'With -FingerprintSha256' {
+
+        It 'Asks JIM to trust exactly that certificate, without asking first' {
+            InModuleScope JIM {
+                $script:JIMConnection = [PSCustomObject]@{ Url = 'https://jim.example.com'; AuthMethod = 'ApiKey' }
+                Mock Invoke-JIMApi { [PSCustomObject]@{ outcome = 'Trusted'; message = 'Trusted.' } }
+                Mock Request-JIMConfirmation { $false }
+
+                Add-JIMCertificate -FromIdentityProvider -FingerprintSha256 'C2:1D:9F' | Out-Null
+
+                Should -Invoke Request-JIMConfirmation -Times 0
+                Should -Invoke Invoke-JIMApi -Times 1 -ParameterFilter {
+                    $Endpoint -eq '/api/v1/certificates/identity-provider' -and $Body.fingerprintSha256 -eq 'C2:1D:9F' -and -not $Body.ContainsKey('thumbprint')
+                }
+            }
+        }
+
+        It 'Refuses a fingerprint and a thumbprint together, and trusts nothing' {
+            InModuleScope JIM {
+                $script:JIMConnection = [PSCustomObject]@{ Url = 'https://jim.example.com'; AuthMethod = 'ApiKey' }
+                Mock Invoke-JIMApi { }
+
+                { Add-JIMCertificate -FromIdentityProvider -FingerprintSha256 'C21D' -Thumbprint '8F3A' -ErrorAction Stop } | Should -Throw '*not both*'
+                Should -Invoke Invoke-JIMApi -Times 0
+            }
+        }
+    }
+
+    Context 'Without -FingerprintSha256 or -Thumbprint' {
+
+        It 'Names the suggested certificate by its thumbprint when JIM reports no fingerprint for it' {
+            InModuleScope JIM -Parameters @{ Untrusted = $script:untrusted } {
+                param($Untrusted)
+                $older = $Untrusted | Select-Object state, host, suggestedThumbprint, @{ n = 'presentedChain'; e = { @($_.presentedChain | Select-Object commonName, thumbprint, isServerCertificate, validTo) } }
+                $script:JIMConnection = [PSCustomObject]@{ Url = 'https://jim.example.com'; AuthMethod = 'ApiKey' }
+                Mock Invoke-JIMApi { $older } -ParameterFilter { $Endpoint -eq '/api/v1/auth/identity-provider-trust' }
+                Mock Invoke-JIMApi { [PSCustomObject]@{ outcome = 'Trusted' } } -ParameterFilter { $Endpoint -eq '/api/v1/certificates/identity-provider' }
+
+                Add-JIMCertificate -FromIdentityProvider -Force
+
+                Should -Invoke Invoke-JIMApi -Times 1 -ParameterFilter {
+                    $Endpoint -eq '/api/v1/certificates/identity-provider' -and $Body.thumbprint -eq '8F3A91D06B2E47C2C21D' -and -not $Body.ContainsKey('fingerprintSha256')
+                }
+            }
+        }
 
         It 'Shows the certificate it would trust and trusts it once confirmed' {
             InModuleScope JIM -Parameters @{ Untrusted = $script:untrusted } {
@@ -128,10 +173,12 @@ Describe 'Add-JIMCertificate -FromIdentityProvider' {
                 Add-JIMCertificate -FromIdentityProvider
 
                 Should -Invoke Request-JIMConfirmation -Times 1 -ParameterFilter {
-                    $Query -like '*Contoso Issuing CA 01*' -and $Query -like '*8F3A91D06B2E47C2C21D*' -and $Query -like '*adfs.corp.contoso.com*'
+                    $Query -like '*Contoso Issuing CA 01*' -and $Query -like '*C21D9F0E8F3A91D06B2E47C2C21D9F0E1A2B3C4D5E6F7A8B9C0D1E2F3A4B5C6D*' -and
+                    $Query -like '*8F3A91D06B2E47C2C21D*' -and $Query -like '*adfs.corp.contoso.com*'
                 }
                 Should -Invoke Invoke-JIMApi -Times 1 -ParameterFilter {
-                    $Endpoint -eq '/api/v1/certificates/identity-provider' -and $Body.thumbprint -eq '8F3A91D06B2E47C2C21D'
+                    $Endpoint -eq '/api/v1/certificates/identity-provider' -and
+                    $Body.fingerprintSha256 -eq 'C21D9F0E8F3A91D06B2E47C2C21D9F0E1A2B3C4D5E6F7A8B9C0D1E2F3A4B5C6D' -and -not $Body.ContainsKey('thumbprint')
                 }
             }
         }
@@ -161,7 +208,7 @@ Describe 'Add-JIMCertificate -FromIdentityProvider' {
                 Add-JIMCertificate -FromIdentityProvider -Force
 
                 Should -Invoke Request-JIMConfirmation -Times 0
-                Should -Invoke Invoke-JIMApi -Times 1 -ParameterFilter { $Endpoint -eq '/api/v1/certificates/identity-provider' -and $Body.thumbprint -eq '8F3A91D06B2E47C2C21D' }
+                Should -Invoke Invoke-JIMApi -Times 1 -ParameterFilter { $Endpoint -eq '/api/v1/certificates/identity-provider' -and $Body.fingerprintSha256 -eq 'C21D9F0E8F3A91D06B2E47C2C21D9F0E1A2B3C4D5E6F7A8B9C0D1E2F3A4B5C6D' }
             }
         }
 

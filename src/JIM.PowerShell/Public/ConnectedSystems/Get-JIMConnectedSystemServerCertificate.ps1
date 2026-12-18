@@ -36,7 +36,7 @@ function Get-JIMConnectedSystemServerCertificate {
     .EXAMPLE
         Get-JIMConnectedSystemServerCertificate -ConnectedSystemId 42 |
             Select-Object -ExpandProperty certificate |
-            Select-Object host, subject, thumbprint, failureReason
+            Select-Object host, subject, fingerprintSha256, failureReason
 
         Shows the identifying details and which check the certificate fails.
 

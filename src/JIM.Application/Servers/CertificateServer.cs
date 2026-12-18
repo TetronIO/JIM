@@ -485,13 +485,13 @@ public class CertificateServer : ICertificateProvider
     /// confirmed it is still the one the administrator was shown.
     /// </summary>
     /// <param name="connectedSystemId">The Connected System whose endpoint is read.</param>
-    /// <param name="expectedThumbprint">The thumbprint the administrator confirmed. Matched against the certificate the server presents now and against the authority that issued it; whichever matches is what gets trusted.</param>
+    /// <param name="expectedFingerprint">The fingerprint the administrator confirmed: a SHA-256 fingerprint or a SHA-1 thumbprint, told apart by length, with or without separators. Matched against every certificate in the chain the server presents now; whichever matches is what gets trusted.</param>
     /// <param name="initiatedBy">Who is trusting it, recorded on the Activity.</param>
     /// <param name="changeReason">Why, recorded on the Activity. A sentence naming the Connected System is used when none is given.</param>
     /// <param name="draftSettingValues">Connectivity settings entered but not yet saved, applied over the saved ones.</param>
-    public async Task<ServerCertificateTrustResult> TrustServerCertificateAsync(int connectedSystemId, string expectedThumbprint, MetaverseObject? initiatedBy = null, string? changeReason = null, IReadOnlyCollection<ConnectedSystemSettingValueDraft>? draftSettingValues = null)
+    public async Task<ServerCertificateTrustResult> TrustServerCertificateAsync(int connectedSystemId, string expectedFingerprint, MetaverseObject? initiatedBy = null, string? changeReason = null, IReadOnlyCollection<ConnectedSystemSettingValueDraft>? draftSettingValues = null)
     {
-        return await TrustServerCertificateCoreAsync(connectedSystemId, expectedThumbprint, changeReason, draftSettingValues,
+        return await TrustServerCertificateCoreAsync(connectedSystemId, expectedFingerprint, changeReason, draftSettingValues,
             (name, data, notes, reason) => AddFromDataAsync(name, data, initiatedBy, notes, reason),
             (id, trustedFor, reason) => UpdateAsync(id, initiatedBy, changeReason: reason, trustedFor: trustedFor));
     }
@@ -501,22 +501,27 @@ public class CertificateServer : ICertificateProvider
     /// initiator overload.
     /// </summary>
     /// <inheritdoc cref="TrustServerCertificateAsync(int, string, MetaverseObject?, string?, IReadOnlyCollection{ConnectedSystemSettingValueDraft})" path="/param"/>
-    public async Task<ServerCertificateTrustResult> TrustServerCertificateAsync(int connectedSystemId, string expectedThumbprint, ApiKey initiatedByApiKey, string? changeReason = null, IReadOnlyCollection<ConnectedSystemSettingValueDraft>? draftSettingValues = null)
+    public async Task<ServerCertificateTrustResult> TrustServerCertificateAsync(int connectedSystemId, string expectedFingerprint, ApiKey initiatedByApiKey, string? changeReason = null, IReadOnlyCollection<ConnectedSystemSettingValueDraft>? draftSettingValues = null)
     {
-        return await TrustServerCertificateCoreAsync(connectedSystemId, expectedThumbprint, changeReason, draftSettingValues,
+        return await TrustServerCertificateCoreAsync(connectedSystemId, expectedFingerprint, changeReason, draftSettingValues,
             (name, data, notes, reason) => AddFromDataAsync(name, data, initiatedByApiKey, notes, reason),
             (id, trustedFor, reason) => UpdateAsync(id, initiatedByApiKey, changeReason: reason, trustedFor: trustedFor));
     }
 
     private async Task<ServerCertificateTrustResult> TrustServerCertificateCoreAsync(
         int connectedSystemId,
-        string expectedThumbprint,
+        string expectedFingerprint,
         string? changeReason,
         IReadOnlyCollection<ConnectedSystemSettingValueDraft>? draftSettingValues,
         Func<string, byte[], string?, string?, Task<TrustedCertificate>> addAsync,
         Func<Guid, CertificateTrustPurpose, string, Task> updateTrustedForAsync)
     {
-        var expected = NormaliseThumbprint(expectedThumbprint);
+        var expected = CertificateFingerprint.Normalise(expectedFingerprint);
+        // Reported back as given: a SHA-256 fingerprint in its own field, anything else as the thumbprint it was
+        // until SHA-256 was accepted, so a mismatch is shown against the same kind of fingerprint.
+        var expectedIsSha256 = CertificateFingerprint.Identify(expected) == CertificateFingerprintKind.Sha256;
+        var expectedThumbprint = expectedIsSha256 ? null : expected;
+        var expectedSha256 = expectedIsSha256 ? expected : null;
         if (string.IsNullOrEmpty(expected))
         {
             return new ServerCertificateTrustResult
@@ -536,7 +541,8 @@ public class CertificateServer : ICertificateProvider
             return new ServerCertificateTrustResult
             {
                 Outcome = ServerCertificateTrustOutcome.ServerUnreachable,
-                ExpectedThumbprint = expected,
+                ExpectedThumbprint = expectedThumbprint,
+                ExpectedFingerprintSha256 = expectedSha256,
                 Detail = reading == null
                     ? ServerMessage.Create(nameof(ServerMessages.TrustServerUnreachable), endpoint.Host, endpoint.Port.ToString())
                     : ServerMessage.Create(nameof(ServerMessages.TrustServerOfferedNothing), endpoint.Host, endpoint.Port.ToString())
@@ -551,19 +557,20 @@ public class CertificateServer : ICertificateProvider
             return new ServerCertificateTrustResult
             {
                 Outcome = ServerCertificateTrustOutcome.InvalidChain,
-                ExpectedThumbprint = expected,
+                ExpectedThumbprint = expectedThumbprint,
+                ExpectedFingerprintSha256 = expectedSha256,
                 Message = reading.Diagnostic.Remediation,
                 Detail = reading.Diagnostic.RemediationDetail
             };
         }
 
-        // The thumbprint both selects and verifies: the administrator chose a certificate in the chain JIM assembled
-        // (the server's own, an intermediate, or the root), and JIM adds whichever the confirmed thumbprint
+        // The fingerprint both selects and verifies: the administrator chose a certificate in the chain JIM assembled
+        // (the server's own, an intermediate, or the root), and JIM adds whichever the confirmed fingerprint
         // identifies. Anything else means the server is presenting something other than what was shown, and
         // nothing is added.
         var chain = reading.Chain;
         var chainCertificates = chain.All.ToList();
-        var chosenIndex = chainCertificates.FindIndex(certificate => MatchesThumbprint(certificate, expected));
+        var chosenIndex = chainCertificates.FindIndex(certificate => MatchesFingerprint(certificate, expected));
 
         if (chosenIndex < 0)
         {
@@ -573,8 +580,10 @@ public class CertificateServer : ICertificateProvider
             return new ServerCertificateTrustResult
             {
                 Outcome = ServerCertificateTrustOutcome.ThumbprintMismatch,
-                ExpectedThumbprint = expected,
+                ExpectedThumbprint = expectedThumbprint,
+                ExpectedFingerprintSha256 = expectedSha256,
                 PresentedThumbprint = chain.Leaf.Thumbprint,
+                PresentedFingerprintSha256 = chain.Leaf.FingerprintSha256,
                 Detail = ServerMessage.Create(nameof(ServerMessages.TrustThumbprintMismatch), endpoint.Host)
             };
         }
@@ -584,13 +593,15 @@ public class CertificateServer : ICertificateProvider
         // A connection whose driver accepts only a root (Oracle Database over TCPS) would be refused exactly as before
         // with an intermediate or the server's own certificate in the store, so storing one would report success and
         // change nothing. A self-signed server certificate is its own root.
-        if (endpoint.TrustAnchorMustBeRoot && (chain.Root == null || !MatchesThumbprint(chain.Root, expected)))
+        if (endpoint.TrustAnchorMustBeRoot && (chain.Root == null || !MatchesFingerprint(chain.Root, expected)))
         {
             return new ServerCertificateTrustResult
             {
                 Outcome = ServerCertificateTrustOutcome.RootRequired,
-                ExpectedThumbprint = expected,
+                ExpectedThumbprint = expectedThumbprint,
+                ExpectedFingerprintSha256 = expectedSha256,
                 PresentedThumbprint = chosen.Thumbprint,
+                PresentedFingerprintSha256 = chosen.FingerprintSha256,
                 Detail = chain.Root != null
                     ? ServerMessage.Create(nameof(ServerMessages.TrustRootRequiredWithRoot), endpoint.ServerDescription, chosen.CommonName, chain.Root.CommonName)
                     : ServerMessage.Create(nameof(ServerMessages.TrustRootRequiredNoRoot), endpoint.ServerDescription)
@@ -607,8 +618,10 @@ public class CertificateServer : ICertificateProvider
             return new ServerCertificateTrustResult
             {
                 Outcome = ServerCertificateTrustOutcome.AlreadyTrusted,
-                ExpectedThumbprint = expected,
+                ExpectedThumbprint = expectedThumbprint,
+                ExpectedFingerprintSha256 = expectedSha256,
                 PresentedThumbprint = chosen.Thumbprint,
+                PresentedFingerprintSha256 = chosen.FingerprintSha256,
                 Detail = ServerMessage.Create(nameof(ServerMessages.TrustAlreadyInStore), chosen.CommonName)
             };
         }
@@ -643,8 +656,10 @@ public class CertificateServer : ICertificateProvider
         {
             Outcome = ServerCertificateTrustOutcome.Trusted,
             Certificate = certificate,
-            ExpectedThumbprint = expected,
+            ExpectedThumbprint = expectedThumbprint,
+            ExpectedFingerprintSha256 = expectedSha256,
             PresentedThumbprint = chosen.Thumbprint,
+            PresentedFingerprintSha256 = chosen.FingerprintSha256,
             StoredIntermediates = storedIntermediates
         };
     }
@@ -740,22 +755,8 @@ public class CertificateServer : ICertificateProvider
         }
     }
 
-    private static bool MatchesThumbprint(PresentedServerCertificate certificate, string expected)
-    {
-        return string.Equals(NormaliseThumbprint(certificate.Thumbprint), expected, StringComparison.Ordinal);
-    }
-
-    /// <summary>
-    /// Thumbprints are quoted with spaces or colons between the pairs depending on where they were copied from, so
-    /// compare them without.
-    /// </summary>
-    private static string NormaliseThumbprint(string? thumbprint)
-    {
-        if (string.IsNullOrWhiteSpace(thumbprint))
-            return string.Empty;
-
-        return new string(thumbprint.Where(char.IsAsciiLetterOrDigit).ToArray()).ToUpperInvariant();
-    }
+    private static bool MatchesFingerprint(PresentedServerCertificate certificate, string expected) =>
+        CertificateFingerprint.Matches(expected, certificate.Thumbprint, certificate.FingerprintSha256);
 
     private static ServerCertificateTrustOutcome ToTrustOutcome(ServerCertificateReadOutcome outcome) => outcome switch
     {

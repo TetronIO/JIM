@@ -180,13 +180,13 @@
     <value>Autorité de certification</value>
   </data>
   <data name="UnavailableCertificateMeta" xml:space="preserve">
-    <value>Empreinte {0} · valide jusqu’au {1}</value>
+    <value>SHA-256 {0} · valide jusqu’au {1}</value>
   </data>
   <data name="UnavailableFixHeading" xml:space="preserve">
     <value>Approuvez-le avec PowerShell, à l’aide de la clé d’API d’infrastructure</value>
   </data>
   <data name="UnavailableFixFooter" xml:space="preserve">
-    <value>Vérifiez d’abord l’empreinte par rapport à celle que publie votre autorité de certification. Un administrateur déjà connecté peut plutôt l’approuver depuis la bannière du portail.</value>
+    <value>Vérifiez d’abord l’empreinte SHA-256 par rapport à celle que publie votre autorité de certification. Un administrateur déjà connecté peut plutôt l’approuver depuis la bannière du portail.</value>
   </data>
   <data name="UnavailableDocs" xml:space="preserve">
     <value>Approuver le certificat de votre fournisseur d’identité</value>

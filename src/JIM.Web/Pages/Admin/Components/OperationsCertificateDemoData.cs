@@ -21,7 +21,7 @@ public static class OperationsCertificateDemoData
             Subject = "CN=jim.panoply.local, O=JIM", // i18n: exempt - Development-only demo fixture: a certificate subject
             NotAfter = now.Date.AddDays(23),
             DaysRemaining = 23,
-            Thumbprint = "DEMO0001", // i18n: exempt - Development-only demo fixture: a thumbprint
+            FingerprintSha256 = "DEMO0001", // i18n: exempt - Development-only demo fixture: a fingerprint
             IssuedByInstaller = true,
             RenewalCommand = "sudo /opt/jim/setup.sh --renew-certificate", // i18n: exempt - a shell command, not portal text
             RenewalCommandAssumesDefaultLocation = true
@@ -34,7 +34,7 @@ public static class OperationsCertificateDemoData
             Subject = "CN=jim.database, O=JIM", // i18n: exempt - Development-only demo fixture: a certificate subject
             NotAfter = now.Date.AddDays(812),
             DaysRemaining = 812,
-            Thumbprint = "DEMO0002", // i18n: exempt - Development-only demo fixture: a thumbprint
+            FingerprintSha256 = "DEMO0002", // i18n: exempt - Development-only demo fixture: a fingerprint
             IssuedByInstaller = true,
             RenewalCommand = "sudo /opt/jim/setup.sh --renew-database-certificate" // i18n: exempt - a shell command, not portal text
         },
@@ -46,7 +46,7 @@ public static class OperationsCertificateDemoData
             Subject = "CN=Panoply Issuing CA", // i18n: exempt - Development-only demo fixture: a certificate subject
             NotAfter = now.Date.AddDays(3410),
             DaysRemaining = 3410,
-            Thumbprint = "DEMO0003", // i18n: exempt - Development-only demo fixture: a thumbprint
+            FingerprintSha256 = "DEMO0003", // i18n: exempt - Development-only demo fixture: a fingerprint
             IssuedByInstaller = false
         }
     ];

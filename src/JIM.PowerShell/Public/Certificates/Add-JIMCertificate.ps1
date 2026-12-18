@@ -14,9 +14,9 @@ function Add-JIMCertificate {
         identity provider), or both. Each purpose only ever uses the certificates trusted for it.
 
         -FromIdentityProvider trusts a certificate the identity provider presents, for sign-in. JIM connects to the
-        identity provider again and trusts only a certificate it is presenting now. Name it with -Thumbprint, having
-        checked the thumbprint against the one your certificate authority publishes. Without -Thumbprint, the cmdlet
-        shows the certificate JIM suggests (the highest one presented) and asks before trusting it. Sign-in works
+        identity provider again and trusts only a certificate it is presenting now. Name it with -FingerprintSha256
+        (or -Thumbprint), having checked it against the one your certificate authority publishes. Without either, the
+        cmdlet shows the certificate JIM suggests (the highest one presented) and asks before trusting it. Sign-in works
         straight away; nothing needs restarting. Before anyone can sign in, connect with the infrastructure API key.
 
     .PARAMETER Name
@@ -36,9 +36,14 @@ function Add-JIMCertificate {
     .PARAMETER FromIdentityProvider
         Trusts a certificate JIM's identity provider presents now, for sign-in.
 
+    .PARAMETER FingerprintSha256
+        With -FromIdentityProvider, the SHA-256 fingerprint of the certificate to trust, as Get-JIMIdentityProviderTrust
+        shows it. Spaces and colons are ignored. Give this or Thumbprint, not both; without either, the cmdlet
+        suggests a certificate and asks first.
+
     .PARAMETER Thumbprint
-        With -FromIdentityProvider, the thumbprint of the certificate to trust, as Get-JIMIdentityProviderTrust shows
-        it. Spaces and colons are ignored. Without it, the cmdlet suggests one and asks first.
+        With -FromIdentityProvider, the SHA-1 thumbprint of the certificate to trust: the alternative to
+        FingerprintSha256. Spaces and colons are ignored.
 
     .PARAMETER TrustedFor
         What the certificate is trusted for: Connectors, SignIn, or both. Connectors when not given.
@@ -51,7 +56,8 @@ function Add-JIMCertificate {
         Configuration Change History.
 
     .PARAMETER Force
-        With -FromIdentityProvider and no -Thumbprint, trusts the suggested certificate without asking.
+        With -FromIdentityProvider and neither -FingerprintSha256 nor -Thumbprint, trusts the suggested certificate
+        without asking.
 
     .PARAMETER PassThru
         Returns the certificate added, or with -FromIdentityProvider the outcome.
@@ -79,10 +85,11 @@ function Add-JIMCertificate {
 
     .EXAMPLE
         Connect-JIM -Url https://jim.corp.contoso.com -ApiKey $env:JIM_INFRASTRUCTURE_API_KEY
-        Add-JIMCertificate -FromIdentityProvider -Thumbprint '8F3A91D06B2E47C2C21D9F0E1A2B3C4D5E6F7A8B' -PassThru
+        Add-JIMCertificate -FromIdentityProvider `
+            -FingerprintSha256 'C21D9F0E8F3A91D06B2E47C2C21D9F0E1A2B3C4D5E6F7A8B9C0D1E2F3A4B5C6D' -PassThru
 
         Trusts the identity provider's issuing certificate authority for sign-in, before anyone can sign in. Check the
-        thumbprint against the one your certificate authority publishes first.
+        fingerprint against the one your certificate authority publishes first.
 
     .EXAMPLE
         Add-JIMCertificate -FromIdentityProvider
@@ -126,6 +133,10 @@ function Add-JIMCertificate {
 
         [Parameter(ParameterSetName = 'FromIdentityProvider')]
         [ValidateNotNullOrEmpty()]
+        [string]$FingerprintSha256,
+
+        [Parameter(ParameterSetName = 'FromIdentityProvider')]
+        [ValidateNotNullOrEmpty()]
         [string]$Thumbprint,
 
         [Parameter(ParameterSetName = 'FromFile')]
@@ -156,10 +167,16 @@ function Add-JIMCertificate {
         }
 
         if ($PSCmdlet.ParameterSetName -eq 'FromIdentityProvider') {
-            $chosen = $Thumbprint
-            $description = $Thumbprint
+            # Both are optional here (without either, JIM suggests one), so a parameter set cannot keep them apart.
+            if ($FingerprintSha256 -and $Thumbprint) {
+                Write-Error "Give -FingerprintSha256 or -Thumbprint, not both."
+                return
+            }
 
-            if (-not $chosen) {
+            $body = if ($FingerprintSha256) { @{ fingerprintSha256 = $FingerprintSha256 } } elseif ($Thumbprint) { @{ thumbprint = $Thumbprint } } else { $null }
+            $description = if ($FingerprintSha256) { $FingerprintSha256 } else { $Thumbprint }
+
+            if (-not $body) {
                 try {
                     $status = Invoke-JIMApi -Endpoint '/api/v1/auth/identity-provider-trust'
                 }
@@ -175,8 +192,15 @@ function Add-JIMCertificate {
                     return
                 }
 
-                $chosen = $suggested.thumbprint
-                $description = "'$($suggested.commonName)' ($chosen)"
+                # A JIM that reports no SHA-256 fingerprint for the certificate is named by its thumbprint instead.
+                if ($suggested.fingerprintSha256) {
+                    $body = @{ fingerprintSha256 = $suggested.fingerprintSha256 }
+                    $description = "'$($suggested.commonName)' ($($suggested.fingerprintSha256))"
+                }
+                else {
+                    $body = @{ thumbprint = $suggested.thumbprint }
+                    $description = "'$($suggested.commonName)' ($($suggested.thumbprint))"
+                }
 
                 if (-not $PSCmdlet.ShouldProcess($description, "Trust for sign-in")) {
                     return
@@ -186,12 +210,13 @@ function Add-JIMCertificate {
                     $role = if ($suggested.isServerCertificate) { "the identity provider's own certificate" } else { 'certificate authority' }
                     $validTo = ([datetime]$suggested.validTo).ToString('dd MMM yyyy', [System.Globalization.CultureInfo]::InvariantCulture)
                     $query = @(
-                        "Identity provider: $($status.host)"
-                        "Certificate:       $($suggested.commonName) ($role)"
-                        "Thumbprint:        $chosen"
-                        "Valid until:       $validTo"
+                        "Identity provider:   $($status.host)"
+                        "Certificate:         $($suggested.commonName) ($role)"
+                        if ($suggested.fingerprintSha256) { "SHA-256 fingerprint: $($suggested.fingerprintSha256)" }
+                        "SHA-1 thumbprint:    $($suggested.thumbprint)"
+                        "Valid until:         $validTo"
                         ''
-                        'Check the thumbprint against the one your certificate authority publishes. Trust this certificate for sign-in?'
+                        'Check the fingerprint against the one your certificate authority publishes. Trust this certificate for sign-in?'
                     ) -join [Environment]::NewLine
 
                     if (-not (Request-JIMConfirmation -Cmdlet $PSCmdlet -Query $query -Caption 'Trust a certificate the identity provider presents')) {
@@ -205,7 +230,6 @@ function Add-JIMCertificate {
 
             Write-Verbose "Trusting the certificate the identity provider presents for sign-in: $description"
             try {
-                $body = @{ thumbprint = $chosen }
                 if ($Name) { $body.name = $Name }
                 if ($ChangeReason) { $body.changeReason = $ChangeReason }
 

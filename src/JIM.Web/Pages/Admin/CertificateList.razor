@@ -294,8 +294,18 @@
                     <MudField Label="@AdminText.CertificateValidTo" Variant="Variant.Outlined">@_selectedCertificate.ValidTo.ToFriendlyDate()
                     </MudField>
                 </MudItem>
+                @if (!string.IsNullOrEmpty(_selectedCertificate.FingerprintSha256))
+                {
+                    <MudItem xs="12">
+                        <MudField Label="@AdminText.CertificateFingerprintSha256" Variant="Variant.Outlined">
+                            <FingerprintValue Value="@_selectedCertificate.FingerprintSha256" />
+                        </MudField>
+                    </MudItem>
+                }
                 <MudItem xs="12">
-                    <MudField Label="@AdminText.CertificateThumbprint" Variant="Variant.Outlined">@_selectedCertificate.Thumbprint</MudField>
+                    <MudField Label="@AdminText.CertificateThumbprintSha1" Variant="Variant.Outlined">
+                        <FingerprintValue Value="@_selectedCertificate.Thumbprint" />
+                    </MudField>
                 </MudItem>
                 <MudItem xs="6">
                     <MudField Label="@AdminText.CertificateSerialNumber" Variant="Variant.Outlined">@_selectedCertificate.SerialNumber</MudField>
@@ -460,7 +470,8 @@
             certificates = certificates.Where(c =>
                 c.Name.Contains(search, StringComparison.OrdinalIgnoreCase) ||
                 c.Subject.Contains(search, StringComparison.OrdinalIgnoreCase) ||
-                c.Thumbprint.Contains(search, StringComparison.OrdinalIgnoreCase));
+                c.Thumbprint.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                (c.FingerprintSha256?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false));
         }
 
         IOrderedEnumerable<TrustedCertificate> Order<TKey>(Func<TrustedCertificate, TKey> key, IComparer<TKey>? comparer = null) =>

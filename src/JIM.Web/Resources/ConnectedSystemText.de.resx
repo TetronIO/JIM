@@ -1149,9 +1149,6 @@
   <data name="CertUnknownDate" xml:space="preserve">
     <value>unbekannt</value>
   </data>
-  <data name="CertFieldThumbprint" xml:space="preserve">
-    <value>Fingerabdruck</value>
-  </data>
   <data name="CertFieldSignature" xml:space="preserve">
     <value>Signatur</value>
   </data>
@@ -1288,16 +1285,13 @@
     <value> entfernen.</value>
   </data>
   <data name="TrustCheckThumbprint" xml:space="preserve">
-    <value>Vergleichen Sie den Fingerabdruck mit dem, den Ihnen der Administrator des Servers nennt, bevor Sie fortfahren.</value>
+    <value>Vergleichen Sie den SHA-256-Fingerabdruck mit dem, den Ihnen der Administrator des Servers nennt, bevor Sie fortfahren, oder den SHA-1-Fingerabdruck, wenn er nur diesen hat.</value>
   </data>
   <data name="TrustTableTrusting" xml:space="preserve">
     <value>Vertraut wird</value>
   </data>
   <data name="TrustPresentedBy" xml:space="preserve">
     <value>Vorgelegt von</value>
-  </data>
-  <data name="TrustThumbprintToCheck" xml:space="preserve">
-    <value>Zu prüfender Fingerabdruck</value>
   </data>
   <data name="TrustChangeReasonLabel" xml:space="preserve">
     <value>Änderungsgrund</value>
@@ -1841,5 +1835,11 @@
   </data>
   <data name="SettingsTabGroupAtLeast" xml:space="preserve">
     <value>Geben Sie für mindestens eine der folgenden Einstellungen einen Wert an:</value>
+  </data>
+  <data name="CertFieldFingerprintSha256" xml:space="preserve">
+    <value>SHA-256</value>
+  </data>
+  <data name="CertFieldThumbprintSha1" xml:space="preserve">
+    <value>SHA-1</value>
   </data>
 </root>

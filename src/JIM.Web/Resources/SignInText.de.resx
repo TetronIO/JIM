@@ -178,13 +178,13 @@
     <value>Zertifizierungsstelle</value>
   </data>
   <data name="UnavailableCertificateMeta" xml:space="preserve">
-    <value>Fingerabdruck {0} · gültig bis {1}</value>
+    <value>SHA-256 {0} · gültig bis {1}</value>
   </data>
   <data name="UnavailableFixHeading" xml:space="preserve">
     <value>Mit PowerShell als vertrauenswürdig festlegen, unter Verwendung des API-Schlüssels der Infrastruktur</value>
   </data>
   <data name="UnavailableFixFooter" xml:space="preserve">
-    <value>Prüfen Sie zuerst den Fingerabdruck anhand desjenigen, den Ihre Zertifizierungsstelle veröffentlicht. Ein bereits angemeldeter Administrator kann dem Zertifikat stattdessen über das Banner im Portal vertrauen.</value>
+    <value>Prüfen Sie zuerst den SHA-256-Fingerabdruck anhand desjenigen, den Ihre Zertifizierungsstelle veröffentlicht. Ein bereits angemeldeter Administrator kann dem Zertifikat stattdessen über das Banner im Portal vertrauen.</value>
   </data>
   <data name="UnavailableDocs" xml:space="preserve">
     <value>Dem Zertifikat Ihres Identitätsanbieters vertrauen</value>

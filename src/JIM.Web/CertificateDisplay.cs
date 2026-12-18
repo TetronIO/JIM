@@ -28,6 +28,25 @@ public static class CertificateDisplay
     }
 
     /// <summary>
+    /// A fingerprint or thumbprint as the lines the portal shows it on: pairs grouped as <see cref="FormatThumbprint"/>
+    /// groups them, 16 pairs to a line, so a SHA-256 fingerprint always breaks in the same place (two lines of 16) and
+    /// can be compared line by line, and a SHA-1 thumbprint stays on one.
+    /// </summary>
+    public static IReadOnlyList<string> FingerprintLines(string? fingerprint)
+    {
+        if (string.IsNullOrWhiteSpace(fingerprint))
+            return [FormatThumbprint(fingerprint)];
+
+        const int pairsPerLine = 16;
+        var pairs = Enumerable.Range(0, fingerprint.Length / 2).Select(i => fingerprint.Substring(i * 2, 2)).ToList();
+        const int maximumOnOneLine = 20; // a SHA-1 thumbprint's 20 pairs read better whole than split 16 and 4
+        if (pairs.Count <= maximumOnOneLine)
+            return [string.Join(' ', pairs)];
+
+        return pairs.Chunk(pairsPerLine).Select(line => string.Join(' ', line)).ToList();
+    }
+
+    /// <summary>
     /// Distinguished names read as "CN=dc01.corp.local, O=Corp"; the common name alone is what an administrator
     /// recognises, so lead with it and drop the rest.
     /// </summary>

@@ -218,14 +218,14 @@
     <comment>Pill naming the kind of certificate.</comment>
   </data>
   <data name="UnavailableCertificateMeta" xml:space="preserve">
-    <value>Thumbprint {0} · valid until {1}</value>
-    <comment>{0} is a certificate thumbprint, {1} a date.</comment>
+    <value>SHA-256 {0} · valid until {1}</value>
+    <comment>A certificate's SHA-256 fingerprint ({0}; its SHA-1 thumbprint for a status read before JIM reported fingerprints) and expiry date.</comment>
   </data>
   <data name="UnavailableFixHeading" xml:space="preserve">
     <value>Trust it with PowerShell, using the infrastructure API key</value>
   </data>
   <data name="UnavailableFixFooter" xml:space="preserve">
-    <value>Check the thumbprint against the one your certificate authority publishes first. An administrator who is already signed in can trust it from the banner in the portal instead.</value>
+    <value>Check the SHA-256 fingerprint against the one your certificate authority publishes first. An administrator who is already signed in can trust it from the banner in the portal instead.</value>
   </data>
   <data name="UnavailableDocs" xml:space="preserve">
     <value>Trusting your identity provider's certificate</value>

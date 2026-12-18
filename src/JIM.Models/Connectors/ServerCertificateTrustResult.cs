@@ -21,13 +21,25 @@ public class ServerCertificateTrustResult
     public TrustedCertificate? Certificate { get; init; }
 
     /// <summary>
-    /// The thumbprint the administrator confirmed, and the one the server is presenting now. Both are set for
-    /// <see cref="ServerCertificateTrustOutcome.ThumbprintMismatch"/>, so the two can be shown side by side rather
-    /// than the administrator being told only that something changed.
+    /// The thumbprint the administrator confirmed, and the one the server is presenting now. For
+    /// <see cref="ServerCertificateTrustOutcome.ThumbprintMismatch"/> the confirmed fingerprint and both of the
+    /// presented ones are set, so the two can be shown side by side rather than the administrator being told only
+    /// that something changed. Null where the administrator confirmed a SHA-256 fingerprint instead
+    /// (<see cref="ExpectedFingerprintSha256"/>).
     /// </summary>
     public string? ExpectedThumbprint { get; init; }
 
     public string? PresentedThumbprint { get; init; }
+
+    /// <summary>
+    /// The SHA-256 fingerprint the administrator confirmed, where they confirmed one rather than a thumbprint.
+    /// </summary>
+    public string? ExpectedFingerprintSha256 { get; init; }
+
+    /// <summary>
+    /// The SHA-256 fingerprint of the certificate the server is presenting now, or of the one chosen from its chain.
+    /// </summary>
+    public string? PresentedFingerprintSha256 { get; init; }
 
     /// <summary>
     /// Certificate authorities stored alongside the chosen certificate because JIM downloaded them rather than the

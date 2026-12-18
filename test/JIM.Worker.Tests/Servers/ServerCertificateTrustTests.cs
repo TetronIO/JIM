@@ -126,6 +126,8 @@ public class ServerCertificateTrustTests
         Data = certificate.Export(X509ContentType.Cert)
     };
 
+    private static string Sha256Of(PresentedServerCertificate certificate) => CertificateFingerprint.Sha256(certificate.Data);
+
     private void GivenTheConnectedSystemIs(string connectorName, string? baseUrl = "https://hr.corp.local/scim/v2")
     {
         _mockConnectedSystemRepo
@@ -378,6 +380,84 @@ public class ServerCertificateTrustTests
             Assert.That(result.Message, Does.Contain("nothing has been trusted"));
         }
         _mockCertRepo.Verify(r => r.CreateAsync(It.IsAny<TrustedCertificate>()), Times.Never);
+    }
+
+    [Test]
+    public async Task TrustServerCertificateAsync_WithTheSha256FingerprintTheAdministratorConfirmed_AddsThatCertificateAsync()
+    {
+        var result = await _jim.Certificates.TrustServerCertificateAsync(ConnectedSystemId, Sha256Of(_leaf), _testUser);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Outcome, Is.EqualTo(ServerCertificateTrustOutcome.Trusted));
+            Assert.That(result.Certificate!.Thumbprint, Is.EqualTo(_leaf.Thumbprint));
+            Assert.That(result.Certificate!.FingerprintSha256, Is.EqualTo(Sha256Of(_leaf)));
+            Assert.That(result.ExpectedFingerprintSha256, Is.EqualTo(Sha256Of(_leaf)));
+            Assert.That(result.ExpectedThumbprint, Is.Null, "the administrator confirmed a SHA-256 fingerprint, not a thumbprint");
+            Assert.That(result.PresentedFingerprintSha256, Is.EqualTo(Sha256Of(_leaf)));
+        }
+    }
+
+    [Test]
+    public async Task TrustServerCertificateAsync_WithTheIssuersSha256Fingerprint_AddsTheIssuerAsync()
+    {
+        var result = await _jim.Certificates.TrustServerCertificateAsync(ConnectedSystemId, Sha256Of(_issuer), _testUser);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Outcome, Is.EqualTo(ServerCertificateTrustOutcome.Trusted));
+            Assert.That(result.Certificate!.Thumbprint, Is.EqualTo(_issuer.Thumbprint));
+        }
+    }
+
+    [Test]
+    public async Task TrustServerCertificateAsync_WithAColonSeparatedLowercaseSha256Fingerprint_StillMatchesAsync()
+    {
+        // The form openssl x509 -fingerprint -sha256 prints, lowercased as some tools show it.
+        var colons = string.Join(':', Sha256Of(_leaf).Chunk(2).Select(pair => new string(pair))).ToLowerInvariant();
+
+        var result = await _jim.Certificates.TrustServerCertificateAsync(ConnectedSystemId, colons, _testUser);
+
+        Assert.That(result.Outcome, Is.EqualTo(ServerCertificateTrustOutcome.Trusted));
+    }
+
+    [Test]
+    public async Task TrustServerCertificateAsync_WhenTheConnectionNeedsARootAndTheRootsSha256FingerprintIsChosen_TrustsItAsync()
+    {
+        GivenTheConnectedSystemIs(StubConnector.RootOnlyConnectorName);
+        var (root, _, _) = GivenTheServerPresentsAThreeTierChain(ServerCertificateChainElementSource.SentByServer);
+
+        var result = await _jim.Certificates.TrustServerCertificateAsync(ConnectedSystemId, Sha256Of(root), _testUser);
+
+        Assert.That(result.Outcome, Is.EqualTo(ServerCertificateTrustOutcome.Trusted));
+    }
+
+    [Test]
+    public async Task TrustServerCertificateAsync_WhenTheServerIsPresentingADifferentCertificateToTheSha256FingerprintGiven_TrustsNothingAsync()
+    {
+        var result = await _jim.Certificates.TrustServerCertificateAsync(ConnectedSystemId, new string('A', 64), _testUser);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Outcome, Is.EqualTo(ServerCertificateTrustOutcome.ThumbprintMismatch));
+            Assert.That(result.ExpectedFingerprintSha256, Is.EqualTo(new string('A', 64)));
+            Assert.That(result.PresentedFingerprintSha256, Is.EqualTo(Sha256Of(_leaf)), "so the two can be compared side by side");
+            Assert.That(result.PresentedThumbprint, Is.EqualTo(_leaf.Thumbprint));
+        }
+        _mockCertRepo.Verify(r => r.CreateAsync(It.IsAny<TrustedCertificate>()), Times.Never);
+    }
+
+    [Test]
+    public async Task TrustServerCertificateAsync_WithAThumbprint_ReportsThePresentedSha256FingerprintTooAsync()
+    {
+        var result = await _jim.Certificates.TrustServerCertificateAsync(ConnectedSystemId, _leaf.Thumbprint, _testUser);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ExpectedThumbprint, Is.EqualTo(_leaf.Thumbprint));
+            Assert.That(result.ExpectedFingerprintSha256, Is.Null);
+            Assert.That(result.PresentedFingerprintSha256, Is.EqualTo(Sha256Of(_leaf)));
+        }
     }
 
     [Test]

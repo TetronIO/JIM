@@ -58,6 +58,12 @@ public class IdentityProviderTrustStatusDto
     public string? SuggestedThumbprint { get; set; }
 
     /// <summary>
+    /// The SHA-256 fingerprint of the same certificate as <c>suggestedThumbprint</c>: the one to name when trusting a
+    /// certificate it presents.
+    /// </summary>
+    public string? SuggestedFingerprintSha256 { get; set; }
+
+    /// <summary>
     /// The certificates in the JIM certificate store that vouch for the identity provider now. Returned to
     /// administrators only; null otherwise.
     /// </summary>
@@ -81,6 +87,7 @@ public class IdentityProviderTrustStatusDto
         PresentedChain = status.PresentedChain.Select(c => IdentityProviderCertificateDto.FromCertificate(c, includeStoreDetail)).ToList(),
         UnsentIssuer = status.UnsentIssuer,
         SuggestedThumbprint = status.SuggestedCertificate?.Thumbprint,
+        SuggestedFingerprintSha256 = status.SuggestedCertificate?.FingerprintSha256,
         VouchingCertificates = includeStoreDetail
             ? status.VouchingCertificates.Select(c => IdentityProviderCertificateDto.FromCertificate(c, includeStoreDetail)).ToList()
             : null,
@@ -102,7 +109,16 @@ public class IdentityProviderCertificateDto
 
     public string Issuer { get; set; } = string.Empty;
 
+    /// <summary>
+    /// The SHA-1 thumbprint.
+    /// </summary>
     public string Thumbprint { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The SHA-256 fingerprint: the hash of the certificate's DER encoding, as 64 uppercase hexadecimal characters.
+    /// Empty for a certificate in the JIM certificate store recorded before fingerprints were.
+    /// </summary>
+    public string FingerprintSha256 { get; set; } = string.Empty;
 
     public DateTime ValidFrom { get; set; }
 
@@ -130,6 +146,7 @@ public class IdentityProviderCertificateDto
         CommonName = certificate.CommonName,
         Issuer = certificate.Issuer,
         Thumbprint = certificate.Thumbprint,
+        FingerprintSha256 = certificate.FingerprintSha256,
         ValidFrom = certificate.ValidFrom,
         ValidTo = certificate.ValidTo,
         IsServerCertificate = certificate.IsServerCertificate,
@@ -144,12 +161,20 @@ public class IdentityProviderCertificateDto
 public class TrustIdentityProviderCertificateRequest
 {
     /// <summary>
-    /// The thumbprint of the certificate to trust, as the identity provider's status shows it. Spaces and colons are
-    /// ignored. It must be a certificate the identity provider presents now.
+    /// The SHA-256 fingerprint of the certificate to trust, as the identity provider's status shows it. Give this or
+    /// <c>thumbprint</c>, not both. 64 hexadecimal characters; spaces and colons are ignored. It must be a certificate
+    /// the identity provider presents now.
     /// </summary>
-    [Required]
     [StringLength(200)]
-    public string Thumbprint { get; set; } = string.Empty;
+    public string? FingerprintSha256 { get; set; }
+
+    /// <summary>
+    /// The SHA-1 thumbprint of the certificate to trust, as the identity provider's status shows it: the alternative
+    /// to <c>fingerprintSha256</c>. Give one or the other, not both. Spaces and colons are ignored. It must be a
+    /// certificate the identity provider presents now.
+    /// </summary>
+    [StringLength(200)]
+    public string? Thumbprint { get; set; }
 
     /// <summary>
     /// What to call it in the JIM certificate store. Its common name when omitted.

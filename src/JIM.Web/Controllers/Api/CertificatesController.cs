@@ -245,23 +245,23 @@ public class CertificatesController(ILogger<CertificatesController> logger, JimA
     /// Trust a certificate the identity provider presents
     /// </summary>
     /// <remarks>
-    /// JIM connects to its identity provider again, finds the certificate with the given thumbprint in the chain it
-    /// presents, and adds it to the JIM certificate store trusted for sign-in; sign-in then works without a restart.
-    /// Name the highest certificate presented (<c>suggestedThumbprint</c> in
+    /// JIM connects to its identity provider again, finds the certificate with the given SHA-256 fingerprint (or SHA-1
+    /// thumbprint) in the chain it presents, and adds it to the JIM certificate store trusted for sign-in; sign-in
+    /// then works without a restart. Name the highest certificate presented (<c>suggestedFingerprintSha256</c> in
     /// <c>GET /api/v1/auth/identity-provider-trust</c>): a certificate authority outlasts the certificates it issues.
     ///
-    /// Check the thumbprint against the one your certificate authority publishes before trusting it. Nothing is
+    /// Check the fingerprint against the one your certificate authority publishes before trusting it. Nothing is
     /// trusted that the identity provider is not presenting now, or that would not make it trusted.
     ///
     /// Before anyone can sign in, call this with the infrastructure API key.
     /// </remarks>
-    /// <param name="request">The thumbprint to trust, and optionally a name and why.</param>
+    /// <param name="request">The fingerprint or thumbprint to trust, and optionally a name and why.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>The outcome, the certificate as it now sits in the store, and the identity provider's status afterwards.</returns>
     /// <response code="201">The certificate was added to the JIM certificate store, trusted for sign-in.</response>
     /// <response code="200">The certificate was already in the store: now trusted for sign-in as well (<c>TrustedForSignInAsWell</c>), or already trusted for it (<c>AlreadyTrusted</c>).</response>
-    /// <response code="400">No thumbprint was given, the certificate does not name the identity provider's host (<c>NameMismatch</c>), or its chain is invalid however it is anchored (<c>InvalidChain</c>).</response>
-    /// <response code="409">The identity provider is not presenting a certificate with that thumbprint now (<c>ThumbprintNotPresented</c>).</response>
+    /// <response code="400">Neither a fingerprint nor a thumbprint was given, both were, the fingerprint is not a SHA-256 fingerprint, the certificate does not name the identity provider's host (<c>NameMismatch</c>), or its chain is invalid however it is anchored (<c>InvalidChain</c>).</response>
+    /// <response code="409">The identity provider is not presenting a certificate with that fingerprint or thumbprint now (<c>ThumbprintNotPresented</c>).</response>
     /// <response code="502">The identity provider could not be reached, uses plain HTTP, or none is configured (<c>IdentityProviderUnavailable</c>).</response>
     [HttpPost("identity-provider", Name = "TrustIdentityProviderCertificate")]
     [ProducesResponseType(typeof(TrustIdentityProviderCertificateResponse), StatusCodes.Status201Created)]
@@ -272,14 +272,14 @@ public class CertificatesController(ILogger<CertificatesController> logger, JimA
     [ProducesResponseType(typeof(TrustIdentityProviderCertificateResponse), StatusCodes.Status502BadGateway)]
     public async Task<IActionResult> TrustIdentityProviderCertificateAsync([FromBody] TrustIdentityProviderCertificateRequest request, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(request.Thumbprint))
-            return BadRequest(ApiErrorResponse.ValidationError("A thumbprint is required. JIM will not trust whatever the identity provider happens to be presenting."));
+        if (!CertificateSelection.TryResolve(request.Thumbprint, request.FingerprintSha256, "the identity provider", out var expectedFingerprint, out var selectionError))
+            return BadRequest(ApiErrorResponse.ValidationError(selectionError!));
 
-        _logger.LogInformation("Trusting a certificate the identity provider presents: {Thumbprint}", LogSanitiser.Sanitise(request.Thumbprint));
+        _logger.LogInformation("Trusting a certificate the identity provider presents: {Fingerprint}", LogSanitiser.Sanitise(expectedFingerprint));
         var apiKey = await GetCurrentApiKeyAsync();
         var result = apiKey != null
-            ? await _application.IdentityProviderTrust.TrustPresentedCertificateAsync(request.Thumbprint, apiKey, request.Name, request.ChangeReason, cancellationToken)
-            : await _application.IdentityProviderTrust.TrustPresentedCertificateAsync(request.Thumbprint, await GetCurrentUserAsync(), request.Name, request.ChangeReason, cancellationToken);
+            ? await _application.IdentityProviderTrust.TrustPresentedCertificateAsync(expectedFingerprint, apiKey, request.Name, request.ChangeReason, cancellationToken)
+            : await _application.IdentityProviderTrust.TrustPresentedCertificateAsync(expectedFingerprint, await GetCurrentUserAsync(), request.Name, request.ChangeReason, cancellationToken);
 
         var changed = result.Outcome is IdentityProviderCertificateTrustOutcome.Trusted or IdentityProviderCertificateTrustOutcome.TrustedForSignInAsWell;
         var status = changed ? await _identityProviderTrust.RecheckAsync(cancellationToken) : result.Status;

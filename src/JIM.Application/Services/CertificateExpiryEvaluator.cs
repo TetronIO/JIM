@@ -77,7 +77,7 @@ public static class CertificateExpiryEvaluator
             Issuer = value.Issuer,
             NotAfter = notAfter,
             DaysRemaining = DaysRemaining(notAfter, now),
-            Thumbprint = value.GetCertHashString(HashAlgorithmName.SHA256),
+            FingerprintSha256 = value.GetCertHashString(HashAlgorithmName.SHA256),
             IssuedByInstaller = issuedByInstaller,
             RenewalCommand = option == null ? null : $"{recorded ?? DefaultSetupCommand} {option}",
             RenewalCommandAssumesDefaultLocation = option != null && recorded == null

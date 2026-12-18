@@ -133,7 +133,7 @@ Every encrypted connection in this table checks the server's certificate: its ch
 |-------|-----------|----------|-----------|----------------|
 | Certificate authorities trusted in JIM's certificate store | Any the platform validates: RSA, ECDSA and ML-DSA | Which servers JIM's connections accept | The organisation | ML-DSA: unaffected. RSA and ECDSA: :material-alert-outline:{ .jim-warn role="img" aria-label="Classical" } Classical |
 | Deciding a certificate is trusted | The whole certificate is compared, never a fingerprint | Against a certificate posing as one already trusted | JIM | Not applicable |
-| Certificate thumbprints shown in the portal and API | SHA-1 | Identifying a certificate to a person; never a trust decision | JIM | Not applicable |
+| Certificate fingerprints shown in the portal and API | SHA-256, with the SHA-1 thumbprint beside it | Identifying a certificate to a person, who can name it by either; never a trust decision | JIM | Not applicable |
 | The bundled database's certificate authority and server certificate | ECDSA P-384, ten years, name-constrained to the database's container names | The database's identity to JIM's services | The installer | :material-alert-outline:{ .jim-warn role="img" aria-label="Classical" } Classical |
 
 ### Release and supply chain

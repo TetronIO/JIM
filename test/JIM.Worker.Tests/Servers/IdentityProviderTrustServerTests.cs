@@ -10,6 +10,7 @@ using JIM.Models.Activities;
 using JIM.Models.Core;
 using JIM.Models.Security;
 using JIM.TestSupport;
+using JIM.Utilities;
 using Moq;
 
 namespace JIM.Worker.Tests.Servers;
@@ -159,6 +160,8 @@ public class IdentityProviderTrustServerTests
             Assert.That(status.PresentedChain.Select(c => c.Thumbprint), Is.EqualTo(new[] { _server.Thumbprint, _issuingCa.Thumbprint }));
             Assert.That(status.PresentedChain[0].IsServerCertificate, Is.True);
             Assert.That(status.PresentedChain[1].CommonName, Is.EqualTo("Contoso Issuing CA 01"));
+            Assert.That(status.PresentedChain.Select(c => c.FingerprintSha256),
+                Is.EqualTo(new[] { CertificateFingerprint.Sha256(_server), CertificateFingerprint.Sha256(_issuingCa) }));
         }
     }
 
@@ -259,6 +262,33 @@ public class IdentityProviderTrustServerTests
         }
         _mockActivityRepo.Verify(r => r.CreateActivityAsync(It.Is<Activity>(a =>
             a.TargetType == ActivityTargetType.TrustedCertificate && a.InitiatedById == _administrator.Id)), Times.Once);
+    }
+
+    [Test]
+    public async Task TrustPresentedCertificateAsync_IssuingCaSha256FingerprintAsCopied_AddsItTrustedForSignInAsync()
+    {
+        GivenTheIdentityProviderPresents(CertificateStoreTrustOutcome.Untrusted);
+        var asCopied = string.Join(":", CertificateFingerprint.Sha256(_issuingCa).Chunk(2).Select(p => new string(p))).ToLowerInvariant();
+
+        var result = await _jim.IdentityProviderTrust.TrustPresentedCertificateAsync(asCopied, _administrator);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Outcome, Is.EqualTo(IdentityProviderCertificateTrustOutcome.Trusted));
+            Assert.That(result.Certificate?.Thumbprint, Is.EqualTo(_issuingCa.Thumbprint));
+            Assert.That(result.Certificate?.FingerprintSha256, Is.EqualTo(CertificateFingerprint.Sha256(_issuingCa)));
+        }
+    }
+
+    [Test]
+    public async Task TrustPresentedCertificateAsync_Sha256FingerprintOfACertificateNotPresented_TrustsNothingAsync()
+    {
+        GivenTheIdentityProviderPresents(CertificateStoreTrustOutcome.Untrusted);
+
+        var result = await _jim.IdentityProviderTrust.TrustPresentedCertificateAsync(CertificateFingerprint.Sha256(_root), _administrator);
+
+        Assert.That(result.Outcome, Is.EqualTo(IdentityProviderCertificateTrustOutcome.ThumbprintNotPresented));
+        _mockCertRepo.Verify(r => r.CreateAsync(It.IsAny<TrustedCertificate>()), Times.Never);
     }
 
     [Test]

@@ -35,7 +35,7 @@ JIM keeps running while sign-in is unavailable: synchronisation, Schedules and A
 
 - **Who can do this**: an administrator signed in to the portal, or anyone holding an API key with the Administrator role. Before anyone can sign in, the infrastructure API key (`JIM_INFRASTRUCTURE_API_KEY`) is the way in; see [API keys](../../configuration/api-keys.md).
 - **The PowerShell module**, if you follow the PowerShell steps; see [Install the PowerShell module](../../powershell/index.md).
-- **The thumbprint your certificate authority publishes** for the certificate you will trust, to compare against the one JIM shows you. This check is what stops a certificate you did not expect being trusted.
+- **The SHA-256 fingerprint your certificate authority publishes** for the certificate you will trust (or its SHA-1 thumbprint, if that is all it publishes), to compare against the one JIM shows you. This check is what stops a certificate you did not expect being trusted.
 
 ## :material-certificate-outline: Trust the certificate
 
@@ -51,30 +51,30 @@ JIM keeps running while sign-in is unavailable: synchronisation, Schedules and A
 
         ```powershell
         Get-JIMIdentityProviderTrust
-        (Get-JIMIdentityProviderTrust).presentedChain | Format-Table commonName, thumbprint, validTo
+        (Get-JIMIdentityProviderTrust).presentedChain | Format-Table commonName, fingerprintSha256, validTo
         ```
 
-        `state` is `Untrusted`, and `suggestedThumbprint` names the highest certificate the identity provider sent, usually its issuing certificate authority.
+        `state` is `Untrusted`, and `suggestedFingerprintSha256` names the highest certificate the identity provider sent, usually its issuing certificate authority.
 
-    3. Compare that thumbprint with the one your certificate authority publishes, then trust it:
+    3. Compare that fingerprint with the one your certificate authority publishes, then trust it:
 
         ```powershell
-        Add-JIMCertificate -FromIdentityProvider -Thumbprint '8F3A91D06B2E47C2C21D9F0E1A2B3C4D5E6F7A8B' -PassThru
+        Add-JIMCertificate -FromIdentityProvider -FingerprintSha256 '3C9E1F7A20B84D6E5A1C9F0E2B7D4A6C8E3F5B1D9A0C7E2F4B6D8A1C3E5F7B90' -PassThru
         ```
 
-        Without `-Thumbprint`, `Add-JIMCertificate -FromIdentityProvider` shows the suggested certificate and asks before trusting it.
+        Where your certificate authority publishes only a SHA-1 thumbprint, give `-Thumbprint` instead. With neither, `Add-JIMCertificate -FromIdentityProvider` shows the suggested certificate and asks before trusting it.
 
 === "Portal"
 
     1. Sign in as an administrator. If nobody can sign in yet, use the PowerShell tab.
     2. On the banner that says **New sign-ins will fail**, select **Review and trust**.
-    3. Choose the certificate to trust (the certificate authority is recommended), compare its thumbprint with the one your certificate authority publishes, and select **Trust for sign-in**.
+    3. Choose the certificate to trust (the certificate authority is recommended), compare its SHA-256 fingerprint with the one your certificate authority publishes (the SHA-1 thumbprint is shown beneath it), and select **Trust for sign-in**.
 
 === "REST API"
 
     1. Read the status with `GET /api/v1/auth/identity-provider-trust`. It needs no sign-in, so it works when nobody can.
-    2. Compare `suggestedThumbprint` with the one your certificate authority publishes.
-    3. Trust it with `POST /api/v1/certificates/identity-provider`, sending `{ "thumbprint": "..." }` with the infrastructure API key as a bearer token.
+    2. Compare `suggestedFingerprintSha256` with the one your certificate authority publishes.
+    3. Trust it with `POST /api/v1/certificates/identity-provider`, sending `{ "fingerprintSha256": "..." }` (or `{ "thumbprint": "..." }` for a SHA-1 thumbprint) with the infrastructure API key as a bearer token.
 
 JIM connects to the identity provider again for the request and trusts only a certificate it is presenting at that moment. A certificate that would not make the identity provider trusted, because its chain holds an expired certificate, is refused and nothing is stored.
 

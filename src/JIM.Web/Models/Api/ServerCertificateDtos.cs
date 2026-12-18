@@ -73,13 +73,21 @@ public class ReadServerCertificateRequest : ServerCertificateDraftSettings;
 public class TrustServerCertificateRequest : ServerCertificateDraftSettings
 {
     /// <summary>
-    /// The thumbprint being trusted, as read from the server. Required: JIM will not trust whatever a server happens
-    /// to be presenting. Matched against every certificate in the chain JIM assembles when it reads the server again
-    /// (the server's own, an intermediate certificate authority, or the root); whichever matches is what gets
-    /// trusted. Any of them makes the connection work; the higher in the chain, the more renewals the decision
-    /// survives. Spaces and colons between the pairs are ignored.
+    /// The SHA-256 fingerprint of the certificate being trusted, as read from the server. Give this or
+    /// <c>thumbprint</c>, not both: JIM will not trust whatever a server happens to be presenting. Matched against
+    /// every certificate in the chain JIM assembles when it reads the server again (the server's own, an intermediate
+    /// certificate authority, or the root); whichever matches is what gets trusted. Any of them makes the connection
+    /// work; the higher in the chain, the more renewals the decision survives. 64 hexadecimal characters; spaces and
+    /// colons between the pairs are ignored.
     /// </summary>
-    public string Thumbprint { get; set; } = string.Empty;
+    public string? FingerprintSha256 { get; set; }
+
+    /// <summary>
+    /// The SHA-1 thumbprint of the certificate being trusted, as read from the server: the alternative to
+    /// <c>fingerprintSha256</c>, matched the same way. Give one or the other, not both. Spaces and colons between the
+    /// pairs are ignored.
+    /// </summary>
+    public string? Thumbprint { get; set; }
 
     /// <summary>
     /// Why the certificate is being trusted, recorded on the audit Activity. Optional; JIM records a sentence naming
@@ -95,7 +103,8 @@ public class TrustServerCertificateResponse
 {
     /// <summary>
     /// What happened: Trusted when the certificate was added to the certificate store, AlreadyTrusted when it was
-    /// there already, ThumbprintMismatch when the server presented a different certificate from the one named. The
+    /// there already, ThumbprintMismatch when the server presented a different certificate from the one named (by fingerprint or
+    /// thumbprint). The
     /// other values say why nothing could be trusted.
     /// </summary>
     public ServerCertificateTrustOutcome Outcome { get; set; }
@@ -111,15 +120,28 @@ public class TrustServerCertificateResponse
     public TrustedCertificateDetailDto? Certificate { get; set; }
 
     /// <summary>
-    /// The thumbprint named in the request; set when the Outcome is ThumbprintMismatch.
+    /// The thumbprint named in the request, without separators; set when the Outcome is ThumbprintMismatch and the
+    /// request named a thumbprint.
     /// </summary>
     public string? ExpectedThumbprint { get; set; }
+
+    /// <summary>
+    /// The SHA-256 fingerprint named in the request, without separators; set when the Outcome is ThumbprintMismatch
+    /// and the request named a SHA-256 fingerprint.
+    /// </summary>
+    public string? ExpectedFingerprintSha256 { get; set; }
 
     /// <summary>
     /// The thumbprint of the certificate the server presents now; set when the Outcome is ThumbprintMismatch, so
     /// the two can be compared.
     /// </summary>
     public string? PresentedThumbprint { get; set; }
+
+    /// <summary>
+    /// The SHA-256 fingerprint of the certificate the server presents now; set when the Outcome is
+    /// ThumbprintMismatch, so the two can be compared.
+    /// </summary>
+    public string? PresentedFingerprintSha256 { get; set; }
 
     /// <summary>
     /// The certificate authorities JIM stored with the certificate because it downloaded them rather than the
@@ -135,7 +157,9 @@ public class TrustServerCertificateResponse
             Message = result.Message,
             Certificate = result.Certificate == null ? null : TrustedCertificateDetailDto.FromEntity(result.Certificate),
             ExpectedThumbprint = result.ExpectedThumbprint,
+            ExpectedFingerprintSha256 = result.ExpectedFingerprintSha256,
             PresentedThumbprint = result.PresentedThumbprint,
+            PresentedFingerprintSha256 = result.PresentedFingerprintSha256,
             StoredIntermediates = result.StoredIntermediates.Select(TrustedCertificateDetailDto.FromEntity).ToList()
         };
     }

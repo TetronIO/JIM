@@ -11,7 +11,7 @@ function Get-JIMIdentityProviderTrust {
         certificate decides it, and the certificate chain the identity provider presents. JIM checks again at most
         every few seconds however often this is called.
 
-        When the state is Untrusted, trust the certificate named by suggestedThumbprint with
+        When the state is Untrusted, trust the certificate named by suggestedFingerprintSha256 with
         Add-JIMCertificate -FromIdentityProvider. Before anyone can sign in, connect with the infrastructure API key
         to do so. A NameMismatch cannot be fixed by trusting a certificate: the identity provider needs a certificate
         that names its host.
@@ -27,7 +27,7 @@ function Get-JIMIdentityProviderTrust {
         Shows the state, the host JIM connects to, and why.
 
     .EXAMPLE
-        (Get-JIMIdentityProviderTrust).presentedChain | Format-Table commonName, thumbprint, validTo
+        (Get-JIMIdentityProviderTrust).presentedChain | Format-Table commonName, fingerprintSha256, validTo
 
         Lists the certificates the identity provider presents, its own first.
 

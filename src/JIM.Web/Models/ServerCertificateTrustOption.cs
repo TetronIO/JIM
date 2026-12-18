@@ -46,6 +46,17 @@ public class ServerCertificateTrustOption
 
     public string Thumbprint => Element.Thumbprint;
 
+    /// <summary>
+    /// The SHA-256 fingerprint, or empty where the reading predates fingerprints.
+    /// </summary>
+    public string FingerprintSha256 => Element.FingerprintSha256;
+
+    /// <summary>
+    /// What names this certificate when it is trusted: its SHA-256 fingerprint, or its thumbprint for a reading
+    /// recorded before JIM reported fingerprints.
+    /// </summary>
+    public string Selector => string.IsNullOrEmpty(Element.FingerprintSha256) ? Element.Thumbprint : Element.FingerprintSha256;
+
     public string CommonName => PresentedServerCertificate.CommonNameOf(Element.Subject);
 
     /// <summary>
@@ -99,6 +110,7 @@ public class ServerCertificateTrustOption
                 Subject = diagnostic.Subject ?? string.Empty,
                 Issuer = diagnostic.Issuer ?? string.Empty,
                 Thumbprint = diagnostic.Thumbprint ?? string.Empty,
+                FingerprintSha256 = diagnostic.FingerprintSha256 ?? string.Empty,
                 ValidFrom = diagnostic.ValidFrom ?? default,
                 ValidTo = diagnostic.ValidTo ?? default,
                 IsSelfSigned = diagnostic.IsSelfSigned
@@ -111,6 +123,7 @@ public class ServerCertificateTrustOption
             {
                 Subject = diagnostic.Issuer ?? string.Empty,
                 Thumbprint = diagnostic.IssuerThumbprint,
+                FingerprintSha256 = diagnostic.IssuerFingerprintSha256 ?? string.Empty,
                 IsCertificateAuthority = true
             });
         }
