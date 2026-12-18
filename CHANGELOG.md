@@ -60,6 +60,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- 🐛 The JIM SCIM 2.0 Client Connector and JIM Microsoft Entra ID Connector now accept a server trusted through a root CA in the JIM certificate store when the server presents an issuing CA under that root, the usual internal PKI arrangement. They refused it before, while the certificate diagnosis reported the server as trusted. Like the JIM LDAP Connector, the JIM SQL Connector and sign-in, they now judge the chain from what the server sends and what the store holds, and no longer download an issuing CA the server leaves out; trusting the certificate from the connection test stores any such CA for you. (#3286)
 - 🐛 Previewing a narrower export Synchronisation Rule scope now shows an account another rule takes over as **Handed to another rule**, naming that rule, and names the rule that provisions afresh; the REST API and PowerShell add `SyncRuleId` and `SyncRuleName`. (#3251)
 - 🐛 When an object deleted at its source takes a person out of an export Synchronisation Rule's scope, the synchronisation's Activity and Sync Preview now record the values recalled, queued changes withdrawn and account handed over, as for any other scope exit. (#3263)
 - 🐛 When a person leaves an export Synchronisation Rule's scope while another export rule keeps their account, the changes the rule had queued and not yet exported are now withdrawn, not sent after it has left; the Activity records **Pending Export changes withdrawn**. (#3192)

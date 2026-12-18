@@ -3,6 +3,7 @@
 
 using System.Net.Security;
 using System.Security.Cryptography.X509Certificates;
+using JIM.Models.Core;
 using JIM.Utilities;
 using Serilog;
 
@@ -25,11 +26,6 @@ namespace JIM.Connectors.Http;
 /// </summary>
 public class TrustedCertificateValidator
 {
-    /// <summary>
-    /// The only SSL policy error JIM's trusted certificates can answer for.
-    /// </summary>
-    private const SslPolicyErrors WaivableErrors = SslPolicyErrors.RemoteCertificateChainErrors;
-
     private readonly IReadOnlyList<X509Certificate2> _trustedCertificates;
     private readonly ILogger _logger;
 
@@ -46,82 +42,56 @@ public class TrustedCertificateValidator
     /// <summary>
     /// Validates the endpoint's certificate.
     /// </summary>
+    /// <remarks>
+    /// The decision is <see cref="CertificateStoreTrust.Evaluate"/>'s, the same one sign-in and the certificate
+    /// diagnosis make, so a connection and the diagnosis shown when it fails cannot disagree. This validator used to
+    /// build its own chain from the leaf and JIM's certificates alone, without the intermediates the server sent, so a
+    /// server trusted through its root CA was refused while the diagnosis reported it trusted (#3286).
+    /// </remarks>
     /// <param name="certificate">The certificate the endpoint presented.</param>
-    /// <param name="chain">The chain the platform built, if any. Unused; a fresh chain is built against JIM's anchors.</param>
+    /// <param name="chain">The chain the callback received; the certificates the server sent are in its extra store.</param>
     /// <param name="sslPolicyErrors">The platform's verdict.</param>
     /// <returns>True to accept the certificate.</returns>
     public bool Validate(X509Certificate2? certificate, X509Chain? chain, SslPolicyErrors sslPolicyErrors)
     {
-        if (sslPolicyErrors == SslPolicyErrors.None)
-            return true;
+        var decision = CertificateStoreTrust.Evaluate(certificate, chain, sslPolicyErrors, _trustedCertificates);
 
-        if (certificate == null)
+        switch (decision.Outcome)
         {
-            _logger.Warning("The connected service presented no TLS certificate.");
-            return false;
+            case CertificateStoreTrustOutcome.TrustedByOperatingSystem:
+                return true;
+
+            case CertificateStoreTrustOutcome.TrustedByJimCertificateStore:
+                _logger.Debug("The connected service's TLS certificate was validated via JIM's trusted certificate store.");
+                return true;
+
+            case CertificateStoreTrustOutcome.NoCertificate:
+                _logger.Warning("The connected service presented no TLS certificate.");
+                return false;
+
+            case CertificateStoreTrustOutcome.NameMismatch:
+                // A hostname mismatch is an interception signal, not a missing trust anchor, so nothing in the store
+                // waives it.
+                _logger.Warning(
+                    "The connected service's TLS certificate failed validation with {SslPolicyErrors}, which JIM's trusted certificates cannot waive. Thumbprint: {Thumbprint}",
+                    sslPolicyErrors, certificate?.Thumbprint);
+                return false;
+
+            default:
+                if (_trustedCertificates.Count == 0)
+                {
+                    _logger.Warning(
+                        "The connected service's TLS certificate is not trusted by the system CA store, and no trusted certificates are configured in JIM. Thumbprint: {Thumbprint}",
+                        certificate?.Thumbprint);
+                }
+                else
+                {
+                    _logger.Warning(
+                        "The connected service's TLS certificate is not trusted by the system CA store, and its chain is invalid or reaches no certificate trusted by JIM. Thumbprint: {Thumbprint}",
+                        certificate?.Thumbprint);
+                }
+
+                return false;
         }
-
-        // Any error outside the waivable set (hostname mismatch, no certificate) is fatal regardless of
-        // what JIM trusts, so the waivable error must be the only one present.
-        if ((sslPolicyErrors & ~WaivableErrors) != 0)
-        {
-            _logger.Warning(
-                "The connected service's TLS certificate failed validation with {SslPolicyErrors}, which JIM's trusted certificates cannot waive. Thumbprint: {Thumbprint}",
-                sslPolicyErrors, certificate.Thumbprint);
-            return false;
-        }
-
-        if (_trustedCertificates.Count == 0)
-        {
-            _logger.Warning(
-                "The connected service's TLS certificate is not trusted by the system CA store, and no trusted certificates are configured in JIM. Thumbprint: {Thumbprint}",
-                certificate.Thumbprint);
-            return false;
-        }
-
-        return IsTrustedByJimStore(certificate);
-    }
-
-    /// <summary>
-    /// Rebuilds the chain with JIM's certificates as additional anchors, then requires both that the
-    /// chain is otherwise valid and that one of its elements is a certificate JIM trusts.
-    /// </summary>
-    private bool IsTrustedByJimStore(X509Certificate2 certificate)
-    {
-        using var jimChain = new X509Chain();
-
-        // Revocation checking is off by design: JIM supports air-gapped deployments that cannot reach a
-        // CRL or OCSP responder, and a hard failure there would block synchronisation entirely.
-        jimChain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
-
-        // Tolerate the unknown authority (that is exactly what JIM's store is answering for) while
-        // leaving every other check, notably the validity period, in force.
-        jimChain.ChainPolicy.VerificationFlags = X509VerificationFlags.AllowUnknownCertificateAuthority;
-
-        foreach (var trustedCertificate in _trustedCertificates)
-            jimChain.ChainPolicy.ExtraStore.Add(trustedCertificate);
-
-        if (!jimChain.Build(certificate))
-        {
-            var statuses = string.Join(", ", jimChain.ChainStatus.Select(s => s.Status));
-            _logger.Warning(
-                "The connected service's TLS certificate failed chain validation against JIM's trusted certificates ({ChainStatus}). Thumbprint: {Thumbprint}",
-                statuses, certificate.Thumbprint);
-            return false;
-        }
-
-        // A chain that builds under AllowUnknownCertificateAuthority proves validity, not trust; the
-        // chain must actually reach something JIM was told to trust.
-        // Matched on the whole certificate, not the SHA-1 thumbprint (see CertificateIdentity).
-        if (jimChain.ChainElements.Any(element => CertificateIdentity.IsAnyOf(element.Certificate, _trustedCertificates)))
-        {
-            _logger.Debug("The connected service's TLS certificate was validated via JIM's trusted certificate store.");
-            return true;
-        }
-
-        _logger.Warning(
-            "The connected service's TLS certificate chain does not include any certificate trusted by JIM. Thumbprint: {Thumbprint}",
-            certificate.Thumbprint);
-        return false;
     }
 }
