@@ -63,7 +63,7 @@
          service, high). It flows to the test projects that reference this one. Remove once no package
          brings in a version below 10.0.16. -->
     <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
-    <PackageReference Include="MudBlazor" Version="9.15.0" />
+    <PackageReference Include="MudBlazor" Version="9.16.0" />
     <PackageReference Include="Serilog.Sinks.Console" Version="6.1.2" />
   </ItemGroup>
 

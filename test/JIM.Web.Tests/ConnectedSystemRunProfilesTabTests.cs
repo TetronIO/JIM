@@ -377,6 +377,105 @@ public class ConnectedSystemRunProfilesTabTests : JimComponentTestContext
         _mockConnectedSystemRepo.Verify(r => r.UpdateConnectedSystemRunProfileAsync(It.IsAny<ConnectedSystemRunProfile>()), Times.Never);
     }
 
+    // ─── Unique names (#3269) ───
+
+    private const string CreateNameMarker = "jim-run-profile-create-name";
+    private const string EditNameMarker = "jim-run-profile-edit-name";
+
+    [TestCase("Full Import")]
+    [TestCase("full import")]
+    [TestCase(" FULL IMPORT ")]
+    public async Task CreateDialog_NameAnotherRunProfileHas_FlagsItAgainstTheNameFieldAsync(string name)
+    {
+        var (provider, _) = await OpenCreateDialogAsync(DirectorySystem(FullImport(allowObjectTypeChanges: false)));
+
+        TypeName(provider, CreateNameMarker, name);
+
+        provider.WaitForAssertion(() => Assert.That(NameErrors(provider, CreateNameMarker), Has.Some.Contains("'Full Import'")));
+    }
+
+    [Test]
+    public async Task CreateDialog_FreeName_IsNotFlaggedAsync()
+    {
+        var (provider, _) = await OpenCreateDialogAsync(DirectorySystem(FullImport(allowObjectTypeChanges: false)));
+
+        TypeName(provider, CreateNameMarker, "Full Import (Glitterband)");
+
+        provider.WaitForAssertion(() => Assert.That(NameErrors(provider, CreateNameMarker), Is.Empty));
+    }
+
+    [Test]
+    public async Task CreateDialog_NameTheServerRefuses_ShowsTheRefusalAgainstTheNameFieldAndStaysOpenAsync()
+    {
+        // Saved by someone else since the page loaded: the in-memory check cannot see it, the server can.
+        _mockConnectedSystemRepo.Setup(r => r.GetConnectedSystemRunProfileNamesAsync(9))
+            .ReturnsAsync(new List<JIM.Models.Staging.DTOs.ConnectedSystemRunProfileName> { new(30, "Schema Refresh") });
+        var (provider, _) = await OpenCreateDialogAsync(DirectorySystem());
+        TypeName(provider, CreateNameMarker, "schema refresh");
+        ChooseRunType(provider, ConnectedSystemRunType.FullImport);
+
+        Submit(provider, CreateSubmitMarker);
+
+        provider.WaitForAssertion(() => Assert.That(NameErrors(provider, CreateNameMarker), Has.Some.Contains("'Schema Refresh'")));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(FindByMarker(provider, CreateSubmitMarker), Is.Not.Null, "the dialog stays open so another name can be chosen");
+            _mockConnectedSystemRepo.Verify(r => r.CreateConnectedSystemRunProfileAsync(It.IsAny<ConnectedSystemRunProfile>()), Times.Never);
+        }
+    }
+
+    [TestCase("Schema Refresh")]
+    [TestCase("SCHEMA REFRESH")]
+    public async Task EditDialog_RenamedToAnotherRunProfilesName_FlagsItAgainstTheNameFieldAsync(string name)
+    {
+        // The grid sorts by name, so the dialog opens on "Full Import", the first row.
+        var schemaRefresh = new ConnectedSystemRunProfile { Id = 11, Name = "Schema Refresh", RunType = ConnectedSystemRunType.FullImport, ConnectedSystemId = 9 };
+        var provider = await OpenEditDialogAsync(DirectorySystem(FullImport(allowObjectTypeChanges: false), schemaRefresh));
+
+        TypeName(provider, EditNameMarker, name);
+
+        provider.WaitForAssertion(() => Assert.That(NameErrors(provider, EditNameMarker), Has.Some.Contains("'Schema Refresh'")));
+    }
+
+    [TestCase("Full Import")]
+    [TestCase("FULL IMPORT")]
+    public async Task EditDialog_KeepingItsOwnNameOrChangingOnlyItsCase_IsNotFlaggedAsync(string name)
+    {
+        var provider = await OpenEditDialogAsync(DirectorySystem(FullImport(allowObjectTypeChanges: false)));
+
+        TypeName(provider, EditNameMarker, name);
+
+        provider.WaitForAssertion(() => Assert.That(NameErrors(provider, EditNameMarker), Is.Empty));
+    }
+
+    [Test]
+    public async Task EditDialog_RenameTheServerRefuses_KeepsTheSavedNameInTheGridAndShowsTheRefusalAsync()
+    {
+        _mockConnectedSystemRepo.Setup(r => r.GetConnectedSystemRunProfileNamesAsync(9))
+            .ReturnsAsync(new List<JIM.Models.Staging.DTOs.ConnectedSystemRunProfileName> { new(10, "Full Import"), new(30, "Schema Refresh") });
+        var runProfile = FullImport(allowObjectTypeChanges: false);
+        var provider = await OpenEditDialogAsync(DirectorySystem(runProfile));
+        TypeName(provider, EditNameMarker, "Schema Refresh");
+
+        Submit(provider, EditSubmitMarker);
+
+        provider.WaitForAssertion(() => Assert.That(NameErrors(provider, EditNameMarker), Has.Some.Contains("'Schema Refresh'")));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(runProfile.Name, Is.EqualTo("Full Import"), "the grid must not show a name that was never saved");
+            _mockConnectedSystemRepo.Verify(r => r.UpdateConnectedSystemRunProfileAsync(It.IsAny<ConnectedSystemRunProfile>()), Times.Never);
+        }
+    }
+
+    private static IRenderedComponent<MudTextField<string>> FindNameField(IRenderedComponent<MudDialogProvider> provider, string marker) =>
+        provider.FindComponents<MudTextField<string>>().Single(c => HasMarker(c.Instance.UserAttributes, marker));
+
+    private static void TypeName(IRenderedComponent<MudDialogProvider> provider, string marker, string name) =>
+        FindNameField(provider, marker).Find("input").Input(name);
+
+    private static IReadOnlyList<string> NameErrors(IRenderedComponent<MudDialogProvider> provider, string marker) =>
+        FindNameField(provider, marker).Instance.ValidationErrors.ToList();
+
     private static ConnectedSystemRunProfile RemovedPartitionsRunProfile() => new()
     {
         Id = 14, Name = "Full Import (Glitterband)", RunType = ConnectedSystemRunType.FullImport, ConnectedSystemId = 9,

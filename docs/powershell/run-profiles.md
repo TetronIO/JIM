@@ -121,7 +121,7 @@ New-JIMRunProfile [-Name] <string> -ConnectedSystemName <string> -RunType <strin
 |------|------|----------|---------|-------------|
 | `ConnectedSystemId` | `int` | Yes (ById) |  | The Connected System to create the Run Profile on. Accepts pipeline input by property name, `ConnectedSystemId` or `Id`. |
 | `ConnectedSystemName` | `string` | Yes (ByName) |  | The name of the Connected System to create the Run Profile on. Must be an exact match. |
-| `Name` | `string` | Yes |  | The name for the Run Profile. Can be given by position, as the first argument. |
+| `Name` | `string` | Yes |  | The name for the Run Profile. It must be unique within the Connected System, ignoring case and leading or trailing spaces; a name already in use is refused. Can be given by position, as the first argument. |
 | `RunType` | `string` | Yes |  | The operation the Run Profile carries out: an import from the Connected System, a synchronisation with the Metaverse, or an export to the Connected System. One of `FullImport`, `DeltaImport`, `FullSynchronisation`, `DeltaSynchronisation` or `Export`. |
 | `PageSize` | `int` | No | `100` | How many items to process in one batch. From 1 to 10,000. |
 | `PartitionId` | `int` | No |  | The partition the Run Profile targets, for a Connector with partitions. Omit it and the Run Profile follows every selected partition. |
@@ -223,7 +223,7 @@ Set-JIMRunProfile -InputObject <PSCustomObject> [-Name <string>] [-PageSize <int
 | `ConnectedSystemName` | `string` | Yes (ByName) |  | The name of the Connected System the Run Profile belongs to. Must be an exact match. |
 | `RunProfileId` | `int` | Yes (ById, ByName) |  | The Run Profile to update. |
 | `InputObject` | `PSCustomObject` | Yes (ByInputObject) |  | The Run Profile to update, as `Get-JIMRunProfile` returns it. Accepts pipeline input. |
-| `Name` | `string` | No |  | The new name. |
+| `Name` | `string` | No |  | The new name. It must be unique within the Connected System, ignoring case and leading or trailing spaces; a name another Run Profile has is refused. Changing only the case of the Run Profile's own name is allowed. |
 | `PageSize` | `int` | No |  | How many items to process in one batch. From 1 to 10,000. |
 | `PartitionId` | `int` | No |  | The partition the Run Profile targets, for a Connector with partitions. |
 | `AllSelectedPartitions` | `switch` | No |  | Has the Run Profile read every partition selected on the Connected System, clearing the partition it targets. Cannot be combined with `-PartitionId`. |

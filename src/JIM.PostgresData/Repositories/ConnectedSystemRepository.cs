@@ -5826,8 +5826,28 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
         if (partitionId.HasValue)
             entry.Property("PartitionId").CurrentValue = partitionId.Value;
 
-        await Repository.Database.SaveChangesAsync();
+        try
+        {
+            await Repository.Database.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex) when (IsRunProfileNameClash(ex))
+        {
+            // Left tracked, the refused insert would be retried by the next SaveChanges on this context.
+            entry.State = EntityState.Detached;
+            throw new RunProfileNameNotUniqueException(
+                $"Connected System {runProfile.ConnectedSystemId} already has a Run Profile named '{runProfile.Name}'.", ex);
+        }
     }
+
+    /// <summary>
+    /// The name of the unique expression index on <c>("ConnectedSystemId", lower(btrim("Name")))</c> that keeps Run
+    /// Profile names unique within a Connected System (#3269). EF Core cannot model an expression index, so it is
+    /// created by raw SQL in the <c>UniqueRunProfileNamesPerConnectedSystem</c> migration.
+    /// </summary>
+    public const string RunProfileNameUniqueIndexName = "IX_ConnectedSystemRunProfiles_ConnectedSystemId_LowerTrimName";
+
+    private static bool IsRunProfileNameClash(DbUpdateException ex) =>
+        ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: RunProfileNameUniqueIndexName };
 
     public async Task DeleteConnectedSystemRunProfileAsync(ConnectedSystemRunProfile runProfile)
     {
@@ -5887,7 +5907,17 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
         tracked.LastUpdatedById = runProfile.LastUpdatedById;
         tracked.LastUpdatedByName = runProfile.LastUpdatedByName;
 
-        await Repository.Database.SaveChangesAsync();
+        try
+        {
+            await Repository.Database.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex) when (IsRunProfileNameClash(ex))
+        {
+            // Left tracked with the refused edits, the next SaveChanges on this context would try them again.
+            Repository.Database.Entry(tracked).State = EntityState.Detached;
+            throw new RunProfileNameNotUniqueException(
+                $"Connected System {tracked.ConnectedSystemId} already has a Run Profile named '{runProfile.Name}'.", ex);
+        }
     }
 
     public async Task<List<ConnectedSystemRunProfile>> GetConnectedSystemRunProfilesAsync(ConnectedSystem connectedSystem)
@@ -5900,6 +5930,17 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
         return await Repository.Database.ConnectedSystemRunProfiles.
             Include(q => q.Partition).
             Where(q => q.ConnectedSystemId == connectedSystemId).ToListAsync();
+    }
+
+    public async Task<IEnumerable<ConnectedSystemRunProfileName>> GetConnectedSystemRunProfileNamesAsync(int connectedSystemId)
+    {
+        // A projection, for the same reason as the enabled state below: an entity query on a tracking context would hand
+        // back the instance a rename has already edited, and the Run Profile would clash with its own new name.
+        return await Repository.Database.ConnectedSystemRunProfiles
+            .AsNoTracking()
+            .Where(rp => rp.ConnectedSystemId == connectedSystemId)
+            .Select(rp => new ConnectedSystemRunProfileName(rp.Id, rp.Name))
+            .ToListAsync();
     }
 
     public async Task<ConnectedSystemRunProfileEnabledState?> GetConnectedSystemRunProfileEnabledStateAsync(int connectedSystemRunProfileId)

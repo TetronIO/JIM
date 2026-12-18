@@ -114,13 +114,16 @@
     <value>Zertifikatsvalidierung</value>
   </data>
   <data name="Setting_Certificate_Validation_Description" xml:space="preserve">
-    <value>Wie das TLS-Zertifikat des Dienstanbieters validiert wird. Vollständige Validierung verwendet den CA-Speicher des Systems sowie alle unter Admin &gt; Zertifikate hinzugefügten Zertifikate. Schlägt ein Verbindungstest wegen fehlenden Vertrauens fehl, zeigt JIM das vom Anbieter vorgelegte Zertifikat an, damit Sie es dort hinzufügen können: Damit wird genau dieses Zertifikat als vertrauenswürdig eingestuft, und das Vertrauen entfällt, sobald der Anbieter ein anderes vorlegt. Validierung überspringen vertraut allem, was vorgelegt wird, jetzt und künftig, und sollte nur der letzte Ausweg sein.</value>
+    <value>Wie das TLS-Zertifikat des Dienstanbieters validiert wird. Vollständige Validierung verwendet den CA-Speicher des Systems sowie alle unter Admin &gt; Zertifikate hinzugefügten Zertifikate. Schlägt ein Verbindungstest wegen fehlenden Vertrauens fehl, zeigt JIM das vom Anbieter vorgelegte Zertifikat an, damit Sie es dort hinzufügen können: Damit wird genau dieses Zertifikat als vertrauenswürdig eingestuft, und das Vertrauen entfällt, sobald der Anbieter ein anderes vorlegt. Validierung überspringen vertraut allem, was vorgelegt wird, jetzt und künftig; diese Option ist veraltet und wird in JIM 2.0 entfernt.</value>
   </data>
   <data name="Setting_Certificate_Validation_Option_Full_Validation" xml:space="preserve">
     <value>Vollständige Validierung</value>
   </data>
   <data name="Setting_Certificate_Validation_Option_Skip_Validation_Insecure" xml:space="preserve">
     <value>Validierung überspringen (unsicher)</value>
+  </data>
+  <data name="Setting_Certificate_Validation_Skip_Deprecated" xml:space="preserve">
+    <value>Validierung überspringen (unsicher) ist veraltet und wird in JIM 2.0 entfernt. Wechseln Sie zu Vollständige Validierung und vertrauen Sie dem Zertifikat, das der Dienstanbieter vorlegt: Testen Sie die Verbindung und wählen Sie beim Fehlschlag aus, wem vertraut werden soll, oder fügen Sie es unter Admin &gt; Zertifikate hinzu.</value>
   </data>
   <data name="Setting_Minimum_TLS_Version_Label" xml:space="preserve">
     <value>Minimale TLS-Version</value>

@@ -314,6 +314,26 @@ function Save-KernelLog {
     Get-KernelLog | Set-Content (Join-Path $OutputPath "$leg-kernel.log")
 }
 
+# The key exchange group a TLS handshake made from inside a container settles on, read with the openssl that
+# container's image carries; empty when the handshake does not complete. The arguments go to openssl s_client through
+# the container's shell, so they may name the container's own environment variables. OpenSSL 3.5 names a hybrid group
+# on its "Negotiated TLS1.3 group" line, and a classical one on its "Peer Temp Key" line (X25519, or prime256v1 after
+# "ECDH, "); a handshake that fails prints the first with <NULL>, and no cipher.
+function Get-NegotiatedGroup {
+    param(
+        [Parameter(Mandatory)]
+        [string]$Container,
+
+        [Parameter(Mandatory)]
+        [string]$Arguments
+    )
+    $output = Invoke-Runtime -AllowFailure @('exec', $Container, 'sh', '-c', "openssl s_client $Arguments < /dev/null 2>&1")
+    if ($output -notmatch 'Cipher is TLS_') { return '' }
+    if ($output -match 'Negotiated TLS1\.3 group: (\w+)') { return $Matches[1] }
+    if ($output -match 'Peer Temp Key: (?:ECDH, )?(\w+)') { return $Matches[1] }
+    ''
+}
+
 function Invoke-Sql {
     param([string]$Sql)
     Invoke-Runtime @('exec', $containers.database, 'psql', '-U', 'jim', '-d', 'jim', '-v', 'ON_ERROR_STOP=1', '-Atc', $Sql)
@@ -503,6 +523,31 @@ try {
         throw "PostgreSQL accepted, or did not refuse as expected, a connection without TLS: $plaintext"
     }
     Write-Step "PostgreSQL serves TLS only: JIM's $encrypted sessions are all encrypted, and a connection without TLS is refused"
+
+    # And with hybrid post-quantum key exchange (#3239): JIM's images carry OpenSSL 3.5, which offers the ML-KEM hybrid
+    # group X25519MLKEM768 first on every TLS connection JIM accepts or makes, and the bundled PostgreSQL is told to
+    # prefer it. Nothing else here would notice it go: an image back on an older Ubuntu, a TLS setting in JIM that
+    # narrows the groups, or the database's ssl_groups dropped, and every connection quietly falls back to X25519. Each
+    # handshake is made from inside a JIM container with the openssl its image carries, offering what that image offers
+    # by default, so it settles on what JIM's own connections settle on.
+    $hybrid = 'X25519MLKEM768'
+    $inbound = Get-NegotiatedGroup -Container $containers.web -Arguments '-connect 127.0.0.1:8443'
+    if ($inbound -ne $hybrid) {
+        throw "JIM's HTTPS listener did not negotiate $hybrid with a client offering it: '$inbound'"
+    }
+    # A client without post-quantum key exchange, as most are today, is still served.
+    $classical = Get-NegotiatedGroup -Container $containers.web -Arguments '-connect 127.0.0.1:8443 -groups X25519:P-256'
+    if ($classical -notin 'X25519', 'prime256v1') {
+        throw "JIM's HTTPS listener did not serve a client offering only classical key exchange: '$classical'"
+    }
+    foreach ($service in 'web', 'worker', 'scheduler') {
+        $toDatabase = Get-NegotiatedGroup -Container $containers[$service] `
+            -Arguments '-starttls postgres -connect "$JIM_DB_HOSTNAME:5432"'
+        if ($toDatabase -ne $hybrid) {
+            throw "JIM's $service image and PostgreSQL did not negotiate ${hybrid}: '$toDatabase'"
+        }
+    }
+    Write-Step "JIM's HTTPS listener, and each service's connection to PostgreSQL, negotiate $hybrid; a classical client gets $classical"
 
     # 6. The key backup and restore that Backup & Disaster Recovery gives work as written, with JIM stopped as the page
     # and the upgrade guide have it, and fetch no image. Until #1949 the Docker ones ran an image JIM does not ship,

@@ -1,6 +1,6 @@
 ---
 title: TLS and Reverse Proxy
-description: Give JIM its HTTPS certificate, renew or replace it, and run JIM behind a reverse proxy.
+description: Give JIM its HTTPS certificate, renew or replace it, see what key exchange it negotiates, and run JIM behind a reverse proxy.
 type: reference
 audience: operator
 validated: v1.0.0
@@ -75,6 +75,46 @@ chown 1654:1654 /opt/jim/tls/tls.key && chmod 400 /opt/jim/tls/tls.key
 ```
 
 If your key is encrypted, decrypt it first with `openssl pkey -in encrypted.key -out /opt/jim/tls/tls.key`.
+
+## :material-key-chain-variant: Key Exchange
+
+JIM uses hybrid post-quantum key exchange, `X25519MLKEM768`, wherever the other end of a connection supports it: for browsers and scripts reaching the portal and REST API, and for JIM's connections to its database, to LDAP directories, to the identity provider and to Connected Systems it reaches over HTTPS, such as SCIM. Any other connection can be checked as shown below. It combines the classical X25519 with ML-KEM-768, the key encapsulation standardised in FIPS 203, so traffic recorded today stays protected even if X25519 is later broken by a quantum computer. There is nothing to set.
+
+Where the other end does not support it, as many servers and older browsers do not yet, the connection uses classical key exchange instead, as it always has. JIM fixes no cipher suites or key exchange groups of its own: they are the defaults of the OpenSSL 3.5 in JIM's containers. The bundled PostgreSQL is set to prefer `X25519MLKEM768`, so JIM's connections to it use it.
+
+Behind a reverse proxy, browsers get what the proxy negotiates, and the proxy's own connection to JIM gets what the proxy offers. A proxy built with OpenSSL 3.5 or later can offer `X25519MLKEM768`; check its documentation for how to turn it on.
+
+To see what a connection negotiates, run `openssl s_client` (OpenSSL 3.5, included in JIM's images) from one of JIM's containers, offering only `X25519MLKEM768`. `Negotiated TLS1.3 group: X25519MLKEM768` means the server supports it; no such line means it does not. For JIM's own HTTPS listener, run it in the web container against `127.0.0.1:8443`:
+
+=== "Docker"
+
+    ```bash
+    docker exec jim.web sh -c 'openssl s_client -connect 127.0.0.1:8443 -groups X25519MLKEM768 < /dev/null 2>&1' \
+      | grep 'Negotiated TLS1.3 group'
+    ```
+
+=== "Podman"
+
+    ```bash
+    sudo podman exec jim-web sh -c 'openssl s_client -connect 127.0.0.1:8443 -groups X25519MLKEM768 < /dev/null 2>&1' \
+      | grep 'Negotiated TLS1.3 group'
+    ```
+
+For a directory, run it in the worker container against the directory's LDAPS port:
+
+=== "Docker"
+
+    ```bash
+    docker exec jim.worker sh -c 'openssl s_client -connect dc1.example.com:636 -groups X25519MLKEM768 < /dev/null 2>&1' \
+      | grep 'Negotiated TLS1.3 group'
+    ```
+
+=== "Podman"
+
+    ```bash
+    sudo podman exec jim-worker sh -c 'openssl s_client -connect dc1.example.com:636 -groups X25519MLKEM768 < /dev/null 2>&1' \
+      | grep 'Negotiated TLS1.3 group'
+    ```
 
 ## :material-file-certificate-outline: A Certificate the Installer Creates
 

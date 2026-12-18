@@ -71,7 +71,7 @@
 # nothing if a nightly was created since 00:00 UTC, and a scheduled run skips the lab (the job below) when the host's
 # was.
 
-name: jim-ad-lab
+name: "JIM Lab: AD nightly"
 # The host's nightly is named apart, so both sides can recognise it (Start-LabNightly.ps1 matches this name).
 run-name: ${{ inputs.trigger == 'host-nightly' && 'jim-ad-lab nightly (lab host)' || 'jim-ad-lab' }}
 

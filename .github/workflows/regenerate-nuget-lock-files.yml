@@ -71,7 +71,7 @@
 #   JIM_AUTOMATION_PRIVATE_KEY secrets; the workflow mints a short-lived
 #   (1 hour) installation token from them per run.
 
-name: regenerate-nuget-lock-files
+name: "JIM Deps: Regenerate NuGet lock files"
 
 on:
   pull_request_target:

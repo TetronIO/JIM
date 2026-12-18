@@ -241,6 +241,10 @@
     <value>VerifyImportContentHashes can only be enabled on a Full Import Run Profile.</value>
     <comment>VerifyImportContentHashes is a property name (not translated).</comment>
   </data>
+  <data name="RunProfileNameNotUnique" xml:space="preserve">
+    <value>'{1}' already has a Run Profile named '{0}'. Run Profile names must be unique within a Connected System, ignoring case and leading or trailing spaces.</value>
+    <comment>Refusal to create or rename a Run Profile (#3269). {0} is the name of the Run Profile that already has the name, as stored; {1} is the Connected System's name.</comment>
+  </data>
   <data name="RunProfileNoConnectedSystem" xml:space="preserve">
     <value>No such Connected System found!</value>
   </data>

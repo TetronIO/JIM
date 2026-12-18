@@ -114,13 +114,16 @@
     <value>Validation du certificat</value>
   </data>
   <data name="Setting_Certificate_Validation_Description" xml:space="preserve">
-    <value>Comment valider le certificat TLS du fournisseur de services. Full Validation utilise le magasin d’autorités de certification du système, plus les certificats ajoutés dans Admin &gt; Certificats. Lorsqu’un test de connexion échoue sur la confiance, JIM vous montre le certificat présenté par le fournisseur afin que vous puissiez l’ajouter à cet endroit : cela fait confiance à un certificat précis, et cesse de lui faire confiance si le fournisseur présente un jour un certificat différent. Skip Validation fait confiance à tout ce qui est présenté, maintenant et à l’avenir, et doit rester un dernier recours.</value>
+    <value>Comment valider le certificat TLS du fournisseur de services. Full Validation utilise le magasin d’autorités de certification du système, plus les certificats ajoutés dans Admin &gt; Certificats. Lorsqu’un test de connexion échoue sur la confiance, JIM vous montre le certificat présenté par le fournisseur afin que vous puissiez l’ajouter à cet endroit : cela fait confiance à un certificat précis, et cesse de lui faire confiance si le fournisseur présente un jour un certificat différent. Skip Validation fait confiance à tout ce qui est présenté, maintenant et à l’avenir ; cette option est obsolète et sera supprimée dans JIM 2.0.</value>
   </data>
   <data name="Setting_Certificate_Validation_Option_Full_Validation" xml:space="preserve">
     <value>Validation complète</value>
   </data>
   <data name="Setting_Certificate_Validation_Option_Skip_Validation_Insecure" xml:space="preserve">
     <value>Ignorer la validation (non sécurisé)</value>
+  </data>
+  <data name="Setting_Certificate_Validation_Skip_Deprecated" xml:space="preserve">
+    <value>Ignorer la validation (non sécurisé) est obsolète et sera supprimé dans JIM 2.0. Passez à Validation complète et faites confiance au certificat présenté par le fournisseur de services : testez la connexion et choisissez à quoi faire confiance depuis l’échec, ou ajoutez-le dans Admin &gt; Certificats.</value>
   </data>
   <data name="Setting_Minimum_TLS_Version_Label" xml:space="preserve">
     <value>Version TLS minimale</value>

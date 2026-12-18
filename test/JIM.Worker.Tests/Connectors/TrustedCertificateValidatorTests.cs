@@ -5,6 +5,7 @@ using System.Net.Security;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using JIM.Connectors.Http;
+using JIM.TestSupport;
 using NUnit.Framework;
 using Serilog;
 using ILogger = Serilog.ILogger;
@@ -108,6 +109,39 @@ public class TrustedCertificateValidatorTests
         var result = validator.Validate(leaf, chain: null, SslPolicyErrors.RemoteCertificateChainErrors);
 
         Assert.That(result, Is.True);
+    }
+
+    [Test]
+    public void Validate_RootInJimStoreAndIssuingAuthoritySentByServer_Accepts()
+    {
+        // Root -> issuing CA -> leaf, with only the root in the store. The issuing CA comes from the handshake, which
+        // hands it to the callback in the chain's extra store (#3286).
+        var root = TestPki.CreateRoot("JIM Test Root CA");
+        var issuingAuthority = TestPki.CreateIntermediate("JIM Test Issuing CA", root);
+        var leaf = TestPki.CreateServer("scim.example.com", issuingAuthority);
+        _disposables.AddRange([root, issuingAuthority, leaf]);
+        var validator = new TrustedCertificateValidator([TestPki.PublicOnly(root)], _logger);
+        using var presented = new X509Chain();
+        presented.ChainPolicy.ExtraStore.Add(TestPki.PublicOnly(issuingAuthority));
+
+        var result = validator.Validate(TestPki.PublicOnly(leaf), presented, SslPolicyErrors.RemoteCertificateChainErrors);
+
+        Assert.That(result, Is.True);
+    }
+
+    [Test]
+    public void Validate_RootInJimStoreButIssuingAuthorityNeitherSentNorStored_Rejects()
+    {
+        // Without the issuing CA nothing links the leaf to the root, so the root cannot vouch for it.
+        var root = TestPki.CreateRoot("JIM Test Root CA");
+        var issuingAuthority = TestPki.CreateIntermediate("JIM Test Issuing CA", root);
+        var leaf = TestPki.CreateServer("scim.example.com", issuingAuthority);
+        _disposables.AddRange([root, issuingAuthority, leaf]);
+        var validator = new TrustedCertificateValidator([TestPki.PublicOnly(root)], _logger);
+
+        var result = validator.Validate(TestPki.PublicOnly(leaf), chain: null, SslPolicyErrors.RemoteCertificateChainErrors);
+
+        Assert.That(result, Is.False);
     }
 
     [Test]

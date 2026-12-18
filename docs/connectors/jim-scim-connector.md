@@ -196,7 +196,7 @@ Every secret is encrypted at rest and is never written to a log.
 
 | Setting | Default | Description |
 |---|---|---|
-| Certificate Validation | Full Validation | Validates the provider's TLS certificate against the system trust store plus any certificates added in **Admin > Certificates**. Skip Validation accepts whatever the provider presents. |
+| Certificate Validation | Full Validation | Validates the provider's TLS certificate against the system trust store plus any certificates added in **Admin > Certificates**. Skip Validation (Insecure) accepts whatever the provider presents; it is deprecated and will be removed in JIM 2.0. |
 | Minimum TLS Version | TLS 1.2 | The lowest TLS version accepted. |
 | Connection Timeout | 30 seconds | How long to wait for a response. |
 
@@ -216,8 +216,8 @@ Reading the certificate again at the moment you confirm is what makes a change d
 
 Note what trusting the certificate does and does not cover. JIM's store answers one question, "do we trust the issuer", so it waives an unknown certificate authority and nothing else. An expired certificate is not a trust gap and is still refused; a certificate issued for a different name is an interception signal, so connect using a name the certificate carries rather than adding it to the store. JIM offers the action only where trusting genuinely fixes the failure, so it does not appear in those cases.
 
-!!! danger "Skip Validation hides certificate changes"
-    Skip Validation accepts whatever the provider presents, now and in future, so a certificate that changes, expires or is swapped for an attacker's passes silently. It exists for the cases where nothing else will do (a lab, a provider you cannot get a certificate out of), and it is recorded on the Connected System so an auditor can see it was chosen. Trusting the presented certificate is both safer and now the shorter route: it is one action on the failure itself, and it keeps JIM checking that the certificate has not changed.
+!!! danger "Skip Validation is deprecated, and hides certificate changes"
+    Skip Validation (Insecure) accepts whatever the provider presents, now and in future, so a certificate that changes, expires or is swapped for an attacker's passes silently. It is deprecated and will be removed in JIM 2.0; saving with it warns. Switch to Full Validation and trust the presented certificate instead: one action on the failure, and JIM keeps checking the certificate has not changed.
 
 To do the same from a script:
 

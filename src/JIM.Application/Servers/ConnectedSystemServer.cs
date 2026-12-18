@@ -1,4 +1,4 @@
-﻿// Copyright (c) Tetron Limited. All rights reserved.
+// Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
 using JIM.Application.Resources;
@@ -9651,6 +9651,8 @@ public partial class ConnectedSystemServer
         if (!IsRunProfileValid(connectedSystem, connectedSystemRunProfile))
             throw LocalisedExceptions.Argument(Msg.Create(nameof(CsText.RunProfileNotValidForConnector)));
 
+        await EnsureRunProfileNameIsUniqueAsync(connectedSystemRunProfile, connectedSystem.Name, excludeRunProfileId: null);
+
         // every CRUD operation requires tracking with an activity...
         var activity = new Activity
         {
@@ -9662,7 +9664,7 @@ public partial class ConnectedSystemServer
         };
         await Application.Activities.CreateActivityAsync(activity, initiatedBy);
         AuditHelper.SetCreated(connectedSystemRunProfile, initiatedBy);
-        await Application.Repository.ConnectedSystems.CreateConnectedSystemRunProfileAsync(connectedSystemRunProfile);
+        await CreateRunProfileOrRefuseNameClashAsync(connectedSystemRunProfile, connectedSystem.Name, activity);
 
         // now the Run Profile has been persisted, associated it with the activity and complete it.
         activity.ConnectedSystemRunProfileId = connectedSystemRunProfile.Id;
@@ -9688,6 +9690,8 @@ public partial class ConnectedSystemServer
         if (!IsRunProfileValid(connectedSystem, connectedSystemRunProfile))
             throw LocalisedExceptions.Argument(Msg.Create(nameof(CsText.RunProfileNotValidForConnector)));
 
+        await EnsureRunProfileNameIsUniqueAsync(connectedSystemRunProfile, connectedSystem.Name, excludeRunProfileId: null);
+
         var activity = new Activity
         {
             TargetName = connectedSystemRunProfile.Name,
@@ -9698,7 +9702,7 @@ public partial class ConnectedSystemServer
         };
         await Application.Activities.CreateActivityAsync(activity, initiatedByApiKey);
         AuditHelper.SetCreated(connectedSystemRunProfile, initiatedByApiKey);
-        await Application.Repository.ConnectedSystems.CreateConnectedSystemRunProfileAsync(connectedSystemRunProfile);
+        await CreateRunProfileOrRefuseNameClashAsync(connectedSystemRunProfile, connectedSystem.Name, activity);
 
         activity.ConnectedSystemRunProfileId = connectedSystemRunProfile.Id;
         await CaptureConnectedSystemConfigurationChangeAsync(activity, connectedSystemRunProfile.ConnectedSystemId);
@@ -9775,6 +9779,10 @@ public partial class ConnectedSystemServer
         // Get Connected System name for activity context (Core: only .Name is read).
         var connectedSystem = await GetConnectedSystemCoreAsync(connectedSystemRunProfile.ConnectedSystemId);
 
+        // #3269: a Run Profile never clashes with itself, so keeping its name or changing only its case is allowed.
+        await EnsureRunProfileNameIsUniqueAsync(connectedSystemRunProfile, DescribeConnectedSystem(connectedSystem, connectedSystemRunProfile),
+            excludeRunProfileId: connectedSystemRunProfile.Id);
+
         // every CRUD operation requires tracking with an activity...
         var activity = new Activity
         {
@@ -9787,7 +9795,7 @@ public partial class ConnectedSystemServer
         };
         await Application.Activities.CreateActivityAsync(activity, initiatedBy);
         AuditHelper.SetUpdated(connectedSystemRunProfile, initiatedBy);
-        await Application.Repository.ConnectedSystems.UpdateConnectedSystemRunProfileAsync(connectedSystemRunProfile);
+        await UpdateRunProfileOrRefuseNameClashAsync(connectedSystemRunProfile, DescribeConnectedSystem(connectedSystem, connectedSystemRunProfile), activity);
         await CaptureConnectedSystemConfigurationChangeAsync(activity, connectedSystemRunProfile.ConnectedSystemId);
         await Application.Activities.CompleteActivityAsync(activity);
     }
@@ -9815,6 +9823,10 @@ public partial class ConnectedSystemServer
         // Get Connected System name for activity context (Core: only .Name is read).
         var connectedSystem = await GetConnectedSystemCoreAsync(connectedSystemRunProfile.ConnectedSystemId);
 
+        // #3269: a Run Profile never clashes with itself, so keeping its name or changing only its case is allowed.
+        await EnsureRunProfileNameIsUniqueAsync(connectedSystemRunProfile, DescribeConnectedSystem(connectedSystem, connectedSystemRunProfile),
+            excludeRunProfileId: connectedSystemRunProfile.Id);
+
         var activity = new Activity
         {
             TargetName = connectedSystemRunProfile.Name,
@@ -9826,10 +9838,78 @@ public partial class ConnectedSystemServer
         };
         await Application.Activities.CreateActivityAsync(activity, initiatedByApiKey);
         AuditHelper.SetUpdated(connectedSystemRunProfile, initiatedByApiKey);
-        await Application.Repository.ConnectedSystems.UpdateConnectedSystemRunProfileAsync(connectedSystemRunProfile);
+        await UpdateRunProfileOrRefuseNameClashAsync(connectedSystemRunProfile, DescribeConnectedSystem(connectedSystem, connectedSystemRunProfile), activity);
         await CaptureConnectedSystemConfigurationChangeAsync(activity, connectedSystemRunProfile.ConnectedSystemId);
         await Application.Activities.CompleteActivityAsync(activity);
     }
+
+    /// <summary>
+    /// Refuses a Run Profile name another Run Profile on the same Connected System already has (#3269), compared ignoring
+    /// case and leading or trailing spaces. Checked before the Activity is created, so a refusal leaves nothing behind;
+    /// the database's unique index catches a clash saved after this check (see
+    /// <see cref="CreateRunProfileOrRefuseNameClashAsync"/>).
+    /// </summary>
+    /// <param name="runProfile">The Run Profile being created or renamed.</param>
+    /// <param name="connectedSystemName">The Connected System's name, for the refusal.</param>
+    /// <param name="excludeRunProfileId">The Run Profile being renamed, which never clashes with itself; null on create.</param>
+    /// <exception cref="RunProfileNameConflictException">The name is taken.</exception>
+    private async Task EnsureRunProfileNameIsUniqueAsync(ConnectedSystemRunProfile runProfile, string connectedSystemName, int? excludeRunProfileId)
+    {
+        var existing = await Application.Repository.ConnectedSystems.GetConnectedSystemRunProfileNamesAsync(runProfile.ConnectedSystemId);
+        var clash = RunProfileNames.FindClash(existing, runProfile.Name, excludeRunProfileId);
+        if (clash != null)
+            throw new RunProfileNameConflictException(runProfile.Name, clash, connectedSystemName);
+    }
+
+    /// <summary>
+    /// Creates the Run Profile, turning the database's refusal of a name saved by someone else since
+    /// <see cref="EnsureRunProfileNameIsUniqueAsync"/> looked (#3269) into the same refusal that check gives, and failing
+    /// the Activity with it.
+    /// </summary>
+    private async Task CreateRunProfileOrRefuseNameClashAsync(ConnectedSystemRunProfile runProfile, string connectedSystemName, Activity activity)
+    {
+        try
+        {
+            await Application.Repository.ConnectedSystems.CreateConnectedSystemRunProfileAsync(runProfile);
+        }
+        catch (RunProfileNameNotUniqueException ex)
+        {
+            throw await RefuseRacedRunProfileNameAsync(runProfile, connectedSystemName, null, activity, ex);
+        }
+    }
+
+    /// <summary>
+    /// Saves the Run Profile's changes, refusing a name raced in since the check as
+    /// <see cref="CreateRunProfileOrRefuseNameClashAsync"/> does.
+    /// </summary>
+    private async Task UpdateRunProfileOrRefuseNameClashAsync(ConnectedSystemRunProfile runProfile, string connectedSystemName, Activity activity)
+    {
+        try
+        {
+            await Application.Repository.ConnectedSystems.UpdateConnectedSystemRunProfileAsync(runProfile);
+        }
+        catch (RunProfileNameNotUniqueException ex)
+        {
+            throw await RefuseRacedRunProfileNameAsync(runProfile, connectedSystemName, runProfile.Id, activity, ex);
+        }
+    }
+
+    private async Task<RunProfileNameConflictException> RefuseRacedRunProfileNameAsync(ConnectedSystemRunProfile runProfile,
+        string connectedSystemName, int? excludeRunProfileId, Activity activity, RunProfileNameNotUniqueException cause)
+    {
+        // Name the Run Profile that won the race, as it is stored; fall back to the requested name should it have gone again.
+        var existing = await Application.Repository.ConnectedSystems.GetConnectedSystemRunProfileNamesAsync(runProfile.ConnectedSystemId);
+        var clash = RunProfileNames.FindClash(existing, runProfile.Name, excludeRunProfileId) ?? runProfile.Name;
+        var conflict = new RunProfileNameConflictException(runProfile.Name, clash, connectedSystemName, cause);
+        await Application.Activities.FailActivityWithErrorAsync(activity, conflict.Detail);
+        return conflict;
+    }
+
+    /// <summary>
+    /// The Connected System's name for a refusal; its Id should it no longer exist.
+    /// </summary>
+    private static string DescribeConnectedSystem(ConnectedSystem? connectedSystem, ConnectedSystemRunProfile runProfile) =>
+        connectedSystem?.Name ?? runProfile.ConnectedSystemId.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>
     /// Applies an update's enabled state against the state that is stored (#2740), throwing when the update is refused:

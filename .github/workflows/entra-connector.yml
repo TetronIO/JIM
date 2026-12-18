@@ -22,7 +22,7 @@
 # repo:TetronIO/JIM:environment:jim-entra-tenant, audience api://AzureADTokenExchange). The environment holds the
 # variables JIM_SSO_ENTRA_TENANT_ID and JIM_SSO_ENTRA_CI_CLIENT_ID, the same values as jim-ad-lab's.
 
-name: jim-entra-connector-hosted
+name: "JIM Lab: Entra connector (hosted)"
 
 on:
   workflow_dispatch:

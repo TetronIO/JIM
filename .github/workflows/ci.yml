@@ -1,7 +1,7 @@
 # CI workflow - builds, tests, and scans for vulnerabilities
 # Runs on pushes to main and all pull requests, and nightly on main (image jobs only)
 
-name: CI
+name: "JIM CI: Build and test"
 
 on:
   push:
@@ -16,7 +16,7 @@ on:
   # Nightly, main only (a scheduled run always uses the default branch), and only the image jobs:
   # discover-base-images, scan-images and their summary. Everything else in this file depends only
   # on the commit, which a push has already tested. The images also depend on what they pull from
-  # outside at build time (the noble archive through apt-get upgrade, the unpinned curl and
+  # outside at build time (the Ubuntu archive through apt-get upgrade, the unpinned curl and
   # iputils-ping), and that can break or go stale with no commit at all: #1374 was main failing to
   # build for two days with every check green. apt-pin-check probes the pinned packages daily;
   # this builds, starts and scans the whole image. It also reports a newly published fix for a
@@ -661,7 +661,7 @@ jobs:
     # for that now (through scan-base-images-summary); a separate openapi-document job did it
     # until the in-image stage ran on every PR, and to reproduce a failure without Docker, run
     # jim-openapi-generate (scripts/Generate-OpenApiDoc.ps1).
-    # The base stage's apt-get upgrade has to run against the live noble archive, and served from
+    # The base stage's apt-get upgrade has to run against the live Ubuntu archive, and served from
     # the cache that layer is replayed as it stood when it last ran (Dockerfile and digest
     # unchanged): the "upgraded" images carried fixes up to two weeks stale and Trivy reported 31
     # fixable MEDIUM CVEs a fresh build did not have. Today's date goes into the layer's cache key
@@ -723,7 +723,7 @@ jobs:
 
     - name: Upload Trivy scan results to GitHub code scanning
       if: always() && hashFiles('trivy-results.sarif') != ''
-      uses: github/codeql-action/upload-sarif@bd1677e6543e453c6fa94c1e3b3227af5a7d69d6  # v3.39.6
+      uses: github/codeql-action/upload-sarif@107d1bed955603d0450c957e04541fd3660ec063  # v3.39.7
       with:
         sarif_file: trivy-results.sarif
         # Category is keyed by the JIM image name (stable across base image

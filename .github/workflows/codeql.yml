@@ -4,7 +4,7 @@
 #
 # Languages: actions (GitHub Actions workflows), csharp, javascript-typescript
 
-name: CodeQL
+name: "JIM CI: CodeQL"
 
 on:
   push:
@@ -63,7 +63,7 @@ jobs:
         dotnet-version: 10.0.x
 
     - name: Initialize CodeQL
-      uses: github/codeql-action/init@bd1677e6543e453c6fa94c1e3b3227af5a7d69d6  # v3.39.6
+      uses: github/codeql-action/init@107d1bed955603d0450c957e04541fd3660ec063  # v3.39.7
       with:
         languages: ${{ matrix.language }}
         build-mode: ${{ matrix.build-mode }}
@@ -87,7 +87,7 @@ jobs:
     # for every language identically. The filter reads the same paths-ignore block, so the config
     # file remains the single place a path is excluded.
     - name: Perform CodeQL Analysis
-      uses: github/codeql-action/analyze@bd1677e6543e453c6fa94c1e3b3227af5a7d69d6  # v3.39.6
+      uses: github/codeql-action/analyze@107d1bed955603d0450c957e04541fd3660ec063  # v3.39.7
       with:
         category: "/language:${{ matrix.language }}"
         upload: failure-only
@@ -98,7 +98,7 @@ jobs:
       run: ./scripts/Filter-Sarif.ps1 -SarifDirectory sarif-results -ConfigFile ./.github/codeql/codeql-config.yml
 
     - name: Upload filtered SARIF
-      uses: github/codeql-action/upload-sarif@bd1677e6543e453c6fa94c1e3b3227af5a7d69d6  # v3.39.6
+      uses: github/codeql-action/upload-sarif@107d1bed955603d0450c957e04541fd3660ec063  # v3.39.7
       with:
         sarif_file: sarif-results
         category: "/language:${{ matrix.language }}"

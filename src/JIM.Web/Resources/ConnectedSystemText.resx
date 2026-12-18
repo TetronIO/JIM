@@ -202,6 +202,10 @@
     <value>(not supported by the connector)</value>
     <comment>Shown beside a run type the Connector does not support</comment>
   </data>
+  <data name="RunProfileNameTaken" xml:space="preserve">
+    <value>This Connected System already has a Run Profile named '{0}'. Names are compared ignoring case and leading or trailing spaces.</value>
+    <comment>Validation message on the Run Profile name field when the name clashes with another Run Profile on the same Connected System (#3269). {0} is that Run Profile's name, as stored.</comment>
+  </data>
   <data name="RunProfileNameRequired" xml:space="preserve">
     <value>A name for the Run Profile is required</value>
     <comment>Validation message for an empty Run Profile name</comment>

@@ -50,7 +50,7 @@
 #
 # Timing: 01:00 UTC. A full run is about 65 minutes on the lab host (a bundle build, then 35 cells, several at once).
 
-name: jim-deploy-lab
+name: "JIM Lab: Deployment"
 
 on:
   schedule:

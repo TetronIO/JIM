@@ -31,9 +31,9 @@
 BeforeAll {
     $script:ScriptPath = (Resolve-Path (Join-Path $PSScriptRoot '..' 'discover-base-images.ps1')).Path
 
-    $script:Aspnet  = 'mcr.microsoft.com/dotnet/aspnet:10.0-noble@sha256:' + ('a' * 64)
-    $script:Runtime = 'mcr.microsoft.com/dotnet/runtime:10.0-noble@sha256:' + ('b' * 64)
-    $script:Sdk     = 'mcr.microsoft.com/dotnet/sdk:10.0-noble@sha256:' + ('c' * 64)
+    $script:Aspnet  = 'mcr.microsoft.com/dotnet/aspnet:10.0-resolute@sha256:' + ('a' * 64)
+    $script:Runtime = 'mcr.microsoft.com/dotnet/runtime:10.0-resolute@sha256:' + ('b' * 64)
+    $script:Sdk     = 'mcr.microsoft.com/dotnet/sdk:10.0-resolute@sha256:' + ('c' * 64)
 
     function New-ProductionDockerfile([string]$Base, [string]$Build) {
         return @(
@@ -136,7 +136,7 @@ Describe 'discover-base-images.ps1 image matrix' {
 Describe 'discover-base-images.ps1 digest-pinning policy' {
     It 'fails when a production Dockerfile has an unpinned external FROM line' {
         $outcome = Invoke-Discovery @{
-            'src/JIM.Web/Dockerfile' = New-ProductionDockerfile 'mcr.microsoft.com/dotnet/aspnet:10.0-noble' $script:Sdk
+            'src/JIM.Web/Dockerfile' = New-ProductionDockerfile 'mcr.microsoft.com/dotnet/aspnet:10.0-resolute' $script:Sdk
         }
 
         $outcome.ExitCode | Should -Be 1

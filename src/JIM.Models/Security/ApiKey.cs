@@ -36,7 +36,7 @@ public class ApiKey : IAuditable
     public string KeyHash { get; set; } = string.Empty;
 
     /// <summary>
-    /// First 8 characters of the key (e.g., "jim_ak_7f3a") for identification in logs and UI.
+    /// The first 12 characters of the key (e.g., "jim_ak_7f3a2") for identification in logs and UI.
     /// </summary>
     public string KeyPrefix { get; set; } = string.Empty;
 
