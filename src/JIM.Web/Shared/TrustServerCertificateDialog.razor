@@ -62,11 +62,12 @@
                     <MudText Typo="Typo.body1">
                         @(Selected.Role == ServerCertificateChainRole.Server ? ConnectedSystemText.TrustWillTrustThis : string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectedSystemText.TrustWillTrustEvery, Selected.CommonName))
                         @ConnectedSystemText.TrustUntilRemoveBefore <MudLink Href="/admin/certificates">@ConnectedSystemText.CertTrustedStore</MudLink>@ConnectedSystemText.TrustUntilRemoveAfter
+                        @* Razor drops the whitespace before a code block, so each sentence after the link brings its own space. *@
                         @if (Selected.Role == ServerCertificateChainRole.Server)
                         {
-                            <text>@DescribeDurability(Selected)</text>
+                            @(" " + DescribeDurability(Selected))
                         }
-                        @ConnectedSystemText.TrustCheckThumbprint
+                        @(" " + ConnectedSystemText.TrustCheckThumbprint)
                     </MudText>
 
                     @if (Selected.AlsoStored.Count > 0)
