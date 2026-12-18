@@ -2321,8 +2321,8 @@
     <comment>Explains the recall, when a rule is deleted.</comment>
   </data>
   <data name="ContributedKeepHelp" xml:space="preserve">
-    <value>The values remain in place with no record of where they came from. JIM will never recall them; a new inbound Attribute Flow would be needed to change them later.</value>
-    <comment>Explains the keep option.</comment>
+    <value>The values stay in place. Each still records the Connected System it came from, and its change history still names this Synchronisation Rule, but JIM can no longer recall them; a new inbound Attribute Flow would be needed to change them later.</value>
+    <comment>Option help: the values are kept; their origin system and history remain, but they can no longer be recalled.</comment>
   </data>
   <data name="ContributedRuleKeepWarning" xml:space="preserve">
     <value>This cannot be undone. Once the rule is deleted, JIM can no longer recall these values. They stay as they are until another Attribute Flow contributes the attribute, or someone changes them.</value>

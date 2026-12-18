@@ -855,7 +855,7 @@
     <comment>Explains what the deprovision option does</comment>
   </data>
   <data name="DeleteSystemImmediateDetail" xml:space="preserve">
-    <value>The system is removed at once. Values it contributed remain in place with no record of where they came from; Metaverse Object deletion rules are evaluated in bulk for objects losing their last connector, but no per-object synchronisation processing occurs; downstream systems are not corrected.</value>
+    <value>The system is removed at once. Values it contributed remain in place but no longer name the system they came from, though their change history still names the Synchronisation Rule that supplied each one; Metaverse Object deletion rules are evaluated in bulk for objects losing their last connector, but no per-object synchronisation processing occurs; downstream systems are not corrected.</value>
     <comment>Explains what the delete-immediately option does</comment>
   </data>
   <data name="DeleteSystemImmediateWarning" xml:space="preserve">

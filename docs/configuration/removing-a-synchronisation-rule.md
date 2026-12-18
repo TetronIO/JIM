@@ -12,12 +12,12 @@ Deleting a rule removes all of its configuration: Attribute Flow mappings, scopi
 A rule contributing nothing deletes immediately after a plain confirmation. A rule that did contribute values shows the impact first (how many values, across how many Metaverse Objects, per attribute) and asks what should happen to them:
 
 - **Recall the attribute values** (the default): the rule is disabled immediately and the recall runs as a background operation. Where another Attribute Flow also contributes an attribute, its value takes over; where none does, the attribute is cleared, and resulting changes are staged as [Pending Exports](../concepts/synchronisation-pipeline.md) for mapped target systems. An object the recall takes out of an export rule's scope is handled as a synchronisation handles it: the rule's [Deprovisioning Action](deprovisioning.md) applies, or its Out-of-Scope Action where another rule keeps the account. The confirmation links the recall's Activity; deleting the rule is its final step.
-- **Keep the attribute values**: the rule is deleted at once and the values remain in place with no record of where they came from. Nothing will ever recall them; a new inbound Attribute Flow, or manual removal, is the only way to change them later. The choice is recorded on the deletion's Activity.
+- **Keep the attribute values**: the rule is deleted at once and the values remain in place. Each still records the Connected System it came from, and its change history still names the rule, but nothing can recall them any more; a new inbound Attribute Flow, or manual removal, is the only way to change them later. The choice is recorded on the deletion's Activity.
 
 ```jim-diagram
 archetype: comparison
 title: The two ways to delete a Synchronisation Rule
-desc: "Recall the attribute values, the default, disables the rule at once and recalls its contributed values as a background operation: another contributor takes over or the attribute is cleared, resulting changes are staged for other Connected Systems, and the rule is deleted as the recall's final step. Keep the attribute values deletes the rule at once and leaves the values in place with no record of where they came from, so nothing can ever recall them. The deletion impact preview describes whichever choice you ask it about."
+desc: "Recall the attribute values, the default, disables the rule at once and recalls its contributed values as a background operation: another contributor takes over or the attribute is cleared, resulting changes are staged for other Connected Systems, and the rule is deleted as the recall's final step. Keep the attribute values deletes the rule at once and leaves the values in place, still recording the Connected System they came from, but nothing can recall them any more. The deletion impact preview describes whichever choice you ask it about."
 columns:
   - { label: Recall the attribute values, sub: the default }
   - { label: Keep the attribute values, sub: delete at once }
@@ -25,7 +25,7 @@ rows:
   - label: Contributed values
     cells:
       - { text: recalled, sub: another contributor takes over, or the attribute is cleared }
-      - { text: stay in place, sub: with no record of where they came from }
+      - { text: stay in place, sub: never recalled }
   - label: Other systems
     cells:
       - { text: receive the resulting changes }

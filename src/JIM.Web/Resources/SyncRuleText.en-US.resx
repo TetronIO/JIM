@@ -290,4 +290,7 @@
   <data name="DeletionPreviewNoChange" xml:space="preserve">
     <value>Deleting this Synchronization Rule would change nothing beyond the rule itself.</value>
   </data>
+  <data name="ContributedKeepHelp" xml:space="preserve">
+    <value>The values stay in place. Each still records the Connected System it came from, and its change history still names this Synchronization Rule, but JIM can no longer recall them; a new inbound Attribute Flow would be needed to change them later.</value>
+  </data>
 </root>
