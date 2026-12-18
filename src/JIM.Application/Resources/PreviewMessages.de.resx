@@ -432,4 +432,16 @@
   <data name="SyncPreviewDownstreamDisconnectOnlyNoCoverage" xml:space="preserve">
     <value>Das Löschen des Metaverse-Objekts würde das zugehörige Objekt des verbundenen Systems in „{0}“ trennen, ohne es zu deprovisionieren (die passende Export-Synchronisierungsregel hat dieses Konto nie abgedeckt, daher gilt ihre Deprovisionierungsaktion nicht).</value>
   </data>
+  <data name="SyncRuleDeletionRuleGone" xml:space="preserve">
+    <value>Diese Synchronisierungsregel existiert nicht mehr, daher gibt es keine Löschung, für die eine Vorschau erstellt werden könnte.</value>
+  </data>
+  <data name="SyncRuleDeletionAlreadyDeleting" xml:space="preserve">
+    <value>Diese Synchronisierungsregel wird bereits gelöscht: Ihr Rückruf ist eingereiht oder läuft. Ein Teil dessen, was eine Vorschau beschreiben würde, ist bereits geschehen, daher kann keine Vorschau erstellt werden; die Rückruf-Aktivität zeigt den Fortschritt.</value>
+  </data>
+  <data name="SyncRuleDeletionDerivedFlow" xml:space="preserve">
+    <value>Der abgeleitete Fluss in {0} ({1}) schreibt '{2}' aus Werten, die diese Löschung ohne Beitragenden zurücklässt, daher bestimmt sein Verhalten bei fehlender Eingabe, was er beiträgt. Die Löschung markiert die betroffenen Objekte, damit der Fluss bei der nächsten Synchronisierung des Systems, das ihn hostet, neu berechnet wird; diese Vorschau zeigt die daraus folgenden abgeleiteten Werte nicht.</value>
+  </data>
+  <data name="SyncRuleDeletionUnmanagedObjects" xml:space="preserve">
+    <value>Objekte der verbundenen Systeme, die von keiner Exportregel mehr verwaltet würden: {0}. Das Löschen einer Exportregel übergibt ihre Objekte der verbundenen Systeme nicht an eine andere Exportregel; sie bleiben bestehen, und spätere Geltungsbereichsaustritte werden anhand der Abdeckung entschieden, die die anderen Exportregeln erfassen.</value>
+  </data>
 </root>

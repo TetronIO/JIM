@@ -38,6 +38,13 @@ public interface IConfigurationChangePreviewRepository
     /// </summary>
     Task<ConfigurationChangePreview?> GetLatestConnectedSystemPreviewAsync(ConfigurationChangePreviewSurface surface, int connectedSystemId);
 
+    /// <summary>
+    /// The most recently started preview of <paramref name="surface"/> for a Synchronisation Rule, with its Activity, or null
+    /// when there has been none. Keyed on the Activity's Synchronisation Rule, so it finds a deletion preview from the rule it
+    /// previewed.
+    /// </summary>
+    Task<ConfigurationChangePreview?> GetLatestSyncRulePreviewAsync(ConfigurationChangePreviewSurface surface, int syncRuleId);
+
     /// <summary>The preview's summary groups, largest first: the panel's landing view.</summary>
     Task<List<ConfigurationChangePreviewGroup>> GetPreviewGroupsAsync(Guid activityId);
 

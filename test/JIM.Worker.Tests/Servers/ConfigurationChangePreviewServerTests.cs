@@ -217,6 +217,28 @@ public class ConfigurationChangePreviewServerTests
     }
 
     [Test]
+    public async Task StartPreviewAsync_SyncRuleDeletionProposalWithNoSnapshot_StoresTheProposalSoACitationCanBeCheckedAsync()
+    {
+        // A deletion cites a preview only if the option it previewed can be read back from what the preview stored.
+        _adapter = new FakePreviewAdapter { Surface = ConfigurationChangePreviewSurface.SynchronisationRuleDeletion };
+        var request = new ConfigurationChangePreviewRequest
+        {
+            Surface = ConfigurationChangePreviewSurface.SynchronisationRuleDeletion,
+            TargetId = 42,
+            TargetName = "HR Import",
+            ProposedConfiguration = new SyncRuleDeletionProposal(KeepContributedValues: true),
+            InitiatedByType = ActivityInitiatorType.User,
+            InitiatedById = Guid.CreateVersion7(),
+            InitiatedByName = "Ada Lovelace"
+        };
+
+        await NewServer().StartPreviewAsync(request);
+
+        var stored = JsonSerializer.Deserialize<SyncRuleDeletionProposal>(_preview!.ProposedConfigurationSnapshot!);
+        Assert.That(stored?.KeepContributedValues, Is.True);
+    }
+
+    [Test]
     public async Task GetPreviewStalenessAsync_MeasuresFromWhenThePreviewStartedAsync()
     {
         // Anything recorded after the preview began could have moved what it read, including while it was running.

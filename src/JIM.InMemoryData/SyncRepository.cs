@@ -3113,6 +3113,11 @@ public partial class SyncRepository : ISyncRepository
         });
     }
 
+    public Task<int> GetExportRuleManagedObjectCountAsync(int syncRuleId) =>
+        Task.FromResult(_csos.Values.Count(cso => cso.JoinSyncRuleId == syncRuleId && cso.Status == ConnectedSystemObjectStatus.Normal &&
+            (cso.JoinType == ConnectedSystemObjectJoinType.Provisioned ||
+             cso.JoinMethod is ConnectedSystemObjectJoinMethod.Provisioning or ConnectedSystemObjectJoinMethod.ExportMatching)));
+
     public Task<List<(Guid ConnectedSystemObjectId, Guid MetaverseObjectId)>> GetExportRuleCoveredAccountPageAsync(int syncRuleId, Guid afterId, int take)
     {
         var page = _exportRuleCoverages.Keys

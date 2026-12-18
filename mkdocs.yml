@@ -156,6 +156,7 @@ nav:
       - Removing a Connected System: configuration/removing-a-connected-system.md
       - Run Profiles: configuration/run-profiles.md
       - Synchronisation Rules: configuration/synchronisation-rules.md
+      - Removing a Synchronisation Rule: configuration/removing-a-synchronisation-rule.md
       - Scoping Criteria: configuration/scoping-criteria.md
       - Testing and Previewing Scope: configuration/testing-and-previewing-scope.md
       - Object Matching Rules: configuration/object-matching-rules.md

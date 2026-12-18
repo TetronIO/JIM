@@ -27,4 +27,10 @@ public class SyncRuleDeletionResponse
     /// each flow's Missing Input Behaviour now decides what it contributes. Always present.
     /// </summary>
     public List<DependentDerivedFlow> DependentDerivedFlows { get; set; } = new();
+
+    /// <summary>
+    /// What the caller should be told that did not stop the deletion, for example that the preview it cited was out of
+    /// date by the time the deletion was made. Empty when there is nothing to say. Always present.
+    /// </summary>
+    public List<string> Warnings { get; set; } = new();
 }

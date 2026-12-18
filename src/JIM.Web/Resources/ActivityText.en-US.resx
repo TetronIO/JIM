@@ -131,4 +131,7 @@
   <data name="ActivityEffectScopeExit" xml:space="preserve">
     <value>The change to {0} applies the next time a Metaverse Object leaves this rule's scope. No synchronization is needed, and objects that have already left are unaffected.</value>
   </data>
+  <data name="ActivityWordingSyncRuleDeletionNoChange" xml:space="preserve">
+    <value>Deleting this Synchronization Rule would change nothing for any object: no Metaverse Object or Connected System Object would lose or change a value, no queued change would be withdrawn, and nothing would be exported. Only the rule itself is removed.</value>
+  </data>
 </root>

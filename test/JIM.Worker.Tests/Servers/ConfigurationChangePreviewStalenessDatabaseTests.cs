@@ -2,6 +2,8 @@
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
 using JIM.Models.Activities;
+using JIM.Models.Core;
+using JIM.Models.Logic;
 using JIM.Models.Preview;
 using JIM.Models.Staging;
 using JIM.PostgresData;
@@ -94,6 +96,43 @@ public class ConfigurationChangePreviewStalenessDatabaseTests
         await using var context = NewContext();
         var latest = await new PostgresDataRepository(context).ConfigurationChangePreviews
             .GetLatestConnectedSystemPreviewAsync(ConfigurationChangePreviewSurface.ConnectedSystemDeletion, systemA);
+
+        Assert.That(latest, Is.Null);
+    }
+
+    // -----------------------------------------------------------------------------------------------------------------
+    // The latest preview of a kind for a Synchronisation Rule
+    // -----------------------------------------------------------------------------------------------------------------
+
+    [Test]
+    public async Task GetLatestSyncRulePreviewAsync_SeveralPreviews_ReturnsTheNewestOfThatKindForThatRuleAsync()
+    {
+        var (ruleA, ruleB) = await SeedTwoRulesAsync();
+        await SeedRulePreviewAsync(ruleA, ConfigurationChangePreviewSurface.SynchronisationRuleDeletion, PreviewStarted.AddHours(-2));
+        var expected = await SeedRulePreviewAsync(ruleA, ConfigurationChangePreviewSurface.SynchronisationRuleDeletion, PreviewStarted);
+        await SeedRulePreviewAsync(ruleB, ConfigurationChangePreviewSurface.SynchronisationRuleDeletion, PreviewStarted.AddHours(1));
+        await SeedRulePreviewAsync(ruleA, ConfigurationChangePreviewSurface.SynchronisationRuleScope, PreviewStarted.AddHours(2));
+
+        await using var context = NewContext();
+        var latest = await new PostgresDataRepository(context).ConfigurationChangePreviews
+            .GetLatestSyncRulePreviewAsync(ConfigurationChangePreviewSurface.SynchronisationRuleDeletion, ruleA);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(latest?.ActivityId, Is.EqualTo(expected));
+            Assert.That(latest?.Activity, Is.Not.Null, "the host reads when it started and how it ended from its Activity");
+        }
+    }
+
+    [Test]
+    public async Task GetLatestSyncRulePreviewAsync_NoneForThatRule_ReturnsNothingAsync()
+    {
+        var (ruleA, ruleB) = await SeedTwoRulesAsync();
+        await SeedRulePreviewAsync(ruleB, ConfigurationChangePreviewSurface.SynchronisationRuleDeletion, PreviewStarted);
+
+        await using var context = NewContext();
+        var latest = await new PostgresDataRepository(context).ConfigurationChangePreviews
+            .GetLatestSyncRulePreviewAsync(ConfigurationChangePreviewSurface.SynchronisationRuleDeletion, ruleA);
 
         Assert.That(latest, Is.Null);
     }
@@ -280,6 +319,48 @@ public class ConfigurationChangePreviewStalenessDatabaseTests
             TargetOperationType = ActivityTargetOperationType.Preview,
             TargetName = "Seeded",
             ConnectedSystemId = connectedSystemId,
+            Created = started,
+            Executed = started
+        };
+        context.Activities.Add(activity);
+        await context.SaveChangesAsync();
+        context.ConfigurationChangePreviews.Add(new ConfigurationChangePreview { ActivityId = activity.Id, Surface = surface });
+        await context.SaveChangesAsync();
+        return activity.Id;
+    }
+
+    private async Task<(int RuleA, int RuleB)> SeedTwoRulesAsync()
+    {
+        await using var context = NewContext();
+        var connectorDefinition = new ConnectorDefinition { Name = "Rule Preview Test Connector", BuiltIn = false };
+        var system = new ConnectedSystem { Name = "HR System", ConnectorDefinition = connectorDefinition };
+        var csType = new ConnectedSystemObjectType { Name = "person", ConnectedSystem = system, Selected = true };
+        var mvType = new MetaverseObjectType { Name = "Person", PluralName = "People", BuiltIn = false };
+        SyncRule NewRule(string name) => new()
+        {
+            Name = name, Direction = SyncRuleDirection.Import, Enabled = true, ConnectedSystem = system,
+            ConnectedSystemObjectType = csType, MetaverseObjectType = mvType
+        };
+        var ruleA = NewRule("Rule A");
+        var ruleB = NewRule("Rule B");
+        context.ConnectorDefinitions.Add(connectorDefinition);
+        context.ConnectedSystems.Add(system);
+        context.ConnectedSystemObjectTypes.Add(csType);
+        context.MetaverseObjectTypes.Add(mvType);
+        context.SyncRules.AddRange(ruleA, ruleB);
+        await context.SaveChangesAsync();
+        return (ruleA.Id, ruleB.Id);
+    }
+
+    private async Task<Guid> SeedRulePreviewAsync(int syncRuleId, ConfigurationChangePreviewSurface surface, DateTime started)
+    {
+        await using var context = NewContext();
+        var activity = new Activity
+        {
+            TargetType = ActivityTargetType.SynchronisationRule,
+            TargetOperationType = ActivityTargetOperationType.Preview,
+            TargetName = "Seeded",
+            SyncRuleId = syncRuleId,
             Created = started,
             Executed = started
         };

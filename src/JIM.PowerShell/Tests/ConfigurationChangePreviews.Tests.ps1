@@ -697,6 +697,105 @@ Describe 'New-JIMConfigurationChangePreview' {
         }
     }
 
+    Context 'Synchronisation Rule deletion previews' {
+        It 'Posts a deletion preview of that rule, stating the Recall option explicitly' {
+            InModuleScope JIM {
+                $script:JIMConnection = [PSCustomObject]@{ Url = 'https://jim.example.com'; AuthMethod = 'ApiKey' }
+                $script:capturedBody = $null
+                $script:capturedEndpoint = $null
+                Mock Invoke-JIMApi {
+                    $script:capturedBody = $Body
+                    $script:capturedEndpoint = $Endpoint
+                    [PSCustomObject]@{ ActivityId = [guid]::NewGuid(); IsBlocked = $false; Failed = $false; ValidationFindings = @() }
+                }
+
+                New-JIMConfigurationChangePreview -SyncRuleId 42 -Deletion | Out-Null
+
+                $script:capturedEndpoint | Should -Be '/api/v1/synchronisation/sync-rules/42/deletion/preview'
+                $script:capturedBody.keepContributedValues | Should -BeFalse
+                $script:capturedBody.ContainsKey('deltaPersistence') | Should -BeFalse
+            }
+        }
+
+        It 'Previews keeping the contributed values when -KeepContributedValues is supplied' {
+            InModuleScope JIM {
+                $script:JIMConnection = [PSCustomObject]@{ Url = 'https://jim.example.com'; AuthMethod = 'ApiKey' }
+                $script:capturedBody = $null
+                Mock Invoke-JIMApi {
+                    $script:capturedBody = $Body
+                    [PSCustomObject]@{ ActivityId = [guid]::NewGuid(); IsBlocked = $false; Failed = $false; ValidationFindings = @() }
+                }
+
+                New-JIMConfigurationChangePreview -SyncRuleId 42 -Deletion -KeepContributedValues | Out-Null
+
+                $script:capturedBody.keepContributedValues | Should -BeTrue
+            }
+        }
+
+        It 'Asks for the full data set only when -FullDataSet is supplied' {
+            InModuleScope JIM {
+                $script:JIMConnection = [PSCustomObject]@{ Url = 'https://jim.example.com'; AuthMethod = 'ApiKey' }
+                $script:capturedBody = $null
+                Mock Invoke-JIMApi {
+                    $script:capturedBody = $Body
+                    [PSCustomObject]@{ ActivityId = [guid]::NewGuid(); IsBlocked = $false; Failed = $false; ValidationFindings = @() }
+                }
+
+                New-JIMConfigurationChangePreview -SyncRuleId 42 -Deletion -FullDataSet | Out-Null
+
+                $script:capturedBody.deltaPersistence | Should -Be 'Full'
+            }
+        }
+
+        It 'Accepts SyncRuleId from the pipeline by property name' {
+            InModuleScope JIM {
+                $script:JIMConnection = [PSCustomObject]@{ Url = 'https://jim.example.com'; AuthMethod = 'ApiKey' }
+                $script:capturedEndpoint = $null
+                Mock Invoke-JIMApi {
+                    $script:capturedEndpoint = $Endpoint
+                    [PSCustomObject]@{ ActivityId = [guid]::NewGuid(); IsBlocked = $false; Failed = $false; ValidationFindings = @() }
+                }
+
+                [PSCustomObject]@{ SyncRuleId = 9 } | New-JIMConfigurationChangePreview -Deletion | Out-Null
+
+                $script:capturedEndpoint | Should -Be '/api/v1/synchronisation/sync-rules/9/deletion/preview'
+            }
+        }
+
+        It 'Leaves -SyncRuleId on its own previewing the destructive toggles, so a deletion is only previewed when asked for' {
+            InModuleScope JIM {
+                $script:JIMConnection = [PSCustomObject]@{ Url = 'https://jim.example.com'; AuthMethod = 'ApiKey' }
+                $script:capturedEndpoint = $null
+                Mock Invoke-JIMApi {
+                    $script:capturedEndpoint = $Endpoint
+                    [PSCustomObject]@{ ActivityId = [guid]::NewGuid(); IsBlocked = $false; Failed = $false; ValidationFindings = @() }
+                }
+
+                New-JIMConfigurationChangePreview -SyncRuleId 42 | Out-Null
+
+                $script:capturedEndpoint | Should -Be '/api/v1/synchronisation/sync-rules/42/destructive-toggles/preview'
+            }
+        }
+
+        It 'Cannot be combined with another surface''s proposal' {
+            InModuleScope JIM {
+                $script:JIMConnection = [PSCustomObject]@{ Url = 'https://jim.example.com'; AuthMethod = 'ApiKey' }
+                Mock Invoke-JIMApi { }
+
+                { New-JIMConfigurationChangePreview -SyncRuleId 42 -Deletion -RuleState Disabled -ErrorAction Stop } |
+                    Should -Throw -ErrorId 'AmbiguousParameterSet,New-JIMConfigurationChangePreview'
+                { New-JIMConfigurationChangePreview -SyncRuleId 42 -Deletion -InboundOutOfScopeAction Disconnect -ErrorAction Stop } |
+                    Should -Throw -ErrorId 'AmbiguousParameterSet,New-JIMConfigurationChangePreview'
+                Should -Invoke Invoke-JIMApi -Times 0 -Exactly
+            }
+        }
+
+        It 'Offers -KeepContributedValues only for a Synchronisation Rule deletion' {
+            { New-JIMConfigurationChangePreview -ConnectedSystemId 5 -Deletion -KeepContributedValues -ErrorAction Stop } |
+                Should -Throw -ErrorId 'AmbiguousParameterSet,New-JIMConfigurationChangePreview'
+        }
+    }
+
     Context 'Connected System Full Synchronisation previews (#1530)' {
         It 'Posts a Full Synchronisation preview of that Connected System, evaluating every object unless capped' {
             InModuleScope JIM {

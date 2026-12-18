@@ -41,4 +41,20 @@ public class SyncRuleDeletionResult
     /// moment. Reported, never blocking.
     /// </summary>
     public List<DependentDerivedFlow> DependentDerivedFlows { get; set; } = new();
+
+    private readonly List<string> _warnings = [];
+
+    /// <summary>
+    /// What the caller should be told that did not stop the deletion, for example that the preview it cited was out of
+    /// date by the time the deletion was made. Empty when there is nothing to say.
+    /// </summary>
+    public IReadOnlyList<string> Warnings => _warnings;
+
+    /// <summary>Adds a warning, where there is one, and returns this result.</summary>
+    public SyncRuleDeletionResult WithWarning(string? warning)
+    {
+        if (!string.IsNullOrWhiteSpace(warning))
+            _warnings.Add(warning);
+        return this;
+    }
 }

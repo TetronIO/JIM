@@ -75,9 +75,14 @@ public class ExportEvaluationServer
     /// look unprovisioned and no-net-change detection impossible for it.
     /// </summary>
     /// <param name="preloadedSyncRules">Optional pre-loaded Synchronisation Rules to avoid redundant database query.</param>
+    /// <param name="additionalTargetSystemIds">Optional Connected Systems whose Connected System Objects are loaded as well,
+    /// though no enabled export rule targets them. A departing export rule is disabled before its recall runs, so its own
+    /// system would otherwise be missing when it was the only enabled export rule targeting it (#3285). The rules evaluated
+    /// are unchanged: this widens what is loaded, never what is treated as enabled.</param>
     /// <returns>A cache object to pass to evaluation methods.</returns>
     public async Task<ExportEvaluationCache> BuildExportEvaluationCacheAsync(
-        List<SyncRule>? preloadedSyncRules = null)
+        List<SyncRule>? preloadedSyncRules = null,
+        IEnumerable<int>? additionalTargetSystemIds = null)
     {
         // Use pre-loaded Synchronisation Rules if available, otherwise load from database
         var allSyncRules = preloadedSyncRules
@@ -94,6 +99,7 @@ public class ExportEvaluationServer
         // Every distinct target system, the run's source included (#1284)
         var targetSystemIds = exportRules
             .Select(sr => sr.ConnectedSystemId)
+            .Concat(additionalTargetSystemIds ?? [])
             .Distinct()
             .ToList();
 

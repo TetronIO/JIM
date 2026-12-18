@@ -434,4 +434,16 @@
   <data name="SyncPreviewDownstreamDisconnectOnlyNoCoverage" xml:space="preserve">
     <value>La suppression de l’objet Metaverse déconnecterait son objet de système connecté dans « {0} » sans le déprovisionner (la règle de synchronisation d’export correspondante n’a jamais couvert ce compte ; son action de déprovisionnement ne s’applique donc pas).</value>
   </data>
+  <data name="SyncRuleDeletionRuleGone" xml:space="preserve">
+    <value>Cette règle de synchronisation n’existe plus ; il n’y a donc aucune suppression à prévisualiser.</value>
+  </data>
+  <data name="SyncRuleDeletionAlreadyDeleting" xml:space="preserve">
+    <value>Cette règle de synchronisation est déjà en cours de suppression : son rappel est en file d’attente ou en cours d’exécution. Une partie de ce qu’un aperçu décrirait s’est déjà produite ; il ne peut donc pas être prévisualisé. L’activité de rappel indique la progression.</value>
+  </data>
+  <data name="SyncRuleDeletionDerivedFlow" xml:space="preserve">
+    <value>Le flux dérivé de {0} ({1}) écrit l’attribut '{2}' à partir de valeurs que cette suppression laisse sans contributeur ; son comportement en cas d’entrée manquante décide donc de ce qu’il contribue. La suppression marque les objets concernés afin que le flux soit recalculé à la prochaine synchronisation du système qui l’héberge ; cet aperçu ne montre pas les valeurs dérivées qui en découlent.</value>
+  </data>
+  <data name="SyncRuleDeletionUnmanagedObjects" xml:space="preserve">
+    <value>Objets de système connecté qui ne seraient plus gérés par aucune règle d’export : {0}. La suppression d’une règle d’export ne confie pas ses objets de système connecté à une autre règle d’export ; ils restent en place, et les sorties de périmètre ultérieures sont décidées d’après la couverture que consignent les autres règles d’export.</value>
+  </data>
 </root>

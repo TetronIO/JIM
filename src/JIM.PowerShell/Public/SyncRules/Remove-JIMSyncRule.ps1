@@ -23,6 +23,9 @@ function Remove-JIMSyncRule {
         kept values lose their provenance: nothing records that this rule contributed them, so no future
         recall can ever withdraw them.
 
+        To see what the deletion would do first, run New-JIMConfigurationChangePreview -SyncRuleId <id> -Deletion
+        (with -KeepContributedValues if you will keep the values) and pass its ActivityId to -PreviewActivityId.
+
         A rule contributing nothing deletes immediately either way. Before prompting for confirmation, the
         cmdlet quantifies the contributed values so the confirmation states the impact of the choice
         (-Force skips both the lookup and the prompt).
@@ -45,6 +48,13 @@ function Remove-JIMSyncRule {
         Keeps the Metaverse attribute values the rule contributed, instead of recalling them, and deletes the rule
         at once. The kept values have no provenance, so nothing can ever recall them, and the other contributors to
         those attributes are not re-elected.
+
+    .PARAMETER PreviewActivityId
+        The id of the deletion impact preview read before deleting (the ActivityId of New-JIMConfigurationChangePreview
+        -SyncRuleId <id> -Deletion), recorded on the deletion's Activity so the audit trail says what the deletion was
+        expected to do. It must be a deletion preview of this rule made with the same -KeepContributedValues choice, or
+        the deletion is refused and nothing is deleted. A preview that a later run or configuration change has
+        overtaken is still recorded, with a warning saying so.
 
     .PARAMETER Wait
         Waits for a queued recall to finish, so the rule has gone when the command returns. Without it, the command
@@ -97,6 +107,16 @@ function Remove-JIMSyncRule {
         recall can ever withdraw them. Only choose this when the values should outlive the rule.
 
     .EXAMPLE
+        $preview = New-JIMConfigurationChangePreview -SyncRuleId 1 -Deletion -KeepContributedValues -Wait
+        if ($preview.IsComplete) {
+            Remove-JIMSyncRule -Id 1 -KeepContributedValues -PreviewActivityId $preview.ActivityId -Force
+        }
+
+        Previews deleting the rule and keeping the values it contributed, then deletes it with the same choice
+        and records the preview on the deletion's Activity. Leave -KeepContributedValues off both commands to
+        preview and perform the default deletion, which recalls the values.
+
+    .EXAMPLE
         Remove-JIMSyncRule -Id 1 -Force -Wait
 
         Removes a contributing Synchronisation Rule and returns only once its recall has finished and the
@@ -122,6 +142,7 @@ function Remove-JIMSyncRule {
         New-JIMSyncRule
         Set-JIMSyncRule
         Get-JIMActivity
+        New-JIMConfigurationChangePreview
     #>
     [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'High', DefaultParameterSetName = 'ById')]
     [OutputType('JIM.SyncRuleDeletionQueuedResponse')]
@@ -138,6 +159,8 @@ function Remove-JIMSyncRule {
         [string]$ChangeReason,
 
         [switch]$KeepContributedValues,
+
+        [guid]$PreviewActivityId,
 
         [switch]$Force,
 
@@ -202,6 +225,9 @@ function Remove-JIMSyncRule {
             if ($PSBoundParameters.ContainsKey('ChangeReason')) {
                 $queryParts += "changeReason=$([System.Uri]::EscapeDataString($ChangeReason))"
             }
+            if ($PSBoundParameters.ContainsKey('PreviewActivityId')) {
+                $queryParts += "previewActivityId=$PreviewActivityId"
+            }
             if ($queryParts.Count -gt 0) {
                 $deleteEndpoint += '?' + ($queryParts -join '&')
             }
@@ -212,6 +238,12 @@ function Remove-JIMSyncRule {
                 # Derived flows the deletion left with a missing input (#1750, FR 3), reported by both the
                 # immediate and the queued deletion: reported, never blocking.
                 Write-JIMDependentDerivedFlowWarning -DependentDerivedFlows $result.DependentDerivedFlows
+
+                # What did not stop the deletion, such as the cited preview having been out of date when it was
+                # made; reported by both the immediate and the queued deletion.
+                foreach ($warning in $result.Warnings) {
+                    Write-Warning $warning
+                }
 
                 if ($result -and $result.RecallActivityId) {
                     # 202 Accepted: a contributed-values recall was queued. The rule is disabled now and

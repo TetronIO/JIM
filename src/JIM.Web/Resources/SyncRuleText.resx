@@ -2325,8 +2325,8 @@
     <comment>Explains the recall, when a rule is deleted.</comment>
   </data>
   <data name="ContributedKeepHelp" xml:space="preserve">
-    <value>The values remain in place with no record of where they came from. JIM will never recall them; a new inbound Attribute Flow would be needed to change them later.</value>
-    <comment>Explains the keep option.</comment>
+    <value>The values stay in place. Each still records the Connected System it came from, and its change history still names this Synchronisation Rule, but JIM can no longer recall them; a new inbound Attribute Flow would be needed to change them later.</value>
+    <comment>Option help: the values are kept; their origin system and history remain, but they can no longer be recalled.</comment>
   </data>
   <data name="ContributedRuleKeepWarning" xml:space="preserve">
     <value>This cannot be undone. Once the rule is deleted, JIM can no longer recall these values. They stay as they are until another Attribute Flow contributes the attribute, or someone changes them.</value>
@@ -3294,5 +3294,97 @@
   <data name="ExportRuleDeletionQueuedOther" xml:space="preserve">
     <value>Synchronisation Rule deletion queued: clearing its values from {0:N0} accounts.</value>
     <comment>Several accounts. {0}: accounts</comment>
+  </data>
+  <data name="DeletionImpactHeading" xml:space="preserve">
+    <value>Deletion impact</value>
+    <comment>Heading of the Danger Zone panel that previews a Synchronisation Rule's deletion</comment>
+  </data>
+  <data name="DeletionImpactIntro" xml:space="preserve">
+    <value>See what deleting this Synchronisation Rule would do before you do it: which values would be recalled or cleared, which Metaverse Objects and Connected System Objects would change, and what would be exported or withdrawn. Nothing changes while the preview runs, and you can leave this page while it does.</value>
+    <comment>Intro of the Danger Zone deletion impact panel</comment>
+  </data>
+  <data name="DeletionImpactButton" xml:space="preserve">
+    <value>Preview impact</value>
+    <comment>Button that starts a preview of deleting the Synchronisation Rule, recalling its values</comment>
+  </data>
+  <data name="DeletionImpactNotPreviewed" xml:space="preserve">
+    <value>Not previewed yet</value>
+    <comment>Beside the preview button when no preview exists</comment>
+  </data>
+  <data name="DeletionImpactStaleBody" xml:space="preserve">
+    <value>It may no longer be accurate, so run it again before deleting; a deletion now records that the preview informing it was out of date.</value>
+    <comment>Follows the stale reason in the Danger Zone stale alert</comment>
+  </data>
+  <data name="DeletionPreviewTitle" xml:space="preserve">
+    <value>Deleting this Synchronisation Rule: {0}</value>
+    <comment>Title of the preview panel; {0} is the option previewed (recall the values, or keep the values)</comment>
+  </data>
+  <data name="DeletionOptionRecall" xml:space="preserve">
+    <value>recall the values</value>
+    <comment>Names the previewed option in the preview panel title</comment>
+  </data>
+  <data name="DeletionOptionKeep" xml:space="preserve">
+    <value>keep the values</value>
+    <comment>Names the previewed option in the preview panel title</comment>
+  </data>
+  <data name="DeletionPreviewStartFailed" xml:space="preserve">
+    <value>Failed to start the preview: {0}</value>
+    <comment>Snackbar; {0} is the error message</comment>
+  </data>
+  <data name="DeletionPreviewHeading" xml:space="preserve">
+    <value>Impact preview</value>
+    <comment>Heading of the preview slot in the delete choice dialog</comment>
+  </data>
+  <data name="DeletionPreviewButton" xml:space="preserve">
+    <value>Preview impact</value>
+    <comment>Starts a preview of the option chosen in the delete choice dialog</comment>
+  </data>
+  <data name="DeletionPreviewAgain" xml:space="preserve">
+    <value>Preview again</value>
+    <comment>Starts another preview from the delete choice dialog</comment>
+  </data>
+  <data name="DeletionPreviewRunAgain" xml:space="preserve">
+    <value>Run again</value>
+    <comment>Starts the preview again from the delete choice dialog</comment>
+  </data>
+  <data name="DeletionPreviewDefaultBody" xml:space="preserve">
+    <value>See what deleting this Synchronisation Rule would do to Metaverse Objects and Connected System Objects, and what would be exported, before you delete. The deletion's Activity will record that it went ahead without a preview.</value>
+    <comment>Shown in the delete choice dialog when the chosen option has not been previewed</comment>
+  </data>
+  <data name="DeletionPreviewOtherOption" xml:space="preserve">
+    <value>The latest preview was of the other option, so it does not describe this one. Preview this option to see what it would do. The deletion's Activity will record that it went ahead without a preview.</value>
+    <comment>Shown in the delete choice dialog when the latest preview was of the other option</comment>
+  </data>
+  <data name="DeletionPreviewRunning" xml:space="preserve">
+    <value>A preview is still running. Deleting now cancels it, and the deletion will record that no preview informed it.</value>
+    <comment>Shown in the delete choice dialog while the preview runs</comment>
+  </data>
+  <data name="DeletionPreviewWait" xml:space="preserve">
+    <value>Wait for the preview</value>
+    <comment>Opens the running preview from the delete choice dialog</comment>
+  </data>
+  <data name="DeletionPreviewOpenFull" xml:space="preserve">
+    <value>Open full preview</value>
+    <comment>Opens the finished preview from the delete choice dialog</comment>
+  </data>
+  <data name="DeletionPreviewRecorded" xml:space="preserve">
+    <value>Recorded on the deletion's Activity</value>
+    <comment>Says the deletion will cite this preview</comment>
+  </data>
+  <data name="DeletionPreviewStaleBody" xml:space="preserve">
+    <value>It may no longer describe what deleting would do, so run it again for a current answer; a deletion now records that the preview informing it was out of date.</value>
+    <comment>Follows the stale reason in the delete choice dialog</comment>
+  </data>
+  <data name="DeletionPreviewDidNotFinishBody" xml:space="preserve">
+    <value>The last preview did not finish, so it says nothing about what deleting would do. The deletion will record that no preview informed it.</value>
+    <comment>Shown in the delete choice dialog when the preview failed or was blocked</comment>
+  </data>
+  <data name="DeletionPreviewNoChange" xml:space="preserve">
+    <value>Deleting this Synchronisation Rule would change nothing beyond the rule itself.</value>
+    <comment>Shown in the delete choice dialog when the preview found nothing to change</comment>
+  </data>
+  <data name="DeletionPreviewMoreLines" xml:space="preserve">
+    <value>The full preview lists {0} more.</value>
+    <comment>{0} is how many verdict lines are not shown</comment>
   </data>
 </root>

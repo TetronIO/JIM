@@ -1767,7 +1767,7 @@
     <value>JIM met en file d’attente une opération de rappel. Lorsqu’un autre flux d’attributs contribue aussi à un attribut, sa valeur prend le relais ; sinon, la valeur est supprimée et les modifications qui en résultent sont préparées pour l’exportation. La progression peut être suivie depuis la page Opérations.</value>
   </data>
   <data name="ContributedKeepHelp" xml:space="preserve">
-    <value>Les valeurs restent en place sans trace de leur origine. JIM ne les rappellera jamais ; il faudrait un nouveau flux d’attributs entrant pour les modifier ensuite.</value>
+    <value>Les valeurs restent en place. Chacune indique toujours le système connecté dont elle provient, et son historique des modifications nomme toujours cette règle de synchronisation, mais JIM ne peut plus les rappeler ; il faudrait un nouveau flux d’attributs entrant pour les modifier ensuite.</value>
   </data>
   <data name="ContributedRuleKeepWarning" xml:space="preserve">
     <value>Cette action est irréversible. Une fois la règle supprimée, JIM ne peut plus rappeler ces valeurs. Elles restent telles quelles jusqu’à ce qu’un autre flux d’attributs contribue à l’attribut ou que quelqu’un les modifie.</value>
@@ -2572,5 +2572,74 @@
   </data>
   <data name="ExportRuleDeletionQueuedOther" xml:space="preserve">
     <value>Suppression de la règle de synchronisation mise en file d’attente : effacement de ses valeurs sur {0:N0} comptes.</value>
+  </data>
+  <data name="DeletionImpactHeading" xml:space="preserve">
+    <value>Impact de la suppression</value>
+  </data>
+  <data name="DeletionImpactIntro" xml:space="preserve">
+    <value>Voyez ce que ferait la suppression de cette règle de synchronisation avant de l’effectuer : quelles valeurs seraient rappelées ou effacées, quels objets Metaverse et quels objets de systèmes connectés changeraient, et ce qui serait exporté ou retiré. Rien ne change pendant l’exécution de l’aperçu, et vous pouvez quitter cette page pendant ce temps.</value>
+  </data>
+  <data name="DeletionImpactButton" xml:space="preserve">
+    <value>Prévisualiser l’impact</value>
+  </data>
+  <data name="DeletionImpactNotPreviewed" xml:space="preserve">
+    <value>Pas encore prévisualisé</value>
+  </data>
+  <data name="DeletionImpactStaleBody" xml:space="preserve">
+    <value>Il n’est peut-être plus exact : relancez-le avant de supprimer ; une suppression enregistre désormais que l’aperçu qui l’a éclairée était périmé.</value>
+  </data>
+  <data name="DeletionPreviewTitle" xml:space="preserve">
+    <value>Suppression de cette règle de synchronisation : {0}</value>
+  </data>
+  <data name="DeletionOptionRecall" xml:space="preserve">
+    <value>rappeler les valeurs</value>
+  </data>
+  <data name="DeletionOptionKeep" xml:space="preserve">
+    <value>conserver les valeurs</value>
+  </data>
+  <data name="DeletionPreviewStartFailed" xml:space="preserve">
+    <value>Échec du démarrage de l’aperçu : {0}</value>
+  </data>
+  <data name="DeletionPreviewHeading" xml:space="preserve">
+    <value>Aperçu de l’impact</value>
+  </data>
+  <data name="DeletionPreviewButton" xml:space="preserve">
+    <value>Prévisualiser l’impact</value>
+  </data>
+  <data name="DeletionPreviewAgain" xml:space="preserve">
+    <value>Prévisualiser de nouveau</value>
+  </data>
+  <data name="DeletionPreviewRunAgain" xml:space="preserve">
+    <value>Relancer</value>
+  </data>
+  <data name="DeletionPreviewDefaultBody" xml:space="preserve">
+    <value>Consultez ce que ferait la suppression de cette règle de synchronisation sur les objets Metaverse et les objets de systèmes connectés, ainsi que ce qui serait exporté, avant de supprimer. L’activité de la suppression indiquera qu’elle a été menée sans aperçu.</value>
+  </data>
+  <data name="DeletionPreviewOtherOption" xml:space="preserve">
+    <value>Le dernier aperçu portait sur l’autre option : il ne décrit donc pas celle-ci. Prévisualisez cette option pour voir ce qu’elle ferait. L’activité de la suppression indiquera qu’elle a été menée sans aperçu.</value>
+  </data>
+  <data name="DeletionPreviewRunning" xml:space="preserve">
+    <value>Un aperçu est encore en cours. Supprimer maintenant l’annule, et la suppression indiquera qu’aucun aperçu ne l’a éclairée.</value>
+  </data>
+  <data name="DeletionPreviewWait" xml:space="preserve">
+    <value>Attendre l’aperçu</value>
+  </data>
+  <data name="DeletionPreviewOpenFull" xml:space="preserve">
+    <value>Ouvrir l’aperçu complet</value>
+  </data>
+  <data name="DeletionPreviewRecorded" xml:space="preserve">
+    <value>Consigné dans l’activité de la suppression</value>
+  </data>
+  <data name="DeletionPreviewStaleBody" xml:space="preserve">
+    <value>Il ne décrit peut-être plus ce que la suppression ferait ; relancez-le pour obtenir une réponse à jour. Une suppression enregistre désormais que l’aperçu qui l’a éclairée était périmé.</value>
+  </data>
+  <data name="DeletionPreviewDidNotFinishBody" xml:space="preserve">
+    <value>Le dernier aperçu ne s’est pas terminé : il ne dit donc rien de ce que ferait la suppression. La suppression enregistrera qu’aucun aperçu ne l’a éclairée.</value>
+  </data>
+  <data name="DeletionPreviewNoChange" xml:space="preserve">
+    <value>La suppression de cette règle de synchronisation ne modifierait rien d’autre que la règle elle-même.</value>
+  </data>
+  <data name="DeletionPreviewMoreLines" xml:space="preserve">
+    <value>L’aperçu complet en liste {0} de plus.</value>
   </data>
 </root>

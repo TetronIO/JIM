@@ -163,6 +163,7 @@ public class JimApplication : IDisposable
                 new SyncRuleBehaviourTogglePreviewAdapter(this, new SyncEngine()),
                 new ConnectedSystemSchemaPreviewAdapter(this, new SyncEngine()),
                 new ConnectedSystemDeletionPreviewAdapter(this),
+                new SyncRuleDeletionPreviewAdapter(this),
                 new ConnectedSystemFullSynchronisationPreviewAdapter(this)
             ]));
         ConfigurationDiffs = new ConfigurationDiffService();
