@@ -156,7 +156,7 @@ One object per service the deployment runs, in the order WorkerSync, WorkerDeliv
 | `WebVersion` | `string` | The version of the web tier that answered, for comparison with each service's own version; a mismatch means a partial upgrade. |
 | `GeneratedAt` | `datetime` | When (UTC) the verdicts were derived. Every "last seen n seconds ago" reason is relative to this moment. |
 | `Services` | `object[]` | One entry per service the deployment runs, in the order WorkerSync, WorkerDelivery, WorkerExchange, Scheduler. A service that has never reported is present as Unhealthy (NeverStarted) rather than missing. Each has `Service`, `Status`, `Condition`, `Reason`, `InstanceId`, `HostName`, `Version`, `StartedAt`, `LastSeenAt`, `CurrentWork`, `CurrentWorkStartedAt`, `LastProgressAt`, `Detail`, `ProcessMemoryBytes`, `MemoryTotalBytes` and `MemoryAvailableBytes`. |
-| `Certificates` | `object[]` | When the certificates JIM depends on expire: the HTTPS certificate JIM serves, the database server's, and the certificate authority JIM checks the database server against, each where JIM is configured with it. They do not affect `overall`. Empty until JIM has first read them, shortly after it starts. Each has `Certificate`, `Status`, `Location`, `Subject`, `Issuer`, `NotAfter`, `DaysRemaining`, `Thumbprint`, `IssuedByInstaller`, `RenewalCommand`, `RenewalCommandAssumesDefaultLocation` and `Reason`. |
+| `Certificates` | `object[]` | When the certificates JIM depends on expire: the HTTPS certificate JIM serves, the database server's, and the certificate authority JIM checks the database server against, each where JIM is configured with it. They do not affect `overall`. Empty until JIM has first read them, shortly after it starts. Each has `Certificate`, `Status`, `Location`, `Subject`, `Issuer`, `NotAfter`, `DaysRemaining`, `FingerprintSha256`, `IssuedByInstaller`, `RenewalCommand`, `RenewalCommandAssumesDefaultLocation` and `Reason`. |
 | `CertificatesCheckedAt` | `datetime` | When (UTC) JIM last read its certificates, which it does every hour; empty before it first has. |
 <!-- END GENERATED: Get-JIMServiceHealth -->
 
@@ -227,7 +227,7 @@ One object per certificate, in the order WebServer, DatabaseServer, DatabaseCert
 | `Issuer` | `string` | The certificate's issuer, or empty when it could not be read. |
 | `NotAfter` | `datetime` | When (UTC) the certificate expires, or empty when it could not be read. |
 | `DaysRemaining` | `int` | Whole days until the certificate expires, negative once it has; empty when it could not be read. |
-| `Thumbprint` | `string` | The certificate's SHA-256 thumbprint, which changes when it is renewed; empty when it could not be read. |
+| `FingerprintSha256` | `string` | The certificate's SHA-256 fingerprint, which changes when it is renewed; empty when it could not be read. |
 | `IssuedByInstaller` | `bool` | Whether JIM's installer created the certificate, in which case one installer command renews it. |
 | `RenewalCommand` | `string` | The command to run on the JIM server to renew the certificate, or to install your organisation's renewed one; empty for your own database server's certificate, which is renewed the way your organisation renews any other. |
 | `RenewalCommandAssumesDefaultLocation` | `bool` | Whether `renewalCommand` assumes JIM is installed in the default folder, /opt/jim, because the installation does not record where it is (JIM_SETUP_COMMAND is not set). |

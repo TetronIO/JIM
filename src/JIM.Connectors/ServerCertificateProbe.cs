@@ -321,6 +321,7 @@ public static class ServerCertificateProbe
             Subject = certificate.Subject,
             Issuer = certificate.Issuer,
             Thumbprint = certificate.Thumbprint,
+            FingerprintSha256 = CertificateFingerprint.Sha256(certificate),
             ValidFrom = certificate.NotBefore.ToUniversalTime(),
             ValidTo = certificate.NotAfter.ToUniversalTime(),
             IsCertificateAuthority = certificate.Extensions.OfType<X509BasicConstraintsExtension>().Any(constraints => constraints.CertificateAuthority),
@@ -356,14 +357,17 @@ public static class ServerCertificateProbe
             ValidFrom = certificate.NotBefore.ToUniversalTime(),
             ValidTo = certificate.NotAfter.ToUniversalTime(),
             Thumbprint = certificate.Thumbprint,
+            FingerprintSha256 = CertificateFingerprint.Sha256(certificate),
             SignatureAlgorithm = certificate.SignatureAlgorithm.FriendlyName,
             IsSelfSigned = CertificateChainAssembler.IsSelfSigned(certificate),
             Chain = chain.Elements.Select(DescribeForDisplay).ToList(),
             IsChainComplete = chain.IsComplete,
             MissingIssuer = chain.MissingIssuer,
             RootThumbprint = chain.Root?.Thumbprint,
+            RootFingerprintSha256 = chain.Root == null ? null : CertificateFingerprint.Sha256(chain.Root),
             RootSubject = chain.Root?.Subject,
-            IssuerThumbprint = chain.Elements.Count > 1 ? chain.Elements[1].Certificate.Thumbprint : null
+            IssuerThumbprint = chain.Elements.Count > 1 ? chain.Elements[1].Certificate.Thumbprint : null,
+            IssuerFingerprintSha256 = chain.Elements.Count > 1 ? CertificateFingerprint.Sha256(chain.Elements[1].Certificate) : null
         };
 
         var now = DateTime.UtcNow;

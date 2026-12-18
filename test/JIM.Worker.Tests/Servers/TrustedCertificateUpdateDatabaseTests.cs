@@ -115,6 +115,26 @@ public class TrustedCertificateUpdateDatabaseTests
         Assert.That(reloaded.TrustedFor, Is.EqualTo(CertificateTrustPurpose.Connectors));
     }
 
+    [Test]
+    public async Task SetFingerprintSha256Async_StoredCertificate_RecordsItAndLeavesTheAuditStampAloneAsync()
+    {
+        // The start-up backfill (#3289) records a value derived from the certificate, not a change anyone made.
+        var id = await SeedCertificateAsync(CertificateTrustPurpose.Connectors);
+        var fingerprint = new string('A', 64);
+
+        await using (var context = NewContext())
+            await new PostgresDataRepository(context).TrustedCertificates.SetFingerprintSha256Async(id, fingerprint);
+
+        await using var verify = NewContext();
+        var reloaded = await verify.TrustedCertificates.SingleAsync(c => c.Id == id);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(reloaded.FingerprintSha256, Is.EqualTo(fingerprint));
+            Assert.That(reloaded.LastUpdated, Is.Null);
+            Assert.That(reloaded.LastUpdatedByName, Is.Null);
+        }
+    }
+
     private async Task<Guid> SeedCertificateAsync(CertificateTrustPurpose trustedFor)
     {
         using var x509 = TestPki.PublicOnly(TestPki.CreateRoot("Contoso Issuing CA 01"));

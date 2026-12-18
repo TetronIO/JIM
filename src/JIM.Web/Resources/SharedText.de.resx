@@ -58,7 +58,7 @@
     <value>{0} gespeicherte Änderungen warten auf die nächste Synchronisierung von {1}, bei der jedes Objekt der Typen {2} und {3} verarbeitet wird.</value>
   </data>
   <data name="TrustDialogIntro" xml:space="preserve">
-    <value>Ihr Identitätsanbieter {0} hat diese Kette vorgelegt. JIM vertraut dem von Ihnen gewählten Zertifikat für die Anmeldung, bis Sie es unter {1} entfernen. Prüfen Sie den Fingerabdruck anhand desjenigen, den Ihre Zertifizierungsstelle veröffentlicht, bevor Sie fortfahren.</value>
+    <value>Ihr Identitätsanbieter {0} hat diese Kette vorgelegt. JIM vertraut dem von Ihnen gewählten Zertifikat für die Anmeldung, bis Sie es unter {1} entfernen. Prüfen Sie den SHA-256-Fingerabdruck anhand desjenigen, den Ihre Zertifizierungsstelle veröffentlicht, bevor Sie fortfahren.</value>
   </data>
   <data name="TrustDialogTrustedCertificatesLink" xml:space="preserve">
     <value>Vertrauenswürdige Zertifikate</value>
@@ -68,9 +68,6 @@
   </data>
   <data name="TrustDialogUnsentIssuer" xml:space="preserve">
     <value>{0} hat {1}, den Aussteller des obersten Glieds dieser Kette, nicht gesendet. Das Hochladen von Ihrer Zertifizierungsstelle, als vertrauenswürdig für die Anmeldung festgelegt, hält länger als alles hier.</value>
-  </data>
-  <data name="TrustDialogThumbprintToCheck" xml:space="preserve">
-    <value>Zu prüfender Fingerabdruck</value>
   </data>
   <data name="TrustDialogChangeReason" xml:space="preserve">
     <value>Änderungsgrund</value>
@@ -287,5 +284,11 @@
   </data>
   <data name="NotAuthorisedGoToHome" xml:space="preserve">
     <value>Zur Startseite</value>
+  </data>
+  <data name="FingerprintSha256ToCheck" xml:space="preserve">
+    <value>Zu prüfender SHA-256-Fingerabdruck</value>
+  </data>
+  <data name="FingerprintSha1Thumbprint" xml:space="preserve">
+    <value>SHA-1-Fingerabdruck</value>
   </data>
 </root>

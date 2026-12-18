@@ -75,7 +75,7 @@
     <comment>{0} is a count, {1} the Connected System, {2} a comma-separated list of object type names, {3} the last one.</comment>
   </data>
   <data name="TrustDialogIntro" xml:space="preserve">
-    <value>Your identity provider, {0}, presented this chain. JIM will trust the certificate you choose for sign-in, until you remove it from {1}. Check its thumbprint against the one your certificate authority publishes before you continue.</value>
+    <value>Your identity provider, {0}, presented this chain. JIM will trust the certificate you choose for sign-in, until you remove it from {1}. Check its SHA-256 fingerprint against the one your certificate authority publishes before you continue.</value>
     <comment>{0} is the identity provider's host name; {1} is a link to the Trusted Certificates page (TrustDialogTrustedCertificatesLink).</comment>
   </data>
   <data name="TrustDialogTrustedCertificatesLink" xml:space="preserve">
@@ -89,9 +89,6 @@
   <data name="TrustDialogUnsentIssuer" xml:space="preserve">
     <value>{0} did not send {1}, which issued the top of this chain. Uploading it from your certificate authority, trusted for sign-in, lasts longer than anything here.</value>
     <comment>{0} is the identity provider's host name, {1} the distinguished name of the missing issuer.</comment>
-  </data>
-  <data name="TrustDialogThumbprintToCheck" xml:space="preserve">
-    <value>Thumbprint to check</value>
   </data>
   <data name="TrustDialogChangeReason" xml:space="preserve">
     <value>Change reason</value>
@@ -361,5 +358,13 @@
   <data name="NotAuthorisedGoToHome" xml:space="preserve">
     <value>Go to Home</value>
     <comment>Button.</comment>
+  </data>
+  <data name="FingerprintSha256ToCheck" xml:space="preserve">
+    <value>SHA-256 fingerprint to check</value>
+    <comment>Label above a certificate's SHA-256 fingerprint, shown for comparing by eye before trusting it.</comment>
+  </data>
+  <data name="FingerprintSha1Thumbprint" xml:space="preserve">
+    <value>SHA-1 thumbprint</value>
+    <comment>Label above a certificate's SHA-1 thumbprint, shown beneath its SHA-256 fingerprint for certificate authorities that publish only SHA-1.</comment>
   </data>
 </root>

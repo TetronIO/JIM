@@ -1151,9 +1151,6 @@
   <data name="CertUnknownDate" xml:space="preserve">
     <value>inconnue</value>
   </data>
-  <data name="CertFieldThumbprint" xml:space="preserve">
-    <value>Empreinte</value>
-  </data>
   <data name="CertFieldSignature" xml:space="preserve">
     <value>Signature</value>
   </data>
@@ -1290,16 +1287,13 @@
     <value>.</value>
   </data>
   <data name="TrustCheckThumbprint" xml:space="preserve">
-    <value>Comparez l’empreinte avec celle que vous donne l’administrateur du serveur avant de continuer.</value>
+    <value>Comparez son empreinte SHA-256 avec celle que vous donne l’administrateur du serveur avant de continuer, ou son empreinte SHA-1 s’il ne dispose que de celle-ci.</value>
   </data>
   <data name="TrustTableTrusting" xml:space="preserve">
     <value>Certificat approuvé</value>
   </data>
   <data name="TrustPresentedBy" xml:space="preserve">
     <value>Présenté par</value>
-  </data>
-  <data name="TrustThumbprintToCheck" xml:space="preserve">
-    <value>Empreinte à vérifier</value>
   </data>
   <data name="TrustChangeReasonLabel" xml:space="preserve">
     <value>Motif de la modification</value>
@@ -1843,5 +1837,11 @@
   </data>
   <data name="SettingsTabGroupAtLeast" xml:space="preserve">
     <value>Renseignez une valeur pour au moins un des paramètres suivants :</value>
+  </data>
+  <data name="CertFieldFingerprintSha256" xml:space="preserve">
+    <value>SHA-256</value>
+  </data>
+  <data name="CertFieldThumbprintSha1" xml:space="preserve">
+    <value>SHA-1</value>
   </data>
 </root>

@@ -53,7 +53,7 @@ public class CertificateExpiryEvaluatorTests
             Assert.That(result.RenewalCommandAssumesDefaultLocation, Is.False);
             Assert.That(result.DaysRemaining, Is.EqualTo(29));
             Assert.That(result.Location, Is.EqualTo("/run/jim-tls/tls.crt"));
-            Assert.That(result.Thumbprint, Is.EqualTo(leaf.GetCertHashString(HashAlgorithmName.SHA256)));
+            Assert.That(result.FingerprintSha256, Is.EqualTo(leaf.GetCertHashString(HashAlgorithmName.SHA256)));
             Assert.That(result.Subject, Is.EqualTo("CN=jim.example.org"));
         }
     }

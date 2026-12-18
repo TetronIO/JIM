@@ -180,7 +180,7 @@ public class CertificateExpiryDisplayTests
         Location = "/run/jim-tls/tls.crt",
         NotAfter = new DateTime(2027, 2, 14, 9, 0, 0, DateTimeKind.Utc),
         DaysRemaining = days,
-        Thumbprint = thumbprint,
+        FingerprintSha256 = thumbprint,
         IssuedByInstaller = true,
         RenewalCommand = "sudo /opt/jim/setup.sh --renew-certificate"
     };

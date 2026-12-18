@@ -122,11 +122,20 @@ Describe 'Approve-JIMConnectedSystemServerCertificate' {
             $command = Get-Command Approve-JIMConnectedSystemServerCertificate
         }
 
-        # The thumbprint is what makes this a decision rather than "trust whatever is there".
-        It 'Should require a Thumbprint' {
-            $param = $command.Parameters['Thumbprint']
-            $attribute = $param.Attributes | Where-Object { $_ -is [System.Management.Automation.ParameterAttribute] }
-            $attribute.Mandatory | Should -Contain $true
+        # Naming the certificate is what makes this a decision rather than "trust whatever is there": by its
+        # SHA-256 fingerprint or its SHA-1 thumbprint, each mandatory in its own parameter set.
+        It 'Should require a FingerprintSha256 or a Thumbprint' {
+            foreach ($name in 'FingerprintSha256', 'Thumbprint') {
+                $attribute = $command.Parameters[$name].Attributes | Where-Object { $_ -is [System.Management.Automation.ParameterAttribute] }
+                $attribute.Mandatory | Should -Contain $true
+            }
+            $command.Parameters['FingerprintSha256'].ParameterSets.Keys | Should -Not -Contain 'ByThumbprint'
+            $command.Parameters['Thumbprint'].ParameterSets.Keys | Should -Not -Contain 'BySha256'
+        }
+
+        It 'Should refuse a FingerprintSha256 and a Thumbprint together' {
+            { Approve-JIMConnectedSystemServerCertificate -ConnectedSystemId 42 -FingerprintSha256 ('A' * 64) -Thumbprint 'AABB' -WhatIf } |
+                Should -Throw -ErrorId 'AmbiguousParameterSet,Approve-JIMConnectedSystemServerCertificate'
         }
 
         It 'Should support ShouldProcess' {
@@ -165,6 +174,20 @@ Describe 'Approve-JIMConnectedSystemServerCertificate' {
                     $Method -eq 'POST' -and
                     $Body.thumbprint -eq '7B44E1902CF6A83D5518BE7719A0C4D62F8E3B01' -and
                     $Body.changeReason -eq 'Unblocking the connection test.'
+                }
+            }
+        }
+
+        It 'Posts the SHA-256 fingerprint and no thumbprint' {
+            InModuleScope JIM {
+                $script:JIMConnection = [PSCustomObject]@{ Url = 'https://jim.example.com'; AuthMethod = 'ApiKey' }
+                Mock Invoke-JIMApi { [PSCustomObject]@{ outcome = 'Trusted' } }
+                $fingerprint = 'A3F19C0E5B7D2468E1C93A0F7B25D8146CE90B3A7F12D4E85B60C9A31E7F2D48'
+
+                Approve-JIMConnectedSystemServerCertificate -ConnectedSystemId 42 -FingerprintSha256 $fingerprint | Out-Null
+
+                Should -Invoke Invoke-JIMApi -Times 1 -Exactly -ParameterFilter {
+                    $Body.fingerprintSha256 -eq $fingerprint -and -not $Body.ContainsKey('thumbprint')
                 }
             }
         }

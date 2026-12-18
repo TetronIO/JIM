@@ -52,7 +52,7 @@ What JIM does next on each line is listed, without dates, under [Post-quantum re
 JIM performs no cryptography of its own in its services: they pass every operation to OpenSSL in the container image. Whether that cryptography is performed by a FIPS 140-3 validated module is therefore a property of the OpenSSL JIM runs against, not of JIM.
 
 - **JIM's images are not FIPS-validated**<br /> They carry Ubuntu's OpenSSL 3.5, which is not a validated module, in its default mode.
-- **JIM is tested in FIPS mode**<br /> Every pull request starts JIM with OpenSSL in FIPS mode, where anything the FIPS module does not offer is refused, and checks start-up, sign-in, API keys and the encryption of stored secrets. It runs against two FIPS providers: OpenSSL 3.1.2, the version with a FIPS 140-3 certificate, and OpenSSL 3.5, which adds ML-KEM and ML-DSA. A change that made JIM rely on an algorithm outside the module fails that check.
+- **JIM is tested in FIPS mode**<br /> Every change to JIM, once merged, is tested with OpenSSL in FIPS mode, where anything the FIPS module does not offer is refused. The test checks start-up, sign-in, API keys and the encryption of stored secrets. It runs against two FIPS providers: OpenSSL 3.1.2, the version with a FIPS 140-3 certificate, and OpenSSL 3.5, which adds ML-KEM and ML-DSA. A change that made JIM rely on an algorithm outside the module fails that check.
 - **Key exchange in FIPS mode**<br /> OpenSSL 3.5's FIPS provider offers the hybrid groups `X25519MLKEM768` and `SecP384r1MLKEM1024` and refuses X25519 on its own. OpenSSL 3.1.2's has no ML-KEM, so connections fall back to classical elliptic curve groups.
 - **RSA keys shorter than 2,048 bits are refused in FIPS mode**<br /> A server, identity provider or certificate authority with one cannot be connected to or trusted; reissue it with a longer key, or an elliptic curve key.
 
@@ -133,7 +133,7 @@ Every encrypted connection in this table checks the server's certificate: its ch
 |-------|-----------|----------|-----------|----------------|
 | Certificate authorities trusted in JIM's certificate store | Any the platform validates: RSA, ECDSA and ML-DSA | Which servers JIM's connections accept | The organisation | ML-DSA: unaffected. RSA and ECDSA: :material-alert-outline:{ .jim-warn role="img" aria-label="Classical" } Classical |
 | Deciding a certificate is trusted | The whole certificate is compared, never a fingerprint | Against a certificate posing as one already trusted | JIM | Not applicable |
-| Certificate thumbprints shown in the portal and API | SHA-1 | Identifying a certificate to a person; never a trust decision | JIM | Not applicable |
+| Certificate fingerprints shown in the portal and API | SHA-256, with the SHA-1 thumbprint beside it | Identifying a certificate to a person, who can name it by either; never a trust decision | JIM | Not applicable |
 | The bundled database's certificate authority and server certificate | ECDSA P-384, ten years, name-constrained to the database's container names | The database's identity to JIM's services | The installer | :material-alert-outline:{ .jim-warn role="img" aria-label="Classical" } Classical |
 
 ### Release and supply chain

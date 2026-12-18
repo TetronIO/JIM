@@ -98,7 +98,7 @@ public class CertificateExpiryBannerTests : JimComponentTestContext
         Location = "/run/jim-tls/tls.crt",
         NotAfter = DateTime.UtcNow.Date.AddDays(days),
         DaysRemaining = days,
-        Thumbprint = "AB12",
+        FingerprintSha256 = "AB12",
         IssuedByInstaller = true,
         RenewalCommand = "sudo /opt/jim/setup.sh --renew-certificate"
     };

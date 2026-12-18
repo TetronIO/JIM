@@ -18,6 +18,7 @@ using JIM.Models.Core;
 using JIM.Models.Core.DTOs;
 using JIM.Models.Security;
 using JIM.TestSupport;
+using JIM.Utilities;
 using JIM.Web.Authentication;
 using JIM.Web.Controllers.Api;
 using JIM.Web.Models.Api;
@@ -156,6 +157,39 @@ public class CertificatesControllerIdentityProviderTests
         var result = await _controller.TrustIdentityProviderCertificateAsync(new TrustIdentityProviderCertificateRequest { Thumbprint = _root.Thumbprint }, CancellationToken.None) as ObjectResult;
 
         Assert.That(result?.StatusCode, Is.EqualTo(StatusCodes.Status409Conflict));
+    }
+
+    [Test]
+    public async Task TrustIdentityProviderCertificateAsync_PresentedCertificateBySha256Fingerprint_Returns201Async()
+    {
+        var result = await _controller.TrustIdentityProviderCertificateAsync(
+            new TrustIdentityProviderCertificateRequest { FingerprintSha256 = CertificateFingerprint.Sha256(_server) }, CancellationToken.None) as ObjectResult;
+
+        var response = (TrustIdentityProviderCertificateResponse)result!.Value!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.StatusCode, Is.EqualTo(StatusCodes.Status201Created));
+            Assert.That(response.Certificate?.FingerprintSha256, Is.EqualTo(CertificateFingerprint.Sha256(_server)));
+        }
+    }
+
+    [Test]
+    public async Task TrustIdentityProviderCertificateAsync_BothThumbprintAndSha256Fingerprint_Returns400Async()
+    {
+        var result = await _controller.TrustIdentityProviderCertificateAsync(
+            new TrustIdentityProviderCertificateRequest { Thumbprint = _server.Thumbprint, FingerprintSha256 = CertificateFingerprint.Sha256(_server) },
+            CancellationToken.None) as ObjectResult;
+
+        Assert.That(result?.StatusCode, Is.EqualTo(StatusCodes.Status400BadRequest));
+    }
+
+    [Test]
+    public async Task TrustIdentityProviderCertificateAsync_Sha256FingerprintThatIsNotOne_Returns400Async()
+    {
+        var result = await _controller.TrustIdentityProviderCertificateAsync(
+            new TrustIdentityProviderCertificateRequest { FingerprintSha256 = "not a fingerprint" }, CancellationToken.None) as ObjectResult;
+
+        Assert.That(result?.StatusCode, Is.EqualTo(StatusCodes.Status400BadRequest));
     }
 
     [Test]

@@ -91,6 +91,9 @@ public class TrustedCertificateConfigurationChangeCaptureTests
         Assert.That(snapshot, Is.Not.Null);
         Assert.That(snapshot, Does.Contain("\"objectType\":\"TrustedCertificate\""));
         Assert.That(snapshot, Does.Contain(persisted.Thumbprint), "the thumbprint is public metadata and identifies the certificate");
+        Assert.That(persisted.FingerprintSha256, Is.Not.Null);
+        Assert.That(snapshot, Does.Contain($"\"fingerprintSha256\""), "the SHA-256 fingerprint is recorded alongside the thumbprint");
+        Assert.That(snapshot, Does.Contain(persisted.FingerprintSha256!), "the SHA-256 fingerprint is public metadata and identifies the certificate");
         Assert.That(snapshot, Does.Contain("primary chain"));
         Assert.That(snapshot, Does.Not.Contain(Convert.ToBase64String(certificateData)),
             "the raw certificate material must never be stored in a snapshot");

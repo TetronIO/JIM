@@ -66,9 +66,18 @@
                         </span>
                     </div>
 
+                    @* A reading recorded before JIM reported fingerprints has only the SHA-1 thumbprint. *@
+                    @if (!string.IsNullOrEmpty(Diagnostic.FingerprintSha256))
+                    {
+                        <div class="jim-certificate-field">
+                            <span class="jim-certificate-label">@ConnectedSystemText.CertFieldFingerprintSha256</span>
+                            <FingerprintValue Value="@Diagnostic.FingerprintSha256" Class="jim-certificate-value jim-certificate-thumbprint" />
+                        </div>
+                    }
+
                     <div class="jim-certificate-field">
-                        <span class="jim-certificate-label">@ConnectedSystemText.CertFieldThumbprint</span>
-                        <span class="jim-certificate-value jim-certificate-thumbprint">@CertificateDisplay.FormatThumbprint(Diagnostic.Thumbprint)</span>
+                        <span class="jim-certificate-label">@ConnectedSystemText.CertFieldThumbprintSha1</span>
+                        <FingerprintValue Value="@Diagnostic.Thumbprint" Class="jim-certificate-value jim-certificate-thumbprint" />
                     </div>
 
                     @if (!string.IsNullOrEmpty(Diagnostic.SignatureAlgorithm))

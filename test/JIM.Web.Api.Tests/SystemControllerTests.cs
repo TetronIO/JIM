@@ -518,7 +518,7 @@ public class SystemControllerTests
                 Issuer = "CN=JIM certificate authority for jim.example.org (2025-12-01), O=JIM",
                 NotAfter = now.AddDays(-1),
                 DaysRemaining = -1,
-                Thumbprint = "AB12",
+                FingerprintSha256 = "AB12",
                 IssuedByInstaller = true,
                 RenewalCommand = "sudo /opt/jim/setup.sh --renew-certificate",
                 RenewalCommandAssumesDefaultLocation = true
@@ -552,7 +552,7 @@ public class SystemControllerTests
             Assert.That(web.Issuer, Does.StartWith("CN=JIM certificate authority"));
             Assert.That(web.NotAfter, Is.EqualTo(now.AddDays(-1)));
             Assert.That(web.DaysRemaining, Is.EqualTo(-1));
-            Assert.That(web.Thumbprint, Is.EqualTo("AB12"));
+            Assert.That(web.FingerprintSha256, Is.EqualTo("AB12"));
             Assert.That(web.IssuedByInstaller, Is.True);
             Assert.That(web.RenewalCommand, Is.EqualTo("sudo /opt/jim/setup.sh --renew-certificate"));
             Assert.That(web.RenewalCommandAssumesDefaultLocation, Is.True);

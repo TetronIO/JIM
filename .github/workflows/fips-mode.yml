@@ -3,8 +3,14 @@
 
 # Starts JIM with OpenSSL in FIPS mode and checks that it works (#256, Phase 1): start-up, API keys, stored secrets
 # and sign-in, with no error logged. JIM performs no cryptography of its own, so with OpenSSL refusing anything its
-# FIPS module does not offer, a change that makes JIM ask for an unapproved algorithm or a short key fails here, at the
-# pull request that makes it. What it checks, and why, is in test/ci/fips/Invoke-FipsModeCheck.ps1.
+# FIPS module does not offer, a change that makes JIM ask for an unapproved algorithm or a short key fails here. What it
+# checks, and why, is in test/ci/fips/Invoke-FipsModeCheck.ps1.
+#
+# When it runs: on every push to main, and on a pull request only when it changes what the check is built from (the
+# images' Dockerfiles, the development compose files the stack starts from, the check's own scripts, this workflow and
+# the mirror action it uses). A code change that breaks FIPS mode is therefore found on main after it merges rather
+# than on its pull request. That is the trade for not spending two runners on every pull request for a check that
+# gates nothing, while a change that could break the check itself is still caught before it merges.
 #
 # Two FIPS providers, built from OpenSSL's source (Ubuntu's package has none; test/ci/fips/Build-FipsProvider.ps1):
 #   - 3.1.2, the version with an active FIPS 140-3 certificate, which has no post-quantum algorithms;
@@ -13,14 +19,24 @@
 # break under one and not the other. These are stock builds, not validated deployments: the check needs only a
 # provider that refuses what a validated one refuses.
 #
-# Not a required check yet. Make it one once it has a run of green results behind it, as deployment-boot was: add
-# both job names to main's ruleset, and add the merge_group trigger below, since a required check must also run on a
-# merge queue entry.
+# Not a required check. Making it one would mean dropping the paths filter below (a required check that never starts
+# leaves a pull request waiting for it), adding both job names to main's ruleset and adding the merge_group trigger,
+# since a required check must also run on a merge queue entry.
 
 name: "JIM CI: FIPS mode"
 
 on:
   pull_request:
+    paths:
+      - 'src/JIM.Web/Dockerfile'
+      - 'src/JIM.Worker/Dockerfile'
+      - 'src/JIM.Scheduler/Dockerfile'
+      - 'docker-compose.yml'
+      - 'docker-compose.override.yml'
+      - '.env.example'
+      - 'test/ci/fips/**'
+      - '.github/workflows/fips-mode.yml'
+      - '.github/actions/docker-hub-mirror/**'
   push:
     branches: [ "main" ]
 

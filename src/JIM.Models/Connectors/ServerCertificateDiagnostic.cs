@@ -50,6 +50,12 @@ public class ServerCertificateDiagnostic
     /// </summary>
     public string? Thumbprint { get; set; }
 
+    /// <summary>
+    /// SHA-256 fingerprint: the fingerprint to compare against the one a certificate authority publishes, and the one
+    /// JIM leads with. Null on a diagnosis recorded before JIM worked it out.
+    /// </summary>
+    public string? FingerprintSha256 { get; set; }
+
     public string? SignatureAlgorithm { get; set; }
 
     /// <summary>
@@ -64,6 +70,11 @@ public class ServerCertificateDiagnostic
     /// trusted; this one and <see cref="RootThumbprint"/> are named because they are the ones usually wanted.
     /// </summary>
     public string? IssuerThumbprint { get; set; }
+
+    /// <summary>
+    /// SHA-256 fingerprint of the certificate authority directly above this certificate, where JIM has it.
+    /// </summary>
+    public string? IssuerFingerprintSha256 { get; set; }
 
     /// <summary>
     /// Whether JIM has the certificate authority that issued this certificate, so it can be trusted directly.
@@ -96,6 +107,11 @@ public class ServerCertificateDiagnostic
     /// of everything below it. For a self-signed server certificate this is the server's certificate itself.
     /// </summary>
     public string? RootThumbprint { get; set; }
+
+    /// <summary>
+    /// SHA-256 fingerprint of the root at the top of a complete chain.
+    /// </summary>
+    public string? RootFingerprintSha256 { get; set; }
 
     public string? RootSubject { get; set; }
 

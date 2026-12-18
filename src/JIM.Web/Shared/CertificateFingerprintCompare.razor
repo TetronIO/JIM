@@ -1,0 +1,55 @@
+@* Copyright (c) Tetron Limited. All rights reserved. *@
+@* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
+
+@* The value an administrator checks by eye before trusting a certificate: its SHA-256 fingerprint first, over two
+   fixed lines, then its SHA-1 thumbprint beneath a divider for anyone whose certificate authority still publishes
+   only that. Either can be missing: a reading recorded before JIM reported fingerprints has only the thumbprint,
+   and a refusal names only the kind the request used. *@
+<div class="jim-trust-compare @(Warning ? "jim-trust-compare-now" : "")">
+    @if (!string.IsNullOrEmpty(FingerprintSha256))
+    {
+        <div class="jim-trust-compare-label">@(Sha256Label ?? SharedText.FingerprintSha256ToCheck)</div>
+        <FingerprintValue Value="@FingerprintSha256" Class="jim-trust-compare-value" />
+    }
+    @if (!string.IsNullOrEmpty(Thumbprint))
+    {
+        @if (!string.IsNullOrEmpty(FingerprintSha256))
+        {
+            <div class="jim-trust-compare-divider"></div>
+        }
+        <div class="jim-trust-compare-label">@(Sha1Label ?? SharedText.FingerprintSha1Thumbprint)</div>
+        <FingerprintValue Value="@Thumbprint" Class="jim-trust-compare-value" />
+    }
+</div>
+
+@code {
+    /// <summary>
+    /// The SHA-256 fingerprint, or empty where it is not known.
+    /// </summary>
+    [Parameter]
+    public string? FingerprintSha256 { get; set; }
+
+    /// <summary>
+    /// The SHA-1 thumbprint, or empty where it is not to be shown.
+    /// </summary>
+    [Parameter]
+    public string? Thumbprint { get; set; }
+
+    /// <summary>
+    /// What to call the SHA-256 value. "SHA-256 fingerprint to check" when not given.
+    /// </summary>
+    [Parameter]
+    public string? Sha256Label { get; set; }
+
+    /// <summary>
+    /// What to call the SHA-1 value. "SHA-1 thumbprint" when not given.
+    /// </summary>
+    [Parameter]
+    public string? Sha1Label { get; set; }
+
+    /// <summary>
+    /// Draws the block in the warning colour: a value that differs from the one expected.
+    /// </summary>
+    [Parameter]
+    public bool Warning { get; set; }
+}

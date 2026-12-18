@@ -43,7 +43,16 @@ public class SignInUnavailableModel(IIdentityProviderTrustMonitor monitor) : Pag
 
         var jimUrl = $"{Request.Scheme}://{Request.Host}{Request.PathBase}";
         TrustCommand = CanTrustFromIdentityProvider
-            ? $"Connect-JIM -Url {jimUrl} -ApiKey $env:JIM_INFRASTRUCTURE_API_KEY\nAdd-JIMCertificate -FromIdentityProvider -Thumbprint {Status.SuggestedCertificate!.Thumbprint}"
+            ? $"Connect-JIM -Url {jimUrl} -ApiKey $env:JIM_INFRASTRUCTURE_API_KEY\nAdd-JIMCertificate -FromIdentityProvider {Selector(Status.SuggestedCertificate!)}"
             : string.Empty;
     }
+
+    /// <summary>
+    /// Names the certificate to trust by its SHA-256 fingerprint, or by its SHA-1 thumbprint where the status was read
+    /// before JIM reported fingerprints.
+    /// </summary>
+    private static string Selector(IdentityProviderCertificate certificate) =>
+        string.IsNullOrEmpty(certificate.FingerprintSha256)
+            ? $"-Thumbprint {certificate.Thumbprint}"
+            : $"-FingerprintSha256 {certificate.FingerprintSha256}";
 }

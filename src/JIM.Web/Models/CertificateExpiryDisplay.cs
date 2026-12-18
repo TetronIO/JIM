@@ -51,7 +51,7 @@ public static class CertificateExpiryDisplay
     public static string DismissKey(CertificateExpiry certificate)
     {
         ArgumentNullException.ThrowIfNull(certificate);
-        return $"{certificate.Certificate}|{certificate.Thumbprint ?? certificate.Location}|{certificate.Status}";
+        return $"{certificate.Certificate}|{certificate.FingerprintSha256 ?? certificate.Location}|{certificate.Status}";
     }
 
     /// <summary>

@@ -62,15 +62,16 @@ public class IdentityProviderTrustServer
     /// <summary>
     /// Adds a certificate the identity provider presents to the JIM certificate store, trusted for sign-in.
     /// </summary>
-    /// <param name="thumbprint">The thumbprint the administrator confirmed, in any common format.</param>
+    /// <param name="expectedFingerprint">The certificate the administrator confirmed, named by its SHA-256 fingerprint or its
+    /// SHA-1 thumbprint, in any common format (told apart by length).</param>
     /// <param name="initiatedBy">The administrator, recorded on the Activity.</param>
     /// <param name="name">What to call it in the store. Its common name when not given.</param>
     /// <param name="changeReason">Why, recorded on the Activity. A sentence naming the identity provider when not given.</param>
     /// <param name="cancellationToken">Cancels the check.</param>
-    public Task<IdentityProviderCertificateTrustResult> TrustPresentedCertificateAsync(string thumbprint, MetaverseObject? initiatedBy,
+    public Task<IdentityProviderCertificateTrustResult> TrustPresentedCertificateAsync(string expectedFingerprint, MetaverseObject? initiatedBy,
         string? name = null, string? changeReason = null, CancellationToken cancellationToken = default)
     {
-        return TrustPresentedCertificateCoreAsync(thumbprint, name, changeReason, cancellationToken,
+        return TrustPresentedCertificateCoreAsync(expectedFingerprint, name, changeReason, cancellationToken,
             (certificateName, data, notes, reason) => Application.Certificates.AddFromDataAsync(certificateName, data, initiatedBy, notes, reason, CertificateTrustPurpose.SignIn),
             (id, trustedFor, reason) => Application.Certificates.UpdateAsync(id, initiatedBy, changeReason: reason, trustedFor: trustedFor));
     }
@@ -80,23 +81,23 @@ public class IdentityProviderTrustServer
     /// initiator overload: the infrastructure API key is how the first certificate is trusted, before anyone can sign in.
     /// </summary>
     /// <inheritdoc cref="TrustPresentedCertificateAsync(string, MetaverseObject?, string?, string?, CancellationToken)" path="/param"/>
-    public Task<IdentityProviderCertificateTrustResult> TrustPresentedCertificateAsync(string thumbprint, ApiKey initiatedByApiKey,
+    public Task<IdentityProviderCertificateTrustResult> TrustPresentedCertificateAsync(string expectedFingerprint, ApiKey initiatedByApiKey,
         string? name = null, string? changeReason = null, CancellationToken cancellationToken = default)
     {
-        return TrustPresentedCertificateCoreAsync(thumbprint, name, changeReason, cancellationToken,
+        return TrustPresentedCertificateCoreAsync(expectedFingerprint, name, changeReason, cancellationToken,
             (certificateName, data, notes, reason) => Application.Certificates.AddFromDataAsync(certificateName, data, initiatedByApiKey, notes, reason, CertificateTrustPurpose.SignIn),
             (id, trustedFor, reason) => Application.Certificates.UpdateAsync(id, initiatedByApiKey, changeReason: reason, trustedFor: trustedFor));
     }
 
     private async Task<IdentityProviderCertificateTrustResult> TrustPresentedCertificateCoreAsync(
-        string thumbprint,
+        string expectedFingerprint,
         string? name,
         string? changeReason,
         CancellationToken cancellationToken,
         Func<string, byte[], string?, string?, Task<TrustedCertificate>> addAsync,
         Func<Guid, CertificateTrustPurpose, string, Task> updateTrustedForAsync)
     {
-        var expected = NormaliseThumbprint(thumbprint);
+        var expected = CertificateFingerprint.Normalise(expectedFingerprint);
         if (expected.Length == 0)
         {
             return new IdentityProviderCertificateTrustResult
@@ -117,7 +118,7 @@ public class IdentityProviderTrustServer
                     return Result(IdentityProviderCertificateTrustOutcome.NameMismatch, status, ServerMessage.Create(nameof(ServerMessages.IdpNothingTrusted), StatusDetail(status)));
             }
 
-            var chosen = status.PresentedChain.FirstOrDefault(c => NormaliseThumbprint(c.Thumbprint) == expected);
+            var chosen = status.PresentedChain.FirstOrDefault(c => CertificateFingerprint.Matches(expected, c.Thumbprint, c.FingerprintSha256));
             if (chosen == null)
             {
                 Log.Warning("Refused to trust a certificate for sign-in: {Host} is not presenting {Expected}", LogSanitiser.Sanitise(status.Host), LogSanitiser.Sanitise(expected));
@@ -312,6 +313,7 @@ public class IdentityProviderTrustServer
             CommonName = CommonNameOf(certificate.Subject),
             Issuer = certificate.Issuer,
             Thumbprint = certificate.Thumbprint,
+            FingerprintSha256 = CertificateFingerprint.Sha256(certificate),
             ValidFrom = certificate.NotBefore.ToUniversalTime(),
             ValidTo = certificate.NotAfter.ToUniversalTime(),
             IsServerCertificate = isServerCertificate,
@@ -330,6 +332,7 @@ public class IdentityProviderTrustServer
         CommonName = stored.Name,
         Issuer = stored.Issuer,
         Thumbprint = stored.Thumbprint,
+        FingerprintSha256 = stored.FingerprintSha256 ?? string.Empty,
         ValidFrom = stored.ValidFrom,
         ValidTo = stored.ValidTo,
         TrustedCertificateId = stored.Id,
@@ -349,13 +352,6 @@ public class IdentityProviderTrustServer
             return distinguishedName;
         }
     }
-
-    /// <summary>
-    /// Thumbprints are quoted with spaces or colons between the pairs depending on where they were copied from, so
-    /// compare them without.
-    /// </summary>
-    private static string NormaliseThumbprint(string? thumbprint) =>
-        string.IsNullOrWhiteSpace(thumbprint) ? string.Empty : new string(thumbprint.Where(char.IsAsciiLetterOrDigit).ToArray()).ToUpperInvariant();
 
     private static IdentityProviderCertificateTrustResult Result(IdentityProviderCertificateTrustOutcome outcome, IdentityProviderTrustStatus status,
         JimMessage detail, TrustedCertificate? certificate = null) => new()

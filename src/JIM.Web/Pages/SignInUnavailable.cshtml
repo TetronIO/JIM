@@ -72,7 +72,7 @@
             <div class="jim-idp-node @(suggested ? "jim-idp-node-suggested" : string.Empty)">
                 <span class="jim-idp-node-name">@certificate.CommonName</span>
                 <span class="jim-idp-pill">@(certificate.IsServerCertificate ? SignInText.UnavailableServerCertificate : SignInText.UnavailableCertificateAuthority)</span>
-                <span class="jim-idp-node-meta">@string.Format(CultureInfo.CurrentCulture, SignInText.UnavailableCertificateMeta, certificate.Thumbprint, certificate.ValidTo.ToString("dd MMM yyyy", CultureInfo.CurrentCulture))</span>
+                <span class="jim-idp-node-meta">@string.Format(CultureInfo.CurrentCulture, SignInText.UnavailableCertificateMeta, string.IsNullOrEmpty(certificate.FingerprintSha256) ? certificate.Thumbprint : certificate.FingerprintSha256, certificate.ValidTo.ToString("dd MMM yyyy", CultureInfo.CurrentCulture))</span>
             </div>
             @if (!certificate.IsServerCertificate)
             {

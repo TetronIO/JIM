@@ -60,7 +60,7 @@
     <value>{0} modifications enregistrées attendent la prochaine synchronisation de {1}, qui traite chaque objet de type {2} et {3}.</value>
   </data>
   <data name="TrustDialogIntro" xml:space="preserve">
-    <value>Votre fournisseur d’identité, {0}, a présenté cette chaîne. JIM approuvera le certificat que vous choisissez pour la connexion, jusqu’à ce que vous le retiriez de {1}. Vérifiez son empreinte par rapport à celle que publie votre autorité de certification avant de continuer.</value>
+    <value>Votre fournisseur d’identité, {0}, a présenté cette chaîne. JIM approuvera le certificat que vous choisissez pour la connexion, jusqu’à ce que vous le retiriez de {1}. Vérifiez son empreinte SHA-256 par rapport à celle que publie votre autorité de certification avant de continuer.</value>
   </data>
   <data name="TrustDialogTrustedCertificatesLink" xml:space="preserve">
     <value>Certificats approuvés</value>
@@ -70,9 +70,6 @@
   </data>
   <data name="TrustDialogUnsentIssuer" xml:space="preserve">
     <value>{0} n’a pas envoyé {1}, qui a émis le sommet de cette chaîne. Le téléverser depuis votre autorité de certification, approuvé pour la connexion, dure plus longtemps que tout ce qui figure ici.</value>
-  </data>
-  <data name="TrustDialogThumbprintToCheck" xml:space="preserve">
-    <value>Empreinte à vérifier</value>
   </data>
   <data name="TrustDialogChangeReason" xml:space="preserve">
     <value>Motif de la modification</value>
@@ -289,5 +286,11 @@
   </data>
   <data name="NotAuthorisedGoToHome" xml:space="preserve">
     <value>Aller à l’accueil</value>
+  </data>
+  <data name="FingerprintSha256ToCheck" xml:space="preserve">
+    <value>Empreinte SHA-256 à vérifier</value>
+  </data>
+  <data name="FingerprintSha1Thumbprint" xml:space="preserve">
+    <value>Empreinte SHA-1</value>
   </data>
 </root>

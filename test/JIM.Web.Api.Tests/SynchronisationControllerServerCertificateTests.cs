@@ -20,6 +20,7 @@ using JIM.Models.Core;
 using JIM.Models.Interfaces;
 using JIM.Models.Security;
 using JIM.Models.Staging;
+using JIM.Utilities;
 using JIM.Web.Controllers.Api;
 using JIM.Web.Models.Api;
 using Microsoft.AspNetCore.Http;
@@ -257,6 +258,62 @@ public class SynchronisationControllerServerCertificateTests
     public async Task TrustServerCertificateAsync_WithoutAThumbprint_ReturnsBadRequestAsync()
     {
         var result = await _controller.TrustServerCertificateAsync(ConnectedSystemId, new TrustServerCertificateRequest { Thumbprint = "  " });
+
+        Assert.That(result, Is.InstanceOf<BadRequestObjectResult>());
+        _mockReader.Verify(r => r.Read(It.IsAny<SecureEndpoint>(), It.IsAny<IReadOnlyCollection<X509Certificate2>>()), Times.Never);
+    }
+
+    [Test]
+    public async Task TrustServerCertificateAsync_WithTheSha256FingerprintTheAdministratorConfirmed_ReturnsCreatedAsync()
+    {
+        var result = await _controller.TrustServerCertificateAsync(ConnectedSystemId,
+            new TrustServerCertificateRequest { FingerprintSha256 = CertificateFingerprint.Sha256(_leaf.Data) }) as ObjectResult;
+
+        Assert.That(result, Is.Not.Null);
+        var response = result!.Value as TrustServerCertificateResponse;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result!.StatusCode, Is.EqualTo(StatusCodes.Status201Created));
+            Assert.That(response!.Outcome, Is.EqualTo(ServerCertificateTrustOutcome.Trusted));
+            Assert.That(response!.Certificate!.FingerprintSha256, Is.EqualTo(CertificateFingerprint.Sha256(_leaf.Data)));
+        }
+    }
+
+    [Test]
+    public async Task TrustServerCertificateAsync_WhenTheServerIsPresentingSomethingElseThanTheSha256Named_ReturnsConflictWithBothFingerprintsAsync()
+    {
+        var named = new string('A', 64);
+
+        var result = await _controller.TrustServerCertificateAsync(ConnectedSystemId, new TrustServerCertificateRequest { FingerprintSha256 = named }) as ConflictObjectResult;
+
+        Assert.That(result, Is.Not.Null);
+        var response = (TrustServerCertificateResponse)result!.Value!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(response.Outcome, Is.EqualTo(ServerCertificateTrustOutcome.ThumbprintMismatch));
+            Assert.That(response.ExpectedFingerprintSha256, Is.EqualTo(named));
+            Assert.That(response.ExpectedThumbprint, Is.Null);
+            Assert.That(response.PresentedFingerprintSha256, Is.EqualTo(CertificateFingerprint.Sha256(_leaf.Data)));
+            Assert.That(response.PresentedThumbprint, Is.EqualTo(_leaf.Thumbprint));
+        }
+        _mockCertRepo.Verify(r => r.CreateAsync(It.IsAny<TrustedCertificate>()), Times.Never);
+    }
+
+    [Test]
+    public async Task TrustServerCertificateAsync_WithBothAThumbprintAndASha256Fingerprint_ReturnsBadRequestAsync()
+    {
+        var result = await _controller.TrustServerCertificateAsync(ConnectedSystemId,
+            new TrustServerCertificateRequest { Thumbprint = _leaf.Thumbprint, FingerprintSha256 = CertificateFingerprint.Sha256(_leaf.Data) });
+
+        Assert.That(result, Is.InstanceOf<BadRequestObjectResult>());
+        _mockReader.Verify(r => r.Read(It.IsAny<SecureEndpoint>(), It.IsAny<IReadOnlyCollection<X509Certificate2>>()), Times.Never);
+    }
+
+    [Test]
+    public async Task TrustServerCertificateAsync_WithASha256FingerprintThatIsNotOne_ReturnsBadRequestAsync()
+    {
+        var result = await _controller.TrustServerCertificateAsync(ConnectedSystemId,
+            new TrustServerCertificateRequest { FingerprintSha256 = _leaf.Thumbprint });
 
         Assert.That(result, Is.InstanceOf<BadRequestObjectResult>());
         _mockReader.Verify(r => r.Read(It.IsAny<SecureEndpoint>(), It.IsAny<IReadOnlyCollection<X509Certificate2>>()), Times.Never);

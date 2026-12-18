@@ -318,9 +318,6 @@
   <data name="CertificateValidTo" xml:space="preserve">
     <value>Gültig bis</value>
   </data>
-  <data name="CertificateThumbprint" xml:space="preserve">
-    <value>Fingerabdruck</value>
-  </data>
   <data name="CertificateSerialNumber" xml:space="preserve">
     <value>Seriennummer</value>
   </data>
@@ -1388,5 +1385,11 @@
   </data>
   <data name="SettingsTestSignIn" xml:space="preserve">
     <value>Anmeldeeinstellungen testen</value>
+  </data>
+  <data name="CertificateFingerprintSha256" xml:space="preserve">
+    <value>SHA-256-Fingerabdruck</value>
+  </data>
+  <data name="CertificateThumbprintSha1" xml:space="preserve">
+    <value>SHA-1-Fingerabdruck</value>
   </data>
 </root>

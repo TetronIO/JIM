@@ -320,9 +320,6 @@
   <data name="CertificateValidTo" xml:space="preserve">
     <value>Valide jusqu’au</value>
   </data>
-  <data name="CertificateThumbprint" xml:space="preserve">
-    <value>Empreinte</value>
-  </data>
   <data name="CertificateSerialNumber" xml:space="preserve">
     <value>Numéro de série</value>
   </data>
@@ -1390,5 +1387,11 @@
   </data>
   <data name="SettingsTestSignIn" xml:space="preserve">
     <value>Tester les paramètres de connexion</value>
+  </data>
+  <data name="CertificateFingerprintSha256" xml:space="preserve">
+    <value>Empreinte SHA-256</value>
+  </data>
+  <data name="CertificateThumbprintSha1" xml:space="preserve">
+    <value>Empreinte SHA-1</value>
   </data>
 </root>

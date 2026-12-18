@@ -21,6 +21,12 @@ public class IdentityProviderCertificate
 
     public string Thumbprint { get; init; } = string.Empty;
 
+    /// <summary>
+    /// The SHA-256 fingerprint: the hash of the certificate's DER encoding, as 64 uppercase hexadecimal characters.
+    /// Empty for a certificate in the store recorded before fingerprints were.
+    /// </summary>
+    public string FingerprintSha256 { get; init; } = string.Empty;
+
     public DateTime ValidFrom { get; init; }
 
     public DateTime ValidTo { get; init; }

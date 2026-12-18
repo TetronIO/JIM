@@ -49,7 +49,7 @@
                                     {
                                         <div class="jim-trust-option-note">@DescribeAlsoStored(option)</div>
                                     }
-                                    <div class="jim-trust-option-thumbprint">@CertificateDisplay.FormatThumbprint(option.Thumbprint)</div>
+                                    <FingerprintValue Value="@(string.IsNullOrEmpty(option.FingerprintSha256) ? option.Thumbprint : option.FingerprintSha256)" Class="jim-trust-option-thumbprint" />
                                 </MudRadio>
                             </div>
                         }
@@ -62,11 +62,12 @@
                     <MudText Typo="Typo.body1">
                         @(Selected.Role == ServerCertificateChainRole.Server ? ConnectedSystemText.TrustWillTrustThis : string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectedSystemText.TrustWillTrustEvery, Selected.CommonName))
                         @ConnectedSystemText.TrustUntilRemoveBefore <MudLink Href="/admin/certificates">@ConnectedSystemText.CertTrustedStore</MudLink>@ConnectedSystemText.TrustUntilRemoveAfter
+                        @* Razor drops the whitespace before a code block, so each sentence after the link brings its own space. *@
                         @if (Selected.Role == ServerCertificateChainRole.Server)
                         {
-                            <text>@DescribeDurability(Selected)</text>
+                            @(" " + DescribeDurability(Selected))
                         }
-                        @ConnectedSystemText.TrustCheckThumbprint
+                        @(" " + ConnectedSystemText.TrustCheckThumbprint)
                     </MudText>
 
                     @if (Selected.AlsoStored.Count > 0)
@@ -87,12 +88,9 @@
                         </tbody>
                     </MudSimpleTable>
 
-                    @* The thumbprint gets its own full-width block: it is the value being compared by eye, and it
-                       must not wrap for the comparison to be easy. *@
-                    <div class="jim-trust-compare">
-                        <div class="jim-trust-compare-label">@ConnectedSystemText.TrustThumbprintToCheck</div>
-                        <div class="jim-trust-compare-value">@CertificateDisplay.FormatThumbprint(_selectedThumbprint)</div>
-                    </div>
+                    @* The fingerprint gets its own full-width block: it is the value being compared by eye, and it
+                       breaks in the same place on every screen for the comparison to be easy. *@
+                    <CertificateFingerprintCompare FingerprintSha256="@Selected.FingerprintSha256" Thumbprint="@Selected.Thumbprint" />
 
                     <MudTextField @bind-Value="_changeReason" Label="@ConnectedSystemText.TrustChangeReasonLabel" Variant="Variant.Outlined"
                                   Lines="2" MaxLines="6" Sizing="InputSizing.Auto"
@@ -105,14 +103,12 @@
                     <MudText Typo="Typo.body1">
                         @string.Format(System.Globalization.CultureInfo.CurrentCulture, ConnectedSystemText.TrustRefusedBody, Diagnostic.Host)
                     </MudText>
-                    <div class="jim-trust-compare">
-                        <div class="jim-trust-compare-label">@ConnectedSystemText.TrustExpectedLabel</div>
-                        <div class="jim-trust-compare-value">@CertificateDisplay.FormatThumbprint(_expectedThumbprint)</div>
-                    </div>
-                    <div class="jim-trust-compare jim-trust-compare-now">
-                        <div class="jim-trust-compare-label">@ConnectedSystemText.TrustPresentedLabel</div>
-                        <div class="jim-trust-compare-value">@CertificateDisplay.FormatThumbprint(_presentedThumbprint)</div>
-                    </div>
+                    @* Compared in the kind of value the request named: the SHA-256 fingerprint, or the SHA-1
+                       thumbprint where only that was known. *@
+                    <CertificateFingerprintCompare FingerprintSha256="@(_comparedSha256 ? _expectedValue : null)" Thumbprint="@(_comparedSha256 ? null : _expectedValue)"
+                                                   Sha256Label="@ConnectedSystemText.TrustExpectedLabel" Sha1Label="@ConnectedSystemText.TrustExpectedLabel" />
+                    <CertificateFingerprintCompare FingerprintSha256="@(_comparedSha256 ? _presentedValue : null)" Thumbprint="@(_comparedSha256 ? null : _presentedValue)"
+                                                   Sha256Label="@ConnectedSystemText.TrustPresentedLabel" Sha1Label="@ConnectedSystemText.TrustPresentedLabel" Warning="true" />
                 </MudStack>
                 break;
 
@@ -181,8 +177,9 @@
     private bool _busy;
     private string? _selectedThumbprint;
     private string? _changeReason;
-    private string? _expectedThumbprint;
-    private string? _presentedThumbprint;
+    private bool _comparedSha256;
+    private string? _expectedValue;
+    private string? _presentedValue;
     private string? _failureMessage;
 
     private List<ServerCertificateTrustOption> _options = [];
@@ -266,7 +263,7 @@
         {
             using var jim = JimFactory.Create();
             var user = await Helpers.GetUserAsync(jim, AuthenticationStateTask);
-            var result = await jim.Certificates.TrustServerCertificateAsync(ConnectedSystemId, _selectedThumbprint, user, _changeReason, DraftSettingValues);
+            var result = await jim.Certificates.TrustServerCertificateAsync(ConnectedSystemId, Selected.Selector, user, _changeReason, DraftSettingValues);
 
             switch (result.Outcome)
             {
@@ -276,8 +273,9 @@
                     return;
 
                 case ServerCertificateTrustOutcome.ThumbprintMismatch:
-                    _expectedThumbprint = result.ExpectedThumbprint;
-                    _presentedThumbprint = result.PresentedThumbprint;
+                    _comparedSha256 = !string.IsNullOrEmpty(result.ExpectedFingerprintSha256);
+                    _expectedValue = _comparedSha256 ? result.ExpectedFingerprintSha256 : result.ExpectedThumbprint;
+                    _presentedValue = _comparedSha256 ? result.PresentedFingerprintSha256 : result.PresentedThumbprint;
                     MoveTo(Step.Refused);
                     return;
 

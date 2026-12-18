@@ -21,6 +21,12 @@ public class ServerCertificateChainElement
     /// </summary>
     public string Thumbprint { get; set; } = string.Empty;
 
+    /// <summary>
+    /// SHA-256 fingerprint, uppercase and unseparated: the fingerprint to compare against the one a certificate
+    /// authority publishes. Empty on a diagnosis recorded before JIM worked it out.
+    /// </summary>
+    public string FingerprintSha256 { get; set; } = string.Empty;
+
     public DateTime ValidFrom { get; set; }
 
     public DateTime ValidTo { get; set; }

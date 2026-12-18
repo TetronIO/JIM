@@ -1,0 +1,26 @@
+@* Copyright (c) Tetron Limited. All rights reserved. *@
+@* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
+
+@* A fingerprint or thumbprint set in the monospace face, one block per line from CertificateDisplay.FingerprintLines:
+   a SHA-256 fingerprint always breaks into the same two lines of 16 pairs, so two values can be compared line by
+   line wherever the portal shows one. *@
+<span class="jim-fingerprint @Class">
+    @foreach (var line in CertificateDisplay.FingerprintLines(Value))
+    {
+        <span class="jim-fingerprint-line">@line</span>
+    }
+</span>
+
+@code {
+    /// <summary>
+    /// The fingerprint or thumbprint, as hexadecimal with no separators.
+    /// </summary>
+    [Parameter]
+    public string? Value { get; set; }
+
+    /// <summary>
+    /// Classes for the surrounding geometry or colour only.
+    /// </summary>
+    [Parameter]
+    public string? Class { get; set; }
+}
