@@ -699,7 +699,7 @@ public class CausalConsequenceReadDatabaseTests
     private async Task<Guid> SeedMvoAsync(Guid? scheduledByItemId)
     {
         await using var ctx = NewContext();
-        var type = new MetaverseObjectType { Name = $"User {Guid.NewGuid():N}", PluralName = "Users" };
+        var type = new MetaverseObjectType { Name = $"User {Guid.NewGuid():N}", PluralName = $"Users {Guid.NewGuid():N}" };
         var mvo = new MetaverseObject
         {
             Id = Guid.NewGuid(),

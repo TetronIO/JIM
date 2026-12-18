@@ -971,7 +971,7 @@ public class CausalTimelineReadDatabaseTests
     private async Task<Guid> SeedMvoAsync()
     {
         await using var ctx = NewContext();
-        var type = new MetaverseObjectType { Name = $"User {Guid.NewGuid():N}", PluralName = "Users" };
+        var type = new MetaverseObjectType { Name = $"User {Guid.NewGuid():N}", PluralName = $"Users {Guid.NewGuid():N}" };
         var mvo = new MetaverseObject { Id = Guid.NewGuid(), Type = type, Origin = MetaverseObjectOrigin.Projected };
         ctx.AddRange(type, mvo);
         await ctx.SaveChangesAsync();

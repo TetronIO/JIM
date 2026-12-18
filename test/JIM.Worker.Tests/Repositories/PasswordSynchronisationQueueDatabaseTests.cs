@@ -567,7 +567,7 @@ public class PasswordSynchronisationQueueDatabaseTests
         var connectorDefinition = new ConnectorDefinition { Name = $"{name} Connector", BuiltIn = true, SupportsPasswordSet = true };
         var system = new ConnectedSystem { Name = name, ConnectorDefinition = connectorDefinition };
         var csType = new ConnectedSystemObjectType { Name = "user", ConnectedSystem = system, Selected = true };
-        var mvType = new MetaverseObjectType { Name = "User", PluralName = "Users", BuiltIn = false };
+        var mvType = new MetaverseObjectType { Name = $"User ({name})", PluralName = $"Users ({name})", BuiltIn = false };
         seed.AddRange(connectorDefinition, system, csType, mvType);
         await seed.SaveChangesAsync();
 
