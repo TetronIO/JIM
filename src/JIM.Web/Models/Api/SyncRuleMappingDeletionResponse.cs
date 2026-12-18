@@ -14,12 +14,12 @@ public class SyncRuleMappingDeletionResponse
 {
     /// <summary>
     /// How many values the mapping had contributed at decision time: Metaverse attribute values for an import mapping,
-    /// and for an export mapping the values of its attribute on the accounts the rule covers alongside other rules.
+    /// and for an export mapping the values of its attribute on the Connected System Objects the rule covers alongside other rules.
     /// </summary>
     public int AffectedValueCount { get; set; }
 
     /// <summary>
-    /// How many distinct Metaverse Objects (import mapping) or accounts (export mapping) held at least one of those values
+    /// How many distinct Metaverse Objects (import mapping) or Connected System Objects (export mapping) held at least one of those values
     /// at decision time.
     /// </summary>
     public int AffectedObjectCount { get; set; }
@@ -32,8 +32,8 @@ public class SyncRuleMappingDeletionResponse
     public bool ContributedValuesKept { get; set; }
 
     /// <summary>
-    /// The Activity clearing an export mapping's values from the accounts its rule covers, when the default recall applied
-    /// and covered accounts held them; null otherwise, including for every import mapping, whose values are recalled at
+    /// The Activity clearing an export mapping's values from the Connected System Objects its rule covers, when the default recall applied
+    /// and covered Connected System Objects held them; null otherwise, including for every import mapping, whose values are recalled at
     /// the next synchronisation instead.
     /// </summary>
     public Guid? RecallActivityId { get; set; }

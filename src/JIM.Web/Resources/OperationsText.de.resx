@@ -868,7 +868,7 @@
     <value>Zurückgewiesen</value>
   </data>
   <data name="ExchangeRefusedTooltip" xml:space="preserve">
-    <value>JIM hat Exchange nicht aufgefordert, diese vorzunehmen, weil das Deklarierte nicht umsetzbar ist, etwa ein Postfach auf einem Kontakt, oder weil es eine Änderung des Empfängertyps ist, die JIM nicht vornimmt. Eine Wiederholung hilft nicht. Korrigieren Sie, was für das Konto deklariert ist; die nächste Synchronisierung ersetzt die Änderung.</value>
+    <value>JIM hat Exchange nicht aufgefordert, diese vorzunehmen, weil das Deklarierte nicht umsetzbar ist, etwa ein Postfach auf einem Kontakt, oder weil es eine Änderung des Empfängertyps ist, die JIM nicht vornimmt. Eine Wiederholung hilft nicht. Korrigieren Sie, was für das Objekt im verbundenen System deklariert ist; die nächste Synchronisierung ersetzt die Änderung.</value>
   </data>
   <data name="ExchangeNotMadeOne" xml:space="preserve">
     <value>1 ist eine nicht vorgenommene Empfängertypänderung</value>

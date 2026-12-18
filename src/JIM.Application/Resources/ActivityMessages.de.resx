@@ -1085,7 +1085,7 @@
     <value>er wurde bereits {0}-mal korrigiert, daher korrigiert JIM ihn nicht mehr</value>
   </data>
   <data name="CollisionWhyAnchored" xml:space="preserve">
-    <value>{0} hat {1} für dieses Objekt bereits akzeptiert, daher würde eine Änderung ein bereits verwendetes Konto umbenennen</value>
+    <value>{0} hat {1} für dieses Objekt bereits akzeptiert, daher würde eine Änderung ein bereits verwendetes Objekt im verbundenen System umbenennen</value>
   </data>
   <data name="CollisionWhyCannotTell" xml:space="preserve">
     <value>JIM kann nicht feststellen, ob {0} {1} bereits enthält, weil {0} seit dem Leeren seines Connectorbereichs keinen vollständigen Import abgeschlossen hat</value>
@@ -1430,16 +1430,16 @@
     <value>Dieser Export enthält mehr als eine Änderung für die einwertigen Attribute {0}, daher gibt er nicht an, welchen Wert das Objekt haben soll, und JIM hat ihn nicht gesendet. Ein einwertiges Attribut wird als eine einzige Änderung exportiert, die den Wert enthält, den es haben soll; prüfen Sie, ob mehr als ein Attributfluss in diese Attribute schreibt.</value>
   </data>
   <data name="ExportRuleDeletionRecalled" xml:space="preserve">
-    <value>{0} von der Export-Synchronisierungsregel geschriebene Attributwert(e) auf {1} Konto/Konten geleert; vorbereitete ausstehende Exporte: {2}. Die Synchronisierungsregel wurde gelöscht.</value>
+    <value>{0} von der Export-Synchronisierungsregel geschriebene Attributwert(e) auf {1} Objekt/Objekten des verbundenen Systems geleert; vorbereitete ausstehende Exporte: {2}. Die Synchronisierungsregel wurde gelöscht.</value>
   </data>
   <data name="ExportMappingRemovalRecalled" xml:space="preserve">
-    <value>{0} auf {1} Konto/Konten geleert, wo der entfernte Attributfluss es geschrieben hatte; vorbereitete ausstehende Exporte: {2}.</value>
+    <value>{0} auf {1} Objekt/Objekten des verbundenen Systems geleert, wo der entfernte Attributfluss es geschrieben hatte; vorbereitete ausstehende Exporte: {2}.</value>
   </data>
   <data name="ExportValuesKept" xml:space="preserve">
-    <value>Die Werte wurden beibehalten: {0} Wert(e) auf {1} Konto/Konten bleiben bestehen, und JIM verwaltet sie nicht mehr.</value>
+    <value>Die Werte wurden beibehalten: {0} Wert(e) auf {1} Objekt/Objekten des verbundenen Systems bleiben bestehen, und JIM verwaltet sie nicht mehr.</value>
   </data>
   <data name="ExportValuesKeptForFlow" xml:space="preserve">
-    <value>Die Werte von {0} wurden beibehalten: {1} Wert(e) auf {2} Konto/Konten bleiben bestehen, und JIM verwaltet sie nicht mehr.</value>
+    <value>Die Werte von {0} wurden beibehalten: {1} Wert(e) auf {2} Objekt/Objekten des verbundenen Systems bleiben bestehen, und JIM verwaltet sie nicht mehr.</value>
   </data>
   <data name="ConnectorWarningsNotKeptOne" xml:space="preserve">
     <value>1 weitere Warnung dieses Laufs wurde nicht aufbewahrt; das Worker-Protokoll enthält alle Warnungen, die der Lauf ausgegeben hat.</value>
@@ -1478,6 +1478,6 @@
     <value>Die Zeit, nach der gewarnt wird, dass die Synchronisierung noch angehalten ist, muss größer als null sein.</value>
   </data>
   <data name="SyncRuleDeletionRecalledWithScopeExits" xml:space="preserve">
-    <value>{0} Attributwerte in {1} Metaverse-Objekten zurückgerufen: {2} auf eine verbleibende Beitragsquelle neu bestimmt, {3} geleert (keine Beitragsquelle mehr); {4} ausstehende Exporte vorgemerkt, {5} Exportregel-Rückrufe von Werten aus verbleibenden Konten, {6} Konten an eine andere Exportregel übergeben. Die Synchronisierungsregel wurde gelöscht.</value>
+    <value>{0} Attributwerte in {1} Metaverse-Objekten zurückgerufen: {2} auf eine verbleibende Beitragsquelle neu bestimmt, {3} geleert (keine Beitragsquelle mehr); {4} ausstehende Exporte vorgemerkt, {5} Exportregel-Rückrufe von Werten aus verbleibenden Objekten der verbundenen Systeme, {6} Objekte der verbundenen Systeme an eine andere Exportregel übergeben. Die Synchronisierungsregel wurde gelöscht.</value>
   </data>
 </root>

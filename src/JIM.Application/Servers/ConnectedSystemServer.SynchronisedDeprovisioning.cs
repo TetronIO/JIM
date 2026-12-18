@@ -288,15 +288,15 @@ public partial class ConnectedSystemServer
             $"{result.AttributesCleared:N0} cleared (no remaining contributor); " +
             $"{result.MetaverseObjectsDeleted:N0} Metaverse Object(s) deleted and {result.MetaverseObjectsMarkedForDeletion:N0} marked for deletion by Deletion Rules; " +
             $"{result.ResidueValuesRecalled:N0} residual value(s) recalled by provenance across {result.ResidueMetaverseObjectsProcessed:N0} Metaverse Object(s); " +
-            $"{result.PendingExportsStaged:N0} Pending Export(s) staged, {result.ExportRuleValuesRecalled:N0} export rule recall(s) of values from surviving accounts, " +
-            $"{result.AccountsHandedToAnotherExportRule:N0} account(s) handed to another export rule. The Connected System has been deleted.";
+            $"{result.PendingExportsStaged:N0} Pending Export(s) staged, {result.ExportRuleValuesRecalled:N0} export rule recall(s) of values from surviving Connected System Objects, " +
+            $"{result.AccountsHandedToAnotherExportRule:N0} Connected System Object(s) handed to another export rule. The Connected System has been deleted.";
 
         Log.Information(
             "ExecuteSynchronisedDeprovisioningAsync: Connected System {ConnectedSystemId}: {CsoCount} Connected System Object(s) processed, " +
             "{ReElectedCount} attribute(s) re-elected, {ClearedCount} attribute(s) cleared, {MvoDeletedCount} Metaverse Object(s) deleted, " +
             "{MvoMarkedCount} Metaverse Object(s) marked for deletion, {ResidueValueCount} residual value(s) recalled across {ResidueObjectCount} object(s), " +
             "{PendingExportCount} Pending Export(s) staged, {WithdrawnCount} queued Pending Export change(s) withdrawn, " +
-            "{ExportRuleRecallCount} export rule recall(s) of values from surviving accounts, {HandedOverCount} account(s) handed to another export rule; system deleted.",
+            "{ExportRuleRecallCount} export rule recall(s) of values from surviving Connected System Objects, {HandedOverCount} Connected System Object(s) handed to another export rule; system deleted.",
             task.ConnectedSystemId, result.ConnectedSystemObjectsProcessed, result.AttributesReElected, result.AttributesCleared,
             result.MetaverseObjectsDeleted, result.MetaverseObjectsMarkedForDeletion, result.ResidueValuesRecalled,
             result.ResidueMetaverseObjectsProcessed, result.PendingExportsStaged, result.PendingExportChangesWithdrawn,

@@ -1207,7 +1207,7 @@ public partial class ConnectedSystemServer
 
             warnings.Add($"Export Synchronisation Rule '{exportSyncRule.Name}' has no Object Matching Rules of its own, so export matching " +
                 "will not be attempted for it in advanced matching mode and provisioning will proceed as though no match existed. " +
-                "Add Object Matching Rules to it if exported objects should join existing accounts.");
+                "Add Object Matching Rules to it if exported objects should join existing Connected System Objects.");
         }
 
         Log.Information("SwitchToAdvancedModeAsync: Copied matching rules to {Count} Synchronisation Rule(s), with {WarningCount} warning(s)",

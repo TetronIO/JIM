@@ -106,8 +106,8 @@ Describe 'Get-JIMContributedValuesImpactText' {
         }
     }
 
-    It 'Counts accounts, and says the values are cleared, for an export rule' {
-        # An export rule's values are on the accounts it covers alongside other rules (#2826).
+    It 'Counts Connected System Objects, and says the values are cleared, for an export rule' {
+        # An export rule's values are on the Connected System Objects it covers alongside other rules (#2826).
         InModuleScope JIM {
             $valueSummary = [PSCustomObject]@{
                 Attributes   = @(
@@ -121,7 +121,7 @@ Describe 'Get-JIMContributedValuesImpactText' {
 
             $text = Get-JIMContributedValuesImpactText -Summary $valueSummary -DeferredRecall
 
-            $text | Should -Be '2 attribute(s) on 1,312 account(s) will be cleared'
+            $text | Should -Be '2 attribute(s) on 1,312 Connected System Object(s) will be cleared'
         }
     }
 
@@ -138,7 +138,7 @@ Describe 'Get-JIMContributedValuesImpactText' {
 
             $text = Get-JIMContributedValuesImpactText -Summary $valueSummary -KeepContributedValues
 
-            $text | Should -Be '1 attribute(s) on 312 account(s) will be KEPT, and JIM will no longer manage these values'
+            $text | Should -Be '1 attribute(s) on 312 Connected System Object(s) will be KEPT, and JIM will no longer manage these values'
         }
     }
 }

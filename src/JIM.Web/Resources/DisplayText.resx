@@ -279,7 +279,7 @@
     <comment>Tooltip explaining what an operation on an object means.</comment>
   </data>
   <data name="OperationExportScopeReview" xml:space="preserve">
-    <value>This Metaverse Object was reviewed against the export Synchronisation Rules, because an export rule changed or the object was created or changed outside synchronisation. It was provisioned or deprovisioned as the rules now require, or had values changed outside synchronisation delivered to its accounts.</value>
+    <value>This Metaverse Object was reviewed against the export Synchronisation Rules, because an export rule changed or the object was created or changed outside synchronisation. It was provisioned or deprovisioned as the rules now require, or had values changed outside synchronisation delivered to its Connected System Objects.</value>
     <comment>Tooltip explaining what an operation on an object means.</comment>
   </data>
   <data name="OperationNoChange" xml:space="preserve">
@@ -415,7 +415,7 @@
     <comment>A JIM term's display name in a term hint popover.</comment>
   </data>
   <data name="TermObjectMatchingRuleText" xml:space="preserve">
-    <value>A rule that decides whether an incoming Connected System Object corresponds to an existing Metaverse Object. Import matching joins a Connected System Object to a Metaverse Object; export matching joins a Metaverse Object being provisioned to an account that already exists in the target system, rather than creating a duplicate.</value>
+    <value>A rule that decides whether an incoming Connected System Object corresponds to an existing Metaverse Object. Import matching joins a Connected System Object to a Metaverse Object; export matching joins a Metaverse Object being provisioned to an object that already exists in the target system, rather than creating a duplicate.</value>
     <comment>A JIM term's definition in a term hint popover. The English is held verbatim in step with the documentation glossary.</comment>
   </data>
   <data name="TermScopingName" xml:space="preserve">

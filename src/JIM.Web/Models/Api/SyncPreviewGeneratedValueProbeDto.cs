@@ -9,7 +9,7 @@ namespace JIM.Web.Models.Api;
 /// A value the preview generated that the real synchronisation would also probe for (Unique Value Generation, #242,
 /// release 3). The preview checks JIM's own records only; when the synchronisation runs, JIM also asks each of
 /// <see cref="ConnectedSystemNames"/> whether the value is already in use, and generates a different value if one of
-/// them already has an account using it.
+/// them already has a Connected System Object using it.
 /// </summary>
 public class SyncPreviewGeneratedValueProbeDto
 {

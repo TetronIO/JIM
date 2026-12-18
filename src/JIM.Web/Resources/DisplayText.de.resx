@@ -214,7 +214,7 @@
     <value>Das Metaverse-Objekt wurde direkt erstellt (z. B. durch Datengenerierung oder die Administrationsoberfläche) und nicht durch Synchronisierung.</value>
   </data>
   <data name="OperationExportScopeReview" xml:space="preserve">
-    <value>Dieses Metaverse-Objekt wurde anhand der Export-Synchronisierungsregeln geprüft, weil sich eine Exportregel geändert hat oder das Objekt außerhalb der Synchronisierung erstellt oder geändert wurde. Es wurde wie von den Regeln gefordert provisioniert oder deprovisioniert, oder außerhalb der Synchronisierung geänderte Werte wurden an seine Konten übermittelt.</value>
+    <value>Dieses Metaverse-Objekt wurde anhand der Export-Synchronisierungsregeln geprüft, weil sich eine Exportregel geändert hat oder das Objekt außerhalb der Synchronisierung erstellt oder geändert wurde. Es wurde wie von den Regeln gefordert provisioniert oder deprovisioniert, oder außerhalb der Synchronisierung geänderte Werte wurden an seine Objekte der verbundenen Systeme übermittelt.</value>
   </data>
   <data name="OperationNoChange" xml:space="preserve">
     <value>Das Objekt wurde ausgewertet, es waren aber keine Änderungen nötig. Die vorhandenen Werte entsprechen bereits dem erwarteten Zustand.</value>
@@ -319,7 +319,7 @@
     <value>Objektabgleichsregel</value>
   </data>
   <data name="TermObjectMatchingRuleText" xml:space="preserve">
-    <value>Eine Regel, die entscheidet, ob ein eingehendes Objekt im verbundenen System einem vorhandenen Metaverse-Objekt entspricht. Der Importabgleich verknüpft ein Objekt im verbundenen System mit einem Metaverse-Objekt; der Exportabgleich verknüpft ein zu provisionierendes Metaverse-Objekt mit einem bereits im Zielsystem vorhandenen Konto, statt ein Duplikat zu erstellen.</value>
+    <value>Eine Regel, die entscheidet, ob ein eingehendes Objekt im verbundenen System einem vorhandenen Metaverse-Objekt entspricht. Der Importabgleich verknüpft ein Objekt im verbundenen System mit einem Metaverse-Objekt; der Exportabgleich verknüpft ein zu provisionierendes Metaverse-Objekt mit einem bereits im Zielsystem vorhandenen Objekt, statt ein Duplikat zu erstellen.</value>
   </data>
   <data name="TermScopingName" xml:space="preserve">
     <value>Geltungsbereich</value>

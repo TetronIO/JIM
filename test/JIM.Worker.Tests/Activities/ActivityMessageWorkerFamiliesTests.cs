@@ -188,10 +188,10 @@ public class ActivityMessageWorkerFamiliesTests
 
         AssertTranslated(overlap.Describe(),
             "This Metaverse Object is in scope of 2 export Synchronisation Rules that target 'User' in 'Directory': 'A', 'B'. Only one export rule may manage an object, so nothing is exported to that Connected System for it. Give the rules scopes that never overlap, or combine them into one rule.");
-        AssertTranslated(handOver.Describe(), "Left the scope of 'A'. 'B' still covers this object, so it now manages the account instead of it being deprovisioned.");
+        AssertTranslated(handOver.Describe(), "Left the scope of 'A'. 'B' still covers this object, so it now manages the object instead of it being deprovisioned.");
         AssertTranslated(conflict.Describe("Directory"),
             $"Metaverse Object {conflict.MetaverseObjectId}: Synchronisation Rule 'R' targets Connected System Object Type 'Group' in 'Directory', but this Metaverse Object is already represented there by a 'User' object. A Metaverse Object can have only one Connected System Object per Connected System, so nothing was staged for this Rule. Either narrow the Scoping Criteria so that no Metaverse Object satisfies two outbound Synchronisation Rules targeting this Connected System, or give the exported Object Types their own Connected System over the same target.");
-        AssertTranslated(recall.Describe(), $"Why. The references Metaverse Object {recallId} held to deleted objects were not removed from its accounts.");
+        AssertTranslated(recall.Describe(), $"Why. The references Metaverse Object {recallId} held to deleted objects were not removed from its Connected System Objects.");
         Assert.That(recall.DescribeForAdministrator(), Is.EqualTo(recall.Describe().ToEnglish()));
     }
 

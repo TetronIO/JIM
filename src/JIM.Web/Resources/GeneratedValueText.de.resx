@@ -145,7 +145,7 @@
     <value>dieses Attribut</value>
   </data>
   <data name="ExportStatement" xml:space="preserve">
-    <value>1. JIM generiert {0}, wenn es erstmals in ein Objekt im verbundenen System exportiert wird, und behält diesen Wert ab dann bei. Ein Wert, den das verbundene System bereits enthält, wird ersetzt; um ihn nur für Konten festzulegen, die JIM erstellt, aktivieren Sie „Nur Erstexport“.</value>
+    <value>1. JIM generiert {0}, wenn es erstmals in ein Objekt im verbundenen System exportiert wird, und behält diesen Wert ab dann bei. Ein Wert, den das verbundene System bereits enthält, wird ersetzt; um ihn nur für Objekte festzulegen, die JIM erstellt, aktivieren Sie „Nur Erstexport“.</value>
   </data>
   <data name="ExportTargetFallback" xml:space="preserve">
     <value>der Wert</value>
@@ -295,10 +295,10 @@
     <value>{0} hat {1} als bereits verwendet abgelehnt{2}. Wenn Sie die Umbenennung zulassen, wählt JIM beim nächsten Export den nächsten freien Wert und wendet ihn überall an{3}.</value>
   </data>
   <data name="RenameAnchorClause" xml:space="preserve">
-    <value>, und {0} hat ein Konto mit diesem Wert</value>
+    <value>, und {0} hat ein Objekt im verbundenen System mit diesem Wert</value>
   </data>
   <data name="RenameRenameClause" xml:space="preserve">
-    <value>, wobei das Konto in {0} umbenannt wird</value>
+    <value>, wobei das Objekt im verbundenen System {0} umbenannt wird</value>
   </data>
   <data name="RenameColumnConnectedSystem" xml:space="preserve">
     <value>Verbundenes System</value>
@@ -388,7 +388,7 @@
     <value>Neu starten</value>
   </data>
   <data name="AvailabilityPanelHelper" xml:space="preserve">
-    <value>Jedes verbundene System, in das dieser Wert exportiert wird. Wird er unverändert exportiert, prüft JIM vor der Wahl eines Werts seine eigenen Datensätze zu diesem System und fragt, sofern der Connector dies unterstützt, zusätzlich das Ziel ab: Es fragt das Ziel direkt, ob der Wert bereits verwendet wird, wodurch auch Konten erkannt werden, die JIM nicht importiert. Diese Liste aktualisiert sich selbst, wenn sich Export-Synchronisierungsregeln ändern.</value>
+    <value>Jedes verbundene System, in das dieser Wert exportiert wird. Wird er unverändert exportiert, prüft JIM vor der Wahl eines Werts seine eigenen Datensätze zu diesem System und fragt, sofern der Connector dies unterstützt, zusätzlich das Ziel ab: Es fragt das Ziel direkt, ob der Wert bereits verwendet wird, wodurch auch Objekte erkannt werden, die JIM nicht importiert. Diese Liste aktualisiert sich selbst, wenn sich Export-Synchronisierungsregeln ändern.</value>
   </data>
   <data name="AvailabilityNoParticipants" xml:space="preserve">
     <value>Noch keine Export-Synchronisierungsregel sendet diesen Wert an ein verbundenes System, daher prüft JIM nur die Werte, die es bereits generiert hat.</value>
@@ -406,7 +406,7 @@
     <value>Dieser Connector kann sein Ziel nicht abfragen.</value>
   </data>
   <data name="AvailabilityReasonAttributeNotProbed" xml:space="preserve">
-    <value>JIM fragt dieses Attribut nicht ab: Es identifiziert das Konto in diesem System (seine externe ID oder DN), oder seine Werte müssen nur innerhalb ihres Containers eindeutig sein.</value>
+    <value>JIM fragt dieses Attribut nicht ab: Es identifiziert das Objekt in diesem System (seine externe ID oder DN), oder seine Werte müssen nur innerhalb ihres Containers eindeutig sein.</value>
   </data>
   <data name="AvailabilityReasonNotText" xml:space="preserve">
     <value>Nur Textwerte werden abgefragt.</value>
@@ -430,13 +430,13 @@
     <value>eines davon</value>
   </data>
   <data name="SyncProbeBuiltBefore" xml:space="preserve">
-    <value>Diese Vorschau prüft nur die eigenen Datensätze von JIM. Bei der Synchronisierung fragt JIM zusätzlich {0} für {1} (gebildet aus {2}) ab. Falls {3} bereits ein Konto mit </value>
+    <value>Diese Vorschau prüft nur die eigenen Datensätze von JIM. Bei der Synchronisierung fragt JIM zusätzlich {0} für {1} (gebildet aus {2}) ab. Falls {3} bereits ein Objekt mit </value>
   </data>
   <data name="SyncProbeBuiltAfter" xml:space="preserve">
     <value> (eines, das JIM nicht importiert) hat, erzeugt die Synchronisierung stattdessen einen anderen Wert für {0}.</value>
   </data>
   <data name="SyncProbeBefore" xml:space="preserve">
-    <value>Diese Vorschau prüft nur die eigenen Datensätze von JIM. Bei der Synchronisierung fragt JIM zusätzlich {0} ab. Falls {1} bereits ein Konto mit </value>
+    <value>Diese Vorschau prüft nur die eigenen Datensätze von JIM. Bei der Synchronisierung fragt JIM zusätzlich {0} ab. Falls {1} bereits ein Objekt mit </value>
   </data>
   <data name="SyncProbeAfter" xml:space="preserve">
     <value> (eines, das JIM nicht importiert) hat, erzeugt die Synchronisierung stattdessen einen anderen Wert.</value>
@@ -577,7 +577,7 @@
     <value> hat den Wert als bereits verwendet abgelehnt; </value>
   </data>
   <data name="WhyAnchoredHas" xml:space="preserve">
-    <value> hat ein Konto damit provisioniert.</value>
+    <value> hat ein Objekt im verbundenen System damit provisioniert.</value>
   </data>
   <data name="WhyCannotTellJoin" xml:space="preserve">
     <value> hat den Wert als bereits verwendet abgelehnt; JIM konnte nicht feststellen, ob </value>
@@ -601,7 +601,7 @@
     <value> hat den Wert als bereits verwendet abgelehnt.</value>
   </data>
   <data name="WhyCorrectingRenames" xml:space="preserve">
-    <value>Eine Korrektur würde dieses Konto umbenennen.</value>
+    <value>Eine Korrektur würde dieses Objekt umbenennen.</value>
   </data>
   <data name="WhyCannotTell" xml:space="preserve">
     <value>Der Connectorbereich von {0} wurde geleert und seitdem nicht vollständig importiert.</value>
@@ -868,7 +868,7 @@
     <value>Nicht verfügbar: Keines der Systeme, in die dieser Wert exportiert wird, kann melden, dass ein Wert bereits verwendet wird, daher wird eine Kollision als Exportfehler aufgezeichnet.</value>
   </data>
   <data name="CollisionHelp" xml:space="preserve">
-    <value>Solange kein anderes System den Wert hält, wählt JIM den nächsten freien und exportiert erneut. Sobald ein anderes System ihn hält, hält JIM den Export bis zu Ihrer Entscheidung zurück, statt dieses Konto umzubenennen.</value>
+    <value>Solange kein anderes System den Wert hält, wählt JIM den nächsten freien und exportiert erneut. Sobald ein anderes System ihn hält, hält JIM den Export bis zu Ihrer Entscheidung zurück, statt dieses Objekt umzubenennen.</value>
   </data>
   <data name="BuiltFromHeading" xml:space="preserve">
     <value>Gebildet aus generiertem Wert</value>

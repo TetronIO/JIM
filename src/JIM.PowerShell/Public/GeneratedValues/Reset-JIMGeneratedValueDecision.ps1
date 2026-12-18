@@ -8,7 +8,7 @@ function Reset-JIMGeneratedValueDecision {
         the same values.
 
     .DESCRIPTION
-        For when the clash behind a held value has been resolved in the target (the other account renamed or
+        For when the clash behind a held value has been resolved in the target (the other Connected System Object renamed or
         removed there). The held export is released and the next export run tries the same value; if the target
         rejects it again, it is held for a decision again. Values whose rename has been allowed are left as they
         are.

@@ -30,7 +30,7 @@
     <value>„Akkumulieren“ und „Zusammenführen“ sind für ein Referenzattribut nicht verfügbar, da eine Referenz mit dem Metaverse-Objekt entfernt wird, auf das sie verweist. Um einen Verlauf der Referenzen zu behalten, erfassen Sie sie als Text in einem separaten Attribut.</value>
   </data>
   <data name="AccumulateNotice" xml:space="preserve">
-    <value>Ab der nächsten Synchronisierung jedes Metaverse-Objekts fügt jeder Beitragende diesem Attribut seine Werte hinzu, und die Synchronisierung entfernt nie einen, auch nicht, nachdem das Konto, das ihn geliefert hat, gelöscht wurde.</value>
+    <value>Ab der nächsten Synchronisierung jedes Metaverse-Objekts fügt jeder Beitragende diesem Attribut seine Werte hinzu, und die Synchronisierung entfernt nie einen, auch nicht, nachdem das Objekt im verbundenen System, das ihn geliefert hat, gelöscht wurde.</value>
   </data>
   <data name="LeaveAccumulateNotice" xml:space="preserve">
     <value>Bei der nächsten Synchronisierung jedes Metaverse-Objekts werden die von diesem Attribut behaltenen Werte, die kein Beitragender mehr liefert, entfernt, und Exporte entfernen sie aus den Zielsystemen.</value>
@@ -60,7 +60,7 @@
     <value>„Null ist ein Wert“ hat bei einem akkumulierenden Attribut keine Wirkung: Jeder Beitragende fügt seine Werte hinzu, daher gibt es keinen Gewinner, den ein fehlender Wert überschreiben könnte.</value>
   </data>
   <data name="ExportAccumulateAdvisory" xml:space="preserve">
-    <value>Dieses Metaverse-Attribut akkumuliert Werte, daher exportiert dieser Attributfluss jeden behaltenen Wert, auch die von inzwischen gelöschten Konten.</value>
+    <value>Dieses Metaverse-Attribut akkumuliert Werte, daher exportiert dieser Attributfluss jeden behaltenen Wert, auch die von inzwischen gelöschten Objekten der verbundenen Systeme.</value>
   </data>
   <data name="ContributionModeMerge" xml:space="preserve">
     <value>Zusammenführen</value>

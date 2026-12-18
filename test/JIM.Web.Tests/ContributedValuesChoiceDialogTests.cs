@@ -250,8 +250,8 @@ public class ContributedValuesChoiceDialogTests : JimComponentTestContext
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(impact, Does.Contain("312 accounts in Corporate AD"));
-            Assert.That(impact, Does.Contain("employeeType: 312 accounts"));
+            Assert.That(impact, Does.Contain("312 Connected System Objects in Corporate AD"));
+            Assert.That(impact, Does.Contain("employeeType: 312 Connected System Objects"));
             Assert.That(impact, Does.Not.Contain("Metaverse Object"));
         }
     }
@@ -267,8 +267,8 @@ public class ContributedValuesChoiceDialogTests : JimComponentTestContext
         using (Assert.EnterMultipleScope())
         {
             Assert.That(provider.Find("[data-testid='jim-recall-choice-impact']").TextContent,
-                Does.Contain("This Attribute Flow writes employeeType to 312 accounts this rule covers"));
-            Assert.That(provider.Find("[role='radiogroup']").TextContent, Does.Contain("clears employeeType on those accounts"));
+                Does.Contain("This Attribute Flow writes employeeType to 312 Connected System Objects this rule covers"));
+            Assert.That(provider.Find("[role='radiogroup']").TextContent, Does.Contain("clears employeeType on those Connected System Objects"));
             Assert.That(provider.Find($"[data-testid='{InfoAlertMarker}']").TextContent, Does.Contain("Your choice takes effect when you save"));
         }
     }
@@ -350,9 +350,9 @@ public class ContributedValuesChoiceDialogTests : JimComponentTestContext
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(impact, Does.Contain("1 account in Corporate AD that stays without it"));
-            Assert.That(impact, Does.Contain("employeeType: 1 account"));
-            Assert.That(impact, Does.Not.Contain("accounts"));
+            Assert.That(impact, Does.Contain("1 Connected System Object in Corporate AD that stays without it"));
+            Assert.That(impact, Does.Contain("employeeType: 1 Connected System Object"));
+            Assert.That(impact, Does.Not.Contain("Connected System Objects"));
         }
     }
 
@@ -364,7 +364,7 @@ public class ContributedValuesChoiceDialogTests : JimComponentTestContext
         provider.InvokeAsync(() => ContributedValuesChoiceDialog.ShowForMappingRemovalAsync(dialogService, "employeeType", 1, ContributedValuesHolder.ConnectedSystemObjects));
 
         Assert.That(provider.WaitForElement("[data-testid='jim-recall-choice-impact']").TextContent,
-            Does.Contain("This Attribute Flow writes employeeType to 1 account this rule covers"));
+            Does.Contain("This Attribute Flow writes employeeType to 1 Connected System Object this rule covers"));
     }
 
     #endregion

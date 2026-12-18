@@ -180,7 +180,7 @@
     <comment>Used for {0} when no target name is known</comment>
   </data>
   <data name="ExportStatement" xml:space="preserve">
-    <value>1. JIM generates {0} the first time it exports it to a Connected System Object and keeps that value from then on. A value the Connected System already holds is replaced; to set it only on accounts JIM creates, turn on Initial Export Only.</value>
+    <value>1. JIM generates {0} the first time it exports it to a Connected System Object and keeps that value from then on. A value the Connected System already holds is replaced; to set it only on objects JIM creates, turn on Initial Export Only.</value>
     <comment>{0} is the target attribute name, or the fallback value</comment>
   </data>
   <data name="ExportTargetFallback" xml:space="preserve">
@@ -367,11 +367,11 @@
     <comment>{0} the rejecting Connected System; {1} the value, already in a code element; {2} and {3} are clauses that may be empty</comment>
   </data>
   <data name="RenameAnchorClause" xml:space="preserve">
-    <value>, and {0} has an account with that value</value>
+    <value>, and {0} has a Connected System Object with that value</value>
     <comment>{0} is a Connected System name</comment>
   </data>
   <data name="RenameRenameClause" xml:space="preserve">
-    <value>, renaming the {0} account</value>
+    <value>, renaming the Connected System Object in {0}</value>
     <comment>{0} is a Connected System name</comment>
   </data>
   <data name="RenameColumnConnectedSystem" xml:space="preserve">
@@ -491,7 +491,7 @@
     <comment>Action name, used in sentences and buttons</comment>
   </data>
   <data name="AvailabilityPanelHelper" xml:space="preserve">
-    <value>Every Connected System this value is exported to. Where it is exported unchanged, JIM checks its own records of that system before choosing a value and, where the Connector supports it, also probes the target: it asks the target directly whether the value is already in use, which catches accounts JIM doesn't import. This list updates itself as export Synchronisation Rules change.</value>
+    <value>Every Connected System this value is exported to. Where it is exported unchanged, JIM checks its own records of that system before choosing a value and, where the Connector supports it, also probes the target: it asks the target directly whether the value is already in use, which catches objects JIM doesn't import. This list updates itself as export Synchronisation Rules change.</value>
     <comment>Panel explanation under its title</comment>
   </data>
   <data name="AvailabilityNoParticipants" xml:space="preserve">
@@ -515,7 +515,7 @@
     <comment>Line beneath the Checked column's chip</comment>
   </data>
   <data name="AvailabilityReasonAttributeNotProbed" xml:space="preserve">
-    <value>JIM doesn't probe this attribute: it identifies the account in this system (its external ID or DN), or its values only need to be unique within their container.</value>
+    <value>JIM doesn't probe this attribute: it identifies the object in this system (its external ID or DN), or its values only need to be unique within their container.</value>
     <comment>Line beneath the Checked column's chip</comment>
   </data>
   <data name="AvailabilityReasonNotText" xml:space="preserve">
@@ -547,7 +547,7 @@
     <comment>Stands in for 'any of them' in the probe note: three or more</comment>
   </data>
   <data name="SyncProbeBuiltBefore" xml:space="preserve">
-    <value>This preview checks JIM's own records only. When the synchronisation runs, JIM also probes {0} for the {1} built from {2}. If {3} already has an account using </value>
+    <value>This preview checks JIM's own records only. When the synchronisation runs, JIM also probes {0} for the {1} built from {2}. If {3} already has an object using </value>
     <comment>{0} the Connected System names; {1} the attribute; {2} the attribute it is built from; {3} the pronoun; the value follows</comment>
   </data>
   <data name="SyncProbeBuiltAfter" xml:space="preserve">
@@ -555,7 +555,7 @@
     <comment>{0} the attribute it is built from; follows the value</comment>
   </data>
   <data name="SyncProbeBefore" xml:space="preserve">
-    <value>This preview checks JIM's own records only. When the synchronisation runs, JIM also probes {0}. If {1} already has an account using </value>
+    <value>This preview checks JIM's own records only. When the synchronisation runs, JIM also probes {0}. If {1} already has an object using </value>
     <comment>{0} the Connected System names; {1} the pronoun; the value follows</comment>
   </data>
   <data name="SyncProbeAfter" xml:space="preserve">
@@ -743,7 +743,7 @@
     <comment>Follows the rejecting system; 'it' is the value</comment>
   </data>
   <data name="WhyAnchoredHas" xml:space="preserve">
-    <value> has provisioned an account with it.</value>
+    <value> has provisioned a Connected System Object with it.</value>
     <comment>Follows the anchoring system</comment>
   </data>
   <data name="WhyCannotTellJoin" xml:space="preserve">
@@ -775,7 +775,7 @@
     <comment>Follows the rejecting system</comment>
   </data>
   <data name="WhyCorrectingRenames" xml:space="preserve">
-    <value>Correcting it would rename that account.</value>
+    <value>Correcting it would rename that object.</value>
     <comment>Second line; 'it' is the value</comment>
   </data>
   <data name="WhyCannotTell" xml:space="preserve">
@@ -1131,7 +1131,7 @@
     <comment>Shown when no system reports collisions</comment>
   </data>
   <data name="CollisionHelp" xml:space="preserve">
-    <value>While no other system holds the value, JIM chooses the next free one and exports it again. Once another system holds it, JIM holds the export for your decision instead of renaming that account.</value>
+    <value>While no other system holds the value, JIM chooses the next free one and exports it again. Once another system holds it, JIM holds the export for your decision instead of renaming that object.</value>
     <comment>Help text under the switch</comment>
   </data>
   <data name="BuiltFromHeading" xml:space="preserve">

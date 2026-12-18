@@ -412,7 +412,7 @@
     <value>Außerhalb des Geltungsbereichs von {0}: unverändert gelassen. Die Regel hat dieses Objekt nie abgedeckt, daher gilt ihre Deprovisionierungsaktion ({1}) nicht. Es wird nichts exportiert.</value>
   </data>
   <data name="ExportRuleCoverageNotRecorded" xml:space="preserve">
-    <value>{0} hat noch nicht fertig erfasst, welche Konten sie abdeckt. Die nächste Synchronisierung erfasst dies zuerst, daher kann diese Vorschau eine Deprovisionierung auslassen.</value>
+    <value>{0} hat noch nicht fertig erfasst, welche Objekte der verbundenen Systeme sie abdeckt. Die nächste Synchronisierung erfasst dies zuerst, daher kann diese Vorschau eine Deprovisionierung auslassen.</value>
   </data>
   <data name="ExportRuleManagedSince" xml:space="preserve">
     <value>Verwaltet seit {1}: {0} hat dieses Objekt erstellt oder abgeglichen, daher gilt ihre Deprovisionierungsaktion, wenn das Metaverse-Objekt ihren Geltungsbereich verlässt.</value>
@@ -430,7 +430,7 @@
     <value>Deaktivieren</value>
   </data>
   <data name="SyncPreviewDownstreamDisconnectOnlyNoCoverage" xml:space="preserve">
-    <value>Das Löschen des Metaverse-Objekts würde das zugehörige Objekt des verbundenen Systems in „{0}“ trennen, ohne es zu deprovisionieren (die passende Export-Synchronisierungsregel hat dieses Konto nie abgedeckt, daher gilt ihre Deprovisionierungsaktion nicht).</value>
+    <value>Das Löschen des Metaverse-Objekts würde das zugehörige Objekt des verbundenen Systems in „{0}“ trennen, ohne es zu deprovisionieren (die passende Export-Synchronisierungsregel hat dieses Objekt nie abgedeckt, daher gilt ihre Deprovisionierungsaktion nicht).</value>
   </data>
   <data name="SyncRuleDeletionRuleGone" xml:space="preserve">
     <value>Diese Synchronisierungsregel existiert nicht mehr, daher gibt es keine Löschung, für die eine Vorschau erstellt werden könnte.</value>

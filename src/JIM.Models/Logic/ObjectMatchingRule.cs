@@ -124,7 +124,7 @@ public class ObjectMatchingRule : IAuditable
     /// <remarks>
     /// The reason rather than a bare bool because the failures here are silent at synchronisation time: the
     /// matching engine skips a rule it cannot evaluate and moves to the next one, so a Connected System whose only
-    /// rule is malformed matches nothing and projects a duplicate identity for every account that should have
+    /// rule is malformed matches nothing and projects a duplicate identity for every Connected System Object that should have
     /// joined (#1458). Whatever refuses such a rule has to be able to say which field is at fault.
     /// </remarks>
     public string? DescribeInvalidity()

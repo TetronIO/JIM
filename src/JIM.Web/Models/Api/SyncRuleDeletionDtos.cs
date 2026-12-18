@@ -19,12 +19,12 @@ public class SyncRuleDeletionQueuedResponse
 
     /// <summary>
     /// How many values the Synchronisation Rule contributed when the deletion was asked for: Metaverse attribute values
-    /// for an import rule, and for an export rule the values it wrote to the accounts it covers alongside other rules.
+    /// for an import rule, and for an export rule the values it wrote to the Connected System Objects it covers alongside other rules.
     /// </summary>
     public int AffectedValueCount { get; set; }
 
     /// <summary>
-    /// How many Metaverse Objects (import rule) or accounts (export rule) held at least one of those values.
+    /// How many Metaverse Objects (import rule) or Connected System Objects (export rule) held at least one of those values.
     /// </summary>
     public int AffectedObjectCount { get; set; }
 
@@ -57,7 +57,7 @@ public class ContributedValuesSummaryDto
     /// <summary>
     /// What holds the values: <c>MetaverseObjects</c> for an import rule or mapping, whose attributes are Metaverse
     /// Attributes; <c>ConnectedSystemObjects</c> for an export rule or mapping, whose attributes are Connected System
-    /// attributes on the accounts the rule covers alongside other rules. The object counts are of that kind.
+    /// attributes on the Connected System Objects the rule covers alongside other rules. The object counts are of that kind.
     /// </summary>
     public ContributedValuesHolder Holder { get; set; }
 
@@ -67,7 +67,7 @@ public class ContributedValuesSummaryDto
     public int TotalValues { get; set; }
 
     /// <summary>
-    /// Distinct Metaverse Objects (or accounts, for an export rule) holding at least one contributed value. Not the sum of
+    /// Distinct Metaverse Objects (or Connected System Objects, for an export rule) holding at least one contributed value. Not the sum of
     /// the per-attribute object counts: an object holding values for several attributes counts once.
     /// </summary>
     public int TotalObjects { get; set; }
@@ -107,7 +107,7 @@ public class ContributedValuesAttributeSummaryDto
     public int ValueCount { get; set; }
 
     /// <summary>
-    /// How many distinct Metaverse Objects (or accounts) hold at least one of those values.
+    /// How many distinct Metaverse Objects (or Connected System Objects) hold at least one of those values.
     /// </summary>
     public int ObjectCount { get; set; }
 

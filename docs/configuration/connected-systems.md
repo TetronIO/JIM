@@ -95,7 +95,7 @@ A saved configuration change reaches existing objects only when a synchronisatio
 
 ## :material-eye-outline: Previewing a Full Synchronisation
 
-A Full Synchronisation processes every object in the Connected System, and can provision, update, disconnect or delete accounts
+A Full Synchronisation processes every object in the Connected System, and can provision, update, disconnect or delete Connected System Objects
 across every Connected System the run reaches. A **Full Synchronisation preview** works out what a Full Synchronisation
 of this Connected System would do, against the objects as they stand, changing nothing, so you can read the
 consequences before you run it.

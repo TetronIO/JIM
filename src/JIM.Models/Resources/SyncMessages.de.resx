@@ -34,10 +34,10 @@
     <value>Dieses Metaverse-Objekt liegt im Geltungsbereich von {0} Export-Synchronisierungsregeln, die „{1}“ in „{2}“ als Ziel haben: {3}. Nur eine Exportregel darf ein Objekt verwalten, daher wird für dieses Objekt nichts in dieses verbundene System exportiert. Geben Sie den Regeln Geltungsbereiche, die sich nie überschneiden, oder fassen Sie sie zu einer Regel zusammen.</value>
   </data>
   <data name="ExportRuleHandOver" xml:space="preserve">
-    <value>Hat den Geltungsbereich von „{0}“ verlassen. „{1}“ deckt dieses Objekt weiterhin ab und verwaltet daher nun das Konto, anstatt dass es deprovisioniert wird.</value>
+    <value>Hat den Geltungsbereich von „{0}“ verlassen. „{1}“ deckt dieses Objekt weiterhin ab und verwaltet daher nun das Objekt, anstatt dass es deprovisioniert wird.</value>
   </data>
   <data name="ReferenceRecallScopingFailure" xml:space="preserve">
-    <value>{0} Die Verweise, die das Metaverse-Objekt {1} auf gelöschte Objekte hielt, wurden nicht aus seinen Konten entfernt.</value>
+    <value>{0} Die Verweise, die das Metaverse-Objekt {1} auf gelöschte Objekte hielt, wurden nicht aus seinen Objekten der verbundenen Systeme entfernt.</value>
   </data>
   <data name="ExportObjectTypeConflict" xml:space="preserve">
     <value>Metaverse-Objekt {0}: Die Synchronisierungsregel „{1}“ zielt auf den Objekttyp im verbundenen System „{2}“ in „{3}“, aber dieses Metaverse-Objekt wird dort bereits durch ein Objekt „{4}“ repräsentiert. Ein Metaverse-Objekt kann pro verbundenem System nur ein Objekt im verbundenen System haben, daher wurde für diese Regel nichts bereitgestellt. Schränken Sie entweder die Geltungsbereichskriterien so ein, dass kein Metaverse-Objekt zwei ausgehende Synchronisierungsregeln erfüllt, die dieses verbundene System als Ziel haben, oder geben Sie den exportierten Objekttypen ein eigenes verbundenes System über demselben Ziel.</value>
@@ -64,7 +64,7 @@
     <value>{0} Export-Synchronisierungsregeln, die „{1}“ in „{2}“ als Ziel haben, schreiben alle {3}: {4}. JIM kann nicht entscheiden, welcher Wert richtig ist, daher exportiert keine von ihnen {3} für dieses Metaverse-Objekt, und das verbundene System behält den vorhandenen Wert. Alles andere wird exportiert. Weisen Sie das Attribut einer einzigen Regel zu, oder geben Sie den Regeln Geltungsbereiche, die sich nie überschneiden.</value>
   </data>
   <data name="ExportRuleValuesRecalled" xml:space="preserve">
-    <value>Hat den Geltungsbereich von „{0}“ verlassen, die so eingestellt ist, dass sie ihre Werte zurücknimmt, während eine andere Regel das Konto behält. Geleert: {1}.</value>
+    <value>Hat den Geltungsbereich von „{0}“ verlassen, die so eingestellt ist, dass sie ihre Werte zurücknimmt, während eine andere Regel das Objekt im verbundenen System behält. Geleert: {1}.</value>
   </data>
   <data name="ExportRuleValuesRecalledOnDeletion" xml:space="preserve">
     <value>„{0}“ wird gelöscht, und ihre Werte werden zurückgenommen. Geleert: {1}.</value>
@@ -73,10 +73,10 @@
     <value>Ein Attributfluss von „{0}“ wurde entfernt, und seine Werte werden zurückgenommen. Geleert: {1}.</value>
   </data>
   <data name="ExportJoinKept" xml:space="preserve">
-    <value>Hat den Geltungsbereich von „{0}“ verlassen, aber die Verknüpfung des Kontos blieb erhalten: Die Importregel „{1}“ deckt das Objekt weiterhin ab.</value>
+    <value>Hat den Geltungsbereich von „{0}“ verlassen, aber die Verknüpfung des Objekts im verbundenen System blieb erhalten: Die Importregel „{1}“ deckt das Objekt weiterhin ab.</value>
   </data>
   <data name="ExportJoinKeptScopeUndecided" xml:space="preserve">
-    <value>Hat den Geltungsbereich von „{0}“ verlassen, aber die Verknüpfung des Kontos blieb erhalten: JIM konnte nicht entscheiden, ob eine Importregel das Objekt weiterhin abdeckt. Die Entscheidung fällt bei der nächsten Synchronisation erneut.</value>
+    <value>Hat den Geltungsbereich von „{0}“ verlassen, aber die Verknüpfung des Objekts im verbundenen System blieb erhalten: JIM konnte nicht entscheiden, ob eine Importregel das Objekt weiterhin abdeckt. Die Entscheidung fällt bei der nächsten Synchronisation erneut.</value>
   </data>
   <data name="ExportJoinKeptAfterDisable" xml:space="preserve">
     <value>Das Konto wurde deaktiviert, aber seine Verknüpfung blieb erhalten: Die Importregel „{0}“ deckt das Objekt weiterhin ab.</value>

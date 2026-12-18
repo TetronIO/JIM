@@ -242,7 +242,7 @@ public partial class ConnectedSystemServer
             "{EvaluatedCount} Metaverse Object(s) evaluated against their Deletion Rules ({MarkedCount} marked, {DeletedCount} deleted); " +
             "{NoConnectorCount} object(s) with no connector remaining marked for deletion; {PendingExportCount} Pending Export(s) staged, " +
             "{WithdrawnCount} queued Pending Export change(s) withdrawn as already current, " +
-            "{ExportRuleRecallCount} export rule recall(s) of values from surviving accounts, {HandedOverCount} account(s) handed to another export rule.",
+            "{ExportRuleRecallCount} export rule recall(s) of values from surviving Connected System Objects, {HandedOverCount} Connected System Object(s) handed to another export rule.",
             connectedSystem.Id, result.SyncRulesSwept, result.MetaverseObjectsProcessed, result.ValuesRecalled,
             result.AttributesReElected, result.AttributesCleared, result.MetaverseObjectsPreserved, result.ValuesPreserved,
             result.MetaverseObjectsEvaluatedForDeletion, result.MetaverseObjectsMarkedForDeletion, result.MetaverseObjectsDeleted,
@@ -539,8 +539,8 @@ public partial class ConnectedSystemServer
 
         return "Stranded-value sweep executed (armed by a Connector Space clear): " +
             $"{recallClause}; {deletionRuleClause}; {result.PendingExportsStaged:N0} Pending Export(s) staged, " +
-            $"{result.ExportRuleValuesRecalled:N0} export rule recall(s) of values from surviving accounts, " +
-            $"{result.AccountsHandedToAnotherExportRule:N0} account(s) handed to another export rule.";
+            $"{result.ExportRuleValuesRecalled:N0} export rule recall(s) of values from surviving Connected System Objects, " +
+            $"{result.AccountsHandedToAnotherExportRule:N0} Connected System Object(s) handed to another export rule.";
     }
 
     /// <summary>

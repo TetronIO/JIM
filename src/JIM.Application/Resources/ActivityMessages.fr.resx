@@ -1087,7 +1087,7 @@
     <value>elle a déjà été corrigée {0} fois ; JIM a donc cessé de la corriger</value>
   </data>
   <data name="CollisionWhyAnchored" xml:space="preserve">
-    <value>{0} a déjà accepté {1} pour cet objet ; le modifier reviendrait donc à renommer un compte déjà utilisé</value>
+    <value>{0} a déjà accepté {1} pour cet objet ; le modifier reviendrait donc à renommer un objet de système connecté déjà utilisé</value>
   </data>
   <data name="CollisionWhyCannotTell" xml:space="preserve">
     <value>JIM ne peut pas savoir si {0} contient déjà {1}, car {0} n’a pas terminé d’importation complète depuis que son espace connecteur a été vidé</value>
@@ -1432,16 +1432,16 @@
     <value>Cette exportation contient plus d’une modification pour les attributs monovalués {0} ; elle n’indique donc pas quelle valeur l’objet doit contenir, et JIM ne l’a pas envoyée. Un attribut monovalué est exporté sous la forme d’une seule modification contenant la valeur qu’il doit contenir ; vérifiez si plusieurs flux d’attributs écrivent dans ces attributs.</value>
   </data>
   <data name="ExportRuleDeletionRecalled" xml:space="preserve">
-    <value>Effacement de {0} valeur(s) d’attribut écrites par la règle de synchronisation d’exportation, sur {1} compte(s) ; exportations en attente préparées : {2}. La règle de synchronisation a été supprimée.</value>
+    <value>Effacement de {0} valeur(s) d’attribut écrites par la règle de synchronisation d’exportation, sur {1} objets de systèmes connectés ; exportations en attente préparées : {2}. La règle de synchronisation a été supprimée.</value>
   </data>
   <data name="ExportMappingRemovalRecalled" xml:space="preserve">
-    <value>Effacement de {0} sur {1} compte(s), là où le flux d’attributs supprimé l’avait écrit ; exportations en attente préparées : {2}.</value>
+    <value>Effacement de {0} sur {1} objets de systèmes connectés, là où le flux d’attributs supprimé l’avait écrit ; exportations en attente préparées : {2}.</value>
   </data>
   <data name="ExportValuesKept" xml:space="preserve">
-    <value>Les valeurs ont été conservées : {0} valeur(s) sur {1} compte(s) restent en place, et JIM ne les gère plus.</value>
+    <value>Les valeurs ont été conservées : {0} valeur(s) sur {1} objets de systèmes connectés restent en place, et JIM ne les gère plus.</value>
   </data>
   <data name="ExportValuesKeptForFlow" xml:space="preserve">
-    <value>Les valeurs de {0} ont été conservées : {1} valeur(s) sur {2} compte(s) restent en place, et JIM ne les gère plus.</value>
+    <value>Les valeurs de {0} ont été conservées : {1} valeur(s) sur {2} objets de systèmes connectés restent en place, et JIM ne les gère plus.</value>
   </data>
   <data name="ConnectorWarningsNotKeptOne" xml:space="preserve">
     <value>1 autre avertissement de cette exécution n’a pas été conservé ; le journal du Worker contient tous les avertissements qu’elle a émis.</value>
@@ -1480,6 +1480,6 @@
     <value>Le délai après lequel avertir que la synchronisation est toujours en pause doit être supérieur à zéro.</value>
   </data>
   <data name="SyncRuleDeletionRecalledWithScopeExits" xml:space="preserve">
-    <value>Valeurs d’attribut rappelées : {0}, sur {1} objets Metaverse traités ; attributs réélus pour un contributeur restant : {2} ; attributs effacés (plus aucun contributeur) : {3} ; exportations en attente préparées : {4} ; rappels de valeurs par des règles d’exportation sur les comptes restants : {5} ; comptes transférés à une autre règle d’exportation : {6}. La règle de synchronisation a été supprimée.</value>
+    <value>Valeurs d’attribut rappelées : {0}, sur {1} objets Metaverse traités ; attributs réélus pour un contributeur restant : {2} ; attributs effacés (plus aucun contributeur) : {3} ; exportations en attente préparées : {4} ; rappels de valeurs par des règles d’exportation sur les objets de systèmes connectés restants : {5} ; objets de systèmes connectés transférés à une autre règle d’exportation : {6}. La règle de synchronisation a été supprimée.</value>
   </data>
 </root>

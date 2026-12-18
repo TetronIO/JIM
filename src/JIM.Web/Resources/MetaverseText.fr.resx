@@ -1761,7 +1761,7 @@
     <value>Modifié en dehors de la synchronisation : {0}.</value>
   </data>
   <data name="ErpbReviewChanged" xml:space="preserve">
-    <value>La prochaine synchronisation de n’importe quel système connecté vérifie cet objet Metaverse par rapport à chaque règle d’exportation et envoie les valeurs modifiées aux comptes qu’il possède déjà.</value>
+    <value>La prochaine synchronisation de n’importe quel système connecté vérifie cet objet Metaverse par rapport à chaque règle d’exportation et envoie les valeurs modifiées aux objets de systèmes connectés qu’il possède déjà.</value>
   </data>
   <data name="ErpbReview" xml:space="preserve">
     <value>La prochaine synchronisation de n’importe quel système connecté vérifie cet objet Metaverse par rapport à chaque règle d’exportation.</value>

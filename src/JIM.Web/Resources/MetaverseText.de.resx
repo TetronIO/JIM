@@ -1759,7 +1759,7 @@
     <value>Außerhalb der Synchronisierung geändert: {0}.</value>
   </data>
   <data name="ErpbReviewChanged" xml:space="preserve">
-    <value>Bei der nächsten Synchronisierung eines beliebigen verbundenen Systems wird dieses Metaverse-Objekt anhand aller Exportregeln geprüft und die geänderten Werte werden an die bereits vorhandenen Konten gesendet.</value>
+    <value>Bei der nächsten Synchronisierung eines beliebigen verbundenen Systems wird dieses Metaverse-Objekt anhand aller Exportregeln geprüft und die geänderten Werte werden an die bereits vorhandenen Objekte der verbundenen Systeme gesendet.</value>
   </data>
   <data name="ErpbReview" xml:space="preserve">
     <value>Bei der nächsten Synchronisierung eines beliebigen verbundenen Systems wird dieses Metaverse-Objekt anhand aller Exportregeln geprüft.</value>

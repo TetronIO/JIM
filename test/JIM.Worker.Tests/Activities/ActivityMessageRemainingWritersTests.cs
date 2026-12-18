@@ -149,9 +149,9 @@ public class ActivityMessageRemainingWritersTests
             "it has already been corrected 3 times, so JIM has stopped correcting it. Allow the rename, retry once the conflict is resolved in Corporate AD, or leave it.");
 
         AssertTranslated(ActivityMessage.CollisionWhyAnchored("HR", ActivityMessage.CollisionHeld(null)),
-            "HR has already accepted it for this object, so changing it would rename an account already in use");
+            "HR has already accepted it for this object, so changing it would rename a Connected System Object already in use");
         AssertTranslated(ActivityMessage.CollisionWhyAnchored("HR", ActivityMessage.CollisionHeld("mail")),
-            "HR has already accepted the mail built from it for this object, so changing it would rename an account already in use");
+            "HR has already accepted the mail built from it for this object, so changing it would rename a Connected System Object already in use");
         AssertTranslated(ActivityMessage.CollisionWhyCannotTell("HR", ActivityMessage.CollisionHeld("mail")),
             "JIM cannot tell whether HR already holds the mail built from it, because HR has not completed a Full Import since its connector space was cleared");
         AssertTranslated(ActivityMessage.CollisionWhyNoValue("the pool is exhausted"), "no other value could be found for it: the pool is exhausted");

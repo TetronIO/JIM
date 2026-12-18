@@ -220,7 +220,7 @@ function New-JIMSyncRuleMapping {
             -Expression 'Lower(cs["FirstName"]) + "." + Lower(cs["LastName"])' -Generate -ExcludeConnectedSystemId 4
 
         Creates a generated Account Name that is not checked for availability in Connected System 4, for example
-        a system known to keep its own accounts unique some other way.
+        a system known to keep its own Connected System Objects unique some other way.
 
     .LINK
         Get-JIMSyncRuleMapping

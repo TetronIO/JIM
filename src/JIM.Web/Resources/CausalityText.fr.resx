@@ -150,7 +150,7 @@
     <value>avoir été repris par une autre règle d’exportation</value>
   </data>
   <data name="OutcomeHandedToAnotherExportRuleSpeculative" xml:space="preserve">
-    <value>Une autre règle d’exportation reprendrait son compte</value>
+    <value>Une autre règle d’exportation reprendrait son objet de système connecté</value>
   </data>
   <data name="OutcomePendingExportChangesWithdrawnLabel" xml:space="preserve">
     <value>Modifications de l’exportation en attente retirées</value>

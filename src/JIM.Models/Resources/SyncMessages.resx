@@ -43,11 +43,11 @@
     <comment>{0} is how many rules, {1} the Object Type, {2} the Connected System, {3} the rule names.</comment>
   </data>
   <data name="ExportRuleHandOver" xml:space="preserve">
-    <value>Left the scope of '{0}'. '{1}' still covers this object, so it now manages the account instead of it being deprovisioned.</value>
+    <value>Left the scope of '{0}'. '{1}' still covers this object, so it now manages the object instead of it being deprovisioned.</value>
     <comment>{0} is the rule the object left, {1} the rule that took it over.</comment>
   </data>
   <data name="ReferenceRecallScopingFailure" xml:space="preserve">
-    <value>{0} The references Metaverse Object {1} held to deleted objects were not removed from its accounts.</value>
+    <value>{0} The references Metaverse Object {1} held to deleted objects were not removed from its Connected System Objects.</value>
     <comment>{0} is why the scope could not be decided, {1} the Metaverse Object's id.</comment>
   </data>
   <data name="ExportObjectTypeConflict" xml:space="preserve">
@@ -80,7 +80,7 @@
     <comment>{0} is how many rules, {1} the Object Type, {2} the Connected System, {3} the clashing attribute names (quoted, comma separated), {4} the rule names.</comment>
   </data>
   <data name="ExportRuleValuesRecalled" xml:space="preserve">
-    <value>Left the scope of '{0}', which is set to recall its values, while another rule keeps the account. Cleared: {1}.</value>
+    <value>Left the scope of '{0}', which is set to recall its values, while another rule keeps the Connected System Object. Cleared: {1}.</value>
     <comment>{0} is the rule the object left, {1} the attributes cleared</comment>
   </data>
   <data name="ExportRuleValuesRecalledOnDeletion" xml:space="preserve">
@@ -92,11 +92,11 @@
     <comment>{0} is the rule, {1} the attribute cleared</comment>
   </data>
   <data name="ExportJoinKept" xml:space="preserve">
-    <value>Left the scope of '{0}', but the account's join was kept: the import rule '{1}' still has the object in scope.</value>
+    <value>Left the scope of '{0}', but the Connected System Object's join was kept: the import rule '{1}' still has the object in scope.</value>
     <comment>{0} is the export rule the object left, {1} the import rule that holds the join.</comment>
   </data>
   <data name="ExportJoinKeptScopeUndecided" xml:space="preserve">
-    <value>Left the scope of '{0}', but the account's join was kept: JIM could not decide whether an import rule still has the object in scope. It will decide again at the next synchronisation.</value>
+    <value>Left the scope of '{0}', but the Connected System Object's join was kept: JIM could not decide whether an import rule still has the object in scope. It will decide again at the next synchronisation.</value>
     <comment>{0} is the export rule the object left.</comment>
   </data>
   <data name="ExportJoinKeptAfterDisable" xml:space="preserve">

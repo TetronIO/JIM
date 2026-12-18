@@ -2329,7 +2329,7 @@
     <comment>Warning shown when keep is chosen for a rule deletion.</comment>
   </data>
   <data name="ExportRuleKeepWarning" xml:space="preserve">
-    <value>This cannot be undone. Once the rule is deleted, JIM can no longer clear these values from the accounts. They stay until another rule writes them, or someone edits them.</value>
+    <value>This cannot be undone. Once the rule is deleted, JIM can no longer clear these values from the Connected System Objects. They stay until another rule writes them, or someone edits them.</value>
     <comment>Warning shown when keep is chosen for an export rule deletion.</comment>
   </data>
   <data name="ContributedFlowImpact" xml:space="preserve">
@@ -2345,7 +2345,7 @@
     <comment>Warning shown when keep is chosen for an Attribute Flow removal.</comment>
   </data>
   <data name="ExportFlowKeepWarning" xml:space="preserve">
-    <value>This cannot be undone. Once the mapping is removed, JIM can no longer clear these values from the accounts. They stay until another rule writes them, or someone edits them.</value>
+    <value>This cannot be undone. Once the mapping is removed, JIM can no longer clear these values from the Connected System Objects. They stay until another rule writes them, or someone edits them.</value>
     <comment>Warning shown when keep is chosen for an export Attribute Flow removal.</comment>
   </data>
   <data name="ContributedFlowInfo" xml:space="preserve">
@@ -3168,23 +3168,23 @@
     <comment>The export rule's Out-of-Scope Action option that keeps the values the rule wrote.</comment>
   </data>
   <data name="ScopeRecallValuesExplanation" xml:space="preserve">
-    <value>When a Metaverse Object falls out of this rule's scope but keeps its account, because another Synchronisation Rule manages it or takes it over, JIM clears the attributes this rule wrote at the next synchronisation. It never clears an attribute another rule covering the account still writes, nor one that names or anchors the account, is written only on create, or is Initial Export Only. When the account itself is deprovisioned, the Deprovisioning Action on the Details tab applies instead.</value>
+    <value>When a Metaverse Object falls out of this rule's scope but keeps its Connected System Object, because another Synchronisation Rule manages it or takes it over, JIM clears the attributes this rule wrote at the next synchronisation. It never clears an attribute another rule covering the object still writes, nor one that names or anchors the object, is written only on create, or is Initial Export Only. When the object itself is deprovisioned, the Deprovisioning Action on the Details tab applies instead.</value>
   </data>
   <data name="ScopeLeaveValuesExplanation" xml:space="preserve">
-    <value>When a Metaverse Object falls out of this rule's scope but keeps its account, the values this rule wrote stay as they are, and JIM stops managing them. When the account itself is deprovisioned, the Deprovisioning Action on the Details tab applies instead.</value>
+    <value>When a Metaverse Object falls out of this rule's scope but keeps its Connected System Object, the values this rule wrote stay as they are, and JIM stops managing them. When the object itself is deprovisioned, the Deprovisioning Action on the Details tab applies instead.</value>
   </data>
   <data name="DeprovisionNotProvisioningNote" xml:space="preserve">
-    <value>This rule does not provision, so it never manages an account another rule created: it never deprovisions one. When a Metaverse Object leaves its scope, its Out-of-Scope Action (Scope tab) decides what happens to the values it wrote. The action below applies only to an account no export rule manages, such as one joined on import, once no export rule covers it any more.</value>
+    <value>This rule does not provision, so it never manages a Connected System Object another rule created: it never deprovisions one. When a Metaverse Object leaves its scope, its Out-of-Scope Action (Scope tab) decides what happens to the values it wrote. The action below applies only to an object no export rule manages, such as one joined on import, once no export rule covers it any more.</value>
     <comment>Shown above the Deprovisioning options of an export rule that does not provision.</comment>
   </data>
   <data name="ExportRuleRecallHelp" xml:space="preserve">
-    <value>JIM disables the rule and queues a recall operation: it clears the attributes this rule wrote on those accounts, except any another rule still writes, and stages the changes for export. The rule is deleted when the recall finishes. Progress can be monitored from the Operations page.</value>
+    <value>JIM disables the rule and queues a recall operation: it clears the attributes this rule wrote on those Connected System Objects, except any another rule still writes, and stages the changes for export. The rule is deleted when the recall finishes. Progress can be monitored from the Operations page.</value>
   </data>
   <data name="ExportKeepHelp" xml:space="preserve">
     <value>The values stay in the Connected System, and JIM no longer manages them. A manual edit, or another rule that writes them, would be needed to change them later.</value>
   </data>
   <data name="ExportFlowRecallHelp" xml:space="preserve">
-    <value>When you save, JIM queues a recall operation that clears {0} on those accounts, except where another rule covering the account still writes it, and stages the changes for export.</value>
+    <value>When you save, JIM queues a recall operation that clears {0} on those Connected System Objects, except where another rule covering the object still writes it, and stages the changes for export.</value>
     <comment>{0}: attribute name, shown as code</comment>
   </data>
   <data name="PreviewMatchingButton" xml:space="preserve">
@@ -3252,27 +3252,27 @@
     <comment>A counted phrase that always follows a preposition (on, across; German in, so dative): several objects. {0} is the count.</comment>
   </data>
   <data name="ExportRuleImpactOne" xml:space="preserve">
-    <value>This rule writes attributes to {0:N0} account in {1} that stays without it: another Synchronisation Rule manages it, or it was joined on import.</value>
+    <value>This rule writes attributes to {0:N0} Connected System Object in {1} that stays without it: another Synchronisation Rule manages it, or it was joined on import.</value>
     <comment>One account. {0}: accounts; {1}: Connected System name, shown as code</comment>
   </data>
   <data name="ExportRuleImpactOther" xml:space="preserve">
-    <value>This rule writes attributes to {0:N0} accounts in {1} that stay without it: another Synchronisation Rule manages them, or they were joined on import.</value>
+    <value>This rule writes attributes to {0:N0} Connected System Objects in {1} that stay without it: another Synchronisation Rule manages them, or they were joined on import.</value>
     <comment>Several accounts. {0}: accounts; {1}: Connected System name, shown as code</comment>
   </data>
   <data name="ExportBreakdownOne" xml:space="preserve">
-    <value>{0}: {1:N0} account</value>
+    <value>{0}: {1:N0} Connected System Object</value>
     <comment>One account. {0}: attribute name, shown as code; {1}: accounts</comment>
   </data>
   <data name="ExportBreakdownOther" xml:space="preserve">
-    <value>{0}: {1:N0} accounts</value>
+    <value>{0}: {1:N0} Connected System Objects</value>
     <comment>Several accounts. {0}: attribute name, shown as code; {1}: accounts</comment>
   </data>
   <data name="ExportFlowImpactOne" xml:space="preserve">
-    <value>This Attribute Flow writes {0} to {1:N0} account this rule covers alongside other rules.</value>
+    <value>This Attribute Flow writes {0} to {1:N0} Connected System Object this rule covers alongside other rules.</value>
     <comment>One account. {0}: attribute name, shown as code; {1}: accounts</comment>
   </data>
   <data name="ExportFlowImpactOther" xml:space="preserve">
-    <value>This Attribute Flow writes {0} to {1:N0} accounts this rule covers alongside other rules.</value>
+    <value>This Attribute Flow writes {0} to {1:N0} Connected System Objects this rule covers alongside other rules.</value>
     <comment>Several accounts. {0}: attribute name, shown as code; {1}: accounts</comment>
   </data>
   <data name="SyncRuleDeletionQueuedOne" xml:space="preserve">
@@ -3284,11 +3284,11 @@
     <comment>Snackbar when a deletion waits for a recall, several objects. {0} is the number of objects.</comment>
   </data>
   <data name="ExportRuleDeletionQueuedOne" xml:space="preserve">
-    <value>Synchronisation Rule deletion queued: clearing its values from {0:N0} account.</value>
+    <value>Synchronisation Rule deletion queued: clearing its values from {0:N0} Connected System Object.</value>
     <comment>One account. {0}: accounts</comment>
   </data>
   <data name="ExportRuleDeletionQueuedOther" xml:space="preserve">
-    <value>Synchronisation Rule deletion queued: clearing its values from {0:N0} accounts.</value>
+    <value>Synchronisation Rule deletion queued: clearing its values from {0:N0} Connected System Objects.</value>
     <comment>Several accounts. {0}: accounts</comment>
   </data>
   <data name="DeletionImpactHeading" xml:space="preserve">

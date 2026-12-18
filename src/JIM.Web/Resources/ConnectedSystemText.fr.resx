@@ -1623,7 +1623,7 @@
     <value>Jamais supprimés :</value>
   </data>
   <data name="DsWarnNeverBody" xml:space="preserve">
-    <value>un objet {0} projeté par {1} que nulle autre source sélectionnée ne détient ne sera jamais supprimé automatiquement, pas plus que ses comptes cibles.</value>
+    <value>un objet {0} projeté par {1} que nulle autre source sélectionnée ne détient ne sera jamais supprimé automatiquement, pas plus que ses objets de systèmes connectés cibles.</value>
   </data>
   <data name="DsWarnDeletedLabel" xml:space="preserve">
     <value>Supprimés alors qu’ils sont encore présents :</value>

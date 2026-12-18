@@ -4,11 +4,11 @@
 namespace JIM.Models.Tasking;
 
 /// <summary>
-/// Worker task that clears, from the accounts an export Synchronisation Rule covers, the values one of its Attribute Flow
+/// Worker task that clears, from the Connected System Objects an export Synchronisation Rule covers, the values one of its Attribute Flow
 /// mappings wrote, after that mapping was removed with Recall chosen (#2826). Queued when the removal is saved; the mapping
-/// is already gone, so the task carries the attribute it wrote. An attribute another rule covering the account still
+/// is already gone, so the task carries the attribute it wrote. An attribute another rule covering the Connected System Object still
 /// writes, or the rule still writes through another mapping, is left as it is. Keep, or a mapping whose values no covered
-/// account holds, never queues this task.
+/// Connected System Object holds, never queues this task.
 /// </summary>
 public class RecallExportMappingValuesWorkerTask : WorkerTask
 {

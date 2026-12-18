@@ -92,7 +92,7 @@ public class UniqueValueGenerationServerProbeGateTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(outcomes[0].Kind, Is.EqualTo(GenerationOutcomeKind.Exhausted));
-            Assert.That(outcomes[0].FailureMessage, Does.Contain("an account in Corporate AD"));
+            Assert.That(outcomes[0].FailureMessage, Does.Contain("an object in Corporate AD"));
         }
     }
 

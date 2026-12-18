@@ -152,7 +152,7 @@ public partial class ConnectedSystemServer
             "ExecuteSyncRuleDeletionRecallAsync: Synchronisation Rule {SyncRuleId}: {ObjectCount} Metaverse Object(s) processed, " +
             "{ValueCount} value(s) recalled, {ReElectedCount} attribute(s) re-elected, {ClearedCount} attribute(s) cleared, " +
             "{PendingExportCount} Pending Export(s) staged, {WithdrawnCount} queued Pending Export change(s) withdrawn as already current, " +
-            "{ExportRuleRecallCount} export rule recall(s) of values from surviving accounts, {HandedOverCount} account(s) handed to another export rule; rule deleted.",
+            "{ExportRuleRecallCount} export rule recall(s) of values from surviving Connected System Objects, {HandedOverCount} Connected System Object(s) handed to another export rule; rule deleted.",
             task.SyncRuleId, result.MetaverseObjectsProcessed, result.ValuesRecalled, result.AttributesReElected,
             result.AttributesCleared, result.PendingExportsStaged, result.PendingExportChangesWithdrawn,
             result.ExportRuleValuesRecalled, result.AccountsHandedToAnotherExportRule);

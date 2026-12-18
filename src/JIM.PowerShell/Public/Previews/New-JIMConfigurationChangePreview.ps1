@@ -29,7 +29,7 @@ function New-JIMConfigurationChangePreview {
         - -SyncRuleId with -AttributeFlowMapping previews a change to that rule's Attribute Flow: what
           value every object it manages would end up with, per attribute.
         - -SyncRuleId with -RuleState previews a change to that rule's behaviour toggles: how many objects
-          would stop having an identity or an account created for them, and how many would be left free to
+          would stop having an identity or a Connected System Object created for them, and how many would be left free to
           drift. -ProjectToMetaverse, -ProvisionToConnectedSystem and -EnforceState are optional and merge
           with the stored rule. Direction cannot be previewed: a saved rule's mappings are written for the
           direction it has, so a flip comes back with a blocking finding.
@@ -390,7 +390,7 @@ function New-JIMConfigurationChangePreview {
         $preview = New-JIMConfigurationChangePreview -ConnectedSystemId 5 -MatchingRule $rules -Wait
         $preview.ImpactCounts | Where-Object transitionType -eq 'WouldJoinDifferentMetaverseObject'
 
-        Previews matching on a different attribute and reports how many accounts would end up on a
+        Previews matching on a different attribute and reports how many Connected System Objects would end up on a
         different identity, which is the count that decides whether the rule is safe to save.
 
     .EXAMPLE
@@ -480,13 +480,13 @@ function New-JIMConfigurationChangePreview {
         $preview = New-JIMConfigurationChangePreview -SyncRuleId 42 -RuleState Disabled -Wait
         $preview.ImpactCounts
 
-        Previews disabling a Synchronisation Rule and reports what stops happening: the identities and accounts
+        Previews disabling a Synchronisation Rule and reports what stops happening: the identities and Connected System Objects
         that would no longer be created, which is the count that says whether "just pausing it" is what it does.
 
     .EXAMPLE
         New-JIMConfigurationChangePreview -SyncRuleId 42 -RuleState Enabled -ProvisionToConnectedSystem $true -Wait
 
-        Previews enabling a rule and turning provisioning on together, which is account creation at scale.
+        Previews enabling a rule and turning provisioning on together, which is Connected System Object creation at scale.
 
     .LINK
         Get-JIMConfigurationChangePreview

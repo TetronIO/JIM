@@ -23,7 +23,7 @@ function Get-JIMConfigurationChangePreview {
         The preview, with each stage's results as far as it has got; it is safe to read while the preview runs.
         IsComplete means every stage that was going to run has finished: an empty summary means nothing would change
         only once it is $true. Each group names the Synchronisation Rule it concerns in SyncRuleId and SyncRuleName,
-        where it names one: the rule that takes an account over (HandedToAnotherExportRule) or provisions it afresh.
+        where it names one: the rule that takes a Connected System Object over (HandedToAnotherExportRule) or provisions it afresh.
         Both are empty where the group names no rule.
 
     .EXAMPLE

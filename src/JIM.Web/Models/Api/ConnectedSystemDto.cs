@@ -925,7 +925,7 @@ public class ConnectedSystemObjectExportRuleRelationshipDto
     public string SyncRuleName { get; set; } = null!;
 
     /// <summary>
-    /// Manages when the rule provisioned the account or matched it on export, and so decides whether it exists; Covers
+    /// Manages when the rule provisioned the Connected System Object or matched it on export, and so decides whether it exists; Covers
     /// when the object's Metaverse Object is in the rule's scope and the rule writes attributes to it without managing it;
     /// NeverCovered when the rule targets the object's Connected System and Object Type but has neither managed nor covered it.
     /// </summary>

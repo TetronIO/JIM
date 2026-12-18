@@ -221,7 +221,7 @@ public class UniqueValueGenerationServerFormGateTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(outcome.Value, Is.EqualTo("joe.bloggs1"));
-            Assert.That(outcome.SkippedCandidates, Is.EqualTo(new[] { "joe.bloggs: Email (built from Account Name) is already held by an account in Corporate AD" }));
+            Assert.That(outcome.SkippedCandidates, Is.EqualTo(new[] { "joe.bloggs: Email (built from Account Name) is already held by an object in Corporate AD" }));
             Assert.That(session.SystemCalls, Has.Count.EqualTo(1), "the second candidate is answered from the first call's window");
             Assert.That(session.SystemCalls[0].AttributeIds, Is.EqualTo(new[] { SamAccountNameId, MailId }));
             Assert.That(session.Calls.Single(c => c.Target.ConnectedSystemObjectTypeAttributeId == MailId).Candidates,

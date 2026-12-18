@@ -109,7 +109,7 @@ The Connectors, or with `-Id` or `-Name` the one Connector, with its settings an
 | `SupportsFilePaths` | `bool` | Whether the Connector imports from or exports to files. |
 | `SupportsPasswordSet` | `bool` | Whether the Connector can set passwords on objects in the Connected System. |
 | `SupportsPasswordPolicyDiscovery` | `bool` | Whether the Connector can read the password policy the Connected System enforces. |
-| `SupportsUniquenessProbe` | `bool` | Whether the Connector can search the Connected System for values already in use, so that generating a unique value can avoid one held by an account JIM has never imported. |
+| `SupportsUniquenessProbe` | `bool` | Whether the Connector can search the Connected System for values already in use, so that generating a unique value can avoid one held by a Connected System Object JIM has never imported. |
 | `SupportsUniquenessRejectionClassification` | `bool` | Whether the Connector reports an export refused because a value is already in use as that, rather than as an ordinary export failure, so that JIM can generate another value. |
 | `SupportsDisable` | `bool` | Whether the Connector can disable an account rather than delete it, so an export Synchronisation Rule may deprovision with Disable. |
 | `ExportSettlingWindow` | `string` | How long the Connector holds an export that its Connected System does not show yet, as a duration such as 00:10:00, where that system is eventually consistent; empty when the Connector declares no such window. Until it has passed, an exported change an import does not show is held: it is not reported and not sent again. |

@@ -47,10 +47,10 @@ public static class DeletionRuleConfigurationAdvisor
         if (deletionRule != MetaverseObjectDeletionRule.WhenLastConnectorDisconnected || !typeHasEnabledProvisioningExport)
             return null;
 
-        return "Provisioned target accounts count as connectors under When Last Connector Disconnected. " +
-            "An object of this type will outlive its last source while a target account exists, and the departed " +
+        return "Provisioned target Connected System Objects count as connectors under When Last Connector Disconnected. " +
+            "An object of this type will outlive its last source while a target object exists, and the departed " +
             "source's attribute values will be preserved on it as last known state. If the departure of your " +
-            "source of record should deprovision target accounts instead, use When Authoritative Source " +
+            "source of record should deprovision target objects instead, use When Authoritative Source " +
             "Disconnected and list the source system(s).";
     }
 }

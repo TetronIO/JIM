@@ -85,8 +85,8 @@ public class CreateSyncRuleRequest
     public InboundOutOfScopeAction? InboundOutOfScopeAction { get; set; }
 
     /// <summary>
-    /// For Export rules: what happens to the values this rule wrote to an account when a Metaverse Object leaves its scope
-    /// and the account stays. RecallValues (the default) clears them; LeaveValues leaves them in place. Refused on an
+    /// For Export rules: what happens to the values this rule wrote to a Connected System Object when a Metaverse Object leaves its scope
+    /// and the Connected System Object stays. RecallValues (the default) clears them; LeaveValues leaves them in place. Refused on an
     /// import rule.
     /// </summary>
     public OutboundOutOfScopeAction? OutboundOutOfScopeAction { get; set; }
@@ -171,8 +171,8 @@ public class UpdateSyncRuleRequest : IConfigurationTestGateRequest
     public OutboundDeprovisionAction? OutboundDeprovisionAction { get; set; }
 
     /// <summary>
-    /// For Export rules: what happens to the values this rule wrote to an account when a Metaverse Object leaves its scope
-    /// and the account stays. RecallValues clears them; LeaveValues leaves them in place. Refused on an import rule.
+    /// For Export rules: what happens to the values this rule wrote to a Connected System Object when a Metaverse Object leaves its scope
+    /// and the Connected System Object stays. RecallValues clears them; LeaveValues leaves them in place. Refused on an import rule.
     /// Omitted or null leaves the stored action unchanged.
     /// </summary>
     public OutboundOutOfScopeAction? OutboundOutOfScopeAction { get; set; }
