@@ -453,5 +453,40 @@ public class SynchronisationControllerUpdateSyncRuleTests
         Assert.That(response!.AwaitingSynchronisation, Is.Empty, "a rule that is off and stays off does nothing for the objects of its type");
     }
 
+    [Test]
+    public async Task UpdateSyncRuleAsync_RenamedToAnotherRulesName_ReturnsConflictAsync()
+    {
+        // Synchronisation Rule names are unique across JIM, ignoring case and surrounding spaces (#3271).
+        _mockConnectedSystemRepo.Setup(r => r.GetSyncRuleAsync(1)).ReturnsAsync(BuildImportRule(1));
+        _mockConnectedSystemRepo.Setup(r => r.GetSyncRuleIdsAndNamesAsync())
+            .ReturnsAsync(new List<JIM.Models.Utility.NamedItem<int>> { new(1, "Import Rule"), new(2, "Export Rule") });
+
+        var result = await _controller.UpdateSyncRuleAsync(1, new UpdateSyncRuleRequest { Name = "export RULE" });
+
+        var error = (result as ConflictObjectResult)?.Value as ApiErrorResponse;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result, Is.InstanceOf<ConflictObjectResult>());
+            Assert.That(error?.Message, Does.StartWith("There is already a Synchronisation Rule named 'Export Rule'."));
+            _mockConnectedSystemRepo.Verify(r => r.UpdateSyncRuleAsync(It.IsAny<SyncRule>()), Times.Never);
+        }
+    }
+
+    [Test]
+    public async Task UpdateSyncRuleAsync_ChangingOnlyTheCaseOfItsOwnName_SavesAsync()
+    {
+        _mockConnectedSystemRepo.Setup(r => r.GetSyncRuleAsync(1)).ReturnsAsync(BuildImportRule(1));
+        _mockConnectedSystemRepo.Setup(r => r.UpdateSyncRuleAsync(It.IsAny<SyncRule>())).Returns(Task.CompletedTask);
+        _mockActivityRepo.Setup(r => r.CreateActivityAsync(It.IsAny<Activity>())).Returns(Task.CompletedTask);
+        _mockActivityRepo.Setup(r => r.UpdateActivityAsync(It.IsAny<Activity>())).Returns(Task.CompletedTask);
+        _mockConnectedSystemRepo.Setup(r => r.GetSyncRuleIdsAndNamesAsync())
+            .ReturnsAsync(new List<JIM.Models.Utility.NamedItem<int>> { new(1, "Import Rule"), new(2, "Export Rule") });
+
+        var result = await _controller.UpdateSyncRuleAsync(1, new UpdateSyncRuleRequest { Name = "IMPORT RULE" });
+
+        Assert.That(result, Is.InstanceOf<OkObjectResult>());
+        _mockConnectedSystemRepo.Verify(r => r.UpdateSyncRuleAsync(It.Is<SyncRule>(sr => sr.Name == "IMPORT RULE")), Times.Once);
+    }
+
     #endregion
 }

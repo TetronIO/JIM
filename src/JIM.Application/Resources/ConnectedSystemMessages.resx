@@ -245,6 +245,14 @@
     <value>'{1}' already has a Run Profile named '{0}'. Run Profile names must be unique within a Connected System, ignoring case and leading or trailing spaces.</value>
     <comment>Refusal to create or rename a Run Profile (#3269). {0} is the name of the Run Profile that already has the name, as stored; {1} is the Connected System's name.</comment>
   </data>
+  <data name="ConnectedSystemNameNotUnique" xml:space="preserve">
+    <value>There is already a Connected System named '{0}'. Connected System names must be unique, ignoring case and leading or trailing spaces.</value>
+    <comment>Refusal to create or rename a Connected System (#3271). {0} is the name of the Connected System that already has the name, as stored.</comment>
+  </data>
+  <data name="SyncRuleNameNotUnique" xml:space="preserve">
+    <value>There is already a Synchronisation Rule named '{0}'. Synchronisation Rule names must be unique, ignoring case and leading or trailing spaces.</value>
+    <comment>Refusal to create or rename a Synchronisation Rule (#3271). {0} is the name of the Synchronisation Rule that already has the name, as stored.</comment>
+  </data>
   <data name="RunProfileNoConnectedSystem" xml:space="preserve">
     <value>No such Connected System found!</value>
   </data>

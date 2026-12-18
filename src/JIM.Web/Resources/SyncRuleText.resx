@@ -1461,6 +1461,10 @@
     <value>A name is required</value>
     <comment>Error under the Name field when it is empty.</comment>
   </data>
+  <data name="NameTaken" xml:space="preserve">
+    <value>There is already a Synchronisation Rule named '{0}'. Names are unique across JIM, and are compared ignoring case and leading or trailing spaces.</value>
+    <comment>Error under the Name field when the name clashes with another Synchronisation Rule's (#3271). {0} is that rule's name, as stored.</comment>
+  </data>
   <data name="SelectConnectedSystem" xml:space="preserve">
     <value>Please select a Connected System...</value>
     <comment>Placeholder of the Connected System field.</comment>

@@ -253,7 +253,7 @@ New-JIMConnectedSystem [-Name] <string> -ConnectorDefinitionId <int> [-Descripti
 
 | Name | Type | Required | Default | Description |
 |------|------|----------|---------|-------------|
-| `Name` | `string` | Yes |  | The name of the Connected System. Can be given by position, as the first argument. |
+| `Name` | `string` | Yes |  | The name of the Connected System. Must be unique, ignoring case and surrounding spaces. Can be given by position, as the first argument. |
 | `Description` | `string` | No |  | What the Connected System is for, for administrators. |
 | `ConnectorDefinitionId` | `int` | Yes |  | The ID of the Connector the Connected System uses; `Get-JIMConnectorDefinition` lists them. |
 | `ChangeReason` | `string` | No |  | Why the change was made, recorded in the Connected System's change history. |
@@ -303,7 +303,7 @@ Set-JIMConnectedSystem -InputObject <PSCustomObject> [-Name <string>] [-Descript
 |------|------|----------|---------|-------------|
 | `Id` | `int` | Yes (ById) |  | The ID of the Connected System to change. Accepts pipeline input by property name. |
 | `InputObject` | `PSCustomObject` | Yes (ByInputObject) |  | A Connected System from `Get-JIMConnectedSystem`, through the pipeline. Accepts pipeline input. |
-| `Name` | `string` | No |  | The new name of the Connected System. |
+| `Name` | `string` | No |  | The new name of the Connected System. Must be unique, ignoring case and surrounding spaces; its own name may change case. |
 | `Description` | `string` | No |  | What the Connected System is for, for administrators. |
 | `SettingValues` | `hashtable` | No |  | The Connector settings to change, as a hashtable keyed by setting ID (from `Get-JIMConnectorDefinition`) whose values are hashtables holding a stringValue, intValue or checkboxValue. The Connector checks them before anything is saved: a setting it refuses fails the change, and one it only warns about is saved, with a warning saying what will not work as it stands. |
 | `MaxExportParallelism` | `int` | No |  | How many export batches run at once, where the Connector supports exporting in parallel. 1 exports one batch at a time. From 1 to 16. |

@@ -4,6 +4,7 @@
 @using JIM.Models.Staging.DTOs
 @using JIM.Models.Transactional.DTOs
 @using JIM.Utilities
+@using JIM.Web.Models
 @inject IJimApplicationFactory JimFactory
 
 @* Copyright (c) Tetron Limited. All rights reserved. *@
@@ -16,7 +17,8 @@
             <MudForm>
                 <FieldStack>
                     <MudTextField Label="@CommonText.ColumnName" Required="true" RequiredError="@SyncRuleText.NameRequired" @bind-Value="SyncRule.Name"
-                                  @bind-Value:after="NotifyChangedAsync" Immediate="true" Variant="Variant.Outlined" />
+                                  @bind-Value:after="NotifyChangedAsync" Immediate="true" Variant="Variant.Outlined"
+                                  Validation="@(new Func<string?, string?>(ValidateName))" data-testid="jim-sync-rule-name" />
 
                     <MudTextField T="string" Label="@CommonText.ColumnDescription" @bind-Value="SyncRule.Description" @bind-Value:after="NotifyChangedAsync"
                                   Sizing="InputSizing.Auto" Lines="2" MaxLines="12" MaxLength="1000" Variant="Variant.Outlined" />
@@ -194,6 +196,23 @@
 
     [Parameter]
     public EventCallback OnChanged { get; set; }
+
+    // #3271: Synchronisation Rule names are unique across JIM, ignoring case and leading or trailing spaces. Read once;
+    // the save is refused for a name saved by someone else since.
+    private NameClashCheck<int> _nameCheck = new([], SyncRuleText.NameTaken);
+
+    protected override async Task OnInitializedAsync()
+    {
+        using var jim = JimFactory.Create();
+        _nameCheck = new NameClashCheck<int>(await jim.ConnectedSystems.GetSyncRuleIdsAndNamesAsync(), SyncRuleText.NameTaken);
+    }
+
+    private string? ValidateName(string? name)
+    {
+        // A rule never clashes with itself, so keeping its name or changing only its case is fine.
+        _nameCheck.ExcludeId = SyncRule.Id > 0 ? SyncRule.Id : null;
+        return _nameCheck.Validate(name);
+    }
 
     private async Task NotifyChangedAsync()
     {

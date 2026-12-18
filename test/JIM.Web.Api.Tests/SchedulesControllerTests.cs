@@ -1874,4 +1874,83 @@ public class SchedulesControllerTests
     }
 
     #endregion
+
+    #region Unique names (#3272)
+
+    [TestCase("Nightly Sync")]
+    [TestCase(" nightly SYNC ")]
+    public async Task CreateAsync_NameTakenIgnoringCaseOrSpaces_ReturnsConflictAndCreatesNothingAsync(string name)
+    {
+        _mockSchedulingRepository.Setup(r => r.GetScheduleIdsAndNamesAsync())
+            .ReturnsAsync(new List<NamedItem<Guid>> { new(Guid.NewGuid(), "Nightly Sync") });
+
+        var result = await _controller.CreateAsync(new CreateScheduleRequest
+        {
+            Name = name,
+            TriggerType = ScheduleTriggerType.Manual,
+            Steps = new List<ScheduleStepRequest>()
+        });
+
+        var error = (result as ConflictObjectResult)?.Value as ApiErrorResponse;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result, Is.InstanceOf<ConflictObjectResult>(), "a taken name is a conflict, not a server error");
+            Assert.That(error?.Message, Does.StartWith("There is already a Schedule named 'Nightly Sync'."));
+            _mockSchedulingRepository.Verify(r => r.CreateScheduleAsync(It.IsAny<Schedule>()), Times.Never);
+        }
+    }
+
+    [Test]
+    public async Task UpdateAsync_RenamedToAnotherSchedulesName_ReturnsConflictAndLeavesTheStepsAloneAsync()
+    {
+        var id = Guid.NewGuid();
+        _mockSchedulingRepository.Setup(r => r.GetScheduleAsync(id))
+            .ReturnsAsync(new Schedule { Id = id, Name = "Hourly Delta", Steps = new List<ScheduleStep>() });
+        _mockSchedulingRepository.Setup(r => r.GetScheduleIdsAndNamesAsync())
+            .ReturnsAsync(new List<NamedItem<Guid>> { new(Guid.NewGuid(), "Nightly Sync"), new(id, "Hourly Delta") });
+        _mockSchedulingRepository.Setup(r => r.GetScheduleStepsAsync(id)).ReturnsAsync(new List<ScheduleStep>());
+
+        var result = await _controller.UpdateAsync(id, new UpdateScheduleRequest
+        {
+            Name = "NIGHTLY SYNC",
+            TriggerType = ScheduleTriggerType.Manual,
+            Steps = new List<ScheduleStepRequest>()
+        });
+
+        var error = (result as ConflictObjectResult)?.Value as ApiErrorResponse;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result, Is.InstanceOf<ConflictObjectResult>());
+            Assert.That(error?.Message, Does.StartWith("There is already a Schedule named 'Nightly Sync'."));
+            _mockSchedulingRepository.Verify(r => r.UpdateScheduleAsync(It.IsAny<Schedule>()), Times.Never);
+            // The name is checked before the steps are written, so a refused rename changes nothing.
+            _mockSchedulingRepository.Verify(r => r.CreateScheduleStepAsync(It.IsAny<ScheduleStep>()), Times.Never);
+            _mockSchedulingRepository.Verify(r => r.UpdateScheduleStepAsync(It.IsAny<ScheduleStep>()), Times.Never);
+            _mockSchedulingRepository.Verify(r => r.DeleteScheduleStepAsync(It.IsAny<ScheduleStep>()), Times.Never);
+        }
+    }
+
+    [Test]
+    public async Task UpdateAsync_ChangingOnlyTheCaseOfItsOwnName_ReturnsOkAsync()
+    {
+        var id = Guid.NewGuid();
+        _mockSchedulingRepository.Setup(r => r.GetScheduleAsync(id))
+            .ReturnsAsync(new Schedule { Id = id, Name = "Hourly Delta", Steps = new List<ScheduleStep>() });
+        _mockSchedulingRepository.Setup(r => r.GetScheduleIdsAndNamesAsync())
+            .ReturnsAsync(new List<NamedItem<Guid>> { new(Guid.NewGuid(), "Nightly Sync"), new(id, "Hourly Delta") });
+        _mockSchedulingRepository.Setup(r => r.UpdateScheduleAsync(It.IsAny<Schedule>())).Returns(Task.CompletedTask);
+        _mockSchedulingRepository.Setup(r => r.GetScheduleStepsAsync(id)).ReturnsAsync(new List<ScheduleStep>());
+        _mockSchedulingRepository.Setup(r => r.GetScheduleWithStepsAsync(id))
+            .ReturnsAsync(new Schedule { Id = id, Name = "HOURLY DELTA", Steps = new List<ScheduleStep>() });
+
+        var result = await _controller.UpdateAsync(id, new UpdateScheduleRequest
+        {
+            Name = "HOURLY DELTA",
+            TriggerType = ScheduleTriggerType.Manual,
+            Steps = new List<ScheduleStepRequest>()
+        });
+
+        Assert.That(result, Is.InstanceOf<OkObjectResult>());
+    }
+    #endregion
 }

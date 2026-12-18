@@ -194,6 +194,12 @@
   <data name="RunProfileNameNotUnique" xml:space="preserve">
     <value>« {1} » possède déjà un profil d’exécution nommé « {0} ». Les noms des profils d’exécution doivent être uniques au sein d’un système connecté, sans tenir compte de la casse ni des espaces en début ou en fin de nom.</value>
   </data>
+  <data name="ConnectedSystemNameNotUnique" xml:space="preserve">
+    <value>Il existe déjà un système connecté nommé « {0} ». Les noms des systèmes connectés doivent être uniques, sans tenir compte de la casse ni des espaces en début ou en fin de nom.</value>
+  </data>
+  <data name="SyncRuleNameNotUnique" xml:space="preserve">
+    <value>Il existe déjà une règle de synchronisation nommée « {0} ». Les noms des règles de synchronisation doivent être uniques, sans tenir compte de la casse ni des espaces en début ou en fin de nom.</value>
+  </data>
   <data name="RunProfileNoConnectedSystem" xml:space="preserve">
     <value>Aucun système connecté de ce nom n’a été trouvé !</value>
   </data>

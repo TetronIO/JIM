@@ -156,6 +156,9 @@
   <data name="RunProfileNameTaken" xml:space="preserve">
     <value>Dieses verbundene System hat bereits ein Ausführungsprofil namens „{0}“. Beim Vergleich der Namen werden Groß- und Kleinschreibung sowie Leerzeichen am Anfang oder Ende nicht berücksichtigt.</value>
   </data>
+  <data name="ConnectedSystemNameTaken" xml:space="preserve">
+    <value>Es gibt bereits ein verbundenes System namens „{0}“. Beim Vergleich der Namen werden Groß- und Kleinschreibung sowie Leerzeichen am Anfang oder Ende nicht berücksichtigt.</value>
+  </data>
   <data name="RunProfileNameRequired" xml:space="preserve">
     <value>Ein Name für das Ausführungsprofil ist erforderlich</value>
   </data>

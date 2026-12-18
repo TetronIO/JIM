@@ -3,12 +3,14 @@
 
 using System.Data.Common;
 using System.Text.Json;
+using JIM.Application.Exceptions;
 using JIM.Application.Localisation;
 using JIM.Application.Resources;
 using JIM.Application.Services;
 using JIM.Models.Activities;
 using JIM.Models.Core;
 using JIM.Models.Core.DTOs;
+using JIM.Models.Exceptions;
 using JIM.Models.Localisation;
 using JIM.Models.Scheduling;
 using JIM.Models.Scheduling.DTOs;
@@ -109,8 +111,12 @@ public class SchedulerServer
             offset, count, searchQuery, sortBy, sortDescending, includeTotalCount);
     }
 
+    /// <exception cref="NameConflictException">Another Schedule already has the name (#3272), compared ignoring case and
+    /// leading or trailing spaces. Nothing is saved or recorded.</exception>
     public async Task CreateScheduleAsync(Schedule schedule, ActivityInitiatorType initiatorType, Guid? initiatorId, string? initiatorName, string? changeReason = null, Guid? parentActivityId = null)
     {
+        await EnsureScheduleNameIsUniqueAsync(schedule.Name, excludeScheduleId: null);
+
         // Every configuration change is tracked with an immutable Activity, the same as Connected Systems and
         // Synchronisation Rules. Internal run-time bookkeeping (NextRunTime / LastRunTime) bypasses this method
         // and writes straight to the repository, so those ticks are correctly not audited here.
@@ -122,23 +128,96 @@ public class SchedulerServer
             ParentActivityId = parentActivityId
         };
         await Application.Activities.CreateActivityWithTriadAsync(activity, initiatorType, initiatorId, initiatorName);
-        await Application.Repository.Scheduling.CreateScheduleAsync(schedule);
+        try
+        {
+            await Application.Repository.Scheduling.CreateScheduleAsync(schedule);
+        }
+        catch (NameNotUniqueException ex)
+        {
+            throw await RefuseRacedScheduleNameAsync(schedule, excludeScheduleId: null, activity, ex);
+        }
         await CaptureConfigurationChangeAsync(activity, schedule.Id, changeReason);
         await Application.Activities.CompleteActivityAsync(activity);
     }
 
+    /// <exception cref="NameConflictException">Another Schedule already has the name (#3272), compared ignoring case and
+    /// leading or trailing spaces; a Schedule never clashes with itself, so keeping its name or changing only its case is
+    /// allowed. Nothing is saved or recorded.</exception>
     public async Task UpdateScheduleAsync(Schedule schedule, ActivityInitiatorType initiatorType, Guid? initiatorId, string? initiatorName, string? changeReason = null)
     {
+        await EnsureScheduleNameIsUniqueAsync(schedule.Name, schedule.Id);
+
         var activity = new Activity
         {
             TargetName = schedule.Name,
             TargetType = ActivityTargetType.Schedule,
             TargetOperationType = ActivityTargetOperationType.Update
         };
-        await Application.Activities.CreateActivityWithTriadAsync(activity, initiatorType, initiatorId, initiatorName);
-        await Application.Repository.Scheduling.UpdateScheduleAsync(schedule);
+
+        // A Schedule loaded with change tracking has its rename flushed by the save that records the Activity, so a name
+        // raced in since the check is refused by either save; only an Activity that was recorded is failed.
+        var activityRecorded = false;
+        try
+        {
+            await Application.Activities.CreateActivityWithTriadAsync(activity, initiatorType, initiatorId, initiatorName);
+            activityRecorded = true;
+            await Application.Repository.Scheduling.UpdateScheduleAsync(schedule);
+        }
+        catch (NameNotUniqueException ex)
+        {
+            throw await RefuseRacedScheduleNameAsync(schedule, schedule.Id, activityRecorded ? activity : null, ex);
+        }
         await CaptureConfigurationChangeAsync(activity, schedule.Id, changeReason);
         await Application.Activities.CompleteActivityAsync(activity);
+    }
+
+    /// <summary>
+    /// Refuses a Schedule name another Schedule already has (#3272), compared ignoring case and leading or trailing
+    /// spaces. <see cref="CreateScheduleAsync"/> and <see cref="UpdateScheduleAsync"/> check this themselves; a caller
+    /// that writes a Schedule's steps before its audited update (the Schedule editor and the REST update) checks first,
+    /// so a refused rename leaves the steps as they were.
+    /// </summary>
+    /// <param name="name">The name being given.</param>
+    /// <param name="excludeScheduleId">The Schedule being renamed, which never clashes with itself; null on create.</param>
+    /// <exception cref="NameConflictException">The name is taken.</exception>
+    public async Task EnsureScheduleNameIsUniqueAsync(string? name, Guid? excludeScheduleId)
+    {
+        var clash = await FindScheduleNameClashAsync(name, excludeScheduleId);
+        if (clash != null)
+            throw NameConflictException.Schedule(name ?? string.Empty, clash);
+    }
+
+    /// <summary>
+    /// The name of the Schedule that <paramref name="name"/> clashes with (#3272), as it is stored, or null when the name
+    /// is free. The portal asks this as a name is typed.
+    /// </summary>
+    /// <param name="name">The name being given.</param>
+    /// <param name="excludeScheduleId">The Schedule being renamed, which never clashes with itself; null for a new one.</param>
+    public async Task<string?> FindScheduleNameClashAsync(string? name, Guid? excludeScheduleId)
+    {
+        var existing = await GetScheduleIdsAndNamesAsync();
+        return UniqueNames.FindClash(existing, name, excludeScheduleId);
+    }
+
+    /// <summary>
+    /// The Id and name of every Schedule, for checking a name as it is typed (#3272).
+    /// </summary>
+    public async Task<IReadOnlyList<NamedItem<Guid>>> GetScheduleIdsAndNamesAsync() =>
+        (await Application.Repository.Scheduling.GetScheduleIdsAndNamesAsync() ?? []).ToList();
+
+    /// <summary>
+    /// Turns the database's refusal of a Schedule name saved by someone else since the check looked (#3272) into the same
+    /// refusal the check gives, failing the Activity with it where the Activity was recorded.
+    /// </summary>
+    private async Task<NameConflictException> RefuseRacedScheduleNameAsync(Schedule schedule, Guid? excludeScheduleId,
+        Activity? recordedActivity, NameNotUniqueException cause)
+    {
+        // Name the Schedule that won the race, as it is stored; fall back to the requested name should it have gone again.
+        var clash = await FindScheduleNameClashAsync(schedule.Name, excludeScheduleId) ?? schedule.Name;
+        var conflict = NameConflictException.Schedule(schedule.Name, clash, cause);
+        if (recordedActivity != null)
+            await Application.Activities.FailActivityWithErrorAsync(recordedActivity, conflict.Detail);
+        return conflict;
     }
 
     public async Task DeleteScheduleAsync(Schedule schedule, ActivityInitiatorType initiatorType, Guid? initiatorId, string? initiatorName, string? changeReason = null)

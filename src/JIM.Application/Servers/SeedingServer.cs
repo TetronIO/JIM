@@ -13,10 +13,12 @@ using JIM.Models.Activities;
 using JIM.Models.Core;
 using JIM.Models.ExampleData;
 using JIM.Models.Interfaces;
+using JIM.Models.Localisation;
 using JIM.Models.Scheduling;
 using JIM.Models.Search;
 using JIM.Models.Security;
 using JIM.Models.Staging;
+using JIM.Models.Utility;
 using JIM.Application.Utilities;
 using JIM.Utilities;
 using Serilog;
@@ -700,10 +702,42 @@ internal class SeedingServer
             // A repository-direct seed leaves no audit trace, so the change history would start at whichever
             // principal touched the schedule next, misattributing its origin.
             var parentActivityId = await GetOrCreateSeedingActivityAsync();
+            await MakeWayForBuiltInScheduleAsync(schedule.Name);
             await Application.Scheduler.CreateScheduleAsync(schedule, ActivityInitiatorType.System, null, "System",
                 changeReason: "Built-in schedule created automatically by JIM.", parentActivityId: parentActivityId);
             Log.Information("SeedBuiltInSchedulesAsync: Created built-in schedule '{ScheduleName}' {ScheduleId}.", schedule.Name, schedule.Id);
         }
+    }
+
+    /// <summary>
+    /// Schedule names are unique (#3272), so a Schedule an administrator created can already hold the name of a built-in
+    /// Schedule a later version of JIM ships. The built-in Schedule's name is part of the product, so the
+    /// administrator's Schedule is renamed "Name (2)", or the next number free, through the audited update: its change
+    /// history says who renamed it and why, and the rename is logged as a warning. Without this the built-in Schedule
+    /// could never be created, and startup would fail on it.
+    /// </summary>
+    private async Task MakeWayForBuiltInScheduleAsync(string builtInName)
+    {
+        var holder = (await Application.Repository.Scheduling.GetAllSchedulesAsync())
+            .FirstOrDefault(s => !s.BuiltIn && UniqueNames.AreSame(s.Name, builtInName));
+        if (holder == null)
+            return;
+
+        var taken = (await Application.Repository.Scheduling.GetScheduleIdsAndNamesAsync() ?? [])
+            .Select(s => UniqueNames.Normalise(s.Name))
+            .ToHashSet(StringComparer.Ordinal);
+        var baseName = holder.Name.Trim(' ');
+        var suffix = 2;
+        var newName = $"{baseName} ({suffix})";
+        while (taken.Contains(UniqueNames.Normalise(newName)))
+            newName = $"{baseName} ({++suffix})";
+
+        var oldName = holder.Name;
+        holder.Name = newName;
+        await Application.Scheduler.UpdateScheduleAsync(holder, ActivityInitiatorType.System, null, "System",
+            changeReason: ServerMessage.Create(nameof(ServerMessages.SchedRenamedForBuiltIn), oldName, newName, builtInName).ToEnglish());
+        Log.Warning("SeedBuiltInSchedulesAsync: Renamed schedule {ScheduleId} from '{OldName}' to '{NewName}' to make way for the built-in schedule '{BuiltInName}'.",
+            holder.Id, oldName, newName, builtInName);
     }
 
     /// <summary>

@@ -215,6 +215,14 @@
   <data name="SchedBuiltInCannotDelete" xml:space="preserve">
     <value>The built-in schedule '{0}' cannot be deleted.</value>
   </data>
+  <data name="SchedNameNotUnique" xml:space="preserve">
+    <value>There is already a Schedule named '{0}'. Schedule names must be unique, ignoring case and leading or trailing spaces.</value>
+    <comment>Refusal to create or rename a Schedule (#3272). {0} is the name of the Schedule that already has the name, as stored.</comment>
+  </data>
+  <data name="SchedRenamedForBuiltIn" xml:space="preserve">
+    <value>Renamed from '{0}' to '{1}' by JIM, because JIM's built-in schedule '{2}' needs the name.</value>
+    <comment>Change reason recorded when JIM renames an administrator's Schedule to make way for a new built-in Schedule of the same name (#3272). {0} is the Schedule's old name, {1} its new name, {2} the built-in Schedule's name.</comment>
+  </data>
   <data name="SchedStepsCannotBeAdded" xml:space="preserve">
     <value>Steps cannot be added to the built-in schedule '{0}'.</value>
   </data>

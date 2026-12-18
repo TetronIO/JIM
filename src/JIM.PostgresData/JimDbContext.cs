@@ -279,6 +279,60 @@ public class JimDbContext : DbContext
         entry.Property(nameof(MetaverseObjectChangeAttribute.AttributeId)).CurrentValue = attributeId;
     }
 
+    /// <inheritdoc cref="DbContext.SaveChanges(bool)"/>
+    /// <exception cref="JIM.Models.Exceptions.NameNotUniqueException">A Connected System, Synchronisation Rule or Schedule
+    /// name clashed with another's (#3271, #3272); see <see cref="RefuseNameClash"/>.</exception>
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        try
+        {
+            return base.SaveChanges(acceptAllChangesOnSuccess);
+        }
+        catch (DbUpdateException ex) when (NameIndexes.DescribeClash(ex) is { } clash)
+        {
+            throw RefuseNameClash(clash, ex);
+        }
+    }
+
+    /// <inheritdoc cref="DbContext.SaveChangesAsync(bool, CancellationToken)"/>
+    /// <exception cref="JIM.Models.Exceptions.NameNotUniqueException">A Connected System, Synchronisation Rule or Schedule
+    /// name clashed with another's (#3271, #3272); see <see cref="RefuseNameClash"/>.</exception>
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+        catch (DbUpdateException ex) when (NameIndexes.DescribeClash(ex) is { } clash)
+        {
+            throw RefuseNameClash(clash, ex);
+        }
+    }
+
+    /// <summary>
+    /// A save one of the name indexes refused (#3271, #3272), which the servers' own check only lets happen when two saves
+    /// race. Nothing in the save was written. The rows it would have inserted are let go, so the next save on this
+    /// context does not try them again; edits to rows already stored stay pending, so a caller holding the edited entity
+    /// (the portal's Synchronisation Rule editor, for one) keeps the administrator's changes and is refused again until
+    /// the name is changed.
+    /// </summary>
+    private JIM.Models.Exceptions.NameNotUniqueException RefuseNameClash(string clash, DbUpdateException cause)
+    {
+        var detectChanges = ChangeTracker.AutoDetectChangesEnabled;
+        ChangeTracker.AutoDetectChangesEnabled = false;
+        try
+        {
+            foreach (var refusedInsert in ChangeTracker.Entries().Where(e => e.State == EntityState.Added).ToList())
+                refusedInsert.State = EntityState.Detached;
+        }
+        finally
+        {
+            ChangeTracker.AutoDetectChangesEnabled = detectChanges;
+        }
+
+        return new JIM.Models.Exceptions.NameNotUniqueException(clash, cause);
+    }
+
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
         // Only configure if not already configured (i.e., when using parameterless constructor)
@@ -861,6 +915,12 @@ public class JimDbContext : DbContext
         // which EF cannot model; the UniqueRunProfileNamesPerConnectedSystem migration creates it as raw SQL. The server
         // checks first (RunProfileNames), so the index only decides a race, which ConnectedSystemRepository reports as a
         // RunProfileNameNotUniqueException.
+
+        // #3271: Connected System and Synchronisation Rule names are unique across JIM, ignoring case and leading or
+        // trailing spaces, so a script that names one always finds exactly one. Expression indexes on
+        // lower(btrim("Name")), NameIndexes.ConnectedSystems and NameIndexes.SyncRules, which EF cannot model; the
+        // UniqueConnectedSystemSyncRuleAndScheduleNames migration creates them as raw SQL. The server checks first
+        // (UniqueNames), so an index only decides a race, which SaveChanges reports as a NameNotUniqueException.
 
         // An ObjectMatchingRule belongs to either a SyncRule or a ConnectedSystemObjectType, never both, and which
         // one decides what the rule is: owned by an Object Type it matches every account of that type (Simple
@@ -1735,11 +1795,11 @@ public class JimDbContext : DbContext
             .HasForeignKey(wt => wt.ScheduleExecutionId)
             .OnDelete(DeleteBehavior.SetNull);
 
-        // Index for schedule name uniqueness (optional but useful)
-        modelBuilder.Entity<Schedule>()
-            .HasIndex(s => s.Name)
-            .IsUnique()
-            .HasDatabaseName("IX_Schedules_Name");
+        // #3272: a Schedule's name is unique, ignoring case and leading or trailing spaces, so a script that names one
+        // always finds exactly one. An expression index on lower(btrim("Name")), NameIndexes.Schedules, which EF cannot
+        // model; the UniqueConnectedSystemSyncRuleAndScheduleNames migration creates it as raw SQL, in place of the
+        // exact-match IX_Schedules_Name this model used to declare. The server checks first (UniqueNames), so the index
+        // only decides a race, which SaveChanges reports as a NameNotUniqueException.
 
         // Index for finding due schedules efficiently
         modelBuilder.Entity<Schedule>()

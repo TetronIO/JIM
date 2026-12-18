@@ -5,6 +5,8 @@ using Bunit;
 using JIM.Application;
 using JIM.Application.Interfaces;
 using JIM.Data;
+using JIM.Data.Repositories;
+using JIM.Models.Utility;
 using JIM.Models.Logic;
 using JIM.Models.Staging;
 using JIM.Web.Pages.Admin.Components;
@@ -22,12 +24,17 @@ namespace JIM.Web.Tests;
 public class SyncRuleDetailsTabTests : JimComponentTestContext
 {
     private JimApplication _jim = null!;
+    private Mock<IConnectedSystemRepository> _connectedSystems = null!;
 
     protected override void ConfigureAdditionalServices()
     {
-        // The tab reaches for the application layer only when a Connected System is chosen on a new rule, which
-        // these tests do not do; it still has to be resolvable for the component to construct.
-        _jim = new JimApplication(new Mock<IRepository>().Object);
+        // The tab reads every Synchronisation Rule's name when it opens, to flag a taken name as it is typed (#3271);
+        // otherwise it reaches for the application layer only when a Connected System is chosen on a new rule, which
+        // these tests do not do.
+        var repository = new Mock<IRepository>();
+        _connectedSystems = new Mock<IConnectedSystemRepository>();
+        repository.Setup(r => r.ConnectedSystems).Returns(_connectedSystems.Object);
+        _jim = new JimApplication(repository.Object);
         Services.AddSingleton<IJimApplicationFactory>(new FakeJimApplicationFactory(_jim));
     }
 
@@ -80,6 +87,37 @@ public class SyncRuleDetailsTabTests : JimComponentTestContext
         var options = cut.FindComponents<MudBlazor.MudSelectItem<string>>().Select(i => i.Instance.Value);
         Assert.That(options, Is.EqualTo(new[] { "2", "1" }));
     }
+
+    [TestCase("Finance Export")]
+    [TestCase(" finance EXPORT ")]
+    public void SyncRuleDetailsTab_AnotherRulesNameIgnoringCaseOrSpaces_IsFlaggedAsTyped(string name)
+    {
+        // Synchronisation Rule names are unique across JIM, ignoring case and surrounding spaces (#3271).
+        _connectedSystems.Setup(r => r.GetSyncRuleIdsAndNamesAsync())
+            .ReturnsAsync(new List<NamedItem<int>> { new(3, "Provision Users"), new(56, "Finance Export") });
+        var cut = Render<SyncRuleDetailsTab>(p => p.Add(c => c.SyncRule, ProvisioningRule()));
+
+        NameField(cut).Find("input").Input(name);
+
+        cut.WaitForAssertion(() => Assert.That(NameField(cut).Instance.ValidationErrors,
+            Has.Some.StartsWith("There is already a Synchronisation Rule named 'Finance Export'.")));
+    }
+
+    [Test]
+    public void SyncRuleDetailsTab_ItsOwnNameInAnotherCase_IsNotFlagged()
+    {
+        _connectedSystems.Setup(r => r.GetSyncRuleIdsAndNamesAsync())
+            .ReturnsAsync(new List<NamedItem<int>> { new(3, "Provision Users"), new(56, "Finance Export") });
+        var cut = Render<SyncRuleDetailsTab>(p => p.Add(c => c.SyncRule, ProvisioningRule()));
+
+        NameField(cut).Find("input").Input("PROVISION USERS");
+
+        cut.WaitForAssertion(() => Assert.That(NameField(cut).Instance.ValidationErrors, Is.Empty));
+    }
+
+    private static IRenderedComponent<MudBlazor.MudTextField<string>> NameField(IRenderedComponent<SyncRuleDetailsTab> cut) =>
+        cut.FindComponents<MudBlazor.MudTextField<string>>().Single(c =>
+            c.Instance.UserAttributes.TryGetValue("data-testid", out var marker) && Equals(marker, "jim-sync-rule-name"));
 
     private static SyncRule ProvisioningRule() => new()
     {

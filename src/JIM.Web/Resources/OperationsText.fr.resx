@@ -29,6 +29,9 @@
   <data name="ScheduleEditorNameRequired" xml:space="preserve">
     <value>Le nom est obligatoire</value>
   </data>
+  <data name="ScheduleEditorNameTaken" xml:space="preserve">
+    <value>Il existe déjà une planification nommée « {0} ». Les noms sont comparés sans tenir compte de la casse ni des espaces en début ou en fin de nom.</value>
+  </data>
   <data name="ScheduleEditorNameBuiltInHelp" xml:space="preserve">
     <value>Il s’agit d’une planification intégrée ; son nom ne peut pas être modifié.</value>
   </data>

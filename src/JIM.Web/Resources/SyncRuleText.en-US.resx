@@ -293,4 +293,7 @@
   <data name="ContributedKeepHelp" xml:space="preserve">
     <value>The values stay in place. Each still records the Connected System it came from, and its change history still names this Synchronization Rule, but JIM can no longer recall them; a new inbound Attribute Flow would be needed to change them later.</value>
   </data>
+  <data name="NameTaken" xml:space="preserve">
+    <value>There is already a Synchronization Rule named '{0}'. Names are unique across JIM, and are compared ignoring case and leading or trailing spaces.</value>
+  </data>
 </root>

@@ -36,8 +36,9 @@
                                 @OperationsText.ScheduleEditorBuiltInNotice
                             </MudAlert>
                         }
-                        <MudTextField @bind-Value="_schedule.Name" Immediate="true" Label="@CommonText.ColumnName" Variant="Variant.Outlined"
+                        <MudTextField @ref="_nameField" @bind-Value="_schedule.Name" Immediate="true" Label="@CommonText.ColumnName" Variant="Variant.Outlined"
                                       Required="true" RequiredError="@OperationsText.ScheduleEditorNameRequired"
+                                      Validation="@(new Func<string?, string?>(ValidateName))" data-testid="jim-schedule-name"
                                       ReadOnly="@_schedule.BuiltIn"
                                       HelperText="@(_schedule.BuiltIn ? OperationsText.ScheduleEditorNameBuiltInHelp : OperationsText.ScheduleEditorNameHelp)" />
 
@@ -501,6 +502,11 @@
     public Guid? ScheduleId { get; set; }
 
     private Schedule? _schedule;
+    private MudTextField<string>? _nameField;
+
+    // #3272: Schedule names are unique, ignoring case and leading or trailing spaces. Read when the dialog opens; the
+    // save is refused for a name saved by someone else since.
+    private NameClashCheck<Guid> _nameCheck = new([], OperationsText.ScheduleEditorNameTaken);
     private bool _loading = true;
     private bool _saving;
     private int _activeTab;
@@ -562,6 +568,8 @@
         // Load Connected Systems for step configuration
         using var jim = JimFactory.Create();
         _connectedSystemNames = await jim.ConnectedSystems.GetConnectedSystemNamesAsync();
+        _nameCheck = new NameClashCheck<Guid>(await jim.Scheduler.GetScheduleIdsAndNamesAsync(),
+            OperationsText.ScheduleEditorNameTaken, ScheduleId);
 
         if (ScheduleId.HasValue)
         {
@@ -815,6 +823,9 @@
         if (_schedule == null || string.IsNullOrWhiteSpace(_schedule.Name))
             return false;
 
+        if (!_nameCheck.IsFree(_schedule.Name))
+            return false;
+
         if (_schedule.TriggerType == ScheduleTriggerType.Cron)
         {
             if (_patternType != SchedulePatternType.Custom && _selectedDays.Count == 0)
@@ -825,6 +836,8 @@
 
         return true;
     }
+
+    private string? ValidateName(string? name) => _nameCheck.Validate(name);
 
     private async Task SaveAsync()
     {
@@ -937,6 +950,9 @@
                     Snackbar.Add(OperationsText.ScheduleEditorNotFound, Severity.Error);
                     return;
                 }
+
+                // #3272: checked before the steps below are written, so a refused rename leaves them as they were.
+                await jim.Scheduler.EnsureScheduleNameIsUniqueAsync(_schedule.Name, _schedule.Id);
 
                 // Copy changed values to the fresh DB entity (NOT touching Steps collection)
                 dbSchedule.Name = _schedule.Name;
@@ -1062,6 +1078,15 @@
             }
 
             MudDialog.Close(DialogResult.Ok(true));
+        }
+        catch (Exception ex) when (ex is JIM.Application.Exceptions.NameConflictException or JIM.Models.Exceptions.NameNotUniqueException)
+        {
+            // A Schedule saved by someone else since the dialog opened has the name: the refusal stays on the name field
+            // until the name changes, and the dialog stays open (#3272). Nothing was saved.
+            _nameCheck.RefusedByServer(_schedule.Name, ex.ToDisplayText());
+            _activeTab = 0;
+            if (_nameField != null)
+                await _nameField.ValidateAsync();
         }
         catch (Exception ex)
         {

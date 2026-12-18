@@ -645,7 +645,17 @@
         }
 
         var user = await Helpers.GetUserAsync(jim, AuthenticationStateTask);
-        await jim.ConnectedSystems.UpdateConnectedSystemAsync(ConnectedSystem, user, changeReason);
+        try
+        {
+            await jim.ConnectedSystems.UpdateConnectedSystemAsync(ConnectedSystem, user, changeReason);
+        }
+        catch (Exception ex) when (ex is JIM.Application.Exceptions.NameConflictException or JIM.Models.Exceptions.NameNotUniqueException)
+        {
+            // #3271: every tab saves the whole Connected System, so a taken name typed on the Details tab, which says why
+            // there, refuses this save too. Nothing was saved.
+            Snackbar.Add(ex.ToDisplayText(), Severity.Error);
+            return;
+        }
         _managesExchangeAsStored = ConnectedSystem.ManagesExchangeRecipients;
         _settingWarnings = results.Where(result => result.IsWarning).ToList();
         Snackbar.Add(_settingWarnings.Count == 0 ? ConnectedSystemText.SettingsTabSavedSnackbar : ConnectedSystemText.SettingsTabSavedWithWarningsSnackbar,

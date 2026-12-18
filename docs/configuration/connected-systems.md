@@ -31,6 +31,8 @@ properties:
 
 Every Connected System is associated with a [connector](../connectors/index.md) that knows how to talk to its kind of external store, and holds a Connector Space of imported objects, a discovered schema, and (where applicable) a partition and container hierarchy.
 
+Connected System names are unique, ignoring case and leading or trailing spaces, so a script naming one finds exactly one. A taken name is refused (`409 Conflict` from the REST API), but a Connected System's own name can change case.
+
 ## :material-server-network-outline: What a Connected System contains
 
 - **Connection details**<br /> How to reach the external system: server address, credentials, file path, and other connector-specific settings. The Settings tab groups these into a collapsible accordion by category (Connectivity, General, Export, and so on) so dense connector configuration stays easy to scan. Credentials and other secret settings, such as a password or a client secret, are encrypted at rest, whether entered in the portal, the REST API or PowerShell.

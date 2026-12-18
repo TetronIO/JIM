@@ -2,6 +2,7 @@
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
 using JIM.Models.Staging.DTOs;
+using JIM.Models.Utility;
 
 namespace JIM.Models.Staging;
 
@@ -18,9 +19,10 @@ namespace JIM.Models.Staging;
 public static class RunProfileNames
 {
     /// <summary>
-    /// The form a Run Profile name is compared in: leading and trailing spaces removed, in lower case.
+    /// The form a Run Profile name is compared in: leading and trailing spaces removed, in lower case. The same rule as
+    /// every other name an administrator picks something by (<see cref="UniqueNames"/>).
     /// </summary>
-    public static string Normalise(string? name) => (name ?? string.Empty).Trim(' ').ToLowerInvariant();
+    public static string Normalise(string? name) => UniqueNames.Normalise(name);
 
     /// <summary>
     /// Whether two Run Profile names are the same name for the purposes of uniqueness.
