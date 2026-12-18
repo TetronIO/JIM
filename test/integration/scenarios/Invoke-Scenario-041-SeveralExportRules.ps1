@@ -620,7 +620,7 @@ try {
         $notSales = @($baseScope.criteria) | Where-Object { "$($_.comparisonType)" -eq 'NotEquals' -and "$($_.stringValue)" -eq 'Sales' } |
             Select-Object -First 1
         if (-not $notSales) { throw "The base rule's 'Department is not Sales' criterion was not found" }
-        Remove-JIMScopingCriterion -SyncRuleId $baseRule.id -GroupId $baseScope.id -CriterionId $notSales.id -Force | Out-Null
+        Remove-JIMScopingCriterion -SyncRuleId $baseRule.id -GroupId $baseScope.id -CriterionId $notSales.id -Confirm:$false | Out-Null
 
         # Both rules now write the same attributes to Ana's and Eve's accounts, which is an overlap until one goes.
         Invoke-HrCycle -Config $config -Label "DeleteManagingRule (base rule covers Sales)" -AllowOverlap | Out-Null
