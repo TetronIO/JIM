@@ -217,7 +217,7 @@ Reading the certificate again at the moment you confirm is what makes a change d
 Note what trusting the certificate does and does not cover. JIM's store answers one question, "do we trust the issuer", so it waives an unknown certificate authority and nothing else. An expired certificate is not a trust gap and is still refused; a certificate issued for a different name is an interception signal, so connect using a name the certificate carries rather than adding it to the store. JIM offers the action only where trusting genuinely fixes the failure, so it does not appear in those cases.
 
 !!! danger "Skip Validation is deprecated, and hides certificate changes"
-    Skip Validation (Insecure) accepts whatever the provider presents, now and in future, so a certificate that changes, expires or is swapped for an attacker's passes silently. It is deprecated and will be removed in JIM 2.0. Saving a Connected System that uses it succeeds with a warning, in the portal, the REST API and `Set-JIMConnectedSystem`, and each connection logs a warning. Switch to Full Validation and trust the certificate the provider presents: it is one action on the failure itself, and it keeps JIM checking that the certificate has not changed.
+    Skip Validation (Insecure) accepts whatever the provider presents, now and in future, so a certificate that changes, expires or is swapped for an attacker's passes silently. It is deprecated and will be removed in JIM 2.0; saving with it warns. Switch to Full Validation and trust the presented certificate instead: one action on the failure, and JIM keeps checking the certificate has not changed.
 
 To do the same from a script:
 
