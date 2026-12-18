@@ -13,6 +13,14 @@ public class TrustedCertificateDetailDto
     public Guid Id { get; set; }
     public string Name { get; set; } = null!;
     public string Thumbprint { get; set; } = null!;
+
+    /// <summary>
+    /// The certificate's SHA-256 fingerprint, uppercase hexadecimal with no separators: the fingerprint to compare
+    /// against the one a certificate authority publishes. Null where JIM could not read the certificate to work it out
+    /// (a certificate registered by file path whose file is missing).
+    /// </summary>
+    public string? FingerprintSha256 { get; set; }
+
     public string Subject { get; set; } = null!;
     public string Issuer { get; set; } = null!;
     public string SerialNumber { get; set; } = null!;
@@ -55,6 +63,7 @@ public class TrustedCertificateDetailDto
             Id = entity.Id,
             Name = entity.Name,
             Thumbprint = entity.Thumbprint,
+            FingerprintSha256 = entity.FingerprintSha256,
             Subject = entity.Subject,
             Issuer = entity.Issuer,
             SerialNumber = entity.SerialNumber,

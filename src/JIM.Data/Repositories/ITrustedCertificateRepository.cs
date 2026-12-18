@@ -46,4 +46,10 @@ public interface ITrustedCertificateRepository
     /// Checks if a certificate with the given thumbprint already exists.
     /// </summary>
     Task<bool> ExistsByThumbprintAsync(string thumbprint);
+
+    /// <summary>
+    /// Records a certificate's SHA-256 fingerprint, leaving everything else about it, its audit stamp included, as it
+    /// is: the fingerprint is derived from the certificate, not a change anyone made.
+    /// </summary>
+    Task SetFingerprintSha256Async(Guid id, string fingerprintSha256);
 }

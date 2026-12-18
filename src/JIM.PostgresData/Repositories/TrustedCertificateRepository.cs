@@ -99,4 +99,11 @@ public class TrustedCertificateRepository : ITrustedCertificateRepository
         return await Repository.Database.TrustedCertificates
             .AnyAsync(c => c.Thumbprint == thumbprint);
     }
+
+    public async Task SetFingerprintSha256Async(Guid id, string fingerprintSha256)
+    {
+        await Repository.Database.TrustedCertificates
+            .Where(c => c.Id == id)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(c => c.FingerprintSha256, fingerprintSha256));
+    }
 }

@@ -1083,6 +1083,12 @@ public class JimDbContext : DbContext
             .HasIndex(tc => tc.Thumbprint)
             .IsUnique();
 
+        // TrustedCertificate: the SHA-256 fingerprint is unique too (#3289), and indexed for lookup by it. Null where
+        // it is not yet known, which a unique index allows any number of.
+        modelBuilder.Entity<TrustedCertificate>()
+            .HasIndex(tc => tc.FingerprintSha256)
+            .IsUnique();
+
         // Performance indexes for frequently queried tables
         // ConnectedSystemObject: composite index for lookups by system and type. Id is the trailing key so that a
         // synchronisation paging one Object Type at a time (#2492) walks its keyset cursor within the type on the

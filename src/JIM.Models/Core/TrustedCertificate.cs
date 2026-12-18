@@ -33,6 +33,18 @@ public class TrustedCertificate : IAuditable
     public string Thumbprint { get; set; } = null!;
 
     /// <summary>
+    /// The certificate's SHA-256 fingerprint, uppercase and unseparated: the fingerprint to compare against the one a
+    /// certificate authority publishes. Null where it is not known: a certificate registered by file path whose file
+    /// could not be read when JIM worked it out.
+    /// </summary>
+    /// <remarks>
+    /// Recorded when the certificate is added. Certificates added before the fingerprint was recorded have it worked
+    /// out at start-up (<c>CertificateServer.RecordMissingFingerprintsAsync</c>). Like <see cref="Thumbprint"/>, an
+    /// identifier only.
+    /// </remarks>
+    public string? FingerprintSha256 { get; set; }
+
+    /// <summary>
     /// Certificate subject (CN, O, OU, etc.).
     /// </summary>
     public string Subject { get; set; } = null!;

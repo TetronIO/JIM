@@ -119,6 +119,7 @@ public class CertificateServer : ICertificateProvider
                 Id = TimeOrderedIds.New(),
                 Name = name,
                 Thumbprint = thumbprint,
+                FingerprintSha256 = CertificateFingerprint.Sha256(x509Cert),
                 Subject = x509Cert.Subject,
                 Issuer = x509Cert.Issuer,
                 SerialNumber = x509Cert.SerialNumber,
@@ -205,6 +206,7 @@ public class CertificateServer : ICertificateProvider
                 Id = TimeOrderedIds.New(),
                 Name = name,
                 Thumbprint = thumbprint,
+                FingerprintSha256 = CertificateFingerprint.Sha256(x509Cert),
                 Subject = x509Cert.Subject,
                 Issuer = x509Cert.Issuer,
                 SerialNumber = x509Cert.SerialNumber,
@@ -763,6 +765,50 @@ public class CertificateServer : ICertificateProvider
     };
 
     #endregion
+
+    /// <summary>
+    /// Works out the SHA-256 fingerprint of every certificate in the store that does not have one recorded: those
+    /// added before JIM recorded it. Runs at start-up.
+    /// </summary>
+    /// <returns>How many fingerprints were recorded.</returns>
+    /// <remarks>
+    /// A certificate whose data cannot be read (a file registered by path that is missing or unreadable) keeps an
+    /// unknown fingerprint, and is tried again at the next start. So does one whose file now holds a different
+    /// certificate from the one its thumbprint names: recording that file's fingerprint would describe a certificate
+    /// the store never added.
+    /// </remarks>
+    public async Task<int> RecordMissingFingerprintsAsync()
+    {
+        var missing = (await Application.Repository.TrustedCertificates.GetAllAsync())
+            .Where(c => string.IsNullOrEmpty(c.FingerprintSha256))
+            .ToList();
+
+        if (missing.Count == 0)
+            return 0;
+
+        var recorded = 0;
+        foreach (var certificate in missing)
+        {
+            var der = await GetDerEncodedDataAsync(certificate);
+            if (der == null)
+                continue;
+
+            using var x509 = X509CertificateLoader.LoadCertificate(der);
+            if (!string.Equals(x509.Thumbprint, certificate.Thumbprint, StringComparison.OrdinalIgnoreCase))
+            {
+                Log.Warning("RecordMissingFingerprintsAsync: Trusted certificate '{Name}' (ID: {Id}) no longer holds the certificate it was added with, so its SHA-256 fingerprint is left unknown",
+                    LogSanitiser.Sanitise(certificate.Name), certificate.Id);
+                continue;
+            }
+
+            await Application.Repository.TrustedCertificates.SetFingerprintSha256Async(certificate.Id, CertificateFingerprint.Sha256(x509));
+            recorded++;
+        }
+
+        Log.Information("RecordMissingFingerprintsAsync: Recorded the SHA-256 fingerprint of {Recorded} of {Missing} trusted certificate(s) that had none",
+            recorded, missing.Count);
+        return recorded;
+    }
 
     /// <summary>
     /// Gets the enabled certificates trusted for Connectors, as X509Certificate2 objects.
