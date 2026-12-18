@@ -61,7 +61,7 @@ public class MvoChangeValuePersistenceDatabaseTests
         const decimal decimalValue = 0.75m;
 
         await using var seedContext = NewContext();
-        var mvoType = new MetaverseObjectType { Name = $"TestType-{Guid.NewGuid():N}", PluralName = "TestTypes" };
+        var mvoType = new MetaverseObjectType { Name = $"TestType-{Guid.NewGuid():N}", PluralName = $"TestTypes {Guid.NewGuid():N}" };
         var longAttr = new MetaverseAttribute { Name = $"accountExpires-{Guid.NewGuid():N}", Type = AttributeDataType.LongNumber };
         var decimalAttr = new MetaverseAttribute { Name = $"fte-{Guid.NewGuid():N}", Type = AttributeDataType.Decimal };
         var mvo = new MetaverseObject { Id = Guid.NewGuid(), Type = mvoType, Created = DateTime.UtcNow };
@@ -117,7 +117,7 @@ public class MvoChangeValuePersistenceDatabaseTests
     public async Task ChangeHistoryWritePaths_ContributorKindAndClaimType_PersistAsync(bool bulkPath)
     {
         await using var seedContext = NewContext();
-        var mvoType = new MetaverseObjectType { Name = $"TestType-{Guid.NewGuid():N}", PluralName = "TestTypes" };
+        var mvoType = new MetaverseObjectType { Name = $"TestType-{Guid.NewGuid():N}", PluralName = $"TestTypes {Guid.NewGuid():N}" };
         var givenNameAttr = new MetaverseAttribute { Name = $"givenName-{Guid.NewGuid():N}", Type = AttributeDataType.Text };
         var typeAttr = new MetaverseAttribute { Name = $"type-{Guid.NewGuid():N}", Type = AttributeDataType.Text };
         var mvo = new MetaverseObject { Id = Guid.NewGuid(), Type = mvoType, Created = DateTime.UtcNow };
@@ -174,7 +174,7 @@ public class MvoChangeValuePersistenceDatabaseTests
     public async Task ChangeHistoryWritePaths_AttributePlurality_PersistsAsync(bool bulkPath)
     {
         await using var seedContext = NewContext();
-        var mvoType = new MetaverseObjectType { Name = $"TestType-{Guid.NewGuid():N}", PluralName = "TestTypes" };
+        var mvoType = new MetaverseObjectType { Name = $"TestType-{Guid.NewGuid():N}", PluralName = $"TestTypes {Guid.NewGuid():N}" };
         var singleValued = new MetaverseAttribute { Name = $"jobTitle-{Guid.NewGuid():N}", Type = AttributeDataType.Text, AttributePlurality = AttributePlurality.SingleValued };
         var multiValued = new MetaverseAttribute { Name = $"proxyAddresses-{Guid.NewGuid():N}", Type = AttributeDataType.Text, AttributePlurality = AttributePlurality.MultiValued };
         var mvo = new MetaverseObject { Id = Guid.NewGuid(), Type = mvoType, Created = DateTime.UtcNow };
@@ -228,7 +228,7 @@ public class MvoChangeValuePersistenceDatabaseTests
     {
         // Arrange: a persisted MVO and Synchronisation Rule so the change graph's FKs resolve
         await using var seedContext = NewContext();
-        var mvoType = new MetaverseObjectType { Name = $"TestType-{Guid.NewGuid():N}", PluralName = "TestTypes" };
+        var mvoType = new MetaverseObjectType { Name = $"TestType-{Guid.NewGuid():N}", PluralName = $"TestTypes {Guid.NewGuid():N}" };
         var mvo = new MetaverseObject { Id = Guid.NewGuid(), Type = mvoType, Created = DateTime.UtcNow };
         var connectorDefinition = new ConnectorDefinition { Name = $"Connector-{Guid.NewGuid():N}", BuiltIn = true };
         var connectedSystem = new ConnectedSystem { Name = $"System-{Guid.NewGuid():N}", ConnectorDefinition = connectorDefinition };
@@ -293,7 +293,7 @@ public class MvoChangeValuePersistenceDatabaseTests
         const decimal decimalValue = 0.25m;
 
         await using var seedContext = NewContext();
-        var mvoType = new MetaverseObjectType { Name = $"TestType-{Guid.NewGuid():N}", PluralName = "TestTypes" };
+        var mvoType = new MetaverseObjectType { Name = $"TestType-{Guid.NewGuid():N}", PluralName = $"TestTypes {Guid.NewGuid():N}" };
         var longAttr = new MetaverseAttribute { Name = $"pwdLastSet-{Guid.NewGuid():N}", Type = AttributeDataType.LongNumber };
         var decimalAttr = new MetaverseAttribute { Name = $"fte-{Guid.NewGuid():N}", Type = AttributeDataType.Decimal };
         var refAttr = new MetaverseAttribute { Name = $"manager-{Guid.NewGuid():N}", Type = AttributeDataType.Reference };
@@ -507,7 +507,7 @@ public class MvoChangeValuePersistenceDatabaseTests
         int nameAttrId;
         await using (var seedContext = NewContext())
         {
-            var mvoType = new MetaverseObjectType { Name = $"TestType-{Guid.NewGuid():N}", PluralName = "TestTypes" };
+            var mvoType = new MetaverseObjectType { Name = $"TestType-{Guid.NewGuid():N}", PluralName = $"TestTypes {Guid.NewGuid():N}" };
             var seededAttr = new MetaverseAttribute { Name = $"displayName-{Guid.NewGuid():N}", Type = AttributeDataType.Text };
             seedContext.AddRange(mvoType, seededAttr);
             await seedContext.SaveChangesAsync();
@@ -578,7 +578,7 @@ public class MvoChangeValuePersistenceDatabaseTests
     private async Task<(MetaverseObject Mvo, Guid ActivityId)> SeedObjectAndActivityAsync()
     {
         await using var seedContext = NewContext();
-        var mvoType = new MetaverseObjectType { Name = $"TestType-{Guid.NewGuid():N}", PluralName = "TestTypes" };
+        var mvoType = new MetaverseObjectType { Name = $"TestType-{Guid.NewGuid():N}", PluralName = $"TestTypes {Guid.NewGuid():N}" };
         var mvo = new MetaverseObject { Id = Guid.NewGuid(), Type = mvoType, Created = DateTime.UtcNow };
         var activity = new Activity
         {

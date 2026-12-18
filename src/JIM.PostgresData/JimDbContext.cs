@@ -280,8 +280,8 @@ public class JimDbContext : DbContext
     }
 
     /// <inheritdoc cref="DbContext.SaveChanges(bool)"/>
-    /// <exception cref="JIM.Models.Exceptions.NameNotUniqueException">A Connected System, Synchronisation Rule or Schedule
-    /// name clashed with another's (#3271, #3272); see <see cref="RefuseNameClash"/>.</exception>
+    /// <exception cref="JIM.Models.Exceptions.NameNotUniqueException">A name one of the <see cref="NameIndexes"/> keeps unique
+    /// clashed with another's (#3271, #3272, #3298); see <see cref="RefuseNameClash"/>.</exception>
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         try
@@ -295,8 +295,8 @@ public class JimDbContext : DbContext
     }
 
     /// <inheritdoc cref="DbContext.SaveChangesAsync(bool, CancellationToken)"/>
-    /// <exception cref="JIM.Models.Exceptions.NameNotUniqueException">A Connected System, Synchronisation Rule or Schedule
-    /// name clashed with another's (#3271, #3272); see <see cref="RefuseNameClash"/>.</exception>
+    /// <exception cref="JIM.Models.Exceptions.NameNotUniqueException">A name one of the <see cref="NameIndexes"/> keeps unique
+    /// clashed with another's (#3271, #3272, #3298); see <see cref="RefuseNameClash"/>.</exception>
     public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         try
@@ -310,11 +310,11 @@ public class JimDbContext : DbContext
     }
 
     /// <summary>
-    /// A save one of the name indexes refused (#3271, #3272), which the servers' own check only lets happen when two saves
-    /// race. Nothing in the save was written. The rows it would have inserted are let go, so the next save on this
-    /// context does not try them again; edits to rows already stored stay pending, so a caller holding the edited entity
-    /// (the portal's Synchronisation Rule editor, for one) keeps the administrator's changes and is refused again until
-    /// the name is changed.
+    /// A save one of the name indexes refused (#3271, #3272, #3298), which the servers' own check only lets happen when
+    /// two saves race. Nothing in the save was written. The rows it would have inserted are let go, so the next save on
+    /// this context does not try them again; edits to rows already stored stay pending, so a caller holding the edited
+    /// entity (the portal's Synchronisation Rule editor, for one) keeps the administrator's changes and is refused again
+    /// until the name is changed.
     /// </summary>
     private JIM.Models.Exceptions.NameNotUniqueException RefuseNameClash(string clash, DbUpdateException cause)
     {
@@ -921,6 +921,11 @@ public class JimDbContext : DbContext
         // lower(btrim("Name")), NameIndexes.ConnectedSystems and NameIndexes.SyncRules, which EF cannot model; the
         // UniqueConnectedSystemSyncRuleAndScheduleNames migration creates them as raw SQL. The server checks first
         // (UniqueNames), so an index only decides a race, which SaveChanges reports as a NameNotUniqueException.
+
+        // #3298: the same for Metaverse Attribute names, Metaverse Object Type names and plural names, and Data Generation
+        // Template names: NameIndexes.MetaverseAttributes, MetaverseObjectTypes, MetaverseObjectTypePluralNames and
+        // ExampleDataTemplates, created by the UniqueMetaverseAndTemplateNames migration. The plain "Name" indexes the
+        // model declares on these tables stay; they serve exact-name lookups.
 
         // An ObjectMatchingRule belongs to either a SyncRule or a ConnectedSystemObjectType, never both, and which
         // one decides what the rule is: owned by an Object Type it matches every account of that type (Simple

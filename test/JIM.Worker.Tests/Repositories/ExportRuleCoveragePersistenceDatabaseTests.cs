@@ -335,7 +335,7 @@ public class ExportRuleCoveragePersistenceDatabaseTests
         var connectorDefinition = new ConnectorDefinition { Name = $"Test Connector {Guid.NewGuid():N}", BuiltIn = true };
         var system = new ConnectedSystem { Name = $"Test System {Guid.NewGuid():N}", ConnectorDefinition = connectorDefinition };
         var csType = new ConnectedSystemObjectType { Name = "user", ConnectedSystem = system, Selected = true };
-        var mvType = new MetaverseObjectType { Name = $"Person {Guid.NewGuid():N}", PluralName = "People" };
+        var mvType = new MetaverseObjectType { Name = $"Person {Guid.NewGuid():N}", PluralName = $"People {Guid.NewGuid():N}" };
         seed.AddRange(connectorDefinition, system, csType, mvType);
 
         var syncRules = Enumerable.Range(1, rules).Select(i => new SyncRule

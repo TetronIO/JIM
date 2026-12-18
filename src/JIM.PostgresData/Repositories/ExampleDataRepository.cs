@@ -7,6 +7,7 @@ using JIM.Models.Core.DTOs;
 using JIM.Models.ExampleData;
 using JIM.Models.ExampleData.DTOs;
 using JIM.Models.Staging;
+using JIM.Models.Utility;
 using Microsoft.EntityFrameworkCore;
 using Serilog;
 using System.Diagnostics;
@@ -143,6 +144,16 @@ public class ExampleDataRepository : IExampleDataRepository
         }).ToListAsync();
 
         return templates;
+    }
+
+    public async Task<IEnumerable<NamedItem<int>>> GetTemplateIdsAndNamesAsync()
+    {
+        // A projection: an entity query on a tracking context would hand back the instance a rename has already edited,
+        // and the template would clash with its own new name (#3298).
+        return await Repository.Database.ExampleDataTemplates
+            .AsNoTracking()
+            .Select(t => new NamedItem<int>(t.Id, t.Name))
+            .ToListAsync();
     }
 
     public async Task<ExampleDataTemplate?> GetTemplateAsync(string name)

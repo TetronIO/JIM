@@ -610,4 +610,8 @@
     <value>This is a built-in template, so it cannot be changed or deleted. Duplicate it to make a version you can change.</value>
     <comment>Notice on a built-in template, shown above its Duplicate button.</comment>
   </data>
+  <data name="TemplateNameTaken" xml:space="preserve">
+    <value>There is already a Data Generation Template named '{0}'. Names are compared ignoring case and leading or trailing spaces.</value>
+    <comment>Shown on the name field as a template name is typed; {0} is the name of the template that already has it, as stored.</comment>
+  </data>
 </root>

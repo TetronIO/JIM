@@ -34,12 +34,12 @@ function Set-JIMMetaverseObjectType {
         An Object Type from the pipeline, for example from Get-JIMMetaverseObjectType.
 
     .PARAMETER NewName
-        A new singular name for the Object Type. It must be unique, ignoring case. A built-in Object Type cannot be
-        renamed.
+        A new singular name for the Object Type. It must be unique, ignoring case and surrounding spaces. A built-in
+        Object Type cannot be renamed.
 
     .PARAMETER PluralName
-        A new plural name for the Object Type. It must be unique, ignoring case. A built-in Object Type keeps its
-        plural name.
+        A new plural name for the Object Type. It must be unique, ignoring case and surrounding spaces. A built-in
+        Object Type keeps its plural name.
 
     .PARAMETER Icon
         The name of the Material Design icon the portal shows for the Object Type, such as Devices or AccountCircle. A name

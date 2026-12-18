@@ -28,10 +28,10 @@
     <value>Cannot rename or re-icon built-in Metaverse Object Type '{0}'.</value>
   </data>
   <data name="ObjectTypeNameExists" xml:space="preserve">
-    <value>A Metaverse Object Type named '{0}' already exists.</value>
+    <value>There is already a Metaverse Object Type named '{0}'. Metaverse Object Type names must be unique, ignoring case and leading or trailing spaces.</value>
   </data>
   <data name="ObjectTypePluralNameExists" xml:space="preserve">
-    <value>A Metaverse Object Type with plural name '{0}' already exists.</value>
+    <value>There is already a Metaverse Object Type with the plural name '{0}'. Plural names must be unique, ignoring case and leading or trailing spaces.</value>
   </data>
   <data name="ObjectTypeBuiltInCannotDelete" xml:space="preserve">
     <value>Cannot delete built-in Metaverse Object Type '{0}'.</value>
@@ -47,7 +47,7 @@
     <value>Cannot rename built-in Metaverse Attribute '{0}'.</value>
   </data>
   <data name="AttributeNameExists" xml:space="preserve">
-    <value>A Metaverse Attribute named '{0}' already exists (names are compared case-insensitively).</value>
+    <value>There is already a Metaverse Attribute named '{0}'. Metaverse Attribute names must be unique, ignoring case and leading or trailing spaces.</value>
   </data>
   <data name="AttributeRenameReadByExpressions" xml:space="preserve">
     <value>Metaverse Attribute '{0}' cannot be renamed while Expressions read it by name. Change these first:</value>
@@ -247,7 +247,7 @@
     <value>Built-in Data Generation Templates cannot be deleted.</value>
   </data>
   <data name="ExampleTemplateNameExists" xml:space="preserve">
-    <value>A Data Generation Template named '{0}' already exists.</value>
+    <value>There is already a Data Generation Template named '{0}'. Data Generation Template names must be unique, ignoring case and leading or trailing spaces.</value>
   </data>
   <data name="ExampleAttributeOnType" xml:space="preserve">
     <value>'{0}' on '{1}'</value>

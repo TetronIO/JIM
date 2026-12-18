@@ -100,8 +100,10 @@ public partial class MetaverseRepository : IMetaverseRepository
 
         // Exact case-insensitive equality (not EF.Functions.ILike, which treats %, _ and \ in the
         // value as wildcards: a type named "Group" would otherwise be reachable by the pattern
-        // "Gr_up"). EF translates ToLower() to PostgreSQL's lower().
-        return await query.SingleOrDefaultAsync(q => q.Name.ToLower() == name.ToLower());
+        // "Gr_up"). EF translates ToLower() to PostgreSQL's lower(), and Trim(' ') to btrim(.., ' '), so this compares
+        // names as the unique index IX_MetaverseObjectTypes_LowerTrimName does and can match at most one (#3298).
+        var key = name.Trim(' ').ToLower();
+        return await query.SingleOrDefaultAsync(q => q.Name.Trim(' ').ToLower() == key);
     }
 
     public async Task<MetaverseObjectType?> GetMetaverseObjectTypeByPluralNameAsync(string pluralName, bool includeChildObjects)
@@ -110,8 +112,10 @@ public partial class MetaverseRepository : IMetaverseRepository
         if (includeChildObjects)
             query = query.Include(q => q.Attributes);
 
-        // Exact case-insensitive equality; see the comment on GetMetaverseObjectTypeAsync(string, ...) above.
-        return await query.SingleOrDefaultAsync(q => q.PluralName.ToLower() == pluralName.ToLower());
+        // Exact case-insensitive equality, ignoring surrounding spaces as IX_MetaverseObjectTypes_LowerTrimPluralName does;
+        // see the comment on GetMetaverseObjectTypeAsync(string, ...) above.
+        var key = pluralName.Trim(' ').ToLower();
+        return await query.SingleOrDefaultAsync(q => q.PluralName.Trim(' ').ToLower() == key);
     }
 
     public async Task CreateMetaverseObjectTypeAsync(MetaverseObjectType metaverseObjectType)
@@ -490,12 +494,14 @@ public partial class MetaverseRepository : IMetaverseRepository
         if (withChangeTracking)
             query = query.AsTracking();
 
-        // Resolve case-insensitively: attribute names are unique case-insensitively (enforced on create/rename), so a
-        // differing-case lookup is unambiguous, and callers such as the hasAttribute: search resolve a typed / URL name
-        // that need not match the stored casing. LOWER() equality rather than ILIKE, because an attribute name may
-        // contain '_' or '%', which ILIKE would treat as wildcards.
-        var lowered = name.ToLower();
-        return await query.SingleOrDefaultAsync(x => x.Name.ToLower() == lowered);
+        // Resolve case-insensitively and ignoring surrounding spaces: attribute names are unique that way (#3298, the
+        // unique index IX_MetaverseAttributes_LowerTrimName), so such a lookup is unambiguous, and callers such as the
+        // hasAttribute: search resolve a typed / URL name that need not match the stored casing. Seeding relies on it
+        // too: a built-in attribute an administrator already created by the same name is found and reused, rather than
+        // created again and refused by the index. LOWER() equality rather than ILIKE, because an attribute name may
+        // contain '_' or '%', which ILIKE would treat as wildcards; Trim(' ') becomes btrim(.., ' ').
+        var key = name.Trim(' ').ToLower();
+        return await query.SingleOrDefaultAsync(x => x.Name.Trim(' ').ToLower() == key);
     }
 
     public async Task<List<MetaverseAttributeStandardMapping>> GetStandardMappingsForObjectTypeAsync(int metaverseObjectTypeId)
@@ -567,19 +573,25 @@ public partial class MetaverseRepository : IMetaverseRepository
             .CountAsync();
     }
 
-    public async Task<bool> IsMetaverseAttributeNameUniqueAsync(string name, int? excludeAttributeId = null)
-    {
-        // Case-insensitive comparison (lower(Name) = lower(@name)); names are stored/returned as-is.
-        var lowered = name.ToLower();
-        var query = Repository.Database.MetaverseAttributes.Where(a => a.Name.ToLower() == lowered);
-        if (excludeAttributeId.HasValue)
-        {
-            var excludeId = excludeAttributeId.Value;
-            query = query.Where(a => a.Id != excludeId);
-        }
+    // Projections: an entity query on a tracking context would hand back the instance a rename has already edited, and
+    // the item would clash with its own new name (#3298).
+    public async Task<IEnumerable<NamedItem<int>>> GetMetaverseAttributeIdsAndNamesAsync() =>
+        await Repository.Database.MetaverseAttributes
+            .AsNoTracking()
+            .Select(a => new NamedItem<int>(a.Id, a.Name))
+            .ToListAsync();
 
-        return !await query.AnyAsync();
-    }
+    public async Task<IEnumerable<NamedItem<int>>> GetMetaverseObjectTypeIdsAndNamesAsync() =>
+        await Repository.Database.MetaverseObjectTypes
+            .AsNoTracking()
+            .Select(t => new NamedItem<int>(t.Id, t.Name))
+            .ToListAsync();
+
+    public async Task<IEnumerable<NamedItem<int>>> GetMetaverseObjectTypeIdsAndPluralNamesAsync() =>
+        await Repository.Database.MetaverseObjectTypes
+            .AsNoTracking()
+            .Select(t => new NamedItem<int>(t.Id, t.PluralName))
+            .ToListAsync();
 
     public async Task<List<AttributeObjectTypeValueCount>> GetAttributeValueObjectCountsByTypeAsync(int attributeId)
     {

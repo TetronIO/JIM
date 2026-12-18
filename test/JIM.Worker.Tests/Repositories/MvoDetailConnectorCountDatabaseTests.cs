@@ -60,7 +60,7 @@ public class MvoDetailConnectorCountDatabaseTests
         Guid lonelyMvoId;
         await using (var seed = NewContext())
         {
-            var mvoType = new MetaverseObjectType { Name = $"Person-{Guid.NewGuid():N}", PluralName = "People" };
+            var mvoType = new MetaverseObjectType { Name = $"Person-{Guid.NewGuid():N}", PluralName = $"People {Guid.NewGuid():N}" };
             var joinedMvo = new MetaverseObject { Id = Guid.NewGuid(), Type = mvoType, Created = DateTime.UtcNow };
             var lonelyMvo = new MetaverseObject { Id = Guid.NewGuid(), Type = mvoType, Created = DateTime.UtcNow };
             seed.MetaverseObjects.AddRange(joinedMvo, lonelyMvo);

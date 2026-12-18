@@ -17,7 +17,7 @@ function Set-JIMExampleDataTemplate {
         The name of the Data Generation Template to update.
 
     .PARAMETER NewName
-        The new name.
+        The new name. Must be unique, ignoring case and surrounding spaces.
 
     .PARAMETER ObjectType
         Replaces the template's whole Object Type graph: every Object Type and attribute configuration not in these

@@ -644,6 +644,13 @@
                 Snackbar.Add(string.Format(CultureInfo.CurrentCulture, AdminText.AttrEditorCreated, trimmedName), Severity.Success);
             }
         }
+        catch (JIM.Application.Exceptions.NameConflictException ex)
+        {
+            // Someone else took the name since it was checked (#3298); show it on the name field, which keeps the dialog
+            // from saving until the name changes.
+            _nameError = ex.ToDisplayText();
+            return;
+        }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             Snackbar.Add(string.Format(CultureInfo.CurrentCulture, AdminText.AttrEditorSaveFailed, ex.ToDisplayText()), Severity.Error);

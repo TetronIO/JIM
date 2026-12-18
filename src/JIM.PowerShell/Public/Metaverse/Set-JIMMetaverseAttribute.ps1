@@ -34,7 +34,7 @@ function Set-JIMMetaverseAttribute {
         An attribute from the pipeline, for example from Get-JIMMetaverseAttribute.
 
     .PARAMETER Name
-        A new name for the attribute. It must be unique, ignoring case.
+        A new name for the attribute. It must be unique, ignoring case and surrounding spaces.
 
     .PARAMETER RenderingHint
         How the portal shows a multi-valued attribute's values. Ignored for a single-valued attribute.

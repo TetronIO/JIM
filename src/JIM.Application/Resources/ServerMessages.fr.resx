@@ -27,10 +27,10 @@
     <value>Impossible de renommer le type d’objet Metaverse intégré « {0} » ou d’en changer l’icône.</value>
   </data>
   <data name="ObjectTypeNameExists" xml:space="preserve">
-    <value>Un type d’objet Metaverse nommé « {0} » existe déjà.</value>
+    <value>Il existe déjà un type d’objet Metaverse nommé « {0} ». Les noms des types d’objet Metaverse doivent être uniques, sans tenir compte de la casse ni des espaces en début ou en fin de nom.</value>
   </data>
   <data name="ObjectTypePluralNameExists" xml:space="preserve">
-    <value>Un type d’objet Metaverse dont le nom au pluriel est « {0} » existe déjà.</value>
+    <value>Il existe déjà un type d’objet Metaverse dont le nom au pluriel est « {0} ». Les noms au pluriel doivent être uniques, sans tenir compte de la casse ni des espaces en début ou en fin de nom.</value>
   </data>
   <data name="ObjectTypeBuiltInCannotDelete" xml:space="preserve">
     <value>Impossible de supprimer le type d’objet Metaverse intégré « {0} ».</value>
@@ -45,7 +45,7 @@
     <value>Impossible de renommer l’attribut Metaverse intégré « {0} ».</value>
   </data>
   <data name="AttributeNameExists" xml:space="preserve">
-    <value>Un attribut Metaverse nommé « {0} » existe déjà (les noms sont comparés sans tenir compte de la casse).</value>
+    <value>Il existe déjà un attribut Metaverse nommé « {0} ». Les noms des attributs Metaverse doivent être uniques, sans tenir compte de la casse ni des espaces en début ou en fin de nom.</value>
   </data>
   <data name="AttributeRenameReadByExpressions" xml:space="preserve">
     <value>L’attribut Metaverse « {0} » ne peut pas être renommé tant que des expressions le lisent par son nom. Modifiez d’abord celles-ci :</value>
@@ -231,7 +231,7 @@
     <value>Les modèles de génération de données intégrés ne peuvent pas être supprimés.</value>
   </data>
   <data name="ExampleTemplateNameExists" xml:space="preserve">
-    <value>Un modèle de génération de données nommé « {0} » existe déjà.</value>
+    <value>Il existe déjà un modèle de génération de données nommé « {0} ». Les noms des modèles de génération de données doivent être uniques, sans tenir compte de la casse ni des espaces en début ou en fin de nom.</value>
   </data>
   <data name="ExampleAttributeOnType" xml:space="preserve">
     <value>« {0} » sur « {1} »</value>

@@ -1,6 +1,7 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using JIM.Application.Exceptions;
 using JIM.Application.Expressions;
 using JIM.Application.Localisation;
 using JIM.Application.Resources;
@@ -261,7 +262,14 @@ public class ExampleDataServer
         };
         await Application.Activities.CreateActivityWithTriadAsync(activity, initiatorType, initiatorId, initiatorName);
         AuditHelper.SetCreated(template, initiatorType, initiatorId, initiatorName);
-        await Application.Repository.ExampleData.CreateTemplateAsync(template);
+        try
+        {
+            await Application.Repository.ExampleData.CreateTemplateAsync(template);
+        }
+        catch (NameNotUniqueException ex)
+        {
+            throw await RefuseRacedTemplateNameAsync(template, activity, ex);
+        }
         await CaptureExampleDataTemplateConfigurationChangeAsync(activity, template.Id, changeReason);
         await Application.Activities.CompleteActivityAsync(activity);
     }
@@ -275,7 +283,8 @@ public class ExampleDataServer
     /// persisted graph is left alone and full graph validation is skipped, though a name is still required.
     /// </param>
     /// <exception cref="ExampleDataTemplateException">The template is built in, or is not valid.</exception>
-    /// <exception cref="InvalidOperationException">Another template already holds this template's name.</exception>
+    /// <exception cref="NameConflictException">Another template already holds this template's name, compared ignoring case and
+    /// leading or trailing spaces (#3298); a template never clashes with itself, so a case-only rename is allowed.</exception>
     public async Task UpdateTemplateAsync(ExampleDataTemplate template, ActivityInitiatorType initiatorType, Guid? initiatorId, string? initiatorName, string? changeReason = null, bool replaceObjectTypes = true)
     {
         // decided from the persisted row, never the incoming (detached, caller-supplied) template's own flag.
@@ -304,9 +313,20 @@ public class ExampleDataServer
             TargetType = ActivityTargetType.ExampleDataTemplate,
             TargetOperationType = ActivityTargetOperationType.Update
         };
-        await Application.Activities.CreateActivityWithTriadAsync(activity, initiatorType, initiatorId, initiatorName);
-        AuditHelper.SetUpdated(template, initiatorType, initiatorId, initiatorName);
-        await Application.Repository.ExampleData.UpdateTemplateAsync(template, replaceObjectTypes);
+        // A template loaded with change tracking has its rename flushed by the save that records the Activity, so a name
+        // raced in since the check is refused by either save; only an Activity that was recorded is failed.
+        var activityRecorded = false;
+        try
+        {
+            await Application.Activities.CreateActivityWithTriadAsync(activity, initiatorType, initiatorId, initiatorName);
+            activityRecorded = true;
+            AuditHelper.SetUpdated(template, initiatorType, initiatorId, initiatorName);
+            await Application.Repository.ExampleData.UpdateTemplateAsync(template, replaceObjectTypes);
+        }
+        catch (NameNotUniqueException ex)
+        {
+            throw await RefuseRacedTemplateNameAsync(template, activityRecorded ? activity : null, ex);
+        }
         await CaptureExampleDataTemplateConfigurationChangeAsync(activity, template.Id, changeReason);
         await Application.Activities.CompleteActivityAsync(activity);
     }
@@ -319,7 +339,7 @@ public class ExampleDataServer
     /// </summary>
     /// <returns>The newly created template.</returns>
     /// <exception cref="KeyNotFoundException">No template exists with <paramref name="sourceTemplateId"/>.</exception>
-    /// <exception cref="InvalidOperationException">Another template already holds <paramref name="newName"/>.</exception>
+    /// <exception cref="NameConflictException">Another template already holds <paramref name="newName"/> (#3298).</exception>
     public async Task<ExampleDataTemplate> CopyTemplateAsync(int sourceTemplateId, string newName, ActivityInitiatorType initiatorType, Guid? initiatorId, string? initiatorName, string? changeReason = null)
     {
         var source = await Application.Repository.ExampleData.GetTemplateAsync(sourceTemplateId) ??
@@ -362,12 +382,44 @@ public class ExampleDataServer
     /// Template names are the human-readable identifier across the portal, REST API and PowerShell, so they must be
     /// unique; the REST layer maps this to a 409 Conflict.
     /// </summary>
-    /// <exception cref="InvalidOperationException">A different template already has this name.</exception>
+    /// <exception cref="NameConflictException">A different template already has this name (#3298).</exception>
     private async Task EnsureTemplateNameIsUniqueAsync(ExampleDataTemplate template)
     {
-        var existingTemplate = await Application.Repository.ExampleData.GetTemplateAsync(template.Name);
-        if (existingTemplate != null && existingTemplate.Id != template.Id)
-            throw LocalisedExceptions.InvalidOperation(ServerMessage.Create(nameof(ServerMessages.ExampleTemplateNameExists), template.Name));
+        // A new template has Id 0, which no stored template has.
+        var clash = await FindTemplateNameClashAsync(template.Name, template.Id);
+        if (clash != null)
+            throw NameConflictException.ExampleDataTemplate(template.Name, clash);
+    }
+
+    /// <summary>
+    /// The name of the Data Generation Template that <paramref name="name"/> clashes with (#3298), compared ignoring case
+    /// and leading or trailing spaces, as it is stored; or null when the name is free. The portal asks this as a name is
+    /// typed.
+    /// </summary>
+    /// <param name="name">The name being given.</param>
+    /// <param name="excludeTemplateId">The template being renamed, which never clashes with itself; null for a new one.</param>
+    public async Task<string?> FindTemplateNameClashAsync(string? name, int? excludeTemplateId) =>
+        UniqueNames.FindClash(await GetTemplateIdsAndNamesAsync(), name, excludeTemplateId);
+
+    /// <summary>
+    /// The Id and name of every Data Generation Template, for checking a name as it is typed (#3298).
+    /// </summary>
+    public async Task<IReadOnlyList<NamedItem<int>>> GetTemplateIdsAndNamesAsync() =>
+        (await Application.Repository.ExampleData.GetTemplateIdsAndNamesAsync() ?? []).ToList();
+
+    /// <summary>
+    /// Turns the database's refusal of a template name saved by someone else since the check looked (#3298) into the
+    /// same refusal the check gives, failing the Activity with it where it was recorded.
+    /// </summary>
+    private async Task<NameConflictException> RefuseRacedTemplateNameAsync(ExampleDataTemplate template, Activity? recordedActivity,
+        NameNotUniqueException cause)
+    {
+        // Name the template that won the race, as it is stored; fall back to the requested name should it have gone again.
+        var clash = await FindTemplateNameClashAsync(template.Name, template.Id) ?? template.Name;
+        var conflict = NameConflictException.ExampleDataTemplate(template.Name, clash, cause);
+        if (recordedActivity != null)
+            await Application.Activities.FailActivityWithErrorAsync(recordedActivity, conflict.Detail);
+        return conflict;
     }
 
     private async Task CaptureExampleDataTemplateConfigurationChangeAsync(Activity activity, int templateId, string? changeReason)

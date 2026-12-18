@@ -3,6 +3,8 @@
 
 using JIM.Application.Exceptions;
 using JIM.Models.Activities;
+using JIM.Models.Core;
+using JIM.Models.ExampleData;
 using JIM.Models.Exceptions;
 using JIM.Models.Scheduling;
 using JIM.Models.Staging;
@@ -15,7 +17,8 @@ using NUnit.Framework;
 namespace JIM.Worker.Tests.Repositories;
 
 /// <summary>
-/// Real-PostgreSQL verification that Connected System and Schedule names are unique (#3271, #3272): the unique expression
+/// Real-PostgreSQL verification that Connected System and Schedule names (#3271, #3272), and Metaverse Attribute, Metaverse
+/// Object Type and Data Generation Template names (#3298), are unique: the unique expression
 /// indexes on lower(btrim("Name")) refuse a name that differs only by case or surrounding spaces, <see cref="JimDbContext"/>
 /// reports that refusal as a <see cref="NameNotUniqueException"/> and leaves a refused insert out of the next save, and
 /// the servers refuse the clash before it reaches the database.
@@ -161,6 +164,80 @@ public class NameUniquenessDatabaseTests
             Assert.That(await ScheduleNamesAsync(), Is.EquivalentTo(new[] { "Nightly Sync" }));
         }
     }
+
+    [Test]
+    public async Task CreateMetaverseAttributeAsync_NameDiffersOnlyByCaseOrSpaces_ThrowsNameNotUniqueAsync()
+    {
+        // #3298
+        await using (var seed = NewContext())
+        {
+            seed.MetaverseAttributes.Add(NewAttribute("Cost Centre"));
+            await seed.SaveChangesAsync();
+        }
+
+        await using var ctx = NewContext(QueryTrackingBehavior.TrackAll);
+        var repository = new PostgresDataRepository(ctx);
+
+        var ex = Assert.ThrowsAsync<NameNotUniqueException>(() => repository.Metaverse.CreateMetaverseAttributeAsync(NewAttribute(" cost centre")));
+        Assert.That(ex!.Message, Does.StartWith("Another Metaverse Attribute already has this name."));
+
+        var names = await repository.Metaverse.GetMetaverseAttributeIdsAndNamesAsync();
+        Assert.That(names.Select(n => n.Name), Is.EquivalentTo(new[] { "Cost Centre" }));
+    }
+
+    [TestCase(" PERSON", "Humans", "Another Metaverse Object Type already has this name.")]
+    [TestCase("Human", "people ", "Another Metaverse Object Type already has this plural name.")]
+    public async Task CreateMetaverseObjectTypeAsync_NameOrPluralNameDiffersOnlyByCaseOrSpaces_ThrowsNameNotUniqueAsync(
+        string name, string pluralName, string expected)
+    {
+        // #3298
+        await using (var seed = NewContext())
+        {
+            seed.MetaverseObjectTypes.Add(NewObjectType("Person", "People"));
+            await seed.SaveChangesAsync();
+        }
+
+        await using var ctx = NewContext(QueryTrackingBehavior.TrackAll);
+        var repository = new PostgresDataRepository(ctx);
+
+        var ex = Assert.ThrowsAsync<NameNotUniqueException>(() => repository.Metaverse.CreateMetaverseObjectTypeAsync(NewObjectType(name, pluralName)));
+        Assert.That(ex!.Message, Does.StartWith(expected));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That((await repository.Metaverse.GetMetaverseObjectTypeIdsAndNamesAsync()).Select(n => n.Name), Is.EquivalentTo(new[] { "Person" }));
+            Assert.That((await repository.Metaverse.GetMetaverseObjectTypeIdsAndPluralNamesAsync()).Select(n => n.Name), Is.EquivalentTo(new[] { "People" }));
+        }
+    }
+
+    [Test]
+    public async Task CreateTemplateAsync_NameDiffersOnlyByCaseOrSpaces_ThrowsNameNotUniqueAsync()
+    {
+        // #3298
+        await using (var seed = NewContext())
+        {
+            seed.ExampleDataTemplates.Add(new ExampleDataTemplate { Name = "HR Demo Data" });
+            await seed.SaveChangesAsync();
+        }
+
+        await using var ctx = NewContext(QueryTrackingBehavior.TrackAll);
+        var repository = new PostgresDataRepository(ctx);
+
+        var ex = Assert.ThrowsAsync<NameNotUniqueException>(() => repository.ExampleData.CreateTemplateAsync(new ExampleDataTemplate { Name = "hr demo DATA " }));
+        Assert.That(ex!.Message, Does.StartWith("Another Data Generation Template already has this name."));
+
+        var names = await repository.ExampleData.GetTemplateIdsAndNamesAsync();
+        Assert.That(names.Select(n => n.Name), Is.EquivalentTo(new[] { "HR Demo Data" }));
+    }
+
+    private static MetaverseAttribute NewAttribute(string name) => new()
+    {
+        Name = name,
+        Type = AttributeDataType.Text,
+        AttributePlurality = AttributePlurality.SingleValued
+    };
+
+    private static MetaverseObjectType NewObjectType(string name, string pluralName) => new() { Name = name, PluralName = pluralName };
 
     private static Schedule NewSchedule(string name) => new()
     {

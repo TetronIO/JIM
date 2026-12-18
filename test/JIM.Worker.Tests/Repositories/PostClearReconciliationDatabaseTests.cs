@@ -92,7 +92,7 @@ public class PostClearReconciliationDatabaseTests
         var type = new MetaverseObjectType
         {
             Name = $"Person {Guid.NewGuid():N}",
-            PluralName = "People",
+            PluralName = $"People {Guid.NewGuid():N}",
             DeletionRule = deletionRule,
             DeletionTriggerMode = triggerMode,
             DeletionTriggerConnectedSystemIds = triggerSystemIds ?? new List<int>(),

@@ -229,6 +229,25 @@ public class MetaverseAttributeEditorDialogTests : JimComponentTestContext
         });
     }
 
+    [Test]
+    public void NewAttribute_AnotherAttributesNameIgnoringCaseAndSpaces_IsFlaggedAsTaken()
+    {
+        // Metaverse Attribute names are unique ignoring case and leading or trailing spaces (#3298).
+        _metaverseRepository.Setup(r => r.GetMetaverseAttributeIdsAndNamesAsync())
+            .ReturnsAsync([new JIM.Models.Utility.NamedItem<int>(9, " CostCentre")]);
+        var provider = OpenCreateDialog();
+        var nameField = provider.FindComponents<MudTextField<string>>().First(f => f.Instance.Label == "Name");
+
+        nameField.Find("input").Input(" costcentre ");
+
+        // The check runs once the field's debounce elapses, so wait for it without asserting: NUnit would keep every
+        // failed attempt made before then.
+        provider.WaitForState(() => nameField.Instance.GetState(x => x.ErrorText) != null);
+
+        Assert.That(nameField.Instance.GetState(x => x.ErrorText),
+            Is.EqualTo("An attribute named \"costcentre\" already exists. Names are case-insensitive."));
+    }
+
     private sealed class FakeJimApplicationFactory(IRepository repository) : IJimApplicationFactory
     {
         public JimApplication Create() => new(repository);
