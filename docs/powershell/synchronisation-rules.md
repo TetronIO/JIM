@@ -351,15 +351,17 @@ Deletes a Synchronisation Rule, with its Attribute Flows, scoping criteria and O
 
 When the rule's values are still in place, the deletion recalls them by default: the rule is disabled at once, and a queued task withdraws them and deletes the rule last; the command returns its Activity. An import rule's values are in the Metaverse, and other contributors are re-elected; an export rule's are on accounts other rules keep, and are cleared. `-KeepContributedValues` deletes the rule at once and leaves the values. A rule with nothing in place is deleted at once either way. The confirmation states the impact first.
 
+To see what the deletion would do first, run [`New-JIMConfigurationChangePreview -SyncRuleId <id> -Deletion`](previews.md#new-jimconfigurationchangepreview) (with `-KeepContributedValues` if you will keep the values) and pass its `ActivityId` to `-PreviewActivityId`. The deletion's Activity then records the preview; one made with the other choice is refused, and one that a run or configuration change has since overtaken is recorded with a warning.
+
 <!-- BEGIN GENERATED: Remove-JIMSyncRule -->
 ### Syntax
 
 ```powershell
 # ById (default)
-Remove-JIMSyncRule -Id <int> [-ChangeReason <string>] [-KeepContributedValues] [-Force] [-Wait] [-Timeout <int>] [-PassThru] [-WhatIf] [-Confirm]
+Remove-JIMSyncRule -Id <int> [-ChangeReason <string>] [-KeepContributedValues] [-PreviewActivityId <guid>] [-Force] [-Wait] [-Timeout <int>] [-PassThru] [-WhatIf] [-Confirm]
 
 # ByInputObject
-Remove-JIMSyncRule -InputObject <PSCustomObject> [-ChangeReason <string>] [-KeepContributedValues] [-Force] [-Wait] [-Timeout <int>] [-PassThru] [-WhatIf] [-Confirm]
+Remove-JIMSyncRule -InputObject <PSCustomObject> [-ChangeReason <string>] [-KeepContributedValues] [-PreviewActivityId <guid>] [-Force] [-Wait] [-Timeout <int>] [-PassThru] [-WhatIf] [-Confirm]
 ```
 
 It asks for confirmation before it acts: `-WhatIf` shows what it would do, and `-Force` or `-Confirm:$false` skips the prompt.
@@ -372,6 +374,7 @@ It asks for confirmation before it acts: `-WhatIf` shows what it would do, and `
 | `InputObject` | `PSCustomObject` | Yes (ByInputObject) |  | A Synchronisation Rule from `Get-JIMSyncRule`, through the pipeline. Accepts pipeline input. |
 | `ChangeReason` | `string` | No |  | An optional reason for the deletion, recorded against the change history. |
 | `KeepContributedValues` | `switch` | No |  | Keeps the Metaverse attribute values the rule contributed, instead of recalling them, and deletes the rule at once. The kept values have no provenance, so nothing can ever recall them, and the other contributors to those attributes are not re-elected. |
+| `PreviewActivityId` | `guid` | No |  | The id of the deletion impact preview read before deleting (the ActivityId of `New-JIMConfigurationChangePreview -SyncRuleId` <id> `-Deletion`), recorded on the deletion's Activity so the audit trail says what the deletion was expected to do. It must be a deletion preview of this rule made with the same `-KeepContributedValues` choice, or the deletion is refused and nothing is deleted. A preview that a later run or configuration change has overtaken is still recorded, with a warning saying so. |
 | `Force` | `switch` | No |  | Suppresses the confirmation prompt, and the count of contributed values it states. |
 | `Wait` | `switch` | No |  | Waits for a queued recall to finish, so the rule has gone when the command returns. Without it, the command returns once the recall is queued, and the rule can still be read, disabled, until the recall finishes. Has no effect when the rule is deleted at once. |
 | `Timeout` | `int` | No |  | How many seconds `-Wait` waits before reporting an error; the recall carries on regardless. Without it, `-Wait` waits until the recall finishes. At least 1. |
@@ -389,6 +392,7 @@ When the deletion recalls the values the rule contributed, what is being recalle
 | `AffectedValueCount` | `int` | How many values the Synchronisation Rule contributed when the deletion was asked for: Metaverse attribute values for an import rule, and for an export rule the values it wrote to the accounts it covers alongside other rules. |
 | `AffectedObjectCount` | `int` | How many Metaverse Objects (import rule) or accounts (export rule) held at least one of those values. |
 | `DependentDerivedFlows` | `object[]` | The Metaverse-Derived Attribute Flows on other Synchronisation Rules that the deletion leaves with a missing input, because an attribute they read lost its last enabled contributor. The rule is disabled at once, so they are affected from now. The deletion goes ahead regardless. Always present. Each has `MappingId`, `TargetMetaverseAttributeName`, `SyncRuleId`, `SyncRuleName`, `ConnectedSystemId`, `ConnectedSystemName` and `MissingInputs`. |
+| `Warnings` | `string[]` | What the caller should be told that did not stop the deletion, for example that the preview it cited was out of date by the time the deletion was made. Empty when there is nothing to say. Always present. |
 
 **With `-PassThru`**: properties as under [Get-JIMSyncRule](#get-jimsyncrule).
 <!-- END GENERATED: Remove-JIMSyncRule -->
@@ -406,6 +410,14 @@ Remove-JIMSyncRule -Id 5 -Force
 ```powershell title="Delete a contributing rule and monitor the recall"
 $recall = Remove-JIMSyncRule -Id 5 -Force
 Get-JIMActivity -Id $recall.RecallActivityId
+```
+
+```powershell title="Preview a deletion, then delete with the same choice"
+$preview = New-JIMConfigurationChangePreview -SyncRuleId 5 -Deletion -Wait
+$preview.ImpactCounts
+if ($preview.IsComplete) {
+    Remove-JIMSyncRule -Id 5 -PreviewActivityId $preview.ActivityId -Force
+}
 ```
 
 ```powershell title="Delete a contributing rule and wait for the recall to land"

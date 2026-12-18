@@ -186,20 +186,7 @@ The same rules apply across every configuration surface; see [Configuration chan
 
 ## :material-delete-outline: Deleting a Synchronisation Rule
 
-Deleting a rule removes all of its configuration: Attribute Flow mappings, scoping criteria and Object Matching Rules. The deletion lives on the rule's **Danger Zone** tab, and what the confirmation asks depends on whether the rule contributed Metaverse attribute values that are still in place.
-
-A rule contributing nothing deletes immediately after a plain confirmation. A rule that did contribute values shows the impact first (how many values, across how many Metaverse Objects, per attribute) and asks what should happen to them:
-
-- **Recall the attribute values** (the default): the rule is disabled immediately and the recall runs as a background operation. Where another Attribute Flow also contributes an attribute, its value takes over; where none does, the attribute is cleared, and resulting changes are staged as [Pending Exports](../concepts/synchronisation-pipeline.md) for mapped target systems. An object the recall takes out of an export rule's scope is handled as a synchronisation handles it: the rule's [Deprovisioning Action](deprovisioning.md) applies, or its Out-of-Scope Action where another rule keeps the account. The confirmation links the recall's Activity; deleting the rule is its final step.
-- **Keep the attribute values**: the rule is deleted at once and the values remain in place with no record of where they came from. Nothing will ever recall them; a new inbound Attribute Flow, or manual removal, is the only way to change them later. The choice is recorded on the deletion's Activity.
-
-Deleting an export rule, or one of its Attribute Flows, offers the choice for what it wrote to accounts other rules keep: see [Deprovisioning](deprovisioning.md#deleting-an-export-rule-or-one-of-its-attribute-flows).
-
-Removing a single import **Attribute Flow mapping** from the editor offers the same choice when the mapping contributed values, with one difference in timing: a recalled mapping's values are withdrawn at the contributing Connected System's next synchronisation, Delta included, rather than by a background operation (the rule survives, so the ordinary recall machinery covers it). The choice is made when you remove the mapping and takes effect when you save the rule.
-
-The same options exist on the other surfaces: `Remove-JIMSyncRule` and `Remove-JIMSyncRuleMapping` take `-KeepContributedValues` and state the impact in their confirmations, and the REST delete endpoints take a `keepContributedValues` query parameter. A deletion that completes straight away answers `200 OK` with what it affected; a rule deletion that queues a recall answers `202 Accepted` with the recall Activity's id. Both name any [derived Attribute Flow](derived-attributes.md) the deletion leaves with a missing input. See the [PowerShell reference](../powershell/synchronisation-rules.md) and the [interactive API reference](../../api/reference/).
-
-For the full recall semantics (re-election, Value cleared outcomes, and how disabling differs from deleting), see [Attribute Priority](../concepts/attribute-priority.md).
+Deleting a rule removes all of its configuration: Attribute Flow mappings, scoping criteria and Object Matching Rules. The deletion lives on the rule's **Danger Zone** tab. A rule that contributed Metaverse attribute values asks whether to **recall** them (the default) or **keep** them, and you can **preview the impact** of either choice before you commit. See [Removing a Synchronisation Rule](removing-a-synchronisation-rule.md) for both choices, the preview, and the PowerShell and REST equivalents.
 
 ## :material-tune-variant: Manage Synchronisation Rules
 

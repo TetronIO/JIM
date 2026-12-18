@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- ✨ Preview what deleting a Synchronisation Rule would do before you delete it: which values are recalled or kept, the export changes that follow and the queued changes withdrawn. The deletion records the preview it was based on, in the portal, REST API and PowerShell (#3282).
 - ✨ The portal is now available in French, German and American English: it follows each browser's preferred language, anyone can choose another from the user menu, and the REST API and PowerShell module stay unchanged (#3030).
 - ✨ What JIM's Connectors say now reads in the portal's language too: their settings and run steps, and the errors, warnings and progress the LDAP, SQL, SCIM, Microsoft Entra ID and File Connectors report (#3103).
 - ✨ The JIM Microsoft Entra ID Connector synchronises users and groups with Microsoft Entra ID through Microsoft Graph, passwords included; `Register-JIMEntraIdConnector` sets up its app registration, permissions and certificate in one command. (#361)

@@ -4710,17 +4710,21 @@ public class SynchronisationController(
     /// (they remain in place with no provenance and are never recalled); false (the default) to recall them
     /// via a queued Worker task before the rule is deleted.</param>
     /// <param name="changeReason">An optional reason for the deletion, recorded against the change history.</param>
+    /// <param name="previewActivityId">Optional: the deletion impact preview read before deleting (from <c>POST sync-rules/{syncRuleId}/deletion/preview</c>), recorded on the deletion's Activity so its audit trail says what the deletion was expected to do. Must be a deletion preview of this Synchronisation Rule made with the same <c>keepContributedValues</c> choice. A preview that a later run or configuration change has overtaken is still recorded; the Activity says it was out of date and what overtook it, and the result's <c>warnings</c> say so.</param>
     /// <returns>What the deletion affected when it completed immediately; a tracking response when a recall was queued.</returns>
     /// <response code="200">Synchronisation Rule deleted (keep chosen, or nothing contributed).</response>
     /// <response code="202">A contributed-values recall was queued; the rule is disabled and will be deleted when the recall completes.</response>
+    /// <response code="400"><c>previewActivityId</c> is not a deletion impact preview of this Synchronisation Rule made with the same <c>keepContributedValues</c> choice.</response>
     /// <response code="404">Synchronisation Rule not found.</response>
     /// <response code="401">User could not be identified from authentication token.</response>
     [HttpDelete("sync-rules/{id:int}", Name = "DeleteSyncRule")]
     [ProducesResponseType(typeof(SyncRuleDeletionResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(SyncRuleDeletionQueuedResponse), StatusCodes.Status202Accepted)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
-    public async Task<IActionResult> DeleteSyncRuleAsync(int id, [FromQuery] bool keepContributedValues = false, [FromQuery] string? changeReason = null)
+    public async Task<IActionResult> DeleteSyncRuleAsync(int id, [FromQuery] bool keepContributedValues = false, [FromQuery] string? changeReason = null,
+        [FromQuery] Guid? previewActivityId = null)
     {
         _logger.LogInformation("Deleting Synchronisation Rule: {Id}", id);
 
@@ -4737,10 +4741,20 @@ public class SynchronisationController(
         if (syncRule == null)
             return NotFound(ApiErrorResponse.NotFound($"Synchronisation Rule with ID {id} not found."));
 
+        // A deletion citing another rule's preview, a preview of a different change, or a preview of the other option
+        // would make its audit trail say the administrator was told something they were not. Checked before the rule
+        // is disabled or deleted, because deleting it detaches the Activities that name it.
+        if (previewActivityId is { } citedPreviewId &&
+            !await _application.ConfigurationChangePreviews.IsSyncRulePreviewAsync(citedPreviewId, ConfigurationChangePreviewSurface.SynchronisationRuleDeletion, id, keepContributedValues))
+        {
+            return BadRequest(ApiErrorResponse.BadRequest(
+                $"Activity {citedPreviewId} is not a deletion impact preview of Synchronisation Rule {id} with keepContributedValues={(keepContributedValues ? "true" : "false")}."));
+        }
+
         var apiKey = await GetCurrentApiKeyAsync();
         var result = apiKey != null
-            ? await _application.ConnectedSystems.DeleteSyncRuleAsync(syncRule, apiKey, changeReason, recallContributedValues: !keepContributedValues)
-            : await _application.ConnectedSystems.DeleteSyncRuleAsync(syncRule, initiatedBy, changeReason, recallContributedValues: !keepContributedValues);
+            ? await _application.ConnectedSystems.DeleteSyncRuleAsync(syncRule, apiKey, changeReason, recallContributedValues: !keepContributedValues, previewActivityId: previewActivityId)
+            : await _application.ConnectedSystems.DeleteSyncRuleAsync(syncRule, initiatedBy, changeReason, recallContributedValues: !keepContributedValues, previewActivityId: previewActivityId);
 
         // A queued recall means the rule is disabled but not yet deleted: answer 202 with the recall Activity
         // so the caller can monitor it (the rule is deleted as the task's final step). This is the same
@@ -4756,7 +4770,8 @@ public class SynchronisationController(
                 RecallActivityId = result.RecallActivityId.Value,
                 AffectedValueCount = result.AffectedValueCount,
                 AffectedObjectCount = result.AffectedObjectCount,
-                DependentDerivedFlows = result.DependentDerivedFlows
+                DependentDerivedFlows = result.DependentDerivedFlows,
+                Warnings = [.. result.Warnings]
             });
         }
 
@@ -4766,8 +4781,72 @@ public class SynchronisationController(
         {
             AffectedValueCount = result.AffectedValueCount,
             AffectedObjectCount = result.AffectedObjectCount,
-            DependentDerivedFlows = result.DependentDerivedFlows
+            DependentDerivedFlows = result.DependentDerivedFlows,
+            Warnings = [.. result.Warnings]
         });
+    }
+
+    /// <summary>
+    /// Preview what deleting a Synchronisation Rule would do
+    /// </summary>
+    /// <remarks>
+    /// Answers what deleting the Synchronisation Rule would do, without deleting it. Deleting an import rule
+    /// withdraws, or with <c>keepContributedValues</c> keeps, the Metaverse attribute values it contributed: the preview
+    /// reports which values would be re-elected to another contributor or cleared, what every other Connected System
+    /// would then be sent, which Metaverse Objects would become eligible for deletion, and any objects the recall would
+    /// hold back (the deletion would then stop and leave the rule disabled). Deleting an export rule withdraws the
+    /// changes it has queued and recalls the values it wrote to the Connected System Objects it covers, except any
+    /// another rule still writes; the preview names each Connected System Object affected and reports any left managed
+    /// by no export rule. The evaluation is the deletion's own, run read-only, so it cannot disagree with what the
+    /// deletion then does.
+    ///
+    /// Pass the same <c>keepContributedValues</c> choice you will delete with: the two options do different things, so
+    /// a deletion is only accepted against a preview of the option it uses.
+    ///
+    /// Evaluation is asynchronous. This returns as soon as the request has been validated, with the Activity id to
+    /// poll; read progress and results from <c>GET /previews/{activityId}</c>, drill-down rows from
+    /// <c>GET /previews/{activityId}/deltas</c>, and abandon a running preview with <c>DELETE /previews/{activityId}</c>.
+    /// Pass the Activity id as <c>previewActivityId</c> when deleting the rule, so the deletion's Activity records
+    /// what the deletion was expected to do.
+    /// </remarks>
+    /// <param name="syncRuleId">The unique identifier of the Synchronisation Rule.</param>
+    /// <param name="request">Optional: whether to preview keeping the contributed values, and how much drill-down detail to keep.</param>
+    /// <response code="202">The preview was started. Poll the returned Activity id for results.</response>
+    /// <response code="404">Synchronisation Rule not found.</response>
+    /// <response code="401">User not authenticated.</response>
+    [HttpPost("sync-rules/{syncRuleId:int}/deletion/preview", Name = "StartSyncRuleDeletionPreview")]
+    [ProducesResponseType(typeof(ConfigurationChangePreviewStartResponse), StatusCodes.Status202Accepted)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> StartSyncRuleDeletionPreviewAsync(int syncRuleId,
+        [FromBody] StartSyncRuleDeletionPreviewRequest? request)
+    {
+        var syncRule = await _application.ConnectedSystems.GetSyncRuleAsync(syncRuleId);
+        if (syncRule == null)
+            return NotFound(ApiErrorResponse.NotFound($"Synchronisation Rule with ID {syncRuleId} not found."));
+
+        var apiKey = await GetCurrentApiKeyAsync();
+        var user = apiKey == null ? await GetCurrentUserAsync() : null;
+
+        var previewRequest = new ConfigurationChangePreviewRequest
+        {
+            Surface = ConfigurationChangePreviewSurface.SynchronisationRuleDeletion,
+            TargetId = syncRule.Id,
+            TargetName = syncRule.Name,
+            ProposedConfiguration = new SyncRuleDeletionProposal(request?.KeepContributedValues ?? false),
+            DeltaPersistence = request?.DeltaPersistence ?? ConfigurationChangePreviewDeltaPersistence.Capped,
+            InitiatedByType = apiKey != null ? ActivityInitiatorType.ApiKey : ActivityInitiatorType.User,
+            InitiatedById = apiKey?.Id ?? user?.Id,
+            InitiatedByName = apiKey?.Name ?? user?.Name
+        };
+
+        var result = await _application.ConfigurationChangePreviews.StartAndDispatchPreviewAsync(previewRequest);
+
+        _logger.LogInformation("Started deletion impact preview {ActivityId} for Synchronisation Rule {Id}",
+            result.ActivityId, syncRule.Id);
+
+        return AcceptedAtRoute("GetConfigurationChangePreview", new { activityId = result.ActivityId },
+            ConfigurationChangePreviewStartResponse.FromResult(result));
     }
 
     /// <summary>
