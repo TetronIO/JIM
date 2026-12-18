@@ -66,6 +66,8 @@ public class ConnectedSystemObjectWriterCompletenessTests
             "records the Partition an export wrote the object to (#2723); synchronisation reads no object's Partition",
         ["TryClaimConnectedSystemObjectForJoinAsync"] = "export matching joining the object: a synchronisation decision, not a data change",
         ["DisconnectConnectedSystemObjectsAsync"] = "synchronisation's own disconnection",
+        ["HandOverExportRuleManagedObjectsAsync"] =
+            "re-points which export rule manages the object when a rule is deleted (#3293): management bookkeeping, no change to its data; the new rule's flows apply when it next synchronises",
         ["DeleteMetaverseObjectsAsync"] = "releases the join of objects whose Metaverse Object is deleted: a synchronisation outcome",
         ["DeleteMetaverseObjectAsync"] = "releases the join of objects whose Metaverse Object is deleted: a synchronisation outcome",
         ["DeleteAllConnectedSystemObjectsAndDependenciesAsync"] = "releases joins of rows deleted by the same operation"

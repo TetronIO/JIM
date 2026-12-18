@@ -3130,6 +3130,70 @@ public partial class SyncRepository : ISyncRepository
         return Task.FromResult(page);
     }
 
+    private IEnumerable<ConnectedSystemObject> ManagedObjectsOf(int syncRuleId) =>
+        _csos.Values.Where(cso => cso.JoinSyncRuleId == syncRuleId && cso.Status == ConnectedSystemObjectStatus.Normal && cso.MetaverseObjectId.HasValue &&
+            (cso.JoinType == ConnectedSystemObjectJoinType.Provisioned ||
+             cso.JoinMethod is ConnectedSystemObjectJoinMethod.Provisioning or ConnectedSystemObjectJoinMethod.ExportMatching));
+
+    public Task<List<(Guid ConnectedSystemObjectId, Guid MetaverseObjectId)>> GetExportRuleManagedAccountPageAsync(int syncRuleId, Guid afterId, int take) =>
+        Task.FromResult(ManagedObjectsOf(syncRuleId)
+            .Where(cso => cso.Id.CompareTo(afterId) > 0)
+            .OrderBy(cso => cso.Id)
+            .Take(take)
+            .Select(cso => (cso.Id, cso.MetaverseObjectId!.Value))
+            .ToList());
+
+    public Task<JIM.Models.Logic.DTOs.ExportRuleCoveredValueCounts> GetExportRuleManagedValueCountsAsync(int syncRuleId, IReadOnlyCollection<int> attributeIds)
+    {
+        var wanted = attributeIds.ToHashSet();
+        var values = ManagedObjectsOf(syncRuleId)
+            .SelectMany(cso => cso.AttributeValues
+                .Where(value => wanted.Contains(value.AttributeId != 0 ? value.AttributeId : value.Attribute?.Id ?? 0))
+                .Select(value => (Account: cso.Id, AttributeId: value.AttributeId != 0 ? value.AttributeId : value.Attribute!.Id)))
+            .ToList();
+        return Task.FromResult(new JIM.Models.Logic.DTOs.ExportRuleCoveredValueCounts
+        {
+            Attributes = values.GroupBy(v => v.AttributeId)
+                .Select(group => (group.Key, group.Count(), group.Select(v => v.Account).Distinct().Count()))
+                .ToList(),
+            AccountCount = values.Select(v => v.Account).Distinct().Count()
+        });
+    }
+
+    /// <summary>The objects the departing rule would hand over, each with the lowest-id candidate covering it.</summary>
+    private List<(Guid ConnectedSystemObjectId, Guid MetaverseObjectId, int SyncRuleId)> HandOversOf(int departingSyncRuleId, IReadOnlyCollection<int> candidateSyncRuleIds) =>
+        ManagedObjectsOf(departingSyncRuleId)
+            .Where(cso => cso.JoinMethod is ConnectedSystemObjectJoinMethod.Provisioning or ConnectedSystemObjectJoinMethod.ExportMatching)
+            .Select(cso => (Cso: cso, Rules: _exportRuleCoverages.Keys
+                .Where(key => key.ConnectedSystemObjectId == cso.Id && candidateSyncRuleIds.Contains(key.SyncRuleId))
+                .Select(key => key.SyncRuleId).ToList()))
+            .Where(entry => entry.Rules.Count > 0)
+            .OrderBy(entry => entry.Cso.Id)
+            .Select(entry => (entry.Cso.Id, entry.Cso.MetaverseObjectId!.Value, entry.Rules.Min()))
+            .ToList();
+
+    public Task<int> CountExportRuleHandOversAsync(int departingSyncRuleId, IReadOnlyCollection<int> candidateSyncRuleIds) =>
+        Task.FromResult(candidateSyncRuleIds.Count == 0 ? 0 : HandOversOf(departingSyncRuleId, candidateSyncRuleIds).Count);
+
+    public Task<List<(Guid ConnectedSystemObjectId, Guid MetaverseObjectId, int SyncRuleId)>> GetExportRuleHandOverPageAsync(
+        int departingSyncRuleId, IReadOnlyCollection<int> candidateSyncRuleIds, Guid afterId, int take) =>
+        Task.FromResult(candidateSyncRuleIds.Count == 0
+            ? []
+            : HandOversOf(departingSyncRuleId, candidateSyncRuleIds).Where(entry => entry.ConnectedSystemObjectId.CompareTo(afterId) > 0).Take(take).ToList());
+
+    public Task<List<(Guid ConnectedSystemObjectId, Guid MetaverseObjectId, int SyncRuleId)>> HandOverExportRuleManagedObjectsAsync(
+        int departingSyncRuleId, IReadOnlyList<SyncRule> candidates)
+    {
+        var handedOver = candidates.Count == 0 ? [] : HandOversOf(departingSyncRuleId, candidates.Select(rule => rule.Id).ToList());
+        foreach (var (csoId, _, ruleId) in handedOver)
+        {
+            _csos[csoId].RecordJoinAdoption(candidates.First(rule => rule.Id == ruleId));
+            _exportRuleCoverages.Remove((csoId, ruleId));
+        }
+
+        return Task.FromResult(handedOver);
+    }
+
     public Task AddExportRuleCoveragesAsync(IReadOnlyCollection<ExportRuleCoverage> coverages)
     {
         foreach (var coverage in coverages)

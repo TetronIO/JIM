@@ -2969,7 +2969,9 @@ userPassword: Test@123!
             if ($mvaExportMapping) {
                 $secondaryExportRuleForCleanup = @(Get-JIMSyncRule) | Where-Object { $_.name -eq "$secondarySystemName Export Users" } | Select-Object -First 1
                 if ($secondaryExportRuleForCleanup) {
-                    Remove-JIMSyncRuleMapping -SyncRuleId $secondaryExportRuleForCleanup.id -MappingId $mvaExportMapping.id -Force | Out-Null
+                    # Keep: this is clean-up, not a step under test. Recall would queue clears of telephoneNumber on the accounts the
+                    # rule manages (#3293), which the steps that follow do not expect.
+                    Remove-JIMSyncRuleMapping -SyncRuleId $secondaryExportRuleForCleanup.id -MappingId $mvaExportMapping.id -KeepContributedValues -Force | Out-Null
                     Write-Host "  OK 'Other Telephones' export mapping removed" -ForegroundColor Green
                 }
             }

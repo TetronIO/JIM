@@ -195,7 +195,9 @@ try {
     $mailMapping = @(Get-JIMSyncRuleMapping -SyncRuleId $exportRule.id) |
         Where-Object { $_.targetConnectedSystemAttributeId -eq $mailAttribute.id } | Select-Object -First 1
     if (-not $mailMapping) { throw "Could not find the mail Attribute Flow Setup-Scenario-001.ps1 creates." }
-    Remove-JIMSyncRuleMapping -SyncRuleId $exportRule.id -MappingId $mailMapping.id -Force | Out-Null
+    # Keep: the replacement mapping below writes mail straight away; Recall would first clear it from every account the rule
+    # provisioned (#3293).
+    Remove-JIMSyncRuleMapping -SyncRuleId $exportRule.id -MappingId $mailMapping.id -KeepContributedValues -Force | Out-Null
     $mailExpression = 'IIF(Eq(mv["Job Title"], "MailUser"), ' + $flows["Exchange External Address"] + ', mv["Email"])'
     New-JIMSyncRuleMapping -SyncRuleId $exportRule.id -TargetConnectedSystemAttributeId $mailAttribute.id -Expression $mailExpression | Out-Null
     Write-Host "  ✓ mail carries a mail user's external address, and everyone else's HR address" -ForegroundColor Green

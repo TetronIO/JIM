@@ -901,6 +901,221 @@ public partial class SyncRepository : ISyncRepository
         return page;
     }
 
+    // The Connected System Objects an export rule manages (#3293): live, joined to a Metaverse Object, and joined by the rule
+    // provisioning the object or matching it on export. The same set as GetExportRuleManagedObjectCountAsync, for raw SQL.
+    // Statuses and join values are the enum's integers, passed as @normal, @provisioned, @provisioning and @exportMatching.
+    private const string ManagedObjectPredicate = """
+        cso."JoinSyncRuleId" = @ruleId AND cso."Status" = @normal AND cso."MetaverseObjectId" IS NOT NULL
+        AND (cso."JoinType" = @provisioned OR cso."JoinMethod" IN (@provisioning, @exportMatching))
+        """;
+
+    // The managed objects another rule would take over (#3293): joined by provisioning or export matching (the join methods
+    // an export rule's hand-over requires), and covered, in the coverage record, by one of the candidates. One fragment shared by
+    // the count, the preview's page and the write, so the three cannot disagree. @ruleId is the departing rule.
+    private const string HandOverFromAndWhere = """
+        FROM "ConnectedSystemObjects" cso
+        JOIN "ExportRuleCoverages" c ON c."ConnectedSystemObjectId" = cso."Id" AND c."SyncRuleId" = ANY(@candidateIds)
+        WHERE cso."JoinSyncRuleId" = @ruleId AND cso."Status" = @normal AND cso."MetaverseObjectId" IS NOT NULL
+          AND cso."JoinMethod" IN (@provisioning, @exportMatching)
+        """;
+
+    private static void AddManagedObjectParameters(NpgsqlCommand command, int syncRuleId)
+    {
+        command.Parameters.Add(new NpgsqlParameter("ruleId", NpgsqlDbType.Integer) { Value = syncRuleId });
+        command.Parameters.Add(new NpgsqlParameter("normal", NpgsqlDbType.Integer) { Value = (int)ConnectedSystemObjectStatus.Normal });
+        command.Parameters.Add(new NpgsqlParameter("provisioned", NpgsqlDbType.Integer) { Value = (int)ConnectedSystemObjectJoinType.Provisioned });
+        command.Parameters.Add(new NpgsqlParameter("provisioning", NpgsqlDbType.Integer) { Value = (int)ConnectedSystemObjectJoinMethod.Provisioning });
+        command.Parameters.Add(new NpgsqlParameter("exportMatching", NpgsqlDbType.Integer) { Value = (int)ConnectedSystemObjectJoinMethod.ExportMatching });
+    }
+
+    public async Task<List<(Guid ConnectedSystemObjectId, Guid MetaverseObjectId)>> GetExportRuleManagedAccountPageAsync(int syncRuleId, Guid afterId, int take)
+    {
+        // Keyset paging over the object's primary key, so each page costs the same however far the recall has got.
+        const string sql = $"""
+            SELECT cso."Id", cso."MetaverseObjectId"
+            FROM "ConnectedSystemObjects" cso
+            WHERE {ManagedObjectPredicate} AND cso."Id" > @afterId
+            ORDER BY cso."Id"
+            LIMIT @take
+            """;
+
+        var connection = (NpgsqlConnection)_context.Database.GetDbConnection();
+        await using var connectionLease = await RawSqlConnectionLease.AcquireAsync(connection);
+        await using var command = new NpgsqlCommand(sql, connection, (NpgsqlTransaction?)_context.Database.CurrentTransaction?.GetDbTransaction());
+        AddManagedObjectParameters(command, syncRuleId);
+        command.Parameters.Add(new NpgsqlParameter("afterId", NpgsqlDbType.Uuid) { Value = afterId });
+        command.Parameters.Add(new NpgsqlParameter("take", NpgsqlDbType.Integer) { Value = take });
+
+        var page = new List<(Guid, Guid)>();
+        await using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+            page.Add((reader.GetGuid(0), reader.GetGuid(1)));
+        return page;
+    }
+
+    public async Task<JIM.Models.Logic.DTOs.ExportRuleCoveredValueCounts> GetExportRuleManagedValueCountsAsync(int syncRuleId, IReadOnlyCollection<int> attributeIds)
+    {
+        var counts = new JIM.Models.Logic.DTOs.ExportRuleCoveredValueCounts();
+        if (attributeIds.Count == 0)
+            return counts;
+
+        // The managed set's twin of GetExportRuleCoveredValueCountsAsync: count queries only, so stating the impact stays responsive.
+        const string sql = $"""
+            SELECT av."AttributeId", COUNT(*), COUNT(DISTINCT av."ConnectedSystemObjectId")
+            FROM "ConnectedSystemObjects" cso
+            JOIN "ConnectedSystemObjectAttributeValues" av ON av."ConnectedSystemObjectId" = cso."Id"
+            WHERE {ManagedObjectPredicate} AND av."AttributeId" = ANY(@attributeIds)
+            GROUP BY av."AttributeId";
+            SELECT COUNT(DISTINCT av."ConnectedSystemObjectId")
+            FROM "ConnectedSystemObjects" cso
+            JOIN "ConnectedSystemObjectAttributeValues" av ON av."ConnectedSystemObjectId" = cso."Id"
+            WHERE {ManagedObjectPredicate} AND av."AttributeId" = ANY(@attributeIds);
+            """;
+
+        var connection = (NpgsqlConnection)_context.Database.GetDbConnection();
+        await using var connectionLease = await RawSqlConnectionLease.AcquireAsync(connection);
+        await using var command = new NpgsqlCommand(sql, connection, (NpgsqlTransaction?)_context.Database.CurrentTransaction?.GetDbTransaction());
+        AddManagedObjectParameters(command, syncRuleId);
+        command.Parameters.Add(new NpgsqlParameter("attributeIds", NpgsqlDbType.Array | NpgsqlDbType.Integer) { Value = attributeIds.ToArray() });
+
+        await using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+            counts.Attributes.Add((reader.GetInt32(0), (int)reader.GetInt64(1), (int)reader.GetInt64(2)));
+        if (await reader.NextResultAsync() && await reader.ReadAsync())
+            counts.AccountCount = (int)reader.GetInt64(0);
+
+        return counts;
+    }
+
+    public async Task<int> CountExportRuleHandOversAsync(int departingSyncRuleId, IReadOnlyCollection<int> candidateSyncRuleIds)
+    {
+        if (candidateSyncRuleIds.Count == 0)
+            return 0;
+
+        const string sql = $"""
+            SELECT COUNT(DISTINCT cso."Id")
+            {HandOverFromAndWhere}
+            """;
+
+        var connection = (NpgsqlConnection)_context.Database.GetDbConnection();
+        await using var connectionLease = await RawSqlConnectionLease.AcquireAsync(connection);
+        await using var command = new NpgsqlCommand(sql, connection, (NpgsqlTransaction?)_context.Database.CurrentTransaction?.GetDbTransaction());
+        AddManagedObjectParameters(command, departingSyncRuleId);
+        command.Parameters.Add(new NpgsqlParameter("candidateIds", NpgsqlDbType.Array | NpgsqlDbType.Integer) { Value = candidateSyncRuleIds.ToArray() });
+        return Convert.ToInt32(await command.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    public async Task<List<(Guid ConnectedSystemObjectId, Guid MetaverseObjectId, int SyncRuleId)>> GetExportRuleHandOverPageAsync(
+        int departingSyncRuleId, IReadOnlyCollection<int> candidateSyncRuleIds, Guid afterId, int take)
+    {
+        var page = new List<(Guid, Guid, int)>();
+        if (candidateSyncRuleIds.Count == 0)
+            return page;
+
+        const string sql = $"""
+            SELECT cso."Id", cso."MetaverseObjectId", MIN(c."SyncRuleId")
+            {HandOverFromAndWhere} AND cso."Id" > @afterId
+            GROUP BY cso."Id", cso."MetaverseObjectId"
+            ORDER BY cso."Id"
+            LIMIT @take
+            """;
+
+        var connection = (NpgsqlConnection)_context.Database.GetDbConnection();
+        await using var connectionLease = await RawSqlConnectionLease.AcquireAsync(connection);
+        await using var command = new NpgsqlCommand(sql, connection, (NpgsqlTransaction?)_context.Database.CurrentTransaction?.GetDbTransaction());
+        AddManagedObjectParameters(command, departingSyncRuleId);
+        command.Parameters.Add(new NpgsqlParameter("candidateIds", NpgsqlDbType.Array | NpgsqlDbType.Integer) { Value = candidateSyncRuleIds.ToArray() });
+        command.Parameters.Add(new NpgsqlParameter("afterId", NpgsqlDbType.Uuid) { Value = afterId });
+        command.Parameters.Add(new NpgsqlParameter("take", NpgsqlDbType.Integer) { Value = take });
+
+        await using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+            page.Add((reader.GetGuid(0), reader.GetGuid(1), reader.GetInt32(2)));
+        return page;
+    }
+
+    public async Task<List<(Guid ConnectedSystemObjectId, Guid MetaverseObjectId, int SyncRuleId)>> HandOverExportRuleManagedObjectsAsync(
+        int departingSyncRuleId, IReadOnlyList<SyncRule> candidates)
+    {
+        var handedOver = new List<(Guid, Guid, int)>();
+        if (candidates.Count == 0)
+            return handedOver;
+
+        // One statement, so atomic by itself: pick each object's lowest-id covering candidate, re-point the join at it, and
+        // drop that candidate's coverage row (it manages the object now, rather than covering it). Narrow, call-site-computed
+        // single-purpose update (the join's rule id and name), so no *BulkColumns list applies.
+        const string sql = $"""
+            WITH chosen AS (
+                SELECT cso."Id" AS cso_id, MIN(c."SyncRuleId") AS rule_id
+                {HandOverFromAndWhere}
+                GROUP BY cso."Id"
+            ),
+            updated AS (
+                UPDATE "ConnectedSystemObjects" target
+                SET "JoinSyncRuleId" = chosen.rule_id, "JoinSyncRuleName" = rules."Name"
+                FROM chosen
+                JOIN "SyncRules" rules ON rules."Id" = chosen.rule_id
+                WHERE target."Id" = chosen.cso_id
+                RETURNING target."Id" AS cso_id, target."MetaverseObjectId" AS mvo_id, chosen.rule_id AS rule_id
+            ),
+            removed AS (
+                DELETE FROM "ExportRuleCoverages" coverage
+                USING updated
+                WHERE coverage."ConnectedSystemObjectId" = updated.cso_id AND coverage."SyncRuleId" = updated.rule_id
+                RETURNING 1
+            )
+            SELECT cso_id, mvo_id, rule_id FROM updated ORDER BY cso_id
+            """;
+
+        var connection = (NpgsqlConnection)_context.Database.GetDbConnection();
+        await using (var connectionLease = await RawSqlConnectionLease.AcquireAsync(connection))
+        {
+            await using var command = new NpgsqlCommand(sql, connection, (NpgsqlTransaction?)_context.Database.CurrentTransaction?.GetDbTransaction());
+            AddManagedObjectParameters(command, departingSyncRuleId);
+            command.Parameters.Add(new NpgsqlParameter("candidateIds", NpgsqlDbType.Array | NpgsqlDbType.Integer) { Value = candidates.Select(rule => rule.Id).ToArray() });
+
+            await using var reader = await command.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+                handedOver.Add((reader.GetGuid(0), reader.GetGuid(1), reader.GetInt32(2)));
+        }
+
+        // The write bypassed the change tracker. Bring tracked objects into line, or the rule's deletion afterwards would apply EF's
+        // SetNull fix-up to a stale object still pointing at the departed rule and overwrite the hand-over; and detach the removed
+        // coverage rows, which EF would otherwise try to update or delete again. Change detection is suppressed, so the
+        // enumeration attaches nothing (see DetachTrackedEntities).
+        if (handedOver.Count > 0)
+        {
+            var ruleByCso = handedOver.ToDictionary(entry => entry.Item1, entry => entry.Item3);
+            var nameByRule = candidates.ToDictionary(rule => rule.Id, rule => rule.Name);
+            var autoDetectChanges = _context.ChangeTracker.AutoDetectChangesEnabled;
+            _context.ChangeTracker.AutoDetectChangesEnabled = false;
+            try
+            {
+                foreach (var tracked in _context.ChangeTracker.Entries<ConnectedSystemObject>().Where(e => ruleByCso.ContainsKey(e.Entity.Id)).ToList())
+                {
+                    // Current and original both, so the object reads as persisted rather than as a change to write again.
+                    var ruleId = ruleByCso[tracked.Entity.Id];
+                    var ruleIdProperty = tracked.Property(cso => cso.JoinSyncRuleId);
+                    ruleIdProperty.CurrentValue = ruleId;
+                    ruleIdProperty.OriginalValue = ruleId;
+                    var ruleNameProperty = tracked.Property(cso => cso.JoinSyncRuleName);
+                    ruleNameProperty.CurrentValue = nameByRule[ruleId];
+                    ruleNameProperty.OriginalValue = nameByRule[ruleId];
+                }
+
+                foreach (var coverage in _context.ChangeTracker.Entries<ExportRuleCoverage>()
+                             .Where(e => ruleByCso.TryGetValue(e.Entity.ConnectedSystemObjectId, out var ruleId) && ruleId == e.Entity.SyncRuleId).ToList())
+                    coverage.State = EntityState.Detached;
+            }
+            finally
+            {
+                _context.ChangeTracker.AutoDetectChangesEnabled = autoDetectChanges;
+            }
+        }
+
+        return handedOver;
+    }
+
     public async Task AddExportRuleCoveragesAsync(IReadOnlyCollection<ExportRuleCoverage> coverages)
     {
         if (coverages.Count == 0)

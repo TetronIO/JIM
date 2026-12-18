@@ -1480,4 +1480,16 @@
   <data name="SyncRuleDeletionRecalledWithScopeExits" xml:space="preserve">
     <value>{0} Attributwerte in {1} Metaverse-Objekten zurückgerufen: {2} auf eine verbleibende Beitragsquelle neu bestimmt, {3} geleert (keine Beitragsquelle mehr); {4} ausstehende Exporte vorgemerkt, {5} Exportregel-Rückrufe von Werten aus verbleibenden Objekten der verbundenen Systeme, {6} Objekte der verbundenen Systeme an eine andere Exportregel übergeben. Die Synchronisierungsregel wurde gelöscht.</value>
   </data>
+  <data name="ExportRuleDeletionRecalledWithHandOver" xml:space="preserve">
+    <value>{0} von der Export-Synchronisierungsregel geschriebene Attributwert(e) auf {1} Objekt/Objekten des verbundenen Systems geleert, davon {2} von ihr verwaltet; vorbereitete ausstehende Exporte: {3}; an eine andere Exportregel übergebene Objekte des verbundenen Systems: {4}. Die Synchronisierungsregel wurde gelöscht.</value>
+  </data>
+  <data name="ExportValuesKeptWithHandOver" xml:space="preserve">
+    <value>Die Werte wurden beibehalten: {0} Wert(e) auf {1} Objekt/Objekten des verbundenen Systems bleiben bestehen. An eine andere Exportregel, die sie ab sofort verwaltet, übergebene Objekte des verbundenen Systems: {2}.</value>
+  </data>
+  <data name="ExportRuleObjectsHandedOverOnDeletion" xml:space="preserve">
+    <value>Anzahl der Objekte des verbundenen Systems, die die Export-Synchronisierungsregel verwaltete und die an eine andere Exportregel übergeben wurden, die sie ab sofort verwaltet: {0}.</value>
+  </data>
+  <data name="ExportRuleRecallObjectsNotFound" xml:space="preserve">
+    <value>Anzahl der Objekte des verbundenen Systems, die die Synchronisierungsregel abdeckte und die nicht gefunden wurden, sodass nichts von ihnen zurückgenommen wurde: {0}. Ihre Kennungen stehen im Dienstprotokoll.</value>
+  </data>
 </root>

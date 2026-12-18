@@ -4896,7 +4896,9 @@ public class SynchronisationController(
     /// Quantifies the values the Synchronisation Rule's Attribute Flow mappings currently contribute to the
     /// Metaverse: per-attribute value and object counts plus totals. Use it before deleting the rule to
     /// understand what a recall would withdraw, or what a keep would leave in place with no provenance.
-    /// Count queries only; no value rows are materialised.
+    /// Count queries only; no value rows are materialised. For an export rule it also reports how many Connected System
+    /// Objects the rule manages, and how many of those another export rule would take over on deletion; the rest stay
+    /// joined, managed by no export rule, and are never deprovisioned.
     /// </remarks>
     /// <param name="id">The unique identifier of the Synchronisation Rule.</param>
     /// <returns>The contributed-values summary.</returns>

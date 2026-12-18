@@ -72,6 +72,52 @@ public class ContributedValuesChoiceDialogTests : JimComponentTestContext
         await radios[1].ClickAsync();
     }
 
+    #region Managed objects panel (#3293)
+
+    private IRenderedComponent<MudDialogProvider> ShowExportRuleDialog(int managed, int handOver)
+    {
+        var provider = Render<MudDialogProvider>();
+        var dialogService = Services.GetRequiredService<IDialogService>();
+        var summary = new ContributedValuesSummary
+        {
+            Holder = ContributedValuesHolder.ConnectedSystemObjects,
+            TotalObjects = managed,
+            ManagedObjects = managed,
+            ObjectsToHandOver = handOver,
+            Attributes = [new ContributedValuesAttributeSummary { AttributeId = 1, AttributeName = "mail", ValueCount = managed, ObjectCount = managed }]
+        };
+        provider.InvokeAsync(() => { _ = ContributedValuesChoiceDialog.ShowForSyncRuleDeleteAsync(dialogService, summary, "Directory"); });
+        provider.WaitForElement($"[data-testid='{ConfirmButtonMarker}']");
+        return provider;
+    }
+
+    [TestCase(0, 0, 0)]
+    [TestCase(5, 5, 1)]
+    [TestCase(5, 0, 1)]
+    [TestCase(5, 2, 2)]
+    public void ManagedObjectSentences_ByCounts_ShowsOneLinePerApplicableOutcome(int managed, int handOver, int expectedLines)
+    {
+        Assert.That(ContributedValuesChoiceDialog.ManagedObjectSentences(managed, handOver), Has.Count.EqualTo(expectedLines));
+    }
+
+    [Test]
+    public void ContributedValuesChoiceDialog_ExportRuleManagingObjects_ShowsManagedPanelWithBothLines()
+    {
+        var provider = ShowExportRuleDialog(managed: 5, handOver: 2);
+
+        Assert.That(provider.FindAll("[data-testid='jim-recall-choice-managed-line']"), Has.Count.EqualTo(2));
+    }
+
+    [Test]
+    public void ContributedValuesChoiceDialog_ExportRuleManagingNothing_ShowsNoManagedPanel()
+    {
+        var provider = ShowExportRuleDialog(managed: 0, handOver: 0);
+
+        Assert.That(provider.FindAll("[data-testid='jim-recall-choice-managed']"), Is.Empty);
+    }
+
+    #endregion
+
     #region Rule delete variant
 
     [Test]
@@ -267,7 +313,7 @@ public class ContributedValuesChoiceDialogTests : JimComponentTestContext
         using (Assert.EnterMultipleScope())
         {
             Assert.That(provider.Find("[data-testid='jim-recall-choice-impact']").TextContent,
-                Does.Contain("This Attribute Flow writes employeeType to 312 Connected System Objects this rule covers"));
+                Does.Contain("This Attribute Flow writes employeeType to 312 Connected System Objects."));
             Assert.That(provider.Find("[role='radiogroup']").TextContent, Does.Contain("clears employeeType on those Connected System Objects"));
             Assert.That(provider.Find($"[data-testid='{InfoAlertMarker}']").TextContent, Does.Contain("Your choice takes effect when you save"));
         }
@@ -350,7 +396,7 @@ public class ContributedValuesChoiceDialogTests : JimComponentTestContext
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(impact, Does.Contain("1 Connected System Object in Corporate AD that stays without it"));
+            Assert.That(impact, Does.Contain("1 Connected System Object in Corporate AD"));
             Assert.That(impact, Does.Contain("employeeType: 1 Connected System Object"));
             Assert.That(impact, Does.Not.Contain("Connected System Objects"));
         }
@@ -364,7 +410,7 @@ public class ContributedValuesChoiceDialogTests : JimComponentTestContext
         provider.InvokeAsync(() => ContributedValuesChoiceDialog.ShowForMappingRemovalAsync(dialogService, "employeeType", 1, ContributedValuesHolder.ConnectedSystemObjects));
 
         Assert.That(provider.WaitForElement("[data-testid='jim-recall-choice-impact']").TextContent,
-            Does.Contain("This Attribute Flow writes employeeType to 1 Connected System Object this rule covers"));
+            Does.Contain("This Attribute Flow writes employeeType to 1 Connected System Object."));
     }
 
     #endregion

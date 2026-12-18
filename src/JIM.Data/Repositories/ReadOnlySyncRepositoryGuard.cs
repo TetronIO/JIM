@@ -346,6 +346,23 @@ public sealed class ReadOnlySyncRepositoryGuard(ISyncRepository inner) : ISyncRe
     public Task<List<(Guid ConnectedSystemObjectId, Guid MetaverseObjectId)>> GetExportRuleCoveredAccountPageAsync(int syncRuleId, Guid afterId, int take)
         => _inner.GetExportRuleCoveredAccountPageAsync(syncRuleId, afterId, take);
 
+    public Task<List<(Guid ConnectedSystemObjectId, Guid MetaverseObjectId)>> GetExportRuleManagedAccountPageAsync(int syncRuleId, Guid afterId, int take)
+        => _inner.GetExportRuleManagedAccountPageAsync(syncRuleId, afterId, take);
+
+    public Task<JIM.Models.Logic.DTOs.ExportRuleCoveredValueCounts> GetExportRuleManagedValueCountsAsync(int syncRuleId, IReadOnlyCollection<int> attributeIds)
+        => _inner.GetExportRuleManagedValueCountsAsync(syncRuleId, attributeIds);
+
+    public Task<int> CountExportRuleHandOversAsync(int departingSyncRuleId, IReadOnlyCollection<int> candidateSyncRuleIds)
+        => _inner.CountExportRuleHandOversAsync(departingSyncRuleId, candidateSyncRuleIds);
+
+    public Task<List<(Guid ConnectedSystemObjectId, Guid MetaverseObjectId, int SyncRuleId)>> GetExportRuleHandOverPageAsync(
+        int departingSyncRuleId, IReadOnlyCollection<int> candidateSyncRuleIds, Guid afterId, int take)
+        => _inner.GetExportRuleHandOverPageAsync(departingSyncRuleId, candidateSyncRuleIds, afterId, take);
+
+    public Task<List<(Guid ConnectedSystemObjectId, Guid MetaverseObjectId, int SyncRuleId)>> HandOverExportRuleManagedObjectsAsync(
+        int departingSyncRuleId, IReadOnlyList<SyncRule> candidates)
+        => throw new PreviewWriteAttemptedException(nameof(HandOverExportRuleManagedObjectsAsync));
+
     public Task AddExportRuleCoveragesAsync(IReadOnlyCollection<ExportRuleCoverage> coverages)
         => throw new PreviewWriteAttemptedException(nameof(AddExportRuleCoveragesAsync));
 

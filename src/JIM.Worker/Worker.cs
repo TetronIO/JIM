@@ -631,7 +631,11 @@ public class Worker : BackgroundService
                                     {
                                         // The server clears the values and records each account; this boundary owns the Activity's fate.
                                         await taskJim.ConnectedSystems.ExecuteExportMappingRecallAsync(recallExportMappingValuesTask);
-                                        await taskJim.Activities.CompleteActivityAsync(newWorkerTask.Activity);
+                                        // A recall that could not find some of the objects it was to visit carries a warning (#3294): complete with it.
+                                        if (string.IsNullOrEmpty(newWorkerTask.Activity.WarningMessage))
+                                            await taskJim.Activities.CompleteActivityAsync(newWorkerTask.Activity);
+                                        else
+                                            await taskJim.Activities.CompleteActivityWithWarningAsync(newWorkerTask.Activity);
                                     }
                                     catch (Exception ex)
                                     {
@@ -666,7 +670,11 @@ public class Worker : BackgroundService
                                             // per-object results); this boundary owns the Activity's fate.
                                             await EnsureExportRuleCoverageRecordedAsync("DeleteSyncRuleWorkerTask", cancellationTokenSource.Token);
                                             await taskJim.ConnectedSystems.ExecuteSyncRuleDeletionRecallAsync(deleteSyncRuleTask);
-                                            await taskJim.Activities.CompleteActivityAsync(newWorkerTask.Activity);
+                                            // A recall that could not find some of the objects it was to visit carries a warning (#3294): complete with it.
+                                            if (string.IsNullOrEmpty(newWorkerTask.Activity.WarningMessage))
+                                                await taskJim.Activities.CompleteActivityAsync(newWorkerTask.Activity);
+                                            else
+                                                await taskJim.Activities.CompleteActivityWithWarningAsync(newWorkerTask.Activity);
                                         }
                                         catch (Exception ex)
                                         {

@@ -31,6 +31,20 @@ public class ContributedValuesSummary
     /// per-attribute object counts: an object holding values for several attributes counts once.
     /// </summary>
     public int TotalObjects { get; set; }
+
+    /// <summary>
+    /// For an export rule: how many Connected System Objects the rule manages (it provisioned them, or joined them by export
+    /// matching), whether or not they hold a value it wrote, as opposed to covering them alongside the rule that manages them
+    /// (#3293). Zero for an import rule, and for a mapping.
+    /// </summary>
+    public int ManagedObjects { get; set; }
+
+    /// <summary>
+    /// For an export rule: how many Connected System Objects it manages that deleting it hands to another enabled export rule,
+    /// one that provisions the same Object Type and covers them (#3293). The rest of the objects it manages stay joined, managed
+    /// by no export rule. Zero for an import rule, and for a mapping.
+    /// </summary>
+    public int ObjectsToHandOver { get; set; }
 }
 
 /// <summary>

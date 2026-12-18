@@ -442,6 +442,6 @@
     <value>Der abgeleitete Fluss in {0} ({1}) schreibt '{2}' aus Werten, die diese Löschung ohne Beitragenden zurücklässt, daher bestimmt sein Verhalten bei fehlender Eingabe, was er beiträgt. Die Löschung markiert die betroffenen Objekte, damit der Fluss bei der nächsten Synchronisierung des Systems, das ihn hostet, neu berechnet wird; diese Vorschau zeigt die daraus folgenden abgeleiteten Werte nicht.</value>
   </data>
   <data name="SyncRuleDeletionUnmanagedObjects" xml:space="preserve">
-    <value>Objekte der verbundenen Systeme, die von keiner Exportregel mehr verwaltet würden: {0}. Das Löschen einer Exportregel übergibt ihre Objekte der verbundenen Systeme nicht an eine andere Exportregel; sie bleiben bestehen, und spätere Geltungsbereichsaustritte werden anhand der Abdeckung entschieden, die die anderen Exportregeln erfassen.</value>
+    <value>Objekte der verbundenen Systeme, die von keiner Exportregel mehr verwaltet würden: {0}. Sie bleiben verknüpft und werden nicht deprovisioniert; nehmen Sie sie zuerst aus dem Geltungsbereich der Regel, wenn sie entfernt werden sollen.</value>
   </data>
 </root>
