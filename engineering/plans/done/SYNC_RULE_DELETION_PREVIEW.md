@@ -1,6 +1,6 @@
 # Synchronisation Rule Deletion Preview
 
-- **Status:** Doing
+- **Status:** Done
 - **Issue:** [#3282](https://github.com/TetronIO/JIM/issues/3282)
 
 ## Goal
