@@ -70,6 +70,16 @@ All commits to JIM's `main` branch carry cryptographic signatures verifying the 
 
 This directly supports NIST SP 800-53 SI-7 (Software, Firmware, and Information Integrity) and NCSC Secure Development Principle "Protect your code repository".
 
+### Post-quantum cryptography and the cryptographic inventory
+
+JIM's post-quantum position and its cryptographic inventory are published at [`docs/administration/cryptography.md`](../docs/administration/cryptography.md) (epic #3238). The page lists every place JIM encrypts, signs, hashes or verifies, with the algorithm, what it protects, whether JIM, the platform or a third party chooses it, and its quantum status, so an organisation can answer a supplier questionnaire from it alone. In summary:
+
+- **Symmetric encryption and hashes are unaffected:** data at rest is AES-256-GCM (one shared key set with a ten-year key, #3241), API keys are stored as SHA-256 hashes, configuration history hashes secrets with HMAC-SHA-256.
+- **Key exchange is hybrid post-quantum wherever the peer supports it:** every TLS connection JIM accepts or makes offers `X25519MLKEM768` first (#3239), including JIM's own database connection (#3240). Two non-TLS exceptions are recorded under SC-8: Exchange remote PowerShell (Kerberos, AES only; symmetric, so unaffected) and Oracle Native Network Encryption (classical Diffie-Hellman key agreement; the page recommends TCPS instead).
+- **Signatures stay classical because third parties choose them:** identity provider tokens, public and private CAs, and Sigstore release signing. JIM's certificate trust accepts ML-DSA chains (#3245); ML-DSA token validation is #3288, and the installer stays on P-384 until browsers accept ML-DSA from public CAs.
+
+**Owner and upkeep.** The page is owned by the JIM maintainers at Tetron. A pull request that adds a place JIM uses cryptography, or changes an algorithm, key size, protocol version or who chooses one, updates the page's inventory in the same pull request, as it would any other customer-facing documentation (see `engineering/CLAUDE.md`, "Keeping Documentation Current"). Re-check the inventory against the code at each minor release, and whenever an item listed as blocked upstream on the page (browser ML-DSA support, identity provider ML-DSA signing, post-quantum release signing) changes.
+
 ---
 
 ## NIST Cybersecurity Framework (CSF) 2.0 Mapping

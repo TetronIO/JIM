@@ -203,6 +203,7 @@ nav:
           - "Trust Your Identity Provider's Certificate": administration/sso-setup/trusting-your-identity-provider.md
       - Security Headers: administration/security-headers.md
       - Security Audit Events: administration/security-audit-events.md
+      - Cryptography: administration/cryptography.md
       - Preview Features: administration/preview-features.md
       - Configuration Reference: administration/configuration.md
       - Upgrading: administration/upgrading.md

@@ -50,6 +50,20 @@ Expanding the range of systems JIM can connect to out of the box. The JIM SCIM 2
 
 Each connector follows JIM's established connector architecture, supporting schema discovery, full and delta import, and export with the same reliability guarantees as the built-in connectors.
 
+### Post-quantum readiness
+
+JIM's cryptography is listed, with its quantum status, on [Cryptography](../administration/cryptography.md). The remaining work depends partly on what browsers, identity providers and signing services support, so it carries no dates.
+
+| Item | Description | Status |
+|---|---|---|
+| Hybrid post-quantum key exchange | `X25519MLKEM768` offered first on every TLS connection JIM accepts or makes | :material-check-circle-outline:{ .jim-yes role="img" aria-label="Yes" } Available |
+| ML-DSA certificate authorities | Servers JIM connects to can chain to an ML-DSA certificate authority in JIM's certificate store | :material-check-circle-outline:{ .jim-yes role="img" aria-label="Yes" } Available |
+| ML-DSA-signed tokens | Sign-in and REST API tokens signed by an identity provider with ML-DSA | Planned |
+| SHA-256 certificate fingerprints | A SHA-256 fingerprint shown and accepted beside each certificate's SHA-1 thumbprint | Planned |
+| Algorithm agility | Stored API key hashes record their algorithm, and Connectors and token validation fix no algorithm of their own, so either can change without breaking what exists | Planned |
+| An ML-DSA certificate from the installer | The installer's HTTPS certificate signed with ML-DSA | Depends on browsers accepting ML-DSA certificates |
+| Post-quantum release signing | Container images signed with a post-quantum algorithm | Depends on the signing service supporting one |
+
 ---
 
 ## :material-rocket-launch-outline: v2.0: IGA Foundation
