@@ -24,7 +24,7 @@ columns:
 rows:
   - label: Contributed values
     cells:
-      - { text: recalled, sub: another contributor takes over, or the attribute is cleared }
+      - { text: recalled, sub: "another contributor takes over, or the attribute is cleared" }
       - { text: stay in place, sub: never recalled }
   - label: Other systems
     cells:
