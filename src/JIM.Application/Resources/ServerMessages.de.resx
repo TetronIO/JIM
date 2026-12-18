@@ -201,6 +201,12 @@
   <data name="SchedBuiltInCannotDelete" xml:space="preserve">
     <value>Der integrierte Zeitplan „{0}“ kann nicht gelöscht werden.</value>
   </data>
+  <data name="SchedNameNotUnique" xml:space="preserve">
+    <value>Es gibt bereits einen Zeitplan namens „{0}“. Die Namen von Zeitplänen müssen eindeutig sein; Groß- und Kleinschreibung sowie Leerzeichen am Anfang oder Ende werden nicht berücksichtigt.</value>
+  </data>
+  <data name="SchedRenamedForBuiltIn" xml:space="preserve">
+    <value>Von JIM von „{0}“ in „{1}“ umbenannt, da der integrierte Zeitplan „{2}“ von JIM diesen Namen benötigt.</value>
+  </data>
   <data name="SchedStepsCannotBeAdded" xml:space="preserve">
     <value>Dem integrierten Zeitplan „{0}“ können keine Schritte hinzugefügt werden.</value>
   </data>

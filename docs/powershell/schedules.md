@@ -174,7 +174,7 @@ New-JIMSchedule [-Name] <string> -TriggerType <string> [-Description <string>] [
 
 | Name | Type | Required | Default | Description |
 |------|------|----------|---------|-------------|
-| `Name` | `string` | Yes |  | The name for the Schedule. Can be given by position, as the first argument. |
+| `Name` | `string` | Yes |  | The name for the Schedule. Must be unique, ignoring case and surrounding spaces. Can be given by position, as the first argument. |
 | `Description` | `string` | No |  | An optional description of what the Schedule does. |
 | `TriggerType` | `string` | Yes |  | How the Schedule starts. Cron runs it automatically on the pattern you give; Manual runs it only when started, from the portal or with `Start-JIMSchedule`. One of `Cron` or `Manual`. |
 | `PatternType` | `string` | No | `'SpecificTimes'` | How a Cron Schedule is timed. SpecificTimes runs it at set times of day (RunTimes), Interval runs it every few hours or minutes (IntervalValue and IntervalUnit), and Custom takes a cron expression of your own (CronExpression). One of `SpecificTimes`, `Interval` or `Custom`. |
@@ -261,7 +261,7 @@ Set-JIMSchedule -Id <guid> [-Name <string>] [-Description <string>] [-TriggerTyp
 | Name | Type | Required | Default | Description |
 |------|------|----------|---------|-------------|
 | `Id` | `guid` | Yes |  | The unique identifier (GUID) of the Schedule to update. Accepts pipeline input by property name, `Id` or `ScheduleId`. |
-| `Name` | `string` | No |  | The new name for the Schedule. |
+| `Name` | `string` | No |  | The new name for the Schedule. Must be unique, ignoring case and surrounding spaces; its own name may change case. |
 | `Description` | `string` | No |  | The new description for the Schedule. |
 | `TriggerType` | `string` | No |  | How the Schedule starts. Cron runs it automatically on its pattern; Manual runs it only when started, from the portal or with `Start-JIMSchedule`. One of `Cron` or `Manual`. |
 | `PatternType` | `string` | No |  | How a Cron Schedule is timed. SpecificTimes runs it at set times of day (RunTimes), Interval runs it every few hours or minutes (IntervalValue and IntervalUnit), and Custom takes a cron expression of your own (CronExpression). One of `SpecificTimes`, `Interval` or `Custom`. |

@@ -20,6 +20,12 @@ public interface ISchedulingRepository
     Task<List<Schedule>> GetAllSchedulesAsync();
 
     /// <summary>
+    /// The Id and name of every Schedule, read as a projection so a new or renamed Schedule's name can be checked for a
+    /// clash (#3272) without loading the Schedules, or returning a tracked instance an update has already edited.
+    /// </summary>
+    Task<IEnumerable<NamedItem<Guid>>> GetScheduleIdsAndNamesAsync();
+
+    /// <summary>
     /// Gets the enabled Schedule due to run soonest, or null when no enabled Schedule has a next run time.
     /// </summary>
     Task<NextDueSchedule?> GetNextDueScheduleAsync();
@@ -63,8 +69,19 @@ public interface ISchedulingRepository
         bool sortDescending = false,
         bool includeTotalCount = true);
 
+    /// <summary>
+    /// Creates a Schedule.
+    /// </summary>
+    /// <exception cref="JIM.Models.Exceptions.NameNotUniqueException">Another Schedule already has the name (#3272): the
+    /// database's unique index refused it, typically because the clash was saved between the caller's check and this
+    /// write. Nothing is left waiting to be saved.</exception>
     Task CreateScheduleAsync(Schedule schedule);
 
+    /// <summary>
+    /// Saves a Schedule.
+    /// </summary>
+    /// <exception cref="JIM.Models.Exceptions.NameNotUniqueException">Another Schedule already has the new name (#3272),
+    /// refused by the database's unique index as for <see cref="CreateScheduleAsync"/>.</exception>
     Task UpdateScheduleAsync(Schedule schedule);
 
     Task DeleteScheduleAsync(Schedule schedule);

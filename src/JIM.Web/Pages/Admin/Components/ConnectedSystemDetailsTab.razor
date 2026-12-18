@@ -1,4 +1,7 @@
+@using JIM.Application.Exceptions
+@using JIM.Models.Exceptions
 @using JIM.Models.Staging
+@using JIM.Web.Models
 @inject IJimApplicationFactory JimFactory
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -12,11 +15,12 @@
            named it. Renders nothing when the Connector cannot detect facts about its target; see the component. *@
         <ConnectedSystemDetectedFacts Capabilities="_capabilities" />
 
-        <MudForm @bind-IsValid="@IsDetailsFormValid" @bind-Errors="@DetailsFormErrors">
+        <MudForm @ref="_form" @bind-IsValid="@IsDetailsFormValid" @bind-Errors="@DetailsFormErrors">
             <PrefilledFormValidator />
             <FieldStack>
                 <MudTextField T="string" Label="@ConnectedSystemText.CsCreateConnector" @bind-Value="ConnectedSystem.ConnectorDefinition.Name" Disabled="true" Variant="Variant.Outlined" />
-                <MudTextField T="string" Label="@CommonText.FieldName" @bind-Value="ConnectedSystem.Name" Required="true" RequiredError="@ConnectedSystemText.ScimKeyNameRequired" Immediate="true" Variant="Variant.Outlined" />
+                <MudTextField T="string" Label="@CommonText.FieldName" @bind-Value="ConnectedSystem.Name" Required="true" RequiredError="@ConnectedSystemText.ScimKeyNameRequired" Immediate="true" Variant="Variant.Outlined"
+                              Validation="@(new Func<string?, string?>(ValidateName))" data-testid="jim-connected-system-name" />
                 <MudTextField T="string" Label="@CommonText.FieldDescription" Required="false" @bind-Value="ConnectedSystem.Description" Lines="5" MaxLines="10" Sizing="InputSizing.Auto" Variant="Variant.Outlined" />
             </FieldStack>
         </MudForm>
@@ -37,6 +41,10 @@
     // list means it does but nothing has been detected yet, rendered as a single line saying so.
     private List<ConnectorCapability>? _capabilities;
     private int _capabilitiesLoadedForConnectedSystemId;
+    private MudForm? _form;
+
+    // #3271: Connected System names are unique, ignoring case and leading or trailing spaces; read with the capabilities.
+    private NameClashCheck<int> _nameCheck = new([], ConnectedSystemText.ConnectedSystemNameTaken);
 
     protected override async Task OnParametersSetAsync()
     {
@@ -52,8 +60,12 @@
 
         using var jim = JimFactory.Create();
         _capabilities = await jim.ConnectedSystems.GetConnectedSystemDetectedCapabilitiesAsync(ConnectedSystem.Id);
+        _nameCheck = new NameClashCheck<int>(await jim.ConnectedSystems.GetConnectedSystemIdsAndNamesAsync(),
+            ConnectedSystemText.ConnectedSystemNameTaken, ConnectedSystem.Id);
         _capabilitiesLoadedForConnectedSystemId = ConnectedSystem.Id;
     }
+
+    private string? ValidateName(string? name) => _nameCheck.Validate(name);
 
     private async Task HandleValidDetailsSubmitAsync()
     {
@@ -73,7 +85,19 @@
             return;
 
         var user = await Helpers.GetUserAsync(jim, AuthenticationStateTask);
-        await jim.ConnectedSystems.UpdateConnectedSystemAsync(ConnectedSystem, user, changeReason);
+        try
+        {
+            await jim.ConnectedSystems.UpdateConnectedSystemAsync(ConnectedSystem, user, changeReason);
+        }
+        catch (Exception ex) when (ex is NameConflictException or NameNotUniqueException)
+        {
+            // A Connected System saved by someone else since this page loaded has the name: the refusal stays on the
+            // name field until the name changes (#3271). Nothing was saved.
+            _nameCheck.RefusedByServer(ConnectedSystem.Name, ex.ToDisplayText());
+            if (_form != null)
+                await _form.ValidateAsync();
+            return;
+        }
         Snackbar.Add(ConnectedSystemText.CsDetailsSaved, Severity.Success);
     }
 }

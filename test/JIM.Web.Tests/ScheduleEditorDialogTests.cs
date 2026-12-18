@@ -260,6 +260,61 @@ public class ScheduleEditorDialogTests : JimComponentTestContext
         }
     }
 
+    private IRenderedComponent<MudDialogProvider> OpenDetailsTab()
+    {
+        var provider = Render<MudDialogProvider>();
+        var dialogService = Services.GetRequiredService<IDialogService>();
+        var parameters = new DialogParameters<ScheduleEditorDialog> { { x => x.ScheduleId, _schedule.Id } };
+        provider.InvokeAsync(() => dialogService.ShowAsync<ScheduleEditorDialog>("Edit Schedule", parameters));
+        provider.WaitForState(() => FindNameField(provider) != null);
+        return provider;
+    }
+
+    private static IRenderedComponent<MudTextField<string>>? FindNameField(IRenderedComponent<MudDialogProvider> provider) =>
+        provider.FindComponents<MudTextField<string>>().SingleOrDefault(c =>
+            c.Instance.UserAttributes.TryGetValue("data-testid", out var marker) && Equals(marker, "jim-schedule-name"));
+
+    [TestCase("Weekly Full")]
+    [TestCase(" weekly FULL ")]
+    public void Name_AnotherSchedulesNameIgnoringCaseOrSpaces_IsFlaggedAsTypedAndBlocksSave(string name)
+    {
+        // Schedule names are unique, ignoring case and leading or trailing spaces (#3272).
+        _schedule = NightlyHrSync(ScheduleFailureBehaviour.Stop, false, Step(0, 1, 11, ScheduleStepFailureBehaviour.FollowSchedule));
+        _schedulingRepository.Setup(r => r.GetScheduleIdsAndNamesAsync())
+            .ReturnsAsync(new List<JIM.Models.Utility.NamedItem<Guid>> { new(_schedule.Id, _schedule.Name), new(Guid.NewGuid(), "Weekly Full") });
+        var provider = OpenDetailsTab();
+
+        FindNameField(provider)!.Find("input").Input(name);
+
+        provider.WaitForAssertion(() =>
+        {
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(FindNameField(provider)!.Instance.ValidationErrors, Has.Some.StartsWith("There is already a Schedule named 'Weekly Full'."));
+                Assert.That(SaveIsDisabled(provider), Is.True);
+            }
+        });
+    }
+
+    [Test]
+    public void Name_ItsOwnNameInAnotherCase_IsNotFlagged()
+    {
+        _schedule = NightlyHrSync(ScheduleFailureBehaviour.Stop, false, Step(0, 1, 11, ScheduleStepFailureBehaviour.FollowSchedule));
+        _schedulingRepository.Setup(r => r.GetScheduleIdsAndNamesAsync())
+            .ReturnsAsync(new List<JIM.Models.Utility.NamedItem<Guid>> { new(_schedule.Id, _schedule.Name), new(Guid.NewGuid(), "Weekly Full") });
+        var provider = OpenDetailsTab();
+
+        FindNameField(provider)!.Find("input").Input("NIGHTLY HR SYNC");
+
+        provider.WaitForAssertion(() =>
+        {
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(FindNameField(provider)!.Instance.ValidationErrors, Is.Empty);
+                Assert.That(SaveIsDisabled(provider), Is.False);
+            }
+        });
+    }
     private sealed class FakeJimApplicationFactory(JimApplication jimApplication) : IJimApplicationFactory
     {
         public JimApplication Create() => jimApplication;

@@ -162,7 +162,7 @@ New-JIMSyncRule [-Name] <string> -ConnectedSystemName <string> -ConnectedSystemO
 
 | Name | Type | Required | Default | Description |
 |------|------|----------|---------|-------------|
-| `Name` | `string` | Yes |  | The name of the Synchronisation Rule. Can be given by position, as the first argument. |
+| `Name` | `string` | Yes |  | The name of the Synchronisation Rule. Must be unique across JIM, ignoring case and surrounding spaces. Can be given by position, as the first argument. |
 | `Description` | `string` | No |  | What the Synchronisation Rule is for, for administrators. |
 | `ConnectedSystemId` | `int` | Yes (ById) |  | The ID of the Connected System the rule synchronises with. |
 | `ConnectedSystemName` | `string` | Yes (ByName) |  | The name of the Connected System the rule synchronises with, matched exactly. |
@@ -281,7 +281,7 @@ Set-JIMSyncRule -InputObject <PSCustomObject> [-Name <string>] [-Description <st
 |------|------|----------|---------|-------------|
 | `Id` | `int` | Yes (ById, Disable, Enable) |  | The ID of the Synchronisation Rule to change. Accepts pipeline input by property name. |
 | `InputObject` | `PSCustomObject` | Yes (ByInputObject) |  | A Synchronisation Rule from `Get-JIMSyncRule`, through the pipeline. Accepts pipeline input. |
-| `Name` | `string` | No |  | The new name of the Synchronisation Rule. |
+| `Name` | `string` | No |  | The new name of the Synchronisation Rule. Must be unique across JIM, ignoring case and surrounding spaces; its own name may change case. |
 | `Description` | `string` | No |  | What the Synchronisation Rule is for, for administrators. `$null` or an empty string clears it. |
 | `Enable` | `switch` | Yes (Enable) |  | Enables the rule, so it takes part in synchronisation. |
 | `Disable` | `switch` | Yes (Disable) |  | Disables the rule, so synchronisation skips it. |

@@ -12,7 +12,7 @@ function New-JIMSchedule {
         Add-JIMScheduleStep to add steps after creation.
 
     .PARAMETER Name
-        The name for the Schedule.
+        The name for the Schedule. Must be unique, ignoring case and surrounding spaces.
 
     .PARAMETER Description
         An optional description of what the Schedule does.

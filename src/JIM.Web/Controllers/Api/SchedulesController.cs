@@ -3,9 +3,11 @@
 
 using Asp.Versioning;
 using JIM.Application;
+using JIM.Application.Exceptions;
 using JIM.Models.Activities;
 using JIM.Models.Activities.DTOs;
 using JIM.Models.Core.DTOs;
+using JIM.Models.Exceptions;
 using JIM.Models.Scheduling;
 using JIM.Utilities;
 using JIM.Web.Models.Api;
@@ -87,9 +89,11 @@ public class SchedulesController(ILogger<SchedulesController> logger, JimApplica
     /// </summary>
     /// <param name="request">The schedule creation request.</param>
     /// <returns>The created schedule.</returns>
+    /// <response code="409">There is already a Schedule with that name. Names are compared ignoring case and leading or trailing spaces.</response>
     [HttpPost(Name = "CreateSchedule")]
     [ProducesResponseType(typeof(ScheduleDetailDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> CreateAsync([FromBody] CreateScheduleRequest request)
@@ -148,7 +152,15 @@ public class SchedulesController(ILogger<SchedulesController> logger, JimApplica
             schedule.Steps.Add(step);
         }
 
-        await _application.Scheduler.CreateScheduleAsync(schedule, initiatorType, initiatorId, initiatorName, changeReason: request.ChangeReason);
+        try
+        {
+            await _application.Scheduler.CreateScheduleAsync(schedule, initiatorType, initiatorId, initiatorName, changeReason: request.ChangeReason);
+        }
+        catch (Exception ex) when (ex is NameConflictException or NameNotUniqueException)
+        {
+            _logger.LogWarning("Refused to create schedule: {Message}", LogSanitiser.Sanitise(ex.Message));
+            return Conflict(ApiErrorResponse.Conflict(ex.Message));
+        }
 
         _logger.LogInformation("Created schedule {ScheduleId} with {StepCount} steps", schedule.Id, schedule.Steps.Count);
 
@@ -166,9 +178,11 @@ public class SchedulesController(ILogger<SchedulesController> logger, JimApplica
     /// <param name="id">The unique identifier of the schedule.</param>
     /// <param name="request">The update request.</param>
     /// <returns>The updated schedule.</returns>
+    /// <response code="409">Another Schedule already has the new name. Names are compared ignoring case and leading or trailing spaces, so changing only a name's case is allowed.</response>
     [HttpPut("{id:guid}", Name = "UpdateSchedule")]
     [ProducesResponseType(typeof(ScheduleDetailDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -231,6 +245,18 @@ public class SchedulesController(ILogger<SchedulesController> logger, JimApplica
         if (!TryGetInitiatorInfo(out var initiatorType, out var initiatorId, out var initiatorName))
             return UnidentifiedInitiator();
 
+        // #3272: refused before the steps below are written, so a refused rename changes nothing. UpdateScheduleAsync
+        // checks again, and the database's index decides a race.
+        try
+        {
+            await _application.Scheduler.EnsureScheduleNameIsUniqueAsync(request.Name, id);
+        }
+        catch (NameConflictException ex)
+        {
+            _logger.LogWarning("Refused to rename schedule {ScheduleId}: {Message}", id, LogSanitiser.Sanitise(ex.Message));
+            return Conflict(ApiErrorResponse.Conflict(ex.Message));
+        }
+
         // Update schedule properties
         existingSchedule.Name = request.Name;
         existingSchedule.Description = request.Description;
@@ -261,7 +287,15 @@ public class SchedulesController(ILogger<SchedulesController> logger, JimApplica
             await ReconcileScheduleStepsAsync(id, request.Steps, existingSteps, resolvedOnFailure, initiatorType, initiatorId, initiatorName);
         }
 
-        await _application.Scheduler.UpdateScheduleAsync(existingSchedule, initiatorType, initiatorId, initiatorName, changeReason: request.ChangeReason);
+        try
+        {
+            await _application.Scheduler.UpdateScheduleAsync(existingSchedule, initiatorType, initiatorId, initiatorName, changeReason: request.ChangeReason);
+        }
+        catch (Exception ex) when (ex is NameConflictException or NameNotUniqueException)
+        {
+            _logger.LogWarning("Refused to rename schedule {ScheduleId}: {Message}", id, LogSanitiser.Sanitise(ex.Message));
+            return Conflict(ApiErrorResponse.Conflict(ex.Message));
+        }
 
         _logger.LogInformation("Updated schedule {ScheduleId}", id);
 

@@ -169,6 +169,25 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
             .Select(cs => new { cs.Id, cs.Name })
             .ToDictionaryAsync(cs => cs.Id, cs => cs.Name);
 
+    public async Task<IEnumerable<NamedItem<int>>> GetConnectedSystemIdsAndNamesAsync()
+    {
+        // A projection: an entity query on a tracking context would hand back the instance a rename has already edited,
+        // and the Connected System would clash with its own new name (#3271).
+        return await Repository.Database.ConnectedSystems
+            .AsNoTracking()
+            .Select(cs => new NamedItem<int>(cs.Id, cs.Name))
+            .ToListAsync();
+    }
+
+    public async Task<IEnumerable<NamedItem<int>>> GetSyncRuleIdsAndNamesAsync()
+    {
+        // A projection, for the same reason as the Connected System names above (#3271).
+        return await Repository.Database.SyncRules
+            .AsNoTracking()
+            .Select(sr => new NamedItem<int>(sr.Id, sr.Name))
+            .ToListAsync();
+    }
+
     public Task<List<ConnectedSystem>> GetConnectedSystemsWithConnectorDefinitionsAsync()
         // EF is fine here: a configuration-sized table, read once per participants request or save.
         => Repository.Database.ConnectedSystems

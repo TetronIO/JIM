@@ -30,6 +30,8 @@ answers:
 - {from: schedule, to: contsched, label: Continue the Schedule}
 ```
 
+Schedule names are unique, ignoring case and leading or trailing spaces, so a script naming one finds exactly one. A taken name is refused (`409 Conflict` from the REST API), but a Schedule's own name can change case. A built-in Schedule's name belongs to JIM: should one of yours hold it when JIM adds that built-in Schedule, yours is renamed "Name (2)", and its change history says why.
+
 Schedules are the primary mechanism for automating identity synchronisation workflows. A typical example is a nightly schedule that imports from each Connected System, runs synchronisation, and exports the results.
 
 ## :material-flash-outline: Triggers

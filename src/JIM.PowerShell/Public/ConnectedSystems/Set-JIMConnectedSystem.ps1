@@ -17,7 +17,7 @@ function Set-JIMConnectedSystem {
         A Connected System from Get-JIMConnectedSystem, through the pipeline.
 
     .PARAMETER Name
-        The new name of the Connected System.
+        The new name of the Connected System. Must be unique, ignoring case and surrounding spaces; its own name may change case.
 
     .PARAMETER Description
         What the Connected System is for, for administrators.

@@ -203,6 +203,12 @@
   <data name="SchedBuiltInCannotDelete" xml:space="preserve">
     <value>La planification intégrée « {0} » ne peut pas être supprimée.</value>
   </data>
+  <data name="SchedNameNotUnique" xml:space="preserve">
+    <value>Il existe déjà une planification nommée « {0} ». Les noms des planifications doivent être uniques, sans tenir compte de la casse ni des espaces en début ou en fin de nom.</value>
+  </data>
+  <data name="SchedRenamedForBuiltIn" xml:space="preserve">
+    <value>Renommée de « {0} » en « {1} » par JIM, car la planification intégrée « {2} » de JIM a besoin de ce nom.</value>
+  </data>
   <data name="SchedStepsCannotBeAdded" xml:space="preserve">
     <value>Il n’est pas possible d’ajouter des étapes à la planification intégrée « {0} ».</value>
   </data>

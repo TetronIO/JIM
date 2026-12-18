@@ -2775,10 +2775,6 @@ namespace JIM.PostgresData.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Name")
-                        .IsUnique()
-                        .HasDatabaseName("IX_Schedules_Name");
-
                     b.HasIndex("IsEnabled", "NextRunTime")
                         .HasDatabaseName("IX_Schedules_IsEnabled_NextRunTime");
 

@@ -278,4 +278,7 @@
   <data name="ExportRuleDeletionQueuedOther" xml:space="preserve">
     <value>Synchronization Rule deletion queued: clearing its values from {0:N0} accounts.</value>
   </data>
+  <data name="NameTaken" xml:space="preserve">
+    <value>There is already a Synchronization Rule named '{0}'. Names are unique across JIM, and are compared ignoring case and leading or trailing spaces.</value>
+  </data>
 </root>

@@ -13,7 +13,7 @@ function New-JIMSyncRule {
         Attribute Flows, scoping criteria and Object Matching Rules are added to it afterwards.
 
     .PARAMETER Name
-        The name of the Synchronisation Rule.
+        The name of the Synchronisation Rule. Must be unique across JIM, ignoring case and surrounding spaces.
 
     .PARAMETER Description
         What the Synchronisation Rule is for, for administrators.

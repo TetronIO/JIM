@@ -1071,6 +1071,13 @@ else if (_syncRule != null)
                 Snackbar.Add(ex.ToDisplayText(), Severity.Error);
                 return;
             }
+            catch (Exception ex) when (ex is JIM.Application.Exceptions.NameConflictException or JIM.Models.Exceptions.NameNotUniqueException)
+            {
+                // another Synchronisation Rule has the name (#3271), which the Name field flags as it is typed unless
+                // it was saved since this page loaded. Nothing was saved; the edit stays on the page.
+                Snackbar.Add(ex.ToDisplayText(), Severity.Error);
+                return;
+            }
         }
         // the staged removals the choices describe have been applied; a failed save keeps them for the retry.
         if (wasSuccessful)

@@ -158,6 +158,9 @@
   <data name="RunProfileNameTaken" xml:space="preserve">
     <value>Ce système connecté possède déjà un profil d’exécution nommé « {0} ». Les noms sont comparés sans tenir compte de la casse ni des espaces en début ou en fin de nom.</value>
   </data>
+  <data name="ConnectedSystemNameTaken" xml:space="preserve">
+    <value>Il existe déjà un système connecté nommé « {0} ». Les noms sont comparés sans tenir compte de la casse ni des espaces en début ou en fin de nom.</value>
+  </data>
   <data name="RunProfileNameRequired" xml:space="preserve">
     <value>Un nom de profil d’exécution est requis</value>
   </data>

@@ -71,4 +71,7 @@
   <data name="HeldAfterImportScope" xml:space="preserve">
     <value>the object's scope is decided at the next synchronization</value>
   </data>
+  <data name="SyncRuleNameNotUnique" xml:space="preserve">
+    <value>There is already a Synchronization Rule named '{0}'. Synchronization Rule names must be unique, ignoring case and leading or trailing spaces.</value>
+  </data>
 </root>

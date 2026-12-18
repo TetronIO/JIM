@@ -2672,10 +2672,12 @@ public class SynchronisationController(
     /// <returns>The created Connected System details.</returns>
     /// <response code="201">Connected System created successfully.</response>
     /// <response code="400">Invalid request or Connector Definition not found.</response>
+    /// <response code="409">There is already a Connected System with that name. Names are compared ignoring case and leading or trailing spaces.</response>
     /// <response code="401">User could not be identified from authentication token.</response>
     [HttpPost("connected-systems", Name = "CreateConnectedSystem")]
     [ProducesResponseType(typeof(ConnectedSystemDetailDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> CreateConnectedSystemAsync([FromBody] CreateConnectedSystemRequest request)
     {
@@ -2723,6 +2725,11 @@ public class SynchronisationController(
             var created = await _application.ConnectedSystems.GetConnectedSystemAsync(connectedSystem.Id);
             return CreatedAtRoute("GetConnectedSystem", new { connectedSystemId = connectedSystem.Id }, ConnectedSystemDetailDto.FromEntity(created!));
         }
+        catch (Exception ex) when (ex is NameConflictException or NameNotUniqueException)
+        {
+            _logger.LogWarning("Refused to create Connected System: {Message}", LogSanitiser.Sanitise(ex.Message));
+            return Conflict(ApiErrorResponse.Conflict(ex.Message));
+        }
         catch (ArgumentException ex)
         {
             _logger.LogWarning(ex, "Failed to create Connected System: {Message}", ex.Message);
@@ -2744,11 +2751,13 @@ public class SynchronisationController(
     /// <response code="200">Connected System updated successfully.</response>
     /// <response code="400">Invalid request.</response>
     /// <response code="404">Connected System not found.</response>
+    /// <response code="409">Another Connected System already has the new name. Names are compared ignoring case and leading or trailing spaces, so changing only a name's case is allowed.</response>
     /// <response code="401">User could not be identified from authentication token.</response>
     [HttpPut("connected-systems/{connectedSystemId:int}", Name = "UpdateConnectedSystem")]
     [ProducesResponseType(typeof(ConnectedSystemSaveResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> UpdateConnectedSystemAsync(int connectedSystemId, [FromBody] UpdateConnectedSystemRequest request)
     {
@@ -2852,6 +2861,11 @@ public class SynchronisationController(
             // Retrieve the updated system
             var updated = await _application.ConnectedSystems.GetConnectedSystemAsync(connectedSystemId);
             return Ok(ConnectedSystemSaveResponse.FromSave(updated!, settingFindings));
+        }
+        catch (Exception ex) when (ex is NameConflictException or NameNotUniqueException)
+        {
+            _logger.LogWarning("Refused to rename Connected System {Id}: {Message}", connectedSystemId, LogSanitiser.Sanitise(ex.Message));
+            return Conflict(ApiErrorResponse.Conflict(ex.Message));
         }
         catch (ArgumentException ex)
         {
@@ -4050,10 +4064,12 @@ public class SynchronisationController(
     /// Object Type an enabled import rule makes its Connected System's next synchronisation process in full, with how many
     /// objects that is and about how long it takes.</response>
     /// <response code="400">Invalid request or validation failed.</response>
+    /// <response code="409">There is already a Synchronisation Rule with that name. Names are unique across JIM, not only within a Connected System, and are compared ignoring case and leading or trailing spaces.</response>
     /// <response code="401">User could not be identified from authentication token.</response>
     [HttpPost("sync-rules", Name = "CreateSyncRule")]
     [ProducesResponseType(typeof(SyncRuleSaveResponse), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> CreateSyncRuleAsync([FromBody] CreateSyncRuleRequest request)
     {
@@ -4119,6 +4135,11 @@ public class SynchronisationController(
                 ? await _application.ConnectedSystems.CreateOrUpdateSyncRuleAsync(syncRule, apiKey, changeReason: request.ChangeReason)
                 : await _application.ConnectedSystems.CreateOrUpdateSyncRuleAsync(syncRule, initiatedBy, changeReason: request.ChangeReason);
         }
+        catch (Exception ex) when (ex is NameConflictException or NameNotUniqueException)
+        {
+            _logger.LogWarning("Refused to create Synchronisation Rule: {Message}", LogSanitiser.Sanitise(ex.Message));
+            return Conflict(ApiErrorResponse.Conflict(ex.Message));
+        }
         catch (ArgumentException ex)
         {
             _logger.LogWarning(ex, "Failed to create Synchronisation Rule: {Message}", LogSanitiser.Sanitise(ex.Message));
@@ -4162,7 +4183,7 @@ public class SynchronisationController(
     /// <response code="400">Invalid request or validation failed.</response>
     /// <response code="404">Synchronisation Rule not found.</response>
     /// <response code="401">User could not be identified from authentication token.</response>
-    /// <response code="409">The change stops one or more configuration test cases passing, so nothing was saved; the body names each case and what it now gives. Send the change again with <c>acceptNewResults</c> or <c>saveAnyway</c> to go ahead.</response>
+    /// <response code="409">Nothing was saved, for one of two reasons. The change stops one or more configuration test cases passing: the body names each case and what it now gives, and sending the change again with <c>acceptNewResults</c> or <c>saveAnyway</c> goes ahead. Or another Synchronisation Rule already has the new name: the body's <c>message</c> says so. Names are compared ignoring case and leading or trailing spaces, so changing only a name's case is allowed.</response>
     [HttpPut("sync-rules/{id:int}", Name = "UpdateSyncRule")]
     [ProducesResponseType(typeof(SyncRuleSaveResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
@@ -4234,6 +4255,11 @@ public class SynchronisationController(
         catch (ConfigurationTestsRegressedException ex)
         {
             return ConfigurationTestsRegressed(ex);
+        }
+        catch (Exception ex) when (ex is NameConflictException or NameNotUniqueException)
+        {
+            _logger.LogWarning("Refused to rename Synchronisation Rule {Id}: {Message}", id, LogSanitiser.Sanitise(ex.Message));
+            return Conflict(ApiErrorResponse.Conflict(ex.Message));
         }
         catch (ArgumentException ex)
         {

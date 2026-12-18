@@ -15,7 +15,7 @@ function Set-JIMSchedule {
         The unique identifier (GUID) of the Schedule to update.
 
     .PARAMETER Name
-        The new name for the Schedule.
+        The new name for the Schedule. Must be unique, ignoring case and surrounding spaces; its own name may change case.
 
     .PARAMETER Description
         The new description for the Schedule.

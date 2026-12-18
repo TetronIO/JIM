@@ -11,7 +11,7 @@ function New-JIMConnectedSystem {
         settings afterwards with Set-JIMConnectedSystem.
 
     .PARAMETER Name
-        The name of the Connected System.
+        The name of the Connected System. Must be unique, ignoring case and surrounding spaces.
 
     .PARAMETER Description
         What the Connected System is for, for administrators.

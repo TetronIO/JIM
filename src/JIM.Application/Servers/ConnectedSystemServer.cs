@@ -654,6 +654,84 @@ public partial class ConnectedSystemServer
             connectedSystem.SettingValuesValid = true;
 
         SanitiseConnectedSystemUserInput(connectedSystem);
+        await EnsureConnectedSystemNameIsUniqueAsync(connectedSystem, excludeConnectedSystemId: null);
+    }
+
+    /// <summary>
+    /// Refuses a Connected System name another Connected System already has (#3271), compared ignoring case and leading
+    /// or trailing spaces. Checked before the Activity is created, so a refusal leaves nothing behind; the database's
+    /// unique index catches a clash saved after this check (see <see cref="RefuseRacedConnectedSystemNameAsync"/>).
+    /// </summary>
+    /// <param name="connectedSystem">The Connected System being created or renamed, its input already sanitised.</param>
+    /// <param name="excludeConnectedSystemId">The Connected System being renamed, which never clashes with itself; null on
+    /// create.</param>
+    /// <exception cref="NameConflictException">The name is taken.</exception>
+    private async Task EnsureConnectedSystemNameIsUniqueAsync(ConnectedSystem connectedSystem, int? excludeConnectedSystemId)
+    {
+        var clash = await FindConnectedSystemNameClashAsync(connectedSystem.Name, excludeConnectedSystemId);
+        if (clash != null)
+            throw NameConflictException.ConnectedSystem(connectedSystem.Name, clash);
+    }
+
+    /// <summary>
+    /// The name of the Connected System that <paramref name="name"/> clashes with (#3271), as it is stored, or null when
+    /// the name is free. The portal asks this as a name is typed; creating and renaming are refused on it.
+    /// </summary>
+    /// <param name="name">The name being given.</param>
+    /// <param name="excludeConnectedSystemId">The Connected System being renamed, which never clashes with itself; null
+    /// for a new one.</param>
+    public async Task<string?> FindConnectedSystemNameClashAsync(string? name, int? excludeConnectedSystemId)
+    {
+        var existing = await GetConnectedSystemIdsAndNamesAsync();
+        return UniqueNames.FindClash(existing, name?.Trim(), excludeConnectedSystemId);
+    }
+
+    /// <summary>
+    /// The Id and name of every Connected System, for checking a name as it is typed (#3271).
+    /// </summary>
+    public async Task<IReadOnlyList<NamedItem<int>>> GetConnectedSystemIdsAndNamesAsync() =>
+        (await Application.Repository.ConnectedSystems.GetConnectedSystemIdsAndNamesAsync() ?? []).ToList();
+
+    /// <summary>
+    /// Turns the database's refusal of a Connected System name saved by someone else since
+    /// <see cref="EnsureConnectedSystemNameIsUniqueAsync"/> looked (#3271) into the same refusal that check gives,
+    /// failing the Activity with it where the Activity was recorded.
+    /// </summary>
+    /// <param name="connectedSystem">The Connected System whose save was refused.</param>
+    /// <param name="excludeConnectedSystemId">The Connected System being renamed; null on create.</param>
+    /// <param name="recordedActivity">The save's Activity, if it was recorded before the refusal; null if the refusal came
+    /// from the save that would have recorded it.</param>
+    /// <param name="cause">The database's refusal.</param>
+    private async Task<NameConflictException> RefuseRacedConnectedSystemNameAsync(ConnectedSystem connectedSystem,
+        int? excludeConnectedSystemId, Activity? recordedActivity, NameNotUniqueException cause)
+    {
+        // Name the Connected System that won the race, as it is stored; fall back to the requested name should it have gone again.
+        var clash = await FindConnectedSystemNameClashAsync(connectedSystem.Name, excludeConnectedSystemId) ?? connectedSystem.Name;
+        var conflict = NameConflictException.ConnectedSystem(connectedSystem.Name, clash, cause);
+        if (recordedActivity != null)
+            await Application.Activities.FailActivityWithErrorAsync(recordedActivity, conflict.Detail);
+        return conflict;
+    }
+
+    /// <summary>
+    /// Records a Connected System update's Activity and writes the Connected System, refusing a name raced in since the
+    /// check (#3271). A Connected System loaded with change tracking has its rename flushed by the save that records the
+    /// Activity, so the refusal can come from either; only an Activity that was recorded is failed.
+    /// </summary>
+    private async Task PersistConnectedSystemUpdateOrRefuseNameClashAsync(ConnectedSystem connectedSystem, Activity activity,
+        Func<Task> recordActivityAsync)
+    {
+        var activityRecorded = false;
+        try
+        {
+            await recordActivityAsync();
+            activityRecorded = true;
+            await PersistConnectedSystemAsync(connectedSystem);
+        }
+        catch (NameNotUniqueException ex)
+        {
+            throw await RefuseRacedConnectedSystemNameAsync(connectedSystem, connectedSystem.Id, activityRecorded ? activity : null, ex);
+        }
     }
 
     private static Activity NewConnectedSystemCreateActivity(ConnectedSystem connectedSystem) => new()
@@ -669,7 +747,15 @@ public partial class ConnectedSystemServer
     /// </summary>
     private async Task PersistNewConnectedSystemAsync(Activity activity, ConnectedSystem connectedSystem, string? changeReason)
     {
-        await PersistConnectedSystemCreateAsync(connectedSystem);
+        try
+        {
+            await PersistConnectedSystemCreateAsync(connectedSystem);
+        }
+        catch (NameNotUniqueException ex)
+        {
+            throw await RefuseRacedConnectedSystemNameAsync(connectedSystem, excludeConnectedSystemId: null, activity, ex);
+        }
+
         if (IsScimServiceProvider(connectedSystem.ConnectorDefinition))
             await Application.Scim.EnsureCoreDefinitionsAsync(connectedSystem.Id);
 
@@ -741,6 +827,11 @@ public partial class ConnectedSystemServer
 
         connectedSystem.SettingValuesValid = AreSettingValuesComplete(connectedSystem);
 
+        // Sanitised before the name check, so the name it judges is the name that will be stored. #3271: a Connected
+        // System never clashes with itself, so keeping its name or changing only its case is allowed.
+        SanitiseConnectedSystemUserInput(connectedSystem);
+        await EnsureConnectedSystemNameIsUniqueAsync(connectedSystem, excludeConnectedSystemId: connectedSystem.Id);
+
         AuditHelper.SetUpdated(connectedSystem, initiatedBy);
 
         // every CRUD operation requires tracking with an activity...
@@ -752,10 +843,8 @@ public partial class ConnectedSystemServer
             ConnectedSystemId = connectedSystem.Id,
             PreviewActivityId = previewActivityId
         };
-        await Application.Activities.CreateActivityAsync(activity, initiatedBy);
-
-        SanitiseConnectedSystemUserInput(connectedSystem);
-        await PersistConnectedSystemAsync(connectedSystem);
+        await PersistConnectedSystemUpdateOrRefuseNameClashAsync(connectedSystem, activity,
+            () => Application.Activities.CreateActivityAsync(activity, initiatedBy));
 
         await CaptureConfigurationChangeAsync(activity, connectedSystem, changeReason);
         await ReleaseParkedPasswordChangesIfDeliveryChangedAsync(connectedSystem, passwordSynchronisationAsStored);
@@ -809,6 +898,10 @@ public partial class ConnectedSystemServer
 
         connectedSystem.SettingValuesValid = AreSettingValuesComplete(connectedSystem);
 
+        // Sanitised before the name check, as in the user-initiated overload above (#3271).
+        SanitiseConnectedSystemUserInput(connectedSystem);
+        await EnsureConnectedSystemNameIsUniqueAsync(connectedSystem, excludeConnectedSystemId: connectedSystem.Id);
+
         AuditHelper.SetUpdated(connectedSystem, initiatedByApiKey);
 
         // every CRUD operation requires tracking with an activity...
@@ -819,10 +912,8 @@ public partial class ConnectedSystemServer
             TargetOperationType = ActivityTargetOperationType.Update,
             ConnectedSystemId = connectedSystem.Id
         };
-        await Application.Activities.CreateActivityAsync(activity, initiatedByApiKey);
-
-        SanitiseConnectedSystemUserInput(connectedSystem);
-        await PersistConnectedSystemAsync(connectedSystem);
+        await PersistConnectedSystemUpdateOrRefuseNameClashAsync(connectedSystem, activity,
+            () => Application.Activities.CreateActivityAsync(activity, initiatedByApiKey));
 
         await CaptureConfigurationChangeAsync(activity, connectedSystem, changeReason);
         await ReleaseParkedPasswordChangesIfDeliveryChangedAsync(connectedSystem, passwordSynchronisationAsStored);
@@ -10990,6 +11081,9 @@ public partial class ConnectedSystemServer
         if (!syncRule.IsValid())
             return false;
 
+        // #3271: refused before anything below can flush or record; a rule never clashes with itself.
+        await EnsureSyncRuleNameIsUniqueAsync(syncRule);
+
         // Read before anything below flushes; see ReadExportScopeStateBeforeSaveAsync.
         var (isNewRule, storedScopeState) = await ReadExportScopeStateBeforeSaveAsync(syncRule);
 
@@ -11142,7 +11236,14 @@ public partial class ConnectedSystemServer
             await Application.Activities.CreateActivityAsync(activity, initiatedBy);
             // Detach references to existing entities (capture FK ids, null navs) so the insert adds only the new rows.
             DetachExistingEntityReferences(syncRule);
-            await Application.Repository.ConnectedSystems.CreateSyncRuleAsync(syncRule);
+            try
+            {
+                await Application.Repository.ConnectedSystems.CreateSyncRuleAsync(syncRule);
+            }
+            catch (NameNotUniqueException ex)
+            {
+                throw await RefuseRacedSyncRuleNameAsync(syncRule, excludeSyncRuleId: null, activity, ex);
+            }
         }
         else
         {
@@ -11168,11 +11269,22 @@ public partial class ConnectedSystemServer
             // Activity once it exists.
             var (keepMessages, exportRecallAttributeIds) = await ApplyStagedMappingRemovalChoicesAsync(syncRule, mappingRemovalChoices);
 
-            await Application.Activities.CreateActivityAsync(activity, initiatedBy);
-            if (keepMessages.Count > 0)
-                activity.MessageDetail = ActivityMessage.Spaced(keepMessages);
+            // #3271: the tracked rule's rename is flushed by the save that records the Activity, so a name raced in since
+            // the check is refused by either save; only an Activity that was recorded is failed.
+            var activityRecorded = false;
+            try
+            {
+                await Application.Activities.CreateActivityAsync(activity, initiatedBy);
+                activityRecorded = true;
+                if (keepMessages.Count > 0)
+                    activity.MessageDetail = ActivityMessage.Spaced(keepMessages);
 
-            await UpdateSyncRuleAndReleaseParkedInitialPasswordsAsync(syncRule, previousInitialPassword);
+                await UpdateSyncRuleAndReleaseParkedInitialPasswordsAsync(syncRule, previousInitialPassword);
+            }
+            catch (NameNotUniqueException ex)
+            {
+                throw await RefuseRacedSyncRuleNameAsync(syncRule, syncRule.Id, activityRecorded ? activity : null, ex);
+            }
 
             // The removed export mappings' values are recalled now the save has removed the mappings (#2826).
             foreach (var recalledAttributeId in exportRecallAttributeIds)
@@ -11213,6 +11325,55 @@ public partial class ConnectedSystemServer
         await RecordConfigurationChangeAwaitingSynchronisationAsync(activity, syncRule, captureOutcome, isNewRule);
         await Application.Activities.CompleteActivityAsync(activity);
         return true;
+    }
+
+    /// <summary>
+    /// Refuses a Synchronisation Rule name another Synchronisation Rule already has (#3271), compared ignoring case and
+    /// leading or trailing spaces. Names are unique across JIM, not only within a Connected System, because Activities,
+    /// Sync Preview's explanations and scripts name a rule without its Connected System. Checked before anything is
+    /// recorded, so a refusal leaves nothing behind; the database's unique index catches a clash saved after this check
+    /// (see <see cref="RefuseRacedSyncRuleNameAsync"/>).
+    /// </summary>
+    /// <exception cref="NameConflictException">The name is taken.</exception>
+    private async Task EnsureSyncRuleNameIsUniqueAsync(SyncRule syncRule)
+    {
+        var clash = await FindSyncRuleNameClashAsync(syncRule.Name, syncRule.Id > 0 ? syncRule.Id : null);
+        if (clash != null)
+            throw NameConflictException.SyncRule(syncRule.Name, clash);
+    }
+
+    /// <summary>
+    /// The name of the Synchronisation Rule that <paramref name="name"/> clashes with (#3271), as it is stored, or null
+    /// when the name is free. The portal asks this as a name is typed; creating and renaming are refused on it.
+    /// </summary>
+    /// <param name="name">The name being given.</param>
+    /// <param name="excludeSyncRuleId">The rule being renamed, which never clashes with itself; null for a new one.</param>
+    public async Task<string?> FindSyncRuleNameClashAsync(string? name, int? excludeSyncRuleId)
+    {
+        var existing = await GetSyncRuleIdsAndNamesAsync();
+        return UniqueNames.FindClash(existing, name, excludeSyncRuleId);
+    }
+
+    /// <summary>
+    /// The Id and name of every Synchronisation Rule, for checking a name as it is typed (#3271).
+    /// </summary>
+    public async Task<IReadOnlyList<NamedItem<int>>> GetSyncRuleIdsAndNamesAsync() =>
+        (await Application.Repository.ConnectedSystems.GetSyncRuleIdsAndNamesAsync() ?? []).ToList();
+
+    /// <summary>
+    /// Turns the database's refusal of a Synchronisation Rule name saved by someone else since
+    /// <see cref="EnsureSyncRuleNameIsUniqueAsync"/> looked (#3271) into the same refusal that check gives, failing the
+    /// Activity with it where the Activity was recorded.
+    /// </summary>
+    private async Task<NameConflictException> RefuseRacedSyncRuleNameAsync(SyncRule syncRule, int? excludeSyncRuleId,
+        Activity? recordedActivity, NameNotUniqueException cause)
+    {
+        // Name the rule that won the race, as it is stored; fall back to the requested name should it have gone again.
+        var clash = await FindSyncRuleNameClashAsync(syncRule.Name, excludeSyncRuleId) ?? syncRule.Name;
+        var conflict = NameConflictException.SyncRule(syncRule.Name, clash, cause);
+        if (recordedActivity != null)
+            await Application.Activities.FailActivityWithErrorAsync(recordedActivity, conflict.Detail);
+        return conflict;
     }
 
     /// <summary>
@@ -11274,6 +11435,9 @@ public partial class ConnectedSystemServer
 
         if (!syncRule.IsValid())
             return false;
+
+        // #3271: refused before anything below can flush or record; a rule never clashes with itself.
+        await EnsureSyncRuleNameIsUniqueAsync(syncRule);
 
         // Read before anything below flushes; see ReadExportScopeStateBeforeSaveAsync.
         var (isNewRule, storedScopeState) = await ReadExportScopeStateBeforeSaveAsync(syncRule);
@@ -11396,7 +11560,14 @@ public partial class ConnectedSystemServer
             await Application.Activities.CreateActivityAsync(activity, initiatedByApiKey);
             // Detach references to existing entities (capture FK ids, null navs) so the insert adds only the new rows.
             DetachExistingEntityReferences(syncRule);
-            await Application.Repository.ConnectedSystems.CreateSyncRuleAsync(syncRule);
+            try
+            {
+                await Application.Repository.ConnectedSystems.CreateSyncRuleAsync(syncRule);
+            }
+            catch (NameNotUniqueException ex)
+            {
+                throw await RefuseRacedSyncRuleNameAsync(syncRule, excludeSyncRuleId: null, activity, ex);
+            }
         }
         else
         {
@@ -11420,11 +11591,21 @@ public partial class ConnectedSystemServer
             // Activity once it exists.
             var (keepMessages, exportRecallAttributeIds) = await ApplyStagedMappingRemovalChoicesAsync(syncRule, mappingRemovalChoices);
 
-            await Application.Activities.CreateActivityAsync(activity, initiatedByApiKey);
-            if (keepMessages.Count > 0)
-                activity.MessageDetail = ActivityMessage.Spaced(keepMessages);
+            // #3271: as in the user-initiated overload above.
+            var activityRecorded = false;
+            try
+            {
+                await Application.Activities.CreateActivityAsync(activity, initiatedByApiKey);
+                activityRecorded = true;
+                if (keepMessages.Count > 0)
+                    activity.MessageDetail = ActivityMessage.Spaced(keepMessages);
 
-            await UpdateSyncRuleAndReleaseParkedInitialPasswordsAsync(syncRule, previousInitialPassword);
+                await UpdateSyncRuleAndReleaseParkedInitialPasswordsAsync(syncRule, previousInitialPassword);
+            }
+            catch (NameNotUniqueException ex)
+            {
+                throw await RefuseRacedSyncRuleNameAsync(syncRule, syncRule.Id, activityRecorded ? activity : null, ex);
+            }
 
             // The removed export mappings' values are recalled now the save has removed the mappings (#2826).
             foreach (var recalledAttributeId in exportRecallAttributeIds)

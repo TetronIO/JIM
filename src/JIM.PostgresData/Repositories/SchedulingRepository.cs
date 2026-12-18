@@ -251,6 +251,16 @@ public class SchedulingRepository : ISchedulingRepository
         return (results, totalCount);
     }
 
+    public async Task<IEnumerable<NamedItem<Guid>>> GetScheduleIdsAndNamesAsync()
+    {
+        // A projection: an entity query on a tracking context would hand back the instance a rename has already edited,
+        // and the Schedule would clash with its own new name (#3272).
+        return await Repository.Database.Schedules
+            .AsNoTracking()
+            .Select(s => new NamedItem<Guid>(s.Id, s.Name))
+            .ToListAsync();
+    }
+
     public async Task CreateScheduleAsync(Schedule schedule)
     {
         Repository.Database.Schedules.Add(schedule);

@@ -23,7 +23,7 @@ function Set-JIMSyncRule {
         A Synchronisation Rule from Get-JIMSyncRule, through the pipeline.
 
     .PARAMETER Name
-        The new name of the Synchronisation Rule.
+        The new name of the Synchronisation Rule. Must be unique across JIM, ignoring case and surrounding spaces; its own name may change case.
 
     .PARAMETER Description
         What the Synchronisation Rule is for, for administrators. $null or an empty string clears it.

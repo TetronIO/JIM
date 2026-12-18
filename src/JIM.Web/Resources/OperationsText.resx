@@ -32,6 +32,10 @@
     <value>Name is required</value>
     <comment>Validation message for the Schedule name.</comment>
   </data>
+  <data name="ScheduleEditorNameTaken" xml:space="preserve">
+    <value>There is already a Schedule named '{0}'. Names are compared ignoring case and leading or trailing spaces.</value>
+    <comment>Validation message for the Schedule name when it clashes with another Schedule's (#3272). {0} is that Schedule's name, as stored.</comment>
+  </data>
   <data name="ScheduleEditorNameBuiltInHelp" xml:space="preserve">
     <value>This is a built-in schedule; its name cannot be changed.</value>
     <comment>Helper text under the name of a built-in Schedule.</comment>

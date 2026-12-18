@@ -1115,6 +1115,9 @@
   <data name="NameRequired" xml:space="preserve">
     <value>Un nom est requis</value>
   </data>
+  <data name="NameTaken" xml:space="preserve">
+    <value>Il existe déjà une règle de synchronisation nommée « {0} ». Les noms sont uniques dans tout JIM et sont comparés sans tenir compte de la casse ni des espaces en début ou en fin de nom.</value>
+  </data>
   <data name="SelectConnectedSystem" xml:space="preserve">
     <value>Sélectionnez un système connecté…</value>
   </data>

@@ -332,4 +332,25 @@ public class SynchronisationControllerCreateSyncRuleTests
         Assert.That(response, Is.Not.Null);
         Assert.That(response!.AwaitingSynchronisation, Is.Empty, "a rule created disabled applies to nothing until it is enabled");
     }
+
+    [TestCase("Finance Export")]
+    [TestCase(" finance EXPORT ")]
+    public async Task CreateSyncRuleAsync_NameTaken_ReturnsConflictNamingTheClashAsync(string name)
+    {
+        // Synchronisation Rule names are unique across JIM, ignoring case and surrounding spaces (#3271).
+        _mockConnectedSystemRepo.Setup(r => r.GetSyncRuleIdsAndNamesAsync())
+            .ReturnsAsync(new List<JIM.Models.Utility.NamedItem<int>> { new(56, "Finance Export") });
+        var request = BuildCreateRequest();
+        request.Name = name;
+
+        var result = await _controller.CreateSyncRuleAsync(request);
+
+        var error = (result as ConflictObjectResult)?.Value as ApiErrorResponse;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result, Is.InstanceOf<ConflictObjectResult>());
+            Assert.That(error?.Message, Does.StartWith("There is already a Synchronisation Rule named 'Finance Export'."));
+            _mockConnectedSystemRepo.Verify(r => r.CreateSyncRuleAsync(It.IsAny<SyncRule>()), Times.Never);
+        }
+    }
 }

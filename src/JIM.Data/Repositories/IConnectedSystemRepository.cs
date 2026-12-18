@@ -1263,6 +1263,19 @@ public interface IConnectedSystemRepository
     public Task<Dictionary<int, string>> GetConnectedSystemNamesAsync();
 
     /// <summary>
+    /// The Id and name of every Connected System, read as a projection so a new or renamed Connected System's name can be
+    /// checked for a clash (#3271) without loading the Connected Systems, or returning a tracked instance an update has
+    /// already edited.
+    /// </summary>
+    public Task<IEnumerable<NamedItem<int>>> GetConnectedSystemIdsAndNamesAsync();
+
+    /// <summary>
+    /// The Id and name of every Synchronisation Rule, read as a projection so a new or renamed rule's name can be checked
+    /// for a clash (#3271) without loading the rules, or returning a tracked instance an update has already edited.
+    /// </summary>
+    public Task<IEnumerable<NamedItem<int>>> GetSyncRuleIdsAndNamesAsync();
+
+    /// <summary>
     /// Every Connected System with its Connector Definition and nothing else, untracked (Unique Value Generation, #242,
     /// release 3): what the generated-value participants read model needs to name each system and its Connector, and to
     /// ask the Connector whether it can probe.
@@ -1942,7 +1955,18 @@ public interface IConnectedSystemRepository
     public Task CreateConnectedSystemObjectsAsync(List<ConnectedSystemObject> connectedSystemObjects);
     public Task CreateConnectedSystemObjectsAsync(List<ConnectedSystemObject> connectedSystemObjects, Func<int, Task>? onBatchPersisted);
     public Task CreateConnectedSystemContainerAsync(ConnectedSystemContainer connectedSystemContainer);
+    /// <summary>
+    /// Creates a Connected System.
+    /// </summary>
+    /// <exception cref="JIM.Models.Exceptions.NameNotUniqueException">Another Connected System already has the name
+    /// (#3271): the database's unique index refused it, typically because the clash was saved between the caller's check
+    /// and this write. Nothing is left waiting to be saved.</exception>
     public Task CreateConnectedSystemAsync(ConnectedSystem connectedSystem);
+    /// <summary>
+    /// Creates a Synchronisation Rule.
+    /// </summary>
+    /// <exception cref="JIM.Models.Exceptions.NameNotUniqueException">Another Synchronisation Rule already has the name
+    /// (#3271), refused by the database's unique index as for <see cref="CreateConnectedSystemAsync"/>.</exception>
     public Task CreateSyncRuleAsync(SyncRule syncRule);
 
 
@@ -1998,6 +2022,11 @@ public interface IConnectedSystemRepository
     public Task UpdateConnectedSystemObjectsWithNewAttributeValuesAsync(List<(ConnectedSystemObject cso, List<ConnectedSystemObjectAttributeValue> newAttributeValues)> updates,
         IReadOnlyCollection<Guid>? supersededValueIds = null);
 
+    /// <summary>
+    /// Saves a Connected System's graph.
+    /// </summary>
+    /// <exception cref="JIM.Models.Exceptions.NameNotUniqueException">Another Connected System already has the new name
+    /// (#3271), refused by the database's unique index as for <see cref="CreateConnectedSystemAsync"/>.</exception>
     public Task UpdateConnectedSystemAsync(ConnectedSystem connectedSystem);
 
     /// <summary>
@@ -2089,6 +2118,11 @@ public interface IConnectedSystemRepository
     /// </summary>
     public Task UpdateConnectedSystemSchemaAsync(ConnectedSystem connectedSystem);
 
+    /// <summary>
+    /// Saves a Synchronisation Rule's graph.
+    /// </summary>
+    /// <exception cref="JIM.Models.Exceptions.NameNotUniqueException">Another Synchronisation Rule already has the new
+    /// name (#3271), refused by the database's unique index as for <see cref="CreateConnectedSystemAsync"/>.</exception>
     public Task UpdateSyncRuleAsync(SyncRule syncRule);
 
     /// <summary>
