@@ -1,6 +1,6 @@
 ---
 title: Cryptography
-description: Every place JIM encrypts, signs, hashes or verifies, with the algorithm, who chooses it, and how it stands against quantum computers.
+description: Every place JIM encrypts, signs, hashes or verifies, with the algorithm, who chooses it, how it stands against quantum computers, and FIPS 140-3.
 type: concept
 audience: security-assessor
 ---
@@ -46,6 +46,21 @@ A cryptographically relevant quantum computer would break today's public-key alg
 - **Release signing: classical, chosen by the signing service**<br /> JIM's container images are signed with Sigstore's keyless signing, which uses ECDSA. No post-quantum signing is available in that toolchain.
 
 What JIM does next on each line is listed, without dates, under [Post-quantum readiness](../reference/roadmap.md#post-quantum-readiness) on the roadmap.
+
+## :material-shield-lock-outline: FIPS 140-3
+
+JIM performs no cryptography of its own in its services: they pass every operation to OpenSSL in the container image. Whether that cryptography is performed by a FIPS 140-3 validated module is therefore a property of the OpenSSL JIM runs against, not of JIM.
+
+- **JIM's images are not FIPS-validated**<br /> They carry Ubuntu's OpenSSL 3.5, which is not a validated module, in its default mode.
+- **JIM is tested in FIPS mode**<br /> Every pull request starts JIM with OpenSSL in FIPS mode, where anything the FIPS module does not offer is refused, and checks start-up, sign-in, API keys and the encryption of stored secrets. It runs against two FIPS providers: OpenSSL 3.1.2, the version with a FIPS 140-3 certificate, and OpenSSL 3.5, which adds ML-KEM and ML-DSA. A change that made JIM rely on an algorithm outside the module fails that check.
+- **Key exchange in FIPS mode**<br /> OpenSSL 3.5's FIPS provider offers the hybrid groups `X25519MLKEM768` and `SecP384r1MLKEM1024` and refuses X25519 on its own. OpenSSL 3.1.2's has no ML-KEM, so connections fall back to classical elliptic curve groups.
+- **RSA keys shorter than 2,048 bits are refused in FIPS mode**<br /> A server, identity provider or certificate authority with one cannot be connected to or trusted; reissue it with a longer key, or an elliptic curve key.
+
+Three things in JIM do cryptography outside OpenSSL, so FIPS mode does not cover them:
+
+- **Exchange remote PowerShell**: Kerberos sign-in and, over `http`, Kerberos message encryption are performed by the image's Kerberos library. Over `https` the connection's encryption is TLS, through OpenSSL; Kerberos still signs JIM in.
+- **Oracle Native Network Encryption**: performed by Oracle's database driver. TCPS is TLS, through OpenSSL.
+- **NTLM bind in the JIM LDAP Connector**: NTLM uses MD4 and HMAC-MD5, which no FIPS module offers. Use Simple bind over LDAPS.
 
 ## :material-format-list-checks: Cryptographic inventory
 
