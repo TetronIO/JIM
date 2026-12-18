@@ -46,7 +46,7 @@ Before starting, verify:
    ```
    The status is posted on the exact SHA that `.github/workflows/ad-lab.yml` tested (the nightly run of `main`, or a dispatched run), so this is an early warning about the tip of `main` and nothing more: **the release commit, the merge commit of the release PR, does not exist yet and has no status of its own.** It needs its own dispatched `ad-lab.yml` run before it is tagged (Step 8), which takes hours at the Medium template; that is the expected cost of the gate, not a fault in it.
    - **Exit 0:** carry on. Step 8 still applies to the release commit.
-   - **Exit 1 (`failure`, `error`, `pending` or not reported):** stop and tell the user what the script printed (the state, the run link, the remedy). A red night is a real result against a real Windows Server domain controller; the way forward is a fix and a dispatched re-run, never a way round the gate. If the tip of `main` simply has no status yet, dispatch one now (`gh workflow run ad-lab.yml --ref main`) so the answer is ready sooner.
+   - **Exit 1 (`failure`, `error`, `pending` or not reported):** stop and tell the user what the script printed (the state, the run link, the remedy). A red night is a real result against a real Windows Server domain controller; the way forward is a fix and a dispatched re-run, never a way round the gate. If the tip of `main` simply has no status yet, dispatch one now (`./scripts/Start-AdLabRun.ps1`, which waits for the lab to be free rather than cancelling a run waiting for it) so the answer is ready sooner.
    - **Its AD FS gate.** The same run posts `jim-ad-lab-adfs` for its AD FS sign-in checks. Check `gh variable get JIM_AD_LAB_ADFS_GATE_ENFORCED`; unless it prints `true`, skip this and its part of Step 8 and tell the user the release will carry a "gate not enforced" warning. While it is `true`, also run `pwsh -File ./scripts/Test-ReleaseGate.ps1 -Context jim-ad-lab-adfs -Sha "$(git rev-parse origin/main)"`, and treat its exit codes the same way.
    - **Its Entra ID gate.** The same run posts `jim-sso-entra` for its Entra ID sign-in checks (Scenario 035, against the JIM test tenant). Check `gh variable get JIM_SSO_ENTRA_GATE_ENFORCED`; unless it prints `true`, skip this and its part of Step 8 and tell the user the release will carry a "gate not enforced" warning. While it is `true`, also run `pwsh -File ./scripts/Test-ReleaseGate.ps1 -Context jim-sso-entra -Sha "$(git rev-parse origin/main)"`, and treat its exit codes the same way; a red result can be an Entra ID or tenant outage, which the run's log names.
 
@@ -359,7 +359,7 @@ The release workflow runs on tag push. It will build and publish artefacts from 
 
 ```bash
 git rev-parse HEAD                       # the merge commit; this is the SHA the tag will point at
-gh workflow run ad-lab.yml --ref main    # runs on the head of main, which must still be that commit
+./scripts/Start-AdLabRun.ps1    # waits for the lab to be free, then runs on the head of main, which must still be that commit
 gh run list --workflow ad-lab.yml --limit 1   # then: gh run watch <run-id>
 pwsh -File ./scripts/Test-ReleaseGate.ps1 -Context jim-ad-lab -Sha "$(git rev-parse HEAD)"
 pwsh -File ./scripts/Test-ReleaseGate.ps1 -Context jim-ad-lab-adfs -Sha "$(git rev-parse HEAD)"   # only while JIM_AD_LAB_ADFS_GATE_ENFORCED is true
