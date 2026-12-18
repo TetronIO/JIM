@@ -221,6 +221,16 @@ public class ActivityRunProfileExecutionStats
     public Dictionary<ActivityRunProfileExecutionItemErrorType, int> ErrorTypeCounts { get; set; } = new();
 
     /// <summary>
+    /// How many outcomes of each type the Activity's execution items record, for every outcome type present.
+    /// </summary>
+    /// <remarks>
+    /// Counts every outcome row, including outcomes nested under another outcome, so one execution item can add to
+    /// several types. Unlike the hand-picked totals above, this reports outcome types no total names, and it is the
+    /// only breakdown an Activity that is not a Run Profile execution (a Synchronisation Rule deletion, say) has.
+    /// </remarks>
+    public Dictionary<ActivityRunProfileExecutionItemSyncOutcomeType, int> OutcomeTypeCounts { get; set; } = [];
+
+    /// <summary>
     /// How many entries this import read from the Connected System and discarded because an excluded Container
     /// carved them out (#1255), keyed by that Container's id. Empty for every run that discarded nothing, which
     /// is every run on a Connected System carrying no exclusions.

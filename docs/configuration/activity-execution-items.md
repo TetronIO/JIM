@@ -124,6 +124,12 @@ The REST API returns an item's follow-ups with `include=followups` (`GET /api/v1
 
 An export run's Activity counts its items' follow-ups in a **Follow-up** panel, by state, and its row on the Activity list shows how many are done, still running and waiting for a person. The counts change as the work is delivered. The REST API returns them as `followUps` in a run's statistics (`GET /api/v1/activities/{id}/stats`), as does `Get-JIMActivityStats`.
 
+## :material-format-list-numbered: Execution items outside Run Profile runs
+
+Run Profile runs are not the only Activities that record execution items. The recall a deleted Synchronisation Rule runs, the recall when an export Attribute Flow is removed, a rule deleted with **Keep**, a Connected System deleted with Synchronised Deprovisioning and a Schema Refresh that removes objects each record one item per object they touched. The REST API serves them like any other Activity's: `GET /api/v1/activities/{id}/items` lists the items, and an Activity with none returns an empty page.
+
+`GET /api/v1/activities/{id}/stats` (and `Get-JIMActivityStats`) returns `outcomeTypeCounts` for any Activity: how many outcomes of each type its items record, ordered by outcome type. It counts outcomes nested under another outcome too, and covers outcome types no other total names, such as **Handed to another rule** and **Values recalled**.
+
 ## :material-arrow-decision-outline: Causes and consequences
 
 The Lineage reads beyond the run in both directions: up the chain to what caused the item, and down it to what the item went on to cause in later runs, each on the object it happened to. [Causality](causality.md) explains both, including how each branch says where it ends.

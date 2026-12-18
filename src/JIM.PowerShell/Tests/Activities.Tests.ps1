@@ -371,6 +371,41 @@ Describe 'Get-JIMActivityStats' {
         }
     }
 
+    Context 'Activities that are not Run Profile executions' {
+
+        AfterEach {
+            InModuleScope JIM { $script:JIMConnection = $null }
+        }
+
+        # The recall a deleted Synchronisation Rule runs records execution items, so the API serves its statistics and the
+        # cmdlet returns them, with the outcome breakdown.
+        It 'Returns the outcome type counts of an Activity such as a Synchronisation Rule recall' {
+            InModuleScope JIM {
+                $script:JIMConnection = [PSCustomObject]@{ Url = 'https://jim.example.com'; AuthMethod = 'ApiKey' }
+                Mock Invoke-JIMApi {
+                    [PSCustomObject]@{
+                        outcomeTypeCounts = @(
+                            [PSCustomObject]@{ outcomeType = 'ExportRuleValuesRecalled'; count = 7 }
+                        )
+                    }
+                }
+
+                $stats = Get-JIMActivityStats -Id ([guid]::NewGuid())
+
+                $stats.outcomeTypeCounts[0].count | Should -Be 7
+            }
+        }
+
+        It 'Lets an API error reach the caller instead of rewording it as not being a Run Profile activity' {
+            InModuleScope JIM {
+                $script:JIMConnection = [PSCustomObject]@{ Url = 'https://jim.example.com'; AuthMethod = 'ApiKey' }
+                Mock Invoke-JIMApi { throw 'Request failed (400): something else' }
+
+                { Get-JIMActivityStats -Id ([guid]::NewGuid()) -ErrorAction Stop } | Should -Throw '*something else*'
+            }
+        }
+    }
+
     Context 'Parameter Validation' {
 
         BeforeAll {
@@ -418,8 +453,8 @@ Describe 'Get-JIMActivityStats' {
             $help.Synopsis | Should -Not -BeNullOrEmpty
         }
 
-        It 'Should mention Run Profile in description' {
-            $help.Description.Text | Should -Match 'Run Profile'
+        It 'Should not say statistics are only for Run Profile executions' {
+            $help.Description.Text | Should -Not -Match 'only works with'
         }
 
         It 'Should have examples' {

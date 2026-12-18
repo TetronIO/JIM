@@ -1989,4 +1989,10 @@
   <data name="ActivityWordingAttributesCleared" xml:space="preserve">
     <value>Geleerte Attribute</value>
   </data>
+  <data name="ActivityExecutionItemNeutralSingular" xml:space="preserve">
+    <value>Ausführungselement</value>
+  </data>
+  <data name="ActivityExecutionItemNeutralPlural" xml:space="preserve">
+    <value>Ausführungselemente</value>
+  </data>
 </root>

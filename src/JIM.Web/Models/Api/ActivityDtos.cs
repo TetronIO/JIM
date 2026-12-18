@@ -1138,6 +1138,14 @@ public class ActivityRunProfileExecutionStatsDto
     /// change as the work is delivered. Empty for a run that set nothing in motion.
     /// </summary>
     public List<FollowUpStateCountDto> FollowUps { get; set; } = [];
+
+    /// <summary>
+    /// How many outcomes of each type the Activity's execution items record, ordered by outcome type, for every type
+    /// present. Counts every outcome, including those nested under another, so one item can add to several types.
+    /// Covers outcome types no other total names, and is the only breakdown an Activity that is not a Run Profile
+    /// execution has, such as the recall a Synchronisation Rule deletion runs.
+    /// </summary>
+    public List<OutcomeTypeCountDto> OutcomeTypeCounts { get; set; } = [];
     #endregion
 
     /// <summary>
@@ -1153,6 +1161,10 @@ public class ActivityRunProfileExecutionStatsDto
             TotalUnchanged = stats.TotalUnchanged,
             TotalObjectErrors = stats.TotalObjectErrors,
             TotalObjectTypes = stats.TotalObjectTypes,
+            OutcomeTypeCounts = stats.OutcomeTypeCounts
+                .OrderBy(o => o.Key)
+                .Select(o => new OutcomeTypeCountDto { OutcomeType = o.Key, Count = o.Value })
+                .ToList(),
 
             // Import
             TotalCsoAdds = stats.TotalCsoAdds,

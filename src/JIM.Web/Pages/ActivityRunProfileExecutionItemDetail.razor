@@ -74,7 +74,7 @@
                         var executedLocal = _activity.Executed.ToLocalTime();
 
                         <MudItem xs="12" sm="6" md="4">
-                            <MudText Typo="Typo.button" Class="mud-text-secondary">@(IsHousekeepingContext() ? ActivityText.ActivityFieldActivity : ActivityText.ActivityFieldRunProfile)</MudText>
+                            <MudText Typo="Typo.button" Class="mud-text-secondary">@(IsRunProfileContext() ? ActivityText.ActivityFieldRunProfile : ActivityText.ActivityFieldActivity)</MudText>
                             <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
                                 <MudIcon Icon="@Icons.Material.Filled.PlayCircle" Class="mud-text-secondary" />
                                 <MudText>@_activity.TargetNameForDisplay()</MudText>
@@ -836,6 +836,17 @@
     private bool IsHousekeepingContext()
     {
         return _activity?.TargetType == ActivityTargetType.MetaverseObjectHousekeeping;
+    }
+
+    /// <summary>
+    /// Whether the parent Activity is a Run Profile execution. An item recorded by anything else (a recall when a
+    /// Synchronisation Rule is deleted, a Keep hand-over, a Synchronised Deprovisioning or Schema Refresh removal)
+    /// has no Run Profile to name, so the field reads as the Activity.
+    /// </summary>
+    private bool IsRunProfileContext()
+    {
+        return _activity?.TargetType == ActivityTargetType.ConnectedSystemRunProfile
+            && _activity.TargetOperationType == ActivityTargetOperationType.Execute;
     }
 
     // The operation's own icon, error or not (#2066): an object that was added shows "+" even when a value on it

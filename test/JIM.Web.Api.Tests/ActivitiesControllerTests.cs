@@ -1093,22 +1093,42 @@ public class ActivitiesControllerTests
         Assert.That(result, Is.InstanceOf<NotFoundObjectResult>());
     }
 
+    /// <summary>
+    /// The recall a deleted Synchronisation Rule runs is an Activity that is not a Run Profile execution, and it records
+    /// execution items, so its statistics are served like any other Activity's.
+    /// </summary>
     [Test]
-    public async Task GetActivityStatsAsync_WithNonRunProfileActivity_ReturnsBadRequest()
+    public async Task GetActivityStatsAsync_RecallActivity_ReturnsOutcomeTypeCountsAsync()
     {
         var activityId = Guid.NewGuid();
-        var activity = new Activity
-        {
-            Id = activityId,
-            TargetType = ActivityTargetType.TrustedCertificate, // Not a Run Profile activity
-            Status = ActivityStatus.Complete
-        };
         _mockActivityRepo.Setup(r => r.GetActivityAsync(activityId))
-            .ReturnsAsync(activity);
+            .ReturnsAsync(new Activity
+            {
+                Id = activityId,
+                TargetType = ActivityTargetType.SynchronisationRule,
+                TargetOperationType = ActivityTargetOperationType.RecallAttributeValues,
+                Status = ActivityStatus.Complete
+            });
+        _mockActivityRepo.Setup(r => r.GetActivityRunProfileExecutionStatsAsync(activityId))
+            .ReturnsAsync(new ActivityRunProfileExecutionStats
+            {
+                ActivityId = activityId,
+                OutcomeTypeCounts =
+                {
+                    [ActivityRunProfileExecutionItemSyncOutcomeType.HandedToAnotherExportRule] = 3,
+                    [ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled] = 7
+                }
+            });
 
-        var result = await _controller.GetActivityStatsAsync(activityId);
+        var result = await _controller.GetActivityStatsAsync(activityId) as OkObjectResult;
 
-        Assert.That(result, Is.InstanceOf<BadRequestObjectResult>());
+        var dto = result?.Value as ActivityRunProfileExecutionStatsDto;
+        Assert.That(dto, Is.Not.Null);
+        Assert.That(dto!.OutcomeTypeCounts.Select(o => (o.OutcomeType, o.Count)), Is.EqualTo(new[]
+        {
+            (ActivityRunProfileExecutionItemSyncOutcomeType.HandedToAnotherExportRule, 3),
+            (ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled, 7)
+        }).AsCollection, "ordered by outcome type");
     }
 
     #endregion
@@ -1276,22 +1296,38 @@ public class ActivitiesControllerTests
     }
 
     [Test]
-    public async Task GetActivityExecutionItemsAsync_WithNonRunProfileActivity_ReturnsBadRequest()
+    public async Task GetActivityExecutionItemsAsync_RecallActivity_ReturnsItsItemsAsync()
     {
         var activityId = Guid.NewGuid();
-        var activity = new Activity
-        {
-            Id = activityId,
-            TargetType = ActivityTargetType.ExampleDataTemplate, // Not a Run Profile activity
-            Status = ActivityStatus.Complete
-        };
         _mockActivityRepo.Setup(r => r.GetActivityAsync(activityId))
-            .ReturnsAsync(activity);
+            .ReturnsAsync(new Activity
+            {
+                Id = activityId,
+                TargetType = ActivityTargetType.SynchronisationRule,
+                TargetOperationType = ActivityTargetOperationType.RecallAttributeValues,
+                Status = ActivityStatus.Complete
+            });
+        var item = new ActivityRunProfileExecutionItemHeader
+        {
+            Id = Guid.NewGuid(),
+            DisplayName = "Joe Bloggs",
+            ObjectChangeType = ObjectChangeType.Updated
+        };
+        _mockActivityRepo.Setup(r => r.GetActivityRunProfileExecutionItemHeadersAsync(
+                activityId, It.IsAny<int>(), It.IsAny<int>(),
+                It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<bool>(),
+                It.IsAny<IEnumerable<string>?>(),
+                It.IsAny<IEnumerable<ActivityRunProfileExecutionItemErrorType>?>(),
+                It.IsAny<IEnumerable<ActivityRunProfileExecutionItemSyncOutcomeType>?>()))
+            .ReturnsAsync(new PagedResultSet<ActivityRunProfileExecutionItemHeader>
+            {
+                Results = [item], TotalResults = 1, CurrentPage = 1, PageSize = 20
+            });
 
-        var pagination = new PaginationRequest { Page = 1, PageSize = 20 };
-        var result = await _controller.GetActivityExecutionItemsAsync(activityId, pagination);
+        var result = await _controller.GetActivityExecutionItemsAsync(activityId, new PaginationRequest { Page = 1, PageSize = 20 }) as OkObjectResult;
 
-        Assert.That(result, Is.InstanceOf<BadRequestObjectResult>());
+        var response = result?.Value as PaginatedResponse<ActivityRunProfileExecutionItemHeader>;
+        Assert.That(response?.Items.Single().DisplayName, Is.EqualTo("Joe Bloggs"));
     }
 
     [Test]
