@@ -19,7 +19,7 @@ public class SyncRuleDeletionQueuedResponse
     public Guid ActivityId { get; set; }
 
     /// <summary>
-    /// Deprecated: the same as <c>activityId</c>; it will be removed in JIM 2.0. Use <c>activityId</c>.
+    /// Deprecated: the same value as the deletion's Activity ID; it will be removed in JIM 2.0.
     /// </summary>
     public Guid RecallActivityId { get; set; }
 
