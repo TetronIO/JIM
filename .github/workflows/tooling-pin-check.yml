@@ -36,7 +36,7 @@
 # JIM_AUTOMATION_PRIVATE_KEY); the App is already scoped to Contents and Pull
 # requests (read/write) on this repository, which is all this workflow needs.
 
-name: tooling-pin-check
+name: "JIM Deps: Tooling pin check"
 
 on:
   schedule:

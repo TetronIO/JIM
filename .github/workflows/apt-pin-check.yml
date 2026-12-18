@@ -24,7 +24,7 @@
 #   and JIM_AUTOMATION_PRIVATE_KEY. The workflow mints a short-lived (1 hour) installation
 #   token from them per run; nothing personal is stored or used.
 
-name: apt-pin-check
+name: "JIM Deps: Apt pin check"
 
 on:
   schedule:

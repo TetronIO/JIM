@@ -13,7 +13,7 @@
 # 6. Publishes the release's screenshots to junctional.io and tetron.io (stable releases only)
 # 7. Starts the deployment lab's online cells against the published release (stable releases only)
 
-name: Release
+name: "JIM Release: Publish"
 
 on:
   push:

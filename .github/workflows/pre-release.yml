@@ -47,7 +47,7 @@
 # workflow on the SHA being tagged (scripts/Test-ReleaseGate.ps1 -Context jim-pre-release), with no override, once the repository variable
 # JIM_PRE_RELEASE_GATE_ENFORCED is `true`; until then a release carries a warning instead.
 
-name: jim-pre-release
+name: "JIM Release: Pre-release"
 
 on:
   push:

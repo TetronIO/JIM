@@ -53,7 +53,7 @@
 # and its content is untrusted. GitHub-hosted runner for the same reason as
 # claude.yml: the job reads pull request content.
 
-name: docs-review
+name: "JIM Docs: Review"
 
 on:
   pull_request:
