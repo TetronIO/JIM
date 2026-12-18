@@ -894,7 +894,7 @@ Describe 'Remove-JIMSyncRule' {
                 $outOfDate = 'The preview was out of date (Run Profile ran after it started).'
                 Mock Invoke-JIMApi {
                     if ($Method -eq 'DELETE') {
-                        return [PSCustomObject]@{ recallActivityId = [guid]::NewGuid(); affectedValueCount = 3; affectedObjectCount = 2; dependentDerivedFlows = @(); warnings = @($outOfDate) }
+                        return [PSCustomObject]@{ activityId = [guid]::NewGuid(); affectedValueCount = 3; affectedObjectCount = 2; dependentDerivedFlows = @(); warnings = @($outOfDate) }
                     }
                     [PSCustomObject]@{ id = 1; name = 'HR Import' }
                 }
@@ -902,7 +902,7 @@ Describe 'Remove-JIMSyncRule' {
                 $result = Remove-JIMSyncRule -Id 1 -PreviewActivityId ([guid]::NewGuid()) -Force -WarningVariable written -WarningAction SilentlyContinue
 
                 @($written | ForEach-Object { "$_" }) | Should -Contain $outOfDate
-                $result.RecallActivityId | Should -Not -BeNullOrEmpty
+                $result.ActivityId | Should -Not -BeNullOrEmpty
             }
         }
 
@@ -1015,6 +1015,7 @@ Describe 'Remove-JIMSyncRule' {
                 Mock Invoke-JIMApi {
                     if ($Method -eq 'DELETE') {
                         return [PSCustomObject]@{
+                            ActivityId          = [guid]'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'
                             RecallActivityId    = [guid]'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'
                             AffectedValueCount  = 3204
                             AffectedObjectCount = 1204
@@ -1026,9 +1027,26 @@ Describe 'Remove-JIMSyncRule' {
                 $result = Remove-JIMSyncRule -Id 1 -Force
 
                 $result | Should -Not -BeNullOrEmpty
+                $result.ActivityId | Should -Be $activityId
                 $result.RecallActivityId | Should -Be $activityId
                 $result.AffectedValueCount | Should -Be 3204
                 $result.AffectedObjectCount | Should -Be 1204
+            }
+        }
+
+        It 'Tracks the deletion by ActivityId alone, without the deprecated RecallActivityId' {
+            InModuleScope JIM {
+                $script:JIMConnection = [PSCustomObject]@{ Url = 'https://jim.example.com'; AuthMethod = 'ApiKey' }
+                Mock Invoke-JIMApi {
+                    if ($Method -eq 'DELETE') {
+                        return [PSCustomObject]@{ ActivityId = [guid]'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'; AffectedValueCount = 1; AffectedObjectCount = 1 }
+                    }
+                    [PSCustomObject]@{ id = 1; name = 'HR Import' }
+                }
+
+                $result = Remove-JIMSyncRule -Id 1 -Force
+
+                $result.ActivityId | Should -Be ([guid]'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee')
             }
         }
 
@@ -1053,6 +1071,7 @@ Describe 'Remove-JIMSyncRule' {
                 Mock Invoke-JIMApi {
                     if ($Method -eq 'DELETE') {
                         return [PSCustomObject]@{
+                            ActivityId          = [guid]'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'
                             RecallActivityId    = [guid]'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'
                             AffectedValueCount  = 3
                             AffectedObjectCount = 3
@@ -1082,6 +1101,7 @@ Describe 'Remove-JIMSyncRule' {
                 Mock Invoke-JIMApi {
                     if ($Method -eq 'DELETE') {
                         return [PSCustomObject]@{
+                            ActivityId          = [guid]'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'
                             RecallActivityId    = [guid]'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'
                             AffectedValueCount  = 3
                             AffectedObjectCount = 3
@@ -1102,6 +1122,7 @@ Describe 'Remove-JIMSyncRule' {
                 Mock Invoke-JIMApi {
                     if ($Method -eq 'DELETE') {
                         return [PSCustomObject]@{
+                            ActivityId          = [guid]'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'
                             RecallActivityId    = [guid]'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'
                             AffectedValueCount  = 3
                             AffectedObjectCount = 3
@@ -1121,6 +1142,7 @@ Describe 'Remove-JIMSyncRule' {
                 Mock Invoke-JIMApi {
                     if ($Method -eq 'DELETE') {
                         return [PSCustomObject]@{
+                            ActivityId          = [guid]'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'
                             RecallActivityId    = [guid]'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'
                             AffectedValueCount  = 3
                             AffectedObjectCount = 3

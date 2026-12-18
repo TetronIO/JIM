@@ -4736,7 +4736,7 @@ public class SynchronisationController(
     /// When the rule still contributes Metaverse attribute values, deleting it withdraws them by default: the
     /// rule is disabled immediately and a recall runs as a queued Worker task (re-electing surviving
     /// contributors and staging resulting exports), with the rule deleted as the task's final step; the
-    /// response is 202 Accepted with the recall Activity id and the affected counts. An export rule's values are
+    /// response is 202 Accepted with the deletion's Activity id and the affected counts. An export rule's values are
     /// the attributes it wrote to the Connected System Objects it covers alongside other rules: the recall clears them from those
     /// Connected System Objects, except any another rule covering the object still writes, and the counts are of values and
     /// Connected System Objects. Pass <c>keepContributedValues=true</c> to delete the rule immediately and leave the values in
@@ -4796,18 +4796,19 @@ public class SynchronisationController(
             ? await _application.ConnectedSystems.DeleteSyncRuleAsync(syncRule, apiKey, changeReason, recallContributedValues: !keepContributedValues, previewActivityId: previewActivityId)
             : await _application.ConnectedSystems.DeleteSyncRuleAsync(syncRule, initiatedBy, changeReason, recallContributedValues: !keepContributedValues, previewActivityId: previewActivityId);
 
-        // A queued recall means the rule is disabled but not yet deleted: answer 202 with the recall Activity
+        // A queued recall means the rule is disabled but not yet deleted: answer 202 with the deletion Activity
         // so the caller can monitor it (the rule is deleted as the task's final step). This is the same
         // queued-work convention the Connected System deletion and Run Profile execution endpoints use.
-        if (result.RecallQueued && result.RecallActivityId.HasValue)
+        if (result.RecallQueued && result.DeletionActivityId.HasValue)
         {
             _logger.LogInformation(
                 "Queued a contributed-values recall for Synchronisation Rule {Id}: {ValueCount} value(s) across {ObjectCount} object(s), Activity {ActivityId}",
-                id, result.AffectedValueCount, result.AffectedObjectCount, result.RecallActivityId.Value);
+                id, result.AffectedValueCount, result.AffectedObjectCount, result.DeletionActivityId.Value);
 
-            return AcceptedAtRoute("GetActivity", new { id = result.RecallActivityId.Value }, new SyncRuleDeletionQueuedResponse
+            return AcceptedAtRoute("GetActivity", new { id = result.DeletionActivityId.Value }, new SyncRuleDeletionQueuedResponse
             {
-                RecallActivityId = result.RecallActivityId.Value,
+                ActivityId = result.DeletionActivityId.Value,
+                RecallActivityId = result.DeletionActivityId.Value,
                 AffectedValueCount = result.AffectedValueCount,
                 AffectedObjectCount = result.AffectedObjectCount,
                 DependentDerivedFlows = result.DependentDerivedFlows,

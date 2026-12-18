@@ -8997,7 +8997,7 @@ public partial class ConnectedSystemServer
         // Recall chosen for an export mapping whose values covered accounts hold (#2826): cleared by a queued task, once the
         // mapping is gone, so a synchronisation that runs meanwhile no longer writes them.
         if (!keepContributedValues && exportMappingAttributeId is { } recalledAttributeId && result.AffectedValueCount > 0)
-            result.RecallActivityId = await QueueExportMappingRecallAsync(syncRuleId, recalledAttributeId, initiatedBy, initiatedByApiKey);
+            result.RecallActivityId = await QueueExportMappingRecallAsync(syncRuleId, recalledAttributeId, initiatedBy, initiatedByApiKey, activity.Id);
 
         await Application.Activities.CompleteActivityAsync(activity);
         return result;
@@ -9005,11 +9005,13 @@ public partial class ConnectedSystemServer
 
     /// <summary>
     /// Queues the recall of what a removed export mapping wrote to the accounts its rule covers (#2826), attributed to whoever
-    /// removed it, and returns the recall's Activity id.
+    /// removed it, and returns the recall's Activity id. The recall's Activity is a child of the Activity of the rule update
+    /// that removed the mapping.
     /// </summary>
-    private async Task<Guid> QueueExportMappingRecallAsync(int syncRuleId, int connectedSystemAttributeId, MetaverseObject? initiatedBy, ApiKey? initiatedByApiKey)
+    /// <param name="parentActivityId">The Activity of the update (or mapping deletion) that removed the mapping.</param>
+    private async Task<Guid> QueueExportMappingRecallAsync(int syncRuleId, int connectedSystemAttributeId, MetaverseObject? initiatedBy, ApiKey? initiatedByApiKey, Guid parentActivityId)
     {
-        var task = new RecallExportMappingValuesWorkerTask(syncRuleId, connectedSystemAttributeId);
+        var task = new RecallExportMappingValuesWorkerTask(syncRuleId, connectedSystemAttributeId) { ParentActivityId = parentActivityId };
         if (initiatedByApiKey != null)
             (task.InitiatedByType, task.InitiatedById, task.InitiatedByName) = (ActivityInitiatorType.ApiKey, initiatedByApiKey.Id, initiatedByApiKey.Name);
         else if (initiatedBy != null)
@@ -11288,7 +11290,7 @@ public partial class ConnectedSystemServer
 
             // The removed export mappings' values are recalled now the save has removed the mappings (#2826).
             foreach (var recalledAttributeId in exportRecallAttributeIds)
-                await QueueExportMappingRecallAsync(syncRule.Id, recalledAttributeId, initiatedBy, initiatedByApiKey: null);
+                await QueueExportMappingRecallAsync(syncRule.Id, recalledAttributeId, initiatedBy, initiatedByApiKey: null, activity.Id);
         }
 
         // Every generated Sequence mapping's SequenceStart may have just moved the target attribute's counter
@@ -11609,7 +11611,7 @@ public partial class ConnectedSystemServer
 
             // The removed export mappings' values are recalled now the save has removed the mappings (#2826).
             foreach (var recalledAttributeId in exportRecallAttributeIds)
-                await QueueExportMappingRecallAsync(syncRule.Id, recalledAttributeId, initiatedBy: null, initiatedByApiKey);
+                await QueueExportMappingRecallAsync(syncRule.Id, recalledAttributeId, initiatedBy: null, initiatedByApiKey, activity.Id);
         }
 
         // Every generated Sequence mapping's SequenceStart may have just moved the target attribute's counter
@@ -11770,11 +11772,13 @@ public partial class ConnectedSystemServer
     /// values, the rule is disabled immediately, moved to the bottom of each attribute priority order it
     /// contributes to (#1597), and a <see cref="DeleteSyncRuleWorkerTask"/> is queued: the
     /// worker withdraws the values by provenance (re-electing surviving contributors and staging Pending
-    /// Exports) and deletes the rule as its final step, and the returned result carries the queued Activity id.
+    /// Exports) and deletes the rule as its final step, and the returned result carries the queued Activity id. That
+    /// Activity is the rule's Delete (the same one a deletion without a recall records, attributed to the administrator and
+    /// parented under <paramref name="parentActivityId"/> where given), which holds the recall's items.
     /// Keep, or a rule with no contributed values, deletes synchronously exactly as before (the ON DELETE SET
     /// NULL foreign key produces the keep end state); a keep chosen with values present is recorded on the
     /// deletion Activity so the choice is auditable. The deletion preview the administrator read, when one informed the
-    /// deletion, is recorded on whichever Activity records the deletion (the delete Activity, or the recall's), with whether it
+    /// deletion, is recorded on the deletion's Activity, with whether it
     /// was out of date; the caller has already checked that it previewed this rule and this option.
     /// </summary>
     private async Task<SyncRuleDeletionResult> DeleteSyncRuleInternalAsync(
@@ -11846,6 +11850,7 @@ public partial class ConnectedSystemServer
             }
             recallTask.ChangeReason = changeReason;
             recallTask.PreviewActivityId = previewActivityId;
+            recallTask.ParentActivityId = parentActivityId;
             var recallTaskResult = await Application.Tasking.CreateWorkerTaskAsync(recallTask);
             result.WithWarning(recallTaskResult.CitedPreviewWarning);
 
@@ -11859,7 +11864,7 @@ public partial class ConnectedSystemServer
                 syncRule.Id, result.AffectedValueCount, result.AffectedObjectCount, recallTask.Id, recallTask.Activity.Id);
 
             result.RecallQueued = true;
-            result.RecallActivityId = recallTask.Activity.Id;
+            result.DeletionActivityId = recallTask.Activity.Id;
             return result;
         }
 
@@ -11919,16 +11924,21 @@ public partial class ConnectedSystemServer
             }
         }
 
-        await DeleteSyncRuleCoreAsync(syncRule, activity, changeReason);
+        await DeleteSyncRuleCoreAsync(syncRule, activity, changeReason, completeActivity: true);
         return result;
     }
 
     /// <summary>
     /// The synchronous heart of a Synchronisation Rule deletion, shared by the direct delete paths and the
     /// recall task's final step: captures the configuration tombstone, deletes the rule, re-densifies each
-    /// affected attribute's priority list, and completes the given Activity.
+    /// affected attribute's priority list, and (where asked) completes the given Activity.
     /// </summary>
-    private async Task DeleteSyncRuleCoreAsync(SyncRule syncRule, Activity activity, string? changeReason)
+    /// <param name="syncRule">The rule to delete.</param>
+    /// <param name="activity">The deletion's Activity, which receives the tombstone and parents the renumbered rules' versions.</param>
+    /// <param name="changeReason">The reason to record on the Activity; null leaves any reason it already carries.</param>
+    /// <param name="completeActivity">True where the deletion is the whole of the Activity (the direct paths). False for the recall
+    /// task's final step, whose Activity the worker boundary completes, with a warning or a failure where the recall calls for one.</param>
+    private async Task DeleteSyncRuleCoreAsync(SyncRule syncRule, Activity activity, string? changeReason, bool completeActivity)
     {
         // Capture the attributes this import rule contributes to before deletion, so each can be re-densified after.
         var affectedAttributeIds = GetContributingImportAttributeIds(syncRule);
@@ -11945,7 +11955,10 @@ public partial class ConnectedSystemServer
         // of this Activity, which carries the initiator on the recall task's final step as much as on a direct delete.
         await CaptureAttributePriorityRenumberingOnOtherRulesAsync(activity, renumbered, syncRule.Id, syncRule.Name);
 
-        await Application.Activities.CompleteActivityAsync(activity);
+        if (completeActivity)
+            await Application.Activities.CompleteActivityAsync(activity);
+        else
+            await Application.Repository.Activity.UpdateActivityAsync(activity); // keeps the tombstone should the boundary's completion not be reached
     }
 
     /// <summary>

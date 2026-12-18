@@ -641,9 +641,9 @@ try {
         $ruleRemains = try { [bool](Get-JIMSyncRule -Id $salesRule.id) } catch { $false }
         Assert-Condition -Condition (-not $ruleRemains) -Message "The Sales rule is deleted once its values are recalled"
 
-        # The recall Activity records what became of each account it managed: read its items as an operator would. Each
+        # The deletion's Activity (the rule's Delete, which records the recall) records what became of each account it managed: read its items as an operator would. Each
         # hand-over outcome names the rule that now manages the account.
-        $recallItems = @(Get-JIMActivity -Id $deletion.RecallActivityId -ExecutionItems)
+        $recallItems = @(Get-JIMActivity -Id $deletion.ActivityId -ExecutionItems)
         $handedOverItems = @($recallItems | Where-Object { "$($_.outcomeSummary)" -match '(^|,)HandedToAnotherExportRule:' })
         $recalledItems = @($recallItems | Where-Object { "$($_.outcomeSummary)" -match '(^|,)ExportRuleValuesRecalled:' })
         Assert-Equal -Expected 2 -Actual $handedOverItems.Count -Message "The deletion records both accounts handed to another rule"

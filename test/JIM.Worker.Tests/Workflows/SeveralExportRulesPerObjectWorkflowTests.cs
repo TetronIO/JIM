@@ -600,6 +600,9 @@ public class SeveralExportRulesPerObjectWorkflowTests : WorkflowTestBase
         using (Assert.EnterMultipleScope())
         {
             Assert.That(result.RecallActivityId, Is.EqualTo(task.Activity.Id));
+            Assert.That(task.Activity.ParentActivityId, Is.Not.Null, "the recall is part of the removal that queued it");
+            Assert.That(DbContext.Activities.Single(a => a.Id == task.Activity.ParentActivityId).TargetOperationType,
+                Is.EqualTo(ActivityTargetOperationType.Delete), "its parent is the Activity that removed the Attribute Flow");
             Assert.That(result.AffectedObjectCount, Is.EqualTo(1));
             Assert.That(clear.StringValue, Is.Null);
             Assert.That(clear.SyncRuleId, Is.Null, "the rule no longer writes the attribute, so the clear answers the removal");

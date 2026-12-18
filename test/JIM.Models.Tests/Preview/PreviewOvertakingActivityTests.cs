@@ -51,6 +51,14 @@ public class PreviewOvertakingActivityTests
         Assert.That(cleared.Describe(), Is.Not.EqualTo(deleted.Describe()));
     }
 
+    [Test]
+    public void Describe_ARuleDeletion_SaysTheRuleWasDeleted()
+    {
+        var deleted = Overtaking(ActivityTargetType.SynchronisationRule, ActivityTargetOperationType.Delete, "HR Import", null);
+
+        Assert.That(deleted.Describe(), Is.EqualTo("Synchronisation Rule 'HR Import' was deleted"));
+    }
+
     // Every kind of Activity the staleness query counts, so a kind added there without a sentence here is caught.
     [TestCase(ActivityTargetType.ConnectedSystemRunProfile, ActivityTargetOperationType.Execute)]
     [TestCase(ActivityTargetType.MetaverseObjectHousekeeping, ActivityTargetOperationType.Execute)]
@@ -61,6 +69,7 @@ public class PreviewOvertakingActivityTests
     [TestCase(ActivityTargetType.ConnectedSystem, ActivityTargetOperationType.Deprovision)]
     [TestCase(ActivityTargetType.ConnectedSystem, ActivityTargetOperationType.Delete)]
     [TestCase(ActivityTargetType.SynchronisationRule, ActivityTargetOperationType.RecallAttributeValues)]
+    [TestCase(ActivityTargetType.SynchronisationRule, ActivityTargetOperationType.Delete)]
     [TestCase(ActivityTargetType.SynchronisationRule, ActivityTargetOperationType.Create)]
     [TestCase(ActivityTargetType.ObjectMatchingRule, ActivityTargetOperationType.Delete)]
     public void Describe_AnyCountedKindWithoutAName_StillSaysSomething(ActivityTargetType targetType, ActivityTargetOperationType operation)

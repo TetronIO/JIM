@@ -12,7 +12,7 @@ Synchronisation Rules decide how values flow between a Connected System and the 
 ```jim-diagram
 archetype: decision
 title: What Remove-JIMSyncRule does with the values a rule contributed
-desc: 'When you delete a Synchronisation Rule with Remove-JIMSyncRule, a rule that contributes no Metaverse attribute values is deleted at once. A rule that does contribute values, and is deleted with -KeepContributedValues, is also deleted at once, and its values stay with no provenance, so nothing can ever recall them. Otherwise the deletion recalls them: the rule is disabled at once and a queued task withdraws its values, re-elects the other contributors and deletes the rule as its last step. Without -Wait the command returns once the recall is queued, with the RecallActivityId of the Activity doing it, and the rule can still be read, disabled, until the recall finishes. With -Wait it returns once the recall has finished and the rule has gone.'
+desc: 'When you delete a Synchronisation Rule with Remove-JIMSyncRule, a rule that contributes no Metaverse attribute values is deleted at once. A rule that does contribute values, and is deleted with -KeepContributedValues, is also deleted at once, and its values stay with no provenance, so nothing can ever recall them. Otherwise the deletion recalls them: the rule is disabled at once and a queued task withdraws its values, re-elects the other contributors and deletes the rule as its last step. Without -Wait the command returns once the recall is queued, with the ActivityId of the deletion's Activity, which records the recall, and the rule can still be read, disabled, until the recall finishes. With -Wait it returns once the recall has finished and the rule has gone.'
 start: {label: Deleting a rule}
 questions:
 - {id: contrib, label: 'Does it contribute values?', sub: the confirmation says how many}
@@ -21,7 +21,7 @@ questions:
 outcomes:
 - {id: none, label: Deleted at once, sub: nothing to recall}
 - {id: kept, label: 'Deleted at once, values kept', sub: 'no provenance: nothing can recall them'}
-- {id: queued, label: Returns once queued, sub: '`RecallActivityId` to follow; the rule is still readable'}
+- {id: queued, label: Returns once queued, sub: '`ActivityId` to follow; the rule is still readable'}
 - {id: gone, label: Returns when the rule has gone, sub: 'values recalled, other contributors re-elected'}
 answers:
 - {from: contrib, to: none, label: 'no'}
@@ -382,13 +382,14 @@ It asks for confirmation before it acts: `-WhatIf` shows what it would do, and `
 
 ### Output
 
-When the deletion recalls the values the rule contributed, what is being recalled and the Activity doing it. Nothing when the rule is deleted at once. With `-PassThru`, the rule as it stood before the deletion as well.
+When the deletion recalls the values the rule contributed, what is being recalled and the deletion's Activity, which records the recall. Nothing when the rule is deleted at once. With `-PassThru`, the rule as it stood before the deletion as well.
 
 **When the deletion recalls the values the rule contributed**:
 
 | Property | Type | Description |
 |----------|------|-------------|
-| `RecallActivityId` | `guid` | The ID of the Activity recalling the values. The Synchronisation Rule is deleted as its last step. |
+| `ActivityId` | `guid` | The ID of the deletion's Activity: the Synchronisation Rule's Delete, attributed to whoever deleted it. It records the recall of the rule's values as the worker does it, and the deletion of the rule as its last step. |
+| `RecallActivityId` | `guid` | Deprecated: the same as `activityId`; it will be removed in JIM 2.0. Use `activityId`. |
 | `AffectedValueCount` | `int` | How many values the Synchronisation Rule contributed when the deletion was asked for: Metaverse attribute values for an import rule, and for an export rule the values it wrote to the Connected System Objects it covers or manages. |
 | `AffectedObjectCount` | `int` | How many Metaverse Objects (import rule) or Connected System Objects (export rule) held at least one of those values. |
 | `DependentDerivedFlows` | `object[]` | The Metaverse-Derived Attribute Flows on other Synchronisation Rules that the deletion leaves with a missing input, because an attribute they read lost its last enabled contributor. The rule is disabled at once, so they are affected from now. The deletion goes ahead regardless. Always present. Each has `MappingId`, `TargetMetaverseAttributeName`, `SyncRuleId`, `SyncRuleName`, `ConnectedSystemId`, `ConnectedSystemName` and `MissingInputs`. |
@@ -409,7 +410,7 @@ Remove-JIMSyncRule -Id 5 -Force
 
 ```powershell title="Delete a contributing rule and monitor the recall"
 $recall = Remove-JIMSyncRule -Id 5 -Force
-Get-JIMActivity -Id $recall.RecallActivityId
+Get-JIMActivity -Id $recall.ActivityId
 ```
 
 ```powershell title="Preview a deletion, then delete with the same choice"

@@ -19,10 +19,12 @@ public class SyncRuleDeletionResult
     public bool RecallQueued { get; set; }
 
     /// <summary>
-    /// The queued recall task's Activity id when <see cref="RecallQueued"/> is true, so progress can be
-    /// monitored from Operations; null when the deletion completed synchronously.
+    /// The queued deletion's Activity id when <see cref="RecallQueued"/> is true, so progress can be
+    /// monitored from Operations. That Activity is the rule's Delete: it records the recall and the hand-over
+    /// as the worker does them, and the rule's deletion as its last step. Null when the deletion completed
+    /// synchronously.
     /// </summary>
-    public Guid? RecallActivityId { get; set; }
+    public Guid? DeletionActivityId { get; set; }
 
     /// <summary>
     /// How many Metaverse attribute values the rule contributed at decision time.

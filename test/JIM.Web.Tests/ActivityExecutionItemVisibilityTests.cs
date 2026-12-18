@@ -25,6 +25,13 @@ public class ActivityExecutionItemVisibilityTests
     }
 
     [Test]
+    public void ShowsExecutionItems_RuleDeletionActivityWithItems_IsTrue()
+    {
+        Assert.That(ActivityExecutionItemVisibility.ShowsExecutionItems(
+            ActivityTargetType.SynchronisationRule, ActivityTargetOperationType.Delete, 3), Is.True);
+    }
+
+    [Test]
     public void ShowsExecutionItems_RecallActivityWithItems_IsTrue()
     {
         Assert.That(ActivityExecutionItemVisibility.ShowsExecutionItems(

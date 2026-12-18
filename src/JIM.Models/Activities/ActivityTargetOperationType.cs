@@ -78,11 +78,11 @@ public enum ActivityTargetOperationType
     DiscoverAuxiliaryClasses = 16,
 
     /// <summary>
-    /// The queued recall half of deleting a Synchronisation Rule with contributed Metaverse attribute values
-    /// (#1537): the worker withdraws the rule's contributed values by provenance (re-electing surviving
-    /// contributors, staging Pending Exports), then deletes the rule as its final step. Used with
-    /// <see cref="ActivityTargetType.SynchronisationRule"/>; the rule deletion itself is recorded as a child
-    /// <see cref="Delete"/> Activity.
+    /// The queued recall of what an export Attribute Flow wrote to the Connected System Objects its Synchronisation Rule covers,
+    /// after the Attribute Flow was removed with Recall chosen (#2826): the worker clears those values from each object, except
+    /// any another rule still writes. Used with <see cref="ActivityTargetType.SynchronisationRule"/>, as a child of the
+    /// Activity that removed the Attribute Flow. A Synchronisation Rule deleted with Recall is recorded as its
+    /// <see cref="Delete"/> Activity, which holds the recall's items.
     /// </summary>
     RecallAttributeValues = 17,
 

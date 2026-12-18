@@ -7,8 +7,8 @@ namespace JIM.Web.Models;
 
 /// <summary>
 /// Decides whether the Activity page shows its Run Profile Execution Items. Run Profile executions and Metaverse
-/// Object Housekeeping batches always do, even before they have recorded an item. Any other Activity (a recall when
-/// a Synchronisation Rule is deleted, a Connected System deleted with Synchronised Deprovisioning, a Schema Refresh
+/// Object Housekeeping batches always do, even before they have recorded an item. Any other Activity (a Synchronisation Rule
+/// deleted with Recall, an export Attribute Flow removed with Recall, a Connected System deleted with Synchronised Deprovisioning, a Schema Refresh
 /// removal) does once it has recorded at least one, so the items it wrote are never recorded and then hidden.
 /// </summary>
 public static class ActivityExecutionItemVisibility

@@ -361,7 +361,10 @@ public class SyncRuleDeletionPreviewWorkflowTests : SynchronisedDeprovisioningTe
         {
             TargetName = rule.Name,
             TargetType = ActivityTargetType.SynchronisationRule,
-            TargetOperationType = ActivityTargetOperationType.RecallAttributeValues,
+            TargetOperationType = ActivityTargetOperationType.Delete,
+            InitiatedByType = ActivityInitiatorType.User,
+            InitiatedById = Guid.NewGuid(),
+            InitiatedByName = "Test Administrator",
             Status = ActivityStatus.InProgress,
             ConnectedSystemId = rule.ConnectedSystemId,
             Executed = DateTime.UtcNow

@@ -317,11 +317,11 @@ namespace JIM.Application.Servers
             }
             else if (workerTask is DeleteSyncRuleWorkerTask deleteSyncRuleTask)
             {
-                // The recall-then-delete half of deleting a Synchronisation Rule with contributed values
-                // (#1537) is tracked with its own Activity, targeting the rule so the queue and Operations
-                // name what is being recalled. The rule still exists at queue time (it is disabled, not
-                // deleted, until the task's final step), so its name resolves; tolerate its absence the way
-                // the other queue branches do.
+                // Deleting a Synchronisation Rule with contributed values (#1537) queues the recall-then-delete as the
+                // rule's Delete Activity, the same Activity a deletion without a recall records, so the history shows
+                // what the administrator did rather than how the worker does it; the recall's items are recorded on it.
+                // The rule still exists at queue time (it is disabled, not deleted, until the task's final step), so
+                // its name resolves; tolerate its absence the way the other queue branches do.
                 var syncRule = await Application.ConnectedSystems.GetSyncRuleAsync(deleteSyncRuleTask.SyncRuleId);
                 var connectedSystem = syncRule != null
                     ? await Application.ConnectedSystems.GetConnectedSystemCoreAsync(syncRule.ConnectedSystemId)
@@ -331,9 +331,12 @@ namespace JIM.Application.Servers
                     TargetName = syncRule?.Name ?? $"Synchronisation Rule {deleteSyncRuleTask.SyncRuleId}",
                     TargetContext = connectedSystem?.Name,
                     TargetType = ActivityTargetType.SynchronisationRule,
-                    TargetOperationType = ActivityTargetOperationType.RecallAttributeValues,
-                    // The Connected System survives the deletion, so its id is the durable link once the rule is gone.
-                    ConnectedSystemId = syncRule?.ConnectedSystemId
+                    TargetOperationType = ActivityTargetOperationType.Delete,
+                    // Like the synchronous deletion, no SyncRuleId: the rule is about to cease to exist. The Connected System
+                    // survives the deletion, so its id is the durable link once the rule is gone.
+                    ConnectedSystemId = syncRule?.ConnectedSystemId,
+                    // A deletion made as part of a larger decision parents itself under that decision's Activity.
+                    ParentActivityId = deleteSyncRuleTask.ParentActivityId
                 };
 
                 // Carry the optional deletion reason onto the queued Activity now, so it survives to when the
@@ -341,7 +344,7 @@ namespace JIM.Application.Servers
                 if (!string.IsNullOrWhiteSpace(deleteSyncRuleTask.ChangeReason))
                     activity.ChangeReason = deleteSyncRuleTask.ChangeReason.Trim();
 
-                // Likewise the preview that informed the deletion, so the recall's Activity answers whether the administrator
+                // Likewise the preview that informed the deletion, so the deletion's Activity answers whether the administrator
                 // looked first however the task ends, and whether that preview was out of date.
                 citedPreviewWarning = await Application.ConfigurationChangePreviews.RecordCitedPreviewAsync(activity, deleteSyncRuleTask.PreviewActivityId);
 
@@ -365,7 +368,9 @@ namespace JIM.Application.Servers
                     TargetType = ActivityTargetType.SynchronisationRule,
                     TargetOperationType = ActivityTargetOperationType.RecallAttributeValues,
                     SyncRuleId = syncRule?.Id,
-                    ConnectedSystemId = syncRule?.ConnectedSystemId
+                    ConnectedSystemId = syncRule?.ConnectedSystemId,
+                    // The recall belongs to the rule update that removed the mapping.
+                    ParentActivityId = recallExportMappingValuesTask.ParentActivityId
                 };
                 await CreateActivityFromWorkerTaskAsync(activity, workerTask, ReadPauseAsync);
                 workerTask.Activity = activity;

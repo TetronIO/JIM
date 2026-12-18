@@ -119,7 +119,7 @@ public class SyncRuleDeletionPreviewCitationTests : WorkflowTestBase
 
         var result = await Jim.ConnectedSystems.DeleteSyncRuleAsync(ctx.Rule, ctx.User, previewActivityId: preview);
 
-        var recallActivity = DbContext.Activities.Single(a => a.Id == result.RecallActivityId);
+        var recallActivity = DbContext.Activities.Single(a => a.Id == result.DeletionActivityId);
         using (Assert.EnterMultipleScope())
         {
             Assert.That(result.RecallQueued, Is.True);
@@ -166,7 +166,7 @@ public class SyncRuleDeletionPreviewCitationTests : WorkflowTestBase
 
         var result = await Jim.ConnectedSystems.DeleteSyncRuleAsync(ctx.Rule, ctx.User, previewActivityId: preview);
 
-        var recallActivity = DbContext.Activities.Single(a => a.Id == result.RecallActivityId);
+        var recallActivity = DbContext.Activities.Single(a => a.Id == result.DeletionActivityId);
         using (Assert.EnterMultipleScope())
         {
             Assert.That(recallActivity.PreviewActivityId, Is.EqualTo(preview));

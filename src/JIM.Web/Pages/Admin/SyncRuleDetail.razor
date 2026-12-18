@@ -1274,9 +1274,9 @@ else if (_syncRule != null)
             Snackbar.Add(warning, Severity.Warning, options => options.RequireInteraction = true);
 
         // when a recall queues, the rule was disabled and deletion completes in the background; say so and
-        // offer the recall Activity, which is where progress lives. The snackbar is enqueued before
+        // offer the deletion Activity, which is where progress lives. The snackbar is enqueued before
         // navigating; ISnackbar is circuit-scoped, so the message survives the soft navigation.
-        if (result is { RecallQueued: true, RecallActivityId: { } recallActivityId })
+        if (result is { RecallQueued: true, DeletionActivityId: { } deletionActivityId })
         {
             var queuedText = summary.Holder == JIM.Models.Core.ContributedValuesHolder.ConnectedSystemObjects
                 ? PluralRules.Choose(result.AffectedObjectCount, SyncRuleText.ExportRuleDeletionQueuedOne, SyncRuleText.ExportRuleDeletionQueuedOther)
@@ -1287,7 +1287,7 @@ else if (_syncRule != null)
                     config.Action = SyncRuleText.ViewActivityAction;
                     config.OnClick = _ =>
                     {
-                        NavManager.NavigateTo($"/activity/{recallActivityId}");
+                        NavManager.NavigateTo($"/activity/{deletionActivityId}");
                         return Task.CompletedTask;
                     };
                 });
