@@ -7,7 +7,7 @@ audience: operator
 
 # Execution Items
 
-For Run Profile activities, JIM stores a per-object record of what happened (with any error details) for the most recent run. These let you go from a high-level error counter to the specific Connected System Objects that failed and the reason for each failure. Execution items are the right place to look when diagnosing why a particular identity didn't sync as expected.
+JIM stores a per-object record of what happened (with any error details) for the most recent run of a Run Profile, and for other Activities that act on objects, such as the recall a deleted Synchronisation Rule runs. These let you go from a high-level error counter to the specific Connected System Objects that failed and the reason for each failure. Execution items are the right place to look when diagnosing why a particular identity didn't sync as expected.
 
 ```jim-diagram
 archetype: comparison
