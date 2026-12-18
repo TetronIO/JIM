@@ -88,6 +88,7 @@ JIM follows semantic versioning from v1.0.0: a breaking change to the API comes 
 
 - **The LDAP Connector's `Delete Behaviour` and `Disable Attribute` settings are removed.** Whether a leaver's account is deleted or disabled is now the export Synchronisation Rule's choice: `outboundDeprovisionAction` accepts `Disable` beside `Disconnect` and `Delete`. Connected Systems no longer hold them; set the rule's action instead. Removed without a deprecation period, ahead of any production use.
 - **Deprecated: leaving `JIM_DB_SSL_MODE` unset.** Unset, JIM encrypts its connection to PostgreSQL where the server offers TLS but checks no certificate (`Prefer`). From JIM 2.0, unset means `VerifyFull`, and JIM will not connect to a database whose certificate it cannot verify. Installations the installer made with the bundled PostgreSQL already set `VerifyFull`; for your own server, set it explicitly now ([Database Connection Security](../administration/database-connection-security.md)).
+- **Deprecated: the SCIM 2.0 Client Connector's `Skip Validation (Insecure)` Certificate Validation option.** It accepts any certificate the service provider presents. Saving a Connected System that uses it returns a warning in `settingWarnings`. It will be removed in JIM 2.0: set Certificate Validation to `Full Validation` and add the provider's certificate to the trusted certificate store ([JIM SCIM 2.0 Client Connector](../connectors/jim-scim-connector.md)).
 
 **v1.0.0**
 

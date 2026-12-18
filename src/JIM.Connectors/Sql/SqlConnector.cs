@@ -1072,7 +1072,8 @@ public class SqlConnector : IConnector, IConnectorCapabilities, IConnectorImport
         if (!provider.TrustAnchorMustBeRoot)
             return [chain.Leaf.Data];
 
-        if (chain.Root == null || !trustedCertificates.Any(c => string.Equals(c.Thumbprint, chain.Root.Thumbprint, StringComparison.OrdinalIgnoreCase)))
+        // Matched on the whole certificate, not the SHA-1 thumbprint (see CertificateIdentity).
+        if (chain.Root == null || !trustedCertificates.Any(c => CertificateIdentity.SameCertificate(c, chain.Root.Data)))
             return null;
 
         return [chain.Root.Data, .. chain.Intermediates.Select(intermediate => intermediate.Data)];

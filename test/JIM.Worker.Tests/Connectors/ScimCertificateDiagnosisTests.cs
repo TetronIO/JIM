@@ -6,6 +6,7 @@ using System.Net.Sockets;
 using System.Security.Authentication;
 using System.Security.Cryptography.X509Certificates;
 using JIM.Connectors.Http;
+using JIM.Connectors.Resources;
 using JIM.Connectors.SCIM;
 using JIM.Models.Connectors;
 using JIM.Models.Exceptions;
@@ -277,9 +278,47 @@ public class ScimCertificateDiagnosisTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(results.Single().IsValid, Is.False);
+            Assert.That(results.Single(r => !r.IsValid).ErrorDetail?.Key, Is.Not.EqualTo(nameof(ScimClientConnectorMessages.Setting_Certificate_Validation_Skip_Deprecated)));
             Assert.That(connector.Probed, Is.Null);
         }
+    }
+    #endregion
+
+    #region Skip Validation deprecation
+    [Test]
+    public void ValidateSettingValues_SkipValidationSelected_WarnsItIsDeprecatedWithoutRefusingTheSettings()
+    {
+        var connector = new CertificateRefusingScimConnector(UntrustedIssuer());
+
+        var results = connector.ValidateSettingValues(Settings(certificateValidation: ScimConnectorConstants.CertValidationSkip), _logger);
+
+        var deprecation = results.SingleOrDefault(r => r.ErrorDetail?.Key == nameof(ScimClientConnectorMessages.Setting_Certificate_Validation_Skip_Deprecated));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(deprecation, Is.Not.Null);
+            Assert.That(deprecation?.IsWarning, Is.True);
+            Assert.That(deprecation?.SettingValue?.Setting.Name, Is.EqualTo(ScimConnectorConstants.SettingCertificateValidation));
+        }
+    }
+
+    [Test]
+    public void ValidateSettingValues_SkipValidationWithAnInvalidBaseUrl_StillWarnsItIsDeprecated()
+    {
+        var connector = new CertificateRefusingScimConnector(UntrustedIssuer());
+
+        var results = connector.ValidateSettingValues(Settings(baseUrl: "http://provider.example.com/scim/v2", certificateValidation: ScimConnectorConstants.CertValidationSkip), _logger);
+
+        Assert.That(results.Any(r => r.ErrorDetail?.Key == nameof(ScimClientConnectorMessages.Setting_Certificate_Validation_Skip_Deprecated)), Is.True);
+    }
+
+    [Test]
+    public void ValidateSettingValues_FullValidationSelected_NoDeprecationWarning()
+    {
+        var connector = new CertificateRefusingScimConnector(UntrustedIssuer());
+
+        var results = connector.ValidateSettingValues(Settings(), _logger);
+
+        Assert.That(results.Any(r => r.ErrorDetail?.Key == nameof(ScimClientConnectorMessages.Setting_Certificate_Validation_Skip_Deprecated)), Is.False);
     }
     #endregion
 }

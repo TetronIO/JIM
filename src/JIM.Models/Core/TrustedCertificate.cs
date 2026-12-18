@@ -24,9 +24,12 @@ public class TrustedCertificate : IAuditable
     public string Name { get; set; } = null!;
 
     /// <summary>
-    /// SHA-256 thumbprint/fingerprint of the certificate.
-    /// Used for uniqueness checks and quick lookups.
+    /// The certificate's SHA-1 thumbprint, uppercase and unseparated, identifying it for display and lookup.
     /// </summary>
+    /// <remarks>
+    /// An identifier only: SHA-1's collision resistance is broken, so trust decisions compare the whole certificate
+    /// instead (<c>CertificateIdentity</c> in JIM.Utilities).
+    /// </remarks>
     public string Thumbprint { get; set; } = null!;
 
     /// <summary>

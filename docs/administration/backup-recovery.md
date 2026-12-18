@@ -40,7 +40,7 @@ JIM encrypts credentials with AES-256-GCM, under a set of encryption keys it man
 
 - **Keys are not stored in the database.** They are files on the key volume, deliberately kept separate from the ciphertext they protect.
 - **Keys are not themselves encrypted at rest.** This is the correct design for a self-contained, air-gappable product with no external key-management dependency, but it makes the key volume as sensitive as the database. Protect and store its backups accordingly (see [Securing key backups](#securing-key-backups)).
-- **The whole key set must be backed up, not just the active key.** Key rotation generates a new active key but retains the previous ones for decryption. A backup that captured only the current key would fail to decrypt older values. Always back up the entire key directory.
+- **The whole key set must be backed up, not just the active key.** A key encrypts new values for ten years; when it expires, JIM creates a new active key and keeps the previous ones for decryption. A backup that captured only the current key would fail to decrypt older values. Always back up the entire key directory.
 
 ## :material-download-outline: Taking a backup
 

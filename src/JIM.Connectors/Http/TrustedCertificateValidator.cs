@@ -3,6 +3,7 @@
 
 using System.Net.Security;
 using System.Security.Cryptography.X509Certificates;
+using JIM.Utilities;
 using Serilog;
 
 namespace JIM.Connectors.Http;
@@ -111,8 +112,8 @@ public class TrustedCertificateValidator
 
         // A chain that builds under AllowUnknownCertificateAuthority proves validity, not trust; the
         // chain must actually reach something JIM was told to trust.
-        var trustedThumbprints = _trustedCertificates.Select(c => c.Thumbprint).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        if (jimChain.ChainElements.Any(element => trustedThumbprints.Contains(element.Certificate.Thumbprint)))
+        // Matched on the whole certificate, not the SHA-1 thumbprint (see CertificateIdentity).
+        if (jimChain.ChainElements.Any(element => CertificateIdentity.IsAnyOf(element.Certificate, _trustedCertificates)))
         {
             _logger.Debug("The connected service's TLS certificate was validated via JIM's trusted certificate store.");
             return true;

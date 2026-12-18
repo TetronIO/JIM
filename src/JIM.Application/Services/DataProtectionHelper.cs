@@ -4,38 +4,60 @@
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.DataProtection.AuthenticatedEncryption;
 using Microsoft.AspNetCore.DataProtection.AuthenticatedEncryption.ConfigurationModel;
+using Microsoft.Extensions.DependencyInjection;
 using Serilog;
 
 namespace JIM.Application.Services;
 
 /// <summary>
-/// Provides shared Data Protection configuration for JIM components.
-/// Ensures consistent key storage across JIM.Web and JIM.Worker.
+/// The one Data Protection configuration JIM uses. The web, worker and scheduler hosts register it with
+/// <see cref="AddJimDataProtection"/>, and code outside dependency injection gets a provider from
+/// <see cref="CreateProvider"/>. Both write to the same key directory, so they must configure keys identically:
+/// whichever creates a key decides its algorithms and lifetime for everyone.
 /// </summary>
 public static class DataProtectionHelper
 {
     private const string ApplicationName = "JIM";
 
     /// <summary>
-    /// Creates a configured DataProtectionProvider that uses the shared JIM key storage.
-    /// This ensures both JIM.Web and JIM.Worker can encrypt/decrypt credentials consistently.
+    /// How long a new key is used to encrypt new data. Ten years, so keys do not rotate automatically. An expired
+    /// key is never deleted and still decrypts what it encrypted; expiry only stops it encrypting new data.
+    /// </summary>
+    public static readonly TimeSpan KeyLifetime = TimeSpan.FromDays(3650);
+
+    /// <summary>
+    /// Registers JIM's Data Protection configuration, with keys in the directory
+    /// <see cref="GetDataProtectionKeysPath"/> chooses.
+    /// </summary>
+    public static IDataProtectionBuilder AddJimDataProtection(this IServiceCollection services)
+    {
+        var keysDirectory = new DirectoryInfo(GetDataProtectionKeysPath());
+        Log.Information("DataProtectionHelper: Encryption keys are stored in {Path}", keysDirectory.FullName);
+        return Configure(services.AddDataProtection(), keysDirectory);
+    }
+
+    /// <summary>
+    /// Creates a provider with JIM's Data Protection configuration, for code that has no service provider to
+    /// resolve one from. It reads and writes the same keys as the hosts.
     /// </summary>
     public static IDataProtectionProvider CreateProvider()
     {
-        var keysPath = GetDataProtectionKeysPath();
-
-        return DataProtectionProvider.Create(
-            new DirectoryInfo(keysPath),
-            configuration =>
-            {
-                configuration.SetApplicationName(ApplicationName);
-                configuration.UseCryptographicAlgorithms(new AuthenticatedEncryptorConfiguration
-                {
-                    EncryptionAlgorithm = EncryptionAlgorithm.AES_256_GCM,
-                    ValidationAlgorithm = ValidationAlgorithm.HMACSHA256
-                });
-            });
+        var keysDirectory = new DirectoryInfo(GetDataProtectionKeysPath());
+        return DataProtectionProvider.Create(keysDirectory, builder => Configure(builder, keysDirectory));
     }
+
+    private static IDataProtectionBuilder Configure(IDataProtectionBuilder builder, DirectoryInfo keysDirectory) =>
+        builder
+            .SetApplicationName(ApplicationName)
+            // AES-256-GCM: FIPS-approved authenticated encryption. GCM authenticates the ciphertext itself, so the
+            // validation algorithm is not used with it.
+            .UseCryptographicAlgorithms(new AuthenticatedEncryptorConfiguration
+            {
+                EncryptionAlgorithm = EncryptionAlgorithm.AES_256_GCM,
+                ValidationAlgorithm = ValidationAlgorithm.HMACSHA256
+            })
+            .PersistKeysToFileSystem(keysDirectory)
+            .SetDefaultKeyLifetime(KeyLifetime);
 
     /// <summary>
     /// Gets the path for storing Data Protection encryption keys.

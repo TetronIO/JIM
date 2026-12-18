@@ -161,11 +161,12 @@ public class ScimTlsCertificateValidationTests
     public void ValidateSettingValues_SkipValidationWithACertificateTrustedByNobody_Connects()
     {
         // Deliberate, and the only case here that should connect without trust: Skip Validation is the documented last
-        // resort and accepts whatever the provider presents. Pinned so the escape hatch keeps working while it exists,
-        // and so a change that made it validate anyway would be a decision rather than an accident.
+        // resort and accepts whatever the provider presents. Pinned so the escape hatch keeps working until it is removed
+        // in JIM 2.0, and so a change that made it validate anyway would be a decision rather than an accident. The only
+        // finding is the deprecation warning, which does not refuse the settings.
         var results = Validate(HostName, _server, ScimConnectorConstants.CertValidationSkip);
 
-        Assert.That(results, Is.Empty, string.Join("; ", results.Select(r => r.ErrorMessage)));
+        Assert.That(results.Where(r => !r.IsWarning), Is.Empty, string.Join("; ", results.Select(r => r.ErrorMessage)));
     }
 
     [Test]
