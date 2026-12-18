@@ -318,18 +318,40 @@ function Disable-TakeoverBlock {
     catch {
         throw "Turning the tenant's $($script:Scenario038TakeoverBlockFeature) off for the switch back failed: $($_.Exception.Message) The CI app needs OnPremDirectorySynchronization.ReadWrite.All (test/integration/ad-lab/README.md, The hybrid forest)."
     }
-    $tenantNotes.Add("The takeover block was on; the run turned it off for the switch back")
+    $waited = Wait-TakeoverBlockReading -Token $token -Enabled $false
+    $tenantNotes.Add("The takeover block was on; the run turned it off for the switch back, and Graph read it off $waited")
     return $id
 }
 
-# Turns the takeover block on again and reads it back; throws if it is not on.
+# Turns the takeover block on again, and waits for Graph to read it on; throws if it still reads off.
 function Enable-TakeoverBlock {
     param([Parameter(Mandatory)][string]$Id)
     $token = Get-EntraIdLabGraphToken -TenantId $tenantId -ClientId $ciClientId
     $null = Invoke-EntraIdConnectorLabGraph -Token $token -Method Patch -Path "$($script:Scenario038SynchronisationPath)/$Id" -Body (Get-Scenario038TakeoverBlockBody -Enabled $true)
-    $listed = Invoke-EntraIdConnectorLabGraph -Token $token -Path $script:Scenario038SynchronisationPath
-    $synchronisation = @(Get-EntraIdConnectorLabValue -Object $listed -Name 'value') | Select-Object -First 1
-    if (-not (Test-Scenario038TakeoverBlocked -Synchronisation $synchronisation)) { throw "Entra ID accepted the change but still reports the block as off." }
+    $waited = Wait-TakeoverBlockReading -Token $token -Enabled $true
+    $tenantNotes.Add("The cleanup turned the takeover block on again, and Graph read it on $waited")
+}
+
+# Waits for Graph to read the takeover block as just set, and says how long that took. A read straight after the change
+# can return the value from before it: on the first run that found the block on (2026-12-18), Entra ID accepted turning
+# it on again and a read at once still returned it off. Throws if it still reads otherwise after five minutes.
+function Wait-TakeoverBlockReading {
+    param([Parameter(Mandatory)][securestring]$Token, [Parameter(Mandatory)][bool]$Enabled)
+    $started = [DateTime]::UtcNow
+    $state = if ($Enabled) { 'on' } else { 'off' }
+    try {
+        $null = Wait-EntraIdConnectorLabCondition -Description "Graph to read the takeover block $state" -TimeoutSeconds 300 -IntervalSeconds 10 -Condition {
+            $listed = Invoke-EntraIdConnectorLabGraph -Token $Token -Path $script:Scenario038SynchronisationPath
+            $synchronisation = @(Get-EntraIdConnectorLabValue -Object $listed -Name 'value') | Select-Object -First 1
+            (Test-Scenario038TakeoverBlocked -Synchronisation $synchronisation) -eq $Enabled
+        }
+    }
+    catch {
+        throw "Entra ID accepted turning the block $state, but Graph still reads it otherwise after five minutes."
+    }
+    $seconds = [int]([DateTime]::UtcNow - $started).TotalSeconds
+    if ($seconds -lt 1) { return "at once" }
+    return "after ${seconds}s"
 }
 
 # Deletes the run's objects (by prefix) that Entra ID itself manages, which Cloud Sync never deletes; returns how many.
