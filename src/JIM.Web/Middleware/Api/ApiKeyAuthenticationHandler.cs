@@ -71,9 +71,8 @@ public class ApiKeyAuthenticationHandler : AuthenticationHandler<ApiKeyAuthentic
             using var scope = _serviceScopeFactory.CreateScope();
             var jim = scope.ServiceProvider.GetRequiredService<JimApplication>();
 
-            // Hash the provided key to look it up
-            var keyHash = ApiKeyMaterial.Hash(providedKey);
-            var apiKey = await jim.Security.GetApiKeyByHashAsync(keyHash);
+            // Look the key up by its secret's hash under every algorithm a stored hash may have been made with
+            var apiKey = await jim.Security.FindApiKeyAsync(providedKey);
 
             if (apiKey == null)
             {
@@ -123,10 +122,13 @@ public class ApiKeyAuthenticationHandler : AuthenticationHandler<ApiKeyAuthentic
                     using var usageScope = _serviceScopeFactory.CreateScope();
                     var usageJim = usageScope.ServiceProvider.GetRequiredService<JimApplication>();
                     await usageJim.Security.RecordApiKeyUsageAsync(apiKeyId, ipAddress);
+                    // A key still hashed with an older algorithm moves to the current one now that its secret is at
+                    // hand; a no-op for every later request.
+                    await usageJim.Security.UpgradeApiKeyHashAsync(apiKey, providedKey);
                 }
                 catch (Exception ex)
                 {
-                    Log.Warning(ex, "ApiKeyAuthenticationHandler: Failed to record API key usage");
+                    Log.Warning(ex, "ApiKeyAuthenticationHandler: Failed to record API key usage or upgrade its stored hash");
                 }
             });
 

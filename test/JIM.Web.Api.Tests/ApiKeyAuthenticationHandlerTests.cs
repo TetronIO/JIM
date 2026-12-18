@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net;
 using System.Text.Encodings.Web;
 using System.Threading.Tasks;
@@ -63,6 +64,21 @@ public class ApiKeyAuthenticationHandlerTests
     }
 
     [Test]
+    public async Task AuthenticateAsync_KeyStoredWithUnmarkedSha256_SucceedsAsTheKeyAsync()
+    {
+        // Every key created before hashes recorded their algorithm is stored this way, and must keep working.
+        var apiKey = StoredKey(ApiKeyMaterial.Hash(ValidKey, ApiKeyHashAlgorithm.Sha256));
+
+        var result = await AuthenticateAsync(authorization: $"Bearer {ValidKey}");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Succeeded, Is.True);
+            Assert.That(result.Principal!.FindFirst("key_prefix")?.Value, Is.EqualTo(apiKey.KeyPrefix));
+        }
+    }
+
+    [Test]
     public async Task AuthenticateAsync_KeyAsBearerWithLowerCaseScheme_SucceedsAsync()
     {
         StoredKey();
@@ -96,7 +112,7 @@ public class ApiKeyAuthenticationHandlerTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(result.None, Is.True);
-            _apiKeyRepository.Verify(r => r.GetByHashAsync(It.IsAny<string>()), Times.Never);
+            _apiKeyRepository.Verify(r => r.GetByHashesAsync(It.IsAny<IReadOnlyCollection<string>>()), Times.Never);
             VerifyNothingRecorded();
         }
     }
@@ -116,7 +132,7 @@ public class ApiKeyAuthenticationHandlerTests
     [Test]
     public async Task AuthenticateAsync_UnknownKeyAsBearer_FailsAsync()
     {
-        _apiKeyRepository.Setup(r => r.GetByHashAsync(It.IsAny<string>())).ReturnsAsync((ApiKey?)null);
+        _apiKeyRepository.Setup(r => r.GetByHashesAsync(It.IsAny<IReadOnlyCollection<string>>())).ReturnsAsync(new List<ApiKey>());
 
         var result = await AuthenticateAsync(authorization: $"Bearer {ValidKey}");
 
@@ -242,18 +258,18 @@ public class ApiKeyAuthenticationHandlerTests
         _recorder.Verify(r => r.RecordAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>()),
             Times.Never);
 
-    private ApiKey StoredKey()
+    private ApiKey StoredKey(string? keyHash = null)
     {
         var apiKey = new ApiKey
         {
             Id = Guid.NewGuid(),
             Name = "Automation",
-            KeyHash = ApiKeyMaterial.Hash(ValidKey),
+            KeyHash = keyHash ?? ApiKeyMaterial.Hash(ValidKey),
             KeyPrefix = ValidKey[..12],
             IsEnabled = true,
             Roles = new List<Role> { new() { Name = "Administrator" } }
         };
-        _apiKeyRepository.Setup(r => r.GetByHashAsync(apiKey.KeyHash)).ReturnsAsync(apiKey);
+        _apiKeyRepository.Setup(r => r.GetByHashesAsync(It.Is<IReadOnlyCollection<string>>(h => h.Contains(apiKey.KeyHash)))).ReturnsAsync(new List<ApiKey> { apiKey });
         return apiKey;
     }
 

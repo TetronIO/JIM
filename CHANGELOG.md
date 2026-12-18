@@ -64,6 +64,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 🔒 JIM's containers now run on Ubuntu 26.04, whose OpenSSL 3.5 negotiates hybrid post-quantum key exchange (X25519MLKEM768) for the portal and REST API and for JIM's connections to its database, LDAP directories, the identity provider and HTTPS services, wherever the other end supports it, so traffic recorded today cannot later be decrypted by breaking classical key exchange alone. Servers and browsers without it still connect as before. (#3239)
 - 🔒 When JIM decides whether a certificate is in its trusted certificate store, it now compares the whole certificate rather than its SHA-1 thumbprint, which a forged certificate could share. (#3241)
 - 🔒 Every JIM service now creates credential encryption keys the same way, each encrypting new values for ten years; some were created with a 90-day lifetime before. (#3241)
+- 🔒 New API keys and SCIM Service Provider keys are stored as SHA-384 hashes marked with their algorithm, so a later change of algorithm needs no keys reissued. Existing keys keep working and move to SHA-384 the next time they are used. (#3243)
 
 ### Fixed
 

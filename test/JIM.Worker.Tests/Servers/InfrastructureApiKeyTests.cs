@@ -3,6 +3,7 @@
 
 using JIM.Application;
 using JIM.Application.Servers;
+using JIM.Application.Utilities;
 using JIM.Data;
 using JIM.Data.Repositories;
 using JIM.Models.Activities;
@@ -13,16 +14,17 @@ using NUnit.Framework;
 namespace JIM.Worker.Tests.Servers;
 
 /// <summary>
-/// Tests <see cref="SecurityServer.EnsureInfrastructureApiKeyAsync"/>, which JIM.Web calls at startup with the hash of
-/// the JIM_INFRASTRUCTURE_API_KEY environment variable. The key must be created when absent and renewed when it has
+/// Tests <see cref="SecurityServer.EnsureInfrastructureApiKeyAsync"/>, which JIM.Web calls at startup with the
+/// JIM_INFRASTRUCTURE_API_KEY environment variable. The key must be created when absent and renewed when it has
 /// expired, so that restarting JIM always restores a working recovery key (for example after a Factory Reset that
 /// removed every administrator); a key an administrator disabled must stay disabled.
 /// </summary>
 [TestFixture]
 public class InfrastructureApiKeyTests
 {
-    private const string KeyHash = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+    private const string Secret = "jim_ak_infra0123456789abcdef0123456789abcdef";
     private const string KeyPrefix = "jim_ak_infra";
+    private static readonly string KeyHash = ApiKeyMaterial.Hash(Secret);
 
     private Mock<IRepository> _repo = null!;
     private Mock<IApiKeyRepository> _apiKeyRepo = null!;
@@ -49,6 +51,7 @@ public class InfrastructureApiKeyTests
         activityRepo.Setup(r => r.UpdateActivityAsync(It.IsAny<Activity>())).Returns(Task.CompletedTask);
         _apiKeyRepo.Setup(r => r.CreateAsync(It.IsAny<ApiKey>())).ReturnsAsync((ApiKey k) => k);
         _apiKeyRepo.Setup(r => r.UpdateAsync(It.IsAny<ApiKey>())).ReturnsAsync((ApiKey k) => k);
+        _apiKeyRepo.Setup(r => r.GetByHashesAsync(It.IsAny<IReadOnlyCollection<string>>())).ReturnsAsync([]);
 
         _adminRole = new Role { Id = 1, Name = "Administrator" };
         _securityRepo.Setup(r => r.GetRoleAsync("Administrator")).ReturnsAsync(_adminRole);
@@ -65,7 +68,7 @@ public class InfrastructureApiKeyTests
         ApiKey? created = null;
         _apiKeyRepo.Setup(r => r.CreateAsync(It.IsAny<ApiKey>())).Callback<ApiKey>(k => created = k).ReturnsAsync((ApiKey k) => k);
 
-        var outcome = await _jim.Security.EnsureInfrastructureApiKeyAsync(KeyHash, KeyPrefix);
+        var outcome = await _jim.Security.EnsureInfrastructureApiKeyAsync(Secret);
 
         using (Assert.EnterMultipleScope())
         {
@@ -84,10 +87,10 @@ public class InfrastructureApiKeyTests
     public async Task EnsureInfrastructureApiKeyAsync_ExpiredKey_RenewsExpiryFor24HoursAsync()
     {
         var existing = NewExistingKey(expiresAt: DateTime.UtcNow.AddDays(-3));
-        _apiKeyRepo.Setup(r => r.GetByHashAsync(KeyHash)).ReturnsAsync(existing);
+        StoreExisting(existing);
         _apiKeyRepo.Setup(r => r.GetByIdAsync(existing.Id)).ReturnsAsync(existing);
 
-        var outcome = await _jim.Security.EnsureInfrastructureApiKeyAsync(KeyHash, KeyPrefix);
+        var outcome = await _jim.Security.EnsureInfrastructureApiKeyAsync(Secret);
 
         using (Assert.EnterMultipleScope())
         {
@@ -103,9 +106,9 @@ public class InfrastructureApiKeyTests
     {
         var expiresAt = DateTime.UtcNow.AddHours(5);
         var existing = NewExistingKey(expiresAt);
-        _apiKeyRepo.Setup(r => r.GetByHashAsync(KeyHash)).ReturnsAsync(existing);
+        StoreExisting(existing);
 
-        var outcome = await _jim.Security.EnsureInfrastructureApiKeyAsync(KeyHash, KeyPrefix);
+        var outcome = await _jim.Security.EnsureInfrastructureApiKeyAsync(Secret);
 
         Assert.That(outcome, Is.EqualTo(InfrastructureApiKeyOutcome.Unchanged));
         Assert.That(existing.ExpiresAt, Is.EqualTo(expiresAt));
@@ -118,9 +121,9 @@ public class InfrastructureApiKeyTests
         var expiresAt = DateTime.UtcNow.AddDays(-1);
         var existing = NewExistingKey(expiresAt);
         existing.IsEnabled = false;
-        _apiKeyRepo.Setup(r => r.GetByHashAsync(KeyHash)).ReturnsAsync(existing);
+        StoreExisting(existing);
 
-        var outcome = await _jim.Security.EnsureInfrastructureApiKeyAsync(KeyHash, KeyPrefix);
+        var outcome = await _jim.Security.EnsureInfrastructureApiKeyAsync(Secret);
 
         using (Assert.EnterMultipleScope())
         {
@@ -136,11 +139,33 @@ public class InfrastructureApiKeyTests
     {
         _securityRepo.Setup(r => r.GetRoleAsync("Administrator")).ReturnsAsync((Role?)null);
 
-        var outcome = await _jim.Security.EnsureInfrastructureApiKeyAsync(KeyHash, KeyPrefix);
+        var outcome = await _jim.Security.EnsureInfrastructureApiKeyAsync(Secret);
 
         Assert.That(outcome, Is.EqualTo(InfrastructureApiKeyOutcome.AdministratorRoleMissing));
         _apiKeyRepo.Verify(r => r.CreateAsync(It.IsAny<ApiKey>()), Times.Never);
     }
+
+    [Test]
+    public async Task EnsureInfrastructureApiKeyAsync_KeyStoredWithOlderAlgorithm_FindsItAndMovesItToTheCurrentOneAsync()
+    {
+        // A key created before hashes recorded their algorithm holds unmarked SHA-256. Startup must still recognise it
+        // (or it would create a second key for the same secret) and moves it to the current algorithm.
+        var legacyHash = ApiKeyMaterial.Hash(Secret, ApiKeyHashAlgorithm.Sha256);
+        var existing = NewExistingKey(DateTime.UtcNow.AddHours(5));
+        existing.KeyHash = legacyHash;
+        StoreExisting(existing);
+        _apiKeyRepo.Setup(r => r.UpgradeKeyHashAsync(existing.Id, legacyHash, KeyHash)).ReturnsAsync(true);
+
+        var outcome = await _jim.Security.EnsureInfrastructureApiKeyAsync(Secret);
+
+        Assert.That(outcome, Is.EqualTo(InfrastructureApiKeyOutcome.Unchanged));
+        _apiKeyRepo.Verify(r => r.UpgradeKeyHashAsync(existing.Id, legacyHash, KeyHash), Times.Once);
+        _apiKeyRepo.Verify(r => r.CreateAsync(It.IsAny<ApiKey>()), Times.Never);
+    }
+
+    private void StoreExisting(ApiKey existing) =>
+        _apiKeyRepo.Setup(r => r.GetByHashesAsync(It.Is<IReadOnlyCollection<string>>(h => h.Contains(existing.KeyHash))))
+            .ReturnsAsync([existing]);
 
     private static ApiKey NewExistingKey(DateTime expiresAt) => new()
     {

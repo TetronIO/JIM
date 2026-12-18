@@ -19,3 +19,19 @@ public enum ApiKeyScope
     /// </summary>
     ScimServiceProvider = 1
 }
+
+/// <summary>
+/// The algorithm that hashed an API key's secret for storage. JIM never stores the secret itself.
+/// </summary>
+public enum ApiKeyHashAlgorithm
+{
+    /// <summary>
+    /// SHA-256. Keys created before stored hashes recorded their algorithm hold this, unmarked.
+    /// </summary>
+    Sha256 = 0,
+
+    /// <summary>
+    /// SHA-384, marked <c>sha384$</c> in the stored hash. What new keys use.
+    /// </summary>
+    Sha384 = 1
+}

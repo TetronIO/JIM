@@ -34,11 +34,12 @@ public class ApiKeyRepository : IApiKeyRepository
             .SingleOrDefaultAsync(ak => ak.Id == id);
     }
 
-    public async Task<ApiKey?> GetByHashAsync(string keyHash)
+    public async Task<List<ApiKey>> GetByHashesAsync(IReadOnlyCollection<string> keyHashes)
     {
         return await Repository.Database.ApiKeys
             .Include(ak => ak.Roles)
-            .SingleOrDefaultAsync(ak => ak.KeyHash == keyHash);
+            .Where(ak => keyHashes.Contains(ak.KeyHash))
+            .ToListAsync();
     }
 
     public async Task<ApiKey> CreateAsync(ApiKey apiKey)
@@ -167,5 +168,29 @@ public class ApiKeyRepository : IApiKeyRepository
             apiKey.LastUsedFromIp = ipAddress;
             await Repository.Database.SaveChangesAsync();
         }
+    }
+
+    public async Task<bool> UpgradeKeyHashAsync(Guid id, string currentHash, string newHash)
+    {
+        if (Repository.Database.Database.IsRelational())
+        {
+            // Conditional on the old hash, so a concurrent upgrade of the same key affects no rows rather than
+            // overwriting; set-based, so no tracked entity is involved.
+            var updated = await Repository.Database.ApiKeys
+                .Where(ak => ak.Id == id && ak.KeyHash == currentHash)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(ak => ak.KeyHash, newHash));
+            return updated == 1;
+        }
+
+        // The in-memory test provider does not support ExecuteUpdateAsync; same semantics through a tracked load.
+        var apiKey = await Repository.Database.ApiKeys
+            .AsTracking()
+            .SingleOrDefaultAsync(ak => ak.Id == id && ak.KeyHash == currentHash);
+        if (apiKey == null)
+            return false;
+
+        apiKey.KeyHash = newHash;
+        await Repository.Database.SaveChangesAsync();
+        return true;
     }
 }

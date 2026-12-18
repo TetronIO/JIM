@@ -1025,9 +1025,8 @@ static async Task InitialiseInfrastructureApiKeyAsync(JimApplication jim)
         return;
     }
 
-    var keyHash = ApiKeyMaterial.Hash(infrastructureApiKey);
     var keyPrefix = infrastructureApiKey[..12];
-    var outcome = await jim.Security.EnsureInfrastructureApiKeyAsync(keyHash, keyPrefix);
+    var outcome = await jim.Security.EnsureInfrastructureApiKeyAsync(infrastructureApiKey);
     switch (outcome)
     {
         case InfrastructureApiKeyOutcome.Created:
