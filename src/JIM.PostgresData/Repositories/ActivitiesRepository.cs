@@ -2622,6 +2622,8 @@ public partial class ActivityRepository : IActivityRepository
                                 && (a.TargetOperationType == ActivityTargetOperationType.RecallAttributeValues
                                     // A whole rule's deletion names no rule; removing one Attribute Flow names the rule it
                                     // leaves in place and moves no data itself (its recall, if any, counts on its own).
+                                    // Deleting that rule later clears the Attribute Flow's SyncRuleId too, so it then
+                                    // counts as well; harmless, as the rule's own deletion already makes the preview stale.
                                     || (a.TargetOperationType == ActivityTargetOperationType.Delete && a.SyncRuleId == null))))));
 
         // A new Synchronisation Rule carries no class (a create has nothing to diff), but it can contribute exactly
