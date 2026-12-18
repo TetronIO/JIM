@@ -206,6 +206,11 @@ try
     // JIM's API scope; see BearerScopeRequirement.
     var apiScopeRequirement = BearerScopeRequirement.For(apiScope, clientId, apiAudience);
     var validIssuers = GetValidIssuers(authority);
+    // The signing algorithms a token may use (#3244); unset, every algorithm the identity provider's keys support. A value
+    // naming an algorithm JIM cannot accept stops JIM here, rather than leaving sign-in narrower or wider than meant.
+    var validAlgorithms = TokenSigningAlgorithms.FromSetting(Environment.GetEnvironmentVariable(Constants.Config.SsoValidAlgorithms));
+    if (validAlgorithms != null)
+        Log.Information("Accepting tokens signed with {Algorithms} only ({Setting})", string.Join(", ", validAlgorithms), Constants.Config.SsoValidAlgorithms);
 
     // Skip authentication setup in OpenAPI generation mode (no IdP needed for schema generation)
     if (!isOpenApiGenerateMode)
@@ -328,6 +333,16 @@ try
                 options.TokenValidationParameters.ValidateIssuer = true;
             }
 
+            // Only the signing algorithms JIM_SSO_VALID_ALGORITHMS lists, when it is set (#3244). IdentityModel reports an
+            // ID token signed otherwise as a failed signature, so the algorithm is recorded as the token arrives, for the
+            // sign-in problem page to name.
+            TokenSigningAlgorithms.Apply(options.TokenValidationParameters, validAlgorithms);
+            options.Events.OnTokenResponseReceived = ctx =>
+            {
+                SignInProblemDiagnosis.RememberIdTokenAlgorithm(ctx);
+                return Task.CompletedTask;
+            };
+
             // intercept the user login when a token is received and validate we can map them to a JIM user
             options.Events.OnTicketReceived = async ctx =>
             {
@@ -409,7 +424,7 @@ try
             JimJwtBearerOptions.Configure(options, authority, apiAudience, validIssuers, apiScopeRequirement, async ctx =>
             {
                 await ResolveAndAttachJimIdentityAsync(ctx.Principal, ctx.HttpContext, SignInProblemSource.Api);
-            }));
+            }, validAlgorithms));
 
     // Both handlers reach the identity provider through one back-channel, which also accepts a chain the JIM certificate
     // store vouches for when a certificate there is trusted for sign-in (#2363): an identity provider whose certificate

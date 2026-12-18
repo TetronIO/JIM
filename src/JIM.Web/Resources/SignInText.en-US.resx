@@ -20,4 +20,7 @@
   <data name="ProblemUnauthorizedClientFix" xml:space="preserve">
     <value>Check that {0} names the portal's client, and that the identity provider lets it use the authorization code flow.</value>
   </data>
+  <data name="ProblemAlgorithmFix" xml:space="preserve">
+    <value>If your organization allows that algorithm, add it to {0}; otherwise have your identity provider sign tokens with one of those listed.</value>
+  </data>
 </root>

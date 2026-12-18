@@ -198,4 +198,10 @@
   <data name="Security_ConfigurationChangeHashKey_Description" xml:space="preserve">
     <value>Vom Server gehaltener Schlüssel, mit dem Änderungen an geheimen Konfigurationswerten im Änderungsverlauf erkannt werden, ohne die Werte zu speichern. Wird automatisch erzeugt; wird nie angezeigt oder bearbeitet.</value>
   </data>
+  <data name="SSO_ValidAlgorithms" xml:space="preserve">
+    <value>SSO-Token-Signaturalgorithmen</value>
+  </data>
+  <data name="SSO_ValidAlgorithms_Description" xml:space="preserve">
+    <value>Die Signaturalgorithmen, die JIM für Anmelde- und API-Zugriffstoken akzeptiert. Leer bedeutet jeden Algorithmus, den die Schlüssel des Identitätsanbieters unterstützen.</value>
+  </data>
 </root>

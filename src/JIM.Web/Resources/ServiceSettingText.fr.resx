@@ -200,4 +200,10 @@
   <data name="Security_ConfigurationChangeHashKey_Description" xml:space="preserve">
     <value>Clé conservée par le serveur, utilisée pour détecter les modifications des valeurs de configuration secrètes dans l’historique des modifications sans stocker ces valeurs. Générée automatiquement ; jamais affichée ni modifiée.</value>
   </data>
+  <data name="SSO_ValidAlgorithms" xml:space="preserve">
+    <value>Algorithmes de signature des jetons SSO</value>
+  </data>
+  <data name="SSO_ValidAlgorithms_Description" xml:space="preserve">
+    <value>Les algorithmes de signature que JIM accepte sur les jetons de connexion et d’accès à l’API. Vide signifie tout algorithme que les clés du fournisseur d’identité prennent en charge.</value>
+  </data>
 </root>

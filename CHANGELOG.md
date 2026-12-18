@@ -35,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - ✨ `JIM_DB_SSL_MODE` and `JIM_DB_SSL_ROOT_CERT` set whether JIM's connection to PostgreSQL uses TLS and checks the server's certificate; each service logs at start how its connection is protected, as a warning when the certificate is not checked. (#3240)
 - ✨ Administrators are warned above every page from 60 days before JIM's HTTPS certificate or its database certificate expires, with the command that renews it ready to copy; the Operations page lists every certificate's expiry, and the REST API and `Get-JIMCertificateExpiry` report it too. (#3259)
 - ✨ Certificates now show a SHA-256 fingerprint first, with the SHA-1 thumbprint beneath it, in the portal's trust dialogs, certificate cards and certificate store, and in the REST API and PowerShell; trusting a certificate a server or the identity provider presents accepts either, so you can compare against whichever your certificate authority publishes (`-FingerprintSha256` on `Approve-JIMConnectedSystemServerCertificate` and `Add-JIMCertificate`, `fingerprintSha256` in the API). (#3289)
+- ✨ `JIM_SSO_VALID_ALGORITHMS` restricts the signing algorithms JIM accepts on ID tokens and API access tokens, for organisations whose policy sets a minimum strength; a token signed otherwise is refused and reported as a sign-in problem naming the setting, and **Admin > Service Settings** shows the list. (#3244)
 
 ### Changed
 
