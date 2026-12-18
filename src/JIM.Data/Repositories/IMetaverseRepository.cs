@@ -971,14 +971,23 @@ public interface IMetaverseRepository
     public Task<int> GetAttributeValueObjectCountByTypeAsync(int attributeId, int metaverseObjectTypeId);
 
     /// <summary>
-    /// Determines whether a Metaverse Attribute name is unique, comparing case-insensitively (so <c>CostCentre</c>
-    /// and <c>costCentre</c> are considered the same name). Names are stored and returned as-is; only the comparison
-    /// ignores case. Backs the create/rename uniqueness guard and the real-time availability check.
+    /// The Id and name of every Metaverse Attribute, read as a projection so a new or renamed attribute's name can be
+    /// checked for a clash (#3298) without loading the attributes, or returning a tracked instance a rename has already
+    /// edited.
     /// </summary>
-    /// <param name="name">The candidate name.</param>
-    /// <param name="excludeAttributeId">Optional attribute id to exclude from the check (the attribute being renamed).</param>
-    /// <returns>True if no other attribute already uses the name (case-insensitively); otherwise false.</returns>
-    public Task<bool> IsMetaverseAttributeNameUniqueAsync(string name, int? excludeAttributeId = null);
+    public Task<IEnumerable<NamedItem<int>>> GetMetaverseAttributeIdsAndNamesAsync();
+
+    /// <summary>
+    /// The Id and name of every Metaverse Object Type, read as a projection for the same reason as
+    /// <see cref="GetMetaverseAttributeIdsAndNamesAsync"/> (#3298).
+    /// </summary>
+    public Task<IEnumerable<NamedItem<int>>> GetMetaverseObjectTypeIdsAndNamesAsync();
+
+    /// <summary>
+    /// The Id and plural name of every Metaverse Object Type, read as a projection for the same reason as
+    /// <see cref="GetMetaverseAttributeIdsAndNamesAsync"/> (#3298).
+    /// </summary>
+    public Task<IEnumerable<NamedItem<int>>> GetMetaverseObjectTypeIdsAndPluralNamesAsync();
 
     /// <summary>
     /// Returns, per Metaverse Object Type, the number of Metaverse Objects of that type that hold at least one stored

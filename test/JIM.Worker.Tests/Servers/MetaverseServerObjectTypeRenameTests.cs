@@ -2,10 +2,12 @@
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
 using JIM.Application;
+using JIM.Application.Exceptions;
 using JIM.Data;
 using JIM.Data.Repositories;
 using JIM.Models.Activities;
 using JIM.Models.Core;
+using JIM.Models.Utility;
 using Moq;
 using NUnit.Framework;
 
@@ -58,12 +60,14 @@ public class MetaverseServerObjectTypeRenameTests
     public void RenameMetaverseObjectTypeAsync_WithNameClash_ThrowsAsync()
     {
         _metaverseRepo.Setup(r => r.GetMetaverseObjectTypeAsync(5, false)).ReturnsAsync(ObjectType());
-        // Another type already uses the target name.
-        _metaverseRepo.Setup(r => r.GetMetaverseObjectTypeAsync("Gadget", false)).ReturnsAsync(ObjectType(id: 9, name: "Gadget"));
+        // Another type already uses the target name, in another case and with a trailing space (#3298).
+        ExistingNames(new NamedItem<int>(5, "Device"), new NamedItem<int>(9, "gadget "));
 
-        Assert.ThrowsAsync<InvalidOperationException>(
+        var ex = Assert.ThrowsAsync<NameConflictException>(
             () => _jim.Metaverse.RenameMetaverseObjectTypeAsync(5, "Gadget", "Gadgets", null, TestUtilities.GetInitiatedBy()));
 
+        Assert.That(ex!.ExistingName, Is.EqualTo("gadget "));
+        Assert.That(ex.IsPluralName, Is.False);
         _metaverseRepo.Verify(r => r.UpdateMetaverseObjectTypeAsync(It.IsAny<MetaverseObjectType>()), Times.Never);
     }
 
@@ -71,22 +75,44 @@ public class MetaverseServerObjectTypeRenameTests
     public void RenameMetaverseObjectTypeAsync_WithPluralNameClash_ThrowsAsync()
     {
         _metaverseRepo.Setup(r => r.GetMetaverseObjectTypeAsync(5, false)).ReturnsAsync(ObjectType());
-        _metaverseRepo.Setup(r => r.GetMetaverseObjectTypeAsync("Gadget", false)).ReturnsAsync((MetaverseObjectType?)null);
-        _metaverseRepo.Setup(r => r.GetMetaverseObjectTypeByPluralNameAsync("Widgets", false)).ReturnsAsync(ObjectType(id: 9, name: "Widget"));
+        ExistingNames(new NamedItem<int>(5, "Device"), new NamedItem<int>(9, "Widget"));
+        ExistingPluralNames(new NamedItem<int>(5, "Devices"), new NamedItem<int>(9, "WIDGETS"));
 
-        Assert.ThrowsAsync<InvalidOperationException>(
+        var ex = Assert.ThrowsAsync<NameConflictException>(
             () => _jim.Metaverse.RenameMetaverseObjectTypeAsync(5, "Gadget", "Widgets", null, TestUtilities.GetInitiatedBy()));
 
+        Assert.That(ex!.ExistingName, Is.EqualTo("WIDGETS"));
+        Assert.That(ex.IsPluralName, Is.True);
         _metaverseRepo.Verify(r => r.UpdateMetaverseObjectTypeAsync(It.IsAny<MetaverseObjectType>()), Times.Never);
     }
+
+    [Test]
+    public async Task RenameMetaverseObjectTypeAsync_ChangingOnlyTheCase_IsAllowedAsync()
+    {
+        var objectType = ObjectType();
+        _metaverseRepo.Setup(r => r.GetMetaverseObjectTypeAsync(5, false)).ReturnsAsync(objectType);
+        ExistingNames(new NamedItem<int>(5, "Device"));
+        ExistingPluralNames(new NamedItem<int>(5, "Devices"));
+        _metaverseRepo.Setup(r => r.UpdateMetaverseObjectTypeAsync(objectType)).Returns(Task.CompletedTask);
+
+        await _jim.Metaverse.RenameMetaverseObjectTypeAsync(5, "DEVICE", "DEVICES", null, TestUtilities.GetInitiatedBy());
+
+        Assert.That(objectType.Name, Is.EqualTo("DEVICE"));
+        Assert.That(objectType.PluralName, Is.EqualTo("DEVICES"));
+        _metaverseRepo.Verify(r => r.UpdateMetaverseObjectTypeAsync(objectType), Times.Once);
+    }
+
+    private void ExistingNames(params NamedItem<int>[] objectTypes) =>
+        _metaverseRepo.Setup(r => r.GetMetaverseObjectTypeIdsAndNamesAsync()).ReturnsAsync(objectTypes.ToList());
+
+    private void ExistingPluralNames(params NamedItem<int>[] objectTypes) =>
+        _metaverseRepo.Setup(r => r.GetMetaverseObjectTypeIdsAndPluralNamesAsync()).ReturnsAsync(objectTypes.ToList());
 
     [Test]
     public async Task RenameMetaverseObjectTypeAsync_WithUniqueNames_UpdatesThroughAuditedPathAsync()
     {
         var objectType = ObjectType();
         _metaverseRepo.Setup(r => r.GetMetaverseObjectTypeAsync(5, false)).ReturnsAsync(objectType);
-        _metaverseRepo.Setup(r => r.GetMetaverseObjectTypeAsync("Gadget", false)).ReturnsAsync((MetaverseObjectType?)null);
-        _metaverseRepo.Setup(r => r.GetMetaverseObjectTypeByPluralNameAsync("Gadgets", false)).ReturnsAsync((MetaverseObjectType?)null);
         _metaverseRepo.Setup(r => r.UpdateMetaverseObjectTypeAsync(objectType)).Returns(Task.CompletedTask);
 
         await _jim.Metaverse.RenameMetaverseObjectTypeAsync(5, "Gadget", "Gadgets", "Devices", TestUtilities.GetInitiatedBy());
@@ -103,8 +129,6 @@ public class MetaverseServerObjectTypeRenameTests
         var objectType = ObjectType();
         objectType.Icon = "Devices";
         _metaverseRepo.Setup(r => r.GetMetaverseObjectTypeAsync(5, false)).ReturnsAsync(objectType);
-        _metaverseRepo.Setup(r => r.GetMetaverseObjectTypeAsync("Device", false)).ReturnsAsync(objectType);
-        _metaverseRepo.Setup(r => r.GetMetaverseObjectTypeByPluralNameAsync("Devices", false)).ReturnsAsync(objectType);
         _metaverseRepo.Setup(r => r.UpdateMetaverseObjectTypeAsync(objectType)).Returns(Task.CompletedTask);
 
         await _jim.Metaverse.RenameMetaverseObjectTypeAsync(5, "Device", "Devices", "  ", TestUtilities.GetInitiatedBy());

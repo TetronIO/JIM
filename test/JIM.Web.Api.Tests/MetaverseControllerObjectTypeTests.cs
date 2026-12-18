@@ -13,6 +13,7 @@ using JIM.Data;
 using JIM.Data.Repositories;
 using JIM.Models.Core;
 using JIM.Models.Core.DTOs;
+using JIM.Models.Utility;
 using JIM.Models.Logic;
 using JIM.Models.Logic.DTOs;
 using JIM.Models.Search;
@@ -599,40 +600,45 @@ public class MetaverseControllerObjectTypeTests
     }
 
     [Test]
-    public async Task CreateObjectTypeAsync_DuplicateName_ReturnsBadRequest()
+    public async Task CreateObjectTypeAsync_DuplicateName_ReturnsConflict()
     {
-        _mockMetaverseRepo.Setup(r => r.GetMetaverseObjectTypeAsync("User", false))
-            .ReturnsAsync(new MetaverseObjectType { Id = 1, Name = "User", PluralName = "Users" });
+        // Names are unique ignoring case and leading or trailing spaces (#3298).
+        _mockMetaverseRepo.Setup(r => r.GetMetaverseObjectTypeIdsAndNamesAsync())
+            .ReturnsAsync([new NamedItem<int>(1, "User")]);
 
         var request = new CreateMetaverseObjectTypeRequest
         {
-            Name = "User",
+            Name = " user ",
             PluralName = "FreshUsers"
         };
 
         var result = await _controller.CreateObjectTypeAsync(request);
 
-        Assert.That(result, Is.InstanceOf<BadRequestObjectResult>());
+        Assert.That(result, Is.InstanceOf<ConflictObjectResult>());
+        var error = ((ConflictObjectResult)result).Value as ApiErrorResponse;
+        Assert.That(error!.Message, Does.Contain("There is already a Metaverse Object Type named 'User'"));
         _mockMetaverseRepo.Verify(r => r.CreateMetaverseObjectTypeAsync(It.IsAny<MetaverseObjectType>()), Times.Never);
     }
 
     [Test]
-    public async Task CreateObjectTypeAsync_DuplicatePluralName_ReturnsBadRequest()
+    public async Task CreateObjectTypeAsync_DuplicatePluralName_ReturnsConflict()
     {
-        _mockMetaverseRepo.Setup(r => r.GetMetaverseObjectTypeAsync("Workstation", false))
-            .ReturnsAsync((MetaverseObjectType?)null);
-        _mockMetaverseRepo.Setup(r => r.GetMetaverseObjectTypeByPluralNameAsync("Users", false))
-            .ReturnsAsync(new MetaverseObjectType { Id = 1, Name = "User", PluralName = "Users" });
+        _mockMetaverseRepo.Setup(r => r.GetMetaverseObjectTypeIdsAndNamesAsync())
+            .ReturnsAsync([new NamedItem<int>(1, "User")]);
+        _mockMetaverseRepo.Setup(r => r.GetMetaverseObjectTypeIdsAndPluralNamesAsync())
+            .ReturnsAsync([new NamedItem<int>(1, "Users")]);
 
         var request = new CreateMetaverseObjectTypeRequest
         {
             Name = "Workstation",
-            PluralName = "Users"
+            PluralName = "USERS"
         };
 
         var result = await _controller.CreateObjectTypeAsync(request);
 
-        Assert.That(result, Is.InstanceOf<BadRequestObjectResult>());
+        Assert.That(result, Is.InstanceOf<ConflictObjectResult>());
+        var error = ((ConflictObjectResult)result).Value as ApiErrorResponse;
+        Assert.That(error!.Message, Does.Contain("plural name 'Users'"));
         _mockMetaverseRepo.Verify(r => r.CreateMetaverseObjectTypeAsync(It.IsAny<MetaverseObjectType>()), Times.Never);
     }
 

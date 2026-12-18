@@ -75,26 +75,18 @@ public partial class MetaverseServer
     /// </summary>
     /// <param name="objectType">The object type to create. Name and PluralName must be unique.</param>
     /// <param name="initiatedBy">The Metaverse Object that initiated the creation (may be null for system-initiated).</param>
+    /// <exception cref="NameConflictException">Another Metaverse Object Type already has the name or plural name (#3298),
+    /// compared ignoring case and leading or trailing spaces. Nothing is saved or recorded.</exception>
     public async Task CreateMetaverseObjectTypeAsync(MetaverseObjectType objectType, MetaverseObject? initiatedBy, string? changeReason = null)
     {
         if (objectType == null)
             throw new ArgumentNullException(nameof(objectType));
 
         Log.Debug("CreateMetaverseObjectTypeAsync() called for {ObjectType}", objectType.Name);
-
-        var activity = new Activity
-        {
-            TargetName = objectType.Name,
-            TargetType = ActivityTargetType.MetaverseObjectType,
-            TargetOperationType = ActivityTargetOperationType.Create
-        };
-        await Application.Activities.CreateActivityAsync(activity, initiatedBy);
-
-        AuditHelper.SetCreated(objectType, initiatedBy);
-        await Application.Repository.Metaverse.CreateMetaverseObjectTypeAsync(objectType);
-
-        await CaptureObjectTypeConfigurationChangeAsync(activity, objectType.Id, changeReason);
-        await Application.Activities.CompleteActivityAsync(activity);
+        await CreateMetaverseObjectTypeCoreAsync(objectType,
+            activity => Application.Activities.CreateActivityAsync(activity, initiatedBy),
+            () => AuditHelper.SetCreated(objectType, initiatedBy),
+            changeReason);
     }
 
     /// <summary>
@@ -102,12 +94,24 @@ public partial class MetaverseServer
     /// </summary>
     /// <param name="objectType">The object type to create. Name and PluralName must be unique.</param>
     /// <param name="initiatedByApiKey">The API key that initiated the creation.</param>
+    /// <exception cref="NameConflictException">Another Metaverse Object Type already has the name or plural name (#3298).
+    /// Nothing is saved or recorded.</exception>
     public async Task CreateMetaverseObjectTypeAsync(MetaverseObjectType objectType, ApiKey initiatedByApiKey, string? changeReason = null)
     {
         if (objectType == null)
             throw new ArgumentNullException(nameof(objectType));
 
         Log.Debug("CreateMetaverseObjectTypeAsync() called for {ObjectType} (API key initiated)", objectType.Name);
+        await CreateMetaverseObjectTypeCoreAsync(objectType,
+            activity => Application.Activities.CreateActivityAsync(activity, initiatedByApiKey),
+            () => AuditHelper.SetCreated(objectType, initiatedByApiKey),
+            changeReason);
+    }
+
+    private async Task CreateMetaverseObjectTypeCoreAsync(MetaverseObjectType objectType, Func<Activity, Task> recordActivityAsync,
+        Action setCreated, string? changeReason)
+    {
+        await EnsureMetaverseObjectTypeNamesAreUniqueAsync(objectType.Name, objectType.PluralName, excludeObjectTypeId: null);
 
         var activity = new Activity
         {
@@ -115,10 +119,17 @@ public partial class MetaverseServer
             TargetType = ActivityTargetType.MetaverseObjectType,
             TargetOperationType = ActivityTargetOperationType.Create
         };
-        await Application.Activities.CreateActivityAsync(activity, initiatedByApiKey);
+        await recordActivityAsync(activity);
 
-        AuditHelper.SetCreated(objectType, initiatedByApiKey);
-        await Application.Repository.Metaverse.CreateMetaverseObjectTypeAsync(objectType);
+        setCreated();
+        try
+        {
+            await Application.Repository.Metaverse.CreateMetaverseObjectTypeAsync(objectType);
+        }
+        catch (NameNotUniqueException ex)
+        {
+            throw await RefuseRacedObjectTypeNamesAsync(objectType, excludeObjectTypeId: null, activity, ex);
+        }
 
         await CaptureObjectTypeConfigurationChangeAsync(activity, objectType.Id, changeReason);
         await Application.Activities.CompleteActivityAsync(activity);
@@ -134,6 +145,9 @@ public partial class MetaverseServer
     /// The Configuration Change Preview the administrator read before making this change, if any (#827). Recorded on
     /// the Activity so the audit answers not only what changed but what the person making it was told it would do.
     /// </param>
+    /// <exception cref="NameConflictException">Another Metaverse Object Type already has the name or plural name (#3298),
+    /// compared ignoring case and leading or trailing spaces; a type never clashes with itself, so keeping its names or
+    /// changing only their case is allowed. Nothing is saved or recorded.</exception>
     public async Task UpdateMetaverseObjectTypeAsync(MetaverseObjectType objectType, MetaverseObject? initiatedBy,
         string? changeReason = null, Guid? previewActivityId = null)
     {
@@ -141,21 +155,10 @@ public partial class MetaverseServer
             throw new ArgumentNullException(nameof(objectType));
 
         Log.Debug("UpdateMetaverseObjectTypeAsync() called for {ObjectType}", objectType.Name);
-
-        var activity = new Activity
-        {
-            TargetName = objectType.Name,
-            TargetType = ActivityTargetType.MetaverseObjectType,
-            TargetOperationType = ActivityTargetOperationType.Update,
-            PreviewActivityId = previewActivityId
-        };
-        await Application.Activities.CreateActivityAsync(activity, initiatedBy);
-
-        AuditHelper.SetUpdated(objectType, initiatedBy);
-        await Application.Repository.Metaverse.UpdateMetaverseObjectTypeAsync(objectType);
-
-        await CaptureObjectTypeConfigurationChangeAsync(activity, objectType.Id, changeReason);
-        await Application.Activities.CompleteActivityAsync(activity);
+        await UpdateMetaverseObjectTypeCoreAsync(objectType,
+            activity => Application.Activities.CreateActivityAsync(activity, initiatedBy),
+            () => AuditHelper.SetUpdated(objectType, initiatedBy),
+            changeReason, previewActivityId);
     }
 
     /// <summary>
@@ -168,6 +171,8 @@ public partial class MetaverseServer
     /// The Configuration Change Preview the caller read before making this change, if any (#827). Recorded on the
     /// Activity so the audit answers not only what changed but what the caller was told it would do.
     /// </param>
+    /// <exception cref="NameConflictException">Another Metaverse Object Type already has the name or plural name (#3298).
+    /// Nothing is saved or recorded.</exception>
     public async Task UpdateMetaverseObjectTypeAsync(MetaverseObjectType objectType, ApiKey initiatedByApiKey,
         string? changeReason = null, Guid? previewActivityId = null)
     {
@@ -175,6 +180,16 @@ public partial class MetaverseServer
             throw new ArgumentNullException(nameof(objectType));
 
         Log.Debug("UpdateMetaverseObjectTypeAsync() called for {ObjectType} (API key initiated)", objectType.Name);
+        await UpdateMetaverseObjectTypeCoreAsync(objectType,
+            activity => Application.Activities.CreateActivityAsync(activity, initiatedByApiKey),
+            () => AuditHelper.SetUpdated(objectType, initiatedByApiKey),
+            changeReason, previewActivityId);
+    }
+
+    private async Task UpdateMetaverseObjectTypeCoreAsync(MetaverseObjectType objectType, Func<Activity, Task> recordActivityAsync,
+        Action setUpdated, string? changeReason, Guid? previewActivityId)
+    {
+        await EnsureMetaverseObjectTypeNamesAreUniqueAsync(objectType.Name, objectType.PluralName, objectType.Id);
 
         var activity = new Activity
         {
@@ -183,51 +198,121 @@ public partial class MetaverseServer
             TargetOperationType = ActivityTargetOperationType.Update,
             PreviewActivityId = previewActivityId
         };
-        await Application.Activities.CreateActivityAsync(activity, initiatedByApiKey);
 
-        AuditHelper.SetUpdated(objectType, initiatedByApiKey);
-        await Application.Repository.Metaverse.UpdateMetaverseObjectTypeAsync(objectType);
+        // An Object Type loaded with change tracking has its rename flushed by the save that records the Activity, so a
+        // name raced in since the check is refused by either save; only an Activity that was recorded is failed.
+        var activityRecorded = false;
+        try
+        {
+            await recordActivityAsync(activity);
+            activityRecorded = true;
+            setUpdated();
+            await Application.Repository.Metaverse.UpdateMetaverseObjectTypeAsync(objectType);
+        }
+        catch (NameNotUniqueException ex)
+        {
+            throw await RefuseRacedObjectTypeNamesAsync(objectType, objectType.Id, activityRecorded ? activity : null, ex);
+        }
 
         await CaptureObjectTypeConfigurationChangeAsync(activity, objectType.Id, changeReason);
         await Application.Activities.CompleteActivityAsync(activity);
     }
 
     /// <summary>
-    /// Determines whether a Metaverse Object Type <paramref name="name"/> is available, comparing case-insensitively.
-    /// Backs the real-time create/rename availability check. Supply <paramref name="excludeObjectTypeId"/> when
-    /// validating a rename so the type does not clash with its own current name.
+    /// Determines whether a Metaverse Object Type <paramref name="name"/> is available, comparing ignoring case and
+    /// leading or trailing spaces (#3298). Backs the real-time create/rename availability check. Supply
+    /// <paramref name="excludeObjectTypeId"/> when validating a rename so the type does not clash with its own current
+    /// name.
     /// </summary>
     public async Task<bool> IsMetaverseObjectTypeNameAvailableAsync(string name, int? excludeObjectTypeId = null)
     {
         if (string.IsNullOrWhiteSpace(name))
             return false;
 
-        var existing = await Application.Repository.Metaverse.GetMetaverseObjectTypeAsync(name, includeChildObjects: false);
-        return existing == null || existing.Id == excludeObjectTypeId;
+        return await FindMetaverseObjectTypeNameClashAsync(name, excludeObjectTypeId) == null;
     }
 
     /// <summary>
-    /// Determines whether a Metaverse Object Type <paramref name="pluralName"/> is available, comparing
-    /// case-insensitively. Supply <paramref name="excludeObjectTypeId"/> when validating a rename.
+    /// Determines whether a Metaverse Object Type <paramref name="pluralName"/> is available, comparing ignoring case and
+    /// leading or trailing spaces (#3298). Supply <paramref name="excludeObjectTypeId"/> when validating a rename.
     /// </summary>
     public async Task<bool> IsMetaverseObjectTypePluralNameAvailableAsync(string pluralName, int? excludeObjectTypeId = null)
     {
         if (string.IsNullOrWhiteSpace(pluralName))
             return false;
 
-        var existing = await Application.Repository.Metaverse.GetMetaverseObjectTypeByPluralNameAsync(pluralName, includeChildObjects: false);
-        return existing == null || existing.Id == excludeObjectTypeId;
+        return await FindMetaverseObjectTypePluralNameClashAsync(pluralName, excludeObjectTypeId) == null;
+    }
+
+    /// <summary>
+    /// The name of the Metaverse Object Type that <paramref name="name"/> clashes with (#3298), as it is stored, or null
+    /// when the name is free.
+    /// </summary>
+    /// <param name="name">The name being given.</param>
+    /// <param name="excludeObjectTypeId">The type being renamed, which never clashes with itself; null for a new one.</param>
+    public async Task<string?> FindMetaverseObjectTypeNameClashAsync(string? name, int? excludeObjectTypeId) =>
+        UniqueNames.FindClash(await Application.Repository.Metaverse.GetMetaverseObjectTypeIdsAndNamesAsync() ?? [],
+            name, excludeObjectTypeId);
+
+    /// <summary>
+    /// The plural name of the Metaverse Object Type that <paramref name="pluralName"/> clashes with (#3298), as it is
+    /// stored, or null when the plural name is free.
+    /// </summary>
+    /// <param name="pluralName">The plural name being given.</param>
+    /// <param name="excludeObjectTypeId">The type being renamed, which never clashes with itself; null for a new one.</param>
+    public async Task<string?> FindMetaverseObjectTypePluralNameClashAsync(string? pluralName, int? excludeObjectTypeId) =>
+        UniqueNames.FindClash(await Application.Repository.Metaverse.GetMetaverseObjectTypeIdsAndPluralNamesAsync() ?? [],
+            pluralName, excludeObjectTypeId);
+
+    /// <summary>
+    /// Refuses a Metaverse Object Type name or plural name another type already has (#3298), compared ignoring case and
+    /// leading or trailing spaces. The name is checked first.
+    /// </summary>
+    /// <exception cref="NameConflictException">The name or plural name is taken.</exception>
+    public async Task EnsureMetaverseObjectTypeNamesAreUniqueAsync(string? name, string? pluralName, int? excludeObjectTypeId)
+    {
+        var nameClash = await FindMetaverseObjectTypeNameClashAsync(name, excludeObjectTypeId);
+        if (nameClash != null)
+            throw NameConflictException.MetaverseObjectType(name ?? string.Empty, nameClash);
+
+        var pluralNameClash = await FindMetaverseObjectTypePluralNameClashAsync(pluralName, excludeObjectTypeId);
+        if (pluralNameClash != null)
+            throw NameConflictException.MetaverseObjectTypePluralName(pluralName ?? string.Empty, pluralNameClash);
+    }
+
+    /// <summary>
+    /// Turns the database's refusal of a Metaverse Object Type name or plural name saved by someone else since the check
+    /// looked (#3298) into the same refusal the check gives, failing the Activity with it where it was recorded.
+    /// </summary>
+    private async Task<NameConflictException> RefuseRacedObjectTypeNamesAsync(MetaverseObjectType objectType, int? excludeObjectTypeId,
+        Activity? recordedActivity, NameNotUniqueException cause)
+    {
+        // Name the type that won the race, as it is stored; it may hold the plural name rather than the name. Fall back to
+        // the requested name should the winner have gone again.
+        NameConflictException conflict;
+        if (await FindMetaverseObjectTypeNameClashAsync(objectType.Name, excludeObjectTypeId) is { } nameClash)
+            conflict = NameConflictException.MetaverseObjectType(objectType.Name, nameClash, cause);
+        else if (await FindMetaverseObjectTypePluralNameClashAsync(objectType.PluralName, excludeObjectTypeId) is { } pluralNameClash)
+            conflict = NameConflictException.MetaverseObjectTypePluralName(objectType.PluralName, pluralNameClash, cause);
+        else
+            conflict = NameConflictException.MetaverseObjectType(objectType.Name, objectType.Name, cause);
+
+        if (recordedActivity != null)
+            await Application.Activities.FailActivityWithErrorAsync(recordedActivity, conflict.Detail);
+        return conflict;
     }
 
     /// <summary>
     /// Updates a custom Metaverse Object Type's identity (name, plural name, icon) through the audited path, re-checking
-    /// name and plural-name uniqueness case-insensitively (excluding the type itself). Built-in types are immutable in
-    /// their identity (their deletion rules are changed via <see cref="UpdateMetaverseObjectTypeAsync(MetaverseObjectType, MetaverseObject?, string?)"/>).
-    /// This is the guarded path the UI edit dialog uses so that the built-in and uniqueness rules hold regardless of the
-    /// REST controller.
+    /// name and plural-name uniqueness ignoring case and leading or trailing spaces (excluding the type itself, #3298).
+    /// Built-in types are immutable in their identity (their deletion rules are changed via
+    /// <see cref="UpdateMetaverseObjectTypeAsync(MetaverseObjectType, MetaverseObject?, string?, Guid?)"/>). This is the
+    /// guarded path the UI edit dialog uses so that the built-in and uniqueness rules hold regardless of the REST
+    /// controller.
     /// </summary>
     /// <exception cref="ArgumentException">No object type exists with the given id, or a required name is blank.</exception>
-    /// <exception cref="InvalidOperationException">The type is built-in, or the new name / plural name is already used.</exception>
+    /// <exception cref="InvalidOperationException">The type is built-in.</exception>
+    /// <exception cref="NameConflictException">The new name or plural name is already used.</exception>
     public Task RenameMetaverseObjectTypeAsync(int objectTypeId, string newName, string newPluralName, string? icon, MetaverseObject? initiatedBy, string? changeReason = null) =>
         RenameMetaverseObjectTypeCoreAsync(objectTypeId, newName, newPluralName, icon, objectType => UpdateMetaverseObjectTypeAsync(objectType, initiatedBy, changeReason));
 
@@ -253,10 +338,7 @@ public partial class MetaverseServer
         var trimmedName = newName.Trim();
         var trimmedPluralName = newPluralName.Trim();
 
-        if (!await IsMetaverseObjectTypeNameAvailableAsync(trimmedName, objectTypeId))
-            throw LocalisedExceptions.InvalidOperation(ServerMessage.Create(nameof(ServerMessages.ObjectTypeNameExists), trimmedName));
-        if (!await IsMetaverseObjectTypePluralNameAvailableAsync(trimmedPluralName, objectTypeId))
-            throw LocalisedExceptions.InvalidOperation(ServerMessage.Create(nameof(ServerMessages.ObjectTypePluralNameExists), trimmedPluralName));
+        await EnsureMetaverseObjectTypeNamesAreUniqueAsync(trimmedName, trimmedPluralName, objectTypeId);
 
         objectType.Name = trimmedName;
         objectType.PluralName = trimmedPluralName;
@@ -342,28 +424,18 @@ public partial class MetaverseServer
     /// </summary>
     /// <param name="attribute">The attribute to create.</param>
     /// <param name="initiatedBy">The user who initiated the creation.</param>
+    /// <exception cref="NameConflictException">Another Metaverse Attribute already has the name (#3298), compared ignoring
+    /// case and leading or trailing spaces. Nothing is saved or recorded.</exception>
     public async Task CreateMetaverseAttributeAsync(MetaverseAttribute attribute, MetaverseObject? initiatedBy, string? changeReason = null)
     {
         if (attribute == null)
             throw new ArgumentNullException(nameof(attribute));
 
         Log.Debug("CreateMetaverseAttributeAsync() called for {Attribute}", attribute.Name);
-        EnsureAttributeCapability(attribute.Type, attribute.AttributePlurality);
-        EnsureContributionModeCompatible(attribute.ContributionMode, attribute.Type, attribute.AttributePlurality);
-
-        var activity = new Activity
-        {
-            TargetName = attribute.Name,
-            TargetType = ActivityTargetType.MetaverseAttribute,
-            TargetOperationType = ActivityTargetOperationType.Create
-        };
-        await Application.Activities.CreateActivityAsync(activity, initiatedBy);
-
-        AuditHelper.SetCreated(attribute, initiatedBy);
-        await Application.Repository.Metaverse.CreateMetaverseAttributeAsync(attribute);
-
-        await CaptureAttributeConfigurationChangeAsync(activity, attribute.Id, changeReason);
-        await Application.Activities.CompleteActivityAsync(activity);
+        await CreateMetaverseAttributeCoreAsync(attribute,
+            activity => Application.Activities.CreateActivityAsync(activity, initiatedBy),
+            () => AuditHelper.SetCreated(attribute, initiatedBy),
+            changeReason);
     }
 
     /// <summary>
@@ -371,27 +443,19 @@ public partial class MetaverseServer
     /// </summary>
     /// <param name="attribute">The attribute to update.</param>
     /// <param name="initiatedBy">The user who initiated the update.</param>
+    /// <exception cref="NameConflictException">Another Metaverse Attribute already has the name (#3298), compared ignoring
+    /// case and leading or trailing spaces; an attribute never clashes with itself, so keeping its name or changing only
+    /// its case is allowed. Nothing is saved or recorded.</exception>
     public async Task UpdateMetaverseAttributeAsync(MetaverseAttribute attribute, MetaverseObject? initiatedBy, string? changeReason = null)
     {
         if (attribute == null)
             throw new ArgumentNullException(nameof(attribute));
 
         Log.Debug("UpdateMetaverseAttributeAsync() called for {Attribute}", attribute.Name);
-        EnsureContributionModeCompatible(attribute.ContributionMode, attribute.Type, attribute.AttributePlurality);
-
-        var activity = new Activity
-        {
-            TargetName = attribute.Name,
-            TargetType = ActivityTargetType.MetaverseAttribute,
-            TargetOperationType = ActivityTargetOperationType.Update
-        };
-        await Application.Activities.CreateActivityAsync(activity, initiatedBy);
-
-        AuditHelper.SetUpdated(attribute, initiatedBy);
-        await Application.Repository.Metaverse.UpdateMetaverseAttributeAsync(attribute);
-
-        await CaptureAttributeConfigurationChangeAsync(activity, attribute.Id, changeReason);
-        await Application.Activities.CompleteActivityAsync(activity);
+        await UpdateMetaverseAttributeCoreAsync(attribute,
+            activity => Application.Activities.CreateActivityAsync(activity, initiatedBy),
+            () => AuditHelper.SetUpdated(attribute, initiatedBy),
+            changeReason);
     }
 
     /// <summary>
@@ -399,28 +463,18 @@ public partial class MetaverseServer
     /// </summary>
     /// <param name="attribute">The attribute to create.</param>
     /// <param name="initiatedByApiKey">The API key that initiated the creation.</param>
+    /// <exception cref="NameConflictException">Another Metaverse Attribute already has the name (#3298). Nothing is saved
+    /// or recorded.</exception>
     public async Task CreateMetaverseAttributeAsync(MetaverseAttribute attribute, ApiKey initiatedByApiKey, string? changeReason = null)
     {
         if (attribute == null)
             throw new ArgumentNullException(nameof(attribute));
 
         Log.Debug("CreateMetaverseAttributeAsync() called for {Attribute} (API key initiated)", attribute.Name);
-        EnsureAttributeCapability(attribute.Type, attribute.AttributePlurality);
-        EnsureContributionModeCompatible(attribute.ContributionMode, attribute.Type, attribute.AttributePlurality);
-
-        var activity = new Activity
-        {
-            TargetName = attribute.Name,
-            TargetType = ActivityTargetType.MetaverseAttribute,
-            TargetOperationType = ActivityTargetOperationType.Create
-        };
-        await Application.Activities.CreateActivityAsync(activity, initiatedByApiKey);
-
-        AuditHelper.SetCreated(attribute, initiatedByApiKey);
-        await Application.Repository.Metaverse.CreateMetaverseAttributeAsync(attribute);
-
-        await CaptureAttributeConfigurationChangeAsync(activity, attribute.Id, changeReason);
-        await Application.Activities.CompleteActivityAsync(activity);
+        await CreateMetaverseAttributeCoreAsync(attribute,
+            activity => Application.Activities.CreateActivityAsync(activity, initiatedByApiKey),
+            () => AuditHelper.SetCreated(attribute, initiatedByApiKey),
+            changeReason);
     }
 
     /// <summary>
@@ -428,13 +482,54 @@ public partial class MetaverseServer
     /// </summary>
     /// <param name="attribute">The attribute to update.</param>
     /// <param name="initiatedByApiKey">The API key that initiated the update.</param>
+    /// <exception cref="NameConflictException">Another Metaverse Attribute already has the name (#3298). Nothing is saved
+    /// or recorded.</exception>
     public async Task UpdateMetaverseAttributeAsync(MetaverseAttribute attribute, ApiKey initiatedByApiKey, string? changeReason = null)
     {
         if (attribute == null)
             throw new ArgumentNullException(nameof(attribute));
 
         Log.Debug("UpdateMetaverseAttributeAsync() called for {Attribute} (API key initiated)", attribute.Name);
+        await UpdateMetaverseAttributeCoreAsync(attribute,
+            activity => Application.Activities.CreateActivityAsync(activity, initiatedByApiKey),
+            () => AuditHelper.SetUpdated(attribute, initiatedByApiKey),
+            changeReason);
+    }
+
+    private async Task CreateMetaverseAttributeCoreAsync(MetaverseAttribute attribute, Func<Activity, Task> recordActivityAsync,
+        Action setCreated, string? changeReason)
+    {
+        EnsureAttributeCapability(attribute.Type, attribute.AttributePlurality);
         EnsureContributionModeCompatible(attribute.ContributionMode, attribute.Type, attribute.AttributePlurality);
+        await EnsureMetaverseAttributeNameIsUniqueAsync(attribute.Name, excludeAttributeId: null);
+
+        var activity = new Activity
+        {
+            TargetName = attribute.Name,
+            TargetType = ActivityTargetType.MetaverseAttribute,
+            TargetOperationType = ActivityTargetOperationType.Create
+        };
+        await recordActivityAsync(activity);
+
+        setCreated();
+        try
+        {
+            await Application.Repository.Metaverse.CreateMetaverseAttributeAsync(attribute);
+        }
+        catch (NameNotUniqueException ex)
+        {
+            throw await RefuseRacedAttributeNameAsync(attribute, excludeAttributeId: null, activity, ex);
+        }
+
+        await CaptureAttributeConfigurationChangeAsync(activity, attribute.Id, changeReason);
+        await Application.Activities.CompleteActivityAsync(activity);
+    }
+
+    private async Task UpdateMetaverseAttributeCoreAsync(MetaverseAttribute attribute, Func<Activity, Task> recordActivityAsync,
+        Action setUpdated, string? changeReason)
+    {
+        EnsureContributionModeCompatible(attribute.ContributionMode, attribute.Type, attribute.AttributePlurality);
+        await EnsureMetaverseAttributeNameIsUniqueAsync(attribute.Name, attribute.Id);
 
         var activity = new Activity
         {
@@ -442,10 +537,21 @@ public partial class MetaverseServer
             TargetType = ActivityTargetType.MetaverseAttribute,
             TargetOperationType = ActivityTargetOperationType.Update
         };
-        await Application.Activities.CreateActivityAsync(activity, initiatedByApiKey);
 
-        AuditHelper.SetUpdated(attribute, initiatedByApiKey);
-        await Application.Repository.Metaverse.UpdateMetaverseAttributeAsync(attribute);
+        // A rename loads the attribute with change tracking, so the save that records the Activity flushes it, and a
+        // name raced in since the check is refused by either save; only an Activity that was recorded is failed.
+        var activityRecorded = false;
+        try
+        {
+            await recordActivityAsync(activity);
+            activityRecorded = true;
+            setUpdated();
+            await Application.Repository.Metaverse.UpdateMetaverseAttributeAsync(attribute);
+        }
+        catch (NameNotUniqueException ex)
+        {
+            throw await RefuseRacedAttributeNameAsync(attribute, attribute.Id, activityRecorded ? activity : null, ex);
+        }
 
         await CaptureAttributeConfigurationChangeAsync(activity, attribute.Id, changeReason);
         await Application.Activities.CompleteActivityAsync(activity);
@@ -602,28 +708,65 @@ public partial class MetaverseServer
 
     #region metaverse attribute uniqueness, rename and bindings (issue #377)
     /// <summary>
-    /// Determines whether a Metaverse Attribute name is available, comparing case-insensitively (so <c>CostCentre</c>
-    /// and <c>costCentre</c> cannot coexist). Names are stored and returned as-is; only the comparison ignores case.
-    /// Backs the real-time create/rename availability check and the server-side rename guard.
+    /// Determines whether a Metaverse Attribute name is available, comparing ignoring case and leading or trailing spaces
+    /// (#3298), so <c>CostCentre</c> and <c> costCentre</c> cannot coexist. Names are stored and returned as-is; only the
+    /// comparison ignores case and spaces. Backs the real-time create/rename availability check.
     /// </summary>
     /// <param name="name">The candidate name.</param>
     /// <param name="excludeAttributeId">Optional attribute id to exclude (the attribute being renamed).</param>
-    /// <returns>True if no other attribute already uses the name (case-insensitively); otherwise false.</returns>
+    /// <returns>True if no other attribute already uses the name; otherwise false.</returns>
     public async Task<bool> IsMetaverseAttributeNameUniqueAsync(string name, int? excludeAttributeId = null)
     {
         if (string.IsNullOrWhiteSpace(name))
             return false;
 
-        return await Application.Repository.Metaverse.IsMetaverseAttributeNameUniqueAsync(name, excludeAttributeId);
+        return await FindMetaverseAttributeNameClashAsync(name, excludeAttributeId) == null;
     }
 
     /// <summary>
-    /// Renames a custom Metaverse Attribute through the audited path. Re-checks uniqueness case-insensitively
-    /// (excluding the attribute itself). Built-in attributes are immutable.
+    /// The name of the Metaverse Attribute that <paramref name="name"/> clashes with (#3298), as it is stored, or null
+    /// when the name is free.
+    /// </summary>
+    /// <param name="name">The name being given.</param>
+    /// <param name="excludeAttributeId">The attribute being renamed, which never clashes with itself; null for a new one.</param>
+    public async Task<string?> FindMetaverseAttributeNameClashAsync(string? name, int? excludeAttributeId) =>
+        UniqueNames.FindClash(await Application.Repository.Metaverse.GetMetaverseAttributeIdsAndNamesAsync() ?? [],
+            name, excludeAttributeId);
+
+    /// <summary>
+    /// Refuses a Metaverse Attribute name another attribute already has (#3298), compared ignoring case and leading or
+    /// trailing spaces.
+    /// </summary>
+    /// <exception cref="NameConflictException">The name is taken.</exception>
+    public async Task EnsureMetaverseAttributeNameIsUniqueAsync(string? name, int? excludeAttributeId)
+    {
+        var clash = await FindMetaverseAttributeNameClashAsync(name, excludeAttributeId);
+        if (clash != null)
+            throw NameConflictException.MetaverseAttribute(name ?? string.Empty, clash);
+    }
+
+    /// <summary>
+    /// Turns the database's refusal of a Metaverse Attribute name saved by someone else since the check looked (#3298)
+    /// into the same refusal the check gives, failing the Activity with it where it was recorded.
+    /// </summary>
+    private async Task<NameConflictException> RefuseRacedAttributeNameAsync(MetaverseAttribute attribute, int? excludeAttributeId,
+        Activity? recordedActivity, NameNotUniqueException cause)
+    {
+        // Name the attribute that won the race, as it is stored; fall back to the requested name should it have gone again.
+        var clash = await FindMetaverseAttributeNameClashAsync(attribute.Name, excludeAttributeId) ?? attribute.Name;
+        var conflict = NameConflictException.MetaverseAttribute(attribute.Name, clash, cause);
+        if (recordedActivity != null)
+            await Application.Activities.FailActivityWithErrorAsync(recordedActivity, conflict.Detail);
+        return conflict;
+    }
+
+    /// <summary>
+    /// Renames a custom Metaverse Attribute through the audited path. Re-checks uniqueness ignoring case and leading or
+    /// trailing spaces (excluding the attribute itself, #3298). Built-in attributes are immutable.
     /// </summary>
     /// <exception cref="ArgumentException">No attribute exists with the given id.</exception>
     /// <exception cref="InvalidOperationException">The attribute is built-in.</exception>
-    /// <exception cref="MetaverseAttributeNameConflictException">The new name is already used by another attribute.</exception>
+    /// <exception cref="NameConflictException">The new name is already used by another attribute.</exception>
     public Task RenameMetaverseAttributeAsync(int attributeId, string newName, MetaverseObject? initiatedBy, string? changeReason = null) =>
         RenameMetaverseAttributeCoreAsync(attributeId, newName, attribute => UpdateMetaverseAttributeAsync(attribute, initiatedBy, changeReason));
 
@@ -644,8 +787,8 @@ public partial class MetaverseServer
         if (attribute.BuiltIn)
             throw LocalisedExceptions.InvalidOperation(ServerMessage.Create(nameof(ServerMessages.AttributeBuiltInCannotRename), attribute.Name));
 
-        if (!await Application.Repository.Metaverse.IsMetaverseAttributeNameUniqueAsync(newName, attributeId))
-            throw new MetaverseAttributeNameConflictException(newName);
+        // Checked here as well as by the audited update, so a clash is reported ahead of the Expressions check below.
+        await EnsureMetaverseAttributeNameIsUniqueAsync(newName, attributeId);
 
         // An Expression reads an attribute by name, so a rename leaves every Expression naming the old one reading
         // nothing; it is refused, never rewritten. Names ignore case in Expressions, so a case-only rename breaks none.

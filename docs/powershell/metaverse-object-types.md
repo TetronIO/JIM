@@ -143,8 +143,8 @@ New-JIMMetaverseObjectType -Name <string> -PluralName <string> [-Icon <string>] 
 
 | Name | Type | Required | Default | Description |
 |------|------|----------|---------|-------------|
-| `Name` | `string` | Yes |  | The singular name of the new Object Type, such as Device. It must be unique. |
-| `PluralName` | `string` | Yes |  | The plural name of the new Object Type, such as Devices. It must be unique. |
+| `Name` | `string` | Yes |  | The singular name of the new Object Type, such as Device. It must be unique, ignoring case and surrounding spaces. |
+| `PluralName` | `string` | Yes |  | The plural name of the new Object Type, such as Devices. It must be unique, ignoring case and surrounding spaces. |
 | `Icon` | `string` | No |  | The name of the Material Design icon the portal shows for the Object Type, such as Devices or AccountCircle. A name JIM does not recognise shows a default icon. |
 | `AttributeIds` | `int[]` | No |  | The IDs of existing Metaverse Attributes to bind to the new Object Type. Attributes can also be bound later, with `Add-JIMMetaverseObjectTypeAttribute`. |
 | `DeletionRule` | `string` | No |  | When JIM deletes this type's Metaverse Objects on its own. With Manual, it never does. With WhenLastConnectorDisconnected, it deletes an object once no Connected System Object is joined to it; an account JIM has provisioned counts as one. With WhenAuthoritativeSourceDisconnected, it deletes an object when the sources named in `-DeletionTriggerConnectedSystemIds` disconnect, as `-DeletionTriggerMode` decides. WhenLastConnectorDisconnected is the default, as in the portal. One of `Manual`, `WhenLastConnectorDisconnected` or `WhenAuthoritativeSourceDisconnected`. |
@@ -212,8 +212,8 @@ Set-JIMMetaverseObjectType -InputObject <PSCustomObject> [-NewName <string>] [-P
 | `Id` | `int` | Yes (ById) |  | The ID of the Object Type to change. Accepts pipeline input by property name. |
 | `Name` | `string` | Yes (ByName) |  | The name of the Object Type to change. To rename it, use `-NewName`. |
 | `InputObject` | `PSCustomObject` | Yes (ByInputObject) |  | An Object Type from the pipeline, for example from `Get-JIMMetaverseObjectType`. Accepts pipeline input. |
-| `NewName` | `string` | No |  | A new singular name for the Object Type. It must be unique, ignoring case. A built-in Object Type cannot be renamed. |
-| `PluralName` | `string` | No |  | A new plural name for the Object Type. It must be unique, ignoring case. A built-in Object Type keeps its plural name. |
+| `NewName` | `string` | No |  | A new singular name for the Object Type. It must be unique, ignoring case and surrounding spaces. A built-in Object Type cannot be renamed. |
+| `PluralName` | `string` | No |  | A new plural name for the Object Type. It must be unique, ignoring case and surrounding spaces. A built-in Object Type keeps its plural name. |
 | `Icon` | `string` | No |  | The name of the Material Design icon the portal shows for the Object Type, such as Devices or AccountCircle. A name JIM does not recognise shows a default icon. `$null` or '' clears it. A built-in Object Type keeps its icon. |
 | `DeletionRule` | `string` | No |  | When JIM deletes this type's Metaverse Objects on its own. With Manual, it never does. With WhenLastConnectorDisconnected, it deletes an object once no Connected System Object is joined to it; an account JIM has provisioned counts as one. With WhenAuthoritativeSourceDisconnected, it deletes an object when the sources named in `-DeletionTriggerConnectedSystemIds` disconnect, as `-DeletionTriggerMode` decides. One of `Manual`, `WhenLastConnectorDisconnected` or `WhenAuthoritativeSourceDisconnected`. |
 | `DeletionGracePeriod` | `timespan` | No |  | How long JIM waits, once the deletion rule is met, before it deletes the object, for example [TimeSpan]::FromDays(30). [TimeSpan]::Zero deletes at once. |

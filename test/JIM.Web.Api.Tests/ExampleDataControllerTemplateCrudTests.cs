@@ -13,6 +13,7 @@ using JIM.Models.Core;
 using JIM.Models.ExampleData;
 using JIM.Models.ExampleData.DTOs;
 using JIM.Models.Security;
+using JIM.Models.Utility;
 using JIM.Web.Controllers.Api;
 using JIM.Web.Middleware.Api;
 using JIM.Web.Models.Api;
@@ -413,8 +414,8 @@ public class ExampleDataControllerTemplateCrudTests
     public async Task CreateTemplateAsync_DuplicateName_ReturnsConflictAsync()
     {
         var request = BuildValidCreateRequest();
-        _mockExampleDataRepo.Setup(r => r.GetTemplateAsync("HR Demo Data"))
-            .ReturnsAsync(BuildExistingTemplate(7, "HR Demo Data"));
+        _mockExampleDataRepo.Setup(r => r.GetTemplateIdsAndNamesAsync())
+            .ReturnsAsync([new NamedItem<int>(7, " HR DEMO DATA ")]);
 
         var result = await _controller.CreateTemplateAsync(request);
 
@@ -605,7 +606,7 @@ public class ExampleDataControllerTemplateCrudTests
     public async Task UpdateTemplateAsync_DuplicateName_ReturnsConflictAsync()
     {
         _mockExampleDataRepo.Setup(r => r.GetTemplateAsync(3)).ReturnsAsync(BuildExistingTemplate(3, "Old Name"));
-        _mockExampleDataRepo.Setup(r => r.GetTemplateAsync("Taken Name")).ReturnsAsync(BuildExistingTemplate(8, "Taken Name"));
+        _mockExampleDataRepo.Setup(r => r.GetTemplateIdsAndNamesAsync()).ReturnsAsync([new NamedItem<int>(3, "Old Name"), new NamedItem<int>(8, "TAKEN NAME")]);
 
         var result = await _controller.UpdateTemplateAsync(3, new UpdateExampleDataTemplateRequest { Name = "Taken Name" });
 
@@ -715,7 +716,7 @@ public class ExampleDataControllerTemplateCrudTests
     public async Task CopyTemplateAsync_NameTaken_ReturnsConflictAsync()
     {
         _mockExampleDataRepo.Setup(r => r.GetTemplateAsync(3)).ReturnsAsync(BuildExistingTemplate(3, "Source"));
-        _mockExampleDataRepo.Setup(r => r.GetTemplateAsync("Taken Name")).ReturnsAsync(BuildExistingTemplate(8, "Taken Name"));
+        _mockExampleDataRepo.Setup(r => r.GetTemplateIdsAndNamesAsync()).ReturnsAsync([new NamedItem<int>(3, "Source"), new NamedItem<int>(8, "taken name")]);
 
         var result = await _controller.CopyTemplateAsync(3, new CopyExampleDataTemplateRequest { Name = "Taken Name" });
 

@@ -52,6 +52,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 🔄 Run Profile names must now be unique within a Connected System, ignoring case and surrounding spaces. Upgrading renames existing duplicates, keeping the oldest and numbering the rest (" (2)", " (3)"), so update any script that starts a renamed Run Profile by name. (#3269)
 - 🔄 Connected System and Synchronisation Rule names must now be unique, ignoring case and surrounding spaces; a Synchronisation Rule's name across all of JIM, not only within its Connected System. Upgrading renames existing duplicates, keeping the oldest and numbering the rest (" (2)", " (3)"), so update any script that names a renamed one. (#3271)
 - 🔄 Schedule names that differ only in case or surrounding spaces are now refused, as exact duplicates were, and the REST API answers a taken name with `409 Conflict` rather than a server error. Upgrading renames existing duplicates, keeping a built-in Schedule's name and otherwise the oldest. (#3272)
+- 🔄 Metaverse Attribute, Metaverse Object Type and Data Generation Template names must now be unique, ignoring case and surrounding spaces; a taken one gets `409 Conflict`. Upgrading renames duplicates, keeping a built-in one's name, so update scripts naming a renamed one. (#3298)
 
 ### Security
 

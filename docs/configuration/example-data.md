@@ -41,6 +41,8 @@ A built-in template cannot be changed or deleted. To customise one, duplicate it
 2. On the template's page, select **Add Attribute** on an Object Type, choose the Metaverse Attribute, and set how its values are made (see the table below). **Add Object Type** adds another type to generate.
 3. Edit or remove an attribute from its row, change how many objects of a type to create with the pencil beside its name, and **Rename** or **Delete** the template from the buttons above.
 
+Template names are unique, ignoring case and leading or trailing spaces. A taken name is refused as you type it (`409 Conflict` from the REST API), but a template's own name can change case.
+
 Each change is saved as soon as you confirm it, with an optional reason recorded in the template's **Changes** tab. Removing an attribute warns you when another attribute's pattern or condition reads its value. Templates can also be built with `New-JIMExampleDataTemplate`, copied with `Copy-JIMExampleDataTemplate`, or managed over the REST API; see [Example Data](../powershell/example-data.md#building-a-template-end-to-end) in the PowerShell reference.
 
 ### How values are made

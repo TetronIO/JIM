@@ -11,7 +11,7 @@ function New-JIMMetaverseAttribute {
         Attributes define what data can be stored on Metaverse objects.
 
     .PARAMETER Name
-        The name of the new attribute. It must be unique, ignoring case.
+        The name of the new attribute. It must be unique, ignoring case and surrounding spaces.
 
     .PARAMETER Type
         The kind of value the attribute holds. Integer is the type JIM names Number.

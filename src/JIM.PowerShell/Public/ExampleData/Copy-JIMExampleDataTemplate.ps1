@@ -18,7 +18,7 @@ function Copy-JIMExampleDataTemplate {
         The name of the Data Generation Template to copy.
 
     .PARAMETER NewName
-        The name of the new Data Generation Template. It must not already be in use by another template.
+        The name of the new Data Generation Template. Must be unique, ignoring case and surrounding spaces.
 
     .PARAMETER ChangeReason
         A reason for the change, recorded on its Activity and shown in the new Data Generation Template's

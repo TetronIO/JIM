@@ -2,6 +2,7 @@
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
 using JIM.Application;
+using JIM.Application.Exceptions;
 using JIM.Application.Interfaces;
 using JIM.Application.Servers;
 using JIM.Data;
@@ -12,6 +13,7 @@ using JIM.Models.ExampleData;
 using JIM.Models.ExampleData.DTOs;
 using JIM.Models.Exceptions;
 using JIM.Models.Security;
+using JIM.Models.Utility;
 using Moq;
 using NUnit.Framework;
 using System.Text;
@@ -85,10 +87,10 @@ public class ExampleDataTemplateCrudTests
     public void CreateTemplateAsync_DuplicateName_Throws()
     {
         var template = BuildValidTemplate(0, "Users and Groups");
-        _exampleRepo.Setup(r => r.GetTemplateAsync("Users and Groups")).ReturnsAsync(BuildValidTemplate(99, "Users and Groups"));
+        _exampleRepo.Setup(r => r.GetTemplateIdsAndNamesAsync()).ReturnsAsync([new NamedItem<int>(99, " users and groups ")]);
 
         Assert.That(async () => await _jim.ExampleData.CreateTemplateAsync(template, ActivityInitiatorType.User, Guid.NewGuid(), "Admin"),
-            Throws.TypeOf<InvalidOperationException>().With.Message.Contains("already exists"));
+            Throws.TypeOf<NameConflictException>().With.Message.Contains("There is already a Data Generation Template named"));
 
         _activityRepo.Verify(r => r.CreateActivityAsync(It.IsAny<Activity>()), Times.Never,
             "a duplicate-name create must record no Activity");
@@ -141,10 +143,10 @@ public class ExampleDataTemplateCrudTests
     public void CopyTemplateAsync_NameTaken_ThrowsAndPersistsNothing()
     {
         _exampleRepo.Setup(r => r.GetTemplateAsync(TemplateId)).ReturnsAsync(BuildValidTemplate(TemplateId, "Users and Groups"));
-        _exampleRepo.Setup(r => r.GetTemplateAsync("Users and Groups")).ReturnsAsync(BuildValidTemplate(TemplateId, "Users and Groups"));
+        _exampleRepo.Setup(r => r.GetTemplateIdsAndNamesAsync()).ReturnsAsync([new NamedItem<int>(TemplateId, "Users and Groups")]);
 
         Assert.That(async () => await _jim.ExampleData.CopyTemplateAsync(TemplateId, "Users and Groups", ActivityInitiatorType.User, Guid.NewGuid(), "Admin"),
-            Throws.TypeOf<InvalidOperationException>().With.Message.Contains("already exists"));
+            Throws.TypeOf<NameConflictException>().With.Message.Contains("There is already a Data Generation Template named"));
 
         _exampleRepo.Verify(r => r.CreateTemplateAsync(It.IsAny<ExampleDataTemplate>()), Times.Never);
     }
@@ -171,10 +173,10 @@ public class ExampleDataTemplateCrudTests
     {
         // renaming template 71 onto a name held by template 99 must be rejected.
         var template = BuildValidTemplate(TemplateId, "Users and Groups");
-        _exampleRepo.Setup(r => r.GetTemplateAsync("Users and Groups")).ReturnsAsync(BuildValidTemplate(99, "Users and Groups"));
+        _exampleRepo.Setup(r => r.GetTemplateIdsAndNamesAsync()).ReturnsAsync([new NamedItem<int>(TemplateId, "Old Name"), new NamedItem<int>(99, "USERS AND GROUPS")]);
 
         Assert.That(async () => await _jim.ExampleData.UpdateTemplateAsync(template, ActivityInitiatorType.User, Guid.NewGuid(), "Admin"),
-            Throws.TypeOf<InvalidOperationException>().With.Message.Contains("already exists"));
+            Throws.TypeOf<NameConflictException>().With.Message.Contains("There is already a Data Generation Template named"));
 
         _exampleRepo.Verify(r => r.UpdateTemplateAsync(It.IsAny<ExampleDataTemplate>(), It.IsAny<bool>()), Times.Never,
             "a duplicate-name update must persist nothing");

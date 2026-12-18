@@ -8,6 +8,7 @@ using JIM.Data.Repositories;
 using JIM.Models.Activities;
 using JIM.Models.Core;
 using JIM.Models.Core.DTOs;
+using JIM.Models.Utility;
 using Moq;
 using NUnit.Framework;
 
@@ -62,12 +63,15 @@ public class MetaverseServerCustomAttributeTests
 
     #region case-insensitive uniqueness
 
-    [Test]
-    public async Task IsMetaverseAttributeNameUniqueAsync_DelegatesToRepositoryResultAsync()
-    {
-        _metaverseRepo.Setup(r => r.IsMetaverseAttributeNameUniqueAsync("costCentre", null)).ReturnsAsync(false);
+    private void ExistingAttributeNames(params NamedItem<int>[] attributes) =>
+        _metaverseRepo.Setup(r => r.GetMetaverseAttributeIdsAndNamesAsync()).ReturnsAsync(attributes.ToList());
 
-        var result = await _jim.Metaverse.IsMetaverseAttributeNameUniqueAsync("costCentre");
+    [Test]
+    public async Task IsMetaverseAttributeNameUniqueAsync_ComparesIgnoringCaseAndSurroundingSpacesAsync()
+    {
+        ExistingAttributeNames(new NamedItem<int>(3, "CostCentre"));
+
+        var result = await _jim.Metaverse.IsMetaverseAttributeNameUniqueAsync(" costCentre ");
 
         Assert.That(result, Is.False);
     }
@@ -78,7 +82,7 @@ public class MetaverseServerCustomAttributeTests
         var result = await _jim.Metaverse.IsMetaverseAttributeNameUniqueAsync("   ");
 
         Assert.That(result, Is.False);
-        _metaverseRepo.Verify(r => r.IsMetaverseAttributeNameUniqueAsync(It.IsAny<string>(), It.IsAny<int?>()), Times.Never);
+        _metaverseRepo.Verify(r => r.GetMetaverseAttributeIdsAndNamesAsync(), Times.Never);
     }
 
     #endregion
@@ -91,12 +95,13 @@ public class MetaverseServerCustomAttributeTests
         // 'CostCentre' already exists; renaming another attribute to 'costCentre' must clash case-insensitively.
         var attribute = Attribute(id: 7, name: "buildingCode");
         _metaverseRepo.Setup(r => r.GetMetaverseAttributeAsync(7, true)).ReturnsAsync(attribute);
-        _metaverseRepo.Setup(r => r.IsMetaverseAttributeNameUniqueAsync("costCentre", 7)).ReturnsAsync(false);
+        ExistingAttributeNames(new NamedItem<int>(3, "CostCentre"), new NamedItem<int>(7, "buildingCode"));
 
-        var ex = Assert.ThrowsAsync<MetaverseAttributeNameConflictException>(
+        var ex = Assert.ThrowsAsync<NameConflictException>(
             () => _jim.Metaverse.RenameMetaverseAttributeAsync(7, "costCentre", TestUtilities.GetInitiatedBy()));
 
-        Assert.That(ex!.ConflictingName, Is.EqualTo("costCentre"));
+        Assert.That(ex!.RequestedName, Is.EqualTo("costCentre"));
+        Assert.That(ex.ExistingName, Is.EqualTo("CostCentre"));
         _metaverseRepo.Verify(r => r.UpdateMetaverseAttributeAsync(It.IsAny<MetaverseAttribute>()), Times.Never);
     }
 
@@ -109,7 +114,7 @@ public class MetaverseServerCustomAttributeTests
         Assert.ThrowsAsync<InvalidOperationException>(
             () => _jim.Metaverse.RenameMetaverseAttributeAsync(1, "somethingElse", TestUtilities.GetInitiatedBy()));
 
-        _metaverseRepo.Verify(r => r.IsMetaverseAttributeNameUniqueAsync(It.IsAny<string>(), It.IsAny<int?>()), Times.Never);
+        _metaverseRepo.Verify(r => r.GetMetaverseAttributeIdsAndNamesAsync(), Times.Never);
         _metaverseRepo.Verify(r => r.UpdateMetaverseAttributeAsync(It.IsAny<MetaverseAttribute>()), Times.Never);
     }
 
@@ -118,7 +123,6 @@ public class MetaverseServerCustomAttributeTests
     {
         var attribute = Attribute(id: 7, name: "oldName");
         _metaverseRepo.Setup(r => r.GetMetaverseAttributeAsync(7, true)).ReturnsAsync(attribute);
-        _metaverseRepo.Setup(r => r.IsMetaverseAttributeNameUniqueAsync("newName", 7)).ReturnsAsync(true);
         _metaverseRepo.Setup(r => r.UpdateMetaverseAttributeAsync(attribute)).Returns(Task.CompletedTask);
 
         await _jim.Metaverse.RenameMetaverseAttributeAsync(7, "newName", TestUtilities.GetInitiatedBy());

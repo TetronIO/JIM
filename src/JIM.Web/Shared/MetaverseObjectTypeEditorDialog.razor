@@ -257,6 +257,16 @@
                 Snackbar.Add(string.Format(CultureInfo.CurrentCulture, MetaverseText.MotdCreated, trimmedName), Severity.Success);
             }
         }
+        catch (JIM.Application.Exceptions.NameConflictException ex)
+        {
+            // Someone else took the name or plural name since it was checked (#3298); show it on that field, which keeps
+            // the dialog from saving until it changes.
+            if (ex.IsPluralName)
+                _pluralNameError = ex.ToDisplayText();
+            else
+                _nameError = ex.ToDisplayText();
+            return;
+        }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             Snackbar.Add(string.Format(CultureInfo.CurrentCulture, MetaverseText.MotdSaveFailed, ex.ToDisplayText()), Severity.Error);

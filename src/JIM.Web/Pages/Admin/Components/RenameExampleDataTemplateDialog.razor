@@ -8,7 +8,7 @@
 <MudDialog>
     <DialogContent>
         <MudTextField T="string" Label="@CommonText.FieldName" Variant="Variant.Outlined" Immediate="true" @bind-Value="_name" AutoFocus="true"
-                      Error="@(_error != null)" ErrorText="@_error" />
+                      Error="@(NameError != null)" ErrorText="@NameError" data-testid="jim-template-rename" />
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="@(() => MudDialog.Cancel())">@CommonText.Cancel</MudButton>
@@ -30,12 +30,23 @@
     public string CurrentName { get; set; } = string.Empty;
 
     private string? _name;
-    private string? _error;
     private bool _saving;
 
-    protected override void OnInitialized() => _name = CurrentName;
+    // Template names are unique ignoring case and leading or trailing spaces (#3298): a taken name is flagged as it is
+    // typed. The template never clashes with itself, so changing only the case of its name is allowed. A refusal from
+    // the server stays on the field until the name changes.
+    private NameClashCheck<int> _nameCheck = new([], ExampleDataText.TemplateNameTaken);
 
-    private bool CanSave() => !_saving && !string.IsNullOrWhiteSpace(_name) && _name.Trim() != CurrentName;
+    private string? NameError => _nameCheck.Validate(_name);
+
+    protected override async Task OnInitializedAsync()
+    {
+        _name = CurrentName;
+        using var jim = JimFactory.Create();
+        _nameCheck = new NameClashCheck<int>(await jim.ExampleData.GetTemplateIdsAndNamesAsync(), ExampleDataText.TemplateNameTaken, TemplateId);
+    }
+
+    private bool CanSave() => !_saving && !string.IsNullOrWhiteSpace(_name) && _name.Trim() != CurrentName && _nameCheck.IsFree(_name);
 
     private async Task SaveAsync()
     {
@@ -55,7 +66,9 @@
 
         if (!result.Succeeded)
         {
-            _error = result.Error;
+            // Shown on the name field until the name changes: the name being taken since the dialog opened, or the
+            // template having gone.
+            _nameCheck.RefusedByServer(name, result.Error!);
             return;
         }
 
