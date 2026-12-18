@@ -16,7 +16,7 @@ function Get-JIMContributedValuesImpactText {
     .PARAMETER Summary
         The contributed-values summary object: Attributes (per-attribute breakdown), TotalValues, TotalObjects and
         Holder (MetaverseObjects for an import rule, ConnectedSystemObjects for an export rule, whose counts are of
-        accounts).
+        Connected System Objects).
 
     .PARAMETER KeepContributedValues
         The administrator chose to keep the values: the sentence warns that they remain in place with no
@@ -48,10 +48,10 @@ function Get-JIMContributedValuesImpactText {
     $attributeCount = @($Summary.Attributes).Count.ToString('N0', $invariant)
     $objectCount = ([int]$Summary.TotalObjects).ToString('N0', $invariant)
 
-    # An export rule's values are on the accounts it covers alongside other rules (#2826): a recall clears them there, at
+    # An export rule's values are on the Connected System Objects it covers alongside other rules (#2826): a recall clears them there, at
     # once, by a queued Worker task, so the deferred wording never applies.
     if ($Summary.Holder -eq 'ConnectedSystemObjects') {
-        $accountCounts = "$attributeCount attribute(s) on $objectCount account(s)"
+        $accountCounts = "$attributeCount attribute(s) on $objectCount Connected System Object(s)"
         if ($KeepContributedValues) {
             return "$accountCounts will be KEPT, and JIM will no longer manage these values"
         }

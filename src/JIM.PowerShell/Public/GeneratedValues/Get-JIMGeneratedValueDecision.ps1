@@ -10,7 +10,7 @@ function Get-JIMGeneratedValueDecision {
     .DESCRIPTION
         When a Connected System rejects a generated value as already in use, Collision Remediation normally chooses
         the next free value and exports it again. It holds the export for a decision instead when correcting the
-        value would rename an account another Connected System has already accepted (AnchoredElsewhere), when JIM
+        value would rename a Connected System Object another Connected System has already accepted (AnchoredElsewhere), when JIM
         cannot tell whether one has because its Connector Space was cleared and not fully imported since
         (CannotTell), when the value has been corrected as often as JIM allows (RemediationLimitReached), or when no
         other value could be generated (NoValueAvailable). The export stays held until someone allows the rename
@@ -32,7 +32,7 @@ function Get-JIMGeneratedValueDecision {
         Restrict to NeedsDecision or RenameAllowed. Omit for both.
 
     .PARAMETER MetaverseObjectId
-        Restrict to one Metaverse Object's values, including those on the accounts joined to it.
+        Restrict to one Metaverse Object's values, including those on the Connected System Objects joined to it.
 
     .PARAMETER Id
         Gets one value by its ID, whatever its state: its Status may also be Released, when nothing is waiting on a

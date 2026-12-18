@@ -26,7 +26,7 @@ JIM processes identity data in three distinct phases: **Import**, **Sync**, and 
 
 ## :material-account-sync-outline: JML Lifecycle
 
-The **Joiner/Mover/Leaver** lifecycle is the core automation model for identity management. JIM handles new starters, role changes, and leavers through configurable rules that provision, update, and deprovision accounts across your estate. The [JML Lifecycle](jml-lifecycle.md) page covers each phase.
+The **Joiner/Mover/Leaver** lifecycle is the core automation model for identity management. JIM handles new starters, role changes, and leavers through configurable rules that provision, update, and deprovision objects across your estate. The [JML Lifecycle](jml-lifecycle.md) page covers each phase.
 
 ## :material-sort-variant: Attribute Priority
 

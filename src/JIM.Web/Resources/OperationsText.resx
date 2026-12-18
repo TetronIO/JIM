@@ -1157,7 +1157,7 @@
     <comment>Card title: a change JIM did not ask Exchange to make. Feminine, agreeing with 'modification'.</comment>
   </data>
   <data name="ExchangeRefusedTooltip" xml:space="preserve">
-    <value>JIM did not ask Exchange to make these, because what is declared cannot be made, such as a mailbox on a contact, or is a change of recipient type JIM does not make. Retrying cannot help. Correct what is declared for the account, and the next synchronisation replaces the change.</value>
+    <value>JIM did not ask Exchange to make these, because what is declared cannot be made, such as a mailbox on a contact, or is a change of recipient type JIM does not make. Retrying cannot help. Correct what is declared for the Connected System Object, and the next synchronisation replaces the change.</value>
     <comment>Tooltip on the Refused card.</comment>
   </data>
   <data name="ExchangeNotMadeOne" xml:space="preserve">

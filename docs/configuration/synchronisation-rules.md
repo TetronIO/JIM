@@ -94,9 +94,9 @@ Where the object type is deleted [When Authoritative Source Disconnected](metave
 
 **Provisioning** applies to export rules. When it is enabled and no match is found, JIM creates a Connected System Object in the target system's Connector Space (and ultimately the target system itself, when the export Run Profile flushes Pending Exports). Otherwise the rule only updates objects that already exist in the target.
 
-A rule that provisions also puts back an account deleted directly in the target system. The next import from that system (Full or Delta) marks the account's Connected System Object obsolete; the next synchronisation of that system (Full or Delta) disconnects it and, where the Metaverse Object is still in the rule's scope, stages a provisioning Create in the same run, so the next export recreates the account. Nothing else about the person needs to change. The Create is recorded on that run's Activity as an **Export Review** item. It is not staged when the disconnection schedules or performs the Metaverse Object's deletion under its type's [Deletion Rules](metaverse.md#deletion-behaviour), or when the object was already due for deletion; and an export rule that does not provision leaves the person without an account in that system.
+A rule that provisions also puts back a Connected System Object deleted directly in the target system. The next import from that system (Full or Delta) marks its Connected System Object obsolete; the next synchronisation of that system (Full or Delta) disconnects it and, where the Metaverse Object is still in the rule's scope, stages a provisioning Create in the same run, so the next export recreates the object. Nothing else about the person needs to change. The Create is recorded on that run's Activity as an **Export Review** item. It is not staged when the disconnection schedules or performs the Metaverse Object's deletion under its type's [Deletion Rules](metaverse.md#deletion-behaviour), or when the object was already due for deletion; and an export rule that does not provision leaves the person without an object in that system.
 
-Before provisioning, the rule's Object Matching Rules look for an unjoined account already in the target, so it is joined rather than duplicated; if several match, JIM provisions nothing for that rule and reports an **Ambiguous Provisioning Match**. See [Matching outcomes](object-matching-rules.md#matching-outcomes).
+Before provisioning, the rule's Object Matching Rules look for an unjoined Connected System Object already in the target, so it is joined rather than duplicated; if several match, JIM provisions nothing for that rule and reports an **Ambiguous Provisioning Match**. See [Matching outcomes](object-matching-rules.md#matching-outcomes).
 
 If a Metaverse Object attribute changes again while its Create export is still awaiting confirmation by a subsequent import, JIM never sends a second Create; most Connected Systems reject a Create for an object they already hold. The change is queued and sent as a single Update once the Create is confirmed, carrying whatever the latest value is by then; the Create counts as confirmed as soon as an import reports the object back at all, even if one of the values it reports still differs from what was exported, and the outstanding value then retries as part of that same Update.
 
@@ -104,7 +104,7 @@ If an import that read every object completes without reporting the object back 
 
 ## :material-account-arrow-down-outline: Deprovisioning Action
 
-Each export rule's **Deprovisioning Action** decides what happens to its object in the Connected System when the Metaverse Object leaves the rule's scope or is deleted, and its **Out-of-Scope Action** what happens to the values it wrote to an account another rule keeps. [Deprovisioning](deprovisioning.md) covers both, when a change takes effect, and previewing a destructive change.
+Each export rule's **Deprovisioning Action** decides what happens to its object in the Connected System when the Metaverse Object leaves the rule's scope or is deleted, and its **Out-of-Scope Action** what happens to the values it wrote to a Connected System Object another rule keeps. [Deprovisioning](deprovisioning.md) covers both, when a change takes effect, and previewing a destructive change.
 
 ## :material-form-textbox-password: Initial password
 
@@ -174,7 +174,7 @@ The same filters are available to automation: see `Get-JIMSyncRule`'s `-Directio
 
 ## :material-content-save-check-outline: Confirming a change before you save it
 
-Saving a Synchronisation Rule can be harmless or far-reaching, and the two sit side by side on the same page: renaming a rule is beside the Deprovisioning Action that decides whether leavers' accounts are deleted. JIM judges each save by the properties that actually changed:
+Saving a Synchronisation Rule can be harmless or far-reaching, and the two sit side by side on the same page: renaming a rule is beside the Deprovisioning Action that decides whether leavers' Connected System Objects are deleted. JIM judges each save by the properties that actually changed:
 
 - **Cosmetic changes** (name, description) save straight away with no prompt.
 - **Changes that affect synchronisation** (scope, mappings, Object Matching Rules, direction, enabling or disabling the rule) show a confirmation listing exactly what is changing, from which value to which, and when it takes effect; see [When a change takes effect](configuration-changes.md#when-a-change-takes-effect).

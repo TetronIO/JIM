@@ -2343,7 +2343,7 @@
     <comment>Banner. {0} is the names of the attributes changed.</comment>
   </data>
   <data name="ErpbReviewChanged" xml:space="preserve">
-    <value>The next synchronisation of any Connected System reviews this Metaverse Object against every export rule and sends the changed values to the accounts it already has.</value>
+    <value>The next synchronisation of any Connected System reviews this Metaverse Object against every export rule and sends the changed values to the Connected System Objects it already has.</value>
     <comment>Banner text when attributes changed.</comment>
   </data>
   <data name="ErpbReview" xml:space="preserve">

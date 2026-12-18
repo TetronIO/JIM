@@ -1,6 +1,6 @@
 ---
 title: JML Lifecycle
-description: How JIM provisions, updates and deprovisions accounts as people join, move within and leave an organisation.
+description: How JIM provisions, updates and deprovisions Connected System Objects as people join, move within and leave an organisation.
 type: concept
 audience: implementer
 validated: v1.0.0
@@ -8,7 +8,7 @@ validated: v1.0.0
 
 # JML Lifecycle
 
-The **Joiner/Mover/Leaver** (JML) lifecycle is the foundational automation model for identity management. It describes the three transitions a person goes through during their time in an organisation, and how JIM provisions, updates and deprovisions their accounts across Connected Systems in response.
+The **Joiner/Mover/Leaver** (JML) lifecycle is the foundational automation model for identity management. It describes the three transitions a person goes through during their time in an organisation, and how JIM provisions, updates and deprovisions their Connected System Objects across Connected Systems in response.
 
 --8<-- "assets/diagrams/jml-lifecycle.svg"
 
@@ -30,7 +30,7 @@ A **joiner** event occurs when a new identity appears in a source system for the
 
 4. **Inbound Attribute Flow**<br /> The new employee's attributes (name, department, employee ID and so on) flow from the Connected System Object into the new Metaverse Object.
 
-5. **Outbound evaluation**<br /> Export Synchronisation Rules evaluate the new Metaverse Object. For each one that provisions and has it in scope, JIM **provisions** a new Connected System Object in that rule's target Connected System, unless an Object Matching Rule finds an existing account to join.
+5. **Outbound evaluation**<br /> Export Synchronisation Rules evaluate the new Metaverse Object. For each one that provisions and has it in scope, JIM **provisions** a new Connected System Object in that rule's target Connected System, unless an Object Matching Rule finds an existing object to join.
 
 6. **Export**<br /> The provisioned objects are exported to the target systems, creating the actual accounts, such as an Active Directory user account or a mailbox.
 
@@ -61,7 +61,7 @@ A **mover** event occurs when an existing identity's attributes change: a depart
 
 4. **Attribute Flow**<br /> Changed attributes flow out to the target Connected System Objects, and expressions are evaluated again: if the department changes, for example, the target OU may need to change too.
 
-5. **Export**<br /> The Pending Exports are sent to the target systems, updating the existing accounts.
+5. **Export**<br /> The Pending Exports are sent to the target systems, updating the existing objects.
 
 ### Example
 
@@ -80,7 +80,7 @@ A mover event can also change whether an identity is **in scope** for a Synchron
 - An employee changes from "Full-Time" to "Contractor", and falls out of scope for the full-time employee Synchronisation Rule and into scope for a contractor one.
 - An employee transfers to a department that a particular target system excludes.
 
-When an identity falls out of scope for an export Synchronisation Rule, its account in that rule's target system is **deprovisioned**, as the leaver section describes, unless another export rule that provisions the same Object Type in that system now covers it. Then that rule takes the account over and manages it from then on, so a person moving from full-time to contractor keeps their account ([Scoping Criteria](../configuration/scoping-criteria.md#several-rules-for-the-same-objects)).
+When an identity falls out of scope for an export Synchronisation Rule, its object in that rule's target system is **deprovisioned**, as the leaver section describes, unless another export rule that provisions the same Object Type in that system now covers it. Then that rule takes the object over and manages it from then on, so a person moving from full-time to contractor keeps their account ([Scoping Criteria](../configuration/scoping-criteria.md#several-rules-for-the-same-objects)).
 
 Scope also changes without the record changing. A relative date, such as a leave date, moves an identity across a boundary on its own, and [Temporal Scope Reconciliation](../configuration/schedules.md#built-in-schedules) flags it so the next synchronisation acts. An edited rule moves every identity it newly includes or excludes at the next synchronisation. [Scoping Criteria](../configuration/scoping-criteria.md#what-re-checks-an-object) shows what re-checks an identity, and when.
 
@@ -100,15 +100,15 @@ A **leaver** event occurs when an identity is removed, or marked inactive, in th
 
 ### Deprovisioning
 
-Deprovisioning is removing or releasing an identity's accounts in target systems when they leave. Each export Synchronisation Rule carries a **Deprovisioning Action**, which applies both when a Metaverse Object falls out of the rule's scope and when it is deleted:
+Deprovisioning is removing or releasing an identity's Connected System Objects in target systems when they leave. Each export Synchronisation Rule carries a **Deprovisioning Action**, which applies both when a Metaverse Object falls out of the rule's scope and when it is deleted:
 
 | Action | Description |
 |--------|-------------|
-| **Disconnect** (default) | Unlinks the Connected System Object from the Metaverse Object, and leaves the target account in place, untouched |
-| **Disable** | Disables the account in the target system, then unlinks it and leaves it in place, so it can be kept for audit and re-enabled for a rehire |
-| **Delete** | Removes the account from the target system entirely |
+| **Disconnect** (default) | Unlinks the Connected System Object from the Metaverse Object, and leaves the target object in place, untouched |
+| **Disable** | Disables the object in the target system, then unlinks it and leaves it in place, so it can be kept for audit and re-enabled for a rehire |
+| **Delete** | Removes the object from the target system entirely |
 
-The action applies to accounts the rule manages or has covered, however JIM came to manage them: accounts JIM provisioned, and existing accounts it matched (joined), are treated the same. An account the rule never had in scope is left alone. So what happens when someone leaves is set per target system. See [Deprovisioning](../configuration/deprovisioning.md).
+The action applies to objects the rule manages or has covered, however JIM came to manage them: objects JIM provisioned, and existing objects it matched (joined), are treated the same. An object the rule never had in scope is left alone. So what happens when someone leaves is set per target system. See [Deprovisioning](../configuration/deprovisioning.md).
 
 The Deprovisioning Action is set on each export Synchronisation Rule, and can be reviewed and changed for all of a Metaverse Object Type's export rules at once on its **Downstream Deprovisioning** panel.
 
@@ -136,7 +136,7 @@ JIM supports **grace periods** for deletion. Rather than deleting a Metaverse Ob
 Grace periods are valuable for:
 
 - **Rehires**<br /> If an employee leaves and is rehired within the grace period, their identity is restored rather than recreated.
-- **Data corrections**<br /> If an employee is removed from the source system by mistake, there is time to correct it before their downstream accounts are affected.
+- **Data corrections**<br /> If an employee is removed from the source system by mistake, there is time to correct it before their downstream objects are affected.
 - **Compliance**<br /> Some organisations must keep identity data for a period after someone leaves.
 
 During the grace period, the Metaverse Object stays in the Metaverse, marked for deletion. If the identity reappears before the period expires, the deletion is cancelled and the identity is restored, but only when the reappearance undoes what triggered the deletion. Under **When Last Connector Disconnected**, any system reconnecting cancels it. Under **When Authoritative Source Disconnected**, a reconnection from any selected source cancels it in All sources mode, while in Specific mode only the system whose disconnection scheduled the deletion can; an unrelated system reconnecting does not rescue the object.
@@ -171,4 +171,4 @@ Alex resigns, and HR marks the record as terminated.
 - Inbound synchronisation flows the new status to Alex's Metaverse Object.
 - Outbound synchronisation evaluates the Attribute Flows again: expressions keyed on the status disable Alex's Active Directory account (`userAccountControl = 514`) and mailbox.
 - Export sends those changes to the target systems.
-- When HR later removes Alex's record, the import obsoletes it, synchronisation disconnects it, and the Deletion Rule starts a 30-day grace period. If Alex is not rehired by then, the Metaverse Object is deleted, and each target account is deprovisioned by its rule's Deprovisioning Action.
+- When HR later removes Alex's record, the import obsoletes it, synchronisation disconnects it, and the Deletion Rule starts a 30-day grace period. If Alex is not rehired by then, the Metaverse Object is deleted, and each target object is deprovisioned by its rule's Deprovisioning Action.

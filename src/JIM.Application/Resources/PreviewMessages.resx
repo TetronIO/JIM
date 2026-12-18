@@ -491,7 +491,7 @@
     <comment>Preview note: an export rule the object left but never covered. {0} rule name, {1} its Deprovisioning Action.</comment>
   </data>
   <data name="ExportRuleCoverageNotRecorded" xml:space="preserve">
-    <value>{0} has not finished recording which accounts it covers. The next synchronisation records that first, so this preview may leave out a deprovisioning.</value>
+    <value>{0} has not finished recording which Connected System Objects it covers. The next synchronisation records that first, so this preview may leave out a deprovisioning.</value>
     <comment>Preview warning: coverage of an export rule is not yet recorded. {0} rule name.</comment>
   </data>
   <data name="ExportRuleManagedSince" xml:space="preserve">
@@ -515,7 +515,7 @@
     <comment>Name of a Deprovisioning Action, used inside a preview note.</comment>
   </data>
   <data name="SyncPreviewDownstreamDisconnectOnlyNoCoverage" xml:space="preserve">
-    <value>The Metaverse Object's deletion would disconnect its Connected System Object in '{0}' without deprovisioning it (the matching export Synchronisation Rule has never covered this account, so its Deprovisioning Action does not apply).</value>
+    <value>The Metaverse Object's deletion would disconnect its Connected System Object in '{0}' without deprovisioning it (the matching export Synchronisation Rule has never covered this object, so its Deprovisioning Action does not apply).</value>
     <comment>{0} is a Connected System's name, or its id where the name is not known. Used when a matching export rule exists but has never covered the account.</comment>
   </data>
   <data name="SyncRuleDeletionRuleGone" xml:space="preserve">

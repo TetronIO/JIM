@@ -359,7 +359,7 @@ public class StrandedValueSweepWorkflowTests : WorkflowTestBase
             Assert.That(activity.Message, Is.EqualTo(
                 "Stranded-value sweep executed (armed by a Connector Space clear): no stranded values were found; " +
                 "0 Metaverse Object(s) evaluated against their Deletion Rules: 0 marked for deletion, 0 deleted; " +
-                "0 object(s) with no connector remaining marked for deletion; 0 Pending Export(s) staged, 0 export rule recall(s) of values from surviving accounts, 0 account(s) handed to another export rule."),
+                "0 object(s) with no connector remaining marked for deletion; 0 Pending Export(s) staged, 0 export rule recall(s) of values from surviving Connected System Objects, 0 Connected System Object(s) handed to another export rule."),
                 "with no prior message, the sweep's sentence becomes the whole message");
         }
     }
@@ -502,7 +502,7 @@ public class StrandedValueSweepWorkflowTests : WorkflowTestBase
         Assert.That(message, Is.EqualTo(
             "Stranded-value sweep executed (armed by a Connector Space clear): no stranded values were found; " +
             "0 Metaverse Object(s) evaluated against their Deletion Rules: 0 marked for deletion, 0 deleted; " +
-            "0 object(s) with no connector remaining marked for deletion; 0 Pending Export(s) staged, 0 export rule recall(s) of values from surviving accounts, 0 account(s) handed to another export rule."));
+            "0 object(s) with no connector remaining marked for deletion; 0 Pending Export(s) staged, 0 export rule recall(s) of values from surviving Connected System Objects, 0 Connected System Object(s) handed to another export rule."));
     }
 
     [Test]
@@ -547,7 +547,7 @@ public class StrandedValueSweepWorkflowTests : WorkflowTestBase
             "5 Metaverse Object(s) preserved as last known state (6 value(s)); " +
             "0 Metaverse Object(s) evaluated against their Deletion Rules: 0 marked for deletion, 0 deleted; " +
             "0 object(s) with no connector remaining marked for deletion; " +
-            "7 Pending Export(s) staged, 0 export rule recall(s) of values from surviving accounts, 0 account(s) handed to another export rule."));
+            "7 Pending Export(s) staged, 0 export rule recall(s) of values from surviving Connected System Objects, 0 Connected System Object(s) handed to another export rule."));
     }
 
     [Test]

@@ -44,7 +44,7 @@ public class SyncPreviewResponse
 
     /// <summary>
     /// Informational notes that explain the preview without changing it: an export Synchronisation Rule that left an
-    /// account alone because it never covered it, and since when a rule has managed or covered an account it would
+    /// Connected System Object alone because it never covered it, and since when a rule has managed or covered an object it would
     /// deprovision. They neither block nor change the outcome, and nothing in the real synchronisation is recorded for them.
     /// </summary>
     public List<SyncPreviewMessageDto> Notices { get; set; } = [];
@@ -64,7 +64,7 @@ public class SyncPreviewResponse
     /// Each value the preview generated that the real synchronisation would also probe for (Unique Value
     /// Generation): the preview is a dry run and checks JIM's own records only, while the synchronisation also asks
     /// these Connected Systems whether the value is already in use, and generates a different value if one of them
-    /// already has an account using it. Empty when no generated value would be probed.
+    /// already has a Connected System Object using it. Empty when no generated value would be probed.
     /// </summary>
     public List<SyncPreviewGeneratedValueProbeDto> GeneratedValueProbes { get; set; } = [];
 

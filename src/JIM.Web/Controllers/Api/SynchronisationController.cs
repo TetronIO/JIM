@@ -4737,9 +4737,9 @@ public class SynchronisationController(
     /// rule is disabled immediately and a recall runs as a queued Worker task (re-electing surviving
     /// contributors and staging resulting exports), with the rule deleted as the task's final step; the
     /// response is 202 Accepted with the recall Activity id and the affected counts. An export rule's values are
-    /// the attributes it wrote to the accounts it covers alongside other rules: the recall clears them from those
-    /// accounts, except any another rule covering the account still writes, and the counts are of values and
-    /// accounts. Pass <c>keepContributedValues=true</c> to delete the rule immediately and leave the values in
+    /// the attributes it wrote to the Connected System Objects it covers alongside other rules: the recall clears them from those
+    /// Connected System Objects, except any another rule covering the object still writes, and the counts are of values and
+    /// Connected System Objects. Pass <c>keepContributedValues=true</c> to delete the rule immediately and leave the values in
     /// place; nothing will ever recall them. A rule contributing nothing deletes immediately with 204
     /// either way. Use the contributed-values-summary endpoint first to understand the impact. Both responses name, in
     /// <c>dependentDerivedFlows</c>, any Attribute Flow deriving a Metaverse attribute on another Synchronisation Rule
@@ -5599,7 +5599,7 @@ public class SynchronisationController(
     /// <c>keepContributedValues=true</c> to leave them in place instead: their provenance is severed before the
     /// mapping is deleted, permanently exempting them from recall. Use the mapping's
     /// contributed-values-summary endpoint first to understand the impact. For an export mapping, the recall
-    /// clears its attribute from the accounts the rule covers alongside other rules, as a queued Worker task whose
+    /// clears its attribute from the Connected System Objects the rule covers alongside other rules, as a queued Worker task whose
     /// Activity id the response gives in <c>recallActivityId</c>; with <c>keepContributedValues=true</c> the
     /// values stay in place, and JIM no longer manages them.
     /// </remarks>
@@ -5665,7 +5665,7 @@ public class SynchronisationController(
     /// Quantifies the values this mapping's (Synchronisation Rule, target Metaverse Attribute) pair currently
     /// contributes. Use it before deleting the mapping to understand what a recall would withdraw at the next
     /// Full Synchronisation, or what a keep would leave in place with no provenance. For an export mapping, it counts
-    /// the values of the mapping's attribute on the accounts the rule covers alongside other rules, which a recall
+    /// the values of the mapping's attribute on the Connected System Objects the rule covers alongside other rules, which a recall
     /// would clear (<c>holder</c> is <c>ConnectedSystemObjects</c>). Count queries only; no value rows are materialised.
     /// </remarks>
     /// <param name="syncRuleId">The unique identifier of the Synchronisation Rule.</param>
@@ -6520,7 +6520,7 @@ public class SynchronisationController(
     /// new identity, which would project instead of joining, and which would match ambiguously and fail.
     ///
     /// This matters because none of those outcomes fails at synchronisation time. A rule matched too loosely
-    /// merges an account into the wrong identity and takes every value it contributes with it; a rule matched too
+    /// merges a Connected System Object into the wrong identity and takes every value it contributes with it; a rule matched too
     /// tightly projects a duplicate identity beside the right one. Both look like a successful run.
     ///
     /// The evaluation is the matching engine's own, run twice per object (once against the stored rules, once

@@ -1411,13 +1411,13 @@ Describe 'Set-JIMMetaverseObjectType' {
         It 'Surfaces the deletion rule advisory the API attaches as a warning' {
             InModuleScope JIM {
                 $script:JIMConnection = [PSCustomObject]@{ Url = 'https://jim.example.com'; AuthMethod = 'ApiKey' }
-                Mock Invoke-JIMApi { [PSCustomObject]@{ id = 5; deletionRuleAdvisory = 'Provisioned target accounts count as connectors under When Last Connector Disconnected.' } }
+                Mock Invoke-JIMApi { [PSCustomObject]@{ id = 5; deletionRuleAdvisory = 'Provisioned target Connected System Objects count as connectors under When Last Connector Disconnected.' } }
 
                 Set-JIMMetaverseObjectType -Id 5 -DeletionRule WhenLastConnectorDisconnected -Confirm:$false `
                     -WarningVariable advisoryWarnings -WarningAction SilentlyContinue | Out-Null
 
                 $advisoryWarnings | Should -HaveCount 1
-                $advisoryWarnings[0].Message | Should -Match 'Provisioned target accounts'
+                $advisoryWarnings[0].Message | Should -Match 'Provisioned target Connected System Objects'
             }
         }
 

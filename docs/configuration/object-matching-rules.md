@@ -53,7 +53,7 @@ A matching rule ignores case by default, so `JBloggs` matches `jbloggs`. Turn on
 | **No match** | No rule matches; projection or provisioning creates one, if the Synchronisation Rule allows it |
 | **Ambiguous Match** | The rule's values, every value of a multi-valued attribute counting, match several Metaverse Objects; the Activity item lists them, and nothing joins or projects |
 | **Ambiguous Provisioning Match** | Before provisioning, the rule's values match several existing Connected System Objects; the Activity item lists them, and nothing joins or provisions for that export rule. See [Ambiguous Provisioning Match](../administration/troubleshooting-synchronisation.md) |
-| **Object Matching Rule Failed** | The rule cannot be worked out; nothing joins, projects or provisions, and no later rule is tried. This includes a rule reading an attribute the object holds only under another data type, because a [schema refresh changed its type](connected-system-schema.md#moving-an-attribute-to-its-new-type) and no import has read it since. Before provisioning, it also includes a lookup that finds nothing while an unjoined Connected System Object of the type holds the attribute that way, since that object may be the identity's own account. A Full Import of the system holding the value resolves it |
+| **Object Matching Rule Failed** | The rule cannot be worked out; nothing joins, projects or provisions, and no later rule is tried. This includes a rule reading an attribute the object holds only under another data type, because a [schema refresh changed its type](connected-system-schema.md#moving-an-attribute-to-its-new-type) and no import has read it since. Before provisioning, it also includes a lookup that finds nothing while an unjoined Connected System Object of the type holds the attribute that way, since that object may be the identity's own Connected System Object. A Full Import of the system holding the value resolves it |
 
 A join to a Metaverse Object also records the rule and value on the joining object's [Activity item](activity-execution-items.md), and a [Sync Preview](sync-preview.md) names them for a join it predicts.
 
@@ -61,7 +61,7 @@ A join to a Metaverse Object also records the rule and value on the joining obje
 
 Two systems often hold the same identifier in different formats: a directory stores `1007` where HR has `E1007`, pads
 it to `001007`, keeps stray spaces, or joins two fields into one key. Matching those attribute to attribute finds
-nothing, and each mismatch becomes a duplicate identity or a duplicate account. An expression rule computes the value
+nothing, and each mismatch becomes a duplicate identity or a duplicate Connected System Object. An expression rule computes the value
 the Metaverse holds instead.
 
 In the **Add Matching Rule** dialog, choose **Expression** under **Connected System**, write the expression (or use **Insert attribute** to add
@@ -94,10 +94,10 @@ attribute the Object Type does not have, or calls a function that returns a diff
 (`Now()`, `Today()`, `RandomPassword()`, `RandomPassphrase()`, `Guid.NewGuid()`): each would match a different
 identity, or none, on every run. The editor shows the same reason before you save.
 
-When JIM checks, before provisioning, whether a matching account already exists, it applies the expression to each
+When JIM checks, before provisioning, whether a matching Connected System Object already exists, it applies the expression to each
 unjoined Connected System Object of that type. If it cannot do so for some of them, a Metaverse Object that finds no
 match stops with an **Object Matching Rule Failed** error naming one of those objects, rather than provisioning an
-account that may already exist. Correct that object's value, or the expression, then synchronise again.
+Connected System Object that may already exist. Correct that object's value, or the expression, then synchronise again.
 
 ## :material-flask-outline: Testing a rule
 
@@ -133,7 +133,7 @@ shape, the Matching tab says so and names it, so it can be removed and recreated
 The active mode also decides which rules the synchronisation engine consults: type-scoped rules in simple mode,
 each Synchronisation Rule's own rules in advanced mode. In simple mode that holds even for an object no import
 Synchronisation Rule applies to: its type's rules still join it, with nothing flowing in, which is how a target
-directory's existing accounts join their identities. [Sync Preview](sync-preview.md) predicts these joins as the
+directory's existing Connected System Objects join their identities. [Sync Preview](sync-preview.md) predicts these joins as the
 synchronisation makes them. A rule of the other scope would be silently inert, so JIM
 refuses to create one, naming the active mode and the remedy (create the rule in the scope the mode consults, or
 switch the mode first). Rules of the other scope that already exist, retained by a mode switch, stay editable and
@@ -143,7 +143,7 @@ Switching the mode warns about anything it strands:
 
 - **To advanced mode**: the type-scoped rules are retained but no longer consulted (they resume effect on a switch
   back), and export Synchronisation Rules receive no copied rules, so export matching stops for them until rules
-  are added: provisioning then creates an account even where the target already holds one for the identity.
+  are added: provisioning then creates a Connected System Object even where the target already holds one for the identity.
 - **To simple mode**: where an object type already has rules, those take precedence and the Synchronisation Rules'
   own rules are discarded rather than migrated.
 
@@ -184,7 +184,7 @@ Automation gets the same evaluation: `New-JIMConfigurationChangePreview -SyncRul
 
 ## :material-vector-link: Previewing an Object Matching change
 
-Matching mistakes do not fail. A rule matched too loosely joins an account to the wrong Metaverse Object, and everything it
+Matching mistakes do not fail. A rule matched too loosely joins a Connected System Object to the wrong Metaverse Object, and everything it
 contributes goes with it; a rule matched too tightly projects a second Metaverse Object beside the right one. Both look like
 a successful synchronisation, and both are found later by a person.
 
@@ -206,7 +206,7 @@ The preview reports:
 | Matches more than one Metaverse Object | The proposal is ambiguous for this object, so its next synchronisation refuses it rather than joining it to anything. Each row's **Matches** column links the Metaverse Objects it would find. |
 
 One thing decides how to read every one of those counts: **Object Matching Rules are evaluated only for objects that
-are not already joined**. An account with a Metaverse Object keeps it, whatever you change here, so the impact covers
+are not already joined**. A Connected System Object with a Metaverse Object keeps it, whatever you change here, so the impact covers
 the unjoined population alone. The preview says so before it says anything else.
 
 Automation gets the same evaluation, over the whole matching configuration rather than one rule at a time:

@@ -76,7 +76,7 @@ public class MetaverseObjectTypeDetailDto
     /// <summary>
     /// A warning about the deletion rule, or null when there is none. It is set when the rule is
     /// WhenLastConnectorDisconnected and enabled export Synchronisation Rules provision objects of this type: a
-    /// provisioned account counts as a connector, so an object outlives its last source and keeps that source's
+    /// provisioned Connected System Object counts as a connector, so an object outlives its last source and keeps that source's
     /// values. Use WhenAuthoritativeSourceDisconnected if objects should be deprovisioned when their source of
     /// record leaves.
     /// </summary>

@@ -81,7 +81,7 @@ public class ObjectMatchingRuleRequest
 {
     /// <summary>
     /// Where this rule sits in the cascade. Load-bearing rather than presentational: rules are evaluated in
-    /// ascending order until one matches, so moving one above another changes which identity an account joins to.
+    /// ascending order until one matches, so moving one above another changes which identity a Connected System Object joins to.
     /// </summary>
     public int Order { get; set; }
 

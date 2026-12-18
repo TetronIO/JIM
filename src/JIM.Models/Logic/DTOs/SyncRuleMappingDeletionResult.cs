@@ -31,8 +31,8 @@ public class SyncRuleMappingDeletionResult
     public bool ContributedValuesKept { get; set; }
 
     /// <summary>
-    /// The Activity recalling what a removed export mapping wrote to the accounts its rule covers (#2826), when Recall was
-    /// chosen and covered accounts hold its values; null otherwise.
+    /// The Activity recalling what a removed export mapping wrote to the Connected System Objects its rule covers (#2826), when Recall was
+    /// chosen and covered Connected System Objects hold its values; null otherwise.
     /// </summary>
     public Guid? RecallActivityId { get; set; }
 

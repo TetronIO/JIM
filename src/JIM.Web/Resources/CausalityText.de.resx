@@ -148,7 +148,7 @@
     <value>von einer anderen Exportregel übernommen werden</value>
   </data>
   <data name="OutcomeHandedToAnotherExportRuleSpeculative" xml:space="preserve">
-    <value>Eine andere Exportregel würde sein Konto übernehmen</value>
+    <value>Eine andere Exportregel würde sein Objekt im verbundenen System übernehmen</value>
   </data>
   <data name="OutcomePendingExportChangesWithdrawnLabel" xml:space="preserve">
     <value>Änderungen des ausstehenden Exports zurückgezogen</value>

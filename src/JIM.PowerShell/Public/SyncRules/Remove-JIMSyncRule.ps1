@@ -15,9 +15,9 @@ function Remove-JIMSyncRule {
         step. In that case the cmdlet returns a tracking object carrying the recall Activity id; monitor
         progress with Get-JIMActivity.
 
-        An export rule's values are the attributes it wrote to the accounts it covers alongside other export
-        rules. Deleting it clears them from those accounts by default, the same way, except any another rule
-        covering the account still writes.
+        An export rule's values are the attributes it wrote to the Connected System Objects it covers alongside other export
+        rules. Deleting it clears them from those Connected System Objects by default, the same way, except any another rule
+        covering the Connected System Object still writes.
 
         Use -KeepContributedValues to delete the rule immediately and leave the values in place instead. The
         kept values lose their provenance: nothing records that this rule contributed them, so no future

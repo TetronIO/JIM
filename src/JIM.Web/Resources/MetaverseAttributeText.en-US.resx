@@ -18,7 +18,7 @@
     <value>How the values of several Synchronization Rules are combined. Priority takes them from the highest-priority contributor; Accumulate adds every value and never removes one through synchronization; Merge adds every value and removes one once no contributor supplies it.</value>
   </data>
   <data name="AccumulateNotice" xml:space="preserve">
-    <value>From each Metaverse Object's next synchronization, every contributor adds its values to this attribute, and synchronization never removes one, even after the account that supplied it is deleted.</value>
+    <value>From each Metaverse Object's next synchronization, every contributor adds its values to this attribute, and synchronization never removes one, even after the Connected System Object that supplied it is deleted.</value>
   </data>
   <data name="LeaveAccumulateNotice" xml:space="preserve">
     <value>At each Metaverse Object's next synchronization, the values this attribute kept that no contributor supplies any more are removed, and exports remove them from target systems.</value>

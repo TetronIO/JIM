@@ -28,7 +28,7 @@
     <text class="jimdg-system-sub" x="820" y="116">AD · CSOs</text>
     <rect class="jimdg-system" x="970" y="60" width="180" height="80" rx="8"/>
     <text class="jimdg-system-name" x="1060" y="93">Active Directory</text>
-    <text class="jimdg-system-sub" x="1060" y="116">target accounts</text>
+    <text class="jimdg-system-sub" x="1060" y="116">target objects</text>
   </g>
   <g id="jimdg-sy-edges">
     <line class="jimdg-spoke" x1="190" y1="100" x2="240" y2="100"/>

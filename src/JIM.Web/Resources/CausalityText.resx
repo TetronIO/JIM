@@ -195,7 +195,7 @@
     <comment>Infinitive clause completing "N objects would ..." in the Configuration Change Preview verdict.</comment>
   </data>
   <data name="OutcomeHandedToAnotherExportRuleSpeculative" xml:space="preserve">
-    <value>Another export rule would take its account over</value>
+    <value>Another export rule would take its Connected System Object over</value>
     <comment>Conditional-mood card title used by a Sync Preview.</comment>
   </data>
   <data name="OutcomePendingExportChangesWithdrawnLabel" xml:space="preserve">

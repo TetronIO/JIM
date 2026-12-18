@@ -216,7 +216,7 @@
     <value>L’objet Metaverse a été créé directement (par exemple par la génération de données ou l’interface d’administration) plutôt que par la synchronisation.</value>
   </data>
   <data name="OperationExportScopeReview" xml:space="preserve">
-    <value>Cet objet Metaverse a été réexaminé au regard des règles de synchronisation d’exportation, car une règle d’exportation a changé ou l’objet a été créé ou modifié en dehors de la synchronisation. Il a été provisionné ou déprovisionné comme l’exigent désormais les règles, ou ses valeurs modifiées en dehors de la synchronisation ont été transmises à ses comptes.</value>
+    <value>Cet objet Metaverse a été réexaminé au regard des règles de synchronisation d’exportation, car une règle d’exportation a changé ou l’objet a été créé ou modifié en dehors de la synchronisation. Il a été provisionné ou déprovisionné comme l’exigent désormais les règles, ou ses valeurs modifiées en dehors de la synchronisation ont été transmises à ses objets de systèmes connectés.</value>
   </data>
   <data name="OperationNoChange" xml:space="preserve">
     <value>L’objet a été évalué, mais aucune modification n’était nécessaire. Les valeurs existantes correspondent déjà à l’état attendu.</value>
@@ -321,7 +321,7 @@
     <value>Règle de correspondance d’objets</value>
   </data>
   <data name="TermObjectMatchingRuleText" xml:space="preserve">
-    <value>Une règle qui détermine si un objet de système connecté entrant correspond à un objet Metaverse existant. La correspondance à l’importation associe un objet de système connecté à un objet Metaverse ; la correspondance à l’exportation associe un objet Metaverse en cours de provisionnement à un compte qui existe déjà dans le système cible, plutôt que de créer un doublon.</value>
+    <value>Une règle qui détermine si un objet de système connecté entrant correspond à un objet Metaverse existant. La correspondance à l’importation associe un objet de système connecté à un objet Metaverse ; la correspondance à l’exportation associe un objet Metaverse en cours de provisionnement à un objet qui existe déjà dans le système cible, plutôt que de créer un doublon.</value>
   </data>
   <data name="TermScopingName" xml:space="preserve">
     <value>Périmètre</value>

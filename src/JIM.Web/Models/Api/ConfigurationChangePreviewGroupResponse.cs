@@ -34,7 +34,7 @@ public class ConfigurationChangePreviewGroupResponse
     public string? NewValue { get; set; }
 
     /// <summary>
-    /// The Synchronisation Rule this outcome names: the rule that would take the account over or provision it. Null
+    /// The Synchronisation Rule this outcome names: the rule that would take the Connected System Object over or provision it. Null
     /// where the outcome names no rule.
     /// </summary>
     public int? SyncRuleId { get; set; }

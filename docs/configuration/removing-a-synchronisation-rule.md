@@ -11,7 +11,7 @@ Deleting a rule removes all of its configuration: Attribute Flow mappings, scopi
 
 A rule contributing nothing deletes immediately after a plain confirmation. A rule that did contribute values shows the impact first (how many values, across how many Metaverse Objects, per attribute) and asks what should happen to them:
 
-- **Recall the attribute values** (the default): the rule is disabled immediately and the recall runs as a background operation. Where another Attribute Flow also contributes an attribute, its value takes over; where none does, the attribute is cleared, and resulting changes are staged as [Pending Exports](../concepts/synchronisation-pipeline.md) for mapped target systems. An object the recall takes out of an export rule's scope is handled as a synchronisation handles it: the rule's [Deprovisioning Action](deprovisioning.md) applies, or its Out-of-Scope Action where another rule keeps the account. The confirmation links the recall's Activity; deleting the rule is its final step.
+- **Recall the attribute values** (the default): the rule is disabled immediately and the recall runs as a background operation. Where another Attribute Flow also contributes an attribute, its value takes over; where none does, the attribute is cleared, and resulting changes are staged as [Pending Exports](../concepts/synchronisation-pipeline.md) for mapped target systems. An object the recall takes out of an export rule's scope is handled as a synchronisation handles it: the rule's [Deprovisioning Action](deprovisioning.md) applies, or its Out-of-Scope Action where another rule keeps the Connected System Object. The confirmation links the recall's Activity; deleting the rule is its final step.
 - **Keep the attribute values**: the rule is deleted at once and the values remain in place. Each still records the Connected System it came from, and its change history still names the rule, but nothing can recall them any more; a new inbound Attribute Flow, or manual removal, is the only way to change them later. The choice is recorded on the deletion's Activity.
 
 ```jim-diagram
@@ -37,7 +37,7 @@ rows:
 footer: "Preview impact, on the Danger Zone tab, previews either choice"
 ```
 
-Deleting an export rule, or one of its Attribute Flows, offers the choice for what it wrote to accounts other rules keep: see [Deprovisioning](deprovisioning.md#deleting-an-export-rule-or-one-of-its-attribute-flows).
+Deleting an export rule, or one of its Attribute Flows, offers the choice for what it wrote to Connected System Objects other rules keep: see [Deprovisioning](deprovisioning.md#deleting-an-export-rule-or-one-of-its-attribute-flows).
 
 Removing a single import **Attribute Flow mapping** from the editor offers the same choice when the mapping contributed values, with one difference in timing: a recalled mapping's values are withdrawn at the contributing Connected System's next synchronisation, Delta included, rather than by a background operation (the rule survives, so the ordinary recall machinery covers it). The choice is made when you remove the mapping and takes effect when you save the rule.
 

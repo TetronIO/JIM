@@ -73,16 +73,16 @@ Delta Synchronisation { #delta-synchronisation }
 :   The Run Profile type that processes the Connected System Objects that changed since the last Full Synchronisation or Delta Synchronisation, and every object of an Object Type awaiting synchronisation after an import rule change, applying Object Matching Rules, Projection, Join and Attribute Flow. Faster than a Full Synchronisation, because it otherwise works only from changes already imported into the Connector Space.
 
 Deprovisioning { #deprovisioning }
-:   The process of removing or releasing accounts in target systems when an identity no longer meets the criteria for access. Deprovisioning ensures that stale or revoked accounts are cleaned up across all Connected Systems.
+:   The process of removing or releasing Connected System Objects in target systems when an identity no longer meets the criteria for access. Deprovisioning ensures that stale or revoked objects are cleaned up across all Connected Systems.
 
 Deprovisioning Action { #deprovisioning-action }
-:   What an export Synchronisation Rule does to a Connected System Object when its Metaverse Object leaves the rule's scope or is deleted. **Disconnect** (the default) unlinks the objects and leaves the target account in place; **Disable** disables the target account and then unlinks it; **Delete** removes the account from the target system, whether JIM originally provisioned it or matched a pre-existing one.
+:   What an export Synchronisation Rule does to a Connected System Object when its Metaverse Object leaves the rule's scope or is deleted. **Disconnect** (the default) unlinks the objects and leaves the target Connected System Object in place; **Disable** disables the target object and then unlinks it; **Delete** removes the object from the target system, whether JIM originally provisioned it or matched a pre-existing one.
 
 Drift Correction { #drift-correction }
 :   The re-application of JIM's expected values to a Connected System Object after drift detection finds that the target system's values no longer match what JIM's Attribute Flows say they should be. Attributes marked Initial Export Only are exempt.
 
 Export { #export }
-:   The Run Profile type that sends Pending Exports to a Connected System. Running an Export applies every Pending Export that is ready, provisioning, updating and deprovisioning accounts as configured by Attribute Flow and Deprovisioning Action.
+:   The Run Profile type that sends Pending Exports to a Connected System. Running an Export applies every Pending Export that is ready, provisioning, updating and deprovisioning Connected System Objects as configured by Attribute Flow and Deprovisioning Action.
 
 Expression { #expression }
 :   A formula that computes a value from an object's attributes: in an Attribute Flow, a Generated Value's base, a Scoping Criterion or an Object Matching Rule. Expressions enable string manipulation, conditional logic, and value mapping so that data arriving from one system can be adapted to the format required by another. See [Expressions](../concepts/expressions.md).
@@ -118,13 +118,13 @@ Null is a value { #null-is-a-value }
 :   A per-contributor Attribute Priority setting. When an in-scope contributor with this setting supplies no value, JIM positively asserts "no value" and clears the attribute downstream, rather than falling through to a lower-priority source. It distinguishes a deliberate, authoritative clear from a contributor that has no opinion at all.
 
 Object Matching Rule { #object-matching-rule }
-:   A rule that decides whether an incoming Connected System Object corresponds to an existing Metaverse Object. Import matching joins a Connected System Object to a Metaverse Object; export matching joins a Metaverse Object being provisioned to an account that already exists in the target system, rather than creating a duplicate.
+:   A rule that decides whether an incoming Connected System Object corresponds to an existing Metaverse Object. Import matching joins a Connected System Object to a Metaverse Object; export matching joins a Metaverse Object being provisioned to an object that already exists in the target system, rather than creating a duplicate.
 
 Obsoletion { #obsoletion }
 :   The process of marking a Connected System Object as no longer existing in its source system. Obsoletion is detected during import when an object that was previously present is no longer returned by the Connected System.
 
 Out-of-Scope Action { #out-of-scope-action }
-:   What a Synchronisation Rule does when an object leaves its scope. For an import rule and a joined Connected System Object: **Disconnect from Metaverse** (the default) breaks the join and withdraws the values the object contributed; **Remain joined** keeps the join and stops values flowing from it. A join an export rule made is never broken this way; only the values are withdrawn. See [Scoping Criteria](../configuration/scoping-criteria.md#what-happens-to-each-object-a-synchronisation-visits). For an export rule and an account another rule keeps: **Recall this rule's values** (the default) clears the attributes it wrote; **Leave the values in place** keeps them. See [Deprovisioning](../configuration/deprovisioning.md#what-a-rule-wrote-when-the-account-stays).
+:   What a Synchronisation Rule does when an object leaves its scope. For an import rule and a joined Connected System Object: **Disconnect from Metaverse** (the default) breaks the join and withdraws the values the object contributed; **Remain joined** keeps the join and stops values flowing from it. A join an export rule made is never broken this way; only the values are withdrawn. See [Scoping Criteria](../configuration/scoping-criteria.md#what-happens-to-each-object-a-synchronisation-visits). For an export rule and a Connected System Object another rule keeps: **Recall this rule's values** (the default) clears the attributes it wrote; **Leave the values in place** keeps them. See [Deprovisioning](../configuration/deprovisioning.md#what-a-rule-wrote-when-the-object-stays).
 
 Partition { #partition }
 :   A logical division within a Connected System. Partitions allow JIM to scope imports and exports to specific segments of a directory or data source, such as the naming contexts an LDAP directory hosts; organisational units within a partition are Containers.
@@ -139,7 +139,7 @@ Projection { #projection }
 :   Creating a new Metaverse Object when no existing one matches an incoming Connected System Object. Projection is enabled per Synchronisation Rule.
 
 Provisioning { #provisioning }
-:   The process of creating accounts in target systems when a new identity meets the criteria defined by export Synchronisation Rules. Provisioning ensures that identities are represented in all systems where they require access.
+:   The process of creating Connected System Objects in target systems when a new identity meets the criteria defined by export Synchronisation Rules. Provisioning ensures that identities are represented in all systems where they require access.
 
 Run Profile { #run-profile }
 :   A configured operation that defines what action to perform on a Connected System. Run Profiles include Full Import, Delta Import, Full Synchronisation, Delta Synchronisation, and Export, each with configurable parameters such as page size and target partition.

@@ -55,8 +55,8 @@ function Set-JIMSyncRule {
         can disable an account (SupportsDisable on Get-JIMConnectorDefinition).
 
     .PARAMETER OutboundOutOfScopeAction
-        On an export rule, what happens to the values the rule wrote to an account when a Metaverse Object leaves its
-        scope and the account stays, because another rule manages it or takes it over, or it was joined on import.
+        On an export rule, what happens to the values the rule wrote to a Connected System Object when a Metaverse Object leaves its
+        scope and the Connected System Object stays, because another rule manages it or takes it over, or it was joined on import.
         RecallValues clears them, except any another rule still writes; LeaveValues leaves them in place. Refused on an
         import rule.
 

@@ -873,7 +873,7 @@
     <value>Refusée</value>
   </data>
   <data name="ExchangeRefusedTooltip" xml:space="preserve">
-    <value>JIM n’a pas demandé à Exchange d’effectuer ces modifications, car ce qui est déclaré ne peut pas être effectué, par exemple une boîte aux lettres sur un contact, ou il s’agit d’un changement de type de destinataire que JIM n’effectue pas. Une nouvelle tentative ne peut rien y changer. Corrigez ce qui est déclaré pour le compte : la prochaine synchronisation remplacera la modification.</value>
+    <value>JIM n’a pas demandé à Exchange d’effectuer ces modifications, car ce qui est déclaré ne peut pas être effectué, par exemple une boîte aux lettres sur un contact, ou il s’agit d’un changement de type de destinataire que JIM n’effectue pas. Une nouvelle tentative ne peut rien y changer. Corrigez ce qui est déclaré pour l’objet de système connecté : la prochaine synchronisation remplacera la modification.</value>
   </data>
   <data name="ExchangeNotMadeOne" xml:space="preserve">
     <value>1 est un changement de type de destinataire non effectué</value>

@@ -14,7 +14,7 @@ function New-JIMMetaverseObjectType {
 
         When the deletion rule is WhenLastConnectorDisconnected and enabled provisioning export
         Synchronisation Rules exist for the type, the API attaches a configuration advisory (provisioned
-        target accounts count as connectors, so objects outlive their last source and keep its values as
+        target Connected System Objects count as connectors, so objects outlive their last source and keep its values as
         last known state) and the cmdlet surfaces it as a warning; the returned object carries it as
         DeletionRuleAdvisory.
 
@@ -41,7 +41,7 @@ function New-JIMMetaverseObjectType {
     .PARAMETER DeletionRule
         When JIM deletes this type's Metaverse Objects on its own. With Manual, it never does. With
         WhenLastConnectorDisconnected, it deletes an object once no Connected System Object is joined to it; an
-        account JIM has provisioned counts as one. With WhenAuthoritativeSourceDisconnected, it deletes an object
+        Connected System Object JIM has provisioned counts as one. With WhenAuthoritativeSourceDisconnected, it deletes an object
         when the sources named in -DeletionTriggerConnectedSystemIds disconnect, as -DeletionTriggerMode decides.
         WhenLastConnectorDisconnected is the default, as in the portal.
 

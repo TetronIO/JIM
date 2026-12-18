@@ -36,7 +36,7 @@
     <value>The Metaverse Object was created directly (e.g. via data generation or the admin interface) rather than through synchronization.</value>
   </data>
   <data name="OperationExportScopeReview" xml:space="preserve">
-    <value>This Metaverse Object was reviewed against the export Synchronization Rules, because an export rule changed or the object was created or changed outside synchronization. It was provisioned or deprovisioned as the rules now require, or had values changed outside synchronization delivered to its accounts.</value>
+    <value>This Metaverse Object was reviewed against the export Synchronization Rules, because an export rule changed or the object was created or changed outside synchronization. It was provisioned or deprovisioned as the rules now require, or had values changed outside synchronization delivered to its Connected System Objects.</value>
   </data>
   <data name="RunTypeResultsSynchronisation" xml:space="preserve">
     <value>Synchronization Results</value>

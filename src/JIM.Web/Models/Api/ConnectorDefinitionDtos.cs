@@ -146,7 +146,7 @@ public class ConnectorDefinitionDto
 
     /// <summary>
     /// Whether the Connector can search the Connected System for values already in use, so that generating a unique
-    /// value can avoid one held by an account JIM has never imported.
+    /// value can avoid one held by a Connected System Object JIM has never imported.
     /// </summary>
     public bool SupportsUniquenessProbe { get; set; }
 

@@ -212,7 +212,7 @@ public class GeneratedValueDecisionServer
 
     /// <summary>
     /// "Allow the rename" (plan decision 11): authorises JIM to choose the next free value at the next export that meets
-    /// the rejection and apply it everywhere, renaming the account that already holds the current one; releases the held
+    /// the rejection and apply it everywhere, renaming the Connected System Object that already holds the current one; releases the held
     /// export so that export happens; and records an Activity naming who allowed it. Exactly one of
     /// <paramref name="initiatedBy"/> and <paramref name="initiatedByApiKey"/> is expected; the API key wins if both are given.
     /// </summary>
@@ -321,7 +321,7 @@ public class GeneratedValueDecisionServer
             return $"Released the {row.AttributeName} \"{row.Value}\", which {rejectedBy} rejected as already in use, so the next export tries the same value again.";
 
         var renames = row.AnchoredByConnectedSystemName != null && row.Reason == GeneratedValueNeedsDecisionReason.AnchoredElsewhere
-            ? $", renaming the account in {row.AnchoredByConnectedSystemName}"
+            ? $", renaming the object in {row.AnchoredByConnectedSystemName} that holds it"
             : string.Empty;
         return $"Allowed the rename of the {row.AttributeName} \"{row.Value}\", which {rejectedBy} rejected as already in use: at the next export, " +
                $"JIM chooses the next free value and applies it everywhere{renames}.";

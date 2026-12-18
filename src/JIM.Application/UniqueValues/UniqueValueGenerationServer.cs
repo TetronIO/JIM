@@ -1266,7 +1266,7 @@ public sealed class UniqueValueGenerationServer
 
             if (found != null)
             {
-                var gate = $"an account in {found.Value.ConnectedSystemName}";
+                var gate = $"an object in {found.Value.ConnectedSystemName}";
                 if (foundBy!.Form != null)
                     rejections.Form(i, candidate, foundBy.Form, gate);
                 else

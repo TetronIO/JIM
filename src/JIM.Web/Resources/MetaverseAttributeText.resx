@@ -35,7 +35,7 @@
     <comment>Helper text under the Contribution Mode field when the attribute is a Reference attribute.</comment>
   </data>
   <data name="AccumulateNotice" xml:space="preserve">
-    <value>From each Metaverse Object's next synchronisation, every contributor adds its values to this attribute, and synchronisation never removes one, even after the account that supplied it is deleted.</value>
+    <value>From each Metaverse Object's next synchronisation, every contributor adds its values to this attribute, and synchronisation never removes one, even after the Connected System Object that supplied it is deleted.</value>
     <comment>Notice shown when an administrator changes an attribute to Accumulate, before saving.</comment>
   </data>
   <data name="LeaveAccumulateNotice" xml:space="preserve">
@@ -75,7 +75,7 @@
     <comment>Tooltip on the disabled "Null is a value" switch in the Attribute Flow editor.</comment>
   </data>
   <data name="ExportAccumulateAdvisory" xml:space="preserve">
-    <value>This Metaverse attribute accumulates values, so this Attribute Flow exports every value it has kept, including those from accounts that have since been deleted.</value>
+    <value>This Metaverse attribute accumulates values, so this Attribute Flow exports every value it has kept, including those from Connected System Objects that have since been deleted.</value>
     <comment>Advisory in the Attribute Flow editor when an outbound flow's source attribute uses the Accumulate mode.</comment>
   </data>
   <data name="ContributionModeMerge" xml:space="preserve">

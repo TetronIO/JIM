@@ -1624,7 +1624,7 @@
     <value>Nie gelöscht:</value>
   </data>
   <data name="DsWarnNeverBody" xml:space="preserve">
-    <value>ein von {1} projiziertes Objekt vom Typ {0}, das keine ausgewählte Quelle ebenfalls hält, wird nie automatisch gelöscht, ebenso wenig seine Zielkonten.</value>
+    <value>ein von {1} projiziertes Objekt vom Typ {0}, das keine ausgewählte Quelle ebenfalls hält, wird nie automatisch gelöscht, ebenso wenig seine Zielobjekte der verbundenen Systeme.</value>
   </data>
   <data name="DsWarnDeletedLabel" xml:space="preserve">
     <value>Gelöscht, obwohl noch vorhanden:</value>

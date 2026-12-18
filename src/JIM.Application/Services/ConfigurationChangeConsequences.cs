@@ -72,9 +72,9 @@ public static class ConfigurationChangeConsequences
 
             (ConfigurationSnapshotService.SyncRuleObjectType, _, "outboundOutOfScopeAction") =>
                 newValue == nameof(OutboundOutOfScopeAction.LeaveValues)
-                    ? "When a Metaverse Object leaves this rule's scope and its account stays, the values this rule wrote " +
+                    ? "When a Metaverse Object leaves this rule's scope and its Connected System Object stays, the values this rule wrote " +
                       "will be left in place, and JIM will no longer manage them."
-                    : "When a Metaverse Object leaves this rule's scope and its account stays, the values this rule wrote " +
+                    : "When a Metaverse Object leaves this rule's scope and its Connected System Object stays, the values this rule wrote " +
                       "will be cleared at the next synchronisation, except any another rule still writes.",
 
             // Deselecting an Object Type takes it out of management (#1474). The Connector stops returning its objects,

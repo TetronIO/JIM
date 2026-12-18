@@ -4,15 +4,15 @@
 function Approve-JIMGeneratedValueRename {
     <#
     .SYNOPSIS
-        Allows JIM to rename the account holding a generated value that is held for a decision.
+        Allows JIM to rename the Connected System Object holding a generated value that is held for a decision.
 
     .DESCRIPTION
         Authorises JIM, at the next export that meets the rejection, to choose the next free value and apply it
         everywhere the value is used. Where another Connected System has already accepted the current value
-        (Reason AnchoredElsewhere), that account is renamed. The new value is decided at the next export, after JIM
+        (Reason AnchoredElsewhere), that Connected System Object is renamed. The new value is decided at the next export, after JIM
         checks every system again, not now. The held export is released so that export happens.
 
-        Because this renames a live account, it asks for confirmation unless -Force is given.
+        Because this renames a live Connected System Object, it asks for confirmation unless -Force is given.
         Each value is one request and is recorded as an Activity naming who allowed it.
 
     .PARAMETER Id
@@ -38,13 +38,13 @@ function Approve-JIMGeneratedValueRename {
         Get-JIMGeneratedValueDecision -MetaverseObjectId 8f1c2d3e-4a5b-6c7d-8e9f-0a1b2c3d4e5f -Status NeedsDecision |
             Approve-JIMGeneratedValueRename
 
-        Allows the rename of every value held for one person, asking about each one (each renames an account).
+        Allows the rename of every value held for one person, asking about each one (each renames a Connected System Object).
 
     .EXAMPLE
         Get-JIMGeneratedValueDecision -SyncRuleId 2 -Status NeedsDecision -All | Approve-JIMGeneratedValueRename -WhatIf
 
-        Shows which accounts would be renamed for every value held from Synchronisation Rule 2, without allowing
-        anything. Review that list before running it again without -WhatIf: every value it names renames a live account.
+        Shows which Connected System Objects would be renamed for every value held from Synchronisation Rule 2, without allowing
+        anything. Review that list before running it again without -WhatIf: every value it names renames a live Connected System Object.
 
     .LINK
         Get-JIMGeneratedValueDecision

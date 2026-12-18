@@ -1422,7 +1422,7 @@
     <comment>The reason inside 'CollisionNeedsDecision'. {0}: how many corrections, as plain digits. No capital, no full stop.</comment>
   </data>
   <data name="CollisionWhyAnchored" xml:space="preserve">
-    <value>{0} has already accepted {1} for this object, so changing it would rename an account already in use</value>
+    <value>{0} has already accepted {1} for this object, so changing it would rename a Connected System Object already in use</value>
     <comment>The reason inside 'CollisionNeedsDecision'. {0}: a Connected System's name, {1}: what it accepted (a message such as 'it' or 'the X built from it'). No capital, no full stop.</comment>
   </data>
   <data name="CollisionWhyCannotTell" xml:space="preserve">
@@ -1882,19 +1882,19 @@
     <comment>An export refused before it was sent. {0}: the attributes' names, each quoted (QuotedName), comma-separated.</comment>
   </data>
   <data name="ExportRuleDeletionRecalled" xml:space="preserve">
-    <value>Cleared {0} attribute value(s) the export Synchronisation Rule wrote, from {1} account(s); {2} Pending Export(s) staged. The Synchronisation Rule has been deleted.</value>
+    <value>Cleared {0} attribute value(s) the export Synchronisation Rule wrote, from {1} Connected System Object(s); {2} Pending Export(s) staged. The Synchronisation Rule has been deleted.</value>
     <comment>{0}: attributes cleared, {1}: accounts processed, {2}: Pending Exports staged</comment>
   </data>
   <data name="ExportMappingRemovalRecalled" xml:space="preserve">
-    <value>Cleared {0} from {1} account(s), where the removed Attribute Flow had written it; {2} Pending Export(s) staged.</value>
+    <value>Cleared {0} from {1} Connected System Object(s), where the removed Attribute Flow had written it; {2} Pending Export(s) staged.</value>
     <comment>{0}: the attribute name, quoted; {1}: accounts cleared, {2}: Pending Exports staged</comment>
   </data>
   <data name="ExportValuesKept" xml:space="preserve">
-    <value>The values were kept: {0} value(s) on {1} account(s) remain in place, and JIM no longer manages them.</value>
+    <value>The values were kept: {0} value(s) on {1} Connected System Object(s) remain in place, and JIM no longer manages them.</value>
     <comment>{0}: values, {1}: accounts</comment>
   </data>
   <data name="ExportValuesKeptForFlow" xml:space="preserve">
-    <value>The values of {0} were kept: {1} value(s) on {2} account(s) remain in place, and JIM no longer manages them.</value>
+    <value>The values of {0} were kept: {1} value(s) on {2} Connected System Object(s) remain in place, and JIM no longer manages them.</value>
     <comment>{0}: attribute name, quoted; {1}: values; {2}: accounts</comment>
   </data>
   <data name="ConnectorWarningsNotKeptOne" xml:space="preserve">
@@ -1946,7 +1946,7 @@
     <comment>Why pausing synchronisation was refused: the warning threshold was zero or negative.</comment>
   </data>
   <data name="SyncRuleDeletionRecalledWithScopeExits" xml:space="preserve">
-    <value>Recalled {0} attribute value(s) across {1} Metaverse Object(s): {2} re-elected to a surviving contributor, {3} cleared (no remaining contributor); {4} Pending Export(s) staged, {5} export rule recall(s) of values from surviving accounts, {6} account(s) handed to another export rule. The Synchronisation Rule has been deleted.</value>
+    <value>Recalled {0} attribute value(s) across {1} Metaverse Object(s): {2} re-elected to a surviving contributor, {3} cleared (no remaining contributor); {4} Pending Export(s) staged, {5} export rule recall(s) of values from surviving Connected System Objects, {6} Connected System Object(s) handed to another export rule. The Synchronisation Rule has been deleted.</value>
     <comment>Activity summary of a Synchronisation Rule deletion that recalled its values, with the scope exits it caused (#3256); the earlier SyncRuleDeletionRecalled key stays for Activities recorded before it. {0}: values recalled, {1}: Metaverse Objects processed, {2}: attributes re-elected, {3}: attributes cleared, {4}: Pending Exports staged, {5}: export rule recalls of values from surviving accounts, {6}: accounts handed to another export rule.</comment>
   </data>
 </root>

@@ -2163,7 +2163,7 @@
     <comment>Bold lead of the first consequence</comment>
   </data>
   <data name="DsWarnNeverBody" xml:space="preserve">
-    <value>a {0} projected by {1} that no selected source also holds will never be deleted automatically, nor will its target accounts.</value>
+    <value>a {0} projected by {1} that no selected source also holds will never be deleted automatically, nor will its target Connected System Objects.</value>
     <comment>First consequence; {0} is the object type, {1} the projecting systems</comment>
   </data>
   <data name="DsWarnDeletedLabel" xml:space="preserve">

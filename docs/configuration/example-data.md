@@ -73,7 +73,7 @@ Uppercase and lowercase count as the same value.
 
 Cancelling the Worker Task stops generation, but objects already written stay in the Metaverse.
 
-Generated objects are reviewed against the export rules at the next synchronisation of any Connected System, so an export rule that provisions their Object Type creates their accounts without anything else having to change (see [When a change to an export rule takes effect](deprovisioning.md#when-a-change-to-an-export-rule-takes-effect)).
+Generated objects are reviewed against the export rules at the next synchronisation of any Connected System, so an export rule that provisions their Object Type creates their Connected System Objects without anything else having to change (see [When a change to an export rule takes effect](deprovisioning.md#when-a-change-to-an-export-rule-takes-effect)).
 
 ## :material-database-cog-outline: Example Data Sets
 

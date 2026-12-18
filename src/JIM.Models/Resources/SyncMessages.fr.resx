@@ -36,10 +36,10 @@
     <value>Cet objet Metaverse relève de {0} règles de synchronisation d’exportation qui ciblent « {1} » dans « {2} » : {3}. Une seule règle d’exportation peut gérer un objet ; rien n’est donc exporté pour lui vers ce système connecté. Donnez aux règles des périmètres qui ne se chevauchent jamais, ou regroupez-les en une seule règle.</value>
   </data>
   <data name="ExportRuleHandOver" xml:space="preserve">
-    <value>Est sorti du périmètre de « {0} ». « {1} » couvre toujours cet objet ; elle gère donc désormais le compte au lieu qu’il soit déprovisionné.</value>
+    <value>Est sorti du périmètre de « {0} ». « {1} » couvre toujours cet objet ; elle gère donc désormais l’objet au lieu qu’il soit déprovisionné.</value>
   </data>
   <data name="ReferenceRecallScopingFailure" xml:space="preserve">
-    <value>{0} Les références que l’objet Metaverse {1} détenait vers des objets supprimés n’ont pas été retirées de ses comptes.</value>
+    <value>{0} Les références que l’objet Metaverse {1} détenait vers des objets supprimés n’ont pas été retirées de ses objets de systèmes connectés.</value>
   </data>
   <data name="ExportObjectTypeConflict" xml:space="preserve">
     <value>Objet Metaverse {0} : la règle de synchronisation « {1} » cible le type d’objet de système connecté « {2} » dans « {3} », mais cet objet Metaverse y est déjà représenté par un objet « {4} ». Un objet Metaverse ne peut avoir qu’un seul objet de système connecté par système connecté ; rien n’a donc été préparé pour cette règle. Réduisez les critères de périmètre afin qu’aucun objet Metaverse ne satisfasse deux règles de synchronisation sortantes ciblant ce système connecté, ou donnez aux types d’objet exportés leur propre système connecté sur la même cible.</value>
@@ -66,7 +66,7 @@
     <value>{0} règles de synchronisation d’exportation qui ciblent « {1} » dans « {2} » écrivent toutes {3} : {4}. JIM ne peut pas déterminer quelle valeur est la bonne ; aucune d’elles n’exporte donc {3} pour cet objet Metaverse, et le système connecté conserve la valeur qu’il détient. Tout le reste est exporté. Confiez l’attribut à une seule règle, ou donnez aux règles des périmètres qui ne se chevauchent jamais.</value>
   </data>
   <data name="ExportRuleValuesRecalled" xml:space="preserve">
-    <value>Sorti du périmètre de « {0} », qui est configurée pour rappeler ses valeurs, alors qu’une autre règle conserve le compte. Effacé : {1}.</value>
+    <value>Sorti du périmètre de « {0} », qui est configurée pour rappeler ses valeurs, alors qu’une autre règle conserve l’objet de système connecté. Effacé : {1}.</value>
   </data>
   <data name="ExportRuleValuesRecalledOnDeletion" xml:space="preserve">
     <value>« {0} » est en cours de suppression avec rappel de ses valeurs. Effacé : {1}.</value>
@@ -75,10 +75,10 @@
     <value>Un flux d’attributs de « {0} » a été supprimé avec rappel de ses valeurs. Effacé : {1}.</value>
   </data>
   <data name="ExportJoinKept" xml:space="preserve">
-    <value>Est sorti du périmètre de « {0} », mais la jointure du compte a été conservée : la règle d’importation « {1} » couvre toujours l’objet.</value>
+    <value>Est sorti du périmètre de « {0} », mais la jointure de l’objet de système connecté a été conservée : la règle d’importation « {1} » couvre toujours l’objet.</value>
   </data>
   <data name="ExportJoinKeptScopeUndecided" xml:space="preserve">
-    <value>Est sorti du périmètre de « {0} », mais la jointure du compte a été conservée : JIM n’a pas pu déterminer si une règle d’importation couvre toujours l’objet. Il se prononcera à nouveau lors de la prochaine synchronisation.</value>
+    <value>Est sorti du périmètre de « {0} », mais la jointure de l’objet de système connecté a été conservée : JIM n’a pas pu déterminer si une règle d’importation couvre toujours l’objet. Il se prononcera à nouveau lors de la prochaine synchronisation.</value>
   </data>
   <data name="ExportJoinKeptAfterDisable" xml:space="preserve">
     <value>Le compte a été désactivé, mais sa jointure a été conservée : la règle d’importation « {0} » couvre toujours l’objet.</value>
