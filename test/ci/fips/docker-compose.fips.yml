@@ -1,0 +1,40 @@
+# Copyright (c) Tetron Limited. All rights reserved.
+# Licensed under the Tetron Commercial License. See LICENSE file in the project root.
+#
+# Overlay for the FIPS-mode check (Invoke-FipsModeCheck.ps1), applied over docker-compose.yml and
+# docker-compose.override.yml. It puts JIM's three containers into FIPS mode with a FIPS provider built by
+# Build-FipsProvider.ps1, and changes nothing else about them: same images, same settings.
+#
+# JIM_FIPS_MODULE_DIR is the folder holding the built fips.so and its fipsmodule.cnf. OPENSSL_MODULES points OpenSSL
+# at it in place of the image's module folder, so the FIPS provider is found and the image's legacy provider is not.
+
+x-fips-mode: &fips-mode
+  environment:
+    - OPENSSL_CONF=/etc/ssl/jim-fips/openssl-fips.cnf
+    - OPENSSL_MODULES=/etc/ssl/jim-fips/module
+  volumes:
+    - ./test/ci/fips/openssl-fips.cnf:/etc/ssl/jim-fips/openssl-fips.cnf:ro
+    - ${JIM_FIPS_MODULE_DIR:?Set JIM_FIPS_MODULE_DIR to the folder Build-FipsProvider.ps1 wrote}:/etc/ssl/jim-fips/module:ro
+
+services:
+  jim.web: *fips-mode
+  jim.worker: *fips-mode
+  jim.scheduler: *fips-mode
+
+  # The development realm sends the browser to Keycloak at localhost:8181 (KC_HOSTNAME). The development container
+  # forwards that port; here it is published directly, so the check's sign-in can follow the redirect.
+  jim.keycloak:
+    ports:
+      - "8181:8080"
+
+# Volumes of the check's own, so it starts from an empty database and an empty key folder every time, and never touches
+# a development stack's data on the same machine.
+volumes:
+  jim-db-volume:
+    name: jim-fips-check-db-volume
+  jim-logs-volume:
+    name: jim-fips-check-logs-volume
+  jim-keys-volume:
+    name: jim-fips-check-keys-volume
+  jim-connector-files-volume:
+    name: jim-fips-check-connector-files-volume

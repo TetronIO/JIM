@@ -1,0 +1,157 @@
+# Copyright (c) Tetron Limited. All rights reserved.
+# Licensed under the Tetron Commercial License. See LICENSE file in the project root.
+
+# Starts JIM with OpenSSL in FIPS mode and checks that it works (#256, Phase 1): start-up, API keys, stored secrets
+# and sign-in, with no error logged. JIM performs no cryptography of its own, so with OpenSSL refusing anything its
+# FIPS module does not offer, a change that makes JIM ask for an unapproved algorithm or a short key fails here, at the
+# pull request that makes it. What it checks, and why, is in test/ci/fips/Invoke-FipsModeCheck.ps1.
+#
+# Two FIPS providers, built from OpenSSL's source (Ubuntu's package has none; test/ci/fips/Build-FipsProvider.ps1):
+#   - 3.1.2, the version with an active FIPS 140-3 certificate, which has no post-quantum algorithms;
+#   - 3.5.5, the version JIM's images run, with ML-KEM and ML-DSA, from the series in CMVP review.
+# Each refuses things the other allows (3.1.2 refuses Triple DES; 3.5.5 refuses X25519 on its own), so a change can
+# break under one and not the other. These are stock builds, not validated deployments: the check needs only a
+# provider that refuses what a validated one refuses.
+#
+# Not a required check yet. Make it one once it has a run of green results behind it, as deployment-boot was: add
+# both job names to main's ruleset, and add the merge_group trigger below, since a required check must also run on a
+# merge queue entry.
+
+name: "JIM CI: FIPS mode"
+
+on:
+  pull_request:
+  push:
+    branches: [ "main" ]
+
+permissions:
+  contents: read
+
+# One run per pull request (a new push cancels the stale one); pushes to main each run to the end.
+concurrency:
+  group: fips-mode-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  fips-mode:
+    name: FIPS mode (OpenSSL ${{ matrix.openssl }})
+    # GitHub-hosted only: the check uses the development stack's fixed container names and ports, which a shared
+    # self-hosted runner may already have in use.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        openssl: [ '3.1.2', '3.5.5' ]
+    env:
+      DOCKER_BUILD_SUMMARY: false
+      DOCKER_BUILD_RECORD_UPLOAD: false
+
+    steps:
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      with:
+        persist-credentials: false
+
+    # Docker Hub images come through a mirror on GitHub-hosted runners; see the action for why.
+    - name: Pull Docker Hub images through a mirror
+      id: hub_mirror
+      uses: ./.github/actions/docker-hub-mirror
+
+    # The module depends only on the pinned source and the build script, so it is built once per version and reused.
+    - name: Restore the FIPS provider
+      id: fips_cache
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
+      with:
+        path: ${{ runner.temp }}/fips-module
+        key: openssl-fips-${{ matrix.openssl }}-${{ hashFiles('test/ci/fips/Build-FipsProvider.ps1') }}
+
+    - name: Build the FIPS provider
+      if: steps.fips_cache.outputs.cache-hit != 'true'
+      shell: pwsh
+      env:
+        OPENSSL_VERSION: ${{ matrix.openssl }}
+      run: ./test/ci/fips/Build-FipsProvider.ps1 -Version $env:OPENSSL_VERSION -OutputPath (Join-Path $env:RUNNER_TEMP 'fips-module')
+
+    - name: Create the stack's .env
+      shell: pwsh
+      run: |
+        $bytes = New-Object byte[] 24
+        [System.Security.Cryptography.RandomNumberGenerator]::Fill($bytes)
+        $password = [Convert]::ToBase64String($bytes).Replace('+', 'A').Replace('/', 'B').Replace('=', '')
+        $text = (Get-Content -LiteralPath .env.example -Raw) -replace '(?m)^JIM_DB_PASSWORD=.*$', "JIM_DB_PASSWORD=$password"
+        Set-Content -LiteralPath .env -Value $text -NoNewline
+
+    - name: Set up Docker Buildx
+      id: buildx
+      uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f  # v3.12.0
+      with:
+        buildkitd-config: ${{ steps.hub_mirror.outputs.buildkitd-config }}
+
+    # Built as scan-images builds them, with the same build arguments, so that they come from the cache scan-images
+    # keeps; read-only here. Tagged as the development compose file names them.
+    - name: Date the apt upgrade layer
+      id: apt_refresh
+      run: echo "date=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+
+    - name: Build jim-web
+      uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8  # v6.19.2
+      with:
+        builder: ${{ steps.buildx.outputs.name }}
+        context: .
+        file: src/JIM.Web/Dockerfile
+        load: true
+        tags: jim-web:latest
+        build-args: |
+          VERSION=scan
+          APT_REFRESH=${{ steps.apt_refresh.outputs.date }}
+        cache-from: type=gha,scope=jim-web
+
+    - name: Build jim-worker
+      uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8  # v6.19.2
+      with:
+        builder: ${{ steps.buildx.outputs.name }}
+        context: .
+        file: src/JIM.Worker/Dockerfile
+        load: true
+        tags: jim-worker:latest
+        build-args: |
+          VERSION=scan
+          APT_REFRESH=${{ steps.apt_refresh.outputs.date }}
+        cache-from: type=gha,scope=jim-worker
+
+    - name: Build jim-scheduler
+      uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8  # v6.19.2
+      with:
+        builder: ${{ steps.buildx.outputs.name }}
+        context: .
+        file: src/JIM.Scheduler/Dockerfile
+        load: true
+        tags: jim-scheduler:latest
+        build-args: |
+          VERSION=scan
+          APT_REFRESH=${{ steps.apt_refresh.outputs.date }}
+        cache-from: type=gha,scope=jim-scheduler
+
+    # Pulled up front with a retry, as keycloak-registration-tests does, so a transient registry refusal fails here
+    # with a clear message rather than inside docker compose.
+    - name: Pull Keycloak image
+      run: |
+        for attempt in 1 2 3; do
+          docker pull quay.io/keycloak/keycloak:26.8 && exit 0
+          sleep 30
+        done
+        echo "Failed to pull quay.io/keycloak/keycloak:26.8 after 3 attempts."
+        exit 1
+
+    - name: Check JIM in FIPS mode
+      shell: pwsh
+      run: ./test/ci/fips/Invoke-FipsModeCheck.ps1 -ModuleDirectory (Join-Path $env:RUNNER_TEMP 'fips-module') -OutputPath (Join-Path $env:RUNNER_TEMP 'fips-check')
+
+    - name: Upload the containers' logs
+      if: failure()
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+      with:
+        name: fips-mode-logs-openssl-${{ matrix.openssl }}-${{ github.run_attempt }}
+        path: ${{ runner.temp }}/fips-check
+        if-no-files-found: warn
+        retention-days: 14
