@@ -91,6 +91,62 @@ public class ConfigurationChangePreviewWordingTests
     }
 
     [Test]
+    public void NothingWouldChange_SyncRuleDeletionPreview_HasItsOwnWording()
+    {
+        var wording = ConfigurationChangePreviewWording.NothingWouldChange(ConfigurationChangePreviewSurface.SynchronisationRuleDeletion);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(wording, Is.Not.EqualTo(ConfigurationChangePreviewWording.NothingWouldChange(ConfigurationChangePreviewSurface.MetaverseObjectType)));
+            Assert.That(wording, Is.Not.EqualTo(ConfigurationChangePreviewWording.NothingWouldChange(ConfigurationChangePreviewSurface.ConnectedSystemDeletion)),
+                "a rule's deletion leaves no residue of its own to mention, unlike a system's");
+        }
+    }
+
+    [TestCase(ActivityRunProfileExecutionItemSyncOutcomeType.NoContributor)]
+    [TestCase(ActivityRunProfileExecutionItemSyncOutcomeType.WouldRetainContributedValues)]
+    public void ValueContributor_SyncRuleDeletionCurrentValue_IsTheRuleBeingDeleted(ActivityRunProfileExecutionItemSyncOutcomeType transition)
+    {
+        var contributor = ConfigurationChangePreviewWording.ValueContributor(
+            ConfigurationChangePreviewSurface.SynchronisationRuleDeletion, transition, proposedValue: false, "HR Inbound Users", "Workday HR");
+
+        Assert.That(contributor, Is.EqualTo("HR Inbound Users"));
+    }
+
+    [Test]
+    public void ValueContributor_SyncRuleDeletionExportRecall_NamesNone()
+    {
+        // The recall row's first value already names the rule, and its second the attributes.
+        var contributor = ConfigurationChangePreviewWording.ValueContributor(
+            ConfigurationChangePreviewSurface.SynchronisationRuleDeletion, ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled,
+            proposedValue: false, "AD Contractors Outbound", "Active Directory");
+
+        Assert.That(contributor, Is.Null);
+    }
+
+    [Test]
+    public void ValueColumnTitles_SyncRuleDeletionExportRecall_IsNotACurrentAndProposedValue()
+    {
+        var recall = ConfigurationChangePreviewWording.ValueColumnTitles(
+            ConfigurationChangePreviewSurface.SynchronisationRuleDeletion, ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled);
+        var ordinary = ConfigurationChangePreviewWording.ValueColumnTitles(
+            ConfigurationChangePreviewSurface.SynchronisationRuleDeletion, ActivityRunProfileExecutionItemSyncOutcomeType.NoContributor);
+
+        Assert.That(recall, Is.Not.EqualTo(ordinary), "its values are the rule and the attributes it clears");
+    }
+
+    [Test]
+    public void ValueColumnTitles_RecallRowOnAnotherSurface_KeepsItsOwnHeadings()
+    {
+        var other = ConfigurationChangePreviewWording.ValueColumnTitles(
+            ConfigurationChangePreviewSurface.ConnectedSystemDeletion, ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled);
+        var ordinary = ConfigurationChangePreviewWording.ValueColumnTitles(
+            ConfigurationChangePreviewSurface.ConnectedSystemDeletion, ActivityRunProfileExecutionItemSyncOutcomeType.NoContributor);
+
+        Assert.That(other, Is.EqualTo(ordinary));
+    }
+
+    [Test]
     public void ByConsequence_OrdersByTheWeightOfTheConsequenceThenSizeWithQuietGroupsLast()
     {
         // A grid sorted by size alone would put 11,950 identical-value takeovers above 37 deprovisions.

@@ -125,16 +125,21 @@ else if (_syncRule != null)
         @if (_syncRule.Id > 0)
         {
             <MudTabPanel Text="@SyncRuleText.TabDangerZone" Icon="@Icons.Material.Filled.Warning" BadgeColor="Color.Error" ID="@("danger-zone")">
-                <MudPaper Class="pa-4 jim-paper-danger-zone" Outlined="false">
-                    <SectionStack>
-                    <MudText Typo="Typo.h5">@SyncRuleText.TabDangerZone</MudText>
-                    <MudText Class="mud-text-secondary">
-                        @SyncRuleText.DangerDeleteText
-                    </MudText>
-                    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Delete" OnClick="HandleDeleteSyncRuleAsync"
-                        DropShadow="false" Color="Color.Error">@SyncRuleText.DeleteSyncRuleButton</MudButton>
-                    </SectionStack>
-                </MudPaper>
+                <SectionStack>
+                    @* ─── Deletion impact (#3282) ─── *@
+                    <SyncRuleDeletionImpact @ref="_deletionImpact" SyncRule="_syncRule" />
+
+                    <MudPaper Class="pa-4 jim-paper-danger-zone" Outlined="false">
+                        <SectionStack>
+                        <MudText Typo="Typo.h5">@SyncRuleText.TabDangerZone</MudText>
+                        <MudText Class="mud-text-secondary">
+                            @SyncRuleText.DangerDeleteText
+                        </MudText>
+                        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Delete" OnClick="HandleDeleteSyncRuleAsync"
+                            DropShadow="false" Color="Color.Error">@SyncRuleText.DeleteSyncRuleButton</MudButton>
+                        </SectionStack>
+                    </MudPaper>
+                </SectionStack>
             </MudTabPanel>
         }
 
@@ -421,6 +426,7 @@ else if (_syncRule != null)
     /// refresh its Derived chips: a flow added this session has no id, and so no step, until the save gives it one.
     /// </summary>
     private SyncRuleAttributeFlowTab? _attributeFlowTab;
+    private SyncRuleDeletionImpact? _deletionImpact;
 
     /// <summary>
     /// Whether the rule was enabled as loaded or last saved. Disabling a saved import rule can leave
@@ -1165,10 +1171,19 @@ else if (_syncRule != null)
         if (dependantsConfirmed == false)
             return;
 
+        // The rule's latest deletion preview (#3282), read now on a context of its own: what the administrator sees and what the
+        // deletion cites must be what is true at this moment, not what was true when the page loaded.
+        SyncRuleDeletionPreviewState previewState;
+        using (var previewJim = JimFactory.Create())
+            previewState = await SyncRuleDeletionPreviewState.LoadAsync(previewJim, _syncRule.Id);
+
         var keepContributedValues = false;
         PauseOfferChoice? pauseOffer = null;
         if (summary.TotalValues == 0 && dependantsConfirmed == null)
         {
+            // Nothing contributed, so nothing to choose between: a plain confirmation, with no slot to show a preview in. The
+            // preview is cited all the same when it is one of the option this deletion takes (recall), which is the one
+            // "Preview impact" on the Danger Zone starts, so an export rule's queued changes can still be read first.
             var confirmationResult = await DialogService.ShowMessageBoxAsync(SyncRuleText.WarningTitle, SyncRuleText.DeleteSyncRuleQuestion, yesText: SyncRuleText.DeleteConfirmButton, cancelText: CommonText.Cancel);
             if (!confirmationResult.HasValue || !confirmationResult.Value)
                 return;
@@ -1177,11 +1192,33 @@ else if (_syncRule != null)
         {
             pauseOffer = new PauseOfferChoice(tickedByDefault: false,
                 string.Format(System.Globalization.CultureInfo.CurrentCulture, SynchronisationStateText.PrefillDeleteRule, _syncRule.Name));
-            var (choiceCancelled, keep) = await ContributedValuesChoiceDialog.ShowForSyncRuleDeleteAsync(DialogService, summary, _syncRule.ConnectedSystem?.Name, pauseOffer);
-            if (choiceCancelled)
-                return;
-            keepContributedValues = keep;
+            var choice = await ContributedValuesChoiceDialog.ShowForSyncRuleDeletionAsync(DialogService, summary, previewState, _syncRule.ConnectedSystem?.Name, pauseOffer);
+            switch (choice.Action)
+            {
+                case ContributedValuesChoiceAction.PreviewRequested:
+                    // Preview the option the administrator had chosen, where the panel lives, and leave the deletion for them to
+                    // ask for again once they have read it.
+                    if (_deletionImpact != null)
+                        await _deletionImpact.StartPreviewAsync(choice.KeepContributedValues);
+                    return;
+
+                case ContributedValuesChoiceAction.ShowPreview:
+                    if (_deletionImpact != null)
+                        await _deletionImpact.ShowLatestAsync();
+                    return;
+
+                case ContributedValuesChoiceAction.Confirmed:
+                    keepContributedValues = choice.KeepContributedValues;
+                    break;
+
+                default:
+                    return;
+            }
         }
+
+        // Only a finished preview of the option being deleted with: a preview of the other option would make the Activity say
+        // something untrue about what the administrator was shown.
+        var informingPreviewActivityId = previewState.InformingPreviewActivityIdFor(keepContributedValues);
 
         // offer an optional reason for the configuration change history; cancelling aborts the delete
         var (cancelled, changeReason) = await ChangeReasonDialog.ShowAsync(DialogService, "Delete");
@@ -1206,7 +1243,19 @@ else if (_syncRule != null)
             }
         }
 
-        var result = await _jim.ConnectedSystems.DeleteSyncRuleAsync(_syncRule, user, changeReason, recallContributedValues: !keepContributedValues);
+        // A preview still running would go on describing a rule that no longer exists (#3282).
+        if (previewState.State is { Status: ConnectedSystemPreviewStatus.Running, ActivityId: { } runningPreviewId })
+        {
+            using var cancelJim = JimFactory.Create();
+            await cancelJim.ConfigurationChangePreviews.CancelPreviewAsync(runningPreviewId);
+        }
+
+        var result = await _jim.ConnectedSystems.DeleteSyncRuleAsync(_syncRule, user, changeReason,
+            recallContributedValues: !keepContributedValues, previewActivityId: informingPreviewActivityId);
+
+        // What the deletion could not do or had to say (a note on the citation, for one) is shown until it is read.
+        foreach (var warning in result.Warnings)
+            Snackbar.Add(warning, Severity.Warning, options => options.RequireInteraction = true);
 
         // when a recall queues, the rule was disabled and deletion completes in the background; say so and
         // offer the recall Activity, which is where progress lives. The snackbar is enqueued before

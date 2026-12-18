@@ -58,6 +58,101 @@
                 }
             </OptionStack>
 
+            @* ─── Deletion impact preview (#3282) ─── *@
+            @* A rule deletion only: the host passes the rule's latest preview. A preview of the other option is not this option's. *@
+            @if (PreviewState != null)
+            {
+                var shown = PreviewState.ForOption(_keepValues);
+                <MudPaper Outlined="true" Class="pa-4" data-testid="jim-recall-choice-preview-slot">
+                    <SectionStack>
+                        <div class="d-flex align-center flex-wrap gap-2">
+                            <MudChip T="string" Variant="Variant.Text" Color="@PreviewChipColour(shown.Status)" Class="ma-0" data-testid="jim-recall-choice-preview-chip">@PreviewChipLabel(shown.Status)</MudChip>
+                            <MudText Typo="Typo.body1"><b>@SyncRuleText.DeletionPreviewHeading</b></MudText>
+                            @if (shown.Started is { } previewStarted)
+                            {
+                                <MudTooltip Text="@previewStarted.ToLocalTime().ToFriendlyDate()" Arrow="true" Placement="Placement.Top">
+                                    <MudText Typo="Typo.body2" Class="mud-text-secondary">@previewStarted.ToLocalTime().ToRelativeTime()</MudText>
+                                </MudTooltip>
+                            }
+                        </div>
+
+                        @switch (shown.Status)
+                        {
+                            case ConnectedSystemPreviewStatus.Running:
+                                @if (shown.PercentComplete is { } percentComplete)
+                                {
+                                    <MudProgressLinear Color="Color.Primary" Value="@percentComplete" />
+                                }
+                                else
+                                {
+                                    <MudProgressLinear Color="Color.Primary" Indeterminate="true" />
+                                }
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary">@SyncRuleText.DeletionPreviewRunning</MudText>
+                                <MudButton Variant="Variant.Text" Class="align-self-start" OnClick="ShowPreview" data-testid="jim-recall-choice-preview-wait">
+                                    @SyncRuleText.DeletionPreviewWait
+                                </MudButton>
+                                break;
+
+                            case ConnectedSystemPreviewStatus.Current:
+                                @if (shown.Lines is not { Count: > 0 } previewLines)
+                                {
+                                    <MudText Typo="Typo.body2">@SyncRuleText.DeletionPreviewNoChange</MudText>
+                                }
+                                else
+                                {
+                                    <MudAlert Severity="@previewLines[0].Severity" Dense="true">
+                                        @foreach (var line in previewLines.Take(PreviewLinesShown))
+                                        {
+                                            <MudText Typo="Typo.body2">@line.Sentence</MudText>
+                                        }
+                                        @if (previewLines.Count > PreviewLinesShown)
+                                        {
+                                            <MudText Typo="Typo.body2">@string.Format(CultureInfo.CurrentCulture, SyncRuleText.DeletionPreviewMoreLines, previewLines.Count - PreviewLinesShown)</MudText>
+                                        }
+                                    </MudAlert>
+                                }
+                                <div class="d-flex align-center flex-wrap gap-2">
+                                    <MudButton Variant="Variant.Text" OnClick="ShowPreview" data-testid="jim-recall-choice-preview-open">
+                                        @SyncRuleText.DeletionPreviewOpenFull
+                                    </MudButton>
+                                    <MudSpacer />
+                                    <MudText Typo="Typo.body2" Class="mud-text-secondary">@SyncRuleText.DeletionPreviewRecorded</MudText>
+                                </div>
+                                break;
+
+                            case ConnectedSystemPreviewStatus.Stale:
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                    @shown.StaleReason @ConnectedSystemText.DeleteSystemSinceThisPreviewRan <PreviewOvertakenBy Staleness="@shown.Staleness" />.
+                                    @SyncRuleText.DeletionPreviewStaleBody
+                                </MudText>
+                                <MudButton Variant="Variant.Filled" DropShadow="false" Class="align-self-start"
+                                           StartIcon="@Icons.Material.Filled.Visibility" OnClick="RequestPreview" data-testid="jim-recall-choice-preview-start">
+                                    @SyncRuleText.DeletionPreviewRunAgain
+                                </MudButton>
+                                break;
+
+                            case ConnectedSystemPreviewStatus.DidNotFinish:
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary">@SyncRuleText.DeletionPreviewDidNotFinishBody</MudText>
+                                <MudButton Variant="Variant.Filled" DropShadow="false" Class="align-self-start"
+                                           StartIcon="@Icons.Material.Filled.Visibility" OnClick="RequestPreview" data-testid="jim-recall-choice-preview-start">
+                                    @SyncRuleText.DeletionPreviewAgain
+                                </MudButton>
+                                break;
+
+                            default:
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary" data-testid="jim-recall-choice-preview-body">
+                                    @(PreviewState.IsOfAnotherOption(_keepValues) ? SyncRuleText.DeletionPreviewOtherOption : SyncRuleText.DeletionPreviewDefaultBody)
+                                </MudText>
+                                <MudButton Variant="Variant.Filled" DropShadow="false" Class="align-self-start"
+                                           StartIcon="@Icons.Material.Filled.Visibility" OnClick="RequestPreview" data-testid="jim-recall-choice-preview-start">
+                                    @SyncRuleText.DeletionPreviewButton
+                                </MudButton>
+                                break;
+                        }
+                    </SectionStack>
+                </MudPaper>
+            }
+
             @if (!string.IsNullOrEmpty(InfoText))
             {
                 <MudAlert Severity="Severity.Info" data-testid="jim-recall-choice-info">
@@ -135,8 +230,41 @@
     [Parameter]
     public PauseOfferChoice? PauseOffer { get; set; }
 
+    /// <summary>
+    /// The rule's latest deletion preview, passed for a rule deletion only (#3282); null shows no preview slot, as for an
+    /// Attribute Flow mapping removal. The slot states the preview for the option currently chosen: a preview of the other
+    /// option is not this option's.
+    /// </summary>
+    [Parameter]
+    public SyncRuleDeletionPreviewState? PreviewState { get; set; }
+
+    /// <summary>
+    /// How many verdict sentences the preview slot states before pointing at the full preview: enough for the worst
+    /// consequences, few enough that the dialog stays a confirmation rather than a second preview panel.
+    /// </summary>
+    private const int PreviewLinesShown = 3;
+
     // Recall is the default on every surface (#1537); keep is the deliberate opt-out behind the warning.
     private bool _keepValues;
+
+    /// <summary>
+    /// Opens the choice for a Synchronisation Rule deletion, with the rule's latest deletion preview (#3282). Says how the
+    /// dialog was left: confirmed with an option, a request to preview the chosen option first, a request to read the
+    /// preview, or cancelled. Where the administrator confirms, the deletion cites the preview only if it was of that option
+    /// (<see cref="SyncRuleDeletionPreviewState.InformingPreviewActivityIdFor"/>).
+    /// </summary>
+    /// <param name="dialogService">The dialog service to show the choice with.</param>
+    /// <param name="summary">The rule's contributed values, from the contributed-values summary.</param>
+    /// <param name="previewState">The rule's latest deletion preview.</param>
+    /// <param name="connectedSystemName">The rule's Connected System, named in an export rule's impact statement.</param>
+    /// <param name="pauseOffer">The "Pause synchronisation until I resume it" choice to offer, or null for none.</param>
+    public static async Task<ContributedValuesChoiceResult> ShowForSyncRuleDeletionAsync(
+        IDialogService dialogService, ContributedValuesSummary summary, SyncRuleDeletionPreviewState previewState,
+        string? connectedSystemName = null, PauseOfferChoice? pauseOffer = null)
+    {
+        return await ShowCoreAsync(dialogService, SyncRuleText.DeleteSyncRuleButton,
+            SyncRuleDeleteParameters(summary, connectedSystemName, pauseOffer, previewState));
+    }
 
     /// <summary>
     /// Opens the choice for a Synchronisation Rule deletion. Returns Cancelled true when the administrator
@@ -149,9 +277,15 @@
     public static Task<(bool Cancelled, bool KeepContributedValues)> ShowForSyncRuleDeleteAsync(
         IDialogService dialogService, ContributedValuesSummary summary, string? connectedSystemName = null, PauseOfferChoice? pauseOffer = null)
     {
+        return ShowAsync(dialogService, SyncRuleText.DeleteSyncRuleButton, SyncRuleDeleteParameters(summary, connectedSystemName, pauseOffer, previewState: null));
+    }
+
+    private static DialogParameters<ContributedValuesChoiceDialog> SyncRuleDeleteParameters(
+        ContributedValuesSummary summary, string? connectedSystemName, PauseOfferChoice? pauseOffer, SyncRuleDeletionPreviewState? previewState)
+    {
         // An export rule's values are on the accounts it covers alongside other rules (#2826).
         var export = summary.Holder == ContributedValuesHolder.ConnectedSystemObjects;
-        return ShowAsync(dialogService, SyncRuleText.DeleteSyncRuleButton, new DialogParameters<ContributedValuesChoiceDialog>
+        return new DialogParameters<ContributedValuesChoiceDialog>
         {
             { x => x.ImpactText, export
                 ? WithCode(PluralRules.Choose(summary.TotalObjects, SyncRuleText.ExportRuleImpactOne, SyncRuleText.ExportRuleImpactOther),
@@ -165,8 +299,9 @@
             { x => x.KeepHelperText, export ? SyncRuleText.ExportKeepHelp : SyncRuleText.ContributedKeepHelp },
             { x => x.KeepWarningText, export ? SyncRuleText.ExportRuleKeepWarning : SyncRuleText.ContributedRuleKeepWarning },
             { x => x.ConfirmButtonText, SyncRuleText.DeleteSyncRuleButton },
-            { x => x.PauseOffer, pauseOffer }
-        });
+            { x => x.PauseOffer, pauseOffer },
+            { x => x.PreviewState, previewState }
+        };
     }
 
     /// <summary>
@@ -200,6 +335,15 @@
     private static async Task<(bool Cancelled, bool KeepContributedValues)> ShowAsync(
         IDialogService dialogService, string title, DialogParameters<ContributedValuesChoiceDialog> parameters)
     {
+        var result = await ShowCoreAsync(dialogService, title, parameters);
+        return result.Action == ContributedValuesChoiceAction.Confirmed
+            ? (false, result.KeepContributedValues)
+            : (true, false);
+    }
+
+    private static async Task<ContributedValuesChoiceResult> ShowCoreAsync(
+        IDialogService dialogService, string title, DialogParameters<ContributedValuesChoiceDialog> parameters)
+    {
         var options = new DialogOptions
         {
             MaxWidth = MaxWidth.Small,
@@ -208,9 +352,12 @@
         };
         var dialog = await dialogService.ShowAsync<ContributedValuesChoiceDialog>(title, parameters, options);
         var result = await dialog.Result;
-        return result is null or { Canceled: true }
-            ? (true, false)
-            : (false, result.Data is true);
+        return result switch
+        {
+            null or { Canceled: true } => new ContributedValuesChoiceResult(ContributedValuesChoiceAction.Cancelled),
+            { Data: ContributedValuesChoiceResult choice } => choice,
+            _ => new ContributedValuesChoiceResult(ContributedValuesChoiceAction.Confirmed, result.Data is true)
+        };
     }
 
     /// <summary>
@@ -246,5 +393,27 @@
 
     private void Cancel() => MudDialog.Cancel();
 
-    private void Confirm() => MudDialog.Close(DialogResult.Ok(_keepValues));
+    private void Confirm() => MudDialog.Close(DialogResult.Ok(new ContributedValuesChoiceResult(ContributedValuesChoiceAction.Confirmed, _keepValues)));
+
+    // The preview is of the option chosen now, so the choice goes back with the request.
+    private void RequestPreview() => MudDialog.Close(DialogResult.Ok(new ContributedValuesChoiceResult(ContributedValuesChoiceAction.PreviewRequested, _keepValues)));
+
+    private void ShowPreview() => MudDialog.Close(DialogResult.Ok(new ContributedValuesChoiceResult(ContributedValuesChoiceAction.ShowPreview, _keepValues)));
+
+    private static Color PreviewChipColour(ConnectedSystemPreviewStatus status) => status switch
+    {
+        ConnectedSystemPreviewStatus.Running => Color.Info,
+        ConnectedSystemPreviewStatus.Current => Color.Success,
+        ConnectedSystemPreviewStatus.Stale => Color.Warning,
+        _ => Color.Default
+    };
+
+    private static string PreviewChipLabel(ConnectedSystemPreviewStatus status) => status switch
+    {
+        ConnectedSystemPreviewStatus.Running => ConnectedSystemText.DeleteSystemPreviewChipRunning,
+        ConnectedSystemPreviewStatus.Current => ConnectedSystemText.DeleteSystemPreviewChipComplete,
+        ConnectedSystemPreviewStatus.Stale => ConnectedSystemText.DeleteSystemPreviewChipStale,
+        ConnectedSystemPreviewStatus.DidNotFinish => ConnectedSystemText.DeleteSystemPreviewChipDidNotFinish,
+        _ => ConnectedSystemText.DeleteSystemPreviewChipNotPreviewed
+    };
 }
