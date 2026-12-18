@@ -30,7 +30,11 @@
                           membership of the group. A Delta Import and Delta Synchronisation project the user again and
                           give the group its member back (#3205). What Microsoft Graph's changes say of the group is
                           recorded.
-      5  Delta integrity  A Delta Import with nothing changed reads nothing, and does not fall back to reading everything.
+      5  Surviving member With a grace period on Users, a member of several groups is deleted in Entra ID. A Delta
+                          Import and Delta Synchronisation keep their Metaverse Object, pending deletion, and take them
+                          out of every group (#3205). Restored, they join the same Metaverse Object again, no longer
+                          pending deletion, and are back in every group. The grace period is then taken off again.
+      6  Delta integrity  A Delta Import with nothing changed reads nothing, and does not fall back to reading everything.
 
     Everything the run made carries its prefix and is deleted at the end, whatever happened; the snapshot is then
     compared, and a difference fails the run. The harness's certificate is removed as the CI app.
@@ -563,7 +567,67 @@ try {
     Add-StepResult -Name "Restore" -Passed $true -Detail "The restored user and their membership reached the Metaverse in $restoreRounds Delta Import round(s); of the group, Microsoft Graph's changes $graphSaysOfRestore"
     Write-Host "  OK The restored user is in the Metaverse and in the group again" -ForegroundColor Green
 
-    # --- 5: Delta integrity ---
+    # --- 5: A deleted member whose Metaverse Object survives ---
+    Write-TestStep "SurvivingMember" "A user deleted in Entra ID, kept in the Metaverse by a grace period, leaves their groups and rejoins on restore"
+
+    # The steps above delete the leaver from the Metaverse outright, so each group loses the member with the Metaverse
+    # Object. Here the Metaverse Object stays (a grace period, as where another system still holds the person), and the
+    # groups must still lose the member when their Entra ID object goes (#3205): Microsoft Graph's changes do not name
+    # the groups, so the member's own deletion is all a Delta Import hears. Restored, the user must join the same
+    # Metaverse Object again, through the matching rule, and come back to every group.
+    $mvUserType = Get-JIMMetaverseObjectType | Where-Object { $_.name -eq "User" } | Select-Object -First 1
+    if (-not $mvUserType) { throw "The Metaverse 'User' object type was not found." }
+    Set-JIMMetaverseObjectType -Id $mvUserType.id -DeletionGracePeriod ([TimeSpan]::FromDays(7)) | Out-Null
+
+    $survivor = $people[3]
+    $survivorGroups = @($groups | Where-Object { $_.Members.Contains($survivor.AccountName) })
+    if ($survivorGroups.Count -lt 2) { throw "$($survivor.AccountName) is expected to be a member of at least two groups." }
+    $survivorObject = Get-ProjectedObject -AccountName $survivor.AccountName
+    if (-not $survivorObject) { throw "$($survivor.AccountName) is not in the Metaverse before the step." }
+
+    $null = Invoke-EntraIdConnectorLabGraph -Token $script:HarnessToken -Method Delete -Path "/users/$($entraIds[$survivor.AccountName])"
+    foreach ($group in $survivorGroups) { $null = $group.Members.Remove($survivor.AccountName) }
+    Wait-EntraState -Description "Graph to show $($survivor.AccountName) deleted" -Check {
+        if (Get-GraphObject -Path "/users/$($entraIds[$survivor.AccountName])?`$select=id") { "$($survivor.AccountName) is still readable" }
+    }
+
+    $survivedRounds = Invoke-EntraImportUntil -Kind Delta -Label "surviving member deleted" -Check {
+        $projected = Get-ProjectedObject -AccountName $survivor.AccountName
+        if (-not $projected) { "$($survivor.AccountName) was deleted from the Metaverse, despite the grace period" }
+        elseif ($projected.isPendingDeletion -ne $true) { "$($survivor.AccountName) is not pending deletion" }
+        foreach ($group in $survivorGroups) { Get-GroupMismatch -Group $group }
+    }
+    $pending = Get-ProjectedObject -AccountName $survivor.AccountName
+    Assert-Equal -Actual "$($pending.id)" -Expected "$($survivorObject.id)" -Message "$($survivor.AccountName)'s Metaverse Object is the one projected at the start"
+    Write-Host "  OK $($survivor.AccountName) is kept, pending deletion from $($pending.deletionEligibleDate), and left $($survivorGroups.Count) group(s)" -ForegroundColor Green
+
+    $restoreToken = Get-EntraIdLabGraphToken -TenantId $tenantId -ClientId $ciClientId
+    $null = Invoke-EntraIdConnectorLabGraph -Token $restoreToken -Method Post -Path "/directory/deletedItems/$($entraIds[$survivor.AccountName])/restore" -Body @{}
+    foreach ($group in $survivorGroups) { $group.Members.Add($survivor.AccountName) }
+    Wait-EntraState -Description "Graph to show $($survivor.AccountName) restored, in their groups" -Check {
+        if (-not (Get-GraphObject -Path "/users/$($entraIds[$survivor.AccountName])?`$select=id")) { "$($survivor.AccountName) is not readable yet" }
+        foreach ($group in $survivorGroups) {
+            $members = @(Get-EntraIdConnectorLabGraphCollection -Token $script:HarnessToken -Path "/groups/$($entraIds[$group.AccountName])/members?`$select=mailNickname" |
+                ForEach-Object { [string]$_.mailNickname })
+            if ($survivor.AccountName -notin $members) { "$($group.AccountName) does not list $($survivor.AccountName) yet" }
+        }
+    }
+
+    $rejoinedRounds = Invoke-EntraImportUntil -Kind Delta -Label "surviving member restored" -Check {
+        $projected = Get-ProjectedObject -AccountName $survivor.AccountName
+        if (-not $projected) { "$($survivor.AccountName) is not in the Metaverse" }
+        elseif ("$($projected.id)" -ne "$($survivorObject.id)") { "$($survivor.AccountName) was projected afresh, not joined to the Metaverse Object they kept" }
+        elseif ($projected.isPendingDeletion -ne $false) { "$($survivor.AccountName) is still pending deletion" }
+        Get-PersonMismatch -Person $survivor
+        foreach ($group in $survivorGroups) { Get-GroupMismatch -Group $group }
+    }
+
+    Set-JIMMetaverseObjectType -Id $mvUserType.id -DeletionGracePeriod ([TimeSpan]::Zero) | Out-Null
+
+    Add-StepResult -Name "SurvivingMember" -Passed $true -Detail "Deleted, $($survivor.AccountName) stayed in the Metaverse pending deletion and left $($survivorGroups.Count) group(s) in $survivedRounds Delta Import round(s); restored, they joined the same Metaverse Object, no longer pending deletion, and were back in every group in $rejoinedRounds round(s)"
+    Write-Host "  OK Restored, $($survivor.AccountName) joined the Metaverse Object they kept and is back in every group" -ForegroundColor Green
+
+    # --- 6: Delta integrity ---
     Write-TestStep "DeltaIntegrity" "A Delta Import with nothing changed reads nothing"
 
     # Graph can still report a late write from the step before; three tries, each strict about falling back.
