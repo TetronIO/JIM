@@ -622,9 +622,10 @@ public class PasswordSynchronisationQueueDatabaseTests
 
     /// <summary>
     /// A provisioning Synchronisation Rule over an already-seeded Connected System, following the same pattern
-    /// as <c>InitialPasswordProvisioningDatabaseTests.SeedSystemAndRuleAsync</c>. Returns the rule's id.
+    /// as <c>InitialPasswordProvisioningDatabaseTests.SeedSystemAndRuleAsync</c>. Returns the rule's id. Synchronisation Rule
+    /// names are unique across JIM (#3271), so a test seeding several rules names each.
     /// </summary>
-    private async Task<int> SeedSyncRuleAsync(int systemId)
+    private async Task<int> SeedSyncRuleAsync(int systemId, string name = "Provision Users")
     {
         await using var seed = NewContext();
         var csType = await seed.ConnectedSystemObjectTypes.FirstAsync(t => t.ConnectedSystemId == systemId && t.Name == "user");
@@ -632,7 +633,7 @@ public class PasswordSynchronisationQueueDatabaseTests
 
         var syncRule = new SyncRule
         {
-            Name = "Provision Users",
+            Name = name,
             Direction = SyncRuleDirection.Export,
             ConnectedSystemId = systemId,
             ConnectedSystemObjectTypeId = csType.Id,
@@ -1013,7 +1014,7 @@ public class PasswordSynchronisationQueueDatabaseTests
         var asOf = new DateTime(2026, 8, 21, 12, 0, 0, DateTimeKind.Utc);
 
         await SeedChangeAsync(systemId, mvoId, csoId);
-        var (_, secondMvo, secondCso) = await SeedSystemIdentityAndAccountAsync();
+        var (_, secondMvo, secondCso) = await SeedSystemIdentityAndAccountAsync("HR Portal");
         await SeedChangeAsync(systemId, secondMvo, secondCso, change =>
         {
             change.Status = PendingPasswordChangeStatus.Pending;
@@ -1767,7 +1768,7 @@ public class PasswordSynchronisationQueueDatabaseTests
         var (systemA, mvoA, csoA) = await SeedSystemIdentityAndAccountAsync("System A");
         var ruleA = await SeedSyncRuleAsync(systemA);
         var (systemB, mvoB, csoB) = await SeedSystemIdentityAndAccountAsync("System B");
-        var ruleB = await SeedSyncRuleAsync(systemB);
+        var ruleB = await SeedSyncRuleAsync(systemB, "Provision Users (System B)");
         var mvoC = await SeedIdentityAsync();
 
         var releasable = new PendingPasswordChange
@@ -1845,8 +1846,8 @@ public class PasswordSynchronisationQueueDatabaseTests
     public async Task GetProvisionedPasswordAttentionBySyncRuleAsync_CountsParkedAndExpiredSeparatelyAsync()
     {
         var (systemId, mvoA, csoId) = await SeedSystemIdentityAndAccountAsync();
-        var ruleWithAttention = await SeedSyncRuleAsync(systemId);
-        var ruleSettled = await SeedSyncRuleAsync(systemId);
+        var ruleWithAttention = await SeedSyncRuleAsync(systemId, "Provision Staff");
+        var ruleSettled = await SeedSyncRuleAsync(systemId, "Provision Contractors");
         var mvoB = await SeedIdentityAsync();
         var mvoC = await SeedIdentityAsync();
 

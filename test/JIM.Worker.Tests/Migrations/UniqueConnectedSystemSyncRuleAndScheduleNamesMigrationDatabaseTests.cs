@@ -117,8 +117,8 @@ public class UniqueConnectedSystemSyncRuleAndScheduleNamesMigrationDatabaseTests
             VALUES (1, 1, now(), 'user', false, true),
                    (2, 5, now(), 'user', false, true);
             INSERT INTO "MetaverseObjectTypes" ("Id", "BuiltIn", "Created", "CreatedByType", "DeletionRule",
-                "DeletionTriggerMode", "LastUpdatedByType", "Name", "PluralName")
-            VALUES (1, false, now(), 0, 0, 0, 0, 'Person', 'People');
+                "DeletionTriggerMode", "LastUpdatedByType", "Name", "PluralName", "DeletionTriggerConnectedSystemIds")
+            VALUES (1, false, now(), 0, 0, 0, 0, 'Person', 'People', ARRAY[]::integer[]);
             INSERT INTO "SyncRules" ("Id", "Name", "ConnectedSystemId", "ConnectedSystemObjectTypeId", "Created",
                 "CreatedByType", "Direction", "Enabled", "EnforceState", "InboundOutOfScopeAction", "LastUpdatedByType",
                 "MetaverseObjectTypeId", "OutboundDeprovisionAction", "OutboundOutOfScopeAction")
