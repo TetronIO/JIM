@@ -3,7 +3,9 @@
 @using JIM.Models.Core
 @using JIM.Models.ExampleData
 @using JIM.Models.ExampleData.DTOs
+@using JIM.Application.Exceptions
 @using JIM.Models.Exceptions
+@using JIM.Web.Models
 @inject IJimApplicationFactory JimFactory
 @inject IDialogService DialogService
 
@@ -14,7 +16,7 @@
     <DialogContent>
         <MudStack Spacing="4">
             <MudTextField T="string" Label="@CommonText.FieldName" Variant="Variant.Outlined" Immediate="true" @bind-Value="_name" AutoFocus="true"
-                          Error="@(_nameError != null)" ErrorText="@_nameError" />
+                          Error="@(NameError != null)" ErrorText="@NameError" data-testid="jim-template-name" />
 
             <SegmentedToggle TValue="bool" Options="@StartOptions" @bind-Value="_copy" AriaLabel="@ExampleDataText.StartFrom" />
 
@@ -73,8 +75,14 @@
     ];
 
     private string? _name;
-    private string? _nameError;
     private string? _saveError;
+
+    // Template names are unique ignoring case and leading or trailing spaces (#3298): a taken name is flagged as it is
+    // typed, and a refusal from the server (a template created by someone else since this dialog opened) stays on the
+    // field until the name changes.
+    private NameClashCheck<int> _nameCheck = new([], ExampleDataText.TemplateNameTaken);
+
+    private string? NameError => _nameCheck.Validate(_name);
     private bool _copy;
     private bool _creating;
     private int? _sourceId;
@@ -87,6 +95,7 @@
     {
         using var jim = JimFactory.Create();
         _templates = (await jim.ExampleData.GetTemplateHeadersAsync()).OrderBy(t => t.Name).ToList();
+        _nameCheck = new NameClashCheck<int>(await jim.ExampleData.GetTemplateIdsAndNamesAsync(), ExampleDataText.TemplateNameTaken);
         _objectTypes = (await jim.Metaverse.GetMetaverseObjectTypesAsync(includeChildObjects: false)).OrderBy(t => t.Name).ToList();
 
         if (CopyOf != null)
@@ -97,7 +106,7 @@
         }
     }
 
-    private bool CanCreate() => !_creating && !string.IsNullOrWhiteSpace(_name) &&
+    private bool CanCreate() => !_creating && !string.IsNullOrWhiteSpace(_name) && _nameCheck.IsFree(_name) &&
         (_copy ? _sourceId.HasValue : _metaverseObjectType != null && _objectsToCreate >= 1);
 
     private async Task CreateAsync()
@@ -107,7 +116,6 @@
             return;
 
         _creating = true;
-        _nameError = null;
         _saveError = null;
         using var jim = JimFactory.Create();
         var user = await Helpers.GetUserAsync(jim, AuthenticationStateTask);
@@ -130,10 +138,13 @@
 
             MudDialog.Close(DialogResult.Ok(newId));
         }
+        catch (Exception ex) when (ex is NameConflictException or NameNotUniqueException)
+        {
+            _nameCheck.RefusedByServer(name, ex.ToDisplayText());
+        }
         catch (InvalidOperationException ex)
         {
-            // the only conflict a create raises is the name.
-            _nameError = ex.ToDisplayText();
+            _saveError = ex.ToDisplayText();
         }
         catch (KeyNotFoundException)
         {

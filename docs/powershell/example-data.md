@@ -313,7 +313,7 @@ New-JIMExampleDataTemplate [-Name] <string> -ObjectType <hashtable[]> [-ChangeRe
 
 | Name | Type | Required | Default | Description |
 |------|------|----------|---------|-------------|
-| `Name` | `string` | Yes |  | The name for the Data Generation Template. Can be given by position, as the first argument. |
+| `Name` | `string` | Yes |  | The name for the Data Generation Template. Must be unique, ignoring case and surrounding spaces. Can be given by position, as the first argument. |
 | `ObjectType` | `hashtable[]` | Yes |  | One hashtable per Object Type the template generates objects for. Each takes MetaverseObjectType (a Metaverse Object Type name or id; required), ObjectsToCreate (how many objects to generate; 1 if omitted) and Attributes, an optional array of attribute generation hashtables using the API's request field names (Pattern, Expression, PopulatedValuesPercentage, MinNumber, MaxNumber, MinDate, MaxDate, BoolTrueDistribution, SequentialNumbers, RandomNumbers, WeightedStringValues, ManagerDepthPercentage, MvaRefMinAssignments, MvaRefMaxAssignments, ReferenceMetaverseObjectTypeIds, AttributeDependency), except that MetaverseAttribute may be a Metaverse Attribute name or id, and ExampleDataSets entries may be Example Data Set names or ids, in order. Unknown keys throw, so a typo is caught before anything is sent. |
 | `ChangeReason` | `string` | No |  | A reason for the change, recorded on its Activity and shown in the Data Generation Template's Configuration Change History. |
 | `PassThru` | `switch` | No |  | Returns the created Data Generation Template. |
@@ -404,7 +404,7 @@ Set-JIMExampleDataTemplate -Name <string> [-NewName <string>] [-ObjectType <hash
 |------|------|----------|---------|-------------|
 | `Id` | `int` | Yes (ById) |  | The Data Generation Template to update. Accepts pipeline input by property name. |
 | `Name` | `string` | Yes (ByName) |  | The name of the Data Generation Template to update. |
-| `NewName` | `string` | No |  | The new name. |
+| `NewName` | `string` | No |  | The new name. Must be unique, ignoring case and surrounding spaces. |
 | `ObjectType` | `hashtable[]` | No |  | Replaces the template's whole Object Type graph: every Object Type and attribute configuration not in these hashtables is removed. `Add-JIMExampleDataTemplateAttribute` adds one attribute without restating the rest. The hashtables take the same shape as `New-JIMExampleDataTemplate -ObjectType`. |
 | `ChangeReason` | `string` | No |  | A reason for the change, recorded on its Activity and shown in the Data Generation Template's Configuration Change History. |
 | `PassThru` | `switch` | No |  | Returns the updated Data Generation Template. |
@@ -458,7 +458,7 @@ Copy-JIMExampleDataTemplate -Name <string> -NewName <string> [-ChangeReason <str
 |------|------|----------|---------|-------------|
 | `Id` | `int` | Yes (ById) |  | The Data Generation Template to copy. Accepts pipeline input by property name. |
 | `Name` | `string` | Yes (ByName) |  | The name of the Data Generation Template to copy. |
-| `NewName` | `string` | Yes |  | The name of the new Data Generation Template. It must not already be in use by another template. |
+| `NewName` | `string` | Yes |  | The name of the new Data Generation Template. Must be unique, ignoring case and surrounding spaces. |
 | `ChangeReason` | `string` | No |  | A reason for the change, recorded on its Activity and shown in the new Data Generation Template's Configuration Change History. |
 | `PassThru` | `switch` | No |  | Returns the new Data Generation Template. |
 

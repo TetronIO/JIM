@@ -459,4 +459,7 @@
   <data name="BuiltInTemplateNotice" xml:space="preserve">
     <value>Dies ist eine integrierte Vorlage und kann daher weder geändert noch gelöscht werden. Duplizieren Sie sie, um eine änderbare Version zu erstellen.</value>
   </data>
+  <data name="TemplateNameTaken" xml:space="preserve">
+    <value>Es gibt bereits eine Datengenerierungsvorlage namens „{0}“. Beim Vergleich der Namen werden Groß- und Kleinschreibung sowie Leerzeichen am Anfang oder Ende nicht berücksichtigt.</value>
+  </data>
 </root>

@@ -125,7 +125,7 @@ New-JIMMetaverseAttribute -Name <string> -Type <string> [-AttributePlurality <st
 
 | Name | Type | Required | Default | Description |
 |------|------|----------|---------|-------------|
-| `Name` | `string` | Yes |  | The name of the new attribute. It must be unique, ignoring case. |
+| `Name` | `string` | Yes |  | The name of the new attribute. It must be unique, ignoring case and surrounding spaces. |
 | `Type` | `string` | Yes |  | The kind of value the attribute holds. Integer is the type JIM names Number. One of `Text`, `Integer`, `LongNumber`, `Decimal`, `DateTime`, `Boolean`, `Reference`, `Guid` or `Binary`. |
 | `AttributePlurality` | `string` | No | `'SingleValued'` | Whether the attribute holds one value or many. A Boolean holds one value, so JIM refuses MultiValued for a Boolean. One of `SingleValued` or `MultiValued`. |
 | `ContributionMode` | `string` | No |  | How the values of several import Synchronisation Rules are combined. Priority (JIM's default when this is not given) takes the values from the highest-priority contributor. Accumulate adds every value any contributor supplies and never removes one through synchronisation. Merge also adds every contributor's values, and removes a value once no contributor supplies it any more. JIM refuses Accumulate and Merge for a single-valued or a Reference attribute. One of `Priority`, `Accumulate` or `Merge`. |
@@ -178,7 +178,7 @@ Set-JIMMetaverseAttribute -InputObject <PSCustomObject> [-Name <string>] [-Rende
 |------|------|----------|---------|-------------|
 | `Id` | `int` | Yes (ById) |  | The ID of the attribute to change. Accepts pipeline input by property name. |
 | `InputObject` | `PSCustomObject` | Yes (ByInputObject) |  | An attribute from the pipeline, for example from `Get-JIMMetaverseAttribute`. Accepts pipeline input. |
-| `Name` | `string` | No |  | A new name for the attribute. It must be unique, ignoring case. |
+| `Name` | `string` | No |  | A new name for the attribute. It must be unique, ignoring case and surrounding spaces. |
 | `RenderingHint` | `string` | No |  | How the portal shows a multi-valued attribute's values. Ignored for a single-valued attribute. One of `Default`, `Table`, `ChipSet` or `List`. |
 | `ContributionMode` | `string` | No |  | How the values of several import Synchronisation Rules are combined. Priority takes the values from the highest-priority contributor. Accumulate adds every value any contributor supplies and never removes one through synchronisation. Merge also adds every contributor's values, and removes a value once no contributor supplies it any more. JIM refuses Accumulate and Merge for a single-valued or a Reference attribute. The change applies to each Metaverse Object at its next synchronisation. One of `Priority`, `Accumulate` or `Merge`. |
 | `Type` | `string` | No |  | A new kind of value for the attribute; Integer is the type JIM names Number. JIM refuses a type change while any Metaverse Object holds a value for the attribute. A Boolean holds one value, so Boolean without `-AttributePlurality` also makes the attribute single-valued. One of `Text`, `Integer`, `LongNumber`, `Decimal`, `DateTime`, `Boolean`, `Reference`, `Guid` or `Binary`. |

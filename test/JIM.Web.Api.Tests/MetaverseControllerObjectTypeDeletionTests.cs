@@ -12,6 +12,7 @@ using JIM.Data;
 using JIM.Data.Repositories;
 using JIM.Models.Core;
 using JIM.Models.Core.DTOs;
+using JIM.Models.Utility;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
@@ -206,7 +207,6 @@ public class MetaverseControllerObjectTypeDeletionTests
     public async Task UpdateObjectTypeAsync_RenamesCustomTypeWithUniqueName()
     {
         SetupType(ObjectType(name: "Device"));
-        _mockMetaverseRepo.Setup(r => r.GetMetaverseObjectTypeAsync("Gadget", false)).ReturnsAsync((MetaverseObjectType?)null);
         _mockMetaverseRepo.Setup(r => r.UpdateMetaverseObjectTypeAsync(It.IsAny<MetaverseObjectType>())).Returns(Task.CompletedTask);
 
         var result = await _controller.UpdateObjectTypeAsync(5, new UpdateMetaverseObjectTypeRequest { Name = "Gadget" });
@@ -216,15 +216,30 @@ public class MetaverseControllerObjectTypeDeletionTests
     }
 
     [Test]
-    public async Task UpdateObjectTypeAsync_RenameClash_ReturnsBadRequest()
+    public async Task UpdateObjectTypeAsync_RenameClash_ReturnsConflict()
     {
         SetupType(ObjectType(name: "Device"));
-        _mockMetaverseRepo.Setup(r => r.GetMetaverseObjectTypeAsync("Gadget", false)).ReturnsAsync(ObjectType(id: 9, name: "Gadget"));
+        _mockMetaverseRepo.Setup(r => r.GetMetaverseObjectTypeIdsAndNamesAsync())
+            .ReturnsAsync([new NamedItem<int>(5, "Device"), new NamedItem<int>(9, "gadget")]);
 
         var result = await _controller.UpdateObjectTypeAsync(5, new UpdateMetaverseObjectTypeRequest { Name = "Gadget" });
 
-        Assert.That(result, Is.InstanceOf<BadRequestObjectResult>());
+        Assert.That(result, Is.InstanceOf<ConflictObjectResult>());
         _mockMetaverseRepo.Verify(r => r.UpdateMetaverseObjectTypeAsync(It.IsAny<MetaverseObjectType>()), Times.Never);
+    }
+
+    [Test]
+    public async Task UpdateObjectTypeAsync_ChangingOnlyTheCaseOfItsName_IsAllowed()
+    {
+        SetupType(ObjectType(name: "Device"));
+        _mockMetaverseRepo.Setup(r => r.GetMetaverseObjectTypeIdsAndNamesAsync())
+            .ReturnsAsync([new NamedItem<int>(5, "Device")]);
+        _mockMetaverseRepo.Setup(r => r.UpdateMetaverseObjectTypeAsync(It.IsAny<MetaverseObjectType>())).Returns(Task.CompletedTask);
+
+        var result = await _controller.UpdateObjectTypeAsync(5, new UpdateMetaverseObjectTypeRequest { Name = "DEVICE" });
+
+        Assert.That(result, Is.InstanceOf<OkObjectResult>());
+        _mockMetaverseRepo.Verify(r => r.UpdateMetaverseObjectTypeAsync(It.Is<MetaverseObjectType>(t => t.Name == "DEVICE")), Times.Once);
     }
 
     [Test]
@@ -269,8 +284,8 @@ public class MetaverseControllerObjectTypeDeletionTests
     [Test]
     public async Task GetObjectTypeNameAvailabilityAsync_ReportsBothFlags()
     {
-        _mockMetaverseRepo.Setup(r => r.GetMetaverseObjectTypeAsync("Gadget", false)).ReturnsAsync((MetaverseObjectType?)null);
-        _mockMetaverseRepo.Setup(r => r.GetMetaverseObjectTypeByPluralNameAsync("Gadgets", false)).ReturnsAsync(ObjectType(id: 9, name: "Gadget"));
+        _mockMetaverseRepo.Setup(r => r.GetMetaverseObjectTypeIdsAndNamesAsync()).ReturnsAsync([new NamedItem<int>(9, "Widget")]);
+        _mockMetaverseRepo.Setup(r => r.GetMetaverseObjectTypeIdsAndPluralNamesAsync()).ReturnsAsync([new NamedItem<int>(9, "gadgets ")]);
 
         var result = await _controller.GetObjectTypeNameAvailabilityAsync("Gadget", "Gadgets") as OkObjectResult;
 

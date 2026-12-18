@@ -5,6 +5,7 @@ using JIM.Models.Core;
 using JIM.Models.Core.DTOs;
 using JIM.Models.ExampleData;
 using JIM.Models.ExampleData.DTOs;
+using JIM.Models.Utility;
 namespace JIM.Data.Repositories;
 
 public interface IExampleDataRepository
@@ -25,6 +26,13 @@ public interface IExampleDataRepository
     /// </summary>
     public Task<List<AttributeReaderCandidate>> GetAttributeReaderCandidatesAsync();
     public Task<List<ExampleDataTemplateHeader>> GetTemplateHeadersAsync();
+
+    /// <summary>
+    /// The Id and name of every Data Generation Template, read as a projection so a new or renamed template's name can
+    /// be checked for a clash (#3298) without loading the templates, or returning a tracked instance a rename has
+    /// already edited.
+    /// </summary>
+    public Task<IEnumerable<NamedItem<int>>> GetTemplateIdsAndNamesAsync();
     /// <summary>
     /// Retrieves a Data Generation Template.
     /// </summary>

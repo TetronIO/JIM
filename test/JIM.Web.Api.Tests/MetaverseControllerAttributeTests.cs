@@ -14,6 +14,7 @@ using JIM.Data.Repositories;
 using JIM.Models.Activities;
 using JIM.Models.Core;
 using JIM.Models.Core.DTOs;
+using JIM.Models.Utility;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
@@ -80,7 +81,7 @@ public class MetaverseControllerAttributeTests
         _controller.ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext { User = principal } };
 
         // Sensible defaults: unique names, no stored values, no references.
-        _mv.Setup(r => r.IsMetaverseAttributeNameUniqueAsync(It.IsAny<string>(), It.IsAny<int?>())).ReturnsAsync(true);
+        _mv.Setup(r => r.GetMetaverseAttributeIdsAndNamesAsync()).ReturnsAsync(new List<NamedItem<int>>());
         _mv.Setup(r => r.GetAttributeValueObjectCountAsync(It.IsAny<int>())).ReturnsAsync(0);
         _mv.Setup(r => r.GetAttributeValueObjectCountByTypeAsync(It.IsAny<int>(), It.IsAny<int>())).ReturnsAsync(0);
         _mv.Setup(r => r.GetAttributeValueObjectCountsByTypeAsync(It.IsAny<int>())).ReturnsAsync([]);
@@ -104,6 +105,10 @@ public class MetaverseControllerAttributeTests
         _mv.Setup(r => r.GetMetaverseAttributeWithObjectTypesAsync(id, It.IsAny<bool>())).ReturnsAsync(a);
         return a;
     }
+
+    /// <summary>The attributes a new or renamed attribute's name is checked against (#3298).</summary>
+    private void ExistingAttributeNames(params NamedItem<int>[] attributes) =>
+        _mv.Setup(r => r.GetMetaverseAttributeIdsAndNamesAsync()).ReturnsAsync(attributes.ToList());
 
     #region Get
 
@@ -167,7 +172,7 @@ public class MetaverseControllerAttributeTests
     [Test]
     public async Task CreateAttributeAsync_WithCaseInsensitiveClash_ReturnsConflictAsync()
     {
-        _mv.Setup(r => r.IsMetaverseAttributeNameUniqueAsync("costCentre", null)).ReturnsAsync(false);
+        ExistingAttributeNames(new NamedItem<int>(9, "CostCentre"));
 
         var result = await _controller.CreateAttributeAsync(new CreateMetaverseAttributeRequest { Name = "costCentre", Type = AttributeDataType.Text });
 
@@ -230,7 +235,7 @@ public class MetaverseControllerAttributeTests
     [Test]
     public async Task GetAttributeNameAvailabilityAsync_WhenTaken_ReturnsAvailableFalseAsync()
     {
-        _mv.Setup(r => r.IsMetaverseAttributeNameUniqueAsync("costCentre", null)).ReturnsAsync(false);
+        ExistingAttributeNames(new NamedItem<int>(9, "CostCentre"));
 
         var result = await _controller.GetAttributeNameAvailabilityAsync("costCentre") as OkObjectResult;
         var dto = (result!.Value as MetaverseAttributeNameAvailabilityDto)!;
@@ -246,7 +251,7 @@ public class MetaverseControllerAttributeTests
         var dto = (result!.Value as MetaverseAttributeNameAvailabilityDto)!;
 
         Assert.That(dto!.Available, Is.True);
-        _mv.Verify(r => r.IsMetaverseAttributeNameUniqueAsync("newName", 3), Times.Once);
+        _mv.Verify(r => r.GetMetaverseAttributeIdsAndNamesAsync(), Times.Once);
     }
 
     [Test]
@@ -479,7 +484,7 @@ public class MetaverseControllerAttributeTests
     public async Task UpdateAttributeAsync_RenameToCaseInsensitiveClash_ReturnsConflictAsync()
     {
         Attr(1, "oldName");
-        _mv.Setup(r => r.IsMetaverseAttributeNameUniqueAsync("CostCentre", 1)).ReturnsAsync(false);
+        ExistingAttributeNames(new NamedItem<int>(1, "oldName"), new NamedItem<int>(2, " costCentre "));
 
         var result = await _controller.UpdateAttributeAsync(1, new UpdateMetaverseAttributeRequest { Name = "CostCentre" });
 

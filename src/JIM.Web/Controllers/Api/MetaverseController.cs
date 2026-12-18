@@ -108,23 +108,26 @@ public class MetaverseController(ILogger<MetaverseController> logger, JimApplica
     /// <response code="201">Object Type created successfully.</response>
     /// <response code="400">Invalid request or validation failed.</response>
     /// <response code="401">User not authenticated.</response>
+    /// <response code="409">Another Object Type already has the name or plural name, compared ignoring case and leading or trailing spaces.</response>
     [HttpPost("object-types", Name = "CreateObjectType")]
     [ProducesResponseType(typeof(MetaverseObjectTypeDetailDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> CreateObjectTypeAsync([FromBody] CreateMetaverseObjectTypeRequest request)
     {
         _logger.LogInformation("Creating Metaverse Object Type: {Name}", LogSanitiser.Sanitise(request.Name));
 
-        // Reject collisions on Name or PluralName up front. The DB has unique constraints
-        // but a 400 with a clear message is a better caller experience than a 500 from EF.
-        var existingByName = await _application.Metaverse.GetMetaverseObjectTypeAsync(request.Name, includeChildObjects: false);
-        if (existingByName != null)
-            return BadRequest(ApiErrorResponse.BadRequest($"Object type with name '{request.Name}' already exists."));
-
-        var existingByPluralName = await _application.Metaverse.GetMetaverseObjectTypeByPluralNameAsync(request.PluralName, includeChildObjects: false);
-        if (existingByPluralName != null)
-            return BadRequest(ApiErrorResponse.BadRequest($"Object type with plural name '{request.PluralName}' already exists."));
+        // Refuse a taken Name or PluralName up front (#3298), before anything else is validated or looked up; the server
+        // checks again when it saves.
+        try
+        {
+            await _application.Metaverse.EnsureMetaverseObjectTypeNamesAreUniqueAsync(request.Name, request.PluralName, excludeObjectTypeId: null);
+        }
+        catch (NameConflictException ex)
+        {
+            return Conflict(ApiErrorResponse.Conflict(ex.Message));
+        }
 
         var deletionRule = request.DeletionRule ?? MetaverseObjectType.DefaultDeletionRule;
 
@@ -173,10 +176,18 @@ public class MetaverseController(ILogger<MetaverseController> logger, JimApplica
         }
 
         var apiKey = await GetCurrentApiKeyAsync();
-        if (apiKey != null)
-            await _application.Metaverse.CreateMetaverseObjectTypeAsync(objectType, apiKey, request.ChangeReason);
-        else
-            await _application.Metaverse.CreateMetaverseObjectTypeAsync(objectType, await GetCurrentUserAsync(), request.ChangeReason);
+        try
+        {
+            if (apiKey != null)
+                await _application.Metaverse.CreateMetaverseObjectTypeAsync(objectType, apiKey, request.ChangeReason);
+            else
+                await _application.Metaverse.CreateMetaverseObjectTypeAsync(objectType, await GetCurrentUserAsync(), request.ChangeReason);
+        }
+        catch (NameConflictException ex)
+        {
+            // Another type took the name since the check above.
+            return Conflict(ApiErrorResponse.Conflict(ex.Message));
+        }
 
         _logger.LogInformation("Created Metaverse Object Type: {Id} ({Name})", objectType.Id, LogSanitiser.Sanitise(objectType.Name));
 
@@ -194,10 +205,12 @@ public class MetaverseController(ILogger<MetaverseController> logger, JimApplica
     /// <response code="400">Invalid request or validation failed.</response>
     /// <response code="404">Object Type not found.</response>
     /// <response code="401">User not authenticated.</response>
+    /// <response code="409">Another Object Type already has the requested name or plural name, compared ignoring case and leading or trailing spaces.</response>
     [HttpPut("object-types/{id:int}", Name = "UpdateObjectType")]
     [ProducesResponseType(typeof(MetaverseObjectTypeDetailDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> UpdateObjectTypeAsync(int id, [FromBody] UpdateMetaverseObjectTypeRequest request)
     {
@@ -208,7 +221,7 @@ public class MetaverseController(ILogger<MetaverseController> logger, JimApplica
             return NotFound(ApiErrorResponse.NotFound($"Object type with ID {id} not found."));
 
         // Identity fields (Name, PluralName, Icon). Built-in types reject changes to these; only their deletion rules
-        // may be changed. Custom types apply the change with a case-insensitive uniqueness re-check. Icon follows the
+        // may be changed. Custom types apply the change after a uniqueness re-check (#3298). Icon follows the
         // clearable-field convention: null leaves it unchanged, empty/whitespace clears it.
         var trimmedName = request.Name?.Trim();
         var trimmedPluralName = request.PluralName?.Trim();
@@ -221,20 +234,24 @@ public class MetaverseController(ILogger<MetaverseController> logger, JimApplica
         if (objectType.BuiltIn && (wantsNameChange || wantsPluralNameChange || wantsIconChange))
             return BadRequest(ApiErrorResponse.BadRequest("Built-in Metaverse Object Types cannot be renamed or re-iconed; only their deletion rules can be changed."));
 
-        if (wantsNameChange)
+        if (wantsNameChange || wantsPluralNameChange)
         {
-            var clashByName = await _application.Metaverse.GetMetaverseObjectTypeAsync(trimmedName!, includeChildObjects: false);
-            if (clashByName != null && clashByName.Id != objectType.Id)
-                return BadRequest(ApiErrorResponse.BadRequest($"Object type with name '{trimmedName}' already exists."));
-            objectType.Name = trimmedName!;
-        }
+            // A taken name or plural name is refused before anything changes (#3298). The type never clashes with itself,
+            // so changing only the case of its names is allowed.
+            try
+            {
+                await _application.Metaverse.EnsureMetaverseObjectTypeNamesAreUniqueAsync(
+                    wantsNameChange ? trimmedName : null, wantsPluralNameChange ? trimmedPluralName : null, objectType.Id);
+            }
+            catch (NameConflictException ex)
+            {
+                return Conflict(ApiErrorResponse.Conflict(ex.Message));
+            }
 
-        if (wantsPluralNameChange)
-        {
-            var clashByPluralName = await _application.Metaverse.GetMetaverseObjectTypeByPluralNameAsync(trimmedPluralName!, includeChildObjects: false);
-            if (clashByPluralName != null && clashByPluralName.Id != objectType.Id)
-                return BadRequest(ApiErrorResponse.BadRequest($"Object type with plural name '{trimmedPluralName}' already exists."));
-            objectType.PluralName = trimmedPluralName!;
+            if (wantsNameChange)
+                objectType.Name = trimmedName!;
+            if (wantsPluralNameChange)
+                objectType.PluralName = trimmedPluralName!;
         }
 
         if (wantsIconChange)
@@ -266,10 +283,18 @@ public class MetaverseController(ILogger<MetaverseController> logger, JimApplica
             objectType.DeletionTriggerMode = request.DeletionTriggerMode.Value;
 
         var apiKey = await GetCurrentApiKeyAsync();
-        if (apiKey != null)
-            await _application.Metaverse.UpdateMetaverseObjectTypeAsync(objectType, apiKey, request.ChangeReason, request.PreviewActivityId);
-        else
-            await _application.Metaverse.UpdateMetaverseObjectTypeAsync(objectType, await GetCurrentUserAsync(), request.ChangeReason, request.PreviewActivityId);
+        try
+        {
+            if (apiKey != null)
+                await _application.Metaverse.UpdateMetaverseObjectTypeAsync(objectType, apiKey, request.ChangeReason, request.PreviewActivityId);
+            else
+                await _application.Metaverse.UpdateMetaverseObjectTypeAsync(objectType, await GetCurrentUserAsync(), request.ChangeReason, request.PreviewActivityId);
+        }
+        catch (NameConflictException ex)
+        {
+            // Another type took the name since the check above.
+            return Conflict(ApiErrorResponse.Conflict(ex.Message));
+        }
 
         _logger.LogInformation("Updated Metaverse Object Type: {Id} ({Name}) - DeletionRule: {DeletionRule}, GracePeriod: {GracePeriod}",
             objectType.Id, LogSanitiser.Sanitise(objectType.Name), objectType.DeletionRule.ToString(), objectType.DeletionGracePeriod?.ToString());
@@ -414,7 +439,7 @@ public class MetaverseController(ILogger<MetaverseController> logger, JimApplica
     /// Check whether a Metaverse Object Type name and/or plural name are available
     /// </summary>
     /// <remarks>
-    /// Backs the real-time create/edit dialog validator. Comparisons are case-insensitive. Supply
+    /// Backs the real-time create/edit dialog validator. Comparisons ignore case and leading or trailing spaces. Supply
     /// <paramref name="excludeId"/> when validating an edit so the type does not clash with its own current names.
     /// At least one of <paramref name="name"/> or <paramref name="pluralName"/> must be supplied.
     /// </remarks>
@@ -574,7 +599,7 @@ public class MetaverseController(ILogger<MetaverseController> logger, JimApplica
     /// <response code="201">Attribute created successfully.</response>
     /// <response code="400">Invalid request or validation failed: for example, no Type, or a multi-valued Boolean (a Boolean attribute holds one value).</response>
     /// <response code="401">User not authenticated.</response>
-    /// <response code="409">An attribute with the same name (compared case-insensitively) already exists.</response>
+    /// <response code="409">An attribute with the same name, compared ignoring case and leading or trailing spaces, already exists.</response>
     [HttpPost("attributes", Name = "CreateAttribute")]
     [ProducesResponseType(typeof(MetaverseAttributeDetailDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
@@ -588,9 +613,16 @@ public class MetaverseController(ILogger<MetaverseController> logger, JimApplica
         if (request.Type == AttributeDataType.NotSet)
             return BadRequest(ApiErrorResponse.BadRequest(TypeRequiredMessage));
 
-        // Enforce case-insensitive uniqueness (e.g. 'CostCentre' clashes with 'costCentre'). Names are stored as-is.
-        if (!await _application.Metaverse.IsMetaverseAttributeNameUniqueAsync(request.Name))
-            return Conflict(ApiErrorResponse.Conflict($"A Metaverse Attribute named '{request.Name}' already exists (names are compared case-insensitively)."));
+        // Names are unique ignoring case and leading or trailing spaces (#3298): 'CostCentre' clashes with ' costCentre'.
+        // Names are stored as given. Refused up front; the server checks again when it saves.
+        try
+        {
+            await _application.Metaverse.EnsureMetaverseAttributeNameIsUniqueAsync(request.Name, excludeAttributeId: null);
+        }
+        catch (NameConflictException ex)
+        {
+            return Conflict(ApiErrorResponse.Conflict(ex.Message));
+        }
 
         var attribute = new MetaverseAttribute
         {
@@ -624,6 +656,11 @@ public class MetaverseController(ILogger<MetaverseController> logger, JimApplica
             else
                 await _application.Metaverse.CreateMetaverseAttributeAsync(attribute, await GetCurrentUserAsync(), request.ChangeReason);
         }
+        catch (NameConflictException ex)
+        {
+            // Another attribute took the name since the check above.
+            return Conflict(ApiErrorResponse.Conflict(ex.Message));
+        }
         catch (UnsupportedAttributePluralityException ex)
         {
             return BadRequest(ApiErrorResponse.BadRequest(ex.Message));
@@ -645,9 +682,9 @@ public class MetaverseController(ILogger<MetaverseController> logger, JimApplica
     /// Check whether a Metaverse Attribute name is available
     /// </summary>
     /// <remarks>
-    /// Backs the real-time create/rename validator. The comparison is case-insensitive, so <c>CostCentre</c> is taken
-    /// if <c>costCentre</c> exists. Supply <paramref name="excludeId"/> when validating a rename so the attribute does
-    /// not clash with its own current name.
+    /// Backs the real-time create/rename validator. The comparison ignores case and leading or trailing spaces, so
+    /// <c>CostCentre</c> is taken if <c>costCentre</c> exists. Supply <paramref name="excludeId"/> when validating a
+    /// rename so the attribute does not clash with its own current name.
     /// </remarks>
     /// <param name="name">The candidate name.</param>
     /// <param name="excludeId">Optional attribute ID to exclude (the attribute being renamed).</param>
@@ -668,16 +705,16 @@ public class MetaverseController(ILogger<MetaverseController> logger, JimApplica
     /// Update a Metaverse Attribute's name and rendering configuration
     /// </summary>
     /// <remarks>
-    /// Renames the attribute (subject to the same case-insensitive uniqueness check as creation) and/or updates its
-    /// rendering hint. Type and plurality are changed via the schema endpoint; Object Type bindings via the bind /
-    /// unassign endpoints. Built-in attributes cannot be modified.
+    /// Renames the attribute (subject to the same uniqueness check as creation, ignoring case and leading or trailing
+    /// spaces) and/or updates its rendering hint. Type and plurality are changed via the schema endpoint; Object Type
+    /// bindings via the bind / unassign endpoints. Built-in attributes cannot be modified.
     /// </remarks>
     /// <param name="id">The unique identifier of the Attribute.</param>
     /// <param name="request">The update request.</param>
     /// <response code="200">Attribute updated successfully.</response>
     /// <response code="400">Invalid request, or the attribute is built-in.</response>
     /// <response code="404">Attribute not found.</response>
-    /// <response code="409">The requested name is already used by another attribute (compared case-insensitively), or an Expression reads the attribute by its current name; the message names each one.</response>
+    /// <response code="409">The requested name is already used by another attribute (compared ignoring case and leading or trailing spaces), or an Expression reads the attribute by its current name; the message names each one.</response>
     /// <response code="401">User not authenticated.</response>
     [HttpPatch("attributes/{id:int}", Name = "UpdateAttribute")]
     [ProducesResponseType(typeof(MetaverseAttributeDetailDto), StatusCodes.Status200OK)]
@@ -716,7 +753,7 @@ public class MetaverseController(ILogger<MetaverseController> logger, JimApplica
         var apiKey = await GetCurrentApiKeyAsync();
         var user = apiKey == null ? await GetCurrentUserAsync() : null;
 
-        // Rename via the audited rename path when a different name is supplied (re-checks case-insensitive uniqueness).
+        // Rename via the audited rename path when a different name is supplied (re-checks uniqueness, #3298).
         if (!string.IsNullOrWhiteSpace(request.Name) && !string.Equals(request.Name, attribute.Name, StringComparison.Ordinal))
         {
             try
@@ -726,7 +763,7 @@ public class MetaverseController(ILogger<MetaverseController> logger, JimApplica
                 else
                     await _application.Metaverse.RenameMetaverseAttributeAsync(id, request.Name, user, request.ChangeReason);
             }
-            catch (MetaverseAttributeNameConflictException ex)
+            catch (NameConflictException ex)
             {
                 return Conflict(ApiErrorResponse.Conflict(ex.Message));
             }

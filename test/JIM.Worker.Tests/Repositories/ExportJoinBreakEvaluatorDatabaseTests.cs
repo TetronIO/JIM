@@ -97,7 +97,7 @@ public class ExportJoinBreakEvaluatorDatabaseTests
         var department = new ConnectedSystemObjectTypeAttribute { Name = "dept", ConnectedSystemObjectType = csType, Type = AttributeDataType.Text, Selected = true };
         var title = new ConnectedSystemObjectTypeAttribute { Name = "title", ConnectedSystemObjectType = csType, Type = AttributeDataType.Text, Selected = true };
         csType.Attributes.AddRange([department, title]);
-        var mvType = new MetaverseObjectType { Name = $"Person {Guid.NewGuid():N}", PluralName = "People" };
+        var mvType = new MetaverseObjectType { Name = $"Person {Guid.NewGuid():N}", PluralName = $"People {Guid.NewGuid():N}" };
         var mvo = new MetaverseObject { Type = mvType };
         var mvo2 = new MetaverseObject { Type = mvType };
         seed.AddRange(connectorDefinition, system, csType, mvType, mvo, mvo2);

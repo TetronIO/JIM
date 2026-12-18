@@ -12,7 +12,7 @@ function New-JIMExampleDataTemplate {
         expressions, Example Data Sets, weighted values, number/date ranges and reference assignment).
 
     .PARAMETER Name
-        The name for the Data Generation Template.
+        The name for the Data Generation Template. Must be unique, ignoring case and surrounding spaces.
 
     .PARAMETER ObjectType
         One hashtable per Object Type the template generates objects for. Each takes MetaverseObjectType (a

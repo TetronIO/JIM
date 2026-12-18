@@ -461,4 +461,7 @@
   <data name="BuiltInTemplateNotice" xml:space="preserve">
     <value>Ce modèle est intégré : il ne peut être ni modifié ni supprimé. Dupliquez-le pour créer une version que vous pouvez modifier.</value>
   </data>
+  <data name="TemplateNameTaken" xml:space="preserve">
+    <value>Il existe déjà un modèle de génération de données nommé « {0} ». Les noms sont comparés sans tenir compte de la casse ni des espaces en début ou en fin de nom.</value>
+  </data>
 </root>

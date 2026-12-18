@@ -37,15 +37,15 @@ public class ServerMessageLocalisationTests
     }
 
     [Test]
-    public void MetaverseAttributeNameConflictException_StaysAnInvalidOperation_WithFrenchDetail()
+    public void MetaverseAttributeNameConflict_StaysAnInvalidOperation_WithFrenchDetail()
     {
-        var exception = new MetaverseAttributeNameConflictException("Mail");
+        var exception = NameConflictException.MetaverseAttribute("mail", "Mail");
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(exception, Is.InstanceOf<InvalidOperationException>());
-            Assert.That(exception.Message, Is.EqualTo("A Metaverse Attribute named 'Mail' already exists (names are compared case-insensitively)."));
-            Assert.That(InFrench(exception.Detail), Does.StartWith("Un attribut Metaverse nommé « Mail » existe déjà"));
+            Assert.That(exception.Message, Is.EqualTo("There is already a Metaverse Attribute named 'Mail'. Metaverse Attribute names must be unique, ignoring case and leading or trailing spaces."));
+            Assert.That(InFrench(exception.Detail), Does.StartWith("Il existe déjà un attribut Metaverse nommé « Mail »"));
         }
     }
 

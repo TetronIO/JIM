@@ -75,7 +75,7 @@ public class AttributeValueChangeSyncRuleAttributionDatabaseTests
         var connectorDefinition = new ConnectorDefinition { Name = $"Connector-{Guid.NewGuid():N}", BuiltIn = false };
         var system = new ConnectedSystem { Name = $"System-{Guid.NewGuid():N}", ConnectorDefinition = connectorDefinition };
         var csType = new ConnectedSystemObjectType { Name = "user", ConnectedSystem = system, Selected = true };
-        var mvType = new MetaverseObjectType { Name = $"Person-{Guid.NewGuid():N}", PluralName = "People" };
+        var mvType = new MetaverseObjectType { Name = $"Person-{Guid.NewGuid():N}", PluralName = $"People {Guid.NewGuid():N}" };
         var attribute = new MetaverseAttribute { Name = "mail", Type = AttributeDataType.Text, AttributePlurality = AttributePlurality.SingleValued };
         mvType.Attributes.Add(attribute);
         seed.AddRange(connectorDefinition, system, csType, mvType);

@@ -25,10 +25,12 @@ function New-JIMMetaverseObjectType {
         are never listed.
 
     .PARAMETER Name
-        The singular name of the new Object Type, such as Device. It must be unique.
+        The singular name of the new Object Type, such as Device. It must be unique, ignoring case and surrounding
+        spaces.
 
     .PARAMETER PluralName
-        The plural name of the new Object Type, such as Devices. It must be unique.
+        The plural name of the new Object Type, such as Devices. It must be unique, ignoring case and surrounding
+        spaces.
 
     .PARAMETER Icon
         The name of the Material Design icon the portal shows for the Object Type, such as Devices or AccountCircle. A name

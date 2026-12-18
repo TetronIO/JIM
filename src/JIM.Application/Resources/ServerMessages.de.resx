@@ -25,10 +25,10 @@
     <value>Der integrierte Metaverse-Objekttyp „{0}“ kann nicht umbenannt werden und sein Symbol kann nicht geändert werden.</value>
   </data>
   <data name="ObjectTypeNameExists" xml:space="preserve">
-    <value>Ein Metaverse-Objekttyp mit dem Namen „{0}“ existiert bereits.</value>
+    <value>Es gibt bereits einen Metaverse-Objekttyp namens „{0}“. Die Namen von Metaverse-Objekttypen müssen eindeutig sein; Groß- und Kleinschreibung sowie Leerzeichen am Anfang oder Ende werden nicht berücksichtigt.</value>
   </data>
   <data name="ObjectTypePluralNameExists" xml:space="preserve">
-    <value>Ein Metaverse-Objekttyp mit dem Pluralnamen „{0}“ existiert bereits.</value>
+    <value>Es gibt bereits einen Metaverse-Objekttyp mit dem Pluralnamen „{0}“. Pluralnamen müssen eindeutig sein; Groß- und Kleinschreibung sowie Leerzeichen am Anfang oder Ende werden nicht berücksichtigt.</value>
   </data>
   <data name="ObjectTypeBuiltInCannotDelete" xml:space="preserve">
     <value>Der integrierte Metaverse-Objekttyp „{0}“ kann nicht gelöscht werden.</value>
@@ -43,7 +43,7 @@
     <value>Das integrierte Metaverse-Attribut „{0}“ kann nicht umbenannt werden.</value>
   </data>
   <data name="AttributeNameExists" xml:space="preserve">
-    <value>Ein Metaverse-Attribut mit dem Namen „{0}“ existiert bereits (bei Namen wird die Groß-/Kleinschreibung nicht unterschieden).</value>
+    <value>Es gibt bereits ein Metaverse-Attribut namens „{0}“. Die Namen von Metaverse-Attributen müssen eindeutig sein; Groß- und Kleinschreibung sowie Leerzeichen am Anfang oder Ende werden nicht berücksichtigt.</value>
   </data>
   <data name="AttributeRenameReadByExpressions" xml:space="preserve">
     <value>Das Metaverse-Attribut „{0}“ kann nicht umbenannt werden, solange Ausdrücke es über den Namen lesen. Ändern Sie zuerst Folgendes:</value>
@@ -229,7 +229,7 @@
     <value>Integrierte Datengenerierungsvorlagen können nicht gelöscht werden.</value>
   </data>
   <data name="ExampleTemplateNameExists" xml:space="preserve">
-    <value>Eine Datengenerierungsvorlage mit dem Namen „{0}“ existiert bereits.</value>
+    <value>Es gibt bereits eine Datengenerierungsvorlage namens „{0}“. Die Namen von Datengenerierungsvorlagen müssen eindeutig sein; Groß- und Kleinschreibung sowie Leerzeichen am Anfang oder Ende werden nicht berücksichtigt.</value>
   </data>
   <data name="ExampleAttributeOnType" xml:space="preserve">
     <value>„{0}“ in „{1}“</value>

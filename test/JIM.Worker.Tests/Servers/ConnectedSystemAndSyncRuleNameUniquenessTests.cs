@@ -91,6 +91,10 @@ public class ConnectedSystemAndSyncRuleNameUniquenessTests
     [TestCase(JIM.PostgresData.NameIndexes.ConnectedSystems)]
     [TestCase(JIM.PostgresData.NameIndexes.SyncRules)]
     [TestCase(JIM.PostgresData.NameIndexes.Schedules)]
+    [TestCase(JIM.PostgresData.NameIndexes.MetaverseAttributes)]
+    [TestCase(JIM.PostgresData.NameIndexes.MetaverseObjectTypes)]
+    [TestCase(JIM.PostgresData.NameIndexes.MetaverseObjectTypePluralNames)]
+    [TestCase(JIM.PostgresData.NameIndexes.ExampleDataTemplates)]
     public void NameUniqueIndexName_FitsPostgresIdentifierLimit(string indexName)
     {
         Assert.That(System.Text.Encoding.UTF8.GetByteCount(indexName), Is.LessThanOrEqualTo(63));
