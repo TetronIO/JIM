@@ -21,8 +21,12 @@ namespace JIM.Connectors.LDAP;
 /// <para>
 /// <b>Order.</b> Atomically, a directory checks the entry against its schema once, after every change; in parts, it
 /// checks after each. So object classes being added go first and those being removed go last, and every replacement
-/// goes together in one request. A value deleted and added again under a spelling the directory may treat as the same
-/// (the key <see cref="LdapValueCollisionKey"/> gives: <c>SMTP:jane.doe@x</c> and <c>smtp:jane.doe@x</c>, or a member's
+/// goes together in one request. A class being added goes in one request with the attributes of that class the export
+/// adds or replaces, as the Connected System's schema assigns them, because the class cannot be added without an
+/// attribute it requires, nor the attribute without the class that allows it (#3278); see
+/// <see cref="SplitClassAdded"/> for how such a request is split when the directory refuses it as already in place.
+/// A value deleted and added again under a spelling the directory may treat as the same (the key
+/// <see cref="LdapValueCollisionKey"/> gives: <c>SMTP:jane.doe@x</c> and <c>smtp:jane.doe@x</c>, or a member's
 /// Distinguished Name in a new case) goes next, its delete and its add in one request, delete first, because the
 /// directory compares values with its own matching rule: an add sent alone first is accepted where nothing matches it,
 /// or skipped under Permissive Modify where the old spelling still does, and the delete of the old spelling then takes
@@ -78,20 +82,20 @@ internal sealed class LdapModifyBisection
     /// Starts the plan for a refused modify.
     /// </summary>
     /// <param name="refused">The modify the directory refused as a whole.</param>
-    /// <param name="singleValuedAttributes">The attributes the Connected System's schema says hold one value at most,
-    /// compared without regard to case.</param>
+    /// <param name="schema">What the Connected System's schema says about the attributes the export changes: which hold
+    /// one value at most, and which object class each belongs to and whether that class requires it.</param>
     /// <param name="directoryType">The kind of directory, which decides what a refused add to a single-valued attribute
     /// says about the value it holds.</param>
     /// <param name="meansAlreadyInDesiredState">Whether a refusal says the value of a modification is already where the
     /// export wants it; the directory's own codes differ.</param>
     internal LdapModifyBisection(
         ModifyRequest refused,
-        IReadOnlySet<string> singleValuedAttributes,
+        LdapModifySchema schema,
         LdapDirectoryType directoryType,
         Func<DirectoryOperationException, DirectoryAttributeModification, bool> meansAlreadyInDesiredState)
     {
         _dn = refused.DistinguishedName;
-        _singleValuedAttributes = singleValuedAttributes;
+        _singleValuedAttributes = schema.SingleValuedAttributes;
         _singleValuedAddRefusalNamesNoValue =
             directoryType is LdapDirectoryType.ActiveDirectory or LdapDirectoryType.SambaAD or LdapDirectoryType.Generic;
         _meansAlreadyInDesiredState = meansAlreadyInDesiredState;
@@ -101,21 +105,27 @@ internal sealed class LdapModifyBisection
         ValueChanges = valueChanges.Sum(ValueCount);
 
         var (pairs, unpairedValueChanges) = SeparatePairs(valueChanges);
-        var (singleValuedChanges, unpaired) = SeparateSingleValuedChanges(unpairedValueChanges, singleValuedAttributes);
+        var (singleValuedChanges, unpairedOutsideClasses) = SeparateSingleValuedChanges(unpairedValueChanges, schema.SingleValuedAttributes);
+        var replacements = modifications.Where(modification => modification.Operation == DirectoryAttributeOperation.Replace).ToList();
+        var (classes, unpaired, otherReplacements) = SeparateClassesAdded(unpairedOutsideClasses, replacements, schema.ClassOfAttribute);
         _attributesWithDeletes = unpaired
             .Where(modification => modification.Operation == DirectoryAttributeOperation.Delete)
             .Select(modification => modification.Name)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         // The refused modify has already answered for a part that carries exactly what it carried: one attribute's adds
-        // or deletes, or one attribute's pairs or single-valued change and nothing else.
+        // or deletes, one attribute's pairs or single-valued change, or one class added with its attributes, and
+        // nothing else.
         var answeredAsAWhole = modifications.Count == 1;
         var deleteThenAddAnsweredAsAWhole = pairs.Count + singleValuedChanges.Count == 1 && unpaired.Count == 0 &&
                                             valueChanges.Count == modifications.Count;
+        var classAnsweredAsAWhole = classes.Count == 1 && unpaired.Count == 0 && otherReplacements.Count == 0 &&
+                                    pairs.Count == 0 && singleValuedChanges.Count == 0;
         _phases = new Queue<Func<IEnumerable<Step>>>(
         [
+            () => classes.Select(added => new Step(added.Modifications, SentAgain: false, classAnsweredAsAWhole, Class: added)),
             () => Parts(unpaired, DirectoryAttributeOperation.Add, objectClasses: true, answeredAsAWhole),
-            () => Replacements(modifications),
+            () => Replacements(otherReplacements),
             () => pairs.Select(pair => new Step(pair, SentAgain: false, deleteThenAddAnsweredAsAWhole, IsPair: true)),
             () => Parts(unpaired, DirectoryAttributeOperation.Add, objectClasses: false, answeredAsAWhole),
             () => Parts(unpaired, DirectoryAttributeOperation.Delete, objectClasses: false, answeredAsAWhole),
@@ -158,6 +168,12 @@ internal sealed class LdapModifyBisection
                 continue;
             }
 
+            if (step.AnsweredAsAWhole && step.Class != null)
+            {
+                SplitClassAdded(step.Class);
+                continue;
+            }
+
             if (step.AnsweredAsAWhole && step.ValueGroup is { Count: > 1 })
             {
                 SplitIntoHalves(step);
@@ -188,8 +204,8 @@ internal sealed class LdapModifyBisection
     /// </summary>
     internal bool IsAlreadyInDesiredState(DirectoryOperationException refusal)
     {
-        if (_current is { DeletesThenAdds: true } deletesThenAdds)
-            return deletesThenAdds.Modifications.Any(modification => _meansAlreadyInDesiredState(refusal, modification));
+        if (_current is { DeletesThenAdds: true } or { Class: not null })
+            return _current.Modifications.Any(modification => _meansAlreadyInDesiredState(refusal, modification));
 
         if (_current is not { ValueGroup: { } part } step || !_meansAlreadyInDesiredState(refusal, part))
             return false;
@@ -207,6 +223,12 @@ internal sealed class LdapModifyBisection
         if (step.DeletesThenAdds)
         {
             SplitDeletesThenAdds(step);
+            return;
+        }
+
+        if (step.Class != null)
+        {
+            SplitClassAdded(step.Class);
             return;
         }
 
@@ -303,6 +325,118 @@ internal sealed class LdapModifyBisection
         var (delete, add) = (step.Modifications[0], step.Modifications[1]);
         _queue.AddFirst(new Step([add], SentAgain: false, AnsweredAsAWhole: false));
         _queue.AddFirst(new Step([delete], SentAgain: false, AnsweredAsAWhole: false));
+    }
+
+    /// <summary>
+    /// Splits a class added with its attributes that the directory refused as already in place, in the one order that
+    /// never sends the class without an attribute it requires: first the attributes it does not require go to be sent
+    /// on their own after it; if the class is refused again with only those it requires, those go after it too; and if
+    /// the class is refused again with only its replacements, which no directory refuses as already in place, the
+    /// class itself is what is present, so it is sent on its own, then the replacements.
+    /// </summary>
+    /// <remarks>
+    /// A class not yet on the entry is refused as already in place only for a value one of its attributes already
+    /// holds, which an attribute can do only where a class the entry already carries allows it too. So by the time the
+    /// class goes with nothing it requires, either it is on the entry already or what it requires already is.
+    /// </remarks>
+    private void SplitClassAdded(ClassAdded added)
+    {
+        List<Step> steps;
+        if (added.OtherAdds.Count > 0)
+            steps = [StepFor(added with { OtherAdds = [] }), .. added.OtherAdds.Select(AloneStep)];
+        else if (added.RequiredAdds.Count > 0)
+            steps = [StepFor(added with { RequiredAdds = [] }), .. added.RequiredAdds.Select(AloneStep)];
+        else
+            steps = added.Replacements.Count > 0
+                ? [AloneStep(added.ClassAdd), new Step([.. added.Replacements], SentAgain: false, AnsweredAsAWhole: false)]
+                : [AloneStep(added.ClassAdd)];
+
+        for (var i = steps.Count - 1; i >= 0; i--)
+            _queue.AddFirst(steps[i]);
+    }
+
+    private static Step StepFor(ClassAdded added) =>
+        added.Modifications.Length == 1 ? AloneStep(added.ClassAdd) : new Step(added.Modifications, SentAgain: false, AnsweredAsAWhole: false, Class: added);
+
+    private static Step AloneStep(DirectoryAttributeModification modification) =>
+        new([modification], SentAgain: false, AnsweredAsAWhole: false);
+
+    /// <summary>
+    /// Takes out of the value changes and replacements left each object class being added whose attributes the
+    /// export also adds or replaces, as one change carrying the class and those attributes, and returns what is left.
+    /// A class added with none of its attributes stays among the other object classes being added.
+    /// </summary>
+    /// <remarks>
+    /// The directory checks an entry against its schema after each request, so a class sent before an attribute it
+    /// requires is refused (objectClassViolation), and an attribute sent before the class that allows it is refused
+    /// the same way. Neither refusal says a value is already in place, so either would fail the export (#3278). Which
+    /// class an attribute belongs to, and whether that class requires it, are the schema's, as discovery stamped them.
+    /// </remarks>
+    private static (List<ClassAdded> Classes, List<DirectoryAttributeModification> Remaining, List<DirectoryAttributeModification> Replacements) SeparateClassesAdded(
+        List<DirectoryAttributeModification> unpaired,
+        List<DirectoryAttributeModification> replacements,
+        IReadOnlyDictionary<string, LdapModifySchema.AttributeClass> classOfAttribute)
+    {
+        var classAdds = unpaired.Where(modification => modification.Operation == DirectoryAttributeOperation.Add && IsObjectClass(modification)).ToList();
+        if (classAdds.Count == 0 || classOfAttribute.Count == 0)
+            return ([], unpaired, replacements);
+
+        var classNames = classAdds
+            .SelectMany(Values)
+            .Select(value => value as string)
+            .Where(value => !string.IsNullOrEmpty(value))
+            .Select(value => value!)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        var classes = new List<ClassAdded>();
+        var taken = new HashSet<DirectoryAttributeModification>(ReferenceEqualityComparer.Instance);
+        var classesTaken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var className in classNames)
+        {
+            bool BelongsToClass(DirectoryAttributeModification modification) =>
+                !IsObjectClass(modification) && !taken.Contains(modification) &&
+                classOfAttribute.TryGetValue(modification.Name, out var attributeClass) &&
+                attributeClass.ClassName.Equals(className, StringComparison.OrdinalIgnoreCase);
+
+            bool IsRequired(DirectoryAttributeModification modification) => classOfAttribute[modification.Name].Required;
+
+            var adds = unpaired.Where(modification => modification.Operation == DirectoryAttributeOperation.Add && BelongsToClass(modification)).ToList();
+            var classReplacements = replacements.Where(BelongsToClass).ToList();
+            if (adds.Count == 0 && classReplacements.Count == 0)
+                continue;
+
+            classes.Add(new ClassAdded(
+                NewModification(LdapConnectorConstants.ObjectClassAttributeName, DirectoryAttributeOperation.Add, [className]),
+                [.. adds.Where(IsRequired)],
+                [.. adds.Where(modification => !IsRequired(modification))],
+                classReplacements));
+            taken.UnionWith(adds);
+            taken.UnionWith(classReplacements);
+            classesTaken.Add(className);
+        }
+
+        if (classes.Count == 0)
+            return ([], unpaired, replacements);
+
+        var remaining = new List<DirectoryAttributeModification>();
+        foreach (var modification in unpaired)
+        {
+            if (taken.Contains(modification))
+                continue;
+
+            if (!classAdds.Contains(modification))
+            {
+                remaining.Add(modification);
+                continue;
+            }
+
+            var otherClasses = Values(modification).Where(value => value is not string name || !classesTaken.Contains(name)).ToList();
+            if (otherClasses.Count > 0)
+                remaining.Add(NewModification(modification.Name, modification.Operation, otherClasses));
+        }
+
+        return (classes, remaining, [.. replacements.Where(modification => !taken.Contains(modification))]);
     }
 
     private static Step PairsFor(
@@ -499,12 +633,15 @@ internal sealed class LdapModifyBisection
     /// <param name="IsPair">Whether it carries one attribute's values deleted and added again under the same key.</param>
     /// <param name="IsSingleValuedChange">Whether it carries a single-valued attribute's deletes and adds, changing its
     /// value from the old to the new.</param>
+    /// <param name="Class">The object class it adds together with the attributes of that class it adds or replaces,
+    /// or null.</param>
     private sealed record Step(
         DirectoryAttributeModification[] Modifications,
         bool SentAgain,
         bool AnsweredAsAWhole,
         bool IsPair = false,
-        bool IsSingleValuedChange = false)
+        bool IsSingleValuedChange = false,
+        ClassAdded? Class = null)
     {
         /// <summary>
         /// Whether it carries a delete followed by an add that must never reach the directory ahead of it.
@@ -516,6 +653,23 @@ internal sealed class LdapModifyBisection
         /// single-valued change.
         /// </summary>
         public DirectoryAttributeModification? ValueGroup =>
-            Modifications is [{ Operation: DirectoryAttributeOperation.Add or DirectoryAttributeOperation.Delete } only] ? only : null;
+            Class == null && Modifications is [{ Operation: DirectoryAttributeOperation.Add or DirectoryAttributeOperation.Delete } only] ? only : null;
+    }
+
+    /// <summary>
+    /// One object class being added, with the attributes of that class the export adds or replaces, which go in the
+    /// same request as it (see <see cref="SplitClassAdded"/>).
+    /// </summary>
+    /// <param name="ClassAdd">The add of the class, naming it once.</param>
+    /// <param name="RequiredAdds">Adds to attributes the class requires.</param>
+    /// <param name="OtherAdds">Adds to attributes the class allows and does not require.</param>
+    /// <param name="Replacements">Replacements of attributes of the class, required or not.</param>
+    private sealed record ClassAdded(
+        DirectoryAttributeModification ClassAdd,
+        IReadOnlyList<DirectoryAttributeModification> RequiredAdds,
+        IReadOnlyList<DirectoryAttributeModification> OtherAdds,
+        IReadOnlyList<DirectoryAttributeModification> Replacements)
+    {
+        public DirectoryAttributeModification[] Modifications => [ClassAdd, .. RequiredAdds, .. OtherAdds, .. Replacements];
     }
 }

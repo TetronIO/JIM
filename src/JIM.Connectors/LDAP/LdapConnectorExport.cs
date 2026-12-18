@@ -371,9 +371,9 @@ internal class LdapConnectorExport
         }
 
         // Send any overflow ModifyRequests for multi-valued attributes that exceeded the batch size
-        var singleValuedAttributes = GetSingleValuedAttributeNames(pendingExport);
+        var modifySchema = LdapModifySchema.For(pendingExport);
         foreach (var modifyRequest in overflowModifyRequests)
-            SendModify(modifyRequest, dn, singleValuedAttributes);
+            SendModify(modifyRequest, dn, modifySchema);
 
         _logger.Debug("LdapConnectorExport.ProcessCreate: Successfully created object at '{Dn}'", LogSanitiser.Sanitise(dn));
 
@@ -460,7 +460,7 @@ internal class LdapConnectorExport
         }
 
         // Execute each chunked modify request sequentially
-        var singleValuedAttributes = GetSingleValuedAttributeNames(pendingExport);
+        var modifySchema = LdapModifySchema.For(pendingExport);
         IReadOnlyList<string>? attributesAwaitingInitialPassword = null;
         for (var i = 0; i < modifyRequests.Count; i++)
         {
@@ -473,13 +473,13 @@ internal class LdapConnectorExport
 
             try
             {
-                SendModify(request, workingDn, singleValuedAttributes);
+                SendModify(request, workingDn, modifySchema);
             }
             catch (DirectoryOperationException ex) when (CanWithholdEnablementAfterRefusal(pendingExport, request, ex))
             {
                 // A refusal of the resend propagates and fails the export exactly as this refusal would have.
                 var (withheld, attributeName) = WithEnablementWithheld(request, workingDn);
-                SendModify(withheld, workingDn, singleValuedAttributes);
+                SendModify(withheld, workingDn, modifySchema);
                 attributesAwaitingInitialPassword = [attributeName];
             }
             catch (DirectoryOperationException ex) when (hasPlaceholderModifications && IsPlaceholderConstraintViolation(ex))
@@ -900,9 +900,9 @@ internal class LdapConnectorExport
         }
 
         // Send any overflow ModifyRequests for multi-valued attributes that exceeded the batch size
-        var singleValuedAttributes = GetSingleValuedAttributeNames(pendingExport);
+        var modifySchema = LdapModifySchema.For(pendingExport);
         foreach (var modifyRequest in overflowModifyRequests)
-            await SendModifyAsync(modifyRequest, dn, singleValuedAttributes);
+            await SendModifyAsync(modifyRequest, dn, modifySchema);
 
         _logger.Debug("LdapConnectorExport.ProcessCreateAsync: Successfully created object at '{Dn}'", LogSanitiser.Sanitise(dn));
 
@@ -979,7 +979,7 @@ internal class LdapConnectorExport
         }
 
         // Execute each chunked modify request sequentially
-        var singleValuedAttributes = GetSingleValuedAttributeNames(pendingExport);
+        var modifySchema = LdapModifySchema.For(pendingExport);
         IReadOnlyList<string>? attributesAwaitingInitialPassword = null;
         for (var i = 0; i < modifyRequests.Count; i++)
         {
@@ -992,13 +992,13 @@ internal class LdapConnectorExport
 
             try
             {
-                await SendModifyAsync(request, workingDn, singleValuedAttributes);
+                await SendModifyAsync(request, workingDn, modifySchema);
             }
             catch (DirectoryOperationException ex) when (CanWithholdEnablementAfterRefusal(pendingExport, request, ex))
             {
                 // A refusal of the resend propagates and fails the export exactly as this refusal would have.
                 var (withheld, attributeName) = WithEnablementWithheld(request, workingDn);
-                await SendModifyAsync(withheld, workingDn, singleValuedAttributes);
+                await SendModifyAsync(withheld, workingDn, modifySchema);
                 attributesAwaitingInitialPassword = [attributeName];
             }
         }
@@ -2131,8 +2131,8 @@ internal class LdapConnectorExport
     /// </remarks>
     /// <param name="request">The request to send.</param>
     /// <param name="dn">The entry it modifies, for the log.</param>
-    /// <param name="singleValuedAttributes">The attributes the Connected System's schema says are single-valued.</param>
-    private void SendModify(ModifyRequest request, string dn, IReadOnlySet<string> singleValuedAttributes)
+    /// <param name="schema">What the Connected System's schema says about the attributes the export changes.</param>
+    private void SendModify(ModifyRequest request, string dn, LdapModifySchema schema)
     {
         AttachPermissiveModifyIfOffered(request);
         DirectoryOperationException? refusedForAValueInPlace = null;
@@ -2148,7 +2148,7 @@ internal class LdapConnectorExport
         if (refusedForAValueInPlace == null)
             return;
 
-        var bisection = BeginBisection(request, dn, singleValuedAttributes, refusedForAValueInPlace);
+        var bisection = BeginBisection(request, dn, schema, refusedForAValueInPlace);
         while (bisection.TryTakeNext(out var step))
         {
             AttachPermissiveModifyIfOffered(step);
@@ -2169,7 +2169,7 @@ internal class LdapConnectorExport
     /// <summary>
     /// The async form of <see cref="SendModify"/>, for the concurrent export path.
     /// </summary>
-    private async Task SendModifyAsync(ModifyRequest request, string dn, IReadOnlySet<string> singleValuedAttributes)
+    private async Task SendModifyAsync(ModifyRequest request, string dn, LdapModifySchema schema)
     {
         AttachPermissiveModifyIfOffered(request);
         DirectoryOperationException? refusedForAValueInPlace = null;
@@ -2185,7 +2185,7 @@ internal class LdapConnectorExport
         if (refusedForAValueInPlace == null)
             return;
 
-        var bisection = BeginBisection(request, dn, singleValuedAttributes, refusedForAValueInPlace);
+        var bisection = BeginBisection(request, dn, schema, refusedForAValueInPlace);
         while (bisection.TryTakeNext(out var step))
         {
             AttachPermissiveModifyIfOffered(step);
@@ -2291,9 +2291,9 @@ internal class LdapConnectorExport
                message.Contains(SambaMemberAlreadyRemovedWording, StringComparison.OrdinalIgnoreCase);
     }
 
-    private LdapModifyBisection BeginBisection(ModifyRequest rejected, string dn, IReadOnlySet<string> singleValuedAttributes, DirectoryOperationException rejection)
+    private LdapModifyBisection BeginBisection(ModifyRequest rejected, string dn, LdapModifySchema schema, DirectoryOperationException rejection)
     {
-        var bisection = new LdapModifyBisection(rejected, singleValuedAttributes, _directoryType, MeansAlreadyInDesiredState);
+        var bisection = new LdapModifyBisection(rejected, schema, _directoryType, MeansAlreadyInDesiredState);
 
         _logger.Information("LdapConnectorExport: The directory refused the whole modify of '{Dn}' ({ResultCode}: {Message}) because a value " +
             "it carries is already in the state the export asks for, so none of its changes were applied. Applying its {ValueChanges} value changes " +
