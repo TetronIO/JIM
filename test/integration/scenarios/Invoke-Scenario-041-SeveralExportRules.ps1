@@ -622,8 +622,13 @@ try {
         if (-not $notSales) { throw "The base rule's 'Department is not Sales' criterion was not found" }
         Remove-JIMScopingCriterion -SyncRuleId $baseRule.id -GroupId $baseScope.id -CriterionId $notSales.id -Confirm:$false | Out-Null
 
-        # Both rules now write the same attributes to Ana's and Eve's accounts, which is an overlap until one goes.
-        Invoke-HrCycle -Config $config -Label "DeleteManagingRule (base rule covers Sales)" -AllowOverlap | Out-Null
+        # Both rules now write the same attributes to Ana's and Eve's accounts, which is an overlap until one goes. The
+        # synchronisation's only items are those overlaps, so it records Failed With Error; any other error fails the step.
+        $label = "DeleteManagingRule (base rule covers Sales)"
+        $import = Start-JIMRunProfile -ConnectedSystemId $config.CSVSystemId -RunProfileId $config.CSVImportProfileId -Wait -PassThru
+        Assert-ActivitySuccess -ActivityId $import.activityId -Name "$label CSV Import"
+        $sync = Start-JIMRunProfile -ConnectedSystemId $config.CSVSystemId -RunProfileId $config.CSVSyncProfileId -Wait -PassThru
+        Assert-OnlyOverlaps -ActivityId $sync.activityId -Name "$label Full Sync"
 
         $anaDnBefore = (Get-LDAPUser -UserIdentifier $people.Ana.AccountName -DirectoryConfig $DirectoryConfig).dn
         $summary = Invoke-RestMethod -Uri "$JIMUrl/api/v1/synchronisation/sync-rules/$($salesRule.id)/contributed-values-summary" `

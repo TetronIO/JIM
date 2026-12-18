@@ -342,13 +342,15 @@ public partial class ConnectedSystemServer
             await new ExportEvaluationServer(Application, guard).RefreshExportEvaluationCacheForPageAsync(cache, mvoIds);
             var mvos = (await guard.GetMetaverseObjectsByIdsNoTrackingAsync(mvoIds)).ToDictionary(mvo => mvo.Id);
 
-            foreach (var entry in page)
+            // Only the objects the cache can supply, live: the recall itself skips (and counts) the rest.
+            var recallable = page
+                .Select(entry => (Mvo: mvos.GetValueOrDefault(entry.MetaverseObjectId),
+                    Account: cache.CsoLookup.TryGetValue((entry.MetaverseObjectId, rule.ConnectedSystemId), out var found) &&
+                             found.Id == entry.ConnectedSystemObjectId && found.Status == ConnectedSystemObjectStatus.Normal ? found : null))
+                .Where(pair => pair.Mvo != null && pair.Account != null)
+                .Select(pair => (Mvo: pair.Mvo!, Account: pair.Account!));
+            foreach (var (mvo, account) in recallable)
             {
-                if (!mvos.TryGetValue(entry.MetaverseObjectId, out var mvo) ||
-                    !cache.CsoLookup.TryGetValue((entry.MetaverseObjectId, rule.ConnectedSystemId), out var account) ||
-                    account.Id != entry.ConnectedSystemObjectId || account.Status != ConnectedSystemObjectStatus.Normal)
-                    continue;
-
                 var stillCovering = ExportRulesStillCoveringAccount(otherExportRules, account, cache);
                 var changes = SyncEngine.PlanExportRuleRecall(rule, stillCovering, attributeId =>
                     cache.CsoAttributeValues[(account.Id, attributeId)].Any() ||
