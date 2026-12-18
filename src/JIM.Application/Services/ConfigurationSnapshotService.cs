@@ -3,10 +3,10 @@
 
 using System.Globalization;
 using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using JIM.Application.Servers.Scoping;
+using JIM.Application.Utilities;
 using JIM.Models.Activities;
 using JIM.Models.Core;
 using JIM.Models.ExampleData;
@@ -25,7 +25,7 @@ namespace JIM.Application.Services;
 /// Connected Systems). Each snapshot is a purpose-built, deliberately-scoped projection of the object's configuration,
 /// not a naive serialisation of the EF graph: backlinks, large operational collections (Connected System Objects,
 /// Pending Exports), and persisted connector data are never included. Secret values are represented by a keyed hash
-/// (HMAC-SHA-256), so a credential change can be detected and shown without disclosing the value.
+/// (<see cref="ConfigurationSecretHash"/>), so a credential change can be detected and shown without disclosing the value.
 /// </summary>
 public class ConfigurationSnapshotService
 {
@@ -569,14 +569,11 @@ public class ConfigurationSnapshotService
         return ComputePlaintextHash(plaintext, hashKey);
     }
 
-    // Keyed hash (HMAC-SHA-256) of an already-plaintext secret. Used for values that are stored in plaintext (e.g. a
-    // Schedule step's SQL connection string) rather than encrypted; the deterministic keyed hash lets a change be
-    // detected across versions without ever storing the value.
-    private static string ComputePlaintextHash(string plaintext, byte[] hashKey)
-    {
-        using var hmac = new HMACSHA256(hashKey);
-        return Convert.ToBase64String(hmac.ComputeHash(Encoding.UTF8.GetBytes(plaintext)));
-    }
+    // Keyed hash of an already-plaintext secret, in a form that records its algorithm (ConfigurationSecretHash). Used
+    // for values that are stored in plaintext (e.g. a Schedule step's SQL connection string) rather than encrypted; the
+    // deterministic keyed hash lets a change be detected across versions without ever storing the value.
+    private static string ComputePlaintextHash(string plaintext, byte[] hashKey) =>
+        ConfigurationSecretHash.Compute(plaintext, hashKey);
 
     // -- Configuration test cases (#2055 Phase 4) -------------------------------------------------------------------
 

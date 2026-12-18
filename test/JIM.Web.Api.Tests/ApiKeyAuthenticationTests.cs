@@ -1,8 +1,11 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using System;
 using System.Linq;
 using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
 using JIM.Application.Utilities;
 using JIM.Models.Core;
 using JIM.Models.Security;
@@ -84,44 +87,74 @@ public class ApiKeyAuthenticationTests
     }
 
     [Test]
-    public void HashApiKey_ReturnsLowercaseHex()
+    public void Hash_NewKey_IsSha384MarkedWithItsAlgorithm()
     {
-        var hash = ApiKeyMaterial.Hash("jim_ak_test123");
+        const string key = "jim_ak_test123";
+        var expected = "sha384$" + Convert.ToHexString(SHA384.HashData(Encoding.UTF8.GetBytes(key))).ToLowerInvariant();
 
-        Assert.That(hash, Is.EqualTo(hash.ToLowerInvariant()));
+        var hash = ApiKeyMaterial.Hash(key);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ApiKeyMaterial.CurrentHashAlgorithm, Is.EqualTo(ApiKeyHashAlgorithm.Sha384));
+            Assert.That(hash, Is.EqualTo(expected));
+        }
     }
 
     [Test]
-    public void HashApiKey_Returns64CharacterHash()
+    public void Hash_Sha256_KeepsTheUnmarkedFormatExistingKeysAreStoredIn()
     {
-        var hash = ApiKeyMaterial.Hash("jim_ak_test123");
+        // Every key created before algorithms were recorded is stored as bare lower-case SHA-256 hex. That format must
+        // not change, or those keys stop authenticating.
+        const string key = "jim_ak_test123";
+        var expected = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key))).ToLowerInvariant();
 
-        // SHA256 produces 32 bytes = 64 hex characters
-        Assert.That(hash.Length, Is.EqualTo(64));
+        Assert.That(ApiKeyMaterial.Hash(key, ApiKeyHashAlgorithm.Sha256), Is.EqualTo(expected));
     }
 
     [Test]
-    public void HashApiKey_ReturnsOnlyHexCharacters()
+    public void CandidateHashes_ReturnsOneHashPerAlgorithm_CurrentFirst()
     {
-        var hash = ApiKeyMaterial.Hash("jim_ak_test123");
+        const string key = "jim_ak_test123";
 
-        Assert.That(hash, Does.Match("^[0-9a-f]+$"));
+        var candidates = ApiKeyMaterial.CandidateHashes(key);
+
+        Assert.That(candidates, Is.EqualTo(new[]
+        {
+            ApiKeyMaterial.Hash(key, ApiKeyHashAlgorithm.Sha384),
+            ApiKeyMaterial.Hash(key, ApiKeyHashAlgorithm.Sha256)
+        }));
+    }
+
+    [Test]
+    public void AlgorithmOf_ReadsTheAlgorithmFromAStoredHash()
+    {
+        const string key = "jim_ak_test123";
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ApiKeyMaterial.AlgorithmOf(ApiKeyMaterial.Hash(key, ApiKeyHashAlgorithm.Sha256)), Is.EqualTo(ApiKeyHashAlgorithm.Sha256));
+            Assert.That(ApiKeyMaterial.AlgorithmOf(ApiKeyMaterial.Hash(key, ApiKeyHashAlgorithm.Sha384)), Is.EqualTo(ApiKeyHashAlgorithm.Sha384));
+            Assert.That(ApiKeyMaterial.AlgorithmOf("md5$0123"), Is.Null);
+            Assert.That(ApiKeyMaterial.AlgorithmOf("not a hash"), Is.Null);
+        }
+    }
+
+    [Test]
+    public void NeedsRehash_TrueOnlyForHashesNotMadeWithTheCurrentAlgorithm()
+    {
+        const string key = "jim_ak_test123";
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ApiKeyMaterial.NeedsRehash(ApiKeyMaterial.Hash(key, ApiKeyHashAlgorithm.Sha256)), Is.True);
+            Assert.That(ApiKeyMaterial.NeedsRehash(ApiKeyMaterial.Hash(key)), Is.False);
+        }
     }
 
     #endregion
 
     #region Integration tests
-
-    [Test]
-    public void GeneratedKey_CanBeHashed()
-    {
-        var (fullKey, _) = ApiKeyMaterial.Generate();
-
-        var hash = ApiKeyMaterial.Hash(fullKey);
-
-        Assert.That(hash, Is.Not.Null);
-        Assert.That(hash.Length, Is.EqualTo(64));
-    }
 
     [Test]
     public void GeneratedKey_ProducesDifferentHashesForDifferentKeys()
