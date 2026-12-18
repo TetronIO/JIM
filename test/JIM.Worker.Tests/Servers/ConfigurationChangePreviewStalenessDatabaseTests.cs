@@ -165,6 +165,7 @@ public class ConfigurationChangePreviewStalenessDatabaseTests
     [TestCase(ActivityTargetType.ConnectedSystem, ActivityTargetOperationType.Deprovision, TestName = "GetPreviewStalenessSinceAsync_AnotherSystemDeprovisionedSince_DataChangedAsync")]
     [TestCase(ActivityTargetType.ConnectedSystem, ActivityTargetOperationType.Delete, TestName = "GetPreviewStalenessSinceAsync_AnotherSystemDeletedImmediatelySince_DataChangedAsync")]
     [TestCase(ActivityTargetType.SynchronisationRule, ActivityTargetOperationType.RecallAttributeValues, TestName = "GetPreviewStalenessSinceAsync_ARulesValuesRecalledSince_DataChangedAsync")]
+    [TestCase(ActivityTargetType.SynchronisationRule, ActivityTargetOperationType.Delete, TestName = "GetPreviewStalenessSinceAsync_ARuleDeletedSince_DataChangedAsync")]
     public async Task GetPreviewStalenessSinceAsync_DataMovedSince_DataChangedAsync(ActivityTargetType targetType, ActivityTargetOperationType operation)
     {
         var when = PreviewStarted.AddMinutes(10);
@@ -177,6 +178,20 @@ public class ConfigurationChangePreviewStalenessDatabaseTests
             Assert.That(staleness.DataChangedAt, Is.EqualTo(when).Within(TimeSpan.FromMilliseconds(1)));
             Assert.That(staleness.ConfigurationChangedAt, Is.Null);
         }
+    }
+
+    [Test]
+    public async Task GetPreviewStalenessSinceAsync_AnAttributeFlowDeletedSince_NoDataChangedAsync()
+    {
+        // Removing one Attribute Flow records a Synchronisation Rule Delete too, naming the rule that keeps existing. It moves no
+        // data itself (a recall it asks for has its own Activity, which counts), so it is not a data change: only a whole rule's
+        // deletion, which names no rule, is.
+        var ruleId = await SeedSyncRuleAsync();
+        await SeedActivityAsync(ActivityTargetType.SynchronisationRule, ActivityTargetOperationType.Delete, PreviewStarted.AddMinutes(10), syncRuleId: ruleId);
+
+        var staleness = await GetStalenessAsync();
+
+        Assert.That(staleness.DataChangedAt, Is.Null);
     }
 
     [TestCase(ConfigurationChangeClass.SyncAffecting, TestName = "GetPreviewStalenessSinceAsync_SyncAffectingChangeSince_ConfigurationChangedAsync")]
@@ -279,11 +294,12 @@ public class ConfigurationChangePreviewStalenessDatabaseTests
 
     private async Task<Guid> SeedActivityAsync(ActivityTargetType targetType, ActivityTargetOperationType operation, DateTime created,
         ConfigurationChangeClass changeClass = ConfigurationChangeClass.NotClassified, string targetName = "Seeded", string? targetContext = null,
-        int? connectedSystemId = null)
+        int? connectedSystemId = null, int? syncRuleId = null)
     {
         await using var context = NewContext();
         var activity = new Activity
         {
+            SyncRuleId = syncRuleId,
             TargetType = targetType,
             TargetOperationType = operation,
             TargetName = targetName,
@@ -296,6 +312,23 @@ public class ConfigurationChangePreviewStalenessDatabaseTests
         context.Activities.Add(activity);
         await context.SaveChangesAsync();
         return activity.Id;
+    }
+
+    private async Task<int> SeedSyncRuleAsync()
+    {
+        await using var context = NewContext();
+        var connectorDefinition = new ConnectorDefinition { Name = "Staleness Rule Connector", BuiltIn = false };
+        var system = new ConnectedSystem { Name = "Directory", ConnectorDefinition = connectorDefinition };
+        var objectType = new ConnectedSystemObjectType { Name = "account", ConnectedSystem = system, Selected = true };
+        var metaverseType = new MetaverseObjectType { Name = "Staleness Person", PluralName = "Staleness People" };
+        var rule = new SyncRule
+        {
+            Name = "Directory Export", ConnectedSystem = system, ConnectedSystemObjectType = objectType, MetaverseObjectType = metaverseType,
+            Direction = SyncRuleDirection.Export, Enabled = true
+        };
+        context.AddRange(connectorDefinition, system, objectType, metaverseType, rule);
+        await context.SaveChangesAsync();
+        return rule.Id;
     }
 
     private async Task<(int SystemA, int SystemB)> SeedTwoSystemsAsync()

@@ -82,10 +82,76 @@ public class SyncRuleDeletionRecallWorkflowTests : WorkflowTestBase
             Assert.That(queuedTask.SyncRuleId, Is.EqualTo(ctx.Rule.Id));
             Assert.That(queuedTask.RecallContributedValues, Is.True);
             Assert.That(result.RecallQueued, Is.True);
-            Assert.That(result.RecallActivityId, Is.EqualTo(queuedTask.Activity.Id),
+            Assert.That(result.DeletionActivityId, Is.EqualTo(queuedTask.Activity.Id),
                 "the result must carry the queued task's Activity id so callers can link to it");
             Assert.That(result.AffectedValueCount, Is.EqualTo(3), "two Description values plus one Mobile value");
             Assert.That(result.AffectedObjectCount, Is.EqualTo(2), "two distinct Metaverse Objects hold the values");
+        }
+    }
+
+    [Test]
+    public async Task DeleteSyncRuleAsync_RecallChosen_QueuesATopLevelDeleteActivityAttributedToTheAdministratorAsync()
+    {
+        var ctx = await SetUpChoiceTopologyAsync(seedContributedValues: true);
+
+        await Jim.ConnectedSystems.DeleteSyncRuleAsync(ctx.Rule, ctx.User, "decommissioning HR");
+
+        var activity = DbContext.DeleteSyncRuleWorkerTasks.Single().Activity;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(activity.TargetType, Is.EqualTo(ActivityTargetType.SynchronisationRule));
+            Assert.That(activity.TargetOperationType, Is.EqualTo(ActivityTargetOperationType.Delete),
+                "the administrator deleted the rule; the recall is part of that, not the headline");
+            Assert.That(activity.ParentActivityId, Is.Null, "a deletion made on its own is top level");
+            Assert.That(activity.SyncRuleId, Is.Null, "like the synchronous deletion, the Activity records no rule id");
+            Assert.That(activity.ConnectedSystemId, Is.EqualTo(ctx.Rule.ConnectedSystemId));
+            Assert.That(activity.ChangeReason, Is.EqualTo("decommissioning HR"));
+            Assert.That(activity.InitiatedById, Is.EqualTo(ctx.User.Id));
+            Assert.That(activity.InitiatedByType, Is.EqualTo(ActivityInitiatorType.User));
+        }
+    }
+
+    [Test]
+    public async Task DeleteSyncRuleAsync_RecallChosenUnderAParentActivity_ParentsTheQueuedDeleteActivityUnderItAsync()
+    {
+        var ctx = await SetUpChoiceTopologyAsync(seedContributedValues: true);
+        var parent = new Activity
+        {
+            TargetName = "HR Source",
+            TargetType = ActivityTargetType.ConnectedSystem,
+            TargetOperationType = ActivityTargetOperationType.ImportSchema,
+            Status = ActivityStatus.InProgress,
+            Executed = DateTime.UtcNow
+        };
+        DbContext.Activities.Add(parent);
+        await DbContext.SaveChangesAsync();
+
+        await Jim.ConnectedSystems.DeleteSyncRuleAsync(ctx.Rule, ctx.User, "schema refresh", parentActivityId: parent.Id);
+
+        var activity = DbContext.DeleteSyncRuleWorkerTasks.Single().Activity;
+        Assert.That(activity.ParentActivityId, Is.EqualTo(parent.Id),
+            "a deletion made as part of a larger decision reads as one action, as the synchronous path does");
+    }
+
+    [Test]
+    public async Task ExecuteSyncRuleDeletionRecallAsync_FinalStep_DeletesOnTheTaskActivityWithoutAChildOrCompletingItAsync()
+    {
+        var ctx = await SetUpSoleContributorWithExportTargetAsync();
+        await RunFullSyncAsync(ctx.Hr);
+        var (task, activity) = await DisableRuleAndBuildTaskAsync(ctx.HrImportRule);
+        activity.ChangeReason = "decommissioning HR";
+
+        await Jim.ConnectedSystems.ExecuteSyncRuleDeletionRecallAsync(task);
+
+        var persisted = DbContext.Activities.Single(a => a.Id == activity.Id);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(await DbContext.SyncRules.FindAsync(ctx.HrImportRule.Id), Is.Null, "the rule is deleted");
+            Assert.That(DbContext.Activities.Any(a => a.ParentActivityId == activity.Id && a.TargetOperationType == ActivityTargetOperationType.Delete),
+                Is.False, "the deletion is recorded on the task's own Activity, with no child Delete Activity");
+            Assert.That(persisted.Status, Is.EqualTo(ActivityStatus.InProgress),
+                "completion belongs to the worker boundary, which also fails the Activity when the recall is held back");
+            Assert.That(persisted.ChangeReason, Is.EqualTo("decommissioning HR"), "the reason entered at queue time survives the tombstone capture");
         }
     }
 
@@ -126,7 +192,7 @@ public class SyncRuleDeletionRecallWorkflowTests : WorkflowTestBase
             Assert.That(persistedRule, Is.Null, "keep deletes the rule synchronously, exactly as today");
             Assert.That(DbContext.DeleteSyncRuleWorkerTasks.Any(), Is.False, "keep must queue nothing");
             Assert.That(result.RecallQueued, Is.False);
-            Assert.That(result.RecallActivityId, Is.Null);
+            Assert.That(result.DeletionActivityId, Is.Null);
             Assert.That(survivingValues, Has.Count.EqualTo(3), "the contributed values must remain in place");
             Assert.That(survivingValues.Select(v => v.ContributedBySyncRuleId), Has.All.Null,
                 "provenance must be nulled by the rule deletion (the ON DELETE SET NULL end state)");
@@ -148,7 +214,7 @@ public class SyncRuleDeletionRecallWorkflowTests : WorkflowTestBase
             Assert.That(persistedRule, Is.Null, "no contributed values means the synchronous delete path, as today");
             Assert.That(DbContext.DeleteSyncRuleWorkerTasks.Any(), Is.False, "nothing must be queued");
             Assert.That(result.RecallQueued, Is.False);
-            Assert.That(result.RecallActivityId, Is.Null);
+            Assert.That(result.DeletionActivityId, Is.Null);
             Assert.That(result.AffectedValueCount, Is.Zero);
             Assert.That(result.AffectedObjectCount, Is.Zero);
         }
@@ -513,7 +579,10 @@ public class SyncRuleDeletionRecallWorkflowTests : WorkflowTestBase
         {
             TargetName = rule.Name,
             TargetType = ActivityTargetType.SynchronisationRule,
-            TargetOperationType = ActivityTargetOperationType.RecallAttributeValues,
+            TargetOperationType = ActivityTargetOperationType.Delete,
+            InitiatedByType = ActivityInitiatorType.User,
+            InitiatedById = Guid.NewGuid(),
+            InitiatedByName = "Test Administrator",
             Status = ActivityStatus.InProgress,
             ConnectedSystemId = rule.ConnectedSystemId,
             Executed = DateTime.UtcNow

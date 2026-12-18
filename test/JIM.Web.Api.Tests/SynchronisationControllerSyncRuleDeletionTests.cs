@@ -154,9 +154,10 @@ public class SynchronisationControllerSyncRuleDeletionTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(accepted.RouteName, Is.EqualTo("GetActivity"),
-                "the 202 must point at the recall Activity so callers can monitor it");
+                "the 202 must point at the deletion Activity so callers can monitor it");
             Assert.That(accepted.RouteValues?["id"], Is.EqualTo(_generatedActivityId));
-            Assert.That(dto!.RecallActivityId, Is.EqualTo(_generatedActivityId));
+            Assert.That(dto!.ActivityId, Is.EqualTo(_generatedActivityId));
+            Assert.That(dto!.RecallActivityId, Is.EqualTo(dto!.ActivityId), "the deprecated alias carries the same Activity");
             Assert.That(dto!.AffectedValueCount, Is.EqualTo(3));
             Assert.That(dto!.AffectedObjectCount, Is.EqualTo(2));
         }

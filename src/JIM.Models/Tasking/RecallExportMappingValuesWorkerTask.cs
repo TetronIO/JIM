@@ -1,6 +1,8 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using System.ComponentModel.DataAnnotations.Schema;
+
 namespace JIM.Models.Tasking;
 
 /// <summary>
@@ -21,6 +23,14 @@ public class RecallExportMappingValuesWorkerTask : WorkerTask
     /// The id of the Connected System attribute the removed mapping wrote.
     /// </summary>
     public int ConnectedSystemAttributeId { get; set; }
+
+    /// <summary>
+    /// The Activity of the rule update that removed the mapping. Transient (never persisted on the task): it is set on the
+    /// task's Activity when the task is created, so the recall appears under the update that caused it. Null when the recall
+    /// is queued outside an update.
+    /// </summary>
+    [NotMapped]
+    public Guid? ParentActivityId { get; set; }
 
     public RecallExportMappingValuesWorkerTask()
     {

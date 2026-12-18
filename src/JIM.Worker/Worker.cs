@@ -667,7 +667,8 @@ public class Worker : BackgroundService
                                         {
                                             // the server owns the recall and the final rule deletion (value
                                             // withdrawal by provenance, re-election, Pending Export staging,
-                                            // per-object results); this boundary owns the Activity's fate.
+                                            // per-object results, all recorded on the rule's Delete Activity);
+                                            // this boundary owns the Activity's fate.
                                             await EnsureExportRuleCoverageRecordedAsync("DeleteSyncRuleWorkerTask", cancellationTokenSource.Token);
                                             await taskJim.ConnectedSystems.ExecuteSyncRuleDeletionRecallAsync(deleteSyncRuleTask);
                                             // A recall that could not find some of the objects it was to visit carries a warning (#3294): complete with it.
@@ -693,7 +694,7 @@ public class Worker : BackgroundService
                                             }
                                             catch (Exception failEx)
                                             {
-                                                Log.Error(failEx, "ExecuteAsync: Additionally failed to mark the Synchronisation Rule deletion recall Activity as failed.");
+                                                Log.Error(failEx, "ExecuteAsync: Additionally failed to mark the Synchronisation Rule deletion Activity as failed.");
                                             }
                                         }
                                         finally

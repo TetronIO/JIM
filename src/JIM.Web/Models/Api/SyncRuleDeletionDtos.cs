@@ -13,7 +13,13 @@ namespace JIM.Web.Models.Api;
 public class SyncRuleDeletionQueuedResponse
 {
     /// <summary>
-    /// The ID of the Activity recalling the values. The Synchronisation Rule is deleted as its last step.
+    /// The ID of the deletion's Activity: the Synchronisation Rule's Delete, attributed to whoever deleted it. It records the
+    /// recall of the rule's values as the worker does it, and the deletion of the rule as its last step.
+    /// </summary>
+    public Guid ActivityId { get; set; }
+
+    /// <summary>
+    /// Deprecated: the same value as the deletion's Activity ID; it will be removed in JIM 2.0.
     /// </summary>
     public Guid RecallActivityId { get; set; }
 
