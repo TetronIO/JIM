@@ -76,4 +76,16 @@ public class SyncRuleDeletionRecallResult
     /// provenance, so a caller must not sever it (by deleting the rule) while any is held back.
     /// </summary>
     public int MetaverseObjectsHeldBack { get; set; }
+
+    /// <summary>
+    /// How many of the Connected System Objects an export Synchronisation Rule's recall changed were ones the rule manages
+    /// (it provisioned them or joined them by export matching), rather than ones it only covers.
+    /// </summary>
+    public int ManagedConnectedSystemObjectsRecalled { get; set; }
+
+    /// <summary>
+    /// How many Connected System Objects the recall was to visit but could not find (re-joined elsewhere since the coverage was
+    /// recorded, for example), so nothing was recalled from them.
+    /// </summary>
+    public int ConnectedSystemObjectsNotFound { get; set; }
 }

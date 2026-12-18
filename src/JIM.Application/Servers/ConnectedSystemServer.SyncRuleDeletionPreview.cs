@@ -39,6 +39,14 @@ public partial class ConnectedSystemServer
         Application.SyncRepo.GetExportRuleManagedObjectCountAsync(syncRuleId);
 
     /// <summary>
+    /// How many Connected System Objects deleting an export Synchronisation Rule would hand to another export rule (#3293).
+    /// </summary>
+    internal async Task<int> GetExportRuleHandOverCountAsync(int syncRuleId) =>
+        await Application.Repository.ConnectedSystems.GetSyncRuleAsync(syncRuleId) is { Direction: SyncRuleDirection.Export } rule
+            ? await CountExportRuleHandOversAsync(rule)
+            : 0;
+
+    /// <summary>
     /// The size of a Synchronisation Rule deletion preview: the objects the real deletion walks (the Metaverse Objects holding
     /// values the rule contributed, or the Connected System Objects an export rule covers), by the attributes the rule maps, each of which an
     /// object can move.
@@ -49,9 +57,11 @@ public partial class ConnectedSystemServer
         if (rule == null)
             return new PreviewCostEstimate(0, 1);
 
+        // An export rule's walk is the objects it covers that hold what it wrote, then every object it manages (#3293).
         var objects = rule.Direction == SyncRuleDirection.Import
             ? (await Application.SyncRepo.GetMetaverseObjectIdsWithValuesContributedBySyncRuleAsync(syncRuleId)).Count
-            : (await Application.SyncRepo.GetExportRuleCoveredValueCountsAsync(syncRuleId, [])).AccountCount;
+            : (await Application.SyncRepo.GetExportRuleCoveredValueCountsAsync(syncRuleId, RecallableAttributesOf(rule, null).Keys.ToList())).AccountCount +
+              await Application.SyncRepo.GetExportRuleManagedObjectCountAsync(syncRuleId);
         return new PreviewCostEstimate(objects, Math.Max(1, rule.AttributeFlowRules.Count));
     }
 
@@ -66,7 +76,9 @@ public partial class ConnectedSystemServer
     /// <item><b>Import rule, Recall</b>: the recall <see cref="RecallSyncRuleContributedValuesAsync"/> performs, by the same
     /// re-election, the export consequences, and the objects it would hold back.</item>
     /// <item><b>Export rule, Recall</b>: what <see cref="RecallExportRuleValuesAsync"/> clears from each Connected System Object the rule
-    /// covers, except what another covering rule still writes.</item>
+    /// covers or manages, except what another covering rule still writes.</item>
+    /// <item><b>Export rule, both options</b>: each Connected System Object the rule manages that another enabled provisioning export rule
+    /// covers, handed to that rule (<see cref="HandOverDepartingExportRuleObjectsAsync"/>).</item>
     /// </list>
     /// </summary>
     /// <remarks>
@@ -106,6 +118,10 @@ public partial class ConnectedSystemServer
                 await foreach (var delta in PreviewExportRuleRecallAsync(guard, rule, allSyncRules, counts, cancellationToken))
                     yield return delta;
             }
+
+            // The managed objects another provisioning export rule covers go to it, under Keep as under Recall (#3293).
+            await foreach (var delta in PreviewExportRuleHandOversAsync(guard, rule, allSyncRules, counts, cancellationToken))
+                yield return delta;
         }
         else if (keepContributedValues)
         {
@@ -269,8 +285,9 @@ public partial class ConnectedSystemServer
 
     /// <summary>
     /// Recall for an export rule: a read-only mirror of <see cref="RecallExportRuleValuesAsync"/>. Pages the Connected System Objects the
-    /// rule covers, plans the clears with the engine's own <see cref="SyncEngine.PlanExportRuleRecall"/> against the other
-    /// rules still covering each Connected System Object, and reports each Connected System Object's clears in the shape the outbound preview uses.
+    /// rule covers, then those it manages (#3293), plans the clears with the engine's own <see cref="SyncEngine.PlanExportRuleRecall"/>
+    /// against the other rules still covering each Connected System Object, and reports each Connected System Object's clears in the
+    /// shape the outbound preview uses.
     /// </summary>
     private async IAsyncEnumerable<PreviewDelta> PreviewExportRuleRecallAsync(
         ReadOnlySyncRepositoryGuard guard, SyncRule rule, List<SyncRule> allSyncRules,
@@ -291,45 +308,112 @@ public partial class ConnectedSystemServer
                 break;
             after = page[^1].ConnectedSystemObjectId;
 
-            var deltas = new List<PreviewDelta>();
-            await using (await guard.BeginRollbackOnlyTransactionAsync())
-            {
-                var mvoIds = page.Select(entry => entry.MetaverseObjectId).Distinct().ToList();
-                await new ExportEvaluationServer(Application, guard).RefreshExportEvaluationCacheForPageAsync(cache, mvoIds);
-                var mvos = (await guard.GetMetaverseObjectsByIdsNoTrackingAsync(mvoIds)).ToDictionary(mvo => mvo.Id);
-
-                foreach (var entry in page)
-                {
-                    if (!mvos.TryGetValue(entry.MetaverseObjectId, out var mvo) ||
-                        !cache.CsoLookup.TryGetValue((entry.MetaverseObjectId, rule.ConnectedSystemId), out var account) ||
-                        account.Id != entry.ConnectedSystemObjectId || account.Status != ConnectedSystemObjectStatus.Normal)
-                        continue;
-
-                    var stillCovering = ExportRulesStillCoveringAccount(otherExportRules, account, cache);
-                    var changes = SyncEngine.PlanExportRuleRecall(rule, stillCovering, attributeId =>
-                        cache.CsoAttributeValues[(account.Id, attributeId)].Any() ||
-                        cache.PartiallyLoadedCsoAttributeValues.ContainsKey((account.Id, attributeId)));
-                    if (changes.Count == 0)
-                        continue;
-
-                    deltas.Add(new PreviewDelta(ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled,
-                        ObjectDisplayName: mvo.NameOrId,
-                        ObjectTypeName: mvo.Type?.Name,
-                        MetaverseObjectTypeId: mvo.Type?.Id,
-                        MetaverseObjectId: mvo.Id,
-                        ConnectedSystemObjectId: account.Id,
-                        ConnectedSystemId: account.ConnectedSystemId,
-                        OldValue: rule.Name,
-                        NewValue: string.Join(", ", changes.Select(change => change.Attribute?.Name ?? change.AttributeId.ToString(System.Globalization.CultureInfo.InvariantCulture)))));
-                    counts.Objects++;
-                }
-            }
-
             // Yielded only once the page's scope has closed.
-            foreach (var delta in deltas)
-            {
-                counts.Deltas++;
+            foreach (var delta in await PreviewExportRuleRecallPageAsync(guard, rule, page, otherExportRules, cache, counts))
                 yield return delta;
+        }
+
+        after = Guid.Empty;
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var page = await guard.GetExportRuleManagedAccountPageAsync(rule.Id, after, SyncRuleDeletionPreviewBatchSize);
+            if (page.Count == 0)
+                break;
+            after = page[^1].ConnectedSystemObjectId;
+
+            foreach (var delta in await PreviewExportRuleRecallPageAsync(guard, rule, page, otherExportRules, cache, counts))
+                yield return delta;
+        }
+    }
+
+    /// <summary>
+    /// One page of <see cref="PreviewExportRuleRecallAsync"/>, whether its Connected System Objects are covered or managed by the
+    /// rule: the deltas for the objects the recall would change, read inside a transaction that is always rolled back.
+    /// </summary>
+    private async Task<List<PreviewDelta>> PreviewExportRuleRecallPageAsync(
+        ReadOnlySyncRepositoryGuard guard, SyncRule rule, List<(Guid ConnectedSystemObjectId, Guid MetaverseObjectId)> page,
+        List<SyncRule> otherExportRules, ExportEvaluationCache cache, SyncRuleDeletionPreviewCounts counts)
+    {
+        var deltas = new List<PreviewDelta>();
+        await using (await guard.BeginRollbackOnlyTransactionAsync())
+        {
+            var mvoIds = page.Select(entry => entry.MetaverseObjectId).Distinct().ToList();
+            await new ExportEvaluationServer(Application, guard).RefreshExportEvaluationCacheForPageAsync(cache, mvoIds);
+            var mvos = (await guard.GetMetaverseObjectsByIdsNoTrackingAsync(mvoIds)).ToDictionary(mvo => mvo.Id);
+
+            foreach (var entry in page)
+            {
+                if (!mvos.TryGetValue(entry.MetaverseObjectId, out var mvo) ||
+                    !cache.CsoLookup.TryGetValue((entry.MetaverseObjectId, rule.ConnectedSystemId), out var account) ||
+                    account.Id != entry.ConnectedSystemObjectId || account.Status != ConnectedSystemObjectStatus.Normal)
+                    continue;
+
+                var stillCovering = ExportRulesStillCoveringAccount(otherExportRules, account, cache);
+                var changes = SyncEngine.PlanExportRuleRecall(rule, stillCovering, attributeId =>
+                    cache.CsoAttributeValues[(account.Id, attributeId)].Any() ||
+                    cache.PartiallyLoadedCsoAttributeValues.ContainsKey((account.Id, attributeId)));
+                if (changes.Count == 0)
+                    continue;
+
+                deltas.Add(new PreviewDelta(ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled,
+                    ObjectDisplayName: mvo.NameOrId,
+                    ObjectTypeName: mvo.Type?.Name,
+                    MetaverseObjectTypeId: mvo.Type?.Id,
+                    MetaverseObjectId: mvo.Id,
+                    ConnectedSystemObjectId: account.Id,
+                    ConnectedSystemId: account.ConnectedSystemId,
+                    OldValue: rule.Name,
+                    NewValue: string.Join(", ", changes.Select(change => change.Attribute?.Name ?? change.AttributeId.ToString(System.Globalization.CultureInfo.InvariantCulture)))));
+                counts.Objects++;
+            }
+        }
+
+        counts.Deltas += deltas.Count;
+        return deltas;
+    }
+
+    /// <summary>
+    /// The hand-overs deleting an export rule would make (#3293): a read-only mirror of
+    /// <see cref="HandOverDepartingExportRuleObjectsAsync"/>, through the same candidate selection and the same repository
+    /// predicate, one delta per Connected System Object, shaped as the outbound preview shapes a hand-over (the departed rule, then
+    /// the rule that takes the object over).
+    /// </summary>
+    private async IAsyncEnumerable<PreviewDelta> PreviewExportRuleHandOversAsync(
+        ReadOnlySyncRepositoryGuard guard, SyncRule rule, List<SyncRule> allSyncRules,
+        SyncRuleDeletionPreviewCounts counts, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        var candidates = ExportRuleHandOverCandidates(allSyncRules, rule).ToDictionary(candidate => candidate.Id);
+        if (candidates.Count == 0)
+            yield break;
+
+        var after = Guid.Empty;
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var page = await guard.GetExportRuleHandOverPageAsync(rule.Id, candidates.Keys.ToList(), after, SyncRuleDeletionPreviewBatchSize);
+            if (page.Count == 0)
+                break;
+            after = page[^1].ConnectedSystemObjectId;
+
+            var mvos = (await guard.GetMetaverseObjectsByIdsNoTrackingAsync(page.Select(entry => entry.MetaverseObjectId).Distinct().ToList()))
+                .ToDictionary(mvo => mvo.Id);
+            foreach (var entry in page)
+            {
+                var mvo = mvos.GetValueOrDefault(entry.MetaverseObjectId);
+                var covering = candidates[entry.SyncRuleId];
+                counts.Deltas++;
+                yield return new PreviewDelta(ActivityRunProfileExecutionItemSyncOutcomeType.HandedToAnotherExportRule,
+                    ObjectDisplayName: mvo?.NameOrId ?? entry.MetaverseObjectId.ToString(),
+                    ObjectTypeName: mvo?.Type?.Name,
+                    MetaverseObjectTypeId: mvo?.Type?.Id,
+                    MetaverseObjectId: entry.MetaverseObjectId,
+                    ConnectedSystemObjectId: entry.ConnectedSystemObjectId,
+                    ConnectedSystemId: rule.ConnectedSystemId,
+                    OldValue: rule.Name,
+                    NewValue: covering.Name,
+                    SyncRuleId: covering.Id,
+                    SyncRuleName: covering.Name);
             }
         }
     }

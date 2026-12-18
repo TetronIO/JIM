@@ -11686,33 +11686,60 @@ public partial class ConnectedSystemServer
 
     /// <summary>
     /// What deleting an export rule, or the mapping writing <paramref name="connectedSystemAttributeId"/>, with Recall would
-    /// clear (#2826): the values of each attribute Recall can clear (<see cref="SyncEngine.RecallCanClear"/>) on the accounts
-    /// the rule's coverage record lists, and how many accounts hold any. Empty until the rule's existing coverage has been
-    /// recorded, since until then the record may list accounts it never wrote to, and Recall acts on none of them.
+    /// clear (#2826, #3293): the values of each attribute Recall can clear (<see cref="SyncEngine.RecallCanClear"/>) on the objects
+    /// the rule's coverage record lists (once that has been recorded, since until then it may list objects the rule never wrote to) and
+    /// on the objects the rule manages, and how many objects hold any. Also, for the whole rule, how many objects it manages and how
+    /// many another export rule would take over.
     /// </summary>
     private async Task<ContributedValuesSummary> GetExportRuleRecallSummaryAsync(SyncRule exportRule, int? connectedSystemAttributeId = null)
     {
         var summary = new ContributedValuesSummary { Holder = ContributedValuesHolder.ConnectedSystemObjects };
-        if (exportRule.CoverageRecordedAt == null)
-            return summary;
 
         var attributes = RecallableAttributesOf(exportRule, connectedSystemAttributeId);
-        if (attributes.Count == 0)
-            return summary;
+        if (attributes.Count > 0)
+        {
+            // The objects the rule covers without managing (only once its coverage has been recorded, since until then the record may
+            // list objects it never wrote to), and the objects it manages, which are never in its coverage record (#3293). Disjoint,
+            // so the counts add.
+            var attributeIds = attributes.Keys.ToList();
+            var rows = new Dictionary<int, (int Values, int Objects)>();
+            var totalObjects = 0;
+            var countSets = new List<JIM.Models.Logic.DTOs.ExportRuleCoveredValueCounts>();
+            if (exportRule.CoverageRecordedAt != null)
+                countSets.Add(await Application.SyncRepo.GetExportRuleCoveredValueCountsAsync(exportRule.Id, attributeIds));
+            countSets.Add(await Application.SyncRepo.GetExportRuleManagedValueCountsAsync(exportRule.Id, attributeIds));
 
-        var counts = await Application.SyncRepo.GetExportRuleCoveredValueCountsAsync(exportRule.Id, attributes.Keys.ToList());
-        summary.Attributes = counts.Attributes
-            .Where(row => attributes.ContainsKey(row.AttributeId))
-            .Select(row => new ContributedValuesAttributeSummary
+            foreach (var counts in countSets)
             {
-                AttributeId = row.AttributeId,
-                AttributeName = attributes[row.AttributeId],
-                ValueCount = row.ValueCount,
-                ObjectCount = row.AccountCount
-            })
-            .OrderBy(attribute => attribute.AttributeName, StringComparer.Ordinal)
-            .ToList();
-        summary.TotalObjects = counts.AccountCount;
+                totalObjects += counts.AccountCount;
+                foreach (var row in counts.Attributes.Where(row => attributes.ContainsKey(row.AttributeId)))
+                {
+                    var held = rows.GetValueOrDefault(row.AttributeId);
+                    rows[row.AttributeId] = (held.Values + row.ValueCount, held.Objects + row.AccountCount);
+                }
+            }
+
+            summary.Attributes = rows
+                .Select(row => new ContributedValuesAttributeSummary
+                {
+                    AttributeId = row.Key,
+                    AttributeName = attributes[row.Key],
+                    ValueCount = row.Value.Values,
+                    ObjectCount = row.Value.Objects
+                })
+                .OrderBy(attribute => attribute.AttributeName, StringComparer.Ordinal)
+                .ToList();
+            summary.TotalObjects = totalObjects;
+        }
+
+        // What deleting the whole rule leaves behind, and what it hands on, whichever option is chosen (#3293). Not asked of one
+        // mapping's removal, which deletes no rule.
+        if (connectedSystemAttributeId == null)
+        {
+            summary.ManagedObjects = await Application.SyncRepo.GetExportRuleManagedObjectCountAsync(exportRule.Id);
+            summary.ObjectsToHandOver = await CountExportRuleHandOversAsync(exportRule);
+        }
+
         return summary;
     }
 
@@ -11876,6 +11903,21 @@ public partial class ConnectedSystemServer
             await Application.Activities.CreateActivityAsync(activity, initiatedByApiKey);
         else
             await Application.Activities.CreateActivityAsync(activity, initiatedBy);
+
+        // An export rule's managed Connected System Objects another provisioning export rule covers are handed to it before the rule goes
+        // (#3293): deleting the rule clears every join's rule, after which nothing could hand them over. Recall or Keep, a rule with
+        // no values to recall lands here too, so this is the one place the synchronous path hands over.
+        if (syncRule.Id > 0 && syncRule.Direction == SyncRuleDirection.Export)
+        {
+            var handedOver = await HandOverDepartingExportRuleObjectsAsync(syncRule, activity);
+            if (handedOver > 0)
+            {
+                activity.MessageDetail = !recallContributedValues && result.AffectedValueCount > 0
+                    ? ActivityMessage.Create(nameof(ActivityMessages.ExportValuesKeptWithHandOver), result.AffectedValueCount, result.AffectedObjectCount, handedOver)
+                    : ActivityMessage.Create(nameof(ActivityMessages.ExportRuleObjectsHandedOverOnDeletion), handedOver);
+                await Application.Repository.Activity.UpdateActivityAsync(activity);
+            }
+        }
 
         await DeleteSyncRuleCoreAsync(syncRule, activity, changeReason);
         return result;

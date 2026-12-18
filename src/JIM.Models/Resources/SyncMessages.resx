@@ -106,4 +106,8 @@
   <data name="ExportJoinKeptAfterDisableScopeUndecided" xml:space="preserve">
     <value>The account was disabled, but its join was kept: JIM could not decide whether an import rule still has the object in scope.</value>
   </data>
+  <data name="ExportRuleHandOverOnDeletion" xml:space="preserve">
+    <value>'{0}' was deleted. '{1}' covers this object, so it now manages it.</value>
+    <comment>{0} is the deleted rule, {1} the rule that manages the object now</comment>
+  </data>
 </root>

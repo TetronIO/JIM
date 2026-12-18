@@ -19,7 +19,7 @@ public class SyncRuleDeletionQueuedResponse
 
     /// <summary>
     /// How many values the Synchronisation Rule contributed when the deletion was asked for: Metaverse attribute values
-    /// for an import rule, and for an export rule the values it wrote to the Connected System Objects it covers alongside other rules.
+    /// for an import rule, and for an export rule the values it wrote to the Connected System Objects it covers or manages.
     /// </summary>
     public int AffectedValueCount { get; set; }
 
@@ -57,7 +57,7 @@ public class ContributedValuesSummaryDto
     /// <summary>
     /// What holds the values: <c>MetaverseObjects</c> for an import rule or mapping, whose attributes are Metaverse
     /// Attributes; <c>ConnectedSystemObjects</c> for an export rule or mapping, whose attributes are Connected System
-    /// attributes on the Connected System Objects the rule covers alongside other rules. The object counts are of that kind.
+    /// attributes on the Connected System Objects the rule covers or manages. The object counts are of that kind.
     /// </summary>
     public ContributedValuesHolder Holder { get; set; }
 
@@ -72,6 +72,21 @@ public class ContributedValuesSummaryDto
     /// </summary>
     public int TotalObjects { get; set; }
 
+    /// <summary>
+    /// For an export rule's whole-rule summary: how many Connected System Objects the rule manages, that is, the ones it
+    /// provisioned or joined by export matching. They are counted in <c>TotalObjects</c> too. Zero for an import rule, for a
+    /// single Attribute Flow mapping, and for an export rule that manages no objects.
+    /// </summary>
+    public int ManagedObjects { get; set; }
+
+    /// <summary>
+    /// For an export rule's whole-rule summary: how many of the <c>ManagedObjects</c> another enabled export rule would take
+    /// over if this rule were deleted, because it provisions the same Object Type and covers the object (the lowest rule id
+    /// wins if several do). The rest stay joined, managed by no export rule, and are never deprovisioned. Zero wherever
+    /// <c>ManagedObjects</c> is zero.
+    /// </summary>
+    public int ObjectsToHandOver { get; set; }
+
     public static ContributedValuesSummaryDto FromModel(ContributedValuesSummary model)
     {
         return new ContributedValuesSummaryDto
@@ -79,7 +94,9 @@ public class ContributedValuesSummaryDto
             Attributes = model.Attributes.Select(ContributedValuesAttributeSummaryDto.FromModel).ToList(),
             Holder = model.Holder,
             TotalValues = model.TotalValues,
-            TotalObjects = model.TotalObjects
+            TotalObjects = model.TotalObjects,
+            ManagedObjects = model.ManagedObjects,
+            ObjectsToHandOver = model.ObjectsToHandOver
         };
     }
 }

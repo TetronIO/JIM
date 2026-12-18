@@ -20,7 +20,7 @@ using Serilog;
 namespace JIM.Application.Servers;
 
 /// <summary>
-/// Recall of what an export Synchronisation Rule wrote to the accounts it covers (#2826), when the rule is deleted, or one of
+/// Recall of what an export Synchronisation Rule wrote to the Connected System Objects it covers or manages (#2826, #3293), when the rule is deleted, or one of
 /// its Attribute Flow mappings is removed, with Recall chosen: the clearing changes are staged on each account's Pending
 /// Export, and each account is recorded on the task's Activity.
 /// </summary>
@@ -99,10 +99,14 @@ public partial class ConnectedSystemServer
         var otherExportRules = OtherEnabledExportRules(allSyncRules, syncRule);
         var cache = await Application.ExportEvaluation.BuildExportEvaluationCacheAsync(allSyncRules, [syncRule.ConnectedSystemId]);
 
-        activity.ObjectsToProcess = (await Application.SyncRepo.GetExportRuleCoveredValueCountsAsync(syncRule.Id, recallableAttributeIds)).AccountCount;
+        var coveredCounts = await Application.SyncRepo.GetExportRuleCoveredValueCountsAsync(syncRule.Id, recallableAttributeIds);
+        var managedCounts = await Application.SyncRepo.GetExportRuleManagedValueCountsAsync(syncRule.Id, recallableAttributeIds);
+        activity.ObjectsToProcess = coveredCounts.AccountCount + managedCounts.AccountCount;
         activity.ObjectsProcessed = 0;
         await Application.Repository.Activity.UpdateActivityAsync(activity);
 
+        // The objects the rule covers without managing (its coverage record), then the objects it manages (its join: it provisioned
+        // them or joined them by export matching, #3293). The two sets are disjoint, and one body recalls a page of either.
         var notFound = 0;
         var after = Guid.Empty;
         while (true)
@@ -111,66 +115,101 @@ public partial class ConnectedSystemServer
             if (page.Count == 0)
                 break;
             after = page[^1].ConnectedSystemObjectId;
+            notFound = await RecallExportRulePageAsync(syncRule, departing, activity, detailMessageKey, page, otherExportRules, cache, result, notFound, managed: false);
+        }
 
-            var mvoIds = page.Select(entry => entry.MetaverseObjectId).Distinct().ToList();
-            await Application.ExportEvaluation.RefreshExportEvaluationCacheForPageAsync(cache, mvoIds);
-            var mvos = (await Application.SyncRepo.GetMetaverseObjectsByIdsNoTrackingAsync(mvoIds)).ToDictionary(mvo => mvo.Id);
+        after = Guid.Empty;
+        while (true)
+        {
+            var page = await Application.SyncRepo.GetExportRuleManagedAccountPageAsync(syncRule.Id, after, ExportRecallPageSize);
+            if (page.Count == 0)
+                break;
+            after = page[^1].ConnectedSystemObjectId;
+            notFound = await RecallExportRulePageAsync(syncRule, departing, activity, detailMessageKey, page, otherExportRules, cache, result, notFound, managed: true);
+        }
 
-            var items = new List<ActivityRunProfileExecutionItem>();
-            var pairs = page
-                .Select(entry => (Entry: entry, Mvo: mvos.GetValueOrDefault(entry.MetaverseObjectId),
-                    Account: cache.CsoLookup.TryGetValue((entry.MetaverseObjectId, syncRule.ConnectedSystemId), out var account) && account.Id == entry.ConnectedSystemObjectId ? account : null))
-                .ToList();
-
-            // A covered Connected System Object the cache cannot supply is not recalled. That can be legitimate (the object was
-            // re-joined elsewhere since coverage was recorded), so the run carries on, but it is never skipped silently.
-            foreach (var missing in pairs.Where(pair => pair.Mvo == null || pair.Account == null))
-            {
-                notFound++;
-                if (notFound <= ExportRecallMaxNotFoundLogged)
-                    Log.Warning("RecallExportRuleValuesAsync: Synchronisation Rule {SyncRuleId} covers Connected System Object {ConnectedSystemObjectId} " +
-                                "(Metaverse Object {MetaverseObjectId}) but it was not found for recall; nothing was recalled from it.",
-                        syncRule.Id, missing.Entry.ConnectedSystemObjectId, missing.Entry.MetaverseObjectId);
-            }
-
-            var accounts = pairs
-                .Where(pair => pair.Mvo != null && pair.Account is { Status: ConnectedSystemObjectStatus.Normal })
-                .Select(pair => (Mvo: pair.Mvo!, Account: pair.Account!));
-            foreach (var (mvo, account) in accounts)
-            {
-                var stillCovering = ExportRulesStillCoveringAccount(otherExportRules, account, cache);
-                var changes = SyncEngine.PlanExportRuleRecall(departing, stillCovering, attributeId =>
-                    cache.CsoAttributeValues[(account.Id, attributeId)].Any() ||
-                    cache.PartiallyLoadedCsoAttributeValues.ContainsKey((account.Id, attributeId)));
-                if (changes.Count == 0)
-                    continue;
-
-                // The clears answer the deletion or removal itself, not the rule or mapping, which no longer exist or no
-                // longer write the attribute: attributed to a rule, they would be withdrawn as having no authority before
-                // they could be exported. The rule's name is kept on each, for the history.
-                foreach (var change in changes)
-                    change.SyncRuleId = null;
-
-                if (await Application.ExportEvaluation.StageExportRuleRecallAsync(mvo, syncRule, changes, cache))
-                    result.PendingExportsStaged++;
-                result.MetaverseObjectsProcessed++;
-                result.ValuesRecalled += changes.Count;
-                result.AttributesCleared += changes.Count;
-                items.Add(BuildExportRecallExecutionItem(mvo, account, syncRule, changes, detailMessageKey));
-            }
-
-            await Application.Activities.AddRunProfileExecutionItemsAsync(activity, items);
-            activity.ObjectsProcessed += items.Count;
+        result.ConnectedSystemObjectsNotFound = notFound;
+        if (notFound > 0)
+        {
+            Log.Warning("RecallExportRuleValuesAsync: Synchronisation Rule {SyncRuleId}: {NotFoundCount} Connected System Object(s) were not found " +
+                        "and nothing was recalled from them.", syncRule.Id, notFound);
+            ActivityMessage.AddWarning(activity, ActivityMessage.Create(nameof(ActivityMessages.ExportRuleRecallObjectsNotFound), notFound));
             await Application.Repository.Activity.UpdateActivityAsync(activity);
         }
 
-        if (notFound > 0)
-            Log.Warning("RecallExportRuleValuesAsync: Synchronisation Rule {SyncRuleId}: {NotFoundCount} covered Connected System Object(s) were not found " +
-                        "and nothing was recalled from them.", syncRule.Id, notFound);
-        Log.Information("RecallExportRuleValuesAsync: Synchronisation Rule {SyncRuleId}: {Processed} Connected System Object(s) changed, " +
-                        "{PendingExportCount} Pending Export(s) staged, {NotFoundCount} not found.",
-            syncRule.Id, result.MetaverseObjectsProcessed, result.PendingExportsStaged, notFound);
+        Log.Information("RecallExportRuleValuesAsync: Synchronisation Rule {SyncRuleId}: {Processed} Connected System Object(s) changed " +
+                        "({ManagedCount} of them managed by the rule), {PendingExportCount} Pending Export(s) staged, {NotFoundCount} not found.",
+            syncRule.Id, result.MetaverseObjectsProcessed, result.ManagedConnectedSystemObjectsRecalled, result.PendingExportsStaged, notFound);
         return result;
+    }
+
+    /// <summary>
+    /// Recalls what <paramref name="departing"/> wrote from one page of Connected System Objects, whether the rule covers them or
+    /// manages them: stages the clears, records each changed object on <paramref name="activity"/> and advances its progress. The
+    /// one implementation behind both of <see cref="RecallExportRuleValuesAsync"/>'s loops.
+    /// </summary>
+    /// <param name="notFoundSoFar">How many objects earlier pages could not supply; the first
+    /// <see cref="ExportRecallMaxNotFoundLogged"/> are logged one by one.</param>
+    /// <param name="managed">Whether the page lists objects the rule manages rather than covers.</param>
+    /// <returns>The running count of objects not found, including this page's.</returns>
+    private async Task<int> RecallExportRulePageAsync(SyncRule syncRule, SyncRule departing, Activity activity, string detailMessageKey,
+        List<(Guid ConnectedSystemObjectId, Guid MetaverseObjectId)> page, List<SyncRule> otherExportRules, ExportEvaluationCache cache,
+        SyncRuleDeletionRecallResult result, int notFoundSoFar, bool managed)
+    {
+        var notFound = notFoundSoFar;
+        var mvoIds = page.Select(entry => entry.MetaverseObjectId).Distinct().ToList();
+        await Application.ExportEvaluation.RefreshExportEvaluationCacheForPageAsync(cache, mvoIds);
+        var mvos = (await Application.SyncRepo.GetMetaverseObjectsByIdsNoTrackingAsync(mvoIds)).ToDictionary(mvo => mvo.Id);
+
+        var items = new List<ActivityRunProfileExecutionItem>();
+        var pairs = page
+            .Select(entry => (Entry: entry, Mvo: mvos.GetValueOrDefault(entry.MetaverseObjectId),
+                Account: cache.CsoLookup.TryGetValue((entry.MetaverseObjectId, syncRule.ConnectedSystemId), out var account) && account.Id == entry.ConnectedSystemObjectId ? account : null))
+            .ToList();
+
+        // A Connected System Object the cache cannot supply is not recalled. That can be legitimate (the object was re-joined
+        // elsewhere since it was recorded or listed), so the run carries on, but it is never skipped silently.
+        foreach (var missing in pairs.Where(pair => pair.Mvo == null || pair.Account == null))
+        {
+            notFound++;
+            if (notFound <= ExportRecallMaxNotFoundLogged)
+                Log.Warning("RecallExportRuleValuesAsync: Synchronisation Rule {SyncRuleId} {Relationship} Connected System Object {ConnectedSystemObjectId} " +
+                            "(Metaverse Object {MetaverseObjectId}) but it was not found for recall; nothing was recalled from it.",
+                    syncRule.Id, managed ? "manages" : "covers", missing.Entry.ConnectedSystemObjectId, missing.Entry.MetaverseObjectId);
+        }
+
+        var accounts = pairs
+            .Where(pair => pair.Mvo != null && pair.Account is { Status: ConnectedSystemObjectStatus.Normal })
+            .Select(pair => (Mvo: pair.Mvo!, Account: pair.Account!));
+        foreach (var (mvo, account) in accounts)
+        {
+            var stillCovering = ExportRulesStillCoveringAccount(otherExportRules, account, cache);
+            var changes = SyncEngine.PlanExportRuleRecall(departing, stillCovering, attributeId =>
+                cache.CsoAttributeValues[(account.Id, attributeId)].Any() ||
+                cache.PartiallyLoadedCsoAttributeValues.ContainsKey((account.Id, attributeId)));
+            if (changes.Count == 0)
+                continue;
+
+            // The clears answer the deletion or removal itself, not the rule or mapping, which no longer exist or no
+            // longer write the attribute: attributed to a rule, they would be withdrawn as having no authority before
+            // they could be exported. The rule's name is kept on each, for the history.
+            foreach (var change in changes)
+                change.SyncRuleId = null;
+
+            if (await Application.ExportEvaluation.StageExportRuleRecallAsync(mvo, syncRule, changes, cache))
+                result.PendingExportsStaged++;
+            result.MetaverseObjectsProcessed++;
+            if (managed)
+                result.ManagedConnectedSystemObjectsRecalled++;
+            result.ValuesRecalled += changes.Count;
+            result.AttributesCleared += changes.Count;
+            items.Add(BuildExportRecallExecutionItem(mvo, account, syncRule, changes, detailMessageKey));
+        }
+
+        await Application.Activities.AddRunProfileExecutionItemsAsync(activity, items);
+        activity.ObjectsProcessed += items.Count;
+        await Application.Repository.Activity.UpdateActivityAsync(activity);
+        return notFound;
     }
 
     /// <summary>
@@ -182,6 +221,17 @@ public partial class ConnectedSystemServer
         allSyncRules
             .Where(rule => rule.Enabled && rule.Direction == SyncRuleDirection.Export && rule.Id != syncRule.Id &&
                            rule.ConnectedSystemId == syncRule.ConnectedSystemId && rule.ConnectedSystemObjectTypeId == syncRule.ConnectedSystemObjectTypeId)
+            .ToList();
+
+    /// <summary>
+    /// The export rules that may take over the Connected System Objects <paramref name="departing"/> manages when it is deleted
+    /// (#3293): the other enabled export rules for the same Object Type of the same Connected System that provision
+    /// (<see cref="SyncRule.ProvisionToConnectedSystem"/>), as an add-on rule that only writes attributes never takes an object over. Each
+    /// still has to cover a given object to take it. One selection, shared by the impact summary, the preview and the deletion.
+    /// </summary>
+    internal static List<SyncRule> ExportRuleHandOverCandidates(IEnumerable<SyncRule> allSyncRules, SyncRule departing) =>
+        OtherEnabledExportRules(allSyncRules, departing)
+            .Where(rule => rule.ProvisionToConnectedSystem == true)
             .ToList();
 
     /// <summary>

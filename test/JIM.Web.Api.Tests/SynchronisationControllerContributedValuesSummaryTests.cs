@@ -263,4 +263,40 @@ public class SynchronisationControllerContributedValuesSummaryTests
     }
 
     #endregion
+
+    #region Managed objects (#3293)
+
+    [Test]
+    public void ContributedValuesSummaryDto_FromModel_CarriesManagedObjectsAndHandOverCounts()
+    {
+        var model = new ContributedValuesSummary
+        {
+            Holder = ContributedValuesHolder.ConnectedSystemObjects,
+            TotalObjects = 10,
+            ManagedObjects = 7,
+            ObjectsToHandOver = 3
+        };
+
+        var dto = ContributedValuesSummaryDto.FromModel(model);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(dto.ManagedObjects, Is.EqualTo(7));
+            Assert.That(dto.ObjectsToHandOver, Is.EqualTo(3));
+        }
+    }
+
+    [Test]
+    public void ContributedValuesSummaryDto_FromModel_ImportRuleSummary_ReportsNoManagedObjects()
+    {
+        var dto = ContributedValuesSummaryDto.FromModel(new ContributedValuesSummary { TotalObjects = 2 });
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(dto.ManagedObjects, Is.EqualTo(0));
+            Assert.That(dto.ObjectsToHandOver, Is.EqualTo(0));
+        }
+    }
+
+    #endregion
 }

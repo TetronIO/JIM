@@ -121,6 +121,12 @@ public partial class ConnectedSystemServer
             }
         }
 
+        // An export rule's managed Connected System Objects another provisioning export rule covers go to it, under Recall as under
+        // Keep (#3293), after the recall (which counts the covering rule's coverage as it stood, so what it writes is kept) and before the
+        // deletion (which clears every join's rule).
+        if (syncRule.Direction == SyncRuleDirection.Export)
+            result.AccountsHandedToAnotherExportRule = await HandOverDepartingExportRuleObjectsAsync(syncRule, activity);
+
         // FINAL step: delete the rule via the existing delete path (configuration snapshot, priority
         // reconciliation), as a child Activity of the recall so the history reads as one action. Any change
         // reason was recorded on the task's Activity at queue time. The initiator triad survives principal
@@ -144,7 +150,8 @@ public partial class ConnectedSystemServer
         // Complete the task's Activity with summary statistics (the worker's dispatch boundary owns the
         // completion call itself, exactly as it does for the other queued task types).
         activity.MessageDetail = exportRecall
-            ? ActivityMessage.Create(nameof(ActivityMessages.ExportRuleDeletionRecalled), result.AttributesCleared, result.MetaverseObjectsProcessed, result.PendingExportsStaged)
+            ? ActivityMessage.Create(nameof(ActivityMessages.ExportRuleDeletionRecalledWithHandOver), result.AttributesCleared, result.MetaverseObjectsProcessed,
+                result.ManagedConnectedSystemObjectsRecalled, result.PendingExportsStaged, result.AccountsHandedToAnotherExportRule)
             : ActivityMessage.Create(nameof(ActivityMessages.SyncRuleDeletionRecalledWithScopeExits), result.ValuesRecalled, result.MetaverseObjectsProcessed, result.AttributesReElected, result.AttributesCleared, result.PendingExportsStaged,
                 result.ExportRuleValuesRecalled, result.AccountsHandedToAnotherExportRule);
 

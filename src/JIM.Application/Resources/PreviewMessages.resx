@@ -529,7 +529,7 @@
     <comment>{0} is a Synchronisation Rule name; {1} is a Connected System name; {2} is a Metaverse Attribute name. Keep the straight quotes around {2}: the portal swaps that quoted name for an attribute chip.</comment>
   </data>
   <data name="SyncRuleDeletionUnmanagedObjects" xml:space="preserve">
-    <value>Connected System Objects left managed by no export rule: {0}. Deleting an export rule does not hand its Connected System Objects to another export rule; they stay where they are, and later scope exits are decided by the coverage the other export rules record.</value>
+    <value>Connected System Objects left managed by no export rule: {0}. They stay joined and are not deprovisioned; take them out of the rule's scope first if they should be removed.</value>
     <comment>{0} is a count.</comment>
   </data>
 </root>

@@ -297,7 +297,9 @@ try {
 
     if ($accountControlMapping) {
         try {
-            Remove-JIMSyncRuleMapping -SyncRuleId $exportRule.id -MappingId $accountControlMapping.Id -Force -ErrorAction Stop | Out-Null
+            # Keep: the accounts keep the enabled state they have; only from now on does the Initial Password own it. Recall would
+            # clear userAccountControl from every account the rule provisioned (#3293).
+            Remove-JIMSyncRuleMapping -SyncRuleId $exportRule.id -MappingId $accountControlMapping.Id -KeepContributedValues -Force -ErrorAction Stop | Out-Null
         }
         catch {
             # Deleting a Synchronisation Rule Mapping currently fails with an Entity Framework tracking

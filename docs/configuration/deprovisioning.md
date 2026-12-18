@@ -109,12 +109,17 @@ Changing the setting applies the next time an object leaves the rule's scope; no
 
 ### Deleting an export rule, or one of its Attribute Flows
 
-Deleting an export rule whose values are on Connected System Objects another rule keeps shows how many objects hold each attribute it wrote, and offers the same choice as [deleting an import rule](removing-a-synchronisation-rule.md):
+Deleting an export rule that wrote values to Connected System Objects, whether it covers them alongside another rule or manages them itself (it provisioned them, or joined them by export matching), shows how many objects hold each attribute it wrote, and offers the same choice as [deleting an import rule](removing-a-synchronisation-rule.md). The choice appears even when the rule is a system's only export rule:
 
-- **Recall the attribute values** (the default): the rule is disabled at once, and a background operation clears those attributes on each Connected System Object, except any another rule covering the object still writes, stages the changes as Pending Exports, and deletes the rule as its last step. Each object is recorded as **Values recalled** on the operation's Activity.
+- **Recall the attribute values** (the default): the rule is disabled at once, and a background operation clears those attributes on each Connected System Object the rule covers or manages, except any another rule covering the object still writes, stages the changes as Pending Exports, and deletes the rule as its last step. Recall never clears an anchor or naming attribute, an attribute written only on create, or an **Initial Export Only** attribute. Each object is recorded as **Values recalled** on the operation's Activity. If the recall cannot find some of the objects it expected, the Activity completes with a warning saying how many.
 - **Keep the attribute values**: the rule is deleted at once and the values stay, and JIM no longer manages them. The choice is recorded on the deletion's Activity.
 
-Removing an export Attribute Flow offers the same choice for its attribute; with **Recall**, saving the rule queues the operation that clears it. On the other surfaces, `Remove-JIMSyncRule` and `Remove-JIMSyncRuleMapping` take `-KeepContributedValues`, and the REST delete endpoints a `keepContributedValues` query parameter; see the [PowerShell reference](../powershell/synchronisation-rules.md) and the [interactive API reference](../../api/reference/).
+What happens to the Connected System Objects the rule manages is the same under both choices, and the dialog states it with counts:
+
+- An object another enabled export rule can take over is **handed to that rule**: it provisions the same Object Type and covers the object (if several do, the one created first wins), and it manages the object from then on. Each hand-over is recorded on the Activity as **Handed to another export rule**.
+- Every other object **stays joined, managed by no export rule**. JIM never deprovisions an object because its rule was deleted. To remove such objects, take them out of the rule's scope before deleting it, so that the rule's Deprovisioning Action applies to them.
+
+Removing an export Attribute Flow offers the same choice for its attribute; with **Recall**, saving the rule queues the operation that clears it, on the objects the rule manages as well as those it covers. On the other surfaces, `Remove-JIMSyncRule` and `Remove-JIMSyncRuleMapping` take `-KeepContributedValues`, and the REST delete endpoints a `keepContributedValues` query parameter; see the [PowerShell reference](../powershell/synchronisation-rules.md) and the [interactive API reference](../../api/reference/).
 
 ## :material-link-lock: When an import rule holds the join
 

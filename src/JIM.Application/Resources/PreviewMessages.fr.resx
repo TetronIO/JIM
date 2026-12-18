@@ -444,6 +444,6 @@
     <value>Le flux dérivé de {0} ({1}) écrit l’attribut '{2}' à partir de valeurs que cette suppression laisse sans contributeur ; son comportement en cas d’entrée manquante décide donc de ce qu’il contribue. La suppression marque les objets concernés afin que le flux soit recalculé à la prochaine synchronisation du système qui l’héberge ; cet aperçu ne montre pas les valeurs dérivées qui en découlent.</value>
   </data>
   <data name="SyncRuleDeletionUnmanagedObjects" xml:space="preserve">
-    <value>Objets de système connecté qui ne seraient plus gérés par aucune règle d’export : {0}. La suppression d’une règle d’export ne confie pas ses objets de système connecté à une autre règle d’export ; ils restent en place, et les sorties de périmètre ultérieures sont décidées d’après la couverture que consignent les autres règles d’export.</value>
+    <value>Objets de systèmes connectés qui ne seraient plus gérés par aucune règle d’export : {0}. Ils restent joints et ne sont pas déprovisionnés ; sortez-les d’abord du périmètre de la règle s’ils doivent être supprimés.</value>
   </data>
 </root>

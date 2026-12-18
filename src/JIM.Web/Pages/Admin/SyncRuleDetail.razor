@@ -1191,7 +1191,16 @@ else if (_syncRule != null)
             // Nothing contributed, so nothing to choose between: a plain confirmation, with no slot to show a preview in. The
             // preview is cited all the same when it is one of the option this deletion takes (recall), which is the one
             // "Preview impact" on the Danger Zone starts, so an export rule's queued changes can still be read first.
-            var confirmationResult = await DialogService.ShowMessageBoxAsync(SyncRuleText.WarningTitle, SyncRuleText.DeleteSyncRuleQuestion, yesText: SyncRuleText.DeleteConfirmButton, cancelText: CommonText.Cancel);
+            // An export rule can manage objects while having written nothing to recall (#3293): the confirmation still says
+            // what becomes of them.
+            var managedLines = summary.Holder == JIM.Models.Core.ContributedValuesHolder.ConnectedSystemObjects
+                ? ContributedValuesChoiceDialog.ManagedObjectSentences(summary.ManagedObjects, summary.ObjectsToHandOver)
+                : [];
+            var confirmationResult = await DialogService.ShowMessageBoxAsync(SyncRuleText.WarningTitle,
+                managedLines.Count == 0
+                    ? (MarkupString)System.Net.WebUtility.HtmlEncode(SyncRuleText.DeleteSyncRuleQuestion)
+                    : (MarkupString)string.Join("<br />", new[] { SyncRuleText.DeleteSyncRuleQuestion }.Concat(managedLines).Select(System.Net.WebUtility.HtmlEncode)),
+                yesText: SyncRuleText.DeleteConfirmButton, cancelText: CommonText.Cancel);
             if (!confirmationResult.HasValue || !confirmationResult.Value)
                 return;
         }

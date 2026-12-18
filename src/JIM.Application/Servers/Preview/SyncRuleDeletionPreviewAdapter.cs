@@ -95,7 +95,9 @@ public class SyncRuleDeletionPreviewAdapter : IConfigurationChangePreviewAdapter
 
         if (syncRule.Direction == SyncRuleDirection.Export)
         {
-            var unmanaged = await _application.ConnectedSystems.GetExportRuleManagedObjectCountAsync(syncRuleId);
+            // Managed objects another provisioning export rule covers are handed to it by the deletion (#3293); the rest stay joined, managed by none.
+            var unmanaged = await _application.ConnectedSystems.GetExportRuleManagedObjectCountAsync(syncRuleId) -
+                            await _application.ConnectedSystems.GetExportRuleHandOverCountAsync(syncRuleId);
             if (unmanaged > 0)
             {
                 findings.Add(PreviewValidationFinding.Of(PreviewValidationSeverity.Information,

@@ -1482,4 +1482,16 @@
   <data name="SyncRuleDeletionRecalledWithScopeExits" xml:space="preserve">
     <value>Valeurs d’attribut rappelées : {0}, sur {1} objets Metaverse traités ; attributs réélus pour un contributeur restant : {2} ; attributs effacés (plus aucun contributeur) : {3} ; exportations en attente préparées : {4} ; rappels de valeurs par des règles d’exportation sur les objets de systèmes connectés restants : {5} ; objets de systèmes connectés transférés à une autre règle d’exportation : {6}. La règle de synchronisation a été supprimée.</value>
   </data>
+  <data name="ExportRuleDeletionRecalledWithHandOver" xml:space="preserve">
+    <value>Effacement de {0} valeur(s) d’attribut écrites par la règle de synchronisation d’exportation, sur {1} objets de systèmes connectés dont {2} qu’elle gérait ; exportations en attente préparées : {3} ; objets de systèmes connectés confiés à une autre règle d’exportation : {4}. La règle de synchronisation a été supprimée.</value>
+  </data>
+  <data name="ExportValuesKeptWithHandOver" xml:space="preserve">
+    <value>Les valeurs ont été conservées : {0} valeur(s) sur {1} objets de systèmes connectés restent en place. {2} objets de systèmes connectés ont été confiés à une autre règle d’exportation, qui les gère désormais.</value>
+  </data>
+  <data name="ExportRuleObjectsHandedOverOnDeletion" xml:space="preserve">
+    <value>{0} objets de systèmes connectés que gérait la règle de synchronisation d’exportation ont été confiés à une autre règle d’exportation, qui les gère désormais.</value>
+  </data>
+  <data name="ExportRuleRecallObjectsNotFound" xml:space="preserve">
+    <value>{0} objets de systèmes connectés couverts par la règle de synchronisation sont introuvables ; rien n’a donc été rappelé sur eux. Leurs identifiants figurent dans le journal du service.</value>
+  </data>
 </root>

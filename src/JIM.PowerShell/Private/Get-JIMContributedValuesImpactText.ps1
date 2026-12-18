@@ -16,7 +16,8 @@ function Get-JIMContributedValuesImpactText {
     .PARAMETER Summary
         The contributed-values summary object: Attributes (per-attribute breakdown), TotalValues, TotalObjects and
         Holder (MetaverseObjects for an import rule, ConnectedSystemObjects for an export rule, whose counts are of
-        Connected System Objects).
+        Connected System Objects). For an export rule's deletion, ManagedObjects and ObjectsToHandOver (#3293) say how
+        many Connected System Objects the rule manages and how many another export rule would take over.
 
     .PARAMETER KeepContributedValues
         The administrator chose to keep the values: the sentence warns that they remain in place with no
@@ -27,7 +28,8 @@ function Get-JIMContributedValuesImpactText {
         deletions) rather than via a queued Worker task (Synchronisation Rule deletions).
 
     .OUTPUTS
-        The impact sentence as a string, or nothing when the summary reports no contributed values.
+        The impact sentence as a string, or nothing when the summary reports no contributed values and no managed
+        Connected System Objects.
     #>
     [CmdletBinding()]
     [OutputType([string])]
@@ -39,7 +41,19 @@ function Get-JIMContributedValuesImpactText {
         [switch]$DeferredRecall
     )
 
-    if (-not $Summary -or -not $Summary.TotalValues -or $Summary.TotalValues -le 0) {
+    # An export rule's whole-rule summary also reports the Connected System Objects it manages (#3293): what becomes of them is
+    # part of the impact even when the rule wrote no value to recall. Older servers do not send the property.
+    $managed = 0
+    $handedOver = 0
+    if ($Summary -and $Summary.Holder -eq 'ConnectedSystemObjects' -and $Summary.PSObject.Properties['ManagedObjects']) {
+        $managed = [int]$Summary.ManagedObjects
+        if ($Summary.PSObject.Properties['ObjectsToHandOver']) {
+            $handedOver = [Math]::Min([int]$Summary.ObjectsToHandOver, $managed)
+        }
+    }
+
+    $hasValues = $Summary -and $Summary.TotalValues -and $Summary.TotalValues -gt 0
+    if (-not $hasValues -and $managed -le 0) {
         return
     }
 
@@ -48,14 +62,38 @@ function Get-JIMContributedValuesImpactText {
     $attributeCount = @($Summary.Attributes).Count.ToString('N0', $invariant)
     $objectCount = ([int]$Summary.TotalObjects).ToString('N0', $invariant)
 
-    # An export rule's values are on the Connected System Objects it covers alongside other rules (#2826): a recall clears them there, at
-    # once, by a queued Worker task, so the deferred wording never applies.
+    # An export rule's values are on the Connected System Objects it covers or manages (#2826, #3293): a recall clears them there, at
+    # once, by a queued Worker task, so the deferred wording never applies. Objects it manages are handed to another export rule
+    # where one covers them, whichever way the values go; the rest stay joined, managed by no export rule, and are never deprovisioned.
     if ($Summary.Holder -eq 'ConnectedSystemObjects') {
-        $accountCounts = "$attributeCount attribute(s) on $objectCount Connected System Object(s)"
-        if ($KeepContributedValues) {
-            return "$accountCounts will be KEPT, and JIM will no longer manage these values"
+        $managedText = ''
+        if ($managed -gt 0) {
+            $unmanaged = $managed - $handedOver
+            $parts = @()
+            if ($handedOver -gt 0) {
+                $parts += "$($handedOver.ToString('N0', $invariant)) Connected System Object(s) it manages will be handed to another export rule"
+            }
+            if ($unmanaged -gt 0) {
+                $parts += "$($unmanaged.ToString('N0', $invariant)) Connected System Object(s) it manages will stay joined, managed by no export rule (not deprovisioned)"
+            }
+            $managedText = $parts -join '; '
         }
-        return "$accountCounts will be cleared"
+
+        if (-not $hasValues) {
+            return $managedText
+        }
+
+        $accountCounts = "$attributeCount attribute(s) on $objectCount Connected System Object(s)"
+        $valueText = if ($KeepContributedValues) {
+            "$accountCounts will be KEPT, and JIM will no longer manage these values"
+        }
+        else {
+            "$accountCounts will be cleared"
+        }
+        if ($managedText) {
+            return "$valueText; $managedText"
+        }
+        return $valueText
     }
 
     $counts = "$attributeCount attribute(s) across $objectCount Metaverse Object(s)"
