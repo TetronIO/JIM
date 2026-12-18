@@ -1043,6 +1043,120 @@ public class LdapConnectorExportDesiredStateTests
 
     #endregion
 
+    #region An auxiliary class travels with the attributes it requires
+
+    // jimBadgeHolder is an auxiliary class that requires jimBadgeNumber and allows jimBadgeColour; neither attribute
+    // may be held without the class. The schema facts are as discovery stamps them on merged auxiliary attributes.
+    private static readonly Dictionary<string, (string ClassName, bool Required)> BadgeHolderSchema = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["jimBadgeNumber"] = ("jimBadgeHolder", true),
+        ["jimBadgeColour"] = ("jimBadgeHolder", false)
+    };
+
+    private static FakeDirectory BadgeHolderDirectory() => new()
+    {
+        ClassRequiredByAttribute = new(StringComparer.OrdinalIgnoreCase) { ["jimBadgeNumber"] = "jimBadgeHolder", ["jimBadgeColour"] = "jimBadgeHolder" },
+        AttributesRequiredByClass = new(StringComparer.OrdinalIgnoreCase) { ["jimBadgeHolder"] = ["jimBadgeNumber"] }
+    };
+
+    [TestCase(1, TestName = "Export_Fallback_AddsAnAuxiliaryClassInOneRequestWithTheAttributeItRequires(sequential)")]
+    [TestCase(4, TestName = "Export_Fallback_AddsAnAuxiliaryClassInOneRequestWithTheAttributeItRequires(concurrent)")]
+    public async Task Export_Fallback_AddsAnAuxiliaryClassInOneRequestWithTheAttributeItRequiresAsync(int concurrency)
+    {
+        // Alice is already a member, so the whole modify is refused for her and applied again in parts. Sent on its
+        // own, the class would be refused for want of jimBadgeNumber, which says nothing about a value already in
+        // place, and fail the export (#3278).
+        var directory = BadgeHolderDirectory().With("member", Alice).With("objectClass", "top", "group");
+        var export = CreateExport(directory, concurrency, directoryType: LdapDirectoryType.OpenLDAP);
+
+        var results = await export.ExecuteAsync(
+            [GroupUpdateWithSchema(["jimBadgeNumber"], BadgeHolderSchema,
+                Add("member", Alice), Add("member", Bob), Add("objectClass", "jimBadgeHolder"), Replace("jimBadgeNumber", "B7"))],
+            CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(results.Single().Success, Is.True, results.Single().ErrorMessage);
+            Assert.That(directory.ValuesOf("objectClass"), Is.EquivalentTo(new[] { "top", "group", "jimBadgeHolder" }));
+            Assert.That(directory.ValuesOf("jimBadgeNumber"), Is.EquivalentTo(new[] { "B7" }));
+            Assert.That(directory.ValuesOf("member"), Is.EquivalentTo(new[] { Alice, Bob }));
+            Assert.That(directory.ModifyRequests.Skip(1).Any(request =>
+                    Modifications(request).Any(modification => modification.Name == "objectClass") &&
+                    Modifications(request).Any(modification => modification.Name == "jimBadgeNumber")),
+                Is.True, "The class and the attribute it requires went in one request");
+            Assert.That(export.ValuesAlreadyInDesiredState, Is.EqualTo(1), "Only Alice was already in place");
+        }
+    }
+
+    [Test]
+    public async Task Export_Fallback_AddsAnAuxiliaryClassWithItsAddedAttributesWhetherRequiredOrNotAsync()
+    {
+        var directory = BadgeHolderDirectory().With("member", Alice).With("objectClass", "top", "group");
+        var export = CreateExport(directory, directoryType: LdapDirectoryType.OpenLDAP);
+
+        var results = await export.ExecuteAsync(
+            [GroupUpdateWithSchema([], BadgeHolderSchema,
+                Add("member", Alice), Add("objectClass", "jimBadgeHolder"), Add("jimBadgeNumber", "B7"), Add("jimBadgeColour", "Blue"))],
+            CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(results.Single().Success, Is.True, results.Single().ErrorMessage);
+            Assert.That(directory.ValuesOf("objectClass"), Does.Contain("jimBadgeHolder"));
+            Assert.That(directory.ValuesOf("jimBadgeNumber"), Is.EquivalentTo(new[] { "B7" }));
+            Assert.That(directory.ValuesOf("jimBadgeColour"), Is.EquivalentTo(new[] { "Blue" }));
+            Assert.That(directory.ModifyRequests, Has.Count.EqualTo(3), "The refused modify, the class with its attributes, then Alice on her own");
+        }
+    }
+
+    [Test]
+    public async Task Export_Fallback_ClassAlreadyOnTheEntry_AppliesTheRestAndCountsWhatWasInPlaceAsync()
+    {
+        // A class the entry already carries, sent again with the attribute it requires (also in place) and one it
+        // allows (not yet held): the directory refuses the class and its attributes together, then the class with
+        // what it requires, and only then are they sent apart, the class first.
+        var directory = BadgeHolderDirectory()
+            .With("member", Alice).With("objectClass", "top", "group", "jimBadgeHolder").With("jimBadgeNumber", "B7");
+        var export = CreateExport(directory, directoryType: LdapDirectoryType.OpenLDAP);
+
+        var results = await export.ExecuteAsync(
+            [GroupUpdateWithSchema([], BadgeHolderSchema,
+                Add("objectClass", "jimBadgeHolder"), Add("jimBadgeNumber", "B7"), Add("jimBadgeColour", "Blue"))],
+            CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(results.Single().Success, Is.True, results.Single().ErrorMessage);
+            Assert.That(directory.ValuesOf("jimBadgeColour"), Is.EquivalentTo(new[] { "Blue" }));
+            Assert.That(export.ValuesAlreadyInDesiredState, Is.EqualTo(2), "The class and its badge number were already in place");
+        }
+    }
+
+    [Test]
+    public async Task Export_Fallback_AuxiliaryClassWithNoSchemaFacts_StillGoesFirstOnItsOwnAsync()
+    {
+        // A Connected System whose schema predates class facts on its attributes: the class goes first, on its own,
+        // as before. A class that requires nothing is still added.
+        var directory = new FakeDirectory
+        {
+            ClassRequiredByAttribute = new(StringComparer.OrdinalIgnoreCase) { ["jimBadgeColour"] = "jimBadgeHolder" }
+        }.With("member", Alice).With("objectClass", "top", "group");
+        var export = CreateExport(directory, directoryType: LdapDirectoryType.OpenLDAP);
+
+        var results = await export.ExecuteAsync(
+            [GroupUpdate(Add("member", Alice), Add("objectClass", "jimBadgeHolder"), Add("jimBadgeColour", "Blue"))],
+            CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(results.Single().Success, Is.True, results.Single().ErrorMessage);
+            Assert.That(Modifications(directory.ModifyRequests[1]).Select(modification => modification.Name), Is.EqualTo(new[] { "objectClass" }));
+            Assert.That(directory.ValuesOf("jimBadgeColour"), Is.EquivalentTo(new[] { "Blue" }));
+        }
+    }
+
+    #endregion
+
     #region A cancelled run does not abandon a batch partway
 
     [TestCase(1, TestName = "Export_RunCancelledWhileTheFallbackIsUnderway_CompletesTheUpdate(sequential)")]
@@ -1183,6 +1297,17 @@ public class LdapConnectorExportDesiredStateTests
     /// </summary>
     private static PendingExport GroupUpdateWithSingleValued(
         string[] singleValuedAttributes,
+        params (PendingExportAttributeChangeType ChangeType, string Attribute, string Value)[] changes) =>
+        GroupUpdateWithSchema(singleValuedAttributes, new Dictionary<string, (string ClassName, bool Required)>(), changes);
+
+    /// <summary>
+    /// An update as <see cref="GroupUpdateWithSingleValued"/> gives, whose attributes named in
+    /// <paramref name="classOfAttribute"/> also carry the object class they belong to and whether that class requires
+    /// them, as schema discovery stamps an auxiliary class's attributes merged into the group type.
+    /// </summary>
+    private static PendingExport GroupUpdateWithSchema(
+        string[] singleValuedAttributes,
+        IReadOnlyDictionary<string, (string ClassName, bool Required)> classOfAttribute,
         params (PendingExportAttributeChangeType ChangeType, string Attribute, string Value)[] changes)
     {
         var objectType = new ConnectedSystemObjectType { Name = "group" };
@@ -1222,7 +1347,9 @@ public class LdapConnectorExportDesiredStateTests
                     ConnectedSystemObjectType = objectType,
                     AttributePlurality = singleValuedAttributes.Contains(name, StringComparer.OrdinalIgnoreCase)
                         ? AttributePlurality.SingleValued
-                        : AttributePlurality.MultiValued
+                        : AttributePlurality.MultiValued,
+                    ClassName = classOfAttribute.TryGetValue(name, out var attributeClass) ? attributeClass.ClassName : null,
+                    Required = classOfAttribute.TryGetValue(name, out var requiredBy) && requiredBy.Required
                 };
                 attributes[name] = attribute;
             }
@@ -1292,6 +1419,9 @@ public class LdapConnectorExportDesiredStateTests
 
         /// <summary>Attributes the entry may hold only while it carries the named object class.</summary>
         public Dictionary<string, string> ClassRequiredByAttribute { get; init; } = new(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>Attributes the entry must hold a value for while it carries the named object class (its MUST).</summary>
+        public Dictionary<string, string[]> AttributesRequiredByClass { get; init; } = new(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>
         /// Attributes that hold one value at most. An add to one that already holds a different value is refused with
@@ -1441,6 +1571,13 @@ public class LdapConnectorExportDesiredStateTests
                 .FirstOrDefault(rule => Values(entry, rule.Key).Count > 0 && !classes.Contains(rule.Value));
             if (disallowed.Key != null)
                 throw Rejection(ResultCode.ObjectClassViolation, $"attribute '{disallowed.Key}' not allowed");
+
+            foreach (var (className, required) in AttributesRequiredByClass)
+            {
+                var missing = required.FirstOrDefault(attribute => classes.Contains(className) && Values(entry, attribute).Count == 0);
+                if (missing != null)
+                    throw Rejection(ResultCode.ObjectClassViolation, $"object class '{className}' requires attribute '{missing}'");
+            }
         }
 
         private static HashSet<string> Values(Dictionary<string, HashSet<string>> entry, string attribute)
