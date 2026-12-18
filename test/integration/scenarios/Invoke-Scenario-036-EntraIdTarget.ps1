@@ -30,10 +30,16 @@
                            disconnected.
       6  Leaver (delete)   With it switched to Delete, a person leaving scope is deleted, and is in deleted items.
       7  Idempotence       Synchronising again with nothing changed queues no Pending Exports.
-      8  Back to back      A job title and a membership change are exported and confirmed by a Delta Import straight
+      8  Restored outside  A department head's account is deleted in Entra ID outside JIM and restored from deleted items
+         JIM               before JIM's next run. JIM takes it back as the account it manages, with no Create, and puts
+                           back whatever the restore did not bring back of their reports' manager and their groups.
+      9  Deleted outside   The other department head's account is deleted in Entra ID outside JIM. JIM creates it again,
+         JIM               with a new id and an Initial Password, and points both their groups and every report's manager
+                           at the new account: JIM's Connector Space held the old one on each reference (#3205).
+     10  Back to back      A job title and a membership change are exported and confirmed by a Delta Import straight
                            after, with no wait, as a Schedule runs them. JIM settles within a few such rounds with
                            no warning: a change an import does not show yet is held and stated on its execution item.
-      9  Untouchable       The tenant's own accounts are imported, stay disconnected, and are unchanged afterwards.
+     11  Untouchable       The tenant's own accounts are imported, stay disconnected, and are unchanged afterwards.
 
     No confirming import in any step may complete with a warning. Entra ID is eventually consistent, and the Connector
     declares a settling window of ten minutes (#3210): a change, or an object JIM created, that an import does not show
@@ -649,7 +655,120 @@ try {
     Add-StepResult -Name "Idempotence" -Passed $true -Detail "No Pending Exports"
     Write-Host "  OK Nothing to export when nothing changed" -ForegroundColor Green
 
-    # --- 8: An export confirmed straight away by a Delta Import ---
+    # --- 8: Deleted outside JIM, and restored before JIM's next run ---
+    $undone = $people[[int]($people.Count / 2)]
+    Write-TestStep "RestoredOutOfBand" "$($undone.AccountName) is deleted in Entra ID outside JIM, and restored before JIM's next run"
+
+    # An administrator deletes an account JIM manages, then restores it from deleted items before JIM next imports.
+    # Entra ID gives the user back under the id they had, with their group memberships, so JIM must take the account
+    # back as the one it already manages: no Create, which would collide with the restored account's user principal
+    # name, and nothing sent but what the restore did not bring back. The account is a department head's: a member of
+    # two groups and the manager of the rest of the department.
+    $undoneId = $entraIds[$undone.AccountName]
+    $undoneReports = @($people | Where-Object { $_.Manager -eq $undone.AccountName -and $_.Department -ne $script:Scenario036LeaverDepartment })
+    $undoneGroups = @($groups | Where-Object { $_.Members.Contains($undone.AccountName) })
+    if ($undoneReports.Count -eq 0 -or $undoneGroups.Count -lt 2) { throw "$($undone.AccountName) is expected to manage someone and be a member of two groups." }
+
+    $null = Invoke-EntraIdConnectorLabGraph -Token $script:HarnessToken -Method Delete -Path "/users/$undoneId"
+    Wait-EntraState -Description "$($undone.AccountName) in deleted items" -Check {
+        if (-not (Get-GraphObject -Path "/directory/deletedItems/$undoneId")) { "$($undone.AccountName) is not in deleted items yet" }
+    }
+    # Restoring needs User.DeleteRestore.All, which the CI app holds and the Connector app does not. The request takes
+    # a JSON body, empty here: Microsoft Graph refuses one with no content type (415).
+    $restoreToken = Get-EntraIdLabGraphToken -TenantId $tenantId -ClientId $ciClientId
+    $null = Invoke-EntraIdConnectorLabGraph -Token $restoreToken -Method Post -Path "/directory/deletedItems/$undoneId/restore" -Body @{}
+    # JIM's Full Import lists every user, and a list lags a direct read: one that still left the user out would read
+    # as a second deletion, so the harness waits until the list shows them too, as a schedule's interval would.
+    Wait-EntraState -Description "$($undone.AccountName) restored, listed and in their groups" -Check {
+        Get-PersonMismatch -Person $undone -Key $undoneId
+        $listed = @(Get-EntraIdConnectorLabGraphCollection -Token $script:HarnessToken -Path "/users?`$filter=startswith(displayName,'$prefix')&`$select=id" |
+            ForEach-Object { "$($_.id)" })
+        if ($undoneId -notin $listed) { "Graph does not list $($undone.AccountName) yet" }
+        foreach ($group in $undoneGroups) { Get-GroupMismatch -Group $group }
+    }
+    # Whether the restore gave the reports their manager back is Entra ID's business, recorded, not asserted: JIM puts
+    # back whatever it did not.
+    $managersKept = @($undoneReports | Where-Object {
+        $manager = Get-GraphObject -Path "/users/$($entraIds[$_.AccountName])/manager?`$select=id"
+        $manager -and "$($manager.id)" -eq $undoneId
+    }).Count
+
+    $result = Start-JIMRunProfile -ConnectedSystemId $entraSystem.id -RunProfileName "Full Import" -Wait -PassThru
+    Assert-ActivitySuccess -ActivityId $result.activityId -Name "Entra ID Full Import (restored out of band)"
+    $result = Start-JIMRunProfile -ConnectedSystemId $entraSystem.id -RunProfileName "Full Synchronisation" -Wait -PassThru
+    Assert-ActivitySuccess -ActivityId $result.activityId -Name "Entra ID Full Synchronisation (restored out of band)"
+    $staged = @(Get-JIMPendingExport -ConnectedSystemId $entraSystem.id -All)
+    $creates = @($staged | Where-Object { "$($_.changeType)" -eq 'Create' })
+    Assert-Equal -Actual $creates.Count -Expected 0 -Message "Creates staged after an account JIM manages was restored before its next run ($(Get-PendingExportExample -PendingExports $creates))"
+
+    $restoredCheck = {
+        Get-PersonMismatch -Person $undone -Key $undoneId
+        foreach ($report in $undoneReports) { Get-PersonMismatch -Person $report -Key $entraIds[$report.AccountName] }
+        foreach ($group in $undoneGroups) { Get-GroupMismatch -Group $group }
+    }
+    Invoke-EntraExportAndConfirm -Label "restored out of band" -Expected $restoredCheck
+    Wait-EntraState -Description "$($undone.AccountName) and their reports in Entra ID" -Check $restoredCheck
+    $current = Get-GraphObject -Path "/users/$($undone.Upn)?`$select=id"
+    Assert-Equal -Actual "$($current.id)" -Expected "$undoneId" -Message "$($undone.AccountName)'s account is the restored one, not one JIM created"
+
+    Add-StepResult -Name "RestoredOutOfBand" -Passed $true -Detail "Restored before JIM's next run, $($undone.AccountName) was taken back under the same id with no Create; $($staged.Count) Pending Export(s) staged; the restore gave $managersKept of $($undoneReports.Count) report(s) their manager back, JIM the rest; $(Get-AwaitingConfirmationDetail)"
+    Write-Host "  OK $($undone.AccountName), restored outside JIM, is the account JIM manages, with their groups and reports" -ForegroundColor Green
+
+    # --- 9: Deleted outside JIM ---
+    $recreated = $people[0]
+    Write-TestStep "DeletedOutOfBand" "$($recreated.AccountName) is deleted in Entra ID outside JIM, and JIM puts the account back"
+
+    # The person is still in scope, so JIM puts back an account deleted outside it: the import obsoletes its Connected
+    # System Object, the synchronisation stages a Create, and the export creates it again, with a new id. The person
+    # heads the other department: Staff and their department's group hold them as a member, and the rest of the
+    # department as manager, so JIM's Connector Space holds the old account on every one of those references, and must
+    # point each of them at the new account (the kept identifier #3205 found with Entra ID as a source). The new account
+    # is given an Initial Password, like any JIM creates.
+    $oldId = $entraIds[$recreated.AccountName]
+    $recreatedReports = @($people | Where-Object { $_.Manager -eq $recreated.AccountName -and $_.Department -ne $script:Scenario036LeaverDepartment })
+    $recreatedGroups = @($groups | Where-Object { $_.Members.Contains($recreated.AccountName) })
+    if ($recreatedReports.Count -eq 0 -or $recreatedGroups.Count -lt 2) { throw "$($recreated.AccountName) is expected to manage someone and be a member of two groups." }
+
+    $null = Invoke-EntraIdConnectorLabGraph -Token $script:HarnessToken -Method Delete -Path "/users/$oldId"
+    Wait-EntraState -Description "$($recreated.AccountName) gone from Entra ID's lists" -Check {
+        if (Get-GraphObject -Path "/users/$oldId`?`$select=id") { "$($recreated.AccountName) is still readable" }
+        $listed = @(Get-EntraIdConnectorLabGraphCollection -Token $script:HarnessToken -Path "/users?`$filter=startswith(displayName,'$prefix')&`$select=id" |
+            ForEach-Object { "$($_.id)" })
+        if ($oldId -in $listed) { "Graph still lists $($recreated.AccountName)" }
+    }
+
+    $result = Start-JIMRunProfile -ConnectedSystemId $entraSystem.id -RunProfileName "Full Import" -Wait -PassThru
+    Assert-ActivitySuccess -ActivityId $result.activityId -Name "Entra ID Full Import (deleted out of band)"
+    $result = Start-JIMRunProfile -ConnectedSystemId $entraSystem.id -RunProfileName "Full Synchronisation" -Wait -PassThru
+    Assert-ActivitySuccess -ActivityId $result.activityId -Name "Entra ID Full Synchronisation (deleted out of band)"
+    $staged = @(Get-JIMPendingExport -ConnectedSystemId $entraSystem.id -All)
+    $creates = @($staged | Where-Object { "$($_.changeType)" -eq 'Create' })
+    Assert-Equal -Actual $creates.Count -Expected 1 -Message "Creates staged for the one account deleted outside JIM ($(Get-PendingExportExample -PendingExports $creates))"
+
+    $recreatedCheck = {
+        $user = Get-GraphObject -Path "/users/$($recreated.Upn)?`$select=id"
+        if (-not $user) { "$($recreated.AccountName) is not in Entra ID" }
+        elseif ("$($user.id)" -eq $oldId) { "$($recreated.AccountName)'s account is the deleted one" }
+        else { Get-PersonMismatch -Person $recreated -Key $user.id }
+        foreach ($report in $recreatedReports) { Get-PersonMismatch -Person $report -Key $entraIds[$report.AccountName] }
+        foreach ($group in $recreatedGroups) { Get-GroupMismatch -Group $group }
+    }
+    # The new account's enable is held until its Initial Password is delivered, which may take a round or two; then a
+    # last export sends whatever the delivery released, and must leave nothing.
+    Invoke-EntraExportAndConfirm -Label "deleted out of band" -Expected $recreatedCheck -InitialPasswordsOutstanding
+    $null = Wait-EntraIdConnectorLabCondition -Description "the new account's Initial Password to be delivered" -TimeoutSeconds 300 -IntervalSeconds 5 -Condition {
+        @(Get-JIMPendingPasswordChange -ConnectedSystemId $entraSystem.id -Status Pending -All).Count -eq 0
+    }
+    $parked = @(Get-JIMPendingPasswordChange -ConnectedSystemId $entraSystem.id -Status Parked -All)
+    Assert-Equal -Actual $parked.Count -Expected 0 -Message "Initial Passwords Entra ID refused (reasons: $(($parked | ForEach-Object { $_.targetMessage }) -join '; '))"
+    Invoke-EntraExportAndConfirm -Label "deleted out of band, after the Initial Password" -Expected $recreatedCheck
+    Wait-EntraState -Description "$($recreated.AccountName)'s new account, their reports and groups in Entra ID" -Check $recreatedCheck
+    $entraIds[$recreated.AccountName] = (Get-GraphObject -Path "/users/$($recreated.Upn)?`$select=id").id
+
+    Add-StepResult -Name "DeletedOutOfBand" -Passed $true -Detail "Deleted outside JIM, $($recreated.AccountName) was created again with a new id, its Initial Password delivered, back in $($recreatedGroups.Count) group(s) and manager of $($recreatedReports.Count) report(s) again; $(Get-AwaitingConfirmationDetail)"
+    Write-Host "  OK $($recreated.AccountName)'s account, deleted outside JIM, was put back, and every group and report points at it" -ForegroundColor Green
+
+    # --- 10: An export confirmed straight away by a Delta Import ---
     Write-TestStep "BackToBack" "An export confirmed by a Delta Import straight after it, as a Schedule runs them"
 
     # Every step above waits for Graph to show an export before the import that confirms it, and confirms with a Full
@@ -704,7 +823,7 @@ try {
     Add-StepResult -Name "BackToBack" -Passed $true -Detail "Confirmed by Delta Imports with no wait and no warning in $backToBackRounds round(s); $(Get-AwaitingConfirmationDetail)"
     Write-Host "  OK Export, Delta Import and Delta Synchronisation run back to back settled in $backToBackRounds round(s) with no warning; $script:ExportsAwaitingConfirmation execution item(s) said an export was awaiting confirmation" -ForegroundColor Green
 
-    # --- 9: Untouchable accounts ---
+    # --- 11: Untouchable accounts ---
     Write-TestStep "Untouchable" "The tenant's own accounts are imported, and stay out of every rule"
 
     $ownIds = @($snapshotBefore.Keys | Where-Object { $_ -like 'user:*' } | ForEach-Object { $_.Substring(5) })
