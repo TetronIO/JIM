@@ -4,6 +4,7 @@
 using JIM.TestScimServiceProvider;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Server.Kestrel.Https;
 using System.Net;
 using System.Security.Cryptography.X509Certificates;
 
@@ -35,9 +36,11 @@ internal sealed class HttpsScimServiceProvider : IAsyncDisposable
 
     /// <summary>
     /// Starts serving <paramref name="provider"/> over HTTPS, presenting <paramref name="certificate"/>, which must carry
-    /// its private key.
+    /// its private key, followed by <paramref name="intermediates"/> when given, as a server under an issuing CA sends
+    /// its chain.
     /// </summary>
-    internal static async Task<HttpsScimServiceProvider> StartAsync(X509Certificate2 certificate, MockScimProvider provider)
+    internal static async Task<HttpsScimServiceProvider> StartAsync(X509Certificate2 certificate, MockScimProvider provider,
+        params X509Certificate2[] intermediates)
     {
         // The empty builder reads no configuration files, so nothing in the test output directory (an appsettings.json
         // copied over from a referenced project, say) can add endpoints or change how Kestrel listens.
@@ -46,7 +49,11 @@ internal sealed class HttpsScimServiceProvider : IAsyncDisposable
 
         // Port 0 has the operating system choose, so fixtures running at the same time never collide.
         builder.WebHost.ConfigureKestrel(kestrel =>
-            kestrel.Listen(IPAddress.Loopback, 0, listen => listen.UseHttps(certificate)));
+            kestrel.Listen(IPAddress.Loopback, 0, listen => listen.UseHttps(new HttpsConnectionAdapterOptions
+            {
+                ServerCertificate = certificate,
+                ServerCertificateChain = intermediates.Length == 0 ? null : new X509Certificate2Collection(intermediates)
+            })));
 
         var app = builder.Build();
         app.MapScimServiceProvider(provider);

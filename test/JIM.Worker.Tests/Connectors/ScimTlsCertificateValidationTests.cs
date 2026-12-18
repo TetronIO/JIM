@@ -51,6 +51,11 @@ public class ScimTlsCertificateValidationTests
     private string _serverCertificatePath = null!;
     private HttpsScimServiceProvider _server = null!;
     private HttpsScimServiceProvider _expiredServer = null!;
+    private X509Certificate2 _issuedRoot = null!;
+    private X509Certificate2 _issuingAuthority = null!;
+    private X509Certificate2 _issuedServerCertificate = null!;
+    private string _issuedRootPath = null!;
+    private HttpsScimServiceProvider _issuedServer = null!;
     private Serilog.Core.Logger _logger = null!;
 
     [OneTimeSetUp]
@@ -69,13 +74,23 @@ public class ScimTlsCertificateValidationTests
         await File.WriteAllTextAsync(_certificateAuthorityPath, _certificateAuthority.ExportCertificatePem());
         await File.WriteAllTextAsync(_serverCertificatePath, _serverCertificate.ExportCertificatePem());
 
+        // The usual enterprise shape: a root, an issuing CA under it, and a server certificate the issuing CA signed,
+        // presented with the issuing CA as servers do. The store holds only the root (#3286).
+        _issuedRoot = TestPki.CreateRoot("JIM SCIM TLS Test Root CA");
+        _issuingAuthority = TestPki.CreateIntermediate("JIM SCIM TLS Test Issuing CA", _issuedRoot);
+        _issuedServerCertificate = TestPki.CreateServer(HostName, _issuingAuthority);
+        _issuedRootPath = Path.Combine(directory, "root.pem");
+        await File.WriteAllTextAsync(_issuedRootPath, _issuedRoot.ExportCertificatePem());
+
         _server = await HttpsScimServiceProvider.StartAsync(_serverCertificate, NewProvider());
+        _issuedServer = await HttpsScimServiceProvider.StartAsync(_issuedServerCertificate, NewProvider(), TestPki.PublicOnly(_issuingAuthority));
         _expiredServer = await HttpsScimServiceProvider.StartAsync(_expiredServerCertificate, NewProvider());
     }
 
     [OneTimeTearDown]
     public async Task OneTimeTearDownAsync()
     {
+        await _issuedServer.DisposeAsync();
         await _expiredServer.DisposeAsync();
         await _server.DisposeAsync();
 
@@ -83,6 +98,9 @@ public class ScimTlsCertificateValidationTests
         if (directory != null && Directory.Exists(directory))
             Directory.Delete(directory, recursive: true);
 
+        _issuedServerCertificate.Dispose();
+        _issuingAuthority.Dispose();
+        _issuedRoot.Dispose();
         _expiredServerCertificate.Dispose();
         _serverCertificate.Dispose();
         _certificateAuthority.Dispose();
@@ -107,6 +125,16 @@ public class ScimTlsCertificateValidationTests
         // it with the JIM certificate store's anchors and accepts it. Connecting means the provider answered a
         // discovery request with the bearer token, over the validated connection.
         var results = Validate(HostName, _server, ScimConnectorConstants.CertValidationFull, _certificateAuthorityPath);
+
+        Assert.That(results, Is.Empty, string.Join("; ", results.Select(r => r.ErrorMessage)));
+    }
+
+    [Test]
+    public void ValidateSettingValues_RootInTheJimStoreAndServerSendsItsIssuingCa_Connects()
+    {
+        // The root is the anchor, and the issuing CA linking the server's certificate to it is only available from the
+        // handshake. Refusing this while the certificate diagnosis reported the server trusted was #3286.
+        var results = Validate(HostName, _issuedServer, ScimConnectorConstants.CertValidationFull, _issuedRootPath);
 
         Assert.That(results, Is.Empty, string.Join("; ", results.Select(r => r.ErrorMessage)));
     }
