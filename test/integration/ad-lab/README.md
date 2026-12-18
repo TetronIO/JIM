@@ -703,13 +703,14 @@ not a verified domain is given the tenant's `onmicrosoft.com` suffix, which the 
      `a94a502d-0281-4d15-8cd2-682ac9362c4c`, and `Group-OnPremisesSyncBehavior.ReadWrite.All` is
      `2d9bd318-b883-40be-9df7-63ec4fcdc424`.
 
-   Never exercised (2026-12-15): Microsoft's permissions reference lists `OnPremDirectorySynchronization.ReadWrite.All`
-   as an application permission, but its page for the call says only a signed-in Global Administrator may make it.
-   The lab's tenant has had the block off on every run, though nobody turned it off, so the scenario has never had to,
-   and whether the CI app may is unknown. Nothing in JIM depends on it: the Connector never switches an object. A run
-   prints what Graph returned and what it did under "The tenant's block on taking over a cloud-managed object". If the
-   block is ever on and the app is refused, the fallback is to turn the block off by hand for a run, signed in as a
-   Global Administrator, and on again after:
+   Exercised once (2026-12-18, run 50322749212, the block turned on by hand for it): Microsoft's page for the call says
+   only a signed-in Global Administrator may make it, but the CI app's application permission was enough. The run
+   found the block on, turned it off, and the switch back went through. Turning it on again in the cleanup, Entra ID
+   accepted the change, but a read straight after still returned it off; a run now waits up to five minutes for Graph
+   to read each change, and records how long it took. Nothing in JIM depends on any of this: the Connector never
+   switches an object. A run prints what Graph returned and what it did under "The tenant's block on taking over a
+   cloud-managed object". Should the app ever be refused, the fallback is to turn the block off by hand for a run,
+   signed in as a Global Administrator, and on again after:
    `PATCH https://graph.microsoft.com/beta/directory/onPremisesSynchronization/{id}` with
    `{"features":{"blockCloudObjectTakeoverThroughHardMatchEnabled":false}}`. The scenario leaves a block it finds off
    as it found it.
