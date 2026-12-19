@@ -285,6 +285,11 @@ public class WorkflowTestHarness : IDisposable
         syncRule.ConnectedSystemObjectType = csoType;
         syncRule.MetaverseObjectTypeId = mvType.Id;
         syncRule.MetaverseObjectType = mvType;
+        foreach (var matchingRule in syncRule.ObjectMatchingRules)
+        {
+            matchingRule.ConnectedSystemObjectTypeId = csoType.Id;
+            matchingRule.ConnectedSystemObjectType = csoType;
+        }
 
         _dbContext.SyncRules.Add(syncRule);
         await _dbContext.SaveChangesAsync();
@@ -793,6 +798,7 @@ public class SyncRuleBuilder
     private bool _enforceState = true;
     private readonly List<SyncRuleMapping> _attributeFlows = new();
     private readonly List<SyncRuleScopingCriteriaGroup> _scopingConditions = new();
+    private readonly List<ObjectMatchingRule> _matchingRules = new();
 
     public SyncRuleBuilder(string name, SyncRuleDirection direction)
     {
@@ -852,6 +858,23 @@ public class SyncRuleBuilder
         return this;
     }
 
+    /// <summary>
+    /// Adds an Object Matching Rule: a Connected System Object whose attribute holds the Metaverse attribute's value is
+    /// the object's match. On an import rule it joins an object imported; on an export rule it is looked for before
+    /// provisioning, so an object already in the system is joined rather than created again.
+    /// </summary>
+    public SyncRuleBuilder WithObjectMatchingRule(ConnectedSystemObjectTypeAttribute csAttr, MetaverseAttribute mvAttr)
+    {
+        _matchingRules.Add(new ObjectMatchingRule
+        {
+            Order = _matchingRules.Count,
+            TargetMetaverseAttribute = mvAttr,
+            TargetMetaverseAttributeId = mvAttr.Id,
+            Sources = [new ObjectMatchingRuleSource { Order = 0, ConnectedSystemAttribute = csAttr, ConnectedSystemAttributeId = csAttr.Id }]
+        });
+        return this;
+    }
+
     public SyncRuleBuilder WithExpressionFlow(string expression, ConnectedSystemObjectTypeAttribute targetCsAttr)
     {
         var flow = new SyncRuleMapping();
@@ -894,10 +917,12 @@ public class SyncRuleBuilder
             Direction = _direction,
             Enabled = _enabled,
             EnforceState = _enforceState,
-            ProjectToMetaverse = _projectToMetaverse,
+            // As the product saves it: an export rule never projects (ConnectedSystemServer clears the flag).
+            ProjectToMetaverse = _direction == SyncRuleDirection.Import ? _projectToMetaverse : null,
             ProvisionToConnectedSystem = _provisionToConnectedSystem,
             AttributeFlowRules = _attributeFlows,
-            ObjectScopingCriteriaGroups = _scopingConditions
+            ObjectScopingCriteriaGroups = _scopingConditions,
+            ObjectMatchingRules = _matchingRules
         };
     }
 }

@@ -28,6 +28,12 @@ public partial class MockGraphTenant
     /// <summary>Each manager's reports by id, so deleting a manager clears their reports' manager without scanning.</summary>
     private readonly Dictionary<string, HashSet<string>> _reports = [];
 
+    /// <summary>
+    /// Users deleted, by id, with the groups they were in, as Graph keeps a deleted user for 30 days for a restore to
+    /// bring back with its id and its groups.
+    /// </summary>
+    private readonly Dictionary<string, (JsonObject User, List<string> Groups)> _deletedUsers = [];
+
     public JsonObject? User(string id) => Users.TryGet(id, out var user) ? user : null;
 
     public JsonObject? Group(string id) => Groups.TryGet(id, out var group) ? group : null;
@@ -48,6 +54,7 @@ public partial class MockGraphTenant
             ("DELETE", ["groups", var id, "members" or "owners", var memberId, "$ref"]) => RemoveReference(id, parts[2], memberId),
             ("PUT", ["users", var id, "manager", "$ref"]) => SetManager(id, Referenced(body!["@odata.id"]!.GetValue<string>())),
             ("DELETE", ["users", var id, "manager", "$ref"]) => RemoveManager(id),
+            ("POST", ["directory", "deletedItems", var id, "restore"]) => Restore(id),
             // The tenant holds no directory extensions.
             ("POST", ["directoryObjects", "getAvailableExtensionProperties"]) => (200, new JsonObject { ["value"] = new JsonArray() }),
             _ => Error(HttpStatusCode.NotFound, "Request_ResourceNotFound", $"No route for {method} {path}.")
@@ -147,6 +154,9 @@ public partial class MockGraphTenant
 
     private (int, JsonNode?) Delete(string collection, string id)
     {
+        if (collection == "users" && User(id) is { } deleted)
+            _deletedUsers[id] = ((JsonObject)deleted.DeepClone(), Members.Where(group => group.Value.Contains(id)).Select(group => group.Key).ToList());
+
         if (!Collection(collection).Remove(id))
             return Error(HttpStatusCode.NotFound, "Request_ResourceNotFound", $"Resource '{id}' does not exist or one of its queried reference-property objects are not present.");
 
@@ -155,6 +165,32 @@ public partial class MockGraphTenant
             RemoveEverywhere(collection, id);
 
         return (204, null);
+    }
+
+    /// <summary>
+    /// Restores a deleted user, as <c>POST /directory/deletedItems/{id}/restore</c> does: the user comes back with its id,
+    /// its properties and the groups it was in, its user principal name is taken again, and the next delta round reports
+    /// the user and each group's added member. A manager is not given back: the lab has seen Graph give it back, and
+    /// nothing here needs it.
+    /// </summary>
+    private (int, JsonNode?) Restore(string id)
+    {
+        if (!_deletedUsers.Remove(id, out var deleted))
+            return Error(HttpStatusCode.NotFound, "Request_ResourceNotFound", $"Resource '{id}' does not exist or one of its queried reference-property objects are not present.");
+
+        if (UserPrincipalNameTaken((string?)deleted.User["userPrincipalName"]))
+            return Error(HttpStatusCode.BadRequest, "Request_BadRequest", "Another object with the same value for property userPrincipalName already exists.");
+
+        Users.Add(deleted.User);
+        IndexUserPrincipalName(deleted.User);
+        Recorded("users", id);
+        foreach (var groupId in deleted.Groups.Where(Members.ContainsKey))
+        {
+            Members[groupId].Add(("user", id));
+            RecordedReferences(groupId, "members", [id], []);
+        }
+
+        return (200, deleted.User.DeepClone());
     }
 
     /// <summary>
