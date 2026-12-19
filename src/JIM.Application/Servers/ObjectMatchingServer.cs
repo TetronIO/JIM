@@ -3,6 +3,7 @@
 
 using System.Globalization;
 using JIM.Application.Expressions;
+using JIM.Application.Interfaces;
 using JIM.Application.Localisation;
 using JIM.Application.Resources;
 using JIM.Data.Repositories;
@@ -189,11 +190,17 @@ public class ObjectMatchingServer
 
         var identity = match.MetaverseObject;
         var name = identity.Name ?? identity.Id.ToString();
-        var outcome = testedObject?.MetaverseObjectId == identity.Id
-            ? ObjectMatchingLookupOutcome.AlreadyJoined
-            : await repository.GetConnectedSystemObjectCountByMvoAsync(connectedSystemId, identity.Id) > 0
-                ? ObjectMatchingLookupOutcome.JoinedToAnother
-                : ObjectMatchingLookupOutcome.WouldJoin;
+        var replacesPendingProvisioning = false;
+        var outcome = ObjectMatchingLookupOutcome.WouldJoin;
+        if (testedObject?.MetaverseObjectId == identity.Id)
+            outcome = ObjectMatchingLookupOutcome.AlreadyJoined;
+        else if (await repository.GetConnectedSystemObjectCountByMvoAsync(connectedSystemId, identity.Id) > 0)
+        {
+            // The join takes the place of an object still waiting to be provisioned, as the synchronisation does (#3318).
+            replacesPendingProvisioning = await FindReplaceablePendingProvisioningAsync(repository, connectedSystemId, identity.Id, connectedSystemObject.TypeId) != null;
+            if (!replacesPendingProvisioning)
+                outcome = ObjectMatchingLookupOutcome.JoinedToAnother;
+        }
 
         return new ObjectMatchingLookup
         {
@@ -207,9 +214,35 @@ public class ObjectMatchingServer
                     ServerMessage.Create(nameof(ServerMessages.LookupAlreadyJoined), name, match.MatchedValue),
                 ObjectMatchingLookupOutcome.JoinedToAnother =>
                     ServerMessage.Create(nameof(ServerMessages.LookupJoinedToAnother), name, match.MatchedValue),
+                _ when replacesPendingProvisioning =>
+                    ServerMessage.Create(nameof(ServerMessages.LookupWouldJoinReplacingPendingProvisioning), name, match.MatchedValue),
                 _ => ServerMessage.Create(nameof(ServerMessages.LookupWouldJoin), name, match.MatchedValue)
             }
         };
+    }
+
+    /// <summary>
+    /// The object waiting to be provisioned that an import join to <paramref name="metaverseObjectId"/> would take the place
+    /// of (#3318): the Metaverse Object's object in <paramref name="connectedSystemId"/>, when it is of the joining object's
+    /// type and its Create was never accepted (<see cref="ISyncEngine.CanJoinReplacePendingProvisioning"/>). Null when the
+    /// Metaverse Object has no object there, or has one that blocks the join. Shared by the synchronisation, the Sync Preview
+    /// and the Object Matching tester, so the three cannot disagree. Read only.
+    /// </summary>
+    /// <param name="repository">The repository to read through.</param>
+    /// <param name="connectedSystemId">The Connected System of the object being joined.</param>
+    /// <param name="metaverseObjectId">The Metaverse Object the Object Matching Rules found.</param>
+    /// <param name="joiningObjectTypeId">The Object Type of the object being joined.</param>
+    public static async Task<ConnectedSystemObject?> FindReplaceablePendingProvisioningAsync(ISyncRepository repository,
+        int connectedSystemId, Guid metaverseObjectId, int joiningObjectTypeId)
+    {
+        var joined = await repository.GetConnectedSystemObjectsByMvoIdsAndTargetSystemsAsync([metaverseObjectId], [connectedSystemId]);
+        if (!joined.TryGetValue((metaverseObjectId, connectedSystemId), out var waiting) ||
+            waiting.Status != ConnectedSystemObjectStatus.PendingProvisioning ||
+            waiting.TypeId != joiningObjectTypeId)
+            return null;
+
+        var create = await repository.GetPendingExportLightweightByConnectedSystemObjectIdAsync(waiting.Id);
+        return SyncEngine.JoinCanReplacePendingProvisioning(waiting, create, joiningObjectTypeId) ? waiting : null;
     }
 
     /// <summary>The attributes of <paramref name="objectType"/> <paramref name="rule"/> reads, each once.</summary>

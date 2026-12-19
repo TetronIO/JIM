@@ -329,6 +329,9 @@
   <data name="LookupWouldJoin" xml:space="preserve">
     <value>Une synchronisation joindrait cet objet à {0}, avec une correspondance sur {1}.</value>
   </data>
+  <data name="LookupWouldJoinReplacingPendingProvisioning" xml:space="preserve">
+    <value>Une synchronisation joindrait cet objet à {0}, avec une correspondance sur {1}, à la place de l’objet en attente de provisionnement pour lui dans ce système connecté : sa création n’a jamais été acceptée, cet objet et sa création seraient donc supprimés.</value>
+  </data>
   <data name="ProvSyncRuleUnavailable" xml:space="preserve">
     <value>Règle de synchronisation indisponible.</value>
   </data>

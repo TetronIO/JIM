@@ -6,6 +6,7 @@ using JIM.InMemoryData;
 using JIM.Models.Core;
 using JIM.Models.Logic;
 using JIM.Models.Staging;
+using JIM.Models.Transactional;
 using JIM.PostgresData;
 using Moq;
 using NUnit.Framework;
@@ -203,6 +204,61 @@ public class ObjectMatchingTesterTests
             [new AttributeSample("employeeNumber", ["48213"])], lookUp: true);
 
         Assert.That(result.Lookup!.Outcome, Is.EqualTo(ObjectMatchingLookupOutcome.JoinedToAnother));
+    }
+
+    [TestCase(PendingExportStatus.Pending, 0)]
+    [TestCase(PendingExportStatus.Pending, 2)]
+    [TestCase(PendingExportStatus.Parked, 0)]
+    public async Task TestAsync_IdentityWaitingForACreateNeverAccepted_WouldJoinInItsPlaceAsync(PendingExportStatus createStatus, int refusals)
+    {
+        // The identity's object in this system waits for a Create the system never accepted (#3318): a synchronisation
+        // joins the object found in its place, so the tester says so, and does not report it joined to another.
+        var identity = SeedMvo("Jo Bloggs", (EmployeeId, "48213"));
+        var waiting = SeedWaitingObject(identity);
+        _syncRepo.SeedPendingExport(new PendingExport
+        {
+            Id = Guid.NewGuid(), ConnectedSystemId = ConnectedSystemId, ConnectedSystemObjectId = waiting.Id, ConnectedSystemObject = waiting,
+            ChangeType = PendingExportChangeType.Create, Status = createStatus, ErrorCount = refusals
+        });
+
+        var result = await _jim.ObjectMatching.TestAsync(AttributeRule(EmployeeNumber, EmployeeId), PersonType,
+            [new AttributeSample("employeeNumber", ["48213"])], lookUp: true);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Lookup!.Outcome, Is.EqualTo(ObjectMatchingLookupOutcome.WouldJoin));
+            Assert.That(result.Lookup.MetaverseObjectId, Is.EqualTo(identity.Id));
+            Assert.That(result.Lookup.Description, Does.Contain("waiting to be provisioned"));
+        }
+    }
+
+    [TestCase(PendingExportStatus.Exported)]
+    [TestCase(PendingExportStatus.ExportNotConfirmed)]
+    public async Task TestAsync_IdentityWaitingForACreateTheSystemMayHaveAccepted_IsJoinedToAnotherAsync(PendingExportStatus createStatus)
+    {
+        var identity = SeedMvo("Jo Bloggs", (EmployeeId, "48213"));
+        var waiting = SeedWaitingObject(identity);
+        _syncRepo.SeedPendingExport(new PendingExport
+        {
+            Id = Guid.NewGuid(), ConnectedSystemId = ConnectedSystemId, ConnectedSystemObjectId = waiting.Id, ConnectedSystemObject = waiting,
+            ChangeType = PendingExportChangeType.Create, Status = createStatus
+        });
+
+        var result = await _jim.ObjectMatching.TestAsync(AttributeRule(EmployeeNumber, EmployeeId), PersonType,
+            [new AttributeSample("employeeNumber", ["48213"])], lookUp: true);
+
+        Assert.That(result.Lookup!.Outcome, Is.EqualTo(ObjectMatchingLookupOutcome.JoinedToAnother));
+    }
+
+    private ConnectedSystemObject SeedWaitingObject(MetaverseObject identity)
+    {
+        var waiting = new ConnectedSystemObject
+        {
+            Id = Guid.NewGuid(), ConnectedSystemId = ConnectedSystemId, TypeId = PersonType.Id, MetaverseObjectId = identity.Id, MetaverseObject = identity,
+            Status = ConnectedSystemObjectStatus.PendingProvisioning, JoinType = ConnectedSystemObjectJoinType.Provisioned
+        };
+        _syncRepo.SeedConnectedSystemObject(waiting);
+        return waiting;
     }
 
     [Test]

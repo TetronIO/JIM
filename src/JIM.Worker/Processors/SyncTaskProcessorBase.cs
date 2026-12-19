@@ -135,6 +135,11 @@ public abstract class SyncTaskProcessorBase
     // Metaverse Object and join record.
     protected readonly List<ConnectedSystemObject> _pendingCsoJoinUpdates = [];
 
+    // Objects waiting to be provisioned that an import join took the place of this page (#3318), keyed by the id of the
+    // object joined in their place: removed, with their Create, at page flush, before the joins are written, so the
+    // join lands in the slot they leave; and read by the joined object's outcome, which records the replacement.
+    protected readonly Dictionary<Guid, (ConnectedSystemObject Waiting, MetaverseObject Mvo)> _replacedPendingProvisionings = [];
+
     // Batch collection of CSO ids that carried the Temporal Scope Reconciler flag (ScopeReviewPending, #892) and
     // have now been re-evaluated in Pass 2. The flag is cleared for these at page flush so the reconciler does not
     // keep re-flagging an object that is back in agreement.
@@ -2027,6 +2032,10 @@ public abstract class SyncTaskProcessorBase
                                 detailMessage: changeResult.CancelledMvoDeletionDetailMessage);
                         }
 
+                        // The object waiting to be provisioned the join took the place of (#3318).
+                        if (changeResult.ChangeType == ObjectChangeType.Joined)
+                            AddReplacedPendingProvisioningOutcome(runProfileExecutionItem, rootOutcome, connectedSystemObject);
+
                         // In Detailed mode, add AttributeFlow child under DisconnectedOutOfScope when attributes were recalled.
                         if (_syncOutcomeTrackingLevel == ActivityRunProfileExecutionItemSyncOutcomeTrackingLevel.Detailed
                             && changeResult.ChangeType is ObjectChangeType.DisconnectedOutOfScope or ObjectChangeType.OutOfScopeRetainJoin
@@ -2671,6 +2680,7 @@ public abstract class SyncTaskProcessorBase
         _syncRepo.ClearChangeTracker();
         _mvoIdentityMap.Clear();
         _joinMatchCandidates = null;
+        _replacedPendingProvisionings.Clear();
         _snapshotReferenceNames.ForgetMisses();
     }
 
@@ -3131,6 +3141,10 @@ public abstract class SyncTaskProcessorBase
                                 targetEntityDescription: mvoDescription,
                                 detailMessage: cancelledMvoDeletionDetailMessage);
                         }
+
+                        // The object waiting to be provisioned the join took the place of (#3318).
+                        if (changeType == ObjectChangeType.Joined)
+                            AddReplacedPendingProvisioningOutcome(rpei, rootOutcome, connectedSystemObject);
 
                         // In Detailed mode, add a separate AttributeFlow child under Projected/Joined
                         if (_syncOutcomeTrackingLevel == ActivityRunProfileExecutionItemSyncOutcomeTrackingLevel.Detailed
@@ -5055,6 +5069,49 @@ public abstract class SyncTaskProcessorBase
         return rpei;
     }
 
+    /// <summary>
+    /// Records, beneath a join's root outcome, the object waiting to be provisioned the join took the place of (#3318), as a
+    /// ProvisioningCancelled outcome naming this Connected System and the waiting object's type. Not gated to Detailed mode:
+    /// the removal of an object and its Create is an audit signal in its own right, as a cancelled provisioning is anywhere.
+    /// </summary>
+    private void AddReplacedPendingProvisioningOutcome(ActivityRunProfileExecutionItem rpei,
+        ActivityRunProfileExecutionItemSyncOutcome joinedOutcome, ConnectedSystemObject joined)
+    {
+        if (!_replacedPendingProvisionings.TryGetValue(joined.Id, out var replaced))
+            return;
+
+        var waitingTypeName = _objectTypes?.FirstOrDefault(objectType => objectType.Id == replaced.Waiting.TypeId)?.Name;
+        SyncOutcomeBuilder.AddChildOutcome(rpei, joinedOutcome,
+            ActivityRunProfileExecutionItemSyncOutcomeType.ProvisioningCancelled,
+            targetEntityDescription: _connectedSystem.Name,
+            detailMessage: SyncOutcomeBuilder.FormatCsoLinkDetailMessage(_connectedSystem.Id, waitingTypeName));
+    }
+
+    /// <summary>
+    /// Removes each object waiting to be provisioned that an import join took the place of this page (#3318): its Create
+    /// Pending Export, its place on the Metaverse Object, and the object itself, as a cancelled provisioning is removed
+    /// (<c>ExportEvaluationServer.DeleteNeverExportedProvisioningAsync</c>). Runs inside the page's transaction, before the
+    /// joins are written, so a failed page leaves both in place.
+    /// </summary>
+    private async Task RemoveReplacedPendingProvisioningsAsync()
+    {
+        if (_replacedPendingProvisionings.Count == 0)
+            return;
+
+        var waiting = _replacedPendingProvisionings.Values.Select(replaced => replaced.Waiting).ToList();
+        var removedCreates = await _syncRepo.DeletePendingExportsByConnectedSystemObjectIdsAsync(waiting.Select(cso => cso.Id).ToList());
+        foreach (var (waitingCso, mvo) in _replacedPendingProvisionings.Values)
+        {
+            mvo.ConnectedSystemObjects.Remove(waitingCso);
+            waitingCso.MetaverseObject = null;
+        }
+        await _syncRepo.DeleteConnectedSystemObjectsAsync(waiting);
+
+        Log.Information("PersistPendingMetaverseObjectsAsync: Removed {CsoCount} CSO(s) waiting to be provisioned, and {PeCount} Create Pending Export(s), " +
+            "that import joins took the place of (#3318)", waiting.Count, removedCreates);
+        _replacedPendingProvisionings.Clear();
+    }
+
     protected async Task PersistPendingMetaverseObjectsAsync()
     {
         if (_pendingMvoCreates.Count == 0 && _pendingMvoUpdates.Count == 0 && _pendingCsoJoinUpdates.Count == 0 && _pendingScopeReviewClears.Count == 0 &&
@@ -5154,6 +5211,11 @@ public abstract class SyncTaskProcessorBase
                 await UpdateJoinStatesClearingSynchronisationPendingAsync(obsoleteSlotsToRelease);
                 Log.Verbose("PersistPendingMetaverseObjectsAsync: Released {Count} obsolete CSO join slot(s) before writing new joins", obsoleteSlotsToRelease.Count);
             }
+
+            // Release-before-claim for the objects waiting to be provisioned that a join took the place of (#3318): each
+            // still holds its Metaverse Object's slot in this Connected System, so it and its Create go first. Nothing was
+            // ever created in the target for it, so nothing is staged to remove it there.
+            await RemoveReplacedPendingProvisioningsAsync();
 
             // For projected CSOs, MetaverseObjectId was not set at projection time, only the navigation.
             // CreateMetaverseObjectsAsync leaves the new objects untracked (#2598), so no relationship
@@ -8067,6 +8129,15 @@ public abstract class SyncTaskProcessorBase
     private async Task<(bool Joined, string? CancelledMvoDeletionDetailMessage, string? CancelledMvoDeletionPolicySnapshotJson, ImportMatch? JoinMatch)> EstablishJoinAsync(
         ConnectedSystemObject connectedSystemObject, MetaverseObject mvo, SyncRule? joiningSyncRule, ImportMatch match)
     {
+        // Another object on this page already took the place of this Metaverse Object's object waiting to be provisioned
+        // (#3318). Refused as a second claim on one identity, before the count below, which a live in-memory count would
+        // otherwise read as two joins.
+        if (_replacedPendingProvisionings.Values.Any(replaced => replaced.Mvo.Id == mvo.Id))
+            throw new SyncJoinException(
+                ActivityRunProfileExecutionItemErrorType.CouldNotJoinDueToExistingJoin,
+                $"Cannot join this Connected System Object to Metaverse Object ({mvo}) - another Connected System Object from this Connected System has already matched it in the same synchronisation page. " +
+                $"Check for duplicate data in your source system, or review your Object Matching Rules for uniqueness.");
+
         // MVO must not already be joined to a Connected System Object in this Connected System. Joins are 1:1.
         // The count as the database holds it: the page's batch read it before Pass 2 (#2020), and nothing writes the join
         // columns before the page flush, so it is the count this query would read here. Asked here only for a Metaverse
@@ -8091,12 +8162,19 @@ public abstract class SyncTaskProcessorBase
         if (existingCsoJoinCount > 1)
             throw new InvalidDataException($"More than one CSO is already joined to the MVO {mvo} we found that matches the matching rules. This is not good!");
 
+        // The one object it has here blocks the join, unless it is still waiting to be provisioned and its Create was never
+        // accepted (#3318): an account restored in the target after JIM staged its recreation, say. The object this import
+        // brought in is what the target holds for the person, so it takes the waiting object's place.
+        ConnectedSystemObject? replacedPendingProvisioning = null;
         if (existingCsoJoinCount == 1)
         {
-            throw new SyncJoinException(
-                ActivityRunProfileExecutionItemErrorType.CouldNotJoinDueToExistingJoin,
-                $"Cannot join this Connected System Object to Metaverse Object ({mvo}) - it already has a connector from this Connected System. " +
-                $"Check for duplicate data in your source system, or review your Object Matching Rules for uniqueness.");
+            replacedPendingProvisioning = await ObjectMatchingServer.FindReplaceablePendingProvisioningAsync(
+                _syncRepo, _connectedSystem.Id, mvo.Id, connectedSystemObject.TypeId);
+            if (replacedPendingProvisioning == null)
+                throw new SyncJoinException(
+                    ActivityRunProfileExecutionItemErrorType.CouldNotJoinDueToExistingJoin,
+                    $"Cannot join this Connected System Object to Metaverse Object ({mvo}) - it already has a connector from this Connected System. " +
+                    $"Check for duplicate data in your source system, or review your Object Matching Rules for uniqueness.");
         }
 
         // Also reject if another CSO has already been queued to join this MVO earlier in this same page
@@ -8127,6 +8205,14 @@ public abstract class SyncTaskProcessorBase
             match.Rule, match.MatchedValue);
         _pendingCsoJoinUpdates.Add(connectedSystemObject);
         mvo.ConnectedSystemObjects.Add(connectedSystemObject);
+
+        if (replacedPendingProvisioning != null)
+        {
+            _replacedPendingProvisionings[connectedSystemObject.Id] = (replacedPendingProvisioning, mvo);
+            Log.Information("EstablishJoinAsync: CSO {CsoId} joined MVO {MvoId} in place of CSO {WaitingCsoId}, which was waiting to be provisioned " +
+                "and whose Create the target never accepted; the waiting CSO and its Create are removed at page flush (#3318).",
+                connectedSystemObject.Id, mvo.Id, replacedPendingProvisioning.Id);
+        }
 
         // If the MVO was marked for deletion (reconnection scenario), cancel the scheduled deletion only
         // when the rejoin falsifies the trigger condition under the configured mode semantics (#119): a

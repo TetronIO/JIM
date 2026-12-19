@@ -187,6 +187,16 @@ public partial class SyncEngine
         cso.Status == ConnectedSystemObjectStatus.PendingProvisioning &&
         existingPendingExport != null && IsUnsentCreate(existingPendingExport);
 
+    /// <inheritdoc cref="ISyncEngine.CanJoinReplacePendingProvisioning"/>
+    public bool CanJoinReplacePendingProvisioning(ConnectedSystemObject waitingCso, PendingExport? existingPendingExport, int joiningObjectTypeId) =>
+        JoinCanReplacePendingProvisioning(waitingCso, existingPendingExport, joiningObjectTypeId);
+
+    /// <summary>The decision <see cref="CanJoinReplacePendingProvisioning"/> makes, for callers that hold no engine.</summary>
+    internal static bool JoinCanReplacePendingProvisioning(ConnectedSystemObject waitingCso, PendingExport? existingPendingExport, int joiningObjectTypeId) =>
+        waitingCso.Status == ConnectedSystemObjectStatus.PendingProvisioning &&
+        waitingCso.TypeId == joiningObjectTypeId &&
+        existingPendingExport is { ChangeType: PendingExportChangeType.Create, Status: PendingExportStatus.Pending or PendingExportStatus.Parked };
+
     /// <summary>
     /// Decides whether an exported Create Pending Export, for a Pending Provisioning CSO absent from an
     /// import that read every object in its scope, must be marked for retry. Reconciliation

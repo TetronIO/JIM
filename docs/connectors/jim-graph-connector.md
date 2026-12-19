@@ -177,6 +177,19 @@ Entra ID takes a few seconds to make a new object visible everywhere, so a write
 
 A deletion deletes the object, which Entra ID keeps for 30 days in case it needs restoring. To keep a leaver's account instead, set the export Synchronisation Rule's [Deprovisioning Action](../configuration/deprovisioning.md) to **Disable**: the Connector sets `accountEnabled` to false, and JIM then disconnects the user. A group cannot be disabled, so a rule for groups deprovisions with **Delete** or **Disconnect**.
 
+### Object Matching Rules
+
+In simple mode, give users and groups [Object Matching Rules](../configuration/object-matching-rules.md), so JIM joins an existing object rather than creating another:
+
+| Object Type | Match |
+|-------------|-------|
+| `user` | `employeeId` to Employee ID, where JIM writes it; otherwise `mailNickname` to Account Name. `userPrincipalName` only if the Metaverse holds exactly what JIM writes. |
+| `group` | `mailNickname` to Account Name |
+
+Never match on `displayName`, which is not unique; `id`, which Entra ID assigns, cannot be matched on.
+
+A user restored after JIM staged recreating it costs one refused export; the next import and synchronisation join it back. In advanced mode, put the rule on an import Synchronisation Rule; an export rule's never joins on import.
+
 ### Passwords
 
 The Connector takes passwords from JIM: [Initial Password](../concepts/passwords.md), Set Password and [Password Synchronisation](../concepts/password-synchronisation.md). Microsoft Graph needs two things for that: the `User-PasswordProfile.ReadWrite.All` permission, and the app registration holding the **User Administrator** directory role across the tenant. That role is privileged: it can manage every user and group and reset any password but an administrator's. Password management is therefore off unless asked for, and reading and writing users and groups never needs the role. `Register-JIMEntraIdConnector -PasswordManagement` grants the permission and assigns the role; `-PasswordManagement:$false` takes both away.

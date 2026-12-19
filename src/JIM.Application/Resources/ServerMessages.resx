@@ -365,6 +365,10 @@
     <value>A synchronisation would join this object to {0}, matched on {1}.</value>
     <comment>{0} is the name of a Metaverse Object; {1} is the value the match was made on.</comment>
   </data>
+  <data name="LookupWouldJoinReplacingPendingProvisioning" xml:space="preserve">
+    <value>A synchronisation would join this object to {0}, matched on {1}, in place of the object waiting to be provisioned for it in this Connected System: that object's Create was never accepted, so it and its Create would be removed.</value>
+    <comment>{0} is the name of a Metaverse Object; {1} is the value the match was made on.</comment>
+  </data>
   <data name="ProvSyncRuleUnavailable" xml:space="preserve">
     <value>Synchronisation Rule not available.</value>
   </data>

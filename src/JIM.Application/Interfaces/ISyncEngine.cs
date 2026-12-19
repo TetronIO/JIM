@@ -377,6 +377,29 @@ public interface ISyncEngine
     bool IsProvisioningNeverExported(ConnectedSystemObject cso, PendingExport? existingPendingExport);
 
     /// <summary>
+    /// Decides whether a Metaverse Object's Connected System Object waiting to be provisioned gives way to an object an
+    /// import brought in, which the Object Matching Rules join to the same Metaverse Object (#3318). A Metaverse Object holds
+    /// one object per Connected System, so the import join is otherwise refused (CouldNotJoinDueToExistingJoin). The waiting
+    /// object holds no external ID and the target holds nothing JIM knows of for it: its Create was never accepted. It is
+    /// still Pending, unsent or sent and refused (an account restored in the target holds the name the Create asks for), or
+    /// Parked. The imported object is what the target holds for the person, so the join is made to it, and the waiting object
+    /// and its Create are removed in its place: what still differs then travels as an Update.
+    /// <para>
+    /// Broader than <see cref="IsProvisioningNeverExported"/>, which must prove nothing reached the target before it removes
+    /// the only record of an object: here the object the target holds is the one being joined. Should a refused attempt in
+    /// fact have created something, it comes in through an import too, and is either the object joined or a second match,
+    /// which the join refuses as it does today. A Create sent and awaiting confirmation (Exported, Export Not Confirmed) or
+    /// being sent (Executing) never gives way: the imported object may be the very one it created. No Pending Export at all
+    /// means the Create was exported and auto-confirmed. An object of another Object Type never gives way either: it is
+    /// another rule's account, and its rule would only provision it again.
+    /// </para>
+    /// </summary>
+    /// <param name="waitingCso">The Metaverse Object's Connected System Object in the joining object's Connected System.</param>
+    /// <param name="existingPendingExport">The Pending Export attached to <paramref name="waitingCso"/>, if any.</param>
+    /// <param name="joiningObjectTypeId">The Object Type of the object the import join would make.</param>
+    bool CanJoinReplacePendingProvisioning(ConnectedSystemObject waitingCso, PendingExport? existingPendingExport, int joiningObjectTypeId);
+
+    /// <summary>
     /// Decides whether an exported Create Pending Export, for a Pending Provisioning CSO absent from an
     /// import that read every object in its scope, must be marked for retry: a CSO genuinely absent from every subsequent
     /// import never reaches <see cref="ReconcileCsoAgainstPendingExport"/> (which only ever runs for a

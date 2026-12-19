@@ -327,6 +327,9 @@
   <data name="LookupWouldJoin" xml:space="preserve">
     <value>Eine Synchronisierung würde dieses Objekt mit {0} verknüpfen, abgeglichen auf {1}.</value>
   </data>
+  <data name="LookupWouldJoinReplacingPendingProvisioning" xml:space="preserve">
+    <value>Eine Synchronisierung würde dieses Objekt mit {0} verknüpfen, abgeglichen auf {1}, anstelle des Objekts, das in diesem verbundenen System auf seine Bereitstellung wartet: Dessen Erstellung wurde nie angenommen, daher würden das Objekt und seine Erstellung entfernt.</value>
+  </data>
   <data name="ProvSyncRuleUnavailable" xml:space="preserve">
     <value>Synchronisierungsregel nicht verfügbar.</value>
   </data>
