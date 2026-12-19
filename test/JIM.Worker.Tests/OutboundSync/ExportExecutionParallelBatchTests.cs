@@ -314,20 +314,29 @@ public class ExportExecutionParallelBatchTests
         var exports = SeedFreshExports(targetSystem, 8);
         var before = exports.ToDictionary(pe => pe.Id, PendingExportRetryState.Of);
 
-        // The primary (worker 0, first batch) fails once the other worker's batch is with its Connector (see
-        // SecondWorkerRendezvous); that batch takes long enough that the failure is recorded before it asks for another.
+        // The second worker's batch fails once the primary's (worker 0, first batch) is with its Connector (see
+        // SecondWorkerRendezvous). The primary's batch finishes only once the failed worker closes its Connector, which it
+        // does after stopping the taking (#3235), so the primary's worker finds nothing more to take.
         var rendezvous = new SecondWorkerRendezvous();
-        var primaryConnector = CreateAsyncScriptedConnector(async _ =>
+        var failedConnectorClosed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var primaryConnector = CreateAsyncScriptedConnector(async sent =>
         {
             await rendezvous.ArriveAndWaitAsync();
-            throw new InvalidOperationException("The directory went away");
-        });
-        Func<IConnector> connectorFactory = () => CreateAsyncScriptedConnector(async sent =>
-        {
-            rendezvous.Arrive();
-            await Task.Delay(200);
+            await Task.WhenAny(failedConnectorClosed.Task, Task.Delay(TimeSpan.FromSeconds(10)));
             return sent.Select(_ => ConnectedSystemExportResult.Succeeded()).ToList();
-        }).Object;
+        });
+        Func<IConnector> connectorFactory = () =>
+        {
+            var failing = CreateAsyncScriptedConnector(_ =>
+            {
+                rendezvous.Arrive();
+                throw new InvalidOperationException("The directory went away");
+            });
+            failing.As<IConnectorExportUsingCalls>().Setup(c => c.CloseExportConnection())
+                .Callback(() => failedConnectorClosed.TrySetResult())
+                .Returns((string?)null);
+            return failing.Object;
+        };
         Func<ISyncRepositoryScope> repositoryFactory = () => new SyncRepositoryScope(TestUtilities.CreateSyncRepository(pendingExports: PendingExportsData));
 
         var result = await Jim.ExportExecution.ExecuteExportsAsync(

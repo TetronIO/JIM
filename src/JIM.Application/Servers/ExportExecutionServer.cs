@@ -2223,10 +2223,13 @@ public class ExportExecutionServer
                     var batchIndex = Interlocked.Increment(ref batchCounter) - 1;
                     if (!await ExecuteBatchAsync(batchIndex, batch))
                     {
-                        // A connector whose batch failed may be broken: this worker opens a fresh one for its next batch.
-                        await DiscardConnectorAsync(unwinding: false);
+                        // The other workers stop taking batches first (#3235): closing the connector below can take as
+                        // long as the directory does, and a batch taken meanwhile would be sent after a known failure.
                         if (stopOnBatchFailure)
                             Volatile.Write(ref stopTaking, 1);
+
+                        // A connector whose batch failed may be broken: this worker opens a fresh one for its next batch.
+                        await DiscardConnectorAsync(unwinding: false);
                     }
 
                     batch = await TakeNextBatchAsync();
