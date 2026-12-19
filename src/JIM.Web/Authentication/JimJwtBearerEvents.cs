@@ -42,20 +42,20 @@ public static class JimJwtBearerEvents
                 // the key prefix is validated here.
                 await AccessTokenAuthenticationAudit.OnAuthenticationFailedAsync(context);
 
-                // A token the identity provider issued, refused for its audience or issuer, names a setting to fix
-                // (#2443). The token is refused either way.
+                // A token the identity provider issued, refused for its audience, issuer or signing algorithm, names a
+                // setting to fix (#2443). The token is refused either way.
                 await RecordSignInProblemsAsync(context);
             }
         };
     }
 
     /// <summary>
-    /// Records what is wrong with a token refused for its audience or issuer, once its signature and lifetime show the
-    /// identity provider issued it; see <see cref="SignInProblemDiagnosis.DiagnoseRefusedAccessTokenAsync"/>.
+    /// Records what is wrong with a token refused for its audience, issuer or signing algorithm, once its signature and
+    /// lifetime show the identity provider issued it; see <see cref="SignInProblemDiagnosis.DiagnoseRefusedAccessTokenAsync"/>.
     /// </summary>
     private static async Task RecordSignInProblemsAsync(AuthenticationFailedContext context)
     {
-        if (!IsAudienceOrIssuerFailure(context.Exception) || !BearerToken.TryRead(context.Request, out var token))
+        if (!IsDiagnosableFailure(context.Exception, context.Options.TokenValidationParameters) || !BearerToken.TryRead(context.Request, out var token))
             return;
 
         var reports = await SignInProblemDiagnosis.DiagnoseRefusedAccessTokenAsync(token, context.Options, context.HttpContext.RequestAborted);
@@ -120,10 +120,17 @@ public static class JimJwtBearerEvents
         _ => false
     };
 
-    private static bool IsAudienceOrIssuerFailure(Exception? exception) => exception switch
+    /// <summary>
+    /// Whether a refusal may be one a setting explains. IdentityModel reports a token signed with an algorithm outside
+    /// <c>JIM_SSO_VALID_ALGORITHMS</c> as a failed signature, so while a list is set, a failed signature is diagnosed
+    /// too: the diagnosis validates the token again against the identity provider's keys whatever its algorithm, so a
+    /// token the identity provider did not sign is still diagnosed as nothing.
+    /// </summary>
+    private static bool IsDiagnosableFailure(Exception? exception, TokenValidationParameters parameters) => exception switch
     {
-        SecurityTokenInvalidAudienceException or SecurityTokenInvalidIssuerException => true,
-        AggregateException aggregate => aggregate.InnerExceptions.Any(IsAudienceOrIssuerFailure),
+        SecurityTokenInvalidAudienceException or SecurityTokenInvalidIssuerException or SecurityTokenInvalidAlgorithmException => true,
+        SecurityTokenInvalidSignatureException and not SecurityTokenSignatureKeyNotFoundException => parameters.ValidAlgorithms?.Any() == true,
+        AggregateException aggregate => aggregate.InnerExceptions.Any(e => IsDiagnosableFailure(e, parameters)),
         _ => false
     };
 

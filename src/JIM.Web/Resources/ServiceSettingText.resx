@@ -262,4 +262,12 @@
     <value>Server-held key used to detect changes to secret configuration values in change history without storing the values. Generated automatically; never displayed or edited.</value>
     <comment>The Service Setting description.</comment>
   </data>
+  <data name="SSO_ValidAlgorithms" xml:space="preserve">
+    <value>SSO token signing algorithms</value>
+    <comment>Display name of the read-only SSO.ValidAlgorithms setting.</comment>
+  </data>
+  <data name="SSO_ValidAlgorithms_Description" xml:space="preserve">
+    <value>The signing algorithms JIM accepts on sign-in and API access tokens. Empty means every algorithm the identity provider's keys support.</value>
+    <comment>Description of the read-only SSO.ValidAlgorithms setting.</comment>
+  </data>
 </root>

@@ -54,7 +54,7 @@ JIM reads its certificate and private key from two PEM files in the `tls` folder
 | `tls/tls.crt` | JIM's certificate, followed by any intermediate CA certificates, so that clients receive the whole chain |
 | `tls/tls.key` | Its private key, **unencrypted**, belonging to UID `1654` (the user JIM runs as) with mode `400`      |
 
-The certificate must name, as subject alternative names, every DNS name and IP address users and tools reach JIM at, including the name a reverse proxy uses to connect to it. JIM accepts TLS 1.2 and 1.3.
+The certificate must name, as subject alternative names, every DNS name and IP address users and tools reach JIM at, including the name a reverse proxy uses to connect to it. JIM accepts TLS 1.2 and 1.3 unless you [raise the floor](#raising-the-tls-floor).
 
 Docker mounts both files into `jim.web` read-only, keeping their owner and mode, and JIM runs with every capability dropped: if the key does not belong to UID `1654`, `jim.web` cannot read it and fails to start. Until both files exist, `docker compose up` stops with an error naming the missing file.
 
@@ -115,6 +115,65 @@ For a directory, run it in the worker container against the directory's LDAPS po
     sudo podman exec jim-worker sh -c 'openssl s_client -connect dc1.example.com:636 -groups X25519MLKEM768 < /dev/null 2>&1' \
       | grep 'Negotiated TLS1.3 group'
     ```
+
+### Raising the TLS Floor
+
+JIM names no TLS versions, cipher suites or key exchange groups of its own, apart from a Connected System you set to TLS 1.3 (the JIM SCIM 2.0 Client Connector's **Minimum TLS Version**). Each container's OpenSSL configuration decides, for connections to JIM and connections JIM makes alike. In JIM's images it accepts TLS 1.2 and 1.3 and refuses anything older.
+
+To require TLS 1.3 everywhere, or to offer fewer key exchange groups, give the web, worker and scheduler containers an OpenSSL configuration file of your own and point `OPENSSL_CONF` at it. This one requires TLS 1.3:
+
+```ini
+openssl_conf = openssl_init
+
+[openssl_init]
+providers = provider_sect
+ssl_conf = ssl_sect
+
+[provider_sect]
+default = default_sect
+
+[default_sect]
+activate = 1
+
+[ssl_sect]
+system_default = system_default_sect
+
+[system_default_sect]
+MinProtocol = TLSv1.3
+# Groups = X25519MLKEM768:X25519:secp384r1
+```
+
+A `Groups` line limits the key exchange groups to those listed, in order of preference. Only list groups every server JIM connects to supports: a server offering none of them cannot be reached. Raising `MinProtocol` likewise cuts off any server, directory or browser that cannot use TLS 1.3, so check what each Connected System supports first, for example with `openssl s_client -tls1_3` (and `-groups` for a group) from the worker container, as in [Key Exchange](#key-exchange). Never set `MinProtocol` below `TLSv1.2`.
+
+=== "Docker"
+
+    Save the file as `/opt/jim/openssl.cnf`, then add it to your production overlay and start the stack again:
+
+    ```yaml
+    services:
+      jim.web: &openssl
+        environment: { OPENSSL_CONF: /etc/jim/openssl.cnf }
+        volumes: ["/opt/jim/openssl.cnf:/etc/jim/openssl.cnf:ro"]
+      jim.worker: *openssl
+      jim.scheduler: *openssl
+    ```
+
+=== "Podman"
+
+    Save the file as `/opt/jim/openssl.cnf`. In the pod file, `/opt/jim/jim.yaml`, add `OPENSSL_CONF` and the mount to the `web`, `worker` and `scheduler` containers, and the volume to the pod:
+
+    ```yaml
+          env:
+            - { name: OPENSSL_CONF, value: /etc/jim/openssl.cnf }
+          volumeMounts:
+            - { name: openssl-conf, mountPath: /etc/jim/openssl.cnf, readOnly: true }
+      # ...
+      volumes:
+        - name: openssl-conf
+          hostPath: { path: /opt/jim/openssl.cnf, type: File }
+    ```
+
+    Then restart JIM: `sudo systemctl restart jim.service`, or for a rootless installation, `jim-systemctl restart jim.service` (see [Rootless commands](podman.md#rootless-commands)). An upgrade replaces `jim.yaml`, so carry the addition into each new release's copy.
 
 ## :material-file-certificate-outline: A Certificate the Installer Creates
 

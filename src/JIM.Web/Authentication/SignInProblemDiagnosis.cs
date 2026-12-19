@@ -34,18 +34,23 @@ public static partial class SignInProblemDiagnosis
     private static JimMessage None => Message(nameof(SignInText.ProblemNone));
 
     /// <summary>
-    /// Diagnoses a failed portal sign-in: an ID token for another audience or from another issuer, or an error the
-    /// identity provider returned that names JIM's client or the scopes it asked for.
+    /// Diagnoses a failed portal sign-in: an ID token for another audience, from another issuer or signed with an
+    /// algorithm JIM does not accept, or an error the identity provider returned that names JIM's client or the scopes it
+    /// asked for.
     /// </summary>
+    /// <param name="failure">What stopped the sign-in.</param>
+    /// <param name="options">The portal's sign-in options.</param>
+    /// <param name="idTokenAlgorithm">The algorithm that signed the ID token the identity provider returned, as
+    /// <see cref="RememberIdTokenAlgorithm"/> recorded it; null when there was none.</param>
     /// <returns>The diagnosis, or null when no setting explains the failure.</returns>
-    public static SignInProblemReport? DiagnosePortalFailure(Exception? failure, OpenIdConnectOptions options)
+    public static SignInProblemReport? DiagnosePortalFailure(Exception? failure, OpenIdConnectOptions options, string? idTokenAlgorithm = null)
     {
         ArgumentNullException.ThrowIfNull(options);
 
         return failure switch
         {
             null => null,
-            AggregateException aggregate => aggregate.InnerExceptions.Select(e => DiagnosePortalFailure(e, options)).FirstOrDefault(r => r != null),
+            AggregateException aggregate => aggregate.InnerExceptions.Select(e => DiagnosePortalFailure(e, options, idTokenAlgorithm)).FirstOrDefault(r => r != null),
             SecurityTokenInvalidAudienceException audience => Report(
                 SignInProblemSource.Portal,
                 Constants.Config.SsoClientId,
@@ -60,6 +65,12 @@ public static partial class SignInProblemDiagnosis
                 JoinOrNone(PortalIssuers(options)),
                 ValueOrNone(issuer.InvalidIssuer),
                 IssuerFix),
+            SecurityTokenInvalidAlgorithmException algorithm => PortalAlgorithmReport(options, algorithm.InvalidAlgorithm),
+            // IdentityModel reports an algorithm outside the list as a failed signature (IDX10511). A key JIM has not
+            // fetched is not that, and a retry recovers it (OidcSignInRecovery).
+            SecurityTokenInvalidSignatureException and not SecurityTokenSignatureKeyNotFoundException
+                when IsOutsideTheList(options.TokenValidationParameters.ValidAlgorithms, idTokenAlgorithm) =>
+                PortalAlgorithmReport(options, idTokenAlgorithm),
             OpenIdConnectProtocolException protocol => DiagnoseProtocolError(ReadErrorCode(protocol), options),
             _ => null
         };
@@ -83,7 +94,8 @@ public static partial class SignInProblemDiagnosis
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        if (context.Options is not OpenIdConnectOptions options || DiagnosePortalFailure(context.Failure, options) is not { } report)
+        if (context.Options is not OpenIdConnectOptions options
+            || DiagnosePortalFailure(context.Failure, options, RememberedIdTokenAlgorithm(context.HttpContext)) is not { } report)
             return false;
 
         var problem = context.HttpContext.RequestServices.GetRequiredService<SignInProblemLog>().Record(report);
@@ -93,12 +105,50 @@ public static partial class SignInProblemDiagnosis
     }
 
     /// <summary>
-    /// Diagnoses an access token refused for its audience or issuer, once its signature and lifetime have been checked,
+    /// Records, for the OpenID Connect handler's <c>OnTokenResponseReceived</c> event, which algorithm signed the ID token
+    /// the identity provider's token endpoint returned, so a sign-in refused for that algorithm can say so: IdentityModel
+    /// reports it only as a failed signature. Only the algorithm is held, for this request alone, never the token. The
+    /// response came straight from the identity provider over JIM's back-channel, so its header can be read before the
+    /// token is validated.
+    /// </summary>
+    public static void RememberIdTokenAlgorithm(TokenResponseReceivedContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        var idToken = context.TokenEndpointResponse?.IdToken;
+        if (string.IsNullOrEmpty(idToken))
+            return;
+
+        try
+        {
+            var algorithm = new JsonWebToken(idToken).Alg;
+            if (!string.IsNullOrEmpty(algorithm))
+                context.HttpContext.Items[IdTokenAlgorithmItem] = algorithm;
+        }
+        catch (ArgumentException ex)
+        {
+            // Not a token JIM can read; its validation will say why.
+            Log.Debug(ex, "Could not read the algorithm of the ID token the identity provider returned");
+        }
+    }
+
+    /// <summary>The algorithm <see cref="RememberIdTokenAlgorithm"/> recorded for this request, or null.</summary>
+    public static string? RememberedIdTokenAlgorithm(HttpContext httpContext)
+    {
+        ArgumentNullException.ThrowIfNull(httpContext);
+        return httpContext.Items.TryGetValue(IdTokenAlgorithmItem, out var value) ? value as string : null;
+    }
+
+    private static readonly object IdTokenAlgorithmItem = new();
+
+    /// <summary>
+    /// Diagnoses an access token refused for its audience, issuer or signing algorithm, once its signature and lifetime
+    /// have been checked,
     /// so only a token the identity provider really issued is diagnosed. Anyone can send a token naming any audience,
     /// and diagnosing those would let them fill the diagnostics with misleading values.
     /// </summary>
     /// <returns>The diagnoses, or none when the token is not one the identity provider issued, or nothing is wrong
-    /// with its audience or issuer.</returns>
+    /// with its audience, issuer or signing algorithm.</returns>
     public static async Task<IReadOnlyList<SignInProblemReport>> DiagnoseRefusedAccessTokenAsync(string token, JwtBearerOptions options,
         CancellationToken cancellationToken)
     {
@@ -110,11 +160,13 @@ public static partial class SignInProblemDiagnosis
                 ? await options.ConfigurationManager.GetConfigurationAsync(cancellationToken)
                 : options.Configuration;
 
-            // As JwtBearerHandler builds its parameters, with the two checks being diagnosed turned off.
+            // As JwtBearerHandler builds its parameters, with the three checks being diagnosed turned off. The signature
+            // is still checked, against the identity provider's keys, whatever algorithm signed it.
             var parameters = options.TokenValidationParameters.Clone();
             parameters.ConfigurationManager = null;
             parameters.ValidateAudience = false;
             parameters.ValidateIssuer = false;
+            parameters.ValidAlgorithms = null;
             if (configuration != null)
                 parameters.IssuerSigningKeys = (parameters.IssuerSigningKeys ?? []).Concat(configuration.SigningKeys).ToList();
 
@@ -129,7 +181,8 @@ public static partial class SignInProblemDiagnosis
                 var issuers = new[] { options.TokenValidationParameters.ValidIssuer }
                     .Concat(options.TokenValidationParameters.ValidIssuers ?? [])
                     .Concat(DiscoveredIssuers.From(configuration));
-                return DiagnoseAccessToken(result.SecurityToken, NonEmpty(audiences), NonEmpty(issuers), options.Authority);
+                return DiagnoseAccessToken(result.SecurityToken, NonEmpty(audiences), NonEmpty(issuers), options.Authority,
+                    options.TokenValidationParameters.ValidAlgorithms?.ToList());
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -142,12 +195,17 @@ public static partial class SignInProblemDiagnosis
     }
 
     /// <summary>
-    /// Diagnoses an access token the identity provider issued: whether it carries an audience JIM expects, and comes
-    /// from an issuer JIM accepts. A version 1 token from Microsoft Entra ID fails both, and both are fixed by asking for
-    /// version 2 tokens (#2367), so that is the fix each names.
+    /// Diagnoses an access token the identity provider issued: whether it carries an audience JIM expects, comes from an
+    /// issuer JIM accepts, and is signed with an algorithm JIM accepts. A version 1 token from Microsoft Entra ID fails
+    /// the first two, and both are fixed by asking for version 2 tokens (#2367), so that is the fix each names.
     /// </summary>
+    /// <param name="token">The token, already validated against the identity provider's keys.</param>
+    /// <param name="expectedAudiences">The audiences JIM expects.</param>
+    /// <param name="acceptedIssuers">The issuers JIM accepts.</param>
+    /// <param name="authority">The identity provider's authority, to recognise Microsoft Entra ID.</param>
+    /// <param name="acceptedAlgorithms">The signing algorithms JIM accepts; null or empty for any.</param>
     public static IReadOnlyList<SignInProblemReport> DiagnoseAccessToken(SecurityToken token, IReadOnlyCollection<string> expectedAudiences,
-        IReadOnlyCollection<string> acceptedIssuers, string? authority = null)
+        IReadOnlyCollection<string> acceptedIssuers, string? authority = null, IReadOnlyCollection<string>? acceptedAlgorithms = null)
     {
         ArgumentNullException.ThrowIfNull(token);
         ArgumentNullException.ThrowIfNull(expectedAudiences);
@@ -188,6 +246,23 @@ public static partial class SignInProblemDiagnosis
                 entraIdVersion1 ? EntraIdVersion1Fix : IssuerFix));
         }
 
+        var algorithm = token switch
+        {
+            JsonWebToken jwt => jwt.Alg,
+            JwtSecurityToken jwt => jwt.Header.Alg,
+            _ => null
+        };
+        if (IsOutsideTheList(acceptedAlgorithms, algorithm))
+        {
+            reports.Add(Report(
+                SignInProblemSource.Api,
+                Constants.Config.SsoValidAlgorithms,
+                Message(nameof(SignInText.ProblemApiWrongAlgorithmDescription)),
+                JoinOrNone(acceptedAlgorithms!),
+                ValueOrNone(algorithm),
+                AlgorithmFix));
+        }
+
         return reports;
     }
 
@@ -211,6 +286,21 @@ public static partial class SignInProblemDiagnosis
     private const string EntraIdVersion1IssuerPrefix = "https://sts.windows.net/";
 
     private static JimMessage EntraIdVersion1Fix => Message(nameof(SignInText.ProblemEntraVersion1Fix));
+
+    private static SignInProblemReport PortalAlgorithmReport(OpenIdConnectOptions options, string? algorithm) => Report(
+        SignInProblemSource.Portal,
+        Constants.Config.SsoValidAlgorithms,
+        Message(nameof(SignInText.ProblemWrongAlgorithmDescription)),
+        JoinOrNone(options.TokenValidationParameters.ValidAlgorithms ?? []),
+        ValueOrNone(algorithm),
+        AlgorithmFix);
+
+    /// <summary>Whether a list of accepted algorithms is set and leaves out the one given.</summary>
+    internal static bool IsOutsideTheList(IEnumerable<string>? acceptedAlgorithms, string? algorithm) =>
+        !string.IsNullOrEmpty(algorithm) && acceptedAlgorithms?.ToList() is { Count: > 0 } accepted
+        && !accepted.Contains(algorithm, StringComparer.Ordinal);
+
+    private static JimMessage AlgorithmFix => Message(nameof(SignInText.ProblemAlgorithmFix), Constants.Config.SsoValidAlgorithms);
 
     private static JimMessage IssuerFix =>
         Message(nameof(SignInText.ProblemIssuerFix), Constants.Config.SsoValidIssuers, Constants.Config.SsoAuthority);

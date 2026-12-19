@@ -35,6 +35,7 @@ public static class Constants
         public static string SsoSecret => "JIM_SSO_SECRET";
         public static string SsoApiScope => "JIM_SSO_API_SCOPE";
         public static string SsoValidIssuers => "JIM_SSO_VALID_ISSUERS";
+        public static string SsoValidAlgorithms => "JIM_SSO_VALID_ALGORITHMS";
         public static string SsoClaimType => "JIM_SSO_CLAIM_TYPE";
         public static string SsoMvAttribute => "JIM_SSO_MV_ATTRIBUTE";
         public static string SsoInitialAdmin => "JIM_SSO_INITIAL_ADMIN";
@@ -255,6 +256,7 @@ public static class Constants
         public const string SsoClientId = "SSO.ClientId";
         public const string SsoSecret = "SSO.Secret";
         public const string SsoApiScope = "SSO.ApiScope";
+        public const string SsoValidAlgorithms = "SSO.ValidAlgorithms";
         public const string SsoClaimType = "SSO.ClaimType";
         public const string SsoMvAttribute = "SSO.MvAttribute";
         public const string SsoEnableLogOut = "SSO.EnableLogOut";

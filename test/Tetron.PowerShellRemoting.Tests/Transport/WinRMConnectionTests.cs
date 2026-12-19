@@ -2,12 +2,23 @@
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
 using System.Net;
+using System.Security.Authentication;
 using Tetron.PowerShellRemoting.Transport;
 
 namespace Tetron.PowerShellRemoting.Tests.Transport;
 
 public class WinRMConnectionTests
 {
+    [Test]
+    public void CreateSslOptions_AnyConnection_FollowsThePlatformsTlsVersions()
+    {
+        // Naming versions here would override an administrator who raises the floor in the platform's OpenSSL
+        // configuration.
+        var options = WinRMConnection.CreateSslOptions((_, _, _, _) => true);
+
+        Assert.That(options.EnabledSslProtocols, Is.EqualTo(SslProtocols.None));
+    }
+
     [Test]
     public void NewPost_AnyRequest_AsksForTheReplyUncompressed()
     {

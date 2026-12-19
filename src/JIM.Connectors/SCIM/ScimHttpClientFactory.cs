@@ -125,8 +125,9 @@ public static class ScimHttpClientFactory
     }
 
     /// <summary>
-    /// Resolves the minimum TLS version into the set of protocols to enable. Anything below TLS 1.2 is
-    /// never enabled, whatever the setting says.
+    /// Resolves the minimum TLS version into the set of protocols to enable. TLS 1.2 leaves the versions to the
+    /// platform's OpenSSL configuration, whose floor in JIM's images is TLS 1.2, so an administrator who raises it
+    /// there is obeyed; TLS 1.3 narrows this one Connected System further.
     /// </summary>
     private static SslProtocols ResolveSslProtocols(List<ConnectedSystemSettingValue> settingValues)
     {
@@ -135,7 +136,7 @@ public static class ScimHttpClientFactory
 
         return minimumTls == ScimConnectorConstants.TlsVersion13
             ? SslProtocols.Tls13
-            : SslProtocols.Tls12 | SslProtocols.Tls13;
+            : SslProtocols.None;
     }
 
     /// <summary>

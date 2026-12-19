@@ -1251,6 +1251,18 @@ internal class SeedingServer
 
         await SeedSettingAsync(new ServiceSetting
         {
+            Key = Constants.SettingKeys.SsoValidAlgorithms,
+            DisplayName = "SSO token signing algorithms",
+            Description = "The signing algorithms JIM accepts on sign-in and API access tokens. Empty means every algorithm the identity provider's keys support.",
+            Category = ServiceSettingCategory.SSO,
+            ValueType = ServiceSettingValueType.String,
+            DefaultValue = Environment.GetEnvironmentVariable(Constants.Config.SsoValidAlgorithms),
+            Value = Environment.GetEnvironmentVariable(Constants.Config.SsoValidAlgorithms),
+            IsReadOnly = true
+        });
+
+        await SeedSettingAsync(new ServiceSetting
+        {
             Key = Constants.SettingKeys.SsoClaimType,
             DisplayName = "SSO claim type",
             Description = "The claim type used to identify the user in SSO tokens.",

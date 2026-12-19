@@ -1,6 +1,7 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using System.Security.Authentication;
 using JIM.Connectors.Graph;
 using JIM.Connectors.Http;
 using JIM.Models.Interfaces;
@@ -15,6 +16,17 @@ public class GraphHttpClientFactoryTests
 {
     private const string TenantId = "7a1f0c2e-3b4d-4e5f-8a9b-0c1d2e3f4a5b";
     private const string ClientId = "1c2d3e4f-5a6b-4c7d-8e9f-a0b1c2d3e4f5";
+
+    [Test]
+    public void CreateHandler_AnyConnection_FollowsThePlatformsTlsVersions()
+    {
+        // Naming versions here would override an administrator who raises the floor in the platform's OpenSSL
+        // configuration; that floor is TLS 1.2 in JIM's images.
+        using var logger = new Serilog.LoggerConfiguration().CreateLogger();
+        using var handler = GraphHttpClientFactory.CreateHandler(new TrustedCertificateValidator([], logger));
+
+        Assert.That(handler.SslOptions.EnabledSslProtocols, Is.EqualTo(SslProtocols.None));
+    }
 
     [Test]
     public async Task CreateAuthentication_ClientSecret_RequestsATokenForTheCloudsGraphFromItsTokenServiceAsync()

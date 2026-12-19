@@ -31,8 +31,11 @@ public static class JimJwtBearerOptions
     /// <param name="scopeRequirement">The scope a token must grant beyond its audience: JIM's API scope, when the
     /// audience is the portal's own client ID, which its ID token also carries.</param>
     /// <param name="onTokenValidated">Resolves and attaches the caller's JIM identity once the token has validated.</param>
+    /// <param name="validAlgorithms">The signing algorithms a token may use (<see cref="TokenSigningAlgorithms"/>); null
+    /// for every algorithm the identity provider's keys support.</param>
     public static void Configure(JwtBearerOptions options, string? authority, string? audience, string[] validIssuers,
-        BearerScopeRequirement scopeRequirement, Func<TokenValidatedContext, Task> onTokenValidated)
+        BearerScopeRequirement scopeRequirement, Func<TokenValidatedContext, Task> onTokenValidated,
+        IReadOnlyCollection<string>? validAlgorithms = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(validIssuers);
@@ -54,6 +57,7 @@ public static class JimJwtBearerOptions
             ValidateLifetime = true,
             ValidateIssuerSigningKey = true
         };
+        TokenSigningAlgorithms.Apply(options.TokenValidationParameters, validAlgorithms);
 
         // Preserve standard OIDC claim names for API requests
         options.MapInboundClaims = false;

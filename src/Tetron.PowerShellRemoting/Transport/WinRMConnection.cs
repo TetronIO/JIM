@@ -39,14 +39,20 @@ internal sealed class WinRMConnection : IDisposable
             PooledConnectionIdleTimeout = TimeSpan.FromMinutes(5),
             AllowAutoRedirect = false,
             UseProxy = false,
-            SslOptions = new SslClientAuthenticationOptions
-            {
-                EnabledSslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13,
-                RemoteCertificateValidationCallback = ValidateServerCertificate
-            }
+            SslOptions = CreateSslOptions(ValidateServerCertificate)
         };
         _http = new HttpClient(handler) { Timeout = options.RequestTimeout };
     }
+
+    /// <summary>
+    /// The TLS options for an <c>https</c> endpoint. The TLS versions are left to the platform's OpenSSL
+    /// configuration, so an administrator who raises its floor is obeyed rather than overridden by a list named here.
+    /// </summary>
+    internal static SslClientAuthenticationOptions CreateSslOptions(RemoteCertificateValidationCallback validate) => new()
+    {
+        EnabledSslProtocols = SslProtocols.None,
+        RemoteCertificateValidationCallback = validate
+    };
 
     /// <summary>Sends one SOAP envelope and returns the server's SOAP reply, authenticating the connection first if needed.</summary>
     public async Task<byte[]> SendAsync(byte[] envelope, CancellationToken cancellationToken)

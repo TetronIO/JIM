@@ -524,4 +524,16 @@
   <data name="SsoTestSummaryPassed" xml:space="preserve">
     <value>Every check passed. These settings are ready: change JIM's environment, then restart it.</value>
   </data>
+  <data name="ProblemWrongAlgorithmDescription" xml:space="preserve">
+    <value>The ID token was signed with an algorithm JIM does not accept.</value>
+    <comment>A portal sign-in refused because its ID token used a signing algorithm outside JIM_SSO_VALID_ALGORITHMS.</comment>
+  </data>
+  <data name="ProblemApiWrongAlgorithmDescription" xml:space="preserve">
+    <value>An access token was signed with an algorithm JIM does not accept.</value>
+    <comment>An API access token refused because it used a signing algorithm outside JIM_SSO_VALID_ALGORITHMS.</comment>
+  </data>
+  <data name="ProblemAlgorithmFix" xml:space="preserve">
+    <value>If your organisation allows that algorithm, add it to {0}; otherwise have your identity provider sign tokens with one of those listed.</value>
+    <comment>{0} is the setting name, JIM_SSO_VALID_ALGORITHMS.</comment>
+  </data>
 </root>

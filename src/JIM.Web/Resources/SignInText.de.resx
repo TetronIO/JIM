@@ -444,4 +444,13 @@
   <data name="SsoTestSummaryPassed" xml:space="preserve">
     <value>Alle Prüfungen sind bestanden. Diese Einstellungen sind bereit: Ändern Sie die Umgebung von JIM und starten Sie JIM dann neu.</value>
   </data>
+  <data name="ProblemWrongAlgorithmDescription" xml:space="preserve">
+    <value>Das ID-Token wurde mit einem Algorithmus signiert, den JIM nicht akzeptiert.</value>
+  </data>
+  <data name="ProblemApiWrongAlgorithmDescription" xml:space="preserve">
+    <value>Ein Zugriffstoken wurde mit einem Algorithmus signiert, den JIM nicht akzeptiert.</value>
+  </data>
+  <data name="ProblemAlgorithmFix" xml:space="preserve">
+    <value>Wenn Ihre Organisation diesen Algorithmus zulässt, fügen Sie ihn zu {0} hinzu; lassen Sie andernfalls Ihren Identitätsanbieter Token mit einem der aufgeführten Algorithmen signieren.</value>
+  </data>
 </root>

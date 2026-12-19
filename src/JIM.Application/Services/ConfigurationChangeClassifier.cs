@@ -433,6 +433,7 @@ public static class ConfigurationChangeClassifier
         [Constants.SettingKeys.SsoClientId] = C,
         [Constants.SettingKeys.SsoSecret] = C,
         [Constants.SettingKeys.SsoApiScope] = C,
+        [Constants.SettingKeys.SsoValidAlgorithms] = C,
         [Constants.SettingKeys.SsoClaimType] = C,
         [Constants.SettingKeys.SsoMvAttribute] = C,
         [Constants.SettingKeys.SsoEnableLogOut] = C,

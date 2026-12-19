@@ -446,4 +446,13 @@
   <data name="SsoTestSummaryPassed" xml:space="preserve">
     <value>Toutes les vérifications ont réussi. Ces paramètres sont prêts : modifiez l’environnement de JIM, puis redémarrez-le.</value>
   </data>
+  <data name="ProblemWrongAlgorithmDescription" xml:space="preserve">
+    <value>Le jeton d’identité a été signé avec un algorithme que JIM n’accepte pas.</value>
+  </data>
+  <data name="ProblemApiWrongAlgorithmDescription" xml:space="preserve">
+    <value>Un jeton d’accès a été signé avec un algorithme que JIM n’accepte pas.</value>
+  </data>
+  <data name="ProblemAlgorithmFix" xml:space="preserve">
+    <value>Si votre organisation autorise cet algorithme, ajoutez-le à {0} ; sinon, configurez votre fournisseur d’identité pour qu’il signe les jetons avec l’un de ceux qui sont listés.</value>
+  </data>
 </root>
