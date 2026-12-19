@@ -131,7 +131,7 @@ An import judges the change whether or not Entra ID gives it a reason to look at
 - **A Delta Import reads the object by its id.** Microsoft Graph reports a change once, so an object that then answers with its earlier values is not reported again. JIM therefore names every object that has an export awaiting confirmation, and the Delta Import reads each one, and a group's members and owners with it, as well as the objects Microsoft Graph reports ([Full and Delta Import](#full-and-delta-import)).
 - **An object Microsoft Graph cannot find is judged all the same.** The import holds the change, or after the ten minutes reports it, from what JIM holds for the object, with the same statement or the same error. It never confirms a change this way: only an import that reads the value does.
 
-A change therefore never waits unseen: at each import it is confirmed, held with the statement, or reported.
+Each import confirms, holds or reports a change; [once confirmed](../administration/troubleshooting-exports.md#after-a-change-is-confirmed), a stale read is drift.
 
 The ten minutes are measured from the change's last export to the moment the import began reading Entra ID. The window belongs to the Connector and has no setting. You can see it in three places:
 

@@ -256,6 +256,9 @@ function Get-AwaitingConfirmationDetail {
     $detail = "$script:ExportsAwaitingConfirmation execution item(s) said an export was awaiting confirmation"
     if ($script:RoundLeftovers.Count -gt 0) { $detail += "; Pending Exports left: $($script:RoundLeftovers -join '; ')" }
     if ($script:ExportsThatSentNothing -gt 0) { $detail += "; $script:ExportsThatSentNothing following export(s) sent nothing, everything left being held" }
+    if ($script:ConfirmedValuesReadAsBefore.Count -gt 0) {
+        $detail += "; $($script:ConfirmedValuesReadAsBefore.Count) object(s) had a value already confirmed read as it was before and written again, the documented limit (#3220): $($script:ConfirmedValuesReadAsBefore -join '; ')"
+    }
     return $detail
 }
 
@@ -270,9 +273,11 @@ function Get-AwaitingConfirmationDetail {
 function Reset-HeldExportRecord {
     $script:ExportsAwaitingConfirmation = 0
     $script:AwaitingAfterImport = @()
+    $script:HeldAttributesByObject = @{}
     $script:OnlyAwaitingExportsLeft = 0
     $script:RoundLeftovers = [System.Collections.Generic.List[string]]::new()
     $script:ExportsThatSentNothing = 0
+    $script:ConfirmedValuesReadAsBefore = [System.Collections.Generic.List[string]]::new()
 }
 Reset-HeldExportRecord
 
@@ -304,9 +309,31 @@ function Get-ExportedObjectCount {
 function Save-ExportsAwaitingConfirmation {
     param([int]$Held)
     $script:AwaitingAfterImport = @()
+    $script:HeldAttributesByObject = @{}
     if ($Held -eq 0) { return }
     $script:AwaitingAfterImport = @(Get-JIMPendingExport -ConnectedSystemId $entraSystem.id -All |
         Where-Object { "$($_.status)" -eq 'Exported' -and "$($_.changeType)" -in @('Create', 'Update') })
+    # The attributes each held export carries, so the synchronisation's check can tell the held change queued again
+    # (a fault) from a Drift Correction of another attribute, already confirmed, that Graph read as it was before (the
+    # documented limit, #3220).
+    foreach ($pendingExport in $script:AwaitingAfterImport) {
+        $detail = Get-JIMPendingExport -Id $pendingExport.id
+        $script:HeldAttributesByObject[(Get-PendingExportObjectKey -PendingExport $pendingExport)] = @($detail.AttributeChanges |
+            Where-Object { "$($_.Status)" -eq 'ExportedPendingConfirmation' } | ForEach-Object { "$($_.AttributeName)" } | Select-Object -Unique)
+    }
+}
+
+# Whether an export the synchronisation queued again is the documented limit (#3220) rather than a held change sent
+# again: every change it now has still to send is for an attribute the held export did not carry. Graph read a value
+# JIM had already confirmed as it was before, and a Synchronisation Rule enforcing state corrects it as drift. That
+# writes the same value a second time and loses nothing; the hold deliberately ends at confirmation.
+function Test-ConfirmedValueReadAsBefore {
+    param([Parameter(Mandatory)]$PendingExport, [string[]]$HeldAttributes)
+    $detail = Get-JIMPendingExport -Id $PendingExport.id
+    $toSend = @($detail.AttributeChanges | Where-Object { "$($_.Status)" -eq 'Pending' } | ForEach-Object { "$($_.AttributeName)" } | Select-Object -Unique)
+    if ($toSend.Count -eq 0) { return $null }
+    if (@($toSend | Where-Object { $_ -in @($HeldAttributes) }).Count -gt 0) { return $null }
+    return "$($PendingExport.PSObject.Properties['targetObjectIdentifier']?.Value ?? $PendingExport.id): $($toSend -join ', ')"
 }
 
 # After a round's synchronisation: records what the round left, and fails if an object whose export was awaiting
@@ -324,10 +351,23 @@ function Assert-HeldExportsSurvivedSynchronisation {
     if ($RecordOnly -or $awaiting.Count -eq 0) { return }
 
     $statusByObject = @{}
-    foreach ($pendingExport in $left) { $statusByObject[(Get-PendingExportObjectKey -PendingExport $pendingExport)] = "$($pendingExport.status)" }
+    $leftByObject = @{}
+    foreach ($pendingExport in $left) {
+        $key = Get-PendingExportObjectKey -PendingExport $pendingExport
+        $statusByObject[$key] = "$($pendingExport.status)"
+        $leftByObject[$key] = $pendingExport
+    }
     $queuedAgain = @($awaiting | Where-Object {
-        $status = $statusByObject[(Get-PendingExportObjectKey -PendingExport $_)]
-        $status -and $status -ne 'Exported'
+        $key = Get-PendingExportObjectKey -PendingExport $_
+        $status = $statusByObject[$key]
+        if (-not $status -or $status -eq 'Exported') { return $false }
+        $readAsBefore = Test-ConfirmedValueReadAsBefore -PendingExport $leftByObject[$key] -HeldAttributes $script:HeldAttributesByObject[$key]
+        if ($readAsBefore) {
+            $script:ConfirmedValuesReadAsBefore.Add("round ${Round}: $readAsBefore")
+            Write-Host "    Graph read a value already confirmed as it was before, and it is written again (the documented limit, #3220): $readAsBefore" -ForegroundColor DarkGray
+            return $false
+        }
+        return $true
     })
     if ($queuedAgain.Count -gt 0) {
         $examples = ($queuedAgain | Select-Object -First 5 | ForEach-Object {
