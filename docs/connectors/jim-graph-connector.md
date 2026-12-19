@@ -179,16 +179,7 @@ A deletion deletes the object, which Entra ID keeps for 30 days in case it needs
 
 ### Object Matching Rules
 
-In simple mode, give users and groups [Object Matching Rules](../configuration/object-matching-rules.md), so JIM joins an existing object rather than creating another:
-
-| Object Type | Match |
-|-------------|-------|
-| `user` | `employeeId` to Employee ID, where JIM writes it; otherwise `mailNickname` to Account Name. `userPrincipalName` only if the Metaverse holds exactly what JIM writes. |
-| `group` | `mailNickname` to Account Name |
-
-Never match on `displayName`, which is not unique; `id`, which Entra ID assigns, cannot be matched on.
-
-A user restored after JIM staged recreating it costs one refused export; the next import and synchronisation join it back. In advanced mode, put the rule on an import Synchronisation Rule; an export rule's never joins on import.
+Give users [Object Matching Rules](../configuration/object-matching-rules.md) so JIM takes over an account a person already has, and finds an account it manages again after losing track of it, rather than creating another. Which rules fit depends on how the tenant's accounts are used, above all on whether secondary accounts carry a person's employee ID: see [Microsoft Entra ID Object Matching Rules](jim-graph-connector-matching.md). Match groups on `mailNickname` to Account Name. Never match on `displayName`, which is not unique.
 
 ### Passwords
 
