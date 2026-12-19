@@ -9,7 +9,10 @@ namespace Tetron.PowerShellRemoting.Kerberos;
 /// </summary>
 public static class Krb5Configuration
 {
-    // AES only: RC4 and DES are refused by the configuration rather than merely not preferred.
+    // AES only: RC4 and DES are refused by the configuration rather than merely not preferred. Fixed rather than a
+    // setting, and without the newer aes*-cts-hmac-sha2 types (RFC 8009), because the KDC is always Active Directory,
+    // which supports only these two; the domain's own policy narrows them further. Kerberos here is symmetric AES, so
+    // a future quantum computer does not threaten it. Revisit if Active Directory adds the SHA-2 types.
     private const string EncryptionTypes = "aes256-cts-hmac-sha1-96 aes128-cts-hmac-sha1-96";
 
     /// <summary>Renders the configuration for <paramref name="realms"/>; the first is the default realm.</summary>
