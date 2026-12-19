@@ -143,7 +143,7 @@ MinProtocol = TLSv1.3
 # Groups = X25519MLKEM768:X25519:secp384r1
 ```
 
-A `Groups` line limits the key exchange groups to those listed, in order of preference. Only list groups every server JIM connects to supports: a server offering none of them cannot be reached. Raising `MinProtocol` likewise cuts off any server, directory or browser that cannot use TLS 1.3, so check what each Connected System supports first, as shown above. Never set `MinProtocol` below `TLSv1.2`.
+A `Groups` line limits the key exchange groups to those listed, in order of preference. Only list groups every server JIM connects to supports: a server offering none of them cannot be reached. Raising `MinProtocol` likewise cuts off any server, directory or browser that cannot use TLS 1.3, so check what each Connected System supports first, for example with `openssl s_client -tls1_3` (and `-groups` for a group) from the worker container, as in [Key Exchange](#key-exchange). Never set `MinProtocol` below `TLSv1.2`.
 
 === "Docker"
 
