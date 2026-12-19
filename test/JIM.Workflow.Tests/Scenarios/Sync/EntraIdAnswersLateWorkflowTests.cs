@@ -1043,18 +1043,20 @@ public class EntraIdAnswersLateWorkflowTests
 
     #endregion
 
-    #region A confirmed change Graph later reads as it was (characterisation)
+    #region A confirmed change Graph later reads as it was (a documented limit)
 
     /// <summary>
-    /// CHARACTERISATION of what JIM does today, not a statement of what it should do (#3220, the known limit). Once an
-    /// import has confirmed a change, nothing is held for it any more. If a later Full Import is answered by a replica
-    /// that never received the write, JIM takes the earlier value as the object's current one: with state enforced the
-    /// synchronisation stages a Drift Correction and the next export writes the value a second time, and without it
-    /// nothing is staged and the object stays as it was read until an import shows the value again.
+    /// A documented limit (#3220, decided 2026-12-19; see Troubleshooting Exports, Export Pending). Once an import has
+    /// confirmed a change, nothing is held for it any more. If a later Full Import is answered by a replica that never
+    /// received the write, JIM takes the earlier value as the object's current one: with state enforced the
+    /// synchronisation stages a Drift Correction and the next export writes the same value a second time, and without it
+    /// nothing is staged and the object stays as it was read until an import shows the value again. Nothing is lost and
+    /// no wrong value is written. The hold is deliberately not extended past confirmation: it would also hide a genuine
+    /// change made in the tenant in the minutes after it.
     /// </summary>
     [TestCase(true)]
     [TestCase(false)]
-    public async Task ConfirmedAttributeChange_ALaterFullImportReadsTheEarlierValue_CharacterisationOfTodaysBehaviourACorrectionIsStagedOnlyWhereStateIsEnforcedAsync(bool enforceState)
+    public async Task ConfirmedAttributeChange_ALaterFullImportReadsTheEarlierValue_ADocumentedLimitTheSameValueIsWrittenAgainOnlyWhereStateIsEnforcedAsync(bool enforceState)
     {
         await SetUpAsync(enforceState);
         await ProvisionAsync();
@@ -1080,7 +1082,7 @@ public class EntraIdAnswersLateWorkflowTests
         var import = await ImportTargetAsync(ConnectedSystemRunType.FullImport);
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(StringValueOf(ada, "jobTitle"), Is.EqualTo("Analyst"), "today, the import takes the earlier value as the object's current one");
+            Assert.That(StringValueOf(ada, "jobTitle"), Is.EqualTo("Analyst"), "the import takes the earlier value as the object's current one");
             Assert.That(ItemsOf(import, ada).Select(item => item.InformationMessage), Is.All.Null, "nothing is held: the change was already confirmed");
             Assert.That(ItemsOf(import, ada).Select(item => item.ErrorType), Is.All.Null.Or.EqualTo(ActivityRunProfileExecutionItemErrorType.NotSet));
         }
@@ -1097,15 +1099,15 @@ public class EntraIdAnswersLateWorkflowTests
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(staged, Is.EqualTo(new[] { ((string?)"jobTitle", (string?)"Senior Analyst", PendingExportAttributeChangeStatus.Pending) }),
-                    "today, with state enforced, the synchronisation stages a Drift Correction restoring the value");
-                Assert.That(written, Is.EqualTo(new[] { ("PATCH", $"users/{adaId}", 204) }), "and the next export writes it to Graph a second time");
+                    "with state enforced, the synchronisation stages a Drift Correction restoring the value");
+                Assert.That(written, Is.EqualTo(new[] { ("PATCH", $"users/{adaId}", 204) }), "and the next export writes the same value to Graph a second time: one redundant write");
             }
         }
         else
         {
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(staged, Is.Empty, "today, without state enforced, nothing is staged");
+                Assert.That(staged, Is.Empty, "without state enforced, nothing is staged");
                 Assert.That(written, Is.Empty, "and nothing is written to Graph");
             }
         }
