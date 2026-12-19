@@ -2280,6 +2280,7 @@ public partial class ActivityRepository : IActivityRepository
             TotalObjectTypes = totalObjectTypes,
             ObjectTypeCounts = objectTypeCounts,
             ErrorTypeCounts = errorTypeCounts,
+            OutcomeTypeCounts = new Dictionary<ActivityRunProfileExecutionItemSyncOutcomeType, int>(aggregation.OutcomeTypeCounts),
             EntriesDiscardedByExcludedContainer = aggregation.ExclusionDiscardCounts,
 
             // Import stats
@@ -2615,8 +2616,15 @@ public partial class ActivityRepository : IActivityRepository
             .Where(a => a.Created > since
                         && ((a.TargetOperationType == ActivityTargetOperationType.Execute && DataMovingExecutions.Contains(a.TargetType))
                             || (a.TargetType == ActivityTargetType.ConnectedSystem && DataMovingConnectedSystemOperations.Contains(a.TargetOperationType))
+                            // A Synchronisation Rule deletion recalls its values or hands its joins over, and an export Attribute
+                            // Flow removed with Recall clears what it wrote.
                             || (a.TargetType == ActivityTargetType.SynchronisationRule
-                                && a.TargetOperationType == ActivityTargetOperationType.RecallAttributeValues))));
+                                && (a.TargetOperationType == ActivityTargetOperationType.RecallAttributeValues
+                                    // A whole rule's deletion names no rule; removing one Attribute Flow names the rule it
+                                    // leaves in place and moves no data itself (its recall, if any, counts on its own).
+                                    // Deleting that rule later clears the Attribute Flow's SyncRuleId too, so it then
+                                    // counts as well; harmless, as the rule's own deletion already makes the preview stale.
+                                    || (a.TargetOperationType == ActivityTargetOperationType.Delete && a.SyncRuleId == null))))));
 
         // A new Synchronisation Rule carries no class (a create has nothing to diff), but it can contribute exactly
         // what a preview reported as cleared, so it counts as surely as an edit to an existing rule does.

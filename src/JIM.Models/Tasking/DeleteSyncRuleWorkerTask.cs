@@ -10,8 +10,8 @@ namespace JIM.Models.Tasking;
 /// recalled first (#1537). Queued when the administrator chooses recall (the default) and the rule still
 /// contributes values: the rule is disabled at queue time, the task withdraws the values by provenance
 /// (re-electing surviving contributors and staging Pending Exports), and its final step deletes the rule via
-/// the ordinary delete path. Keep, or a rule with no contributed values, deletes synchronously and never
-/// queues this task.
+/// the ordinary delete path, on the task's own Activity: the rule's Delete, which also records the recall. Keep, or a
+/// rule with no contributed values, deletes synchronously and never queues this task.
 /// </summary>
 public class DeleteSyncRuleWorkerTask : WorkerTask
 {
@@ -42,6 +42,15 @@ public class DeleteSyncRuleWorkerTask : WorkerTask
     /// </summary>
     [NotMapped]
     public Guid? PreviewActivityId { get; set; }
+
+    /// <summary>
+    /// The Activity this deletion is part of, when it was made as part of a larger decision (a schema refresh's Apply and
+    /// Remove). Transient (never persisted on the task): it is set on the task's Activity when the task is created, so the
+    /// deletion reads as one action in the history, as it does when the rule is deleted without a recall. Null for a
+    /// deletion made on its own.
+    /// </summary>
+    [NotMapped]
+    public Guid? ParentActivityId { get; set; }
 
     public DeleteSyncRuleWorkerTask()
     {

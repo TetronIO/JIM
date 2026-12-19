@@ -200,18 +200,21 @@ public class ActivitiesController(ILogger<ActivitiesController> logger, JimAppli
     }
 
     /// <summary>
-    /// Get Run Profile execution statistics
+    /// Get execution statistics
     /// </summary>
+    /// <remarks>
+    /// Served for every Activity. One that records no execution items returns zero counts. Outcome counts are in
+    /// <c>outcomeTypeCounts</c>, for Run Profile executions and for other Activities that record execution items,
+    /// such as the recall a deleted Synchronisation Rule runs.
+    /// </remarks>
     /// <param name="id">The unique identifier (GUID) of the Activity.</param>
     /// <returns>The execution statistics for the Activity.</returns>
     /// <response code="200">Returns the execution statistics.</response>
     /// <response code="404">If the Activity is not found.</response>
-    /// <response code="400">If the Activity is not a Run Profile Activity.</response>
     /// <response code="401">If the user is not authenticated.</response>
     [HttpGet("{id:guid}/stats", Name = "GetActivityStats")]
     [ProducesResponseType(typeof(ActivityRunProfileExecutionStatsDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
-    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> GetActivityStatsAsync(Guid id)
     {
@@ -221,11 +224,6 @@ public class ActivitiesController(ILogger<ActivitiesController> logger, JimAppli
         if (activity == null)
         {
             return NotFound(ApiErrorResponse.NotFound($"Activity with ID {id} not found."));
-        }
-
-        if (activity.TargetType != ActivityTargetType.ConnectedSystemRunProfile)
-        {
-            return BadRequest(ApiErrorResponse.BadRequest("Execution statistics are only available for Run Profile activities."));
         }
 
         var stats = await _application.Activities.GetActivityRunProfileExecutionStatsAsync(id);
@@ -285,19 +283,22 @@ public class ActivitiesController(ILogger<ActivitiesController> logger, JimAppli
     }
 
     /// <summary>
-    /// List Run Profile Execution Items
+    /// List Execution Items
     /// </summary>
+    /// <remarks>
+    /// Served for every Activity, not only Run Profile executions: the recall a deleted Synchronisation Rule runs, a
+    /// Connected System deleted with Synchronised Deprovisioning and a Schema Refresh record their per-object work as
+    /// execution items too. An Activity with none returns an empty page.
+    /// </remarks>
     /// <param name="id">The unique identifier (GUID) of the Activity.</param>
     /// <param name="pagination">Pagination parameters.</param>
     /// <returns>A paginated list of Execution Item headers.</returns>
     /// <response code="200">Returns the paginated list of Execution Items.</response>
     /// <response code="404">If the Activity is not found.</response>
-    /// <response code="400">If the Activity is not a Run Profile Activity.</response>
     /// <response code="401">If the user is not authenticated.</response>
     [HttpGet("{id:guid}/items", Name = "GetActivityExecutionItems")]
     [ProducesResponseType(typeof(PaginatedResponse<ActivityRunProfileExecutionItemHeader>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
-    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> GetActivityExecutionItemsAsync(
         Guid id,
@@ -310,11 +311,6 @@ public class ActivitiesController(ILogger<ActivitiesController> logger, JimAppli
         if (activity == null)
         {
             return NotFound(ApiErrorResponse.NotFound($"Activity with ID {id} not found."));
-        }
-
-        if (activity.TargetType != ActivityTargetType.ConnectedSystemRunProfile)
-        {
-            return BadRequest(ApiErrorResponse.BadRequest("Execution items are only available for Run Profile activities."));
         }
 
         var result = await _application.Activities.GetActivityRunProfileExecutionItemHeadersAsync(

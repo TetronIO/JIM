@@ -167,7 +167,10 @@ public class SyncRuleDeletionExportRuleScopeExitWorkflowTests : ExportRuleScopeE
         {
             TargetName = a.HrImport.Name,
             TargetType = ActivityTargetType.SynchronisationRule,
-            TargetOperationType = ActivityTargetOperationType.RecallAttributeValues,
+            TargetOperationType = ActivityTargetOperationType.Delete,
+            InitiatedByType = ActivityInitiatorType.User,
+            InitiatedById = Guid.NewGuid(),
+            InitiatedByName = "Test Administrator",
             Status = ActivityStatus.InProgress,
             ConnectedSystemId = a.HrImport.ConnectedSystemId,
             Executed = DateTime.UtcNow

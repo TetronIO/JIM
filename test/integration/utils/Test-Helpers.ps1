@@ -3444,7 +3444,7 @@ function Remove-SyncRuleAndWait {
         Removes a Synchronisation Rule and waits until it has actually gone.
 
     .DESCRIPTION
-        Remove-JIMSyncRule answers 202 Accepted with a RecallActivityId when the rule still contributes
+        Remove-JIMSyncRule answers 202 Accepted with an ActivityId (the deletion's Activity) when the rule still contributes
         Metaverse attribute values: the rule is disabled immediately, and it is deleted as the final step
         of a queued Worker recall task that withdraws its values and re-elects the surviving contributors.
         A test that asserts the rule has gone the moment the cmdlet returns is racing that task, and loses;

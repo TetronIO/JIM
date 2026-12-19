@@ -209,7 +209,7 @@ Describe 'Cmdlets that warn about derived dependants' {
             param($Dependants)
             Mock Invoke-JIMApi {
                 if ($Method -eq 'DELETE') {
-                    return [PSCustomObject]@{ RecallActivityId = [guid]::NewGuid(); AffectedValueCount = 3; DependentDerivedFlows = $Dependants }
+                    $id = [guid]::NewGuid(); return [PSCustomObject]@{ ActivityId = $id; RecallActivityId = $id; AffectedValueCount = 3; DependentDerivedFlows = $Dependants }
                 }
                 [PSCustomObject]@{ Id = 2; Name = 'AD Import' }
             }

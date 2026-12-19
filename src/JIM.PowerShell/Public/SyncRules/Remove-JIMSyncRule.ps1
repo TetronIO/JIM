@@ -12,8 +12,8 @@ function Remove-JIMSyncRule {
         When the rule still contributes Metaverse attribute values, deleting it withdraws them by default:
         the rule is disabled immediately and the recall runs as a queued Worker task (surviving lower-priority
         contributors are re-elected and resulting exports staged), with the rule deleted as the task's final
-        step. In that case the cmdlet returns a tracking object carrying the recall Activity id; monitor
-        progress with Get-JIMActivity.
+        step. In that case the cmdlet returns a tracking object carrying the ActivityId of the rule's deletion, the
+        Activity that records the recall as well as the deletion; monitor progress with Get-JIMActivity.
 
         An export rule's values are the attributes it wrote to the Connected System Objects it covers or manages. Deleting it
         clears them from those Connected System Objects by default, the same way, except any another rule covering the
@@ -74,7 +74,7 @@ function Remove-JIMSyncRule {
         Returns the rule as it stood before the deletion.
 
     .OUTPUTS
-        When the deletion recalls the values the rule contributed, what is being recalled and the Activity doing it.
+        When the deletion recalls the values the rule contributed, what is being recalled and the deletion's Activity, which records the recall.
         Nothing when the rule is deleted at once. With -PassThru, the rule as it stood before the deletion as well.
 
         JIM.SyncRuleDeletionQueuedResponse: When the deletion recalls the values the rule contributed
@@ -95,11 +95,11 @@ function Remove-JIMSyncRule {
 
     .EXAMPLE
         $recall = Remove-JIMSyncRule -Id 1 -Force
-        Get-JIMActivity -Id $recall.RecallActivityId
+        Get-JIMActivity -Id $recall.ActivityId
 
         Removes a Synchronisation Rule that still contributes Metaverse attribute values, capturing the
-        tracking object the queued recall returns, then retrieves the recall Activity to monitor its progress.
-        The rule is deleted as the recall task's final step.
+        tracking object the queued deletion returns, then retrieves the deletion's Activity to monitor its progress.
+        The rule is deleted as the recall's final step.
 
     .EXAMPLE
         Remove-JIMSyncRule -Id 1 -KeepContributedValues -Force
@@ -247,14 +247,18 @@ function Remove-JIMSyncRule {
                     Write-Warning $warning
                 }
 
-                if ($result -and $result.RecallActivityId) {
+                # The deletion's Activity is ActivityId; RecallActivityId is its deprecated alias, which an older
+                # JIM returns alone.
+                $deletionActivityId = if ($result -and $result.ActivityId) { $result.ActivityId } elseif ($result) { $result.RecallActivityId }
+
+                if ($deletionActivityId) {
                     # 202 Accepted: a contributed-values recall was queued. The rule is disabled now and
                     # deleted as the task's final step; surface the tracking object so scripts can monitor
-                    # the recall Activity.
-                    Write-Verbose "Queued a contributed-values recall for Synchronisation Rule ${ruleId}; Activity: $($result.RecallActivityId)"
+                    # the deletion's Activity.
+                    Write-Verbose "Queued a contributed-values recall for Synchronisation Rule ${ruleId}; Activity: $deletionActivityId"
                     if ($Wait) {
                         $waitParams = @{
-                            ActivityId    = "$($result.RecallActivityId)"
+                            ActivityId    = "$deletionActivityId"
                             ActivityLabel = "Recalling values contributed by '$($existing.name)'"
                         }
                         if ($PSBoundParameters.ContainsKey('Timeout')) { $waitParams.Timeout = $Timeout }
@@ -265,12 +269,12 @@ function Remove-JIMSyncRule {
                         if (-not $recallStatus) {
                             Write-Error ("The contributed-values recall for '$($existing.name)' had not finished after ${Timeout}s. " +
                                 "The Synchronisation Rule is deleted as the recall's final step, so it may still exist. " +
-                                "Activity: $($result.RecallActivityId).")
+                                "Activity: $deletionActivityId.")
                         }
                         elseif ($recallStatus -notin @('Complete', 'CompleteWithWarning')) {
                             Write-Error ("The contributed-values recall for '$($existing.name)' ended with status '$recallStatus'. " +
                                 "The Synchronisation Rule is deleted as the recall's final step, so it may still exist. " +
-                                "Activity: $($result.RecallActivityId).")
+                                "Activity: $deletionActivityId.")
                         }
                         else {
                             # Confirm the deletion rather than infer it from the Activity's status.
@@ -283,7 +287,7 @@ function Remove-JIMSyncRule {
                             }
                             if ($survivor) {
                                 Write-Error ("The contributed-values recall for '$($existing.name)' completed, but the " +
-                                    "Synchronisation Rule is still present (id $ruleId). Activity: $($result.RecallActivityId).")
+                                    "Synchronisation Rule is still present (id $ruleId). Activity: $deletionActivityId.")
                             }
                         }
                     }

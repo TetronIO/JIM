@@ -35,8 +35,8 @@ public partial class ConnectedSystemServer
     /// severs it), and per object stages the values for removal, re-elects any surviving contributor (the
     /// attribute is handed over rather than blanked), stages resulting Pending Exports for mapped target
     /// systems, and records one Run Profile Execution Item. Work is batched with progress reported on the
-    /// task's Activity; the FINAL step deletes the rule via the existing delete path (configuration snapshot,
-    /// priority reconciliation) as a child Activity.
+    /// task's Activity, which is the rule's Delete; the FINAL step deletes the rule via the existing delete path
+    /// (configuration snapshot, priority reconciliation) on that same Activity.
     /// <para>
     /// Failure mode is fast and hard: an exception propagates to the worker's dispatch boundary (which fails
     /// the Activity), the rule survives, still disabled with its deletion-in-progress reason, completed
@@ -127,27 +127,13 @@ public partial class ConnectedSystemServer
         if (syncRule.Direction == SyncRuleDirection.Export)
             result.AccountsHandedToAnotherExportRule = await HandOverDepartingExportRuleObjectsAsync(syncRule, activity);
 
-        // FINAL step: delete the rule via the existing delete path (configuration snapshot, priority
-        // reconciliation), as a child Activity of the recall so the history reads as one action. Any change
-        // reason was recorded on the task's Activity at queue time. The initiator triad survives principal
-        // deletion; a task queued without one (internal callers) is attributed to the system.
-        var deleteActivity = new Activity
-        {
-            TargetName = syncRule.Name,
-            TargetContext = syncRule.ConnectedSystem?.Name,
-            TargetType = ActivityTargetType.SynchronisationRule,
-            TargetOperationType = ActivityTargetOperationType.Delete,
-            // The Connected System id is what keeps a rule deletion attributable once the rule itself is gone.
-            ConnectedSystemId = syncRule.ConnectedSystemId,
-            ParentActivityId = activity.Id
-        };
-        var initiatorType = task.InitiatedByType == ActivityInitiatorType.NotSet
-            ? ActivityInitiatorType.System
-            : task.InitiatedByType;
-        await Application.Activities.CreateActivityWithTriadAsync(deleteActivity, initiatorType, task.InitiatedById, task.InitiatedByName);
-        await DeleteSyncRuleCoreAsync(syncRule, deleteActivity, changeReason: null);
+        // FINAL step: delete the rule via the existing delete path (configuration snapshot, priority reconciliation), on the
+        // task's own Activity, which is the rule's Delete: one Activity, attributed to whoever deleted the rule, holding the
+        // recall's items and then the deletion. Its change reason was recorded at queue time and is kept. It is not completed
+        // here: the worker's dispatch boundary owns that, so a held-back or failed recall fails the same Activity.
+        await DeleteSyncRuleCoreAsync(syncRule, activity, changeReason: null, completeActivity: false);
 
-        // Complete the task's Activity with summary statistics (the worker's dispatch boundary owns the
+        // Summarise the deletion on the task's Activity (the worker's dispatch boundary owns the
         // completion call itself, exactly as it does for the other queued task types).
         activity.MessageDetail = exportRecall
             ? ActivityMessage.Create(nameof(ActivityMessages.ExportRuleDeletionRecalledWithHandOver), result.AttributesCleared, result.MetaverseObjectsProcessed,
@@ -528,7 +514,7 @@ public partial class ConnectedSystemServer
     /// </remarks>
     /// <param name="executionItem">The object's execution item; each staged deprovisioning and cancelled
     /// provisioning is recorded on it, as synchronisation records them.</param>
-    /// <param name="activity">The recall's Activity, whose initiator the withdrawn-change snapshots carry.</param>
+    /// <param name="activity">The Activity the recall runs on, whose initiator the withdrawn-change snapshots carry.</param>
     /// <param name="snapshotChanges">Whether Connected System Object change tracking is on, as for every export snapshot.</param>
     /// <returns>The number of Delete Pending Exports staged or reused, and the number of queued changes withdrawn because a
     /// kept join (#3170) exports nothing, whether or not outcomes are recorded.</returns>
@@ -738,7 +724,7 @@ public partial class ConnectedSystemServer
     /// <param name="executionItem">The recalled object's execution item.</param>
     /// <param name="withdrawals">What the object's export evaluation withdrew, one per target object.</param>
     /// <param name="exportEvaluationCache">The cache the evaluation ran against, for the export rules' names.</param>
-    /// <param name="activity">The recall's Activity, whose initiator the snapshots carry.</param>
+    /// <param name="activity">The Activity the recall runs on, whose initiator the snapshots carry.</param>
     /// <param name="recordOutcomes">Whether outcomes are recorded at all (the executor's sync outcome tracking).</param>
     /// <param name="snapshotChanges">Whether Connected System Object change tracking is on, as for every export snapshot.</param>
     /// <returns>How many changes were withdrawn, for the executor's summary statistics, recorded or not.</returns>

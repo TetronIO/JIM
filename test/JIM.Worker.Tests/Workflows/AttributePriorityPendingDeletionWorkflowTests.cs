@@ -124,7 +124,7 @@ public class AttributePriorityPendingDeletionWorkflowTests : WorkflowTestBase
         var deletion = await Jim.ConnectedSystems.DeleteSyncRuleAsync(ctx.HrRule, ctx.User);
 
         var ruleIdsByName = DbContext.SyncRules.ToDictionary(r => r.Name, r => r.Id);
-        var children = DbContext.Activities.Where(a => a.ParentActivityId == deletion.RecallActivityId).ToList();
+        var children = DbContext.Activities.Where(a => a.ParentActivityId == deletion.DeletionActivityId).ToList();
         using (Assert.EnterMultipleScope())
         {
             Assert.That(deletion.RecallQueued, Is.True, "precondition: the deletion must be queued behind a recall");

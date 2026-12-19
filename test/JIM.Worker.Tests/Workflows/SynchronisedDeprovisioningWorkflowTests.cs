@@ -539,7 +539,10 @@ public class SynchronisedDeprovisioningWorkflowTests : SynchronisedDeprovisionin
         {
             TargetName = hrRule.Name,
             TargetType = ActivityTargetType.SynchronisationRule,
-            TargetOperationType = ActivityTargetOperationType.RecallAttributeValues,
+            TargetOperationType = ActivityTargetOperationType.Delete,
+            InitiatedByType = ActivityInitiatorType.User,
+            InitiatedById = Guid.NewGuid(),
+            InitiatedByName = "Test Administrator",
             Status = ActivityStatus.InProgress,
             ConnectedSystemId = hrRule.ConnectedSystemId,
             Executed = DateTime.UtcNow

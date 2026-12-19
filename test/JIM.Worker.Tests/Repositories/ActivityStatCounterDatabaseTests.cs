@@ -418,4 +418,52 @@ public class ActivityStatCounterDatabaseTests
         Assert.That(counters[(ActivityStatDimension.ObjectTypeName, "person")], Is.EqualTo(1));
         Assert.That(counters[(ActivityStatDimension.OutcomeType, EnumKey(ActivityRunProfileExecutionItemSyncOutcomeType.MvoDeleted))], Is.EqualTo(1));
     }
+
+    [Test]
+    public async Task GetActivityRunProfileExecutionStats_NonRunProfileActivity_CountsEveryOutcomeTypeIncludingChildrenAndIgnoresOtherActivities()
+    {
+        // A Synchronisation Rule deletion records its recall as execution items on an Activity that is not a Run Profile run.
+        var activity = await SeedActivityAsync(ActivityStatus.Complete);
+        await using (var setup = NewContext())
+        {
+            await setup.Database.ExecuteSqlRawAsync(
+                @"UPDATE ""Activities"" SET ""TargetType"" = {1}, ""TargetOperationType"" = {2} WHERE ""Id"" = {0}",
+                activity.Id, (int)ActivityTargetType.SynchronisationRule, (int)ActivityTargetOperationType.RecallAttributeValues);
+        }
+        var otherActivity = await SeedActivityAsync(ActivityStatus.Complete);
+
+        await using var ctx = NewContext();
+        var repository = new PostgresDataRepository(ctx);
+
+        var withChild = NewRpei(activity.Id, ObjectChangeType.Updated,
+            outcomeTypes: ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled);
+        var parent = withChild.SyncOutcomes.Single();
+        parent.Children.Add(new ActivityRunProfileExecutionItemSyncOutcome
+        {
+            OutcomeType = ActivityRunProfileExecutionItemSyncOutcomeType.HandedToAnotherExportRule,
+            ParentSyncOutcome = parent
+        });
+        var rpeis = new List<ActivityRunProfileExecutionItem>
+        {
+            withChild,
+            NewRpei(activity.Id, ObjectChangeType.Updated, outcomeTypes: ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled),
+            NewRpei(activity.Id, ObjectChangeType.Updated, outcomeTypes: ActivityRunProfileExecutionItemSyncOutcomeType.ExportJoinKept),
+            NewRpei(otherActivity.Id, ObjectChangeType.Added, outcomeTypes: ActivityRunProfileExecutionItemSyncOutcomeType.CsoAdded)
+        };
+        await repository.Sync.BulkInsertRpeisAsync(rpeis);
+
+        // Finalising folds the counters into the exact stored figures a completed Activity is read from.
+        var tracking = await ctx.Activities.SingleAsync(a => a.Id == activity.Id);
+        await repository.Activity.FinaliseActivityRunProfileExecutionStatsAsync(tracking);
+        await ctx.SaveChangesAsync();
+
+        var stats = await repository.Activity.GetActivityRunProfileExecutionStatsAsync(activity.Id);
+
+        Assert.That(stats.OutcomeTypeCounts, Is.EquivalentTo(new Dictionary<ActivityRunProfileExecutionItemSyncOutcomeType, int>
+        {
+            [ActivityRunProfileExecutionItemSyncOutcomeType.ExportRuleValuesRecalled] = 2,
+            [ActivityRunProfileExecutionItemSyncOutcomeType.HandedToAnotherExportRule] = 1,
+            [ActivityRunProfileExecutionItemSyncOutcomeType.ExportJoinKept] = 1
+        }));
+    }
 }

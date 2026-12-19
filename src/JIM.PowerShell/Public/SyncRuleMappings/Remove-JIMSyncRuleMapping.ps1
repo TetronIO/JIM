@@ -16,8 +16,8 @@ function Remove-JIMSyncRuleMapping {
         them.
 
         For an export mapping, the recall clears its attribute from the Connected System Objects the rule covers alongside other
-        export rules, at once, as a queued Worker task (the response's RecallActivityId names its Activity), except
-        on Connected System Objects where another covering rule still writes the attribute. With -KeepContributedValues the values
+        export rules, at once, as a queued Worker task (the response's RecallActivityId names its Activity, which sits under the one
+        that removed the mapping), except on Connected System Objects where another covering rule still writes the attribute. With -KeepContributedValues the values
         stay in place, and JIM no longer manages them.
 
         Before prompting for confirmation, the cmdlet quantifies the mapping's contributed values so the

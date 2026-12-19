@@ -641,27 +641,19 @@ try {
         $ruleRemains = try { [bool](Get-JIMSyncRule -Id $salesRule.id) } catch { $false }
         Assert-Condition -Condition (-not $ruleRemains) -Message "The Sales rule is deleted once its values are recalled"
 
-        # The recall Activity is not a Run Profile Activity, so neither its items nor an object's managing rule are on the
-        # REST API: read both from the database, as Scenario 004 reads deletion outcomes. Ordinals pinned by
-        # SyncOutcomeTypeOrdinalTests: HandedToAnotherExportRule 61, ExportRuleValuesRecalled 63. Interpolated because
-        # psql -c over docker exec takes no bind parameters; a parsed Guid and an int cannot carry SQL.
-        $recallActivityId = [Guid]::Parse("$($deletion.RecallActivityId)")
-        $baseRuleId = [int]$baseRule.id
-        $outcomeQuery = @"
-SELECT
-  COUNT(*) FILTER (WHERE o."OutcomeType" = 61 AND cso."JoinSyncRuleId" = $baseRuleId),
-  COUNT(*) FILTER (WHERE o."OutcomeType" = 63)
-FROM "ActivityRunProfileExecutionItemSyncOutcomes" o
-JOIN "ActivityRunProfileExecutionItems" i ON i."Id" = o."ActivityRunProfileExecutionItemId"
-LEFT JOIN "ConnectedSystemObjects" cso ON cso."Id" = o."TargetEntityId"
-WHERE i."ActivityId" = '$recallActivityId';
-"@
-        $outcomeRow = docker exec -i (Get-IntegrationLane).DatabaseContainer psql -t -A -U jim -d jim -c $outcomeQuery 2>&1
-        if ($LASTEXITCODE -ne 0) { throw "Reading the recall Activity's outcomes failed: $outcomeRow" }
-        $handedOverCount, $recalledCount = "$outcomeRow".Trim().Split('|') | ForEach-Object { [int]$_ }
-        Assert-Equal -Expected 2 -Actual $handedOverCount `
-            -Message "The deletion records both accounts handed to the base rule, which now manages them"
-        Assert-Equal -Expected 2 -Actual $recalledCount -Message "The deletion records a recall on both accounts it managed"
+        # The deletion's Activity (the rule's Delete, which records the recall) records what became of each account it managed: read its items as an operator would. Each
+        # hand-over outcome names the rule that now manages the account.
+        $recallItems = @(Get-JIMActivity -Id $deletion.ActivityId -ExecutionItems)
+        $handedOverItems = @($recallItems | Where-Object { "$($_.outcomeSummary)" -match '(^|,)HandedToAnotherExportRule:' })
+        $recalledItems = @($recallItems | Where-Object { "$($_.outcomeSummary)" -match '(^|,)ExportRuleValuesRecalled:' })
+        Assert-Equal -Expected 2 -Actual $handedOverItems.Count -Message "The deletion records both accounts handed to another rule"
+        Assert-Equal -Expected 2 -Actual $recalledItems.Count -Message "The deletion records a recall on both accounts it managed"
+        foreach ($handedOver in $handedOverItems) {
+            $detail = Get-JIMActivityExecutionItem -Id $handedOver.id -IncludeOutcomes
+            $outcome = @($detail.outcomes) | Where-Object { "$($_.outcomeType)" -eq 'HandedToAnotherExportRule' } | Select-Object -First 1
+            Assert-Equal -Expected ([int]$baseRule.id) -Actual ([int]$outcome.syncRuleId) `
+                -Message "$($handedOver.displayName)'s account was handed to the base rule, which now manages it"
+        }
 
         $anaStaged = @(Get-StagedExports -Config $config -DisplayName $people.Ana.DisplayName)
         Assert-Condition -Condition (@($anaStaged | Where-Object { $_.ChangeType -eq 'Delete' }).Count -eq 0) `

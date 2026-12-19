@@ -538,7 +538,7 @@ public class AttributePriorityRenumberingHistoryTests
     public async Task ExecuteSyncRuleDeletionRecallAsync_FinalDeleteStep_ChildCarriesTheTasksSystemInitiatorAsync()
     {
         // The worker's final step has no principal object, only the task's initiator triad; a task queued by an internal
-        // caller is attributed to the system. The child must carry what the delete Activity carries.
+        // caller is attributed to the system. The child must carry what the task's Activity (the deletion's) carries.
         var remaining = StoreRule(RuleA, Mapping(RuleA, 1));
         SetupContributors(remaining);
         var ruleToDelete = DeletableRule(RuleB);
@@ -552,17 +552,21 @@ public class AttributePriorityRenumberingHistoryTests
                 Id = Guid.NewGuid(),
                 TargetName = ruleToDelete.Name,
                 TargetType = ActivityTargetType.SynchronisationRule,
-                TargetOperationType = ActivityTargetOperationType.RecallAttributeValues
+                TargetOperationType = ActivityTargetOperationType.Delete,
+                InitiatedByType = ActivityInitiatorType.System,
+                InitiatedByName = "System"
             }
         };
 
         await _jim.ConnectedSystems.ExecuteSyncRuleDeletionRecallAsync(task);
 
-        var deleteActivity = _createdActivities.Single(a => a.ParentActivityId == task.Activity.Id);
+        var deleteActivity = task.Activity;
         var child = ChildOf(deleteActivity, RuleA);
         using (Assert.EnterMultipleScope())
         {
             Assert.That(deleteActivity.InitiatedByType, Is.EqualTo(ActivityInitiatorType.System), "precondition");
+            Assert.That(_createdActivities.Any(a => a.ParentActivityId == deleteActivity.Id && a.TargetOperationType == ActivityTargetOperationType.Delete), Is.False,
+                "the deletion is recorded on the task's own Activity, not on a child Delete Activity");
             Assert.That(child.InitiatedByType, Is.EqualTo(ActivityInitiatorType.System));
             Assert.That(child.InitiatedById, Is.Null);
             Assert.That(child.InitiatedByName, Is.EqualTo("System"));
