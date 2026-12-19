@@ -314,11 +314,17 @@ public class ExportExecutionParallelBatchTests
         var exports = SeedFreshExports(targetSystem, 8);
         var before = exports.ToDictionary(pe => pe.Id, PendingExportRetryState.Of);
 
-        // The primary (worker 0, first batch) fails at once; the other worker's batch takes long enough that the failure is
-        // recorded before it asks for another.
-        var primaryConnector = CreateAsyncScriptedConnector(_ => throw new InvalidOperationException("The directory went away"));
+        // The primary (worker 0, first batch) fails once the other worker's batch is with its Connector (see
+        // SecondWorkerRendezvous); that batch takes long enough that the failure is recorded before it asks for another.
+        var rendezvous = new SecondWorkerRendezvous();
+        var primaryConnector = CreateAsyncScriptedConnector(async _ =>
+        {
+            await rendezvous.ArriveAndWaitAsync();
+            throw new InvalidOperationException("The directory went away");
+        });
         Func<IConnector> connectorFactory = () => CreateAsyncScriptedConnector(async sent =>
         {
+            rendezvous.Arrive();
             await Task.Delay(200);
             return sent.Select(_ => ConnectedSystemExportResult.Succeeded()).ToList();
         }).Object;
@@ -351,10 +357,13 @@ public class ExportExecutionParallelBatchTests
         var exports = SeedFreshExports(targetSystem, 4);
         var connector = CreateMockConnector(ConnectedSystemExportResult.Succeeded());
 
+        // Each worker's first batch fails to load, and a failure stops the taking, so the second worker has to have taken
+        // its batch before the first worker's load fails (see SecondWorkerRendezvous).
+        var rendezvous = new SecondWorkerRendezvous();
         var result = await Jim.ExportExecution.ExecuteExportsAsync(
             targetSystem, connector.Object, SyncRunMode.PreviewAndSync, new ExportExecutionOptions { BatchSize = 1, MaxParallelism = 2 },
             CancellationToken.None, connectorFactory: () => CreateMockConnector(ConnectedSystemExportResult.Succeeded()).Object,
-            repositoryFactory: () => new SyncRepositoryScope(new UnloadableSyncRepository()));
+            repositoryFactory: () => new SyncRepositoryScope(new UnloadableSyncRepository(rendezvous)));
 
         var objectByExport = exports.ToDictionary(pe => pe.Id, pe => pe.ConnectedSystemObject);
         using (Assert.EnterMultipleScope())
@@ -578,14 +587,24 @@ public class ExportExecutionParallelBatchTests
             ? throw new InvalidOperationException("The execution items could not be written")
             : Task.CompletedTask;
 
-        Task<List<ConnectedSystemExportResult>> Succeed(IList<PendingExport> sent) =>
-            Task.FromResult(sent.Select(_ => ConnectedSystemExportResult.Succeeded()).ToList());
+        // Only the second worker's Connector fails, so the second worker has to take a batch (see SecondWorkerRendezvous).
+        var rendezvous = new SecondWorkerRendezvous();
+        async Task<List<ConnectedSystemExportResult>> Succeed(IList<PendingExport> sent)
+        {
+            await rendezvous.ArriveAndWaitAsync();
+            return sent.Select(_ => ConnectedSystemExportResult.Succeeded()).ToList();
+        }
+        Task<List<ConnectedSystemExportResult>> Fail(IList<PendingExport> _)
+        {
+            rendezvous.Arrive();
+            throw new InvalidOperationException("The directory went away");
+        }
         Func<ISyncRepositoryScope> repositoryFactory = () => new SyncRepositoryScope(TestUtilities.CreateSyncRepository(pendingExports: PendingExportsData));
 
         var thrown = Assert.ThrowsAsync<InvalidOperationException>(async () => await Jim.ExportExecution.ExecuteExportsAsync(
             targetSystem, CreateAsyncScriptedConnector(Succeed).Object, SyncRunMode.PreviewAndSync,
             new ExportExecutionOptions { BatchSize = 2, MaxParallelism = 2 }, CancellationToken.None,
-            connectorFactory: () => CreateAsyncScriptedConnector(_ => throw new InvalidOperationException("The directory went away")).Object,
+            connectorFactory: () => CreateAsyncScriptedConnector(Fail).Object,
             repositoryFactory: repositoryFactory, batchCompletedCallback: batchCompleted));
 
         Assert.That(thrown!.Message, Is.EqualTo("The execution items could not be written"));
@@ -1455,8 +1474,18 @@ public class ExportExecutionParallelBatchTests
         var targetUserType = ConnectedSystemObjectTypesData.Single(t => t.Name == "TARGET_USER");
         var exports = SeedResolvableDeferredExports(targetSystem, targetUserType, 4);
 
-        var primaryConnector = CreateMockConnector(ConnectedSystemExportResult.Succeeded());
-        Func<IConnector> connectorFactory = () => CreateScriptedConnector((_, _) => throw new InvalidOperationException("The directory went away")).Object;
+        // Only the second worker's Connector throws, so the second worker has to take a batch (see SecondWorkerRendezvous).
+        var rendezvous = new SecondWorkerRendezvous();
+        var primaryConnector = CreateAsyncScriptedConnector(async sent =>
+        {
+            await rendezvous.ArriveAndWaitAsync();
+            return sent.Select(_ => ConnectedSystemExportResult.Succeeded()).ToList();
+        });
+        Func<IConnector> connectorFactory = () => CreateScriptedConnector((_, _) =>
+        {
+            rendezvous.Arrive();
+            throw new InvalidOperationException("The directory went away");
+        }).Object;
         Func<ISyncRepositoryScope> repositoryFactory = () => new SyncRepositoryScope(TestUtilities.CreateSyncRepository(pendingExports: PendingExportsData));
 
         var result = await Jim.ExportExecution.ExecuteExportsAsync(
@@ -1935,12 +1964,48 @@ public class ExportExecutionParallelBatchTests
     /// <summary>
     /// A per-batch repository whose context cannot load the batch, as when it cannot reach the database.
     /// </summary>
-    private sealed class UnloadableSyncRepository : SyncRepository
+    private sealed class UnloadableSyncRepository(SecondWorkerRendezvous rendezvous) : SyncRepository
     {
         public const string Failure = "The batch's context could not reach the database";
 
-        public override Task<List<PendingExport>> GetPendingExportsByIdsAsync(IReadOnlyCollection<Guid> pendingExportIds)
-            => throw new InvalidOperationException(Failure);
+        public override async Task<List<PendingExport>> GetPendingExportsByIdsAsync(IReadOnlyCollection<Guid> pendingExportIds)
+        {
+            await rendezvous.ArriveAndWaitAsync();
+            throw new InvalidOperationException(Failure);
+        }
+    }
+
+    /// <summary>
+    /// Holds the first worker to arrive (bounded) until a second worker's call is in flight, for tests whose outcome
+    /// needs both workers to take a batch. Each worker is handed its first batch by a loop on the caller's thread (#2605),
+    /// so a second worker starts only if that loop takes a batch before worker 0 finishes its own and comes back for the
+    /// next. A Connector that answers at once lets worker 0 win that race whenever the caller's thread is descheduled
+    /// (#3186, #3235). While worker 0 waits here it cannot take a batch, so the loop always hands the second worker one.
+    /// The wait is bounded, so a test whose second worker never starts fails on its assertions instead of hanging.
+    /// </summary>
+    private sealed class SecondWorkerRendezvous
+    {
+        private static readonly TimeSpan Bound = TimeSpan.FromSeconds(10);
+        private readonly TaskCompletionSource _secondArrived = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _arrived;
+
+        /// <summary>
+        /// Records a call from a worker; the second call releases any worker waiting.
+        /// </summary>
+        public void Arrive()
+        {
+            if (Interlocked.Increment(ref _arrived) >= 2)
+                _secondArrived.TrySetResult();
+        }
+
+        /// <summary>
+        /// Records a call, then waits (bounded) until a second has been recorded.
+        /// </summary>
+        public async Task ArriveAndWaitAsync()
+        {
+            Arrive();
+            await Task.WhenAny(_secondArrived.Task, Task.Delay(Bound));
+        }
     }
 
     /// <summary>
