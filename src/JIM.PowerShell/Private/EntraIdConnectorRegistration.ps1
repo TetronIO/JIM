@@ -674,7 +674,8 @@ function New-JIMEntraIdClientAssertion {
         [Array]::Clear($pfxBytes, 0, $pfxBytes.Length)
     }
     try {
-        $header = [ordered]@{ alg = 'RS256'; typ = 'JWT'; 'x5t#S256' = (& $encode ([System.Security.Cryptography.SHA256]::HashData($certificate.RawData))) } | ConvertTo-Json -Compress
+        # PS256, as JIM signs (GraphClientAssertion) and Microsoft documents, so this check proves what JIM will send.
+        $header = [ordered]@{ alg = 'PS256'; typ = 'JWT'; 'x5t#S256' = (& $encode ([System.Security.Cryptography.SHA256]::HashData($certificate.RawData))) } | ConvertTo-Json -Compress
         $now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
         $payload = [ordered]@{
             aud = $TokenEndpoint; iss = $ClientId; sub = $ClientId
@@ -684,7 +685,7 @@ function New-JIMEntraIdClientAssertion {
         $rsa = [System.Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPrivateKey($certificate)
         try {
             $signature = $rsa.SignData([System.Text.Encoding]::ASCII.GetBytes($unsigned), [System.Security.Cryptography.HashAlgorithmName]::SHA256,
-                [System.Security.Cryptography.RSASignaturePadding]::Pkcs1)
+                [System.Security.Cryptography.RSASignaturePadding]::Pss)
         }
         finally {
             $rsa.Dispose()

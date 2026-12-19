@@ -57,6 +57,13 @@ internal static class GraphClientCertificate
         return GraphClientCertificateLoadResult.Loaded(certificate, ExpiryWarning(certificate, utcNow));
     }
 
+    /// <remarks>
+    /// RSA only, and the assertion is PS256, because Microsoft Entra ID accepts only RSA certificates on an app
+    /// registration and documents PS256 for the assertion (learn.microsoft.com/entra/identity-platform, "Create a
+    /// self-signed public certificate" and "Certificate credentials", both checked December 2026). Were it to accept
+    /// elliptic-curve keys, the algorithm would follow the certificate's key type here and in
+    /// <see cref="GraphClientAssertion"/>.
+    /// </remarks>
     private static string? Check(X509Certificate2 certificate, DateTime utcNow)
     {
         if (!certificate.HasPrivateKey)
@@ -64,7 +71,7 @@ internal static class GraphClientCertificate
 
         using var rsa = certificate.GetRSAPublicKey();
         if (rsa == null)
-            return $"The {GraphConnectorConstants.SettingCertificate} does not have an RSA key. Microsoft Entra ID signs client assertions with RSA, so the certificate needs an RSA key of at least {GraphConnectorConstants.MinimumRsaKeySizeBits} bits.";
+            return $"The {GraphConnectorConstants.SettingCertificate} does not have an RSA key. Microsoft Entra ID accepts only RSA certificates on an app registration, so the certificate needs an RSA key of at least {GraphConnectorConstants.MinimumRsaKeySizeBits} bits.";
 
         if (rsa.KeySize < GraphConnectorConstants.MinimumRsaKeySizeBits)
             return $"The {GraphConnectorConstants.SettingCertificate} has a {rsa.KeySize}-bit RSA key. Microsoft Entra ID needs at least {GraphConnectorConstants.MinimumRsaKeySizeBits} bits.";
