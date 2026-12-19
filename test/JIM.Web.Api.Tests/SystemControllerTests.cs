@@ -447,6 +447,29 @@ public class SystemControllerTests
     }
 
     [Test]
+    public async Task GetServiceHealthAsync_ServiceInFipsMode_MapsTheModeAndProviderVersion()
+    {
+        var heartbeat = Heartbeat(JimService.WorkerSync, DateTime.UtcNow.AddSeconds(-2));
+        heartbeat.FipsMode = true;
+        heartbeat.FipsProviderVersion = "3.5.9";
+        var controller = BuildHealthController(heartbeat);
+
+        var result = await controller.GetServiceHealthAsync();
+
+        var response = (ServiceHealthResponse)((OkObjectResult)result).Value!;
+        var worker = response.Services.Single(s => s.Service == JimService.WorkerSync);
+        var scheduler = response.Services.Single(s => s.Service == JimService.Scheduler);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(worker.FipsMode, Is.True);
+            Assert.That(worker.FipsProviderVersion, Is.EqualTo("3.5.9"));
+            Assert.That(scheduler.FipsMode, Is.Null, "a service that never reported has no known mode");
+            Assert.That(response.WebFipsMode, Is.False, "this test process was not started in FIPS mode");
+            Assert.That(response.WebFipsProviderVersion, Is.Null);
+        }
+    }
+
+    [Test]
     public async Task GetServiceHealthAsync_MemoryReported_MapsTheFiguresAndAMemoryLowVerdict()
     {
         var heartbeat = Heartbeat(JimService.WorkerSync, DateTime.UtcNow.AddSeconds(-2));

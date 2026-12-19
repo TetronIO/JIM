@@ -3,6 +3,7 @@
 
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
+using JIM.Application.Hosting;
 using JIM.Application.Services;
 using JIM.Models.Core;
 using JIM.Application.Localisation;
@@ -203,6 +204,8 @@ public class SystemHealthServer
             // ServiceHealthStatus is ordered by severity, so the worst status present is the largest value.
             Overall = services.Max(s => s.Status),
             WebVersion = JimVersion.Current,
+            WebFipsMode = FipsModeGuard.Current.Enabled,
+            WebFipsProviderVersion = FipsModeGuard.Current.Enabled ? FipsModeGuard.Current.ProviderVersion : null,
             GeneratedAt = asOf
         };
     }
@@ -281,7 +284,9 @@ public class SystemHealthServer
             Detail = heartbeat.Detail,
             ProcessMemoryBytes = heartbeat.ProcessMemoryBytes,
             MemoryTotalBytes = heartbeat.MemoryTotalBytes,
-            MemoryAvailableBytes = heartbeat.MemoryAvailableBytes
+            MemoryAvailableBytes = heartbeat.MemoryAvailableBytes,
+            FipsMode = heartbeat.FipsMode,
+            FipsProviderVersion = heartbeat.FipsProviderVersion
         };
     }
 

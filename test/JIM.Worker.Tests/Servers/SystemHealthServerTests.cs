@@ -2,6 +2,7 @@
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
 using JIM.Application;
+using JIM.Application.Hosting;
 using JIM.Application.Servers;
 using JIM.Data;
 using JIM.Data.Repositories;
@@ -57,7 +58,11 @@ public class SystemHealthServerTests
     }
 
     [TearDown]
-    public void TearDown() => _jim.Dispose();
+    public void TearDown()
+    {
+        _jim.Dispose();
+        FipsModeGuard.ResetForTests();
+    }
 
     private void GivenHeartbeats(params ServiceHeartbeat[] heartbeats) =>
         _mockSystemRepository.Setup(r => r.GetLatestServiceHeartbeatsAsync()).ReturnsAsync(heartbeats.ToList());
@@ -412,6 +417,8 @@ public class SystemHealthServerTests
     {
         var heartbeat = WithMemory(Heartbeat(JimService.Scheduler, TimeSpan.FromSeconds(4), currentWork: "Advancing schedules"),
             totalBytes: 62 * Gb, availableBytes: 30 * Gb, processBytes: Gb);
+        heartbeat.FipsMode = true;
+        heartbeat.FipsProviderVersion = "3.5.9";
         GivenHeartbeats(heartbeat);
 
         var report = await _jim.SystemHealth.GetServiceHealthAsync(AsOf);
@@ -432,6 +439,56 @@ public class SystemHealthServerTests
             Assert.That(health.ProcessMemoryBytes, Is.EqualTo(Gb));
             Assert.That(health.MemoryTotalBytes, Is.EqualTo(62 * Gb));
             Assert.That(health.MemoryAvailableBytes, Is.EqualTo(30 * Gb));
+            Assert.That(health.FipsMode, Is.True);
+            Assert.That(health.FipsProviderVersion, Is.EqualTo("3.5.9"));
+        }
+    }
+
+    // ---- FIPS mode (#256) ----
+
+    [Test]
+    public async Task GetServiceHealthAsync_ServiceNeverStarted_FipsModeIsUnknown()
+    {
+        GivenHeartbeats();
+
+        var health = await HealthOfAsync(JimService.Scheduler);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(health.FipsMode, Is.Null, "a service that never reported has no known mode");
+            Assert.That(health.FipsProviderVersion, Is.Null);
+        }
+    }
+
+    [Test]
+    public async Task GetServiceHealthAsync_WebInFipsMode_ReportCarriesTheWebTiersMode()
+    {
+        FipsModeGuard.Check(_ => "true", () => new FipsProviderReading
+        {
+            FipsProviderActive = true, DefaultProviderActive = false, FipsPropertyDefault = true, FipsProviderVersion = "3.5.9"
+        });
+        GivenHeartbeats();
+
+        var report = await _jim.SystemHealth.GetServiceHealthAsync(AsOf);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(report.WebFipsMode, Is.True);
+            Assert.That(report.WebFipsProviderVersion, Is.EqualTo("3.5.9"));
+        }
+    }
+
+    [Test]
+    public async Task GetServiceHealthAsync_WebNotInFipsMode_ReportSaysOff()
+    {
+        GivenHeartbeats();
+
+        var report = await _jim.SystemHealth.GetServiceHealthAsync(AsOf);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(report.WebFipsMode, Is.False);
+            Assert.That(report.WebFipsProviderVersion, Is.Null);
         }
     }
 

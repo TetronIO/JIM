@@ -2413,6 +2413,13 @@ namespace JIM.PostgresData.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
 
+                    b.Property<bool>("FipsMode")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("FipsProviderVersion")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
                     b.Property<string>("HostName")
                         .IsRequired()
                         .HasMaxLength(200)

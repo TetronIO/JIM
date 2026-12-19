@@ -51,6 +51,11 @@ data:
   # JIM_DB_MAINTENANCE_WORK_MEM: 256MB
   # JIM_DB_WORK_MEM: 4MB
 
+  # --- FIPS mode ---
+  # "true" runs JIM's cryptography in the FIPS 140-3 validated OpenSSL FIPS Provider the images carry, approved
+  # algorithms only; a service that cannot put FIPS mode in force refuses to start. Commented out, it is off.
+  # JIM_FIPS_MODE: "true"
+
   # --- Logging ---
   # Verbose, Debug, Information, Warning, Error or Fatal.
   JIM_LOG_LEVEL: Information

@@ -11,6 +11,16 @@ using JIM.PostgresData;
 using JIM.Worker;
 using Microsoft.EntityFrameworkCore;
 
+// FIPS mode is checked before anything else runs, so a service asked for FIPS mode never performs a cryptographic
+// operation outside it. Logging is not set up yet, so a refusal goes to standard error, which the container runtime
+// or systemd records.
+var fipsMode = FipsModeGuard.Check();
+if (fipsMode.Problem != null)
+{
+    Console.Error.WriteLine($"JIM.Worker refused to start: {fipsMode.Problem}");
+    return FipsModeGuard.RefusedExitCode;
+}
+
 var host = Host.CreateDefaultBuilder(args)
     .ConfigureLogging(logging =>
     {

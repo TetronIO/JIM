@@ -121,7 +121,7 @@ Get-JIMServiceHealth -Summary
 
 | Name | Type | Required | Default | Description |
 |------|------|----------|---------|-------------|
-| `Summary` | `switch` | Yes (Summary) |  | Returns one object carrying Overall, WebVersion, GeneratedAt, Services and Certificates, instead of one object per service. |
+| `Summary` | `switch` | Yes (Summary) |  | Returns one object carrying Overall, WebVersion, WebFipsMode, GeneratedAt, Services and Certificates, instead of one object per service. |
 
 ### Output
 
@@ -147,6 +147,8 @@ One object per service the deployment runs, in the order WorkerSync, WorkerDeliv
 | `ProcessMemoryBytes` | `long` | The memory the service's process held at its last heartbeat, in bytes, or empty when it did not report it. |
 | `MemoryTotalBytes` | `long` | The memory the service's process can draw on in all, in bytes: its container's memory limit when one is set, otherwise the host's memory. Empty when not reported. |
 | `MemoryAvailableBytes` | `long` | How much of the total memory was still available at the last heartbeat, in bytes, counting file cache the system can reclaim. Empty when not reported. |
+| `FipsMode` | `bool` | Whether the service runs in FIPS mode, as it last reported: every cryptographic operation through the validated OpenSSL FIPS Provider, approved mode only. Empty when the service has never reported. |
+| `FipsProviderVersion` | `string` | The FIPS provider version the service runs when `fipsMode` is true; empty otherwise. |
 
 **With `-Summary`**:
 
@@ -154,8 +156,10 @@ One object per service the deployment runs, in the order WorkerSync, WorkerDeliv
 |----------|------|-------------|
 | `Overall` | `string` | The worst status among Services: Healthy, Degraded or Unhealthy. A monitoring script that alerts on anything other than Healthy needs to read nothing else. One of `Healthy`, `Degraded` or `Unhealthy`. |
 | `WebVersion` | `string` | The version of the web tier that answered, for comparison with each service's own version; a mismatch means a partial upgrade. |
+| `WebFipsMode` | `bool` | Whether the web tier that answered runs in FIPS mode: every cryptographic operation through the validated OpenSSL FIPS Provider, approved mode only. |
+| `WebFipsProviderVersion` | `string` | The FIPS provider version the web tier runs when `webFipsMode` is true; empty otherwise. |
 | `GeneratedAt` | `datetime` | When (UTC) the verdicts were derived. Every "last seen n seconds ago" reason is relative to this moment. |
-| `Services` | `object[]` | One entry per service the deployment runs, in the order WorkerSync, WorkerDelivery, WorkerExchange, Scheduler. A service that has never reported is present as Unhealthy (NeverStarted) rather than missing. Each has `Service`, `Status`, `Condition`, `Reason`, `InstanceId`, `HostName`, `Version`, `StartedAt`, `LastSeenAt`, `CurrentWork`, `CurrentWorkStartedAt`, `LastProgressAt`, `Detail`, `ProcessMemoryBytes`, `MemoryTotalBytes` and `MemoryAvailableBytes`. |
+| `Services` | `object[]` | One entry per service the deployment runs, in the order WorkerSync, WorkerDelivery, WorkerExchange, Scheduler. A service that has never reported is present as Unhealthy (NeverStarted) rather than missing. Each has `Service`, `Status`, `Condition`, `Reason`, `InstanceId`, `HostName`, `Version`, `StartedAt`, `LastSeenAt`, `CurrentWork`, `CurrentWorkStartedAt`, `LastProgressAt`, `Detail`, `ProcessMemoryBytes`, `MemoryTotalBytes`, `MemoryAvailableBytes`, `FipsMode` and `FipsProviderVersion`. |
 | `Certificates` | `object[]` | When the certificates JIM depends on expire: the HTTPS certificate JIM serves, the database server's, and the certificate authority JIM checks the database server against, each where JIM is configured with it. They do not affect `overall`. Empty until JIM has first read them, shortly after it starts. Each has `Certificate`, `Status`, `Location`, `Subject`, `Issuer`, `NotAfter`, `DaysRemaining`, `FingerprintSha256`, `IssuedByInstaller`, `RenewalCommand`, `RenewalCommandAssumesDefaultLocation` and `Reason`. |
 | `CertificatesCheckedAt` | `datetime` | When (UTC) JIM last read its certificates, which it does every hour; empty before it first has. |
 <!-- END GENERATED: Get-JIMServiceHealth -->

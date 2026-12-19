@@ -25,6 +25,17 @@ public class ServiceHealthResponse
     public string WebVersion { get; set; } = string.Empty;
 
     /// <summary>
+    /// Whether the web tier that answered runs in FIPS mode: every cryptographic operation through the validated OpenSSL
+    /// FIPS Provider, approved mode only.
+    /// </summary>
+    public bool WebFipsMode { get; set; }
+
+    /// <summary>
+    /// The FIPS provider version the web tier runs when <c>webFipsMode</c> is true; null otherwise.
+    /// </summary>
+    public string? WebFipsProviderVersion { get; set; }
+
+    /// <summary>
     /// When (UTC) the verdicts were derived. Every "last seen n seconds ago" reason is relative to this moment.
     /// </summary>
     public DateTime GeneratedAt { get; set; }
@@ -64,6 +75,8 @@ public class ServiceHealthResponse
         {
             Overall = report.Overall,
             WebVersion = report.WebVersion,
+            WebFipsMode = report.WebFipsMode,
+            WebFipsProviderVersion = report.WebFipsProviderVersion,
             GeneratedAt = report.GeneratedAt,
             Services = report.Services.Select(ServiceHealthEntryResponse.FromHealth).ToList(),
             Certificates = certificates.Select(CertificateExpiryResponse.FromExpiry).ToList(),
@@ -165,6 +178,17 @@ public class ServiceHealthEntryResponse
     public long? MemoryAvailableBytes { get; set; }
 
     /// <summary>
+    /// Whether the service runs in FIPS mode, as it last reported: every cryptographic operation through the validated
+    /// OpenSSL FIPS Provider, approved mode only. Null when the service has never reported.
+    /// </summary>
+    public bool? FipsMode { get; set; }
+
+    /// <summary>
+    /// The FIPS provider version the service runs when <c>fipsMode</c> is true; null otherwise.
+    /// </summary>
+    public string? FipsProviderVersion { get; set; }
+
+    /// <summary>
     /// Projects one service's verdict for the API.
     /// </summary>
     public static ServiceHealthEntryResponse FromHealth(ServiceHealth health)
@@ -188,7 +212,9 @@ public class ServiceHealthEntryResponse
             Detail = health.Detail,
             ProcessMemoryBytes = health.ProcessMemoryBytes,
             MemoryTotalBytes = health.MemoryTotalBytes,
-            MemoryAvailableBytes = health.MemoryAvailableBytes
+            MemoryAvailableBytes = health.MemoryAvailableBytes,
+            FipsMode = health.FipsMode,
+            FipsProviderVersion = health.FipsProviderVersion
         };
     }
 }

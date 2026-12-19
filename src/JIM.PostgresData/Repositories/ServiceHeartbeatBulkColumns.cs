@@ -19,18 +19,18 @@ internal static class ServiceHeartbeatBulkColumns
     [
         "Service", "InstanceId", "HostName", "Version", "StartedAt", "LastSeenAt", "CurrentWork",
         "CurrentWorkStartedAt", "LastProgressAt", "Detail", "ProcessMemoryBytes", "MemoryTotalBytes",
-        "MemoryAvailableBytes"
+        "MemoryAvailableBytes", "FipsMode", "FipsProviderVersion"
     ];
 
     /// <summary>
     /// Update columns for the upsert: everything a later heartbeat from the same instance may change. HostName,
-    /// Version and StartedAt cannot change within one process, but rewriting them costs nothing and means a row is
-    /// always a faithful copy of the last write rather than of the first.
+    /// Version, StartedAt and the FIPS mode cannot change within one process, but rewriting them costs nothing and
+    /// means a row is always a faithful copy of the last write rather than of the first.
     /// </summary>
     internal static readonly string[] ServiceHeartbeatsUpdate =
     [
         "HostName", "Version", "StartedAt", "LastSeenAt", "CurrentWork", "CurrentWorkStartedAt", "LastProgressAt",
-        "Detail", "ProcessMemoryBytes", "MemoryTotalBytes", "MemoryAvailableBytes"
+        "Detail", "ProcessMemoryBytes", "MemoryTotalBytes", "MemoryAvailableBytes", "FipsMode", "FipsProviderVersion"
     ];
 
     /// <summary>

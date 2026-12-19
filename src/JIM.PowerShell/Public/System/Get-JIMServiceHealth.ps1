@@ -34,9 +34,13 @@ function Get-JIMServiceHealth {
         with the web tier's version from -Summary, because a mismatch means a partial upgrade. ProcessMemoryBytes is
         the memory the service's process held at its last heartbeat; MemoryTotalBytes is what it can draw on in all
         (its container's memory limit when one is set, otherwise the host's memory) and MemoryAvailableBytes how much
-        of that was still free. All three are null for a service that has not reported them.
+        of that was still free. All three are null for a service that has not reported them. FipsMode says whether
+        the service runs in FIPS mode (every cryptographic operation through the validated OpenSSL FIPS Provider,
+        approved mode only), with the provider's version in FipsProviderVersion; FipsMode is null for a service that
+        has never reported.
 
-        With -Summary, one object is returned instead: Overall (the worst status present), WebVersion, GeneratedAt,
+        With -Summary, one object is returned instead: Overall (the worst status present), WebVersion, WebFipsMode and
+        WebFipsProviderVersion (the web tier's own FIPS mode, since it writes no heartbeat), GeneratedAt,
         the per-service objects under Services, and when JIM's own certificates expire under Certificates (as
         Get-JIMCertificateExpiry returns them, which do not affect Overall). A monitoring script that alerts on
         anything other than Healthy needs to read nothing but Overall.
@@ -46,8 +50,8 @@ function Get-JIMServiceHealth {
         role.
 
     .PARAMETER Summary
-        Returns one object carrying Overall, WebVersion, GeneratedAt, Services and Certificates, instead of one object
-        per service.
+        Returns one object carrying Overall, WebVersion, WebFipsMode, GeneratedAt, Services and Certificates, instead
+        of one object per service.
 
     .OUTPUTS
         One object per service the deployment runs, in the order WorkerSync, WorkerDelivery, WorkerExchange,
@@ -97,6 +101,15 @@ function Get-JIMServiceHealth {
         Finds services running a different version from the web tier, which after an upgrade means one container
         did not restart.
 
+    .EXAMPLE
+        $health = Get-JIMServiceHealth -Summary
+        $notFips = @($health.Services | Where-Object { $_.FipsMode -eq $false } | ForEach-Object Service)
+        if (-not $health.WebFipsMode) { $notFips += 'Web' }
+        if ($notFips) { "Not in FIPS mode: $($notFips -join ', ')"; exit 1 }
+
+        Checks that every part of JIM runs in FIPS mode, for an organisation that requires it. A service that has
+        never reported (FipsMode null) is not counted here; its Status already says it is not running.
+
     .LINK
         Get-JIMHealth
         Get-JIMVersion
@@ -142,6 +155,8 @@ function Get-JIMServiceHealth {
                 ProcessMemoryBytes   = $service.processMemoryBytes
                 MemoryTotalBytes     = $service.memoryTotalBytes
                 MemoryAvailableBytes = $service.memoryAvailableBytes
+                FipsMode             = $service.fipsMode
+                FipsProviderVersion  = $service.fipsProviderVersion
             }
             $item.PSObject.TypeNames.Insert(0, 'JIM.ServiceHealth')
             $item
@@ -151,6 +166,8 @@ function Get-JIMServiceHealth {
             $summaryObject = [PSCustomObject]@{
                 Overall               = $response.overall
                 WebVersion            = $response.webVersion
+                WebFipsMode           = $response.webFipsMode
+                WebFipsProviderVersion = $response.webFipsProviderVersion
                 GeneratedAt           = $response.generatedAt
                 Services              = @($services)
                 Certificates          = @($response.certificates)

@@ -452,6 +452,8 @@ Describe 'Get-JIMServiceHealth' {
                 $script:healthWire = [PSCustomObject]@{
                     overall      = 'Unhealthy'
                     webVersion   = '1.2.3'
+                    webFipsMode  = $true
+                    webFipsProviderVersion = '3.5.9'
                     generatedAt  = '2026-09-05T10:00:00Z'
                     certificatesCheckedAt = '2026-09-05T09:40:00Z'
                     certificates = @([PSCustomObject]@{ certificate = 'WebServer'; status = 'Valid' })
@@ -463,6 +465,7 @@ Describe 'Get-JIMServiceHealth' {
                             currentWork = 'Full Import: Corporate Directory'; currentWorkStartedAt = '2026-09-05T09:50:00Z'
                             lastProgressAt = '2026-09-05T09:59:50Z'; detail = $null
                             processMemoryBytes = 41000000000; memoryTotalBytes = 62000000000; memoryAvailableBytes = 21000000000
+                            fipsMode = $true; fipsProviderVersion = '3.5.9'
                         },
                         [PSCustomObject]@{
                             service = 'WorkerDelivery'; status = 'Healthy'; condition = 'Heartbeating'; reason = 'Heartbeat 2 seconds ago'
@@ -514,7 +517,7 @@ Describe 'Get-JIMServiceHealth' {
                 $worker.PSObject.Properties.Name | Should -Be @(
                     'Service', 'Status', 'Condition', 'Reason', 'CurrentWork', 'CurrentWorkStartedAt', 'LastSeenAt',
                     'StartedAt', 'HostName', 'Version', 'InstanceId', 'LastProgressAt', 'Detail', 'ProcessMemoryBytes',
-                    'MemoryTotalBytes', 'MemoryAvailableBytes')
+                    'MemoryTotalBytes', 'MemoryAvailableBytes', 'FipsMode', 'FipsProviderVersion')
                 $worker.Reason | Should -Be 'Heartbeat 2 seconds ago'
                 $worker.CurrentWork | Should -Be 'Full Import: Corporate Directory'
                 $worker.HostName | Should -Be 'host-a'
@@ -524,6 +527,8 @@ Describe 'Get-JIMServiceHealth' {
                 $worker.ProcessMemoryBytes | Should -Be 41000000000
                 $worker.MemoryTotalBytes | Should -Be 62000000000
                 $worker.MemoryAvailableBytes | Should -Be 21000000000
+                $worker.FipsMode | Should -BeTrue
+                $worker.FipsProviderVersion | Should -Be '3.5.9'
             }
         }
 
@@ -539,6 +544,7 @@ Describe 'Get-JIMServiceHealth' {
                 $scheduler.Reason | Should -Be 'Never started'
                 $scheduler.LastSeenAt | Should -BeNullOrEmpty
                 $scheduler.HostName | Should -BeNullOrEmpty
+                $scheduler.FipsMode | Should -BeNullOrEmpty
             }
         }
 
@@ -551,7 +557,9 @@ Describe 'Get-JIMServiceHealth' {
                 $summary.Count | Should -Be 1
                 $summary[0].PSObject.TypeNames[0] | Should -Be 'JIM.ServiceHealthSummary'
                 $summary[0].PSObject.Properties.Name |
-                    Should -Be @('Overall', 'WebVersion', 'GeneratedAt', 'Services', 'Certificates', 'CertificatesCheckedAt')
+                    Should -Be @('Overall', 'WebVersion', 'WebFipsMode', 'WebFipsProviderVersion', 'GeneratedAt', 'Services', 'Certificates', 'CertificatesCheckedAt')
+                $summary[0].WebFipsMode | Should -BeTrue
+                $summary[0].WebFipsProviderVersion | Should -Be '3.5.9'
                 $summary[0].CertificatesCheckedAt | Should -Be '2026-09-05T09:40:00Z'
                 @($summary[0].Certificates).Certificate | Should -Be @('WebServer')
                 $summary[0].Overall | Should -Be 'Unhealthy'

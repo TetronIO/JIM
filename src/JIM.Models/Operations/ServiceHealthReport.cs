@@ -29,6 +29,15 @@ public class ServiceHealthReport
     public string WebVersion { get; set; } = null!;
 
     /// <summary>
+    /// Whether the web tier that produced this report runs in FIPS mode. The web tier writes no heartbeat of its own,
+    /// so its mode is reported here, beside <see cref="WebVersion"/>.
+    /// </summary>
+    public bool WebFipsMode { get; set; }
+
+    /// <summary>The FIPS provider version the web tier runs when <see cref="WebFipsMode"/> is true; null otherwise.</summary>
+    public string? WebFipsProviderVersion { get; set; }
+
+    /// <summary>
     /// The moment (UTC) the verdicts were derived. Every "last seen n seconds ago" in the report is relative to it.
     /// </summary>
     public DateTime GeneratedAt { get; set; }
