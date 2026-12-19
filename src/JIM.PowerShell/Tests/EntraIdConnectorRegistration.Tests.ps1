@@ -849,6 +849,9 @@ Describe 'Request-JIMEntraIdCertificateToken' {
 
             $parts = $script:Sent.Body.client_assertion.Split('.')
             $decode = { param($Text) $padded = $Text.Replace('-', '+').Replace('_', '/'); $padded += '=' * ((4 - $padded.Length % 4) % 4); [Convert]::FromBase64String($padded) }
+            # The same algorithm JIM signs with (GraphClientAssertion), so a check that passes here passes there.
+            $header = [System.Text.Encoding]::UTF8.GetString((& $decode $parts[0])) | ConvertFrom-Json
+            $header.alg | Should -Be 'PS256'
             $claims = [System.Text.Encoding]::UTF8.GetString((& $decode $parts[1])) | ConvertFrom-Json
             $claims.aud | Should -Be 'https://login.microsoftonline.com/tenant/oauth2/v2.0/token'
             $claims.iss | Should -Be 'client-id'
@@ -856,7 +859,7 @@ Describe 'Request-JIMEntraIdCertificateToken' {
             $certificate = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new([byte[]]$script:PublicKey)
             $rsa = [System.Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPublicKey($certificate)
             $rsa.VerifyData([System.Text.Encoding]::ASCII.GetBytes("$($parts[0]).$($parts[1])"), (& $decode $parts[2]),
-                [System.Security.Cryptography.HashAlgorithmName]::SHA256, [System.Security.Cryptography.RSASignaturePadding]::Pkcs1) | Should -BeTrue
+                [System.Security.Cryptography.HashAlgorithmName]::SHA256, [System.Security.Cryptography.RSASignaturePadding]::Pss) | Should -BeTrue
         }
     }
 

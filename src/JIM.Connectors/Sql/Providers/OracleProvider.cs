@@ -224,7 +224,11 @@ internal class OracleProvider : SqlProviderBase
         // fail to connect rather than quietly fall back to plain text against a server that will not.
         oracleConnection.SqlNetEncryptionClient = "REQUIRED";
 
-        // Naming the AES algorithms explicitly is what keeps DES and RC4 out of the negotiation.
+        // Naming the AES algorithms explicitly is what keeps DES and RC4 out of the negotiation. These two lists are
+        // fixed rather than settings because they are already every AES and SHA-2 strength Oracle offers: a setting
+        // could only weaken them, and a database that requires AES-256 or SHA-512 alone says so in its own sqlnet.ora,
+        // which wins because the server chooses. The session keys are agreed by classical Diffie-Hellman whatever is
+        // named here; TCPS is the path with hybrid key exchange.
         oracleConnection.SqlNetEncryptionTypesClient = "AES256, AES192, AES128";
 
         // Encryption without integrity protection leaves the session malleable, and Oracle negotiates the
