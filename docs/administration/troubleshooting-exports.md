@@ -93,11 +93,13 @@ The same applies where the import could not read the attribute, so the item also
 
 **An eventually consistent Connected System is given time first.** Entra ID can answer an import with an object's values from before the export it follows, or leave an object JIM has just created out of a list. For ten minutes after a change was last exported to it, an import that does not show the change raises no Export Pending and no warning, and the change is not sent again. The object's execution item carries the outcome **Export awaiting confirmation** and the statement `We exported a change, and this import does not show it yet ...`, which names the attributes, or for a created object an import does not list, `We exported the creation of this object, and this import read every object and does not list it yet ...` (from a Delta Import, `... and this import did not return it yet ...`). The Activity counts the object under **Exports Awaiting Confirmation**. There is nothing to fix: every import judges the change again, whether or not the system reports the object as changed, and confirms it once the system shows it. Export Pending for such a system means the change was still not shown ten minutes after its export, so compare the values as above. [Exports awaiting confirmation](../connectors/jim-graph-connector.md#exports-awaiting-confirmation) describes the hold.
 
-**Once a change is confirmed, nothing is held for it.** A later import from such a system can still be answered by a replica that never received the write. JIM then reads the earlier value as the object's current one, as it would from any Connected System:
+### After a change is confirmed {#after-a-change-is-confirmed}
+
+Once a change is confirmed, nothing is held for it. A later import from such a system can still be answered by a replica that never received the write. JIM then reads the earlier value as the object's current one, as it would from any Connected System:
 - Where a Synchronisation Rule enforces state, the next synchronisation corrects it as drift, and the next export writes the same value again.
 - Where none does, nothing is queued, and the object shows the earlier value until an import reads the change again.
 
-Nothing is lost and no wrong value is written: the cost is one redundant write. This is a known limit. JIM doesn't hold a change after it's confirmed, because holding it would also hide a real change someone makes in the system in the minutes that follow.
+Nothing is lost and no wrong value is written: the cost is one redundant write. To have the earlier value corrected sooner, run an import again.
 
 ## :material-lifebuoy: Still stuck?
 
