@@ -45,6 +45,17 @@
     <PackageReference Include="Humanizer.Core.fr" Version="3.0.10" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="10.0.16" />
+    <!-- The token libraries the two schemes above validate sign-in tokens with, pinned ahead of the 8.19 they bring in:
+         8.23 is the first release that reads an ML-DSA key (key type AKP) from an identity provider's key set, so
+         ML-DSA-signed tokens validate (#3288). Pinned together, as the family must share one version. Remove once the
+         ASP.NET Core packages above bring in 8.23 or later themselves. -->
+    <PackageReference Include="Microsoft.IdentityModel.Abstractions" Version="8.25.0" />
+    <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.25.0" />
+    <PackageReference Include="Microsoft.IdentityModel.Logging" Version="8.25.0" />
+    <PackageReference Include="Microsoft.IdentityModel.Protocols" Version="8.25.0" />
+    <PackageReference Include="Microsoft.IdentityModel.Protocols.OpenIdConnect" Version="8.25.0" />
+    <PackageReference Include="Microsoft.IdentityModel.Tokens" Version="8.25.0" />
+    <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.25.0" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>

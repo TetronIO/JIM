@@ -92,6 +92,15 @@ public class TokenSigningAlgorithmsTests
     }
 
     [Test]
+    public void FromSetting_MlDsaAlgorithms_ReturnsEachInItsStandardSpelling()
+    {
+        // ML-DSA (FIPS 204), as an identity provider names it in a token's header and its key set (#3288).
+        var algorithms = TokenSigningAlgorithms.FromSetting("ml-dsa-44, ML-DSA-65,ML-DSA-87");
+
+        Assert.That(algorithms, Is.EqualTo(new[] { "ML-DSA-44", "ML-DSA-65", "ML-DSA-87" }));
+    }
+
+    [Test]
     public void FromSetting_RepeatedAlgorithm_ListedOnce()
     {
         Assert.That(TokenSigningAlgorithms.FromSetting("RS256,rs256"), Is.EqualTo(new[] { "RS256" }));

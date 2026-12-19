@@ -240,6 +240,12 @@ When your identity provider changes the key it signs tokens with, you need do no
 - **The key changes without notice**, as when a Keycloak administrator adds a new key: JIM fetches the key set before answering that first request, and accepts it. JIM fetches the key set this way at most once every 30 seconds, so a token signed by a new key in the 30 seconds after such a fetch is refused until they have passed. A sign-in refused this way restarts once by itself.
 - **The old key is retired**: JIM stops accepting tokens signed by it as soon as it fetches a key set without it, which is when the first token signed by the new key arrives. If you retire a key because it was compromised (`Update-AdfsCertificate -Urgent` in AD FS), restart JIM's web container to drop it at once.
 
+### Token Signing Algorithms
+
+JIM accepts ID tokens and API access tokens signed with RSA (`RS256` to `RS512`, `PS256` to `PS512`), ECDSA (`ES256` to `ES512`) or ML-DSA (`ML-DSA-44`, `ML-DSA-65` and `ML-DSA-87`), the post-quantum signature algorithm standardised in FIPS 204. Your identity provider decides which it signs with; JIM reads the matching public key from the key set the identity provider publishes, where an ML-DSA key has the key type `AKP`. To accept only some of them, list them in `JIM_SSO_VALID_ALGORITHMS` (see [Configuration](configuration.md)).
+
+An identity provider that signs ID tokens with ML-DSA must leave the `at_hash` claim out of them. The claim is a hash of the access token, made with the hash the signing algorithm names, and ML-DSA names none, so JIM cannot check it and refuses the sign-in. OpenID Connect makes the claim optional in the authorisation code flow JIM uses, where JIM receives the access token directly from the identity provider over TLS.
+
 ### Client Secrets
 
 - **Rotate client secrets regularly**<br /> Every 6–12 months is recommended.

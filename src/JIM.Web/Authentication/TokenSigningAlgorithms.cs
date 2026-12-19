@@ -16,8 +16,8 @@ namespace JIM.Web.Authentication;
 /// tokens against the identity provider's published public keys, so a shared-secret algorithm can only be a mistake, or
 /// the algorithm-confusion attack the list exists to rule out. A name JIM does not recognise stops JIM starting rather
 /// than being ignored, because an ignored typo would leave the list narrower or wider than the administrator meant.
-/// ML-DSA is not listed yet: the identity library JIM uses cannot read an ML-DSA key from an identity provider's key set
-/// (#3288), so listing it would only lock sign-in out.
+/// ML-DSA (FIPS 204) is recognised in its three strengths, as an identity provider names them in a token's header and its
+/// key set (#3288). The composite ML-DSA algorithms are not: their specification is still a draft.
 /// </remarks>
 public static class TokenSigningAlgorithms
 {
@@ -26,7 +26,8 @@ public static class TokenSigningAlgorithms
     [
         SecurityAlgorithms.RsaSha256, SecurityAlgorithms.RsaSha384, SecurityAlgorithms.RsaSha512,
         SecurityAlgorithms.RsaSsaPssSha256, SecurityAlgorithms.RsaSsaPssSha384, SecurityAlgorithms.RsaSsaPssSha512,
-        SecurityAlgorithms.EcdsaSha256, SecurityAlgorithms.EcdsaSha384, SecurityAlgorithms.EcdsaSha512
+        SecurityAlgorithms.EcdsaSha256, SecurityAlgorithms.EcdsaSha384, SecurityAlgorithms.EcdsaSha512,
+        SecurityAlgorithms.MlDsa44, SecurityAlgorithms.MlDsa65, SecurityAlgorithms.MlDsa87
     ];
 
     /// <summary>
