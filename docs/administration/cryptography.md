@@ -12,7 +12,7 @@ JIM holds credentials for the systems it manages and moves identity data between
 ```jim-diagram
 archetype: comparison
 title: What a quantum computer threatens, and where JIM stands
-desc: "A large quantum computer threatens the three kinds of cryptography differently. Symmetric encryption and hashes are weakened but not broken: JIM uses AES-256-GCM, SHA-256 and HMAC-SHA-256, which keep a wide margin, and JIM chooses them. Key exchange is the urgent case, because traffic recorded today could be decrypted later: JIM offers hybrid X25519MLKEM768 first on every TLS connection, and the other end decides whether it is used. Signatures could be forged once such a computer exists, but not before, so recorded traffic is not at risk: certificates and tokens use RSA or ECDSA, JIM accepts ML-DSA certificates, and the certificate authorities and identity provider an organisation uses decide which algorithm signs."
+desc: "A large quantum computer threatens the three kinds of cryptography differently. Symmetric encryption and hashes are weakened but not broken: JIM uses AES-256-GCM, SHA-256 and HMAC-SHA-256, which keep a wide margin, and JIM chooses them. Key exchange is the urgent case, because traffic recorded today could be decrypted later: JIM offers hybrid X25519MLKEM768 first on every TLS connection, and the other end decides whether it is used. Signatures could be forged once such a computer exists, but not before, so recorded traffic is not at risk: certificates and tokens use RSA or ECDSA, JIM accepts ML-DSA certificates and tokens, and the certificate authorities and identity provider an organisation uses decide which algorithm signs."
 columns:
   - { label: Encryption and hashes, sub: "data at rest, keys, integrity" }
   - { label: Key exchange, sub: TLS sessions }
@@ -27,7 +27,7 @@ rows:
     cells:
       - { text: "AES-256-GCM, SHA-256" }
       - { text: hybrid X25519MLKEM768 first }
-      - { text: "RSA and ECDSA", sub: ML-DSA certificates accepted }
+      - { text: "RSA and ECDSA", sub: ML-DSA certificates and tokens accepted }
   - label: Who chooses
     cells:
       - { text: JIM }
@@ -41,7 +41,7 @@ A cryptographically relevant quantum computer would break today's public-key alg
 
 - **Symmetric encryption and hashes: unaffected**<br /> Everything JIM stores encrypted uses AES-256-GCM, and every hash JIM relies on for a security decision is SHA-256 or stronger. SHA-1 appears only in certificate thumbprints, which identify a certificate to a person and never decide trust, and inside the Kerberos AES encryption types, where it is part of an HMAC. A quantum search roughly halves their effective strength, which leaves AES-256 and SHA-256 with a margin no foreseeable machine closes. Nothing needs to change, and JIM chooses these algorithms itself.
 - **Key exchange: hybrid post-quantum wherever the other end supports it**<br /> Every TLS connection JIM accepts or makes offers `X25519MLKEM768` first. It combines classical X25519 with ML-KEM-768, the key encapsulation mechanism standardised in FIPS 203, so a session stays confidential unless both are broken. This is the protection against "harvest now, decrypt later", where traffic is recorded today to be decrypted once a quantum computer exists. A peer without the hybrid group gets classical X25519 or another elliptic curve group, which is exposed to that attack; the browsers, directories and databases an organisation runs decide which. [TLS and Reverse Proxy](tls-and-reverse-proxy.md#key-exchange) shows how to check what a connection negotiates.
-- **Signatures: classical, chosen by third parties**<br /> Certificates and tokens are signed with RSA or ECDSA by the certificate authorities and identity provider an organisation uses. A forged signature needs a quantum computer at the moment of the attack, so recorded traffic is not at risk from it. JIM's certificate store, chain building and the connections that check a server's certificate accept ML-DSA certificates (FIPS 204) beside classical ones, so an organisation can introduce an ML-DSA private CA without changing JIM. Mainstream browsers do not accept ML-DSA certificates from public certificate authorities, so the installer issues P-384 certificates.
+- **Signatures: classical, chosen by third parties**<br /> Certificates and tokens are signed with RSA or ECDSA by the certificate authorities and identity provider an organisation uses. A forged signature needs a quantum computer at the moment of the attack, so recorded traffic is not at risk from it. JIM's certificate store, chain building and the connections that check a server's certificate accept ML-DSA certificates (FIPS 204) beside classical ones, so an organisation can introduce an ML-DSA private CA without changing JIM. Mainstream browsers do not accept ML-DSA certificates from public certificate authorities, so the installer issues P-384 certificates. JIM also accepts ID tokens and API access tokens signed with ML-DSA, so an identity provider that signs with it needs no change in JIM; see [Token signing algorithms](sso-setup.md#token-signing-algorithms).
 - **Kerberos: symmetric**<br /> JIM's Kerberos sign-in to Exchange uses AES only. Kerberos with a password involves no public-key cryptography, so it is not exposed to a quantum computer; its strength is the account password's.
 - **Release signing: classical, chosen by the signing service**<br /> JIM's container images are signed with Sigstore's keyless signing, which uses ECDSA. No post-quantum signing is available in that toolchain.
 
@@ -104,7 +104,7 @@ The encryption key set is generated by JIM on first start and does not rotate on
 | Where | Algorithm | Protects | Chosen by | Quantum status |
 |-------|-----------|----------|-----------|----------------|
 | The connection to the identity provider | TLS 1.2 or 1.3, `X25519MLKEM768` offered first | Discovery, token and key requests | JIM and the identity provider | :material-check-circle-outline:{ .jim-yes role="img" aria-label="Hybrid" } Hybrid |
-| ID tokens and access tokens for the REST API | Verified against the identity provider's published keys: RSA or ECDSA signatures; `JIM_SSO_VALID_ALGORITHMS` can restrict which | Who the user is, and what the token grants | The identity provider, within any list you set | :material-alert-outline:{ .jim-warn role="img" aria-label="Classical" } Classical |
+| ID tokens and access tokens for the REST API | Verified against the identity provider's published keys: RSA, ECDSA or ML-DSA signatures; `JIM_SSO_VALID_ALGORITHMS` can restrict which | Who the user is, and what the token grants | The identity provider, within any list you set | ML-DSA: unaffected. RSA and ECDSA: :material-alert-outline:{ .jim-warn role="img" aria-label="Classical" } Classical |
 | The authorisation code exchange | PKCE with the S256 method (SHA-256) | Against an intercepted authorisation code | JIM | :material-check-circle-outline:{ .jim-yes role="img" aria-label="Unaffected" } Unaffected |
 
 ### Connections JIM makes
