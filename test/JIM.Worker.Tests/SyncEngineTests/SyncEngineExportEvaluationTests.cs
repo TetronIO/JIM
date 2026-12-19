@@ -510,6 +510,111 @@ public class SyncEngineExportEvaluationTests
         }
     }
 
+    #region CanJoinReplacePendingProvisioning (#3318)
+
+    private static ConnectedSystemObject WaitingCso()
+    {
+        var cso = Cso();
+        cso.Status = ConnectedSystemObjectStatus.PendingProvisioning;
+        return cso;
+    }
+
+    [Test]
+    public void CanJoinReplacePendingProvisioning_AnUnsentCreate_GivesWay()
+    {
+        // The object waiting for a Create JIM never sent is not in the target system: an object an import found there,
+        // matched to the same Metaverse Object, takes its place.
+        var waiting = WaitingCso();
+        var create = new PendingExport { ChangeType = PendingExportChangeType.Create, Status = PendingExportStatus.Pending };
+
+        Assert.That(_engine.CanJoinReplacePendingProvisioning(waiting, create, waiting.TypeId), Is.True);
+    }
+
+    [Test]
+    public void CanJoinReplacePendingProvisioning_ACreateTheTargetRefused_GivesWay()
+    {
+        // The restored-account case: the Create was sent and refused (an account restored in Microsoft Entra ID holds
+        // the user principal name), and it is back at Pending to retry. The target never accepted it, so the waiting
+        // object stands for nothing there, unlike IsProvisioningNeverExported, which must rule out a partial success
+        // before it cancels without a Delete. Here the join keeps the account the import found, so nothing is stranded.
+        var waiting = WaitingCso();
+        var refused = new PendingExport
+        {
+            ChangeType = PendingExportChangeType.Create,
+            Status = PendingExportStatus.Pending,
+            ErrorCount = 3,
+            LastAttemptedAt = DateTime.UtcNow,
+            LastErrorMessage = "Another object with the same value for property userPrincipalName already exists."
+        };
+
+        Assert.That(_engine.CanJoinReplacePendingProvisioning(waiting, refused, waiting.TypeId), Is.True);
+    }
+
+    [Test]
+    public void CanJoinReplacePendingProvisioning_AParkedCreate_GivesWay()
+    {
+        // A Parked Create waits on something before it is sent: the target has not accepted it either.
+        var waiting = WaitingCso();
+        var parked = new PendingExport { ChangeType = PendingExportChangeType.Create, Status = PendingExportStatus.Parked };
+
+        Assert.That(_engine.CanJoinReplacePendingProvisioning(waiting, parked, waiting.TypeId), Is.True);
+    }
+
+    [TestCase(PendingExportStatus.Exported)]
+    [TestCase(PendingExportStatus.ExportNotConfirmed)]
+    [TestCase(PendingExportStatus.Executing)]
+    public void CanJoinReplacePendingProvisioning_ACreateTheTargetMayHaveAccepted_DoesNotGiveWay(PendingExportStatus status)
+    {
+        // Once the target may have made the object, the waiting object may stand for it: a second object matching the
+        // same Metaverse Object is still refused the join, as before.
+        var waiting = WaitingCso();
+        var create = new PendingExport { ChangeType = PendingExportChangeType.Create, Status = status };
+
+        Assert.That(_engine.CanJoinReplacePendingProvisioning(waiting, create, waiting.TypeId), Is.False);
+    }
+
+    [Test]
+    public void CanJoinReplacePendingProvisioning_NoPendingExport_DoesNotGiveWay()
+    {
+        // No Pending Export on a Pending Provisioning object means an auto-confirming export sent its Create: the object
+        // exists in the target.
+        var waiting = WaitingCso();
+
+        Assert.That(_engine.CanJoinReplacePendingProvisioning(waiting, existingPendingExport: null, waiting.TypeId), Is.False);
+    }
+
+    [Test]
+    public void CanJoinReplacePendingProvisioning_APendingUpdateRatherThanACreate_DoesNotGiveWay()
+    {
+        var waiting = WaitingCso();
+        var update = new PendingExport { ChangeType = PendingExportChangeType.Update, Status = PendingExportStatus.Pending };
+
+        Assert.That(_engine.CanJoinReplacePendingProvisioning(waiting, update, waiting.TypeId), Is.False);
+    }
+
+    [Test]
+    public void CanJoinReplacePendingProvisioning_AnObjectNotPendingProvisioning_DoesNotGiveWay()
+    {
+        // A Normal object stands for a live object in the target, whatever Pending Export it carries.
+        var joined = Cso();
+        joined.Status = ConnectedSystemObjectStatus.Normal;
+        var create = new PendingExport { ChangeType = PendingExportChangeType.Create, Status = PendingExportStatus.Pending };
+
+        Assert.That(_engine.CanJoinReplacePendingProvisioning(joined, create, joined.TypeId), Is.False);
+    }
+
+    [Test]
+    public void CanJoinReplacePendingProvisioning_AnObjectOfAnotherObjectType_DoesNotGiveWay()
+    {
+        // A group found by an import never takes the place of the user account waiting for the same Metaverse Object.
+        var waiting = WaitingCso();
+        var create = new PendingExport { ChangeType = PendingExportChangeType.Create, Status = PendingExportStatus.Pending };
+
+        Assert.That(_engine.CanJoinReplacePendingProvisioning(waiting, create, waiting.TypeId + 1), Is.False);
+    }
+
+    #endregion
+
     #region IsExportedCreateUnseenByCompleteRead
 
     [Test]

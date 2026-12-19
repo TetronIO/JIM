@@ -1129,6 +1129,173 @@ public class FullSyncTests
         Assert.That(errorItems, Is.Not.Empty, "Expected at least one error for duplicate join attempt.");
     }
 
+    #region A join taking the place of an object waiting to be provisioned (#3318)
+
+    /// <summary>
+    /// #3318: the Metaverse Object's only object in this Connected System waits for a Create the system never accepted
+    /// (unsent, refused and back at Pending, or Parked). An object the import found there, matched to the same Metaverse
+    /// Object, is joined in its place: the waiting object and its Create are removed, and the Activity records the
+    /// replacement as a ProvisioningCancelled outcome beneath the Joined one.
+    /// </summary>
+    [TestCase(PendingExportStatus.Pending, 0)]
+    [TestCase(PendingExportStatus.Pending, 3)]
+    [TestCase(PendingExportStatus.Parked, 0)]
+    public async Task Join_TheMvosOnlyObjectWaitsForACreateNeverAccepted_JoinsInItsPlaceAsync(PendingExportStatus createStatus, int refusals)
+    {
+        var (mvo, waiting, create) = ArrangeObjectWaitingForCreate(createStatus, refusals);
+
+        var activity = await RunFullSyncAsync();
+
+        var joining = ConnectedSystemObjectsData[0];
+        var rpei = activity.RunProfileExecutionItems.Single(r => r.ConnectedSystemObject == joining);
+        var joinedRoot = rpei.SyncOutcomes.SingleOrDefault(o =>
+            o.ParentSyncOutcome == null && o.OutcomeType == ActivityRunProfileExecutionItemSyncOutcomeType.Joined);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(joining.MetaverseObjectId, Is.EqualTo(mvo.Id), "the object the import found is joined");
+            Assert.That(joining.JoinType, Is.EqualTo(ConnectedSystemObjectJoinType.Joined));
+            Assert.That(rpei.ErrorType, Is.Null.Or.EqualTo(ActivityRunProfileExecutionItemErrorType.NotSet), "the join is not refused");
+            Assert.That(SyncRepo.ConnectedSystemObjects.ContainsKey(waiting.Id), Is.False, "the waiting object is removed");
+            Assert.That(SyncRepo.PendingExports.ContainsKey(create.Id), Is.False, "and so is its Create");
+            Assert.That(mvo.ConnectedSystemObjects, Does.Not.Contain(waiting));
+            Assert.That(joinedRoot, Is.Not.Null, "the join is recorded");
+            Assert.That(joinedRoot?.Children.Select(c => c.OutcomeType), Does.Contain(ActivityRunProfileExecutionItemSyncOutcomeType.ProvisioningCancelled),
+                "and beneath it, the object it took the place of");
+        }
+    }
+
+    /// <summary>
+    /// #3318 leaves the 1:1 rule as it was whenever the system may hold the object the waiting one stands for: a Create
+    /// handed to the Connector (Exported, ExportNotConfirmed, Executing), or no Pending Export at all (an auto-confirming
+    /// export sent it). The second object is refused the join, and the waiting one is kept.
+    /// </summary>
+    [TestCase(PendingExportStatus.Exported)]
+    [TestCase(PendingExportStatus.ExportNotConfirmed)]
+    [TestCase(PendingExportStatus.Executing)]
+    [TestCase(null)]
+    public async Task Join_TheMvosOnlyObjectWaitsForACreateTheSystemMayHaveAccepted_IsStillRefusedAsync(PendingExportStatus? createStatus)
+    {
+        var (mvo, waiting, create) = ArrangeObjectWaitingForCreate(createStatus ?? PendingExportStatus.Pending, 0);
+        if (createStatus == null)
+            await SyncRepo.DeletePendingExportsByConnectedSystemObjectIdsAsync([waiting.Id]);
+
+        var activity = await RunFullSyncAsync();
+
+        var joining = ConnectedSystemObjectsData[0];
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(joining.MetaverseObjectId, Is.Null, "the object the import found is not joined");
+            Assert.That(activity.RunProfileExecutionItems.Single(r => r.ConnectedSystemObject == joining).ErrorType,
+                Is.EqualTo(ActivityRunProfileExecutionItemErrorType.CouldNotJoinDueToExistingJoin));
+            Assert.That(SyncRepo.ConnectedSystemObjects.ContainsKey(waiting.Id), Is.True, "the waiting object is kept");
+            Assert.That(SyncRepo.ConnectedSystemObjects[waiting.Id].MetaverseObjectId, Is.EqualTo(mvo.Id));
+            if (createStatus != null)
+                Assert.That(SyncRepo.PendingExports.ContainsKey(create.Id), Is.True, "and so is its Create");
+        }
+    }
+
+    /// <summary>
+    /// #3318 with two objects in one page matching the Metaverse Object whose object waits for its Create: only one takes
+    /// the waiting object's place; the other is refused, as two objects matching one Metaverse Object always were.
+    /// </summary>
+    [Test]
+    public async Task Join_TwoObjectsInOnePageMatchTheMvoWaitingForItsCreate_OnlyOneTakesItsPlaceAsync()
+    {
+        var (mvo, waiting, create) = ArrangeObjectWaitingForCreate(PendingExportStatus.Pending, 1);
+        var second = ConnectedSystemObjectsData[1];
+        second.AttributeValues.First(a => a.AttributeId == (int)MockSourceSystemAttributeNames.EMPLOYEE_ID).StringValue = "E123";
+        second.MetaverseObject = null;
+        second.MetaverseObjectId = null;
+        second.JoinType = ConnectedSystemObjectJoinType.NotJoined;
+
+        var activity = await RunFullSyncAsync();
+
+        var candidates = new[] { ConnectedSystemObjectsData[0], second };
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(candidates.Count(cso => cso.MetaverseObjectId == mvo.Id), Is.EqualTo(1), "one object takes the waiting object's place");
+            Assert.That(activity.RunProfileExecutionItems.Count(r => r.ErrorType == ActivityRunProfileExecutionItemErrorType.CouldNotJoinDueToExistingJoin),
+                Is.EqualTo(1), "the other is refused the join");
+            Assert.That(SyncRepo.ConnectedSystemObjects.ContainsKey(waiting.Id), Is.False, "the waiting object is removed");
+            Assert.That(SyncRepo.PendingExports.ContainsKey(create.Id), Is.False);
+        }
+    }
+
+    /// <summary>
+    /// The import join's matching rule on the employee id, the first source object unjoined, and the first Metaverse
+    /// Object (which that object matches) holding a second object of the same type in the same Connected System, waiting
+    /// to be provisioned with a Create in the given state.
+    /// </summary>
+    private (MetaverseObject Mvo, ConnectedSystemObject Waiting, PendingExport Create) ArrangeObjectWaitingForCreate(
+        PendingExportStatus createStatus, int refusals)
+    {
+        var importSyncRule = SyncRulesData.Single(q => q.Id == 1);
+        var objectMatchingRule = new ObjectMatchingRule
+        {
+            Id = 1,
+            SyncRule = importSyncRule,
+            CaseSensitive = true, // Required for in-memory test database (EF.Functions.ILike not supported)
+            TargetMetaverseAttribute = MetaverseObjectTypesData.Single(q => q.Name == "User")
+                .Attributes.Single(q => q.Id == (int)MockMetaverseAttributeName.EmployeeId)
+        };
+        objectMatchingRule.TargetMetaverseAttributeId = objectMatchingRule.TargetMetaverseAttribute.Id;
+        objectMatchingRule.Sources.Add(new ObjectMatchingRuleSource
+        {
+            Id = 1,
+            ConnectedSystemAttributeId = (int)MockSourceSystemAttributeNames.EMPLOYEE_ID,
+            ConnectedSystemAttribute = ConnectedSystemObjectTypesData.Single(q => q.Name == "SOURCE_USER")
+                .Attributes.Single(q => q.Id == (int)MockSourceSystemAttributeNames.EMPLOYEE_ID)
+        });
+        importSyncRule.ObjectMatchingRules.Add(objectMatchingRule);
+
+        var joining = ConnectedSystemObjectsData[0];
+        joining.MetaverseObject = null;
+        joining.MetaverseObjectId = null;
+        joining.JoinType = ConnectedSystemObjectJoinType.NotJoined;
+        joining.DateJoined = null;
+
+        var mvo = MetaverseObjectsData[0];
+        var waiting = new ConnectedSystemObject
+        {
+            Id = Guid.NewGuid(),
+            ConnectedSystemId = joining.ConnectedSystemId,
+            Type = joining.Type,
+            TypeId = joining.TypeId,
+            Status = ConnectedSystemObjectStatus.PendingProvisioning,
+            JoinType = ConnectedSystemObjectJoinType.Provisioned,
+            MetaverseObject = mvo,
+            MetaverseObjectId = mvo.Id
+        };
+        mvo.ConnectedSystemObjects.Add(waiting);
+        SyncRepo.SeedConnectedSystemObject(waiting);
+
+        var create = new PendingExport
+        {
+            Id = Guid.NewGuid(),
+            ConnectedSystemId = waiting.ConnectedSystemId,
+            ConnectedSystemObject = waiting,
+            ConnectedSystemObjectId = waiting.Id,
+            ChangeType = PendingExportChangeType.Create,
+            Status = createStatus,
+            ErrorCount = refusals,
+            LastAttemptedAt = refusals > 0 ? DateTime.UtcNow : null
+        };
+        SyncRepo.SeedPendingExport(create);
+        return (mvo, waiting, create);
+    }
+
+    private async Task<Activity> RunFullSyncAsync()
+    {
+        var connectedSystem = await Jim.ConnectedSystems.GetConnectedSystemAsync(1);
+        var activity = ActivitiesData.First();
+        var runProfile = ConnectedSystemRunProfilesData.Single(q => q.ConnectedSystemId == connectedSystem!.Id && q.RunType == ConnectedSystemRunType.FullSynchronisation);
+        var processor = new SyncFullSyncTaskProcessor(new SyncEngine(), new SyncServer(Jim), SyncRepo, connectedSystem!, runProfile, activity, new CancellationTokenSource());
+        await processor.PerformFullSyncAsync();
+        return activity;
+    }
+
+    #endregion
+
     // todo: MVO changes are persisted as expected (requires understanding persistence layer)
     // todo: Onward updates/exports as a result of MVO changes (export scenario)
 

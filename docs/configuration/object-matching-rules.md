@@ -106,7 +106,7 @@ Connected System Object that may already exist. Correct that object's value, or 
 - **Values**<br /> Each attribute the rule reads gets an editor for its type, with several values for a multi-valued attribute. An attribute left untouched, or with **No value** ticked, holds no value. **From an object** loads a real Connected System Object's values instead, which you can then edit to try a variation.
 - **Match values**<br /> The values the rule would compare, in the Metaverse attribute's type. Or that it has no value, so the next rule would be tried, or the **Object Matching Rule Failed** error a synchronisation would stop the object with.
 - **In the Metaverse**<br /> With **Also find the Metaverse Object a synchronisation would join** ticked, the values are looked up as an import join looks them up, and nothing is written. The answer is one of these:
-    - **Would join** a named Metaverse Object;
+    - **Would join** a named Metaverse Object, in place of an object waiting to be provisioned for it whose Create this Connected System never accepted, when there is one;
     - **Already joined**, when the loaded object is already joined to it;
     - **Joined to another**, when another object from this Connected System holds the join, so a synchronisation would record that this one could not join;
     - **No match**;

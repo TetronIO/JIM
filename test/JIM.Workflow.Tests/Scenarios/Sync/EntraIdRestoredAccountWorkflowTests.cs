@@ -1,6 +1,7 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using JIM.Models.Activities;
 using JIM.Models.Core;
 using JIM.Models.Enums;
 using JIM.Models.Logic;
@@ -15,7 +16,7 @@ namespace JIM.Workflow.Tests.Scenarios.Sync;
 
 /// <summary>
 /// An account JIM manages in Microsoft Entra ID, deleted there and restored from its deleted items after JIM's
-/// synchronisation has staged creating it again (#3220): the Microsoft Entra ID Connector as it ships, against the
+/// synchronisation has staged creating it again (#3220, #3318): the Microsoft Entra ID Connector as it ships, against the
 /// simulated tenant, through JIM's own import, synchronisation and export. Scenario 036 proves the two orders a live
 /// tenant can show without timing it: restored before JIM's next run (nothing is staged), and not restored (the account
 /// is created again). This is the order between them.
@@ -29,6 +30,22 @@ public class EntraIdRestoredAccountWorkflowTests
     private const string Grace = "Grace";
     private const string Engineering = "Engineering";
     private const string UserPrincipalNameTaken = "Another object with the same value for property userPrincipalName already exists.";
+
+    /// <summary>How the tenant's user accounts are matched to people.</summary>
+    public enum Matching
+    {
+        /// <summary>No Object Matching Rule at all.</summary>
+        None,
+
+        /// <summary>Advanced mode, with the rule on the export Synchronisation Rule only: export matching, no import join.</summary>
+        ExportRuleOnly,
+
+        /// <summary>Simple mode, the product's default: the rule on the user Object Type serves the import join and export matching.</summary>
+        SimpleMode,
+
+        /// <summary>Advanced mode, with the rule on an import Synchronisation Rule for the tenant's users, which projects nothing.</summary>
+        ImportRule
+    }
 
     private WorkflowTestHarness _harness = null!;
     private MockGraphTenant _tenant = null!;
@@ -60,36 +77,76 @@ public class EntraIdRestoredAccountWorkflowTests
     }
 
     /// <summary>
-    /// CHARACTERISATION of what JIM does today, not a statement of what it should do. The import reads the deletion, the
-    /// synchronisation stages a Create for the person, who is still in scope, and an administrator then restores the
-    /// account. Graph refuses the Create, because the restored account holds the user principal name, and JIM never
-    /// takes the restored account back: the Connector declares no secondary external ID, so the import cannot match it
-    /// to the object awaiting its Create, and an export Object Matching Rule is not consulted either, because export
-    /// matching runs only when a Metaverse Object has no object in the system yet, and this one has the object awaiting
-    /// its Create. The Create is refused at every export until an administrator acts. Nothing is lost meanwhile: the
-    /// restored account is left exactly as it was restored, in its group, and no second account is made.
+    /// With a matching rule the import join consults (simple mode, or an import rule in advanced mode), JIM takes the
+    /// restored account back (#3318). The first export after the restore is still refused: JIM has not imported the account
+    /// yet. The import then reads it as a new object, and the synchronisation's join finds the person, whose object in the
+    /// tenant is still waiting for a Create the tenant never accepted. That object no longer blocks the join: the restored
+    /// account is joined in its place, the waiting object and its Create are removed, and the Activity records the
+    /// replacement. Nothing is refused again, and the restored account is left exactly as it was restored, in its group.
     /// </summary>
-    [TestCase(false, TestName = "AccountRestoredAfterItsRecreationWasStaged_NoMatchingRule_CharacterisationTheCreateIsRefusedAtEveryExportAndTheAccountIsNeverTakenBack")]
-    [TestCase(true, TestName = "AccountRestoredAfterItsRecreationWasStaged_AnExportMatchingRuleMatchesIt_CharacterisationTheCreateIsRefusedAtEveryExportAndTheAccountIsNeverTakenBack")]
-    public async Task AccountRestoredAfterItsRecreationWasStagedAsync(bool exportMatchingRule)
+    [TestCase(Matching.SimpleMode, TestName = "AccountRestoredAfterItsRecreationWasStaged_SimpleModeMatchingRule_TheRestoredAccountIsJoinedInPlaceOfTheObjectAwaitingItsCreate")]
+    [TestCase(Matching.ImportRule, TestName = "AccountRestoredAfterItsRecreationWasStaged_ImportRuleMatchingRule_TheRestoredAccountIsJoinedInPlaceOfTheObjectAwaitingItsCreate")]
+    public async Task AccountRestoredAfterItsRecreationWasStaged_JoinedBackAsync(Matching matching)
     {
-        await SetUpAsync(exportMatchingRule);
+        await SetUpAsync(matching);
         await ProvisionAsync();
         var adaId = UserId(Ada);
         var adaPerson = TargetCso(adaId).MetaverseObjectId;
+        var (awaiting, create) = await DeleteAndStageRecreationAsync(adaId, adaPerson);
 
-        // An administrator deletes the account; the next import reads the deletion, and the synchronisation stages
-        // creating the account again for the person, who is still in scope.
-        Assert.That(Send(HttpMethod.Delete, $"users/{adaId}"), Is.EqualTo(204), "arrange: the account is deleted");
+        // The administrator restores the account before JIM's next export, which is refused: JIM does not know of it yet.
+        Assert.That(Send(HttpMethod.Post, $"directory/deletedItems/{adaId}/restore"), Is.EqualTo(200), "arrange: the account is restored");
+        await _harness.ExecuteExportAsync(Target);
+        AssertRefused(create.Id, attempts: 1, "the first export");
+
+        // The import reads the restored account; the synchronisation joins it in place of the object awaiting its Create.
         await _harness.ExecuteDeltaImportAsync(Target);
-        await _harness.ExecuteDeltaSyncAsync(Target);
-        var awaiting = _harness.SyncRepo.ConnectedSystemObjects.Values.Single(cso => cso.Status == ConnectedSystemObjectStatus.PendingProvisioning);
-        var create = PendingExportsOf(awaiting.Id).Single();
+        var synchronisation = await _harness.ExecuteDeltaSyncAsync(Target);
+        var restored = TargetCso(adaId);
+        var outcomes = ItemsOf(synchronisation, restored).SelectMany(item => item.SyncOutcomes).ToList();
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(awaiting.MetaverseObjectId, Is.EqualTo(adaPerson), "arrange: the person's object in Entra ID now awaits its Create");
-            Assert.That((create.ChangeType, create.Status), Is.EqualTo((PendingExportChangeType.Create, PendingExportStatus.Pending)), "arrange: a Create is staged");
+            Assert.That(restored.MetaverseObjectId, Is.EqualTo(adaPerson), "the restored account is joined to the person");
+            Assert.That(restored.JoinType, Is.EqualTo(ConnectedSystemObjectJoinType.Joined));
+            Assert.That(_harness.SyncRepo.ConnectedSystemObjects.ContainsKey(awaiting.Id), Is.False, "the object awaiting its Create is removed");
+            Assert.That(_harness.SyncRepo.PendingExports.ContainsKey(create.Id), Is.False, "and so is its Create");
+            Assert.That(outcomes.Select(outcome => outcome.OutcomeType), Is.SupersetOf(new[]
+            {
+                ActivityRunProfileExecutionItemSyncOutcomeType.Joined,
+                ActivityRunProfileExecutionItemSyncOutcomeType.ProvisioningCancelled
+            }), "the Activity records the join and the object it took the place of");
+            Assert.That(outcomes.Single(outcome => outcome.OutcomeType == ActivityRunProfileExecutionItemSyncOutcomeType.ProvisioningCancelled).ParentSyncOutcome?.OutcomeType,
+                Is.EqualTo(ActivityRunProfileExecutionItemSyncOutcomeType.Joined), "beneath the join");
         }
+
+        // Nothing is refused again: a full round of export, import and synchronisation leaves nothing to send.
+        await _harness.ExecuteExportAsync(Target);
+        await _harness.ExecuteDeltaImportAsync(Target);
+        await _harness.ExecuteDeltaSyncAsync(Target);
+        await _harness.ExecuteExportAsync(Target);
+        Assert.That(_harness.SyncRepo.PendingExports.Values.Where(pe => pe.ConnectedSystemId == _harness.GetConnectedSystem(Target).Id),
+            Is.Empty, "nothing is left to export: no refused Create, and no membership the group already holds");
+
+        AssertRestoredAccountUnharmed(adaId);
+    }
+
+    /// <summary>
+    /// CHARACTERISATION of a configuration that cannot take the account back, not of the defect #3318 fixed. With no
+    /// matching rule, or in advanced mode with the rule on the export Synchronisation Rule only, the import join has no rule
+    /// to consult, so the restored account is never joined: export matching runs only when a Metaverse Object has no object
+    /// in the system yet, and this one has the object awaiting its Create. The Create is refused at every export until an
+    /// administrator acts (adds the rule to an import rule, or uses simple mode). Nothing is lost meanwhile: the restored
+    /// account is left exactly as it was restored, in its group, and no second account is made.
+    /// </summary>
+    [TestCase(Matching.None, TestName = "AccountRestoredAfterItsRecreationWasStaged_NoMatchingRule_CharacterisationTheCreateIsRefusedAtEveryExportAndTheAccountIsNeverTakenBack")]
+    [TestCase(Matching.ExportRuleOnly, TestName = "AccountRestoredAfterItsRecreationWasStaged_AdvancedModeExportRuleMatchingRuleOnly_CharacterisationTheCreateIsRefusedAtEveryExportAndTheAccountIsNeverTakenBack")]
+    public async Task AccountRestoredAfterItsRecreationWasStaged_NoImportJoinAsync(Matching matching)
+    {
+        await SetUpAsync(matching);
+        await ProvisionAsync();
+        var adaId = UserId(Ada);
+        var adaPerson = TargetCso(adaId).MetaverseObjectId;
+        var (awaiting, create) = await DeleteAndStageRecreationAsync(adaId, adaPerson);
 
         // The administrator restores the account before JIM's next export.
         Assert.That(Send(HttpMethod.Post, $"directory/deletedItems/{adaId}/restore"), Is.EqualTo(200), "arrange: the account is restored");
@@ -103,8 +160,8 @@ public class EntraIdRestoredAccountWorkflowTests
         var restored = TargetCso(adaId);
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(restored.Id, Is.Not.EqualTo(awaiting.Id), "today, the import reads the restored account as an object of its own");
-            Assert.That(restored.JoinType, Is.EqualTo(ConnectedSystemObjectJoinType.NotJoined), "and nothing joins it to the person, matching rule or not");
+            Assert.That(restored.Id, Is.Not.EqualTo(awaiting.Id), "the import reads the restored account as an object of its own");
+            Assert.That(restored.JoinType, Is.EqualTo(ConnectedSystemObjectJoinType.NotJoined), "and with no rule for the import join, nothing joins it to the person");
             Assert.That(restored.MetaverseObjectId, Is.Null);
             Assert.That(_harness.SyncRepo.ConnectedSystemObjects[awaiting.Id].MetaverseObjectId, Is.EqualTo(adaPerson),
                 "the person keeps the object awaiting its Create");
@@ -120,7 +177,34 @@ public class EntraIdRestoredAccountWorkflowTests
         AssertRefused(create.Id, attempts: 3, "the export after a Full Import and Full Synchronisation");
         Assert.That(TargetCso(adaId).JoinType, Is.EqualTo(ConnectedSystemObjectJoinType.NotJoined), "the restored account is still not taken back");
 
-        // Nothing is lost: the restored account is as it was restored, still in its group, and there is no second one.
+        AssertRestoredAccountUnharmed(adaId);
+    }
+
+    #region Steps
+
+    /// <summary>
+    /// An administrator deletes the account; the next import reads the deletion, and the synchronisation stages creating
+    /// the account again for the person, who is still in scope. Returns the object awaiting its Create, and the Create.
+    /// </summary>
+    private async Task<(ConnectedSystemObject Awaiting, PendingExport Create)> DeleteAndStageRecreationAsync(string adaId, Guid? adaPerson)
+    {
+        Assert.That(Send(HttpMethod.Delete, $"users/{adaId}"), Is.EqualTo(204), "arrange: the account is deleted");
+        await _harness.ExecuteDeltaImportAsync(Target);
+        await _harness.ExecuteDeltaSyncAsync(Target);
+        var awaiting = _harness.SyncRepo.ConnectedSystemObjects.Values.Single(cso => cso.Status == ConnectedSystemObjectStatus.PendingProvisioning);
+        var create = PendingExportsOf(awaiting.Id).Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(awaiting.MetaverseObjectId, Is.EqualTo(adaPerson), "arrange: the person's object in Entra ID now awaits its Create");
+            Assert.That((create.ChangeType, create.Status), Is.EqualTo((PendingExportChangeType.Create, PendingExportStatus.Pending)), "arrange: a Create is staged");
+        }
+
+        return (awaiting, create);
+    }
+
+    /// <summary>Nothing is lost: the restored account is as it was restored, still in its group, and there is no second one.</summary>
+    private void AssertRestoredAccountUnharmed(string adaId)
+    {
         var account = _tenant.User(adaId);
         using (Assert.EnterMultipleScope())
         {
@@ -133,8 +217,6 @@ public class EntraIdRestoredAccountWorkflowTests
                 "the restored account is still in the group it was restored to");
         }
     }
-
-    #region Steps
 
     /// <summary>A request an administrator makes in the tenant, outside JIM, answered with its status.</summary>
     private int Send(HttpMethod method, string path)
@@ -161,6 +243,14 @@ public class EntraIdRestoredAccountWorkflowTests
 
     private List<PendingExport> PendingExportsOf(Guid csoId) =>
         _harness.SyncRepo.PendingExports.Values.Where(pe => pe.ConnectedSystemObjectId == csoId).ToList();
+
+    /// <summary>The execution items an Activity recorded for an object.</summary>
+    private List<ActivityRunProfileExecutionItem> ItemsOf(Activity activity, ConnectedSystemObject cso) =>
+        activity.RunProfileExecutionItems
+            .Concat(_harness.SyncRepo.Rpeis.Values.Where(item => item.ActivityId == activity.Id))
+            .Distinct()
+            .Where(item => item.ConnectedSystemObjectId == cso.Id)
+            .ToList();
 
     /// <summary>The Create is still the one staged, refused once more because the restored account holds the name.</summary>
     private void AssertRefused(Guid createId, int attempts, string when)
@@ -238,12 +328,12 @@ public class EntraIdRestoredAccountWorkflowTests
     #region Set-up
 
     /// <summary>
-    /// A source of users and a group, provisioned to a Microsoft Entra ID tenant through the Connector, with no import
-    /// rule from the tenant, as in Scenario 036. With <paramref name="exportMatchingRule"/>, the user export rule matches
-    /// an account whose mail nickname is the person's name, as an administrator would add so that JIM takes an account
-    /// already in the tenant rather than creating another.
+    /// A source of users and a group, provisioned to a Microsoft Entra ID tenant through the Connector, as in Scenario 036.
+    /// The matching rule, where <paramref name="matching"/> gives one, matches an account whose mail nickname is the
+    /// person's name, as an administrator would add so that JIM takes an account already in the tenant rather than
+    /// creating another.
     /// </summary>
-    private async Task SetUpAsync(bool exportMatchingRule)
+    private async Task SetUpAsync(Matching matching)
     {
         await _harness.CreateConnectedSystemAsync(Source);
         await _harness.CreateObjectTypeAsync(Source, "User", t => t
@@ -304,7 +394,7 @@ public class EntraIdRestoredAccountWorkflowTests
                 .WithAttributeFlow(mvPersonCn, Attribute(targetUser, "mailNickname"))
                 .WithAttributeFlow(mvTitle, Attribute(targetUser, "jobTitle"))
                 .WithExpressionFlow("mv[\"cn\"] + \"@contoso.com\"", Attribute(targetUser, "userPrincipalName"));
-            if (exportMatchingRule)
+            if (matching == Matching.ExportRuleOnly)
                 r.WithObjectMatchingRule(Attribute(targetUser, "mailNickname"), mvPersonCn);
         });
         await _harness.CreateSyncRuleAsync("Entra ID Group Export", Target, "group", groupType, SyncRuleDirection.Export, r => r
@@ -312,6 +402,19 @@ public class EntraIdRestoredAccountWorkflowTests
             .WithAttributeFlow(mvGroupCn, Attribute(targetGroup, "displayName"))
             .WithAttributeFlow(mvGroupCn, Attribute(targetGroup, "mailNickname"))
             .WithAttributeFlow(mvMember, Attribute(targetGroup, "members")));
+
+        switch (matching)
+        {
+            case Matching.SimpleMode:
+                await _harness.AddSimpleModeObjectMatchingRuleAsync(Target, "user", personType, Attribute(targetUser, "mailNickname"), mvPersonCn);
+                break;
+            case Matching.ImportRule:
+                // Joins the tenant's accounts and nothing more: it projects none, and flows nothing in.
+                await _harness.CreateSyncRuleAsync("Entra ID User Join", Target, "user", personType, SyncRuleDirection.Import, r => r
+                    .WithProjection(false)
+                    .WithObjectMatchingRule(Attribute(targetUser, "mailNickname"), mvPersonCn));
+                break;
+        }
     }
 
     private static ConnectedSystemObjectTypeAttribute Attribute(ConnectedSystemObjectType objectType, string name) =>

@@ -32,6 +32,9 @@
   <data name="LookupWouldJoin" xml:space="preserve">
     <value>A synchronization would join this object to {0}, matched on {1}.</value>
   </data>
+  <data name="LookupWouldJoinReplacingPendingProvisioning" xml:space="preserve">
+    <value>A synchronization would join this object to {0}, matched on {1}, in place of the object waiting to be provisioned for it in this Connected System: that object's Create was never accepted, so it and its Create would be removed.</value>
+  </data>
   <data name="ProvSyncRuleUnavailable" xml:space="preserve">
     <value>Synchronization Rule not available.</value>
   </data>

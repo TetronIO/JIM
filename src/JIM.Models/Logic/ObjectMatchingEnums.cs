@@ -24,7 +24,11 @@ public enum MatchValueResolutionKind
 /// </summary>
 public enum ObjectMatchingLookupOutcome
 {
-    /// <summary>The values identify one Metaverse Object, and a synchronisation would join the object to it.</summary>
+    /// <summary>
+    /// The values identify one Metaverse Object, and a synchronisation would join the object to it: one with no object from
+    /// this Connected System, or one whose object here is still waiting to be provisioned, which the join takes the place
+    /// of (#3318).
+    /// </summary>
     WouldJoin,
 
     /// <summary>The values identify the Metaverse Object the tested object is already joined to.</summary>
@@ -32,7 +36,8 @@ public enum ObjectMatchingLookupOutcome
 
     /// <summary>
     /// The values identify one Metaverse Object, but another object from this Connected System is already joined to
-    /// it, so a synchronisation would record that it could not join.
+    /// it, so a synchronisation would record that it could not join. Never an object waiting to be provisioned whose
+    /// Create was never accepted: the join takes its place (<see cref="WouldJoin"/>).
     /// </summary>
     JoinedToAnother,
 

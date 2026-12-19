@@ -330,6 +330,11 @@ public enum ActivityRunProfileExecutionItemSyncOutcomeType
     /// ever confirm it away. A Disconnect would leave the never-provisioned Connected System Object stranded in
     /// the connector space.
     ///
+    /// Also recorded beneath a Joined outcome when an import join takes the place of the Metaverse Object's object
+    /// waiting to be provisioned in the same Connected System (#3318): its Create was never accepted (unsent, or sent and
+    /// refused, as when the account was restored in the target after JIM staged its recreation), and the object the import
+    /// brought in is what the target holds, so the waiting object and its Create are removed and the join is made.
+    ///
     /// This is deliberately NOT a Pending Export and does not count towards an Activity's Pending Export totals:
     /// nothing was ever exported and nothing is queued to be. It contrasts with <see cref="DeprovisionQueued"/>,
     /// which reports a Delete that genuinely is staged for an object that exists (or may exist) in the target

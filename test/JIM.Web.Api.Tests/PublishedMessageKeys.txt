@@ -1430,6 +1430,7 @@ ServerMessages.LookupAlreadyJoined
 ServerMessages.LookupJoinedToAnother
 ServerMessages.LookupNoMatch
 ServerMessages.LookupWouldJoin
+ServerMessages.LookupWouldJoinReplacingPendingProvisioning
 ServerMessages.MatchAttributeAndExpression
 ServerMessages.MatchAttributeIdNotOnType
 ServerMessages.MatchAttributeNamedNotOnType

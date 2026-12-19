@@ -117,6 +117,55 @@ public partial class SyncPreviewFidelityTests
         }
     }
 
+    [TestCase(PendingExportStatus.Pending, 1)]
+    [TestCase(PendingExportStatus.Parked, 0)]
+    public async Task PreviewSyncForCsoAsync_JoinInPlaceOfAnObjectWaitingForACreateNeverAccepted_PredictsTheReplacementTheRunMakesAsync(
+        PendingExportStatus createStatus, int refusals)
+    {
+        // #3318: the person's object in the directory waits for a Create the directory never accepted (refused because the
+        // account it would make is already there, or Parked). The run joins the account in its place and records the
+        // replacement beneath the join; the preview must predict the join, not a refusal, and record the same.
+        var (target, targetCso, _) = await ArrangeDirectoryAccountMatchedByItsTypeAsync(simpleMode: true, importRule: false);
+        var person = SyncRepo.MetaverseObjects.Values.Single();
+        var waiting = await CreateCsoAsync(target.Id, targetCso.Type, "Jane Smith");
+        waiting.Status = ConnectedSystemObjectStatus.PendingProvisioning;
+        waiting.JoinType = ConnectedSystemObjectJoinType.Provisioned;
+        waiting.MetaverseObject = person;
+        waiting.MetaverseObjectId = person.Id;
+        person.ConnectedSystemObjects.Add(waiting);
+        var create = new PendingExport
+        {
+            Id = Guid.NewGuid(), ConnectedSystemId = target.Id, ConnectedSystemObject = waiting, ConnectedSystemObjectId = waiting.Id,
+            ChangeType = PendingExportChangeType.Create, Status = createStatus, ErrorCount = refusals,
+            LastAttemptedAt = refusals > 0 ? DateTime.UtcNow : null
+        };
+        SyncRepo.SeedPendingExport(create);
+
+        var preview = await Jim.SyncPreview.PreviewSyncForCsoAsync(target.Id, targetCso.Id);
+        var activity = await RunFullSyncAsync(await ReloadEntityAsync(target));
+
+        var realTree = activity.RunProfileExecutionItems
+            .Where(rpei => rpei.ConnectedSystemObjectId == targetCso.Id || rpei.ConnectedSystemObject?.Id == targetCso.Id)
+            .SelectMany(rpei => rpei.SyncOutcomes)
+            .Where(o => o.ParentSyncOutcome == null && !o.ParentSyncOutcomeId.HasValue)
+            .OrderBy(o => o.Ordinal)
+            .Select(SyncOutcomeNode.FromSyncOutcome)
+            .ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That((await ReloadEntityAsync(targetCso)).MetaverseObjectId, Is.EqualTo(person.Id), "precondition: the run joins the account");
+            Assert.That(SyncRepo.ConnectedSystemObjects.ContainsKey(waiting.Id), Is.False, "precondition: the run removes the waiting object");
+            Assert.That(SyncRepo.PendingExports.ContainsKey(create.Id), Is.False, "precondition: and its Create");
+            Assert.That(DescribeTree(realTree), Does.Contain(nameof(ActivityRunProfileExecutionItemSyncOutcomeType.ProvisioningCancelled)),
+                "precondition: the run records the replacement");
+            Assert.That(DescribeTree(preview.OutcomeTree), Is.EqualTo(DescribeTree(realTree)),
+                "The preview's outcome tree must have the same shape as the tree the real synchronisation recorded (PRD requirement 9)");
+            Assert.That(preview.Inbound!.WouldJoinMetaverseObjectId, Is.EqualTo(person.Id));
+            Assert.That(preview.OutcomeTree.Single().Children.Single(c => c.OutcomeType == ActivityRunProfileExecutionItemSyncOutcomeType.ProvisioningCancelled).TargetEntityDescription,
+                Is.EqualTo(target.Name), "the preview names the Connected System the waiting object is removed from");
+        }
+    }
+
     /// <summary>
     /// HR projects Jane Smith with her Employee ID and display name; a directory holds an unjoined account for her,
     /// "Edited in AD", which its Object Type's own Object Matching Rule matches on Employee ID. Nothing in the directory

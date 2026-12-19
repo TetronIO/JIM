@@ -225,6 +225,32 @@ public class WorkflowTestHarness : IDisposable
     }
 
     /// <summary>
+    /// Puts a Connected System in simple mode (<see cref="ObjectMatchingRuleMode.ConnectedSystem"/>, the product's
+    /// default; the harness creates systems in advanced mode) and gives one of its Object Types an Object Matching Rule:
+    /// an object whose attribute holds the Metaverse attribute's value is the object's match. In simple mode the Object
+    /// Type's rules serve both the import join and export matching, whether or not an import rule applies.
+    /// </summary>
+    public async Task AddSimpleModeObjectMatchingRuleAsync(string systemName, string typeName, MetaverseObjectType mvType,
+        ConnectedSystemObjectTypeAttribute csAttr, MetaverseAttribute mvAttr)
+    {
+        var system = GetConnectedSystem(systemName);
+        var objectType = GetObjectType(systemName, typeName);
+        system.ObjectMatchingRuleMode = ObjectMatchingRuleMode.ConnectedSystem;
+        objectType.ObjectMatchingRules.Add(new ObjectMatchingRule
+        {
+            Order = objectType.ObjectMatchingRules.Count,
+            ConnectedSystemObjectType = objectType,
+            ConnectedSystemObjectTypeId = objectType.Id,
+            MetaverseObjectType = mvType,
+            MetaverseObjectTypeId = mvType.Id,
+            TargetMetaverseAttribute = mvAttr,
+            TargetMetaverseAttributeId = mvAttr.Id,
+            Sources = [new ObjectMatchingRuleSource { Order = 0, ConnectedSystemAttribute = csAttr, ConnectedSystemAttributeId = csAttr.Id }]
+        });
+        await _dbContext.SaveChangesAsync();
+    }
+
+    /// <summary>
     /// Gets an object type by system and type name.
     /// </summary>
     public ConnectedSystemObjectType GetObjectType(string systemName, string typeName)

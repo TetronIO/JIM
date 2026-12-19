@@ -872,6 +872,10 @@ public class SyncPreviewServer
                     CopyWouldJoinMatch(joinedRoot, inbound);
                     result.OutcomeTree.Add(joinedRoot);
 
+                    // The join takes the place of an object waiting to be provisioned, as the run's does (#3318).
+                    var typeJoinReplacedPendingProvisioning = await FindReplacedPendingProvisioningAsync(cso, typeMatchedMvo.Id, context);
+                    AddReplacedPendingProvisioningNode(typeJoinReplacedPendingProvisioning, joinedRoot, context);
+
                     // Nothing flows in, but a join to an Object Type a connection criterion names can move an export
                     // rule's scope (#2021), and the run evaluates the object's exports for it, recording them under the
                     // Joined outcome. The join is made only in memory here, so it is recorded in the cache's connections.
@@ -881,6 +885,7 @@ public class SyncPreviewServer
                             await previewServer.RefreshExportEvaluationCacheForPageAsync(context.Cache, [typeMatchedMvo.Id]);
                         else
                             await EnsureMetaverseObjectInCacheAsync(previewServer, context, typeMatchedMvo.Id);
+                        ForgetReplacedPendingProvisioning(typeJoinReplacedPendingProvisioning, typeMatchedMvo.Id, context);
                         var movesConnectionScope = await previewServer.RecordJoinChangeInCacheAsync(context.Cache, typeMatchedMvo.Id, cso.TypeId, joined: true);
                         var coversAccount = await previewServer.RecordPreviewedAccountJoinAsync(context.Cache, cso, typeMatchedMvo.Id, ConnectedSystemObjectJoinMethod.InboundMatching);
                         var outboundForJoin = movesConnectionScope || coversAccount
@@ -982,6 +987,8 @@ public class SyncPreviewServer
         SyncRule? projectionSyncRule = null;
         MetaverseObject? workingMvo;
         var flaggedForScopeReview = false;
+        // The object waiting to be provisioned a predicted join takes the place of (#3318), if any.
+        ConnectedSystemObject? replacedPendingProvisioning = null;
         if (cso.MetaverseObjectId.HasValue)
         {
             inbound.AlreadyJoinedMetaverseObjectId = cso.MetaverseObjectId;
@@ -1011,6 +1018,7 @@ public class SyncPreviewServer
             if (joinMatch?.MetaverseObject is { } matchedMvo)
             {
                 RecordWouldJoin(inbound, joinMatch);
+                replacedPendingProvisioning = await FindReplacedPendingProvisioningAsync(cso, matchedMvo.Id, context);
                 workingMvo = CloneForPreview(matchedMvo);
                 flaggedForScopeReview = matchedMvo.ScopeReviewPending;
                 DescribeMetaverseObject(inbound, matchedMvo);
@@ -1246,6 +1254,8 @@ public class SyncPreviewServer
             await previewServer.RefreshExportEvaluationCacheForPageAsync(context.Cache, [workingMvo.Id]);
         else if (inbound.WouldJoinMetaverseObjectId.HasValue)
             await EnsureMetaverseObjectInCacheAsync(previewServer, context, workingMvo.Id);
+        if (asTheRunWould)
+            ForgetReplacedPendingProvisioning(replacedPendingProvisioning, workingMvo.Id, context);
 
         // A join or projection to an Object Type a connection criterion names (#2021) can move an export rule's scope
         // with nothing flowing, and the run evaluates the object's exports for it. The join is made only in memory here,
@@ -1339,6 +1349,11 @@ public class SyncPreviewServer
                     Ordinal = root.Children.Count
                 });
             }
+
+            // The object waiting to be provisioned the join takes the place of (#3318), after the generated values and before
+            // the Attribute Flow child, as the worker's root builder records it.
+            if (rootType == ActivityRunProfileExecutionItemSyncOutcomeType.Joined)
+                AddReplacedPendingProvisioningNode(replacedPendingProvisioning, root, context);
 
             SyncOutcomeNode? attributeFlowChild = null;
             if (flowCount > 0
@@ -3377,6 +3392,60 @@ public class SyncPreviewServer
         joinedNode.ObjectMatchingRuleId = inbound.WouldJoinObjectMatchingRuleId;
         joinedNode.ObjectMatchingRuleDescriptionSnapshot = inbound.WouldJoinObjectMatchingRuleDescription;
         joinedNode.MatchedValue = inbound.WouldJoinMatchedValue;
+    }
+
+    /// <summary>
+    /// The object waiting to be provisioned a predicted join would take the place of (#3318), as the run finds it
+    /// (<see cref="ObjectMatchingServer.FindReplaceablePendingProvisioningAsync"/>); null when there is none. The preview's
+    /// names are those of systems with export rules, so the system's own name is looked up when it is not among them: the
+    /// run names it on the outcome that records the replacement.
+    /// </summary>
+    private static async Task<ConnectedSystemObject?> FindReplacedPendingProvisioningAsync(ConnectedSystemObject cso, Guid matchedMvoId,
+        CsoPreviewContext context)
+    {
+        var replaced = await ObjectMatchingServer.FindReplaceablePendingProvisioningAsync(context.GuardedRepository, cso.ConnectedSystemId,
+            matchedMvoId, cso.TypeId);
+        if (replaced != null && !context.SystemNames.ContainsKey(replaced.ConnectedSystemId) &&
+            (await context.GuardedRepository.GetConnectedSystemNamesAsync()).TryGetValue(replaced.ConnectedSystemId, out var name))
+            context.SystemNames[replaced.ConnectedSystemId] = name;
+        return replaced;
+    }
+
+    /// <summary>
+    /// The run removes the object waiting to be provisioned a join takes the place of (#3318) before it evaluates the page's
+    /// exports, so the preview's cache forgets it too, once the cache holds the matched Metaverse Object, and the joined
+    /// account then takes its place there.
+    /// </summary>
+    private static void ForgetReplacedPendingProvisioning(ConnectedSystemObject? replaced, Guid matchedMvoId, CsoPreviewContext context)
+    {
+        if (replaced == null)
+            return;
+
+        var key = (matchedMvoId, replaced.ConnectedSystemId);
+        if (context.Cache.CsoLookup.TryGetValue(key, out var cached) && cached.Id == replaced.Id)
+            context.Cache.CsoLookup.Remove(key);
+        context.Cache.Coverage?.Remove(replaced.Id);
+        context.Cache.CsoIdsWithPersistedPendingExports?.Remove(replaced.Id);
+    }
+
+    /// <summary>
+    /// Records a predicted join's replacement of an object waiting to be provisioned (#3318) as the run records it: a
+    /// ProvisioningCancelled outcome beneath the Joined one, naming the Connected System and the waiting object's type.
+    /// </summary>
+    private static void AddReplacedPendingProvisioningNode(ConnectedSystemObject? replaced, SyncOutcomeNode joinedNode, CsoPreviewContext context)
+    {
+        if (replaced == null)
+            return;
+
+        context.SystemNames.TryGetValue(replaced.ConnectedSystemId, out var systemName);
+        joinedNode.Children.Add(new SyncOutcomeNode
+        {
+            OutcomeType = ActivityRunProfileExecutionItemSyncOutcomeType.ProvisioningCancelled,
+            TargetEntityDescription = systemName,
+            DetailMessage = SyncOutcomeBuilder.FormatCsoLinkDetailMessage(replaced.ConnectedSystemId,
+                context.ObjectTypes.FirstOrDefault(objectType => objectType.Id == replaced.TypeId)?.Name),
+            Ordinal = joinedNode.Children.Count
+        });
     }
 
     private static void DescribeMetaverseObject(SyncPreviewInboundSummary inbound, MetaverseObject mvo)
