@@ -65,6 +65,41 @@ public class MockGraphTenantTests
     }
 
     [Test]
+    public void Respond_RestoreOfADeletedUser_BringsItBackWithItsIdItsNameAndItsGroupsAndADeltaRoundReportsIt()
+    {
+        var user = (string)Send(HttpMethod.Post, "users", NewUser("ada"))["id"]!;
+        var group = (string)Send(HttpMethod.Post, "groups", new JsonObject { ["displayName"] = "Engineers" })["id"]!;
+        Send(HttpMethod.Post, $"groups/{group}/members/$ref", new JsonObject { ["@odata.id"] = $"https://graph.microsoft.com/v1.0/directoryObjects/{user}" });
+        Send(HttpMethod.Delete, $"users/{user}", null);
+        var usersBaseline = DeltaLink("users");
+        var groupsBaseline = DeltaLink("groups");
+
+        var restored = Send(HttpMethod.Post, $"directory/deletedItems/{user}/restore", []);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That((string?)restored["id"], Is.EqualTo(user));
+            Assert.That((string?)_tenant.User(user)?["userPrincipalName"], Is.EqualTo("ada@contoso.com"));
+            Assert.That(_tenant.Members[group].Select(member => member.Id), Is.EqualTo(new[] { user }));
+            Assert.That(RoundIds(usersBaseline), Is.EqualTo(new[] { user }));
+            Assert.That(RoundIds(groupsBaseline), Is.EqualTo(new[] { group }));
+        }
+
+        using var create = new HttpRequestMessage(HttpMethod.Post, "https://graph.microsoft.com/v1.0/users")
+        {
+            Content = new StringContent(NewUser("ada").ToJsonString(), Encoding.UTF8, "application/json")
+        };
+        using var refused = _tenant.Respond(create);
+        using var again = new HttpRequestMessage(HttpMethod.Post, $"https://graph.microsoft.com/v1.0/directory/deletedItems/{user}/restore");
+        using var notDeleted = _tenant.Respond(again);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(refused.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest), "the restored user holds its user principal name again");
+            Assert.That(notDeleted.StatusCode, Is.EqualTo(HttpStatusCode.NotFound), "a user no longer deleted cannot be restored");
+        }
+    }
+
+    [Test]
     public void Respond_PagingWhileObjectsAreRemoved_ReturnsEveryRemainingObjectOnce()
     {
         for (var i = 0; i < 250; i++)
