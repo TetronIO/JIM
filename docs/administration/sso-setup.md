@@ -244,7 +244,7 @@ When your identity provider changes the key it signs tokens with, you need do no
 
 JIM accepts ID tokens and API access tokens signed with RSA (`RS256` to `RS512`, `PS256` to `PS512`), ECDSA (`ES256` to `ES512`) or ML-DSA (`ML-DSA-44`, `ML-DSA-65` and `ML-DSA-87`), the post-quantum signature algorithm standardised in FIPS 204. Your identity provider decides which it signs with; JIM reads the matching public key from the key set the identity provider publishes, where an ML-DSA key has the key type `AKP`. To accept only some of them, list them in `JIM_SSO_VALID_ALGORITHMS` (see [Configuration](configuration.md)).
 
-An identity provider that signs ID tokens with ML-DSA must leave the `at_hash` claim out of them. The claim is a hash of the access token, made with the hash the signing algorithm names, and ML-DSA names none, so JIM cannot check it and refuses the sign-in. OpenID Connect makes the claim optional in the authorisation code flow JIM uses, where JIM receives the access token directly from the identity provider over TLS.
+An ML-DSA-signed ID token's `at_hash` claim is not checked. The claim is a hash of the access token, made with the hash the signing algorithm names, and ML-DSA names none. OpenID Connect makes the check optional in the authorisation code flow JIM uses, where JIM receives the access token directly from the identity provider over TLS. JIM checks the claim for every other algorithm, and checks everything else in an ML-DSA ID token as usual.
 
 ### Client Secrets
 

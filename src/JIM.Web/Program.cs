@@ -337,6 +337,10 @@ try
             // ID token signed otherwise as a failed signature, so the algorithm is recorded as the token arrives, for the
             // sign-in problem page to name.
             TokenSigningAlgorithms.Apply(options.TokenValidationParameters, validAlgorithms);
+
+            // An ML-DSA-signed ID token's at_hash cannot be checked, as ML-DSA names no hash; it is optional in the code flow,
+            // so it is left unchecked for ML-DSA rather than refusing the sign-in (#3288). See MlDsaAwareProtocolValidator.
+            options.ProtocolValidator = MlDsaAwareProtocolValidator.From(options.ProtocolValidator);
             options.Events.OnTokenResponseReceived = ctx =>
             {
                 SignInProblemDiagnosis.RememberIdTokenAlgorithm(ctx);

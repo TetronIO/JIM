@@ -163,27 +163,69 @@ public class MlDsaTokenSigningTests
     }
 
     [Test]
-    public async Task SignIn_MlDsaIdTokenCarryingAtHash_RefusedAsync()
+    public async Task SignIn_MlDsaIdTokenCarryingAtHash_SignsInAsync()
     {
         // at_hash is the left half of a hash of the access token, made with the hash the ID token's algorithm names (OpenID
         // Connect Core 3.1.3.6). ML-DSA names none, so IdentityModel cannot check the claim and refuses the ID token
-        // (IDX10000 for 'hashAlgorithm'; AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet#3725). The
-        // claim is optional in the code flow JIM uses, so an identity provider signing with ML-DSA must leave it out. Here
-        // it is made with SHA-256, the likeliest guess; any hash meets the same refusal.
+        // (AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet#3725). In the code flow checking it is optional
+        // (3.1.3.8), so JIM leaves it unchecked for ML-DSA. Here it is made with SHA-256, the likeliest guess; any value is
+        // left alone.
         BuildPortalScheme(validAlgorithms: null);
-        var atHash = Base64UrlEncoder.Encode(SHA256.HashData(Encoding.ASCII.GetBytes(AccessToken))[..16]);
 
         var signedIn = await SignInAsync(nonce => _key.IssueToken(_identityProvider.Issuer, ClientId,
-            claims: new Dictionary<string, object> { ["nonce"] = nonce, ["at_hash"] = atHash }));
+            claims: new Dictionary<string, object> { ["nonce"] = nonce, ["at_hash"] = AtHash(AccessToken) }));
+
+        Assert.That(signedIn, Is.True, _portalFailure?.Message);
+    }
+
+    [Test]
+    public async Task SignIn_RsaIdTokenCarryingTheAccessTokensAtHash_SignsInAsync()
+    {
+        using var rsa = SigningKey.Create("rsa");
+        _identityProvider.Publish(_key, rsa);
+        BuildPortalScheme(validAlgorithms: null);
+
+        var signedIn = await SignInAsync(nonce => rsa.IssueToken(_identityProvider.Issuer, ClientId,
+            claims: new Dictionary<string, object> { ["nonce"] = nonce, ["at_hash"] = AtHash(AccessToken) }));
+
+        Assert.That(signedIn, Is.True, _portalFailure?.Message);
+    }
+
+    [Test]
+    public async Task SignIn_RsaIdTokenCarryingAnotherTokensAtHash_RefusedAsync()
+    {
+        // An algorithm that names its hash keeps the check: only ML-DSA is exempt.
+        using var rsa = SigningKey.Create("rsa");
+        _identityProvider.Publish(_key, rsa);
+        BuildPortalScheme(validAlgorithms: null);
+
+        var signedIn = await SignInAsync(nonce => rsa.IssueToken(_identityProvider.Issuer, ClientId,
+            claims: new Dictionary<string, object> { ["nonce"] = nonce, ["at_hash"] = AtHash("some-other-access-token") }));
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(signedIn, Is.False);
-            Assert.That(_portalFailure, Is.Not.Null, "the refusal reaches the sign-in failure handling rather than being swallowed");
+            Assert.That(_portalFailure, Is.Not.Null);
         }
     }
 
+    [Test]
+    public async Task SignIn_MlDsaIdTokenWithoutANonce_RefusedAsync()
+    {
+        // The rest of the ID token checks still apply to ML-DSA: here, the nonce that ties it to this sign-in.
+        BuildPortalScheme(validAlgorithms: null);
+
+        var signedIn = await SignInAsync(_ => _key.IssueToken(_identityProvider.Issuer, ClientId,
+            claims: new Dictionary<string, object> { ["at_hash"] = AtHash(AccessToken) }));
+
+        Assert.That(signedIn, Is.False);
+    }
+
     // ─── Helpers ───
+
+    /// <summary>at_hash as an RS256 or ML-DSA token would carry it if SHA-256 were its hash.</summary>
+    private static string AtHash(string accessToken) =>
+        Base64UrlEncoder.Encode(SHA256.HashData(Encoding.ASCII.GetBytes(accessToken))[..16]);
 
     /// <summary>The token with a claim changed and its signature kept, as an attacker would present it.</summary>
     private static string Alter(string token)
@@ -248,6 +290,7 @@ public class MlDsaTokenSigningTests
                 options.TokenValidationParameters.ValidIssuers = [_identityProvider.Issuer];
                 options.TokenValidationParameters.ValidateIssuer = true;
                 TokenSigningAlgorithms.Apply(options.TokenValidationParameters, validAlgorithms);
+                options.ProtocolValidator = MlDsaAwareProtocolValidator.From(options.ProtocolValidator);
                 options.Events.OnRemoteFailure = context =>
                 {
                     _portalFailure = context.Failure;
