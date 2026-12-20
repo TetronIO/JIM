@@ -3,6 +3,7 @@
 
 using JIM.Models.Operations;
 using JIM.Web.Models;
+using JIM.Web.Resources;
 using MudBlazor;
 using NUnit.Framework;
 
@@ -171,6 +172,93 @@ public class CertificateExpiryDisplayTests
     public void DatabaseNotUsingTls_DatabaseCertificateRead_False()
     {
         Assert.That(CertificateExpiryDisplay.DatabaseNotUsingTls([Expiry(JimCertificate.DatabaseServer, CertificateExpiryStatus.Valid, 200)], checkedAt: DateTime.UtcNow), Is.False);
+    }
+
+    [Test]
+    public void IssuedBy_IssuedByInstaller_NamesTheInstaller()
+    {
+        var certificate = Expiry(JimCertificate.WebServer, CertificateExpiryStatus.Valid, 200);
+        certificate.Issuer = "CN=JIM Installer CA, O=JIM";
+
+        Assert.That(CertificateExpiryDisplay.IssuedBy(certificate), Is.EqualTo(HealthText.CertExpiryIssuedByInstaller));
+    }
+
+    [Test]
+    public void IssuedBy_OrganisationIssuer_NamesTheIssuersCommonName()
+    {
+        var certificate = OrganisationCertificate("CN=jim.database, O=Panoply Ltd", "CN=Panoply Issuing CA, O=Panoply Ltd, C=GB");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(CertificateExpiryDisplay.IssuedBy(certificate), Is.EqualTo("Panoply Issuing CA"));
+            Assert.That(CertificateExpiryDisplay.IssuedByDetail(certificate), Is.EqualTo("CN=Panoply Issuing CA, O=Panoply Ltd, C=GB"));
+        }
+    }
+
+    [Test]
+    public void IssuedBy_IssuerWithoutCommonName_ShowsTheWholeIssuerAndNoDetail()
+    {
+        var certificate = OrganisationCertificate("CN=jim.database", "OU=Certificate Services, O=Panoply Ltd");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(CertificateExpiryDisplay.IssuedBy(certificate), Is.EqualTo("OU=Certificate Services, O=Panoply Ltd"));
+            Assert.That(CertificateExpiryDisplay.IssuedByDetail(certificate), Is.Null);
+        }
+    }
+
+    [Test]
+    public void IssuedBy_SelfSigned_SaysSo()
+    {
+        var certificate = OrganisationCertificate("CN=Panoply Root CA, O=Panoply Ltd", "CN=Panoply Root CA, O=Panoply Ltd");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(CertificateExpiryDisplay.IssuedBy(certificate), Is.EqualTo(HealthText.CertExpiryIssuedBySelfSigned));
+            Assert.That(CertificateExpiryDisplay.IssuedByDetail(certificate), Is.EqualTo("CN=Panoply Root CA, O=Panoply Ltd"));
+        }
+    }
+
+    [Test]
+    public void IssuedBy_IssuerNotKnown_FallsBackToTheOrganisation()
+    {
+        var certificate = OrganisationCertificate("CN=jim.database", issuer: null);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(CertificateExpiryDisplay.IssuedBy(certificate), Is.EqualTo(HealthText.CertExpiryIssuedByOrganisation));
+            Assert.That(CertificateExpiryDisplay.IssuedByDetail(certificate), Is.Null);
+        }
+    }
+
+    [Test]
+    public void AttentionCount_CountsEveryCertificateThatNeedsSomeone()
+    {
+        CertificateExpiry[] certificates =
+        [
+            Expiry(JimCertificate.WebServer, CertificateExpiryStatus.Within60Days, 50),
+            Expiry(JimCertificate.DatabaseServer, CertificateExpiryStatus.Expired, -2),
+            new() { Certificate = JimCertificate.DatabaseCertificateAuthority, Status = CertificateExpiryStatus.Unavailable, Location = "/x" }
+        ];
+
+        Assert.That(CertificateExpiryDisplay.AttentionCount(certificates), Is.EqualTo(3));
+    }
+
+    [TestCase(CertificateExpiryStatus.Within30Days, 1)]
+    [TestCase(CertificateExpiryStatus.Within7Days, 1)]
+    [TestCase(CertificateExpiryStatus.Valid, 0)]
+    public void AttentionCount_ValidCertificatesAreNotCounted(CertificateExpiryStatus status, int expected)
+    {
+        Assert.That(CertificateExpiryDisplay.AttentionCount([Expiry(JimCertificate.WebServer, status, 10)]), Is.EqualTo(expected));
+    }
+
+    private static CertificateExpiry OrganisationCertificate(string subject, string? issuer)
+    {
+        var certificate = Expiry(JimCertificate.DatabaseServer, CertificateExpiryStatus.Valid, 200);
+        certificate.IssuedByInstaller = false;
+        certificate.Subject = subject;
+        certificate.Issuer = issuer;
+        return certificate;
     }
 
     private static CertificateExpiry Expiry(JimCertificate certificate, CertificateExpiryStatus status, int days, string thumbprint = "AB12") => new()

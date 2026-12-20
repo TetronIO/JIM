@@ -204,7 +204,7 @@ $health.Services | Where-Object { $_.Version -and $_.Version -ne $health.WebVers
 
 ## :material-certificate-outline: Get-JIMCertificateExpiry
 
-Reports when the certificates JIM itself depends on expire, with the command that renews each: the HTTPS certificate JIM serves, the database server's certificate, and the certificate authority JIM checks the database server's certificate against. These are the certificates the notice above every portal page and the Certificates panel on [Operations](../configuration/operations.md) are about. Requires an active `Connect-JIM` session with the **Administrator** role.
+Reports when the certificates JIM itself depends on expire, with the command that renews each: the HTTPS certificate JIM serves, the database server's certificate, and the certificate authority JIM checks the database server's certificate against. These are the certificates the notice above every portal page and the Certificates tab on [Operations](../configuration/operations.md#certificates) are about. Requires an active `Connect-JIM` session with the **Administrator** role.
 
 The certificates JIM trusts when it connects to Connected Systems are a different set: see [Get-JIMCertificate](certificates.md#get-jimcertificate).
 

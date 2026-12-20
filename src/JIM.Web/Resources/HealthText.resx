@@ -213,8 +213,8 @@
     <comment>A card detail: {0} the service's own memory, {1} a percentage, {2} the total.</comment>
   </data>
   <data name="CertExpiryNameWebServer" xml:space="preserve">
-    <value>JIM's HTTPS certificate</value>
-  </data>
+    <value>HTTPS certificate</value>
+  <comment>Row name in the Certificates tab on the Operations page.</comment></data>
   <data name="CertExpiryNameDatabaseServer" xml:space="preserve">
     <value>Database certificate</value>
   </data>
@@ -352,6 +352,10 @@
   </data>
   <data name="CertExpiryNotYetRead" xml:space="preserve">
     <value>JIM has not read its certificates yet. It does shortly after it starts.</value>
+  </data>
+  <data name="CertExpiryIssuedBySelfSigned" xml:space="preserve">
+    <value>Self-signed</value>
+    <comment>Issued by column: the certificate signs itself (a root certificate authority).</comment>
   </data>
   <data name="SummaryPortalNotFips" xml:space="preserve">
     <value>Portal not in FIPS mode</value>

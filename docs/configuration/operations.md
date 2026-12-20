@@ -7,12 +7,12 @@ audience: operator
 
 # Operations
 
-**Administration > Operations** is where an administrator finds out what JIM is doing, what it has done, what it will do next, and whether the services that do it are alive. It is one page with five tabs and a Service Health strip above them.
+**Administration > Operations** is where an administrator finds out what JIM is doing, what it has done, what it will do next, and whether the services that do it are alive. It is one page with six tabs and a Service Health strip above them.
 
 ```jim-diagram
 archetype: anatomy
 title: What the Operations page holds
-desc: 'Administration > Operations has a Service Health strip, with one card each for Worker · Sync, Worker · Passwords, Worker · Exchange and the Scheduler, above five tabs. Activity shows the work Queued, In Progress and Completed; Schedules shows each Schedule with its last run; Passwords shows the Password Synchronisation queue; Exchange shows the Exchange recipient changes on their way to Exchange; and Generated Values shows generated values held for a decision and renames waiting for their export.'
+desc: 'Administration > Operations has a Service Health strip, with one card each for Worker · Sync, Worker · Passwords, Worker · Exchange and the Scheduler, above six tabs. Activity shows the work Queued, In Progress and Completed; Schedules shows each Schedule with its last run; Passwords shows the Password Synchronisation queue; Exchange shows the Exchange recipient changes on their way to Exchange; Generated Values shows generated values held for a decision and renames waiting for their export; and Certificates shows the certificates JIM itself depends on and when each expires.'
 subject:
   kind: object
   label: Operations
@@ -23,6 +23,7 @@ subject:
   - {label: Passwords tab, detail: the Password Synchronisation queue}
   - {label: Exchange tab, detail: the Exchange queue}
   - {label: Generated Values tab, detail: 'values held for a decision, waiting renames'}
+  - {label: Certificates tab, detail: JIM's own certificates and their expiry}
 ```
 
 ## :material-view-list-outline: The tabs
@@ -32,6 +33,7 @@ subject:
 - **Passwords**<br /> The Password Synchronisation queue: every password change on its way to a Connected System, with what the target said about it. A change shows as **Delivering** for the moment the Password Delivery Service is writing it to the target. An [initial password](../concepts/passwords.md#giving-new-connected-system-objects-their-first-password) on a newly provisioned Connected System Object travels the same queue, labelled with origin **Initial**. See [Watching the queue](../concepts/password-synchronisation.md#watching-the-queue).
 - **Exchange**<br /> The Exchange queue: every Exchange recipient change an export queued, where it stands, and **Retry** for the ones JIM has stopped trying. The tab's badge counts the changes waiting for a person (parked, refused and not made). See [Follow a change to Exchange](../connectors/jim-ldap-connector-exchange.md#follow-a-change-to-exchange).
 - **Generated Values**<br /> Generated values held for a decision, and allowed renames waiting for their export. See [Generated values in target systems](generated-values-in-target-systems.md).
+- **Certificates**<br /> The certificates JIM itself depends on, and when each expires. The tab's badge counts the certificates that need someone: due for renewal, expired, or unreadable. See [Certificates](#certificates).
 
 ## :material-timeline-clock-outline: The Activity tab
 
@@ -94,13 +96,15 @@ The strip refreshes every 10 seconds, so a change of status appears within rough
 
 ## :material-certificate-outline: Certificates
 
-The **Certificates** panel, below Service Health, lists the certificates JIM itself depends on, with when each expires, its status, and whether JIM's installer issued it or your organisation did. JIM reads them every hour.
+The **Certificates** tab lists the certificates JIM itself depends on, with when each expires, its status, and who issued it. JIM reads them every hour. Its badge counts the certificates with any status but **Valid**, so you can see one needs attention without opening the tab.
 
-- **JIM's HTTPS certificate**<br /> The certificate browsers and scripts are given. See [TLS and Reverse Proxy](../administration/tls-and-reverse-proxy.md#renewing-the-certificate).
+- **HTTPS certificate**<br /> JIM's own certificate, the one browsers and scripts are given. See [TLS and Reverse Proxy](../administration/tls-and-reverse-proxy.md#renewing-the-certificate).
 - **Database certificate**<br /> The certificate PostgreSQL presents to JIM's services. Where the connection to the database is not encrypted there is none, and the row reads **Not using TLS**. See [Database Connection Security](../administration/database-connection-security.md#renewing-the-certificate).
 - **Database certificate authority**<br /> The authority JIM's services check the database's certificate against, where one is configured.
 
 A certificate's status is **Valid** until 60 days before it expires, then **Renew within 60 days**, **Renew within 30 days**, **Renew within 7 days** and **Expired**. **Could not be read** means JIM found the setting but not a certificate it could read; hover over it for why.
+
+**Issued by** reads **JIM's installer** for a certificate the installer made. Otherwise it names the certificate authority that issued it, with the authority's full name on hover, or reads **Self-signed** for a certificate that signs itself, such as a root certificate authority.
 
 From 60 days before any of them expires, administrators see a notice above every page of the portal, saying when, and with the command that renews it and a **Copy** button where JIM has one to offer:
 
@@ -113,7 +117,7 @@ Each command restarts the database or the web tier (on Podman, the whole JIM pod
 
 The installer records where it is installed, so the command names the right folder. On an installation set up before it did, the command assumes `/opt/jim` and says so; run the next install or upgrade and it records the folder (see [`JIM_SETUP_COMMAND`](../administration/tls-and-reverse-proxy.md#renewing-the-certificate)).
 
-Closing a notice hides it in that browser until the certificate reaches its next stage, so it comes back at 30 days and again at 7. A notice for an expired certificate cannot be closed. JIM's service log records each change of stage too, as a warning that includes the command.
+The notice's **Certificates** link opens this tab. Closing a notice hides it in that browser until the certificate reaches its next stage, so it comes back at 30 days and again at 7. A notice for an expired certificate cannot be closed. JIM's service log records each change of stage too, as a warning that includes the command.
 
 ## :material-monitor-dashboard: Watching from outside the portal
 
