@@ -492,43 +492,8 @@ if ($DirectoryType -ne "All") {
     $script:DirectoryConfig = Get-DirectoryConfig -DirectoryType $DirectoryType
 }
 
-# ============================================================================
-# Docker image pruning (preserves snapshot/build images)
-# ============================================================================
-
-# NOTE: docker image prune --filter "label!=X" with multiple filters is broken —
-# it deletes labelled images despite the exclusion. Work around this by collecting
-# the IDs of images to preserve, pruning everything else, then cleaning up dangling.
-function Invoke-ImagePrunePreservingSnapshots {
-    $labels = @("jim.samba.snapshot-hash", "jim.samba.build-hash", "jim.openldap.snapshot-hash", "jim.openldap.build-hash", "jim.dirsrv.snapshot-hash", "jim.dirsrv.build-hash")
-    $preserveIds = @()
-    foreach ($label in $labels) {
-        $ids = docker images --filter "label=$label" -q 2>$null
-        if ($ids) { $preserveIds += $ids }
-    }
-    # Wrap with @(...) so that when zero images carry a preserve label the pipeline yields an empty
-    # array rather than $null; under Set-StrictMode -Version Latest, $null.Count throws
-    # "The property 'Count' cannot be found on this object" and aborts Step 7 cleanup on an otherwise
-    # green run (same idiom used elsewhere in this file for StrictMode-safe .Count access).
-    $preserveIds = @($preserveIds | Sort-Object -Unique | Where-Object { $_ -ne "" })
-
-    if ($preserveIds.Count -eq 0) {
-        $result = docker image prune -af 2>&1
-        return $result
-    }
-
-    # Get all image IDs, subtract the ones to preserve, remove the rest
-    $allIds = docker images -a -q 2>$null | Sort-Object -Unique
-    $removeIds = $allIds | Where-Object { $_ -notin $preserveIds }
-
-    $result = @()
-    if ($removeIds) {
-        $result += docker rmi -f $removeIds 2>&1
-    }
-    # Clean up any remaining dangling images
-    $result += docker image prune -f 2>&1
-    return $result
-}
+# Docker image pruning is Invoke-ImagePrunePreservingSnapshots, in utils/Test-Helpers.ps1 (dot-sourced above): it keeps
+# the snapshot and build images, and the helper images every scenario runs (#3340).
 
 # ============================================================================
 # Snapshot detection utilities
