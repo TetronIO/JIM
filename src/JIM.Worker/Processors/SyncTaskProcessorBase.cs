@@ -8180,18 +8180,16 @@ public abstract class SyncTaskProcessorBase
 
         // The one object it has here blocks the join, unless it is still waiting to be provisioned and its Create was never
         // accepted (#3318): an account restored in the target after JIM staged its recreation, say. The object this import
-        // brought in is what the target holds for the person, so it takes the waiting object's place.
-        ConnectedSystemObject? replacedPendingProvisioning = null;
-        if (existingCsoJoinCount == 1)
-        {
-            replacedPendingProvisioning = await ObjectMatchingServer.FindReplaceablePendingProvisioningAsync(
-                _syncRepo, _connectedSystem.Id, mvo.Id, connectedSystemObject.TypeId);
-            if (replacedPendingProvisioning == null)
-                throw new SyncJoinException(
-                    ActivityRunProfileExecutionItemErrorType.CouldNotJoinDueToExistingJoin,
-                    $"Cannot join this Connected System Object to Metaverse Object ({mvo}) - it already has a connector from this Connected System. " +
-                    $"Check for duplicate data in your source system, or review your Object Matching Rules for uniqueness.");
-        }
+        // brought in is what the target holds for the person, so it takes the waiting object's place. Decided by the one
+        // check the Sync Preview and the Object Matching tester also make (#3325), so they predict this refusal alike.
+        var existingJoin = await ObjectMatchingServer.DecideExistingJoinAsync(
+            _syncRepo, _connectedSystem.Id, mvo.Id, connectedSystemObject.TypeId, existingCsoJoinCount);
+        if (existingJoin.Refused)
+            throw new SyncJoinException(
+                ActivityRunProfileExecutionItemErrorType.CouldNotJoinDueToExistingJoin,
+                $"Cannot join this Connected System Object to Metaverse Object ({mvo}) - it already has a connector from this Connected System. " +
+                $"Check for duplicate data in your source system, or review your Object Matching Rules for uniqueness.");
+        var replacedPendingProvisioning = existingJoin.ReplacedPendingProvisioning;
 
         // Also reject if another CSO has already been queued to join this MVO earlier in this same page
         // (same Connected System) but not yet flushed to the database. The count query above round-trips

@@ -195,11 +195,13 @@ public class ObjectMatchingServer
         var outcome = ObjectMatchingLookupOutcome.WouldJoin;
         if (testedObject?.MetaverseObjectId == identity.Id)
             outcome = ObjectMatchingLookupOutcome.AlreadyJoined;
-        else if (await repository.GetConnectedSystemObjectCountByMvoAsync(connectedSystemId, identity.Id) > 0)
+        else
         {
-            // The join takes the place of an object still waiting to be provisioned, as the synchronisation does (#3318).
-            replacesPendingProvisioning = await FindReplaceablePendingProvisioningAsync(repository, connectedSystemId, identity.Id, connectedSystemObject.TypeId) != null;
-            if (!replacesPendingProvisioning)
+            // The join's one-to-one check, decided as the synchronisation decides it (#3325): refused where another object
+            // from this system is joined, unless the join takes the place of one still waiting to be provisioned (#3318).
+            var existingJoin = await DecideExistingJoinAsync(repository, connectedSystemId, identity.Id, connectedSystemObject.TypeId);
+            replacesPendingProvisioning = existingJoin.ReplacedPendingProvisioning != null;
+            if (existingJoin.Refused)
                 outcome = ObjectMatchingLookupOutcome.JoinedToAnother;
         }
 
@@ -259,6 +261,46 @@ public class ObjectMatchingServer
 
         return shared;
     }
+
+    /// <summary>
+    /// The import join's one-to-one check (#3325): whether a join of an object of <paramref name="joiningObjectTypeId"/> in
+    /// <paramref name="connectedSystemId"/> to <paramref name="metaverseObjectId"/> is refused because the Metaverse Object
+    /// already has an object from that system, and, where it is not refused only because that object is still waiting to be
+    /// provisioned, the object the join takes the place of (#3318). Shared by the synchronisation, the Sync Preview, the
+    /// configuration-change preview and the Object Matching tester, so none can predict a join another refuses. Read only.
+    /// </summary>
+    /// <param name="repository">The repository to read through.</param>
+    /// <param name="connectedSystemId">The Connected System of the object being joined.</param>
+    /// <param name="metaverseObjectId">The Metaverse Object the Object Matching Rules found.</param>
+    /// <param name="joiningObjectTypeId">The Object Type of the object being joined.</param>
+    /// <param name="existingJoinCount">How many objects from the system are joined to the Metaverse Object, where the caller
+    /// already knows: the synchronisation's page batch, less the obsolete objects the page has already torn down. Read when
+    /// null, as the previews and the tester ask, leaving out obsolete objects: the synchronisation they predict tears an
+    /// obsolete object down before it joins the objects of its page, so an account deleted and created again in the system
+    /// joins its person again.</param>
+    public static async Task<ExistingJoinDecision> DecideExistingJoinAsync(ISyncRepository repository, int connectedSystemId,
+        Guid metaverseObjectId, int joiningObjectTypeId, int? existingJoinCount = null)
+    {
+        var count = existingJoinCount ?? await repository.GetConnectedSystemObjectCountByMvoAsync(connectedSystemId, metaverseObjectId);
+        if (existingJoinCount == null && count > 0)
+        {
+            var joined = await repository.GetConnectedSystemObjectsForMvoDeletionAsync([metaverseObjectId]);
+            if (joined.TryGetValue(metaverseObjectId, out var objects))
+                count = objects.Count(cso => cso.ConnectedSystemId == connectedSystemId && cso.Status != ConnectedSystemObjectStatus.Obsolete);
+        }
+        if (count <= 0)
+            return ExistingJoinDecision.None;
+
+        var replaced = await FindReplaceablePendingProvisioningAsync(repository, connectedSystemId, metaverseObjectId, joiningObjectTypeId);
+        return replaced == null ? ExistingJoinDecision.RefusedByExistingJoin : new ExistingJoinDecision(false, replaced);
+    }
+
+    /// <summary>
+    /// What the preview reports for a join <see cref="DecideExistingJoinAsync"/> refuses: the Object Matching tester's
+    /// words, so the two say the same of one object.
+    /// </summary>
+    public static JimMessage DescribeExistingJoinMessage(MetaverseObject metaverseObject, string? matchedValue) =>
+        ServerMessage.Create(nameof(ServerMessages.LookupJoinedToAnother), metaverseObject.Name ?? metaverseObject.Id.ToString(), matchedValue ?? string.Empty);
 
     /// <summary>
     /// The object waiting to be provisioned that an import join to <paramref name="metaverseObjectId"/> would take the place

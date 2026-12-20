@@ -98,7 +98,12 @@ public enum SyncPreviewMessageCode
     ExportRuleManagedSince,
     /// <summary>The export Synchronisation Rule that would deprovision the account has covered it, and since when (#3170).
     /// Informational: it says why the rule has a say over the account.</summary>
-    ExportRuleCoveredSince
+    ExportRuleCoveredSince,
+    /// <summary>The Object Matching Rules find a Metaverse Object that already has an object from this Connected System
+    /// (#3325). Joins are one to one, so the real sync would neither join nor project the object, and would record a
+    /// CouldNotJoinDueToExistingJoin error. Not raised where the joined object is still waiting to be provisioned and its
+    /// Create was never accepted (#3318): the join takes its place.</summary>
+    CouldNotJoinDueToExistingJoin
 }
 
 /// <summary>
