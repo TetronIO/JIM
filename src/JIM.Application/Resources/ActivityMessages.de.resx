@@ -718,6 +718,12 @@
   <data name="LikelyOutOfMemory" xml:space="preserve">
     <value>Der Worker hat sehr wahrscheinlich nicht genug Arbeitsspeicher gehabt: Zum Zeitpunkt seiner letzten Meldung waren {0}. Geben Sie JIM mehr Arbeitsspeicher oder führen Sie weniger gleichzeitig aus und starten Sie die Ausführung dann erneut.</value>
   </data>
+  <data name="WorkerCrashed" xml:space="preserve">
+    <value>Der Worker ist in {0} abgestürzt. Sein Absturzbericht liegt unter {1}; bewahren Sie ihn für den Tetron-Support auf, falls das erneut passiert.</value>
+  </data>
+  <data name="WorkerCrashedNoLocation" xml:space="preserve">
+    <value>Der Worker ist abgestürzt. Sein Absturzbericht liegt unter {0}; bewahren Sie ihn für den Tetron-Support auf, falls das erneut passiert.</value>
+  </data>
   <data name="UnknownValue" xml:space="preserve">
     <value>(unbekannt)</value>
   </data>

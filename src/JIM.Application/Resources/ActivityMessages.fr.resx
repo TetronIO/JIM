@@ -720,6 +720,12 @@
   <data name="LikelyOutOfMemory" xml:space="preserve">
     <value>Le Worker a très probablement manqué de mémoire : lors de son dernier rapport, {0}. Donnez plus de mémoire à JIM, ou exécutez moins de traitements à la fois, puis relancez l’exécution.</value>
   </data>
+  <data name="WorkerCrashed" xml:space="preserve">
+    <value>Le Worker a planté dans {0}. Son rapport de plantage se trouve dans {1} ; conservez-le pour le support Tetron si cela se reproduit.</value>
+  </data>
+  <data name="WorkerCrashedNoLocation" xml:space="preserve">
+    <value>Le Worker a planté. Son rapport de plantage se trouve dans {0} ; conservez-le pour le support Tetron si cela se reproduit.</value>
+  </data>
   <data name="UnknownValue" xml:space="preserve">
     <value>(inconnu)</value>
   </data>

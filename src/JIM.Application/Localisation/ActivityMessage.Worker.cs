@@ -112,6 +112,15 @@ public static partial class ActivityMessage
     public static JimMessage LikelyOutOfMemory(MemoryReading reading) =>
         Create(nameof(ActivityMessages.LikelyOutOfMemory), MemoryFigures(reading, true));
 
+    /// <summary>
+    /// What recovery says of a task whose Worker crashed and left a crash report (#3339): where it crashed, a library
+    /// and function or a method, when the report says, and where the report is.
+    /// </summary>
+    public static JimMessage WorkerCrashed(string? location, string reportPath) =>
+        location is null
+            ? Create(nameof(ActivityMessages.WorkerCrashedNoLocation), reportPath)
+            : Create(nameof(ActivityMessages.WorkerCrashed), location, reportPath);
+
     private static JimMessage MemoryRemedy() =>
         Create(nameof(ActivityMessages.MemoryRemedy), MemoryPressure.Percent(MemoryPressure.StopShare));
 

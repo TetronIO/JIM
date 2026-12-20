@@ -94,6 +94,17 @@ public class ActivityMessageWorkerFamiliesTests
     }
 
     [Test]
+    public void WorkerCrashed_SaysWhereAndWhereTheReportIs_AndTranslates()
+    {
+        const string report = "/var/log/jim/jim-worker-crash-1797745412-1.crashreport.reported.json";
+
+        AssertTranslated(ActivityMessage.WorkerCrashed("libgssapi_krb5.so.2 (gss_unwrap_iov)", report),
+            $"The Worker crashed in libgssapi_krb5.so.2 (gss_unwrap_iov). Its crash report is {report}; keep it for Tetron support if this happens again.");
+        AssertTranslated(ActivityMessage.WorkerCrashed(null, report),
+            $"The Worker crashed. Its crash report is {report}; keep it for Tetron support if this happens again.");
+    }
+
+    [Test]
     public void Memory_WithoutATotal_OutOfMemoryOmitsTheFigures_AndMatchesTheTextHelper()
     {
         var unknown = new MemoryReading { ProcessBytes = 1 };

@@ -443,6 +443,8 @@ ActivityMessages.VerbImport
 ActivityMessages.VerbRead
 ActivityMessages.Verbatim
 ActivityMessages.WithdrawnReferencesToDeletedObjectsWarning
+ActivityMessages.WorkerCrashed
+ActivityMessages.WorkerCrashedNoLocation
 ActivityMessages.WorkerTaskAbandoned
 ConnectedSystemMessages.AttributeDeselectionRefusal
 ConnectedSystemMessages.AttributeReadersRefusal
