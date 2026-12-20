@@ -1321,7 +1321,19 @@ public class ObjectMatchingServer
         await foreach (var (id, values) in repository.StreamUnjoinedConnectedSystemObjectValues(connectedSystem.Id, objectType.Id, attributeIds))
         {
             objectCount++;
-            var resolution = _matchValueResolver.Resolve(rule, values, objectType);
+            MatchValueResolution resolution;
+            try
+            {
+                resolution = _matchValueResolver.Resolve(rule, values, objectType);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // One object's fault must not stop every other object's lookup (#3327): that object's own join reports it, if
+                // it reaches the rule, as it did before the index; here it is one that could not be worked out.
+                Log.Debug(ex, "BuildExpressionMatchIndexAsync: Object Matching Rule {RuleId} threw for CSO {CsoId}", rule.Id, id);
+                resolution = MatchValueResolution.Failed(ex.Message, rule.TargetMetaverseAttribute?.Type ?? AttributeDataType.NotSet, expression);
+            }
+
             switch (resolution.Kind)
             {
                 case MatchValueResolutionKind.Values:
