@@ -110,7 +110,7 @@
     <comment>{0} is a short duration.</comment>
   </data>
   <data name="NextScheduleHeader" xml:space="preserve">
-    <value>next Schedule {0}</value>
+    <value>Next Schedule {0}</value>
     <comment>{0} is when, e.g. "tomorrow 02:00".</comment>
   </data>
   <data name="MemoryLowWorker" xml:space="preserve">

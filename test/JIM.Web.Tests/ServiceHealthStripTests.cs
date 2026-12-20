@@ -585,7 +585,7 @@ public class ServiceHealthStripTests : JimComponentTestContext
             .Add(c => c.NextSchedule, WeeklyReconciliation(report))
             .Add(c => c.Collapsed, true));
 
-        Assert.That(cut.Find(".jim-service-health-header").TextContent, Does.Contain("next Schedule"),
+        Assert.That(cut.Find(".jim-service-health-header").TextContent, Does.Contain("Next Schedule"),
             "collapsing hides the cards, so the header carries the next Schedule instead");
     }
 
@@ -596,7 +596,7 @@ public class ServiceHealthStripTests : JimComponentTestContext
 
         var cut = Render<ServiceHealthStrip>(p => p.Add(c => c.Report, report).Add(c => c.NextSchedule, WeeklyReconciliation(report)));
 
-        Assert.That(cut.Find(".jim-service-health-header").TextContent, Does.Not.Contain("next Schedule"));
+        Assert.That(cut.Find(".jim-service-health-header").TextContent, Does.Not.Contain("Next Schedule"));
     }
 
     [Test]

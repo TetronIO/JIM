@@ -90,7 +90,7 @@
     <value>in {0}</value>
   </data>
   <data name="NextScheduleHeader" xml:space="preserve">
-    <value>nächster Zeitplan {0}</value>
+    <value>Nächster Zeitplan {0}</value>
   </data>
   <data name="MemoryLowWorker" xml:space="preserve">
     <value>Der Arbeitsspeicher des Workers wird knapp: {0} von {1} belegt, davon {2} durch den Worker.</value>

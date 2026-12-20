@@ -793,7 +793,7 @@ public class ServiceHealthDisplayTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(ServiceHealthDisplay.NextScheduleHeaderPhrase(next, AsOf, TimeZoneInfo.Utc), Is.EqualTo("next Schedule tomorrow 02:00"));
+            Assert.That(ServiceHealthDisplay.NextScheduleHeaderPhrase(next, AsOf, TimeZoneInfo.Utc), Is.EqualTo("Next Schedule tomorrow 02:00"));
             Assert.That(ServiceHealthDisplay.NextScheduleHeaderPhrase(null, AsOf, TimeZoneInfo.Utc), Is.Null);
         }
     }
