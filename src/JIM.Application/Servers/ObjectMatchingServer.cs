@@ -243,7 +243,7 @@ public class ObjectMatchingServer
         ImportMatch match, ObjectMatchingRule rule, ConnectedSystemObjectType objectType)
     {
         var connectedSystem = objectType.ConnectedSystem ?? new ConnectedSystem { Id = objectType.ConnectedSystemId, Name = string.Empty };
-        var importSyncRules = (await repository.GetSyncRulesAsync(objectType.ConnectedSystemId, includeDisabled: false))
+        var importSyncRules = ((await repository.GetSyncRulesAsync(objectType.ConnectedSystemId, includeDisabled: false)) ?? [])
             .Where(syncRule => syncRule.Direction == SyncRuleDirection.Import && syncRule.ConnectedSystemObjectTypeId == objectType.Id)
             .ToList();
         var matchingSyncRule = rule.SyncRuleId is { } syncRuleId ? importSyncRules.FirstOrDefault(syncRule => syncRule.Id == syncRuleId) : null;

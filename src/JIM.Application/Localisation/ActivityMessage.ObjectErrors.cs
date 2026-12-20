@@ -110,7 +110,7 @@ public static partial class ActivityMessage
         return others == 1
             ? Create(nameof(ActivityMessages.ImportSharedMatchOne), metaverseObjectName, comparison, matchedValue, connectedSystemName, listed,
                 ImportOutcome(previewing))
-            : Create(nameof(ActivityMessages.ImportSharedMatchMany), metaverseObjectName, comparison, matchedValue, Plain(others), connectedSystemName,
+            : Create(nameof(ActivityMessages.ImportSharedMatchOther), metaverseObjectName, comparison, matchedValue, Plain(others), connectedSystemName,
                 listed, ImportOutcome(previewing));
     }
 

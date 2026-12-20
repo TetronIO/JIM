@@ -220,10 +220,10 @@ public class ObjectMatchingAmbiguityMessageTests
                 "This object matches Ada on Employee ID equals employeeId (\"E1\"), but so does another Connected System Object in 'Entra ID' that is not joined yet: 'ada-1'. " +
                 "JIM does not choose between them, so it was neither joined nor projected. A Metaverse Object can join only one Connected System Object in each Connected System: " +
                 "correct the data, or the Object Matching Rules, so that only one object matches it."));
-            Assert.That(french, Does.StartWith("Cet objet correspond à Ada selon Employee ID est égal à employeeId (« E1 »), mais un autre objet de « Entra ID »"));
+            Assert.That(french, Does.StartWith("Cet objet correspond à Ada selon Employee ID est égal à employeeId (« E1 »), mais un autre objet de système connecté, dans « Entra ID »"));
             Assert.That(french, Does.Contain(": 'ada-1'.").And.Contain("il n’a été ni joint ni projeté"));
             Assert.That(german, Does.StartWith("Dieses Objekt entspricht Ada bei Employee ID entspricht employeeId („E1“), aber das gilt auch für ein weiteres"));
-            Assert.That(german, Does.Contain("„Entra ID“: 'ada-1'."));
+            Assert.That(german, Does.Contain("Systems „Entra ID“: 'ada-1'."));
             Assert.That(german, Does.Not.Contain("{").And.Not.Contain("}"));
         }
     }
@@ -242,7 +242,7 @@ public class ObjectMatchingAmbiguityMessageTests
             Assert.That(english, Does.Contain("'ada-10', and 2 more."));
             Assert.That(english, Does.Not.Contain("'ada-11'"));
             Assert.That(english, Does.Contain("so a synchronisation would neither join nor project it."));
-            Assert.That(french, Does.Contain("mais 12 autres objets de « Entra ID », qui ne sont pas encore joints, y correspondent aussi : 'ada-1', "));
+            Assert.That(french, Does.Contain("mais 12 autres objets de système connecté, dans « Entra ID », qui ne sont pas encore joints, y correspondent aussi : 'ada-1', "));
             Assert.That(french, Does.Contain("et 2 de plus"));
         }
     }
