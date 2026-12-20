@@ -1,6 +1,7 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using System.Collections.Concurrent;
 using System.Text;
 using Tetron.PowerShellRemoting.Encryption;
 using Tetron.PowerShellRemoting.Kerberos;
@@ -102,6 +103,62 @@ public class KerberosClientContextHarnessTests
 
         Assert.That(() => client.Step(ReadOnlySpan<byte>.Empty),
             Throws.TypeOf<KerberosException>().With.Property(nameof(KerberosException.Operation)).EqualTo("gss_init_sec_context"));
+    }
+
+    [Test]
+    public void Dispose_WhileOtherThreadsWrapAndUnwrap_RefusesThemCleanlyAndNeverCrashes()
+    {
+        // #3339: a WinRM session closing freed its connection's context while that connection's Receive pump was
+        // decrypting a reply with it on another thread, and the Worker died inside libgssapi_krb5 with nothing in its
+        // logs. Disposal must wait for a call in progress, refuse every call after it, and be safe to do twice at once.
+        // Before the fix this test crashes the test host rather than failing.
+        var request = "<s:Envelope>request</s:Envelope>"u8.ToArray();
+        var reply = "<s:Envelope>reply</s:Envelope>"u8.ToArray();
+        var unexpected = new ConcurrentQueue<Exception>();
+
+        for (var round = 0; round < 25; round++)
+        {
+            var client = KerberosClientContext.Create(KerberosHarness.ClientPrincipal, KerberosHarness.ClientPassword, KerberosHarness.ServiceHost);
+            using var service = new TestKerberosAcceptor();
+            Establish(client, service);
+            using var start = new Barrier(3);
+
+            var wrapping = new Thread(() => UntilDisposed(start, unexpected, () => client.Wrap(request)));
+            var unwrapping = new Thread(() => UntilDisposed(start, unexpected, () =>
+            {
+                var sealedReply = service.Wrap(reply);
+                client.Unwrap(sealedReply.Header, sealedReply.Data);
+            }));
+            wrapping.Start();
+            unwrapping.Start();
+            start.SignalAndWait();
+            Thread.Sleep(round % 5);
+            Parallel.Invoke(client.Dispose, client.Dispose);
+            wrapping.Join();
+            unwrapping.Join();
+
+            Assert.That(() => client.Wrap(request), Throws.TypeOf<ObjectDisposedException>());
+        }
+
+        Assert.That(unexpected, Is.Empty, string.Join(Environment.NewLine, unexpected));
+    }
+
+    private static void UntilDisposed(Barrier start, ConcurrentQueue<Exception> unexpected, Action call)
+    {
+        start.SignalAndWait();
+        try
+        {
+            while (true)
+                call();
+        }
+        catch (ObjectDisposedException)
+        {
+            // What a call after disposal must get.
+        }
+        catch (Exception error)
+        {
+            unexpected.Enqueue(error);
+        }
     }
 
     private static void Establish(KerberosClientContext client, TestKerberosAcceptor service)
