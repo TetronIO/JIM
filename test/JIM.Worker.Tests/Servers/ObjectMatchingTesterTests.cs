@@ -207,6 +207,24 @@ public class ObjectMatchingTesterTests
         Assert.That(result.Lookup!.Outcome, Is.EqualTo(ObjectMatchingLookupOutcome.JoinedToAnother));
     }
 
+    [Test]
+    public async Task TestAsync_IdentityJoinedOnlyToAnObsoleteObject_WouldJoinAsync()
+    {
+        // The synchronisation tears an obsolete object down before it joins the objects of its page (#3325), so an account
+        // deleted and created again in the system joins its person again.
+        var identity = SeedMvo("Jo Bloggs", (EmployeeId, "48213"));
+        _syncRepo.SeedConnectedSystemObject(new ConnectedSystemObject
+        {
+            Id = Guid.NewGuid(), ConnectedSystemId = ConnectedSystemId, TypeId = PersonType.Id, MetaverseObjectId = identity.Id, MetaverseObject = identity,
+            Status = ConnectedSystemObjectStatus.Obsolete
+        });
+
+        var result = await _jim.ObjectMatching.TestAsync(AttributeRule(EmployeeNumber, EmployeeId), PersonType,
+            [new AttributeSample("employeeNumber", ["48213"])], lookUp: true);
+
+        Assert.That(result.Lookup!.Outcome, Is.EqualTo(ObjectMatchingLookupOutcome.WouldJoin));
+    }
+
     [TestCase(PendingExportStatus.Pending, 0)]
     [TestCase(PendingExportStatus.Pending, 2)]
     [TestCase(PendingExportStatus.Parked, 0)]
@@ -297,6 +315,27 @@ public class ObjectMatchingTesterTests
             Assert.That(result.Lookup.Candidates.Single().CandidateKind, Is.EqualTo(MatchCandidateKind.ConnectedSystemObject));
             Assert.That(result.Lookup.Description, Does.Contain("not joined yet").And.Contain("'HR'").And.Contain("48213"));
         }
+    }
+
+    /// <summary>
+    /// #3325: the identity already has an object from this system and another unjoined object holds the value too. The
+    /// synchronisation's one-to-one check comes first, so it refuses the join as joined to another, not as ambiguous, and
+    /// the tester says the same.
+    /// </summary>
+    [Test]
+    public async Task TestAsync_IdentityAlreadyJoinedAndAnotherUnjoinedObjectHoldsTheValue_IsJoinedToAnotherAsync()
+    {
+        var identity = SeedMvo("Jo Bloggs", (EmployeeId, "48213"));
+        _syncRepo.SeedConnectedSystemObject(new ConnectedSystemObject
+        {
+            Id = Guid.NewGuid(), ConnectedSystemId = ConnectedSystemId, TypeId = NamedPersonType.Id, MetaverseObjectId = identity.Id, MetaverseObject = identity
+        });
+        SeedObject("48213");
+
+        var result = await _jim.ObjectMatching.TestAsync(AttributeRule(EmployeeNumber, EmployeeId), NamedPersonType,
+            [new AttributeSample("employeeNumber", ["48213"])], lookUp: true);
+
+        Assert.That(result.Lookup!.Outcome, Is.EqualTo(ObjectMatchingLookupOutcome.JoinedToAnother));
     }
 
     /// <summary>

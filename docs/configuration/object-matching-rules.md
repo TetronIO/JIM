@@ -61,7 +61,7 @@ A join to a Metaverse Object also records the rule and value on the joining obje
 
 Two objects in one Connected System can match the same Metaverse Object on the same rule. A common case is a person's main account and their administrator account, both carrying the person's employee ID. JIM joins neither, whichever it reaches first, because it cannot tell which account is the person's. Each object's Activity item is an **Ambiguous Match** that names the other objects and the value they share. Nothing is projected for either.
 
-Only unjoined objects that an import Synchronisation Rule would join count: an object out of scope of every import rule, or already joined to another Metaverse Object, is never the person's. Where one of the two objects is already joined to the Metaverse Object, the other is refused as **Could Not Join Due To Existing Join** instead.
+Only unjoined objects that an import Synchronisation Rule would join count: an object out of scope of every import rule, or already joined to another Metaverse Object, is never the person's. Where one of the two objects is already joined to the Metaverse Object, the other is refused as **Could Not Join Due To Existing Join** instead, and the [Sync Preview](sync-preview.md) and **Try it** predict that refusal too.
 
 To resolve it, do one of these, then run a Full Synchronisation of the Connected System:
 

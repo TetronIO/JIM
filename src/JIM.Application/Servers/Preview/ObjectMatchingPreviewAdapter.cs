@@ -45,6 +45,7 @@ public class ObjectMatchingPreviewAdapter : IConfigurationChangePreviewAdapter
     private const string NoMatchValue = "No match; projects a new identity";
     private const string AmbiguousValue = "More than one match";
     private const string FailedValue = "Rule could not be evaluated; neither joins nor projects";
+    private const string JoinedToAnotherValue = "Already joined to another object from this Connected System; neither joins nor projects";
 
     /// <summary>
     /// How many objects are fetched per round trip while evaluating. Batched because the population is read as
@@ -302,6 +303,12 @@ public class ObjectMatchingPreviewAdapter : IConfigurationChangePreviewAdapter
         if (outcome.Kind != MatchKind.Match || outcome.Checks == null)
             return outcome;
 
+        // The identity already has an object from this system: the run refuses the join (#3325), before it looks for a
+        // shared match, unless that object is still waiting for a Create the system never accepted (#3318).
+        if (outcome.MetaverseObject is { } identity &&
+            (await ObjectMatchingServer.DecideExistingJoinAsync(_application.SyncRepo, configuration.ConnectedSystem.Id, identity.Id, cso.TypeId)).Refused)
+            return outcome with { Kind = MatchKind.JoinedToAnother, Checks = null };
+
         // Another unjoined object the same rule finds this Metaverse Object for: the run joins neither (#3327).
         var objectType = configuration.ObjectTypesById.GetValueOrDefault(cso.TypeId) ?? cso.Type;
         if (objectType == null)
@@ -454,6 +461,7 @@ public class ObjectMatchingPreviewAdapter : IConfigurationChangePreviewAdapter
         var transition = (stored.Kind, proposed.Kind) switch
         {
             (_, MatchKind.Failed) => ActivityRunProfileExecutionItemSyncOutcomeType.WouldFail,
+            (_, MatchKind.JoinedToAnother) => ActivityRunProfileExecutionItemSyncOutcomeType.WouldFail,
             (_, MatchKind.Ambiguous) => ActivityRunProfileExecutionItemSyncOutcomeType.WouldMatchAmbiguously,
             (MatchKind.Match, MatchKind.Match) => ActivityRunProfileExecutionItemSyncOutcomeType.WouldJoinDifferentMetaverseObject,
             (_, MatchKind.Match) => ActivityRunProfileExecutionItemSyncOutcomeType.WouldJoinInsteadOfProject,
@@ -484,7 +492,11 @@ public class ObjectMatchingPreviewAdapter : IConfigurationChangePreviewAdapter
         Ambiguous,
 
         /// <summary>A rule could not be worked out for the object, so the run would stop it (#2052).</summary>
-        Failed
+        Failed,
+
+        /// <summary>The rules find an identity that already has an object from this system, so the run would refuse the
+        /// join with CouldNotJoinDueToExistingJoin (#3325) and project nothing.</summary>
+        JoinedToAnother
     }
 
     /// <param name="MatchValues">What the deciding rule computed, so a row shows the value it matched on.</param>
@@ -509,6 +521,7 @@ public class ObjectMatchingPreviewAdapter : IConfigurationChangePreviewAdapter
             MatchKind.Match => MetaverseObject == null ? NoMatchValue : $"{MetaverseObject.NameOrId}{OnValues()}",
             MatchKind.Ambiguous => $"{AmbiguousValue}{OnValues()}",
             MatchKind.Failed => $"{FailedValue}: {FailureMessage}",
+            MatchKind.JoinedToAnother => $"{JoinedToAnotherValue}: {MetaverseObject?.NameOrId}{OnValues()}",
             _ => NoMatchValue
         };
 

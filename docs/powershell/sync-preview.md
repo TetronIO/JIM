@@ -78,7 +78,7 @@ What synchronising the object would do, were the real synchronisation to run now
 
 When the object would join, `Inbound` names the [Object Matching Rule](../configuration/object-matching-rules.md) behind the join in `WouldJoinObjectMatchingRuleId` and `WouldJoinObjectMatchingRuleDescription` (what the rule compares), and the value it would match on in `WouldJoinMatchedValue`.
 
-In `Errors`, an `AmbiguousMatch` error lists in `MatchCandidates` the Metaverse Objects the object's Object Matching Rule found. An `AmbiguousProvisioningMatch` error lists the Connected System Objects found before provisioning. Both carry the fields [`Get-JIMActivityExecutionItem`](execution-items.md#get-jimactivityexecutionitem) returns for them apart from `Exists` and `JoinedObjects`.
+In `Errors`, an `AmbiguousMatch` error lists in `MatchCandidates` the Metaverse Objects the object's Object Matching Rule found. An `AmbiguousProvisioningMatch` error lists the Connected System Objects found before provisioning. A `CouldNotJoinDueToExistingJoin` error means the matched Metaverse Object already has an object from this Connected System, so the synchronisation would neither join nor project the object. Both carry the fields [`Get-JIMActivityExecutionItem`](execution-items.md#get-jimactivityexecutionitem) returns for them apart from `Exists` and `JoinedObjects`.
 
 ### Examples
 

@@ -2942,7 +2942,8 @@ public class SyncPreviewServer
         }
 
         if (typeMatch != null)
-            return await IsSharedMatchAsync(cso, [(null, typeMatch)], context, result) ? null : typeMatch;
+            return await IsRefusedByExistingJoinAsync(cso, typeMatch, context, result)
+                || await IsSharedMatchAsync(cso, [(null, typeMatch)], context, result) ? null : typeMatch;
 
         // Rules that find different Metaverse Objects block the object, as the run reports them (#2823).
         var disagreement = ObjectMatchingServer.DescribeImportRuleDisagreement(matches, previewing: true);
@@ -2960,7 +2961,34 @@ public class SyncPreviewServer
 
         if (matches.Count == 0)
             return null;
-        return await IsSharedMatchAsync(cso, [.. matches.Select(m => ((SyncRule?)m.SyncRule, m.Match))], context, result) ? null : matches[0].Match;
+        return await IsRefusedByExistingJoinAsync(cso, matches[0].Match, context, result)
+            || await IsSharedMatchAsync(cso, [.. matches.Select(m => ((SyncRule?)m.SyncRule, m.Match))], context, result) ? null : matches[0].Match;
+    }
+
+    /// <summary>
+    /// Whether the join's one-to-one check refuses the join (#3325): the matched Metaverse Object already has an object from
+    /// this Connected System, decided as the run decides it (<see cref="ObjectMatchingServer.DecideExistingJoinAsync"/>), so an
+    /// object waiting to be provisioned whose Create was never accepted does not refuse it (#3318). Checked before the shared
+    /// match, in the run's order. When refused, the CouldNotJoinDueToExistingJoin error the run would record is added to the
+    /// result's Errors, and the object is neither joined nor projected. A single-object preview does not see the run's
+    /// in-page guards (another object of the same page joining the Metaverse Object first, or an obsolete object of the page
+    /// leaving it).
+    /// </summary>
+    private static async Task<bool> IsRefusedByExistingJoinAsync(ConnectedSystemObject cso, ImportMatch match, CsoPreviewContext context,
+        SyncPreviewResult result)
+    {
+        var decision = await ObjectMatchingServer.DecideExistingJoinAsync(context.GuardedRepository, cso.ConnectedSystemId,
+            match.MetaverseObject.Id, cso.TypeId);
+        if (!decision.Refused)
+            return false;
+
+        result.Errors.Add(new SyncPreviewMessage
+        {
+            Code = SyncPreviewMessageCode.CouldNotJoinDueToExistingJoin,
+            LocalisedDetail = ObjectMatchingServer.DescribeExistingJoinMessage(match.MetaverseObject, match.MatchedValue),
+            ConnectedSystemId = cso.ConnectedSystemId
+        });
+        return true;
     }
 
     /// <summary>

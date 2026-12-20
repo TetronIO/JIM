@@ -385,6 +385,29 @@ public class ObjectMatchingPreviewAdapterTests
     }
 
     [Test]
+    public async Task EvaluateDeltasAsync_ProposalMatchesAnIdentityAlreadyJoinedFromTheSystem_ReportsThatTheObjectWouldFail()
+    {
+        // #3325: the proposal's match, Bob, already has an object from this system, so a synchronisation would refuse the
+        // join with CouldNotJoinDueToExistingJoin and project nothing: the row says so rather than predicting a join.
+        _csoType.ObjectMatchingRules = [StoredRule()];
+        var bobsObject = UnjoinedCso("E2", "bob@example.com");
+        bobsObject.MetaverseObjectId = _bob.Id;
+        bobsObject.MetaverseObject = _bob;
+        _syncRepo.SeedConnectedSystemObject(bobsObject);
+        _csos = [UnjoinedCso("E7", "alice@example.com")];
+
+        var deltas = await _adapter.EvaluateDeltasAsync(Context(ProposalWith(MailRuleProposal())), CancellationToken.None).ToListAsync();
+
+        var delta = deltas.Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(delta.TransitionType, Is.EqualTo(ActivityRunProfileExecutionItemSyncOutcomeType.WouldFail));
+            Assert.That(delta.NewValue, Does.StartWith("Already joined to another object from this Connected System").And.Contain("Bob Jones"));
+            Assert.That(delta.MetaverseObjectId, Is.EqualTo(_bob.Id), "the row names the identity the object matches");
+        }
+    }
+
+    [Test]
     public async Task EvaluateDeltasAsync_ProposalStopsMatching_ReportsProjectInsteadOfJoin()
     {
         // E1 matches Alice today; no Metaverse Object carries this mail, so the proposal matches nothing and the
