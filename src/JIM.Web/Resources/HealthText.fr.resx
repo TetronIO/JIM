@@ -168,7 +168,7 @@
     <value>{0} occupés · {1} de {2} utilisés</value>
   </data>
   <data name="CertExpiryNameWebServer" xml:space="preserve">
-    <value>Certificat HTTPS de JIM</value>
+    <value>Certificat HTTPS</value>
   </data>
   <data name="CertExpiryNameDatabaseServer" xml:space="preserve">
     <value>Certificat de la base de données</value>
@@ -307,5 +307,8 @@
   </data>
   <data name="CertExpiryNotYetRead" xml:space="preserve">
     <value>JIM n’a pas encore lu ses certificats. Il le fait peu après son démarrage.</value>
+  </data>
+  <data name="CertExpiryIssuedBySelfSigned" xml:space="preserve">
+    <value>Autosigné</value>
   </data>
 </root>

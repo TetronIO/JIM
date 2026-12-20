@@ -1,6 +1,7 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using System.Globalization;
 using Bunit;
 using JIM.Models.Operations;
 using JIM.Web.Models;
@@ -89,6 +90,28 @@ public class CertificateExpiryBannerTests : JimComponentTestContext
         var cut = Render<CertificateExpiryBanner>();
 
         cut.WaitForAssertion(() => Assert.That(cut.FindComponent<MudAlert>().Instance.ShowCloseIcon, Is.False));
+    }
+
+    [TestCase("en-GB", "/admin/operations?t=certificates")]
+    [TestCase("fr", "/admin/operations?t=certificats")]
+    public void Render_CertificatesLink_OpensTheCertificatesTabInTheViewersLanguage(string culture, string expected)
+    {
+        var previous = CultureInfo.CurrentUICulture;
+        CultureInfo.CurrentUICulture = new CultureInfo(culture);
+        try
+        {
+            _monitor.Current = [Expiry(CertificateExpiryStatus.Within30Days, 20)];
+
+            var cut = Render<CertificateExpiryBanner>();
+
+            cut.WaitForAssertion(() => Assert.That(
+                cut.FindComponents<MudLink>().Select(l => l.Instance.Href),
+                Does.Contain(expected)));
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previous;
+        }
     }
 
     private static CertificateExpiry Expiry(CertificateExpiryStatus status, int days) => new()

@@ -7,24 +7,22 @@
 @* Copyright (c) Tetron Limited. All rights reserved. *@
 @* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
 
-@* The certificates JIM itself depends on, always listed, below Service Health on the Operations page (#3259). The notice
-   above every page speaks only when one is due; this is where an administrator looks to see that nothing is. It reads
-   the background monitor's last check rather than the certificates, so it costs a memory read. A database connection
-   without TLS has no database certificate to list, and says so rather than leaving a gap. *@
+@* The Certificates tab of Operations: the certificates JIM itself depends on, and when each expires. It was a panel
+   above the tabs (#3259) until it became a tab, so it no longer pushes the tab bar down on every visit; the tab's badge
+   and the notice above every page say when one needs someone. It reads the background monitor's last check rather
+   than the certificates, so it costs a memory read. A database connection without TLS has no database certificate to
+   list, and says so rather than leaving a gap. *@
 
-<MudPaper Outlined="true" Class="pa-4" data-testid="operations-certificates">
-    <SectionStack>
-        <div>
-            <MudText Typo="Typo.h6">@HealthText.CertExpiryPanelTitle</MudText>
-            <SectionCaption>@HealthText.CertExpiryPanelCaption</SectionCaption>
-        </div>
+<SectionStack>
+    <MudText Typo="Typo.body2" Class="mud-text-secondary">@HealthText.CertExpiryPanelCaption</MudText>
 
-        @if (_checkedAt == null)
-        {
-            <MudText Class="mud-text-secondary">@HealthText.CertExpiryNotYetRead</MudText>
-        }
-        else
-        {
+    @if (_checkedAt == null)
+    {
+        <MudText Class="mud-text-secondary">@HealthText.CertExpiryNotYetRead</MudText>
+    }
+    else
+    {
+        <MudPaper Outlined="true" data-testid="operations-certificates">
             <MudSimpleTable Dense="true" Elevation="0">
                 <thead>
                     <tr>
@@ -68,7 +66,18 @@
                                     <MudChip T="string" Variant="Variant.Text" Color="@CertificateExpiryDisplay.StatusColour(certificate.Status)">@CertificateExpiryDisplay.StatusText(certificate.Status)</MudChip>
                                 }
                             </td>
-                            <td>@CertificateExpiryDisplay.IssuedBy(certificate)</td>
+                            <td>
+                                @if (CertificateExpiryDisplay.IssuedByDetail(certificate) is { } issuer)
+                                {
+                                    <MudTooltip Arrow="true" Placement="Placement.Top" Text="@issuer">
+                                        <span class="jim-explained">@CertificateExpiryDisplay.IssuedBy(certificate)</span>
+                                    </MudTooltip>
+                                }
+                                else
+                                {
+                                    @CertificateExpiryDisplay.IssuedBy(certificate)
+                                }
+                            </td>
                         </tr>
                     }
                     @if (CertificateExpiryDisplay.DatabaseNotUsingTls(_certificates, _checkedAt))
@@ -86,9 +95,9 @@
                     }
                 </tbody>
             </MudSimpleTable>
-        }
-    </SectionStack>
-</MudPaper>
+        </MudPaper>
+    }
+</SectionStack>
 
 @code {
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(60);
