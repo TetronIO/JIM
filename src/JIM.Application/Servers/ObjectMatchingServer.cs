@@ -152,7 +152,7 @@ public class ObjectMatchingServer
         return new ObjectMatchingTestResult
         {
             Resolution = resolution,
-            Lookup = await LookUpAsync(connectedSystemObject, rule, objectType.ConnectedSystemId, testedObject)
+            Lookup = await LookUpAsync(connectedSystemObject, rule, objectType, testedObject)
         };
     }
 
@@ -161,8 +161,9 @@ public class ObjectMatchingServer
     /// including the join's own refusal of a Metaverse Object already joined from this Connected System. Read only.
     /// </summary>
     private async Task<ObjectMatchingLookup> LookUpAsync(ConnectedSystemObject connectedSystemObject, ObjectMatchingRule rule,
-        int connectedSystemId, ConnectedSystemObject? testedObject)
+        ConnectedSystemObjectType objectType, ConnectedSystemObject? testedObject)
     {
+        var connectedSystemId = objectType.ConnectedSystemId;
         var repository = new ReadOnlySyncRepositoryGuard(Application.SyncRepo);
         ImportMatch? match;
         try
@@ -202,6 +203,18 @@ public class ObjectMatchingServer
                 outcome = ObjectMatchingLookupOutcome.JoinedToAnother;
         }
 
+        // Another unjoined object the rule also finds this Metaverse Object for: the synchronisation joins neither (#3327).
+        if (outcome == ObjectMatchingLookupOutcome.WouldJoin &&
+            await FindTestedSharedMatchAsync(repository, connectedSystemObject, match, rule, objectType) is { } shared)
+        {
+            return new ObjectMatchingLookup
+            {
+                Outcome = ObjectMatchingLookupOutcome.Ambiguous,
+                Candidates = shared.Candidates,
+                DescriptionDetail = DescribeSharedImportMatchMessage(shared, shared.Candidates[0].ConnectedSystemNameSnapshot ?? string.Empty, previewing: true)
+            };
+        }
+
         return new ObjectMatchingLookup
         {
             Outcome = outcome,
@@ -219,6 +232,32 @@ public class ObjectMatchingServer
                 _ => ServerMessage.Create(nameof(ServerMessages.LookupWouldJoin), name, match.MatchedValue)
             }
         };
+    }
+
+    /// <summary>
+    /// <see cref="FindSharedImportMatchAsync"/> for the tester: the rule tried alone, as the tester tries it, with the
+    /// scope the synchronisation would give the other objects: the rule's own Synchronisation Rule's, or in Connected
+    /// System mode every import rule's for the type.
+    /// </summary>
+    private async Task<SharedImportMatch?> FindTestedSharedMatchAsync(ISyncRepository repository, ConnectedSystemObject testedObject,
+        ImportMatch match, ObjectMatchingRule rule, ConnectedSystemObjectType objectType)
+    {
+        var connectedSystem = objectType.ConnectedSystem ?? new ConnectedSystem { Id = objectType.ConnectedSystemId, Name = string.Empty };
+        var importSyncRules = (await repository.GetSyncRulesAsync(objectType.ConnectedSystemId, includeDisabled: false))
+            .Where(syncRule => syncRule.Direction == SyncRuleDirection.Import && syncRule.ConnectedSystemObjectTypeId == objectType.Id)
+            .ToList();
+        var matchingSyncRule = rule.SyncRuleId is { } syncRuleId ? importSyncRules.FirstOrDefault(syncRule => syncRule.Id == syncRuleId) : null;
+        var shared = await FindSharedImportMatchAsync(repository, testedObject, match, connectedSystem, objectType, importSyncRules, matchingSyncRule);
+
+        // The Object Type the tester is handed may not carry its Connected System; its name is read only when it is needed.
+        if (shared != null && string.IsNullOrEmpty(connectedSystem.Name))
+        {
+            var name = (await Application.Repository.ConnectedSystems.GetConnectedSystemCoreAsync(objectType.ConnectedSystemId))?.Name;
+            foreach (var candidate in shared.Candidates)
+                candidate.ConnectedSystemNameSnapshot = name;
+        }
+
+        return shared;
     }
 
     /// <summary>
@@ -335,6 +374,7 @@ public class ObjectMatchingServer
         var positions = new int[joins.Count];
         var pending = Enumerable.Range(0, joins.Count).Where(i => rules[i].Count > 0).ToList();
         var settled = new HashSet<Guid>();
+        var settledJoins = new List<(int Join, ObjectMatchingRule Rule, Guid MetaverseObjectId)>();
         var rounds = 0;
         var lookupQueries = 0;
         var valuesSought = 0;
@@ -404,6 +444,7 @@ public class ObjectMatchingServer
                 else if (ids.Count == 1)
                 {
                     settled.Add(ids[0]);
+                    settledJoins.Add((i, rules[i][positions[i]], ids[0]));
                 }
             }
 
@@ -429,6 +470,8 @@ public class ObjectMatchingServer
                     counts = await repository.GetConnectedSystemObjectCountsByMvoAsync(connectedSystemId, [.. loaded.Keys]);
                 foreach (var id in loaded.Keys)
                     candidates.AddJoinCount(id, counts.GetValueOrDefault(id));
+
+                await PrefetchSharedMatchesAsync(repository, candidates, joins, settledJoins, loaded, connectedSystemId);
             }
         }
 
@@ -440,6 +483,60 @@ public class ObjectMatchingServer
         Log.Debug("PrefetchJoinMatchesForPageAsync: {JoinCount} join(s), {Rounds} round(s), {LookupQueries} lookup quer(ies) for {ValuesSought} value(s), {SettledCount} Metaverse Object(s) settled on",
             joins.Count, rounds, lookupQueries, valuesSought, settled.Count);
         return candidates;
+    }
+
+    /// <summary>
+    /// Looks up, for every join the page's batch settled on a Metaverse Object not yet joined from this Connected System,
+    /// the other unjoined objects holding the Metaverse Object's values (#3327), so each join's check for a shared match
+    /// (<see cref="FindSharedImportMatchAsync"/>) reads the batch instead of making a round trip of its own: one query per
+    /// attribute the page's joins compare. A Metaverse Object already joined here is looked up too, since the page may be
+    /// disconnecting the object joined to it; an expression-sourced rule is answered by the run's index instead.
+    /// </summary>
+    private static async Task PrefetchSharedMatchesAsync(
+        ISyncRepository repository,
+        JoinMatchCandidates candidates,
+        IReadOnlyList<(ConnectedSystemObject ConnectedSystemObject, IReadOnlyList<ObjectMatchingRule> MatchingRules)> joins,
+        IReadOnlyList<(int Join, ObjectMatchingRule Rule, Guid MetaverseObjectId)> settledJoins,
+        IReadOnlyDictionary<Guid, MetaverseObject> loaded,
+        int connectedSystemId)
+    {
+        var sought = new Dictionary<SharedMatchLookupKey, HashSet<object>>();
+        foreach (var (join, rule, metaverseObjectId) in settledJoins)
+        {
+            if (!loaded.TryGetValue(metaverseObjectId, out var mvo))
+                continue;
+
+            var resolved = ExportMatchingValue.Resolve(mvo, rule);
+            if (resolved.Outcome != ExportMatchingOutcome.Resolved || resolved.Expression != null)
+                continue;
+
+            var key = new SharedMatchLookupKey(joins[join].ConnectedSystemObject.TypeId, resolved.ConnectedSystemAttributeName!,
+                resolved.DataType, resolved.CaseSensitive);
+            if (!sought.TryGetValue(key, out var values))
+            {
+                values = [];
+                sought[key] = values;
+            }
+
+            values.UnionWith(resolved.Values);
+        }
+
+        foreach (var (key, values) in sought)
+        {
+            IReadOnlyList<(object Value, Guid ConnectedSystemObjectId)> found;
+            using (var lookupSpan = JIM.Application.Diagnostics.Diagnostics.Sync.StartSpan("Join.SharedMatchLookup"))
+            {
+                found = await repository.GetExportMatchCandidateIdsAsync(
+                    connectedSystemId, key.ConnectedSystemObjectTypeId, key.ConnectedSystemAttributeName, key.ValueType, key.CaseSensitive, [.. values]);
+                lookupSpan.SetTag("batched", true);
+                lookupSpan.SetTag("valueCount", values.Count);
+                lookupSpan.SetTag("matchCount", found.Count);
+            }
+
+            var idsByValue = found.ToLookup(row => row.Value, row => row.ConnectedSystemObjectId);
+            foreach (var value in values)
+                candidates.AddSharedMatchLookedUp(key, value, idsByValue[value].ToList());
+        }
     }
 
     /// <summary>
@@ -592,6 +689,176 @@ public class ObjectMatchingServer
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// The other objects an import join's Metaverse Object is also matched by (#3327). Export matching looks from the
+    /// Metaverse Object's side and stops when it finds two objects; an import join looks from one object's side, where
+    /// each of two objects sharing a value finds one Metaverse Object, so without this the first object the
+    /// synchronisation reached would take the identity. This looks from the Metaverse Object's side as export matching
+    /// does: the Connected System Objects of <paramref name="joiningObject"/>'s Object Type, unjoined and Normal, holding a
+    /// value the Metaverse Object holds for <paramref name="match"/>'s rule, and which an import join would try: in scope
+    /// of <paramref name="matchingSyncRule"/>, or in Connected System mode not out of scope of every import rule. Null when
+    /// there are none, and the join may go ahead.
+    /// <para>
+    /// The lookup reads the database, as export matching's does, so it decides alike whether the other object is on this
+    /// page, a later page or arrives in a later run. An object already joined is not in it: that is the join's own
+    /// one-object-per-system refusal, checked first. Read only.
+    /// </para>
+    /// </summary>
+    /// <param name="repository">The repository to read through: the synchronisation's, or a preview's read-only guard.</param>
+    /// <param name="joiningObject">The object being joined. Never counted as another object.</param>
+    /// <param name="match">What its Object Matching Rules found.</param>
+    /// <param name="connectedSystem">The Connected System being synchronised.</param>
+    /// <param name="objectType">The joining object's Object Type, with its attributes.</param>
+    /// <param name="importSyncRules">The import Synchronisation Rules for the Object Type, whatever their scope, to decide
+    /// whether another object would reach the join.</param>
+    /// <param name="matchingSyncRule">In Synchronisation Rule mode, the import rule whose Object Matching Rule found the
+    /// match; null in Connected System mode.</param>
+    /// <param name="isPassedOver">Other objects to leave out: those joined earlier in the page, which the database does not
+    /// show as joined until the page flush.</param>
+    /// <param name="prefetched">The page's batch (<see cref="PrefetchJoinMatchesForPageAsync"/>), consulted before the
+    /// database.</param>
+    /// <param name="expressionIndexes">The run's indexes of what expression-sourced rules compute, kept between joins; null
+    /// to build one for this lookup alone.</param>
+    internal async Task<SharedImportMatch?> FindSharedImportMatchAsync(
+        ISyncRepository repository,
+        ConnectedSystemObject joiningObject,
+        ImportMatch match,
+        ConnectedSystem connectedSystem,
+        ConnectedSystemObjectType objectType,
+        IReadOnlyList<SyncRule> importSyncRules,
+        SyncRule? matchingSyncRule,
+        Func<Guid, bool>? isPassedOver = null,
+        JoinMatchCandidates? prefetched = null,
+        IDictionary<(int ObjectMatchingRuleId, int ConnectedSystemObjectTypeId), ExpressionMatchValueIndex>? expressionIndexes = null)
+    {
+        var rule = match.Rule;
+        var resolved = ExportMatchingValue.Resolve(match.MetaverseObject, rule);
+        if (resolved.Outcome != ExportMatchingOutcome.Resolved)
+        {
+            // Export matching reports such a rule itself; an import join it found a value for cannot be second-guessed here.
+            Log.Debug("FindSharedImportMatchAsync: rule {RuleId} cannot be looked up from MVO {MvoId}'s side ({Outcome}); the join is not checked for a shared match",
+                rule.Id, match.MetaverseObject.Id, resolved.Outcome);
+            return null;
+        }
+
+        using var span = JIM.Application.Diagnostics.Diagnostics.Sync.StartSpan("Join.SharedMatchLookup");
+        var valuesById = new Dictionary<Guid, HashSet<object>>();
+        var ids = new List<Guid>();
+        void Found(object value, Guid id)
+        {
+            if (id == joiningObject.Id || (isPassedOver?.Invoke(id) ?? false))
+                return;
+            if (!valuesById.TryGetValue(id, out var values))
+            {
+                values = [];
+                valuesById[id] = values;
+                ids.Add(id);
+            }
+
+            values.Add(value);
+        }
+
+        if (resolved.Expression != null)
+        {
+            // The run's index of what the rule computes for every unjoined object answers every join, so it counts as batched.
+            var index = await GetExpressionMatchIndexAsync(repository, rule, connectedSystem, objectType, expressionIndexes);
+            span.SetTag("batched", expressionIndexes != null);
+            foreach (var value in resolved.Values)
+            {
+                foreach (var id in index.GetCandidates(value))
+                    Found(value, id);
+            }
+        }
+        else
+        {
+            var key = new SharedMatchLookupKey(objectType.Id, resolved.ConnectedSystemAttributeName!, resolved.DataType, resolved.CaseSensitive);
+            var batched = prefetched?.GetSharedMatchCandidates(key, resolved.Values);
+            span.SetTag("batched", batched != null);
+            var found = batched
+                ?? await repository.GetExportMatchCandidateIdsAsync(connectedSystem.Id, objectType.Id, resolved.ConnectedSystemAttributeName!,
+                    resolved.DataType, resolved.CaseSensitive, resolved.Values);
+            foreach (var (value, id) in found)
+                Found(value, id);
+        }
+
+        span.SetTag("candidateCount", ids.Count);
+        if (ids.Count == 0)
+        {
+            span.SetSuccess();
+            return null;
+        }
+
+        // Load the others while they are still unjoined, and keep those an import join would try. Loading stops once there
+        // are more than can be listed; those not loaded count towards the total.
+        var others = new List<ConnectedSystemObject>();
+        var loaded = 0;
+        foreach (var id in ids)
+        {
+            if (others.Count > ActivityRunProfileExecutionItemMatchCandidate.MaxRecorded)
+                break;
+
+            loaded++;
+            var other = await repository.GetConnectedSystemObjectForExportMatchAsync(id);
+            if (other != null && WouldTryToJoin(other, importSyncRules, matchingSyncRule))
+                others.Add(other);
+        }
+
+        span.SetSuccess();
+        if (others.Count == 0)
+            return null;
+
+        var total = others.Count + ids.Count - loaded;
+        string MatchedOn(Guid id) => FormatValues(resolved.Values.Where(valuesById[id].Contains));
+        Log.Information("FindSharedImportMatchAsync: CSO {CsoId} and {OtherCount} other unjoined CSO(s) of type {TypeId} match MVO {MvoId} on rule {RuleId}; none is joined (#3327)",
+            joiningObject.Id, total, objectType.Id, match.MetaverseObject.Id, rule.Id);
+        return new SharedImportMatch(match, DescribeCandidates(others, connectedSystem, objectType, rule, MatchedOn, total), total);
+    }
+
+    /// <summary>
+    /// Whether an import join would try to join <paramref name="other"/> (#3327): in Synchronisation Rule mode, when it is
+    /// in scope of the rule whose Object Matching Rule found the match; in Connected System mode, unless it is out of scope
+    /// of every import rule for the type, which the synchronisation handles as out of scope and never joins. An object
+    /// whose scope cannot be decided is counted: the synchronisation would not join it either, so it is not left to the
+    /// joining object to claim the identity it may own.
+    /// </summary>
+    private bool WouldTryToJoin(ConnectedSystemObject other, IReadOnlyList<SyncRule> importSyncRules, SyncRule? matchingSyncRule)
+    {
+        bool InScope(SyncRule syncRule) =>
+            syncRule.ObjectScopingCriteriaGroups.Count == 0 || Application.ScopingEvaluation.IsCsoInScopeForImportRule(other, syncRule);
+
+        try
+        {
+            if (matchingSyncRule != null)
+                return InScope(matchingSyncRule);
+
+            return importSyncRules.Count == 0 || importSyncRules.Any(InScope);
+        }
+        catch (ScopingCriterionFailedException ex)
+        {
+            Log.Debug(ex, "WouldTryToJoin: the scope of CSO {CsoId} could not be decided; it is counted as another match", other.Id);
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// The error a join another object also claims records (#3327): the Metaverse Object, the rule and value this object
+    /// matched on, and the other objects by name. The candidates travel separately.
+    /// </summary>
+    /// <param name="shared">The shared match.</param>
+    /// <param name="connectedSystemName">The Connected System the objects are in.</param>
+    /// <param name="previewing">Whether a preview is describing what a synchronisation would do.</param>
+    public static JimMessage DescribeSharedImportMatchMessage(SharedImportMatch shared, string connectedSystemName, bool previewing = false)
+    {
+        const int maxNamesShown = 10;
+        var names = shared.Candidates
+            .Take(maxNamesShown)
+            .Select(candidate => $"'{candidate.DisplayNameSnapshot ?? candidate.CandidateId.ToString()}'")
+            .ToList();
+        var mvo = shared.Match.MetaverseObject;
+        return ActivityMessage.ImportSharedMatch(mvo.Name ?? mvo.Id.ToString(), shared.Match.Rule.DescribeComparisonMessage(),
+            shared.Match.MatchedValue, shared.Total, connectedSystemName, names, previewing);
     }
 
     /// <summary>

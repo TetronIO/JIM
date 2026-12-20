@@ -28,8 +28,9 @@ namespace JIM.Worker.Tests.Workflows;
 /// match, no match, several rules and several import Synchronisation Rules (agreeing and disagreeing), Text in another
 /// case under a case-insensitive rule and a case-sensitive one, each matchable data type, an obsolete object's pending
 /// disconnection then a rejoin to its Metaverse Object, a Metaverse Object already joined from this system, two
-/// objects matching one Metaverse Object, and two objects sharing a value no Metaverse Object holds yet (the first
-/// projects; the database cannot show the second the projection until the page flushes, with or without the batch).
+/// objects matching one Metaverse Object (neither joins, each naming the other: #3327), and two objects sharing a value
+/// no Metaverse Object holds yet (the first projects; the database cannot show the second the projection until the page
+/// flushes, with or without the batch).
 /// It also holds objects the batch must leave to their own joins rather than let them stop the page: one whose
 /// expression-sourced rule throws, out of scope for that rule's Synchronisation Rule (it never reaches the rule, so it
 /// projects) and in scope (one UnhandledError item); and one whose rule computes a value holding a NUL character, which
@@ -146,8 +147,9 @@ public class JoinMatchBatchEquivalenceDatabaseTests
             Assert.That(byObject["C12"], Does.Contain("deleted").Or.Contain("Obsolete"), "the obsolete object is torn down");
             Assert.That(byObject["C13"], Does.Contain("joined M12;"), "the pending disconnection frees M12 for the rejoin");
             Assert.That(byObject["C15"], Does.Contain("CouldNotJoinDueToExistingJoin"), "M13 already has an object from this system");
-            Assert.That(byObject["C16"], Does.Contain("joined M14;"), "the first of two objects matching M14 joins");
-            Assert.That(byObject["C17"], Does.Contain("CouldNotJoinDueToExistingJoin"), "the second is refused within the page");
+            Assert.That(byObject["C16"], Does.Contain("unjoined").And.Contain("AmbiguousMatch candidates C17"),
+                "of two objects matching M14, the first does not join: the second shares the match (#3327)");
+            Assert.That(byObject["C17"], Does.Contain("unjoined").And.Contain("AmbiguousMatch candidates C16"), "nor does the second");
             Assert.That(byObject["C18"], Does.Contain("projected by C18"), "the first object with a new value projects");
             Assert.That(byObject["C19"], Does.Contain("projected by C19"), "the second cannot see the first's projection");
             Assert.That(byObject["C20"], Does.Contain("joined M15;"), "both import rules find M15");
@@ -191,6 +193,10 @@ public class JoinMatchBatchEquivalenceDatabaseTests
             Assert.That(batchedSpans.Count(s => s.Name == "Join.ExistingJoinCount"), Is.Zero, "per-object join counts");
             Assert.That(batchedSpans.Count(s => s.Name == "Join.MatchLookup" && s.Batched), Is.LessThanOrEqualTo(10),
                 "one batched lookup per lookup key and round, however many objects");
+            Assert.That(perObjectSpans.Count(s => s.Name == "Join.SharedMatchLookup"), Is.GreaterThan(10),
+                "precondition: each join looks for another object sharing its match (#3327)");
+            Assert.That(batchedSpans.Count(s => s.Name == "Join.SharedMatchLookup" && !s.Batched), Is.Zero,
+                "per-object lookups for another object sharing a match: the batch answers them all");
         }
     }
 
@@ -254,6 +260,9 @@ public class JoinMatchBatchEquivalenceDatabaseTests
             [M9] = "M9", [M10] = "M10", [M11] = "M11", [M12] = "M12", [M13] = "M13", [M14] = "M14", [M15] = "M15", [M16] = "M16",
             [M17] = "M17", [M18] = "M18"
         };
+        // An object sharing a match is listed as a candidate by its own id (#3327).
+        foreach (var n in Enumerable.Range(1, 25))
+            names[Cso(n)] = Label(Cso(n));
         foreach (var projecting in objects.Where(o => o.JoinType == ConnectedSystemObjectJoinType.Projected && o.MetaverseObjectId.HasValue))
             names[projecting.MetaverseObjectId!.Value] = $"projected by {Label(projecting.Id)}";
         string Name(Guid id) => names.GetValueOrDefault(id, "unknown");

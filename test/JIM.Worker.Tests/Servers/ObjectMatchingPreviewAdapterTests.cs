@@ -439,6 +439,33 @@ public class ObjectMatchingPreviewAdapterTests
     }
 
     [Test]
+    public async Task EvaluateDeltasAsync_ProposalTwoObjectsShareForOneMetaverseObject_ReportsEachAmbiguousNamingTheOther()
+    {
+        // #3327: under the proposed rule, two unjoined objects match Bob on the same mail. A synchronisation would join
+        // neither, so each row is ambiguous and names the other object, as the Activity item would.
+        _csoType.ObjectMatchingRules = [StoredRule()];
+        var main = UnjoinedCso("E7", "alice@example.com");
+        var admin = UnjoinedCso("E6", "alice@example.com");
+        _csos = [main, admin];
+        _syncRepo.SeedConnectedSystemObject(main);
+        _syncRepo.SeedConnectedSystemObject(admin);
+
+        var deltas = await _adapter.EvaluateDeltasAsync(Context(ProposalWith(MailRuleProposal())), CancellationToken.None).ToListAsync();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(deltas.Select(d => d.TransitionType), Is.All.EqualTo(ActivityRunProfileExecutionItemSyncOutcomeType.WouldMatchAmbiguously));
+            Assert.That(deltas, Has.Count.EqualTo(2));
+            foreach (var (row, other) in new[] { (main, admin), (admin, main) })
+            {
+                var delta = deltas.Single(d => d.ConnectedSystemObjectId == row.Id);
+                Assert.That(delta.MatchCandidates!.Select(c => c.CandidateId), Is.EqualTo(new[] { other.Id }));
+                Assert.That(delta.MatchCandidates!.Single().CandidateKind, Is.EqualTo(MatchCandidateKind.ConnectedSystemObject));
+            }
+        }
+    }
+
+    [Test]
     public async Task EvaluateDeltasAsync_ProposalMatchingOneMetaverseObject_CarriesNoCandidates()
     {
         _csoType.ObjectMatchingRules = [StoredRule()];

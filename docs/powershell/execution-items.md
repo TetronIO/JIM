@@ -195,7 +195,7 @@ Without a switch, the item; `-IncludeOutcomes`, `-IncludeChanges` and `-IncludeF
 
 The snapshots record the object as it was when the item was recorded, so they still describe a Connected System Object that has since been deleted. For the object's current state, look it up by `ConnectedSystemObjectId` or `MetaverseObjectId`.
 
-An object can join only one Metaverse Object, so when its [Object Matching Rule](../configuration/object-matching-rules.md) finds several, the object is neither joined nor projected. When matching before provisioning finds several existing Connected System Objects, JIM neither joins nor provisions the Metaverse Object. Each candidate in `MatchCandidates` carries:
+An object can join only one Metaverse Object, so when its [Object Matching Rule](../configuration/object-matching-rules.md) finds several, the object is neither joined nor projected. When matching before provisioning finds several existing Connected System Objects, JIM neither joins nor provisions the Metaverse Object. When [another unjoined object shares the match](../configuration/object-matching-rules.md#two-objects-sharing-a-value), neither is joined, and the candidates are the other Connected System Objects. Each candidate in `MatchCandidates` carries:
 
 | Property | Description |
 |----------|-------------|

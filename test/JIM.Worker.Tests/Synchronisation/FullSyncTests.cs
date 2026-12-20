@@ -1071,7 +1071,9 @@ public class FullSyncTests
     }
 
     /// <summary>
-    /// Tests that multiple CSOs from the same Connected System cannot join to the same MVO (enforces 1:1 relationship per system).
+    /// Tests that multiple CSOs from the same Connected System cannot join to the same MVO (enforces 1:1 relationship per
+    /// system). Since #3327, neither of two unjoined CSOs matching it joins, whichever the page reaches first: each is an
+    /// AmbiguousMatch listing the other, and neither projects.
     /// </summary>
     [Test]
     public async Task MultipleCsosCannotJoinToSameMvoTestAsync()
@@ -1119,14 +1121,30 @@ public class FullSyncTests
         var syncFullSyncTaskProcessor = new SyncFullSyncTaskProcessor(new SyncEngine(), new SyncServer(Jim), SyncRepo,connectedSystem, runProfile, activity, new CancellationTokenSource());
         await syncFullSyncTaskProcessor.PerformFullSyncAsync();
 
-        // verify that only one CSO successfully joined
-        var joinedCsos = ConnectedSystemObjectsData.Where(cso => cso.MetaverseObject != null).ToList();
-        Assert.That(joinedCsos.Count, Is.EqualTo(1), "Expected only one CSO to successfully join when multiple CSOs match the same MVO.");
+        var first = ConnectedSystemObjectsData[0];
+        var second = ConnectedSystemObjectsData[1];
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(first.MetaverseObjectId, Is.Null, "the first CSO the page reaches is not joined");
+            Assert.That(second.MetaverseObjectId, Is.Null, "nor is the second");
+            Assert.That(first.JoinType, Is.EqualTo(ConnectedSystemObjectJoinType.NotJoined), "neither projects");
+            Assert.That(second.JoinType, Is.EqualTo(ConnectedSystemObjectJoinType.NotJoined));
+            AssertSharedMatchNames(activity, first, second);
+            AssertSharedMatchNames(activity, second, first);
+        }
+    }
 
-        // verify that the activity recorded an error for the duplicate join attempt
-        Assert.That(activity.RunProfileExecutionItems, Is.Not.Empty, "Expected Run Profile execution items to be created.");
-        var errorItems = activity.RunProfileExecutionItems.Where(item => item.ErrorType == ActivityRunProfileExecutionItemErrorType.CouldNotJoinDueToExistingJoin).ToList();
-        Assert.That(errorItems, Is.Not.Empty, "Expected at least one error for duplicate join attempt.");
+    /// <summary>
+    /// #3327: the object's Activity item is an AmbiguousMatch whose candidates are exactly the other objects sharing its match,
+    /// each a Connected System Object.
+    /// </summary>
+    private void AssertSharedMatchNames(Activity activity, ConnectedSystemObject cso, params ConnectedSystemObject[] others)
+    {
+        var item = activity.RunProfileExecutionItems.Single(r => r.ConnectedSystemObject == cso);
+        var candidates = SyncRepo.MatchCandidates.Where(c => c.ActivityRunProfileExecutionItemId == item.Id).ToList();
+        Assert.That(item.ErrorType, Is.EqualTo(ActivityRunProfileExecutionItemErrorType.AmbiguousMatch), $"{cso.Id} is an ambiguous match");
+        Assert.That(candidates.Select(c => c.CandidateId), Is.EquivalentTo(others.Select(o => o.Id)), $"{cso.Id} names the others");
+        Assert.That(candidates.Select(c => c.CandidateKind), Has.All.EqualTo(MatchCandidateKind.ConnectedSystemObject));
     }
 
     #region A join taking the place of an object waiting to be provisioned (#3318)
@@ -1195,11 +1213,12 @@ public class FullSyncTests
     }
 
     /// <summary>
-    /// #3318 with two objects in one page matching the Metaverse Object whose object waits for its Create: only one takes
-    /// the waiting object's place; the other is refused, as two objects matching one Metaverse Object always were.
+    /// #3318 with two objects in one page matching the Metaverse Object whose object waits for its Create: neither takes
+    /// the waiting object's place, since each shares the match with the other (#3327). Both are AmbiguousMatch items naming
+    /// the other, and the waiting object and its Create are kept.
     /// </summary>
     [Test]
-    public async Task Join_TwoObjectsInOnePageMatchTheMvoWaitingForItsCreate_OnlyOneTakesItsPlaceAsync()
+    public async Task Join_TwoObjectsInOnePageMatchTheMvoWaitingForItsCreate_NeitherTakesItsPlaceAsync()
     {
         var (mvo, waiting, create) = ArrangeObjectWaitingForCreate(PendingExportStatus.Pending, 1);
         var second = ConnectedSystemObjectsData[1];
@@ -1210,14 +1229,16 @@ public class FullSyncTests
 
         var activity = await RunFullSyncAsync();
 
-        var candidates = new[] { ConnectedSystemObjectsData[0], second };
+        var first = ConnectedSystemObjectsData[0];
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(candidates.Count(cso => cso.MetaverseObjectId == mvo.Id), Is.EqualTo(1), "one object takes the waiting object's place");
-            Assert.That(activity.RunProfileExecutionItems.Count(r => r.ErrorType == ActivityRunProfileExecutionItemErrorType.CouldNotJoinDueToExistingJoin),
-                Is.EqualTo(1), "the other is refused the join");
-            Assert.That(SyncRepo.ConnectedSystemObjects.ContainsKey(waiting.Id), Is.False, "the waiting object is removed");
-            Assert.That(SyncRepo.PendingExports.ContainsKey(create.Id), Is.False);
+            Assert.That(first.MetaverseObjectId, Is.Null, "the first object does not take the waiting object's place");
+            Assert.That(second.MetaverseObjectId, Is.Null, "nor does the second");
+            AssertSharedMatchNames(activity, first, second);
+            AssertSharedMatchNames(activity, second, first);
+            Assert.That(SyncRepo.ConnectedSystemObjects.ContainsKey(waiting.Id), Is.True, "the waiting object is kept");
+            Assert.That(SyncRepo.ConnectedSystemObjects[waiting.Id].MetaverseObjectId, Is.EqualTo(mvo.Id));
+            Assert.That(SyncRepo.PendingExports.ContainsKey(create.Id), Is.True, "and so is its Create");
         }
     }
 

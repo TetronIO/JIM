@@ -76,6 +76,19 @@ public class SyncServer : ISyncServer
         int connectedSystemId)
         => _jim.ObjectMatching.PrefetchJoinMatchesForPageAsync(joins, connectedSystemId);
 
+    public Task<SharedImportMatch?> FindSharedImportMatchAsync(
+        ConnectedSystemObject joiningObject,
+        ImportMatch match,
+        ConnectedSystem connectedSystem,
+        ConnectedSystemObjectType objectType,
+        IReadOnlyList<SyncRule> importSyncRules,
+        SyncRule? matchingSyncRule,
+        Func<Guid, bool>? isPassedOver,
+        JoinMatchCandidates? prefetched,
+        IDictionary<(int ObjectMatchingRuleId, int ConnectedSystemObjectTypeId), ExpressionMatchValueIndex>? expressionIndexes)
+        => _jim.ObjectMatching.FindSharedImportMatchAsync(_syncRepo, joiningObject, match, connectedSystem, objectType, importSyncRules,
+            matchingSyncRule, isPassedOver, prefetched, expressionIndexes);
+
     #endregion
 
     #region Connected System Operations

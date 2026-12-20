@@ -12,8 +12,9 @@ public enum ActivityRunProfileExecutionItemErrorType
     NotSet,
     /// <summary>
     /// Object matching found multiple Metaverse Objects matching a single Connected System Object
-    /// during a join operation. An MVO can only be joined to a single CSO per Connected System.
-    /// The administrator should review Object Matching Rules to ensure unique matches.
+    /// during a join operation, or another unjoined Connected System Object of the same Connected System matches the same
+    /// Metaverse Object on the same rule (#3327), so neither is joined. An MVO can only be joined to a single CSO per
+    /// Connected System. The administrator should review Object Matching Rules to ensure unique matches.
     /// </summary>
     AmbiguousMatch,
     /// <summary>

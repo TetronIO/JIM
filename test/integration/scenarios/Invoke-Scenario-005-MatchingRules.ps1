@@ -1106,19 +1106,22 @@ try {
     # CSOs match. We create that by re-keying: seed one CSO/MVO first, then in a single later page obsolete
     # the seed CSO and introduce TWO new CSOs that both match the seeded MVO on employeeId.
     #
-    # In that one page: the obsolete seed CSO releases its join slot (Defect A), the first new CSO claims the
-    # slot as a pending (unflushed) join, and the second new CSO matches the same MVO. The database join-count
-    # cannot see the first CSO's pending join, so without the pending-join guard both new CSOs pass validation
-    # and their join writes collide on the filtered unique index
-    # (IX_ConnectedSystemObjects_ConnectedSystemId_MetaverseObjectId_Unique) as a raw 23505 that fails the
-    # whole synchronisation. With the guard, the second match fails cleanly as CouldNotJoinDueToExistingJoin
-    # and the run completes. The EF Core in-memory test provider does not enforce partial unique indexes and
-    # reflects in-memory joins in its count, so this defect only reproduces against real PostgreSQL.
+    # In that one page: the obsolete seed CSO releases its join slot (Defect A), and both new CSOs match the
+    # same MVO. Before the pending-join guard, the database join-count could not see the first CSO's pending
+    # join, so both new CSOs passed validation and their join writes collided on the filtered unique index
+    # (IX_ConnectedSystemObjects_ConnectedSystemId_MetaverseObjectId_Unique) as a raw 23505 that failed the
+    # whole synchronisation. With the guard, the second match failed cleanly as CouldNotJoinDueToExistingJoin.
+    # Since #3327 the join also looks from the MVO's side, as export matching does: each new CSO finds the other,
+    # still unjoined in the database, so NEITHER joins, and both fail cleanly as AmbiguousMatch, naming each
+    # other, whichever the page reaches first. The run must still complete with no raw constraint violation, and
+    # no MVO is projected for either. The EF Core in-memory test provider does not enforce partial unique
+    # indexes and reflects in-memory joins in its count, so the original defect only reproduces against real
+    # PostgreSQL.
     if ($Step -eq "SamePageJoinConflict" -or $Step -eq "All") {
-        Write-TestSection "Test 5b: Same-Page Join Conflict (intra-page CouldNotJoinDueToExistingJoin)"
+        Write-TestSection "Test 5b: Same-Page Join Conflict (both new CSOs fail as AmbiguousMatch)"
 
         Write-Host "Testing: after a seed MVO exists, re-keying it so two new same-system CSOs both match it in" -ForegroundColor Gray
-        Write-Host "  ONE sync page must not collide on the unique index; the second match fails cleanly" -ForegroundColor Gray
+        Write-Host "  ONE sync page must not collide on the unique index; neither joins, both fail cleanly" -ForegroundColor Gray
 
         $csvPath = "$(Get-IntegrationTestDataPath)/hr-users.csv"
         $spEmployeeId = "EMP900022"  # shared matching key: the seed and both re-keyed CSOs all carry it
@@ -1168,7 +1171,7 @@ try {
         Assert-ActivitySuccess -ActivityId $spImport.activityId -Name "CSV Import (SamePageJoinConflict - re-key)"
 
         Write-Host "  Synchronising the obsolete + two joins in a single page (must not crash on the unique index)..." -ForegroundColor Gray
-        # Do not assert overall success: exactly one CSO is expected to fail with a clean join-conflict error.
+        # Do not assert overall success: both new CSOs are expected to fail with a clean ambiguous-match error.
         # A raw 23505 (defect present) aborts the whole page; -Wait may surface that as a thrown failure, which
         # we translate into an explicit red result rather than letting it escape as an unhandled error.
         $spSyncFailed = $false
@@ -1185,27 +1188,29 @@ try {
             $spItems = @(Get-JIMActivity -Id $spSync.activityId -ExecutionItems)
             # errorType is always present on execution items (enum serialised as its name, "NotSet" when clean),
             # so this is safe under Set-StrictMode. errorMessage is omitted when null, so we never touch it.
-            $spJoinConflictErrors = @($spItems | Where-Object { $_.errorType -eq "CouldNotJoinDueToExistingJoin" })
-            $spUnexpectedErrors   = @($spItems | Where-Object { $_.errorType -and $_.errorType -ne "NotSet" -and $_.errorType -ne "CouldNotJoinDueToExistingJoin" })
+            $spAmbiguousErrors  = @($spItems | Where-Object { $_.errorType -eq "AmbiguousMatch" })
+            $spUnexpectedErrors = @($spItems | Where-Object { $_.errorType -and $_.errorType -ne "NotSet" -and $_.errorType -ne "AmbiguousMatch" })
 
-            # Count MVOs carrying the shared employeeId: exactly one must survive (the seeded MVO, now owned by
-            # the winning CSO); the losing CSO neither joined nor projected.
+            # Count MVOs from the re-keyed rows: neither new CSO joined or projected, so at most the seeded MVO
+            # remains (whether it does depends on the User type's deletion rule, now that its only connector is
+            # obsolete); a second would be a duplicate projected for one of the new CSOs.
             $spMvos = @(Get-JIMMetaverseObject -ObjectTypeName "User" -Search "SamePageRekey" -PageSize 20 -ErrorAction SilentlyContinue)
             $spRekeyMvos = @($spMvos | Where-Object { $_.displayName -match "SamePageRekey" })
+            $spProjected = @($spRekeyMvos | Where-Object { $_.displayName -match "SamePageRekey (Winner|Loser)" })
 
             if ($spUnexpectedErrors.Count -gt 0) {
                 $types = ($spUnexpectedErrors | ForEach-Object { $_.errorType }) -join ", "
                 Write-Host "  ✗ Synchronisation recorded an unexpected error type ($types) - a raw constraint violation may have leaked" -ForegroundColor Red
                 $testResults.Steps += @{ Name = "SamePageJoinConflict"; Success = $false; Error = "Unexpected error type(s) during same-page join: $types" }
             }
-            elseif ($spJoinConflictErrors.Count -eq 1 -and $spRekeyMvos.Count -eq 1) {
-                Write-Host "  ✓ Exactly one CSO failed cleanly with CouldNotJoinDueToExistingJoin; no raw constraint violation" -ForegroundColor Green
-                Write-Host "  ✓ Exactly one MVO survives (the losing CSO neither joined nor projected)" -ForegroundColor Green
+            elseif ($spAmbiguousErrors.Count -eq 2 -and $spRekeyMvos.Count -le 1 -and $spProjected.Count -eq 0) {
+                Write-Host "  ✓ Both new CSOs failed cleanly with AmbiguousMatch (#3327); no raw constraint violation" -ForegroundColor Green
+                Write-Host "  ✓ Neither new CSO joined or projected ($($spRekeyMvos.Count) re-keyed MVO(s) remain)" -ForegroundColor Green
                 $testResults.Steps += @{ Name = "SamePageJoinConflict"; Success = $true }
             }
             else {
-                Write-Host "  ✗ Expected 1 CouldNotJoinDueToExistingJoin and 1 surviving MVO; found $($spJoinConflictErrors.Count) conflict error(s), $($spRekeyMvos.Count) MVO(s)" -ForegroundColor Red
-                $testResults.Steps += @{ Name = "SamePageJoinConflict"; Success = $false; Error = "Found $($spJoinConflictErrors.Count) conflict error(s), $($spRekeyMvos.Count) MVO(s)" }
+                Write-Host "  ✗ Expected 2 AmbiguousMatch errors and no projected MVO; found $($spAmbiguousErrors.Count) ambiguous error(s), $($spRekeyMvos.Count) MVO(s), $($spProjected.Count) projected" -ForegroundColor Red
+                $testResults.Steps += @{ Name = "SamePageJoinConflict"; Success = $false; Error = "Found $($spAmbiguousErrors.Count) ambiguous error(s), $($spRekeyMvos.Count) MVO(s), $($spProjected.Count) projected" }
             }
         }
 

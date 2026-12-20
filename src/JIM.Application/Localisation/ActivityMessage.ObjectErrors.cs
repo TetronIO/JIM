@@ -92,6 +92,28 @@ public static partial class ActivityMessage
             items ?? Create(nameof(ActivityMessages.Verbatim), string.Empty), ImportOutcome(previewing));
     }
 
+    /// <summary>
+    /// An import join another unjoined object of the same Connected System also claims (#3327): both match one Metaverse
+    /// Object on the same Object Matching Rule, and JIM joins neither.
+    /// </summary>
+    /// <param name="metaverseObjectName">The Metaverse Object both match, by name or id.</param>
+    /// <param name="comparison">What the matching rule compares.</param>
+    /// <param name="matchedValue">The values this object matched on, already quoted.</param>
+    /// <param name="others">How many other objects match.</param>
+    /// <param name="connectedSystemName">The Connected System the objects are in.</param>
+    /// <param name="names">The other objects' names, already quoted; fewer than <paramref name="others"/> where not all are listed.</param>
+    /// <param name="previewing">Whether a preview describes what a synchronisation would do.</param>
+    public static JimMessage ImportSharedMatch(string metaverseObjectName, MessageArgument comparison, string matchedValue, int others,
+        string connectedSystemName, IReadOnlyList<string> names, bool previewing)
+    {
+        var listed = MatchedValues(names, others - names.Count);
+        return others == 1
+            ? Create(nameof(ActivityMessages.ImportSharedMatchOne), metaverseObjectName, comparison, matchedValue, connectedSystemName, listed,
+                ImportOutcome(previewing))
+            : Create(nameof(ActivityMessages.ImportSharedMatchMany), metaverseObjectName, comparison, matchedValue, Plain(others), connectedSystemName,
+                listed, ImportOutcome(previewing));
+    }
+
     private static JimMessage ImportOutcome(bool previewing) =>
         Create(previewing ? nameof(ActivityMessages.ImportOutcomeWouldNot) : nameof(ActivityMessages.ImportOutcomeWasNot));
 

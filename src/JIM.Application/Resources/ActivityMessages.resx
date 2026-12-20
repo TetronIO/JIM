@@ -1793,6 +1793,14 @@
     <value>'{0}' matches {1} on {2} ("{3}")</value>
     <comment>One rule's match inside ImportRuleDisagreement. {0}: the Synchronisation Rule's name, {1}: the Metaverse Object's name (or its id), {2}: what the rule compares (ComparisonEquals), {3}: the value it matched on.</comment>
   </data>
+  <data name="ImportSharedMatchOne" xml:space="preserve">
+    <value>This object matches {0} on {1} ("{2}"), but so does another Connected System Object in '{3}' that is not joined yet: {4}. JIM does not choose between them, so {5}. A Metaverse Object can join only one Connected System Object in each Connected System: correct the data, or the Object Matching Rules, so that only one object matches it.</value>
+    <comment>An error when an import join's Metaverse Object is matched, on the same Object Matching Rule, by one other unjoined object of the same Connected System. {0}: the Metaverse Object's name (or its id), {1}: what the rule compares (ComparisonEquals), {2}: the value this object matched on, {3}: the Connected System's name, {4}: the other object's name (quoted), {5}: one of ImportOutcomeWasNot and ImportOutcomeWouldNot.</comment>
+  </data>
+  <data name="ImportSharedMatchMany" xml:space="preserve">
+    <value>This object matches {0} on {1} ("{2}"), but so do {3} other Connected System Objects in '{4}' that are not joined yet: {5}. JIM does not choose between them, so {6}. A Metaverse Object can join only one Connected System Object in each Connected System: correct the data, or the Object Matching Rules, so that only one object matches it.</value>
+    <comment>As ImportSharedMatchOne, for several other objects. {3}: how many, as plain digits, {4}: the Connected System's name, {5}: their names (quoted, comma separated, ending with ProvisioningAmbiguityMoreValues where some are left out), {6}: the outcome.</comment>
+  </data>
   <data name="JoinedBySemicolon" xml:space="preserve">
     <value>{0}; {1}</value>
     <comment>Two items of a list, separated by a semicolon.</comment>
