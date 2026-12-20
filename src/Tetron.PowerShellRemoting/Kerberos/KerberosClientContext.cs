@@ -13,8 +13,16 @@ namespace Tetron.PowerShellRemoting.Kerberos;
 /// message sealer WinRM's <c>HTTP-Kerberos-session-encrypted</c> framing needs once the context is established.
 /// </summary>
 /// <remarks>
+/// <para>
 /// MIT GSSAPI only. The credential is held in memory by GSSAPI for the life of this object, and the password is
 /// copied into native memory only for the duration of the call that uses it, then cleared.
+/// </para>
+/// <para>
+/// Safe to dispose of from any thread, at any time, any number of times (#3339). A GSSAPI security context is not
+/// thread-safe, and freeing it while a call is using it crashes the whole process inside libgssapi_krb5. So every
+/// native call on the context, and the call that frees it, happens under one lock: disposal waits for a call already
+/// in progress, and a call after disposal is refused.
+/// </para>
 /// </remarks>
 public sealed class KerberosClientContext : IWinRMMessageSealer, IDisposable
 {
@@ -23,6 +31,7 @@ public sealed class KerberosClientContext : IWinRMMessageSealer, IDisposable
 
     private readonly KerberosCredential _credential;
     private readonly bool _ownsCredential;
+    private readonly Lock _sync = new();
     private bool _credentialReferenced;
     private IntPtr _targetName;
     private IntPtr _context;
@@ -75,10 +84,18 @@ public sealed class KerberosClientContext : IWinRMMessageSealer, IDisposable
     /// </summary>
     public byte[]? Step(ReadOnlySpan<byte> serviceToken)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        if (IsEstablished)
-            throw new InvalidOperationException("The Kerberos context is already established.");
+        lock (_sync)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            if (IsEstablished)
+                throw new InvalidOperationException("The Kerberos context is already established.");
 
+            return StepLocked(serviceToken);
+        }
+    }
+
+    private byte[]? StepLocked(ReadOnlySpan<byte> serviceToken)
+    {
         unsafe
         {
             fixed (byte* input = serviceToken)
@@ -109,31 +126,44 @@ public sealed class KerberosClientContext : IWinRMMessageSealer, IDisposable
     /// <inheritdoc />
     public SealedMessage Wrap(ReadOnlySpan<byte> plaintext)
     {
-        RequireEstablished();
-        return GssapiMessageSealing.Wrap(_context, plaintext);
+        lock (_sync)
+        {
+            RequireEstablished();
+            return GssapiMessageSealing.Wrap(_context, plaintext);
+        }
     }
 
     /// <inheritdoc />
     public byte[] Unwrap(ReadOnlySpan<byte> header, ReadOnlySpan<byte> data)
     {
-        RequireEstablished();
-        return GssapiMessageSealing.Unwrap(_context, header, data);
+        lock (_sync)
+        {
+            RequireEstablished();
+            return GssapiMessageSealing.Unwrap(_context, header, data);
+        }
     }
 
+    /// <summary>
+    /// Frees the context. Waits for a call on another thread that is using it to finish; a call after this is refused
+    /// with <see cref="ObjectDisposedException"/>.
+    /// </summary>
     public void Dispose()
     {
-        if (_disposed)
-            return;
-
-        _disposed = true;
-        if (_context != IntPtr.Zero)
-            GssapiNative.DeleteSecurityContext(out _, ref _context, IntPtr.Zero);
-        if (_targetName != IntPtr.Zero)
-            GssapiNative.ReleaseName(out _, ref _targetName);
-        if (_credentialReferenced)
+        lock (_sync)
         {
-            _credentialReferenced = false;
-            _credential.DangerousRelease();
+            if (_disposed)
+                return;
+
+            _disposed = true;
+            if (_context != IntPtr.Zero)
+                GssapiNative.DeleteSecurityContext(out _, ref _context, IntPtr.Zero);
+            if (_targetName != IntPtr.Zero)
+                GssapiNative.ReleaseName(out _, ref _targetName);
+            if (_credentialReferenced)
+            {
+                _credentialReferenced = false;
+                _credential.DangerousRelease();
+            }
         }
 
         if (_ownsCredential)
