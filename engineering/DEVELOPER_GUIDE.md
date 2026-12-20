@@ -1385,6 +1385,8 @@ Backing scripts: [`.github/scripts/check-apt-pins.ps1`](../.github/scripts/check
 
 The App's credentials are the `JIM_AUTOMATION_APP_ID` and `JIM_AUTOMATION_PRIVATE_KEY` repository secrets; the workflow mints a short-lived (1 hour) installation token from them per run, so nothing personal is stored or used. The App is scoped to Contents and Pull requests (read/write) on this repository only.
 
+**Runner.** These checks run on the self-hosted runners in the `tetron-trusted` org runner group, which runs only the workflow files on its allowlist. A new bot's workflow has to be added to that allowlist (`TetronIO/JIM/.github/workflows/<file>.yml@refs/heads/main`, an org admin change) when it is created, or its runs sit queued indefinitely with no error. `openssl-pin-check` did exactly that on its first run.
+
 **Adding a new pinned apt package** needs no change here: pin it as `pkg=version` in a production Dockerfile and the next run picks it up automatically, the same zero-config story as digest discovery.
 
 Evaluate an `apt-pin-check` PR the same way as a Docker digest update: review the package changelog, run the LDAP/AD integration tests for any libldap or krb5 change, then squash-merge.
