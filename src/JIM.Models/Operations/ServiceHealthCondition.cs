@@ -41,5 +41,12 @@ public enum ServiceHealthCondition
     /// The heartbeat is arriving, but most of the memory the service can draw on is in use. A service that runs out
     /// is stopped by the operating system part-way through its work, so this is the warning that comes first. Degraded.
     /// </summary>
-    MemoryLow
+    MemoryLow,
+
+    /// <summary>
+    /// The heartbeat is arriving, but the service is not in FIPS mode while another part of JIM is. A deployment with
+    /// FIPS mode on anywhere is meant to have it everywhere, so a part without it is out of step: usually a container
+    /// started without the setting, or one running an older image. Degraded.
+    /// </summary>
+    FipsModeMismatch
 }

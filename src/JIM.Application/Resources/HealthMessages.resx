@@ -61,4 +61,8 @@
   <data name="DurationDaysOther" xml:space="preserve">
     <value>{0} days</value>
   </data>
+  <data name="FipsModeMismatch" xml:space="preserve">
+    <value>Not in FIPS mode</value>
+    <comment>A service is not in FIPS mode while another part of JIM is.</comment>
+  </data>
 </root>

@@ -175,6 +175,13 @@ A `Groups` line limits the key exchange groups to those listed, in order of pref
 
     Then restart JIM: `sudo systemctl restart jim.service`, or for a rootless installation, `jim-systemctl restart jim.service` (see [Rootless commands](podman.md#rootless-commands)). An upgrade replaces `jim.yaml`, so carry the addition into each new release's copy.
 
+In [FIPS mode](cryptography.md#fips-140-3), JIM uses its own OpenSSL configuration and refuses to start with `OPENSSL_CONF` set. Instead, mount a file holding only the settings to change into each container at `/etc/jim/fips/conf.d/tls.cnf`, in the same way, without `OPENSSL_CONF`:
+
+```ini
+[system_default_sect]
+MinProtocol = TLSv1.3
+```
+
 ## :material-file-certificate-outline: A Certificate the Installer Creates
 
 `setup.sh` writes these files to `tls/`:

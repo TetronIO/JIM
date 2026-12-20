@@ -139,7 +139,7 @@ The integration harness then runs as designed, Samba AD included: `Build-SambaIm
 
 ## Scripting
 
-Use PowerShell (`.ps1`) for ALL automation, integration tests, and utility scripts; it is cross-platform. Never create bash/shell scripts for project automation. Exceptions: `.devcontainer/setup.sh` (runs during container creation) and `.claude/hooks/session-start.sh` (runs during sandbox bootstrap, before PowerShell exists).
+Use PowerShell (`.ps1`) for ALL automation, integration tests, and utility scripts; it is cross-platform. Never create bash/shell scripts for project automation. Exceptions: `.devcontainer/setup.sh` (runs during container creation), `.claude/hooks/session-start.sh` (runs during sandbox bootstrap, before PowerShell exists) and `docker/fips/jim-entrypoint.sh` (every JIM image's entrypoint, which runs inside the image, where no PowerShell is installed; keep it POSIX `sh`).
 
 ## Design Principles
 

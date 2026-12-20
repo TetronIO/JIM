@@ -14,6 +14,7 @@ using JIM.Models.Exceptions;
 using JIM.Models.Logic;
 using JIM.Models.Preview;
 using JIM.Models.Staging;
+using JIM.Models.Transactional;
 
 namespace JIM.Application.Servers.Preview;
 
@@ -186,6 +187,11 @@ public class ObjectMatchingPreviewAdapter : IConfigurationChangePreviewAdapter
         if (configuration.StoredProposal.DescribesSameMatchingAs(proposal))
             yield break;
 
+        // What each expression-sourced rule computes for the unjoined objects, built once per matching configuration for
+        // the checks for a shared match (#3327), rather than once per object.
+        var storedIndexes = new SharedMatchIndexes();
+        var proposedIndexes = new SharedMatchIndexes();
+
         foreach (var objectTypeId in AffectedObjectTypeIds(proposal, configuration))
         {
             var importRules = configuration.SyncRules
@@ -241,8 +247,8 @@ public class ObjectMatchingPreviewAdapter : IConfigurationChangePreviewAdapter
                     if (scopedImportRules == null)
                         continue;
 
-                    var storedOutcome = await MatchAsync(cso, configuration.StoredProposal, configuration, scopedImportRules);
-                    var proposedOutcome = await MatchAsync(cso, proposal, configuration, scopedImportRules);
+                    var storedOutcome = await MatchAsync(cso, configuration.StoredProposal, configuration, scopedImportRules, importRules, storedIndexes);
+                    var proposedOutcome = await MatchAsync(cso, proposal, configuration, scopedImportRules, importRules, proposedIndexes);
 
                     var delta = Describe(cso, storedOutcome, proposedOutcome, configuration.ConnectedSystem.Id, objectTypeName);
                     if (delta != null)
@@ -288,6 +294,69 @@ public class ObjectMatchingPreviewAdapter : IConfigurationChangePreviewAdapter
         ConnectedSystemObject cso,
         ObjectMatchingProposal proposal,
         MatchingConfiguration configuration,
+        List<SyncRule> scopedImportRules,
+        List<SyncRule> importRules,
+        SharedMatchIndexes sharedMatchIndexes)
+    {
+        var outcome = await MatchAloneAsync(cso, proposal, configuration, scopedImportRules);
+        if (outcome.Kind != MatchKind.Match || outcome.Checks == null)
+            return outcome;
+
+        // Another unjoined object the same rule finds this Metaverse Object for: the run joins neither (#3327).
+        var objectType = configuration.ObjectTypesById.GetValueOrDefault(cso.TypeId) ?? cso.Type;
+        if (objectType == null)
+            return outcome;
+
+        foreach (var (syncRule, match) in outcome.Checks)
+        {
+            var shared = await sharedMatchIndexes.FindAsync(_application.ObjectMatching, _application.SyncRepo, cso, match,
+                configuration.ConnectedSystem, objectType, importRules, syncRule);
+            if (shared != null)
+                return new MatchOutcome(MatchKind.Ambiguous, null, match.Resolution.Values, Candidates: shared.Candidates);
+        }
+
+        return outcome;
+    }
+
+    /// <summary>
+    /// The run's per-rule expression indexes for the checks for a shared match (#3327), kept by what an index depends on
+    /// (the Object Type, the expression, the Metaverse attribute it converts to and case) rather than by rule id: a
+    /// proposed rule not saved yet has no id, and each object's rules are materialised afresh.
+    /// </summary>
+    private sealed class SharedMatchIndexes
+    {
+        private readonly Dictionary<(int ObjectTypeId, string Expression, int? MetaverseAttributeId, bool CaseSensitive), ExpressionMatchValueIndex> _indexes = [];
+
+        public async Task<SharedImportMatch?> FindAsync(ObjectMatchingServer matching, JIM.Data.Repositories.ISyncRepository repository,
+            ConnectedSystemObject cso, ImportMatch match, ConnectedSystem connectedSystem, ConnectedSystemObjectType objectType,
+            List<SyncRule> importRules, SyncRule? syncRule)
+        {
+            var expression = match.Rule.Sources.Count == 1 ? match.Rule.Sources[0].Expression : null;
+            if (string.IsNullOrWhiteSpace(expression))
+                return await matching.FindSharedImportMatchAsync(repository, cso, match, connectedSystem, objectType, importRules, syncRule);
+
+            var key = (objectType.Id, expression, match.Rule.TargetMetaverseAttribute?.Id, match.Rule.CaseSensitive);
+            var scratch = new Dictionary<(int ObjectMatchingRuleId, int ConnectedSystemObjectTypeId), ExpressionMatchValueIndex>();
+            if (_indexes.TryGetValue(key, out var built))
+                scratch[(match.Rule.Id, objectType.Id)] = built;
+
+            var shared = await matching.FindSharedImportMatchAsync(repository, cso, match, connectedSystem, objectType, importRules, syncRule,
+                expressionIndexes: scratch);
+            if (scratch.TryGetValue((match.Rule.Id, objectType.Id), out var index))
+                _indexes[key] = index;
+            return shared;
+        }
+    }
+
+    /// <summary>
+    /// What the matching engine finds for one object under one matching configuration, before the check for a shared
+    /// match. Each group of rules is evaluated on its own, as the run does (#2823): import rules that find different
+    /// Metaverse Objects are an ambiguous match, whatever order they load in.
+    /// </summary>
+    private async Task<MatchOutcome> MatchAloneAsync(
+        ConnectedSystemObject cso,
+        ObjectMatchingProposal proposal,
+        MatchingConfiguration configuration,
         List<SyncRule> scopedImportRules)
     {
         var matches = new List<ImportRuleMatch>();
@@ -317,7 +386,7 @@ public class ObjectMatchingPreviewAdapter : IConfigurationChangePreviewAdapter
         }
 
         if (typeMatch != null)
-            return new MatchOutcome(MatchKind.Match, typeMatch.MetaverseObject, typeMatch.Resolution.Values);
+            return new MatchOutcome(MatchKind.Match, typeMatch.MetaverseObject, typeMatch.Resolution.Values, Checks: [(null, typeMatch)]);
 
         var disagreement = ObjectMatchingServer.DescribeImportRuleDisagreement(matches, previewing: true);
         if (disagreement != null)
@@ -326,7 +395,8 @@ public class ObjectMatchingPreviewAdapter : IConfigurationChangePreviewAdapter
 
         return matches.Count == 0
             ? MatchOutcome.NoMatch
-            : new MatchOutcome(MatchKind.Match, matches[0].Match.MetaverseObject, matches[0].Match.Resolution.Values);
+            : new MatchOutcome(MatchKind.Match, matches[0].Match.MetaverseObject, matches[0].Match.Resolution.Values,
+                Checks: [.. matches.Select(m => ((SyncRule?)m.SyncRule, m.Match))]);
     }
 
     /// <summary>
@@ -420,12 +490,15 @@ public class ObjectMatchingPreviewAdapter : IConfigurationChangePreviewAdapter
     /// <param name="MatchValues">What the deciding rule computed, so a row shows the value it matched on.</param>
     /// <param name="FailureMessage">Why a rule could not be worked out, for <see cref="MatchKind.Failed"/>.</param>
     /// <param name="Candidates">The identities an <see cref="MatchKind.Ambiguous"/> match found (#2052).</param>
+    /// <param name="Checks">For a <see cref="MatchKind.Match"/>, each match it rests on with the import rule that made it, to
+    /// be checked for other objects that share it (#3327).</param>
     private record MatchOutcome(
         MatchKind Kind,
         MetaverseObject? MetaverseObject,
         IReadOnlyList<object>? MatchValues = null,
         string? FailureMessage = null,
-        IReadOnlyList<ActivityRunProfileExecutionItemMatchCandidate>? Candidates = null)
+        IReadOnlyList<ActivityRunProfileExecutionItemMatchCandidate>? Candidates = null,
+        IReadOnlyList<(SyncRule? SyncRule, ImportMatch Match)>? Checks = null)
     {
 
         public static readonly MatchOutcome NoMatch = new(MatchKind.NoMatch, null);

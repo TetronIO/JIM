@@ -3,6 +3,7 @@
 
 using JIM.Application;
 using JIM.InMemoryData;
+using JIM.Models.Activities;
 using JIM.Models.Core;
 using JIM.Models.Logic;
 using JIM.Models.Staging;
@@ -274,6 +275,77 @@ public class ObjectMatchingTesterTests
             [new AttributeSample("employeeNumber", ["48213"])], lookUp: true, testedObject: tested);
 
         Assert.That(result.Lookup!.Outcome, Is.EqualTo(ObjectMatchingLookupOutcome.AlreadyJoined));
+    }
+
+    /// <summary>
+    /// #3327: another unjoined object of the Connected System holds the value too, so a synchronisation would join neither.
+    /// The tester says so, naming the other object, rather than predicting a join.
+    /// </summary>
+    [Test]
+    public async Task TestAsync_AnotherUnjoinedObjectHoldsTheValue_IsAmbiguousNamingItAsync()
+    {
+        SeedMvo("Jo Bloggs", (EmployeeId, "48213"));
+        var other = SeedObject("48213");
+
+        var result = await _jim.ObjectMatching.TestAsync(AttributeRule(EmployeeNumber, EmployeeId), NamedPersonType,
+            [new AttributeSample("employeeNumber", ["48213"])], lookUp: true);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Lookup!.Outcome, Is.EqualTo(ObjectMatchingLookupOutcome.Ambiguous));
+            Assert.That(result.Lookup.Candidates.Select(c => c.CandidateId), Is.EqualTo(new[] { other.Id }));
+            Assert.That(result.Lookup.Candidates.Single().CandidateKind, Is.EqualTo(MatchCandidateKind.ConnectedSystemObject));
+            Assert.That(result.Lookup.Description, Does.Contain("not joined yet").And.Contain("'HR'").And.Contain("48213"));
+        }
+    }
+
+    /// <summary>
+    /// #3327: the object tested is the only one holding the value, so it is not its own rival; one that is obsolete, or
+    /// joined to another identity, could never take the identity either.
+    /// </summary>
+    [TestCase("tested")]
+    [TestCase("obsolete")]
+    [TestCase("joinedElsewhere")]
+    public async Task TestAsync_NoOtherObjectCouldTakeTheIdentity_WouldJoinAsync(string other)
+    {
+        var identity = SeedMvo("Jo Bloggs", (EmployeeId, "48213"));
+        var tested = SeedObject("48213");
+        if (other == "obsolete")
+            SeedObject("48213").Status = ConnectedSystemObjectStatus.Obsolete;
+        if (other == "joinedElsewhere")
+        {
+            var elsewhere = SeedMvo("Someone Else", (EmployeeId, "11111"));
+            var joined = SeedObject("48213");
+            joined.MetaverseObjectId = elsewhere.Id;
+            joined.MetaverseObject = elsewhere;
+            joined.JoinType = ConnectedSystemObjectJoinType.Joined;
+        }
+
+        var result = await _jim.ObjectMatching.TestAsync(AttributeRule(EmployeeNumber, EmployeeId), NamedPersonType,
+            [new AttributeSample("employeeNumber", ["48213"])], lookUp: true, testedObject: tested);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Lookup!.Outcome, Is.EqualTo(ObjectMatchingLookupOutcome.WouldJoin));
+            Assert.That(result.Lookup.MetaverseObjectId, Is.EqualTo(identity.Id));
+        }
+    }
+
+    private static readonly ConnectedSystemObjectType NamedPersonType = new()
+    {
+        Id = PersonType.Id, Name = "person", ConnectedSystemId = ConnectedSystemId, Attributes = [EmployeeNumber, Mail, HireDate],
+        ConnectedSystem = new ConnectedSystem { Id = ConnectedSystemId, Name = "HR" }
+    };
+
+    /// <summary>An unjoined object of the person type in the Connected System, holding the employee number.</summary>
+    private ConnectedSystemObject SeedObject(string employeeNumber)
+    {
+        var cso = Cso((EmployeeNumber, employeeNumber));
+        cso.ConnectedSystemId = ConnectedSystemId;
+        cso.Type = NamedPersonType;
+        cso.Status = ConnectedSystemObjectStatus.Normal;
+        _syncRepo.SeedConnectedSystemObject(cso);
+        return cso;
     }
 
     #endregion

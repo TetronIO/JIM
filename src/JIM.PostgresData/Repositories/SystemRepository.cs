@@ -318,7 +318,9 @@ internal sealed class SystemRepository : ISystemRepository
             BulkSqlHelpers.NullableParam(heartbeat.Detail, NpgsqlDbType.Text),
             BulkSqlHelpers.NullableParam(heartbeat.ProcessMemoryBytes, NpgsqlDbType.Bigint),
             BulkSqlHelpers.NullableParam(heartbeat.MemoryTotalBytes, NpgsqlDbType.Bigint),
-            BulkSqlHelpers.NullableParam(heartbeat.MemoryAvailableBytes, NpgsqlDbType.Bigint));
+            BulkSqlHelpers.NullableParam(heartbeat.MemoryAvailableBytes, NpgsqlDbType.Bigint),
+            heartbeat.FipsMode,
+            BulkSqlHelpers.NullableParam(heartbeat.FipsProviderVersion, NpgsqlDbType.Text));
     }
 
     /// <inheritdoc />

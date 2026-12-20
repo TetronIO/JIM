@@ -17,8 +17,9 @@ public class ServiceHealthReport
     public List<ServiceHealth> Services { get; set; } = [];
 
     /// <summary>
-    /// The worst status among <see cref="Services"/>: what a monitoring script alerts on and what the strip's header
-    /// summarises. Which condition raised it is on the service concerned.
+    /// The worst status among <see cref="Services"/>, and at least Degraded when <see cref="WebFipsModeMismatch"/>:
+    /// what a monitoring script alerts on and what the strip's header summarises. Which condition raised it is on the
+    /// service concerned.
     /// </summary>
     public ServiceHealthStatus Overall { get; set; }
 
@@ -27,6 +28,22 @@ public class ServiceHealthReport
     /// one the administrator is looking at.
     /// </summary>
     public string WebVersion { get; set; } = null!;
+
+    /// <summary>
+    /// Whether the web tier that produced this report runs in FIPS mode. The web tier writes no heartbeat of its own,
+    /// so its mode is reported here, beside <see cref="WebVersion"/>.
+    /// </summary>
+    public bool WebFipsMode { get; set; }
+
+    /// <summary>The FIPS provider version the web tier runs when <see cref="WebFipsMode"/> is true; null otherwise.</summary>
+    public string? WebFipsProviderVersion { get; set; }
+
+    /// <summary>
+    /// Whether the web tier that produced this report is out of step with the rest of JIM on FIPS mode: not in it,
+    /// while a running service is. The web tier has no entry in <see cref="Services"/>, so this is where that is said;
+    /// it also makes <see cref="Overall"/> at least Degraded.
+    /// </summary>
+    public bool WebFipsModeMismatch { get; set; }
 
     /// <summary>
     /// The moment (UTC) the verdicts were derived. Every "last seen n seconds ago" in the report is relative to it.

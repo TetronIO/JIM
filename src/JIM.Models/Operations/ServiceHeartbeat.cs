@@ -97,4 +97,17 @@ public class ServiceHeartbeat
     /// file cache the system can reclaim as available. Null when the instance could not read it.
     /// </summary>
     public long? MemoryAvailableBytes { get; set; }
+
+    /// <summary>
+    /// Whether the instance runs in FIPS mode: every cryptographic operation through the validated OpenSSL FIPS
+    /// Provider, approved mode only. A service asked for FIPS mode that is not in it refuses to start, so a running
+    /// instance reporting false was not asked for it.
+    /// </summary>
+    public bool FipsMode { get; set; }
+
+    /// <summary>
+    /// The version of the FIPS provider the instance runs when <see cref="FipsMode"/> is true; null otherwise.
+    /// </summary>
+    [MaxLength(50)]
+    public string? FipsProviderVersion { get; set; }
 }

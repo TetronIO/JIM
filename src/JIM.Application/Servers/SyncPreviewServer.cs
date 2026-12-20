@@ -855,7 +855,7 @@ public class SyncPreviewServer
             // object it leaves joined.
             if (!cso.MetaverseObjectId.HasValue && context.MatchingMode == ObjectMatchingRuleMode.ConnectedSystem)
             {
-                var typeJoin = await ProbeForJoinAsync(cso, [], objectTypes, context.MatchingMode, guardedRepository, result);
+                var typeJoin = await ProbeForJoinAsync(cso, [], context, result);
                 if (result.HasBlockingErrors)
                     return result;
 
@@ -1011,7 +1011,7 @@ public class SyncPreviewServer
         else
         {
             // The match a would-be join is made on (#2052), named on the inbound summary and on the Joined node.
-            var joinMatch = await ProbeForJoinAsync(cso, inScopeRules, objectTypes, context.MatchingMode, guardedRepository, result);
+            var joinMatch = await ProbeForJoinAsync(cso, inScopeRules, context, result);
             if (result.HasBlockingErrors)
                 return result;
 
@@ -2787,6 +2787,12 @@ public class SyncPreviewServer
         public Dictionary<int, List<string>> ProbedSystemNamesByGenerationId { get; } = [];
 
         /// <summary>
+        /// What each expression-sourced Object Matching Rule computes for the unjoined objects of a type, built the first
+        /// time a predicted join's check for a shared match needs it (#3327), so a full-system preview builds it once.
+        /// </summary>
+        public Dictionary<(int ObjectMatchingRuleId, int ConnectedSystemObjectTypeId), ExpressionMatchValueIndex> SharedMatchExpressionIndexes { get; } = [];
+
+        /// <summary>
         /// Per generated mapping (keyed on <c>SyncRuleMappingGeneration.Id</c>), the values built from it that are checked
         /// before it is issued (Generated Value Forms, #2023), described once from this context's own export rules on
         /// first need, as the run describes them.
@@ -2868,11 +2874,12 @@ public class SyncPreviewServer
     private async Task<ImportMatch?> ProbeForJoinAsync(
         ConnectedSystemObject cso,
         List<SyncRule> inScopeRules,
-        List<ConnectedSystemObjectType> objectTypes,
-        ObjectMatchingRuleMode matchingMode,
-        ISyncRepository guardedRepository,
+        CsoPreviewContext context,
         SyncPreviewResult result)
     {
+        var objectTypes = context.ObjectTypes;
+        var matchingMode = context.MatchingMode;
+        var guardedRepository = context.GuardedRepository;
         // The rules the run consults, and only those (SyncTaskProcessorBase.AttemptJoinAsync; #2176): in simple mode the
         // object type's own, each carrying its own Metaverse Object Type, whether or not an import rule applies; in
         // advanced mode each in-scope import rule's own, never the type's, which a switch to advanced mode keeps for a
@@ -2935,7 +2942,7 @@ public class SyncPreviewServer
         }
 
         if (typeMatch != null)
-            return typeMatch;
+            return await IsSharedMatchAsync(cso, [(null, typeMatch)], context, result) ? null : typeMatch;
 
         // Rules that find different Metaverse Objects block the object, as the run reports them (#2823).
         var disagreement = ObjectMatchingServer.DescribeImportRuleDisagreement(matches, previewing: true);
@@ -2951,7 +2958,49 @@ public class SyncPreviewServer
             return null;
         }
 
-        return matches.Count > 0 ? matches[0].Match : null;
+        if (matches.Count == 0)
+            return null;
+        return await IsSharedMatchAsync(cso, [.. matches.Select(m => ((SyncRule?)m.SyncRule, m.Match))], context, result) ? null : matches[0].Match;
+    }
+
+    /// <summary>
+    /// Whether another unjoined object of the Connected System shares the join (#3327), as the run checks it
+    /// (<c>SyncTaskProcessorBase.ThrowIfSharedMatchAsync</c>); when one does, the AmbiguousMatch the run would record is
+    /// added to the result's Errors.
+    /// </summary>
+    private async Task<bool> IsSharedMatchAsync(ConnectedSystemObject cso, IReadOnlyList<(SyncRule? SyncRule, ImportMatch Match)> matchesToCheck,
+        CsoPreviewContext context, SyncPreviewResult result)
+    {
+        var objectType = context.ObjectTypes.FirstOrDefault(type => type.Id == cso.TypeId) ?? cso.Type;
+        if (objectType == null)
+            return false;
+
+        // The names the preview holds are those export rules target; a system nothing exports to is named from the database.
+        if (!context.SystemNames.ContainsKey(context.ConnectedSystemId) &&
+            (await context.GuardedRepository.GetConnectedSystemNamesAsync()).TryGetValue(context.ConnectedSystemId, out var systemName))
+            context.SystemNames[context.ConnectedSystemId] = systemName;
+        var connectedSystem = new ConnectedSystem { Id = context.ConnectedSystemId, Name = context.SystemNames.GetValueOrDefault(context.ConnectedSystemId) ?? string.Empty };
+        var importSyncRules = context.SyncRules
+            .Where(syncRule => syncRule.Direction == SyncRuleDirection.Import && syncRule.ConnectedSystemObjectTypeId == cso.TypeId)
+            .ToList();
+        foreach (var (syncRule, match) in matchesToCheck)
+        {
+            var shared = await Application.ObjectMatching.FindSharedImportMatchAsync(context.GuardedRepository, cso, match, connectedSystem, objectType,
+                importSyncRules, syncRule, expressionIndexes: context.SharedMatchExpressionIndexes);
+            if (shared == null)
+                continue;
+
+            result.Errors.Add(new SyncPreviewMessage
+            {
+                Code = SyncPreviewMessageCode.AmbiguousMatch,
+                LocalisedDetail = ObjectMatchingServer.DescribeSharedImportMatchMessage(shared, connectedSystem.Name, previewing: true),
+                ConnectedSystemId = cso.ConnectedSystemId,
+                MatchCandidates = [.. shared.Candidates]
+            });
+            return true;
+        }
+
+        return false;
     }
 
     /// <summary>

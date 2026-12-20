@@ -6,25 +6,33 @@
     Starts JIM with OpenSSL in FIPS mode and checks that it works.
 
 .DESCRIPTION
-    The FIPS-mode check (issue #256, Phase 1). JIM performs no cryptography of its own: .NET hands every operation to
-    OpenSSL. With OpenSSL in FIPS mode, anything the FIPS module does not offer is refused, so a change that makes JIM
-    ask for an unapproved algorithm, a short key or a non-FIPS provider fails here, at the pull request that makes it,
-    rather than at an organisation that runs JIM against a validated module.
+    The FIPS-mode check (issue #256). JIM performs no cryptography of its own: .NET hands every operation to OpenSSL.
+    JIM's images carry the validated OpenSSL FIPS Provider, and JIM_FIPS_MODE=true runs every container in approved
+    mode only, where anything the module does not offer is refused. A change that makes JIM ask for an unapproved
+    algorithm or a short key, or that breaks how the images turn FIPS mode on, fails here.
 
     It starts the development stack (docker-compose.yml, docker-compose.override.yml) with docker-compose.fips.yml over
-    it, from empty volumes of its own, and checks:
+    it, from empty volumes of its own. That overlay only sets JIM_FIPS_MODE=true, so what runs is what an organisation
+    runs: the shipped images, their entrypoint (which installs the module and runs its self-tests at every start) and
+    their OpenSSL configuration. It checks:
 
-      1. Each JIM container (web, worker, scheduler) is in FIPS mode: the FIPS provider active, nothing beside it but
-         the base provider, and MD5 refused. A check that ran outside FIPS mode would pass without proving anything.
-      2. JIM starts: migrations, seeding and a new encryption key, and answers ready.
-      3. API keys: JIM accepts the infrastructure API key it hashed at start-up (SHA-256), and refuses another.
-      4. Stored secrets: the first configuration change makes JIM generate the configuration change hash key and store
+      1. JIM starts: migrations, seeding and a new encryption key, and answers ready.
+      2. Each JIM container (web, worker, scheduler) is in FIPS mode as its OpenSSL configuration sets it up: the FIPS
+         provider active at the validated version, nothing beside it but the base provider, and MD5 refused. A check
+         that ran outside FIPS mode would pass without proving anything.
+      3. JIM reports FIPS mode itself: the service health API says the web tier and every service are in FIPS mode at
+         the validated provider version, which each process read from OpenSSL inside itself at start-up.
+      4. API keys: JIM accepts the infrastructure API key it hashed at start-up (SHA-256), and refuses another.
+      5. Stored secrets: the first configuration change makes JIM generate the configuration change hash key and store
          it encrypted (AES-256-GCM); the second reads it back. The stored value must be encrypted, and the same after
          the second change, since JIM replaces a key it cannot decrypt.
-      5. Sign-in: a person signs in through the identity provider (the development realm's admin), so JIM exchanges
+      6. Sign-in: a person signs in through the identity provider (the development realm's admin), so JIM exchanges
          the code, validates the identity provider's RS256 token and protects the session cookie, then reads the cookie
          back on the next request. Driven over HTTP, without a browser.
-      6. No JIM container logged an error, or restarted.
+      7. No JIM container logged an error, or restarted.
+      8. JIM refuses to start when FIPS mode cannot be in force: with the switch on, a worker container whose module
+         differs from the one the image was built with, one whose OpenSSL configuration also loads the default
+         provider, and one given an OPENSSL_CONF of its own, each exit with JIM's refusal code (78) and say why. These run the image on its own, without the stack.
 
     Each container's log is saved to -OutputPath, and a summary written to the job summary in GitHub Actions. The stack
     and its volumes are removed at the end unless -KeepRunning.
@@ -33,8 +41,8 @@
     --no-build), a .env in the repository root, and nothing else running under the container names the development
     stack uses.
 
-.PARAMETER ModuleDirectory
-    The folder Build-FipsProvider.ps1 wrote fips.so and fipsmodule.cnf to.
+.PARAMETER WorkerImage
+    The worker image the refusal checks run on their own. Defaults to the name the development compose file builds.
 
 .PARAMETER OutputPath
     Where to save each container's log. Created if missing.
@@ -44,16 +52,15 @@
     the same project name and files.
 
 .EXAMPLE
-    ./test/ci/fips/Build-FipsProvider.ps1 -Version 3.1.2 -OutputPath /tmp/fips-3.1.2
-    ./test/ci/fips/Invoke-FipsModeCheck.ps1 -ModuleDirectory /tmp/fips-3.1.2 -OutputPath /tmp/fips-check
+    docker compose build jim.web jim.worker jim.scheduler
+    ./test/ci/fips/Invoke-FipsModeCheck.ps1 -OutputPath /tmp/fips-check
 #>
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)]
-    [string]$ModuleDirectory,
-
-    [Parameter(Mandatory)]
     [string]$OutputPath,
+
+    [string]$WorkerImage = 'jim-worker:latest',
 
     [switch]$KeepRunning
 )
@@ -68,6 +75,17 @@ $projectName = 'jim-fips-check'
 $jimUrl = 'http://localhost:5200'
 $jimContainers = @('jim.web', 'jim.worker', 'jim.scheduler')
 $results = [System.Collections.Generic.List[object]]::new()
+
+# The validated module JIM ships, as JIM.Utilities.FipsModeEvaluator names it, and the exit code a JIM service uses
+# when it refuses to start because FIPS mode is not in force (FipsModeGuard.RefusedExitCode, and the entrypoint's).
+$validatedProviderVersion = '3.5.9'
+$refusedExitCode = 78
+
+# The shipped OpenSSL as the images' entrypoint sets it up for JIM in FIPS mode. docker exec does not pass through the
+# entrypoint, so a command run that way names the same library, configuration and module folder itself. The
+# configuration includes the module configuration the entrypoint wrote at start-up, so this also checks that file.
+$fipsOpenSsl = 'LD_LIBRARY_PATH=/opt/jim-openssl/lib OPENSSL_CONF=/etc/jim/fips/openssl.cnf ' +
+    'OPENSSL_MODULES=/opt/jim-openssl/lib/ossl-modules /opt/jim-openssl/bin/openssl'
 
 function Write-Step {
     param([string]$Message)
@@ -199,17 +217,125 @@ function Invoke-Psql {
 
 function Assert-FipsMode {
     foreach ($container in $jimContainers) {
-        $listing = Invoke-Docker -Arguments @('exec', $container, 'openssl', 'list', '-providers')
+        $listing = Invoke-Docker -Arguments @('exec', $container, 'sh', '-c', "$fipsOpenSsl list -providers")
         $providers = @(Get-OpenSslProvider -Listing $listing)
         $verdict = Test-FipsOnlyProvider -Provider $providers
         if (-not $verdict.Passed) { throw "$container is not in FIPS mode: $($verdict.Reason)`n$listing" }
 
-        $null = Invoke-Docker -Arguments @('exec', $container, 'sh', '-c', 'echo check | openssl md5') -AllowFailure
+        $fips = $providers | Where-Object { $_.Name -match '\bFIPS\b' } | Select-Object -First 1
+        if ($fips.Version -ne $validatedProviderVersion) {
+            throw "$container runs FIPS provider $($fips.Version), not the validated $validatedProviderVersion."
+        }
+
+        $null = Invoke-Docker -Arguments @('exec', $container, 'sh', '-c', "echo check | $fipsOpenSsl md5") -AllowFailure
         if ($LASTEXITCODE -eq 0) { throw "$container computed an MD5 digest, which the FIPS module refuses: it is not in FIPS mode." }
 
-        $fips = $providers | Where-Object { $_.Name -match '\bFIPS\b' } | Select-Object -First 1
         Add-Result "FIPS mode: $container" "$($fips.Name) $($fips.Version) active, nothing beside it but base; MD5 refused"
     }
+}
+
+# What JIM says about itself, which is what an administrator sees. Each process read it from OpenSSL inside itself at
+# start-up, so this is the check that the running .NET process, not just a shell in its container, is in FIPS mode.
+function Assert-ReportedFipsMode {
+    param([string]$ApiKey)
+    $client = New-HttpClient
+    try {
+        $report = $null
+        Wait-Until -Description 'Worker and Scheduler heartbeats report their FIPS mode' -TimeoutMinutes 3 -Condition {
+            $response = Send-Request -Client $client -Method GET -Uri "$jimUrl/api/v1/system/health" -Bearer $ApiKey
+            if ($response.Status -ne 200) { return $false }
+            $script:report = $response.Body | ConvertFrom-Json
+            @($script:report.services | Where-Object { $null -ne $_.fipsMode }).Count -ge 2
+        }
+        $report = $script:report
+
+        $problems = [System.Collections.Generic.List[string]]::new()
+        if (-not $report.webFipsMode -or $report.webFipsProviderVersion -ne $validatedProviderVersion) {
+            $problems.Add("web: fipsMode $($report.webFipsMode), provider $($report.webFipsProviderVersion)")
+        }
+        foreach ($service in @($report.services | Where-Object { $null -ne $_.fipsMode })) {
+            if (-not $service.fipsMode -or $service.fipsProviderVersion -ne $validatedProviderVersion) {
+                $problems.Add("$($service.service): fipsMode $($service.fipsMode), provider $($service.fipsProviderVersion)")
+            }
+        }
+        if ($problems.Count -gt 0) {
+            throw "JIM does not report FIPS mode at the validated provider $validatedProviderVersion everywhere:`n$($problems -join "`n")"
+        }
+        Add-Result 'Reported FIPS mode' "the web tier and every service report FIPS mode, provider $validatedProviderVersion"
+    }
+    finally { $client.Dispose() }
+}
+
+# Runs the worker image on its own with the switch on and one thing broken, and requires JIM's refusal: the refusal
+# exit code, and the reason on standard error. -Mount takes docker run --mount values for what is replaced, and
+# -Environment extra NAME=value settings.
+function Assert-Refusal {
+    param(
+        [Parameter(Mandatory)]
+        [string]$Check,
+
+        [string[]]$Mount = @(),
+
+        [string[]]$Environment = @(),
+
+        [Parameter(Mandatory)]
+        [string]$ExpectedMessage
+    )
+    $arguments = @('run', '--rm', '--read-only', '--tmpfs', '/tmp', '-e', 'JIM_FIPS_MODE=true')
+    foreach ($value in $Mount) { $arguments += @('--mount', $value) }
+    foreach ($value in $Environment) { $arguments += @('-e', $value) }
+    $output = Invoke-Docker -Arguments ($arguments + @($WorkerImage)) -AllowFailure
+    $exitCode = $LASTEXITCODE
+    if ($exitCode -ne $refusedExitCode) {
+        throw "With $Check, the worker exited $exitCode rather than refusing with $refusedExitCode.`n$output"
+    }
+    if ($output -notmatch $ExpectedMessage) {
+        throw "With $Check, the worker refused but did not say why (expected /$ExpectedMessage/).`n$output"
+    }
+    Add-Result "Refusal: $Check" "the worker refused to start (exit $refusedExitCode) and said why"
+}
+
+function Assert-RefusesBrokenFipsMode {
+    $scratch = Join-Path ([System.IO.Path]::GetTempPath()) "jim-fips-refusal-$([guid]::NewGuid().ToString('N'))"
+    New-Item -ItemType Directory -Path $scratch | Out-Null
+    try {
+        # A module one byte longer than the one the image was built with. fipsinstall alone would accept it, since it
+        # computes the integrity MAC from the module it is given; the entrypoint compares that MAC with the one the
+        # image recorded at build time, and must stop the container before JIM starts.
+        $module = Join-Path $scratch 'fips.so'
+        $container = (Invoke-Docker -Arguments @('create', $WorkerImage)).Trim()
+        try { $null = Invoke-Docker -Arguments @('cp', "${container}:/opt/jim-openssl/lib/ossl-modules/fips.so", $module) }
+        finally { $null = Invoke-Docker -Arguments @('rm', $container) -AllowFailure }
+        [System.IO.File]::AppendAllText($module, 'x')
+        Assert-Refusal -Check 'a tampered FIPS module' -ExpectedMessage 'refused to start' `
+            -Mount @("type=bind,source=$module,target=/opt/jim-openssl/lib/ossl-modules/fips.so,readonly")
+
+        # A configuration that installs the module properly but also loads the default provider, so non-approved
+        # algorithms would be served. The module's self-tests pass; JIM's own start-up check must refuse.
+        $config = Join-Path $scratch 'openssl.cnf'
+        $permissive = @(
+            'openssl_conf = openssl_init'
+            '.include /tmp/jim-fips/fipsmodule.cnf'
+            '[openssl_init]'
+            'providers = provider_sect'
+            '[provider_sect]'
+            'fips = fips_sect'
+            'base = base_sect'
+            'default = default_sect'
+            '[base_sect]'
+            'activate = 1'
+            '[default_sect]'
+            'activate = 1'
+        )
+        Set-Content -LiteralPath $config -Value $permissive
+        Assert-Refusal -Check 'the default provider loaded beside FIPS' -ExpectedMessage 'refused to start' `
+            -Mount @("type=bind,source=$config,target=/etc/jim/fips/openssl.cnf,readonly")
+
+        # An OpenSSL configuration of the administrator's own, which FIPS mode would otherwise replace without a word.
+        Assert-Refusal -Check 'OPENSSL_CONF set' -ExpectedMessage 'OPENSSL_CONF is set' `
+            -Environment @('OPENSSL_CONF=/etc/ssl/openssl.cnf')
+    }
+    finally { Remove-Item -LiteralPath $scratch -Recurse -Force -ErrorAction SilentlyContinue }
 }
 
 function Assert-ApiKey {
@@ -316,11 +442,6 @@ function Write-Summary {
     if ($env:GITHUB_STEP_SUMMARY) { Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value ($lines -join "`n") }
 }
 
-foreach ($file in 'fips.so', 'fipsmodule.cnf') {
-    if (-not (Test-Path -LiteralPath (Join-Path $ModuleDirectory $file))) {
-        throw "$ModuleDirectory has no $file. Build the module first with Build-FipsProvider.ps1."
-    }
-}
 if (-not (Test-Path -LiteralPath (Join-Path $repositoryRoot '.env'))) { throw 'The repository root has no .env; copy .env.example.' }
 
 # A key of the check's own, which JIM creates as its infrastructure API key at start-up. Compose reads the variable from
@@ -328,7 +449,6 @@ if (-not (Test-Path -LiteralPath (Join-Path $repositoryRoot '.env'))) { throw 'T
 $bytes = [System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32)
 $apiKey = 'jim_ak_' + [Convert]::ToHexString($bytes).ToLowerInvariant()
 $env:JIM_INFRASTRUCTURE_API_KEY = $apiKey
-$env:JIM_FIPS_MODULE_DIR = (Resolve-Path -LiteralPath $ModuleDirectory).Path
 
 $failure = $null
 try {
@@ -344,10 +464,12 @@ try {
     Add-Result 'Start-up' 'migrations, seeding and a new encryption key; JIM ready'
 
     Assert-FipsMode
+    Assert-ReportedFipsMode -ApiKey $apiKey
     Assert-ApiKey -ApiKey $apiKey
     Assert-StoredSecret -ApiKey $apiKey
     Assert-SignIn
     Assert-CleanLogs
+    Assert-RefusesBrokenFipsMode
 }
 catch {
     $failure = $_.Exception.Message

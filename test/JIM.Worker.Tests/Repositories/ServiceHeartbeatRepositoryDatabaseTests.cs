@@ -71,7 +71,9 @@ public class ServiceHeartbeatRepositoryDatabaseTests
         Detail = "1 task in flight",
         ProcessMemoryBytes = 41_000_000_000,
         MemoryTotalBytes = 62_000_000_000,
-        MemoryAvailableBytes = 4_000_000_000
+        MemoryAvailableBytes = 4_000_000_000,
+        FipsMode = true,
+        FipsProviderVersion = "3.5.9"
     };
 
     [Test]
@@ -99,6 +101,8 @@ public class ServiceHeartbeatRepositoryDatabaseTests
             Assert.That(stored.ProcessMemoryBytes, Is.EqualTo(41_000_000_000));
             Assert.That(stored.MemoryTotalBytes, Is.EqualTo(62_000_000_000));
             Assert.That(stored.MemoryAvailableBytes, Is.EqualTo(4_000_000_000));
+            Assert.That(stored.FipsMode, Is.True);
+            Assert.That(stored.FipsProviderVersion, Is.EqualTo("3.5.9"));
         }
     }
 
@@ -114,6 +118,8 @@ public class ServiceHeartbeatRepositoryDatabaseTests
         heartbeat.ProcessMemoryBytes = null;
         heartbeat.MemoryTotalBytes = null;
         heartbeat.MemoryAvailableBytes = null;
+        heartbeat.FipsMode = false;
+        heartbeat.FipsProviderVersion = null;
 
         await repository.System.UpsertServiceHeartbeatAsync(heartbeat);
 
@@ -128,6 +134,8 @@ public class ServiceHeartbeatRepositoryDatabaseTests
             Assert.That(stored.ProcessMemoryBytes, Is.Null);
             Assert.That(stored.MemoryTotalBytes, Is.Null);
             Assert.That(stored.MemoryAvailableBytes, Is.Null);
+            Assert.That(stored.FipsMode, Is.False);
+            Assert.That(stored.FipsProviderVersion, Is.Null);
         }
     }
 

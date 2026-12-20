@@ -121,7 +121,7 @@ Get-JIMServiceHealth -Summary
 
 | Name | Type | Required | Default | Description |
 |------|------|----------|---------|-------------|
-| `Summary` | `switch` | Yes (Summary) |  | Returns one object carrying Overall, WebVersion, GeneratedAt, Services and Certificates, instead of one object per service. |
+| `Summary` | `switch` | Yes (Summary) |  | Returns one object carrying Overall, WebVersion, WebFipsMode, WebFipsModeMismatch, GeneratedAt, Services and Certificates, instead of one object per service. |
 
 ### Output
 
@@ -132,8 +132,8 @@ One object per service the deployment runs, in the order WorkerSync, WorkerDeliv
 | Property | Type | Description |
 |----------|------|-------------|
 | `Service` | `string` | Which service this is. WorkerSync is the Worker's synchronisation loop, WorkerDelivery its password delivery loop, WorkerExchange its Exchange delivery loop, and Scheduler the Scheduler. One of `WorkerSync`, `WorkerDelivery`, `Scheduler` or `WorkerExchange`. |
-| `Status` | `string` | The verdict: Healthy (heartbeating within its interval), Degraded (alive, but its heartbeat is overdue, its current work has stalled, or its memory is low) or Unhealthy (no heartbeat long enough to presume it down, or never started). One of `Healthy`, `Degraded` or `Unhealthy`. |
-| `Condition` | `string` | Why the service has that status: Heartbeating, HeartbeatOverdue, Stalled, MemoryLow (85% or more of the memory it can draw on is in use), NoHeartbeat or NeverStarted. Each condition belongs to exactly one status. One of `Heartbeating`, `HeartbeatOverdue`, `Stalled`, `NoHeartbeat`, `NeverStarted` or `MemoryLow`. |
+| `Status` | `string` | The verdict: Healthy (heartbeating within its interval), Degraded (alive, but its heartbeat is overdue, its current work has stalled, its memory is low, or it is out of step with the rest of JIM on FIPS mode) or Unhealthy (no heartbeat long enough to presume it down, or never started). One of `Healthy`, `Degraded` or `Unhealthy`. |
+| `Condition` | `string` | Why the service has that status: Heartbeating, HeartbeatOverdue, Stalled, MemoryLow (85% or more of the memory it can draw on is in use), FipsModeMismatch (not in FIPS mode while another part of JIM is), NoHeartbeat or NeverStarted. Each condition belongs to exactly one status. One of `Heartbeating`, `HeartbeatOverdue`, `Stalled`, `NoHeartbeat`, `NeverStarted`, `MemoryLow` or `FipsModeMismatch`. |
 | `Reason` | `string` | The condition in plain words with the figures that matter, for example "No heartbeat for 4 minutes". |
 | `InstanceId` | `string` | The reporting instance (host name plus a per-process id), or empty when the service has never reported. |
 | `HostName` | `string` | The host the reporting instance runs on, or empty when the service has never reported. |
@@ -147,15 +147,20 @@ One object per service the deployment runs, in the order WorkerSync, WorkerDeliv
 | `ProcessMemoryBytes` | `long` | The memory the service's process held at its last heartbeat, in bytes, or empty when it did not report it. |
 | `MemoryTotalBytes` | `long` | The memory the service's process can draw on in all, in bytes: its container's memory limit when one is set, otherwise the host's memory. Empty when not reported. |
 | `MemoryAvailableBytes` | `long` | How much of the total memory was still available at the last heartbeat, in bytes, counting file cache the system can reclaim. Empty when not reported. |
+| `FipsMode` | `bool` | Whether the service runs in FIPS mode, as it last reported: every cryptographic operation through the validated OpenSSL FIPS Provider, approved mode only. Empty when the service has never reported. |
+| `FipsProviderVersion` | `string` | The FIPS provider version the service runs when `fipsMode` is true; empty otherwise. |
 
 **With `-Summary`**:
 
 | Property | Type | Description |
 |----------|------|-------------|
-| `Overall` | `string` | The worst status among Services: Healthy, Degraded or Unhealthy. A monitoring script that alerts on anything other than Healthy needs to read nothing else. One of `Healthy`, `Degraded` or `Unhealthy`. |
+| `Overall` | `string` | The worst status among the services (Healthy, Degraded or Unhealthy), and at least Degraded when `webFipsModeMismatch` is true. A monitoring script that alerts on anything other than Healthy needs to read nothing else. One of `Healthy`, `Degraded` or `Unhealthy`. |
 | `WebVersion` | `string` | The version of the web tier that answered, for comparison with each service's own version; a mismatch means a partial upgrade. |
+| `WebFipsMode` | `bool` | Whether the web tier that answered runs in FIPS mode: every cryptographic operation through the validated OpenSSL FIPS Provider, approved mode only. |
+| `WebFipsProviderVersion` | `string` | The FIPS provider version the web tier runs when `webFipsMode` is true; empty otherwise. |
+| `WebFipsModeMismatch` | `bool` | True when the web tier that answered is not in FIPS mode while a running service is. FIPS mode on in any part of JIM means every part should be in it; a service out of step is reported on its own entry, with the condition FipsModeMismatch. |
 | `GeneratedAt` | `datetime` | When (UTC) the verdicts were derived. Every "last seen n seconds ago" reason is relative to this moment. |
-| `Services` | `object[]` | One entry per service the deployment runs, in the order WorkerSync, WorkerDelivery, WorkerExchange, Scheduler. A service that has never reported is present as Unhealthy (NeverStarted) rather than missing. Each has `Service`, `Status`, `Condition`, `Reason`, `InstanceId`, `HostName`, `Version`, `StartedAt`, `LastSeenAt`, `CurrentWork`, `CurrentWorkStartedAt`, `LastProgressAt`, `Detail`, `ProcessMemoryBytes`, `MemoryTotalBytes` and `MemoryAvailableBytes`. |
+| `Services` | `object[]` | One entry per service the deployment runs, in the order WorkerSync, WorkerDelivery, WorkerExchange, Scheduler. A service that has never reported is present as Unhealthy (NeverStarted) rather than missing. Each has `Service`, `Status`, `Condition`, `Reason`, `InstanceId`, `HostName`, `Version`, `StartedAt`, `LastSeenAt`, `CurrentWork`, `CurrentWorkStartedAt`, `LastProgressAt`, `Detail`, `ProcessMemoryBytes`, `MemoryTotalBytes`, `MemoryAvailableBytes`, `FipsMode` and `FipsProviderVersion`. |
 | `Certificates` | `object[]` | When the certificates JIM depends on expire: the HTTPS certificate JIM serves, the database server's, and the certificate authority JIM checks the database server against, each where JIM is configured with it. They do not affect `overall`. Empty until JIM has first read them, shortly after it starts. Each has `Certificate`, `Status`, `Location`, `Subject`, `Issuer`, `NotAfter`, `DaysRemaining`, `FingerprintSha256`, `IssuedByInstaller`, `RenewalCommand`, `RenewalCommandAssumesDefaultLocation` and `Reason`. |
 | `CertificatesCheckedAt` | `datetime` | When (UTC) JIM last read its certificates, which it does every hour; empty before it first has. |
 <!-- END GENERATED: Get-JIMServiceHealth -->
@@ -191,8 +196,8 @@ $health.Services | Where-Object { $_.Version -and $_.Version -ne $health.WebVers
 ### Notes
 
 - Requires an active connection via [Connect-JIM](connection.md#connect-jim) and the **Administrator** role.
-- `Healthy` means a heartbeat within the last 15 seconds. `Degraded` is `HeartbeatOverdue` (more than 15 seconds) or `Stalled` (the current work has not moved forward for 10 minutes). `Unhealthy` is `NoHeartbeat` (more than 60 seconds for the Worker services, 120 seconds for the Scheduler) or `NeverStarted`. `Overall` is the worst status present, so a monitoring script needs to read nothing else.
-- `HeartbeatOverdue` is worth a glance, not an alarm: a slow database or a paused process produces it. `Unhealthy` and `Stalled` are what the portal raises its administrator banner for.
+- `Healthy` means a heartbeat within the last 15 seconds. `Degraded` is `HeartbeatOverdue` (more than 15 seconds), `Stalled` (the current work has not moved forward for 10 minutes), `MemoryLow`, or `FipsModeMismatch` (the service is not in FIPS mode while another part of JIM is). `Unhealthy` is `NoHeartbeat` (more than 60 seconds for the Worker services, 120 seconds for the Scheduler) or `NeverStarted`. `Overall` is the worst status present, and at least `Degraded` when `WebFipsModeMismatch` is true, so a monitoring script needs to read nothing else.
+- `HeartbeatOverdue` is worth a glance, not an alarm: a slow database or a paused process produces it. `Unhealthy`, `Stalled`, `MemoryLow` and `FipsModeMismatch` are what the portal raises its administrator banner for.
 - Calls `GET /api/v1/system/health`, which is marked `Cache-Control: no-store`; every call is a fresh verdict.
 
 ---

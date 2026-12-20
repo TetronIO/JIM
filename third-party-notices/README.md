@@ -10,6 +10,7 @@ Approval and pinning of every dependency follows `engineering/DEPENDENCY_PINNING
 | Component | Version | Used for | Licence | Text |
 |-----------|---------|----------|---------|------|
 | Oracle Data Provider for .NET, Managed Driver (`Oracle.ManagedDataAccess.Core`) | 23.26.300 | The JIM SQL Connector's Oracle Database dialect | Oracle Free Distribution, Hosting, and Use Terms and Conditions | [Oracle.ManagedDataAccess.Core-LICENSE.txt](Oracle.ManagedDataAccess.Core-LICENSE.txt) |
+| OpenSSL, with the OpenSSL FIPS Provider, built from source into `/opt/jim-openssl` | 3.5.9 | Cryptography in FIPS mode (`JIM_FIPS_MODE=true`) | Apache License 2.0 | [OpenSSL-LICENSE.txt](OpenSSL-LICENSE.txt) |
 
 ## Oracle Data Provider for .NET, Managed Driver
 
@@ -19,6 +20,13 @@ a copy of the terms accompanying any distribution, no additional fees being char
 itself, and Oracle's proprietary notices being left in place. JIM ships the driver unmodified and
 charges nothing for it. If your organisation has received the driver under its own licence agreement
 with Oracle, that agreement governs your use of it instead. Read the terms; nothing here is legal advice.
+
+## OpenSSL
+
+The images carry two copies of OpenSSL. Ubuntu's package is an operating system package like any other (see
+below). The second is built by JIM from OpenSSL's published source, unmodified, so that FIPS mode can run the
+validated OpenSSL FIPS Provider under a core library at least as new as itself; it is distributed under the
+Apache License 2.0, whose text is beside this file.
 
 ## Everything else
 

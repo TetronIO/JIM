@@ -49,18 +49,62 @@ What JIM does next on each line is listed, without dates, under [Post-quantum re
 
 ## :material-shield-lock-outline: FIPS 140-3
 
-JIM performs no cryptography of its own in its services: they pass every operation to OpenSSL in the container image. Whether that cryptography is performed by a FIPS 140-3 validated module is therefore a property of the OpenSSL JIM runs against, not of JIM.
+JIM performs no cryptography of its own in its services: they pass every operation to OpenSSL in the container image. Every JIM image carries the **OpenSSL FIPS Provider 3.5.9**, a FIPS 140-3 validated cryptographic module ([CMVP certificate 5586](https://csrc.nist.gov/projects/cryptographic-module-validation-program/certificate/5586)), and runs its cryptography in that module when FIPS mode is on. The module includes ML-KEM (FIPS 203) and ML-DSA (FIPS 204).
 
-- **JIM's images are not FIPS-validated**<br /> They carry Ubuntu's OpenSSL 3.5, which is not a validated module, in its default mode.
-- **JIM is tested in FIPS mode**<br /> Every change to JIM, once merged, is tested with OpenSSL in FIPS mode, where anything the FIPS module does not offer is refused. The test checks start-up, sign-in, API keys and the encryption of stored secrets. It runs against two FIPS providers: OpenSSL 3.1.2, the version with a FIPS 140-3 certificate, and OpenSSL 3.5, which adds ML-KEM and ML-DSA. A change that made JIM rely on an algorithm outside the module fails that check.
-- **Key exchange in FIPS mode**<br /> OpenSSL 3.5's FIPS provider offers the hybrid groups `X25519MLKEM768` and `SecP384r1MLKEM1024` and refuses X25519 on its own. OpenSSL 3.1.2's has no ML-KEM, so connections fall back to classical elliptic curve groups.
-- **RSA keys shorter than 2,048 bits are refused in FIPS mode**<br /> A server, identity provider or certificate authority with one cannot be connected to or trusted; reissue it with a longer key, or an elliptic curve key.
+### Turning on FIPS mode
+
+Set `JIM_FIPS_MODE` for all three services, in `.env` for Docker Compose or in the `jim-config` ConfigMap for Podman, then restart them:
+
+| Variable | Description | Default | Example |
+|----------|-------------|---------|---------|
+| `JIM_FIPS_MODE` | `true` runs the service in FIPS mode, approved algorithms only. `false` or unset runs it without. Any other value stops the service. | *(unset)*: off | `true` |
+
+Each container in FIPS mode, every time it starts:
+
+1. Installs the module for that container with `openssl fipsinstall -pedantic`, which runs the module's self-tests. The module's security policy requires this on each platform it runs on, and the `-pedantic` option selects its approved mode. The module's integrity MAC must match the one recorded when the image was built, so a module changed since is refused.
+2. Loads only the FIPS provider and OpenSSL's base provider, and takes every algorithm from the FIPS provider. Anything the module does not offer is refused.
+3. Checks for itself, before it does anything else, that it is in FIPS mode at the validated version.
+
+If any step fails, the container stops with exit code `78` and its log says why. A container never runs believing it is in FIPS mode when it is not, and a mistyped value cannot leave FIPS mode off unnoticed.
+
+In FIPS mode JIM uses its own OpenSSL configuration, so a container with `OPENSSL_CONF` set refuses to start rather than ignore it. To [raise the TLS floor](tls-and-reverse-proxy.md#raising-the-tls-floor) in FIPS mode, mount a file into `/etc/jim/fips/conf.d` instead, as that section shows.
+
+To check, open **Operations**: each card's details on the Service Health strip show **FIPS mode**, and the strip's header shows **FIPS 140-3** while the portal and every running service are in FIPS mode. From PowerShell:
+
+```powershell
+$health = Get-JIMServiceHealth -Summary
+$health.WebFipsMode
+Get-JIMServiceHealth | Select-Object Service, FipsMode, FipsProviderVersion
+```
+
+FIPS mode is all or nothing: set `JIM_FIPS_MODE=true` on every JIM container. Once the portal or any running service is in FIPS mode, JIM reports every part that is not as out of step, which catches a container restarted without the setting or started from an older image:
+
+- A service out of step is **Degraded**, with the reason **Not in FIPS mode**, and its card on the Service Health strip carries a **not FIPS** chip.
+- A portal out of step puts **portal not FIPS** in the strip's header, and makes the overall status at least **Degraded**.
+- Either way, the portal's administrator banner names the container to restart with the setting.
+
+A stopped service is not reported as out of step; its health already says it is not running. The REST API reports the same through `GET /api/v1/system/health` (each service's `condition` is `FipsModeMismatch`; `webFipsModeMismatch` is true for the portal), and `Get-JIMServiceHealth` returns it as `Condition` and `WebFipsModeMismatch`. JIM cannot tell a deployment with FIPS mode off everywhere from one meant to run without it, so if FIPS mode is a requirement, have your monitoring check `WebFipsMode` too.
+
+### What the validation covers
+
+- **The module**<br /> JIM builds it from OpenSSL's published 3.5.9 source, checked against a pinned SHA-256, with the build option the security policy specifies (`enable-fips`), and installs it in approved mode in each container.
+- **The operating environment**<br /> The certificate lists the environments the testing laboratory used. Ubuntu 26.04, the base of JIM's images, is not among them, so JIM runs the validated module on an environment the validation did not test. The security policy sets no operational environment restrictions for approved mode. Whether that meets your requirements is a question for your assessor; the certificate and security policy are public.
+- **Entropy**<br /> The module seeds its random number generator from the Linux kernel's, through OpenSSL's operating system seed source. The certificate notes that the module itself gives no assurance of the minimum strength of generated keys, which is the calling environment's responsibility.
+- **OpenSSL's core library**<br /> A FIPS provider runs under OpenSSL's core library, which must be the same version as the provider or later. Ubuntu's is older, so the images also carry OpenSSL's 3.5.9 core library for FIPS mode. The core library is outside the module's validated boundary, and OpenSSL security releases update it without changing the module. With FIPS mode off, JIM uses Ubuntu's OpenSSL.
+
+### What changes in FIPS mode
+
+- **Key exchange**<br /> The FIPS provider offers the hybrid groups `X25519MLKEM768` and `SecP384r1MLKEM1024` and refuses X25519 on its own, so a peer without a hybrid group gets a classical elliptic curve group such as P-256.
+- **RSA keys shorter than 2,048 bits are refused**<br /> A server, identity provider or certificate authority with one cannot be connected to or trusted; reissue it with a longer key, or an elliptic curve key.
+- **Every connection made through OpenSSL is covered**: HTTPS to and from JIM, the database connection, LDAPS (the LDAP library in the images uses OpenSSL) and outbound HTTPS from Connectors.
 
 Three things in JIM do cryptography outside OpenSSL, so FIPS mode does not cover them:
 
 - **Exchange remote PowerShell**: Kerberos sign-in and, over `http`, Kerberos message encryption are performed by the image's Kerberos library. Over `https` the connection's encryption is TLS, through OpenSSL; Kerberos still signs JIM in.
 - **Oracle Native Network Encryption**: performed by Oracle's database driver. TCPS is TLS, through OpenSSL.
 - **NTLM bind in the JIM LDAP Connector**: NTLM uses MD4 and HMAC-MD5, which no FIPS module offers. Use Simple bind over LDAPS.
+
+Every change to JIM, once merged, is tested in FIPS mode with the images as shipped: start-up, sign-in, API keys, the encryption of stored secrets, each service reporting FIPS mode at the validated version, and a refusal to start when the module differs from the one the image was built with or a non-approved provider is loaded.
 
 ## :material-format-list-checks: Cryptographic inventory
 

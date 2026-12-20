@@ -311,4 +311,19 @@
   <data name="CertExpiryIssuedBySelfSigned" xml:space="preserve">
     <value>Selbst signiert</value>
   </data>
+  <data name="SummaryPortalNotFips" xml:space="preserve">
+    <value>Portal nicht im FIPS-Modus</value>
+  </data>
+  <data name="SummaryPortalNotFipsContinuation" xml:space="preserve">
+    <value>Portal nicht im FIPS-Modus</value>
+  </data>
+  <data name="BannerFipsWorker" xml:space="preserve">
+    <value>Der FIPS-Modus ist für den Worker aus, während andere Teile von JIM in ihm laufen. Starten Sie den Container des Workers mit JIM_FIPS_MODE=true neu.</value>
+  </data>
+  <data name="BannerFipsScheduler" xml:space="preserve">
+    <value>Der FIPS-Modus ist für den Scheduler aus, während andere Teile von JIM in ihm laufen. Starten Sie den Container des Schedulers mit JIM_FIPS_MODE=true neu.</value>
+  </data>
+  <data name="BannerFipsPortal" xml:space="preserve">
+    <value>Der FIPS-Modus ist für das Portal aus, während andere Teile von JIM in ihm laufen. Starten Sie den Web-Container mit JIM_FIPS_MODE=true neu.</value>
+  </data>
 </root>

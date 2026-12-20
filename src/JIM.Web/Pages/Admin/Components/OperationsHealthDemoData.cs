@@ -7,7 +7,8 @@ namespace JIM.Web.Pages.Admin.Components;
 
 /// <summary>
 /// The service health the Operations page's Service Health strip shows in demo mode (<c>?d=true</c>, Development only):
-/// a service in each state, busy and idle, so the strip can be judged collapsed and expanded. Held to that by
+/// a service in each state, busy and idle, and one out of step on FIPS mode, so the strip can be judged collapsed and
+/// expanded. Held to that by
 /// <c>OperationsDemoDataTests</c>.
 /// </summary>
 public static class OperationsHealthDemoData
@@ -20,13 +21,14 @@ public static class OperationsHealthDemoData
         [
             Service(JimService.WorkerSync, ServiceHealthStatus.Healthy, ServiceHealthCondition.Heartbeating, now,
                 // i18n: exempt - Development-only demo fixture: sample names and worker-written messages, stored in English until #3039, not portal text
-                "Heartbeat received 4 seconds ago.", work: "Full Sync: Yellowstone APAC", workStarted: now.AddMinutes(-12), memory: 9.6),
+                "Heartbeat received 4 seconds ago.", work: "Full Sync: Yellowstone APAC", workStarted: now.AddMinutes(-12), memory: 9.6, fipsMode: true),
             Service(JimService.WorkerDelivery, ServiceHealthStatus.Degraded, ServiceHealthCondition.MemoryLow, now,
                 // i18n: exempt - Development-only demo fixture: sample names and worker-written messages, stored in English until #3039, not portal text
-                "Available memory is below 10% of the host's.", memory: 14.1),
-            Service(JimService.Scheduler, ServiceHealthStatus.Healthy, ServiceHealthCondition.Heartbeating, now,
+                "Available memory is below 10% of the host's.", memory: 14.1, fipsMode: true),
+            // Started without JIM_FIPS_MODE while the rest of JIM has it: out of step on FIPS mode.
+            Service(JimService.Scheduler, ServiceHealthStatus.Degraded, ServiceHealthCondition.FipsModeMismatch, now,
                 // i18n: exempt - Development-only demo fixture: sample names and worker-written messages, stored in English until #3039, not portal text
-                "Heartbeat received 9 seconds ago."),
+                "Not in FIPS mode", fipsMode: false),
             Service(JimService.WorkerExchange, ServiceHealthStatus.Unhealthy, ServiceHealthCondition.NoHeartbeat, now,
                 // i18n: exempt - Development-only demo fixture: sample names and worker-written messages, stored in English until #3039, not portal text
                 "No heartbeat for 6 minutes.", lastSeen: now.AddMinutes(-6)),
@@ -37,12 +39,15 @@ public static class OperationsHealthDemoData
             Services = services,
             Overall = services.Max(s => s.Status),
             WebVersion = "0.0.0-demo",
+            WebFipsMode = true,
+            WebFipsProviderVersion = "3.5.9",
             GeneratedAt = now
         };
     }
 
     private static ServiceHealth Service(JimService service, ServiceHealthStatus status, ServiceHealthCondition condition, DateTime now,
-        string reason, string? work = null, DateTime? workStarted = null, double? memory = null, DateTime? lastSeen = null) => new()
+        string reason, string? work = null, DateTime? workStarted = null, double? memory = null, DateTime? lastSeen = null,
+        bool? fipsMode = null) => new()
         {
             Service = service,
             Status = status,
@@ -58,6 +63,8 @@ public static class OperationsHealthDemoData
             LastProgressAt = work is null ? null : now.AddSeconds(-2),
             ProcessMemoryBytes = memory is { } gib ? (long)(gib * GiB) : null,
             MemoryTotalBytes = memory is null ? null : 16 * GiB,
-            MemoryAvailableBytes = memory is { } used ? (long)((16 - used) * GiB) : null
+            MemoryAvailableBytes = memory is { } used ? (long)((16 - used) * GiB) : null,
+            FipsMode = fipsMode,
+            FipsProviderVersion = fipsMode == true ? "3.5.9" : null
         };
 }

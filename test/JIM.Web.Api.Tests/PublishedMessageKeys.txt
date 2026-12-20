@@ -206,6 +206,7 @@ ActivityMessages.ImportOutcomeWasNot
 ActivityMessages.ImportOutcomeWouldNot
 ActivityMessages.ImportRuleDisagreement
 ActivityMessages.ImportRuleDisagreementItem
+ActivityMessages.ImportSharedMatch
 ActivityMessages.ImportStillIncomplete
 ActivityMessages.ImportStillIncompleteDelta
 ActivityMessages.ImportStillIncompleteNoObjects
@@ -997,6 +998,7 @@ HealthMessages.DurationDays
 HealthMessages.DurationHours
 HealthMessages.DurationMinutes
 HealthMessages.DurationSeconds
+HealthMessages.FipsModeMismatch
 HealthMessages.HeartbeatOverdue
 HealthMessages.Heartbeating
 HealthMessages.MemoryLow
