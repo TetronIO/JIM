@@ -9,7 +9,7 @@ allowed-tools: Bash, Read, Glob, Grep, WebSearch, WebFetch
 
 Review all open Dependabot **and jim-automation** PRs against JIM's supply chain security and dependency governance policies, then merge those that pass assessment.
 
-`jim-automation[bot]` is JIM's own service principal, used by `apt-pin-check` and `tooling-pin-check` to raise PRs for pins Dependabot's ecosystems can't see (production apt packages; `@playwright/mcp` and `dotnet-ef`, pinned outside any Dependabot-readable manifest). These PRs carry the `dependencies` label and land on `automation/*` branches. Treat them as in-scope by default, folded into the same batch as Dependabot's PRs, not a separate pass; see `engineering/DEPENDENCY_PINNING.md` for what each bot covers.
+`jim-automation[bot]` is JIM's own service principal, used by `apt-pin-check`, `tooling-pin-check` and `openssl-pin-check` to raise PRs for pins Dependabot's ecosystems can't see (production apt packages; `@playwright/mcp` and `dotnet-ef`, pinned outside any Dependabot-readable manifest; the OpenSSL core library built from source into the images). These PRs carry the `dependencies` label and land on `automation/*` branches. Treat them as in-scope by default, folded into the same batch as Dependabot's PRs, not a separate pass; see `engineering/DEPENDENCY_PINNING.md` for what each bot covers.
 
 If `$ARGUMENTS` is "review-only", produce the assessment but do NOT merge. Otherwise, present findings and merge approved PRs.
 
@@ -105,6 +105,13 @@ PRs from `apt-pin-check` (production apt packages in Dockerfiles) and `tooling-p
 - Check: Does CI pass? These are script/config-only changes (no `.cs`), so per root `CLAUDE.md`'s build/test exceptions no local `dotnet build`/`test` is required either by you or by CI to approve; rely on whatever CI does run (e.g. `changelog-lint`, the workflow's own dry-run step).
 - No `packages.lock.json` involved - these pins live outside any NuGet/npm manifest Dependabot or a lock file would cover.
 - If a pin's new version is flagged by the workflow as no-longer-published (exit code 3 in `check-tooling-pins.ps1`/`check-apt-pins.ps1`, surfaced as a failing step rather than folded into the PR silently): **Hold**, same as a Dependabot pinning failure.
+
+### OpenSSL Core Library (jim-automation)
+PRs from `openssl-pin-check`, moving `OPENSSL_CORE_VERSION`/`OPENSSL_CORE_SHA256` in the three production Dockerfiles and the version in `third-party-notices/README.md`.
+- Check: Read the release notes linked from the PR body for changes to what JIM uses (TLS, X.509, the algorithms in `docs/administration/cryptography.md`). OpenSSL patch releases are security and bug fixes only, so a behaviour change is rare, but a security fix is the reason to merge promptly.
+- Check: `OPENSSL_FIPS_PROVIDER_VERSION` and its SHA-256 are **unchanged**. The bot never moves the provider; a PR that does was not raised by it. **Reject** and investigate.
+- Check: `JIM CI: FIPS mode` passed (it runs because the Dockerfiles changed) and the image scans passed. These prove the images build and start in FIPS mode under the new core.
+- If the workflow failed with a checksum mismatch on the pinned release, there is no PR: a released tarball's checksum never changes, so treat it as a possible supply-chain incident and tell the user.
 
 ## Step 4: Security Advisory Check
 
