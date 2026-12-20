@@ -7522,8 +7522,10 @@ html[lang] .jim-scope-text .mud-input-slot {
    by construction. As a Size.Small chip its height was pinned by MudBlazor at 24px whatever its text, with a
    12px label, while the pill's height follows its content (26px at 13px), so the two sat visibly out of line;
    matching the font size alone would still have left the chip short. Only the differences from the pill are
-   stated here: no dot, so the padding the dot's side needed evens out, and the secondary text colour. */
-.jim-service-health-skew.jim-status-pill {
+   stated here: no dot, so the padding the dot's side needed evens out, and the secondary text colour. The FIPS
+   mode chips (in the header, and on a card out of step) are the same kind of fact and take the same treatment. */
+.jim-service-health-skew.jim-status-pill,
+.jim-service-health-fips.jim-status-pill {
     padding-inline: 0.625rem;
     color: var(--mud-palette-text-secondary);
 }

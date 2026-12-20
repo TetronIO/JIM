@@ -22,6 +22,13 @@ public static class Constants
         /// </summary>
         public static string SetupCommand => "JIM_SETUP_COMMAND";
 
+        // Cryptography
+        /// <summary>
+        /// Set to true to run in FIPS mode: every cryptographic operation through the validated OpenSSL FIPS Provider,
+        /// and the service refuses to start if that is not in force. Unset or false runs without.
+        /// </summary>
+        public static string FipsMode => "JIM_FIPS_MODE";
+
         // Logging
         public static string LogLevel => "JIM_LOG_LEVEL";
         public static string LogPath => "JIM_LOG_PATH";

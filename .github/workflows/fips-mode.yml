@@ -1,26 +1,24 @@
 # Copyright (c) Tetron Limited. All rights reserved.
 # Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
-# Starts JIM with OpenSSL in FIPS mode and checks that it works (#256, Phase 1): start-up, API keys, stored secrets
-# and sign-in, with no error logged. JIM performs no cryptography of its own, so with OpenSSL refusing anything its
-# FIPS module does not offer, a change that makes JIM ask for an unapproved algorithm or a short key fails here. What it
-# checks, and why, is in test/ci/fips/Invoke-FipsModeCheck.ps1.
+# Starts JIM's images with JIM_FIPS_MODE=true and checks that FIPS mode works as shipped (#256): every container in
+# approved mode on the validated OpenSSL FIPS Provider and saying so, start-up, API keys, stored secrets and sign-in
+# with no error logged, and a refusal to start when FIPS mode cannot be in force. JIM performs no cryptography of its
+# own, so with OpenSSL refusing anything its FIPS module does not offer, a change that makes JIM ask for an unapproved
+# algorithm or a short key fails here. What it checks, and why, is in test/ci/fips/Invoke-FipsModeCheck.ps1.
 #
 # When it runs: on every push to main, and on a pull request only when it changes what the check is built from (the
 # images' Dockerfiles, the development compose files the stack starts from, the check's own scripts, this workflow and
-# the mirror action it uses). A code change that breaks FIPS mode is therefore found on main after it merges rather
+# the mirror action it uses, and the images' FIPS configuration and entrypoint). A code change that breaks FIPS mode is therefore found on main after it merges rather
 # than on its pull request. That is the trade for not spending two runners on every pull request for a check that
 # gates nothing, while a change that could break the check itself is still caught before it merges.
 #
-# Two FIPS providers, built from OpenSSL's source (Ubuntu's package has none; test/ci/fips/Build-FipsProvider.ps1):
-#   - 3.1.2, the version with an active FIPS 140-3 certificate, which has no post-quantum algorithms;
-#   - 3.5.5, the version JIM's images run, with ML-KEM and ML-DSA, from the series in CMVP review.
-# Each refuses things the other allows (3.1.2 refuses Triple DES; 3.5.5 refuses X25519 on its own), so a change can
-# break under one and not the other. These are stock builds, not validated deployments: the check needs only a
-# provider that refuses what a validated one refuses.
+# The FIPS provider is the one the images ship: OpenSSL FIPS Provider 3.5.9 (CMVP certificate #5586), built into every
+# image from the pinned source (the openssl stage of each Dockerfile). Nothing is built or mounted here; the check runs
+# the images as an organisation would.
 #
 # Not a required check. Making it one would mean dropping the paths filter below (a required check that never starts
-# leaves a pull request waiting for it), adding both job names to main's ruleset and adding the merge_group trigger,
+# leaves a pull request waiting for it), adding the job name to main's ruleset and adding the merge_group trigger,
 # since a required check must also run on a merge queue entry.
 
 name: "JIM CI: FIPS mode"
@@ -34,6 +32,7 @@ on:
       - 'docker-compose.yml'
       - 'docker-compose.override.yml'
       - '.env.example'
+      - 'docker/fips/**'
       - 'test/ci/fips/**'
       - '.github/workflows/fips-mode.yml'
       - '.github/actions/docker-hub-mirror/**'
@@ -50,15 +49,11 @@ concurrency:
 
 jobs:
   fips-mode:
-    name: FIPS mode (OpenSSL ${{ matrix.openssl }})
+    name: FIPS mode
     # GitHub-hosted only: the check uses the development stack's fixed container names and ports, which a shared
     # self-hosted runner may already have in use.
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        openssl: [ '3.1.2', '3.5.5' ]
     env:
       DOCKER_BUILD_SUMMARY: false
       DOCKER_BUILD_RECORD_UPLOAD: false
@@ -72,21 +67,6 @@ jobs:
     - name: Pull Docker Hub images through a mirror
       id: hub_mirror
       uses: ./.github/actions/docker-hub-mirror
-
-    # The module depends only on the pinned source and the build script, so it is built once per version and reused.
-    - name: Restore the FIPS provider
-      id: fips_cache
-      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
-      with:
-        path: ${{ runner.temp }}/fips-module
-        key: openssl-fips-${{ matrix.openssl }}-${{ hashFiles('test/ci/fips/Build-FipsProvider.ps1') }}
-
-    - name: Build the FIPS provider
-      if: steps.fips_cache.outputs.cache-hit != 'true'
-      shell: pwsh
-      env:
-        OPENSSL_VERSION: ${{ matrix.openssl }}
-      run: ./test/ci/fips/Build-FipsProvider.ps1 -Version $env:OPENSSL_VERSION -OutputPath (Join-Path $env:RUNNER_TEMP 'fips-module')
 
     - name: Create the stack's .env
       shell: pwsh
@@ -161,13 +141,13 @@ jobs:
 
     - name: Check JIM in FIPS mode
       shell: pwsh
-      run: ./test/ci/fips/Invoke-FipsModeCheck.ps1 -ModuleDirectory (Join-Path $env:RUNNER_TEMP 'fips-module') -OutputPath (Join-Path $env:RUNNER_TEMP 'fips-check')
+      run: ./test/ci/fips/Invoke-FipsModeCheck.ps1 -OutputPath (Join-Path $env:RUNNER_TEMP 'fips-check')
 
     - name: Upload the containers' logs
       if: failure()
       uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
       with:
-        name: fips-mode-logs-openssl-${{ matrix.openssl }}-${{ github.run_attempt }}
+        name: fips-mode-logs-${{ github.run_attempt }}
         path: ${{ runner.temp }}/fips-check
         if-no-files-found: warn
         retention-days: 14

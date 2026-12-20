@@ -308,4 +308,19 @@
   <data name="CertExpiryNotYetRead" xml:space="preserve">
     <value>JIM n’a pas encore lu ses certificats. Il le fait peu après son démarrage.</value>
   </data>
+  <data name="SummaryPortalNotFips" xml:space="preserve">
+    <value>Portail pas en mode FIPS</value>
+  </data>
+  <data name="SummaryPortalNotFipsContinuation" xml:space="preserve">
+    <value>portail pas en mode FIPS</value>
+  </data>
+  <data name="BannerFipsWorker" xml:space="preserve">
+    <value>Le mode FIPS est désactivé pour le Worker alors que d’autres parties de JIM l’utilisent. Redémarrez le conteneur du Worker avec JIM_FIPS_MODE=true.</value>
+  </data>
+  <data name="BannerFipsScheduler" xml:space="preserve">
+    <value>Le mode FIPS est désactivé pour le Scheduler alors que d’autres parties de JIM l’utilisent. Redémarrez le conteneur du Scheduler avec JIM_FIPS_MODE=true.</value>
+  </data>
+  <data name="BannerFipsPortal" xml:space="preserve">
+    <value>Le mode FIPS est désactivé pour le portail alors que d’autres parties de JIM l’utilisent. Redémarrez le conteneur web avec JIM_FIPS_MODE=true.</value>
+  </data>
 </root>

@@ -20,9 +20,10 @@ function Get-JIMServiceHealth {
           service can draw on is in use; the Worker stops its running work at 92% rather than be stopped by the
           operating system part-way through, so give JIM more memory or run less at once), HeartbeatOverdue (more
           than 15 seconds since the last heartbeat, not yet long enough to presume the process gone; it may be
-          paused under load or the database may be slow) or Stalled (its current work has not moved forward for more
+          paused under load or the database may be slow), Stalled (its current work has not moved forward for more
           than 10 minutes; the process is up, the task it is running may be wedged; only judged for work that
-          reports progress).
+          reports progress) or FipsModeMismatch (it is not in FIPS mode while another part of JIM is; restart its
+          container with JIM_FIPS_MODE=true).
         - Unhealthy: presumed down. Condition is NoHeartbeat (none for 60 seconds for the Worker services, 120
           seconds for the Scheduler) or NeverStarted (it has never reported at all). Queued and scheduled work will
           not run until it is back.
@@ -34,9 +35,15 @@ function Get-JIMServiceHealth {
         with the web tier's version from -Summary, because a mismatch means a partial upgrade. ProcessMemoryBytes is
         the memory the service's process held at its last heartbeat; MemoryTotalBytes is what it can draw on in all
         (its container's memory limit when one is set, otherwise the host's memory) and MemoryAvailableBytes how much
-        of that was still free. All three are null for a service that has not reported them.
+        of that was still free. All three are null for a service that has not reported them. FipsMode says whether
+        the service runs in FIPS mode (every cryptographic operation through the validated OpenSSL FIPS Provider,
+        approved mode only), with the provider's version in FipsProviderVersion; FipsMode is null for a service that
+        has never reported.
 
-        With -Summary, one object is returned instead: Overall (the worst status present), WebVersion, GeneratedAt,
+        With -Summary, one object is returned instead: Overall (the worst status present), WebVersion, WebFipsMode and
+        WebFipsProviderVersion (the web tier's own FIPS mode, since it writes no heartbeat), WebFipsModeMismatch (true
+        when the web tier is not in FIPS mode while a running service is; it also makes Overall at least Degraded),
+        GeneratedAt,
         the per-service objects under Services, and when JIM's own certificates expire under Certificates (as
         Get-JIMCertificateExpiry returns them, which do not affect Overall). A monitoring script that alerts on
         anything other than Healthy needs to read nothing but Overall.
@@ -46,8 +53,9 @@ function Get-JIMServiceHealth {
         role.
 
     .PARAMETER Summary
-        Returns one object carrying Overall, WebVersion, GeneratedAt, Services and Certificates, instead of one object
-        per service.
+        Returns one object carrying Overall, WebVersion, WebFipsMode, WebFipsModeMismatch, GeneratedAt, Services and
+        Certificates, instead
+        of one object per service.
 
     .OUTPUTS
         One object per service the deployment runs, in the order WorkerSync, WorkerDelivery, WorkerExchange,
@@ -97,6 +105,16 @@ function Get-JIMServiceHealth {
         Finds services running a different version from the web tier, which after an upgrade means one container
         did not restart.
 
+    .EXAMPLE
+        $health = Get-JIMServiceHealth -Summary
+        $notFips = @($health.Services | Where-Object { $_.FipsMode -eq $false } | ForEach-Object Service)
+        if (-not $health.WebFipsMode) { $notFips += 'Web' }
+        if ($notFips) { "Not in FIPS mode: $($notFips -join ', ')"; exit 1 }
+
+        Checks that every part of JIM runs in FIPS mode, for an organisation that requires it. This catches a
+        deployment where FIPS mode is off everywhere, which JIM itself cannot treat as a fault. A service that has
+        never reported (FipsMode null) is not counted here; its Status already says it is not running.
+
     .LINK
         Get-JIMHealth
         Get-JIMVersion
@@ -142,6 +160,8 @@ function Get-JIMServiceHealth {
                 ProcessMemoryBytes   = $service.processMemoryBytes
                 MemoryTotalBytes     = $service.memoryTotalBytes
                 MemoryAvailableBytes = $service.memoryAvailableBytes
+                FipsMode             = $service.fipsMode
+                FipsProviderVersion  = $service.fipsProviderVersion
             }
             $item.PSObject.TypeNames.Insert(0, 'JIM.ServiceHealth')
             $item
@@ -151,6 +171,9 @@ function Get-JIMServiceHealth {
             $summaryObject = [PSCustomObject]@{
                 Overall               = $response.overall
                 WebVersion            = $response.webVersion
+                WebFipsMode           = $response.webFipsMode
+                WebFipsProviderVersion = $response.webFipsProviderVersion
+                WebFipsModeMismatch   = [bool]$response.webFipsModeMismatch
                 GeneratedAt           = $response.generatedAt
                 Services              = @($services)
                 Certificates          = @($response.certificates)

@@ -56,4 +56,7 @@
   <data name="DurationDaysOther" xml:space="preserve">
     <value>{0} jours</value>
   </data>
+  <data name="FipsModeMismatch" xml:space="preserve">
+    <value>Pas en mode FIPS</value>
+  </data>
 </root>

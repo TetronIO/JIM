@@ -87,6 +87,17 @@ try
 
     Log.Information("Starting JIM.Web{Mode}", isOpenApiGenerateMode ? " (OpenAPI generation mode)" : "");
 
+    // FIPS mode is checked before the host is built, so a service asked for FIPS mode never performs a cryptographic
+    // operation outside it; a process that was asked for it and is not in it refuses to start.
+    var fipsMode = FipsModeGuard.Check();
+    if (fipsMode.Problem != null)
+    {
+        Log.Fatal("JIM.Web refused to start: {Problem}", LogSanitiser.Sanitise(fipsMode.Problem));
+        return FipsModeGuard.RefusedExitCode;
+    }
+
+    Log.Information("{FipsMode}", FipsModeGuard.Describe(fipsMode));
+
     // Fail fast if the SSO/admin configuration is missing, before the web host (whose OIDC setup reads the
     // same variables) is built. The database-dependent part of bootstrap runs after the host is built, so it
     // can resolve a fully-configured JimApplication from DI (see CompleteJimApplicationBootstrapAsync).

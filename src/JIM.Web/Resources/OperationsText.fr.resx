@@ -1418,4 +1418,31 @@
   <data name="ScheduleExecOfTotal" xml:space="preserve">
     <value>{0} sur {1}</value>
   </data>
+  <data name="HealthStripFipsMode" xml:space="preserve">
+    <value>Mode FIPS</value>
+  </data>
+  <data name="HealthStripFipsOn" xml:space="preserve">
+    <value>Activé</value>
+  </data>
+  <data name="HealthStripFipsOff" xml:space="preserve">
+    <value>Désactivé</value>
+  </data>
+  <data name="HealthStripNotFips" xml:space="preserve">
+    <value>hors FIPS</value>
+  </data>
+  <data name="HealthStripNotFipsTooltip" xml:space="preserve">
+    <value>Ce service n’est pas en mode FIPS, alors que d’autres parties de JIM le sont. Redémarrez son conteneur avec JIM_FIPS_MODE=true.</value>
+  </data>
+  <data name="HealthStripFipsAll" xml:space="preserve">
+    <value>FIPS 140-3</value>
+  </data>
+  <data name="HealthStripFipsAllTooltip" xml:space="preserve">
+    <value>Toutes les parties de JIM effectuent leurs opérations cryptographiques dans le fournisseur OpenSSL FIPS validé {0}, en mode approuvé uniquement.</value>
+  </data>
+  <data name="HealthStripPortalNotFips" xml:space="preserve">
+    <value>portail hors FIPS</value>
+  </data>
+  <data name="HealthStripPortalNotFipsTooltip" xml:space="preserve">
+    <value>Le conteneur web qui sert cette page n’est pas en mode FIPS, alors que d’autres parties de JIM le sont. Redémarrez-le avec JIM_FIPS_MODE=true.</value>
+  </data>
 </root>

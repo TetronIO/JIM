@@ -2,19 +2,13 @@
 # Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 #
 # Overlay for the FIPS-mode check (Invoke-FipsModeCheck.ps1), applied over docker-compose.yml and
-# docker-compose.override.yml. It puts JIM's three containers into FIPS mode with a FIPS provider built by
-# Build-FipsProvider.ps1, and changes nothing else about them: same images, same settings.
-#
-# JIM_FIPS_MODULE_DIR is the folder holding the built fips.so and its fipsmodule.cnf. OPENSSL_MODULES points OpenSSL
-# at it in place of the image's module folder, so the FIPS provider is found and the image's legacy provider is not.
+# docker-compose.override.yml. It turns on FIPS mode in JIM's three containers exactly as an organisation would, with
+# JIM_FIPS_MODE=true, so the check runs the shipped images' own OpenSSL FIPS Provider, configuration and entrypoint.
+# Nothing is mounted into the containers, and nothing else about them changes: same images, same settings.
 
 x-fips-mode: &fips-mode
   environment:
-    - OPENSSL_CONF=/etc/ssl/jim-fips/openssl-fips.cnf
-    - OPENSSL_MODULES=/etc/ssl/jim-fips/module
-  volumes:
-    - ./test/ci/fips/openssl-fips.cnf:/etc/ssl/jim-fips/openssl-fips.cnf:ro
-    - ${JIM_FIPS_MODULE_DIR:?Set JIM_FIPS_MODULE_DIR to the folder Build-FipsProvider.ps1 wrote}:/etc/ssl/jim-fips/module:ro
+    - JIM_FIPS_MODE=true
 
 services:
   jim.web: *fips-mode

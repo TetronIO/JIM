@@ -53,8 +53,10 @@ public class ServiceHeartbeatWriterTests
 
     private static readonly MemoryReading Reading = new() { ProcessBytes = 41_000_000_000, TotalBytes = 62_000_000_000, AvailableBytes = 4_000_000_000 };
 
-    private ServiceHeartbeatWriter NewWriter(JimService service = JimService.WorkerSync) =>
-        new(service, "host-a1b2c3", "host", "0.15.0", StartedAt, () => _now, _logger, () => Reading);
+    private static readonly FipsModeEvaluation FipsOn = new() { Requested = true, Enabled = true, ProviderVersion = "3.5.9" };
+
+    private ServiceHeartbeatWriter NewWriter(JimService service = JimService.WorkerSync, FipsModeEvaluation? fipsMode = null) =>
+        new(service, "host-a1b2c3", "host", "0.15.0", StartedAt, () => _now, _logger, () => Reading, fipsMode ?? new FipsModeEvaluation());
 
     private Task WriteAsync(ServiceHeartbeatWriter writer, string? currentWork = null, DateTime? currentWorkStartedAt = null, string? detail = null) =>
         writer.WriteAsync(_jim, currentWork, currentWorkStartedAt, detail, CancellationToken.None);
@@ -86,6 +88,27 @@ public class ServiceHeartbeatWriterTests
             Assert.That(written.ProcessMemoryBytes, Is.EqualTo(41_000_000_000));
             Assert.That(written.MemoryTotalBytes, Is.EqualTo(62_000_000_000));
             Assert.That(written.MemoryAvailableBytes, Is.EqualTo(4_000_000_000));
+            Assert.That(written.FipsMode, Is.False);
+            Assert.That(written.FipsProviderVersion, Is.Null);
+        }
+    }
+
+    [Test]
+    public async Task WriteAsync_ProcessInFipsMode_RecordsTheModeAndProviderVersion()
+    {
+        var writer = NewWriter(fipsMode: FipsOn);
+        ServiceHeartbeat? written = null;
+        _mockSystemRepository.Setup(r => r.UpsertServiceHeartbeatAsync(It.IsAny<ServiceHeartbeat>()))
+            .Callback<ServiceHeartbeat>(h => written = h)
+            .Returns(Task.CompletedTask);
+
+        await WriteAsync(writer);
+
+        Assert.That(written, Is.Not.Null);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(written!.FipsMode, Is.True);
+            Assert.That(written!.FipsProviderVersion, Is.EqualTo("3.5.9"));
         }
     }
 

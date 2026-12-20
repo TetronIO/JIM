@@ -1,6 +1,7 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using JIM.Application.Hosting;
 using JIM.Application.Servers;
 using JIM.Models.Operations;
 using JIM.Utilities;
@@ -43,6 +44,7 @@ public sealed class ServiceHeartbeatWriter
     private readonly Func<DateTime> _utcNow;
     private readonly ILogger _logger;
     private readonly Func<MemoryReading> _readMemory;
+    private readonly FipsModeEvaluation _fipsMode;
 
     private DateTime? _lastWriteAt;
     private bool _pruned;
@@ -56,8 +58,9 @@ public sealed class ServiceHeartbeatWriter
     /// <param name="utcNow">The clock; null takes <see cref="DateTime.UtcNow"/>. Tests advance it to cross the interval.</param>
     /// <param name="logger">Where failures are reported; null takes the ambient Serilog logger.</param>
     /// <param name="readMemory">Reads the process's memory and what it can draw on; null takes a <see cref="HostMemoryProbe"/>.</param>
+    /// <param name="fipsMode">The process's FIPS mode; null takes the start-up check's verdict (<see cref="FipsModeGuard.Current"/>).</param>
     public ServiceHeartbeatWriter(JimService service, string instanceId, string hostName, string version, DateTime startedAt,
-        Func<DateTime>? utcNow = null, ILogger? logger = null, Func<MemoryReading>? readMemory = null)
+        Func<DateTime>? utcNow = null, ILogger? logger = null, Func<MemoryReading>? readMemory = null, FipsModeEvaluation? fipsMode = null)
     {
         _service = service;
         _instanceId = instanceId;
@@ -67,6 +70,7 @@ public sealed class ServiceHeartbeatWriter
         _utcNow = utcNow ?? (() => DateTime.UtcNow);
         _logger = logger ?? Log.ForContext<ServiceHeartbeatWriter>();
         _readMemory = readMemory ?? new HostMemoryProbe().Read;
+        _fipsMode = fipsMode ?? FipsModeGuard.Current;
     }
 
     /// <summary>
@@ -162,7 +166,9 @@ public sealed class ServiceHeartbeatWriter
             Detail = detail,
             ProcessMemoryBytes = memory.ProcessBytes,
             MemoryTotalBytes = memory.TotalBytes,
-            MemoryAvailableBytes = memory.AvailableBytes
+            MemoryAvailableBytes = memory.AvailableBytes,
+            FipsMode = _fipsMode.Enabled,
+            FipsProviderVersion = _fipsMode.Enabled ? _fipsMode.ProviderVersion : null
         };
 
         try

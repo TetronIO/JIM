@@ -13,8 +13,9 @@ namespace JIM.Web.Models.Api;
 public class ServiceHealthResponse
 {
     /// <summary>
-    /// The worst status among <see cref="Services"/>: Healthy, Degraded or Unhealthy. A monitoring script that
-    /// alerts on anything other than Healthy needs to read nothing else.
+    /// The worst status among the services (Healthy, Degraded or Unhealthy), and at least Degraded when
+    /// <c>webFipsModeMismatch</c> is true. A monitoring script that alerts on anything other than Healthy needs to read
+    /// nothing else.
     /// </summary>
     public ServiceHealthStatus Overall { get; set; }
 
@@ -23,6 +24,24 @@ public class ServiceHealthResponse
     /// means a partial upgrade.
     /// </summary>
     public string WebVersion { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Whether the web tier that answered runs in FIPS mode: every cryptographic operation through the validated OpenSSL
+    /// FIPS Provider, approved mode only.
+    /// </summary>
+    public bool WebFipsMode { get; set; }
+
+    /// <summary>
+    /// The FIPS provider version the web tier runs when <c>webFipsMode</c> is true; null otherwise.
+    /// </summary>
+    public string? WebFipsProviderVersion { get; set; }
+
+    /// <summary>
+    /// True when the web tier that answered is not in FIPS mode while a running service is. FIPS mode on in any part of
+    /// JIM means every part should be in it; a service out of step is reported on its own entry, with the condition
+    /// FipsModeMismatch.
+    /// </summary>
+    public bool WebFipsModeMismatch { get; set; }
 
     /// <summary>
     /// When (UTC) the verdicts were derived. Every "last seen n seconds ago" reason is relative to this moment.
@@ -64,6 +83,9 @@ public class ServiceHealthResponse
         {
             Overall = report.Overall,
             WebVersion = report.WebVersion,
+            WebFipsMode = report.WebFipsMode,
+            WebFipsProviderVersion = report.WebFipsProviderVersion,
+            WebFipsModeMismatch = report.WebFipsModeMismatch,
             GeneratedAt = report.GeneratedAt,
             Services = report.Services.Select(ServiceHealthEntryResponse.FromHealth).ToList(),
             Certificates = certificates.Select(CertificateExpiryResponse.FromExpiry).ToList(),
@@ -85,14 +107,15 @@ public class ServiceHealthEntryResponse
 
     /// <summary>
     /// The verdict: Healthy (heartbeating within its interval), Degraded (alive, but its heartbeat is overdue, its
-    /// current work has stalled, or its memory is low) or Unhealthy (no heartbeat long enough to presume it down, or
+    /// current work has stalled, its memory is low, or it is out of step with the rest of JIM on FIPS mode) or Unhealthy (no heartbeat long enough to presume it down, or
     /// never started).
     /// </summary>
     public ServiceHealthStatus Status { get; set; }
 
     /// <summary>
     /// Why the service has that status: Heartbeating, HeartbeatOverdue, Stalled, MemoryLow (85% or more of the
-    /// memory it can draw on is in use), NoHeartbeat or NeverStarted. Each condition belongs to exactly one status.
+    /// memory it can draw on is in use), FipsModeMismatch (not in FIPS mode while another part of JIM is), NoHeartbeat
+    /// or NeverStarted. Each condition belongs to exactly one status.
     /// </summary>
     public ServiceHealthCondition Condition { get; set; }
 
@@ -165,6 +188,17 @@ public class ServiceHealthEntryResponse
     public long? MemoryAvailableBytes { get; set; }
 
     /// <summary>
+    /// Whether the service runs in FIPS mode, as it last reported: every cryptographic operation through the validated
+    /// OpenSSL FIPS Provider, approved mode only. Null when the service has never reported.
+    /// </summary>
+    public bool? FipsMode { get; set; }
+
+    /// <summary>
+    /// The FIPS provider version the service runs when <c>fipsMode</c> is true; null otherwise.
+    /// </summary>
+    public string? FipsProviderVersion { get; set; }
+
+    /// <summary>
     /// Projects one service's verdict for the API.
     /// </summary>
     public static ServiceHealthEntryResponse FromHealth(ServiceHealth health)
@@ -188,7 +222,9 @@ public class ServiceHealthEntryResponse
             Detail = health.Detail,
             ProcessMemoryBytes = health.ProcessMemoryBytes,
             MemoryTotalBytes = health.MemoryTotalBytes,
-            MemoryAvailableBytes = health.MemoryAvailableBytes
+            MemoryAvailableBytes = health.MemoryAvailableBytes,
+            FipsMode = health.FipsMode,
+            FipsProviderVersion = health.FipsProviderVersion
         };
     }
 }

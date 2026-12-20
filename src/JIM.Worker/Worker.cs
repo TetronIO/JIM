@@ -5,6 +5,7 @@ using JIM.Models.Localisation;
 using JIM.Application.Resources;
 using JIM.Application.Localisation;
 using JIM.Application;
+using JIM.Application.Hosting;
 using JIM.Application.Diagnostics;
 using JIM.Application.Utilities;
 using JIM.Application.Servers;
@@ -107,6 +108,7 @@ public class Worker : BackgroundService
     {
         InitialiseLogging();
         DatabaseTransportSecurity.LogConfiguration();
+        Log.Information("ExecuteAsync: {FipsMode}", FipsModeGuard.Describe(FipsModeGuard.Current));
 
         // Enable performance diagnostics - logs span completions with timing info
         // Threshold of 100ms means operations taking longer will be logged at Warning level

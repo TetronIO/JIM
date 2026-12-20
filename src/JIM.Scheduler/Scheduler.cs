@@ -2,6 +2,7 @@
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
 using JIM.Application;
+using JIM.Application.Hosting;
 using JIM.Application.Interfaces;
 using JIM.Application.Services;
 using JIM.Data;
@@ -64,6 +65,7 @@ public class Scheduler : BackgroundService
     {
         InitialiseLogging();
         DatabaseTransportSecurity.LogConfiguration();
+        Log.Information("ExecuteAsync: {FipsMode}", FipsModeGuard.Describe(FipsModeGuard.Current));
 
         Log.Information("Starting JIM.Scheduler...");
 

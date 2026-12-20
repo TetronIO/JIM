@@ -103,4 +103,12 @@ public class ServiceHealth
 
     /// <summary>How much of <see cref="MemoryTotalBytes"/> was still available at the last heartbeat, in bytes; null when not reported.</summary>
     public long? MemoryAvailableBytes { get; set; }
+
+    /// <summary>
+    /// Whether the service runs in FIPS mode, as its last heartbeat said; null when it has never reported.
+    /// </summary>
+    public bool? FipsMode { get; set; }
+
+    /// <summary>The FIPS provider version the service runs when <see cref="FipsMode"/> is true; null otherwise.</summary>
+    public string? FipsProviderVersion { get; set; }
 }

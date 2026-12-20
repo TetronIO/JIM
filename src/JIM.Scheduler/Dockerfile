@@ -39,7 +39,7 @@ RUN echo "apt refresh: ${APT_REFRESH}" \
     && apt-get upgrade -y \
     ); do attempt=$((attempt + 1)); if [ "$attempt" -ge 5 ]; then exit 1; fi; echo "apt: attempt $attempt of 5 failed; trying again in 20 seconds"; sleep 20; done \
     && rm -rf /var/lib/apt/lists/* \
-    # Ubuntu 26.04 base images ship Pebble, a service manager JIM never runs (each image's entrypoint is dotnet). It is
+    # Ubuntu 26.04 base images ship Pebble, a service manager JIM never runs (each image's entrypoint starts dotnet). It is
     # removed so its Go runtime cannot carry vulnerabilities into JIM's images (#3239).
     && rm -f /usr/bin/pebble && rm -rf /var/lib/pebble
 
@@ -81,10 +81,74 @@ ARG VERSION_SUFFIX=
 RUN dotnet publish "JIM.Scheduler.csproj" -c Release -o /app/publish /p:VersionSuffix="${VERSION_SUFFIX}" /p:RestoreLockedMode=true
 
 # Final stage - use published output
+# OpenSSL with the validated FIPS Provider (#256). Built from source because no Ubuntu package carries a FIPS module,
+# and because a FIPS provider only runs under a core library of its own version or newer: Ubuntu's libcrypto is older
+# than the validated 3.5.9. Every image builds this stage from identical instructions, so BuildKit compiles it once.
+# The core library and the FIPS provider are pinned separately: the provider stays at the validated version (CMVP
+# certificate #5586) while the core may move on to later 3.5 releases for their security fixes. See
+# engineering/DEPENDENCY_PINNING.md for how to update either. Nothing here is used unless JIM_FIPS_MODE is true.
+FROM mcr.microsoft.com/dotnet/sdk:10.0-resolute@sha256:a291396c6f8008e53f2feae3c2b1a5f6e7413207ca56b21e72536e41a6215ac1 AS openssl
+ARG EXTRA_CA_CERTS_BASE64=""
+RUN if [ -n "$EXTRA_CA_CERTS_BASE64" ]; then \
+        echo "$EXTRA_CA_CERTS_BASE64" | base64 -d > /usr/local/share/ca-certificates/extra-build-ca.crt \
+        && update-ca-certificates; \
+    fi
+RUN attempt=0 \
+    && until ( apt-get update \
+    && apt-get install -y --no-install-recommends \
+        build-essential=12.12ubuntu2.26.04.2 \
+    ); do attempt=$((attempt + 1)); if [ "$attempt" -ge 5 ]; then exit 1; fi; echo "apt: attempt $attempt of 5 failed; trying again in 20 seconds"; sleep 20; done \
+    && rm -rf /var/lib/apt/lists/*
+ARG OPENSSL_CORE_VERSION=3.5.9
+ARG OPENSSL_CORE_SHA256=603f5602e2eef00d77fbd429d34dcd5822bb301757a1bc9cdb24c670f1eb859a
+ARG OPENSSL_FIPS_PROVIDER_VERSION=3.5.9
+ARG OPENSSL_FIPS_PROVIDER_SHA256=603f5602e2eef00d77fbd429d34dcd5822bb301757a1bc9cdb24c670f1eb859a
+RUN set -eu \
+    && fetch() { \
+        curl -fsSL --retry 5 -o "/tmp/openssl-$1.tar.gz" "https://github.com/openssl/openssl/releases/download/openssl-$1/openssl-$1.tar.gz" \
+        && echo "$2  /tmp/openssl-$1.tar.gz" | sha256sum -c - \
+        && tar -xzf "/tmp/openssl-$1.tar.gz" -C /tmp; \
+    } \
+    && fetch "$OPENSSL_CORE_VERSION" "$OPENSSL_CORE_SHA256" \
+    && cd "/tmp/openssl-$OPENSSL_CORE_VERSION" \
+    && ./Configure enable-fips --prefix=/opt/jim-openssl --libdir=lib \
+    && make -j"$(nproc)" >/dev/null \
+    && make install_sw >/dev/null \
+    # The provider is built from its own release, exactly as the module's security policy describes, whenever the
+    # core has moved past it; while the two versions match, the core's build already produced it.
+    && if [ "$OPENSSL_FIPS_PROVIDER_VERSION" != "$OPENSSL_CORE_VERSION" ]; then \
+        fetch "$OPENSSL_FIPS_PROVIDER_VERSION" "$OPENSSL_FIPS_PROVIDER_SHA256" \
+        && cd "/tmp/openssl-$OPENSSL_FIPS_PROVIDER_VERSION" \
+        && ./Configure enable-fips \
+        && make -j"$(nproc)" >/dev/null; \
+    fi \
+    && mkdir -p /opt/jim-openssl/lib/ossl-modules \
+    && install -m 0755 "/tmp/openssl-$OPENSSL_FIPS_PROVIDER_VERSION/providers/fips.so" /opt/jim-openssl/lib/ossl-modules/fips.so \
+    # The module's integrity MAC as built. fipsinstall, which the entrypoint runs in each container, computes the MAC
+    # from whatever module it finds, so on its own it would accept a module changed after this build; the entrypoint
+    # compares its result with this one and refuses to start on a difference.
+    && LD_LIBRARY_PATH=/opt/jim-openssl/lib /opt/jim-openssl/bin/openssl fipsinstall -pedantic \
+        -module /opt/jim-openssl/lib/ossl-modules/fips.so -out /tmp/fipsmodule.cnf >/dev/null \
+    && sed -n 's/^[[:space:]]*module-mac[[:space:]]*=[[:space:]]*//p' /tmp/fipsmodule.cnf \
+        > /opt/jim-openssl/lib/ossl-modules/fips.module-mac \
+    && test -s /opt/jim-openssl/lib/ossl-modules/fips.module-mac \
+    # Only what a running container needs: the libraries, the provider and the openssl tool the entrypoint installs the
+    # provider with. The module's configuration is not built in; the entrypoint writes it in each container, as the
+    # security policy requires.
+    && rm -rf /opt/jim-openssl/include /opt/jim-openssl/share /opt/jim-openssl/ssl /opt/jim-openssl/bin/c_rehash \
+        /opt/jim-openssl/lib/*.a /opt/jim-openssl/lib/pkgconfig /opt/jim-openssl/lib/cmake /opt/jim-openssl/lib/engines-3 \
+        /opt/jim-openssl/lib/ossl-modules/legacy.so \
+    && rm -rf /tmp/openssl-* /tmp/fipsmodule.cnf
+
 FROM base AS final
 WORKDIR /app
 COPY --from=publish /app/publish .
 # Third-party licence texts the image is bound to carry (the Oracle managed driver in particular);
 # see third-party-notices/README.md.
 COPY ["third-party-notices/", "./third-party-notices/"]
-ENTRYPOINT ["dotnet", "JIM.Scheduler.dll"]
+# FIPS mode (#256): JIM's own OpenSSL, the configuration that puts a process into FIPS mode, and the entrypoint that
+# switches to them when JIM_FIPS_MODE is true. With it unset the image behaves exactly as it would without them.
+COPY --from=openssl /opt/jim-openssl /opt/jim-openssl
+COPY ["docker/fips/openssl.cnf", "/etc/jim/fips/openssl.cnf"]
+COPY --chmod=0755 ["docker/fips/jim-entrypoint.sh", "/usr/local/bin/jim-entrypoint"]
+ENTRYPOINT ["/usr/local/bin/jim-entrypoint", "JIM.Scheduler.dll"]
