@@ -1562,6 +1562,12 @@ if ($scenarioNumber -eq 23) {
 # (each scenario of an "All" sweep is its own invocation, so this is decided per scenario).
 $script:JimComposeArgs = Get-JimComposeArgument -DirectoryType $DirectoryType -BaseArguments (Get-JimComposeArgs) -ScenarioNumber $scenarioNumber
 
+# The JIM stack's database serves TLS only and JIM's services verify its certificate (docker-compose.override.yml), as
+# an installation does, so make sure the certificate exists before anything starts the stack. It is made by setup.sh's
+# own functions and kept while current. Done here, before -Parallel starts its lanes, so the lanes find it made and
+# never create it at the same moment; every lane's database serves the same certificate.
+& (Join-Path $repoRoot 'scripts' 'Initialize-DevDatabaseTls.ps1')
+
 # ---------------------------------------------------------------------------
 # Handle "-DirectoryType All": run the suite for each directory type
 # ---------------------------------------------------------------------------

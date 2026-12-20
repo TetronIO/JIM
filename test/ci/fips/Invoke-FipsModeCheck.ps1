@@ -452,6 +452,9 @@ $env:JIM_INFRASTRUCTURE_API_KEY = $apiKey
 
 $failure = $null
 try {
+    # The database serves TLS only and JIM's services verify its certificate (docker-compose.override.yml), so FIPS
+    # mode is checked on the connection an installation makes.
+    & (Join-Path $repositoryRoot 'scripts' 'Initialize-DevDatabaseTls.ps1')
     Write-Step 'Starting JIM in FIPS mode on empty volumes'
     $null = Invoke-Compose -Arguments @('up', '-d', '--no-build')
 

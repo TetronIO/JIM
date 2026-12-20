@@ -77,6 +77,10 @@ if (-not (Test-Path '.env')) {
 New-Item -ItemType Directory -Path $logDir -Force | Out-Null
 
 # --- Containers -------------------------------------------------------------
+# The database serves TLS only, with the certificate an installation's setup.sh would make (docker-compose.yml). The
+# native services reach it at localhost, a name the certificate does not carry, so they encrypt without checking it
+# (JIM_DB_SSL_MODE unset); the containerised services verify it (docker-compose.override.yml).
+& (Join-Path $repoRoot 'scripts' 'Initialize-DevDatabaseTls.ps1')
 Write-Info 'Starting database and Keycloak containers...'
 docker compose @composeArgs up -d jim.database jim.keycloak
 foreach ($attempt in 1..60) {

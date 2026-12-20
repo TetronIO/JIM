@@ -422,6 +422,17 @@ else
     print_warning "Could not pre-create integration-test log directories (pre-existing root-owned dirs?). If integration tests later fail to write logs, run: sudo chown -R \$(id -un):\$(id -gn) test/integration/results"
 fi
 
+# The bundled database serves TLS only and JIM's services verify its certificate, as an installation's do
+# (docker-compose.yml, docker-compose.override.yml). jim-stack, the jim-build helpers and the integration runner
+# make the certificate before starting the stack; making it here too means the folder exists, owned by this user,
+# before anything (a bare `docker compose up` included) could have Docker create it as root.
+print_step "Creating the development database's TLS certificate..."
+if (cd "$WORKDIR" && pwsh -NoProfile -File scripts/Initialize-DevDatabaseTls.ps1); then
+    print_success "Database TLS certificate ready (database-tls/)"
+else
+    print_warning "Could not create the database's TLS certificate; jim-stack and the jim-build helpers will try again"
+fi
+
 # 13. Display useful information
 echo ""
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"

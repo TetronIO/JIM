@@ -17,7 +17,8 @@
 # JIM reaches the bundled database over TLS. setup.sh creates the database's certificate and key at
 # database-tls/server/server.crt and server.key, and the certificate authority JIM checks it against at
 # database-tls/trust/ca.crt, which JIM's services read at /run/jim-database-ca/ca.crt (JIM_DB_SSL_ROOT_CERT in .env).
-# See the Deployment Guide, "Database connection security".
+# docker-compose.yml mounts both and makes the database serve TLS only, so the development stack runs the same
+# definition. See the Deployment Guide, "Database connection security".
 
 services:
   jim.web:
@@ -42,54 +43,17 @@ services:
         target: /run/jim-tls/tls.crt
       - source: jim-tls-key
         target: /run/jim-tls/tls.key
-    volumes:
-      - ./database-tls/trust:/run/jim-database-ca:ro
 
   jim.worker:
     build: !reset null
     restart: unless-stopped
-    volumes:
-      - ./database-tls/trust:/run/jim-database-ca:ro
 
   jim.scheduler:
     build: !reset null
     restart: unless-stopped
-    volumes:
-      - ./database-tls/trust:/run/jim-database-ca:ro
 
   jim.database:
     restart: unless-stopped
-    # Serves TLS only, when the certificate is there: as root, the wrapper copies the certificate and key to a folder
-    # in memory that PostgreSQL's own user owns (PostgreSQL refuses a key that others can read), and points PostgreSQL
-    # at them and at a pg_hba.conf that refuses any connection over the network without TLS. Connections inside the
-    # container, such as the health check's, use PostgreSQL's socket. Without the certificate, PostgreSQL starts as
-    # docker-compose.yml has it. ssl_groups puts hybrid post-quantum key exchange first, which JIM's services use
-    # (#3239); PostgreSQL's own default offers only X25519 and P-256, which a client without it still gets. The rest is
-    # docker-compose.yml's wrapper.
-    entrypoint:
-      - /bin/bash
-      - -c
-      - |
-        set -e
-        mkdir -p /var/log/jim/database
-        chown postgres:postgres /var/log/jim/database
-        if [ -f /etc/jim/database-tls/server.key ]; then
-          install -d -o postgres -g postgres -m 700 /run/jim-database-tls
-          install -o postgres -g postgres -m 600 /etc/jim/database-tls/server.key /run/jim-database-tls/server.key
-          install -o postgres -g postgres -m 644 /etc/jim/database-tls/server.crt /run/jim-database-tls/server.crt
-          printf '%s\n' 'local all all trust' 'hostssl all all all scram-sha-256' 'hostnossl all all all reject' \
-            > /run/jim-database-tls/pg_hba.conf
-          chown postgres:postgres /run/jim-database-tls/pg_hba.conf
-          set -- "$$@" -c ssl=on -c ssl_min_protocol_version=TLSv1.2 -c ssl_groups=X25519MLKEM768:X25519:prime256v1 \
-            -c ssl_cert_file=/run/jim-database-tls/server.crt -c ssl_key_file=/run/jim-database-tls/server.key \
-            -c hba_file=/run/jim-database-tls/pg_hba.conf
-        fi
-        exec docker-entrypoint.sh "$$@"
-      - --
-    tmpfs:
-      - /run/jim-database-tls
-    volumes:
-      - ./database-tls/server:/etc/jim/database-tls:ro
 
 secrets:
   jim-tls-certificate:
