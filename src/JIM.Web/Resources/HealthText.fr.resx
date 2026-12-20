@@ -90,7 +90,7 @@
     <value>dans {0}</value>
   </data>
   <data name="NextScheduleHeader" xml:space="preserve">
-    <value>prochaine planification {0}</value>
+    <value>Prochaine planification {0}</value>
   </data>
   <data name="MemoryLowWorker" xml:space="preserve">
     <value>La mémoire du Worker est presque saturée : {0} sur {1} utilisés, dont {2} par le Worker.</value>

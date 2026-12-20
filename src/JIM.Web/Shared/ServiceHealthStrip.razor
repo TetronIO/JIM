@@ -37,7 +37,8 @@
         @* Collapsed, the cards are hidden and the next Schedule with them, so the header carries it instead (#2549). *@
         @if (Collapsed && SchedulerHealthy && ServiceHealthDisplay.NextScheduleHeaderPhrase(NextSchedule, Report.GeneratedAt, TimeZoneInfo.Local) is { } nextSchedulePhrase)
         {
-            <span class="jim-service-health-summary jim-service-health-muted">· @nextSchedulePhrase</span>
+            <span class="jim-service-health-summary jim-service-health-muted" aria-hidden="true">·</span>
+            <span class="jim-service-health-summary jim-service-health-muted">@nextSchedulePhrase</span>
         }
         <div class="jim-service-health-header-end">
             @* FIPS 140-3 is a claim about the whole deployment, so it appears only while every running part of JIM is in
