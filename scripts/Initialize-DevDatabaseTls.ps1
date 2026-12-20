@@ -66,6 +66,9 @@ else
     create_database_certificate "$2" && echo created
 fi
 '@
+# .gitattributes checks every .ps1 out with CRLF endings, which this here-string keeps and bash reads as part of each
+# command ("syntax error near unexpected token `fi'").
+$bashScript = $bashScript -replace "`r", ''
 $output = & bash -c $bashScript 'Initialize-DevDatabaseTls' $setupScript $Path
 if ($LASTEXITCODE -ne 0) {
     throw "Failed to create the development database's TLS certificate (exit code $LASTEXITCODE)."
