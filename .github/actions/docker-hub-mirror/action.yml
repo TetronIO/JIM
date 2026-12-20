@@ -50,7 +50,7 @@ runs:
         if [ ! -s "$config" ]; then echo '{}' | sudo tee "$config" > /dev/null; fi
         sudo jq --arg mirror "https://$MIRROR_HOST" '."registry-mirrors" = [$mirror]' "$config" | sudo tee "$config.new" > /dev/null
         sudo mv "$config.new" "$config"
-        sudo systemctl restart docker
+        bash "$GITHUB_ACTION_PATH/../../scripts/restart-docker.sh"
 
         mirrors=$(docker info --format '{{json .RegistryConfig.Mirrors}}')
         echo "Docker registry mirrors: $mirrors"

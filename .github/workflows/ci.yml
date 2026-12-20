@@ -853,7 +853,7 @@ jobs:
         config=/etc/docker/daemon.json
         current=$(sudo cat "$config" 2>/dev/null || echo '{}')
         echo "$current" | jq '.features["containerd-snapshotter"] = true' | sudo tee "$config" > /dev/null
-        sudo systemctl restart docker
+        bash .github/scripts/restart-docker.sh
         docker info -f '{{.DriverStatus}}'
 
     # GitHub's image sets the runner account's own XDG folders for every account (XDG_CONFIG_HOME=/home/runner/.config,
@@ -937,7 +937,7 @@ jobs:
         config=/etc/docker/daemon.json
         sudo jq '.features["containerd-snapshotter"] = false' "$config" | sudo tee "$config.new" > /dev/null
         sudo mv "$config.new" "$config"
-        sudo systemctl restart docker
+        bash .github/scripts/restart-docker.sh
         driver=$(docker info -f '{{.Driver}}')
         echo "Storage driver: $driver"
         if [ "$driver" != overlay2 ]; then
