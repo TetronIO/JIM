@@ -10,7 +10,7 @@ Approval and pinning of every dependency follows `engineering/DEPENDENCY_PINNING
 | Component | Version | Used for | Licence | Text |
 |-----------|---------|----------|---------|------|
 | Oracle Data Provider for .NET, Managed Driver (`Oracle.ManagedDataAccess.Core`) | 23.26.300 | The JIM SQL Connector's Oracle Database dialect | Oracle Free Distribution, Hosting, and Use Terms and Conditions | [Oracle.ManagedDataAccess.Core-LICENSE.txt](Oracle.ManagedDataAccess.Core-LICENSE.txt) |
-| OpenSSL, with the OpenSSL FIPS Provider, built from source into `/opt/jim-openssl` | Core library 3.5.9, FIPS Provider 3.5.9 | Cryptography in FIPS mode (`JIM_FIPS_MODE=true`) | Apache License 2.0 | [OpenSSL-LICENSE.txt](OpenSSL-LICENSE.txt) |
+| OpenSSL, with the OpenSSL FIPS Provider, built from source into `/opt/jim-openssl` | Core library 3.5.10, FIPS Provider 3.5.9 | Cryptography in FIPS mode (`JIM_FIPS_MODE=true`) | Apache License 2.0 | [OpenSSL-LICENSE.txt](OpenSSL-LICENSE.txt) |
 
 ## Oracle Data Provider for .NET, Managed Driver
 

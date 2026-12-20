@@ -99,8 +99,8 @@ RUN attempt=0 \
         build-essential=12.12ubuntu2.26.04.2 \
     ); do attempt=$((attempt + 1)); if [ "$attempt" -ge 5 ]; then exit 1; fi; echo "apt: attempt $attempt of 5 failed; trying again in 20 seconds"; sleep 20; done \
     && rm -rf /var/lib/apt/lists/*
-ARG OPENSSL_CORE_VERSION=3.5.9
-ARG OPENSSL_CORE_SHA256=603f5602e2eef00d77fbd429d34dcd5822bb301757a1bc9cdb24c670f1eb859a
+ARG OPENSSL_CORE_VERSION=3.5.10
+ARG OPENSSL_CORE_SHA256=809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03
 ARG OPENSSL_FIPS_PROVIDER_VERSION=3.5.9
 ARG OPENSSL_FIPS_PROVIDER_SHA256=603f5602e2eef00d77fbd429d34dcd5822bb301757a1bc9cdb24c670f1eb859a
 RUN set -eu \
