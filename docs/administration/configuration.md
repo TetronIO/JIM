@@ -128,7 +128,7 @@ For example, on a host with 8 GB of memory the installer sets `JIM_DB_SHARED_BUF
 
 `shared_buffers` is allocated in full when PostgreSQL starts, so a value larger than the host can give stops the database from starting: its log says `could not map anonymous shared memory: Cannot allocate memory`. Size it down, as below.
 
-The installer uses any of these given in its environment as given, and its summary marks each one `(given)`. It checks a given `JIM_DB_SHARED_BUFFERS` against the host's memory before it starts anything. When the host cannot give it (the value is as much as the host's memory or more), the installer stops having started nothing, leaving an existing installation as it was, and names the size it would choose instead; leave the setting unset or give less, and run it again. It warns, and carries on, when the value is more than half the host's memory, or is a size it cannot read: PostgreSQL's units are case-sensitive, so it refuses `8gb` where it takes `8GB`.
+The installer uses any of these set in its environment, and its summary marks each `(given)`. It checks a given `JIM_DB_SHARED_BUFFERS` against the host's memory before it starts anything. When the value is the host's memory or more, the installer stops before starting anything, leaving an existing installation as it was, and names the size it would choose instead; unset it or give less, and run it again. It warns, and carries on, when the value is more than half the host's memory, or is a size it cannot read: PostgreSQL's units are case-sensitive, so it refuses `8gb` where it takes `8GB`.
 
 To change them, for example after adding memory to the host, edit the settings and restart the database:
 
@@ -154,7 +154,7 @@ Without these settings, PostgreSQL holds such a connection open for about two ho
 
 ### JIT Compilation Off {#jit}
 
-The bundled PostgreSQL runs with JIT compilation off (`jit=off`). JIT compiles a query to machine code before running it, which pays off only for queries that read large tables for seconds at a time. JIM's queries finish in milliseconds, so compiling them costs more than it saves: in JIM's tests with 500,000 users, synchronisations ran up to 13% faster with it off, and never slower.
+The bundled PostgreSQL runs with JIT compilation off (`jit=off`). JIT compiles a query to machine code before running it, which pays off only for queries that read large tables for seconds at a time. JIM's queries finish in milliseconds, so compiling them costs more than it saves: in tests with 500,000 users, synchronisations ran up to 13% faster with it off, never slower.
 
 With your own PostgreSQL server, turn it off for JIM's database alone, replacing `jim` with the name in `JIM_DB_NAME` if yours differs, then restart JIM's services so that their connections pick it up:
 
@@ -286,6 +286,14 @@ JIM encrypts secrets at rest (Connected System credentials, the SSO secret, Sche
 
 ---
 
+## :material-shield-lock-outline: FIPS Mode
+
+| Variable | Description |
+|----------|-------------|
+| `JIM_FIPS_MODE` | See [Turning on FIPS mode](cryptography.md#turning-on-fips-mode). |
+
+---
+
 ## :material-palette-outline: UI Theme
 
 | Variable    | Description                                                                                                    | Default    |
@@ -298,7 +306,7 @@ JIM encrypts secrets at rest (Connected System credentials, the SSO secret, Sche
 
 | Variable              | Description                                                                                                                                                                                                                     | Default              |
 |------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------|
-| `JIM_TRUSTED_PROXIES` | Comma-separated list of trusted proxy IP addresses and/or CIDR networks (e.g. `10.0.0.1,172.16.0.0/12`). When set, JIM trusts `X-Forwarded-For`/`X-Forwarded-Proto` headers from these sources, so the real client IP and scheme are recovered rather than the proxy's own. Set it whenever a reverse proxy or load balancer sits in front of JIM. It is required when the proxy forwards plain HTTP to JIM: without it, sign-in fails and the REST API refuses requests that carry a password (see [Trusting the Reverse Proxy](tls-and-reverse-proxy.md#trusting-the-reverse-proxy)). Also used for unauthenticated API [rate limiting](../api/rate-limiting.md), the security audit log, logging, and HTTPS redirection. | *(unset)*: forwarded headers are not trusted; the connecting socket's address is used as-is |
+| `JIM_TRUSTED_PROXIES` | Comma-separated trusted proxy IP addresses or CIDR networks (e.g. `10.0.0.1,172.16.0.0/12`). When set, JIM trusts `X-Forwarded-For`/`X-Forwarded-Proto` headers from these sources, so JIM sees the real client IP and scheme, not the proxy's. Set it whenever a reverse proxy or load balancer sits in front of JIM. It is required when the proxy forwards plain HTTP to JIM: without it, sign-in fails and the REST API refuses requests that carry a password (see [Trusting the Reverse Proxy](tls-and-reverse-proxy.md#trusting-the-reverse-proxy)). Also used for unauthenticated API [rate limiting](../api/rate-limiting.md), the security audit log, logging, and HTTPS redirection. | *(unset)*: forwarded headers are not trusted; the connecting socket's address is used as-is |
 
 !!! warning "Only set this behind a trusted reverse proxy"
     Trusting forwarded headers from an address you do not control lets a client spoof its own IP, defeating IP-based rate limiting and polluting logs. Only list proxies (or the proxy network) that terminate connections in front of JIM.
