@@ -87,6 +87,8 @@ Write-Host ""
 Write-Host "${GRAY}Running: docker compose -f docker-compose.yml -f docker-compose.override.yml --profile with-db up -d${NC}"
 Write-Host ""
 
+# The database serves TLS only and JIM's services verify its certificate (docker-compose.override.yml).
+& (Join-Path $repoRoot 'scripts' 'Initialize-DevDatabaseTls.ps1')
 $jimResult = docker compose -f docker-compose.yml -f docker-compose.override.yml --profile with-db up -d 2>&1
 
 if ($LASTEXITCODE -ne 0) {

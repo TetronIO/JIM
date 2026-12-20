@@ -202,6 +202,10 @@ sudo env TMPDIR=/proc/$WPID/root/tmp PATH=$PATH DOTNET_ROOT=/usr/share/dotnet \
 - Verify PostgreSQL running: `docker compose ps`
 - Check `.env` connection string
 - Apply migrations if needed
+- The stack's database serves TLS only and JIM's services verify it (`JIM_DB_SSL_MODE=VerifyFull` in `docker-compose.override.yml`), exactly as an installation does. The certificate lives in the gitignored `database-tls/` and is made by `scripts/Initialize-DevDatabaseTls.ps1` (from `setup.sh`'s own functions), which `jim-stack`, the `jim-build*` helpers and the integration runner run first. A plain `docker compose up` does not, so start the stack through them.
+- Services stop at start with "JIM_DB_SSL_ROOT_CERT ... does not exist": the certificate was never made. Run `pwsh scripts/Initialize-DevDatabaseTls.ps1`. If it says `database-tls` cannot be written, Docker created the folder as root (the stack was started before the certificate existed): `sudo rm -rf database-tls` and run it again.
+- Services refuse the database's certificate after `database-tls/` was recreated: the running database still serves the old one. `docker restart jim.database`.
+- To connect from the devcontainer, use TLS (`psql "host=localhost sslmode=require ..."`; psql's default `prefer` also works). The bundled database refuses plain connections over the network; `docker exec jim.database psql -U jim` uses the socket and needs none.
 
 **Image pull / build fails with `error getting credentials - err: exit status 255`:**
 - Symptom: `jim-build`, `jim-stack`, or integration tests fail at the BuildKit image-resolve step, even for public images like `docker/dockerfile:1`.

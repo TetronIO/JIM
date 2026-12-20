@@ -31,6 +31,7 @@ on:
       - 'src/JIM.Scheduler/Dockerfile'
       - 'docker-compose.yml'
       - 'docker-compose.override.yml'
+      - 'scripts/Initialize-DevDatabaseTls.ps1'
       - '.env.example'
       - 'docker/fips/**'
       - 'test/ci/fips/**'

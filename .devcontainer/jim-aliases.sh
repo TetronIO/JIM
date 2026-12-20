@@ -456,6 +456,13 @@ _jim_db_compose() {
   JIM_DEV_DB_IMAGE="$image" docker compose "${args[@]}" "$@"
 }
 
+# The bundled database serves TLS only and JIM's services verify its certificate (docker-compose.override.yml), as an
+# installation does, so every function that starts the stack makes sure the certificate exists first. It is made by
+# setup.sh's own functions and kept while it has more than 30 days to run.
+_jim_database_tls() {
+  pwsh -NoProfile -File scripts/Initialize-DevDatabaseTls.ps1
+}
+
 # Standalone database (local development workflow)
 jim-db() {
   _jim_heal_docker_creds
@@ -571,6 +578,7 @@ unalias jim-stack jim-stack-logs jim-stack-down jim-restart jim-build jim-build-
 jim-stack() {
   _jim_heal_docker_creds
   _jim_kill_local
+  _jim_database_tls || return $?
   docker compose $(_jim_compose) up -d || return $?
   _jim_keycloak_bridge
 }
@@ -586,6 +594,7 @@ jim-stack-down() {
 jim-restart() {
   _jim_heal_docker_creds
   _jim_kill_local
+  _jim_database_tls || return $?
   docker compose $(_jim_compose) down && docker compose $(_jim_compose) up -d --force-recreate || return $?
   _jim_keycloak_bridge
 }
@@ -601,30 +610,35 @@ _jim_version_suffix() {
 jim-build() {
   _jim_heal_docker_creds
   _jim_kill_local
+  _jim_database_tls || return $?
   VERSION_SUFFIX="$(_jim_version_suffix)" docker compose $(_jim_compose) up -d --build || return $?
   _jim_keycloak_bridge
 }
 jim-build-web() {
   _jim_heal_docker_creds
   _jim_kill_local
+  _jim_database_tls || return $?
   local vs="$(_jim_version_suffix)"
   VERSION_SUFFIX="$vs" docker compose $(_jim_compose) build jim.web && VERSION_SUFFIX="$vs" docker compose $(_jim_compose) up -d jim.web
 }
 jim-build-worker() {
   _jim_heal_docker_creds
   _jim_kill_local
+  _jim_database_tls || return $?
   local vs="$(_jim_version_suffix)"
   VERSION_SUFFIX="$vs" docker compose $(_jim_compose) build jim.worker && VERSION_SUFFIX="$vs" docker compose $(_jim_compose) up -d jim.worker
 }
 jim-build-scheduler() {
   _jim_heal_docker_creds
   _jim_kill_local
+  _jim_database_tls || return $?
   local vs="$(_jim_version_suffix)"
   VERSION_SUFFIX="$vs" docker compose $(_jim_compose) build jim.scheduler && VERSION_SUFFIX="$vs" docker compose $(_jim_compose) up -d jim.scheduler
 }
 jim-build-light() {
   _jim_heal_docker_creds
   _jim_kill_local
+  _jim_database_tls || return $?
   # The light stack is db + Keycloak in Docker and JIM.Web native, nothing else: a web, worker or scheduler
   # container left from a Docker session would hold port 5200 or process work with stale code.
   _jim_stop_app_containers jim.web jim.worker jim.scheduler

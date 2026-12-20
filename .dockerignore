@@ -25,6 +25,8 @@ LICENSE
 README.md
 
 # Exclude non-source directories from Docker build context
+# The development database's certificate authority and keys: never in an image
+database-tls/
 .devcontainer/
 .github/
 docs/
