@@ -86,6 +86,21 @@ public interface ISyncServer
         IReadOnlyList<(ConnectedSystemObject ConnectedSystemObject, IReadOnlyList<ObjectMatchingRule> MatchingRules)> joins,
         int connectedSystemId);
 
+    /// <summary>
+    /// The other unjoined objects of the same Connected System an import join's Metaverse Object is also matched by, on the
+    /// same rule (#3327); null when there are none. See <c>ObjectMatchingServer.FindSharedImportMatchAsync</c>.
+    /// </summary>
+    Task<SharedImportMatch?> FindSharedImportMatchAsync(
+        ConnectedSystemObject joiningObject,
+        ImportMatch match,
+        ConnectedSystem connectedSystem,
+        ConnectedSystemObjectType objectType,
+        IReadOnlyList<SyncRule> importSyncRules,
+        SyncRule? matchingSyncRule,
+        Func<Guid, bool>? isPassedOver,
+        JoinMatchCandidates? prefetched,
+        IDictionary<(int ObjectMatchingRuleId, int ConnectedSystemObjectTypeId), ExpressionMatchValueIndex>? expressionIndexes);
+
     #endregion
 
     #region Connected System Operations

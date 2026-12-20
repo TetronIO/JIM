@@ -193,6 +193,60 @@ public class ObjectMatchingAmbiguityMessageTests
         }
     }
 
+    /// <summary>A match other unjoined objects share (#3327), with that many others, each named.</summary>
+    private static SharedImportMatch Shared(int others)
+    {
+        var ada = new MetaverseObject { Id = Guid.NewGuid(), CachedDisplayName = "Ada" };
+        var candidates = Enumerable.Range(1, Math.Min(others, ActivityRunProfileExecutionItemMatchCandidate.MaxRecorded))
+            .Select(i => new ActivityRunProfileExecutionItemMatchCandidate
+            {
+                CandidateId = Guid.NewGuid(), CandidateKind = MatchCandidateKind.ConnectedSystemObject, DisplayNameSnapshot = $"ada-{i}", CandidateTotal = others
+            })
+            .ToList();
+        return new SharedImportMatch(new ImportMatch(ada, Rule(), null!, "E1"), candidates, others);
+    }
+
+    [Test]
+    public void DescribeSharedImportMatchMessage_OneOtherObject_NamesItInEachLanguage()
+    {
+        var message = ObjectMatchingServer.DescribeSharedImportMatchMessage(Shared(1), "Entra ID");
+
+        var french = MessageRenderer.Render(message, French, French);
+        var german = MessageRenderer.Render(ObjectMatchingServer.DescribeSharedImportMatchMessage(Shared(1), "Entra ID", previewing: true), German, German);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(message.ToEnglish(), Is.EqualTo(
+                "This object matches Ada on Employee ID equals employeeId (\"E1\"), but so does another Connected System Object in 'Entra ID' that is not joined yet: 'ada-1'. " +
+                "JIM does not choose between them, so it was neither joined nor projected. A Metaverse Object can join only one Connected System Object in each Connected System: " +
+                "correct the data, or the Object Matching Rules, so that only one object matches it."));
+            Assert.That(french, Does.StartWith("Cet objet correspond à Ada selon Employee ID est égal à employeeId (« E1 »), mais un autre objet de système connecté, dans « Entra ID »"));
+            Assert.That(french, Does.Contain(": 'ada-1'.").And.Contain("il n’a été ni joint ni projeté"));
+            Assert.That(german, Does.StartWith("Dieses Objekt entspricht Ada bei Employee ID entspricht employeeId („E1“), aber das gilt auch für ein weiteres"));
+            Assert.That(german, Does.Contain("Systems „Entra ID“: 'ada-1'."));
+            Assert.That(german, Does.Not.Contain("{").And.Not.Contain("}"));
+        }
+    }
+
+    [Test]
+    public void DescribeSharedImportMatchMessage_ManyOtherObjects_CountsThemAndNamesTheFirstTen()
+    {
+        var message = ObjectMatchingServer.DescribeSharedImportMatchMessage(Shared(12), "Entra ID", previewing: true);
+
+        var english = message.ToEnglish();
+        var french = MessageRenderer.Render(message, French, French);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(english, Does.Contain("but so do 12 other Connected System Objects in 'Entra ID' that are not joined yet: 'ada-1', "));
+            Assert.That(english, Does.Contain("'ada-10', and 2 more."));
+            Assert.That(english, Does.Not.Contain("'ada-11'"));
+            Assert.That(english, Does.Contain("so a synchronisation would neither join nor project it."));
+            Assert.That(french, Does.Contain("mais 12 autres objets de système connecté, dans « Entra ID », qui ne sont pas encore joints, y correspondent aussi : 'ada-1', "));
+            Assert.That(french, Does.Contain("et 2 de plus"));
+        }
+    }
+
     // The composers as they stood before these sentences became messages.
     private static string LegacyAmbiguity(MultipleMatchesException ambiguity, bool previewing)
     {

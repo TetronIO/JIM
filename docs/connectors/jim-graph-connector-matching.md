@@ -44,7 +44,7 @@ Use this where JIM provisions accounts to Entra ID and no administrator, test or
 - **Attribute Flows**<br /> The export Synchronisation Rule flows Employee ID to `employeeId` and User Principal Name to `userPrincipalName`. The user principal name must come from a Metaverse attribute: one built only by an expression on the export rule leaves the second rule nothing to compare.
 - **Why this order**<br /> The employee ID survives a rename, which changes the user principal name. The user principal name catches accounts with no employee ID, such as a cloud-only administrator or a service account. Entra ID never lets two accounts share a user principal name, so the second rule can never find two.
 
-Where even one secondary account carries a person's employee ID, use the next configuration. That person's employee ID finds two accounts. When JIM provisions the person, it stops and creates nothing. But when the tenant's accounts are next synchronised, each account finds exactly one person, so the first account JIM reaches is joined to them and the other is refused: the person can end up managed through their administrator account.
+Where even one secondary account carries a person's employee ID, use the next configuration. That person's employee ID finds two accounts, so JIM manages neither. When JIM provisions the person, it stops and creates nothing. When the tenant's accounts are synchronised, neither account is joined, and each is reported as an [Ambiguous Match](../configuration/object-matching-rules.md#two-objects-sharing-a-value) naming the other. That holds until the secondary account no longer carries the employee ID.
 
 ## :material-account-multiple-check-outline: Match accounts where secondary accounts carry the employee ID
 

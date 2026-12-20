@@ -51,11 +51,22 @@ A matching rule ignores case by default, so `JBloggs` matches `jbloggs`. Turn on
 |---------|-------------|
 | **Joined** | Exactly one Metaverse Object (or, before provisioning, one Connected System Object) matches; the connection records the rule and value |
 | **No match** | No rule matches; projection or provisioning creates one, if the Synchronisation Rule allows it |
-| **Ambiguous Match** | The rule's values, every value of a multi-valued attribute counting, match several Metaverse Objects; the Activity item lists them, and nothing joins or projects |
+| **Ambiguous Match** | The rule's values, every value of a multi-valued attribute counting, match several Metaverse Objects; the Activity item lists them, and nothing joins or projects. It is also the outcome when [another unjoined object shares the match](#two-objects-sharing-a-value) |
 | **Ambiguous Provisioning Match** | Before provisioning, the rule's values match several existing Connected System Objects; the Activity item lists them, and nothing joins or provisions for that export rule. See [Ambiguous Provisioning Match](../administration/troubleshooting-synchronisation.md) |
 | **Object Matching Rule Failed** | The rule cannot be worked out; nothing joins, projects or provisions, and no later rule is tried. This includes a rule reading an attribute the object holds only under another data type, because a [schema refresh changed its type](connected-system-schema.md#moving-an-attribute-to-its-new-type) and no import has read it since. Before provisioning, it also includes a lookup that finds nothing while an unjoined Connected System Object of the type holds the attribute that way, since that object may be the identity's own Connected System Object. A Full Import of the system holding the value resolves it |
 
 A join to a Metaverse Object also records the rule and value on the joining object's [Activity item](activity-execution-items.md), and a [Sync Preview](sync-preview.md) names them for a join it predicts.
+
+### Two objects sharing a value {#two-objects-sharing-a-value}
+
+Two objects in one Connected System can match the same Metaverse Object on the same rule. A common case is a person's main account and their administrator account, both carrying the person's employee ID. JIM joins neither, whichever it reaches first, because it cannot tell which account is the person's. Each object's Activity item is an **Ambiguous Match** that names the other objects and the value they share. Nothing is projected for either.
+
+Only unjoined objects that an import Synchronisation Rule would join count: an object out of scope of every import rule, or already joined to another Metaverse Object, is never the person's. Where one of the two objects is already joined to the Metaverse Object, the other is refused as **Could Not Join Due To Existing Join** instead.
+
+To resolve it, do one of these, then run a Full Synchronisation of the Connected System:
+
+- Match on a value only the main account holds, such as its user principal name, instead of the shared value.
+- Remove the shared value from the secondary account.
 
 ## :material-function-variant: Matching on an expression
 
@@ -110,7 +121,7 @@ Connected System Object that may already exist. Correct that object's value, or 
     - **Already joined**, when the loaded object is already joined to it;
     - **Joined to another**, when another object from this Connected System holds the join, so a synchronisation would record that this one could not join;
     - **No match**;
-    - **Ambiguous**, listing the Metaverse Objects the values identify.
+    - **Ambiguous**, listing the Metaverse Objects the values identify, or the other unjoined objects that [share the match](#two-objects-sharing-a-value).
 
 To keep a test of a saved rule and run it again after later changes, create a [configuration test case](configuration-tests.md) for it: on the Synchronisation Rule's **Tests** tab in Advanced mode, or below the rules on the Connected System's **Matching** tab in Simple mode.
 

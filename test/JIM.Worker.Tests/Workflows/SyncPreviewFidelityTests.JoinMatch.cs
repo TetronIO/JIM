@@ -100,4 +100,90 @@ public partial class SyncPreviewFidelityTests
             Assert.That(preview.Inbound.WouldJoinMatchedValue, Is.EqualTo("EMP001"));
         }
     }
+
+    /// <summary>
+    /// #3327: two of HR's objects match one person on the same rule. The preview of either predicts no join and the
+    /// AmbiguousMatch the real synchronisation records, naming the same other object with the same message.
+    /// </summary>
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task PreviewSyncForCsoAsync_AnotherUnjoinedObjectSharesTheMatch_PredictsTheAmbiguousMatchTheRealSyncRecordsAsync(bool simpleMode)
+    {
+        // Arrange - a Directory projects a person carrying an Employee ID; two of HR's objects carry it too
+        var mvType = await CreateMvObjectTypeAsync("Person");
+        var mvEmployeeIdAttr = mvType.Attributes.First(a => a.Name == "EmployeeId");
+
+        var directory = await CreateConnectedSystemAsync("Directory");
+        var directoryType = await CreateCsoTypeAsync(directory.Id, "User");
+        var directoryImportRule = await CreateImportSyncRuleAsync(directory.Id, directoryType, mvType, "Directory Import");
+        var directoryEmployeeIdAttr = directoryType.Attributes.First(a => a.Name == "EmployeeId");
+        directoryImportRule.AttributeFlowRules.Add(new SyncRuleMapping
+        {
+            SyncRule = directoryImportRule,
+            TargetMetaverseAttribute = mvEmployeeIdAttr,
+            TargetMetaverseAttributeId = mvEmployeeIdAttr.Id,
+            Sources = { new SyncRuleMappingSource
+            {
+                Order = 0,
+                ConnectedSystemAttribute = directoryEmployeeIdAttr,
+                ConnectedSystemAttributeId = directoryEmployeeIdAttr.Id
+            }}
+        });
+
+        var hr = await CreateConnectedSystemAsync("HR");
+        var hrType = await CreateCsoTypeAsync(hr.Id, "Person");
+        var hrEmployeeIdAttr = hrType.Attributes.First(a => a.Name == "EmployeeId");
+        var matchingRule = new ObjectMatchingRule
+        {
+            Order = 0,
+            CaseSensitive = true,
+            MetaverseObjectType = mvType,
+            MetaverseObjectTypeId = mvType.Id,
+            TargetMetaverseAttribute = mvEmployeeIdAttr,
+            TargetMetaverseAttributeId = mvEmployeeIdAttr.Id,
+            Sources = [new ObjectMatchingRuleSource { Order = 0, ConnectedSystemAttribute = hrEmployeeIdAttr, ConnectedSystemAttributeId = hrEmployeeIdAttr.Id }]
+        };
+        var hrImportRule = await CreateImportSyncRuleAsync(hr.Id, hrType, mvType, "HR Import", enableProjection: false);
+        if (simpleMode)
+        {
+            hr.ObjectMatchingRuleMode = ObjectMatchingRuleMode.ConnectedSystem;
+            matchingRule.ConnectedSystemObjectType = hrType;
+            matchingRule.ConnectedSystemObjectTypeId = hrType.Id;
+            hrType.ObjectMatchingRules.Add(matchingRule);
+        }
+        else
+        {
+            matchingRule.SyncRule = hrImportRule;
+            hrImportRule.ObjectMatchingRules.Add(matchingRule);
+        }
+        await DbContext.SaveChangesAsync();
+
+        await CreateCsoAsync(directory.Id, directoryType, "Jane Smith", "EMP001");
+        var hrCso = await CreateCsoAsync(hr.Id, hrType, "Jane Smith (HR)", "EMP001");
+        var hrAdmin = await CreateCsoAsync(hr.Id, hrType, "Jane Smith (Admin)", "EMP001");
+        await RunFullSyncAsync(directory);
+
+        // Act 1 - preview HR's object, BEFORE the real sync, over identical data
+        var preview = await Jim.SyncPreview.PreviewSyncForCsoAsync(hr.Id, hrCso.Id);
+
+        // Act 2 - the real synchronisation over the same (undisturbed) data
+        var hrActivity = await RunFullSyncAsync(hr);
+
+        // Assert - neither predicts or makes a join; both report the shared match, naming the other object alike
+        var realItem = hrActivity.RunProfileExecutionItems.Single(r => r.ConnectedSystemObject?.Id == hrCso.Id);
+        var realCandidates = SyncRepo.MatchCandidates.Where(c => c.ActivityRunProfileExecutionItemId == realItem.Id).ToList();
+        var previewError = preview.Errors.SingleOrDefault(e => e.Code == SyncPreviewMessageCode.AmbiguousMatch);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(realItem.ErrorType, Is.EqualTo(ActivityRunProfileExecutionItemErrorType.AmbiguousMatch), "precondition: the real sync refuses the join");
+            Assert.That(realCandidates.Select(c => c.CandidateId), Is.EqualTo(new[] { hrAdmin.Id }), "precondition: naming the other object");
+            Assert.That(preview.OutcomeTree.Any(n => n.OutcomeType == ActivityRunProfileExecutionItemSyncOutcomeType.Joined), Is.False,
+                "the preview predicts no join");
+            Assert.That(previewError, Is.Not.Null, "the preview predicts the ambiguous match");
+            Assert.That(previewError?.MatchCandidates.Select(c => c.CandidateId), Is.EqualTo(realCandidates.Select(c => c.CandidateId)),
+                "naming the same other object");
+            Assert.That(previewError?.Detail, Does.Contain("not joined yet").And.Contain("EMP001").And.Contain("'HR'"));
+            Assert.That(realItem.ErrorMessage, Does.Contain("not joined yet").And.Contain("EMP001").And.Contain("'HR'"));
+        }
+    }
 }

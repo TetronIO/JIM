@@ -3,6 +3,7 @@
 
 using System.Text;
 using System.Text.Json.Nodes;
+using JIM.Models.Activities;
 using JIM.Models.Core;
 using JIM.Models.Enums;
 using JIM.Models.Logic;
@@ -126,15 +127,15 @@ public class EntraIdMatchingGuidanceWorkflowTests
     }
 
     /// <summary>
-    /// CHARACTERISATION of the caveat that rules Scenario A out where secondary accounts carry the person's employee ID:
-    /// Ada's administrator account holds her employee ID too. Export matching finds two accounts for her and stops, so she
-    /// gets no account. But the tenant's next synchronisation runs the import join, which looks the other way: each
-    /// account finds exactly one person, Ada. The first account it reaches is joined to her, and the second is refused
-    /// because she already has one. Which account wins depends on the order the synchronisation reaches them, so Ada can
-    /// end up managed through her administrator account (#3327).
+    /// The caveat that rules Scenario A out where secondary accounts carry the person's employee ID (#3327): Ada's
+    /// administrator account holds her employee ID too. Export matching finds two accounts for her and stops, so she gets
+    /// no account. The tenant's next synchronisation runs the import join, where each account finds exactly one person,
+    /// Ada; it now looks from her side as export matching does, finds the other account, and joins neither, whichever it
+    /// reaches first. Each account is reported naming the other, and nothing is projected or created for her. Run after
+    /// run the same, until the administrator account no longer carries her employee ID: then her main account joins.
     /// </summary>
     [Test]
-    public async Task ScenarioA_ASecondaryAccountWithTheSameEmployeeId_CharacterisationExportMatchingStopsButTheImportJoinTakesWhicheverAccountItReachesFirstAsync()
+    public async Task ScenarioA_ASecondaryAccountWithTheSameEmployeeId_NeitherAccountIsJoinedAndEachIsReportedNamingTheOtherAsync()
     {
         await SetUpTargetAsync(Recommendation.EmployeeIdThenUpn, removeContributedAttributesOnObsoletion: true);
         AddAdaWithAdministratorAccount();
@@ -151,14 +152,51 @@ public class EntraIdMatchingGuidanceWorkflowTests
                 Is.False, "and stages no account for Ada");
         }
 
+        // Twice: the outcome does not depend on which account a synchronisation reaches first, or on an earlier run.
+        for (var run = 1; run <= 2; run++)
+        {
+            await _harness.ExecuteFullImportAsync(Target);
+            var sync = await _harness.ExecuteFullSyncAsync(Target);
+            var main = TargetCso("ada-main");
+            var admin = TargetCso("ada-admin");
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(main.MetaverseObjectId, Is.Null, $"run {run}: the import join joins neither account");
+                Assert.That(admin.MetaverseObjectId, Is.Null, $"run {run}");
+                AssertReportedSharing(sync, main, admin);
+                AssertReportedSharing(sync, admin, main);
+                Assert.That(_harness.SyncRepo.MetaverseObjects.Count, Is.EqualTo(2),
+                    $"run {run}: nothing is projected for either account (Ada and Grace only)");
+                Assert.That(_tenant.Users.Count(user => (string?)user["employeeId"] == AdaEmployeeId), Is.EqualTo(2), $"run {run}: no account is made for her");
+            }
+        }
+
+        // The administrator account stops carrying her employee ID, as the guidance advises: her main account joins.
+        _tenant.User("ada-admin")!.Remove("employeeId");
         await _harness.ExecuteFullImportAsync(Target);
         await _harness.ExecuteFullSyncAsync(Target);
-        var joined = new[] { "ada-main", "ada-admin" }.Where(id => TargetCso(id).MetaverseObjectId == Person(Ada).Id).ToList();
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(joined, Has.Count.EqualTo(1), "the import join takes one of the two accounts for Ada, whichever it reaches first");
-            Assert.That(_tenant.Users.Count(user => (string?)user["employeeId"] == AdaEmployeeId), Is.EqualTo(2), "no account is made for her");
+            Assert.That(PersonOf(TargetCso("ada-main")), Is.EqualTo(Person(Ada).Id), "with the shared value gone, Ada's main account joins her");
+            Assert.That(TargetCso("ada-admin").MetaverseObjectId, Is.Null, "and her administrator account stays unjoined");
         }
+    }
+
+    /// <summary>The account's item in the synchronisation is an ambiguous match that names the other account.</summary>
+    private void AssertReportedSharing(Activity sync, ConnectedSystemObject account, ConnectedSystemObject other)
+    {
+        var items = sync.RunProfileExecutionItems
+            .Concat(_harness.SyncRepo.Rpeis.Values.Where(item => item.ActivityId == sync.Id))
+            .Distinct()
+            .Where(item => item.ConnectedSystemObjectId == account.Id)
+            .ToList();
+        var item = items.SingleOrDefault(i => i.ErrorType == ActivityRunProfileExecutionItemErrorType.AmbiguousMatch);
+        Assert.That(item, Is.Not.Null, $"{account.Id}: reported as an ambiguous match");
+        if (item == null)
+            return;
+        var candidates = item.MatchCandidates.Concat(_harness.SyncRepo.MatchCandidates.Where(candidate => candidate.ActivityRunProfileExecutionItemId == item.Id));
+        Assert.That(candidates.Select(candidate => candidate.CandidateId).Distinct(), Is.EqualTo(new[] { other.Id }), "naming the other account");
+        Assert.That(item.ErrorMessage, Does.Contain("not joined yet").And.Contain(AdaEmployeeId), "with the rule's value");
     }
 
     /// <summary>

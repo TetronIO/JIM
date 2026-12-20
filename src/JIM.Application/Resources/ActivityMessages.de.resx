@@ -1363,6 +1363,12 @@
   <data name="ImportRuleDisagreementItem" xml:space="preserve">
     <value>„{0}“ entspricht {1} bei {2} („{3}“)</value>
   </data>
+  <data name="ImportSharedMatchOne" xml:space="preserve">
+    <value>Dieses Objekt entspricht {0} bei {1} („{2}“), aber das gilt auch für ein weiteres, noch nicht verknüpftes Objekt des verbundenen Systems „{3}“: {4}. JIM wählt nicht zwischen ihnen aus, daher gilt: {5}. Ein Metaverse-Objekt kann in jedem verbundenen System nur mit einem Objekt verknüpft werden: Korrigieren Sie die Daten oder die Objektabgleichsregeln, sodass ihm nur ein Objekt entspricht.</value>
+  </data>
+  <data name="ImportSharedMatchOther" xml:space="preserve">
+    <value>Dieses Objekt entspricht {0} bei {1} („{2}“), aber das gilt auch für {3} weitere, noch nicht verknüpfte Objekte des verbundenen Systems „{4}“: {5}. JIM wählt nicht zwischen ihnen aus, daher gilt: {6}. Ein Metaverse-Objekt kann in jedem verbundenen System nur mit einem Objekt verknüpft werden: Korrigieren Sie die Daten oder die Objektabgleichsregeln, sodass ihm nur ein Objekt entspricht.</value>
+  </data>
   <data name="JoinedBySemicolon" xml:space="preserve">
     <value>{0}; {1}</value>
   </data>

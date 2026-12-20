@@ -140,6 +140,11 @@ public abstract class SyncTaskProcessorBase
     // join lands in the slot they leave; and read by the joined object's outcome, which records the replacement.
     protected readonly Dictionary<Guid, (ConnectedSystemObject Waiting, MetaverseObject Mvo)> _replacedPendingProvisionings = [];
 
+    // What each expression-sourced Object Matching Rule computes for the unjoined objects of a type, built the first time
+    // a join's check for a shared match needs it (#3327) and kept for the run, as export matching keeps its own. Objects
+    // joined since it was built are passed over when loaded, as no longer unjoined.
+    private readonly Dictionary<(int ObjectMatchingRuleId, int ConnectedSystemObjectTypeId), ExpressionMatchValueIndex> _sharedMatchExpressionIndexes = [];
+
     // Batch collection of CSO ids that carried the Temporal Scope Reconciler flag (ScopeReviewPending, #892) and
     // have now been re-evaluated in Pass 2. The flag is cleared for these at page flush so the reconciler does not
     // keep re-flagging an object that is back in agreement.
@@ -2868,7 +2873,7 @@ public abstract class SyncTaskProcessorBase
             using (Diagnostics.Sync.StartSpan("AttemptJoin"))
             {
                 (wasJoined, cancelledMvoDeletionDetailMessage, cancelledMvoDeletionPolicySnapshotJson, joinMatch) =
-                    await AttemptJoinAsync(scopedSyncRules, connectedSystemObject);
+                    await AttemptJoinAsync(scopedSyncRules, connectedSystemObject, importSyncRules);
             }
 
             // were we able to join to an existing MVO?
@@ -7955,7 +7960,8 @@ public abstract class SyncTaskProcessorBase
     /// </returns>
     /// <exception cref="SyncJoinException">Thrown when a join cannot be established due to ambiguous match or existing join.</exception>
     /// <exception cref="InvalidDataException">Thrown if an unsupported join state is found preventing processing.</exception>
-    protected async Task<(bool Joined, string? CancelledMvoDeletionDetailMessage, string? CancelledMvoDeletionPolicySnapshotJson, ImportMatch? JoinMatch)> AttemptJoinAsync(List<SyncRule> activeSyncRules, ConnectedSystemObject connectedSystemObject)
+    protected async Task<(bool Joined, string? CancelledMvoDeletionDetailMessage, string? CancelledMvoDeletionPolicySnapshotJson, ImportMatch? JoinMatch)> AttemptJoinAsync(
+        List<SyncRule> activeSyncRules, ConnectedSystemObject connectedSystemObject, IReadOnlyList<SyncRule>? allImportSyncRulesForType = null)
     {
         var isSimpleMode = _connectedSystem.ObjectMatchingRuleMode == ObjectMatchingRuleMode.ConnectedSystem;
 
@@ -7964,6 +7970,10 @@ public abstract class SyncTaskProcessorBase
         var importSyncRules = SyncEngine.InNameOrder(activeSyncRules
                 .Where(sr => sr.Direction == SyncRuleDirection.Import && sr.ConnectedSystemObjectTypeId == connectedSystemObject.TypeId))
             .ToList();
+
+        // Whether another object would reach the join is decided by every import rule for the type, whatever this object's
+        // own scope (#3327).
+        var typeImportSyncRules = allImportSyncRulesForType ?? importSyncRules;
 
         // Simple mode: matching belongs to the Object Type, not the rule, so it is evaluated once. The join names the first
         // rule by name, or no rule when the type has none (joining needs no empty import rule).
@@ -7976,7 +7986,8 @@ public abstract class SyncTaskProcessorBase
             var match = await FindMatchingMvoForJoinAsync(connectedSystemObject, matchingRules);
             return match == null
                 ? (false, null, null, null)
-                : await EstablishJoinAsync(connectedSystemObject, match.MetaverseObject, importSyncRules.FirstOrDefault(), match);
+                : await EstablishJoinAsync(connectedSystemObject, match.MetaverseObject, importSyncRules.FirstOrDefault(), match,
+                    [(null, match)], typeImportSyncRules);
         }
 
         var matches = new List<ImportRuleMatch>();
@@ -8007,7 +8018,8 @@ public abstract class SyncTaskProcessorBase
             };
 
         // They agree: the join names the first matching rule by name.
-        return await EstablishJoinAsync(connectedSystemObject, matches[0].Match.MetaverseObject, matches[0].SyncRule, matches[0].Match);
+        return await EstablishJoinAsync(connectedSystemObject, matches[0].Match.MetaverseObject, matches[0].SyncRule, matches[0].Match,
+            [.. matches.Select(m => ((SyncRule?)m.SyncRule, m.Match))], typeImportSyncRules);
     }
 
     /// <summary>
@@ -8126,8 +8138,12 @@ public abstract class SyncTaskProcessorBase
     /// when the join is the sole change, so the facts travel back through <see cref="MetaverseObjectChangeResult"/>
     /// to whichever site builds the root.
     /// </returns>
+    /// <param name="matchesToCheck">Every match the join rests on, each with the import rule whose Object Matching Rule made
+    /// it (null in Connected System mode), checked for other objects that share it (#3327).</param>
+    /// <param name="importSyncRules">The import Synchronisation Rules for the object's type, whatever its scope.</param>
     private async Task<(bool Joined, string? CancelledMvoDeletionDetailMessage, string? CancelledMvoDeletionPolicySnapshotJson, ImportMatch? JoinMatch)> EstablishJoinAsync(
-        ConnectedSystemObject connectedSystemObject, MetaverseObject mvo, SyncRule? joiningSyncRule, ImportMatch match)
+        ConnectedSystemObject connectedSystemObject, MetaverseObject mvo, SyncRule? joiningSyncRule, ImportMatch match,
+        IReadOnlyList<(SyncRule? SyncRule, ImportMatch Match)> matchesToCheck, IReadOnlyList<SyncRule> importSyncRules)
     {
         // Another object on this page already took the place of this Metaverse Object's object waiting to be provisioned
         // (#3318). Refused as a second claim on one identity, before the count below, which a live in-memory count would
@@ -8197,6 +8213,13 @@ public abstract class SyncTaskProcessorBase
                 $"Check for duplicate data in your source system, or review your Object Matching Rules for uniqueness.");
         }
 
+        // Another unjoined object of this Connected System that its import rules would join matches this Metaverse Object
+        // on the same rule (#3327): the person's main account and an administrator account carrying their employee ID, say.
+        // Export matching stops on such a pair as ambiguous, so the join does too, whichever of the two the synchronisation
+        // reached first: neither is joined, and each is reported naming the others. Checked after the existing join, which
+        // keeps its own refusal. The SyncJoinException leaves before projection is considered, so no duplicate is projected.
+        await ThrowIfSharedMatchAsync(connectedSystemObject, matchesToCheck, importSyncRules);
+
         // Establish the join. Every in-scope rule that matched found this Metaverse Object (#2823).
         connectedSystemObject.MetaverseObject = mvo;
         connectedSystemObject.MetaverseObjectId = mvo.Id;
@@ -8249,6 +8272,38 @@ public abstract class SyncTaskProcessorBase
 
         Log.Debug("EstablishJoinAsync: Established join between CSO {CsoId} and MVO {MvoId}", connectedSystemObject.Id, mvo.Id);
         return (true, cancelledMvoDeletionDetailMessage, cancelledMvoDeletionPolicySnapshotJson, match);
+    }
+
+    /// <summary>
+    /// Refuses a join another unjoined object of this Connected System shares (#3327), with an AmbiguousMatch error naming
+    /// the other objects: see <c>ObjectMatchingServer.FindSharedImportMatchAsync</c>. Objects joined earlier in the page are
+    /// passed over: the database shows them unjoined until the page flush, but they are no longer the identity's to claim.
+    /// </summary>
+    private async Task ThrowIfSharedMatchAsync(ConnectedSystemObject connectedSystemObject,
+        IReadOnlyList<(SyncRule? SyncRule, ImportMatch Match)> matchesToCheck, IReadOnlyList<SyncRule> importSyncRules)
+    {
+        var objectType = _objectTypes?.FirstOrDefault(type => type.Id == connectedSystemObject.TypeId) ?? connectedSystemObject.Type;
+        if (objectType == null)
+            return;
+
+        HashSet<Guid>? joinedInPage = null;
+        bool IsPassedOver(Guid id)
+        {
+            joinedInPage ??= [.. _pendingCsoJoinUpdates.Select(cso => cso.Id)];
+            return joinedInPage.Contains(id);
+        }
+
+        foreach (var (syncRule, match) in matchesToCheck)
+        {
+            var shared = await _syncServer.FindSharedImportMatchAsync(connectedSystemObject, match, _connectedSystem, objectType, importSyncRules,
+                syncRule, IsPassedOver, _joinMatchCandidates, _sharedMatchExpressionIndexes);
+            if (shared != null)
+                throw new SyncJoinException(ActivityRunProfileExecutionItemErrorType.AmbiguousMatch,
+                    ObjectMatchingServer.DescribeSharedImportMatchMessage(shared, _connectedSystem.Name))
+                {
+                    MatchCandidates = shared.Candidates
+                };
+        }
     }
 
     /// <summary>

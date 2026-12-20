@@ -319,6 +319,10 @@ public class ObjectMatchingRuleEditorTests : JimComponentTestContext
                 It.Is<IReadOnlyList<object>>(values => values.Single().Equals("E1007")), It.IsAny<bool>(), It.IsAny<int>()))
             .ReturnsAsync([identity.Id]);
         _syncRepository.Setup(r => r.GetMetaverseObjectForJoinMatchAsync(identity.Id)).ReturnsAsync(identity);
+        // No other unjoined object holds the value, so no other object shares the match (#3327).
+        _syncRepository.Setup(r => r.GetExportMatchCandidateIdsAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(),
+                It.IsAny<AttributeDataType>(), It.IsAny<bool>(), It.IsAny<IReadOnlyList<object>>()))
+            .ReturnsAsync([]);
         var cut = RenderEditor(new ObjectMatchingRuleDraft { SourceAttribute = _objectType.Attributes[0], TargetAttribute = _employeeId },
             lookupType: person);
 

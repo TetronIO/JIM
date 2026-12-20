@@ -32,6 +32,7 @@ public sealed class JoinMatchCandidates
     private readonly Dictionary<JoinMatchLookupKey, Dictionary<object, IReadOnlyList<Guid>>> _idsByValue = [];
     private readonly Dictionary<Guid, MetaverseObject?> _loaded = [];
     private readonly Dictionary<Guid, int> _joinCounts = [];
+    private readonly Dictionary<SharedMatchLookupKey, Dictionary<object, IReadOnlyList<Guid>>> _sharedMatchIdsByValue = [];
 
     /// <summary>
     /// Records what the database holds for one sought value: the first Metaverse Objects of the lookup's type holding
@@ -99,6 +100,41 @@ public sealed class JoinMatchCandidates
 
     /// <summary>The joined count the batch read for <paramref name="metaverseObjectId"/>; false when it did not read one.</summary>
     public bool TryGetJoinCount(Guid metaverseObjectId, out int count) => _joinCounts.TryGetValue(metaverseObjectId, out count);
+
+    /// <summary>
+    /// Records, for a join's check for a shared match (#3327), the unjoined Connected System Objects of the key's type
+    /// that hold <paramref name="value"/>: every one, in the database's order, the joining object itself included.
+    /// </summary>
+    public void AddSharedMatchLookedUp(SharedMatchLookupKey key, object value, IReadOnlyList<Guid> connectedSystemObjectIds)
+    {
+        if (!_sharedMatchIdsByValue.TryGetValue(key, out var byValue))
+        {
+            byValue = [];
+            _sharedMatchIdsByValue[key] = byValue;
+        }
+
+        byValue[value] = connectedSystemObjectIds;
+    }
+
+    /// <summary>
+    /// The unjoined Connected System Objects holding each of <paramref name="values"/>, as the per-object lookup returns
+    /// them: one entry per value an object holds. Null when any value was not covered, so the caller looks them up instead.
+    /// </summary>
+    public IReadOnlyList<(object Value, Guid ConnectedSystemObjectId)>? GetSharedMatchCandidates(SharedMatchLookupKey key, IReadOnlyList<object> values)
+    {
+        if (!_sharedMatchIdsByValue.TryGetValue(key, out var byValue))
+            return null;
+
+        var found = new List<(object Value, Guid ConnectedSystemObjectId)>();
+        foreach (var value in values)
+        {
+            if (!byValue.TryGetValue(value, out var ids))
+                return null;
+            found.AddRange(ids.Select(id => (value, id)));
+        }
+
+        return found;
+    }
 
     /// <summary>
     /// PostgreSQL's <c>uuid</c> order: the 16 bytes in their written (big-endian) order, compared bytewise. .NET's own
