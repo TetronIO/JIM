@@ -954,6 +954,14 @@
     <value>The Worker most likely ran out of memory: when it last reported, {0}. Give JIM more memory, or run less at once, then run it again.</value>
     <comment>{0} is the memory figures.</comment>
   </data>
+  <data name="WorkerCrashed" xml:space="preserve">
+    <value>The Worker crashed in {0}. Its crash report is {1}; keep it for Tetron support if this happens again.</value>
+    <comment>Why a run was interrupted. {0}: where the Worker crashed, a library and function or a method, not translated (for example "libgssapi_krb5.so.2 (gss_unwrap_iov)"). {1}: the crash report's path.</comment>
+  </data>
+  <data name="WorkerCrashedNoLocation" xml:space="preserve">
+    <value>The Worker crashed. Its crash report is {0}; keep it for Tetron support if this happens again.</value>
+    <comment>Why a run was interrupted, when the crash report does not say where. {0}: the crash report's path.</comment>
+  </data>
   <data name="UnknownValue" xml:space="preserve">
     <value>(unknown)</value>
     <comment>Shown where a name is not known.</comment>

@@ -1656,6 +1656,22 @@ Describe 'Expected error declarations' {
             { Assert-JimServicesNotRestarted -Since $script:since -Containers 'jim.worker' -KernelLog { @('[Sun Oct 25 02:00:01 2026] usb 1-1: new device', $script:oomLine) } } |
                 Should -Throw '*killed by the kernel for lack of memory*Killed process 2180341 (dotnet)*'
         }
+
+        It 'quotes the kernel''s segmentation fault record when a .NET thread crashed' {
+            # #3339: the Worker died in libgssapi_krb5 on a thread-pool thread, and the kernel logged the thread's name.
+            Mock docker { '2026-12-20T05:43:34.812000000Z|1' }
+            $segfault = '[Sun Dec 20 05:43:32 2026] .NET TP Worker[2523981]: segfault at 0 ip 00007ef3f42b0a24 sp 00007ef3bd5fd518 error 4 in libgssapi_krb5.so.2.2[14a24,7ef3f42a8000+3d000]'
+
+            { Assert-JimServicesNotRestarted -Since $script:since -Containers 'jim.worker' -KernelLog { @('[Sun Dec 20 01:00:00 2026] usb 1-1: new device', $segfault) } } |
+                Should -Throw '*a JIM process crashed*segfault at 0*libgssapi_krb5.so.2.2*'
+        }
+
+        It 'says when the kernel log holds neither record' {
+            Mock docker { '2026-10-25T02:45:42.472854661Z|1' }
+
+            { Assert-JimServicesNotRestarted -Since $script:since -Containers 'jim.worker' -KernelLog { @() } } |
+                Should -Throw '*holds no out-of-memory kill or segmentation fault*'
+        }
     }
 
     Context 'Start-JimErrorWatcher' {

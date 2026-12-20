@@ -72,6 +72,14 @@ RUN mkdir -p /data/keys /var/log/jim /connector-files \
 ENV XDG_CACHE_HOME=/tmp/.cache \
     POWERSHELL_TELEMETRY_OPTOUT=1
 
+# When the Worker crashes in native code (a segmentation fault, say), .NET writes a crash report: the crashing thread's
+# native and managed stack frames and the libraries they are in (#3339). Only the report, never a memory dump, so no
+# credential the Worker held reaches the disk. It goes to the log volume, where it survives the restart: the Worker
+# reads it when it starts again, names the crash on the Activities it interrupted, and logs it.
+ENV DOTNET_DbgEnableMiniDump=1 \
+    DOTNET_EnableCrashReportOnly=1 \
+    DOTNET_DbgMiniDumpName=/var/log/jim/jim-worker-crash-%t-%p
+
 # Run as non-root for security (built-in 'app' user, UID 1654)
 USER app
 

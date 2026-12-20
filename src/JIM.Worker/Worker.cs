@@ -148,7 +148,8 @@ public class Worker : BackgroundService
             // Recover any tasks stuck in Processing status from a previous crash.
             // At startup, ALL Processing tasks are orphaned (the worker just started, nothing is genuinely processing),
             // so we use TimeSpan.Zero to recover them all immediately without waiting for the stale timeout.
-            var recoveredCount = await mainLoopJim.Tasking.RecoverStaleWorkerTasksAsync(TimeSpan.Zero);
+            // A crash report from the last crash, if .NET wrote one, says where it crashed (#3339).
+            var recoveredCount = await mainLoopJim.Tasking.RecoverStaleWorkerTasksAsync(TimeSpan.Zero, ReadLastCrash());
             if (recoveredCount > 0)
                 Log.Warning("ExecuteAsync: Recovered {Count} stale worker task(s) from previous crash", recoveredCount);
 
@@ -1107,6 +1108,34 @@ public class Worker : BackgroundService
             // Evidence, not action: the stop goes ahead whether or not it could be written.
             Log.Error(ex, "RecordMemoryEvidenceAsync: Could not write the memory reading to the heartbeat.");
         }
+    }
+
+    /// <summary>
+    /// Reads the crash report .NET wrote when the Worker last crashed, logs where it crashed, and returns what the
+    /// interrupted Activities should say; null when there is no new report, or the last stop was the Worker ending
+    /// itself (the memory guard records why on the Activities before it does). See <see cref="WorkerCrashReports"/>.
+    /// </summary>
+    private static JimMessage? ReadLastCrash()
+    {
+        if (WorkerCrashReports.DirectoryOf(Environment.GetEnvironmentVariable("DOTNET_DbgMiniDumpName")) is not { } directory)
+            return null;
+
+        var report = WorkerCrashReports.TakeNewest(directory, (path, error) =>
+            Log.Warning(error, "ReadLastCrash: Could not read or tidy the crash report {Path}; it is left for a person to look at.", path));
+        if (report == null)
+            return null;
+
+        if (report.Deliberate)
+        {
+            Log.Information("ReadLastCrash: The Worker ended itself at {WrittenAt:o}, as its memory guard does; crash report {Path}.",
+                report.WrittenAtUtc, report.Path);
+            return null;
+        }
+
+        // An Error: the process died without a word, and this is the only place its logs will ever say so.
+        Log.Error("ReadLastCrash: The Worker crashed at {WrittenAt:o} in {Location} and has restarted. Crash report: {Path}",
+            report.WrittenAtUtc, report.Location ?? "an unknown place", report.Path);
+        return ActivityMessage.WorkerCrashed(report.Location, report.Path);
     }
 
     /// <summary>

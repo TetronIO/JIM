@@ -6169,10 +6169,11 @@ function Assert-JimServicesNotRestarted {
         Fails the scenario when a JIM service container restarted while it ran.
 
     .DESCRIPTION
-        A process the kernel kills for lack of memory logs nothing on its way out, so the error-line scans cannot
-        see it; the container's restart can. Compares each container's start time with the scenario's start, and
-        when one restarted, quotes the kernel's out-of-memory record if it has one, so the failure names its cause
-        rather than leaving it to be dug out of dmesg.
+        A process the kernel kills for lack of memory, or one that crashes in native code, logs nothing on its way
+        out, so the error-line scans cannot see it; the container's restart can. Compares each container's start time
+        with the scenario's start, and when one restarted, quotes the kernel's out-of-memory record, or failing that
+        its record of a .NET thread's segmentation fault, so the failure names its cause rather than leaving it to be
+        dug out of dmesg.
 
     .PARAMETER Since
         When the scenario started (UTC).
@@ -6220,12 +6221,19 @@ function Assert-JimServicesNotRestarted {
     }
 
     $message = "$($restarted -join ', ') restarted during the scenario"
-    $oomKills = @(& $KernelLog | Where-Object { $_ -match 'Out of memory: Killed process \d+ \(dotnet\)' })
+    $kernelLines = @(& $KernelLog)
+    $oomKills = @($kernelLines | Where-Object { $_ -match 'Out of memory: Killed process \d+ \(dotnet\)' })
+    # A .NET process names its threads ".NET TP Worker", ".NET Long Running Task" and so on, and the kernel logs the
+    # thread's name; the main thread is "dotnet" (#3339). The record names the library the fault was in.
+    $segfaults = @($kernelLines | Where-Object { $_ -match '(\.NET [^\[]*|dotnet)\[\d+\]: segfault at ' })
     if ($oomKills.Count -gt 0) {
         $message += "; a JIM process was killed by the kernel for lack of memory: $($oomKills[-1])"
     }
+    elseif ($segfaults.Count -gt 0) {
+        $message += "; a JIM process crashed (the Worker's next start logs where, from its crash report in the log volume): $($segfaults[-1])"
+    }
     else {
-        $message += '; the kernel log holds no out-of-memory kill of a JIM process, or could not be read'
+        $message += '; the kernel log holds no out-of-memory kill or segmentation fault of a JIM process, or could not be read'
     }
 
     Write-Host "✗ FAILED: $message" -ForegroundColor Red

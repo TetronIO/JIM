@@ -861,20 +861,23 @@ namespace JIM.Application.Servers
         /// Fails the associated activities with a crash-recovery error message and deletes the worker tasks.
         /// Returns the number of tasks recovered.
         /// </summary>
-        public async Task<int> RecoverStaleWorkerTasksAsync(TimeSpan staleThreshold)
+        /// <param name="staleThreshold">How long since its last heartbeat a Processing task must be to count as stale.</param>
+        /// <param name="crash">Why the Worker stopped, when it knows: its crash report, read at start (#3339). Said in
+        /// place of the out-of-memory guess, since a report is evidence and a low memory reading only a likelihood.</param>
+        public async Task<int> RecoverStaleWorkerTasksAsync(TimeSpan staleThreshold, JimMessage? crash = null)
         {
             var staleTasks = await Application.Repository.Tasking.GetStaleProcessingWorkerTasksAsync(staleThreshold);
             if (staleTasks.Count == 0)
                 return 0;
 
-            var outOfMemory = await DescribeLikelyOutOfMemoryAsync();
-            var errorMessage = ActivityMessage.Create(nameof(ActivityMessages.WorkerTaskAbandoned), outOfMemory == null ? string.Empty : ActivityMessage.Create(nameof(ActivityMessages.JoinedBySpace), outOfMemory, string.Empty));
+            var cause = crash ?? await DescribeLikelyOutOfMemoryAsync();
+            var errorMessage = ActivityMessage.Create(nameof(ActivityMessages.WorkerTaskAbandoned), cause == null ? string.Empty : ActivityMessage.Create(nameof(ActivityMessages.JoinedBySpace), cause, string.Empty));
 
             foreach (var staleTask in staleTasks)
             {
                 // An Error, not a Warning: a run was lost, and an administrator reading the logs needs to see it.
-                Log.Error("RecoverStaleWorkerTasksAsync: Recovering stale worker task {TaskId} (last heartbeat: {LastHeartbeat}). {OutOfMemory}",
-                    staleTask.Id, staleTask.LastHeartbeat?.ToString("o") ?? "never", outOfMemory?.ToEnglish() ?? string.Empty);
+                Log.Error("RecoverStaleWorkerTasksAsync: Recovering stale worker task {TaskId} (last heartbeat: {LastHeartbeat}). {Cause}",
+                    staleTask.Id, staleTask.LastHeartbeat?.ToString("o") ?? "never", cause?.ToEnglish() ?? string.Empty);
 
                 // Fail the associated activity so it appears correctly in history
                 if (staleTask.Activity is { Status: ActivityStatus.InProgress })

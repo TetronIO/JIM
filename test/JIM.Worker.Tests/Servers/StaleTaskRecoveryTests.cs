@@ -2,6 +2,7 @@
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
 using JIM.Application;
+using JIM.Application.Localisation;
 using JIM.Data;
 using JIM.Data.Repositories;
 using JIM.Models.Activities;
@@ -263,6 +264,30 @@ public class StaleTaskRecoveryTests
         Assert.That(activity.ErrorMessage, Does.Contain("most likely ran out of memory")
             .And.Contain("59 GB of 62 GB in use, 45 GB of it by the Worker")
             .And.Contain("give JIM more memory").IgnoreCase);
+    }
+
+    [Test]
+    public async Task RecoverStaleWorkerTasksAsync_WithACrashReport_SaysWhereTheWorkerCrashedInsteadOfGuessingAtMemoryAsync()
+    {
+        // #3339: a crash report is evidence of why the Worker stopped; a low memory reading is only a likelihood.
+        var staleTask = CreateStaleWorkerTask(DateTime.UtcNow.AddMinutes(-1));
+        _mockTaskingRepository.Setup(r => r.GetStaleProcessingWorkerTasksAsync(It.IsAny<TimeSpan>())).ReturnsAsync([staleTask]);
+        _mockTaskingRepository.Setup(r => r.DeleteWorkerTaskAsync(It.IsAny<WorkerTask>())).Returns(Task.CompletedTask);
+        _mockActivityRepository.Setup(r => r.UpdateActivityAsync(It.IsAny<Activity>())).Returns(Task.CompletedTask);
+        _mockSystemRepository.Setup(r => r.GetLatestServiceHeartbeatsAsync())
+            .ReturnsAsync([WorkerHeartbeat(62_000_000_000, 3_000_000_000, 45_000_000_000)]);
+
+        await _application.Tasking.RecoverStaleWorkerTasksAsync(TimeSpan.Zero,
+            ActivityMessage.WorkerCrashed("libgssapi_krb5.so.2 (gss_unwrap_iov)", "/var/log/jim/jim-worker-crash-1-2.crashreport.reported.json"));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(staleTask.Activity.Status, Is.EqualTo(ActivityStatus.FailedWithError));
+            Assert.That(staleTask.Activity.ErrorMessage, Does.Contain("The Worker crashed in libgssapi_krb5.so.2 (gss_unwrap_iov).")
+                .And.Contain("/var/log/jim/jim-worker-crash-1-2.crashreport.reported.json")
+                .And.Contain("does not indicate a data integrity issue"));
+            Assert.That(staleTask.Activity.ErrorMessage, Does.Not.Contain("memory"));
+        }
     }
 
     [Test]
