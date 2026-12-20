@@ -279,6 +279,110 @@ public class SynchronisationPendingDatabaseTests
     }
 
     /// <summary>
+    /// A Delta Synchronisation marks the objects that shared a match with one it selects (#3334): only the partners of a
+    /// selected object with the same record, not an object whose record no selected object shares, and not the selected
+    /// object itself. A partner is compared on the state before the write, so marking it draws in no partner of its own.
+    /// </summary>
+    [Test]
+    public async Task MarkSharedMatchPartnersSynchronisationPendingAsync_MarksOnlyThePartnersOfASelectedObjectAsync()
+    {
+        var s = await SeedAsync();
+        var watermark = DateTime.UtcNow.AddHours(-1);
+        var sharedWithTrigger = Guid.NewGuid();
+        var sharedByNothingSelected = Guid.NewGuid();
+
+        Guid Add(JimDbContext ctx, Guid? record, DateTime lastUpdated)
+        {
+            var cso = NewUnsavedCso(s, Guid.NewGuid().ToString());
+            cso.Created = DateTime.UtcNow.AddHours(-3);
+            cso.LastUpdated = lastUpdated;
+            cso.SharedMatchMetaverseObjectId = record;
+            ctx.ConnectedSystemObjects.Add(cso);
+            return cso.Id;
+        }
+
+        Guid trigger, partner, unrelatedA, unrelatedB, neverUpdatedPartner;
+        await using (var seed = NewContext())
+        {
+            trigger = Add(seed, sharedWithTrigger, DateTime.UtcNow);
+            partner = Add(seed, sharedWithTrigger, DateTime.UtcNow.AddHours(-2));
+            unrelatedA = Add(seed, sharedByNothingSelected, DateTime.UtcNow.AddHours(-2));
+            unrelatedB = Add(seed, sharedByNothingSelected, DateTime.UtcNow.AddHours(-2));
+            await seed.SaveChangesAsync();
+        }
+
+        // A partner never updated since it was created (LastUpdated null) is still a partner: the selection test must not
+        // read null as unknown.
+        await using (var seed = NewContext())
+        {
+            neverUpdatedPartner = Add(seed, sharedWithTrigger, DateTime.UtcNow.AddHours(-2));
+            await seed.SaveChangesAsync();
+            await seed.Database.ExecuteSqlRawAsync(@"UPDATE ""ConnectedSystemObjects"" SET ""LastUpdated"" = NULL WHERE ""Id"" = {0}", neverUpdatedPartner);
+        }
+
+        await using var ctx = NewContext();
+        var trackedPartner = await ctx.ConnectedSystemObjects.AsTracking().SingleAsync(c => c.Id == partner);
+        var marked = await new PostgresDataRepository(ctx).Sync.MarkSharedMatchPartnersSynchronisationPendingAsync(s.SystemId, watermark);
+
+        var marks = await ReadMarksAsync();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(marked, Is.EqualTo(2), "the two partners of the selected object");
+            Assert.That(marks[partner], Is.True);
+            Assert.That(marks[neverUpdatedPartner], Is.True);
+            Assert.That(marks[trigger], Is.False, "the selected object is selected already and left as it is");
+            Assert.That(marks[unrelatedA], Is.False, "no selected object shares this record");
+            Assert.That(marks[unrelatedB], Is.False);
+            Assert.That(marks[s.UnjoinedCsoId], Is.False, "an object with no record is never a partner");
+            Assert.That(trackedPartner.SynchronisationPending, Is.True, "the tracked instance must reflect the row the raw UPDATE wrote");
+        }
+
+        var again = await new PostgresDataRepository(ctx).Sync.MarkSharedMatchPartnersSynchronisationPendingAsync(s.SystemId, watermark);
+        Assert.That(again, Is.Zero, "a partner marked already is selected, so it is not marked again");
+    }
+
+    /// <summary>
+    /// The shared-match record (#3334) is written by its own statement, set and cleared per object, and the tracked
+    /// instance reflects it; a whole-entity save never writes it.
+    /// </summary>
+    [Test]
+    public async Task UpdateConnectedSystemObjectSharedMatchesAsync_SetsAndClearsTheRecordAndNoWholeEntitySaveWritesItAsync()
+    {
+        var s = await SeedAsync();
+        var person = Guid.NewGuid();
+
+        await using (var ctx = NewContext())
+        {
+            var tracked = await ctx.ConnectedSystemObjects.AsTracking().SingleAsync(c => c.Id == s.UnjoinedCsoId);
+            await new PostgresDataRepository(ctx).Sync.UpdateConnectedSystemObjectSharedMatchesAsync(
+                new Dictionary<Guid, Guid?> { [s.UnjoinedCsoId] = person, [s.JoinedCsoId] = null });
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(tracked.SharedMatchMetaverseObjectId, Is.EqualTo(person), "the tracked instance must reflect the row the raw UPDATE wrote");
+                Assert.That(ctx.Entry(tracked).Property(c => c.SharedMatchMetaverseObjectId).IsModified, Is.False);
+            }
+        }
+
+        // An instance loaded before the record was written holds null; saving it whole must not write that null back.
+        ConnectedSystemObject stale;
+        await using (var read = NewContext())
+            stale = await read.ConnectedSystemObjects.AsNoTracking().SingleAsync(c => c.Id == s.UnjoinedCsoId);
+        stale.SharedMatchMetaverseObjectId = null;
+        await using (var save = NewContext())
+            await new PostgresDataRepository(save).ConnectedSystems.UpdateConnectedSystemObjectAsync(stale);
+
+        await using (var read = NewContext())
+            Assert.That(await read.ConnectedSystemObjects.AsNoTracking().Where(c => c.Id == s.UnjoinedCsoId).Select(c => c.SharedMatchMetaverseObjectId).SingleAsync(),
+                Is.EqualTo(person), "a whole-entity save never writes the record");
+
+        await using (var ctx = NewContext())
+            await new PostgresDataRepository(ctx).Sync.UpdateConnectedSystemObjectSharedMatchesAsync(new Dictionary<Guid, Guid?> { [s.UnjoinedCsoId] = null });
+        await using (var read = NewContext())
+            Assert.That(await read.ConnectedSystemObjects.AsNoTracking().Where(c => c.Id == s.UnjoinedCsoId).Select(c => c.SharedMatchMetaverseObjectId).SingleAsync(),
+                Is.Null, "null clears the record");
+    }
+
+    /// <summary>
     /// The mark is written by raw SQL on a context that may hold the object tracked; the tracked instance must reflect
     /// it, so nothing reading the instance later in the run sees a stale false.
     /// </summary>

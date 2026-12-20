@@ -10584,6 +10584,8 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
                 // caller's transaction commits the row, its attribute values and the mark together.
                 parameters.Add(true);
                 cso.SynchronisationPending = true;
+                // #3334: a created object has shared no match yet.
+                parameters.Add(BulkSqlHelpers.NullableParam((Guid?)null, NpgsqlTypes.NpgsqlDbType.Uuid));
             }
 
             await Repository.Database.Database.ExecuteSqlRawAsync(sql.ToString(), parameters.ToArray());

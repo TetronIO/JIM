@@ -719,6 +719,12 @@ public sealed class ReadOnlySyncRepositoryGuard(ISyncRepository inner) : ISyncRe
     public Task<int> MarkConnectedSystemObjectsSynchronisationPendingAsync(IReadOnlyCollection<SynchronisationPendingMark> marks)
         => throw new PreviewWriteAttemptedException(nameof(MarkConnectedSystemObjectsSynchronisationPendingAsync));
 
+    public Task<int> MarkSharedMatchPartnersSynchronisationPendingAsync(int connectedSystemId, DateTime modifiedSince)
+        => throw new PreviewWriteAttemptedException(nameof(MarkSharedMatchPartnersSynchronisationPendingAsync));
+
+    public Task UpdateConnectedSystemObjectSharedMatchesAsync(IReadOnlyDictionary<Guid, Guid?> records)
+        => throw new PreviewWriteAttemptedException(nameof(UpdateConnectedSystemObjectSharedMatchesAsync));
+
     public Task<ConnectedSystemObjectMarkClearResult> ClearConnectedSystemObjectMarksAsync(IReadOnlyCollection<ConnectedSystemObjectMarkClear> clears)
         => throw new PreviewWriteAttemptedException(nameof(ClearConnectedSystemObjectMarksAsync));
 

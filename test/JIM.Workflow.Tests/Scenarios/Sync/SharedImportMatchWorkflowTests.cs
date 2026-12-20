@@ -194,6 +194,155 @@ public class SharedImportMatchWorkflowTests
         }
     }
 
+    #region A Delta Synchronisation revisits the objects that shared a match (#3334)
+
+    /// <summary>
+    /// The administrator removes the shared employee ID from the administrator account. The main account's own data has
+    /// not changed, but the next Delta Synchronisation processes it with the administrator account, and it joins.
+    /// </summary>
+    [TestCase(Mode.Advanced, 0)]
+    [TestCase(Mode.Simple, 0)]
+    [TestCase(Mode.Advanced, 1)]
+    [TestCase(Mode.Simple, 1)]
+    public async Task DeltaSync_TheSharedValueIsRemovedFromOneAccount_TheOtherAccountJoinsAsync(Mode mode, int pageSize)
+    {
+        if (pageSize > 0)
+            await SetSyncPageSizeAsync(pageSize);
+        await SetUpAsync(mode);
+        var (main, admin) = await ImportTwoAccountsSharingAdasEmployeeIdAsync();
+
+        _harness.GetConnector(Ad).QueueImportObjects([Account("ada", "E1", GuidOf(main)), Account("ada-admin", null, GuidOf(admin))]);
+        await _harness.ExecuteFullImportAsync(Ad);
+        var sync = await _harness.ExecuteDeltaSyncAsync(Ad);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Cso("ada").MetaverseObjectId, Is.EqualTo(Person("Ada").Id), "the main account joins Ada in the same Delta Synchronisation");
+            Assert.That(Cso("ada-admin").MetaverseObjectId, Is.Null, "the administrator account stays unjoined");
+            Assert.That(ErrorsOf(sync), Does.Not.Contain(ActivityRunProfileExecutionItemErrorType.AmbiguousMatch));
+            Assert.That(Cso("ada").SharedMatchMetaverseObjectId, Is.Null, "the main account's shared-match record is cleared");
+            Assert.That(Cso("ada-admin").SharedMatchMetaverseObjectId, Is.Null, "so is the administrator account's");
+            Assert.That(Cso("ada").SynchronisationPending, Is.False, "the revisit's mark is cleared once processed");
+        }
+    }
+
+    /// <summary>The administrator account is deleted from the directory: the next Delta Synchronisation joins the main account.</summary>
+    [TestCase(Mode.Advanced)]
+    [TestCase(Mode.Simple)]
+    public async Task DeltaSync_TheOtherAccountIsDeleted_TheRemainingAccountJoinsAsync(Mode mode)
+    {
+        await SetUpAsync(mode);
+        var (main, _) = await ImportTwoAccountsSharingAdasEmployeeIdAsync();
+
+        _harness.GetConnector(Ad).QueueImportObjects([Account("ada", "E1", GuidOf(main))]);
+        await _harness.ExecuteFullImportAsync(Ad);
+        var sync = await _harness.ExecuteDeltaSyncAsync(Ad);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Cso("ada").MetaverseObjectId, Is.EqualTo(Person("Ada").Id), "the remaining account joins Ada");
+            Assert.That(ErrorsOf(sync), Does.Not.Contain(ActivityRunProfileExecutionItemErrorType.AmbiguousMatch));
+        }
+    }
+
+    /// <summary>The administrator account moves out of the join's scope: the next Delta Synchronisation joins the main account.</summary>
+    [TestCase(Mode.Advanced)]
+    [TestCase(Mode.Simple)]
+    public async Task DeltaSync_TheOtherAccountMovesOutOfScope_TheAccountInScopeJoinsAsync(Mode mode)
+    {
+        await SetUpAsync(mode, scopedToUk: true);
+        var (main, admin) = await ImportTwoAccountsSharingAdasEmployeeIdAsync();
+
+        _harness.GetConnector(Ad).QueueImportObjects([Account("ada", "E1", GuidOf(main)), Account("ada-admin", "E1", GuidOf(admin), region: "FR")]);
+        await _harness.ExecuteFullImportAsync(Ad);
+        var sync = await _harness.ExecuteDeltaSyncAsync(Ad);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Cso("ada").MetaverseObjectId, Is.EqualTo(Person("Ada").Id), "the account in scope joins Ada");
+            Assert.That(ErrorsOf(sync), Does.Not.Contain(ActivityRunProfileExecutionItemErrorType.AmbiguousMatch));
+        }
+    }
+
+    /// <summary>
+    /// Three accounts share the employee ID and the value is removed from one: the other two are processed with it, and
+    /// each is still an ambiguous match naming the other.
+    /// </summary>
+    [TestCase(Mode.Advanced)]
+    [TestCase(Mode.Simple)]
+    public async Task DeltaSync_ThreeAccountsShareAndOneIsResolved_TheOtherTwoAreStillAmbiguousAsync(Mode mode)
+    {
+        await SetUpAsync(mode);
+        await ImportPeopleAsync(("Ada", "E1"));
+        _harness.GetConnector(Ad).QueueImportObjects([Account("ada", "E1"), Account("ada-admin", "E1"), Account("ada-test", "E1")]);
+        await _harness.ExecuteFullImportAsync(Ad);
+        await _harness.ExecuteFullSyncAsync(Ad);
+        var (main, admin, test) = (Cso("ada"), Cso("ada-admin"), Cso("ada-test"));
+        Assert.That(new[] { main, admin, test }.Select(cso => cso.MetaverseObjectId), Has.All.Null, "precondition: none joined");
+
+        _harness.GetConnector(Ad).QueueImportObjects([Account("ada", "E1", GuidOf(main)), Account("ada-admin", null, GuidOf(admin)), Account("ada-test", "E1", GuidOf(test))]);
+        await _harness.ExecuteFullImportAsync(Ad);
+        var sync = await _harness.ExecuteDeltaSyncAsync(Ad);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(new[] { Cso("ada"), Cso("ada-admin"), Cso("ada-test") }.Select(cso => cso.MetaverseObjectId), Has.All.Null, "none joins");
+            AssertReportedSharing(sync, Cso("ada"), Cso("ada-test"));
+            AssertReportedSharing(sync, Cso("ada-test"), Cso("ada"));
+            Assert.That(ErrorOf(sync, Cso("ada-admin")), Is.Null, "the administrator account no longer shares");
+            Assert.That(Cso("ada").SharedMatchMetaverseObjectId, Is.EqualTo(Person("Ada").Id), "the two still sharing keep their record");
+            Assert.That(Cso("ada-test").SharedMatchMetaverseObjectId, Is.EqualTo(Person("Ada").Id));
+            Assert.That(Cso("ada-admin").SharedMatchMetaverseObjectId, Is.Null);
+        }
+    }
+
+    /// <summary>
+    /// A Delta Synchronisation that selects none of the accounts sharing a match (another account changed) leaves them
+    /// alone: only the partners of an object the run selects are revisited, not every ambiguous object on every run.
+    /// </summary>
+    [TestCase(Mode.Advanced)]
+    [TestCase(Mode.Simple)]
+    public async Task DeltaSync_AnUnrelatedAccountChanges_TheAccountsSharingAMatchAreNotRevisitedAsync(Mode mode)
+    {
+        await SetUpAsync(mode);
+        await ImportPeopleAsync(("Ada", "E1"), ("Bob", "E2"));
+        _harness.GetConnector(Ad).QueueImportObjects([Account("ada", "E1"), Account("ada-admin", "E1"), Account("bob", "E2")]);
+        await _harness.ExecuteFullImportAsync(Ad);
+        await _harness.ExecuteFullSyncAsync(Ad);
+        var (main, admin, bob) = (Cso("ada"), Cso("ada-admin"), Cso("bob"));
+        Assert.That(main.SharedMatchMetaverseObjectId, Is.EqualTo(Person("Ada").Id), "precondition: the shared match is recorded");
+
+        _harness.GetConnector(Ad).QueueImportObjects([Account("ada", "E1", GuidOf(main)), Account("ada-admin", "E1", GuidOf(admin)), Account("bob", "E2", GuidOf(bob), region: "FR")]);
+        await _harness.ExecuteFullImportAsync(Ad);
+        var sync = await _harness.ExecuteDeltaSyncAsync(Ad);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ItemsOf(sync).Select(item => item.ConnectedSystemObjectId), Does.Not.Contain(main.Id).And.Not.Contain(admin.Id),
+                "neither account sharing the match is processed");
+            Assert.That(Cso("ada").SharedMatchMetaverseObjectId, Is.EqualTo(Person("Ada").Id), "the record is kept");
+            Assert.That(Cso("ada").SynchronisationPending, Is.False, "and neither is marked for a later run");
+        }
+    }
+
+    /// <summary>Ada's main and administrator accounts share her employee ID after a Full Synchronisation, so neither joined.</summary>
+    private async Task<(ConnectedSystemObject Main, ConnectedSystemObject Admin)> ImportTwoAccountsSharingAdasEmployeeIdAsync()
+    {
+        await ImportPeopleAsync(("Ada", "E1"));
+        _harness.GetConnector(Ad).QueueImportObjects([Account("ada", "E1"), Account("ada-admin", "E1")]);
+        await _harness.ExecuteFullImportAsync(Ad);
+        await _harness.ExecuteFullSyncAsync(Ad);
+        var (main, admin) = (Cso("ada"), Cso("ada-admin"));
+        Assert.That(main.MetaverseObjectId, Is.Null, "precondition: the shared match joined neither");
+        Assert.That(main.SharedMatchMetaverseObjectId, Is.EqualTo(Person("Ada").Id), "precondition: each records the person they shared");
+        Assert.That(admin.SharedMatchMetaverseObjectId, Is.EqualTo(Person("Ada").Id));
+        return (main, admin);
+    }
+
+    private static Guid GuidOf(ConnectedSystemObject cso) => cso.ExternalIdAttributeValue!.GuidValue!.Value;
+
+    #endregion
+
     #region helpers
 
     private async Task SetUpAsync(Mode mode, bool scopedToUk = false)

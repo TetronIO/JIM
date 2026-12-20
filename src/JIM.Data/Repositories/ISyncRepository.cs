@@ -653,6 +653,25 @@ public interface ISyncRepository
     Task<int> MarkConnectedSystemObjectsSynchronisationPendingAsync(IReadOnlyCollection<SynchronisationPendingMark> marks);
 
     /// <summary>
+    /// Sets <c>SynchronisationPending</c> (#2092) on the objects of a Connected System that share a match record
+    /// (<c>SharedMatchMetaverseObjectId</c>, #3334) with another of its objects a Delta Synchronisation from
+    /// <paramref name="modifiedSince"/> selects: marked, or created or updated since then. Called before that run counts
+    /// and loads anything, so the objects an ambiguous match left unjoined beside a changed one are processed in the same
+    /// run, and the run's guarded clear removes the mark once it has. Objects already selected are left as they are. One
+    /// statement over the partial index; tracked instances of the marked rows are brought into line.
+    /// </summary>
+    /// <returns>The number of objects newly marked.</returns>
+    Task<int> MarkSharedMatchPartnersSynchronisationPendingAsync(int connectedSystemId, DateTime modifiedSince);
+
+    /// <summary>
+    /// Writes the shared-match record (<c>SharedMatchMetaverseObjectId</c>, #3334) of each Connected System Object
+    /// named: the Metaverse Object an ambiguous import match left it unjoined beside another object for, or null to clear
+    /// it. Call at page flush after the guarded mark clears, which this write would otherwise defeat by moving the rows'
+    /// version. One statement; tracked instances are brought into line. No-op when <paramref name="records"/> is empty.
+    /// </summary>
+    Task UpdateConnectedSystemObjectSharedMatchesAsync(IReadOnlyDictionary<Guid, Guid?> records);
+
+    /// <summary>
     /// Clears the synchronisation-pending mark (#2092) and the derived-input mark (#1750), each where the request asks,
     /// on Connected System Objects a synchronisation has processed, each only while the row's <c>xmin</c> still equals
     /// the version the synchronisation read when it loaded the object. A row written since then (an import committing a

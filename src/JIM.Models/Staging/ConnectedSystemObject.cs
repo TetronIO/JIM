@@ -248,6 +248,18 @@ public class ConnectedSystemObject
     public bool SynchronisationPending { get; set; }
 
     /// <summary>
+    /// The Metaverse Object this object and at least one other unjoined object of its Connected System were last found
+    /// to share a match for (#3327), so neither joined; null otherwise. Set on every object the ambiguous match named,
+    /// and cleared when the object is next processed without that refusal. A Delta Synchronisation reads it to process
+    /// the objects that shared a match with an object it selects (#3334): when the administrator removes the shared
+    /// value from one, the other joins in the same run, though its own data has not changed. Written only by its
+    /// dedicated statement, after the page's guarded mark clears; no foreign key, since a stale id only causes one
+    /// extra revisit. Not part of the API.
+    /// </summary>
+    [JsonIgnore]
+    public Guid? SharedMatchMetaverseObjectId { get; set; }
+
+    /// <summary>
     /// PostgreSQL's <c>xmin</c> system column: the row version, as read by the statement that loaded this instance.
     /// Store-generated and never written by JIM, and deliberately NOT a concurrency token (Connected System Objects
     /// are written in bulk by raw SQL, not through xmin-guarded EF updates). It exists so the derived-input mark

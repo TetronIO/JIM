@@ -131,6 +131,80 @@ public partial class SyncRepository
         return newlyMarked;
     }
 
+    public async Task<int> MarkSharedMatchPartnersSynchronisationPendingAsync(int connectedSystemId, DateTime modifiedSince)
+    {
+        // Triggers are the objects the Delta Synchronisation's selection takes (GetConnectedSystemObjectModifiedSinceCountAsync's
+        // predicate) that carry a shared-match record (#3334); partners are the other objects with the same record that
+        // the selection would not take. PostgreSQL evaluates the triggers on the snapshot before the update, so a partner
+        // marked here cannot draw in a partner of its own. Both sides read the partial index on the record.
+        const string sql = """
+            WITH triggers AS (
+                SELECT DISTINCT t."SharedMatchMetaverseObjectId", t."Id"
+                FROM "ConnectedSystemObjects" AS t
+                WHERE t."ConnectedSystemId" = @connectedSystemId
+                  AND t."SharedMatchMetaverseObjectId" IS NOT NULL
+                  AND (t."SynchronisationPending" OR t."DerivedInputChangePending" OR t."ScopeReviewPending"
+                       OR t."Created" > @modifiedSince OR t."LastUpdated" > @modifiedSince)
+            )
+            UPDATE "ConnectedSystemObjects" AS p
+            SET "SynchronisationPending" = true
+            WHERE p."ConnectedSystemId" = @connectedSystemId
+              AND p."SharedMatchMetaverseObjectId" IS NOT NULL
+              AND NOT (p."SynchronisationPending" OR p."DerivedInputChangePending" OR p."ScopeReviewPending"
+                       OR p."Created" > @modifiedSince OR COALESCE(p."LastUpdated" > @modifiedSince, false))
+              AND EXISTS (SELECT 1 FROM triggers
+                          WHERE triggers."SharedMatchMetaverseObjectId" = p."SharedMatchMetaverseObjectId"
+                            AND triggers."Id" <> p."Id")
+            RETURNING p."Id"
+            """;
+
+        var connection = (NpgsqlConnection)_context.Database.GetDbConnection();
+        await using var connectionLease = await RawSqlConnectionLease.AcquireAsync(connection);
+        await using var command = new NpgsqlCommand(sql, connection, (NpgsqlTransaction?)_context.Database.CurrentTransaction?.GetDbTransaction());
+        command.Parameters.Add(new NpgsqlParameter("connectedSystemId", NpgsqlDbType.Integer) { Value = connectedSystemId });
+        command.Parameters.Add(new NpgsqlParameter("modifiedSince", NpgsqlDbType.TimestampTz) { Value = modifiedSince });
+
+        var markedIds = new HashSet<Guid>();
+        await using (var reader = await command.ExecuteReaderAsync())
+        {
+            while (await reader.ReadAsync())
+                markedIds.Add(reader.GetGuid(0));
+        }
+
+        if (markedIds.Count > 0)
+            ConnectedSystemObjectMarkFixUp.Apply(_context, cso => markedIds.Contains(cso.Id), cso => cso.SynchronisationPending, value: true);
+
+        return markedIds.Count;
+    }
+
+    public async Task UpdateConnectedSystemObjectSharedMatchesAsync(IReadOnlyDictionary<Guid, Guid?> records)
+    {
+        if (records.Count == 0)
+            return;
+
+        // One statement for the page: each object's record, null clearing it. A narrow single-column write, exempt from
+        // the bulk column list rule as the mark statements are.
+        const string sql = """
+            UPDATE "ConnectedSystemObjects" AS cso
+            SET "SharedMatchMetaverseObjectId" = r."MetaverseObjectId"
+            FROM unnest(@ids, @metaverseObjectIds) AS r("Id", "MetaverseObjectId")
+            WHERE cso."Id" = r."Id"
+              AND cso."SharedMatchMetaverseObjectId" IS DISTINCT FROM r."MetaverseObjectId"
+            """;
+
+        var ids = records.Keys.ToArray();
+        var metaverseObjectIds = ids.Select(id => records[id]).ToArray();
+        var connection = (NpgsqlConnection)_context.Database.GetDbConnection();
+        await using var connectionLease = await RawSqlConnectionLease.AcquireAsync(connection);
+        await using var command = new NpgsqlCommand(sql, connection, (NpgsqlTransaction?)_context.Database.CurrentTransaction?.GetDbTransaction());
+        command.Parameters.Add(new NpgsqlParameter("ids", NpgsqlDbType.Array | NpgsqlDbType.Uuid) { Value = ids });
+        command.Parameters.Add(new NpgsqlParameter("metaverseObjectIds", NpgsqlDbType.Array | NpgsqlDbType.Uuid) { Value = metaverseObjectIds });
+        await command.ExecuteNonQueryAsync();
+
+        ConnectedSystemObjectMarkFixUp.Apply(_context, cso => records.ContainsKey(cso.Id), cso => cso.SharedMatchMetaverseObjectId,
+            cso => records[cso.Id]);
+    }
+
     public async Task<ConnectedSystemObjectMarkClearResult> ClearConnectedSystemObjectMarksAsync(IReadOnlyCollection<ConnectedSystemObjectMarkClear> clears)
     {
         if (clears.Count == 0)

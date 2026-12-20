@@ -46,7 +46,10 @@ public class ConnectedSystemObjectWriterCompletenessTests
         "MarkObjectsHoldingReferencesAsync",
         // An object holding a kept identifier the system-wide reference pass links to an object, such as a restored
         // member: the same change the other way round (#3205).
-        "MarkObjectsHoldingResolvedReferencesCommand"
+        "MarkObjectsHoldingResolvedReferencesCommand",
+        // An object an ambiguous import match left unjoined beside one a Delta Synchronisation selects (#3334): its own
+        // data is unchanged, but the run must process it with the object that changed.
+        "MarkSharedMatchPartnersSynchronisationPendingAsync"
     ];
 
     /// <summary>Methods that write the table without announcing a change, with the reason each needs no mark.</summary>
@@ -55,6 +58,8 @@ public class ConnectedSystemObjectWriterCompletenessTests
         ["BulkUpdateConnectedSystemObjectJoinStatesRawAsync"] =
             "synchronisation's own join-state write; it clears the mark (guarded) rather than setting it",
         ["ClearConnectedSystemObjectMarksAsync"] = "the guarded clear itself",
+        ["UpdateConnectedSystemObjectSharedMatchesAsync"] =
+            "synchronisation's own record of the objects an ambiguous match left unjoined (#3334): a synchronisation outcome, not a data change",
         ["MarkConnectedSystemObjectsDerivedInputChangePendingAsync"] = "the derived-input mark (#1750), its own selection arm",
         ["ClearConnectedSystemObjectScopeReviewPendingAsync"] = "synchronisation clearing the Temporal Scope Reconciler flag it processed",
         ["MarkConnectedSystemObjectsScopeEvaluatedAsync"] = "the Temporal Scope Reconciler's flag (#892), its own selection reason",

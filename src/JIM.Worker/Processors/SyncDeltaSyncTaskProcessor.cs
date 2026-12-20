@@ -86,6 +86,18 @@ public class SyncDeltaSyncTaskProcessor : SyncTaskProcessorBase
         var lastSyncTimestamp = _connectedSystem.LastSyncCompletedAt ?? DateTime.MinValue;
         syncSpan.SetTag("lastSyncTimestamp", lastSyncTimestamp.ToString("O"));
 
+        // Objects an ambiguous import match left unjoined beside one this run selects (#3334) are marked for this run too,
+        // before anything is counted or loaded: when the administrator removes the shared value from one object, deletes it
+        // or moves it out of scope, the other joins now, though its own data has not changed. Only the partners of a
+        // selected object are drawn in, not every ambiguous object on every run.
+        int sharedMatchPartnersMarked;
+        using (Diagnostics.Sync.StartSpan("MarkSharedMatchPartners"))
+            sharedMatchPartnersMarked = await _syncRepo.MarkSharedMatchPartnersSynchronisationPendingAsync(_connectedSystem.Id, lastSyncTimestamp);
+        syncSpan.SetTag("sharedMatchPartnersMarked", sharedMatchPartnersMarked);
+        if (sharedMatchPartnersMarked > 0)
+            Log.Information("PerformDeltaSyncAsync: {Count} object(s) that shared a match with an object this run selects are processed with it (#3334).",
+                sharedMatchPartnersMarked);
+
         // How many CSOs have been modified since the last sync, plus every object of the types this run processes in full?
         int totalCsosToProcess;
         using (Diagnostics.Sync.StartSpan("CountModifiedCsos"))

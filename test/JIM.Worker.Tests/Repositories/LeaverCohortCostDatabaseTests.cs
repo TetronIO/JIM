@@ -1250,6 +1250,7 @@ public class LeaverCohortCostDatabaseTests
             case "JoinObjectMatchingRuleId": cso.JoinObjectMatchingRuleId = isNull ? null : reader.GetInt32(ordinal); break;
             case "JoinMatchValue": cso.JoinMatchValue = isNull ? null : reader.GetString(ordinal); break;
             case "SynchronisationPending": cso.SynchronisationPending = reader.GetBoolean(ordinal); break;
+            case "SharedMatchMetaverseObjectId": cso.SharedMatchMetaverseObjectId = isNull ? null : reader.GetGuid(ordinal); break;
             default: throw new InvalidOperationException($"ConnectedSystemObjects column '{column}' is not read; map it in {nameof(SetObjectColumn)}.");
         }
     }
