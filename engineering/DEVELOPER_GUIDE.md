@@ -1376,14 +1376,14 @@ The `apt-pin-check` workflow ([`.github/workflows/apt-pin-check.yml`](../.github
 3. **Validates that the candidate is actually installable** in that base image (`apt-get install --dry-run`) before proposing it, so the bump PR it raises builds first time.
 4. Raises, or updates in place, a single pull request bumping the validated pins, for the same human review every other dependency update gets.
 
-Backing scripts: [`.github/scripts/check-apt-pins.ps1`](../.github/scripts/check-apt-pins.ps1) (detection, installability validation, and the `-Apply` rewrite) and [`.github/scripts/open-pin-pr.ps1`](../.github/scripts/open-pin-pr.ps1) (the shared signed-commit PR opener, also used by `tooling-pin-check` below). Both run locally from the repository root for ad hoc checks; `check-apt-pins.ps1` needs Docker.
+Backing scripts: [`.github/scripts/check-apt-pins.ps1`](../.github/scripts/check-apt-pins.ps1) (detection, installability validation, and the `-Apply` rewrite) and [`.github/scripts/open-pin-pr.ps1`](../.github/scripts/open-pin-pr.ps1) (the shared signed-commit PR opener, also used by `tooling-pin-check` and `openssl-pin-check` below). Both run locally from the repository root for ad hoc checks; `check-apt-pins.ps1` needs Docker.
 
 **Identity.** The PR is opened by the `jim-automation` GitHub App, an org-owned service principal, not a personal token. This is deliberate:
 
 - `main` requires signed commits. The bot creates its commit through the GitHub API (the GraphQL `createCommitOnBranch` mutation), which GitHub signs as *Verified*; an App installation token authorises it.
 - A PR opened with the default `GITHUB_TOKEN` does not trigger CI, so it could never satisfy branch protection. App-authored events do trigger CI, so the bump PR runs the required checks and is mergeable.
 
-The App's credentials are the `APT_PIN_BOT_APP_ID` and `APT_PIN_BOT_PRIVATE_KEY` repository secrets; the workflow mints a short-lived (1 hour) installation token from them per run, so nothing personal is stored or used. The App is scoped to Contents and Pull requests (read/write) on this repository only.
+The App's credentials are the `JIM_AUTOMATION_APP_ID` and `JIM_AUTOMATION_PRIVATE_KEY` repository secrets; the workflow mints a short-lived (1 hour) installation token from them per run, so nothing personal is stored or used. The App is scoped to Contents and Pull requests (read/write) on this repository only.
 
 **Adding a new pinned apt package** needs no change here: pin it as `pkg=version` in a production Dockerfile and the next run picks it up automatically, the same zero-config story as digest discovery.
 
@@ -1400,11 +1400,28 @@ The `tooling-pin-check` workflow ([`.github/workflows/tooling-pin-check.yml`](..
 
 Backing scripts: [`.github/scripts/check-tooling-pins.ps1`](../.github/scripts/check-tooling-pins.ps1) (detection via registry HTTP lookups; no Docker needed) and the shared [`.github/scripts/open-pin-pr.ps1`](../.github/scripts/open-pin-pr.ps1). Both run locally from the repository root for ad hoc checks.
 
-**Identity** is the same as `apt-pin-check`, and it reuses the **same** `APT_PIN_BOT` App and its `APT_PIN_BOT_APP_ID` / `APT_PIN_BOT_PRIVATE_KEY` secrets: a signed commit via `createCommitOnBranch`, App-authored so CI's required checks fire and the PR is mergeable. The App is already scoped to Contents and Pull requests (read/write) on this repository, which is all this workflow needs, so adding it required no new credential.
+**Identity** is the same as `apt-pin-check`, and it reuses the **same** `jim-automation` App and its `JIM_AUTOMATION_APP_ID` / `JIM_AUTOMATION_PRIVATE_KEY` secrets: a signed commit via `createCommitOnBranch`, App-authored so CI's required checks fire and the PR is mergeable. The App is already scoped to Contents and Pull requests (read/write) on this repository, which is all this workflow needs, so adding it required no new credential.
 
 **Adding a new manually-pinned tool:** add an entry to the `$tools` manifest at the top of `check-tooling-pins.ps1` (name, registry, package id, and one regex-located pin site per file). The next run picks it up. This is the single place to look when you pin a new dev tool outside a Dependabot-readable manifest.
 
 The docs toolchain is out of scope too: it is pinned in `docs/requirements.txt`, which Dependabot (`pip`) bumps.
+
+##### Automated OpenSSL update detection (`openssl-pin-check`)
+
+Every production image builds OpenSSL from source into `/opt/jim-openssl` for FIPS mode: the core library and the OpenSSL FIPS Provider, pinned separately as `OPENSSL_CORE_VERSION`/`OPENSSL_CORE_SHA256` and `OPENSSL_FIPS_PROVIDER_VERSION`/`OPENSSL_FIPS_PROVIDER_SHA256` in the three production Dockerfiles ([`DEPENDENCY_PINNING.md`](DEPENDENCY_PINNING.md), row 11). Neither safety net sees it: Trivy reads package databases, so a library built from source is invisible to it, and Dependabot has no ecosystem for a source tarball named by a build argument.
+
+The `openssl-pin-check` workflow ([`.github/workflows/openssl-pin-check.yml`](../.github/workflows/openssl-pin-check.yml)) closes the gap. Daily, and on demand via *Run workflow*, it:
+
+1. Lists OpenSSL's release tags with `git ls-remote` (no API token, no rate limit) and takes the newest full release in the pinned core library's series (`3.5.x` for a 3.5 pin; never `3.6.0` or a pre-release).
+2. Takes that release's SHA-256 from its published `.sha256` asset. A tag pushed before its release is published has no asset yet, so the pin is kept until a later run.
+3. Raises, or updates in place, a single pull request moving the core library's version and checksum in all three Dockerfiles and its version in `third-party-notices/README.md`. The PR touches the Dockerfiles, so `JIM CI: FIPS mode` runs on it and proves the images still start in FIPS mode under the new core.
+4. Fails, proposing nothing, if the release the images already pin now publishes a different checksum. A released source tarball does not change; that is for a person to investigate.
+
+**It never moves the FIPS provider.** The provider moves only to a version with its own FIPS 140-3 certificate, by hand, together with `FipsModeEvaluator.ValidatedProviderVersion` and `test/ci/fips/Invoke-FipsModeCheck.ps1`. A provider runs under the same or a later core library, so a core-only bump is always allowed. Nothing watches for a newly validated provider: validations are years apart and published by NIST's CMVP rather than in any feed a bot could read reliably, so review the module's certificate when you work on FIPS mode.
+
+Backing scripts: [`.github/scripts/check-openssl-pin.ps1`](../.github/scripts/check-openssl-pin.ps1) (detection and the `-Apply` rewrite; needs only `git` and HTTPS to github.com) and the shared [`.github/scripts/open-pin-pr.ps1`](../.github/scripts/open-pin-pr.ps1). **Identity** is the same `jim-automation` App as the other two checks.
+
+Evaluate an `openssl-pin-check` PR by reading the release's notes (linked from the PR) for anything affecting what JIM uses (TLS, X.509, the algorithms in [`docs/administration/cryptography.md`](../docs/administration/cryptography.md)), confirming `JIM CI: FIPS mode` passed, then squash-merging.
 
 ##### When the scan-images gate blocks on an upstream-only CVE
 
