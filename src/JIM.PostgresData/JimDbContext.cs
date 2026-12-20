@@ -993,6 +993,12 @@ public class JimDbContext : DbContext
             .Property(e => e.DerivedInputChangePending)
             .Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
 
+        // The shared-match record (#3334) is written only by its dedicated statement, after the page's guarded mark
+        // clears: a whole-entity save must neither write a stale value nor move a row version a clear compares against.
+        modelBuilder.Entity<ConnectedSystemObject>()
+            .Property(e => e.SharedMatchMetaverseObjectId)
+            .Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
+
         // PendingExport: the runs that staged it (#2100). Defaults to an empty list so the column can be added beside
         // exports already queued, which name only their latest stager and fall back to it.
         modelBuilder.Entity<PendingExport>()
@@ -1478,6 +1484,13 @@ public class JimDbContext : DbContext
         modelBuilder.Entity<ConnectedSystemObject>()
             .HasIndex(cso => cso.ConnectedSystemId, "IX_ConnectedSystemObjects_ConnectedSystemId_SynchronisationPending")
             .HasFilter("\"SynchronisationPending\"");
+
+        // Partial index on the shared-match record (#3334): a Delta Synchronisation looks up the objects of its Connected
+        // System that share a record with an object it selects. Set only on objects an ambiguous match left unjoined.
+        modelBuilder.Entity<ConnectedSystemObject>()
+            .HasIndex(cso => new { cso.ConnectedSystemId, cso.SharedMatchMetaverseObjectId },
+                "IX_ConnectedSystemObjects_ConnectedSystemId_SharedMatchMetaverseObjectId")
+            .HasFilter("\"SharedMatchMetaverseObjectId\" IS NOT NULL");
 
         // Partial index on the Temporal Scope Reconciler's flag (#892), the third marked arm of Delta Synchronisation's
         // OR. The reconciler flags only objects whose scope the clock has moved, and the synchronisation that

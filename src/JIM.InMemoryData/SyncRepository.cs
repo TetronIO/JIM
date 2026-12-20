@@ -1776,6 +1776,38 @@ public partial class SyncRepository : ISyncRepository
         return Task.FromResult(newlyMarked);
     }
 
+    public Task<int> MarkSharedMatchPartnersSynchronisationPendingAsync(int connectedSystemId, DateTime modifiedSince)
+    {
+        // The production statement's selection: an object sharing a record with another the run selects, compared on
+        // the state before this write, so marking one partner cannot draw in a partner of its own.
+        var inSystem = _csos.Values.Where(cso => cso.ConnectedSystemId == connectedSystemId && cso.SharedMatchMetaverseObjectId.HasValue).ToList();
+        var selected = inSystem.Where(cso => IsModifiedSince(cso, modifiedSince)).ToList();
+        var toMark = inSystem
+            .Where(cso => !IsModifiedSince(cso, modifiedSince) &&
+                          selected.Any(trigger => trigger.Id != cso.Id && trigger.SharedMatchMetaverseObjectId == cso.SharedMatchMetaverseObjectId))
+            .ToList();
+        foreach (var cso in toMark)
+        {
+            cso.SynchronisationPending = true;
+            BumpRowVersion(cso);
+        }
+
+        return Task.FromResult(toMark.Count);
+    }
+
+    public Task UpdateConnectedSystemObjectSharedMatchesAsync(IReadOnlyDictionary<Guid, Guid?> records)
+    {
+        foreach (var (id, metaverseObjectId) in records)
+        {
+            if (!_csos.TryGetValue(id, out var stored))
+                continue;
+            stored.SharedMatchMetaverseObjectId = metaverseObjectId;
+            BumpRowVersion(stored);
+        }
+
+        return Task.CompletedTask;
+    }
+
     public Task<ConnectedSystemObjectMarkClearResult> ClearConnectedSystemObjectMarksAsync(IReadOnlyCollection<ConnectedSystemObjectMarkClear> clears)
     {
         // Mirrors the production xmin guard: a row whose version moved since the run loaded it keeps its marks.

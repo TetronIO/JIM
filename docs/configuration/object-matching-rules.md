@@ -63,10 +63,10 @@ Two objects in one Connected System can match the same Metaverse Object on the s
 
 Only unjoined objects that an import Synchronisation Rule would join count: an object out of scope of every import rule, or already joined to another Metaverse Object, is never the person's. Where one of the two objects is already joined to the Metaverse Object, the other is refused as **Could Not Join Due To Existing Join** instead, and the [Sync Preview](sync-preview.md) and **Try it** predict that refusal too.
 
-To resolve it, do one of these, then run a Full Synchronisation of the Connected System:
+To resolve it, do one of these:
 
-- Match on a value only the main account holds, such as its user principal name, instead of the shared value.
-- Remove the shared value from the secondary account.
+- Match on a value only the main account holds, such as its user principal name, instead of the shared value. The next synchronisation, Delta or Full, [processes every object](changes-awaiting-synchronisation.md) of the Object Type.
+- Remove the shared value from the secondary account, or delete it, then import. The next synchronisation, Delta included, also processes the objects that shared the match with it, so the main account joins.
 
 ## :material-function-variant: Matching on an expression
 

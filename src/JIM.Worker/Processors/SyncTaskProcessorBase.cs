@@ -175,6 +175,13 @@ public abstract class SyncTaskProcessorBase
     // set at page flush when it was not already carried. Addressed by join, which the unique join index makes exact.
     private readonly Dictionary<Guid, MetaverseObject> _pendingHeldBackMarks = [];
 
+    // The shared-match record (#3334) of each Connected System Object this page changes it for: the Metaverse Object an
+    // ambiguous import match (#3327) left it unjoined beside another object for, on that object and on every object the
+    // match named, or null where an object carrying a record was processed without that refusal. Last write wins, so an
+    // object a later ambiguity names keeps the record although its own processing cleared it. Written at page flush after
+    // the guarded mark clears; a Delta Synchronisation reads it to process an object's partners with it.
+    private readonly Dictionary<Guid, Guid?> _pendingSharedMatchRecords = [];
+
     // The row version (xmin) of each marked Connected System Object on the current page (either mark), as the page
     // load read it. Captured by CaptureMarkedRowVersions straight after the load, before this run writes anything,
     // because an EF save of a tracked object refreshes its xmin to this run's own write, which would defeat the guard.
@@ -1809,6 +1816,11 @@ public abstract class SyncTaskProcessorBase
         // Skip obsolete CSOs - already fully handled in Pass 1
         if (connectedSystemObject.Status == ConnectedSystemObjectStatus.Obsolete)
             return;
+
+        // The object's shared-match record (#3334) is cleared unless this processing refuses its join as shared again
+        // (ThrowIfSharedMatchAsync then sets it back), or a later object's ambiguity on this page names it.
+        if (connectedSystemObject.SharedMatchMetaverseObjectId.HasValue || _pendingSharedMatchRecords.ContainsKey(connectedSystemObject.Id))
+            _pendingSharedMatchRecords[connectedSystemObject.Id] = null;
 
         // Skip if no Synchronisation Rules defined AND not in simple mode — nothing to join/project/flow.
         // In simple mode, matching rules on the object type can drive joining even without Synchronisation Rules.
@@ -3494,6 +3506,16 @@ public abstract class SyncTaskProcessorBase
             _pendingHeldBackMarks.Clear();
         }
 
+        // Shared-match records (#3334): written after the guarded clears for the reason the held-back marks are, since the
+        // write moves the rows' version.
+        if (_pendingSharedMatchRecords.Count > 0)
+        {
+            await _syncRepo.UpdateConnectedSystemObjectSharedMatchesAsync(_pendingSharedMatchRecords);
+            Log.Debug("FlushMarksAsync: recorded {Recorded} shared match(es) and cleared {Cleared} (#3334).",
+                _pendingSharedMatchRecords.Count(record => record.Value.HasValue), _pendingSharedMatchRecords.Count(record => !record.Value.HasValue));
+            _pendingSharedMatchRecords.Clear();
+        }
+
         _markedSeenRowVersions.Clear();
         _derivedFlowErroredCsoIds.Clear();
     }
@@ -5121,7 +5143,7 @@ public abstract class SyncTaskProcessorBase
     {
         if (_pendingMvoCreates.Count == 0 && _pendingMvoUpdates.Count == 0 && _pendingCsoJoinUpdates.Count == 0 && _pendingScopeReviewClears.Count == 0 &&
             _pendingDerivedInputMarks.Count == 0 && _pendingDerivedInputClears.Count == 0 && _pendingSynchronisationPendingClears.Count == 0 &&
-            _pendingHeldBackMarks.Count == 0)
+            _pendingHeldBackMarks.Count == 0 && _pendingSharedMatchRecords.Count == 0)
             return;
 
         ThrowIfAnyPendingGenerationUnresolved(_pendingMvoCreates.Concat(_pendingMvoUpdates));
@@ -8296,12 +8318,32 @@ public abstract class SyncTaskProcessorBase
             var shared = await _syncServer.FindSharedImportMatchAsync(connectedSystemObject, match, _connectedSystem, objectType, importSyncRules,
                 syncRule, IsPassedOver, _joinMatchCandidates, _sharedMatchExpressionIndexes);
             if (shared != null)
+            {
+                RecordSharedMatch(connectedSystemObject, match.MetaverseObject, shared);
                 throw new SyncJoinException(ActivityRunProfileExecutionItemErrorType.AmbiguousMatch,
                     ObjectMatchingServer.DescribeSharedImportMatchMessage(shared, _connectedSystem.Name))
                 {
                     MatchCandidates = shared.Candidates
                 };
+            }
         }
+    }
+
+    /// <summary>
+    /// Records, for the page flush, that the object and every object its shared match named were left unjoined beside each
+    /// other for the Metaverse Object (#3334), so a later Delta Synchronisation that selects any of them processes the
+    /// rest with it. The named objects are those the Activity item lists (at most
+    /// <see cref="ActivityRunProfileExecutionItemMatchCandidate.MaxRecorded"/>); one beyond them records its own when it
+    /// is processed. A Metaverse Object not yet persisted (projected on this page) has no id to record.
+    /// </summary>
+    private void RecordSharedMatch(ConnectedSystemObject connectedSystemObject, MetaverseObject metaverseObject, SharedImportMatch shared)
+    {
+        if (metaverseObject.Id == Guid.Empty)
+            return;
+
+        _pendingSharedMatchRecords[connectedSystemObject.Id] = metaverseObject.Id;
+        foreach (var candidate in shared.Candidates.Where(candidate => candidate.CandidateKind == MatchCandidateKind.ConnectedSystemObject))
+            _pendingSharedMatchRecords[candidate.CandidateId] = metaverseObject.Id;
     }
 
     /// <summary>

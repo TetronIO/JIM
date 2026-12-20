@@ -3812,6 +3812,9 @@ namespace JIM.PostgresData.Migrations
                     b.Property<int?>("SecondaryExternalIdAttributeId")
                         .HasColumnType("integer");
 
+                    b.Property<Guid?>("SharedMatchMetaverseObjectId")
+                        .HasColumnType("uuid");
+
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 
@@ -3862,6 +3865,9 @@ namespace JIM.PostgresData.Migrations
 
                     b.HasIndex(new[] { "ConnectedSystemId" }, "IX_ConnectedSystemObjects_ConnectedSystemId_ScopeReviewPending")
                         .HasFilter("\"ScopeReviewPending\"");
+
+                    b.HasIndex(new[] { "ConnectedSystemId", "SharedMatchMetaverseObjectId" }, "IX_ConnectedSystemObjects_ConnectedSystemId_SharedMatchMetaverseObjectId")
+                        .HasFilter("\"SharedMatchMetaverseObjectId\" IS NOT NULL");
 
                     b.HasIndex(new[] { "ConnectedSystemId" }, "IX_ConnectedSystemObjects_ConnectedSystemId_SynchronisationPending")
                         .HasFilter("\"SynchronisationPending\"");

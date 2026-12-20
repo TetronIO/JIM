@@ -427,6 +427,8 @@ public partial class SyncRepository
                 await writer.WriteNullAsync();
             // #2092: whether this row is written already announcing itself to synchronisation; see the parameter.
             await writer.WriteAsync(synchronisationPending, NpgsqlTypes.NpgsqlDbType.Boolean);
+            // #3334: a created object has shared no match yet.
+            await writer.WriteNullAsync();
         }
 
         await writer.CompleteAsync();

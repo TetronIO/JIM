@@ -44,6 +44,67 @@ public class SyncRepositorySynchronisationPendingTests
     };
 
     /// <summary>
+    /// As the production statement (#3334): the objects sharing a record with an object the Delta Synchronisation selects
+    /// are marked, and only they; the selected object, an object whose record no selected object shares, and an object
+    /// with no record are left as they are. Marking a partner draws in no partner of its own.
+    /// </summary>
+    [Test]
+    public async Task MarkSharedMatchPartnersSynchronisationPendingAsync_MarksOnlyThePartnersOfASelectedObjectAsync()
+    {
+        var watermark = DateTime.UtcNow.AddMinutes(-5);
+        var person = Guid.NewGuid();
+        var otherPerson = Guid.NewGuid();
+        ConnectedSystemObject WithRecord(Guid? record, DateTime? lastUpdated)
+        {
+            var cso = Cso(created: watermark.AddHours(-1), lastUpdated: lastUpdated);
+            cso.SharedMatchMetaverseObjectId = record;
+            _repo.SeedConnectedSystemObject(cso);
+            return cso;
+        }
+
+        var trigger = WithRecord(person, DateTime.UtcNow);
+        var partner = WithRecord(person, null);
+        var unrelated = WithRecord(otherPerson, watermark.AddHours(-1));
+        var unrelatedPartner = WithRecord(otherPerson, watermark.AddHours(-1));
+        var noRecord = WithRecord(null, watermark.AddHours(-1));
+
+        var marked = await _repo.MarkSharedMatchPartnersSynchronisationPendingAsync(CsId, watermark);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(marked, Is.EqualTo(1));
+            Assert.That(partner.SynchronisationPending, Is.True, "the partner of the selected object");
+            Assert.That(trigger.SynchronisationPending, Is.False, "the selected object is left as it is");
+            Assert.That(unrelated.SynchronisationPending || unrelatedPartner.SynchronisationPending, Is.False, "no selected object shares their record");
+            Assert.That(noRecord.SynchronisationPending, Is.False);
+            Assert.That(await _repo.MarkSharedMatchPartnersSynchronisationPendingAsync(CsId, watermark), Is.Zero,
+                "a partner marked already is selected, so nothing is marked again");
+        }
+    }
+
+    /// <summary>The shared-match record (#3334) is set and cleared per object, and the write moves the row version.</summary>
+    [Test]
+    public async Task UpdateConnectedSystemObjectSharedMatchesAsync_SetsAndClearsTheRecordAsync()
+    {
+        var a = Cso(created: DateTime.UtcNow.AddHours(-1));
+        var b = Cso(created: DateTime.UtcNow.AddHours(-1));
+        b.SharedMatchMetaverseObjectId = Guid.NewGuid();
+        _repo.SeedConnectedSystemObject(a);
+        _repo.SeedConnectedSystemObject(b);
+        var person = Guid.NewGuid();
+        var versionBefore = a.xmin;
+
+        await _repo.UpdateConnectedSystemObjectSharedMatchesAsync(new Dictionary<Guid, Guid?> { [a.Id] = person, [b.Id] = null, [Guid.NewGuid()] = person });
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(a.SharedMatchMetaverseObjectId, Is.EqualTo(person));
+            Assert.That(b.SharedMatchMetaverseObjectId, Is.Null);
+            Assert.That(a.xmin, Is.Not.EqualTo(versionBefore), "the write moves the row version, as PostgreSQL's does");
+        }
+    }
+
+    /// <summary>
     /// Deleting an object clears every other object's link to it and marks the object left holding the value (#3205),
     /// as <c>ConnectedSystemObjectDeletionSql</c> does: a group whose member the source deleted without reporting the
     /// group is then selected by the next Delta Synchronisation, which nothing else would make it.
