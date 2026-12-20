@@ -454,6 +454,7 @@ Describe 'Get-JIMServiceHealth' {
                     webVersion   = '1.2.3'
                     webFipsMode  = $true
                     webFipsProviderVersion = '3.5.9'
+                    webFipsModeMismatch = $true
                     generatedAt  = '2026-09-05T10:00:00Z'
                     certificatesCheckedAt = '2026-09-05T09:40:00Z'
                     certificates = @([PSCustomObject]@{ certificate = 'WebServer'; status = 'Valid' })
@@ -557,9 +558,10 @@ Describe 'Get-JIMServiceHealth' {
                 $summary.Count | Should -Be 1
                 $summary[0].PSObject.TypeNames[0] | Should -Be 'JIM.ServiceHealthSummary'
                 $summary[0].PSObject.Properties.Name |
-                    Should -Be @('Overall', 'WebVersion', 'WebFipsMode', 'WebFipsProviderVersion', 'GeneratedAt', 'Services', 'Certificates', 'CertificatesCheckedAt')
+                    Should -Be @('Overall', 'WebVersion', 'WebFipsMode', 'WebFipsProviderVersion', 'WebFipsModeMismatch', 'GeneratedAt', 'Services', 'Certificates', 'CertificatesCheckedAt')
                 $summary[0].WebFipsMode | Should -BeTrue
                 $summary[0].WebFipsProviderVersion | Should -Be '3.5.9'
+                $summary[0].WebFipsModeMismatch | Should -BeTrue
                 $summary[0].CertificatesCheckedAt | Should -Be '2026-09-05T09:40:00Z'
                 @($summary[0].Certificates).Certificate | Should -Be @('WebServer')
                 $summary[0].Overall | Should -Be 'Unhealthy'

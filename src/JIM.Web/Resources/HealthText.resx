@@ -353,4 +353,24 @@
   <data name="CertExpiryNotYetRead" xml:space="preserve">
     <value>JIM has not read its certificates yet. It does shortly after it starts.</value>
   </data>
+  <data name="SummaryPortalNotFips" xml:space="preserve">
+    <value>Portal not in FIPS mode</value>
+    <comment>The strip header's summary when the web tier is not in FIPS mode while another part of JIM is.</comment>
+  </data>
+  <data name="SummaryPortalNotFipsContinuation" xml:space="preserve">
+    <value>portal not in FIPS mode</value>
+    <comment>Follows a count of unhealthy or degraded services, after a comma.</comment>
+  </data>
+  <data name="BannerFipsWorker" xml:space="preserve">
+    <value>FIPS mode is off for the Worker while other parts of JIM run in it. Restart the Worker's container with JIM_FIPS_MODE=true.</value>
+    <comment>JIM_FIPS_MODE=true is a setting, not translated.</comment>
+  </data>
+  <data name="BannerFipsScheduler" xml:space="preserve">
+    <value>FIPS mode is off for the Scheduler while other parts of JIM run in it. Restart the Scheduler's container with JIM_FIPS_MODE=true.</value>
+    <comment>JIM_FIPS_MODE=true is a setting, not translated.</comment>
+  </data>
+  <data name="BannerFipsPortal" xml:space="preserve">
+    <value>FIPS mode is off for the portal while other parts of JIM run in it. Restart the web container with JIM_FIPS_MODE=true.</value>
+    <comment>JIM_FIPS_MODE=true is a setting, not translated.</comment>
+  </data>
 </root>

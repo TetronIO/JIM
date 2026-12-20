@@ -997,6 +997,7 @@ HealthMessages.DurationDays
 HealthMessages.DurationHours
 HealthMessages.DurationMinutes
 HealthMessages.DurationSeconds
+HealthMessages.FipsModeMismatch
 HealthMessages.HeartbeatOverdue
 HealthMessages.Heartbeating
 HealthMessages.MemoryLow

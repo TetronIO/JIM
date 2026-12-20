@@ -570,6 +570,138 @@ public class ServiceHealthDisplayTests
         }
     }
 
+    // ─── FIPS mode ───
+
+    [Test]
+    public void IsOutOfStepOnFipsMode_OnlyARunningServiceWithoutItWhereAnotherPartHasIt()
+    {
+        var off = Derive(JimService.WorkerSync, 2);
+        var on = Derive(JimService.Scheduler, 2, fipsMode: true);
+        var report = FipsReport(true, off, on);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ServiceHealthDisplay.IsOutOfStepOnFipsMode(off, report), Is.True);
+            Assert.That(ServiceHealthDisplay.IsOutOfStepOnFipsMode(on, report), Is.False);
+        }
+    }
+
+    [Test]
+    public void IsOutOfStepOnFipsMode_OffEverywhere_NobodyIs()
+    {
+        var off = Derive(JimService.WorkerSync, 2);
+        var report = FipsReport(false, off, Derive(JimService.Scheduler, 2));
+
+        Assert.That(ServiceHealthDisplay.IsOutOfStepOnFipsMode(off, report), Is.False);
+    }
+
+    [Test]
+    public void IsOutOfStepOnFipsMode_ServiceThatIsDown_IsNotCounted()
+    {
+        var down = Derive(JimService.WorkerSync, 4 * 60);
+        var report = FipsReport(true, down, Derive(JimService.Scheduler, 2, fipsMode: true));
+
+        Assert.That(ServiceHealthDisplay.IsOutOfStepOnFipsMode(down, report), Is.False);
+    }
+
+    [Test]
+    public void IsOutOfStepOnFipsMode_ServiceShortOfMemory_IsStillOutOfStep()
+    {
+        // Low memory wins the condition, so the card's chip is what still says the mode is wrong.
+        var shortOfMemory = Derive(JimService.WorkerSync, 2, memory: (62, 5, 41));
+        var report = FipsReport(true, shortOfMemory);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(shortOfMemory.Condition, Is.EqualTo(ServiceHealthCondition.MemoryLow));
+            Assert.That(ServiceHealthDisplay.IsOutOfStepOnFipsMode(shortOfMemory, report), Is.True);
+        }
+    }
+
+    [Test]
+    public void IsWhollyInFipsMode_OnlyWhenTheWebTierAndEveryRunningServiceAre()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ServiceHealthDisplay.IsWhollyInFipsMode(FipsReport(true,
+                Derive(JimService.WorkerSync, 2, fipsMode: true), Derive(JimService.Scheduler, 2, fipsMode: true))), Is.True);
+            Assert.That(ServiceHealthDisplay.IsWhollyInFipsMode(FipsReport(true,
+                Derive(JimService.WorkerSync, 2, fipsMode: true), SystemHealthServer.Derive(JimService.Scheduler, null, AsOf))), Is.True,
+                "a service that never started has no mode to count against");
+            Assert.That(ServiceHealthDisplay.IsWhollyInFipsMode(FipsReport(true,
+                Derive(JimService.WorkerSync, 2), Derive(JimService.Scheduler, 2, fipsMode: true))), Is.False);
+            Assert.That(ServiceHealthDisplay.IsWhollyInFipsMode(FipsReport(false,
+                Derive(JimService.WorkerSync, 2, fipsMode: true))), Is.False);
+            Assert.That(ServiceHealthDisplay.IsWhollyInFipsMode(FipsReport(false, Derive(JimService.WorkerSync, 2))), Is.False);
+        }
+    }
+
+    [Test]
+    public void Summary_PortalOutOfStepAndServicesHealthy_SaysThePortalIsNotInFipsMode()
+    {
+        var report = FipsReport(false, Derive(JimService.WorkerSync, 2, fipsMode: true));
+
+        Assert.That(ServiceHealthDisplay.Summary(report), Is.EqualTo("Portal not in FIPS mode"));
+    }
+
+    [Test]
+    public void Summary_PortalOutOfStepBesideADegradedService_SaysBoth()
+    {
+        var report = FipsReport(false, Derive(JimService.WorkerSync, 30, fipsMode: true), Derive(JimService.Scheduler, 2, fipsMode: true));
+
+        Assert.That(ServiceHealthDisplay.Summary(report), Is.EqualTo("1 service degraded, portal not in FIPS mode"));
+    }
+
+    [Test]
+    public void Banner_WorkerOutOfStepOnFipsMode_NamesTheWorkerOnce()
+    {
+        var report = FipsReport(true,
+            Derive(JimService.WorkerSync, 2), Derive(JimService.WorkerDelivery, 2), Derive(JimService.WorkerExchange, 2),
+            Derive(JimService.Scheduler, 2, fipsMode: true));
+
+        var banner = ServiceHealthDisplay.Banner(report);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(banner, Is.Not.Null);
+            Assert.That(banner!.Severity, Is.EqualTo(Severity.Warning));
+            Assert.That(banner.Sentence, Is.EqualTo(
+                "FIPS mode is off for the Worker while other parts of JIM run in it. Restart the Worker's container with JIM_FIPS_MODE=true."));
+            Assert.That(ServiceHealthDisplay.NeedsAttention(report), Is.True);
+        }
+    }
+
+    [Test]
+    public void Banner_PortalAndSchedulerOutOfStep_NamesBoth()
+    {
+        var report = FipsReport(false, Derive(JimService.WorkerSync, 2, fipsMode: true), Derive(JimService.Scheduler, 2));
+
+        var sentence = ServiceHealthDisplay.Banner(report)!.Sentence;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(sentence, Does.Contain("off for the Scheduler"));
+            Assert.That(sentence, Does.Contain("off for the portal"));
+            Assert.That(sentence, Does.Not.Contain("Worker"));
+        }
+    }
+
+    [Test]
+    public void Banner_FipsModeOffEverywhere_IsNothing()
+    {
+        var report = FipsReport(false, Derive(JimService.WorkerSync, 2), Derive(JimService.Scheduler, 2));
+
+        Assert.That(ServiceHealthDisplay.Banner(report), Is.Null);
+    }
+
+    [Test]
+    public void Banner_MemoryLowOutranksFipsMode()
+    {
+        var report = FipsReport(true, Derive(JimService.WorkerSync, 2, memory: (62, 5, 41)));
+
+        Assert.That(ServiceHealthDisplay.Banner(report)!.Sentence, Does.StartWith("Memory is low"));
+    }
+
     internal static ServiceHealth Derive(
         JimService service,
         int ageSeconds,
@@ -577,7 +709,8 @@ public class ServiceHealthDisplayTests
         int? progressAgeSeconds = null,
         string version = "0.15.0",
         DateTime? asOf = null,
-        (long TotalGb, long AvailableGb, long ProcessGb)? memory = null)
+        (long TotalGb, long AvailableGb, long ProcessGb)? memory = null,
+        bool fipsMode = false)
     {
         var at = asOf ?? AsOf;
         var heartbeat = new ServiceHeartbeat
@@ -593,9 +726,27 @@ public class ServiceHealthDisplayTests
             LastProgressAt = progressAgeSeconds.HasValue ? at.AddSeconds(-progressAgeSeconds.Value) : null,
             MemoryTotalBytes = memory?.TotalGb * Gb,
             MemoryAvailableBytes = memory?.AvailableGb * Gb,
-            ProcessMemoryBytes = memory?.ProcessGb * Gb
+            ProcessMemoryBytes = memory?.ProcessGb * Gb,
+            FipsMode = fipsMode,
+            FipsProviderVersion = fipsMode ? "3.5.9" : null
         };
         return SystemHealthServer.Derive(service, heartbeat, at);
+    }
+
+    /// <summary>
+    /// A report as the server builds it once the web tier's FIPS mode is known: the services out of step marked, and
+    /// whether the web tier is.
+    /// </summary>
+    internal static ServiceHealthReport FipsReport(bool webFipsMode, params ServiceHealth[] services)
+    {
+        var report = Report(services);
+        report.WebFipsMode = webFipsMode;
+        report.WebFipsProviderVersion = webFipsMode ? "3.5.9" : null;
+        report.WebFipsModeMismatch = SystemHealthServer.ApplyFipsModeConsistency(report.Services, webFipsMode);
+        report.Overall = report.Services.Max(h => h.Status);
+        if (report.WebFipsModeMismatch && report.Overall < ServiceHealthStatus.Degraded)
+            report.Overall = ServiceHealthStatus.Degraded;
+        return report;
     }
 
     internal static ServiceHealthReport Report(params ServiceHealth[] services) => new()

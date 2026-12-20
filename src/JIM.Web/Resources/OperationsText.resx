@@ -1884,4 +1884,38 @@
     <value>{0} of {1}</value>
     <comment>Position of a Schedule Execution step. {0} is the step, {1} the total.</comment>
   </data>
+  <data name="HealthStripFipsMode" xml:space="preserve">
+    <value>FIPS mode</value>
+    <comment>Label of a row in a service card's details.</comment>
+  </data>
+  <data name="HealthStripFipsOn" xml:space="preserve">
+    <value>On</value>
+    <comment>The service runs in FIPS mode; the provider version follows.</comment>
+  </data>
+  <data name="HealthStripFipsOff" xml:space="preserve">
+    <value>Off</value>
+    <comment>The service does not run in FIPS mode.</comment>
+  </data>
+  <data name="HealthStripNotFips" xml:space="preserve">
+    <value>not FIPS</value>
+    <comment>Chip on a service card: the service is not in FIPS mode while another part of JIM is.</comment>
+  </data>
+  <data name="HealthStripNotFipsTooltip" xml:space="preserve">
+    <value>This service is not in FIPS mode, but other parts of JIM are. Restart its container with JIM_FIPS_MODE=true.</value>
+  </data>
+  <data name="HealthStripFipsAll" xml:space="preserve">
+    <value>FIPS 140-3</value>
+    <comment>Chip in the strip header when every part of JIM runs in FIPS mode. The name of a standard.</comment>
+  </data>
+  <data name="HealthStripFipsAllTooltip" xml:space="preserve">
+    <value>Every part of JIM runs its cryptography in the validated OpenSSL FIPS Provider {0}, approved mode only.</value>
+    <comment>{0} is the provider version, such as 3.5.9.</comment>
+  </data>
+  <data name="HealthStripPortalNotFips" xml:space="preserve">
+    <value>portal not FIPS</value>
+    <comment>Chip in the strip header: the web tier is not in FIPS mode while another part of JIM is.</comment>
+  </data>
+  <data name="HealthStripPortalNotFipsTooltip" xml:space="preserve">
+    <value>The web container serving this page is not in FIPS mode, but other parts of JIM are. Restart it with JIM_FIPS_MODE=true.</value>
+  </data>
 </root>

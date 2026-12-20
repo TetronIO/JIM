@@ -190,7 +190,7 @@ public class ServiceHealthStripTests : JimComponentTestContext
         {
             Assert.That(Toggle(card).GetAttribute("aria-expanded"), Is.EqualTo("true"));
             Assert.That(DetailCollapses(cut).Count(c => c.Instance.Expanded), Is.EqualTo(1), "opening one card's details leaves the other cards closed");
-            Assert.That(details.QuerySelectorAll("dt").Select(t => t.TextContent.Trim()), Is.EqualTo(new[] { "Host", "Version", "Instance" }));
+            Assert.That(details.QuerySelectorAll("dt").Select(t => t.TextContent.Trim()), Is.EqualTo(new[] { "Host", "Version", "FIPS mode", "Instance" }));
             Assert.That(details.QuerySelector("[data-testid='service-health-host']")!.TextContent.Trim(), Is.EqualTo("jim-worker-1"));
             Assert.That(details.QuerySelector("[data-testid='service-health-version']")!.TextContent.Trim(), Is.EqualTo("v0.15.0"));
             Assert.That(details.QuerySelector("[data-testid='service-health-instance']")!.TextContent.Trim(), Is.EqualTo("jim-worker-1:4f2a"));
@@ -226,7 +226,7 @@ public class ServiceHealthStripTests : JimComponentTestContext
         var details = Card(cut, JimService.Scheduler).QuerySelector(".jim-service-health-details")!;
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(details.QuerySelectorAll("dt").Select(t => t.TextContent.Trim()), Is.EqualTo(new[] { "Host", "Version" }));
+            Assert.That(details.QuerySelectorAll("dt").Select(t => t.TextContent.Trim()), Is.EqualTo(new[] { "Host", "Version", "FIPS mode" }));
             Assert.That(details.QuerySelector("[data-testid='service-health-instance']"), Is.Null);
         }
     }
@@ -387,6 +387,81 @@ public class ServiceHealthStripTests : JimComponentTestContext
                 "the Version row repeats it so the number and the warning sit together");
             Assert.That(Card(cut, JimService.WorkerDelivery).QuerySelector(".jim-service-health-skew"), Is.Null);
             Assert.That(Card(cut, JimService.Scheduler).QuerySelector(".jim-service-health-skew"), Is.Null);
+        }
+    }
+
+    // ─── FIPS mode ───
+
+    [Test]
+    public void ServiceHealthStrip_WhollyInFipsMode_HeaderSaysSoAndNoCardIsFlagged()
+    {
+        var cut = RenderStrip(ServiceHealthDisplayTests.FipsReport(true,
+            ServiceHealthDisplayTests.Derive(JimService.WorkerSync, 2, fipsMode: true),
+            ServiceHealthDisplayTests.Derive(JimService.Scheduler, 2, fipsMode: true)));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(cut.FindAll("[data-testid='service-health-fips-all']"), Has.Count.EqualTo(1));
+            Assert.That(cut.FindAll("[data-testid='service-health-portal-not-fips']"), Is.Empty);
+            Assert.That(cut.FindAll("[data-testid='service-health-not-fips']"), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void ServiceHealthStrip_ServiceOutOfStep_FlagsItsCardOnlyAndDropsTheHeaderClaim()
+    {
+        var cut = RenderStrip(ServiceHealthDisplayTests.FipsReport(true,
+            ServiceHealthDisplayTests.Derive(JimService.WorkerSync, 2),
+            ServiceHealthDisplayTests.Derive(JimService.Scheduler, 2, fipsMode: true)));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Card(cut, JimService.WorkerSync).QuerySelector(".jim-service-health-card-top [data-testid='service-health-not-fips']"), Is.Not.Null,
+                "the mismatch stays visible without opening the details");
+            Assert.That(Card(cut, JimService.Scheduler).QuerySelector("[data-testid='service-health-not-fips']"), Is.Null);
+            Assert.That(cut.FindAll("[data-testid='service-health-fips-all']"), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void ServiceHealthStrip_PortalOutOfStep_HeaderSaysSo()
+    {
+        var cut = RenderStrip(ServiceHealthDisplayTests.FipsReport(false,
+            ServiceHealthDisplayTests.Derive(JimService.WorkerSync, 2, fipsMode: true)));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(cut.FindAll("[data-testid='service-health-portal-not-fips']"), Has.Count.EqualTo(1));
+            Assert.That(cut.FindAll("[data-testid='service-health-not-fips']"), Is.Empty);
+            Assert.That(cut.FindAll("[data-testid='service-health-fips-all']"), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void ServiceHealthStrip_FipsModeOffEverywhere_AddsNothingToTheFaceOfTheStrip()
+    {
+        var cut = RenderStrip(ServiceHealthDisplayTests.FipsReport(false, ServiceHealthDisplayTests.Derive(JimService.WorkerSync, 2)));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(cut.FindAll("[data-testid='service-health-fips-all']"), Is.Empty);
+            Assert.That(cut.FindAll("[data-testid='service-health-portal-not-fips']"), Is.Empty);
+            Assert.That(cut.FindAll("[data-testid='service-health-not-fips']"), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void ServiceHealthStrip_Details_CarryTheFipsModeOfEveryServiceThatHasReported()
+    {
+        var cut = RenderStrip(ServiceHealthDisplayTests.FipsReport(true,
+            ServiceHealthDisplayTests.Derive(JimService.WorkerSync, 2, fipsMode: true),
+            SystemHealthServer.Derive(JimService.Scheduler, null, new DateTime(2026, 9, 5, 12, 0, 0, DateTimeKind.Utc))));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Card(cut, JimService.WorkerSync).QuerySelector("[data-testid='service-health-fips-mode']"), Is.Not.Null);
+            Assert.That(Card(cut, JimService.Scheduler).QuerySelector("[data-testid='service-health-fips-mode']"), Is.Null,
+                "a service that never reported has no known mode");
         }
     }
 

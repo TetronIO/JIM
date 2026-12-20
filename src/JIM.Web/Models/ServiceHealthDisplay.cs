@@ -2,6 +2,7 @@
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
 using System.Globalization;
+using JIM.Application.Servers;
 using JIM.Application.Services;
 using JIM.Models.Operations;
 using JIM.Models.Scheduling.DTOs;
@@ -91,7 +92,7 @@ public static class ServiceHealthDisplay
         var unhealthy = report.Services.Count(s => s.Status == ServiceHealthStatus.Unhealthy);
         var degraded = report.Services.Count(s => s.Status == ServiceHealthStatus.Degraded);
         if (unhealthy == 0 && degraded == 0)
-            return HealthText.SummaryAllHealthy;
+            return report.WebFipsModeMismatch ? HealthText.SummaryPortalNotFips : HealthText.SummaryAllHealthy;
 
         var parts = new List<string>();
         if (unhealthy > 0)
@@ -102,6 +103,10 @@ public static class ServiceHealthDisplay
                 ? Counted(degraded, HealthText.SummaryDegradedOne, HealthText.SummaryDegradedOther)
                 : Counted(degraded, HealthText.SummaryDegradedContinuationOne, HealthText.SummaryDegradedContinuationOther));
         }
+
+        // The portal has no card of its own, so the header is where its being out of step is said.
+        if (report.WebFipsModeMismatch)
+            parts.Add(HealthText.SummaryPortalNotFipsContinuation);
 
         return string.Join(", ", parts);
     }
@@ -286,15 +291,15 @@ public static class ServiceHealthDisplay
 
     /// <summary>
     /// Whether the report warrants the Administration index's red dot: the same verdict as the banner's, so the dot
-    /// and the banner appear and disappear together. That is any Unhealthy service, or a Degraded one whose
-    /// condition is Stalled; a Degraded service whose heartbeat is merely overdue lights neither.
+    /// and the banner appear and disappear together. That is any Unhealthy service, a stall, low memory, or a part of
+    /// JIM out of step on FIPS mode; a Degraded service whose heartbeat is merely overdue lights neither.
     /// </summary>
     public static bool NeedsAttention(ServiceHealthReport report) => Banner(report) != null;
 
     /// <summary>
     /// What the banner says, or null when it should not be shown. Shown for an outage (an Unhealthy service: no
-    /// heartbeat, or never started), a stalled task (Degraded by the Stalled condition) or low memory (Degraded by
-    /// MemoryLow), in that order of precedence; an overdue heartbeat is worth a glance on the strip, not an alarm on
+    /// heartbeat, or never started), a stalled task (Degraded by the Stalled condition), low memory (Degraded by
+    /// MemoryLow) or a part of JIM out of step on FIPS mode, in that order of precedence; an overdue heartbeat is worth a glance on the strip, not an alarm on
     /// every page. Reads the report's verdict as it stands: which
     /// services a deployment is expected to run is the read model's decision
     /// (<c>SystemHealthServer.ExpectedServices</c>), so a service reported as never started is one that should
@@ -322,7 +327,30 @@ public static class ServiceHealthDisplay
             return StalledBanner(stalled, report.GeneratedAt);
 
         var memoryLow = considered.Where(s => s.Condition == ServiceHealthCondition.MemoryLow).ToList();
-        return memoryLow.Count > 0 ? MemoryLowBanner(memoryLow) : null;
+        if (memoryLow.Count > 0)
+            return MemoryLowBanner(memoryLow);
+
+        return FipsModeBanner(report);
+    }
+
+    /// <summary>
+    /// A warning when part of JIM is not in FIPS mode while another part is: the deployment is out of compliance until
+    /// the container is restarted with the setting. The Worker's services share one process, so they are named once
+    /// as the Worker. Null when nothing is out of step.
+    /// </summary>
+    private static ServiceHealthBannerContent? FipsModeBanner(ServiceHealthReport report)
+    {
+        var outOfStep = report.Services.Where(s => IsOutOfStepOnFipsMode(s, report)).Select(s => s.Service).ToHashSet();
+        var sentences = new List<string>();
+
+        if (outOfStep.Overlaps([JimService.WorkerSync, JimService.WorkerDelivery, JimService.WorkerExchange]))
+            sentences.Add(HealthText.BannerFipsWorker);
+        if (outOfStep.Contains(JimService.Scheduler))
+            sentences.Add(HealthText.BannerFipsScheduler);
+        if (report.WebFipsModeMismatch)
+            sentences.Add(HealthText.BannerFipsPortal);
+
+        return sentences.Count == 0 ? null : new ServiceHealthBannerContent(Severity.Warning, string.Join(" ", sentences));
     }
 
     /// <summary>
@@ -471,6 +499,33 @@ public static class ServiceHealthDisplay
 
     private static string Capitalise(string text) =>
         string.IsNullOrEmpty(text) ? text : char.ToUpper(text[0], CultureInfo.CurrentCulture) + text[1..];
+
+    /// <summary>
+    /// Whether a service is out of step with the rest of JIM on FIPS mode: running without it while another part of
+    /// JIM has it. True whichever condition won the service's verdict, so the card can say so even while it reports
+    /// low memory or a stall.
+    /// </summary>
+    public static bool IsOutOfStepOnFipsMode(ServiceHealth service, ServiceHealthReport report)
+    {
+        ArgumentNullException.ThrowIfNull(service);
+        ArgumentNullException.ThrowIfNull(report);
+
+        return SystemHealthServer.IsRunningWithKnownFipsMode(service)
+               && service.FipsMode == false
+               && SystemHealthServer.IsFipsModeIntended(report.Services, report.WebFipsMode);
+    }
+
+    /// <summary>
+    /// Whether every part of JIM that is running is in FIPS mode, the web tier included: the only state in which the
+    /// strip may claim FIPS 140-3. A service that is down, or has never reported, has no mode to count against it.
+    /// </summary>
+    public static bool IsWhollyInFipsMode(ServiceHealthReport report)
+    {
+        ArgumentNullException.ThrowIfNull(report);
+
+        return report.WebFipsMode
+               && report.Services.Where(SystemHealthServer.IsRunningWithKnownFipsMode).All(s => s.FipsMode == true);
+    }
 
     private static string Counted(int count, string one, string other) => Format(PluralRules.Choose(count, one, other), count);
 

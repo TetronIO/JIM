@@ -69,13 +69,21 @@ If any step fails, the container stops with exit code `78` and its log says why.
 
 In FIPS mode JIM uses its own OpenSSL configuration, so a container with `OPENSSL_CONF` set refuses to start rather than ignore it. To [raise the TLS floor](tls-and-reverse-proxy.md#raising-the-tls-floor) in FIPS mode, mount a file into `/etc/jim/fips/conf.d` instead, as that section shows.
 
-To check, open **Operations**: each card's details on the Service Health strip show **FIPS mode**, and the strip's header shows **FIPS 140-3** while every service is in FIPS mode. From PowerShell:
+To check, open **Operations**: each card's details on the Service Health strip show **FIPS mode**, and the strip's header shows **FIPS 140-3** while the portal and every running service are in FIPS mode. From PowerShell:
 
 ```powershell
 $health = Get-JIMServiceHealth -Summary
 $health.WebFipsMode
 Get-JIMServiceHealth | Select-Object Service, FipsMode, FipsProviderVersion
 ```
+
+FIPS mode is all or nothing: set `JIM_FIPS_MODE=true` on every JIM container. Once the portal or any running service is in FIPS mode, JIM reports every part that is not as out of step, which catches a container restarted without the setting or started from an older image:
+
+- A service out of step is **Degraded**, with the reason **Not in FIPS mode**, and its card on the Service Health strip carries a **not FIPS** chip.
+- A portal out of step puts **portal not FIPS** in the strip's header, and makes the overall status at least **Degraded**.
+- Either way, the portal's administrator banner names the container to restart with the setting.
+
+A stopped service is not reported as out of step; its health already says it is not running. The REST API reports the same through `GET /api/v1/system/health` (each service's `condition` is `FipsModeMismatch`; `webFipsModeMismatch` is true for the portal), and `Get-JIMServiceHealth` returns it as `Condition` and `WebFipsModeMismatch`. JIM cannot tell a deployment with FIPS mode off everywhere from one meant to run without it, so if FIPS mode is a requirement, have your monitoring check `WebFipsMode` too.
 
 ### What the validation covers
 

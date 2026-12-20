@@ -198,17 +198,73 @@ public class SystemHealthServer
             .Select(service => Derive(service, newestByService.GetValueOrDefault(service), asOf))
             .ToList();
 
+        var webFipsMode = FipsModeGuard.Current.Enabled;
+        var webFipsModeMismatch = ApplyFipsModeConsistency(services, webFipsMode);
+
+        // ServiceHealthStatus is ordered by severity, so the worst status present is the largest value.
+        var overall = services.Max(s => s.Status);
+        if (webFipsModeMismatch && overall < ServiceHealthStatus.Degraded)
+            overall = ServiceHealthStatus.Degraded;
+
         return new ServiceHealthReport
         {
             Services = services,
-            // ServiceHealthStatus is ordered by severity, so the worst status present is the largest value.
-            Overall = services.Max(s => s.Status),
+            Overall = overall,
             WebVersion = JimVersion.Current,
-            WebFipsMode = FipsModeGuard.Current.Enabled,
-            WebFipsProviderVersion = FipsModeGuard.Current.Enabled ? FipsModeGuard.Current.ProviderVersion : null,
+            WebFipsMode = webFipsMode,
+            WebFipsProviderVersion = webFipsMode ? FipsModeGuard.Current.ProviderVersion : null,
+            WebFipsModeMismatch = webFipsModeMismatch,
             GeneratedAt = asOf
         };
     }
+
+    /// <summary>
+    /// Marks every running service that is out of step on FIPS mode, and says whether the web tier is. FIPS mode on in
+    /// any part of JIM (the web tier or a running service) is taken as the deployment's intent, because no part is
+    /// started in it by accident; a running part without it is then out of step. Comparing with the web tier alone
+    /// would miss the case where the web tier is the part that drifted. A service that is down (Unhealthy) is left as
+    /// it is: its last reading may be stale, and it already has the more serious verdict. Public and static so the rule
+    /// can be tested without a repository behind it.
+    /// </summary>
+    /// <returns>True when the web tier is not in FIPS mode while a running service is.</returns>
+    public static bool ApplyFipsModeConsistency(IReadOnlyList<ServiceHealth> services, bool webFipsMode)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
+        if (!IsFipsModeIntended(services, webFipsMode))
+            return false;
+
+        var running = services.Where(IsRunningWithKnownFipsMode).ToList();
+
+        // Precedence: a stall or low memory is the more urgent thing to say, and the service's own FipsMode still tells
+        // a display it is out of step; an overdue heartbeat is the least of it, so the mismatch replaces it.
+        foreach (var service in running.Where(s => s.FipsMode == false
+                     && s.Condition is ServiceHealthCondition.Heartbeating or ServiceHealthCondition.HeartbeatOverdue))
+        {
+            service.Condition = ServiceHealthCondition.FipsModeMismatch;
+            service.Status = StatusOf(ServiceHealthCondition.FipsModeMismatch);
+            service.ReasonDetail = Health(nameof(HealthMessages.FipsModeMismatch));
+        }
+
+        return !webFipsMode;
+    }
+
+    /// <summary>
+    /// Whether the deployment means to run in FIPS mode: the web tier or any running service is in it. The rule
+    /// <see cref="ApplyFipsModeConsistency"/> applies, exposed so a display can tell which services are out of step
+    /// even where a more urgent condition won.
+    /// </summary>
+    public static bool IsFipsModeIntended(IReadOnlyList<ServiceHealth> services, bool webFipsMode)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        return webFipsMode || services.Any(s => IsRunningWithKnownFipsMode(s) && s.FipsMode == true);
+    }
+
+    /// <summary>
+    /// A service whose FIPS mode counts: it is up, and it has reported a mode.
+    /// </summary>
+    public static bool IsRunningWithKnownFipsMode(ServiceHealth service) =>
+        service.Status != ServiceHealthStatus.Unhealthy && service.FipsMode.HasValue;
 
     /// <summary>
     /// Derives one service's verdict from its newest heartbeat (or none) at <paramref name="asOf"/>. Public and static
@@ -306,6 +362,7 @@ public class SystemHealthServer
         ServiceHealthCondition.HeartbeatOverdue => ServiceHealthStatus.Degraded,
         ServiceHealthCondition.Stalled => ServiceHealthStatus.Degraded,
         ServiceHealthCondition.MemoryLow => ServiceHealthStatus.Degraded,
+        ServiceHealthCondition.FipsModeMismatch => ServiceHealthStatus.Degraded,
         ServiceHealthCondition.NoHeartbeat => ServiceHealthStatus.Unhealthy,
         ServiceHealthCondition.NeverStarted => ServiceHealthStatus.Unhealthy,
         _ => throw new ArgumentOutOfRangeException(nameof(condition), condition, "Unknown service health condition")

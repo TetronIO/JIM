@@ -40,6 +40,20 @@
             <span class="jim-service-health-summary jim-service-health-muted">· @nextSchedulePhrase</span>
         }
         <div class="jim-service-health-header-end">
+            @* FIPS 140-3 is a claim about the whole deployment, so it appears only while every running part of JIM is in
+               FIPS mode. The portal has no card of its own, so when it is the part out of step, the header says so. *@
+            @if (ServiceHealthDisplay.IsWhollyInFipsMode(Report))
+            {
+                <MudTooltip Text="@FipsAllTooltip" Arrow="true" Placement="Placement.Top">
+                    <span class="jim-status-pill jim-status-pill--neutral jim-service-health-fips" data-testid="service-health-fips-all">@OperationsText.HealthStripFipsAll</span>
+                </MudTooltip>
+            }
+            else if (Report.WebFipsModeMismatch)
+            {
+                <MudTooltip Text="@OperationsText.HealthStripPortalNotFipsTooltip" Arrow="true" Placement="Placement.Top">
+                    <span class="jim-status-pill jim-status-pill--neutral jim-service-health-fips" data-testid="service-health-portal-not-fips">@OperationsText.HealthStripPortalNotFips</span>
+                </MudTooltip>
+            }
             @* The relay is not a service of JIM's but it decides whether this page moves on its own; while it is
                reconnecting every live figure on the tabs below is on its polling fallback. *@
             <MudTooltip Text="@(_realTimeAvailable ? OperationsText.HealthStripLiveOn : OperationsText.HealthStripLiveOff)"
@@ -71,6 +85,7 @@
             var conditionLine = ServiceHealthDisplay.ConditionLine(service, asOf);
             var unhealthy = service.Status == ServiceHealthStatus.Unhealthy;
             var versionSkew = ServiceHealthDisplay.HasVersionSkew(service, Report.WebVersion);
+            var notFips = ServiceHealthDisplay.IsOutOfStepOnFipsMode(service, Report);
             var instance = ServiceHealthDisplay.Instance(service);
             var detailsOpen = _openDetails.Contains(service.Service);
             var hostName = service.HostName;
@@ -83,6 +98,15 @@
                     {
                         <MudTooltip Text="@VersionSkewTooltip" Arrow="true" Placement="Placement.Top">
                             <span class="jim-status-pill jim-status-pill--neutral jim-service-health-skew">@OperationsText.HealthStripSkew</span>
+                        </MudTooltip>
+                    }
+                    @* Out of step on FIPS mode, like version skew, is something to act on, so it stays on the card's face.
+                       The pill carries the colour (Degraded); the chip says why, even when low memory or a stall won the
+                       verdict. *@
+                    @if (notFips)
+                    {
+                        <MudTooltip Text="@OperationsText.HealthStripNotFipsTooltip" Arrow="true" Placement="Placement.Top">
+                            <span class="jim-status-pill jim-status-pill--neutral jim-service-health-fips" data-testid="service-health-not-fips">@OperationsText.HealthStripNotFips</span>
                         </MudTooltip>
                     }
                     <span class="@($"jim-status-pill jim-status-pill--{ServiceHealthDisplay.StatusModifier(service.Status)}")">
@@ -170,6 +194,30 @@
                                         @CopyButton("version", versionText)
                                     </dd>
                                 }
+                                @if (service.FipsMode is { } fipsMode)
+                                {
+                                    <dt>@OperationsText.HealthStripFipsMode</dt>
+                                    <dd data-testid="service-health-fips-mode">
+                                        @if (fipsMode)
+                                        {
+                                            <span class="jim-service-health-details-reading">@OperationsText.HealthStripFipsOn</span>
+                                            @if (service.FipsProviderVersion is { } providerVersion)
+                                            {
+                                                <code class="jim-service-health-details-value" title="@providerVersion">@providerVersion</code>
+                                            }
+                                        }
+                                        else
+                                        {
+                                            <span class="jim-service-health-details-reading">@OperationsText.HealthStripFipsOff</span>
+                                            @if (notFips)
+                                            {
+                                                <MudTooltip Text="@OperationsText.HealthStripNotFipsTooltip" Arrow="true" Placement="Placement.Top">
+                                                    <span class="jim-status-pill jim-status-pill--neutral jim-service-health-fips">@OperationsText.HealthStripNotFips</span>
+                                                </MudTooltip>
+                                            }
+                                        }
+                                    </dd>
+                                }
                                 @if (memory != null)
                                 {
                                     <dt>@OperationsText.HealthStripMemory</dt>
@@ -201,6 +249,12 @@
     /// words rather than re-typing them.
     /// </summary>
     public static string VersionSkewTooltip => OperationsText.HealthStripSkewTooltip;
+
+    /// <summary>
+    /// The tooltip on the header's FIPS 140-3 chip, naming the provider version the web tier runs.
+    /// </summary>
+    private string FipsAllTooltip =>
+        string.Format(CultureInfo.CurrentCulture, OperationsText.HealthStripFipsAllTooltip, Report.WebFipsProviderVersion ?? string.Empty);
 
     /// <summary>
     /// The report to show. The owner polls and re-renders with a fresh one; the strip never reads for itself.

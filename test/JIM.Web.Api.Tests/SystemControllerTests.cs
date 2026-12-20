@@ -470,6 +470,20 @@ public class SystemControllerTests
     }
 
     [Test]
+    public async Task GetServiceHealthAsync_ServiceInFipsModeAndWebNot_ReportsTheWebTierOutOfStep()
+    {
+        var heartbeat = Heartbeat(JimService.WorkerSync, DateTime.UtcNow.AddSeconds(-2));
+        heartbeat.FipsMode = true;
+        heartbeat.FipsProviderVersion = "3.5.9";
+        var controller = BuildHealthController(heartbeat);
+
+        var result = await controller.GetServiceHealthAsync();
+
+        var response = (ServiceHealthResponse)((OkObjectResult)result).Value!;
+        Assert.That(response.WebFipsModeMismatch, Is.True, "this test process was not started in FIPS mode, but the Worker was");
+    }
+
+    [Test]
     public async Task GetServiceHealthAsync_MemoryReported_MapsTheFiguresAndAMemoryLowVerdict()
     {
         var heartbeat = Heartbeat(JimService.WorkerSync, DateTime.UtcNow.AddSeconds(-2));

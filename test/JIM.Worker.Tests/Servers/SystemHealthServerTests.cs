@@ -492,12 +492,151 @@ public class SystemHealthServerTests
         }
     }
 
+    // ---- FIPS mode consistency: any part in FIPS mode means every running part should be ----
+
+    private static void GivenWebInFipsMode() =>
+        FipsModeGuard.Check(_ => "true", () => new FipsProviderReading
+        {
+            FipsProviderActive = true, DefaultProviderActive = false, FipsPropertyDefault = true, FipsProviderVersion = "3.5.9"
+        });
+
+    private static ServiceHeartbeat InFipsMode(ServiceHeartbeat heartbeat)
+    {
+        heartbeat.FipsMode = true;
+        heartbeat.FipsProviderVersion = "3.5.9";
+        return heartbeat;
+    }
+
+    [Test]
+    public async Task GetServiceHealthAsync_WebInFipsModeAndServiceNot_ServiceDegradedByFipsModeMismatchAsync()
+    {
+        GivenWebInFipsMode();
+        GivenHeartbeats(Heartbeat(JimService.WorkerSync, TimeSpan.FromSeconds(3)), InFipsMode(Heartbeat(JimService.Scheduler, TimeSpan.FromSeconds(3))));
+
+        var report = await _jim.SystemHealth.GetServiceHealthAsync(AsOf);
+        var worker = report.Services.Single(s => s.Service == JimService.WorkerSync);
+        var scheduler = report.Services.Single(s => s.Service == JimService.Scheduler);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(worker.Condition, Is.EqualTo(ServiceHealthCondition.FipsModeMismatch));
+            Assert.That(worker.Status, Is.EqualTo(ServiceHealthStatus.Degraded));
+            Assert.That(worker.Reason, Is.EqualTo("Not in FIPS mode"));
+            Assert.That(scheduler.Condition, Is.EqualTo(ServiceHealthCondition.Heartbeating), "a service in FIPS mode is in step");
+            Assert.That(report.WebFipsModeMismatch, Is.False);
+        }
+    }
+
+    [Test]
+    public async Task GetServiceHealthAsync_OneServiceInFipsModeAndWebNot_OthersAndWebOutOfStepAsync()
+    {
+        // The portal is not the reference: a deployment with FIPS mode on anywhere is meant to have it everywhere.
+        GivenHeartbeats(InFipsMode(Heartbeat(JimService.Scheduler, TimeSpan.FromSeconds(3))), Heartbeat(JimService.WorkerSync, TimeSpan.FromSeconds(3)));
+
+        var report = await _jim.SystemHealth.GetServiceHealthAsync(AsOf);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(report.Services.Single(s => s.Service == JimService.WorkerSync).Condition, Is.EqualTo(ServiceHealthCondition.FipsModeMismatch));
+            Assert.That(report.Services.Single(s => s.Service == JimService.Scheduler).Condition, Is.EqualTo(ServiceHealthCondition.Heartbeating));
+            Assert.That(report.WebFipsModeMismatch, Is.True);
+        }
+    }
+
+    [Test]
+    public async Task GetServiceHealthAsync_ServicesInFipsModeAndWebNot_WebOutOfStepAndOverallDegradedAsync()
+    {
+        GivenHeartbeats(
+            InFipsMode(Heartbeat(JimService.WorkerSync, TimeSpan.FromSeconds(3))),
+            InFipsMode(Heartbeat(JimService.WorkerDelivery, TimeSpan.FromSeconds(3))),
+            InFipsMode(Heartbeat(JimService.WorkerExchange, TimeSpan.FromSeconds(3))),
+            InFipsMode(Heartbeat(JimService.Scheduler, TimeSpan.FromSeconds(3))));
+
+        var report = await _jim.SystemHealth.GetServiceHealthAsync(AsOf);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(report.Services.Select(s => s.Status), Is.All.EqualTo(ServiceHealthStatus.Healthy));
+            Assert.That(report.WebFipsModeMismatch, Is.True);
+            Assert.That(report.Overall, Is.EqualTo(ServiceHealthStatus.Degraded), "the portal out of step is a problem a monitoring script must see");
+        }
+    }
+
+    [Test]
+    public async Task GetServiceHealthAsync_FipsModeOffEverywhere_NothingOutOfStepAsync()
+    {
+        GivenHeartbeats(Heartbeat(JimService.WorkerSync, TimeSpan.FromSeconds(3)), Heartbeat(JimService.Scheduler, TimeSpan.FromSeconds(3)));
+
+        var report = await _jim.SystemHealth.GetServiceHealthAsync(AsOf);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(report.Services.Where(s => s.LastSeenAt != null).Select(s => s.Condition), Is.All.EqualTo(ServiceHealthCondition.Heartbeating));
+            Assert.That(report.WebFipsModeMismatch, Is.False);
+        }
+    }
+
+    [Test]
+    public async Task GetServiceHealthAsync_FipsModeOnEverywhere_NothingOutOfStepAsync()
+    {
+        GivenWebInFipsMode();
+        GivenHeartbeats(InFipsMode(Heartbeat(JimService.WorkerSync, TimeSpan.FromSeconds(3))), InFipsMode(Heartbeat(JimService.Scheduler, TimeSpan.FromSeconds(3))));
+
+        var report = await _jim.SystemHealth.GetServiceHealthAsync(AsOf);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(report.Services.Where(s => s.LastSeenAt != null).Select(s => s.Condition), Is.All.EqualTo(ServiceHealthCondition.Heartbeating));
+            Assert.That(report.WebFipsModeMismatch, Is.False);
+        }
+    }
+
+    [Test]
+    public async Task GetServiceHealthAsync_StoppedServiceNotInFipsMode_StaysNoHeartbeatAsync()
+    {
+        // A stopped service's last reading may be stale, and it is already Unhealthy.
+        GivenWebInFipsMode();
+        GivenHeartbeats(Heartbeat(JimService.WorkerSync, TimeSpan.FromMinutes(5)));
+
+        var health = await HealthOfAsync(JimService.WorkerSync);
+
+        Assert.That(health.Condition, Is.EqualTo(ServiceHealthCondition.NoHeartbeat));
+    }
+
+    [Test]
+    public async Task GetServiceHealthAsync_MemoryLowAndFipsModeMismatch_MemoryLowWinsAsync()
+    {
+        // Low memory is the more urgent of the two; the mode is still on the service for a display to show.
+        GivenWebInFipsMode();
+        GivenHeartbeats(WithMemory(Heartbeat(JimService.WorkerSync, TimeSpan.FromSeconds(3)), totalBytes: 62 * Gb, availableBytes: 5 * Gb, processBytes: 41 * Gb));
+
+        var health = await HealthOfAsync(JimService.WorkerSync);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(health.Condition, Is.EqualTo(ServiceHealthCondition.MemoryLow));
+            Assert.That(health.FipsMode, Is.False);
+        }
+    }
+
+    [Test]
+    public async Task GetServiceHealthAsync_HeartbeatOverdueAndFipsModeMismatch_FipsModeMismatchWinsAsync()
+    {
+        GivenWebInFipsMode();
+        GivenHeartbeats(Heartbeat(JimService.WorkerSync, TimeSpan.FromSeconds(30)));
+
+        var health = await HealthOfAsync(JimService.WorkerSync);
+
+        Assert.That(health.Condition, Is.EqualTo(ServiceHealthCondition.FipsModeMismatch));
+    }
+
     [TestCase(ServiceHealthCondition.MemoryLow, ServiceHealthStatus.Degraded)]
     [TestCase(ServiceHealthCondition.Heartbeating, ServiceHealthStatus.Healthy)]
     [TestCase(ServiceHealthCondition.HeartbeatOverdue, ServiceHealthStatus.Degraded)]
     [TestCase(ServiceHealthCondition.Stalled, ServiceHealthStatus.Degraded)]
     [TestCase(ServiceHealthCondition.NoHeartbeat, ServiceHealthStatus.Unhealthy)]
     [TestCase(ServiceHealthCondition.NeverStarted, ServiceHealthStatus.Unhealthy)]
+    [TestCase(ServiceHealthCondition.FipsModeMismatch, ServiceHealthStatus.Degraded)]
     public void StatusOf_EachCondition_MapsToExactlyOneStatus(ServiceHealthCondition condition, ServiceHealthStatus expected)
     {
         Assert.That(SystemHealthServer.StatusOf(condition), Is.EqualTo(expected));
