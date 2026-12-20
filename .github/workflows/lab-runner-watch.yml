@@ -1,0 +1,90 @@
+# Opens an issue when a lab-gate run was cancelled because no runner ever picked up its job, so a missing lab runner is
+# seen within a day instead of when a release is refused (#3341).
+#
+# Why this exists: each release gate's status (jim-ad-lab, jim-deploy-lab, jim-pre-release) is posted by a run on a
+# dedicated self-hosted runner. When that runner is gone, a run's job sits queued until GitHub cancels it after 24
+# hours. A cancelled run fails nothing and posts no status, so nothing says the gate has stopped being tested. That is
+# how the deployment lab went 25 nights without a run (2026-11-26 to 2026-12-20): its host was off for a house move,
+# GitHub deleted its runner after 14 days offline, and nobody knew until a release was being considered.
+#
+# What counts: a job of a watched run that ended cancelled, was never given a runner, and had waited at least 23 hours,
+# which is GitHub's 24-hour queue limit and not a person or a concurrency group cancelling a waiting run (the AD lab
+# keeps one run waiting and displaces it with a newer dispatch, CLAUDE.md).
+#
+# What it does: opens one issue per workflow, with a fixed title, or comments on that issue while it is still open, so
+# repeated nights add to one issue instead of opening many. It never retries or dispatches a run.
+#
+# Where it runs: a GitHub-hosted runner. It checks out no code and reads only the run's id and its jobs through the API,
+# and a workflow_run trigger always runs main's copy of this file, so no pull request can change what it does. That
+# also keeps it off the self-hosted runner groups and their workflow allowlists, and it still reports when every
+# self-hosted runner is down.
+
+name: "JIM Lab: Runner outage watch"
+
+on:
+  workflow_run:
+    workflows:
+      - "JIM Lab: AD nightly"
+      - "JIM Lab: AD rebuild"
+      - "JIM Lab: Deployment"
+      - "JIM Release: Pre-release"
+    types: [completed]
+
+permissions:
+  actions: read
+  issues: write
+
+jobs:
+  watch:
+    if: ${{ github.event.workflow_run.conclusion == 'cancelled' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Report a job no runner ever picked up
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_EVENT: ${{ github.event.workflow_run.event }}
+          WORKFLOW: ${{ github.event.workflow_run.name }}
+        run: |
+          set -euo pipefail
+
+          # 82800 seconds is 23 hours: only GitHub's 24-hour queue limit cancels a job that late.
+          stranded=$(gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/jobs?per_page=100" --jq '
+            .jobs[]
+            | select(.conclusion == "cancelled" and (.runner_id // 0) == 0 and .started_at != null and .completed_at != null)
+            | select(((.completed_at | fromdateiso8601) - (.started_at | fromdateiso8601)) >= 82800)
+            | "- `\(.name)`, wanting a runner labelled `\(.labels | join("`, `"))`: queued \(.started_at), cancelled \(.completed_at)"')
+
+          if [[ -z $stranded ]]; then
+            echo "Run $RUN_ID was cancelled, but every job either got a runner or was cancelled before GitHub's 24-hour limit; nothing to report."
+            exit 0
+          fi
+
+          title="Lab runner missing: no runner picked up \"$WORKFLOW\""
+          body=$(cat <<EOF
+          A \`$WORKFLOW\` run ($RUN_EVENT, commit $RUN_SHA) was cancelled because no runner picked up its job within GitHub's 24-hour limit:
+
+          $stranded
+
+          Run: $RUN_URL
+
+          So no commit status was posted for that commit, and the release gate this workflow feeds is not being tested. The usual cause is a self-hosted runner that is offline or gone: check the runner group in the organisation's Actions runner settings. GitHub deletes a self-hosted runner that has been offline for 14 days; TetronIO/ci-runners says how to register each lab runner again (\`docs/deploy-lab.md\` for the deployment lab, \`docs/hyperv-host.md\` for the AD lab, \`docs/rebuild.md\` for the pre-release runner).
+
+          Opened by \`.github/workflows/lab-runner-watch.yml\` (#3341), which comments here on each further night until this issue is closed.
+          EOF
+          )
+
+          # Search narrows by the fixed prefix; the exact title is matched here, so one workflow's issue never takes another's.
+          existing=$(TITLE="$title" gh issue list --repo "$REPO" --state open --search 'in:title "Lab runner missing"' \
+            --json number,title --limit 100 --jq 'map(select(.title == env.TITLE)) | first | .number // empty')
+          if [[ -n $existing ]]; then
+            gh issue comment "$existing" --repo "$REPO" --body "$body"
+            echo "::warning title=Lab runner missing::$WORKFLOW run $RUN_ID was never picked up; commented on #$existing."
+          else
+            url=$(gh issue create --repo "$REPO" --title "$title" --body "$body" --label bug --label testing)
+            echo "::warning title=Lab runner missing::$WORKFLOW run $RUN_ID was never picked up; opened $url."
+          fi

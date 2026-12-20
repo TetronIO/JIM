@@ -58,6 +58,11 @@ A release is also refused unless the exact commit being tagged has a `success` c
 - **It starts by itself,** nightly on `main` and on every push to `main` that changes `VERSION`, as the pre-release suite does, so merging the release PR starts it on the release commit with nothing to dispatch. It can also be dispatched (`gh workflow run deploy-lab.yml --ref main`), with a choice of cells.
 - **It is enforced twice, behind one switch,** like the other gates: the `/release` skill runs `scripts/Test-ReleaseGate.ps1 -Context jim-deploy-lab` before it tags, and the release-gates job in `release.yml` runs the same script, which `validate` needs. Both run only while the repository variable `JIM_DEPLOY_LAB_GATE_ENFORCED` is `true`, which it has been since the lab's first green run in Actions. There is no override.
 - **Reading a result:** `pwsh -File ./scripts/Test-ReleaseGate.ps1 -Context jim-deploy-lab -Sha <full sha>` exits 0 only for `success`. The status description carries the cell count ("35 of 35 cells passed"); each run's job summary holds the full report, and its artefact every cell's logs for 30 days.
+- **A missing runner is reported, not silent.** Each lab gate runs on a dedicated self-hosted runner. If that runner is gone (GitHub deletes one that has been offline for 14 days), the nightly job waits 24 hours and GitHub cancels it, without posting a status.
+
+  `.github/workflows/lab-runner-watch.yml` watches `ad-lab.yml`, `ad-lab-rebuild.yml`, `deploy-lab.yml` and `pre-release.yml`. When a job of theirs is cancelled at that 24-hour limit, it opens a `Lab runner missing: …` issue, one per workflow, and comments on it each further night until the issue is closed. It ignores runs cancelled by a person or displaced in a concurrency group.
+
+  This watch was added after the deployment lab went 25 nights without a run in late 2026 ([#3341](https://github.com/TetronIO/JIM/issues/3341)).
 - **It overlaps the others.** It runs on its own host in about 65 minutes, so it finishes well inside the pre-release suite's time and adds nothing to a release's wait.
 
 ## Release History
