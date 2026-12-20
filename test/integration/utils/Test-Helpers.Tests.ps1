@@ -1231,6 +1231,163 @@ Describe 'Remove-ConnectorFilesVolume' {
     }
 }
 
+Describe 'Invoke-ImagePrunePreservingSnapshots' {
+    # The prune between scenarios once removed busybox and alpine too, so every scenario pulled them again from Docker
+    # Hub, and a 502 there failed Scenario 006 before it tested anything (#3340).
+    BeforeAll {
+        function docker { }
+    }
+
+    BeforeEach {
+        $script:dockerCalls = [System.Collections.Generic.List[string]]::new()
+        Mock docker {
+            $call = @($args | ForEach-Object { $_ }) -join ' '
+            $script:dockerCalls.Add($call)
+            $global:LASTEXITCODE = 0
+            switch -Wildcard ($call) {
+                'images --filter label=jim.samba.snapshot-hash -q' { return 'snap1' }
+                'images -q busybox:1.37.0' { return 'busy1' }
+                'images -q alpine:3.20' { return 'alp1' }
+                'images -a -q' { return @('snap1', 'busy1', 'alp1', 'old1', 'old2') }
+                'image prune -f' { return 'Total reclaimed space: 1MB' }
+            }
+        }
+    }
+
+    It 'keeps the helper images and the snapshot images, and removes the rest' {
+        Invoke-ImagePrunePreservingSnapshots | Out-Null
+
+        $rmi = @($script:dockerCalls | Where-Object { $_ -like 'rmi -f *' })
+        $rmi.Count | Should -Be 1
+        $rmi[0] | Should -Be 'rmi -f old1 old2'
+    }
+
+    It 'names busybox and alpine as the helper images' {
+        Get-IntegrationHelperImages | Should -Be @('busybox:1.37.0', 'alpine:3.20')
+    }
+
+    It 'keeps the helper images even when no snapshot image exists' {
+        Mock docker {
+            $call = @($args | ForEach-Object { $_ }) -join ' '
+            $script:dockerCalls.Add($call)
+            $global:LASTEXITCODE = 0
+            switch -Wildcard ($call) {
+                'images -q busybox:1.37.0' { return 'busy1' }
+                'images -a -q' { return @('busy1', 'old1') }
+            }
+        }
+
+        Invoke-ImagePrunePreservingSnapshots | Out-Null
+
+        @($script:dockerCalls | Where-Object { $_ -eq 'image prune -af' }).Count | Should -Be 0
+        @($script:dockerCalls | Where-Object { $_ -like 'rmi -f *' }) | Should -Be @('rmi -f old1')
+    }
+}
+
+Describe 'Invoke-DockerRunWithRefusalRetry' {
+    # Exit code 125 is Docker failing before the container ran (on 2026-12-19, Docker Hub answered 502 to the pull of a
+    # helper image), not the helper's command. One retry rides out a transient refusal (#3340).
+    BeforeAll {
+        Mock Write-Host {}
+        Mock Start-Sleep {}
+    }
+
+    BeforeEach {
+        $script:attempts = 0
+    }
+
+    It 'runs the helper once when it succeeds' {
+        $result = Invoke-DockerRunWithRefusalRetry -Description 'test' -Attempt {
+            $script:attempts++
+            [pscustomobject]@{ ExitCode = 0; Stdout = 'ok'; Stderr = '' }
+        }
+
+        $script:attempts | Should -Be 1
+        $result.ExitCode | Should -Be 0
+        Should -Invoke Start-Sleep -Times 0
+    }
+
+    It 'does not retry when the helper''s own command fails' {
+        $result = Invoke-DockerRunWithRefusalRetry -Description 'test' -Attempt {
+            $script:attempts++
+            [pscustomobject]@{ ExitCode = 1; Stdout = ''; Stderr = 'cp: Permission denied' }
+        }
+
+        $script:attempts | Should -Be 1
+        $result.ExitCode | Should -Be 1
+    }
+
+    It 'retries once when Docker refuses, says why, and returns the second result' {
+        $result = Invoke-DockerRunWithRefusalRetry -Description 'seeding 4 file(s)' -RetryDelaySeconds 7 -Attempt {
+            $script:attempts++
+            if ($script:attempts -eq 1) {
+                return [pscustomobject]@{ ExitCode = 125; Stdout = ''; Stderr = "docker: Error response from daemon:`n502 Bad Gateway" }
+            }
+            [pscustomobject]@{ ExitCode = 0; Stdout = 'ok'; Stderr = '' }
+        }
+
+        $script:attempts | Should -Be 2
+        $result.ExitCode | Should -Be 0
+        Should -Invoke Start-Sleep -Times 1 -ParameterFilter { $Seconds -eq 7 }
+        Should -Invoke Write-Host -Times 1 -ParameterFilter { "$Object" -like '*seeding 4 file(s)*exit code 125*502 Bad Gateway*' }
+    }
+
+    It 'retries only once, returning the second refusal' {
+        $result = Invoke-DockerRunWithRefusalRetry -Description 'test' -Attempt {
+            $script:attempts++
+            [pscustomobject]@{ ExitCode = 125; Stdout = ''; Stderr = 'refused' }
+        }
+
+        $script:attempts | Should -Be 2
+        $result.ExitCode | Should -Be 125
+    }
+}
+
+Describe 'Write-FilesToConnectorVolume' {
+    # Seeding retries a Docker refusal once, and a failure names the files and carries Docker's reason (#3340).
+    BeforeAll {
+        Mock Write-Host {}
+        Mock Start-Sleep {}
+        $script:seedDir = Join-Path ([System.IO.Path]::GetTempPath()) "seed-test-$([guid]::NewGuid())"
+        New-Item -ItemType Directory -Path $script:seedDir | Out-Null
+        Set-Content -LiteralPath (Join-Path $script:seedDir 'hr-users.csv') -Value 'a,b' -NoNewline
+        $script:seedFiles = @(@{ SourceFile = 'hr-users.csv'; DestinationPath = '/connector-files/test-data/hr-users.csv' })
+    }
+
+    AfterAll {
+        Remove-Item -LiteralPath $script:seedDir -Recurse -Force -ErrorAction SilentlyContinue
+    }
+
+    BeforeEach {
+        $script:copyAttempts = 0
+    }
+
+    It 'seeds the files when Docker refuses the first attempt and accepts the second' {
+        Mock Invoke-DockerProcess {
+            if ($Arguments -contains '-e') {
+                $script:copyAttempts++
+                if ($script:copyAttempts -eq 1) {
+                    return [pscustomobject]@{ ExitCode = 125; Stdout = ''; Stderr = '502 Bad Gateway' }
+                }
+                return [pscustomobject]@{ ExitCode = 0; Stdout = ''; Stderr = '' }
+            }
+            [pscustomobject]@{ ExitCode = 0; Stdout = "/connector-files/test-data/hr-users.csv 3`n"; Stderr = '' }
+        }
+
+        { Write-FilesToConnectorVolume -SourceDir $script:seedDir -Files $script:seedFiles } | Should -Not -Throw
+        $script:copyAttempts | Should -Be 2
+    }
+
+    It 'names the files and gives Docker''s reason when Docker refuses twice' {
+        Mock Invoke-DockerProcess {
+            [pscustomobject]@{ ExitCode = 125; Stdout = ''; Stderr = 'unexpected status from HEAD request: 502 Bad Gateway' }
+        }
+
+        { Write-FilesToConnectorVolume -SourceDir $script:seedDir -Files $script:seedFiles } |
+            Should -Throw -ExpectedMessage '*exit code 125*hr-users.csv*Docker failing before the container ran*502 Bad Gateway*'
+    }
+}
+
 Describe 'Get-UnexpectedComposeResourcesInUse' {
     # `docker compose down -v` reports a network or volume it could not remove as "still in use". The directory
     # containers hold the lane's network and connector files volume by design, so only anything else is worth a

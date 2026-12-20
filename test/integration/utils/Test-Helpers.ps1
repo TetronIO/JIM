@@ -2347,6 +2347,156 @@ function Get-RandomSubset {
 # Progress bar functions for visual feedback during long operations
 
 $script:ConnectorVolumeHelperImage = 'busybox:1.37.0'
+# The connector-volume audit sidecar's image (Start-ConnectorVolumeAuditor).
+$script:VolumeAuditImage = 'alpine:3.20'
+
+function Get-IntegrationHelperImages {
+    <#
+    .SYNOPSIS
+        The pinned images the harness runs its throwaway helper containers from.
+
+    .DESCRIPTION
+        The lab workflows pull these once, with a retry, before a run starts. The prune between scenarios must keep
+        them (Invoke-ImagePrunePreservingSnapshots): without them, the next scenario's first helper pulls them again
+        from Docker Hub, and a refusal there (a 502 on 2026-12-19, #3340) fails a scenario that has tested nothing.
+    #>
+    param()
+
+    @($script:ConnectorVolumeHelperImage, $script:VolumeAuditImage)
+}
+
+function Invoke-ImagePrunePreservingSnapshots {
+    <#
+    .SYNOPSIS
+        Remove unused images, keeping the directory snapshot and build images and the harness's helper images.
+
+    .DESCRIPTION
+        `docker image prune --filter "label!=X"` with several filters is broken: it deletes labelled images despite
+        the exclusion. So this collects the IDs of the images to keep, removes every other image, then prunes what is
+        left dangling. An image a container is using cannot be removed and is left as it is.
+
+        Kept: images carrying a snapshot or build-hash label (rebuilding them takes minutes), and the helper images
+        from Get-IntegrationHelperImages (#3340).
+
+    .OUTPUTS
+        The output of the docker commands, which the caller searches for "Total reclaimed space".
+    #>
+    param()
+
+    $labels = @("jim.samba.snapshot-hash", "jim.samba.build-hash", "jim.openldap.snapshot-hash", "jim.openldap.build-hash", "jim.dirsrv.snapshot-hash", "jim.dirsrv.build-hash")
+    $preserveIds = @()
+    foreach ($label in $labels) {
+        $ids = docker images --filter "label=$label" -q 2>$null
+        if ($ids) { $preserveIds += $ids }
+    }
+    foreach ($image in Get-IntegrationHelperImages) {
+        $ids = docker images -q $image 2>$null
+        if ($ids) { $preserveIds += $ids }
+    }
+    # Wrap with @(...) so that when nothing is kept the pipeline yields an empty array rather than $null; under
+    # Set-StrictMode -Version Latest, $null.Count throws and would abort the clean-up on an otherwise green run.
+    $preserveIds = @($preserveIds | Sort-Object -Unique | Where-Object { $_ -ne "" })
+
+    if ($preserveIds.Count -eq 0) {
+        $result = docker image prune -af 2>&1
+        return $result
+    }
+
+    # Get all image IDs, subtract the ones to preserve, remove the rest
+    $allIds = docker images -a -q 2>$null | Sort-Object -Unique
+    $removeIds = @($allIds | Where-Object { $_ -and $_ -notin $preserveIds })
+
+    $result = @()
+    if ($removeIds.Count -gt 0) {
+        $result += docker rmi -f $removeIds 2>&1
+    }
+    # Clean up any remaining dangling images
+    $result += docker image prune -f 2>&1
+    return $result
+}
+
+function Invoke-DockerProcess {
+    <#
+    .SYNOPSIS
+        Run docker with the given arguments, keeping its stdout and stderr apart.
+
+    .OUTPUTS
+        An object with ExitCode, Stdout and Stderr.
+    #>
+    param(
+        [Parameter(Mandatory = $true)]
+        [string[]]$Arguments
+    )
+
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = 'docker'
+    foreach ($argument in $Arguments) {
+        $psi.ArgumentList.Add($argument)
+    }
+    $psi.UseShellExecute = $false
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+
+    $proc = [System.Diagnostics.Process]::Start($psi)
+    try {
+        # Read stderr asynchronously so a helper that fills one pipe cannot deadlock against the other.
+        $stderrTask = $proc.StandardError.ReadToEndAsync()
+        $stdout = $proc.StandardOutput.ReadToEnd()
+        $proc.WaitForExit()
+        [pscustomobject]@{
+            ExitCode = $proc.ExitCode
+            Stdout   = $stdout
+            Stderr   = $stderrTask.GetAwaiter().GetResult()
+        }
+    }
+    finally {
+        $proc.Dispose()
+    }
+}
+
+function Invoke-DockerRunWithRefusalRetry {
+    <#
+    .SYNOPSIS
+        Run a `docker run` helper, and run it once more if Docker itself refused to start it.
+
+    .DESCRIPTION
+        `docker run` exits 125 when Docker fails before the container runs: the daemon refused to create it, or the
+        image was missing and the registry refused the pull (Docker Hub answered 502 on 2026-12-19, #3340). That is
+        not the helper's command failing, and it is usually transient, so this says why on the console, waits, and
+        tries once more. Any other exit code is the command's own result and is returned as it is. The helper must be
+        safe to run twice.
+
+    .PARAMETER Attempt
+        Runs the helper once and returns an object with ExitCode, Stdout and Stderr (see Invoke-DockerProcess).
+
+    .PARAMETER Description
+        What the helper does, for the console line, e.g. "seeding 4 file(s) into jim-connector-files-volume".
+
+    .PARAMETER RetryDelaySeconds
+        How long to wait before the second attempt.
+
+    .OUTPUTS
+        The result of the last attempt.
+    #>
+    param(
+        [Parameter(Mandatory = $true)]
+        [scriptblock]$Attempt,
+
+        [Parameter(Mandatory = $true)]
+        [string]$Description,
+
+        [int]$RetryDelaySeconds = 15
+    )
+
+    $result = & $Attempt
+    if ($result.ExitCode -eq 125) {
+        $reason = "$($result.Stderr)".Trim() -replace '\s*\r?\n\s*', ' '
+        Write-Host "  Docker refused to start the helper container for $Description (exit code 125): $reason. Trying once more in $RetryDelaySeconds s." -ForegroundColor Yellow
+        Start-Sleep -Seconds $RetryDelaySeconds
+        $result = & $Attempt
+    }
+    $result
+}
 
 function Clear-ConnectorFilesVolume {
     <#
@@ -2618,46 +2768,33 @@ function Write-FilesToConnectorVolume {
     $fullScript = $headerScript.ToString() + $mkdirScript.ToString() + $shellScript.ToString()
 
     $mountSpec = "${resolvedSourceDir}:/src:ro"
-    $volumeMount = "$((Get-IntegrationLane).ConnectorFilesVolume):/connector-files"
+    $volumeName = (Get-IntegrationLane).ConnectorFilesVolume
+    $volumeMount = "${volumeName}:/connector-files"
 
-    $psi = New-Object System.Diagnostics.ProcessStartInfo
-    $psi.FileName = 'docker'
-    $psi.ArgumentList.Add('run')
-    $psi.ArgumentList.Add('--rm')
     # Expose the PowerShell PID to the shell so .last-seed records it — useful
     # when multiple pwsh sessions could contend for the same volume.
-    $psi.ArgumentList.Add('-e')
-    $psi.ArgumentList.Add("JIM_SEED_CALLER_PID=$PID")
-    $psi.ArgumentList.Add('--user')
-    $psi.ArgumentList.Add('1654:1654')
-    $psi.ArgumentList.Add('-v')
-    $psi.ArgumentList.Add($volumeMount)
-    $psi.ArgumentList.Add('-v')
-    $psi.ArgumentList.Add($mountSpec)
-    $psi.ArgumentList.Add($script:ConnectorVolumeHelperImage)
-    $psi.ArgumentList.Add('sh')
-    $psi.ArgumentList.Add('-c')
-    $psi.ArgumentList.Add($fullScript)
-    $psi.UseShellExecute = $false
-    $psi.RedirectStandardOutput = $true
-    $psi.RedirectStandardError = $true
-
-    $proc = [System.Diagnostics.Process]::Start($psi)
-    try {
-        $stdout = $proc.StandardOutput.ReadToEnd()
-        $stderr = $proc.StandardError.ReadToEnd()
-        $proc.WaitForExit()
-        if ($proc.ExitCode -ne 0) {
-            $fileList = ($Files | ForEach-Object { $_.DestinationPath }) -join ', '
-            $hint = ''
-            if ($stderr -match 'Permission denied') {
-                $hint = " This usually means a destination file or its parent directory is owned by a UID other than 1654 (e.g. from a past 'docker cp' into the volume). Reset the volume with 'docker volume rm jim-connector-files-volume' after stopping jim.worker / jim.web, or chown the affected path from a root-privileged sidecar."
-            }
-            throw "docker run helper (image $script:ConnectorVolumeHelperImage) failed with exit code $($proc.ExitCode) while seeding [$fileList] from $callerInfo.$hint stderr: $stderr. stdout: $stdout"
+    $copyArguments = @(
+        'run', '--rm',
+        '-e', "JIM_SEED_CALLER_PID=$PID",
+        '--user', '1654:1654',
+        '-v', $volumeMount,
+        '-v', $mountSpec,
+        $script:ConnectorVolumeHelperImage,
+        'sh', '-c', $fullScript
+    )
+    # Safe to run twice: the script removes each destination before copying it.
+    $copy = Invoke-DockerRunWithRefusalRetry -Description "seeding $($Files.Count) file(s) into $volumeName" `
+        -Attempt { Invoke-DockerProcess -Arguments $copyArguments }
+    if ($copy.ExitCode -ne 0) {
+        $fileList = ($Files | ForEach-Object { $_.DestinationPath }) -join ', '
+        $hint = ''
+        if ($copy.Stderr -match 'Permission denied') {
+            $hint = " This usually means a destination file or its parent directory is owned by a UID other than 1654 (e.g. from a past 'docker cp' into the volume). Reset the volume with 'docker volume rm jim-connector-files-volume' after stopping jim.worker / jim.web, or chown the affected path from a root-privileged sidecar."
         }
-    }
-    finally {
-        $proc.Dispose()
+        elseif ($copy.ExitCode -eq 125) {
+            $hint = " Exit code 125 is Docker failing before the container ran (refused twice), not the copy; its reason is the stderr below."
+        }
+        throw "docker run helper (image $script:ConnectorVolumeHelperImage) failed with exit code $($copy.ExitCode) while seeding [$fileList] from $callerInfo.$hint stderr: $($copy.Stderr). stdout: $($copy.Stdout)"
     }
 
     # Post-seed size verification. Stat every destination inside the volume and
@@ -2668,48 +2805,36 @@ function Write-FilesToConnectorVolume {
     # long sync downstream doesn't proceed on corrupted input.
     $statPaths = ($Files | ForEach-Object { "'$($_.DestinationPath)'" }) -join ' '
     $statScript = "for f in $statPaths; do printf '%s %s\n' `"`$f`" `"`$(stat -c '%s' `"`$f`")`"; done"
-    $statPsi = New-Object System.Diagnostics.ProcessStartInfo
-    $statPsi.FileName = 'docker'
-    $statPsi.ArgumentList.Add('run')
-    $statPsi.ArgumentList.Add('--rm')
-    $statPsi.ArgumentList.Add('--user')
-    $statPsi.ArgumentList.Add('1654:1654')
-    $statPsi.ArgumentList.Add('-v')
-    $statPsi.ArgumentList.Add($volumeMount)
-    $statPsi.ArgumentList.Add($script:ConnectorVolumeHelperImage)
-    $statPsi.ArgumentList.Add('sh')
-    $statPsi.ArgumentList.Add('-c')
-    $statPsi.ArgumentList.Add($statScript)
-    $statPsi.UseShellExecute = $false
-    $statPsi.RedirectStandardOutput = $true
-    $statPsi.RedirectStandardError = $true
+    $statArguments = @(
+        'run', '--rm',
+        '--user', '1654:1654',
+        '-v', $volumeMount,
+        $script:ConnectorVolumeHelperImage,
+        'sh', '-c', $statScript
+    )
+    $stat = Invoke-DockerRunWithRefusalRetry -Description "checking the seeded files' sizes in $volumeName" `
+        -Attempt { Invoke-DockerProcess -Arguments $statArguments }
+    if ($stat.ExitCode -ne 0) {
+        throw "Post-seed verification failed: stat helper exited $($stat.ExitCode). stderr: $($stat.Stderr). stdout: $($stat.Stdout). Caller: $callerInfo"
+    }
 
-    $statProc = [System.Diagnostics.Process]::Start($statPsi)
-    try {
-        $statStdout = $statProc.StandardOutput.ReadToEnd()
-        $statStderr = $statProc.StandardError.ReadToEnd()
-        $statProc.WaitForExit()
-        if ($statProc.ExitCode -ne 0) {
-            throw "Post-seed verification failed: stat helper exited $($statProc.ExitCode). stderr: $statStderr. stdout: $statStdout. Caller: $callerInfo"
+    $mismatches = @()
+    foreach ($line in ($stat.Stdout -split "`n")) {
+        if ([string]::IsNullOrWhiteSpace($line)) { continue }
+        $parts = $line.Trim() -split '\s+', 2
+        if ($parts.Count -ne 2) { continue }
+        $path = $parts[0]
+        $actual = [int64]$parts[1]
+        $expected = $expectedSizes[$path]
+        if ($null -eq $expected) { continue }
+        if ($actual -ne $expected) {
+            $mismatches += "  ${path}: host=$expected bytes, volume=$actual bytes"
         }
+    }
 
-        $mismatches = @()
-        foreach ($line in ($statStdout -split "`n")) {
-            if ([string]::IsNullOrWhiteSpace($line)) { continue }
-            $parts = $line.Trim() -split '\s+', 2
-            if ($parts.Count -ne 2) { continue }
-            $path = $parts[0]
-            $actual = [int64]$parts[1]
-            $expected = $expectedSizes[$path]
-            if ($null -eq $expected) { continue }
-            if ($actual -ne $expected) {
-                $mismatches += "  ${path}: host=$expected bytes, volume=$actual bytes"
-            }
-        }
-
-        if ($mismatches.Count -gt 0) {
-            $details = $mismatches -join "`n"
-            throw @"
+    if ($mismatches.Count -gt 0) {
+        $details = $mismatches -join "`n"
+        throw @"
 Post-seed size verification detected corruption. Caller: $callerInfo
 Source dir: $resolvedSourceDir
 Mismatches:
@@ -2718,10 +2843,6 @@ The File connector will read truncated data. Investigate the seed path (busybox 
 failure, bind-mount issue) or any out-of-band writer to jim-connector-files-volume
 BEFORE re-running (root cause will recur on retry).
 "@
-        }
-    }
-    finally {
-        $statProc.Dispose()
     }
 }
 
@@ -5691,7 +5812,7 @@ function Start-ConnectorVolumeAuditor {
         '--label', 'jim-integration-monitor=volume-audit',
         '-v', "$((Get-IntegrationLane).ConnectorFilesVolume):/watch:ro",
         '-v', "${LogPath}:/audit.log",
-        'alpine:3.20',
+        $script:VolumeAuditImage,
         'sh', '-c', $monitorCmd
     )
 

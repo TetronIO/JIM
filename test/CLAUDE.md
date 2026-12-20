@@ -301,7 +301,7 @@ export JIM_BUILD_EXTRA_CA_BASE64=$(base64 -w0 /tmp/egress-cas.pem)
 
 OpenLDAP is the sensible directory type here; Samba AD images may not be cached. Because the bridge is an environment variable, there is nothing in the working tree to revert and nothing that can leak into a commit.
 
-**When Docker Hub answers `429 Too Many Requests` and retries do not clear it, pull through Google's Docker Hub mirror and retag.** The harness needs `bitnamilegacy/openldap:latest`, `diegogslomp/samba-ad-dc:latest` and `389ds/dirsrv:3.1` (the image builds resolve all three even for an OpenLDAP-only run) plus `busybox:1.37.0` for volume seeding; a `429` on any of them fails the run before a test executes. The runner's end-of-run prune removes them again, so repeat this before each run:
+**When Docker Hub answers `429 Too Many Requests` and retries do not clear it, pull through Google's Docker Hub mirror and retag.** The harness needs `bitnamilegacy/openldap:latest`, `diegogslomp/samba-ad-dc:latest` and `389ds/dirsrv:3.1` (the image builds resolve all three even for an OpenLDAP-only run) plus `busybox:1.37.0` for volume seeding; a `429` on any of them fails the run before a test executes. The runner's end-of-run prune keeps `busybox:1.37.0` and `alpine:3.20` (the helper images, #3340) but removes the directory images again, so repeat this before each run:
 
 ```bash
 for img in bitnamilegacy/openldap:latest diegogslomp/samba-ad-dc:latest 389ds/dirsrv:3.1 library/busybox:1.37.0; do
