@@ -3407,4 +3407,24 @@
     <value>{0:N0} Connected System Objects will stay joined, managed by no export rule. JIM will not deprovision them.</value>
     <comment>Stays-joined line (other)</comment>
   </data>
+  <data name="DeprovisionDisableMethodValue" xml:space="preserve">
+    <value> {0} disables an account by setting {1} to {2}.</value>
+    <comment>Appended to the Disable help. {0} is the Connected System name, {1} an attribute name and {2} the value written to it; both stay as the directory spells them. Leading space is intentional.</comment>
+  </data>
+  <data name="DeprovisionDisableMethodFlag" xml:space="preserve">
+    <value> {0} disables an account by setting the disable bit of {1}.</value>
+    <comment>Appended to the Disable help. {0} is the Connected System name, {1} an attribute name (userAccountControl). Leading space is intentional.</comment>
+  </data>
+  <data name="DeprovisionDisableMethodNone" xml:space="preserve">
+    <value> {0} has no way to disable an account yet, so these disables would fail: set its Disable Attribute and Disable Value.</value>
+    <comment>Appended to the Disable help for a generic LDAP directory. {0} is the Connected System name. Disable Attribute and Disable Value are setting names and stay in English. Leading space is intentional.</comment>
+  </data>
+  <data name="DeprovisionDisableReenable" xml:space="preserve">
+    <value> A returning person's account is re-enabled only where this rule's Attribute Flows set its enabled state.</value>
+    <comment>Appended to the Disable help, before a link to the deprovisioning documentation. Leading space is intentional.</comment>
+  </data>
+  <data name="DeprovisionDisableDocsLink" xml:space="preserve">
+    <value>How deprovisioning works</value>
+    <comment>Link text to the deprovisioning documentation, after the Disable help.</comment>
+  </data>
 </root>

@@ -2655,4 +2655,19 @@
   <data name="ExportManagedUnmanagedOther" xml:space="preserve">
     <value>{0:N0} Objekte der verbundenen Systeme bleiben verknüpft und werden von keiner Exportregel verwaltet. JIM hebt ihre Bereitstellung nicht auf.</value>
   </data>
+  <data name="DeprovisionDisableMethodValue" xml:space="preserve">
+    <value> {0} deaktiviert ein Konto, indem es {1} auf {2} setzt.</value>
+  </data>
+  <data name="DeprovisionDisableMethodFlag" xml:space="preserve">
+    <value> {0} deaktiviert ein Konto, indem es das Deaktivierungsbit von {1} setzt.</value>
+  </data>
+  <data name="DeprovisionDisableMethodNone" xml:space="preserve">
+    <value> {0} kann noch kein Konto deaktivieren, daher würden diese Deaktivierungen fehlschlagen: Setzen Sie seine Einstellungen Disable Attribute und Disable Value.</value>
+  </data>
+  <data name="DeprovisionDisableReenable" xml:space="preserve">
+    <value> Das Konto einer zurückkehrenden Person wird nur dort wieder aktiviert, wo die Attributflüsse dieser Regel seinen Aktivierungsstatus setzen.</value>
+  </data>
+  <data name="DeprovisionDisableDocsLink" xml:space="preserve">
+    <value>So funktioniert die Deprovisionierung</value>
+  </data>
 </root>

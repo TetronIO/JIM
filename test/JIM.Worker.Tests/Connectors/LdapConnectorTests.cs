@@ -316,13 +316,19 @@ public class LdapConnectorTests
     #region Export settings tests
 
     [Test]
-    public void GetSettings_HasNoDeleteBehaviourOrDisableAttribute()
+    public void GetSettings_HasNoDeleteBehaviour_AndAnOptionalDisableAttributeOverride()
     {
-        // Whether to disable instead of delete is the export Synchronisation Rule's Deprovisioning Action, and how is
-        // decided by the directory type (#2085).
-        var names = _connector.GetSettings().Select(s => s.Name).ToList();
+        // Whether to disable instead of delete is the export Synchronisation Rule's Deprovisioning Action (#2085); how is
+        // the directory type's built-in method, unless the optional Disable Attribute and Disable Value say otherwise (#3355).
+        var settings = _connector.GetSettings();
 
-        Assert.That(names, Has.None.EqualTo("Delete Behaviour").And.None.EqualTo("Disable Attribute"));
+        Assert.That(settings.Select(s => s.Name), Has.None.EqualTo("Delete Behaviour"));
+        var overrideSettings = settings.Where(s => s.Name is "Disable Attribute" or "Disable Value").ToList();
+        Assert.That(overrideSettings, Has.Count.EqualTo(2));
+        Assert.That(overrideSettings, Has.All.Matches<ConnectorSetting>(s =>
+            !s.Required && s.RequiredWhenSetting == null && s.DefaultStringValue == null &&
+            s.Type == ConnectedSystemSettingType.String && s.Category == ConnectedSystemSettingCategory.Export),
+            "both optional and always shown, with no default, so an upgraded system is not given an override it never had");
     }
 
     [Test]

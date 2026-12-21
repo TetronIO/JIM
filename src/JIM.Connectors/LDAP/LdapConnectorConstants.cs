@@ -197,6 +197,16 @@ internal static class LdapConnectorConstants
     internal const string SETTING_GROUP_PLACEHOLDER_MEMBER_DN = "Group Placeholder Member DN";
 
     /// <summary>
+    /// The attribute JIM sets to disable an account when an export Synchronisation Rule deprovisions it with Disable
+    /// (#3355), in place of the directory type's built-in method. Optional; set together with
+    /// <see cref="SETTING_DISABLE_VALUE"/>. The same name v1.0.0's setting had, so an upgrade carries it across.
+    /// </summary>
+    internal const string SETTING_DISABLE_ATTRIBUTE = "Disable Attribute";
+
+    /// <summary>The value written to <see cref="SETTING_DISABLE_ATTRIBUTE"/> to disable an account (#3355).</summary>
+    internal const string SETTING_DISABLE_VALUE = "Disable Value";
+
+    /// <summary>
     /// The Connected System setting holding the identity JIM binds as: a DN on OpenLDAP, a DOMAIN\name or UPN on
     /// Active Directory. Named in the message an import gives when the directory limits that identity's searches.
     /// </summary>

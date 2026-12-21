@@ -2657,4 +2657,19 @@
   <data name="ExportManagedUnmanagedOther" xml:space="preserve">
     <value>{0:N0} objets de systèmes connectés resteront joints, gérés par aucune règle d’exportation. JIM ne les déprovisionnera pas.</value>
   </data>
+  <data name="DeprovisionDisableMethodValue" xml:space="preserve">
+    <value> {0} désactive un compte en définissant {1} sur {2}.</value>
+  </data>
+  <data name="DeprovisionDisableMethodFlag" xml:space="preserve">
+    <value> {0} désactive un compte en activant le bit de désactivation de {1}.</value>
+  </data>
+  <data name="DeprovisionDisableMethodNone" xml:space="preserve">
+    <value> {0} n’a encore aucun moyen de désactiver un compte : ces désactivations échoueraient donc. Définissez ses paramètres Disable Attribute et Disable Value.</value>
+  </data>
+  <data name="DeprovisionDisableReenable" xml:space="preserve">
+    <value> Le compte d’une personne qui revient n’est réactivé que là où les flux d’attributs de cette règle définissent son état d’activation.</value>
+  </data>
+  <data name="DeprovisionDisableDocsLink" xml:space="preserve">
+    <value>Fonctionnement du déprovisionnement</value>
+  </data>
 </root>

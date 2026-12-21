@@ -51,7 +51,7 @@ answers:
 ```
 
 - **Disconnect** (default): JIM breaks the join and leaves the object in place in the Connected System. Nothing is exported: a change queued for the object while it was in scope, and not yet exported, is withdrawn by the next export run rather than written to an object JIM no longer manages.
-- **Disable**: JIM queues a disable, and the next export run disables the object the way its Connected System disables an account; JIM then breaks the join and leaves the object in place, unable to sign in. If the person comes back into scope, an [Object Matching Rule](object-matching-rules.md) on the Connected System rejoins them to the disabled account, and the rule's Attribute Flows re-enable it where they flow its enabled state (`userAccountControl` on Active Directory, `accountEnabled` on Microsoft Entra ID); on OpenLDAP and 389 Directory Server, flow or clear the lock attribute, or the account stays locked. Only offered where the Connector can disable an account: the [LDAP Connector](../connectors/jim-ldap-connector.md) on Active Directory, Samba AD, 389 Directory Server and OpenLDAP, and the [Microsoft Entra ID Connector](../connectors/jim-graph-connector.md) for users. A group cannot be disabled, so a rule for groups deprovisions with Delete or Disconnect.
+- **Disable**: JIM queues a disable, and the next export run disables the object the way its Connected System disables an account; JIM then breaks the join and leaves the object in place, unable to sign in. If the person comes back into scope, an [Object Matching Rule](object-matching-rules.md) on the Connected System rejoins them to the disabled account, and the rule's Attribute Flows re-enable it where they flow its enabled state (`userAccountControl` on Active Directory, `accountEnabled` on Microsoft Entra ID); on OpenLDAP, 389 Directory Server or [through a Disable Attribute](#ldap-disable-method), flow or clear that attribute, or the account stays disabled. Only offered where the Connector can disable an account: the [LDAP Connector](../connectors/jim-ldap-connector.md) on Active Directory, Samba AD, 389 Directory Server and OpenLDAP, and any LDAP directory with a Disable Attribute, and the [Microsoft Entra ID Connector](../connectors/jim-graph-connector.md) for users. A group cannot be disabled, so a rule for groups deprovisions with Delete or Disconnect.
 - **Delete**: JIM queues a delete so the object is removed from the Connected System on the next export run.
 
 A Run Profile's **Max Deletes** limit counts disables as well as deletes.
@@ -67,6 +67,19 @@ Deleting a Metaverse Object follows the same rule. The managing rule alone decid
 One case sits outside the action altogether: provisioning that was **never exported**. If JIM has staged a new object for the Connected System (a Connected System Object in **Pending Provisioning** status, carrying a Create Pending Export) and the Metaverse Object leaves scope or is deleted before any export has run, there is nothing in the Connected System for either action to apply to. JIM cancels the provisioning instead: the unsent Create Pending Export and the Connected System Object are removed together, and nothing is exported. The same happens when the rule that was creating the object stops covering the person while another export rule that provisions still covers them: JIM cancels the queued creation, and the remaining rule creates the object with its own values in the same synchronisation. Once a Create has been sent, confirmed or not, the object may exist in the Connected System and the Deprovisioning Action applies as described above. The cancellation is reported on the Activity as a [**Provisioning cancelled**](activity-execution-items.md) outcome, so it is visible in the causality tree and Table view rather than only in logs.
 
 Configure the action in the export section of the Synchronisation Rule editor. To review the deprovisioning behaviour of every export rule for an object type in one place, use the **Downstream Deprovisioning** panel on the Metaverse Object Type page (Admin, Schema, then the object type), where the action can also be changed inline.
+
+## :material-account-lock-outline: How an LDAP directory disables an account {#ldap-disable-method}
+
+The LDAP Connector disables an account the way its directory type does, unless the Connected System's **Disable Attribute** and **Disable Value** settings say otherwise:
+
+| Directory | With both settings empty |
+|-----------|--------------------------|
+| Active Directory, Samba AD | Sets the `ACCOUNTDISABLE` bit of `userAccountControl`, keeping its other flags |
+| 389 Directory Server | Sets `nsAccountLock` to `TRUE` |
+| OpenLDAP | Sets `pwdAccountLockedTime` to `000001010000Z`, a lock only an administrator removes (needs the password policy overlay) |
+| Any other LDAP directory | None: the disable fails, naming these settings |
+
+With both set, JIM writes Disable Value to that attribute instead, on any directory type: `loginDisabled` and `TRUE` for NetIQ eDirectory, say. Saving refuses one without the other, `userAccountControl` (a flag word), and an attribute missing from the schema JIM last read. A returning person's account is re-enabled only where the rule's Attribute Flows set that attribute.
 
 ## :material-backup-restore: What a rule wrote, when the object stays
 
@@ -215,8 +228,9 @@ In v1.0.0, the LDAP Connector's **Delete Behaviour** setting could turn every de
 - **The rules.** For each LDAP Connected System whose Delete Behaviour was **Disable**, every export rule whose Deprovisioning Action was **Delete** becomes **Disable**. Rules set to **Disconnect** are left alone.
 - **The queue.** Deletes already queued for that Connected System become disables, as v1.0.0 would have exported them.
 - **The record.** Each converted rule has an Update Activity attributed to System, under that startup's **System Initialisation** Activity, with a change reason saying why; the worker also logs a warning naming each Connected System and its rules.
+- **The Disable Attribute.** It is now an optional override ([how](#ldap-disable-method)). A system whose Delete Behaviour was **Disable** through an attribute other than `userAccountControl` keeps it, with Disable Value `TRUE` as v1.0.0 wrote, so leavers are disabled as before. Any other value is cleared. Each system changed has an Update Activity attributed to System saying why.
 
-The LDAP Connector now disables an account the way its directory type does, without the **Disable Attribute** setting (see **Disable** above). If your Connected System named another attribute, the worker's warning says so: check that a leaver's account is disabled as you expect. Where a disable cannot be done, on a directory type JIM cannot disable accounts in or for a rule that deprovisions groups, the export reports it and deletes nothing; change that rule's Deprovisioning Action to Delete or Disconnect if that is what you want.
+Where a disable cannot be done, on a generic LDAP directory with no Disable Attribute or for a rule that deprovisions groups, the export reports it and deletes nothing; change that rule's Deprovisioning Action to Delete or Disconnect if that is what you want.
 
 ## :material-broom: Removing objects no rule ever covered
 

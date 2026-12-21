@@ -704,4 +704,20 @@
     <value>The app holds the permission, but its token shows no directory role that resets passwords. Graph also needs the app to hold User Administrator across the tenant: run Register-JIMEntraIdConnector -PasswordManagement, or assign it in the Entra admin centre. A role assigned in the last hour can be missing from the token until it is renewed.</value>
     <comment>A line of the password preflight report shown on the Connected System's Passwords tab.</comment>
   </data>
+  <data name="LdapDisableValueMissing" xml:space="preserve">
+    <value>{0} is set, so {1} is needed too: the value JIM writes to it to disable an account.</value>
+    <comment>Settings validation of the JIM LDAP Connector. {0} is the name of the Disable Attribute setting and {1} the name of the Disable Value setting, both shown as those settings' labels.</comment>
+  </data>
+  <data name="LdapDisableAttributeMissing" xml:space="preserve">
+    <value>{1} is set, but {0} is empty. Set the attribute that value is written to, or clear {1}.</value>
+    <comment>Settings validation of the JIM LDAP Connector. {0} is the name of the Disable Attribute setting and {1} the name of the Disable Value setting, both shown as those settings' labels.</comment>
+  </data>
+  <data name="LdapDisableAttributeUserAccountControl" xml:space="preserve">
+    <value>{0} cannot be userAccountControl: it is a flag word, and writing one value over it would change the account's other flags. Leave {0} and {1} empty, and JIM sets its disable bit alone.</value>
+    <comment>Settings validation of the JIM LDAP Connector. {0} is the name of the Disable Attribute setting and {1} the name of the Disable Value setting, both shown as those settings' labels. userAccountControl is an attribute name and stays in English.</comment>
+  </data>
+  <data name="LdapDisableAttributeNotInSchema" xml:space="preserve">
+    <value>{0} names {1}, which no Object Type in the schema JIM last read from this directory has. Check the spelling, or refresh the schema if the attribute was added since.</value>
+    <comment>Settings validation of the JIM LDAP Connector. {0} is the name of the Disable Attribute setting, shown as that setting's label; {1} is the attribute name the administrator entered.</comment>
+  </data>
 </root>

@@ -133,7 +133,11 @@
                                 }
                                 <MudRadio T="OutboundDeprovisionAction" Value="OutboundDeprovisionAction.Disable" Color="Color.Primary"
                                           Disabled="@(!canDisable)">@SyncRuleText.DeprovisionDisable</MudRadio>
-                                <OptionHelp>@SyncRuleText.DeprovisionDisableHelp@(canDisable || connector == null ? "" : string.Format(System.Globalization.CultureInfo.CurrentCulture, SyncRuleText.DeprovisionDisableUnsupported, connector.Name))</OptionHelp>
+                                @* How this Connected System disables, and that only Attribute Flows re-enable (#3355). *@
+                                <OptionHelp>@SyncRuleText.DeprovisionDisableHelp@(canDisable || connector == null ? "" : string.Format(System.Globalization.CultureInfo.CurrentCulture, SyncRuleText.DeprovisionDisableUnsupported, connector.Name))@if (canDisable)
+                                    {
+                                        @DisableMethodSentence()@SyncRuleText.DeprovisionDisableReenable<text> </text><MudLink Href="@DocsSite.PageUrl("configuration/deprovisioning.md")" Target="_blank" rel="noopener" Typo="Typo.body2" data-testid="jim-deprovision-disable-docs">@SyncRuleText.DeprovisionDisableDocsLink</MudLink>
+                                    }</OptionHelp>
                                 <MudRadio T="OutboundDeprovisionAction" Value="OutboundDeprovisionAction.Delete" Color="Color.Primary">@SyncRuleText.DeprovisionDelete</MudRadio>
                                 <OptionHelp>@SyncRuleText.DeprovisionDeleteHelp</OptionHelp>
                             </OptionStack>
@@ -201,10 +205,51 @@
     // the save is refused for a name saved by someone else since.
     private NameClashCheck<int> _nameCheck = new([], SyncRuleText.NameTaken);
 
+    // How the rule's Connected System disables an account (#3355), read once per Connected System chosen.
+    private ConnectorDisableMethod? _disableMethod;
+    private int? _disableMethodConnectedSystemId;
+
     protected override async Task OnInitializedAsync()
     {
         using var jim = JimFactory.Create();
         _nameCheck = new NameClashCheck<int>(await jim.ConnectedSystems.GetSyncRuleIdsAndNamesAsync(), SyncRuleText.NameTaken);
+    }
+
+    protected override async Task OnParametersSetAsync() => await LoadDisableMethodAsync();
+
+    private async Task LoadDisableMethodAsync()
+    {
+        var connectedSystem = SyncRule.ConnectedSystem;
+        if (connectedSystem == null || connectedSystem.ConnectorDefinition?.SupportsDisable != true)
+        {
+            _disableMethod = null;
+            _disableMethodConnectedSystemId = null;
+            return;
+        }
+
+        if (_disableMethodConnectedSystemId == connectedSystem.Id)
+            return;
+
+        using var jim = JimFactory.Create();
+        _disableMethod = await jim.ConnectedSystems.GetConnectedSystemDisableMethodAsync(connectedSystem.Id);
+        _disableMethodConnectedSystemId = connectedSystem.Id;
+    }
+
+    /// <summary>
+    /// The sentence saying how the rule's Connected System disables an account, with its leading space; empty when that
+    /// cannot be told yet, such as before the Connected System's first connection.
+    /// </summary>
+    private string DisableMethodSentence()
+    {
+        var name = SyncRule.ConnectedSystem?.Name ?? string.Empty;
+        var culture = System.Globalization.CultureInfo.CurrentCulture;
+        return _disableMethod switch
+        {
+            null => string.Empty,
+            { Attribute: null } => string.Format(culture, SyncRuleText.DeprovisionDisableMethodNone, name),
+            { Value: null } method => string.Format(culture, SyncRuleText.DeprovisionDisableMethodFlag, name, method.Attribute),
+            var method => string.Format(culture, SyncRuleText.DeprovisionDisableMethodValue, name, method.Attribute, method.Value)
+        };
     }
 
     private string? ValidateName(string? name)
@@ -229,6 +274,7 @@
             return;
 
         SyncRule.ConnectedSystem = connectedSystem;
+        await LoadDisableMethodAsync();
         await OnChanged.InvokeAsync();
     }
 
