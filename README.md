@@ -14,6 +14,7 @@
 
 JIM is a modern Identity Management system designed for organisations with complex identity synchronisation requirements. It is self-hosted, container-deployable, and works in both connected and air-gapped networks. Features include:
 
+- [Microsoft Entra ID](https://docs.junctional.io/connectors/jim-graph-connector/): synchronise users and groups with an Entra ID tenant through Microsoft Graph, passwords included, with no agent to install; one command, `Register-JIMEntraIdConnector`, sets up the app registration, its permissions and certificate, and in a hybrid tenant export rules leave objects Active Directory owns alone
 - Hub-and-spoke architecture using a central metaverse for identity correlation
 - Bidirectional synchronisation of Users, Groups, and custom object types
 - [Attribute Priority](https://docs.junctional.io/concepts/attribute-priority/): deterministic precedence when multiple systems contribute the same attribute
@@ -23,7 +24,7 @@ JIM is a modern Identity Management system designed for organisations with compl
 - Built-in scheduler that supports parallel operations
 - Validated at 1,000,000-user scale, with very large groups handled comfortably: 60,000 groups synchronised between two directories, two of them holding all 1,000,000 users, one holding 800,000 and 19 holding more than 100,000
 - Transform data using expressions with extensive built-in functions for common identity operations
-- Built-in LDAP, File, SQL (Microsoft SQL Server, Oracle Database) and SCIM 2.0 Client connectors, plus a [SCIM 2.0 Service Provider Connector](https://docs.junctional.io/connectors/jim-scim-service-provider-connector/) that lets identity providers push Users and Groups to JIM (more coming)
+- Built-in LDAP, File, SQL (Microsoft SQL Server, Oracle Database), SCIM 2.0 Client and [Microsoft Entra ID](https://docs.junctional.io/connectors/jim-graph-connector/) connectors, plus a [SCIM 2.0 Service Provider Connector](https://docs.junctional.io/connectors/jim-scim-service-provider-connector/) that lets identity providers push Users and Groups to JIM (more coming)
 - [Generated Values](https://docs.junctional.io/configuration/generated-values/): unique account names, employee numbers and badge codes, checked against the target systems before they are issued and never reissued to someone new
 - [Passwords](https://docs.junctional.io/concepts/passwords/): initial passwords for newly provisioned objects, on-demand password setting, and Password Synchronisation to every configured Connected System, queued, encrypted at rest and retried
 - Preview before you commit: a [Configuration Change Preview](https://docs.junctional.io/configuration/configuration-changes/) shows which objects a proposed edit would affect, and [Sync Preview](https://docs.junctional.io/configuration/sync-preview/) shows what synchronising one object would do, changing nothing
@@ -34,8 +35,11 @@ JIM is a modern Identity Management system designed for organisations with compl
 - Modern Web Portal and REST API with interactive Scalar [API reference](https://docs.junctional.io/api/reference/)
 - PowerShell automation for Identity as Code (IDaC) - deploy JIM instances in minutes, not months
 - Real-time activity monitoring, pushed from the database rather than polled
+- [Pause Synchronisation](https://docs.junctional.io/configuration/pausing-synchronisation/) for the whole of JIM while you make a change, then resume
 - [Configuration Change History](https://docs.junctional.io/configuration/activities/#configuration-change-history): versioned who/what/when audit across all configuration types
 - [Single Sign-On (SSO)](https://docs.junctional.io/administration/sso-setup/) using OpenID Connect, with one-command registration for AD FS, Keycloak and Entra ID, and identity providers whose certificates come from your own certificate authority
+- [FIPS mode](https://docs.junctional.io/administration/cryptography/#fips-140-3): every service's cryptography in a FIPS 140-3 validated module, and hybrid post-quantum key exchange on every TLS connection JIM accepts or makes
+- The portal in [English, French and German](https://docs.junctional.io/administration/portal-language/), following each browser's preferred language
 - Dark/Light mode
 
 <picture>
@@ -141,7 +145,7 @@ JIM includes a cross-platform [PowerShell module](https://docs.junctional.io/pow
 ## State of Development
 JIM v1.0, Identity Lifecycle Complete, is JIM's first stable release. The core identity lifecycle is fully functional:
 
-- **Import** identities from source systems (LDAP directories, SQL databases, SCIM 2.0 services, CSV files), or receive them from identity providers over SCIM 2.0
+- **Import** identities from source systems (LDAP directories, Microsoft Entra ID, SQL databases, SCIM 2.0 services, CSV files), or receive them from identity providers over SCIM 2.0
 - **Sync** to reconcile identities in the central metaverse
 - **Export** changes to target systems with Pending Export management
 - **Schedule** automated synchronisation using cron or interval-based triggers
