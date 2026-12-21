@@ -1425,6 +1425,16 @@ Backing scripts: [`.github/scripts/check-openssl-pin.ps1`](../.github/scripts/ch
 
 Evaluate an `openssl-pin-check` PR by reading the release's notes (linked from the PR) for anything affecting what JIM uses (TLS, X.509, the algorithms in [`docs/administration/cryptography.md`](../docs/administration/cryptography.md)), confirming `JIM CI: FIPS mode` passed, then squash-merging.
 
+##### Upstream issue watch (`upstream-watch`)
+
+Some JIM issues can only move once another project closes an issue of its own: #3363 waits on Keycloak signing tokens with ML-DSA (keycloak/keycloak#44143), and #3323 waits on IdentityModel defining a hash for `at_hash` on ML-DSA tokens. Nothing else tells us when that happens. The images and packages involved are not on Dependabot, and a personal GitHub subscription depends on one person's inbox.
+
+The `upstream-watch` workflow ([`.github/workflows/upstream-watch.yml`](../.github/workflows/upstream-watch.yml), "JIM Bot: Upstream issue watch") closes the gap. Weekly, and on demand via *Run workflow*, [`.github/scripts/check-upstream-issues.ps1`](../.github/scripts/check-upstream-issues.ps1) reads each pair in [`.github/upstream-watch.json`](../.github/upstream-watch.json) and, once the upstream issue is closed, posts one comment on the JIM issue saying so: when it closed, and whether as completed or as not planned. A hidden marker in the comment stops a second one on a later run. Anyone watching the JIM issue is notified. It runs on GitHub-hosted runners with `GITHUB_TOKEN`, so the self-hosted runner allowlist does not apply.
+
+- **To watch another upstream issue,** add an entry: `{"upstream": "owner/repo#n", "issue": <JIM issue>, "reason": "<what JIM is waiting for>"}`. A pull request that changes the list runs the check as a dry run, so a malformed entry or an already-closed JIM issue fails before merge.
+- **When the alert arrives,** pick the JIM issue up and remove its entry in the same change.
+- **It is built to be deleted.** An entry whose JIM issue is closed fails the weekly run until it is removed, so a forgotten entry cannot linger. When the last entry goes, the run fails saying so: delete the workflow, the script, `.github/upstream-watch.json`, `.github/scripts/Tests/CheckUpstreamIssues.Tests.ps1` and this section, rather than leave a job that checks nothing.
+
 ##### When the scan-images gate blocks on an upstream-only CVE
 
 The `scan-images` CI job fails the build whenever Trivy reports a fixable HIGH or CRITICAL CVE (CVSS >= 7.0) in any built production image. "Fixable" means an upstream-patched version of the affected package exists. The release workflow runs the same scan before it pushes each image: both call `.github/scripts/Invoke-TrivyImageScan.ps1`, with the scanner pinned in `.github/trivy-image.txt`, so a release blocks on exactly what CI blocks on (#2075).
