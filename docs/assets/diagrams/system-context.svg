@@ -9,7 +9,7 @@
 <!-- snippets inlines this into markdown); structure uses <g> groups. -->
 <svg class="jim-diagram" viewBox="0 0 1160 630" role="img" aria-labelledby="jimdg-sc-title jimdg-sc-desc" xmlns="http://www.w3.org/2000/svg">
   <title id="jimdg-sc-title">JIM System Context</title>
-  <desc id="jimdg-sc-desc">Administrators manage JIM through the web UI and PowerShell, and automation clients call its REST API. An Identity Provider authenticates sign-in over OIDC, and can push Users and Groups to JIM over SCIM 2.0. JIM synchronises with Directory Services over LDAP and LDAPS, and on Active Directory makes on-premises Exchange recipients through Exchange's remote PowerShell; it imports from HR systems via CSV, reads and writes file systems, reads and writes enterprise databases over SQL, and synchronises with cloud applications over SCIM 2.0.</desc>
+  <desc id="jimdg-sc-desc">Administrators manage JIM through the web UI and PowerShell, and automation clients call its REST API. An Identity Provider authenticates sign-in over OIDC, and can push Users and Groups to JIM over SCIM 2.0. JIM synchronises with Directory Services over LDAP and LDAPS, and on Active Directory makes on-premises Exchange recipients through Exchange's remote PowerShell; it imports from HR systems via CSV, reads and writes file systems, reads and writes enterprise databases over SQL, and synchronises with Microsoft Entra ID through Microsoft Graph and with cloud applications over SCIM 2.0.</desc>
   <defs>
     <mask id="jimdg-sc-labelcut" maskUnits="userSpaceOnUse" x="0" y="0" width="1160" height="630">
       <rect x="0" y="0" width="1160" height="630" fill="#ffffff"/>
@@ -20,7 +20,7 @@
       <rect x="387.5" y="440" width="91.4" height="19" rx="3" fill="#000000"/>
       <rect x="532.9" y="440" width="94.3" height="19" rx="3" fill="#000000"/>
       <rect x="709.7" y="440" width="34.7" height="19" rx="3" fill="#000000"/>
-      <rect x="842" y="440" width="64.2" height="19" rx="3" fill="#000000"/>
+      <rect x="820" y="440" width="108" height="19" rx="3" fill="#000000"/>
     </mask>
   </defs>
   <g id="jimdg-sc-people">
@@ -57,8 +57,8 @@
     <text class="jimdg-system-name" x="805" y="548">Enterprise Databases</text>
     <text class="jimdg-system-sub" x="805" y="569">SQL Server · Oracle</text>
     <rect class="jimdg-system" x="930" y="520" width="200" height="64" rx="8"/>
-    <text class="jimdg-system-name" x="1030" y="548">Cloud Applications</text>
-    <text class="jimdg-system-sub" x="1030" y="569">SCIM 2.0</text>
+    <text class="jimdg-system-name" x="1030" y="548">Cloud Services</text>
+    <text class="jimdg-system-sub" x="1030" y="569">Entra ID · SCIM 2.0</text>
   </g>
   <g mask="url(#jimdg-sc-labelcut)">
   <g id="jimdg-sc-edges">
@@ -114,6 +114,6 @@
     <text class="jimdg-spoke-label jimdg-anchor-middle" x="433" y="454">imports · CSV</text>
     <text class="jimdg-spoke-label jimdg-anchor-middle" x="580" y="454">reads &amp; writes</text>
     <text class="jimdg-spoke-label jimdg-anchor-middle" x="727" y="454">SQL</text>
-    <text class="jimdg-spoke-label jimdg-anchor-middle" x="874" y="454">SCIM 2.0</text>
+    <text class="jimdg-spoke-label jimdg-anchor-middle" x="874" y="454">Graph · SCIM 2.0</text>
   </g>
 </svg>

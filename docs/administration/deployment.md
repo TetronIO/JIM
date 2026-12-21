@@ -3,7 +3,7 @@ title: Deployment
 description: Install JIM in production with Docker or Podman, connected or air-gapped, and prepare it for use.
 type: how-to
 audience: implementer
-validated: v1.0.0
+validated: v1.1.0
 ---
 
 # Deployment
@@ -261,6 +261,7 @@ Then carry on at [After Installing](#after-installing).
 3. **HTTPS port**: 443 unless you choose another. It checks nothing else on the server already uses the port.
 4. **Certificate**: one it creates, from a certificate authority of its own, or your organisation's certificate and key, which it checks before installing (see [TLS and Reverse Proxy](#tls-and-reverse-proxy))
 5. **Reverse proxy or load balancer**: whether one sits in front of JIM, and if so its address, so that JIM trusts it to report each client's address
+6. **Outbound proxy**: whether JIM reaches the internet through one, and if so its URL (see [Outbound Proxy](configuration.md#outbound-proxy))
 
 On Docker, it keeps `.env`, which holds the database password and your identity provider's client secret, readable by root only.
 
@@ -276,7 +277,7 @@ sudo /opt/jim/setup.sh --renew-database-certificate   # the bundled database's c
 
 On Docker, it also upgrades JIM, to the latest release or, run inside a newer release's bundle, to that release; see [Upgrading with the installer](upgrading.md#with-the-installer).
 
-For automation, every question can be answered in advance with an environment variable; see [Installer](configuration.md#installer). Running the installer again on an existing installation asks before replacing its configuration, and keeps the bundled database's password, which the database was created with. If it stops before starting JIM, because it refuses a setting, a step fails or you press Ctrl+C, it puts the installation's files back as they were, so JIM carries on as before; a first installation that stops leaves nothing behind. Should the installer itself be killed part way, the files as they were stay in `.before-setup` in the installation's folder, and its next run stops and says what to do with them.
+For automation, every question can be answered in advance with an environment variable; see [Installer](configuration.md#installer). Running the installer again on an existing installation asks before replacing its configuration, and keeps the bundled database's password. If it stops before starting JIM, because it refuses a setting, a step fails or you press Ctrl+C, it puts the installation's files back as they were, so JIM carries on as before; a first installation that stops leaves nothing behind. Should the installer itself be killed part way, the files as they were stay in `.before-setup` in the installation's folder, and its next run stops and says what to do with them.
 
 ---
 
@@ -359,7 +360,7 @@ JIM serves HTTPS itself, with a certificate for its host name that the installer
 | `/api/v1/health/version`  | The JIM version running                         |
 | `/api/v1/system/health`   | Health of the Worker's synchronisation loop, its Password Delivery Service and the Scheduler, from their database heartbeats (requires the Administrator role) |
 
-The `jim.web` container includes a Docker healthcheck using the readiness endpoint. The unauthenticated `/api/v1/health` endpoints answer for the web tier only; `system/health` is how the three background services are observed from outside the portal, and the same report is shown on **Administration > Operations** and returned by `Get-JIMServiceHealth`. The `jim.worker` container hosts two of them, the synchronisation loop and the Password Delivery Service, and each reports on its own, so a Worker whose password delivery has stopped while imports still run is visible as exactly that. See [Operations > Service Health](../configuration/operations.md#service-health).
+The `jim.web` container includes a Docker healthcheck using the readiness endpoint. The unauthenticated `/api/v1/health` endpoints answer for the web tier only; `system/health` is how the three background services are observed from outside the portal, and the same report is shown on **Administration > Operations** and returned by `Get-JIMServiceHealth`. The `jim.worker` container hosts two of them, the synchronisation loop and the Password Delivery Service, and each reports on its own, so a Worker whose password delivery has stopped while imports run shows as that. See [Operations > Service Health](../configuration/operations.md#service-health).
 
 The `jim.worker` and `jim.scheduler` containers use file-based healthcheck monitoring. Each writes a heartbeat file periodically and the healthcheck verifies it is recent, so `docker compose ps` and any monitoring that reads container health detect a stalled worker or scheduler even if its process has not exited.
 
@@ -484,6 +485,7 @@ Before going live:
 - [ ] Certificate renewal scheduled before the expiry date (`openssl x509 -in tls/tls.crt -noout -enddate`)
 - [ ] Strong, unique database password set
 - [ ] JIM verifies the database's certificate (see [Database Connection Security](database-connection-security.md))
+- [ ] *Where FIPS 140-3 is required:* `JIM_FIPS_MODE=true` on every container ([FIPS 140-3](cryptography.md#fips-140-3))
 - [ ] SSO configured and tested with your identity provider
 - [ ] Initial admin user can log in and access the administration UI
 - [ ] Database backup strategy in place and tested

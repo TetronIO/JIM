@@ -4,9 +4,9 @@
 >
 > **Repository**: https://github.com/TetronIO/JIM
 >
-> **Document Version**: 2.4
+> **Document Version**: 2.5
 >
-> **Last Updated**: 2026-11-17
+> **Last Updated**: 2026-12-21
 >
 > **Note**: This is a snapshot. For current implementation details, check the repository or ask the user to provide updated code/docs.
 
@@ -194,6 +194,7 @@ Grace periods allow time before actual deletion (e.g., 30 days).
 |-----------|--------|--------|-------|
 | **LDAP/Active Directory** | ✓ | ✓ | Full CRUD, includes Samba AD, SSL/TLS, container creation; provisions on-premises Exchange mailboxes, mail users, mail contacts and mail-enabled groups an export Synchronisation Rule declares |
 | **OpenLDAP/RFC 4512** | ✓ | ✓ | OpenLDAP, 389 Directory Server, RFC 4512-compliant directories; parallel, paged Full Imports, delta import from OpenLDAP's accesslog or a changelog (389 Directory Server's Retro Changelog, deletions and renames included), partition-scoped imports with a Delta Import watermark per partition |
+| **Microsoft Entra ID** | ✓ | ✓ | Users and groups (managers, members, owners) through Microsoft Graph as an app registration, no agent; certificate, federated credential or client secret; `Register-JIMEntraIdConnector` sets up the app registration, permissions, certificate and Connected System; full and delta import; passwords (Initial Password, Set Password, Password Synchronisation); each object's Source of Authority, so export rules can leave objects Active Directory owns alone; exports held for a ten-minute settling window while Entra ID catches up; Disable deprovisioning |
 | **File (CSV/Text)** | ✓ | ✓ | Configurable delimiters, multi-valued columns split by the Multi-Value Delimiter, auto-confirm export |
 | **SCIM 2.0 Client** | ✓ | ✓ | Any RFC 7643/7644 service provider; last-modified delta import, optional bulk operations, rate-limit aware |
 | **SCIM 2.0 Service Provider** (Preview) | ✓ | | Identity providers push Users and Groups to JIM's own SCIM endpoint with a key scoped to one Connected System; JIM keeps what arrives in a SCIM store and imports it on a Schedule (full and delta import), journalling every request |
@@ -301,7 +302,7 @@ Both are sent as a bearer token in the `Authorization` header (`Authorization: B
 
 ### Key Endpoints (v1)
 
-25 API controllers. Key examples:
+27 API controllers. Key examples:
 
 | Endpoint | Purpose |
 |----------|---------|
@@ -331,7 +332,7 @@ Full interactive Scalar API reference available at `/api/reference` in all envir
 
 ### PowerShell Module
 
-212 cmdlets for automation:
+219 cmdlets for automation:
 
 ```powershell
 # Connect interactively (opens browser for SSO)
@@ -386,7 +387,7 @@ New-JIMConnectedSystem -Name "AD" -ConnectorType LdapConnector
 
 ### Core Platform (Complete)
 
-- ✅ Connector framework with LDAP (Active Directory, OpenLDAP, 389 Directory Server), File, SQL (SQL Server, Oracle) and SCIM 2.0 Client connectors (import and export), and the SCIM 2.0 Service Provider Connector (import, Preview)
+- ✅ Connector framework with LDAP (Active Directory, OpenLDAP, 389 Directory Server), Microsoft Entra ID, File, SQL (SQL Server, Oracle) and SCIM 2.0 Client connectors (import and export), and the SCIM 2.0 Service Provider Connector (import, Preview)
 - ✅ Full inbound sync (join, project, Attribute Flow)
 - ✅ Full outbound sync (provisioning, export)
 - ✅ LDAP/AD export (create, update, delete, container creation)
@@ -396,14 +397,24 @@ New-JIMConnectedSystem -Name "AD" -ConnectorType LdapConnector
 - ✅ Scheduler service with cron/interval triggers and multi-step execution
 - ✅ Admin UI (operations, config, monitoring)
 - ✅ Dashboard home page with system overview
-- ✅ API with JWT and API key auth (26 controllers)
-- ✅ PowerShell module (212 cmdlets)
+- ✅ API with JWT and API key auth (27 controllers)
+- ✅ PowerShell module (219 cmdlets)
 - ✅ Docker and Podman deployment (rootful or rootless, systemd, Ansible) with air-gapped bundles and HTTPS by default
-- ✅ Integration testing framework (34 scenarios, Scenarios 001-034, including an Active Directory lab with AD FS and Exchange servers)
+- ✅ Integration testing framework (41 scenarios, Scenarios 001-041, including an Active Directory lab with AD FS and Exchange servers, and Microsoft Entra ID test tenants, one of them hybrid)
 - ✅ Credential encryption
 - ✅ Change history/audit with timeline UI and deleted objects view
 - ✅ Real-time progress indication on Operations page
 - ✅ Unified log viewer (application + PostgreSQL logs)
+
+### Recent Enhancements (v1.1.0)
+
+- ✅ **Microsoft Entra ID Connector** (#361) - Users and groups through Microsoft Graph, passwords included, set up with `Register-JIMEntraIdConnector`; hybrid tenants handled through each object's Source of Authority; exports held while Entra ID catches up (#3210)
+- ✅ **Portal Languages** (#3030, #3103) - The portal in English (UK and US), French and German, including what Connectors report; Activity history stored as message keys so it reads in each reader's language
+- ✅ **FIPS Mode** (#256) - `JIM_FIPS_MODE=true` runs every service's cryptography in the FIPS 140-3 validated OpenSSL FIPS Provider; hybrid post-quantum key exchange on Ubuntu 26.04 images; ML-DSA-signed tokens accepted; database connections over verified TLS
+- ✅ **Pause Synchronisation** (#1619) - One switch stops Schedules and scripted runs while an administrator makes a change
+- ✅ **Several Export Rules per Account** (#2826) - Each rule writes its own attributes, with an Out-of-Scope Action, Recall or Keep on deletion, and a **Disable** Deprovisioning Action (#2085)
+- ✅ **Merge and Accumulate** (#3059) - Contribution modes for multi-valued Metaverse attributes
+- ✅ **Ambiguous Import Matches** (#3327) - Two unjoined objects matching one Metaverse Object join neither, and Sync Preview predicts it
 
 ### Recent Enhancements (v0.18.0)
 
@@ -550,7 +561,7 @@ Development follows sequenced milestones (see [GitHub Milestones](https://github
 |-----------|-------|
 | **v0.9-STABILISATION** | Configuration controls, identity fusing, lifecycle state management (JML triggers), sync engine refinement, architectural foundation for extensibility |
 | **v1.0-ILM-COMPLETE** | First production-ready release: robust Synchronisation Rules, lifecycle automation, scheduling, error handling, operational monitoring |
-| **v1.x-CONNECTORS** | Expanding connector coverage: SQL Connector shipped for SQL Server and Oracle (PostgreSQL and MySQL dialects next), SCIM 2.0 Client shipped, SCIM 2.0 Service Provider in Preview, HR systems, connector framework improvements |
+| **v1.x-CONNECTORS** | Expanding connector coverage: Microsoft Entra ID Connector shipped (v1.1.0), SQL Connector shipped for SQL Server and Oracle (PostgreSQL and MySQL dialects next), SCIM 2.0 Client shipped, SCIM 2.0 Service Provider in Preview, HR systems, connector framework improvements |
 | **v2.0-IGA-FOUNDATION** | Direct in-JIM management of MVOs (no longer dependent on Source-of-Record systems): Entitlement Management (group management + governance: reviews/attestation, delegated admin, dynamic & time-based memberships, self-service, approvals, etc.), Identity Lifecycle Management (user management, self-service for locally-managed attributes, lifecycle workflows), and fine-grained RBAC for custom permission models |
 
 ---

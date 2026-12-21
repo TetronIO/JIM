@@ -6,8 +6,8 @@
 <!-- reaches no external system itself: identity providers push to the Web -->
 <!-- Application's SCIM endpoint, which keeps what arrives in the SCIM store -->
 <!-- in PostgreSQL, and the connector imports from that store. -->
-<!-- Five columns on a 200px pitch centred on the JIM.Connectors boundary -->
-<!-- (60..1100), so the outer chips clear it by 26px on both sides. -->
+<!-- Six columns on a 200px pitch centred on the JIM.Connectors boundary -->
+<!-- (60..1300), so the outer chips clear it by 26px on both sides. -->
 <!-- The boundary title is painted last (SVG paints in document order) so -->
 <!-- the Worker's arrows and their data packets pass behind it, not over -->
 <!-- it; the knockout stroke on .jimdg-hub-title clears the gaps between -->
@@ -19,66 +19,75 @@
 <!-- <svg> element; it is inlined into markdown via pymdownx.snippets, and -->
 <!-- python-markdown ends the raw-HTML block at either. Structure is -->
 <!-- expressed with <g> groups instead. -->
-<svg class="jim-diagram" viewBox="0 0 1160 500" role="img" aria-labelledby="jimdg-cc-title jimdg-cc-desc" xmlns="http://www.w3.org/2000/svg">
+<svg class="jim-diagram" viewBox="0 0 1360 500" role="img" aria-labelledby="jimdg-cc-title jimdg-cc-desc" xmlns="http://www.w3.org/2000/svg">
   <title id="jimdg-cc-title">Inside the Connectors library</title>
-  <desc id="jimdg-cc-desc">The JIM.Worker import and export processors invoke the connectors in the JIM.Connectors library. The LDAP Connector reads and writes Directory Services over LDAP and LDAPS; the File Connector reads and writes CSV and flat files, including HR exports; the SQL Connector reads and writes enterprise databases, Microsoft SQL Server and Oracle Database, through managed drivers; the SCIM 2.0 Client Connector reads and writes cloud applications that publish a SCIM 2.0 service provider interface. The SCIM 2.0 Service Provider Connector only imports: it reads the SCIM store in PostgreSQL, which holds the Users and Groups identity providers push to the Web Application's SCIM endpoint.</desc>
+  <desc id="jimdg-cc-desc">The JIM.Worker import and export processors invoke the connectors in the JIM.Connectors library. The LDAP Connector reads and writes Directory Services over LDAP and LDAPS; the Microsoft Entra ID Connector reads and writes a Microsoft Entra ID tenant through Microsoft Graph over HTTPS; the File Connector reads and writes CSV and flat files, including HR exports; the SQL Connector reads and writes enterprise databases, Microsoft SQL Server and Oracle Database, through managed drivers; the SCIM 2.0 Client Connector reads and writes cloud applications that publish a SCIM 2.0 service provider interface. The SCIM 2.0 Service Provider Connector only imports: it reads the SCIM store in PostgreSQL, which holds the Users and Groups identity providers push to the Web Application's SCIM endpoint.</desc>
   <g id="jimdg-cc-worker">
-    <rect class="jimdg-stage" x="430" y="20" width="300" height="64" rx="8"/>
-    <text class="jimdg-stage-label" x="580" y="46">JIM.Worker</text>
-    <text class="jimdg-system-sub" x="580" y="67">import &amp; export processors</text>
+    <rect class="jimdg-stage" x="530" y="20" width="300" height="64" rx="8"/>
+    <text class="jimdg-stage-label" x="680" y="46">JIM.Worker</text>
+    <text class="jimdg-system-sub" x="680" y="67">import &amp; export processors</text>
   </g>
   <g id="jimdg-cc-boundary">
-    <rect class="jimdg-hub" x="60" y="140" width="1040" height="190" rx="8"/>
+    <rect class="jimdg-hub" x="60" y="140" width="1240" height="190" rx="8"/>
   </g>
   <g id="jimdg-cc-connectors">
     <rect class="jimdg-chip" x="86" y="220" width="188" height="70" rx="8"/>
     <text class="jimdg-chip-label" x="180" y="250">LDAP Connector</text>
     <text class="jimdg-chip-sub" x="180" y="270">LDAP · LDAPS</text>
     <rect class="jimdg-chip" x="286" y="220" width="188" height="70" rx="8"/>
-    <text class="jimdg-chip-label" x="380" y="250">File Connector</text>
-    <text class="jimdg-chip-sub" x="380" y="270">CSV &amp; flat files</text>
+    <text class="jimdg-chip-label" x="380" y="242">Microsoft Entra ID</text>
+    <text class="jimdg-chip-label" x="380" y="259">Connector</text>
+    <text class="jimdg-chip-sub" x="380" y="278">Microsoft Graph · HTTPS</text>
     <rect class="jimdg-chip" x="486" y="220" width="188" height="70" rx="8"/>
-    <text class="jimdg-chip-label" x="580" y="250">SQL Connector</text>
-    <text class="jimdg-chip-sub" x="580" y="270">SQL Server · Oracle</text>
+    <text class="jimdg-chip-label" x="580" y="250">File Connector</text>
+    <text class="jimdg-chip-sub" x="580" y="270">CSV &amp; flat files</text>
     <rect class="jimdg-chip" x="686" y="220" width="188" height="70" rx="8"/>
-    <text class="jimdg-chip-label" x="780" y="250">SCIM 2.0 Client Connector</text>
-    <text class="jimdg-chip-sub" x="780" y="270">SCIM 2.0 · HTTPS</text>
+    <text class="jimdg-chip-label" x="780" y="250">SQL Connector</text>
+    <text class="jimdg-chip-sub" x="780" y="270">SQL Server · Oracle</text>
     <rect class="jimdg-chip" x="886" y="220" width="188" height="70" rx="8"/>
-    <text class="jimdg-chip-label" x="980" y="242">SCIM 2.0 Service</text>
-    <text class="jimdg-chip-label" x="980" y="259">Provider Connector</text>
-    <text class="jimdg-chip-sub" x="980" y="278">import only</text>
+    <text class="jimdg-chip-label" x="980" y="250">SCIM 2.0 Client Connector</text>
+    <text class="jimdg-chip-sub" x="980" y="270">SCIM 2.0 · HTTPS</text>
+    <rect class="jimdg-chip" x="1086" y="220" width="188" height="70" rx="8"/>
+    <text class="jimdg-chip-label" x="1180" y="242">SCIM 2.0 Service</text>
+    <text class="jimdg-chip-label" x="1180" y="259">Provider Connector</text>
+    <text class="jimdg-chip-sub" x="1180" y="278">import only</text>
   </g>
   <g id="jimdg-cc-systems">
     <rect class="jimdg-system" x="85" y="410" width="190" height="64" rx="8"/>
     <text class="jimdg-system-name" x="180" y="438">Directory Services</text>
     <text class="jimdg-system-sub" x="180" y="459">LDAP · LDAPS</text>
     <rect class="jimdg-system" x="285" y="410" width="190" height="64" rx="8"/>
-    <text class="jimdg-system-name" x="380" y="438">File Systems</text>
-    <text class="jimdg-system-sub" x="380" y="459">CSV · HR exports</text>
+    <text class="jimdg-system-name" x="380" y="438">Microsoft Entra ID</text>
+    <text class="jimdg-system-sub" x="380" y="459">tenant · Microsoft Graph</text>
     <rect class="jimdg-system" x="485" y="410" width="190" height="64" rx="8"/>
-    <text class="jimdg-system-name" x="580" y="438">Enterprise Databases</text>
-    <text class="jimdg-system-sub" x="580" y="459">SQL Server · Oracle</text>
+    <text class="jimdg-system-name" x="580" y="438">File Systems</text>
+    <text class="jimdg-system-sub" x="580" y="459">CSV · HR exports</text>
     <rect class="jimdg-system" x="685" y="410" width="190" height="64" rx="8"/>
-    <text class="jimdg-system-name" x="780" y="438">Cloud Applications</text>
-    <text class="jimdg-system-sub" x="780" y="459">SCIM 2.0 service providers</text>
+    <text class="jimdg-system-name" x="780" y="438">Enterprise Databases</text>
+    <text class="jimdg-system-sub" x="780" y="459">SQL Server · Oracle</text>
+    <rect class="jimdg-system" x="885" y="410" width="190" height="64" rx="8"/>
+    <text class="jimdg-system-name" x="980" y="438">Cloud Applications</text>
+    <text class="jimdg-system-sub" x="980" y="459">SCIM 2.0 service providers</text>
   </g>
   <g id="jimdg-cc-store">
-    <path class="jimdg-stage" d="M885,420 A95,12 0 0 1 1075,420 L1075,468 A95,12 0 0 1 885,468 Z"/>
-    <ellipse class="jimdg-stage" cx="980" cy="420" rx="95" ry="12"/>
-    <text class="jimdg-stage-label" x="980" y="450">SCIM store</text>
-    <text class="jimdg-system-sub" x="980" y="468">pushed by identity providers</text>
+    <path class="jimdg-stage" d="M1085,420 A95,12 0 0 1 1275,420 L1275,468 A95,12 0 0 1 1085,468 Z"/>
+    <ellipse class="jimdg-stage" cx="1180" cy="420" rx="95" ry="12"/>
+    <text class="jimdg-stage-label" x="1180" y="450">SCIM store</text>
+    <text class="jimdg-system-sub" x="1180" y="468">pushed by identity providers</text>
   </g>
   <g id="jimdg-cc-edges">
-    <line class="jimdg-flow" x1="580" y1="84" x2="189.5" y2="216.8"/>
-    <polygon class="jimdg-flow-arrow" points="0,0 -10,-5.5 -10,5.5" transform="translate(180,220) rotate(161.2)"/>
-    <line class="jimdg-flow" x1="580" y1="84" x2="388.3" y2="214.4"/>
-    <polygon class="jimdg-flow-arrow" points="0,0 -10,-5.5 -10,5.5" transform="translate(380,220) rotate(145.8)"/>
-    <line class="jimdg-flow" x1="580" y1="84" x2="580" y2="210"/>
-    <polygon class="jimdg-flow-arrow" points="0,0 -10,-5.5 -10,5.5" transform="translate(580,220) rotate(90)"/>
-    <line class="jimdg-flow" x1="580" y1="84" x2="771.7" y2="214.4"/>
-    <polygon class="jimdg-flow-arrow" points="0,0 -10,-5.5 -10,5.5" transform="translate(780,220) rotate(34.2)"/>
-    <line class="jimdg-flow" x1="580" y1="84" x2="970.5" y2="216.8"/>
-    <polygon class="jimdg-flow-arrow" points="0,0 -10,-5.5 -10,5.5" transform="translate(980,220) rotate(18.8)"/>
+    <line class="jimdg-flow" x1="680" y1="84" x2="189.6" y2="217.4"/>
+    <polygon class="jimdg-flow-arrow" points="0,0 -10,-5.5 -10,5.5" transform="translate(180,220) rotate(164.8)"/>
+    <line class="jimdg-flow" x1="680" y1="84" x2="389.1" y2="215.9"/>
+    <polygon class="jimdg-flow-arrow" points="0,0 -10,-5.5 -10,5.5" transform="translate(380,220) rotate(155.6)"/>
+    <line class="jimdg-flow" x1="680" y1="84" x2="585.9" y2="211.9"/>
+    <polygon class="jimdg-flow-arrow" points="0,0 -10,-5.5 -10,5.5" transform="translate(580,220) rotate(126.3)"/>
+    <line class="jimdg-flow" x1="680" y1="84" x2="774.1" y2="211.9"/>
+    <polygon class="jimdg-flow-arrow" points="0,0 -10,-5.5 -10,5.5" transform="translate(780,220) rotate(53.7)"/>
+    <line class="jimdg-flow" x1="680" y1="84" x2="970.9" y2="215.9"/>
+    <polygon class="jimdg-flow-arrow" points="0,0 -10,-5.5 -10,5.5" transform="translate(980,220) rotate(24.4)"/>
+    <line class="jimdg-flow" x1="680" y1="84" x2="1170.4" y2="217.4"/>
+    <polygon class="jimdg-flow-arrow" points="0,0 -10,-5.5 -10,5.5" transform="translate(1180,220) rotate(15.2)"/>
     <line class="jimdg-spoke" x1="180" y1="300" x2="180" y2="400"/>
     <polygon class="jimdg-arrow" points="0,0 -10,-5.5 -10,5.5" transform="translate(180,290) rotate(-90)"/>
     <polygon class="jimdg-arrow" points="0,0 -10,-5.5 -10,5.5" transform="translate(180,410) rotate(90)"/>
@@ -91,8 +100,11 @@
     <line class="jimdg-spoke" x1="780" y1="300" x2="780" y2="400"/>
     <polygon class="jimdg-arrow" points="0,0 -10,-5.5 -10,5.5" transform="translate(780,290) rotate(-90)"/>
     <polygon class="jimdg-arrow" points="0,0 -10,-5.5 -10,5.5" transform="translate(780,410) rotate(90)"/>
-    <line class="jimdg-flow" x1="980" y1="408" x2="980" y2="300"/>
-    <polygon class="jimdg-flow-arrow" points="0,0 -10,-5.5 -10,5.5" transform="translate(980,290) rotate(-90)"/>
+    <line class="jimdg-spoke" x1="980" y1="300" x2="980" y2="400"/>
+    <polygon class="jimdg-arrow" points="0,0 -10,-5.5 -10,5.5" transform="translate(980,290) rotate(-90)"/>
+    <polygon class="jimdg-arrow" points="0,0 -10,-5.5 -10,5.5" transform="translate(980,410) rotate(90)"/>
+    <line class="jimdg-flow" x1="1180" y1="408" x2="1180" y2="300"/>
+    <polygon class="jimdg-flow-arrow" points="0,0 -10,-5.5 -10,5.5" transform="translate(1180,290) rotate(-90)"/>
   </g>
   <g id="jimdg-cc-packets">
     <circle class="jimdg-packet" r="4.5">
@@ -104,31 +116,39 @@
       <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.15;0.85;1" dur="2.2s" begin="-1.1s" repeatCount="indefinite"/>
     </circle>
     <circle class="jimdg-packet" r="4.5">
-      <animateMotion dur="2.2s" begin="-0.6s" repeatCount="indefinite" path="M380,398 L380,302"/>
+      <animateMotion dur="2.2s" begin="-0.5s" repeatCount="indefinite" path="M380,302 L380,398"/>
+      <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.15;0.85;1" dur="2.2s" begin="-0.5s" repeatCount="indefinite"/>
+    </circle>
+    <circle class="jimdg-packet" r="4.5">
+      <animateMotion dur="2.2s" begin="-1.5s" repeatCount="indefinite" path="M380,398 L380,302"/>
+      <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.15;0.85;1" dur="2.2s" begin="-1.5s" repeatCount="indefinite"/>
+    </circle>
+    <circle class="jimdg-packet" r="4.5">
+      <animateMotion dur="2.2s" begin="-0.6s" repeatCount="indefinite" path="M580,398 L580,302"/>
       <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.15;0.85;1" dur="2.2s" begin="-0.6s" repeatCount="indefinite"/>
     </circle>
     <circle class="jimdg-packet" r="4.5">
-      <animateMotion dur="2.4s" begin="-1.6s" repeatCount="indefinite" path="M580,86 L390,213"/>
+      <animateMotion dur="2.4s" begin="-1.6s" repeatCount="indefinite" path="M680,86 L390,213"/>
       <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.15;0.85;1" dur="2.4s" begin="-1.6s" repeatCount="indefinite"/>
     </circle>
     <circle class="jimdg-packet" r="4.5">
-      <animateMotion dur="2.2s" begin="-0.3s" repeatCount="indefinite" path="M580,302 L580,398"/>
+      <animateMotion dur="2.2s" begin="-0.3s" repeatCount="indefinite" path="M780,302 L780,398"/>
       <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.15;0.85;1" dur="2.2s" begin="-0.3s" repeatCount="indefinite"/>
     </circle>
     <circle class="jimdg-packet" r="4.5">
-      <animateMotion dur="2.2s" begin="-1.4s" repeatCount="indefinite" path="M580,398 L580,302"/>
+      <animateMotion dur="2.2s" begin="-1.4s" repeatCount="indefinite" path="M780,398 L780,302"/>
       <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.15;0.85;1" dur="2.2s" begin="-1.4s" repeatCount="indefinite"/>
     </circle>
     <circle class="jimdg-packet" r="4.5">
-      <animateMotion dur="2.2s" begin="-1.7s" repeatCount="indefinite" path="M780,302 L780,398"/>
+      <animateMotion dur="2.2s" begin="-1.7s" repeatCount="indefinite" path="M980,302 L980,398"/>
       <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.15;0.85;1" dur="2.2s" begin="-1.7s" repeatCount="indefinite"/>
     </circle>
     <circle class="jimdg-packet" r="4.5">
-      <animateMotion dur="2.2s" begin="-0.9s" repeatCount="indefinite" path="M980,406 L980,302"/>
+      <animateMotion dur="2.2s" begin="-0.9s" repeatCount="indefinite" path="M1180,406 L1180,302"/>
       <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.15;0.85;1" dur="2.2s" begin="-0.9s" repeatCount="indefinite"/>
     </circle>
   </g>
   <g id="jimdg-cc-boundary-title">
-    <text class="jimdg-hub-title" x="580" y="176">JIM.Connectors</text>
+    <text class="jimdg-hub-title" x="680" y="176">JIM.Connectors</text>
   </g>
 </svg>

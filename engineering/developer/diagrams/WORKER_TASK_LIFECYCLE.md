@@ -1,6 +1,6 @@
 # Worker Task Lifecycle
 
-> Last updated: 2026-11-17, JIM v0.18.0
+> Last updated: 2026-12-21, JIM v1.1.0
 
 This diagram shows how the JIM Worker service picks up, executes, and completes tasks. It covers the main polling loop, task dispatch, heartbeat management, cancellation handling, the memory guard, and housekeeping.
 
@@ -13,10 +13,12 @@ flowchart TD
     WaitDb -.->|Not reachable within 5 minutes,<br/>or credentials rejected| ExitFail([Worker exits non-zero])
     WaitDb --> InitDb[Initialise database<br/>Migrate and seed]
     InitDb --> CancelOrphans[Process orphaned cancellation requests<br/>from previous crash]
-    CancelOrphans --> RecoverStale[Recover ALL stale tasks<br/>TimeSpan.Zero = recover immediately<br/>All Processing tasks are orphaned at startup<br/>Their failed Activities say the Worker most<br/>likely ran out of memory when its last<br/>heartbeat showed memory low, #2487]
+    CancelOrphans --> ReadCrash[Read the newest crash report<br/>.NET wrote to the log volume, #3339<br/>Log the crash as an Error<br/>Ignore the memory guard's own FailFast<br/>Keep the ten newest reports]
+    ReadCrash --> RecoverStale[Recover ALL stale tasks<br/>TimeSpan.Zero = recover immediately<br/>All Processing tasks are orphaned at startup<br/>Their failed Activities say where the Worker<br/>crashed, from the crash report, #3339<br/>or else that it most likely ran out of memory<br/>when its last heartbeat showed memory low, #2487]
     RecoverStale --> RecoverExports[Recover Pending Exports stranded<br/>in Executing by a crash mid-export<br/>Back to Exported if any change was sent,<br/>otherwise back to Pending]
+    RecoverExports --> RemoveIncomplete[Remove Pending Exports a staging<br/>call was still writing, #2919<br/>Remove Metaverse Objects a page projected<br/>and never published, #2848]
 
-    RecoverExports --> StartGuard[Start the memory guard<br/>on a loop of its own, #2487<br/>See Memory Guard below]
+    RemoveIncomplete --> StartGuard[Start the memory guard<br/>on a loop of its own, #2487<br/>See Memory Guard below]
     StartGuard --> MainLoop{Shutdown<br/>requested?}
     MainLoop -->|Yes| ShutdownCancel[Cancel all current tasks<br/>via CancellationTokenSource]
     ShutdownCancel --> End([Worker Stopped])
@@ -266,7 +268,7 @@ Alongside the file, each service writes a heartbeat row to the database (`Servic
 
 - **Both loop branches are paced (#1005)**<br /> The active-task branch sleeps for 2 seconds after its heartbeat update and cancellation check, matching the idle branch. It previously looped straight back, so for the whole duration of any long-running task the loop spun as fast as its two round trips allowed (measured at 500k scale: ~200 iterations/s, 6.7M heartbeat updates and 16.4M connection-pool resets over one run). Stale-task recovery tolerates far coarser heartbeats, and up to 2 seconds of cancellation latency is acceptable.
 
-- **Startup recovery**<br /> On startup, ALL `Processing` tasks are immediately recovered, since the worker just started and nothing can genuinely be processing: each one's Activity is failed with a crash-recovery message and the task row is deleted to free the queue. When the Worker's last heartbeat showed memory low, the message says the Worker most likely ran out of memory, with the figures (#2487); an Activity the memory guard's abort already failed is no longer in progress and is left alone. A Schedule Execution left waiting on a recovered task is then settled by the Scheduler's stuck-execution safety net, which sees the failed Activity and advances or fails the execution according to the step's effective failure behaviour (`ScheduleFailureHandling`, #1787). Pending Exports left in `Executing` by an export the crash interrupted are recovered at the same point: at startup nothing can genuinely be exporting, so each goes back to `Exported` if any of its changes had already been sent, or to `Pending` otherwise.
+- **Startup recovery**<br /> On startup, ALL `Processing` tasks are immediately recovered, since the worker just started and nothing can genuinely be processing: each one's Activity is failed with a crash-recovery message and the task row is deleted to free the queue. When the Worker crashed in native code and .NET wrote a crash report (`DOTNET_DbgEnableMiniDump` with `DOTNET_EnableCrashReportOnly`, to the log volume; stacks only, no memory contents), the message says where it crashed, such as `libgssapi_krb5.so.2 (gss_unwrap_iov)`, and names the report (#3339); a report the memory guard's own `FailFast` produced is not treated as a crash. Otherwise, when the Worker's last heartbeat showed memory low, the message says the Worker most likely ran out of memory, with the figures (#2487); an Activity the memory guard's abort already failed is no longer in progress and is left alone. A Schedule Execution left waiting on a recovered task is then settled by the Scheduler's stuck-execution safety net, which sees the failed Activity and advances or fails the execution according to the step's effective failure behaviour (`ScheduleFailureHandling`, #1787). Pending Exports left in `Executing` by an export the crash interrupted are recovered at the same point: at startup nothing can genuinely be exporting, so each goes back to `Exported` if any of its changes had already been sent, or to `Pending` otherwise.
 
 - **Task deletion on completion**<br /> Worker tasks are deleted from the database upon completion (not kept). The Activity record serves as the permanent audit trail.
 

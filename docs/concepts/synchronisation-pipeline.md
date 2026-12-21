@@ -3,7 +3,7 @@ title: Synchronisation Pipeline
 description: How JIM moves identity data through three phases, Import, Synchronisation and Export, and what each one does and protects.
 type: concept
 audience: implementer
-validated: v1.0.0
+validated: v1.1.0
 ---
 
 # Synchronisation Pipeline

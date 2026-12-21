@@ -231,7 +231,7 @@ Throttling never fails a run. When the waits Microsoft Graph asks for cost a rea
 
 - **The Connector needs internet access.** JIM must reach `login.microsoftonline.com` and `graph.microsoft.com` on HTTPS (port 443), or the hosts of the tenant's national cloud. Every other part of JIM works without internet access; this Connector cannot, since the tenant is a Microsoft cloud service.
 - **Prefer a certificate or a federated credential to a client secret.** A certificate's private key never leaves JIM; a federated credential needs no secret at all.
-- **Grant the least the Connected System needs.** Read permissions are enough for import only, the password permission and role only where JIM sets passwords, and the Source of Authority permissions only where you track switched objects.
+- **Grant the least the Connected System needs.** Read permissions are enough for import only, and the password permission and role are needed only where JIM sets passwords.
 - **Traffic is encrypted.** Microsoft Graph is reached over TLS 1.2 or later.
 - **A proxy that inspects TLS traffic presents its own certificate.** It replaces Microsoft's certificates with ones its own certificate authority issues, which JIM does not trust until you say so. Testing the connection, a failed run and **Fetch certificate** on the Connected System's settings all show the certificate the proxy presents; trust its certificate authority with **Choose what to trust**, as for a [SCIM service provider's certificate](jim-scim-connector.md#when-a-connection-test-fails-on-the-certificate), or add it under **Admin > Certificates**. `Get-JIMConnectedSystemServerCertificate` and `Approve-JIMConnectedSystemServerCertificate` do the same from PowerShell.
 

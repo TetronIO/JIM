@@ -3,7 +3,7 @@ title: Activities
 description: What an Activity records about each operation JIM performs, from a Run Profile execution to a configuration change, and how to find one.
 type: object
 audience: administrator
-validated: v1.0.0
+validated: v1.1.0
 ---
 
 # Activities
@@ -34,7 +34,7 @@ Activities move through a small set of statuses:
 
 - **In progress**<br /> Currently executing.
 - **Complete**<br /> Finished successfully.
-- **Complete with warning**<br /> Finished, but some objects hit a problem JIM recognises (a rejected import object, an export refusal its Connector classified), or a safeguard stepped in. Each object's error is on its execution item.
+- **Complete with warning**<br /> Finished, but some objects hit a problem JIM recognises (a rejected import object, an export refusal its Connector classified), a safeguard stepped in, or the Connector warned about the whole run, such as heavy throttling. Each object's error is on its execution item.
 - **Complete with error**<br /> For a Run Profile execution, at least one object hit an error JIM did not anticipate: a fault in JIM, or an export failure its Connector could not classify, such as a dropped connection. For a password delivery, the target system refused the password, and the message says why.
 - **Failed with error**<br /> Failed due to a critical error before or during execution, or every object the run recorded had an error. An import records nothing for an object that has not changed, so an import fails this way only when every object it read had an error; one bad object among unchanged ones completes with a warning.
 - **Cancelled**<br /> Cancelled before completion.
@@ -73,7 +73,7 @@ When an Export activity withholds anything, it completes as **Complete with warn
 
 ### Run Profile Safeguards (import deletion limits)
 
-Every Full Import activity that ran deletion detection, and every Delta Import activity that completed, carries a `detectedDeletionsWithheld` counter. It is `0` when the Run Profile has no deletion limit, or the run's deletions did not exceed either limit. Otherwise it is how many Connected System Objects the run left exactly as they were instead of marking them as deleted: for a Full Import, the objects deletion detection no longer found; for a Delta Import, the objects the Connected System reported as deleted. It is `null` on every other activity, including a Full Import that imported zero objects and so skipped deletion detection entirely. See [Run Profiles > Safeguards](run-profiles.md#safeguards) for setting the limits.
+Every Full Import activity that ran deletion detection, and every Delta Import activity that completed, carries a `detectedDeletionsWithheld` counter. It is `0` when the Run Profile has no deletion limit, or the run's deletions did not exceed either limit. Otherwise it is how many Connected System Objects the run left exactly as they were instead of marking them as deleted: for a Full Import, the objects deletion detection no longer found; for a Delta Import, the objects the Connected System reported as deleted. It is `null` on every other activity, including a Full Import that imported nothing and so skipped deletion detection. See [Run Profiles > Safeguards](run-profiles.md#safeguards) for setting the limits.
 
 When a run withholds its deletions, it completes as **Complete with warning**, and its warning message names the limit, how many objects were involved and what share of the Connected System that is. A Delta Import's warning reads, for example:
 
@@ -91,7 +91,7 @@ A Run Profile execution records an **execution item** for each object it touched
 
 ## :material-delete-clock-outline: Scheduled Metaverse Object Deletion
 
-When a Metaverse Object's [deletion grace period](metaverse.md) expires, the worker's housekeeping deletes it, queues deletes for any Connected System Objects covered by an export Synchronisation Rule whose [Deprovisioning Action](deprovisioning.md) is Delete, and stages membership-removal Pending Exports for any objects (such as groups) that referenced it. Each housekeeping batch that does work is recorded as a **Scheduled Metaverse Object Deletion** activity, with an execution item per deleted Metaverse Object, per staged membership-removal Pending Export, and per failure. Deprovisioning deletes are reported on the deleted object's own item, nested beneath its **Metaverse Object deleted** outcome, as on a synchronisation run. Each deletion's item names the run that scheduled it, so [why it happened](causality.md#why-it-happened) reaches back across the grace period to the change that started it. A pass with nothing to delete records no activity.
+When a Metaverse Object's [deletion grace period](metaverse.md) expires, the worker's housekeeping deletes it, queues the delete or disable of each Connected System Object an export Synchronisation Rule's [Deprovisioning Action](deprovisioning.md) calls for, and stages membership-removal Pending Exports for any objects (such as groups) that referenced it. Each housekeeping batch that does work is recorded as a **Scheduled Metaverse Object Deletion** activity, with an execution item per deleted Metaverse Object, per staged membership-removal Pending Export, and per failure. Deprovisioning is reported on the deleted object's own item, nested beneath its **Metaverse Object deleted** outcome, as on a synchronisation run. Each deletion's item names the run that scheduled it, so [why it happened](causality.md#why-it-happened) reaches back to the change that started it. A pass with nothing to delete records no activity.
 
 Housekeeping runs while the Worker has no other work, at most once a minute, and deletes up to 50 Metaverse Objects a pass, so a large number of expired deletions clears over several passes. A deletion that fails is recorded on the Activity and tried again on the next pass. A Metaverse Object whose deletion fails during a synchronisation run, where no grace period applies, is left for housekeeping to delete instead.
 
@@ -130,7 +130,7 @@ Automation gets the same filters, not a subset of them. `GET /api/v1/activities`
 
 ## :material-history: Configuration Change History {#configuration-change-history}
 
-Changes to configuration objects are recorded on the Activity itself. When you create, update, or delete a Synchronisation Rule, Connected System, Schedule, Metaverse Object Type, Metaverse Attribute, Trusted Certificate, API Key, Role, Predefined Search (including its criteria groups and criteria), Connector Definition (its capabilities, setting definitions, and files), Example Data Set, or Example Data Template, or update or revert a Service Setting, JIM captures a complete, versioned snapshot of the object's post-change state and carries it on the originating Activity, alongside who made the change, when, and an optional reason. This is how JIM answers "what did this rule look like last week, and who changed it" without a separate audit store.
+Changes to configuration objects are recorded on the Activity itself. When you create, update, or delete a Synchronisation Rule, Connected System, Schedule, Metaverse Object Type, Metaverse Attribute, Trusted Certificate, API Key, Role, Predefined Search (including its criteria groups and criteria), Connector Definition (its capabilities, setting definitions, and files), Example Data Set, or Example Data Template, or update or revert a Service Setting, JIM captures a complete, versioned snapshot of the object's post-change state and carries it on the originating Activity, alongside who made the change, when, and an optional reason. This answers "what did this rule look like last week, and who changed it" without a separate audit store.
 
 A few properties of this model:
 

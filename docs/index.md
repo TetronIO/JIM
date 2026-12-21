@@ -3,7 +3,7 @@ title: Junctional Identity Manager Docs
 description: A modern, self-hosted Identity Management system for organisations with complex identity synchronisation requirements.
 type: landing
 audience: evaluator
-validated: v1.0.0
+validated: v1.1.0
 template: home.html
 hide:
   - navigation
@@ -17,6 +17,12 @@ hide:
 ## :material-star-four-points-outline: Key Features
 
 <div class="grid cards" markdown>
+
+-   :material-microsoft-azure:{ .lg .middle } **[Microsoft Entra ID](connectors/jim-graph-connector.md)**
+
+    ---
+
+    Synchronise users and groups with a Microsoft Entra ID tenant through Microsoft Graph, passwords included, with no agent to install. One command, `Register-JIMEntraIdConnector`, sets up the app registration, its permissions and certificate, and the Connected System. In a hybrid tenant, export Synchronisation Rules leave objects Active Directory owns alone.
 
 -   :material-sync:{ .lg .middle } **[Hub-and-Spoke Synchronisation](concepts/architecture.md)**
 
@@ -64,7 +70,7 @@ hide:
 
     ---
 
-    LDAP, File, SCIM 2.0 and SQL (Microsoft SQL Server, Oracle Database) connectors ship with JIM, with nothing extra to install, and every one synchronises through the same Metaverse.
+    LDAP, Microsoft Entra ID, File, SCIM 2.0 and SQL (Microsoft SQL Server, Oracle Database) connectors ship with JIM, with nothing extra to install, and every one synchronises through the same Metaverse.
 
 -   :material-sort:{ .lg .middle } **[Attribute Priority](concepts/attribute-priority.md)**
 
@@ -107,6 +113,18 @@ hide:
     ---
 
     Cap how many creates, updates, deletes and detected deletions a single run may attempt, so a broken filter or mistaken rule cannot turn one run into a mass change.
+
+-   :material-pause-circle-outline:{ .lg .middle } **[Pause Synchronisation](configuration/pausing-synchronisation.md)**
+
+    ---
+
+    One switch for the whole of JIM while you make a change: due Schedules are skipped, scripted runs are refused with who paused and why, and you check your change by hand before resuming.
+
+-   :material-translate:{ .lg .middle } **[Portal Languages](administration/portal-language.md)**
+
+    ---
+
+    The portal in English, French and German, following each browser's preferred language, with Activity history shown in each reader's language.
 
 </div>
 
@@ -160,7 +178,7 @@ Enterprise identity synchronisation typically requires cloud connectivity, compl
 
     ---
 
-    Connect JIM to LDAP directories, SQL databases, SCIM 2.0 services, CSV files, and more.
+    Connect JIM to Microsoft Entra ID, LDAP directories, SQL databases, SCIM 2.0 services, CSV files, and more.
 
 </div>
 
@@ -168,12 +186,12 @@ Enterprise identity synchronisation typically requires cloud connectivity, compl
 
 JIM covers the whole identity lifecycle:
 
-- **Import** identities from source systems: LDAP directories, SQL databases, SCIM 2.0 services and CSV files.
+- **Import** identities from source systems: Microsoft Entra ID, LDAP directories, SQL databases, SCIM 2.0 services and CSV files.
 - **Synchronise** them through the central Metaverse.
 - **Export** changes to target systems, each one held as a Pending Export until it is confirmed.
 - **Schedule** all of it, by cron expression or interval.
 
-Its pipelines run in bounded memory, and are validated at 1,000,000 users and 60,000 groups synchronised across two directories. Very large groups are part of that: two of the groups hold all 1,000,000 users, one holds 800,000, and 19 hold more than 100,000. Its security is assessed against the OWASP Top 10:2025, and its supply chain is hardened. v1.0, Identity Lifecycle Complete, is JIM's first stable release; the [Product Roadmap](reference/roadmap.md) sets out the milestones after it.
+Its pipelines run in bounded memory, and are validated at 1,000,000 users and 60,000 groups synchronised across two directories. Very large groups are part of that: two of the groups hold all 1,000,000 users, one holds 800,000, and 19 hold more than 100,000. Its security is assessed against the OWASP Top 10:2025, its cryptography can run in a [FIPS 140-3 validated module](administration/cryptography.md#fips-140-3), with hybrid post-quantum key exchange offered first on every TLS connection, and its supply chain is hardened. v1.0, Identity Lifecycle Complete, is JIM's first stable release; the [Product Roadmap](reference/roadmap.md) sets out the milestones after it.
 
 ## :material-forum-outline: Community & Support
 
