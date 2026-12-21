@@ -183,7 +183,7 @@ public partial class ConnectedSystemServer
     // with recordsAwaitingSynchronisation: false (a configuration test case is the one such caller). Defaulting to
     // recording is the safe way round: a new caller that forgets the flag processes a type needlessly rather than
     // leaving its objects wrong.
-    internal async Task CaptureSyncRuleConfigurationChangeAsync(Activity activity, int syncRuleId, bool recordsAwaitingSynchronisation = true)
+    internal async Task CaptureSyncRuleConfigurationChangeAsync(Activity activity, int syncRuleId, bool recordsAwaitingSynchronisation = true, string? changeReason = null)
     {
         if (syncRuleId <= 0)
             return;
@@ -192,7 +192,7 @@ public partial class ConnectedSystemServer
         if (rule == null)
             return;
 
-        var outcome = await CaptureConfigurationChangeAsync(activity, rule, changeReason: null);
+        var outcome = await CaptureConfigurationChangeAsync(activity, rule, changeReason);
         if (recordsAwaitingSynchronisation)
         {
             // A granular endpoint flags no export review (only a whole-rule save can move a rule's scope), so an export

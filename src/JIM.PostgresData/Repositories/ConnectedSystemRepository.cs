@@ -561,6 +561,29 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
     }
 
     /// <summary>
+    /// One set-based UPDATE of the change type, so the queue's attribute changes and everything tracked stay as they
+    /// are. The in-memory test provider does not support ExecuteUpdateAsync, so it falls back to a tracked load.
+    /// </summary>
+    public async Task<int> ConvertQueuedDeletesToDisablesAsync(int connectedSystemId)
+    {
+        if (Repository.Database.Database.IsRelational())
+        {
+            return await Repository.Database.PendingExports
+                .Where(pe => pe.ConnectedSystemId == connectedSystemId && pe.ChangeType == PendingExportChangeType.Delete)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(pe => pe.ChangeType, PendingExportChangeType.Disable));
+        }
+
+        var queuedDeletes = await Repository.Database.PendingExports
+            .AsTracking()
+            .Where(pe => pe.ConnectedSystemId == connectedSystemId && pe.ChangeType == PendingExportChangeType.Delete)
+            .ToListAsync();
+        foreach (var queuedDelete in queuedDeletes)
+            queuedDelete.ChangeType = PendingExportChangeType.Disable;
+        await Repository.Database.SaveChangesAsync();
+        return queuedDeletes.Count;
+    }
+
+    /// <summary>
     /// A single-column write, for the same reason as <see cref="UpdateConnectedSystemPersistedConnectorDataAsync"/>:
     /// the startup credential convergence must change the stored form of one credential and nothing else. The
     /// in-memory test provider does not support ExecuteUpdateAsync, so it falls back to a narrow tracked load.

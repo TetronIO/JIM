@@ -208,6 +208,16 @@ Until a rule's coverage is recorded, a rule starting to cover a Connected System
 
 Deletes and disables queued before the upgrade still export. Wherever a scoped export rule targets a Connected System that JIM also imports from, review the queued Pending Exports of type Delete before the first export after upgrading: an earlier release may have queued deletes for Connected System Objects the rule never covered.
 
+### LDAP leavers disabled, not deleted {#ldap-delete-behaviour}
+
+In v1.0.0, the LDAP Connector's **Delete Behaviour** setting could turn every delete JIM exported to a directory into a disable. That setting is gone: the export rule's Deprovisioning Action decides. So that an upgraded directory goes on disabling leavers, the worker converts it as it starts:
+
+- **The rules.** For each LDAP Connected System whose Delete Behaviour was **Disable**, every export rule whose Deprovisioning Action was **Delete** becomes **Disable**. Rules set to **Disconnect** are left alone.
+- **The queue.** Deletes already queued for that Connected System become disables, as v1.0.0 would have exported them.
+- **The record.** Each converted rule has an Update Activity attributed to System, under that startup's **System Initialisation** Activity, with a change reason saying why; the worker also logs a warning naming each Connected System and its rules.
+
+The LDAP Connector now disables an account the way its directory type does, without the **Disable Attribute** setting (see **Disable** above). If your Connected System named another attribute, the worker's warning says so: check that a leaver's account is disabled as you expect. Where a disable cannot be done, on a directory type JIM cannot disable accounts in or for a rule that deprovisions groups, the export reports it and deletes nothing; change that rule's Deprovisioning Action to Delete or Disconnect if that is what you want.
+
 ## :material-broom: Removing objects no rule ever covered
 
 Connected System Objects that no export rule ever managed or covered are not cleaned up automatically, by design: JIM cannot tell a stale object from one it was never meant to touch. To deprovision such objects, make a rule cover them first, then take them out of its scope:
