@@ -3,7 +3,7 @@ title: JML Lifecycle
 description: How JIM provisions, updates and deprovisions Connected System Objects as people join, move within and leave an organisation.
 type: concept
 audience: implementer
-validated: v1.0.0
+validated: v1.1.0
 ---
 
 # JML Lifecycle
@@ -108,7 +108,7 @@ Deprovisioning is removing or releasing an identity's Connected System Objects i
 | **Disable** | Disables the object in the target system, then unlinks it and leaves it in place, so it can be kept for audit and re-enabled for a rehire |
 | **Delete** | Removes the object from the target system entirely |
 
-The action applies to objects the rule manages or has covered, however JIM came to manage them: objects JIM provisioned, and existing objects it matched (joined), are treated the same. An object the rule never had in scope is left alone. So what happens when someone leaves is set per target system. See [Deprovisioning](../configuration/deprovisioning.md).
+The action applies to objects the rule manages or has covered, however JIM came to manage them: objects JIM provisioned, and existing objects it matched (joined), are treated the same. An object the rule never had in scope is left alone, and a join an import Synchronisation Rule still holds is kept rather than unlinked ([When an import rule holds the join](../configuration/deprovisioning.md#when-an-import-rule-holds-the-join)). So what happens when someone leaves is set per target system. See [Deprovisioning](../configuration/deprovisioning.md).
 
 The Deprovisioning Action is set on each export Synchronisation Rule, and can be reviewed and changed for all of a Metaverse Object Type's export rules at once on its **Downstream Deprovisioning** panel.
 

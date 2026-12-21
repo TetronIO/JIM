@@ -3,7 +3,7 @@ title: Run Profiles
 description: What each run type does, and the settings that scope a run, verify an import and stop a run becoming a mass change.
 type: object
 audience: administrator
-validated: v1.0.0
+validated: v1.1.0
 ---
 
 # Run Profiles

@@ -3,7 +3,7 @@ title: Prerequisites
 description: "What you need before deploying JIM: container runtime, identity provider, and hardware requirements."
 type: reference
 audience: implementer
-validated: v1.0.0
+validated: v1.1.0
 ---
 
 # Prerequisites
@@ -90,13 +90,14 @@ JIM's services communicate internally over a private container network (`jim-net
 | Direction | Port                                                  | Purpose                                        |
 |-----------|-------------------------------------------------------|------------------------------------------------|
 | Inbound   | 443 (HTTPS), or the port you chose instead            | Web UI and REST API                            |
-| Outbound  | Varies                                                | OIDC provider, LDAP targets, file shares, etc. |
+| Outbound  | Varies                                                | OIDC provider, LDAP targets, databases, SCIM services, file shares, etc. |
+| Outbound  | 443 (HTTPS)                                           | Microsoft Entra ID, where JIM synchronises with it: `login.microsoftonline.com` and `graph.microsoft.com` |
 
-In air-gapped environments, no outbound connectivity is required after initial deployment.
+Where JIM must reach the internet through a proxy, set [`HTTPS_PROXY`](../administration/configuration.md#outbound-proxy). In air-gapped environments, no outbound connectivity is required after initial deployment; the Microsoft Entra ID Connector needs internet access, so it has no part in one.
 
 ## :material-database-outline: Database
 
 JIM uses PostgreSQL as its database. You have two options:
 
 - **Bundled PostgreSQL:** A PostgreSQL container is included with JIM, on Docker or Podman, for simple deployments. No additional setup is required.
-- **External PostgreSQL:** Connect to your existing PostgreSQL server by configuring the `JIM_DB_HOSTNAME` environment variable. Port 5432 is assumed; where your server listens elsewhere, append the port to the hostname (`db.example.org:5433`). Create JIM's user and its database on the server first, as [Before You Install](../administration/deployment.md#before-you-install) shows.
+- **External PostgreSQL:** Connect to your existing PostgreSQL server by configuring the `JIM_DB_HOSTNAME` environment variable. Port 5432 is assumed; where your server listens elsewhere, append the port to the hostname (`db.example.org:5433`). Create JIM's user and its database on the server first, as [Before You Install](../administration/deployment.md#before-you-install) shows, and enable TLS on it, so that JIM can verify the server's certificate ([Database Connection Security](../administration/database-connection-security.md)).

@@ -3,7 +3,7 @@ title: Core Concepts
 description: The ideas JIM is built on, from the Metaverse and the synchronisation pipeline to Attribute Priority and expressions.
 type: landing
 audience: implementer
-validated: v1.0.0
+validated: v1.1.0
 ---
 
 # Core Concepts
@@ -30,7 +30,7 @@ The **Joiner/Mover/Leaver** lifecycle is the core automation model for identity 
 
 ## :material-sort-variant: Attribute Priority
 
-When more than one Connected System feeds the same Metaverse Attribute, **Attribute Priority** decides which value wins, deterministically, whatever order synchronisations happen to run in. The [Attribute Priority](attribute-priority.md) page explains how resolution works, what "Null is a value" asserts, and how a value hands over to the next contributor when its source departs.
+When more than one Connected System feeds the same Metaverse Attribute, **Attribute Priority** decides which value wins, deterministically, whatever order synchronisations happen to run in. The [Attribute Priority](attribute-priority.md) page explains how resolution works, what "Null is a value" asserts, how a value hands over to the next contributor when its source departs, and how a multi-valued attribute can instead take values from every contributor, with the **Merge** and **Accumulate** contribution modes.
 
 ## :material-key-outline: Passwords
 
