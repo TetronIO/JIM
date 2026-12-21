@@ -1,6 +1,6 @@
 # Connector Lifecycle
 
-> Last updated: 2026-10-29, JIM v0.17.0
+> Last updated: 2026-12-21, JIM v1.1.0
 
 This diagram shows how connectors are resolved, configured, opened, used, and closed across import, export and password operations. Connectors implement capability interfaces that determine their lifecycle shape. The built-in connectors are the LDAP, File, SCIM 2.0 Client, SCIM 2.0 Service Provider and SQL Connectors; the File Connector is the only file-based one. The SCIM 2.0 Service Provider Connector (#124, Preview) calls nothing out: SCIM clients write to JIM's own SCIM endpoint, which keeps what they write in the Connected System's store, and the Connector imports that store, Full and Delta. It does not export.
 
@@ -47,6 +47,7 @@ flowchart TD
     MatchName -->|ScimClientConnectorName| CreateScim[new ScimConnector]
     MatchName -->|ScimServiceProviderConnectorName| CreateScimSp[new ScimServiceProviderConnector]
     MatchName -->|SqlConnectorName| CreateSql[new SqlConnector]
+    MatchName -->|GraphConnectorName| CreateGraph[new GraphConnector<br/>Microsoft Entra ID, #361]
     MatchName -->|Unknown| ThrowError[throw NotSupportedException<br/>Activity fails with error]
 
     CreateLdap --> GetRunProfile[Resolve RunProfile<br/>from ConnectedSystem.RunProfiles]
@@ -54,6 +55,7 @@ flowchart TD
     CreateScim --> GetRunProfile
     CreateScimSp --> GetRunProfile
     CreateSql --> GetRunProfile
+    CreateGraph --> GetRunProfile
 
     GetRunProfile --> DeclarePhases[ActivityPhaseReporter.StartAsync<br/>Calls IConnectorPhases.GetPhases if implemented<br/>A declaration failure is logged, never fatal]
     DeclarePhases --> RouteByType{RunProfile<br/>RunType?}

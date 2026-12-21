@@ -1,6 +1,6 @@
 # Schedule Execution Lifecycle
 
-> Last updated: 2026-09-29, JIM v0.16.0
+> Last updated: 2026-12-21, JIM v1.1.0
 
 This diagram shows how schedules are triggered, how step groups are queued and advanced, and how the scheduler and worker collaborate to drive multi-step execution to completion.
 
@@ -68,7 +68,12 @@ Due schedules are processed before the next-run-time bootstrap, and must stay th
 flowchart TD
     GetDue[Get enabled schedules where<br/>NextRunTime <= UtcNow] --> Loop{More due<br/>schedules?}
     Loop -->|No| Done([Done])
-    Loop -->|Yes| CheckOverlap{Active execution<br/>already exists?<br/>Queued or InProgress}
+    Loop -->|Yes| CheckPause{Synchronisation<br/>paused? #1619}
+    CheckPause -->|Yes| SkipPaused[Record a Schedule Execution<br/>Status = Skipped, no steps, no tasks<br/>ErrorMessage = who paused and why<br/>LastRunTime left alone<br/>Pause's skipped-run count + 1]
+    SkipPaused --> CalcNext
+    CheckPause -.->|Pause could not be read| KeepDue[Log error, start nothing<br/>Schedule stays due<br/>checked again next cycle]
+    KeepDue --> Loop
+    CheckPause -->|No| CheckOverlap{Active execution<br/>already exists?<br/>Queued or InProgress}
 
     CheckOverlap -->|Yes| SkipLog[Log warning: schedule<br/>already running, skip<br/>NextRunTime kept, so it<br/>starts once the run ends]
     SkipLog --> Loop
@@ -98,6 +103,8 @@ flowchart TD
     CalcNext[Calculate and set next cron run time<br/>whether or not the start succeeded]
     CalcNext --> Loop
 ```
+
+The pause is read before the overlap check, so a Schedule that is both running and due while synchronisation is paused is recorded as skipped for the pause (#1619). A run skipped for a pause is not made up on resume: its next run time moves on as usual. If the start itself finds synchronisation paused (`SynchronisationPausedException`, a pause that began between the read and the start), the outcome is the same Skipped execution. Manual runs from the portal, and requests that set `runWhilePaused`, start through `StartScheduleExecutionAsync` as before; requests without it are refused there with `SYNCHRONISATION_PAUSED`.
 
 The execution is held at `Queued` while its steps are queued (#1768). Nothing acts on a `Queued` execution: the Worker only picks up `Queued` tasks, and every task is created waiting; the Scheduler's safety net advances only `InProgress` executions. So a start that stops part-way leaves no step running, and the step that could not be queued can never be overtaken by an earlier one that was already runnable. Before #1768 the first step group was queued as runnable before the later steps had been queued; when a later step could not be queued, the execution was marked Failed while its first step ran anyway, and the Worker then overwrote the failure with Complete.
 
