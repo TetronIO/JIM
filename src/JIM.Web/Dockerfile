@@ -51,7 +51,7 @@ RUN echo "apt refresh: ${APT_REFRESH}" \
     && apt-get install -y --no-install-recommends \
         libldap-common=2.6.13+dfsg-0ubuntu0.26.04.1 \
         libldap2=2.6.13+dfsg-0ubuntu0.26.04.1 \
-        libgssapi-krb5-2=1.22.1-2ubuntu4.3 \
+        libgssapi-krb5-2=1.22.1-2ubuntu4.4 \
     && apt-get install -y --no-install-recommends \
         iputils-ping \
         curl \
