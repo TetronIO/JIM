@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-21
+
 ### Added
 
 - ✨ The JIM Microsoft Entra ID Connector synchronises users and groups with Microsoft Entra ID through Microsoft Graph, passwords included; `Register-JIMEntraIdConnector` sets up its app registration, permissions and certificate in one command. (#361)
@@ -2108,7 +2110,8 @@ JIM now supports deployments of 100,000+ objects, validated by Scale100K integra
 - Air-gapped deployment bundle support
 - PowerShell Gallery publishing
 
-[Unreleased]: https://github.com/TetronIO/JIM/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/TetronIO/JIM/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/TetronIO/JIM/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/TetronIO/JIM/compare/v0.18.0...v1.0.0
 [0.18.0]: https://github.com/TetronIO/JIM/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/TetronIO/JIM/compare/v0.16.0...v0.17.0
