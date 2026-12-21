@@ -177,6 +177,44 @@ public class LdapConnectorExportAccountEnabledStateTests
         }
     }
 
+    [TestCase(nameof(LdapDirectoryType.Generic), 1)]
+    [TestCase(nameof(LdapDirectoryType.Generic), 4)]
+    [TestCase(nameof(LdapDirectoryType.DirectoryServer389), 1)]
+    [TestCase(nameof(LdapDirectoryType.OpenLDAP), 4)]
+    public async Task ExecuteAsync_DisableWithTheDisableAttributeOverride_WritesItsValueInPlaceOfTheBuiltInMethodAsync(string directoryType, int concurrency)
+    {
+        // #3355: a generic directory gains a way to disable, and a known one's built-in method gives way to the override.
+        var modifies = new List<ModifyRequest>();
+        var results = await Export(Enum.Parse<LdapDirectoryType>(directoryType), concurrency, modifies, DisableOverride(" loginDisabled ", "TRUE"))
+            .ExecuteAsync([UserDisable()], CancellationToken.None);
+
+        var modify = modifies.Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(results[0].Success, Is.True, results[0].ErrorMessage);
+            Assert.That(results[0].SetsAccountEnabledState, Is.False);
+            Assert.That(modify.Modifications[0].Operation, Is.EqualTo(DirectoryAttributeOperation.Replace));
+            Assert.That(modify.Modifications[0].Name, Is.EqualTo("loginDisabled"), "the attribute is trimmed");
+            Assert.That(modify.Modifications[0][0], Is.EqualTo("TRUE"));
+        }
+    }
+
+    [TestCase(1)]
+    [TestCase(4)]
+    public async Task ExecuteAsync_DisableWithAnAttributeButNoValue_FallsBackToTheBuiltInMethodAsync(int concurrency)
+    {
+        // Saving refuses half an override; one that reached the export anyway is ignored rather than writing nothing.
+        var modifies = new List<ModifyRequest>();
+        var results = await Export(LdapDirectoryType.DirectoryServer389, concurrency, modifies, DisableOverride("loginDisabled", null))
+            .ExecuteAsync([UserDisable()], CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(results[0].Success, Is.True, results[0].ErrorMessage);
+            Assert.That(modifies.Single().Modifications[0].Name, Is.EqualTo("nsAccountLock"));
+        }
+    }
+
     [TestCase(1)]
     [TestCase(4)]
     public async Task ExecuteAsync_HardDelete_ReportsNothingAsync(int concurrency)
@@ -202,7 +240,8 @@ public class LdapConnectorExportAccountEnabledStateTests
     private static LdapConnectorExport Export(
         LdapDirectoryType directoryType,
         int concurrency = 1,
-        List<ModifyRequest>? modifies = null)
+        List<ModifyRequest>? modifies = null,
+        List<ConnectedSystemSettingValue>? settings = null)
     {
         var executor = new Mock<ILdapOperationExecutor>();
         executor.Setup(e => e.SendRequest(It.IsAny<AddRequest>())).Returns(LdapTestResponses.Create<AddResponse>(ResultCode.Success));
@@ -214,11 +253,15 @@ public class LdapConnectorExportAccountEnabledStateTests
         executor.Setup(e => e.SendRequestAsync(It.IsAny<DeleteRequest>())).ReturnsAsync(LdapTestResponses.Create<DeleteResponse>(ResultCode.Success));
         executor.Setup(e => e.SendRequestAsync(It.IsAny<SearchRequest>())).ReturnsAsync(() => LdapTestResponses.SearchResponseWith(UserDn, (UserAccountControl, "512")));
 
-        List<ConnectedSystemSettingValue> settings = [];
-
-        return new LdapConnectorExport(executor.Object, settings, Log.Logger, concurrency,
+        return new LdapConnectorExport(executor.Object, settings ?? [], Log.Logger, concurrency,
             LdapConnectorConstants.DEFAULT_MODIFY_BATCH_SIZE, directoryType, placeholderMemberDn: null);
     }
+
+    private static List<ConnectedSystemSettingValue> DisableOverride(string? attribute, string? value) =>
+    [
+        new() { Setting = new ConnectorDefinitionSetting { Name = LdapConnectorConstants.SETTING_DISABLE_ATTRIBUTE }, StringValue = attribute },
+        new() { Setting = new ConnectorDefinitionSetting { Name = LdapConnectorConstants.SETTING_DISABLE_VALUE }, StringValue = value }
+    ];
 
     private static readonly ConnectedSystemObjectType UserType = new() { Name = "user" };
     private static readonly ConnectedSystemObjectTypeAttribute DistinguishedName = new() { Id = 1, Name = "distinguishedName", ConnectedSystemObjectType = UserType };

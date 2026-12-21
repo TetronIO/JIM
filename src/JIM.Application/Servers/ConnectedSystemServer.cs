@@ -2255,6 +2255,53 @@ public partial class ConnectedSystemServer
     }
 
     /// <summary>
+    /// Sets string setting values on a Connected System on JIM's own behalf, for an upgrade that carries a withdrawn
+    /// setting's meaning across (#3355). The change is saved under a System-attributed Update Activity with a
+    /// configuration change giving <paramref name="changeReason"/>. A setting the system holds no value for is skipped;
+    /// a system whose values already match is not written to and records nothing.
+    /// </summary>
+    /// <param name="connectedSystemId">The Connected System to change.</param>
+    /// <param name="stringValues">Each setting's name and the string value it should hold; null clears it.</param>
+    /// <param name="changeReason">Why JIM made the change, as the configuration change records it.</param>
+    /// <param name="getParentActivityIdAsync">Supplies the Activity to group the change under; called only when something changes.</param>
+    /// <returns>The Connected System's name when it changed; null when it did not, or does not exist.</returns>
+    public async Task<string?> SetSettingValuesOnBehalfOfSystemAsync(int connectedSystemId, IReadOnlyDictionary<string, string?> stringValues,
+        string changeReason, Func<Task<Guid>> getParentActivityIdAsync)
+    {
+        var connectedSystem = await Application.Repository.ConnectedSystems.GetConnectedSystemAsync(connectedSystemId, withChangeTracking: true);
+        if (connectedSystem == null)
+            return null;
+
+        var changed = false;
+        foreach (var (settingName, stringValue) in stringValues)
+        {
+            var settingValue = connectedSystem.SettingValues.FirstOrDefault(v => v.Setting?.Name == settingName);
+            if (settingValue == null || settingValue.StringValue == stringValue)
+                continue;
+
+            settingValue.StringValue = stringValue;
+            changed = true;
+        }
+
+        if (!changed)
+            return null;
+
+        var activity = new Activity
+        {
+            TargetName = connectedSystem.Name,
+            TargetType = ActivityTargetType.ConnectedSystem,
+            TargetOperationType = ActivityTargetOperationType.Update,
+            ConnectedSystemId = connectedSystem.Id,
+            ParentActivityId = await getParentActivityIdAsync()
+        };
+        await Application.Activities.CreateActivityWithTriadAsync(activity, ActivityInitiatorType.System, null, "System");
+        await PersistConnectedSystemUpdateAsync(connectedSystem, ActivityInitiatorType.System, null, "System");
+        await CaptureConfigurationChangeAsync(activity, connectedSystem, changeReason);
+        await Application.Activities.CompleteActivityAsync(activity);
+        return connectedSystem.Name;
+    }
+
+    /// <summary>
     /// Use this when a connector is being parsed for persistence as a connector definition to create the connector definition settings from the connector instance.
     /// </summary>
     /// <remarks>Do not make static, it needs to be available on the instance</remarks>
@@ -4394,6 +4441,31 @@ public partial class ConnectedSystemServer
             return detected;
 
         return [.. detected ?? [], .. checkFacts];
+    }
+
+    /// <summary>
+    /// How a Connected System disables an account when an export Synchronisation Rule deprovisions it with Disable
+    /// (#3355), for the portal to say where that action is chosen. Null when the Connected System does not exist, its
+    /// Connector cannot say (<see cref="IConnectorDisableMethod"/>), or it cannot tell yet, such as before the first
+    /// connection. Reads stored values only; nothing reaches the target system.
+    /// </summary>
+    public async Task<ConnectorDisableMethod?> GetConnectedSystemDisableMethodAsync(int connectedSystemId)
+    {
+        var connectedSystem = await GetConnectedSystemCoreAsync(connectedSystemId);
+        if (connectedSystem == null)
+            return null;
+
+        var connector = CreateConnector(connectedSystem);
+        try
+        {
+            return connector is IConnectorDisableMethod disableMethod
+                ? disableMethod.DescribeDisableMethod(connectedSystem.SettingValues, connectedSystem.PersistedConnectorData)
+                : null;
+        }
+        finally
+        {
+            (connector as IDisposable)?.Dispose();
+        }
     }
 
     /// <summary>

@@ -531,4 +531,16 @@
   <data name="PfGraphNoRole" xml:space="preserve">
     <value>Die App besitzt die Berechtigung, aber ihr Token zeigt keine Verzeichnisrolle, die Kennwörter zurücksetzt. Graph verlangt außerdem, dass die App im gesamten Mandanten die Rolle „Benutzeradministrator“ (User Administrator) besitzt: Führen Sie Register-JIMEntraIdConnector -PasswordManagement aus oder weisen Sie sie im Entra Admin Center zu. Eine in der letzten Stunde zugewiesene Rolle kann im Token fehlen, bis es erneuert wird.</value>
   </data>
+  <data name="LdapDisableValueMissing" xml:space="preserve">
+    <value>{0} ist gesetzt, daher wird auch {1} benötigt: der Wert, den JIM hineinschreibt, um ein Konto zu deaktivieren.</value>
+  </data>
+  <data name="LdapDisableAttributeMissing" xml:space="preserve">
+    <value>{1} ist gesetzt, aber {0} ist leer. Setzen Sie das Attribut, in das dieser Wert geschrieben wird, oder leeren Sie {1}.</value>
+  </data>
+  <data name="LdapDisableAttributeUserAccountControl" xml:space="preserve">
+    <value>{0} kann nicht userAccountControl sein: Es ist ein Flag-Wort, und einen einzelnen Wert hineinzuschreiben würde die anderen Flags des Kontos ändern. Lassen Sie {0} und {1} leer, dann setzt JIM nur sein Deaktivierungsbit.</value>
+  </data>
+  <data name="LdapDisableAttributeNotInSchema" xml:space="preserve">
+    <value>{0} nennt {1}, das kein Objekttyp im Schema hat, das JIM zuletzt aus diesem Verzeichnis gelesen hat. Prüfen Sie die Schreibweise, oder aktualisieren Sie das Schema, falls das Attribut seitdem hinzugefügt wurde.</value>
+  </data>
 </root>

@@ -588,20 +588,12 @@ internal class LdapConnectorExport
 
     /// <summary>
     /// How this directory disables an account: the attribute, and the value written to it, or no value where the
-    /// attribute is a flag word whose disable bit is set and the rest kept (Active Directory's userAccountControl). Null
-    /// for a directory JIM knows no way to disable an account in.
+    /// attribute is a flag word whose disable bit is set and the rest kept (Active Directory's userAccountControl). The
+    /// Connected System's Disable Attribute and Disable Value where both are set (#3355), otherwise the directory type's
+    /// built-in method; null for a directory JIM knows no way to disable an account in. See <see cref="LdapDisableMethod"/>.
     /// </summary>
-    /// <remarks>
-    /// OpenLDAP's lock is the password policy overlay's administrative lock: a pwdAccountLockedTime of 000001010000Z
-    /// locks the account until an administrator removes it, and a directory without the overlay refuses the write.
-    /// </remarks>
-    private (string Attribute, string? Value)? DisableMechanism() => _directoryType switch
-    {
-        LdapDirectoryType.ActiveDirectory or LdapDirectoryType.SambaAD => (LdapConnectorConstants.UserAccountControlAttributeName, null),
-        LdapDirectoryType.DirectoryServer389 => ("nsAccountLock", "TRUE"),
-        LdapDirectoryType.OpenLDAP => ("pwdAccountLockedTime", "000001010000Z"),
-        _ => null
-    };
+    private (string Attribute, string? Value)? DisableMechanism() =>
+        LdapDisableMethod.Resolve(_directoryType, _settings) is { } mechanism ? (mechanism.Attribute, mechanism.Value) : null;
 
     /// <summary>The entry a Disable acts on, or the refusal when it has no usable DN or the directory cannot disable.</summary>
     private (string? Dn, ConnectedSystemExportResult? Refusal) ResolveDisableTarget(PendingExport pendingExport)

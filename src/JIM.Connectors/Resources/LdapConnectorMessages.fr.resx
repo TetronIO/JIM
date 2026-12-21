@@ -330,7 +330,7 @@
     <value>Impossible de renommer l’objet : le nouveau nom distinctif « {0} » contient des composants RDN vides.</value>
   </data>
   <data name="Export_NoDisableMechanism" xml:space="preserve">
-    <value>JIM ne sait pas comment cet annuaire désactive un compte : il n’a donc pas été désactivé. Changez l’action de déprovisionnement de la règle de synchronisation d’exportation en Supprimer ou Déconnecter.</value>
+    <value>JIM n’a pas de méthode intégrée pour désactiver un compte dans cet annuaire : il n’a donc pas été désactivé. Définissez Disable Attribute et Disable Value du système connecté, ou changez l’action de déprovisionnement de la règle de synchronisation d’exportation en Supprimer ou Déconnecter.</value>
   </data>
   <data name="Export_PlaceholderMemberRejected" xml:space="preserve">
     <value>Impossible d’ajouter le membre fictif « {0} » au groupe « {1} » ; l’intégrité référentielle est peut-être activée dans l’annuaire. Modifiez le paramètre de connecteur « {2} » pour qu’il désigne une entrée existante de l’annuaire.</value>
@@ -343,5 +343,26 @@
   </data>
   <data name="Export_PasswordRequiredToEnable" xml:space="preserve">
     <value>Active Directory n’active pas un compte sans mot de passe (0000052D). Donnez un mot de passe initial à la règle de synchronisation de provisionnement, afin que JIM garde le compte désactivé jusqu’à ce que le mot de passe soit défini, puis l’active ; ou créez le compte désactivé (userAccountControl avec ACCOUNTDISABLE, 0x2, défini). Pour un compte qui existe déjà, définissez-lui un mot de passe avec l’action de définition du mot de passe, qui l’active en même temps. Si la règle de synchronisation a déjà un mot de passe initial, cherchez dans Opérations &gt; Mots de passe un mot de passe qui a expiré ou a été annulé avant d’être défini. L’annuaire a répondu : {0}</value>
+  </data>
+  <data name="Setting_Disabling_Accounts_Label" xml:space="preserve">
+    <value>Désactivation des comptes</value>
+  </data>
+  <data name="Setting_Disabling_Accounts_Info_Label" xml:space="preserve">
+    <value>Informations sur la désactivation des comptes</value>
+  </data>
+  <data name="Setting_Disabling_Accounts_Info_Description" xml:space="preserve">
+    <value>Comment ce système connecté désactive un compte lorsque l’action de déprovisionnement d’une règle de synchronisation d’exportation est Désactiver. Si les deux champs sont vides, JIM utilise la méthode intégrée de l’annuaire : le bit de désactivation de userAccountControl sur Active Directory et Samba AD, nsAccountLock à TRUE sur 389 Directory Server, et pwdAccountLockedTime sur OpenLDAP. Un annuaire LDAP générique n’a pas de méthode intégrée : il lui faut les deux champs. Le compte d’une personne qui revient n’est réactivé que là où les flux d’attributs de la règle définissent son état d’activation.</value>
+  </data>
+  <data name="Setting_Disable_Attribute_Label" xml:space="preserve">
+    <value>Attribut de désactivation</value>
+  </data>
+  <data name="Setting_Disable_Attribute_Description" xml:space="preserve">
+    <value>L’attribut que JIM définit pour désactiver un compte, tel que loginDisabled. Laissez vide pour utiliser la méthode intégrée de l’annuaire.</value>
+  </data>
+  <data name="Setting_Disable_Value_Label" xml:space="preserve">
+    <value>Valeur de désactivation</value>
+  </data>
+  <data name="Setting_Disable_Value_Description" xml:space="preserve">
+    <value>La valeur qui marque un compte comme désactivé, telle que TRUE. Nécessaire lorsque Disable Attribute est défini.</value>
   </data>
 </root>

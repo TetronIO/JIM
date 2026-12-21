@@ -162,8 +162,8 @@ public class LdapConnectorMessageTests
         yield return Case(Ldap(nameof(LdapConnectorMessages.Export_DisableEmptyRdn), Dn), $"Cannot disable object: Distinguished Name '{Dn}' contains empty RDN components.");
         yield return Case(Ldap(nameof(LdapConnectorMessages.Export_RenameEmptyRdn), Dn), $"Cannot rename object: new Distinguished Name '{Dn}' contains empty RDN components.");
         yield return Case(Ldap(nameof(LdapConnectorMessages.Export_NoDisableMechanism)),
-            "JIM does not know how this directory disables an account, so it was not disabled. Change the export Synchronisation " +
-            "Rule's Deprovisioning Action to Delete or Disconnect.");
+            "JIM has no built-in way to disable an account in this directory, so it was not disabled. Set the Connected System's " +
+            "Disable Attribute and Disable Value, or change the export Synchronisation Rule's Deprovisioning Action to Delete or Disconnect.");
         yield return Case(Ldap(nameof(LdapConnectorMessages.Export_PlaceholderMemberRejected), "cn=placeholder", Dn,
                 Ldap(nameof(LdapConnectorMessages.Setting_Group_Placeholder_Member_DN_Label))),
             $"Failed to add placeholder member 'cn=placeholder' to group '{Dn}'; " +

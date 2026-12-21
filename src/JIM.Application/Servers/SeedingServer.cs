@@ -867,9 +867,11 @@ internal class SeedingServer
             await SeedBuiltInSchedulesAsync();
             await SeedBuiltInRolesAsync();
             // Before the definition sync, which deletes the LDAP Connector's withdrawn Delete Behaviour setting and,
-            // by cascade, the values this reads.
-            await ConvertWithdrawnLdapDeleteBehaviourAsync();
+            // by cascade, the values this reads. Its Disable Attribute is carried across after it, once the Disable Value
+            // setting the carry fills exists (#3355).
+            var ldapDisableAttributeCarry = await ConvertWithdrawnLdapDeleteBehaviourAsync();
             await SyncBuiltInConnectorDefinitionsAsync();
+            await CarryWithdrawnLdapDisableAttributeAsync(ldapDisableAttributeCarry);
             await SyncServiceSettingsAsync();
             await EnsureBuiltInExampleDataTemplateAsync();
 
@@ -1018,16 +1020,24 @@ internal class SeedingServer
     /// cascade, the values read here; from then on there is nothing to convert, so this runs at most once per
     /// installation and is a single lookup on every later startup.
     /// </para>
+    /// <para>
+    /// Returns what <see cref="CarryWithdrawnLdapDisableAttributeAsync"/> does with each LDAP Connected System's v1.0.0
+    /// Disable Attribute (#3355), or null when there was nothing to convert.
+    /// </para>
     /// </summary>
-    internal async Task ConvertWithdrawnLdapDeleteBehaviourAsync()
+    internal async Task<IReadOnlyDictionary<int, string?>?> ConvertWithdrawnLdapDeleteBehaviourAsync()
     {
         var ldapDefinition = await Application.ConnectedSystems.GetConnectorDefinitionAsync(ConnectorConstants.LdapConnectorName);
         if (ldapDefinition == null || ldapDefinition.Settings.All(s => s.Name != WithdrawnLdapDeleteBehaviourSetting))
-            return;
+            return null;
 
         var ldapSystems = (await Application.Repository.ConnectedSystems.GetConnectedSystemsWithConnectorDefinitionsAsync())
             .Where(cs => cs.ConnectorDefinition?.Name == ConnectorConstants.LdapConnectorName)
             .ToList();
+
+        // Each Connected System holding a v1.0.0 Disable Attribute value: the attribute to carry into the Disable Attribute
+        // override, or null to clear a value v1.0.0 never used or the directory type's built-in method covers (#3355).
+        var disableAttributeCarry = new Dictionary<int, string?>();
 
         foreach (var ldapSystem in ldapSystems)
         {
@@ -1037,11 +1047,18 @@ internal class SeedingServer
 
             var deleteBehaviour = connectedSystem.SettingValues
                 .FirstOrDefault(v => v.Setting?.Name == WithdrawnLdapDeleteBehaviourSetting)?.StringValue;
-            if (!string.Equals(deleteBehaviour, WithdrawnLdapDeleteBehaviourDisable, StringComparison.Ordinal))
-                continue;
-
+            var disablesAccounts = string.Equals(deleteBehaviour, WithdrawnLdapDeleteBehaviourDisable, StringComparison.Ordinal);
             var disableAttribute = connectedSystem.SettingValues
-                .FirstOrDefault(v => v.Setting?.Name == WithdrawnLdapDisableAttributeSetting)?.StringValue;
+                .FirstOrDefault(v => v.Setting?.Name == WithdrawnLdapDisableAttributeSetting)?.StringValue?.Trim();
+
+            // v1.0.0 set the disable bit of userAccountControl, which the built-in method still does where the directory
+            // has it, and wrote TRUE to any other attribute it named; that attribute becomes the override, TRUE its value.
+            // A value v1.0.0 never used, because Delete Behaviour was not Disable, is cleared: it was usually the default.
+            if (!string.IsNullOrEmpty(disableAttribute))
+                disableAttributeCarry[connectedSystem.Id] = disablesAccounts && !IsUserAccountControl(disableAttribute) ? disableAttribute : null;
+
+            if (!disablesAccounts)
+                continue;
 
             var ruleIdsToConvert = (await Application.Repository.ConnectedSystems.GetSyncRulesAsync(connectedSystem.Id, includeDisabledSyncRules: true))
                 .Where(r => r.Direction == SyncRuleDirection.Export && r.OutboundDeprovisionAction == OutboundDeprovisionAction.Delete)
@@ -1082,13 +1099,55 @@ internal class SeedingServer
             Log.Warning("ConvertWithdrawnLdapDeleteBehaviourAsync: Connected System {ConnectedSystem} ({Id}) had the LDAP Connector's withdrawn Delete Behaviour setting at Disable. " +
                         "Its export Synchronisation Rules {Rules} now have the Deprovisioning Action Disable instead of Delete, and {QueuedDeletes} queued Delete(s) to it are now Disable(s), so leavers are still disabled, not deleted.",
                 connectedSystem.Name, connectedSystem.Id, rulesConverted, queuedDeletesConverted);
+        }
 
-            // v1.0.0 set the attribute this named; the Connector now disables by directory type (userAccountControl for
-            // Active Directory and Samba AD, nsAccountLock for 389 Directory Server, pwdAccountLockedTime for OpenLDAP).
-            if (!string.IsNullOrWhiteSpace(disableAttribute) && !string.Equals(disableAttribute, "userAccountControl", StringComparison.OrdinalIgnoreCase))
-                Log.Warning("ConvertWithdrawnLdapDeleteBehaviourAsync: Connected System {ConnectedSystem} ({Id}) disabled accounts by setting {DisableAttribute}. " +
-                            "The LDAP Connector now disables by directory type instead, so check that a disable reaches this directory as intended.",
-                    connectedSystem.Name, connectedSystem.Id, disableAttribute);
+        return disableAttributeCarry;
+    }
+
+    private static bool IsUserAccountControl(string attribute) =>
+        string.Equals(attribute, "userAccountControl", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The LDAP Connector setting #3355 added, holding the value its Disable Attribute override writes.</summary>
+    internal const string LdapDisableValueSetting = "Disable Value";
+
+    /// <summary>The value v1.0.0 wrote to a Disable Attribute other than userAccountControl.</summary>
+    internal const string WithdrawnLdapDisableValue = "TRUE";
+
+    /// <summary>
+    /// Carries each LDAP Connected System's v1.0.0 Disable Attribute into the Disable Attribute override (#3355), as
+    /// <see cref="ConvertWithdrawnLdapDeleteBehaviourAsync"/> decided before the definition sync withdrew Delete Behaviour.
+    /// v1.0.0 disabled an account by writing TRUE to the attribute it named, other than userAccountControl, so a system
+    /// that disabled accounts that way keeps its attribute, gets the Disable Value TRUE, and goes on disabling them
+    /// exactly as before. A value v1.0.0 never used, or one naming userAccountControl, whose disable bit the built-in
+    /// method still sets, is cleared, so the override is empty and the directory type's built-in method applies.
+    /// Each system changed is saved under a System-attributed Update Activity saying why. Runs after
+    /// <see cref="SyncBuiltInConnectorDefinitionsAsync"/>, which adds the Disable Value setting; does nothing when there
+    /// was nothing to convert.
+    /// </summary>
+    internal async Task CarryWithdrawnLdapDisableAttributeAsync(IReadOnlyDictionary<int, string?>? carry)
+    {
+        if (carry == null)
+            return;
+
+        foreach (var (connectedSystemId, attribute) in carry)
+        {
+            var values = new Dictionary<string, string?>
+            {
+                [WithdrawnLdapDisableAttributeSetting] = attribute,
+                [LdapDisableValueSetting] = attribute == null ? null : WithdrawnLdapDisableValue
+            };
+            var changeReason = attribute == null
+                ? "Upgraded by JIM: the LDAP Connector's Disable Attribute is now an optional override of the directory's built-in way of " +
+                  "disabling an account. This Connected System's v1.0.0 value was not in use, or named userAccountControl, which the " +
+                  "built-in method covers, so it was cleared."
+                : $"Upgraded by JIM: this Connected System disabled accounts in v1.0.0 by setting {attribute} to TRUE, so Disable Attribute " +
+                  $"keeps {attribute} and Disable Value is set to TRUE, and accounts are still disabled the same way.";
+
+            var name = await Application.ConnectedSystems.SetSettingValuesOnBehalfOfSystemAsync(connectedSystemId, values, changeReason, GetOrCreateSeedingActivityAsync);
+            if (name != null && attribute != null)
+                Log.Warning("CarryWithdrawnLdapDisableAttributeAsync: Connected System {ConnectedSystem} ({Id}) disabled accounts in v1.0.0 by setting {DisableAttribute} to TRUE. " +
+                            "Its Disable Attribute and Disable Value now say so, so accounts are still disabled the same way.",
+                    name, connectedSystemId, attribute);
         }
     }
 

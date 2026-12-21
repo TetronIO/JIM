@@ -34,6 +34,8 @@ public class LdapDeleteBehaviourUpgradeTests
     private ConnectorDefinitionSetting _deleteBehaviour = null!;
     private ConnectorDefinitionSetting _disableAttribute = null!;
     private ConnectorDefinition _ldapDefinition = null!;
+    private ConnectedSystem _directoryA = null!;
+    private ConnectedSystem _directoryB = null!;
 
     [SetUp]
     public void SetUp()
@@ -79,8 +81,8 @@ public class LdapDeleteBehaviourUpgradeTests
             .ReturnsAsync((string name, bool _) => name == ConnectorConstants.LdapConnectorName ? _ldapDefinition : null);
 
         // Directory A disabled leavers in v1.0.0; Directory B deleted them; the HR file is not LDAP at all.
-        var directoryA = LdapSystem(100, "Directory A", "Disable", "userAccountControl");
-        var directoryB = LdapSystem(200, "Directory B", "Delete", null);
+        var directoryA = _directoryA = LdapSystem(100, "Directory A", "Disable", "userAccountControl");
+        var directoryB = _directoryB = LdapSystem(200, "Directory B", "Delete", null);
         var hrFile = new ConnectedSystem { Id = 300, Name = "HR", ConnectorDefinition = fileDefinition };
 
         _mockConnectedSystemRepository.Setup(r => r.GetConnectedSystemsWithConnectorDefinitionsAsync())
@@ -168,6 +170,46 @@ public class LdapDeleteBehaviourUpgradeTests
         Assert.That(_rulesSaved, Is.Empty);
         _mockConnectedSystemRepository.Verify(r => r.GetConnectedSystemsWithConnectorDefinitionsAsync(), Times.Never);
         _mockConnectedSystemRepository.Verify(r => r.ConvertQueuedDeletesToDisablesAsync(It.IsAny<int>()), Times.Never);
+    }
+
+    /// <summary>
+    /// v1.0.0 wrote TRUE to a Disable Attribute other than userAccountControl, so a disabling system that named one keeps
+    /// it as the override (#3355), which the carry after the definition sync pairs with the Disable Value TRUE.
+    /// </summary>
+    [Test]
+    public async Task Convert_DisablingSystemWithItsOwnDisableAttribute_CarriesItAsync()
+    {
+        _directoryA.SettingValues.Single(v => v.Setting == _disableAttribute).StringValue = " loginDisabled ";
+
+        var carry = await _application.Seeding.ConvertWithdrawnLdapDeleteBehaviourAsync();
+
+        Assert.That(carry, Is.Not.Null);
+        Assert.That(carry![100], Is.EqualTo("loginDisabled"), "the attribute v1.0.0 disabled through becomes the override, trimmed");
+    }
+
+    /// <summary>
+    /// userAccountControl's disable bit is what the built-in method sets, and a system that did not disable in v1.0.0
+    /// never used its Disable Attribute (usually just the default), so both are cleared rather than carried (#3355).
+    /// </summary>
+    [Test]
+    public async Task Convert_UserAccountControlOrAnUnusedDisableAttribute_IsClearedAsync()
+    {
+        _directoryB.SettingValues.Add(new ConnectedSystemSettingValue { Setting = _disableAttribute, StringValue = "userAccountControl", ConnectedSystem = _directoryB });
+
+        var carry = await _application.Seeding.ConvertWithdrawnLdapDeleteBehaviourAsync();
+
+        Assert.That(carry, Is.Not.Null);
+        Assert.That(carry!.Keys, Is.EquivalentTo(new[] { 100, 200 }), "only systems holding a value are touched; the HR file never is");
+        Assert.That(carry[100], Is.Null, "Directory A disabled through userAccountControl, which the built-in method covers");
+        Assert.That(carry[200], Is.Null, "Directory B deleted in v1.0.0, so its Disable Attribute was never used");
+    }
+
+    [Test]
+    public async Task Convert_OnceTheSettingIsWithdrawn_HasNothingToCarryAsync()
+    {
+        _ldapDefinition.Settings = [];
+
+        Assert.That(await _application.Seeding.ConvertWithdrawnLdapDeleteBehaviourAsync(), Is.Null);
     }
 
     private ConnectedSystem LdapSystem(int id, string name, string deleteBehaviour, string? disableAttribute)

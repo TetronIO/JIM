@@ -533,4 +533,16 @@
   <data name="PfGraphNoRole" xml:space="preserve">
     <value>L’application détient l’autorisation, mais son jeton n’indique aucun rôle d’annuaire permettant de réinitialiser les mots de passe. Graph exige aussi que l’application détienne User Administrator dans tout le locataire : exécutez Register-JIMEntraIdConnector -PasswordManagement, ou attribuez-le dans le centre d’administration Entra. Un rôle attribué dans la dernière heure peut manquer dans le jeton tant qu’il n’est pas renouvelé.</value>
   </data>
+  <data name="LdapDisableValueMissing" xml:space="preserve">
+    <value>{0} est défini : {1} est donc nécessaire aussi, la valeur que JIM y écrit pour désactiver un compte.</value>
+  </data>
+  <data name="LdapDisableAttributeMissing" xml:space="preserve">
+    <value>{1} est défini, mais {0} est vide. Définissez l’attribut dans lequel cette valeur est écrite, ou videz {1}.</value>
+  </data>
+  <data name="LdapDisableAttributeUserAccountControl" xml:space="preserve">
+    <value>{0} ne peut pas être userAccountControl : c’est un mot d’indicateurs, et y écrire une seule valeur modifierait les autres indicateurs du compte. Laissez {0} et {1} vides, et JIM définit uniquement son bit de désactivation.</value>
+  </data>
+  <data name="LdapDisableAttributeNotInSchema" xml:space="preserve">
+    <value>{0} désigne {1}, qu’aucun type d’objet du schéma que JIM a lu en dernier dans cet annuaire ne possède. Vérifiez l’orthographe, ou actualisez le schéma si l’attribut a été ajouté depuis.</value>
+  </data>
 </root>

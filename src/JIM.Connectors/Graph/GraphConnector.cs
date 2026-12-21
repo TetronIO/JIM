@@ -23,7 +23,7 @@ namespace JIM.Connectors.Graph;
 /// <remarks>
 /// Seeded as a built-in Connector. Register-JIMEntraIdConnector sets up the app registration it authenticates as.
 /// </remarks>
-public class GraphConnector : IConnector, IConnectorCapabilities, IConnectorSettings, IConnectorCredentialAware, IConnectorCertificateAware, IConnectorSchema, IConnectorImportUsingCalls, IConnectorImportWatermark, IConnectorExportUsingCalls, IConnectorPasswordManagement, IConnectorPasswordPolicyDiscovery, IConnectorPhases, IConnectorSecureEndpoint, IConnectorExportSettling, IConnectorObjectsToReadAgain
+public class GraphConnector : IConnector, IConnectorCapabilities, IConnectorSettings, IConnectorDisableMethod, IConnectorCredentialAware, IConnectorCertificateAware, IConnectorSchema, IConnectorImportUsingCalls, IConnectorImportWatermark, IConnectorExportUsingCalls, IConnectorPasswordManagement, IConnectorPasswordPolicyDiscovery, IConnectorPhases, IConnectorSecureEndpoint, IConnectorExportSettling, IConnectorObjectsToReadAgain
 {
     private static readonly string[] MultiTenantAliases = ["common", "organizations", "consumers"];
 
@@ -97,6 +97,12 @@ public class GraphConnector : IConnector, IConnectorCapabilities, IConnectorSett
 
     /// <summary>A directory object's <c>id</c> is unique across the tenant, whether the object is a user or a group.</summary>
     public bool ExternalIdsUniqueAcrossObjectTypes => true;
+    #endregion
+
+    #region IConnectorDisableMethod members
+    /// <summary>Every Entra ID tenant disables a user the same way (#3355): accountEnabled set to false.</summary>
+    public ConnectorDisableMethod? DescribeDisableMethod(IReadOnlyCollection<ConnectedSystemSettingValue> settingValues, string? persistedConnectorData) =>
+        new("accountEnabled", "false", FromSettings: false);
     #endregion
 
     #region IConnectorExportSettling members

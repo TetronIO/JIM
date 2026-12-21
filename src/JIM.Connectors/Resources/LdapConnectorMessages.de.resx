@@ -330,7 +330,7 @@
     <value>Objekt kann nicht umbenannt werden: Der neue Distinguished Name „{0}“ enthält leere RDN-Komponenten.</value>
   </data>
   <data name="Export_NoDisableMechanism" xml:space="preserve">
-    <value>JIM weiß nicht, wie dieses Verzeichnis ein Konto deaktiviert, daher wurde es nicht deaktiviert. Ändern Sie die Deprovisionierungsaktion der Export-Synchronisierungsregel in „Löschen“ oder „Trennen“.</value>
+    <value>JIM hat keine integrierte Methode, um in diesem Verzeichnis ein Konto zu deaktivieren, daher wurde es nicht deaktiviert. Setzen Sie Disable Attribute und Disable Value des verbundenen Systems, oder ändern Sie die Deprovisionierungsaktion der Export-Synchronisierungsregel in „Löschen“ oder „Trennen“.</value>
   </data>
   <data name="Export_PlaceholderMemberRejected" xml:space="preserve">
     <value>Das Platzhaltermitglied „{0}“ konnte der Gruppe „{1}“ nicht hinzugefügt werden; im Verzeichnis ist möglicherweise referenzielle Integrität aktiviert. Ändern Sie die Connector-Einstellung „{2}“ so, dass sie auf einen vorhandenen Eintrag im Verzeichnis verweist.</value>
@@ -343,5 +343,26 @@
   </data>
   <data name="Export_PasswordRequiredToEnable" xml:space="preserve">
     <value>Active Directory aktiviert kein Konto ohne Kennwort (0000052D). Geben Sie der Provisionierungs-Synchronisierungsregel ein Initialkennwort, damit JIM das Konto deaktiviert hält, bis das Kennwort gesetzt ist, und es dann aktiviert, oder erstellen Sie das Konto deaktiviert (userAccountControl mit gesetztem ACCOUNTDISABLE, 0x2). Für ein bereits vorhandenes Konto setzen Sie mit der Aktion zum Festlegen des Kennworts ein Kennwort und aktivieren es dabei. Wenn die Synchronisierungsregel bereits ein Initialkennwort hat, suchen Sie unter Betrieb &gt; Kennwörter nach einem, das abgelaufen ist oder abgebrochen wurde, bevor es gesetzt wurde. Das Verzeichnis meldete: {0}</value>
+  </data>
+  <data name="Setting_Disabling_Accounts_Label" xml:space="preserve">
+    <value>Konten deaktivieren</value>
+  </data>
+  <data name="Setting_Disabling_Accounts_Info_Label" xml:space="preserve">
+    <value>Informationen zum Deaktivieren von Konten</value>
+  </data>
+  <data name="Setting_Disabling_Accounts_Info_Description" xml:space="preserve">
+    <value>Wie dieses verbundene System ein Konto deaktiviert, wenn die Deprovisionierungsaktion einer Export-Synchronisierungsregel „Deaktivieren“ ist. Sind beide Felder leer, verwendet JIM die integrierte Methode des Verzeichnisses: das Deaktivierungsbit von userAccountControl unter Active Directory und Samba AD, nsAccountLock TRUE unter 389 Directory Server und pwdAccountLockedTime unter OpenLDAP. Ein generisches LDAP-Verzeichnis hat keine integrierte Methode und benötigt daher beide Felder. Das Konto einer zurückkehrenden Person wird nur dort wieder aktiviert, wo die Attributflüsse der Regel seinen Aktivierungsstatus setzen.</value>
+  </data>
+  <data name="Setting_Disable_Attribute_Label" xml:space="preserve">
+    <value>Deaktivierungsattribut</value>
+  </data>
+  <data name="Setting_Disable_Attribute_Description" xml:space="preserve">
+    <value>Das Attribut, das JIM setzt, um ein Konto zu deaktivieren, etwa loginDisabled. Leer lassen, um die integrierte Methode des Verzeichnisses zu verwenden.</value>
+  </data>
+  <data name="Setting_Disable_Value_Label" xml:space="preserve">
+    <value>Deaktivierungswert</value>
+  </data>
+  <data name="Setting_Disable_Value_Description" xml:space="preserve">
+    <value>Der Wert, der ein Konto als deaktiviert kennzeichnet, etwa TRUE. Erforderlich, wenn Disable Attribute gesetzt ist.</value>
   </data>
 </root>

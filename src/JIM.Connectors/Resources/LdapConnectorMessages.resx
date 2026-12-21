@@ -435,7 +435,7 @@
     <comment>Export failure. {0} = the new distinguished name.</comment>
   </data>
   <data name="Export_NoDisableMechanism" xml:space="preserve">
-    <value>JIM does not know how this directory disables an account, so it was not disabled. Change the export Synchronisation Rule's Deprovisioning Action to Delete or Disconnect.</value>
+    <value>JIM has no built-in way to disable an account in this directory, so it was not disabled. Set the Connected System's Disable Attribute and Disable Value, or change the export Synchronisation Rule's Deprovisioning Action to Delete or Disconnect.</value>
     <comment>Export failure: the directory has no known way to disable an account.</comment>
   </data>
   <data name="Export_PlaceholderMemberRejected" xml:space="preserve">
@@ -453,5 +453,33 @@
   <data name="Export_PasswordRequiredToEnable" xml:space="preserve">
     <value>Active Directory will not enable an account that has no password (0000052D). Give the provisioning Synchronisation Rule an Initial Password, so that JIM holds the account disabled until the password is set and then enables it, or create the account disabled (userAccountControl with ACCOUNTDISABLE, 0x2, set). For an account that already exists, set a password on it with the set-password action, enabling it there. If the Synchronisation Rule already has an Initial Password, look under Operations &gt; Passwords for one that expired or was cancelled before it was set. The directory said: {0}</value>
     <comment>Export failure. {0} = what the directory said.</comment>
+  </data>
+  <data name="Setting_Disabling_Accounts_Label" xml:space="preserve">
+    <value>Disabling Accounts</value>
+    <comment>The label of the "Disabling Accounts" setting of the JIM LDAP Connector.</comment>
+  </data>
+  <data name="Setting_Disabling_Accounts_Info_Label" xml:space="preserve">
+    <value>Disabling Accounts Info</value>
+    <comment>The label of the "Disabling Accounts Info" setting of the JIM LDAP Connector.</comment>
+  </data>
+  <data name="Setting_Disabling_Accounts_Info_Description" xml:space="preserve">
+    <value>How this Connected System disables an account when an export Synchronisation Rule's Deprovisioning Action is Disable. With both fields empty, JIM uses the directory's built-in method: the disable bit of userAccountControl on Active Directory and Samba AD, nsAccountLock TRUE on 389 Directory Server, and pwdAccountLockedTime on OpenLDAP. A generic LDAP directory has no built-in method, so it needs both fields. A returning person's account is re-enabled only where the rule's Attribute Flows set its enabled state.</value>
+    <comment>The description of the "Disabling Accounts Info" setting of the JIM LDAP Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Disable_Attribute_Label" xml:space="preserve">
+    <value>Disable Attribute</value>
+    <comment>The label of the "Disable Attribute" setting of the JIM LDAP Connector.</comment>
+  </data>
+  <data name="Setting_Disable_Attribute_Description" xml:space="preserve">
+    <value>The attribute JIM sets to disable an account, such as loginDisabled. Leave empty to use the directory's built-in method.</value>
+    <comment>The description of the "Disable Attribute" setting of the JIM LDAP Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Disable_Value_Label" xml:space="preserve">
+    <value>Disable Value</value>
+    <comment>The label of the "Disable Value" setting of the JIM LDAP Connector.</comment>
+  </data>
+  <data name="Setting_Disable_Value_Description" xml:space="preserve">
+    <value>The value that marks an account disabled, such as TRUE. Needed when Disable Attribute is set.</value>
+    <comment>The description of the "Disable Value" setting of the JIM LDAP Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
   </data>
 </root>

@@ -6,6 +6,7 @@ using JIM.Application;
 using JIM.Application.Interfaces;
 using JIM.Data;
 using JIM.Data.Repositories;
+using JIM.Models.Core;
 using JIM.Models.Utility;
 using JIM.Models.Logic;
 using JIM.Models.Staging;
@@ -114,6 +115,59 @@ public class SyncRuleDetailsTabTests : JimComponentTestContext
 
         cut.WaitForAssertion(() => Assert.That(NameField(cut).Instance.ValidationErrors, Is.Empty));
     }
+
+    /// <summary>
+    /// Under Disable, the editor says how the rule's Connected System disables an account (#3355): here through the LDAP
+    /// Connector's Disable Attribute override. It must not promise to re-enable a returning person's account: only the
+    /// rule's Attribute Flows do that, and it says so with a link to the deprovisioning docs.
+    /// </summary>
+    [Test]
+    public void SyncRuleDetailsTab_LdapSystemWithTheDisableAttributeOverride_SaysHowItDisables()
+    {
+        var connectedSystem = LdapSystem();
+        connectedSystem.SettingValues.Add(new ConnectedSystemSettingValue { Setting = new ConnectorDefinitionSetting { Name = "Disable Attribute" }, StringValue = "loginDisabled" });
+        connectedSystem.SettingValues.Add(new ConnectedSystemSettingValue { Setting = new ConnectorDefinitionSetting { Name = "Disable Value" }, StringValue = "TRUE" });
+        _connectedSystems.Setup(r => r.GetConnectedSystemCoreAsync(7, It.IsAny<bool>())).ReturnsAsync(connectedSystem);
+
+        var cut = Render<SyncRuleDetailsTab>(p => p.Add(c => c.SyncRule, DisablingRule(connectedSystem)));
+
+        cut.WaitForAssertion(() => Assert.That(cut.Markup, Does.Contain("Campus Directory disables an account by setting loginDisabled to TRUE.")));
+        Assert.That(cut.Markup, Does.Contain("account is re-enabled only where this rule").And.Contain("Attribute Flows set its enabled state."));
+        Assert.That(cut.Find("[data-testid=jim-deprovision-disable-docs]").GetAttribute("href"),
+            Is.EqualTo("https://docs.junctional.io/configuration/deprovisioning/"));
+    }
+
+    /// <summary>A generic LDAP directory with no override has no way to disable, and the editor warns before a disable fails.</summary>
+    [Test]
+    public void SyncRuleDetailsTab_GenericLdapSystemWithNoOverride_SaysItsDisablesWouldFail()
+    {
+        var connectedSystem = LdapSystem();
+        connectedSystem.PersistedConnectorData = "{}"; // a rootDSE that named no directory JIM recognises: Generic
+        _connectedSystems.Setup(r => r.GetConnectedSystemCoreAsync(7, It.IsAny<bool>())).ReturnsAsync(connectedSystem);
+
+        var cut = Render<SyncRuleDetailsTab>(p => p.Add(c => c.SyncRule, DisablingRule(connectedSystem)));
+
+        cut.WaitForAssertion(() => Assert.That(cut.Markup, Does.Contain("Campus Directory has no way to disable an account yet, so these disables would fail")));
+    }
+
+    private static ConnectedSystem LdapSystem() => new()
+    {
+        Id = 7,
+        Name = "Campus Directory",
+        ConnectorDefinition = new ConnectorDefinition { Name = JIM.Connectors.ConnectorConstants.LdapConnectorName, SupportsDisable = true, SupportsExport = true }
+    };
+
+    private static SyncRule DisablingRule(ConnectedSystem connectedSystem) => new()
+    {
+        Id = 3,
+        Name = "Campus Directory: staff accounts",
+        Direction = SyncRuleDirection.Export,
+        ProvisionToConnectedSystem = true,
+        ConnectedSystemId = connectedSystem.Id,
+        ConnectedSystem = connectedSystem,
+        ConnectedSystemObjectType = new ConnectedSystemObjectType { Id = 1, Name = "user" },
+        OutboundDeprovisionAction = OutboundDeprovisionAction.Disable
+    };
 
     private static IRenderedComponent<MudBlazor.MudTextField<string>> NameField(IRenderedComponent<SyncRuleDetailsTab> cut) =>
         cut.FindComponents<MudBlazor.MudTextField<string>>().Single(c =>

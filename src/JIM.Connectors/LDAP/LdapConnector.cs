@@ -19,7 +19,7 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 namespace JIM.Connectors.LDAP;
 
-public class LdapConnector : IConnector, IConnectorCapabilities, IConnectorDetectedCapabilities, IConnectorPartitionWatermarks, IConnectorObjectTypeReadOrder, IConnectorSettings, IConnectorSchema, IConnectorPartitions, IConnectorDirectoryServers, IConnectorImportUsingCalls, IConnectorExportUsingCalls, IConnectorPasswordManagement, IConnectorPasswordPolicyDiscovery, IConnectorCertificateAware, IConnectorCredentialAware, IConnectorContainerCreation, IConnectorManagedScope, IConnectorContainment, IConnectorPartitionPlacement, IConnectorContainerObjectCounts, IConnectorRecommendedExportParallelism, IConnectorPhases, IConnectorSecureEndpoint, IConnectorObjectClassUsage, IConnectorUniquenessProbe, IConnectorSettingsCheck, IConnectorExchangeRecipients, IDisposable
+public class LdapConnector : IConnector, IConnectorCapabilities, IConnectorDetectedCapabilities, IConnectorPartitionWatermarks, IConnectorObjectTypeReadOrder, IConnectorSettings, IConnectorObjectTypeSelectionValidation, IConnectorDisableMethod, IConnectorSchema, IConnectorPartitions, IConnectorDirectoryServers, IConnectorImportUsingCalls, IConnectorExportUsingCalls, IConnectorPasswordManagement, IConnectorPasswordPolicyDiscovery, IConnectorCertificateAware, IConnectorCredentialAware, IConnectorContainerCreation, IConnectorManagedScope, IConnectorContainment, IConnectorPartitionPlacement, IConnectorContainerObjectCounts, IConnectorRecommendedExportParallelism, IConnectorPhases, IConnectorSecureEndpoint, IConnectorObjectClassUsage, IConnectorUniquenessProbe, IConnectorSettingsCheck, IConnectorExchangeRecipients, IDisposable
 {
     private LdapConnection? _connection;
     private Func<LdapConnection>? _connectionFactory;
@@ -270,6 +270,12 @@ public class LdapConnector : IConnector, IConnectorCapabilities, IConnectorDetec
             new() { Name = LdapConnectorConstants.SETTING_MANAGE_EXCHANGE_RECIPIENTS, Description = "Active Directory only. Makes the objects this Connected System provisions Exchange recipients (mailboxes, mail users, mail contacts and mail-enabled groups), as declared by the Exchange attributes their Synchronisation Rules flow.", DefaultCheckboxValue = false, Category = ConnectedSystemSettingCategory.Export, Type = ConnectedSystemSettingType.CheckBox },
             new() { Name = LdapConnectorConstants.SETTING_EXCHANGE_SERVER, RequiredWhenSetting = LdapConnectorConstants.SETTING_MANAGE_EXCHANGE_RECIPIENTS, RequiredWhenValue = "true", Description = "The Exchange server JIM signs in to, as the account above, to create and update recipients: its host name, such as ex1.panoply.local, or its full remote PowerShell address. A host name uses http, where Kerberos encrypts the session; for an https:// address, add the certificate authority that issued the server's certificate in Certificates. JIM works out the Kerberos sign-in from the directory settings.", Category = ConnectedSystemSettingCategory.Export, Type = ConnectedSystemSettingType.String },
 
+            // Disabling accounts (#3355): how, never whether; whether is the export rule's Deprovisioning Action
+            new() { Name = "Disabling Accounts", Category = ConnectedSystemSettingCategory.Export, Type = ConnectedSystemSettingType.Heading },
+            new() { Name = "Disabling Accounts Info", Description = "How this Connected System disables an account when an export Synchronisation Rule's Deprovisioning Action is Disable. With both fields empty, JIM uses the directory's built-in method: the disable bit of userAccountControl on Active Directory and Samba AD, nsAccountLock TRUE on 389 Directory Server, and pwdAccountLockedTime on OpenLDAP. A generic LDAP directory has no built-in method, so it needs both fields. A returning person's account is re-enabled only where the rule's Attribute Flows set its enabled state.", Category = ConnectedSystemSettingCategory.Export, Type = ConnectedSystemSettingType.Label },
+            new() { Name = LdapConnectorConstants.SETTING_DISABLE_ATTRIBUTE, Required = false, Description = "The attribute JIM sets to disable an account, such as loginDisabled. Leave empty to use the directory's built-in method.", Category = ConnectedSystemSettingCategory.Export, Type = ConnectedSystemSettingType.String },
+            new() { Name = LdapConnectorConstants.SETTING_DISABLE_VALUE, Required = false, Description = "The value that marks an account disabled, such as TRUE. Needed when Disable Attribute is set.", Category = ConnectedSystemSettingCategory.Export, Type = ConnectedSystemSettingType.String },
+
             new() { Name = "Group Membership", Category = ConnectedSystemSettingCategory.Export, Type = ConnectedSystemSettingType.Heading },
             new() { Name = _settingGroupPlaceholderMemberDn, Required = false, Description = "Placeholder member DN used for group object classes that require at least one member (e.g. groupOfNames). When a group has no real members, this value is added to satisfy the schema constraint. It is automatically filtered out during import. Only applies to non-AD directories. Default: cn=placeholder. If your directory has referential integrity enabled, set this to an existing entry's DN.", DefaultStringValue = LdapConnectorConstants.DEFAULT_GROUP_PLACEHOLDER_MEMBER_DN, Category = ConnectedSystemSettingCategory.Export, Type = ConnectedSystemSettingType.String }
         };
@@ -286,6 +292,10 @@ public class LdapConnector : IConnector, IConnectorCapabilities, IConnectorDetec
         // generic required, required-group and required-when validation is handled centrally by ConnectorSettingValidator
         // (invoked by the application layer before this method); only LDAP-specific rules live here.
 
+        // the Disable Attribute override (#3355) is judged on the values alone, so it is reported even when the directory
+        // cannot be reached
+        response.AddRange(LdapDisableMethod.ValidatePairing(settingValues));
+
         // validate that we can connect to the directory service with the supplied setting credentials, learning what
         // kind of directory it is on the way
         var connectivityTestResult = TestDirectoryConnectivity(settingValues, logger, out var directoryType);
@@ -300,6 +310,18 @@ public class LdapConnector : IConnector, IConnectorCapabilities, IConnectorDetec
             response.Add(ConnectorSettingValueValidationResult.Failure(manageExchange, refusal));
 
         return response;
+    }
+    #endregion
+
+    #region IConnectorObjectTypeSelectionValidation members
+    /// <summary>
+    /// Refuses a Disable Attribute (#3355) that no Object Type in the schema JIM last read from the directory has, so a
+    /// misspelt attribute is caught when it is saved rather than by the first leaver's disable.
+    /// </summary>
+    public List<ConnectorSettingValueValidationResult> ValidateObjectTypeSelection(List<ConnectedSystemSettingValue> settingValues, IReadOnlyCollection<ConnectedSystemObjectType> objectTypes, ILogger logger)
+    {
+        logger.Verbose($"ValidateObjectTypeSelection() called for {Name}");
+        return LdapDisableMethod.ValidateAgainstSchema(settingValues, objectTypes);
     }
     #endregion
 
@@ -660,6 +682,38 @@ public class LdapConnector : IConnector, IConnectorCapabilities, IConnectorDetec
             capabilities.Add(new ConnectorCapability { Name = "Invocation Id", Value = rootDse.InvocationId.Value.ToString() });
 
         return capabilities;
+    }
+
+    /// <summary>
+    /// How this Connected System disables an account (#3355): its Disable Attribute and Disable Value where both are
+    /// set, otherwise the built-in method of the directory type learnt on the last connection. Null before any connection
+    /// has said what kind of directory it is, unless the settings already answer.
+    /// </summary>
+    public ConnectorDisableMethod? DescribeDisableMethod(IReadOnlyCollection<ConnectedSystemSettingValue> settingValues, string? persistedConnectorData)
+    {
+        var (attribute, value) = LdapDisableMethod.Override(settingValues);
+        if (attribute != null && value != null)
+            return new ConnectorDisableMethod(attribute, value, FromSettings: true);
+
+        LdapConnectorRootDse? rootDse = null;
+        if (!string.IsNullOrEmpty(persistedConnectorData))
+        {
+            try
+            {
+                rootDse = JsonSerializer.Deserialize<LdapConnectorRootDse>(persistedConnectorData);
+            }
+            catch (JsonException)
+            {
+                // unreadable persisted data says nothing about the directory, as no connection yet would not
+            }
+        }
+
+        if (rootDse == null)
+            return null;
+
+        return LdapDisableMethod.Resolve(rootDse.DirectoryType, settingValues) is { } mechanism
+            ? new ConnectorDisableMethod(mechanism.Attribute, mechanism.Value, mechanism.FromSettings)
+            : new ConnectorDisableMethod(null, null, false);
     }
 
     private static string DescribeDirectoryTypeForCapabilities(LdapDirectoryType directoryType) => directoryType switch
