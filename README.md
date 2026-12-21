@@ -38,7 +38,7 @@ JIM is a modern Identity Management system designed for organisations with compl
 - [Pause Synchronisation](https://docs.junctional.io/configuration/pausing-synchronisation/) for the whole of JIM while you make a change, then resume
 - [Configuration Change History](https://docs.junctional.io/configuration/activities/#configuration-change-history): versioned who/what/when audit across all configuration types
 - [Single Sign-On (SSO)](https://docs.junctional.io/administration/sso-setup/) using OpenID Connect, with one-command registration for AD FS, Keycloak and Entra ID, and identity providers whose certificates come from your own certificate authority
-- [FIPS mode](https://docs.junctional.io/administration/cryptography/#fips-140-3): every service's cryptography in a FIPS 140-3 validated module, and hybrid post-quantum key exchange on every TLS connection JIM accepts or makes
+- [FIPS mode](https://docs.junctional.io/administration/cryptography/#fips-140-3): every service's cryptography in a FIPS 140-3 validated module, and hybrid post-quantum key exchange offered first on every TLS connection JIM accepts or makes
 - The portal in [English, French and German](https://docs.junctional.io/administration/portal-language/), following each browser's preferred language
 - Dark/Light mode
 

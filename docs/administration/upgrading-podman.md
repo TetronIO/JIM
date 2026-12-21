@@ -3,7 +3,7 @@ title: Upgrading on Podman
 description: Upgrade JIM on Podman to a newer release, connected or air-gapped, rootful or rootless, and roll it back if you must.
 type: how-to
 audience: operator
-validated: v1.0.0
+validated: v1.1.0
 ---
 
 # Upgrading on Podman
@@ -77,7 +77,7 @@ transitions:
 
 ## :material-check-decagram-outline: Check it worked
 
-Check it as [Check it worked](upgrading.md#verifying) on Upgrading describes, with `systemctl status jim-database.service jim.service` in place of `docker compose ps`, and re-enable the Schedules you disabled.
+Check it as [Check it worked](upgrading.md#verifying) on Upgrading describes, with `systemctl status jim-database.service jim.service` in place of `docker compose ps`, and resume synchronisation, or re-enable the Schedules you disabled.
 
 ## :material-backup-restore: Rolling back {#rolling-back}
 

@@ -3,7 +3,7 @@ title: Upgrading
 description: Upgrade JIM to a newer release, connected, air-gapped or on Podman, verify it, and roll back if you must.
 type: how-to
 audience: operator
-validated: v1.0.0
+validated: v1.1.0
 ---
 
 # Upgrading
@@ -13,15 +13,15 @@ Upgrading JIM means replacing the `jim.web`, `jim.worker` and `jim.scheduler` co
 ```jim-diagram
 archetype: lifecycle
 title: JIM through an upgrade, from paused to finished
-desc: "Before an upgrade, disable the Schedules, recording which were enabled, and let running Activities finish, so JIM is paused with nothing In Progress. Once the services are stopped and backed up, the new release starts: while the worker applies any database upgrade, JIM is not ready and /api/v1/health/ready returns 503. If the database upgrade fails, JIM stays unready. Once it completes, JIM is ready and the endpoint returns 200, but the Schedules are still off. The upgrade is finished only when you have checked it worked and re-enabled the Schedules you recorded, so scheduled work resumes."
+desc: "Before an upgrade, pause synchronisation (from JIM v1.0.0 or earlier, which cannot pause, disable the Schedules, recording which were enabled) and let running Activities finish, so JIM is paused with nothing In Progress. Once the services are stopped and backed up, the new release starts: while the worker applies any database upgrade, JIM is not ready and /api/v1/health/ready returns 503. If the database upgrade fails, JIM stays unready. Once it completes, JIM is ready and the endpoint returns 200, but synchronisation is still paused. The upgrade is finished only when you have checked it worked and resumed synchronisation, or re-enabled the Schedules you recorded, so scheduled work resumes."
 states:
-- {id: paused, label: Paused, sub: 'Schedules off, nothing In Progress'}
+- {id: paused, label: Paused, sub: 'nothing In Progress'}
 - {id: starting, label: Not ready, sub: 'readiness: `503`'}
-- {id: ready, label: Ready, sub: '`200`; Schedules off'}
+- {id: ready, label: Ready, sub: '`200`; still paused'}
 transitions:
 - {from: paused, to: starting, label: new release started}
 - {from: starting, to: ready, label: database upgraded, note: 'failed: stays unready'}
-end: {from: ready, label: Schedules back on, note: 'once checked; those you recorded', state: {label: Finished, sub: scheduled work resumes}}
+end: {from: ready, label: Resumed, note: 'once checked', state: {label: Finished, sub: scheduled work resumes}}
 ```
 
 !!! danger "Take a backup first, and make sure it includes the encryption keys"
@@ -34,10 +34,13 @@ You can upgrade from v0.16.0 or any later release straight to the latest, withou
 - [ ] **Read the release notes.** Check the `CHANGELOG.md` for the target release (on the [releases page](https://github.com/TetronIO/JIM/releases), or under `docs/` in an air-gapped bundle) for breaking changes, new configuration variables, and security fixes.
 - [ ] **Rehearse in staging** against a copy of production data where practical.
 - [ ] **Take a full backup: database plus encryption keys**, as a matched pair, following [Backup & Disaster Recovery](backup-recovery.md). Take it after stopping the services (below), so the two are consistent.
-- [ ] **Disable all Schedules**, recording which you disabled, so no new runs start while you work ([Pausing work first](#pausing-work)).
-- [ ] **Let in-flight work finish.** With Schedules disabled, let running Activities complete before stopping services ([why](#pausing-work)).
+- [ ] **Pause synchronisation** (from v1.0.0 or earlier, disable all Schedules, recording which), so no new runs start while you work ([Pausing work first](#pausing-work)).
+- [ ] **Let in-flight work finish** before stopping services ([why](#pausing-work)).
 - [ ] **Keep the outgoing images.** Do not run `docker image prune` until the new version is verified; they are your fastest rollback. Air-gapped, keep the old bundle.
 - [ ] **Compare `.env.example` with your `.env`.** New releases can add variables ([Configuration Reference](configuration.md)).
+- [ ] **Upgrading from v1.0.0 or earlier:**
+    - **Update scripts that name a renamed object.** Names of Run Profiles, Connected Systems, Synchronisation Rules, Schedules and Metaverse Attributes and Object Types must be unique, ignoring case; the upgrade numbers duplicates (" (2)").
+    - **With your own PostgreSQL server, set `JIM_DB_SSL_MODE`** ([why](database-connection-security.md#your-own-postgresql-server)).
 - [ ] **Upgrading from v0.18.0 or earlier:**
     - **With Microsoft Entra ID, set `"requestedAccessTokenVersion": 2` in the application's manifest.** JIM's API no longer accepts Entra ID's version 1 access tokens ([Microsoft Entra ID Troubleshooting](sso-setup/microsoft-entra-id.md#microsoft-entra-id-troubleshooting)).
     - **Set `JIM_SSO_API_SCOPE` if people sign in to JIM's API through your identity provider**, with `Connect-JIM` or the API reference's Try It: where the audience JIM requires is `JIM_SSO_CLIENT_ID` (as with Keycloak and Entra ID), JIM now accepts an access token only when it grants that scope, and with none set it accepts none. API keys are unaffected ([what JIM requires of a token](sso-setup.md#confidential-vs-public-clients)).
@@ -53,11 +56,13 @@ You can upgrade from v0.16.0 or any later release straight to the latest, withou
 
 ### Pausing work first {#pausing-work}
 
-Bring the system to a standstill in two steps, in this order.
+**1. Pause synchronisation.** A Schedule that fires mid-upgrade starts a run you are about to interrupt. [Pausing](../configuration/pausing-synchronisation.md) skips every due Schedule and refuses scripted runs, and holds through the upgrade. Pause from the status bar, or:
 
-**1. Disable all Schedules.** A Schedule that fires mid-upgrade starts a run you are about to interrupt. Disabling stops the trigger without touching the definition. Built-in Schedules can be disabled too.
+```powershell
+Suspend-JIMSynchronisation -Reason "Upgrading JIM" -Force
+```
 
-Do this from **Configuration > Schedules** in the administration UI, or from PowerShell, recording which were enabled *before* you disable them, so you can re-enable exactly those:
+From v1.0.0 or earlier, which cannot pause, disable the Schedules from **Configuration > Schedules** or PowerShell, recording which were enabled, so you re-enable only those:
 
 ```powershell
 # Record what is currently enabled, then disable it
@@ -66,12 +71,9 @@ $wasEnabled | Select-Object Id, Name | Export-Csv ./schedules-enabled-before-upg
 $wasEnabled | Disable-JIMSchedule -ChangeReason "Paused for upgrade"
 ```
 
-!!! warning "Record the list, do not re-enable everything afterwards"
-    Enabling everything afterwards also switches on Schedules disabled on purpose before the upgrade, and they start synchronising. Keep the list.
+**2. Let running Activities finish.** Wait until the status bar says **Nothing is running**, or **Activities** shows nothing In Progress. Plan an upgrade window: large runs take a while.
 
-**2. Let running Activities finish.** Wait until **Activities** in the administration UI shows nothing In Progress. Large runs can take a while: the main reason to plan an upgrade window.
-
-A run you stop part-way anyway does not resume: when the worker starts again, it fails the run's Activity with an explanatory error and removes the task from the queue. Your data is not at risk, because JIM's synchronisation state lives in the database and the next run continues from it. An import stopped part-way is the one case that needs more: JIM refuses to synchronise its Connected System until a Full Import of it completes ([Troubleshooting Synchronisation](troubleshooting-synchronisation.md#failed-with-error-run-profile-cannot-run-an-import-of-connected-system-stopped-part-way-through-saving-what-it-read)). Draining first spares you the failed Activity and a long first run afterwards.
+A run you stop part-way does not resume: when the worker starts again, it fails the run's Activity, saying why, and removes the task. Your data is not at risk, because JIM's synchronisation state lives in the database and the next run continues from it. An import stopped part-way is the one case that needs more: JIM refuses to synchronise its Connected System until a Full Import of it completes ([Troubleshooting Synchronisation](troubleshooting-synchronisation.md#failed-with-error-run-profile-cannot-run-an-import-of-connected-system-stopped-part-way-through-saving-what-it-read)). Draining first spares you the failed Activity and a long first run afterwards.
 
 ## :material-download-outline: Upgrading with the installer {#with-the-installer}
 
@@ -237,21 +239,27 @@ From v1.0.0 or earlier, the first synchronisation records which objects each exp
     Get-JIMHealth -Url "https://jim.your-domain.local" -Ready
     ```
 
-4. **Secrets still decrypt.** Run an import against a Connected System that authenticates with a stored credential; a successful connection proves JIM can decrypt what the database holds. A "Failed to decrypt credential" error means the key volume did not come across; stop and resolve that before any synchronisation.
+4. **Secrets still decrypt.** Run an import against a Connected System that authenticates with a stored credential; a successful connection proves JIM can decrypt what the database holds. A "Failed to decrypt credential" error means the key volume did not come across; stop and resolve that before any synchronisation. While paused, start it from the portal or with `-RunWhilePaused`.
 
-5. **Re-enable the Schedules you disabled.** Only once the checks above pass, and from the list you recorded in [Pausing work first](#pausing-work), so Schedules already disabled before the upgrade stay disabled:
+5. **Resume synchronisation**, only once the checks above pass: **Resume** on the status bar, or:
+
+    ```powershell
+    Resume-JIMSynchronisation -Note "Upgrade checked" -Force
+    ```
+
+    If you disabled Schedules instead, re-enable only those you recorded:
 
     ```powershell
     Import-Csv ./schedules-enabled-before-upgrade.csv |
         Enable-JIMSchedule -ChangeReason "Re-enabled after upgrade"
     ```
 
-    Or from **Configuration > Schedules** in the administration UI.
+    Or from **Configuration > Schedules**.
 
-6. **Scheduled work resumes.** Confirm each re-enabled Schedule shows a sensible next run time, and that its next run fires.
+6. **Scheduled work resumes.** Confirm each enabled Schedule shows a sensible next run time, and that its next run fires.
 
-!!! danger "An upgrade is not finished until the Schedules are back on"
-    Leaving Schedules disabled is a silent failure mode: JIM appears healthy, the version check passes, and nothing synchronises until someone reports stale data days later.
+!!! danger "An upgrade is not finished until synchronisation is resumed"
+    Leaving synchronisation paused or Schedules disabled is a silent failure mode: JIM appears healthy, the version check passes, and nothing synchronises until someone reports stale data days later.
 
 ### Credential errors after upgrading {#credential-errors-after-upgrading}
 
@@ -263,7 +271,7 @@ JIM never moves a password through an Attribute Flow: attributes holding credent
 
 ## :material-console: Upgrading the PowerShell module
 
-The PowerShell module versions in step with JIM; upgrade it wherever it is installed, so automation matches the API it calls.
+The PowerShell module versions in step with JIM; upgrade it wherever it is installed.
 
 ```powershell
 # Connected environments
@@ -285,7 +293,7 @@ Rolling back means returning **both** halves of JIM to their pre-upgrade state: 
     docker compose stop jim.web jim.worker jim.scheduler
     ```
 
-2. **Restore your pre-upgrade backup**, database and encryption keys together from the same backup set, by the procedure in [Backup & Disaster Recovery](backup-recovery.md#restoring). It restores the database into an empty one, which takes away everything the newer release added as well as everything JIM has written since the upgrade. Go on only once `pg_restore` has finished without reporting an error.
+2. **Restore your pre-upgrade backup**, database and encryption keys together from the same backup set, by the procedure in [Backup & Disaster Recovery](backup-recovery.md#restoring). It restores into an empty database, taking away everything the newer release added and everything JIM has written since. Go on only once `pg_restore` has finished without reporting an error.
 
 3. **Point `JIM_VERSION` back** at the previous release in `.env`, and put back any compose file you replaced:
 
@@ -321,7 +329,7 @@ Rolling back means returning **both** halves of JIM to their pre-upgrade state: 
     docker inspect -f '{{index .Config.Labels "com.docker.compose.project.config_files"}}' jim.web
     ```
 
-5. **Verify** as you would after an upgrade, per [Check it worked](#verifying), and re-enable your Schedules.
+5. **Verify** as you would after an upgrade, per [Check it worked](#verifying), and resume as its step 5 says.
 
 !!! danger "Do not run an older JIM against an upgraded database"
     Starting the previous version without restoring the database leaves the older application reading a schema built for the newer one. Always restore the backup first, and only by the restore procedure: restoring over the upgraded database (`pg_restore --clean`) leaves part of what the newer release added in place, and the older JIM starts on that mixture without complaint. If you have no usable pre-upgrade backup, do not roll back at all: stay on the new version and resolve the problem there, because an older JIM against a newer schema fails in subtle ways rather than refusing to start.
@@ -333,7 +341,7 @@ Rolling back means returning **both** halves of JIM to their pre-upgrade state: 
 
 - [ ] Release notes reviewed for breaking changes and new configuration.
 - [ ] Upgrade rehearsed in staging.
-- [ ] Enabled Schedules recorded, then disabled.
+- [ ] Synchronisation paused (or enabled Schedules recorded, then disabled).
 - [ ] Running Activities allowed to complete.
 - [ ] Services stopped, then database **and** encryption keys backed up as a matched pair.
 - [ ] Previous images retained for rollback.
@@ -341,7 +349,7 @@ Rolling back means returning **both** halves of JIM to their pre-upgrade state: 
 - [ ] New version confirmed via `/api/v1/health/version`.
 - [ ] Readiness confirmed via `/api/v1/health/ready`.
 - [ ] A Connected System with a stored credential confirmed to connect (proves the keys survived).
-- [ ] **Previously-enabled Schedules re-enabled**, and the next run confirmed to fire.
+- [ ] **Synchronisation resumed** (or those Schedules re-enabled), and the next run confirmed to fire.
 - [ ] PowerShell module upgraded to match.
 
 ## :material-book-open-variant-outline: Related
