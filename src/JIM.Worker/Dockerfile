@@ -47,7 +47,7 @@ RUN echo "apt refresh: ${APT_REFRESH}" \
         libldap-common=2.6.13+dfsg-0ubuntu0.26.04.1 \
         libldap2=2.6.13+dfsg-0ubuntu0.26.04.1 \
         cifs-utils=2:7.4-1ubuntu0.26.04.4 \
-        libgssapi-krb5-2=1.22.1-2ubuntu4.3 \
+        libgssapi-krb5-2=1.22.1-2ubuntu4.4 \
     ); do attempt=$((attempt + 1)); if [ "$attempt" -ge 5 ]; then exit 1; fi; echo "apt: attempt $attempt of 5 failed; trying again in 20 seconds"; sleep 20; done \
     && rm -rf /var/lib/apt/lists/* \
     # Symlink for System.DirectoryServices.Protocols compatibility
