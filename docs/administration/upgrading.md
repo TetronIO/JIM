@@ -209,7 +209,7 @@ Most database upgrades are near-instant; one that rewrites a large table scales 
 
 ## :material-sync: After the upgrade: export rule coverage
 
-From v1.0.0 or earlier, the first synchronisation records which objects each export Synchronisation Rule already covers, and deletes queued before the upgrade still export. Review them first: see [After upgrading](../configuration/deprovisioning.md#after-upgrading).
+From v1.0.0 or earlier, the first synchronisation records each export rule's coverage, and queued deletes still export; where an LDAP Connected System's Delete Behaviour was Disable, they become disables ([After upgrading](../configuration/deprovisioning.md#after-upgrading)).
 
 ## :material-check-decagram-outline: Check it worked {#verifying}
 

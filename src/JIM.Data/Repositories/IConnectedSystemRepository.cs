@@ -398,6 +398,14 @@ public interface IConnectedSystemRepository
     public Task UpdatePendingExportsAsync(IEnumerable<PendingExport> pendingExports);
 
     /// <summary>
+    /// Turns every queued Delete to a Connected System into a Disable, whatever its status, and returns how many. Used
+    /// once, at upgrade, for an LDAP Connected System whose withdrawn Delete Behaviour setting was Disable: v1.0.0 would
+    /// have disabled those accounts, and the Connector now deletes on a Delete.
+    /// </summary>
+    /// <param name="connectedSystemId">The Connected System the Pending Exports are queued for.</param>
+    public Task<int> ConvertQueuedDeletesToDisablesAsync(int connectedSystemId);
+
+    /// <summary>
     /// Records an export batch's results, writing only what they change (#2851); see
     /// <see cref="ISyncRepository.UpdatePendingExportResultsAsync"/>.
     /// </summary>

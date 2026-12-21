@@ -3,6 +3,7 @@
 
 using JIM.Application.Resources;
 using JIM.Application.Localisation;
+using JIM.Connectors;
 using JIM.Connectors.File;
 using JIM.Connectors.Graph;
 using JIM.Connectors.LDAP;
@@ -14,6 +15,7 @@ using JIM.Models.Core;
 using JIM.Models.ExampleData;
 using JIM.Models.Interfaces;
 using JIM.Models.Localisation;
+using JIM.Models.Logic;
 using JIM.Models.Scheduling;
 using JIM.Models.Search;
 using JIM.Models.Security;
@@ -864,6 +866,9 @@ internal class SeedingServer
             await SyncBuiltInMetaverseSchemaAsync();
             await SeedBuiltInSchedulesAsync();
             await SeedBuiltInRolesAsync();
+            // Before the definition sync, which deletes the LDAP Connector's withdrawn Delete Behaviour setting and,
+            // by cascade, the values this reads.
+            await ConvertWithdrawnLdapDeleteBehaviourAsync();
             await SyncBuiltInConnectorDefinitionsAsync();
             await SyncServiceSettingsAsync();
             await EnsureBuiltInExampleDataTemplateAsync();
@@ -985,6 +990,106 @@ internal class SeedingServer
 
         stopwatch.Stop();
         Log.Information($"SyncBuiltInConnectorDefinitionsAsync: Completed in: {stopwatch.Elapsed}");
+    }
+
+    /// <summary>The LDAP Connector setting v1.0.0 had, which turned a Delete export into a disable.</summary>
+    internal const string WithdrawnLdapDeleteBehaviourSetting = "Delete Behaviour";
+
+    /// <summary>Its value that disabled rather than deleted.</summary>
+    internal const string WithdrawnLdapDeleteBehaviourDisable = "Disable";
+
+    /// <summary>The LDAP Connector setting v1.0.0 had, naming the attribute a disable set.</summary>
+    internal const string WithdrawnLdapDisableAttributeSetting = "Disable Attribute";
+
+    /// <summary>
+    /// Carries the LDAP Connector's withdrawn <c>Delete Behaviour = Disable</c> over to the export Synchronisation Rules
+    /// it governed, so an installation upgrading from v1.0.0 goes on disabling leavers' accounts rather than deleting
+    /// them. In v1.0.0 that Connected System setting turned every Delete export to the system into a disable; #2085
+    /// withdrew it and gave the export rule a <see cref="OutboundDeprovisionAction.Disable"/> Deprovisioning Action
+    /// instead. Without this, the rule still saying Delete would delete.
+    /// <para>
+    /// For each LDAP Connected System whose Delete Behaviour is Disable: every export rule whose Deprovisioning Action
+    /// is Delete becomes Disable, recorded as a System-attributed Update Activity with a configuration change saying
+    /// why, and every queued Delete to the system becomes a Disable, since v1.0.0 would have disabled it. Disconnect
+    /// rules are left alone: they never exported a Delete. Each system's changes are logged as a warning too.
+    /// </para>
+    /// <para>
+    /// Runs before <see cref="SyncBuiltInConnectorDefinitionsAsync"/>, which deletes the withdrawn setting and, by
+    /// cascade, the values read here; from then on there is nothing to convert, so this runs at most once per
+    /// installation and is a single lookup on every later startup.
+    /// </para>
+    /// </summary>
+    internal async Task ConvertWithdrawnLdapDeleteBehaviourAsync()
+    {
+        var ldapDefinition = await Application.ConnectedSystems.GetConnectorDefinitionAsync(ConnectorConstants.LdapConnectorName);
+        if (ldapDefinition == null || ldapDefinition.Settings.All(s => s.Name != WithdrawnLdapDeleteBehaviourSetting))
+            return;
+
+        var ldapSystems = (await Application.Repository.ConnectedSystems.GetConnectedSystemsWithConnectorDefinitionsAsync())
+            .Where(cs => cs.ConnectorDefinition?.Name == ConnectorConstants.LdapConnectorName)
+            .ToList();
+
+        foreach (var ldapSystem in ldapSystems)
+        {
+            var connectedSystem = await Application.Repository.ConnectedSystems.GetConnectedSystemAsync(ldapSystem.Id);
+            if (connectedSystem == null)
+                continue;
+
+            var deleteBehaviour = connectedSystem.SettingValues
+                .FirstOrDefault(v => v.Setting?.Name == WithdrawnLdapDeleteBehaviourSetting)?.StringValue;
+            if (!string.Equals(deleteBehaviour, WithdrawnLdapDeleteBehaviourDisable, StringComparison.Ordinal))
+                continue;
+
+            var disableAttribute = connectedSystem.SettingValues
+                .FirstOrDefault(v => v.Setting?.Name == WithdrawnLdapDisableAttributeSetting)?.StringValue;
+
+            var ruleIdsToConvert = (await Application.Repository.ConnectedSystems.GetSyncRulesAsync(connectedSystem.Id, includeDisabledSyncRules: true))
+                .Where(r => r.Direction == SyncRuleDirection.Export && r.OutboundDeprovisionAction == OutboundDeprovisionAction.Delete)
+                .Select(r => r.Id)
+                .ToList();
+
+            var queuedDeletesConverted = await Application.Repository.ConnectedSystems.ConvertQueuedDeletesToDisablesAsync(connectedSystem.Id);
+
+            var changeReason = $"Upgraded by JIM: Connected System '{connectedSystem.Name}' had the LDAP Connector's withdrawn " +
+                               "Delete Behaviour setting at Disable, which turned this rule's Delete into a disable, so its " +
+                               "Deprovisioning Action is now Disable and leavers are still disabled, not deleted.";
+
+            var rulesConverted = new List<string>();
+            foreach (var ruleId in ruleIdsToConvert)
+            {
+                // Loaded on its own, tracked, as UpdateSyncRuleAsync requires.
+                var rule = await Application.Repository.ConnectedSystems.GetSyncRuleAsync(ruleId);
+                if (rule == null)
+                    continue;
+
+                rule.OutboundDeprovisionAction = OutboundDeprovisionAction.Disable;
+                await Application.Repository.ConnectedSystems.UpdateSyncRuleAsync(rule);
+
+                var activity = new JIM.Models.Activities.Activity
+                {
+                    TargetName = rule.Name,
+                    TargetContext = connectedSystem.Name,
+                    TargetType = ActivityTargetType.SynchronisationRule,
+                    TargetOperationType = ActivityTargetOperationType.Update,
+                    ParentActivityId = await GetOrCreateSeedingActivityAsync()
+                };
+                await Application.Activities.CreateActivityWithTriadAsync(activity, ActivityInitiatorType.System, null, "System");
+                await Application.ConnectedSystems.CaptureSyncRuleConfigurationChangeAsync(activity, rule.Id, recordsAwaitingSynchronisation: false, changeReason: changeReason);
+                await Application.Activities.CompleteActivityAsync(activity);
+                rulesConverted.Add(rule.Name);
+            }
+
+            Log.Warning("ConvertWithdrawnLdapDeleteBehaviourAsync: Connected System {ConnectedSystem} ({Id}) had the LDAP Connector's withdrawn Delete Behaviour setting at Disable. " +
+                        "Its export Synchronisation Rules {Rules} now have the Deprovisioning Action Disable instead of Delete, and {QueuedDeletes} queued Delete(s) to it are now Disable(s), so leavers are still disabled, not deleted.",
+                connectedSystem.Name, connectedSystem.Id, rulesConverted, queuedDeletesConverted);
+
+            // v1.0.0 set the attribute this named; the Connector now disables by directory type (userAccountControl for
+            // Active Directory and Samba AD, nsAccountLock for 389 Directory Server, pwdAccountLockedTime for OpenLDAP).
+            if (!string.IsNullOrWhiteSpace(disableAttribute) && !string.Equals(disableAttribute, "userAccountControl", StringComparison.OrdinalIgnoreCase))
+                Log.Warning("ConvertWithdrawnLdapDeleteBehaviourAsync: Connected System {ConnectedSystem} ({Id}) disabled accounts by setting {DisableAttribute}. " +
+                            "The LDAP Connector now disables by directory type instead, so check that a disable reaches this directory as intended.",
+                    connectedSystem.Name, connectedSystem.Id, disableAttribute);
+        }
     }
 
     /// <summary>
