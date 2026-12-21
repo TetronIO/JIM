@@ -1,0 +1,12 @@
+[
+  {
+    "upstream": "keycloak/keycloak#44143",
+    "issue": 3363,
+    "reason": "Keycloak signing tokens with ML-DSA, so JIM's ML-DSA sign-in can be tried against a real identity provider"
+  },
+  {
+    "upstream": "AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet#3725",
+    "issue": 3323,
+    "reason": "IdentityModel defining a hash for at_hash on ML-DSA-signed ID tokens"
+  }
+]

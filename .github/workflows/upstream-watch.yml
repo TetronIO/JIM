@@ -1,0 +1,60 @@
+# Comments on a JIM issue when the upstream issue it waits on closes.
+#
+# Why this exists: some JIM issues can only move once another project closes an issue of
+# its own (#3363 waits on Keycloak signing tokens with ML-DSA; #3323 waits on IdentityModel
+# defining a hash for at_hash on ML-DSA tokens). Nothing else tells us when that happens:
+# the images or packages involved are not on Dependabot, and a personal GitHub subscription
+# depends on one person's inbox.
+#
+# How: .github/upstream-watch.json lists each pair. Weekly, check-upstream-issues.ps1 reads
+# every upstream issue and, once one is closed, posts one comment on the JIM issue waiting on
+# it (a hidden marker stops a second). Anyone watching that issue is notified.
+#
+# Built to be deleted: an entry whose JIM issue is closed fails the run until it is removed,
+# and an empty list fails the run saying to delete this workflow, its script and tests, and
+# the "Upstream issue watch" section of engineering/DEVELOPER_GUIDE.md. A pull request that
+# changes the list or the script runs it as a dry run, so a bad entry is caught before merge.
+#
+# Runs on GitHub-hosted runners: it needs nothing from ours, and GITHUB_TOKEN can read public
+# repositories and comment on this one.
+
+name: "JIM Bot: Upstream issue watch"
+
+on:
+  schedule:
+    # Weekly: nothing upstream here moves faster than a release cycle. Off the hour, where
+    # scheduled runs queue behind everyone else's.
+    - cron: '41 6 * * 1'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/upstream-watch.json'
+      - '.github/scripts/check-upstream-issues.ps1'
+      - '.github/workflows/upstream-watch.yml'
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: upstream-watch-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+
+      - name: Check the watched upstream issues
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          # A pull request only checks the list; it never comments.
+          DRY_RUN: ${{ github.event_name == 'pull_request' }}
+        run: |
+          if ($env:DRY_RUN -eq 'true') { ./.github/scripts/check-upstream-issues.ps1 -DryRun }
+          else { ./.github/scripts/check-upstream-issues.ps1 }
+          exit $LASTEXITCODE
