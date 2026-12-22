@@ -8,8 +8,10 @@
 # Neither scenario uses a directory, so no lab is needed: the runner brings up JIM, with OpenLDAP as the (unused)
 # directory, and the scenarios talk to the tenant. The harness signs in as the CI app through its federated
 # credential, which trusts GitHub's OIDC token for the jim-entra-tenant environment only; no Graph secret is stored
-# anywhere. That sign-in can rotate the credentials of an app holding User Administrator in the test tenant, so the
-# environment requires a reviewer's approval for every run: whoever can push a branch cannot use it unapproved.
+# anywhere. The environment has no required reviewers, so a run starts at once: the tenant is used only for this testing and
+# costs nothing to run against. What protects it is write access to the repository: dispatching needs it, and GitHub
+# gives a pull request from a fork no OIDC token. Anyone given write access can therefore rotate the credentials of an
+# app holding User Administrator in the test tenant; restore the reviewer before giving it to someone who should not.
 #
 # Triggers: workflow_dispatch only. NEVER pull_request or push.
 #
