@@ -51,7 +51,7 @@ answers:
 ```
 
 - **Disconnect** (default): JIM breaks the join and leaves the object in place in the Connected System. Nothing is exported: a change queued for the object while it was in scope, and not yet exported, is withdrawn by the next export run rather than written to an object JIM no longer manages.
-- **Disable**: JIM queues a disable, and the next export run disables the object the way its Connected System disables an account; JIM then breaks the join and leaves the object in place, unable to sign in. If the person comes back into scope, an [Object Matching Rule](object-matching-rules.md) on the Connected System rejoins them to the disabled account, and JIM re-enables it where the rule says so ([Re-enabling a returning person's account](#re-enable)). Only offered where the Connector can disable an account: the [LDAP Connector](../connectors/jim-ldap-connector.md) on Active Directory, Samba AD, 389 Directory Server and OpenLDAP, and any LDAP directory with a Disable Attribute, and the [Microsoft Entra ID Connector](../connectors/jim-graph-connector.md) for users. A group cannot be disabled, so a rule for groups deprovisions with Delete or Disconnect.
+- **Disable**: JIM queues a disable, and the next export run disables the object the way its Connected System disables an account; JIM then breaks the join and leaves the object in place, unable to sign in. If the person comes back into scope, an [Object Matching Rule](object-matching-rules.md) on the Connected System rejoins them to the disabled account, and JIM re-enables it where the rule says so ([how](re-enabling-accounts.md)). Only offered where the Connector can disable an account: the [LDAP Connector](../connectors/jim-ldap-connector.md) on Active Directory, Samba AD, 389 Directory Server and OpenLDAP, and any LDAP directory with a Disable Attribute, and the [Microsoft Entra ID Connector](../connectors/jim-graph-connector.md) for users. A group cannot be disabled, so a rule for groups deprovisions with Delete or Disconnect.
 - **Delete**: JIM queues a delete so the object is removed from the Connected System on the next export run.
 
 A Run Profile's **Max Deletes** limit counts disables as well as deletes.
@@ -80,21 +80,6 @@ The LDAP Connector disables an account the way its directory type does, unless t
 | Any other LDAP directory | None: the disable fails, naming these settings |
 
 With both set, JIM writes Disable Value to that attribute instead, on any directory type: `loginDisabled` and `TRUE` for NetIQ eDirectory, say. Saving refuses one without the other, `userAccountControl` (a flag word), and an attribute missing from the schema JIM last read. To re-enable a returning person's account, JIM undoes the same method: it clears the bit, removes the attribute, or, with **Enable Value** set, writes that to Disable Attribute (`FALSE`, say). Saving refuses an Enable Value with no Disable Attribute, or one the same as Disable Value.
-
-## :material-account-lock-open-outline: Re-enabling a returning person's account {#re-enable}
-
-An export rule set to **Disable** has a **Re-enable when the person returns** setting. With it on, JIM re-enables an account it disabled once the rule covers the person again, whether the account is rejoined or was never disconnected. The re-enable goes out with the person's other changes on the next export run.
-
-- **It is on for a new rule, and off for a rule that existed before the setting did.** Review those rules after upgrading. A returning person's account comes back with its old password and any group memberships it still has.
-- **Only accounts JIM disabled are re-enabled.** One an administrator disabled is left alone, as is one JIM disabled before the upgrade that added the setting. When an import shows an account going from disabled to enabled, JIM forgets that it disabled it, so disabling it by hand afterwards stands.
-- **An Attribute Flow that sets the enabled state decides instead**, whichever covering rule it belongs to: `userAccountControl` on Active Directory, `accountEnabled` on Microsoft Entra ID, or the Disable Attribute.
-- **Turning it on also covers people who have already returned** and whose accounts JIM disabled, when they are next synchronised.
-
-JIM cannot tell these cases apart, so check them by hand:
-
-- An administrator decides that an account JIM disabled must stay disabled. JIM re-enables it if the person returns. Turn the setting off, or flow the enabled state.
-- An account was enabled between two imports, so JIM never read it as disabled. JIM still counts it as one it disabled.
-- The [Connector Space](connector-space.md) was cleared. The record goes with it, so its accounts stay disabled.
 
 ## :material-backup-restore: What a rule wrote, when the object stays
 
