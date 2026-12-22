@@ -1,6 +1,6 @@
-# Detects when newer versions of the apt packages pinned in production
-# Dockerfiles are available in the base image's Ubuntu archive, and raises a PR
-# bumping them for evaluation.
+# Detects when newer versions of the apt packages pinned in the repository's
+# Dockerfiles (production and test images) are available in the base image's
+# Ubuntu archive, and raises a PR bumping them for evaluation.
 #
 # These pins (libldap2, cifs-utils, libgssapi-krb5-2, ...) are invisible to
 # Dependabot (its docker ecosystem only parses FROM lines) and to the CI base

@@ -3,7 +3,7 @@
 
 <#
 .SYNOPSIS
-    Detects when newer versions of the apt packages pinned in production
+    Detects when newer versions of the apt packages pinned in the repository's
     Dockerfiles are available in the base image's archive, and (optionally)
     rewrites the pins in place so a bump can be proposed for evaluation.
 
@@ -19,10 +19,13 @@
 
     This script closes that gap:
 
-      1. Discovers production Dockerfiles (the `# jim-compliance: production-image`
-         directive, same convention as discover-base-images.ps1).
-      2. Parses each pinned `pkg=version` line and associates it with the base
-         image of the build stage it is installed in (resolving stage aliases).
+      1. Discovers every Dockerfile that pins apt packages: the production
+         images and the test images alike, since a superseded pin breaks a test
+         image's build too. The remoting harness's did when Ubuntu released krb5
+         security updates on 2026-12-21, with no bump proposed (#3362).
+      2. Parses each `pkg=version` an `apt-get install` names (AptPins.ps1) and
+         associates it with the base image of the build stage it is installed
+         in, resolving stage aliases and FROM ${ARG} defaults.
       3. For each base image, pulls it and queries the archive Candidate version
          for every pinned package (`apt-cache policy`). A pin is "behind" when the
          Candidate is strictly greater than the pin (`dpkg --compare-versions`).
@@ -30,7 +33,7 @@
          (`apt-get install --dry-run`), so a proposed bump is one we have proven
          resolvable, not just a version string. This matters because CI does not
          build the JIM images on a PR; the bot must not propose an unbuildable pin.
-      5. Validates that each Dockerfile's pins, AS A SET, still resolve in its
+      5. Validates that each build stage's pins, AS A SET, still resolve in its
          base image, which is the ground truth for "can this image still be
          built at all". Nothing else in CI answers that: build-and-test compiles
          and runs tests rather than building the production images, and the
@@ -81,9 +84,11 @@ function Test-DockerAvailable {
     if (-not $?) { throw 'docker is not on PATH; this script needs Docker to query base images.' }
 }
 
-# --- Discover production Dockerfiles and parse their apt pins ----------------
+# --- Discover Dockerfiles and parse their apt pins ---------------------------
 
 $repoRoot = (Get-Location).Path
+
+. (Join-Path $PSScriptRoot 'AptPins.ps1')
 
 $dockerfiles = Get-ChildItem -Path $repoRoot -Recurse -File -Filter 'Dockerfile' -Force |
     Where-Object {
@@ -103,48 +108,27 @@ $dockerfiles = Get-ChildItem -Path $repoRoot -Recurse -File -Filter 'Dockerfile'
 $pins = @()
 
 foreach ($dockerfile in $dockerfiles) {
+    # Every Dockerfile that pins apt packages, test images included: a superseded pin breaks a test image's build as
+    # surely as a production one's (#3362). Each pin is attributed to the external base image of the build stage
+    # that installs it (see AptPins.ps1).
     $content = Get-Content -Path $dockerfile.FullName -Raw
-    if ($content -notmatch '(?m)^#\s*jim-compliance:\s*production-image\s*$') { continue }
-
     $relativePath = [IO.Path]::GetRelativePath($repoRoot, $dockerfile.FullName) -replace '\\', '/'
 
-    # Walk the file, tracking the current stage's external base image so each pin
-    # is attributed to the image it is actually installed into. Stage aliases
-    # (FROM x AS y) are resolved transitively to their external image ref.
-    $aliasToImage = @{}
-    $currentImage = $null
-
-    foreach ($line in ($content -split "`n")) {
-        if ($line -match '^\s*FROM\s+(\S+)(?:\s+AS\s+(\S+))?') {
-            $fromRef = $matches[1]
-            $alias   = $matches[2]
-            $resolved = if ($aliasToImage.ContainsKey($fromRef)) { $aliasToImage[$fromRef] } else { $fromRef }
-            $currentImage = $resolved
-            if ($alias) { $aliasToImage[$alias] = $resolved }
-            continue
-        }
-
-        # Pinned apt package: a line that is just "<pkg>=<version>" (optionally
-        # with a trailing backslash). Package names are lower-case; versions
-        # contain at least one digit. This deliberately ignores unpinned packages
-        # (no '=') and shell assignments like ENV/ARG (uppercase / not bare).
-        if ($line -match '^\s*([a-z][a-z0-9.+-]+)=([^\s\\]+)\s*\\?\s*$') {
-            $pkg = $matches[1]
-            $ver = $matches[2]
-            if ($ver -notmatch '\d') { continue }
-            if (-not $currentImage -or $currentImage -eq 'scratch' -or $currentImage -match '^\$\{') { continue }
-            $pins += [pscustomobject]@{
-                dockerfile = $relativePath
-                package    = $pkg
-                version    = $ver
-                image_ref  = $currentImage
-            }
+    foreach ($pin in @(Get-DockerfileAptPin -Content $content -Path $relativePath)) {
+        $pins += [pscustomobject]@{
+            dockerfile = $relativePath
+            package    = $pin.package
+            version    = $pin.version
+            image_ref  = $pin.image_ref
+            # Each stage's pins are installed together, so they are probed together: one stage's need not resolve
+            # alongside another's.
+            pin_set    = "$relativePath#$($pin.stage)"
         }
     }
 }
 
 if ($pins.Count -eq 0) {
-    Write-Host 'No pinned apt packages found in any production Dockerfile. Nothing to check.'
+    Write-Host 'No pinned apt packages found in any Dockerfile. Nothing to check.'
     exit 0
 }
 
@@ -156,10 +140,10 @@ Test-DockerAvailable
 
 # --- Query each base image's archive for candidate versions -----------------
 
-# In-container script: for each "pkg|pinned|dockerfile" spec, emit one
+# In-container script: for each "pkg|pinned|dockerfile#stage" spec, emit one
 # "RESULT|pkg|pinned|candidate|newer|installable|security" line, then one
-# "PINSET|dockerfile|yes|no|detail" line per Dockerfile saying whether that
-# file's pins still resolve together. Runs as root (the .NET base images default
+# "PINSET|dockerfile#stage|yes|no|detail" line per build stage saying whether
+# that stage's pins still resolve together. Runs as root (the .NET base images default
 # to a non-root user, which cannot run apt).
 #
 # The pins are probed as a set, not one at a time, because that is what the image
@@ -232,8 +216,8 @@ foreach ($group in ($pins | Group-Object image_ref)) {
     docker image inspect $imageRef *> $null
     if ($LASTEXITCODE -ne 0) { throw "base image not available locally and could not be pulled: $imageRef" }
 
-    $specs = @($group.Group | ForEach-Object { "$($_.package)|$($_.version)|$($_.dockerfile)" })
-    $groupDockerfiles = @($group.Group | Select-Object -ExpandProperty dockerfile -Unique)
+    $specs = @($group.Group | ForEach-Object { "$($_.package)|$($_.version)|$($_.pin_set)" } | Select-Object -Unique)
+    $groupDockerfiles = @($group.Group | Select-Object -ExpandProperty pin_set -Unique)
 
     # Pass the script as a `bash -c` argument with the specs as positional
     # parameters ($@). This is more portable than piping the script on stdin
@@ -264,7 +248,8 @@ foreach ($group in ($pins | Group-Object image_ref)) {
             $f = $rln.Trim() -split '\|', 4
             $pinSets += [pscustomobject]@{
                 image_ref   = $imageRef
-                dockerfile  = $f[1]
+                dockerfile  = ($f[1] -split '#')[0]
+                pin_set     = $f[1]
                 installable = ($f[2] -eq 'yes')
                 detail      = $f[3]
             }
@@ -292,6 +277,9 @@ if ($queryFailures.Count -gt 0) {
 
 # --- Report -----------------------------------------------------------------
 
+# A package pinned at the same version in two stages that share a base image (the remoting harness's python3-pip)
+# is one finding, not two.
+$results = @($results | Sort-Object image_ref, package, pinned -Unique)
 $updates = @($results | Where-Object { $_.newer -and $_.installable -eq 'yes' })
 $blocked = @($results | Where-Object { $_.newer -and $_.installable -eq 'no' })
 
@@ -303,9 +291,11 @@ $blocked = @($results | Where-Object { $_.newer -and $_.installable -eq 'no' })
 function Publish-BumpProposal {
     $bodyLines = @('| Dockerfile | Package | Pinned | Available | Source |', '| --- | --- | --- | --- | --- |')
     foreach ($u in $updates) {
-        foreach ($pin in ($pins | Where-Object { $_.image_ref -eq $u.image_ref -and $_.package -eq $u.package })) {
+        $files = @($pins | Where-Object { $_.image_ref -eq $u.image_ref -and $_.package -eq $u.package -and $_.version -eq $u.pinned } |
+            Select-Object -ExpandProperty dockerfile -Unique)
+        foreach ($file in $files) {
             $src = if ($u.security) { '`-security`' } else { 'updates' }
-            $bodyLines += "| $($pin.dockerfile) | $($u.package) | $($u.pinned) | $($u.candidate) | $src |"
+            $bodyLines += "| $file | $($u.package) | $($u.pinned) | $($u.candidate) | $src |"
         }
     }
 
@@ -319,15 +309,15 @@ function Publish-BumpProposal {
     Write-Host ''
     Write-Host 'Applying validated bumps to Dockerfiles ...'
     foreach ($u in $updates) {
-        foreach ($pin in ($pins | Where-Object { $_.image_ref -eq $u.image_ref -and $_.package -eq $u.package -and $_.version -eq $u.pinned })) {
-            $path = Join-Path $repoRoot $pin.dockerfile
+        $files = @($pins | Where-Object { $_.image_ref -eq $u.image_ref -and $_.package -eq $u.package -and $_.version -eq $u.pinned } |
+            Select-Object -ExpandProperty dockerfile -Unique)
+        foreach ($file in $files) {
+            $path = Join-Path $repoRoot $file
             $text = Get-Content -Path $path -Raw
-            $old  = "$($u.package)=$($u.pinned)"
-            $new  = "$($u.package)=$($u.candidate)"
-            if ($text.Contains($old)) {
-                $text = $text.Replace($old, $new)
-                Set-Content -Path $path -Value $text -NoNewline
-                Write-Host "  $($pin.dockerfile): $old -> $new"
+            $updated = Update-DockerfileAptPin -Content $text -Package $u.package -From $u.pinned -To $u.candidate
+            if ($updated -ne $text) {
+                Set-Content -Path $path -Value $updated -NoNewline
+                Write-Host "  ${file}: $($u.package)=$($u.pinned) -> $($u.candidate)"
             }
         }
     }
@@ -355,7 +345,7 @@ $unbuildable = @($pinSets | Where-Object { -not $_.installable })
 Write-Host '== pinned set installability =='
 foreach ($ps in $pinSets) {
     $verdict = if ($ps.installable) { 'resolves' } else { "CANNOT BE INSTALLED: $($ps.detail)" }
-    Write-Host ("  {0,-32} {1}" -f $ps.dockerfile, $verdict)
+    Write-Host ("  {0,-48} {1}" -f $ps.pin_set, $verdict)
 }
 Write-Host ''
 
@@ -363,7 +353,7 @@ if ($env:GITHUB_OUTPUT) {
     "has_updates=$($updates.Count -gt 0)".ToLowerInvariant() | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
     "update_count=$($updates.Count)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
     "unbuildable=$($unbuildable.Count -gt 0)".ToLowerInvariant() | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-    "unbuildable_dockerfiles=$(@($unbuildable | Select-Object -ExpandProperty dockerfile) -join ', ')" |
+    "unbuildable_dockerfiles=$(@($unbuildable | Select-Object -ExpandProperty dockerfile -Unique) -join ', ')" |
         Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 }
 
@@ -380,7 +370,7 @@ if ($updates.Count -eq 0) {
 if ($unbuildable.Count -gt 0) {
     Write-Host ''
     Write-Host "FATAL: $($unbuildable.Count) Dockerfile(s) pin a package set that can no longer be installed in the base image:"
-    foreach ($ps in $unbuildable) { Write-Host "  $($ps.dockerfile) [$($ps.image_ref)]: $($ps.detail)" }
+    foreach ($ps in $unbuildable) { Write-Host "  $($ps.pin_set) [$($ps.image_ref)]: $($ps.detail)" }
     Write-Host 'That image cannot be built from the current pins, so this is reported loudly rather than'
     Write-Host 'left to surface at release time. Land the bump above (or correct the pins by hand) to clear it.'
     exit 3
