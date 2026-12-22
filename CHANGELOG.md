@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- 🔄 JIM is now distributed under the Tetron Software Licence Agreement v2.1, which updates Tetron's company address; the terms are otherwise unchanged from v2.0.
+
 ## [1.1.0] - 2026-12-21
 
 ### Added
