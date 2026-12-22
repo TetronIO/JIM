@@ -501,7 +501,14 @@ public enum ActivityRunProfileExecutionItemSyncOutcomeType
     /// confirmation, nothing is sent again, and the next import judges them again. Once the window has passed, a change
     /// an import still does not show is reported as <see cref="ExportFailed"/>.
     /// </summary>
-    ExportAwaitingConfirmation
+    ExportAwaitingConfirmation,
+
+    /// <summary>
+    /// The Pending Export queued for a returning person also re-enables their account (#3356), which JIM disabled when they
+    /// left. Recorded beneath the Pending Export's own outcome, whose count of attribute changes may be none, and in a preview
+    /// for what the next synchronisation would queue.
+    /// </summary>
+    AccountReEnableQueued
 }
 
 /// <summary>

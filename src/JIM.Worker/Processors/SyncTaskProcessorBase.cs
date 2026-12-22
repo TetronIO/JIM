@@ -4492,6 +4492,9 @@ public abstract class SyncTaskProcessorBase
                     // Snapshot PE attribute changes so the Causality Tree can render detail
                     // even after the PendingExport is deleted during export confirmation
                     await SnapshotPendingExportChangesAsync(peOutcome, pendingExport);
+                    if (pendingExport.ReEnablesAccount)
+                        SyncOutcomeBuilder.AddChildOutcome(originatingRpei, peOutcome, ActivityRunProfileExecutionItemSyncOutcomeType.AccountReEnableQueued,
+                            targetEntityId: pendingExport.Id, targetEntityDescription: peOutcome.TargetEntityDescription, detailMessage: peDetailMessage);
                 }
             }
             else if (_syncOutcomeTrackingLevel == ActivityRunProfileExecutionItemSyncOutcomeTrackingLevel.Standard
@@ -4524,6 +4527,9 @@ public abstract class SyncTaskProcessorBase
                         stagedChangeType: pe.ChangeType);
 
                     await SnapshotPendingExportChangesAsync(peOutcome, pe);
+                    if (pe.ReEnablesAccount)
+                        SyncOutcomeBuilder.AddRootOutcome(standardRpei, ActivityRunProfileExecutionItemSyncOutcomeType.AccountReEnableQueued,
+                            targetEntityId: pe.Id, targetEntityDescription: peOutcome.TargetEntityDescription, detailMessage: peOutcome.DetailMessage);
                 }
             }
 

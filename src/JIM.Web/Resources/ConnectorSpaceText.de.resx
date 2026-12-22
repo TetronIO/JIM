@@ -498,6 +498,9 @@
   <data name="PexExplainNotInSystem" xml:space="preserve">
     <value>Das referenzierte Objekt hat kein Objekt im verbundenen System. Es liegt außerhalb des Geltungsbereichs jeder Synchronisierungsregel für dieses System oder wurde nicht provisioniert. Der Verweis kann erst geschrieben werden, wenn das der Fall ist.</value>
   </data>
+  <data name="PexReEnablesAccount" xml:space="preserve">
+    <value>Dieser Export aktiviert das Konto wieder. JIM hat es deaktiviert, als die Person ausschied, und sie ist nun zurückgekehrt.</value>
+  </data>
   <data name="PexAttributeChanges" xml:space="preserve">
     <value>Attributänderungen</value>
   </data>

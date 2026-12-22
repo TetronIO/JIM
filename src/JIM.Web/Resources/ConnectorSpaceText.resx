@@ -662,6 +662,10 @@
     <value>The referenced object has no Connected System Object in this Connected System. It is out of scope for every Synchronisation Rule into this system, or has not been provisioned. The reference cannot be written until it is.</value>
     <comment>Tooltip explaining the reason</comment>
   </data>
+  <data name="PexReEnablesAccount" xml:space="preserve">
+    <value>This export re-enables the account. JIM disabled it when the person left, and they have now returned.</value>
+    <comment>Note on a Pending Export for a returning person's account.</comment>
+  </data>
   <data name="PexAttributeChanges" xml:space="preserve">
     <value>Attribute Changes</value>
     <comment>Attribute table title</comment>

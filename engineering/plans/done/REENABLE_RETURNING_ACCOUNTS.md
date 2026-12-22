@@ -1,6 +1,6 @@
 # Re-enabling a Returning Person's Account
 
-- **Status:** Doing
+- **Status:** Done
 - **Issue:** [#3356](https://github.com/TetronIO/JIM/issues/3356)
 - **Created:** 2026-12-22
 

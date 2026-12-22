@@ -213,6 +213,10 @@ public static class OutcomeDisplayMap
         [ActivityRunProfileExecutionItemSyncOutcomeType.WouldStageDisableExport] =
             () => new OutcomeDisplay(CausalityText.OutcomeWouldStageDisableExportLabel, CausalityTone.Warning, Icons.Material.Filled.Block,
                 CausalityText.OutcomeWouldStageDisableExportClause),
+        // An account coming back is worth noticing, not a problem (#3356).
+        [ActivityRunProfileExecutionItemSyncOutcomeType.AccountReEnableQueued] =
+            () => new OutcomeDisplay(CausalityText.OutcomeAccountReEnableQueuedLabel, CausalityTone.Info, Icons.Material.Filled.LockOpen,
+                CausalityText.OutcomeAccountReEnableQueuedClause),
         [ActivityRunProfileExecutionItemSyncOutcomeType.WouldRemainJoined] =
             () => new OutcomeDisplay(CausalityText.OutcomeWouldRemainJoinedLabel, CausalityTone.Success, Icons.Material.Filled.Link,
                 CausalityText.OutcomeWouldRemainJoinedClause),

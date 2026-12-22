@@ -5037,7 +5037,9 @@ public class ExportEvaluationServer
                 {
                     var entry = await BuildStagingPreviewEntryAsync(this, cache, mvo, exportRule, groupCso, changedAttributes, removedAttributes,
                         recallSemantics: recall != null, groupCreate, group.ClashedAttributeIds,
-                        stageEveryMapping: fullSends != null && groupCso != null && fullSends.Contains((groupCso.Id, exportRule.Id)));
+                        stageEveryMapping: fullSends != null && groupCso != null && fullSends.Contains((groupCso.Id, exportRule.Id)),
+                        // Asked once for the account, of its first rule, though every covering rule has a say in the answer (#3356).
+                        reEnableCoveringRules: recall == null && ReferenceEquals(exportRule, group.OrderedRules[0]) ? group.OrderedRules : null);
                     result.Entries.Add(entry);
                     groupCreate |= entry.EffectiveChangeType == PendingExportChangeType.Create;
                 }
@@ -5244,7 +5246,8 @@ public class ExportEvaluationServer
         bool recallSemantics,
         bool groupCreate = false,
         IReadOnlySet<int>? clashedAttributeIds = null,
-        bool stageEveryMapping = false)
+        bool stageEveryMapping = false,
+        IReadOnlyCollection<SyncRule>? reEnableCoveringRules = null)
     {
         // Read-only lookup (the preview never writes): needed for the same reason as the real staging
         // path - telling a never-sent Create apart from one already sent and awaiting confirmation.
@@ -5373,9 +5376,16 @@ public class ExportEvaluationServer
             queuedPendingExport, existingCso, effectiveChangeType, evaluatedChangeCount, attributeChanges, noNetChangeSkippedChanges,
             exportRule.ConnectedSystemObjectType);
 
+        // As the run decides it (#3356), and as it leaves a re-enable already queued with nothing else to add.
+        var reEnablesAccount = reEnableCoveringRules != null && effectiveChangeType == PendingExportChangeType.Update && effectiveExistingCso != null &&
+                               _syncEngine.ShouldReEnableReturningAccount(effectiveExistingCso, reEnableCoveringRules,
+                                   cache.DisableAttributeNames.GetValueOrDefault(exportRule.ConnectedSystemId)) &&
+                               (attributeChanges.Count > 0 || !await IsReEnableAlreadyQueuedAsync(effectiveExistingCso.Id, null, null));
+
         return new OutboundPreviewEntry
         {
             Kind = OutboundPreviewEntryKind.Staging,
+            ReEnablesAccount = reEnablesAccount,
             MetaverseObjectId = mvo.Id,
             SyncRuleId = exportRule.Id,
             SyncRuleName = exportRule.Name,

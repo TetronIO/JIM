@@ -123,8 +123,8 @@
     Test 11b: Provisioned CSO + Disable action, then a rehire (issue #2085)
         - Assert: Disable Pending Export staged; after export the directory account is kept and disabled
           (userAccountControl, nsAccountLock or pwdAccountLockedTime by directory type), the CSO disconnected and
-          nothing left pending; re-adding the HR record rejoins the disabled account (and on Active Directory
-          the userAccountControl flow re-enables it)
+          nothing left pending; re-adding the HR record rejoins the disabled account and re-enables it: through
+          the userAccountControl flow on Active Directory, by JIM undoing its disable elsewhere (#3356)
 
     The DeprovisionActions step runs Tests 8-11b together.
 
@@ -1071,13 +1071,14 @@ function Invoke-DeprovisionActionTest {
             $testResults.Steps += @{ Name = $StepName; Success = $false; Error = "Rehire did not rejoin the disabled account (join '$($rehired.joinType)')" }
             throw "$TestName Assert 5 failed: the rehire did not rejoin the disabled account (join '$($rehired.joinType)')"
         }
-        # Only Active Directory's userAccountControl flow re-enables in this lab's rules; the RFC directories' rules flow
-        # no lock attribute, so their accounts stay locked until an administrator or a flow clears it.
-        if ("$($DirectoryConfig.DirectoryType)" -in 'SambaAD', 'ActiveDirectory' -and (Test-DirectoryAccountDisabled -SamAccountName $SamAccountName)) {
+        # On every directory (#3356): the rule re-enables on return, the default for a rule created on this version. Active
+        # Directory's userAccountControl flow decides there; the RFC directories' rules flow no lock attribute, so on those
+        # it is JIM undoing its own disable.
+        if (Test-DirectoryAccountDisabled -SamAccountName $SamAccountName) {
             $testResults.Steps += @{ Name = $StepName; Success = $false; Error = "Rehired account still disabled" }
             throw "$TestName Assert 5 failed: the rehired account $SamAccountName is still disabled"
         }
-        Write-Host "  PASSED: Rehire rejoined the disabled account" -ForegroundColor Green
+        Write-Host "  PASSED: Rehire rejoined the disabled account and it is enabled again" -ForegroundColor Green
 
         $testResults.Steps += @{ Name = $StepName; Success = $true }
         return

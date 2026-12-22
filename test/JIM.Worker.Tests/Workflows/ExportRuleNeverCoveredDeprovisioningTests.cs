@@ -423,8 +423,11 @@ public class ExportRuleNeverCoveredDeprovisioningTests : WorkflowTestBase
     {
         var (arrangement, connector) = await ArrangeDisabledLeaverAsync(reEnable: true, joinKept: true);
 
+        SyncRepo.SetSyncOutcomeTrackingLevel(ActivityRunProfileExecutionItemSyncOutcomeTrackingLevel.Detailed);
         await MoveJaneToAsync(arrangement, Staff);
-        await RunFullSyncAsync(arrangement.Hr, "Jane returns");
+        var activity = await RunFullSyncAsync(arrangement.Hr, "Jane returns");
+        Assert.That(activity.RunProfileExecutionItems.SelectMany(i => i.SyncOutcomes).Count(o => o.OutcomeType == ActivityRunProfileExecutionItemSyncOutcomeType.AccountReEnableQueued),
+            Is.EqualTo(1), "the run says the account will be re-enabled");
         await AssertReEnableQueuedThenSentAsync(arrangement, connector);
     }
 

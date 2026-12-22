@@ -78,6 +78,9 @@ public class OutboundPreviewEntry
     /// </summary>
     public List<PendingExportAttributeValueChange> AttributeChanges { get; init; } = [];
 
+    /// <summary>Whether the Update would also re-enable an account JIM disabled when its person left (#3356).</summary>
+    public bool ReEnablesAccount { get; init; }
+
     /// <summary>
     /// How many attribute changes were skipped because the target already holds the value (no net change).
     /// </summary>

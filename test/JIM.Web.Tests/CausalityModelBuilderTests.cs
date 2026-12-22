@@ -110,6 +110,7 @@ public class CausalityModelBuilderTests
             // its Downstream lane; the other two destructive-toggle preview transitions are Metaverse-side.
             [ActivityRunProfileExecutionItemSyncOutcomeType.WouldStageDeleteExport] = CausalityLane.Downstream,
             [ActivityRunProfileExecutionItemSyncOutcomeType.WouldStageDisableExport] = CausalityLane.Downstream,
+            [ActivityRunProfileExecutionItemSyncOutcomeType.AccountReEnableQueued] = CausalityLane.Downstream,
             [ActivityRunProfileExecutionItemSyncOutcomeType.WouldRemainJoined] = CausalityLane.Identity,
             [ActivityRunProfileExecutionItemSyncOutcomeType.WouldChangeDeprovisionAction] = CausalityLane.Identity,
             // A mapping that would not evaluate leaves a Metaverse Object attribute unwritten, so it belongs beside
