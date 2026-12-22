@@ -158,7 +158,8 @@ jobs:
           }
 
       # The report, results.json and every cell's folder (cell.log, the installer's logs, the boot check's output, a
-      # failed soak round's journal). Not the bundle: it is about a gigabyte, and can be rebuilt from the commit.
+      # failed soak round's journal), and the bundle's build log beside it in bundle/ (#3359). Not the archives: the
+      # bundle is about a gigabyte, and can be rebuilt from the commit.
       - name: Upload the run's artefacts
         if: ${{ always() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
@@ -166,7 +167,6 @@ jobs:
           name: jim-deploy-lab-results-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/deployment-lab/
-            !${{ runner.temp }}/deployment-lab/bundle/
             !${{ runner.temp }}/deployment-lab/**/*.tar.gz
           if-no-files-found: warn
           retention-days: 30

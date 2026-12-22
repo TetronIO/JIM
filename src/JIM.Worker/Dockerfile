@@ -10,7 +10,7 @@ ARG VERSION=dev
 # Ubuntu 26.04 (resolute), for its OpenSSL 3.5: with it every TLS connection JIM accepts or makes offers hybrid
 # post-quantum key exchange (X25519MLKEM768) and uses it wherever the other end supports it (#3239). An older Ubuntu
 # loses that silently; deployment-boot fails if it is lost.
-FROM mcr.microsoft.com/dotnet/runtime:10.0-resolute@sha256:60782e3937e2a7a7d4ea8e436adf0b3c4d005736e120702b20f7318b58337c4c AS base
+FROM mcr.microsoft.com/dotnet/runtime:10.0-resolute@sha256:12ef51767d216c4ec9f1093701ad00b334bcd1a7ee28c8bc611771dc9e7b3cb8 AS base
 ARG VERSION
 
 LABEL org.opencontainers.image.title="JIM Worker"
@@ -83,7 +83,7 @@ ENV DOTNET_DbgEnableMiniDump=1 \
 # Run as non-root for security (built-in 'app' user, UID 1654)
 USER app
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0-resolute@sha256:a291396c6f8008e53f2feae3c2b1a5f6e7413207ca56b21e72536e41a6215ac1 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0-resolute@sha256:2f692499d06717e99ff5015fa81fb7b62850abcff58bb3934f453d1c3c300995 AS build
 # Corporate networks routinely inspect outbound TLS by re-signing it with their own authority, which
 # breaks certificate validation for every package restore inside the build. Supplying that authority
 # here (base64 of a PEM bundle) lets the build trust it; empty (the default) is a no-op. Build-stage
@@ -130,7 +130,7 @@ RUN dotnet publish "JIM.Worker.csproj" -c Release -o /app/publish /p:VersionSuff
 # The core library and the FIPS provider are pinned separately: the provider stays at the validated version (CMVP
 # certificate #5586) while the core may move on to later 3.5 releases for their security fixes. See
 # engineering/DEPENDENCY_PINNING.md for how to update either. Nothing here is used unless JIM_FIPS_MODE is true.
-FROM mcr.microsoft.com/dotnet/sdk:10.0-resolute@sha256:a291396c6f8008e53f2feae3c2b1a5f6e7413207ca56b21e72536e41a6215ac1 AS openssl
+FROM mcr.microsoft.com/dotnet/sdk:10.0-resolute@sha256:2f692499d06717e99ff5015fa81fb7b62850abcff58bb3934f453d1c3c300995 AS openssl
 ARG EXTRA_CA_CERTS_BASE64=""
 RUN if [ -n "$EXTRA_CA_CERTS_BASE64" ]; then \
         echo "$EXTRA_CA_CERTS_BASE64" | base64 -d > /usr/local/share/ca-certificates/extra-build-ca.crt \
