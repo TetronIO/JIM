@@ -124,8 +124,35 @@ public class ExportEvaluationServer
             ExportRulesReadWatermark = exportRulesReadWatermark,
             ConnectionCriteriaObjectTypeIds = exportRules.SelectMany(ScopingEvaluationServer.ConnectedObjectTypeIds).ToHashSet(),
             ExportTargetObjectTypeIds = exportRules.Select(sr => sr.ConnectedSystemObjectTypeId).ToHashSet(),
-            ExportSettlingCutoffs = await GetExportSettlingCutoffsAsync(targetSystemIds)
+            ExportSettlingCutoffs = await GetExportSettlingCutoffsAsync(targetSystemIds),
+            DisableAttributeNames = await GetDisableAttributeNamesAsync(exportRules)
         };
+    }
+
+    /// <summary>
+    /// The attribute each Connected System disables an account through (#3356), read only for the systems a rule that
+    /// re-enables returning people targets, so a run with no such rule reads nothing.
+    /// </summary>
+    private async Task<IReadOnlyDictionary<int, string>> GetDisableAttributeNamesAsync(IEnumerable<SyncRule> exportRules)
+    {
+        var names = new Dictionary<int, string>();
+        foreach (var connectedSystemId in exportRules
+            .Where(rule => rule is { OutboundDeprovisionAction: OutboundDeprovisionAction.Disable, ReEnableOnReturn: true })
+            .Select(rule => rule.ConnectedSystemId)
+            .Distinct())
+        {
+            try
+            {
+                if ((await Application.ConnectedSystems.GetConnectedSystemDisableMethodAsync(connectedSystemId))?.Attribute is { } attribute)
+                    names[connectedSystemId] = attribute;
+            }
+            catch (NotSupportedException)
+            {
+                Log.Debug("GetDisableAttributeNamesAsync: No Connector exists for Connected System {ConnectedSystemId}, so how it disables an account is not known.", connectedSystemId);
+            }
+        }
+
+        return names;
     }
 
     /// <summary>
@@ -738,7 +765,8 @@ public class ExportEvaluationServer
                             cache.CsoLookup.TryGetValue((mvo.Id, exportRule.ConnectedSystemId), out var coveredAccount) &&
                             fullSends.Contains((coveredAccount.Id, exportRule.Id)),
                         appendedChanges: result.AppendedChanges,
-                        groupPendingExportStagedHere: groupPendingExportStagedHere);
+                        groupPendingExportStagedHere: groupPendingExportStagedHere,
+                        reEnableCoveringRules: recallSemantics ? null : group.OrderedRules);
 
                     result.CsoAlreadyCurrentCount += csoAlreadyCurrentCount;
 
@@ -2562,8 +2590,10 @@ public class ExportEvaluationServer
                     mergeResult.PurgedChangeCount, existingPendingExport!.Id);
             }
 
+            // The replacement takes over what the queued export carried, a re-enable (#3356) included.
+            var reEnablesAccount = existingPendingExport is { ReEnablesAccount: true };
             var attributeChanges = changesByMergeKey.Values.ToList();
-            if (attributeChanges.Count == 0)
+            if (attributeChanges.Count == 0 && !reEnablesAccount)
                 continue;
 
             stagedPendingExports.Add(new PendingExport
@@ -2574,6 +2604,7 @@ public class ExportEvaluationServer
                 ChangeType = PendingExportChangeType.Update,
                 Status = PendingExportStatus.Pending,
                 SourceMetaverseObjectId = referencingMvoByCsoId[csoId],
+                ReEnablesAccount = reEnablesAccount,
                 AttributeValueChanges = new(attributeChanges),
                 CreatedAt = DateTime.UtcNow,
                 HasUnresolvedReferences = attributeChanges.Any(avc => !string.IsNullOrEmpty(avc.UnresolvedReferenceValue))
@@ -2747,7 +2778,7 @@ public class ExportEvaluationServer
         {
             result.UnresolvableChangesDropped += _syncEngine.PurgeChangesReferencingDeletedObjects(pendingExport, deletedIds);
 
-            if (pendingExport.AttributeValueChanges.Count == 0)
+            if (pendingExport.IsEmptyUpdate)
                 continue;
 
             pendingExport.HasUnresolvedReferences = pendingExport.AttributeValueChanges
@@ -3663,6 +3694,19 @@ public class ExportEvaluationServer
         }
     }
 
+    /// <summary>
+    /// Whether the account's Pending Export, staged on this page or persisted by an earlier run, already re-enables it
+    /// (#3356), so an evaluation with nothing else to stage leaves it as it is.
+    /// </summary>
+    private async Task<bool> IsReEnableAlreadyQueuedAsync(Guid csoId, PendingExport? groupPendingExport, List<PendingExport>? existingPendingExports)
+    {
+        var staged = groupPendingExport ?? existingPendingExports?.FirstOrDefault(pe => pe.ConnectedSystemObjectId == csoId);
+        if (staged != null)
+            return staged.ReEnablesAccount;
+
+        return await SyncRepo.GetPendingExportLightweightByConnectedSystemObjectIdAsync(csoId) is { ReEnablesAccount: true };
+    }
+
     internal static ExportObjectTypeConflict? DetectObjectTypeConflict(
         MetaverseObject mvo,
         SyncRule exportRule,
@@ -3700,7 +3744,8 @@ public class ExportEvaluationServer
         List<PendingExportAttributeValueChange>? recallChanges = null,
         int? withdrawQueuedChangesOfRuleId = null,
         List<PendingExportChangesAppended>? appendedChanges = null,
-        bool groupPendingExportStagedHere = false)
+        bool groupPendingExportStagedHere = false,
+        IReadOnlyCollection<SyncRule>? reEnableCoveringRules = null)
     {
         // Find existing CSO using cached lookup instead of database query
         var lookupKey = (mvo.Id, exportRule.ConnectedSystemId);
@@ -3875,6 +3920,12 @@ public class ExportEvaluationServer
                 break;
         }
 
+        // Whether the Update also re-enables an account JIM disabled when its person left (#3356). Decided once the account is
+        // known, since a rejoin by export matching finds it only above. Null rules: a recall, which asserts nothing about it.
+        var reEnablesAccount = reEnableCoveringRules != null && changeType == PendingExportChangeType.Update && csoForExport != null &&
+                               _syncEngine.ShouldReEnableReturningAccount(csoForExport, reEnableCoveringRules,
+                                   cache.DisableAttributeNames.GetValueOrDefault(exportRule.ConnectedSystemId));
+
         // Create attribute value changes with no-net-change detection.
         // Use cache.CsoAttributeValues which contains TARGET CSO attribute values (loaded at sync start).
         // The csoAttributeCache parameter (from sync processor) contains SOURCE CSO values which is incorrect
@@ -3924,7 +3975,9 @@ public class ExportEvaluationServer
         if (changeType != PendingExportChangeType.Create && existingCso != null && recallChanges == null)
             EnsureJudgedByLoadedValues(cache, existingCso.Id, attributeChanges.Concat(alreadyCurrentChanges));
 
-        if (attributeChanges.Count == 0 && changeType == PendingExportChangeType.Update)
+        // A re-enable is staged with no attribute change to carry it, unless the account's Pending Export already carries it.
+        if (attributeChanges.Count == 0 && changeType == PendingExportChangeType.Update &&
+            (!reEnablesAccount || await IsReEnableAlreadyQueuedAsync(csoForExport!.Id, groupPendingExportForCso, existingPendingExports)))
         {
             Log.Debug("CreateOrUpdatePendingExportWithNoNetChangeAsync: No attribute changes for MVO {MvoId} to system {SystemId} (skipped {SkippedCount} no-net-change attributes)",
                 mvo.Id, exportRule.ConnectedSystemId, csoAlreadyCurrentCount);
@@ -3961,7 +4014,7 @@ public class ExportEvaluationServer
         // the overload the synchronisation engine's per-page path stages through; without this call, exports
         // went out carrying a merged class's attributes with no class add, and the directory refused them.
         // A recall only clears, so it obliges no class membership.
-        if (recallChanges == null)
+        if (recallChanges == null && (attributeChanges.Count > 0 || changeType == PendingExportChangeType.Create))
             AddClassMembershipChanges(exportRule, csoForExport, changeType, attributeChanges);
 
         var csoId = csoForExport?.Id;
@@ -4015,6 +4068,7 @@ public class ExportEvaluationServer
                     ? SyncEngine.ChangesNotAlreadyQueued(changesToMergeInMemory, existingPendingExport.AttributeValueChanges)
                     : [];
 
+                existingPendingExport.ReEnablesAccount |= reEnablesAccount;
                 var mergeResult = _syncEngine.MergeAttributeChangesIntoPendingExport(existingPendingExport, changesToMergeInMemory);
                 var withdrawnInMemory = _syncEngine.WithdrawChangesAlreadyCurrent(existingPendingExport, alreadyCurrentChanges, exportRule.ConnectedSystemObjectType);
                 RecordWithdrawal(withdrawals, csoId.Value, exportRule, mvo.Id, withdrawnInMemory);
@@ -4208,7 +4262,7 @@ public class ExportEvaluationServer
                 // withdrawn from it in place, and otherwise it is left exactly as it is. Rebuilding it would re-stamp the
                 // item that queued it over the provisioning that did, and report a staged export on every
                 // synchronisation until the Initial Password arrives (#2039).
-                if (evaluatedChangeCount > 0 && attributeChanges.Count == 0)
+                if (evaluatedChangeCount > 0 && attributeChanges.Count == 0 && (!reEnablesAccount || dbPendingExport.ReEnablesAccount))
                 {
                     var withdrawnInPlace = withdrawnFromPersisted.Concat(departedWithdrawnFromPersisted).Distinct().ToList();
                     if (withdrawnInPlace.Count > 0)
@@ -4301,7 +4355,9 @@ public class ExportEvaluationServer
             AttributeValueChanges = new(attributeChanges),
             CreatedAt = DateTime.UtcNow,
             HasUnresolvedReferences = hasUnresolvedReferences,
-            ProvisioningSyncRuleId = ProvisioningRuleFor(changeType, exportRule)
+            ProvisioningSyncRuleId = ProvisioningRuleFor(changeType, exportRule),
+            // An evaluation decides it afresh; a recall, which cannot, keeps what the export it replaces carried.
+            ReEnablesAccount = reEnablesAccount || (reEnableCoveringRules == null && continuedPendingExport is { ReEnablesAccount: true })
         };
 
         // It carries every change the original did that this run did not supersede, so the runs that staged those
@@ -4573,12 +4629,12 @@ public class ExportEvaluationServer
             withdrawn.AddRange(_syncEngine.WithdrawChangesAlreadyCurrent(inMemory, alreadyCurrentChanges, objectType));
             if (withdrawn.Count > 0)
             {
-                if (inMemory.AttributeValueChanges.Count == 0)
+                if (inMemory.IsEmptyUpdate)
                     existingPendingExports!.Remove(inMemory);
 
                 Log.Information("WithdrawQueuedChangesAlreadyCurrentAsync: Withdrew {Count} staged change(s) from the in-memory Pending Export for CSO {CsoId}; " +
                     "the target already holds the values the Metaverse now wants{Removed}. Source: MVO {MvoId}",
-                    withdrawn.Count, csoId, inMemory.AttributeValueChanges.Count == 0 ? " (Pending Export removed)" : string.Empty, mvoId);
+                    withdrawn.Count, csoId, inMemory.IsEmptyUpdate ? " (Pending Export removed)" : string.Empty, mvoId);
             }
         }
 
@@ -4613,7 +4669,7 @@ public class ExportEvaluationServer
     {
         // Read before the writes below, which detach the persisted rows from the change tracker.
         var withdrawnIds = withdrawnChanges.Select(c => c.Id).ToHashSet();
-        var removed = persisted.AttributeValueChanges.All(c => withdrawnIds.Contains(c.Id));
+        var removed = !persisted.ReEnablesAccount && persisted.AttributeValueChanges.All(c => withdrawnIds.Contains(c.Id));
 
         if (removed)
         {
@@ -4668,7 +4724,7 @@ public class ExportEvaluationServer
 
             // An in-memory Pending Export left empty is dropped from the page's batch; one this evaluation staged is dropped
             // from the result by the processor, which removes every empty Update export before the flush.
-            if (inMemory.AttributeValueChanges.Count == 0)
+            if (inMemory.IsEmptyUpdate)
                 existingPendingExports?.Remove(inMemory);
 
             LogDepartedRuleWithdrawal(selected, inMemory.Id, csoId, departedRule, mvoId, inMemory: true);

@@ -2,6 +2,7 @@
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
 using JIM.Application.Servers;
+using JIM.Connectors.Mock;
 using JIM.Models.Activities;
 using JIM.Models.Core;
 using JIM.Models.Logic;
@@ -413,6 +414,168 @@ public class ExportRuleNeverCoveredDeprovisioningTests : WorkflowTestBase
         var activity = await CreateActivityAsync(system.Id, profile, ConnectedSystemRunType.DeltaSynchronisation);
         await new SyncDeltaSyncTaskProcessor(new SyncEngine(), new SyncServer(Jim), SyncRepo, system, profile, activity, new CancellationTokenSource())
             .PerformDeltaSyncAsync();
+    }
+
+    // -- A returning person's account is re-enabled (#3356) -------------------------------------------------------------
+
+    [Test]
+    public async Task Return_ImportRuleKeptTheJoin_ReEnablesTheAccountThoughNothingElseChangedAsync()
+    {
+        var (arrangement, connector) = await ArrangeDisabledLeaverAsync(reEnable: true, joinKept: true);
+
+        await MoveJaneToAsync(arrangement, Staff);
+        await RunFullSyncAsync(arrangement.Hr, "Jane returns");
+        await AssertReEnableQueuedThenSentAsync(arrangement, connector);
+    }
+
+    [Test]
+    public async Task Return_RejoinedByExportMatching_ReEnablesTheAccountAsync()
+    {
+        var (arrangement, connector) = await ArrangeDisabledLeaverAsync(reEnable: true, joinKept: false);
+
+        await MoveJaneToAsync(arrangement, Staff);
+        await RunFullSyncAsync(arrangement.Hr, "Jane returns");
+
+        Assert.That(Stored(arrangement).JoinMethod, Is.EqualTo(ConnectedSystemObjectJoinMethod.ExportMatching), "the account is rejoined, not provisioned again");
+        await AssertReEnableQueuedThenSentAsync(arrangement, connector);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task Return_SettingIsOff_LeavesTheAccountDisabledAsync(bool joinKept)
+    {
+        var (arrangement, _) = await ArrangeDisabledLeaverAsync(reEnable: false, joinKept);
+
+        await MoveJaneToAsync(arrangement, Staff);
+        await RunFullSyncAsync(arrangement.Hr, "Jane returns");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(PendingExportsOf(arrangement).Where(pe => pe.ReEnablesAccount), Is.Empty, "the rule does not re-enable");
+            Assert.That(Stored(arrangement).DisabledByJimAt, Is.Not.Null, "JIM still knows it disabled the account");
+        }
+    }
+
+    [Test]
+    public async Task Return_AnAdministratorDisabledTheAccount_LeavesItAloneAsync()
+    {
+        var (arrangement, _) = await ArrangeDisabledLeaverAsync(reEnable: true, joinKept: true);
+        Stored(arrangement).DisabledByJimAt = null; // the account JIM holds no mark for
+
+        await MoveJaneToAsync(arrangement, Staff);
+        await RunFullSyncAsync(arrangement.Hr, "Jane returns");
+
+        Assert.That(PendingExportsOf(arrangement), Is.Empty);
+    }
+
+    [Test]
+    public async Task Return_ThenLeavesAgainBeforeTheExport_DisablesRatherThanReEnablesAsync()
+    {
+        var (arrangement, _) = await ArrangeDisabledLeaverAsync(reEnable: true, joinKept: true);
+        await MoveJaneToAsync(arrangement, Staff);
+        await RunFullSyncAsync(arrangement.Hr, "Jane returns");
+
+        await MoveJaneToAsync(arrangement, Intern);
+        await RunFullSyncAsync(arrangement.Hr, "Jane leaves again");
+
+        var queued = PendingExportsOf(arrangement).Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(queued.ChangeType, Is.EqualTo(PendingExportChangeType.Disable));
+            Assert.That(queued.ReEnablesAccount, Is.False);
+        }
+    }
+
+    [Test]
+    public async Task Return_SynchronisedAgainBeforeTheExport_KeepsTheOneQueuedReEnableAsync()
+    {
+        var (arrangement, connector) = await ArrangeDisabledLeaverAsync(reEnable: true, joinKept: true);
+        await MoveJaneToAsync(arrangement, Staff);
+        await RunFullSyncAsync(arrangement.Hr, "Jane returns");
+        var queuedId = PendingExportsOf(arrangement).Single().Id;
+
+        await ModifyCsoAsync(arrangement.JaneHrObject);
+        await RunFullSyncAsync(arrangement.Hr, "Nothing further changed");
+
+        Assert.That(PendingExportsOf(arrangement).Single().Id, Is.EqualTo(queuedId));
+        await AssertReEnableQueuedThenSentAsync(arrangement, connector);
+    }
+
+    /// <summary>
+    /// Jane's AD account, covered by "AD Accounts" set to Disable, has been disabled by an export after she left the rule's
+    /// scope: still joined to her where AD's import rule holds it, otherwise disconnected.
+    /// </summary>
+    private async Task<(CoveredAccountArrangement Arrangement, MockCallConnector Connector)> ArrangeDisabledLeaverAsync(bool reEnable, bool joinKept)
+    {
+        var arrangement = await ArrangeCoveredImportJoinedAccountAsync(OutboundDeprovisionAction.Disable, ruleProvisions: true);
+        var exportRule = SyncRepo.SyncRules.Values.Single(r => r.Id == arrangement.ExportRule.Id);
+        exportRule.ReEnableOnReturn = reEnable;
+        SyncRepo.ConnectedSystems[arrangement.Ad.Id].ConnectorDefinition.SupportsDisable = true;
+        if (!joinKept)
+        {
+            DisableAdImportRule(arrangement);
+            var employeeId = arrangement.Account.Type.Attributes.Single(a => a.Name == "EmployeeId");
+            var mvEmployeeId = SyncRepo.MetaverseObjects[arrangement.JaneMvoId].AttributeValues.Single(v => v.Attribute.Name == "EmployeeId").Attribute;
+            exportRule.ObjectMatchingRules.Add(new ObjectMatchingRule
+            {
+                Order = 0, CaseSensitive = true, SyncRule = exportRule,
+                TargetMetaverseAttribute = mvEmployeeId, TargetMetaverseAttributeId = mvEmployeeId.Id,
+                Sources = [new ObjectMatchingRuleSource { Order = 0, ConnectedSystemAttribute = employeeId, ConnectedSystemAttributeId = employeeId.Id }]
+            });
+        }
+
+        await MoveJaneToAsync(arrangement, Intern);
+        await RunFullSyncAsync(arrangement.Hr, "Jane leaves");
+        var connector = new MockCallConnector();
+        Assert.That(PendingExportsOf(arrangement).Select(pe => pe.ChangeType), Is.EqualTo(new[] { PendingExportChangeType.Disable }), "arrange: her leaving queued a Disable");
+        await ExportToAdAsync(arrangement, connector);
+        Assert.That(PendingExportsOf(arrangement).Select(pe => pe.LastErrorMessage), Is.Empty, "arrange: the Disable was sent and completed");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(connector.ExportedItems.Single().ChangeType, Is.EqualTo(PendingExportChangeType.Disable), "arrange: the account was disabled");
+            Assert.That(PendingExportsOf(arrangement), Is.Empty, "arrange: the Disable is complete");
+            Assert.That(Stored(arrangement).DisabledByJimAt, Is.Not.Null, "arrange: JIM recorded that it disabled the account");
+            Assert.That(Stored(arrangement).MetaverseObjectId, joinKept ? Is.EqualTo(arrangement.JaneMvoId) : Is.Null, "arrange: the join is kept or broken as asked");
+        }
+
+        return (arrangement, connector);
+    }
+
+    private async Task AssertReEnableQueuedThenSentAsync(CoveredAccountArrangement arrangement, MockCallConnector connector)
+    {
+        var queued = PendingExportsOf(arrangement).Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(queued.ChangeType, Is.EqualTo(PendingExportChangeType.Update));
+            Assert.That(queued.ReEnablesAccount, Is.True, "the Update re-enables the account");
+            Assert.That(queued.AttributeValueChanges, Is.Empty, "arrange: nothing else about Jane differs, the case an empty Update is dropped in");
+        }
+
+        var sentBefore = connector.ExportedItems.Count;
+        await ExportToAdAsync(arrangement, connector);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(connector.ExportedItems, Has.Count.EqualTo(sentBefore + 1), "the re-enable is sent");
+            Assert.That(PendingExportsOf(arrangement), Is.Empty, "it is complete once sent: no value waits for an import");
+            Assert.That(Stored(arrangement).DisabledByJimAt, Is.Null, "the account is no longer one JIM disabled");
+            Assert.That(Stored(arrangement).MetaverseObjectId, Is.EqualTo(arrangement.JaneMvoId));
+        }
+    }
+
+    private ConnectedSystemObject Stored(CoveredAccountArrangement arrangement) => SyncRepo.ConnectedSystemObjects[arrangement.Account.Id];
+
+    private List<PendingExport> PendingExportsOf(CoveredAccountArrangement arrangement) =>
+        SyncRepo.PendingExports.Values.Where(pe => pe.ConnectedSystemId == arrangement.Ad.Id).ToList();
+
+    private async Task ExportToAdAsync(CoveredAccountArrangement arrangement, MockCallConnector connector)
+    {
+        var profile = await CreateRunProfileAsync(arrangement.Ad.Id, "AD Export", ConnectedSystemRunType.Export);
+        var system = await ReloadEntityAsync(arrangement.Ad);
+        var activity = await CreateActivityAsync(system.Id, profile, ConnectedSystemRunType.Export);
+        var task = new JIM.Models.Tasking.SynchronisationWorkerTask(system.Id, profile.Id) { Activity = activity };
+        await new SyncExportTaskProcessor(new SyncServer(Jim), SyncRepo, connector, system, profile, task, new CancellationTokenSource()).PerformExportAsync();
+        DbContext.ChangeTracker.Clear();
     }
 
     // -- Arrangements ---------------------------------------------------------------------------------------------------

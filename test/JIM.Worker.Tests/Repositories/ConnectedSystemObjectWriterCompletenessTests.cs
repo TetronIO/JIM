@@ -58,6 +58,7 @@ public class ConnectedSystemObjectWriterCompletenessTests
         ["BulkUpdateConnectedSystemObjectJoinStatesRawAsync"] =
             "synchronisation's own join-state write; it clears the mark (guarded) rather than setting it",
         ["ClearConnectedSystemObjectMarksAsync"] = "the guarded clear itself",
+        ["UpdateConnectedSystemObjectDisabledByJimAsync"] = "what an export did to the account (#3356), not a data change",
         ["UpdateConnectedSystemObjectSharedMatchesAsync"] =
             "synchronisation's own record of the objects an ambiguous match left unjoined (#3334): a synchronisation outcome, not a data change",
         ["MarkConnectedSystemObjectsDerivedInputChangePendingAsync"] = "the derived-input mark (#1750), its own selection arm",

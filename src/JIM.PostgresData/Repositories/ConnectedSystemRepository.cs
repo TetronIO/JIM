@@ -6390,7 +6390,9 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
                       || pe.Status == PendingExportStatus.ExportNotConfirmed)
             // No count or age of failed attempts takes an export out of the queue (#2119)
             // Exclude Update exports with no exportable attribute changes (was IsReadyForExecution in-memory check)
+            // A re-enable (#3356) is something to send whether or not an attribute change goes with it
             .Where(pe => pe.ChangeType != PendingExportChangeType.Update
+                      || pe.ReEnablesAccount
                       || pe.AttributeValueChanges.Any(ac =>
                             ac.Status == PendingExportAttributeChangeStatus.Pending
                          || ac.Status == PendingExportAttributeChangeStatus.ExportedNotConfirmed))
@@ -7048,6 +7050,7 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
             @"DELETE FROM ""PendingExports"" pe
               WHERE pe.""Id"" = ANY({0})
                 AND pe.""ChangeType"" = {1}
+                AND NOT pe.""ReEnablesAccount""
                 AND pe.""Status"" NOT IN ({2}, {3})
                 AND NOT EXISTS (SELECT 1 FROM ""PendingExportAttributeValueChanges"" c WHERE c.""PendingExportId"" = pe.""Id"")",
             pendingExportIds, (int)PendingExportChangeType.Update, (int)PendingExportStatus.Executing, (int)PendingExportStatus.Incomplete);

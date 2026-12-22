@@ -621,7 +621,7 @@ public class ExportExecutionServer
                 ac.Status == PendingExportAttributeChangeStatus.Pending ||
                 ac.Status == PendingExportAttributeChangeStatus.ExportedNotConfirmed);
 
-            if (!hasExportableAttributeChanges)
+            if (!hasExportableAttributeChanges && !pendingExport.ReEnablesAccount)
             {
                 return false;
             }
@@ -3084,6 +3084,8 @@ public class ExportExecutionServer
         var unconfirmedProvisioningCsoDeletes = new List<PendingExport>();
         // Disables that succeeded (#2085): complete at once, their Pending Exports removed and their objects disconnected.
         var completedDisables = new List<PendingExport>();
+        // Updates that only re-enabled an account (#3356): complete at once, with no value for an import to confirm.
+        var completedReEnables = new List<PendingExport>();
         var notAttempted = new List<PendingExport>();
         var notAttemptedWithoutCancellation = 0;
 
@@ -3112,6 +3114,16 @@ public class ExportExecutionServer
             .Where(pe => pe.ChangeType != PendingExportChangeType.Create)
             .Select(pe => pe.ConnectedSystemObject!.Id)
             .ToHashSet();
+        // The mark that JIM disabled an account (#3356) is kept for the same reason and at the same point: set by a Disable,
+        // cleared by any other export that wrote the enabled state, whether it re-enabled the account or an Attribute Flow set it.
+        var disabledMarks = batch.Zip(exportResults)
+            .Where(sent => sent.Second.Success && sent.First.ConnectedSystemObject != null &&
+                           (sent.First.ChangeType == PendingExportChangeType.Disable ||
+                            sent.First.ConnectedSystemObject.DisabledByJimAt != null && (sent.Second.SetsAccountEnabledState || sent.First.ReEnablesAccount)))
+            .GroupBy(sent => sent.First.ConnectedSystemObject!.Id)
+            .ToDictionary(group => group.Key, group => group.Last().First.ChangeType == PendingExportChangeType.Disable ? sentAt : (DateTime?)null);
+        await repository.UpdateConnectedSystemObjectDisabledByJimAsync(disabledMarks);
+
         if (owedAccountsWithEnabledStateWritten.Count > 0)
         {
             await MarkOwedInitialPasswordsAsSetByAttributeFlowAsync(batch[0].ConnectedSystemId, owedAccountsWithEnabledStateWritten, result, repository);
@@ -3193,6 +3205,18 @@ public class ExportExecutionServer
                 result.OptimisticApplySkippedCount++;
                 Log.Debug("ProcessBatchSuccessAsync: Export {ExportId} disabled CSO {CsoId}; the Pending Export is complete and the CSO will be disconnected",
                     export.Id, export.ConnectedSystemObjectId);
+                continue;
+            }
+
+            // Cleared as it is sent: a change on this export sent again later must not re-enable the account a second time.
+            var reEnabledAccount = export.ReEnablesAccount;
+            export.ReEnablesAccount = false;
+            if (reEnabledAccount && export.IsEmptyUpdate)
+            {
+                completedReEnables.Add(export);
+                result.SuccessCount++;
+                result.OptimisticApplySkippedCount++;
+                Log.Debug("ProcessBatchSuccessAsync: Export {ExportId} re-enabled CSO {CsoId}; the Pending Export is complete", export.Id, export.ConnectedSystemObjectId);
                 continue;
             }
 
@@ -3352,6 +3376,9 @@ public class ExportExecutionServer
             {
                 await RemoveUnconfirmedProvisioningCsosAsync(unconfirmedProvisioningCsoDeletes, repository);
             }
+
+            if (completedReEnables.Count > 0)
+                await repository.DeletePendingExportsAsync(completedReEnables);
 
             if (completedDisables.Count > 0)
             {
@@ -5307,6 +5334,7 @@ public class ExportExecutionServer
         ProvisioningSyncRule = pendingExport.ProvisioningSyncRule,
         ProvisioningSyncRuleId = pendingExport.ProvisioningSyncRuleId,
         InitialPasswordFollows = pendingExport.InitialPasswordFollows,
+        ReEnablesAccount = pendingExport.ReEnablesAccount,
         CreatedAt = pendingExport.CreatedAt,
         AttributeValueChanges = new(changes)
     };
@@ -5591,9 +5619,9 @@ public class ExportExecutionServer
 
             if (export.ChangeType != PendingExportChangeType.Update)
                 continue;
-            if (export.AttributeValueChanges.Count == 0)
+            if (export.IsEmptyUpdate)
                 emptied.Add(export);
-            else if (export.AttributeValueChanges.All(change => change.Status == PendingExportAttributeChangeStatus.ExportedPendingConfirmation))
+            else if (!export.ReEnablesAccount && export.AttributeValueChanges.All(change => change.Status == PendingExportAttributeChangeStatus.ExportedPendingConfirmation))
                 writtenInFull.Add(export);
         }
 
