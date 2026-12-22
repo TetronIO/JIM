@@ -207,6 +207,7 @@ A naming context or crossRef partition the service account cannot read (a least-
 | Modify Batch Size | Maximum number of values per multi-valued attribute modification in a single LDAP request. Lower values improve compatibility; higher values improve throughput, especially for very large groups. Recommended range: 100 to 2000. | `1000` |
 | Disable Attribute | Overrides how an account is disabled ([how](../configuration/deprovisioning.md#ldap-disable-method)); set with Disable Value. | *(blank)* |
 | Disable Value | The value Disable Attribute is set to, such as `TRUE`. | *(blank)* |
+| Enable Value | The value Disable Attribute is set to when a returning person's account is re-enabled, such as `FALSE`. Blank removes the attribute. | *(blank)* |
 | Group Placeholder Member DN | Placeholder DN for group classes that require at least one member (groupOfNames, say); filtered out during import. Not used for Active Directory. | `cn=placeholder` |
 | Manage Exchange recipients | Active Directory only. Makes provisioned objects Exchange recipients. | `false` |
 | Exchange server | The Exchange server JIM signs in to. Required while managing recipients. | *(blank)* |
