@@ -84,8 +84,18 @@ try {
     }
 
     $log = Join-Path $OutputPath 'build.log'
-    Invoke-LabVm -Name $vm -WorkingDirectory /root/JIM -LogPath $log -Command @('/snap/bin/pwsh', '-NoProfile', '-File',
-        './scripts/Build-ReleaseBundle.ps1', '-Version', $Version, '-OutputPath', '/root/out') | Out-Null
+    try {
+        Invoke-LabVm -Name $vm -WorkingDirectory /root/JIM -LogPath $log -Command @('/snap/bin/pwsh', '-NoProfile', '-File',
+            './scripts/Build-ReleaseBundle.ps1', '-Version', $Version, '-OutputPath', '/root/out') | Out-Null
+    }
+    catch {
+        # The exception names only the step that failed; the reason is in the build's own output (#3359).
+        if (Test-Path -LiteralPath $log) {
+            Write-Host "The bundle build failed. The last 60 lines of $log`:"
+            Get-Content -LiteralPath $log -Tail 60 | ForEach-Object { Write-Host "  $_" }
+        }
+        throw
+    }
 
     Copy-LabFile -Source "${vm}:/root/out/jim-release-$Version.tar.gz" -Destination $archive
     Copy-LabFile -Source "${vm}:/root/out/jim-release-$Version.tar.gz.sha256" -Destination "$archive.sha256"
