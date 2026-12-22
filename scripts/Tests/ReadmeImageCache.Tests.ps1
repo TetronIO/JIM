@@ -101,6 +101,41 @@ Describe 'Clear-ReadmeImageCache' {
         $polls | Should -BeGreaterOrEqual 2
     }
 
+    # During v1.1.0 the site answered with a "Site Under Construction" error page while it deployed (#3366).
+    It 'keeps waiting through an error page from the site' {
+        $script:siteFailures = 1
+        Mock Get-UrlBytes {
+            if ($Uri -eq $light -and $script:siteFailures -gt 0) {
+                $script:siteFailures--
+                throw "`n  Site Under Construction  `n<html>...</html>"
+            }
+            if ($script:siteServes.ContainsKey($Uri)) { return , (ConvertTo-Bytes $script:siteServes[$Uri]) }
+            return , (ConvertTo-Bytes $script:proxyServes[$Uri])
+        }
+
+        $results = @(Clear-ReadmeImageCache -Html $readme -SiteRepository 'TetronIO/junctional.io' -Token 't' -PollSeconds 1)
+
+        $results.Status | Should -Be @('Cleared', 'Cleared')
+        $purged | Should -Contain (ConvertTo-ProxyUrl $light)
+        Should -Invoke Start-Sleep -Times 1 -Exactly
+    }
+
+    It 'reports the error a site still answers with at the deadline, without purging' {
+        Mock Get-UrlBytes {
+            if ($Uri -eq $light) { throw "`n  Site Under Construction  `n<html>...</html>" }
+            if ($script:siteServes.ContainsKey($Uri)) { return , (ConvertTo-Bytes $script:siteServes[$Uri]) }
+            return , (ConvertTo-Bytes $script:proxyServes[$Uri])
+        }
+
+        $results = @(Clear-ReadmeImageCache -Html $readme -SiteRepository 'TetronIO/junctional.io' -Token 't' -TimeoutSeconds 0)
+
+        $stale = $results | Where-Object Origin -eq $light
+        $stale.Status | Should -Be 'SiteStale'
+        $stale.Message | Should -BeLike '*Its last answer was an error: Site Under Construction'
+        $purged | Should -Not -Contain (ConvertTo-ProxyUrl $light)
+        ($results | Where-Object Origin -eq $dark).Status | Should -Be 'Cleared'
+    }
+
     It 'reports an image the site never starts serving, without purging it' {
         $script:siteServes[$light] = 'old-light'
 

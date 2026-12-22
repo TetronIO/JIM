@@ -68,6 +68,15 @@ function Send-ProxyPurge {
     Invoke-WebRequest -Uri $Uri -CustomMethod PURGE | Out-Null
 }
 
+# An error's first non-blank line, cut short: an error page's text can be a whole HTML document.
+function Get-ShortErrorText {
+    param([Parameter(Mandatory)][System.Management.Automation.ErrorRecord]$ErrorRecord)
+    $line = @("$($ErrorRecord.Exception.Message)" -split "`r?`n" | Where-Object { $_.Trim() }) | Select-Object -First 1
+    $line = "$line".Trim()
+    if ($line.Length -gt 200) { $line = $line.Substring(0, 200) + '...' }
+    $line
+}
+
 function Get-BytesHash([byte[]]$Bytes) {
     [Convert]::ToHexString([System.Security.Cryptography.SHA256]::HashData($Bytes))
 }
@@ -102,10 +111,23 @@ function Clear-ReadmeImageCache {
         $expected = Get-BytesHash ([Convert]::FromBase64String(($file.content -replace '\s', '')))
 
         $result = [pscustomobject]@{ Origin = $image.Origin; ProxyUrl = $image.ProxyUrl; Status = 'Cleared'; Message = $null }
-        while ((Get-BytesHash (Get-UrlBytes -Uri $image.Origin)) -ne $expected) {
+        $siteError = $null
+        while ($true) {
+            # While the site deploys it can answer with an error page for a few minutes, as junctional.io did during
+            # v1.1.0 (#3366): that is not serving the new image yet, so keep waiting rather than fail the release.
+            try {
+                $served = Get-BytesHash (Get-UrlBytes -Uri $image.Origin)
+                $siteError = $null
+            }
+            catch {
+                $served = $null
+                $siteError = Get-ShortErrorText $_
+            }
+            if ($served -eq $expected) { break }
             if ((Get-Date) -ge $deadline) {
                 $result.Status = 'SiteStale'
                 $result.Message = "$($image.Origin) still did not serve $path from $SiteRepository after $TimeoutSeconds seconds, so the README's copy was not purged."
+                if ($siteError) { $result.Message += " Its last answer was an error: $siteError" }
                 break
             }
             Start-Sleep -Seconds $PollSeconds
