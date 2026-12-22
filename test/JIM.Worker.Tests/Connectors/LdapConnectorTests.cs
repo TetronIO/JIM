@@ -323,12 +323,12 @@ public class LdapConnectorTests
         var settings = _connector.GetSettings();
 
         Assert.That(settings.Select(s => s.Name), Has.None.EqualTo("Delete Behaviour"));
-        var overrideSettings = settings.Where(s => s.Name is "Disable Attribute" or "Disable Value").ToList();
-        Assert.That(overrideSettings, Has.Count.EqualTo(2));
+        var overrideSettings = settings.Where(s => s.Name is "Disable Attribute" or "Disable Value" or "Enable Value").ToList();
+        Assert.That(overrideSettings, Has.Count.EqualTo(3));
         Assert.That(overrideSettings, Has.All.Matches<ConnectorSetting>(s =>
             !s.Required && s.RequiredWhenSetting == null && s.DefaultStringValue == null &&
             s.Type == ConnectedSystemSettingType.String && s.Category == ConnectedSystemSettingCategory.Export),
-            "both optional and always shown, with no default, so an upgraded system is not given an override it never had");
+            "all optional and always shown, with no default, so an upgraded system is not given an override it never had");
     }
 
     [Test]

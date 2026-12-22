@@ -215,6 +215,95 @@ public class LdapConnectorExportAccountEnabledStateTests
         }
     }
 
+    // -- Re-enabling a returning person's account (#3356) --
+
+    [TestCase(nameof(LdapDirectoryType.ActiveDirectory), 1)]
+    [TestCase(nameof(LdapDirectoryType.SambaAD), 4)]
+    public async Task ExecuteAsync_ReEnableOnActiveDirectory_ClearsOnlyTheDisableBitAsync(string directoryType, int concurrency)
+    {
+        var modifies = new List<ModifyRequest>();
+        var results = await Export(Enum.Parse<LdapDirectoryType>(directoryType), concurrency, modifies, userAccountControl: "66050")
+            .ExecuteAsync([ReEnable()], CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(results[0].Success, Is.True, results[0].ErrorMessage);
+            Assert.That(results[0].SetsAccountEnabledState, Is.True);
+            Assert.That(modifies.Single().Modifications[0].Name, Is.EqualTo(UserAccountControl));
+            Assert.That(modifies.Single().Modifications[0][0], Is.EqualTo("66048"), "password never expires is kept");
+        }
+    }
+
+    [Test]
+    public async Task ExecuteAsync_ReEnableAnAccountAlreadyEnabled_WritesNothingAsync()
+    {
+        var modifies = new List<ModifyRequest>();
+        var results = await Export(LdapDirectoryType.ActiveDirectory, 1, modifies).ExecuteAsync([ReEnable()], CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(results[0].Success, Is.True, results[0].ErrorMessage);
+            Assert.That(modifies, Is.Empty);
+        }
+    }
+
+    [TestCase(nameof(LdapDirectoryType.DirectoryServer389), "nsAccountLock", 1)]
+    [TestCase(nameof(LdapDirectoryType.OpenLDAP), "pwdAccountLockedTime", 4)]
+    public async Task ExecuteAsync_ReEnableOnAnRfcDirectory_RemovesTheLockAsync(string directoryType, string attribute, int concurrency)
+    {
+        var modifies = new List<ModifyRequest>();
+        var results = await Export(Enum.Parse<LdapDirectoryType>(directoryType), concurrency, modifies).ExecuteAsync([ReEnable()], CancellationToken.None);
+
+        AssertReplaced(results[0], modifies.Single(), attribute, null);
+    }
+
+    [TestCase("FALSE", 1)]
+    [TestCase("FALSE", 4)]
+    [TestCase(null, 1)]
+    public async Task ExecuteAsync_ReEnableWithTheOverride_WritesEnableValueOrRemovesTheAttributeAsync(string? enableValue, int concurrency)
+    {
+        var modifies = new List<ModifyRequest>();
+        List<ConnectedSystemSettingValue> settings = [.. DisableOverride("loginDisabled", "TRUE"),
+            new() { Setting = new ConnectorDefinitionSetting { Name = LdapConnectorConstants.SETTING_ENABLE_VALUE }, StringValue = enableValue }];
+        var results = await Export(LdapDirectoryType.Generic, concurrency, modifies, settings).ExecuteAsync([ReEnable()], CancellationToken.None);
+
+        AssertReplaced(results[0], modifies.Single(), "loginDisabled", enableValue);
+    }
+
+    [TestCase(1)]
+    [TestCase(4)]
+    public async Task ExecuteAsync_ReEnableWithOtherChanges_SendsBothAsync(int concurrency)
+    {
+        var modifies = new List<ModifyRequest>();
+        var update = ReEnable(Change("description", stringValue: "Back", changeType: PendingExportAttributeChangeType.Update));
+        var results = await Export(LdapDirectoryType.DirectoryServer389, concurrency, modifies).ExecuteAsync([update], CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(results[0].Success, Is.True, results[0].ErrorMessage);
+            Assert.That(modifies.Select(m => m.Modifications[0].Name), Is.EqualTo(new[] { "description", "nsAccountLock" }));
+        }
+    }
+
+    private static void AssertReplaced(ConnectedSystemExportResult result, ModifyRequest modify, string attribute, string? value)
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Success, Is.True, result.ErrorMessage);
+            Assert.That(modify.DistinguishedName, Is.EqualTo(UserDn));
+            Assert.That(modify.Modifications[0].Name, Is.EqualTo(attribute));
+            Assert.That(modify.Modifications[0].Operation, Is.EqualTo(DirectoryAttributeOperation.Replace));
+            Assert.That(modify.Modifications[0].Cast<object>(), value == null ? Is.Empty : Is.EqualTo(new object[] { value }));
+        }
+    }
+
+    private static PendingExport ReEnable(params PendingExportAttributeValueChange[] changes)
+    {
+        var update = UserUpdate(changes);
+        update.ReEnablesAccount = true;
+        return update;
+    }
+
     [TestCase(1)]
     [TestCase(4)]
     public async Task ExecuteAsync_HardDelete_ReportsNothingAsync(int concurrency)
@@ -241,17 +330,18 @@ public class LdapConnectorExportAccountEnabledStateTests
         LdapDirectoryType directoryType,
         int concurrency = 1,
         List<ModifyRequest>? modifies = null,
-        List<ConnectedSystemSettingValue>? settings = null)
+        List<ConnectedSystemSettingValue>? settings = null,
+        string userAccountControl = "512")
     {
         var executor = new Mock<ILdapOperationExecutor>();
         executor.Setup(e => e.SendRequest(It.IsAny<AddRequest>())).Returns(LdapTestResponses.Create<AddResponse>(ResultCode.Success));
         executor.Setup(e => e.SendRequest(It.IsAny<ModifyRequest>())).Callback<DirectoryRequest>(r => modifies?.Add((ModifyRequest)r)).Returns(LdapTestResponses.Create<ModifyResponse>(ResultCode.Success));
         executor.Setup(e => e.SendRequest(It.IsAny<DeleteRequest>())).Returns(LdapTestResponses.Create<DeleteResponse>(ResultCode.Success));
-        executor.Setup(e => e.SendRequest(It.IsAny<SearchRequest>())).Returns(() => LdapTestResponses.SearchResponseWith(UserDn, (UserAccountControl, "512")));
+        executor.Setup(e => e.SendRequest(It.IsAny<SearchRequest>())).Returns(() => LdapTestResponses.SearchResponseWith(UserDn, (UserAccountControl, userAccountControl)));
         executor.Setup(e => e.SendRequestAsync(It.IsAny<AddRequest>())).ReturnsAsync(LdapTestResponses.Create<AddResponse>(ResultCode.Success));
         executor.Setup(e => e.SendRequestAsync(It.IsAny<ModifyRequest>())).Callback<DirectoryRequest>(r => { lock (executor) modifies?.Add((ModifyRequest)r); }).ReturnsAsync(LdapTestResponses.Create<ModifyResponse>(ResultCode.Success));
         executor.Setup(e => e.SendRequestAsync(It.IsAny<DeleteRequest>())).ReturnsAsync(LdapTestResponses.Create<DeleteResponse>(ResultCode.Success));
-        executor.Setup(e => e.SendRequestAsync(It.IsAny<SearchRequest>())).ReturnsAsync(() => LdapTestResponses.SearchResponseWith(UserDn, (UserAccountControl, "512")));
+        executor.Setup(e => e.SendRequestAsync(It.IsAny<SearchRequest>())).ReturnsAsync(() => LdapTestResponses.SearchResponseWith(UserDn, (UserAccountControl, userAccountControl)));
 
         return new LdapConnectorExport(executor.Object, settings ?? [], Log.Logger, concurrency,
             LdapConnectorConstants.DEFAULT_MODIFY_BATCH_SIZE, directoryType, placeholderMemberDn: null);

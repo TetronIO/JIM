@@ -534,6 +534,9 @@
   <data name="LdapDisableValueMissing" xml:space="preserve">
     <value>{0} ist gesetzt, daher wird auch {1} benötigt: der Wert, den JIM hineinschreibt, um ein Konto zu deaktivieren.</value>
   </data>
+  <data name="LdapEnableValueSameAsDisableValue" xml:space="preserve">
+    <value>{0} ist gleich {1}, das Konto bliebe also deaktiviert. Setzen Sie einen Wert, der ein Konto als aktiviert kennzeichnet, oder leeren Sie {0}.</value>
+  </data>
   <data name="LdapDisableAttributeMissing" xml:space="preserve">
     <value>{1} ist gesetzt, aber {0} ist leer. Setzen Sie das Attribut, in das dieser Wert geschrieben wird, oder leeren Sie {1}.</value>
   </data>

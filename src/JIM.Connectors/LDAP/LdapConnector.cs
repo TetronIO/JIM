@@ -272,9 +272,10 @@ public class LdapConnector : IConnector, IConnectorCapabilities, IConnectorDetec
 
             // Disabling accounts (#3355): how, never whether; whether is the export rule's Deprovisioning Action
             new() { Name = "Disabling Accounts", Category = ConnectedSystemSettingCategory.Export, Type = ConnectedSystemSettingType.Heading },
-            new() { Name = "Disabling Accounts Info", Description = "How this Connected System disables an account when an export Synchronisation Rule's Deprovisioning Action is Disable. With both fields empty, JIM uses the directory's built-in method: the disable bit of userAccountControl on Active Directory and Samba AD, nsAccountLock TRUE on 389 Directory Server, and pwdAccountLockedTime on OpenLDAP. A generic LDAP directory has no built-in method, so it needs both fields. A returning person's account is re-enabled only where the rule's Attribute Flows set its enabled state.", Category = ConnectedSystemSettingCategory.Export, Type = ConnectedSystemSettingType.Label },
+            new() { Name = "Disabling Accounts Info", Description = "How this Connected System disables an account when an export Synchronisation Rule's Deprovisioning Action is Disable. With both fields empty, JIM uses the directory's built-in method: the disable bit of userAccountControl on Active Directory and Samba AD, nsAccountLock TRUE on 389 Directory Server, and pwdAccountLockedTime on OpenLDAP. A generic LDAP directory has no built-in method, so it needs both fields. Where the rule re-enables returning people, JIM undoes the same method: it clears that bit, removes that attribute, or writes Enable Value.", Category = ConnectedSystemSettingCategory.Export, Type = ConnectedSystemSettingType.Label },
             new() { Name = LdapConnectorConstants.SETTING_DISABLE_ATTRIBUTE, Required = false, Description = "The attribute JIM sets to disable an account, such as loginDisabled. Leave empty to use the directory's built-in method.", Category = ConnectedSystemSettingCategory.Export, Type = ConnectedSystemSettingType.String },
             new() { Name = LdapConnectorConstants.SETTING_DISABLE_VALUE, Required = false, Description = "The value that marks an account disabled, such as TRUE. Needed when Disable Attribute is set.", Category = ConnectedSystemSettingCategory.Export, Type = ConnectedSystemSettingType.String },
+            new() { Name = LdapConnectorConstants.SETTING_ENABLE_VALUE, Required = false, Description = "The value JIM writes to Disable Attribute to re-enable a returning person's account, such as FALSE. Leave empty to remove the attribute instead.", Category = ConnectedSystemSettingCategory.Export, Type = ConnectedSystemSettingType.String },
 
             new() { Name = "Group Membership", Category = ConnectedSystemSettingCategory.Export, Type = ConnectedSystemSettingType.Heading },
             new() { Name = _settingGroupPlaceholderMemberDn, Required = false, Description = "Placeholder member DN used for group object classes that require at least one member (e.g. groupOfNames). When a group has no real members, this value is added to satisfy the schema constraint. It is automatically filtered out during import. Only applies to non-AD directories. Default: cn=placeholder. If your directory has referential integrity enabled, set this to an existing entry's DN.", DefaultStringValue = LdapConnectorConstants.DEFAULT_GROUP_PLACEHOLDER_MEMBER_DN, Category = ConnectedSystemSettingCategory.Export, Type = ConnectedSystemSettingType.String }
@@ -714,6 +715,19 @@ public class LdapConnector : IConnector, IConnectorCapabilities, IConnectorDetec
         return LdapDisableMethod.Resolve(rootDse.DirectoryType, settingValues) is { } mechanism
             ? new ConnectorDisableMethod(mechanism.Attribute, mechanism.Value, mechanism.FromSettings)
             : new ConnectorDisableMethod(null, null, false);
+    }
+
+    /// <summary>
+    /// Whether a value of the method's attribute marks the account disabled (#3356): the disable bit where the attribute is
+    /// Active Directory's flag word, otherwise the value the method writes.
+    /// </summary>
+    public bool MarksAccountDisabled(ConnectorDisableMethod method, ConnectedSystemObjectAttributeValue value)
+    {
+        if (method.Value != null)
+            return string.Equals(value.BoolValue?.ToString() ?? value.StringValue, method.Value, StringComparison.OrdinalIgnoreCase);
+
+        var flags = value.LongValue ?? value.IntValue ?? (long.TryParse(value.StringValue, out var parsed) ? parsed : null as long?);
+        return flags is { } word && (word & LdapConnectorConstants.UAC_ACCOUNTDISABLE) != 0;
     }
 
     private static string DescribeDirectoryTypeForCapabilities(LdapDirectoryType directoryType) => directoryType switch

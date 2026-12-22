@@ -1587,10 +1587,14 @@ public partial class SyncImportTaskProcessor
 
             var valuesBeforeSave = reconcileThisBatch ? CaptureValuesBeforeSave(reconciliation!, csoBatch) : null;
 
+            // Read before the save, which folds each object's pending changes into its values.
+            var enabledSinceJimDisabledThem = AccountsEnabledSinceJimDisabledThem(csoBatch);
+
             using (Diagnostics.Sync.StartSpan("UpdateConnectedSystemObjectsBatch").SetTag("csoCount", batchSize))
             {
                 await _syncServer.UpdateConnectedSystemObjectsAsync(csoBatch, batchRpeis);
             }
+            await _syncRepo.UpdateConnectedSystemObjectDisabledByJimAsync(enabledSinceJimDisabledThem);
 
             // SPEC-1082 D7: stamp this update batch's requested hashes now that its attribute
             // value writes have committed, and BEFORE ReleaseHydratedAttributeValues below.
@@ -1865,6 +1869,34 @@ public partial class SyncImportTaskProcessor
     /// Synchronisation Rule still manages does not count against it: no import reads that type, so no later read could
     /// find what this one did not.
     /// </returns>
+    /// <summary>
+    /// The accounts in this batch JIM disabled (#3356) that the import shows have been enabled since, each with null, the
+    /// value that clears the record. Only a change from disabled to enabled counts: a value simply missing proves nothing,
+    /// since a directory need not return its lock attribute, nor JIM be able to hold its value.
+    /// </summary>
+    private Dictionary<Guid, DateTime?> AccountsEnabledSinceJimDisabledThem(List<ConnectedSystemObject> batch)
+    {
+        var enabled = new Dictionary<Guid, DateTime?>();
+        var disabledByJim = batch.Where(cso => cso.DisabledByJimAt != null && cso.Status != ConnectedSystemObjectStatus.Obsolete).ToList();
+        if (disabledByJim.Count == 0 || _connector is not IConnectorDisableMethod connector ||
+            connector.DescribeDisableMethod(_connectedSystem.SettingValues, _connectedSystem.PersistedConnectorData) is not { Attribute: { } attributeName } method)
+            return enabled;
+
+        foreach (var cso in disabledByJim)
+        {
+            var attributeId = _connectedSystem.ObjectTypes?.FirstOrDefault(type => type.Id == cso.TypeId)?.Attributes
+                .FirstOrDefault(attribute => attribute.Name.Equals(attributeName, StringComparison.OrdinalIgnoreCase))?.Id;
+            bool MarksDisabled(ConnectedSystemObjectAttributeValue value) => value.AttributeId == attributeId && connector.MarksAccountDisabled(method, value);
+
+            if (attributeId == null || !cso.PendingAttributeValueRemovals.Any(MarksDisabled))
+                continue;
+            if (!cso.AttributeValues.Except(cso.PendingAttributeValueRemovals).Concat(cso.PendingAttributeValueAdditions).Any(MarksDisabled))
+                enabled[cso.Id] = null;
+        }
+
+        return enabled;
+    }
+
     private async Task<bool> ProcessConnectedSystemObjectDeletionsAsync(ImportedExternalIds externalIdsImported, List<ConnectedSystemObject> connectedSystemObjectsToBeCreated, List<ConnectedSystemObject> connectedSystemObjectsToBeUpdated, int? partitionId)
     {
         if (_connectedSystem.ObjectTypes == null)
