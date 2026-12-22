@@ -106,7 +106,7 @@ param(
     [string]$FilePattern = '(^|/)Dockerfile$',
     [string]$CommitHeadline = 'chore(deps): bump pinned apt package versions',
     [string]$CommitBodyIntro = @'
-Newer versions of apt packages pinned in production Dockerfiles are available in
+Newer versions of apt packages pinned in the repository's Dockerfiles are available in
 the Ubuntu archive and have been validated as installable against the pinned base
 image. Raised for evaluation by the apt-pin-check workflow.
 '@,

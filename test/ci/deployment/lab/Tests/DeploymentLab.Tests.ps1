@@ -1179,3 +1179,70 @@ Describe 'The artefacts deploy-lab.yml uploads' {
         $uploadPaths | Should -Contain '!${{ runner.temp }}/deployment-lab/**/*.tar.gz'
     }
 }
+
+# lxc stop can return while LXD is still finishing the stop, and a profile assign straight after it was refused (#3365).
+Describe 'Invoke-LabLxcWhenFree' {
+    BeforeEach {
+        InModuleScope DeploymentLab {
+            $script:lxcCalls = 0
+            Mock Start-Sleep {}
+        }
+    }
+
+    It 'tries again while LXD says the instance is busy, then returns lxc''s output' {
+        InModuleScope DeploymentLab {
+            Mock Invoke-LabLxc {
+                $script:lxcCalls++
+                if ($script:lxcCalls -le 2) {
+                    throw 'lxc profile assign failed (exit 1): Error: Failed creating instance update operation: Instance is busy running a "stop" operation'
+                }
+                'assigned'
+            }
+
+            Invoke-LabLxcWhenFree -Arguments @('profile', 'assign', 'vm', 'default') | Should -Be 'assigned'
+            $script:lxcCalls | Should -Be 3
+            Should -Invoke Start-Sleep -Times 2 -Exactly
+        }
+    }
+
+    It 'throws any other failure at once' {
+        InModuleScope DeploymentLab {
+            Mock Invoke-LabLxc { $script:lxcCalls++; throw 'lxc start vm failed (exit 1): Error: Instance not found' }
+
+            { Invoke-LabLxcWhenFree -Arguments @('start', 'vm') } | Should -Throw '*Instance not found*'
+            $script:lxcCalls | Should -Be 1
+        }
+    }
+
+    It 'gives up after its attempts, with LXD''s answer' {
+        InModuleScope DeploymentLab {
+            Mock Invoke-LabLxc { $script:lxcCalls++; throw 'Error: Instance is busy running a "stop" operation' }
+
+            { Invoke-LabLxcWhenFree -Arguments @('start', 'vm') -Attempts 4 } | Should -Throw '*Instance is busy*'
+            $script:lxcCalls | Should -Be 4
+        }
+    }
+}
+
+Describe 'Set-LabVmProfile' {
+    It 'assigns the profiles once a busy stop has finished, then starts the VM' {
+        InModuleScope DeploymentLab {
+            $script:lxcLog = [System.Collections.Generic.List[string]]::new()
+            $script:assignTries = 0
+            Mock Start-Sleep {}
+            Mock Wait-LabVm {}
+            Mock Invoke-LabLxc {
+                if ($Arguments[0] -eq 'profile') {
+                    $script:assignTries++
+                    if ($script:assignTries -eq 1) { throw 'Error: Instance is busy running a "stop" operation' }
+                }
+                $script:lxcLog.Add($Arguments -join ' ')
+            }
+
+            Set-LabVmProfile -Name 'vm' -Profile 'default', 'jimlab-proxy'
+
+            $script:lxcLog | Should -Be @('stop vm --timeout 180', 'profile assign vm default,jimlab-proxy', 'start vm')
+            Should -Invoke Wait-LabVm -Times 1 -Exactly
+        }
+    }
+}

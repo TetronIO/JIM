@@ -944,6 +944,41 @@ function Invoke-LabLxc {
     $output
 }
 
+function Invoke-LabLxcWhenFree {
+    <#
+    .SYNOPSIS
+        Runs lxc as Invoke-LabLxc does, trying again while LXD says the instance is busy with another operation.
+
+    .DESCRIPTION
+        lxc stop can return while LXD is still finishing the stop, so a change made straight after it can be refused:
+        "Instance is busy running a "stop" operation" failed a release gate's deployment lab run (#3365). Any other
+        failure is thrown at once.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)]
+        [string[]]$Arguments,
+
+        [ValidateRange(1, 100)]
+        [int]$Attempts = 10,
+
+        [ValidateRange(0, 60)]
+        [int]$DelaySeconds = 3
+    )
+
+    for ($attempt = 1; ; $attempt++) {
+        try {
+            return Invoke-LabLxc -Arguments $Arguments
+        }
+        catch {
+            if ($attempt -ge $Attempts -or "$($_.Exception.Message)" -notmatch 'Instance is busy') {
+                throw
+            }
+            Start-Sleep -Seconds $DelaySeconds
+        }
+    }
+}
+
 function Invoke-LabVm {
     <#
     .SYNOPSIS
@@ -1157,7 +1192,7 @@ function Restart-LabVm {
     if ($LASTEXITCODE -ne 0) {
         Invoke-LabLxc -Arguments @('stop', $Name, '--force') | Out-Null
     }
-    Invoke-LabLxc -Arguments @('start', $Name) | Out-Null
+    Invoke-LabLxcWhenFree -Arguments @('start', $Name) | Out-Null
     Wait-LabVm -Name $Name
 }
 
@@ -1259,8 +1294,8 @@ function Set-LabVmProfile {
     )
 
     Invoke-LabLxc -Arguments @('stop', $Name, '--timeout', '180') | Out-Null
-    Invoke-LabLxc -Arguments @('profile', 'assign', $Name, ($Profile -join ',')) | Out-Null
-    Invoke-LabLxc -Arguments @('start', $Name) | Out-Null
+    Invoke-LabLxcWhenFree -Arguments @('profile', 'assign', $Name, ($Profile -join ',')) | Out-Null
+    Invoke-LabLxcWhenFree -Arguments @('start', $Name) | Out-Null
     Wait-LabVm -Name $Name
 }
 
@@ -1538,6 +1573,6 @@ function Get-LabReleaseBundle {
 
 Export-ModuleMember -Function Test-LabMatrix, Test-LabRhelFamily, Test-LabBootFinished, Get-LabManagedVeth, ConvertTo-LabPodWithHostFolder, ConvertTo-LabAnsiblePlaybook, ConvertTo-LabAnsibleCommand, ConvertTo-LabPodmanConfig, Test-LabRedirectRefused, ConvertTo-LabLxcNameFilter, ConvertTo-LabProxyConfig, Get-LabProxyFile, ConvertTo-LabApacheConfig, Get-LabApacheFile, Select-LabCell, Get-LabCellMemory, Get-LabMemoryBudget, Select-LabCellToStart,
     Get-LabPostgresMemory, ConvertTo-LabMegabytes, Test-LabVersionAtMost, Get-LabNextVersion, ConvertTo-LabRootlessCommand,
-    Get-LabSetupMessage, Get-LabImageNameToDrop, Compare-LabFingerprint, Get-LabLoginForm, Get-LabFormPost, Format-LabReport, Invoke-LabLxc,
+    Get-LabSetupMessage, Get-LabImageNameToDrop, Compare-LabFingerprint, Get-LabLoginForm, Get-LabFormPost, Format-LabReport, Invoke-LabLxc, Invoke-LabLxcWhenFree,
     Invoke-LabVm, Wait-LabVm, New-LabVm, Remove-LabVm, Restart-LabVm, Set-LabVmProfile, Copy-LabFile, New-LabCertificate, Get-LabVmAddress,
     Invoke-LabSignIn, Get-LabPowerShellArchive, Get-LabReleaseBundle, Select-LabReleaseTag, ConvertTo-LabPinnedInstaller
