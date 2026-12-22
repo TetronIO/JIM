@@ -13,7 +13,7 @@ An export rule set to **Disable** has a **Re-enable when the person returns** se
 archetype: decision
 title: Whether JIM re-enables a returning person's account
 desc: 'When an export rule covers a person again, JIM first asks whether it was JIM that disabled their account. If not, the account is left alone. If an Attribute Flow sets the account''s enabled state, the flow decides. Otherwise the rule''s Re-enable when the person returns setting decides: on, the next export run re-enables the account; off, it stays disabled.'
-start: {label: An export rule covers the person again}
+start: {label: Rule covers the person again}
 questions:
 - {id: jim, label: 'Did JIM disable the account?'}
 - {id: flow, label: 'Does a flow set the enabled state?'}
