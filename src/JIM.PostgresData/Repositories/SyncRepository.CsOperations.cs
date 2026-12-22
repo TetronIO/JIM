@@ -429,6 +429,8 @@ public partial class SyncRepository
             await writer.WriteAsync(synchronisationPending, NpgsqlTypes.NpgsqlDbType.Boolean);
             // #3334: a created object has shared no match yet.
             await writer.WriteNullAsync();
+            // #3356: nor has JIM disabled it.
+            await writer.WriteNullAsync();
         }
 
         await writer.CompleteAsync();
@@ -2185,6 +2187,7 @@ public partial class SyncRepository
                 await writer.WriteAsync(pe.LastNotConfirmedAt.Value, NpgsqlTypes.NpgsqlDbType.TimestampTz);
             else
                 await writer.WriteNullAsync();
+            await writer.WriteAsync(pe.ReEnablesAccount, NpgsqlTypes.NpgsqlDbType.Boolean);
         }
 
         await writer.CompleteAsync();

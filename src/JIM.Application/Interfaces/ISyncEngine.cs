@@ -364,6 +364,19 @@ public interface ISyncEngine
         PendingExport? existingPendingExport);
 
     /// <summary>
+    /// Decides whether a returning person's account is re-enabled (#3356): JIM disabled it, an export rule covering the
+    /// person again deprovisions with Disable and re-enables on return, and no enabled Attribute Flow of a covering rule
+    /// writes the attribute the Connected System disables an account through, since such a flow decides the enabled state.
+    /// </summary>
+    /// <param name="cso">The person's account.</param>
+    /// <param name="coveringRules">Every enabled export rule of the Connected System whose scope the person is in, for the account's Object Type.</param>
+    /// <param name="disableAttributeName">The attribute the Connected System disables an account through; null when it cannot be told.</param>
+    bool ShouldReEnableReturningAccount(
+        ConnectedSystemObject cso,
+        IReadOnlyCollection<SyncRule> coveringRules,
+        string? disableAttributeName);
+
+    /// <summary>
     /// Decides whether a CSO's provisioning was provably never exported: it is Pending Provisioning, and it still
     /// carries its Create Pending Export, unsent (no Pending Export at all means the Create WAS exported and
     /// auto-confirmed, so the object exists in the target system). Such an object does not

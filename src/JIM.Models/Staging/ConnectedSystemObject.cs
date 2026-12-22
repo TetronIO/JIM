@@ -260,6 +260,14 @@ public class ConnectedSystemObject
     public Guid? SharedMatchMetaverseObjectId { get; set; }
 
     /// <summary>
+    /// When JIM disabled this account through an export rule's Disable Deprovisioning Action (#3356); null when it did
+    /// not, or when the account has been enabled since. It outlives the join, so a returning person's account can be told
+    /// from one an administrator disabled by hand, which JIM never re-enables. Written only by its dedicated statement:
+    /// an instance loaded before the account was disabled must not write a stale value back.
+    /// </summary>
+    public DateTime? DisabledByJimAt { get; set; }
+
+    /// <summary>
     /// PostgreSQL's <c>xmin</c> system column: the row version, as read by the statement that loaded this instance.
     /// Store-generated and never written by JIM, and deliberately NOT a concurrency token (Connected System Objects
     /// are written in bulk by raw SQL, not through xmin-guarded EF updates). It exists so the derived-input mark

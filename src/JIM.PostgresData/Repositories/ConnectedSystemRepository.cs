@@ -10609,6 +10609,8 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
                 cso.SynchronisationPending = true;
                 // #3334: a created object has shared no match yet.
                 parameters.Add(BulkSqlHelpers.NullableParam((Guid?)null, NpgsqlTypes.NpgsqlDbType.Uuid));
+                // #3356: nor has JIM disabled it.
+                parameters.Add(BulkSqlHelpers.NullableParam((DateTime?)null, NpgsqlTypes.NpgsqlDbType.TimestampTz));
             }
 
             await Repository.Database.Database.ExecuteSqlRawAsync(sql.ToString(), parameters.ToArray());
@@ -10879,7 +10881,7 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
     /// </summary>
     private async Task BulkUpdatePendingExportRowsRawAsync(List<PendingExport> exports)
     {
-        const int columnsPerRow = 11; // Id + 10 mutable columns
+        const int columnsPerRow = 12; // Id + 11 mutable columns
         var chunkSize = BulkSqlHelpers.MaxParametersPerStatement / columnsPerRow;
 
         foreach (var chunk in BulkSqlHelpers.ChunkList(exports, chunkSize))
@@ -10895,7 +10897,7 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
             {
                 if (i > 0) sql.Append(", ");
                 var offset = i * columnsPerRow;
-                sql.Append($"({{{offset}}}::uuid, {{{offset + 1}}}::integer, {{{offset + 2}}}::integer, {{{offset + 3}}}::integer, {{{offset + 4}}}::timestamp with time zone, {{{offset + 5}}}::timestamp with time zone, {{{offset + 6}}}::text, {{{offset + 7}}}::text, {{{offset + 8}}}::boolean, {{{offset + 9}}}::uuid, {{{offset + 10}}}::text)");
+                sql.Append($"({{{offset}}}::uuid, {{{offset + 1}}}::integer, {{{offset + 2}}}::integer, {{{offset + 3}}}::integer, {{{offset + 4}}}::timestamp with time zone, {{{offset + 5}}}::timestamp with time zone, {{{offset + 6}}}::text, {{{offset + 7}}}::text, {{{offset + 8}}}::boolean, {{{offset + 9}}}::uuid, {{{offset + 10}}}::text, {{{offset + 11}}}::boolean)");
 
                 var pe = chunk[i];
                 parameters.Add(pe.Id);
@@ -10909,6 +10911,7 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
                 parameters.Add(pe.HasUnresolvedReferences);
                 parameters.Add(BulkSqlHelpers.NullableParam(pe.ConnectedSystemObjectId, NpgsqlTypes.NpgsqlDbType.Uuid));
                 parameters.Add(BulkSqlHelpers.NullableParam(pe.LastErrorMessageDetailJson, NpgsqlTypes.NpgsqlDbType.Text));
+                parameters.Add(pe.ReEnablesAccount);
             }
 
             sql.Append(@") AS v(""Id"", ");

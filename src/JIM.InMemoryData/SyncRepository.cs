@@ -887,7 +887,8 @@ public partial class SyncRepository : ISyncRepository
         JoinMatchValue = cso.JoinMatchValue,
         ScopeReviewPending = cso.ScopeReviewPending,
         LastScopeEvaluatedAt = cso.LastScopeEvaluatedAt,
-        DerivedInputChangePending = cso.DerivedInputChangePending
+        DerivedInputChangePending = cso.DerivedInputChangePending,
+        DisabledByJimAt = cso.DisabledByJimAt
     };
 
     public Task<List<ConnectedSystemObject>> GetConnectedSystemObjectsByIdsNoTrackingAsync(int connectedSystemId, IEnumerable<Guid> csoIds)

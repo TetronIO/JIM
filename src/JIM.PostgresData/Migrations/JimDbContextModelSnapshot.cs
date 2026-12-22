@@ -2034,6 +2034,9 @@ namespace JIM.PostgresData.Migrations
                     b.Property<bool?>("ProvisionToConnectedSystem")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("ReEnableOnReturn")
+                        .HasColumnType("boolean");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ConnectedSystemId");
@@ -3767,6 +3770,9 @@ namespace JIM.PostgresData.Migrations
                     b.Property<bool>("DerivedInputChangePending")
                         .HasColumnType("boolean");
 
+                    b.Property<DateTime?>("DisabledByJimAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int>("ExternalIdAttributeId")
                         .HasColumnType("integer");
 
@@ -5347,6 +5353,9 @@ namespace JIM.PostgresData.Migrations
 
                     b.Property<Guid?>("QueuedByRunProfileExecutionItemId")
                         .HasColumnType("uuid");
+
+                    b.Property<bool>("ReEnablesAccount")
+                        .HasColumnType("boolean");
 
                     b.Property<Guid?>("SourceMetaverseObjectId")
                         .HasColumnType("uuid");

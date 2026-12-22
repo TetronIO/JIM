@@ -999,6 +999,11 @@ public class JimDbContext : DbContext
             .Property(e => e.SharedMatchMetaverseObjectId)
             .Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
 
+        // When JIM disabled the account (#3356): written only by its dedicated statement, for the same reason.
+        modelBuilder.Entity<ConnectedSystemObject>()
+            .Property(e => e.DisabledByJimAt)
+            .Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
+
         // PendingExport: the runs that staged it (#2100). Defaults to an empty list so the column can be added beside
         // exports already queued, which name only their latest stager and fall back to it.
         modelBuilder.Entity<PendingExport>()
