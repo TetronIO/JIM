@@ -175,7 +175,7 @@ A new user is created with a long random password, which Microsoft Graph require
 
 Entra ID takes a few seconds to make a new object visible everywhere, so a write that refers to one created moments before (a nested group, a new user's manager) can be refused as not found. The Connector sends such a write again after 2, 5 and 10 seconds before reporting it as a Missing Dependency, which JIM retries on the next export. If an import runs before Entra ID lists a new object and JIM sends its create again, the Connector finds the object it already made and updates it, so a group is never created twice.
 
-A deletion deletes the object, which Entra ID keeps for 30 days in case it needs restoring. To keep a leaver's account instead, set the export Synchronisation Rule's [Deprovisioning Action](../configuration/deprovisioning.md) to **Disable**: the Connector sets `accountEnabled` to false, and JIM then disconnects the user. A group cannot be disabled, so a rule for groups deprovisions with **Delete** or **Disconnect**.
+A deletion deletes the object, which Entra ID keeps for 30 days in case it needs restoring. To keep a leaver's account instead, set the export Synchronisation Rule's [Deprovisioning Action](../configuration/deprovisioning.md) to **Disable**: the Connector sets `accountEnabled` to false, and JIM then disconnects the user. JIM can [re-enable the account](../configuration/re-enabling-accounts.md) if the person returns. A group cannot be disabled, so a rule for groups deprovisions with **Delete** or **Disconnect**.
 
 ### Object Matching Rules
 

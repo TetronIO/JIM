@@ -7,13 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-22
+
 ### Added
 
 - ✨ An export Synchronisation Rule that disables leavers can re-enable an account JIM disabled when its person returns; the LDAP Connector gains an optional **Enable Value**. On for new rules; off for existing ones until you turn it on. (#3356)
 
 ### Changed
 
-- 🔄 JIM is now distributed under the Tetron Software Licence Agreement v2.1, which updates Tetron's company address; the terms are otherwise unchanged from v2.0.
+- 🔄 The Tetron Software Licence Agreement is now v2.1, which updates Tetron's company address; its terms are otherwise unchanged from v2.0.
 
 ## [1.1.0] - 2026-12-21
 
@@ -2118,7 +2120,8 @@ JIM now supports deployments of 100,000+ objects, validated by Scale100K integra
 - Air-gapped deployment bundle support
 - PowerShell Gallery publishing
 
-[Unreleased]: https://github.com/TetronIO/JIM/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/TetronIO/JIM/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/TetronIO/JIM/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/TetronIO/JIM/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/TetronIO/JIM/compare/v0.18.0...v1.0.0
 [0.18.0]: https://github.com/TetronIO/JIM/compare/v0.17.0...v0.18.0
