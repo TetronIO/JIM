@@ -1160,3 +1160,22 @@ data:
         { ConvertTo-LabPodmanConfig -Config $config -Setting @{ JIM_SSO_AUTHORITY = 'a' } } | Should -Throw '*JIM_SSO_CLIENT_ID*'
     }
 }
+
+# A failed bundle build left no build log: the upload left out bundle/, where Build-LabBundle.ps1 writes it (#3359).
+Describe 'The artefacts deploy-lab.yml uploads' {
+    BeforeAll {
+        $workflow = (Get-Content -LiteralPath (Join-Path $PSScriptRoot '..' '..' '..' '..' '..' '.github' 'workflows' 'deploy-lab.yml') -Raw) -replace "`r", ''
+        $step = [regex]::Match($workflow, '(?ms)^      - name: Upload the run''s artefacts\s*$.*?(?=^      - name:|^      # |\z)').Value
+        $script:uploadPaths = @([regex]::Match($step, '(?ms)^          path: \|\s*$\n(?<paths>(?:^            \S.*$\n?)+)').Groups['paths'].Value -split "`n" |
+            ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    }
+
+    It 'includes the bundle''s build log' {
+        $uploadPaths | Should -Contain '${{ runner.temp }}/deployment-lab/'
+        $uploadPaths | Where-Object { $_ -like '!*deployment-lab/bundle*' } | Should -BeNullOrEmpty
+    }
+
+    It 'leaves out the archives, the bundle among them' {
+        $uploadPaths | Should -Contain '!${{ runner.temp }}/deployment-lab/**/*.tar.gz'
+    }
+}
