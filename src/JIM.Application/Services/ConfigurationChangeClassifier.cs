@@ -64,6 +64,7 @@ public static class ConfigurationChangeClassifier
         ["outboundDeprovisionAction"] = A,
         ["inboundOutOfScopeAction"] = A,
         ["outboundOutOfScopeAction"] = A,
+        ["reEnableOnReturn"] = B,
         ["enforceState"] = B,
         ["connectedSystemId"] = B,
         ["connectedSystemObjectTypeId"] = B,

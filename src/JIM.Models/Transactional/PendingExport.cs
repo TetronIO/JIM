@@ -259,6 +259,21 @@ public class PendingExport
     public int? ProvisioningSyncRuleId { get; set; }
 
     /// <summary>
+    /// Whether this Update also re-enables the account, which JIM disabled when its person left (#3356): the Connector
+    /// undoes its own disable. Carried on the Update rather than being a change type of its own because an account has
+    /// at most one Pending Export, and the returning person's changes travel with it. Cleared once sent, so a change
+    /// sent again because an import did not confirm it does not re-enable the account a second time.
+    /// </summary>
+    public bool ReEnablesAccount { get; set; }
+
+    /// <summary>
+    /// Whether this is an Update with nothing to send: no attribute changes, and no account to re-enable (#3356). Every
+    /// check for an Update that need not be kept asks this, so none drops a re-enable that carries no attribute change.
+    /// </summary>
+    [NotMapped]
+    public bool IsEmptyUpdate => ChangeType == PendingExportChangeType.Update && AttributeValueChanges.Count == 0 && !ReEnablesAccount;
+
+    /// <summary>
     /// Whether a password follows this export, so a Connector whose target refuses to enable an account with no password
     /// (Active Directory) can hold the enable back, to be completed once the password is set. Set just before the export
     /// is sent:

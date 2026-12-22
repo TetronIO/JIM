@@ -887,7 +887,8 @@ public partial class SyncRepository : ISyncRepository
         JoinMatchValue = cso.JoinMatchValue,
         ScopeReviewPending = cso.ScopeReviewPending,
         LastScopeEvaluatedAt = cso.LastScopeEvaluatedAt,
-        DerivedInputChangePending = cso.DerivedInputChangePending
+        DerivedInputChangePending = cso.DerivedInputChangePending,
+        DisabledByJimAt = cso.DisabledByJimAt
     };
 
     public Task<List<ConnectedSystemObject>> GetConnectedSystemObjectsByIdsNoTrackingAsync(int connectedSystemId, IEnumerable<Guid> csoIds)
@@ -1793,6 +1794,19 @@ public partial class SyncRepository : ISyncRepository
         }
 
         return Task.FromResult(toMark.Count);
+    }
+
+    public Task UpdateConnectedSystemObjectDisabledByJimAsync(IReadOnlyDictionary<Guid, DateTime?> records)
+    {
+        foreach (var (id, disabledAt) in records)
+        {
+            if (!_csos.TryGetValue(id, out var stored))
+                continue;
+            stored.DisabledByJimAt = disabledAt;
+            BumpRowVersion(stored);
+        }
+
+        return Task.CompletedTask;
     }
 
     public Task UpdateConnectedSystemObjectSharedMatchesAsync(IReadOnlyDictionary<Guid, Guid?> records)
@@ -4522,7 +4536,7 @@ public partial class SyncRepository : ISyncRepository
                 continue;
 
             changesWithdrawn += removed;
-            if (pe.AttributeValueChanges.Count == 0 && pe.ChangeType == PendingExportChangeType.Update && pe.Status != PendingExportStatus.Executing)
+            if (pe.IsEmptyUpdate && pe.Status != PendingExportStatus.Executing)
                 emptied.Add(pe);
         }
 
@@ -5034,6 +5048,7 @@ public partial class SyncRepository : ISyncRepository
             // No count or age of failed attempts takes an export out of the queue (#2119)
             // Update exports must have at least one exportable attribute change
             .Where(pe => pe.ChangeType != PendingExportChangeType.Update
+                      || pe.ReEnablesAccount
                       || pe.AttributeValueChanges.Any(ac =>
                             ac.Status == PendingExportAttributeChangeStatus.Pending
                          || ac.Status == PendingExportAttributeChangeStatus.ExportedNotConfirmed))

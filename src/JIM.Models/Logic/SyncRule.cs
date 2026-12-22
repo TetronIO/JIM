@@ -139,6 +139,14 @@ public class SyncRule : IAuditable, IValidated
     public OutboundDeprovisionAction OutboundDeprovisionAction { get; set; } = OutboundDeprovisionAction.Disconnect;
 
     /// <summary>
+    /// For Export rules whose <see cref="OutboundDeprovisionAction"/> is Disable: whether an account JIM disabled is
+    /// re-enabled when this rule covers its person again (#3356). An Attribute Flow that sets the account's enabled state
+    /// decides it instead. On for a new rule; off for one that existed before the setting did, so an upgrade never starts
+    /// re-enabling leavers' accounts.
+    /// </summary>
+    public bool ReEnableOnReturn { get; set; } = true;
+
+    /// <summary>
     /// For Import rules: Action to take when a CSO falls out of scope.
     /// Only applies when Direction = Import.
     /// </summary>

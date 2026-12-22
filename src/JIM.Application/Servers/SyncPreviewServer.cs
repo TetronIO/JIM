@@ -3170,7 +3170,7 @@ public class SyncPreviewServer
                 // A real evaluation stages a Pending Export for a Create always (provisioning carries the
                 // initial values) and for an Update only when there are changes to write.
                 case OutboundPreviewEntryKind.Staging when entry.EffectiveChangeType == PendingExportChangeType.Create
-                    || (entry.EffectiveChangeType.HasValue && entry.AttributeChanges.Count > 0):
+                    || (entry.EffectiveChangeType.HasValue && (entry.AttributeChanges.Count > 0 || entry.ReEnablesAccount)):
                     // Several rules covering one account stage into its one Pending Export (#2826): a later rule's changes
                     // join the proposal its group's lead made, as the run merges them.
                     if (result.Outbound.ProposedExports.Find(pe => pe.ConnectedSystemId == entry.ConnectedSystemId &&
@@ -3178,6 +3178,7 @@ public class SyncPreviewServer
                             pe.ChangeType is PendingExportChangeType.Create or PendingExportChangeType.Update) is { } groupProposal)
                     {
                         groupProposal.AttributeValueChanges.AddRange(entry.AttributeChanges);
+                        groupProposal.ReEnablesAccount |= entry.ReEnablesAccount;
                         break;
                     }
 
@@ -3187,7 +3188,8 @@ public class SyncPreviewServer
                         ConnectedSystemId = entry.ConnectedSystemId,
                         ConnectedSystemObjectId = entry.WouldJoinCsoId ?? entry.ExistingTargetCsoId,
                         SourceMetaverseObjectId = entry.MetaverseObjectId,
-                        AttributeValueChanges = new(entry.AttributeChanges)
+                        AttributeValueChanges = new(entry.AttributeChanges),
+                        ReEnablesAccount = entry.ReEnablesAccount
                     });
                     break;
 
@@ -3263,6 +3265,16 @@ public class SyncPreviewServer
                 StagedChangeType = entry.EffectiveChangeType,
                 Ordinal = siblings.Count
             };
+            if (entry.ReEnablesAccount)
+            {
+                updateNode.Children.Add(new SyncOutcomeNode
+                {
+                    OutcomeType = ActivityRunProfileExecutionItemSyncOutcomeType.AccountReEnableQueued,
+                    TargetEntityDescription = systemName,
+                    DetailMessage = entry.ConnectedSystemId.ToString(),
+                    Ordinal = 0
+                });
+            }
             siblings.Add(updateNode);
             if (entry.EffectiveChangeType == PendingExportChangeType.Update && entry.ExistingTargetCsoId is { } firstStagedAccountId)
                 updateNodesByAccount[firstStagedAccountId] = updateNode;
@@ -3301,7 +3313,7 @@ public class SyncPreviewServer
                                                           queuedForCorrectedObject != null && entry.ExistingTargetCsoId == correctedObjectId:
                     var addedToCorrection = SyncEngine.ChangesNotAlreadyQueued(entry.AttributeChanges, queuedForCorrectedObject);
                     queuedForCorrectedObject.AddRange(addedToCorrection);
-                    if (addedToCorrection.Count > 0)
+                    if (addedToCorrection.Count > 0 || entry.ReEnablesAccount)
                         AddOrExtendUpdateNode(entry, systemName, addedToCorrection.Count);
                     break;
 
@@ -3310,7 +3322,7 @@ public class SyncPreviewServer
                     AddOrExtendUpdateNode(entry, systemName, entry.AttributeChanges.Count);
                     break;
 
-                case OutboundPreviewEntryKind.Staging when entry.EffectiveChangeType.HasValue && entry.AttributeChanges.Count > 0:
+                case OutboundPreviewEntryKind.Staging when entry.EffectiveChangeType.HasValue && (entry.AttributeChanges.Count > 0 || entry.ReEnablesAccount):
                     AddOrExtendUpdateNode(entry, systemName, entry.AttributeChanges.Count);
                     break;
 

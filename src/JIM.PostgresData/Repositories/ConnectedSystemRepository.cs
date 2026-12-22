@@ -6390,7 +6390,9 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
                       || pe.Status == PendingExportStatus.ExportNotConfirmed)
             // No count or age of failed attempts takes an export out of the queue (#2119)
             // Exclude Update exports with no exportable attribute changes (was IsReadyForExecution in-memory check)
+            // A re-enable (#3356) is something to send whether or not an attribute change goes with it
             .Where(pe => pe.ChangeType != PendingExportChangeType.Update
+                      || pe.ReEnablesAccount
                       || pe.AttributeValueChanges.Any(ac =>
                             ac.Status == PendingExportAttributeChangeStatus.Pending
                          || ac.Status == PendingExportAttributeChangeStatus.ExportedNotConfirmed))
@@ -7048,6 +7050,7 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
             @"DELETE FROM ""PendingExports"" pe
               WHERE pe.""Id"" = ANY({0})
                 AND pe.""ChangeType"" = {1}
+                AND NOT pe.""ReEnablesAccount""
                 AND pe.""Status"" NOT IN ({2}, {3})
                 AND NOT EXISTS (SELECT 1 FROM ""PendingExportAttributeValueChanges"" c WHERE c.""PendingExportId"" = pe.""Id"")",
             pendingExportIds, (int)PendingExportChangeType.Update, (int)PendingExportStatus.Executing, (int)PendingExportStatus.Incomplete);
@@ -8692,7 +8695,8 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
             OutboundDeprovisionAction = sr.OutboundDeprovisionAction,
             ConnectorSupportsDisable = sr.ConnectedSystem.ConnectorDefinition.SupportsDisable,
             InboundOutOfScopeAction = sr.InboundOutOfScopeAction,
-            OutboundOutOfScopeAction = sr.OutboundOutOfScopeAction
+            OutboundOutOfScopeAction = sr.OutboundOutOfScopeAction,
+            ReEnableOnReturn = sr.ReEnableOnReturn
         }).ToListAsync();
     }
 
@@ -10609,6 +10613,8 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
                 cso.SynchronisationPending = true;
                 // #3334: a created object has shared no match yet.
                 parameters.Add(BulkSqlHelpers.NullableParam((Guid?)null, NpgsqlTypes.NpgsqlDbType.Uuid));
+                // #3356: nor has JIM disabled it.
+                parameters.Add(BulkSqlHelpers.NullableParam((DateTime?)null, NpgsqlTypes.NpgsqlDbType.TimestampTz));
             }
 
             await Repository.Database.Database.ExecuteSqlRawAsync(sql.ToString(), parameters.ToArray());
@@ -10879,7 +10885,7 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
     /// </summary>
     private async Task BulkUpdatePendingExportRowsRawAsync(List<PendingExport> exports)
     {
-        const int columnsPerRow = 11; // Id + 10 mutable columns
+        const int columnsPerRow = 12; // Id + 11 mutable columns
         var chunkSize = BulkSqlHelpers.MaxParametersPerStatement / columnsPerRow;
 
         foreach (var chunk in BulkSqlHelpers.ChunkList(exports, chunkSize))
@@ -10895,7 +10901,7 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
             {
                 if (i > 0) sql.Append(", ");
                 var offset = i * columnsPerRow;
-                sql.Append($"({{{offset}}}::uuid, {{{offset + 1}}}::integer, {{{offset + 2}}}::integer, {{{offset + 3}}}::integer, {{{offset + 4}}}::timestamp with time zone, {{{offset + 5}}}::timestamp with time zone, {{{offset + 6}}}::text, {{{offset + 7}}}::text, {{{offset + 8}}}::boolean, {{{offset + 9}}}::uuid, {{{offset + 10}}}::text)");
+                sql.Append($"({{{offset}}}::uuid, {{{offset + 1}}}::integer, {{{offset + 2}}}::integer, {{{offset + 3}}}::integer, {{{offset + 4}}}::timestamp with time zone, {{{offset + 5}}}::timestamp with time zone, {{{offset + 6}}}::text, {{{offset + 7}}}::text, {{{offset + 8}}}::boolean, {{{offset + 9}}}::uuid, {{{offset + 10}}}::text, {{{offset + 11}}}::boolean)");
 
                 var pe = chunk[i];
                 parameters.Add(pe.Id);
@@ -10909,6 +10915,7 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
                 parameters.Add(pe.HasUnresolvedReferences);
                 parameters.Add(BulkSqlHelpers.NullableParam(pe.ConnectedSystemObjectId, NpgsqlTypes.NpgsqlDbType.Uuid));
                 parameters.Add(BulkSqlHelpers.NullableParam(pe.LastErrorMessageDetailJson, NpgsqlTypes.NpgsqlDbType.Text));
+                parameters.Add(pe.ReEnablesAccount);
             }
 
             sql.Append(@") AS v(""Id"", ");

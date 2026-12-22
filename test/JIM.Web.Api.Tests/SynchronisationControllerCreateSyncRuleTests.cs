@@ -199,6 +199,29 @@ public class SynchronisationControllerCreateSyncRuleTests
             It.Is<SyncRule>(sr => sr.OutboundOutOfScopeAction == OutboundOutOfScopeAction.LeaveValues)), Times.Once);
     }
 
+    [TestCase(null, true)]
+    [TestCase(false, false)]
+    public async Task CreateSyncRuleAsync_ExportRule_ReEnablesOnReturnUnlessToldNotToAsync(bool? requested, bool expected)
+    {
+        var request = BuildCreateRequest();
+        request.Direction = SyncRuleDirection.Export;
+        request.ReEnableOnReturn = requested;
+
+        var result = await _controller.CreateSyncRuleAsync(request);
+
+        Assert.That(result, Is.InstanceOf<CreatedAtRouteResult>());
+        _mockConnectedSystemRepo.Verify(r => r.CreateSyncRuleAsync(It.Is<SyncRule>(sr => sr.ReEnableOnReturn == expected)), Times.Once);
+    }
+
+    [Test]
+    public async Task CreateSyncRuleAsync_ImportRuleWithReEnableOnReturn_ReturnsBadRequestAsync()
+    {
+        var request = BuildCreateRequest();
+        request.ReEnableOnReturn = true;
+
+        Assert.That(await _controller.CreateSyncRuleAsync(request), Is.InstanceOf<BadRequestObjectResult>());
+    }
+
     [Test]
     public async Task CreateSyncRuleAsync_ImportRuleWithOutboundOutOfScopeAction_ReturnsBadRequestAsync()
     {

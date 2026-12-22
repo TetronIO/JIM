@@ -42,6 +42,13 @@ public class ExportEvaluationCache
     public IReadOnlySet<int> ExportTargetObjectTypeIds { get; init; } = new HashSet<int>();
 
     /// <summary>
+    /// The attribute each target Connected System disables an account through (#3356), for those an export rule that
+    /// re-enables returning people targets. An Attribute Flow writing it decides the enabled state instead of the rule.
+    /// A system whose Connector cannot say is absent. Stable across pages.
+    /// </summary>
+    public IReadOnlyDictionary<int, string> DisableAttributeNames { get; init; } = new Dictionary<int, string>();
+
+    /// <summary>
     /// Per-page: which of <see cref="ConnectionCriteriaObjectTypeIds"/> each of the page's Metaverse Objects is joined to,
     /// read in one statement. Null when no rule needs it. Rebuilt each page via RefreshForPageAsync.
     /// </summary>

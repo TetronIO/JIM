@@ -306,6 +306,14 @@
     <value>be disabled in their target Connected System and disconnected</value>
     <comment>Infinitive clause completing "N objects would ..." in the Configuration Change Preview verdict.</comment>
   </data>
+  <data name="OutcomeAccountReEnableQueuedLabel" xml:space="preserve">
+    <value>Re-enable queued</value>
+    <comment>Label of this sync outcome in the causality views and Activity lists.</comment>
+  </data>
+  <data name="OutcomeAccountReEnableQueuedClause" xml:space="preserve">
+    <value>be re-enabled in their target Connected System</value>
+    <comment>Infinitive clause completing "N objects would ..." in the Configuration Change Preview verdict.</comment>
+  </data>
   <data name="OutcomeWouldRemainJoinedLabel" xml:space="preserve">
     <value>Keeps its Metaverse Object join</value>
     <comment>Label of this sync outcome in the causality views and Activity lists.</comment>

@@ -104,6 +104,13 @@ internal sealed class GraphExportState
         {
             foreach (var change in pendingExport.AttributeValueChanges)
                 state.Apply(change);
+
+            // A returning person's account, which JIM disabled (#3356); a flowed accountEnabled is never staged beside it.
+            if (pendingExport.ReEnablesAccount && state.IsUser)
+            {
+                state.Properties["accountEnabled"] = true;
+                state.SetsAccountEnabledState = true;
+            }
         }
         catch (PartiallyLoadedObjectException ex)
         {

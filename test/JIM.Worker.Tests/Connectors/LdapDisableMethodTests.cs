@@ -104,6 +104,29 @@ public class LdapDisableMethodTests
         Assert.That(result.ErrorMessage, Does.StartWith("Disable Attribute cannot be userAccountControl"));
     }
 
+    [TestCase("loginDisabled", "TRUE", "FALSE", 0)]
+    [TestCase("loginDisabled", "TRUE", null, 0)]
+    [TestCase("loginDisabled", "TRUE", "true", 1)]
+    [TestCase(null, null, "FALSE", 1)]
+    public void ValidatePairing_EnableValue_NeedsADisableAttributeAndADifferentValue(string? attribute, string? value, string? enableValue, int refusals)
+    {
+        List<ConnectedSystemSettingValue> settings = [.. Settings(attribute, value),
+            new() { Setting = new ConnectorDefinitionSetting { Name = "Enable Value" }, StringValue = enableValue }];
+
+        Assert.That(LdapDisableMethod.ValidatePairing(settings), Has.Count.EqualTo(refusals));
+    }
+
+    [TestCase(514, true)]
+    [TestCase(66050, true)]
+    [TestCase(512, false)]
+    public void MarksAccountDisabled_UserAccountControl_ReadsTheDisableBit(int flags, bool disabled)
+    {
+        using var connector = new LdapConnector();
+
+        Assert.That(connector.MarksAccountDisabled(new ConnectorDisableMethod("userAccountControl", null, false),
+            new ConnectedSystemObjectAttributeValue { IntValue = flags }), Is.EqualTo(disabled));
+    }
+
     [Test]
     public void ValidateAgainstSchema_AttributeOnASelectedObjectType_IsAccepted()
     {

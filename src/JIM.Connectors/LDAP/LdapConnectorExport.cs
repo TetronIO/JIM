@@ -304,6 +304,8 @@ internal class LdapConnectorExport
                 break;
             case PendingExportChangeType.Update:
                 result = ProcessUpdate(pendingExport);
+                if (pendingExport.ReEnablesAccount && result.Success)
+                    ReEnable(pendingExport, result);
                 break;
             case PendingExportChangeType.Delete:
                 result = ProcessDelete(pendingExport);
@@ -587,6 +589,86 @@ internal class LdapConnectorExport
     }
 
     /// <summary>
+    /// Re-enables an account JIM disabled (#3356), after the changes its person's return brought, by undoing the method the
+    /// directory disables one by. Throws when the directory refuses, which fails the whole Update; sending it again is safe.
+    /// </summary>
+    private void ReEnable(PendingExport pendingExport, ConnectedSystemExportResult updated)
+    {
+        var (dn, attribute, search) = PlanReEnable(pendingExport, updated);
+        var modify = BuildReEnableRequest(dn, attribute, search == null ? null : (SearchResponse)_executor.SendRequest(search));
+        if (modify != null)
+            EnsureReEnabled((ModifyResponse)_executor.SendRequest(modify));
+        ReEnabled(dn, attribute, updated);
+    }
+
+    private async Task<ConnectedSystemExportResult> ProcessUpdateAndReEnableAsync(PendingExport pendingExport)
+    {
+        var updated = await ProcessUpdateAsync(pendingExport);
+        if (!pendingExport.ReEnablesAccount || !updated.Success)
+            return updated;
+
+        var (dn, attribute, search) = PlanReEnable(pendingExport, updated);
+        var modify = BuildReEnableRequest(dn, attribute, search == null ? null : (SearchResponse)await _executor.SendRequestAsync(search));
+        if (modify != null)
+            EnsureReEnabled((ModifyResponse)await _executor.SendRequestAsync(modify));
+        ReEnabled(dn, attribute, updated);
+        return updated;
+    }
+
+    /// <summary>
+    /// The entry to re-enable, where the Update left it, the attribute it was disabled through, and the read needed first
+    /// when that is a flag word whose other flags are kept.
+    /// </summary>
+    private (string Dn, string Attribute, SearchRequest? Search) PlanReEnable(PendingExport pendingExport, ConnectedSystemExportResult updated)
+    {
+        var dn = string.IsNullOrEmpty(updated.SecondaryExternalId) ? GetDistinguishedNameForUpdate(pendingExport) : updated.SecondaryExternalId;
+        var mechanism = DisableMechanism();
+        if (string.IsNullOrEmpty(dn) || mechanism == null)
+            throw new InvalidOperationException("Cannot re-enable the account: its Distinguished Name, or how this directory disables an account, could not be determined.");
+
+        return (dn, mechanism.Value.Attribute, mechanism.Value.Value == null
+            ? new SearchRequest(dn, "(objectClass=*)", SearchScope.Base, mechanism.Value.Attribute)
+            : null);
+    }
+
+    /// <summary>The write that re-enables the account, or null when its flag word already has the disable bit clear.</summary>
+    private ModifyRequest? BuildReEnableRequest(string dn, string attribute, SearchResponse? current)
+    {
+        // A replace with no value removes the attribute, and does nothing where it is already absent (RFC 4511).
+        var modification = new DirectoryAttributeModification { Name = attribute, Operation = DirectoryAttributeOperation.Replace };
+        if (current != null)
+        {
+            if (current.ResultCode != ResultCode.Success || current.Entries.Count == 0 || !current.Entries[0].Attributes.Contains(attribute) ||
+                !int.TryParse(current.Entries[0].Attributes[attribute][0]?.ToString(), out var flags))
+                throw new LdapException((int)current.ResultCode, $"Failed to read current {attribute} value for '{dn}'");
+
+            if ((flags & LdapConnectorConstants.UAC_ACCOUNTDISABLE) == 0)
+                return null;
+            modification.Add((flags & ~LdapConnectorConstants.UAC_ACCOUNTDISABLE).ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+        else if (LdapDisableMethod.EnableValue(_settings) is { } enableValue)
+        {
+            modification.Add(enableValue);
+        }
+
+        var request = new ModifyRequest { DistinguishedName = dn };
+        request.Modifications.Add(modification);
+        return request;
+    }
+
+    private static void EnsureReEnabled(ModifyResponse response)
+    {
+        if (response.ResultCode != ResultCode.Success)
+            throw new LdapException((int)response.ResultCode, response.ErrorMessage);
+    }
+
+    private void ReEnabled(string dn, string attribute, ConnectedSystemExportResult updated)
+    {
+        updated.SetsAccountEnabledState |= WritesAccountEnabledState([attribute]);
+        _logger.Information("LdapConnectorExport: Re-enabled the object at '{Dn}' through {Attribute}", LogSanitiser.Sanitise(dn), attribute);
+    }
+
+    /// <summary>
     /// How this directory disables an account: the attribute, and the value written to it, or no value where the
     /// attribute is a flag word whose disable bit is set and the rest kept (Active Directory's userAccountControl). The
     /// Connected System's Disable Attribute and Disable Value where both are set (#3355), otherwise the directory type's
@@ -841,7 +923,7 @@ internal class LdapConnectorExport
         var result = pendingExport.ChangeType switch
         {
             PendingExportChangeType.Create => await ProcessCreateAsync(pendingExport),
-            PendingExportChangeType.Update => await ProcessUpdateAsync(pendingExport),
+            PendingExportChangeType.Update => await ProcessUpdateAndReEnableAsync(pendingExport),
             PendingExportChangeType.Delete => await ProcessDeleteAsync(pendingExport),
             PendingExportChangeType.Disable => await ProcessDisableAsync(pendingExport),
             _ => throw new InvalidOperationException($"Unknown change type: {pendingExport.ChangeType}")

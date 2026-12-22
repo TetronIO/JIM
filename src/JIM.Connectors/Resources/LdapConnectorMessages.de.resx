@@ -351,7 +351,7 @@
     <value>Informationen zum Deaktivieren von Konten</value>
   </data>
   <data name="Setting_Disabling_Accounts_Info_Description" xml:space="preserve">
-    <value>Wie dieses verbundene System ein Konto deaktiviert, wenn die Deprovisionierungsaktion einer Export-Synchronisierungsregel „Deaktivieren“ ist. Sind beide Felder leer, verwendet JIM die integrierte Methode des Verzeichnisses: das Deaktivierungsbit von userAccountControl unter Active Directory und Samba AD, nsAccountLock TRUE unter 389 Directory Server und pwdAccountLockedTime unter OpenLDAP. Ein generisches LDAP-Verzeichnis hat keine integrierte Methode und benötigt daher beide Felder. Das Konto einer zurückkehrenden Person wird nur dort wieder aktiviert, wo die Attributflüsse der Regel seinen Aktivierungsstatus setzen.</value>
+    <value>Wie dieses verbundene System ein Konto deaktiviert, wenn die Deprovisionierungsaktion einer Export-Synchronisierungsregel „Deaktivieren“ ist. Sind beide Felder leer, verwendet JIM die integrierte Methode des Verzeichnisses: das Deaktivierungsbit von userAccountControl unter Active Directory und Samba AD, nsAccountLock TRUE unter 389 Directory Server und pwdAccountLockedTime unter OpenLDAP. Ein generisches LDAP-Verzeichnis hat keine integrierte Methode und benötigt daher beide Felder. Wo die Regel Konten zurückkehrender Personen wieder aktiviert, macht JIM dieselbe Methode rückgängig: Es löscht dieses Bit, entfernt dieses Attribut oder schreibt Enable Value.</value>
   </data>
   <data name="Setting_Disable_Attribute_Label" xml:space="preserve">
     <value>Deaktivierungsattribut</value>
@@ -364,5 +364,11 @@
   </data>
   <data name="Setting_Disable_Value_Description" xml:space="preserve">
     <value>Der Wert, der ein Konto als deaktiviert kennzeichnet, etwa TRUE. Erforderlich, wenn Disable Attribute gesetzt ist.</value>
+  </data>
+  <data name="Setting_Enable_Value_Label" xml:space="preserve">
+    <value>Aktivierungswert</value>
+  </data>
+  <data name="Setting_Enable_Value_Description" xml:space="preserve">
+    <value>Der Wert, den JIM in Disable Attribute schreibt, um das Konto einer zurückkehrenden Person wieder zu aktivieren, etwa FALSE. Leer lassen, um stattdessen das Attribut zu entfernen.</value>
   </data>
 </root>

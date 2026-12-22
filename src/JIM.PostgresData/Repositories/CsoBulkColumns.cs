@@ -30,7 +30,7 @@ internal static class CsoBulkColumns
         "PartitionId", "ScopeReviewPending", "LastScopeEvaluatedAt",
         "ImportStateHash", "ImportStateFingerprint", "DerivedInputChangePending",
         "JoinMethod", "JoinSyncRuleId", "JoinSyncRuleName", "JoinObjectMatchingRuleId", "JoinMatchValue",
-        "SynchronisationPending", "SharedMatchMetaverseObjectId"
+        "SynchronisationPending", "SharedMatchMetaverseObjectId", "DisabledByJimAt"
     ];
 
     /// <summary>
@@ -56,6 +56,7 @@ internal static class CsoBulkColumns
     /// can write a stale false over a concurrent mark.
     /// SharedMatchMetaverseObjectId (#3334) is excluded because it is written only by its dedicated statement, after a
     /// synchronisation page's guarded mark clears; an entity held across a long flush must not write a stale record.
+    /// DisabledByJimAt (#3356) is excluded because it is written only by its dedicated statement, as an account is disabled or enabled.
     /// BulkInsertColumnCompletenessTests keeps this list in lockstep with
     /// <see cref="ConnectedSystemObjects"/> so a migration that adds a mutable column is a conscious
     /// decision here, not a silent omission.
@@ -87,7 +88,7 @@ internal static class CsoBulkColumns
     [
         "Id", "ConnectedSystemId", "Created", "TypeId", "ScopeReviewPending", "LastScopeEvaluatedAt",
         "ImportStateHash", "ImportStateFingerprint", "DerivedInputChangePending", "SynchronisationPending",
-        "SharedMatchMetaverseObjectId"
+        "SharedMatchMetaverseObjectId", "DisabledByJimAt"
     ];
 
     /// <summary>

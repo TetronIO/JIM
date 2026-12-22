@@ -463,7 +463,7 @@
     <comment>The label of the "Disabling Accounts Info" setting of the JIM LDAP Connector.</comment>
   </data>
   <data name="Setting_Disabling_Accounts_Info_Description" xml:space="preserve">
-    <value>How this Connected System disables an account when an export Synchronisation Rule's Deprovisioning Action is Disable. With both fields empty, JIM uses the directory's built-in method: the disable bit of userAccountControl on Active Directory and Samba AD, nsAccountLock TRUE on 389 Directory Server, and pwdAccountLockedTime on OpenLDAP. A generic LDAP directory has no built-in method, so it needs both fields. A returning person's account is re-enabled only where the rule's Attribute Flows set its enabled state.</value>
+    <value>How this Connected System disables an account when an export Synchronisation Rule's Deprovisioning Action is Disable. With both fields empty, JIM uses the directory's built-in method: the disable bit of userAccountControl on Active Directory and Samba AD, nsAccountLock TRUE on 389 Directory Server, and pwdAccountLockedTime on OpenLDAP. A generic LDAP directory has no built-in method, so it needs both fields. Where the rule re-enables returning people, JIM undoes the same method: it clears that bit, removes that attribute, or writes Enable Value.</value>
     <comment>The description of the "Disabling Accounts Info" setting of the JIM LDAP Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
   </data>
   <data name="Setting_Disable_Attribute_Label" xml:space="preserve">
@@ -481,5 +481,13 @@
   <data name="Setting_Disable_Value_Description" xml:space="preserve">
     <value>The value that marks an account disabled, such as TRUE. Needed when Disable Attribute is set.</value>
     <comment>The description of the "Disable Value" setting of the JIM LDAP Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
+  </data>
+  <data name="Setting_Enable_Value_Label" xml:space="preserve">
+    <value>Enable Value</value>
+    <comment>The label of the "Enable Value" setting of the JIM LDAP Connector.</comment>
+  </data>
+  <data name="Setting_Enable_Value_Description" xml:space="preserve">
+    <value>The value JIM writes to Disable Attribute to re-enable a returning person's account, such as FALSE. Leave empty to remove the attribute instead.</value>
+    <comment>The description of the "Enable Value" setting of the JIM LDAP Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
   </data>
 </root>

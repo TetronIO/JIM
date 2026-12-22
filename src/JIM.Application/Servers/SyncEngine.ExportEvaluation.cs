@@ -163,6 +163,24 @@ public partial class SyncEngine
         }
     }
 
+    /// <inheritdoc />
+    public bool ShouldReEnableReturningAccount(
+        ConnectedSystemObject cso,
+        IReadOnlyCollection<SyncRule> coveringRules,
+        string? disableAttributeName)
+    {
+        if (cso.DisabledByJimAt == null)
+            return false;
+
+        if (!coveringRules.Any(rule => rule is { OutboundDeprovisionAction: OutboundDeprovisionAction.Disable, ReEnableOnReturn: true }))
+            return false;
+
+        return disableAttributeName == null || !coveringRules
+            .SelectMany(rule => rule.AttributeFlowRules)
+            .Any(mapping => mapping.Enabled &&
+                            string.Equals(mapping.TargetConnectedSystemAttribute?.Name, disableAttributeName, StringComparison.OrdinalIgnoreCase));
+    }
+
     /// <summary>The Pending Export change a deprovisioning action stages: Disable for Disable, otherwise Delete.</summary>
     private static PendingExportChangeType ExportChangeTypeFor(OutboundDeprovisionAction action) =>
         action == OutboundDeprovisionAction.Disable ? PendingExportChangeType.Disable : PendingExportChangeType.Delete;

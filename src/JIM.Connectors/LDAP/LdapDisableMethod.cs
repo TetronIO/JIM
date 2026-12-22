@@ -55,7 +55,21 @@ internal static class LdapDisableMethod
     }
 
     /// <summary>
-    /// Refuses a Disable Attribute without a Disable Value, or the reverse, and userAccountControl, a flag word one
+    /// The value that re-enables an account disabled through the override (#3356), or null when the attribute is removed
+    /// instead: Enable Value is empty, or the directory's built-in method applies, whose lock is removed.
+    /// </summary>
+    internal static string? EnableValue(IEnumerable<ConnectedSystemSettingValue> settingValues)
+    {
+        var values = settingValues.ToList();
+        if (Override(values) is not { Attribute: not null, Value: not null })
+            return null;
+
+        var value = values.FirstOrDefault(sv => sv.Setting?.Name == LdapConnectorConstants.SETTING_ENABLE_VALUE)?.StringValue;
+        return string.IsNullOrEmpty(value) ? null : value;
+    }
+
+    /// <summary>
+    /// Refuses a Disable Attribute without a Disable Value, or the reverse, an Enable Value without a Disable Attribute, and userAccountControl, a flag word one
     /// value written over would change the account's other flags. Needs nothing but the values.
     /// </summary>
     internal static List<ConnectorSettingValueValidationResult> ValidatePairing(List<ConnectedSystemSettingValue> settingValues)
@@ -69,6 +83,16 @@ internal static class LdapDisableMethod
             results.Add(ConnectorSettingValueValidationResult.Failure(valueSetting, Message(nameof(ConnectorMessages.LdapDisableValueMissing))));
         else if (attribute == null && value != null)
             results.Add(ConnectorSettingValueValidationResult.Failure(attributeSetting, Message(nameof(ConnectorMessages.LdapDisableAttributeMissing))));
+
+        var enableSetting = settingValues.FirstOrDefault(sv => sv.Setting?.Name == LdapConnectorConstants.SETTING_ENABLE_VALUE);
+        if (attribute == null && !string.IsNullOrEmpty(enableSetting?.StringValue))
+            results.Add(ConnectorSettingValueValidationResult.Failure(attributeSetting,
+                JimMessage.Create(ConnectorMessageCatalogues.Connectors, nameof(ConnectorMessages.LdapDisableAttributeMissing),
+                    LdapConnectorConstants.SETTING_DISABLE_ATTRIBUTE, LdapConnectorConstants.SETTING_ENABLE_VALUE)));
+        else if (attribute != null && value != null && string.Equals(enableSetting?.StringValue, value, StringComparison.OrdinalIgnoreCase))
+            results.Add(ConnectorSettingValueValidationResult.Failure(enableSetting,
+                JimMessage.Create(ConnectorMessageCatalogues.Connectors, nameof(ConnectorMessages.LdapEnableValueSameAsDisableValue),
+                    LdapConnectorConstants.SETTING_ENABLE_VALUE, LdapConnectorConstants.SETTING_DISABLE_VALUE)));
 
         if (attribute != null && attribute.Equals(LdapConnectorConstants.UserAccountControlAttributeName, StringComparison.OrdinalIgnoreCase))
             results.Add(ConnectorSettingValueValidationResult.Failure(attributeSetting, Message(nameof(ConnectorMessages.LdapDisableAttributeUserAccountControl))));

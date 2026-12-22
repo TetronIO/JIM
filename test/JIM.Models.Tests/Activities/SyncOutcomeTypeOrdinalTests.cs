@@ -144,7 +144,8 @@ public class SyncOutcomeTypeOrdinalTests
         [ActivityRunProfileExecutionItemSyncOutcomeType.ExportJoinKept] = 64,
 
         // An exported change the import does not show, held while an eventually consistent Connected System settles (#3210).
-        [ActivityRunProfileExecutionItemSyncOutcomeType.ExportAwaitingConfirmation] = 65
+        [ActivityRunProfileExecutionItemSyncOutcomeType.ExportAwaitingConfirmation] = 65,
+        [ActivityRunProfileExecutionItemSyncOutcomeType.AccountReEnableQueued] = 66
     };
 
     [Test]

@@ -60,6 +60,11 @@ function Set-JIMSyncRule {
         RecallValues clears them, except any another rule still writes; LeaveValues leaves them in place. Refused on an
         import rule.
 
+    .PARAMETER ReEnableOnReturn
+        On an export rule that deprovisions with Disable, whether an account JIM disabled is re-enabled when the rule covers its
+        person again. The account keeps its old password and any group memberships it still has. An Attribute Flow that sets
+        the account's enabled state decides it instead. Refused on an import rule.
+
     .PARAMETER EnforceState
         On an export rule, whether a change imported from the Connected System re-evaluates the rule, so the value
         JIM exported is put back when the target drifts from it.
@@ -166,6 +171,9 @@ function Set-JIMSyncRule {
         [string]$OutboundOutOfScopeAction,
 
         [Parameter()]
+        [bool]$ReEnableOnReturn,
+
+        [Parameter()]
         [bool]$EnforceState,
 
         [Parameter()]
@@ -227,6 +235,10 @@ function Set-JIMSyncRule {
 
         if ($PSBoundParameters.ContainsKey('OutboundOutOfScopeAction')) {
             $body.outboundOutOfScopeAction = $OutboundOutOfScopeAction
+        }
+
+        if ($PSBoundParameters.ContainsKey('ReEnableOnReturn')) {
+            $body.reEnableOnReturn = $ReEnableOnReturn
         }
 
         if ($PSBoundParameters.ContainsKey('EnforceState')) {

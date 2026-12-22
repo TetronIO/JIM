@@ -70,7 +70,7 @@ JIM detects the directory type from the Root DSE during schema discovery and adj
 ### Export
 
 - **Create, update, and delete**<br /> Operations on directory objects.
-- **Disabling leavers**<br /> An export Synchronisation Rule whose [Deprovisioning Action](../configuration/deprovisioning.md) is **Disable** disables the account the way its directory does, or as its **Disable Attribute** and **Disable Value** settings say ([how](../configuration/deprovisioning.md#ldap-disable-method)).
+- **Disabling leavers**<br /> An export Synchronisation Rule whose [Deprovisioning Action](../configuration/deprovisioning.md) is **Disable** disables the account as its directory does, or through its **Disable Attribute** ([how](../configuration/deprovisioning.md#ldap-disable-method)).
 - **New Active Directory accounts enabled by their Initial Password**<br /> Active Directory refuses to create an enabled user account that has no password. When the provisioning Synchronisation Rule has an [Initial Password](../configuration/initial-password.md), JIM creates the account disabled and the password's delivery enables it, so a `userAccountControl` Attribute Flow that enables accounts keeps working. See [Enabling new Active Directory accounts](jim-ldap-connector-passwords.md#enabling-new-active-directory-accounts).
 - **Configurable concurrency**<br /> Parallel batch export support with 1-64 concurrent LDAP operations; a cancelled export run finishes its current batch.
 - **Batched multi-valued modifications**<br /> Large attribute changes (e.g. group membership) are automatically split into configurable batches, within directory server limits.
@@ -204,12 +204,13 @@ A naming context or crossRef partition the service account cannot read (a least-
 | Setting | Description | Default |
 |---------|-------------|---------|
 | Export Concurrency | Concurrent LDAP operations per export batch (1 to 64); schema import sets 16 (Active Directory, 389 Directory Server) or 8 (OpenLDAP) ([Export Performance](../configuration/export-performance.md)). | `4` |
-| Modify Batch Size | Maximum number of values per multi-valued attribute modification in a single LDAP request. Lower values improve compatibility; higher values improve throughput, especially for very large groups. Recommended range: 100 to 2000. | `1000` |
+| Modify Batch Size | Maximum values per multi-valued attribute change in one LDAP request (100 to 2000 recommended). Lower improves compatibility; higher, throughput for large groups. | `1000` |
 | Disable Attribute | Overrides how an account is disabled ([how](../configuration/deprovisioning.md#ldap-disable-method)); set with Disable Value. | *(blank)* |
 | Disable Value | The value Disable Attribute is set to, such as `TRUE`. | *(blank)* |
-| Group Placeholder Member DN | Placeholder DN for group classes that require at least one member (groupOfNames, say); filtered out during import. Not used for Active Directory. | `cn=placeholder` |
+| Enable Value | The value Disable Attribute is set to when JIM [re-enables an account](../configuration/re-enabling-accounts.md), such as `FALSE`; blank removes it. | *(blank)* |
+| Group Placeholder Member DN | DN for group classes needing a member (`groupOfNames`); filtered out during import. Unused on Active Directory. | `cn=placeholder` |
 | Manage Exchange recipients | Active Directory only. Makes provisioned objects Exchange recipients. | `false` |
-| Exchange server | The Exchange server JIM signs in to. Required while managing recipients. | *(blank)* |
+| Exchange server | The server JIM signs in to. Required when managing recipients. | *(blank)* |
 
 ## :material-wrench-outline: Troubleshooting
 

@@ -534,6 +534,24 @@ public class GraphConnectorExportTests
     }
 
     [Test]
+    public async Task ReEnable_AUser_SetsAccountEnabledTrueAsync()
+    {
+        // A returning person's account JIM disabled (#3356), with no attribute change to go with it.
+        _tenant.AddUser("u1", "Ada", u => u["accountEnabled"] = false);
+        var update = Against("u1", UserType, PendingExportChangeType.Update);
+        update.ReEnablesAccount = true;
+
+        var result = (await ExportAsync(update)).Single();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Success, Is.True, result.ErrorMessage);
+            Assert.That(_tenant.User("u1")!["accountEnabled"]!.GetValue<bool>(), Is.True);
+            Assert.That(result.SetsAccountEnabledState, Is.True);
+        }
+    }
+
+    [Test]
     public async Task Disable_AGroup_IsRefusedAndTheGroupLeftAsItIsAsync()
     {
         _tenant.AddGroup("g1", "Finance");

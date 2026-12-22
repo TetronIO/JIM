@@ -4,6 +4,7 @@
 using JIM.Models.Core;
 using JIM.Models.Staging;
 using JIM.Models.Sync;
+using JIM.Models.Transactional;
 using JIM.PostgresData;
 using JIM.TestSupport;
 using Microsoft.EntityFrameworkCore;
@@ -380,6 +381,63 @@ public class SynchronisationPendingDatabaseTests
         await using (var read = NewContext())
             Assert.That(await read.ConnectedSystemObjects.AsNoTracking().Where(c => c.Id == s.UnjoinedCsoId).Select(c => c.SharedMatchMetaverseObjectId).SingleAsync(),
                 Is.Null, "null clears the record");
+    }
+
+    /// <summary>
+    /// When JIM disabled an account (#3356) is written by its own statement, set and cleared per object, outlives the join,
+    /// and is never written by a whole-entity save.
+    /// </summary>
+    [Test]
+    public async Task UpdateConnectedSystemObjectDisabledByJimAsync_SetsAndClearsItAndOnlyThatStatementWritesItAsync()
+    {
+        var s = await SeedAsync();
+        ConnectedSystemObject stale;
+        await using (var read = NewContext())
+            stale = await read.ConnectedSystemObjects.AsNoTracking().SingleAsync(c => c.Id == s.JoinedCsoId);
+
+        await using (var ctx = NewContext())
+        {
+            var tracked = await ctx.ConnectedSystemObjects.AsTracking().SingleAsync(c => c.Id == s.JoinedCsoId);
+            var sync = new PostgresDataRepository(ctx).Sync;
+            await sync.UpdateConnectedSystemObjectDisabledByJimAsync(new Dictionary<Guid, DateTime?> { [s.JoinedCsoId] = DateTime.UtcNow, [s.UnjoinedCsoId] = null });
+            Assert.That(tracked.DisabledByJimAt, Is.Not.Null, "the tracked instance must reflect the row the raw UPDATE wrote");
+            await sync.DisconnectConnectedSystemObjectsAsync([s.JoinedCsoId]);
+        }
+        await using (var save = NewContext())
+            await new PostgresDataRepository(save).ConnectedSystems.UpdateConnectedSystemObjectAsync(stale);
+        Assert.That(await DisabledByJimAtAsync(s.JoinedCsoId), Is.Not.Null, "neither the disconnection nor a save of a copy loaded earlier loses it");
+
+        await using (var ctx = NewContext())
+            await new PostgresDataRepository(ctx).Sync.UpdateConnectedSystemObjectDisabledByJimAsync(new Dictionary<Guid, DateTime?> { [s.JoinedCsoId] = null });
+        Assert.That(await DisabledByJimAtAsync(s.JoinedCsoId), Is.Null);
+
+        async Task<DateTime?> DisabledByJimAtAsync(Guid id)
+        {
+            await using var read = NewContext();
+            return await read.ConnectedSystemObjects.AsNoTracking().Where(c => c.Id == id).Select(c => c.DisabledByJimAt).SingleAsync();
+        }
+    }
+
+    /// <summary>An Update that only re-enables an account (#3356) is stored as one and counts as ready to send; one with nothing in it does not.</summary>
+    [TestCase(true, 1)]
+    [TestCase(false, 0)]
+    public async Task GetExecutableExportCountAsync_UpdateWithNoAttributeChanges_IsReadyOnlyWhenItReEnablesTheAccountAsync(bool reEnables, int expected)
+    {
+        var s = await SeedAsync();
+        var export = new PendingExport
+        {
+            Id = Guid.NewGuid(), ConnectedSystemId = s.SystemId, ConnectedSystemObjectId = s.JoinedCsoId,
+            ChangeType = PendingExportChangeType.Update, Status = PendingExportStatus.Pending, ReEnablesAccount = reEnables
+        };
+        await using (var write = NewContext())
+            await new PostgresDataRepository(write).Sync.CreatePendingExportsAsync([export]);
+
+        await using var read = NewContext();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(await read.PendingExports.AsNoTracking().Where(pe => pe.Id == export.Id).Select(pe => pe.ReEnablesAccount).SingleAsync(), Is.EqualTo(reEnables));
+            Assert.That(await new PostgresDataRepository(read).Sync.GetExecutableExportCountAsync(s.SystemId), Is.EqualTo(expected));
+        }
     }
 
     /// <summary>

@@ -207,6 +207,12 @@ internal static class LdapConnectorConstants
     internal const string SETTING_DISABLE_VALUE = "Disable Value";
 
     /// <summary>
+    /// The value written to <see cref="SETTING_DISABLE_ATTRIBUTE"/> to re-enable a returning person's account (#3356).
+    /// Optional: when empty the attribute is removed.
+    /// </summary>
+    internal const string SETTING_ENABLE_VALUE = "Enable Value";
+
+    /// <summary>
     /// The Connected System setting holding the identity JIM binds as: a DN on OpenLDAP, a DOMAIN\name or UPN on
     /// Active Directory. Named in the message an import gives when the directory limits that identity's searches.
     /// </summary>

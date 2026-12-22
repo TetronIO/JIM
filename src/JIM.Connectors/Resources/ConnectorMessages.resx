@@ -708,6 +708,10 @@
     <value>{0} is set, so {1} is needed too: the value JIM writes to it to disable an account.</value>
     <comment>Settings validation of the JIM LDAP Connector. {0} is the name of the Disable Attribute setting and {1} the name of the Disable Value setting, both shown as those settings' labels.</comment>
   </data>
+  <data name="LdapEnableValueSameAsDisableValue" xml:space="preserve">
+    <value>{0} is the same as {1}, so writing it would leave the account disabled. Set a value that marks an account enabled, or clear {0}.</value>
+    <comment>Settings validation of the JIM LDAP Connector. {0} is the name of the Enable Value setting and {1} the name of the Disable Value setting, both shown as those settings' labels.</comment>
+  </data>
   <data name="LdapDisableAttributeMissing" xml:space="preserve">
     <value>{1} is set, but {0} is empty. Set the attribute that value is written to, or clear {1}.</value>
     <comment>Settings validation of the JIM LDAP Connector. {0} is the name of the Disable Attribute setting and {1} the name of the Disable Value setting, both shown as those settings' labels.</comment>

@@ -233,6 +233,12 @@
   <data name="OutcomeWouldStageDisableExportClause" xml:space="preserve">
     <value>être désactivés dans leur système connecté cible et déconnectés</value>
   </data>
+  <data name="OutcomeAccountReEnableQueuedLabel" xml:space="preserve">
+    <value>Réactivation en file d’attente</value>
+  </data>
+  <data name="OutcomeAccountReEnableQueuedClause" xml:space="preserve">
+    <value>être réactivés dans leur système connecté cible</value>
+  </data>
   <data name="OutcomeWouldRemainJoinedLabel" xml:space="preserve">
     <value>Conserve sa jointure avec l’objet Metaverse</value>
   </data>

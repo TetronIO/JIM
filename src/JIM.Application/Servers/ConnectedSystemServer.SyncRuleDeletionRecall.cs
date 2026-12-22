@@ -827,7 +827,6 @@ public partial class ConnectedSystemServer
             }
         }
 
-        pendingExports.RemoveAll(pendingExport =>
-            pendingExport.ChangeType == PendingExportChangeType.Update && pendingExport.AttributeValueChanges.Count == 0);
+        pendingExports.RemoveAll(pendingExport => pendingExport.IsEmptyUpdate);
     }
 }

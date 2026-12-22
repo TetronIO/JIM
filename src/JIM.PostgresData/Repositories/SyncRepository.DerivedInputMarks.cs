@@ -177,6 +177,30 @@ public partial class SyncRepository
         return markedIds.Count;
     }
 
+    public async Task UpdateConnectedSystemObjectDisabledByJimAsync(IReadOnlyDictionary<Guid, DateTime?> records)
+    {
+        if (records.Count == 0)
+            return;
+
+        // A narrow single-column write, exempt from the bulk column list rule as the mark statements are.
+        const string sql = """
+            UPDATE "ConnectedSystemObjects" AS cso
+            SET "DisabledByJimAt" = r."DisabledByJimAt"
+            FROM unnest(@ids, @disabledAt) AS r("Id", "DisabledByJimAt")
+            WHERE cso."Id" = r."Id"
+            """;
+
+        var ids = records.Keys.ToArray();
+        var connection = (NpgsqlConnection)_context.Database.GetDbConnection();
+        await using var connectionLease = await RawSqlConnectionLease.AcquireAsync(connection);
+        await using var command = new NpgsqlCommand(sql, connection, (NpgsqlTransaction?)_context.Database.CurrentTransaction?.GetDbTransaction());
+        command.Parameters.Add(new NpgsqlParameter("ids", NpgsqlDbType.Array | NpgsqlDbType.Uuid) { Value = ids });
+        command.Parameters.Add(new NpgsqlParameter("disabledAt", NpgsqlDbType.Array | NpgsqlDbType.TimestampTz) { Value = ids.Select(id => records[id]).ToArray() });
+        await command.ExecuteNonQueryAsync();
+
+        ConnectedSystemObjectMarkFixUp.Apply(_context, cso => records.ContainsKey(cso.Id), cso => cso.DisabledByJimAt, cso => records[cso.Id]);
+    }
+
     public async Task UpdateConnectedSystemObjectSharedMatchesAsync(IReadOnlyDictionary<Guid, Guid?> records)
     {
         if (records.Count == 0)

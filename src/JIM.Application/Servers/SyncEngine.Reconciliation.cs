@@ -214,7 +214,7 @@ public partial class SyncEngine
         // travel as an Update, never (re-)sent shaped as a Create the connector would reject.
         TransitionCreateToUpdateOnceObjectConfirmed(pendingExport, hasRemainingChanges);
 
-        if (!hasRemainingChanges)
+        if (!hasRemainingChanges && !pendingExport.ReEnablesAccount)
         {
             result.PendingExportDeleted = true;
             result.PendingExportToDelete = pendingExport;
@@ -397,7 +397,7 @@ public partial class SyncEngine
         var hasRemainingChanges = pendingExport.AttributeValueChanges.Any(change =>
             change.Status is PendingExportAttributeChangeStatus.Pending or PendingExportAttributeChangeStatus.ExportedPendingConfirmation
                 or PendingExportAttributeChangeStatus.ExportedNotConfirmed);
-        if (!hasRemainingChanges)
+        if (!hasRemainingChanges && !pendingExport.ReEnablesAccount)
         {
             result.PendingExportDeleted = true;
             result.PendingExportToDelete = pendingExport;
@@ -989,7 +989,7 @@ public partial class SyncEngine
         var hasRemainingChanges = pendingExport.AttributeValueChanges.Any(ac =>
             ac.Status is PendingExportAttributeChangeStatus.Pending or PendingExportAttributeChangeStatus.ExportedPendingConfirmation
                 or PendingExportAttributeChangeStatus.ExportedNotConfirmed);
-        if (!hasRemainingChanges)
+        if (!hasRemainingChanges && !pendingExport.ReEnablesAccount)
         {
             result.PendingExportDeleted = true;
             result.PendingExportToDelete = pendingExport;

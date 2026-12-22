@@ -231,6 +231,12 @@
   <data name="OutcomeWouldStageDisableExportClause" xml:space="preserve">
     <value>in ihrem verbundenen System (Ziel) deaktiviert und getrennt werden</value>
   </data>
+  <data name="OutcomeAccountReEnableQueuedLabel" xml:space="preserve">
+    <value>Reaktivierung in Warteschlange</value>
+  </data>
+  <data name="OutcomeAccountReEnableQueuedClause" xml:space="preserve">
+    <value>in ihrem verbundenen System (Ziel) wieder aktiviert werden</value>
+  </data>
   <data name="OutcomeWouldRemainJoinedLabel" xml:space="preserve">
     <value>Behält die Verknüpfung mit dem Metaverse-Objekt</value>
   </data>
