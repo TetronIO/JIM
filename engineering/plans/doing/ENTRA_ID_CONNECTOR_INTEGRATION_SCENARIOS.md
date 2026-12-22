@@ -117,7 +117,7 @@ Tracked by [#3029](https://github.com/TetronIO/JIM/issues/3029), since it needs 
 
 ### Phase 2: Scenario 036 ✅
 
-The scenario, its registration with the runner, and the `ad-lab.yml` step and status. It passed end to end in the AD lab on 2026-11-23, after fixes the live runs found: a retried Create no longer duplicates an object, a refused certificate is asked about again while Entra ID applies it, a Disable resolves the references other exports still owe its account, and removing a member deleted from the tenant counts as done. `entra-connector.yml` runs both scenarios from any branch on a GitHub-hosted runner, in the approval-gated `jim-entra-tenant` environment, so a Connector change can be run live before it merges.
+The scenario, its registration with the runner, and the `ad-lab.yml` step and status. It passed end to end in the AD lab on 2026-11-23, after fixes the live runs found: a retried Create no longer duplicates an object, a refused certificate is asked about again while Entra ID applies it, a Disable resolves the references other exports still owe its account, and removing a member deleted from the tenant counts as done. `entra-connector.yml` runs both scenarios from any branch on a GitHub-hosted runner, in the `jim-entra-tenant` environment, so a Connector change can be run live before it merges.
 
 ### Phase 3: Scenario 037 ✅
 
