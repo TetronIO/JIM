@@ -8695,7 +8695,8 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
             OutboundDeprovisionAction = sr.OutboundDeprovisionAction,
             ConnectorSupportsDisable = sr.ConnectedSystem.ConnectorDefinition.SupportsDisable,
             InboundOutOfScopeAction = sr.InboundOutOfScopeAction,
-            OutboundOutOfScopeAction = sr.OutboundOutOfScopeAction
+            OutboundOutOfScopeAction = sr.OutboundOutOfScopeAction,
+            ReEnableOnReturn = sr.ReEnableOnReturn
         }).ToListAsync();
     }
 

@@ -45,6 +45,7 @@ internal static class SyncRuleStandIn
             InboundOutOfScopeAction = storedRule.InboundOutOfScopeAction,
             OutboundDeprovisionAction = storedRule.OutboundDeprovisionAction,
             OutboundOutOfScopeAction = storedRule.OutboundOutOfScopeAction,
+            ReEnableOnReturn = storedRule.ReEnableOnReturn,
             CoverageRecordedAt = storedRule.CoverageRecordedAt
         };
 

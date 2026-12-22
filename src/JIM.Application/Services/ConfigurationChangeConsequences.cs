@@ -56,7 +56,8 @@ public static class ConfigurationChangeConsequences
                 nameof(OutboundDeprovisionAction.Disable) =>
                     "Objects this rule deprovisions will be disabled in the Connected System and then disconnected from " +
                     "JIM, rather than deleted or left enabled. A person who comes back into scope is rejoined to their " +
-                    "disabled account by an Object Matching Rule and re-enabled by the rule's Attribute Flows.",
+                    "disabled account by an Object Matching Rule, and it is re-enabled if the rule re-enables returning " +
+                    "people or its Attribute Flows set the enabled state.",
                 _ =>
                     "Objects this rule deprovisions will be disconnected from JIM and left in place in the Connected " +
                     "System, rather than deleted from it."
@@ -69,6 +70,12 @@ public static class ConfigurationChangeConsequences
                       "connectors may become eligible for deletion."
                     : "Objects that fall out of this rule's scope will stay joined to their Metaverse Objects instead of " +
                       "being disconnected.",
+
+            (ConfigurationSnapshotService.SyncRuleObjectType, _, "reEnableOnReturn") =>
+                string.Equals(newValue, "true", StringComparison.OrdinalIgnoreCase)
+                    ? "An account JIM disabled will be re-enabled when this rule covers its person again, with its old password and any " +
+                      "group memberships it still has. This includes people who have already returned and are still disabled."
+                    : "An account JIM disabled will stay disabled when its person returns, unless an Attribute Flow sets its enabled state.",
 
             (ConfigurationSnapshotService.SyncRuleObjectType, _, "outboundOutOfScopeAction") =>
                 newValue == nameof(OutboundOutOfScopeAction.LeaveValues)

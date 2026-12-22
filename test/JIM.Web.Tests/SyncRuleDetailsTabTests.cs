@@ -11,6 +11,7 @@ using JIM.Models.Utility;
 using JIM.Models.Logic;
 using JIM.Models.Staging;
 using JIM.Web.Pages.Admin.Components;
+using MudBlazor;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using NUnit.Framework;
@@ -118,8 +119,8 @@ public class SyncRuleDetailsTabTests : JimComponentTestContext
 
     /// <summary>
     /// Under Disable, the editor says how the rule's Connected System disables an account (#3355): here through the LDAP
-    /// Connector's Disable Attribute override. It must not promise to re-enable a returning person's account: only the
-    /// rule's Attribute Flows do that, and it says so with a link to the deprovisioning docs.
+    /// Connector's Disable Attribute override, with a link to the deprovisioning docs, and offers to re-enable a returning
+    /// person's account (#3356).
     /// </summary>
     [Test]
     public void SyncRuleDetailsTab_LdapSystemWithTheDisableAttributeOverride_SaysHowItDisables()
@@ -132,9 +133,28 @@ public class SyncRuleDetailsTabTests : JimComponentTestContext
         var cut = Render<SyncRuleDetailsTab>(p => p.Add(c => c.SyncRule, DisablingRule(connectedSystem)));
 
         cut.WaitForAssertion(() => Assert.That(cut.Markup, Does.Contain("Campus Directory disables an account by setting loginDisabled to TRUE.")));
-        Assert.That(cut.Markup, Does.Contain("account is re-enabled only where this rule").And.Contain("Attribute Flows set its enabled state."));
+        Assert.That(cut.Markup, Does.Contain("Re-enable when the person returns"));
         Assert.That(cut.Find("[data-testid=jim-deprovision-disable-docs]").GetAttribute("href"),
             Is.EqualTo("https://docs.junctional.io/configuration/deprovisioning/"));
+    }
+
+    /// <summary>The choice to re-enable a returning person's account (#3356) is on for a new rule, and shown only under Disable.</summary>
+    [Test]
+    public async Task SyncRuleDetailsTab_ReEnableOnReturn_ShownOnlyUnderDisableAndBoundToTheRuleAsync()
+    {
+        var connectedSystem = LdapSystem();
+        _connectedSystems.Setup(r => r.GetConnectedSystemCoreAsync(7, It.IsAny<bool>())).ReturnsAsync(connectedSystem);
+        var rule = DisablingRule(connectedSystem);
+        var cut = Render<SyncRuleDetailsTab>(p => p.Add(c => c.SyncRule, rule));
+
+        var checkBox = cut.FindComponents<MudCheckBox<bool>>().Single(c => c.Instance.Label == "Re-enable when the person returns");
+        Assert.That(checkBox.Find("input").HasAttribute("checked"), Is.True);
+        await checkBox.Find("input").ChangeAsync(new Microsoft.AspNetCore.Components.ChangeEventArgs { Value = false });
+        Assert.That(rule.ReEnableOnReturn, Is.False);
+
+        rule.OutboundDeprovisionAction = OutboundDeprovisionAction.Delete;
+        cut.Render();
+        Assert.That(cut.Markup, Does.Not.Contain("Re-enable when the person returns"));
     }
 
     /// <summary>A generic LDAP directory with no override has no way to disable, and the editor warns before a disable fails.</summary>

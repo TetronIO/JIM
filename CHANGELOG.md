@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- ✨ An export Synchronisation Rule that disables leavers can re-enable an account JIM disabled when its person returns; the LDAP Connector gains an optional **Enable Value**. On for new rules; off for existing ones until you turn it on. (#3356)
+
 ## [1.1.0] - 2026-12-21
 
 ### Added

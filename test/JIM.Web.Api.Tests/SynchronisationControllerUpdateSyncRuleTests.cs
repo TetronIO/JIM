@@ -212,6 +212,22 @@ public class SynchronisationControllerUpdateSyncRuleTests
             It.Is<SyncRule>(sr => sr.OutboundOutOfScopeAction == OutboundOutOfScopeAction.LeaveValues)), Times.Once);
     }
 
+    [TestCase(false, false)]
+    [TestCase(null, true)]
+    public async Task UpdateSyncRuleAsync_ReEnableOnReturn_ChangesOnlyWhenGivenAsync(bool? requested, bool expected)
+    {
+        var syncRule = BuildExportRule(22);
+        _mockConnectedSystemRepo.Setup(r => r.GetSyncRuleAsync(22)).ReturnsAsync(syncRule);
+        _mockConnectedSystemRepo.Setup(r => r.UpdateSyncRuleAsync(It.IsAny<SyncRule>())).Returns(Task.CompletedTask);
+        _mockActivityRepo.Setup(r => r.CreateActivityAsync(It.IsAny<Activity>())).Returns(Task.CompletedTask);
+        _mockActivityRepo.Setup(r => r.UpdateActivityAsync(It.IsAny<Activity>())).Returns(Task.CompletedTask);
+
+        var result = await _controller.UpdateSyncRuleAsync(22, new UpdateSyncRuleRequest { ReEnableOnReturn = requested, EnforceState = true });
+
+        Assert.That(result, Is.InstanceOf<OkObjectResult>());
+        Assert.That(syncRule.ReEnableOnReturn, Is.EqualTo(expected));
+    }
+
     [Test]
     public async Task UpdateSyncRuleAsync_ImportRuleWithOutboundOutOfScopeAction_ReturnsBadRequestAsync()
     {

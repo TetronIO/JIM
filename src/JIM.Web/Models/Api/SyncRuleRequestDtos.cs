@@ -92,6 +92,13 @@ public class CreateSyncRuleRequest
     public OutboundOutOfScopeAction? OutboundOutOfScopeAction { get; set; }
 
     /// <summary>
+    /// For Export rules that deprovision with Disable: whether an account JIM disabled is re-enabled when this rule covers its
+    /// person again. An Attribute Flow that sets the account's enabled state decides it instead. Refused on an import rule.
+    /// True when omitted.
+    /// </summary>
+    public bool? ReEnableOnReturn { get; set; }
+
+    /// <summary>
     /// An optional reason for the change, recorded against this Synchronisation Rule's change history.
     /// </summary>
     [StringLength(2000)]
@@ -176,6 +183,13 @@ public class UpdateSyncRuleRequest : IConfigurationTestGateRequest
     /// Omitted or null leaves the stored action unchanged.
     /// </summary>
     public OutboundOutOfScopeAction? OutboundOutOfScopeAction { get; set; }
+
+    /// <summary>
+    /// For Export rules that deprovision with Disable: whether an account JIM disabled is re-enabled when this rule covers its
+    /// person again. An Attribute Flow that sets the account's enabled state decides it instead. Refused on an import rule.
+    /// Omitted or null leaves the stored setting unchanged.
+    /// </summary>
+    public bool? ReEnableOnReturn { get; set; }
 
     /// <summary>
     /// An optional reason for the change, recorded against this Synchronisation Rule's change history.

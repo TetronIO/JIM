@@ -3419,9 +3419,13 @@
     <value> {0} has no way to disable an account yet, so these disables would fail: set its Disable Attribute and Disable Value.</value>
     <comment>Appended to the Disable help for a generic LDAP directory. {0} is the Connected System name. Disable Attribute and Disable Value are setting names and stay in English. Leading space is intentional.</comment>
   </data>
-  <data name="DeprovisionDisableReenable" xml:space="preserve">
-    <value> A returning person's account is re-enabled only where this rule's Attribute Flows set its enabled state.</value>
-    <comment>Appended to the Disable help, before a link to the deprovisioning documentation. Leading space is intentional.</comment>
+  <data name="ReEnableOnReturnLabel" xml:space="preserve">
+    <value>Re-enable when the person returns</value>
+    <comment>Check box under the Disable deprovisioning action: re-enable an account JIM disabled when its person comes back into the rule's scope.</comment>
+  </data>
+  <data name="ReEnableOnReturnHelp" xml:space="preserve">
+    <value>If this rule covers the person again, JIM re-enables the account, but only if JIM disabled it. The account keeps its old password and any group memberships it still has. If an Attribute Flow sets the account's enabled state, the flow decides instead.</value>
+    <comment>Help under the check box. "This rule" is the Synchronisation Rule being edited.</comment>
   </data>
   <data name="DeprovisionDisableDocsLink" xml:space="preserve">
     <value>How deprovisioning works</value>

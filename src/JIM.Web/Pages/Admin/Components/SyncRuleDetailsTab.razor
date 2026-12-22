@@ -133,11 +133,22 @@
                                 }
                                 <MudRadio T="OutboundDeprovisionAction" Value="OutboundDeprovisionAction.Disable" Color="Color.Primary"
                                           Disabled="@(!canDisable)">@SyncRuleText.DeprovisionDisable</MudRadio>
-                                @* How this Connected System disables, and that only Attribute Flows re-enable (#3355). *@
+                                @* How this Connected System disables an account (#3355). *@
                                 <OptionHelp>@SyncRuleText.DeprovisionDisableHelp@(canDisable || connector == null ? "" : string.Format(System.Globalization.CultureInfo.CurrentCulture, SyncRuleText.DeprovisionDisableUnsupported, connector.Name))@if (canDisable)
                                     {
-                                        @DisableMethodSentence()@SyncRuleText.DeprovisionDisableReenable<text> </text><MudLink Href="@DocsSite.PageUrl("configuration/deprovisioning.md")" Target="_blank" rel="noopener" Typo="Typo.body2" data-testid="jim-deprovision-disable-docs">@SyncRuleText.DeprovisionDisableDocsLink</MudLink>
+                                        @DisableMethodSentence()<text> </text><MudLink Href="@DocsSite.PageUrl("configuration/deprovisioning.md")" Target="_blank" rel="noopener" Typo="Typo.body2" data-testid="jim-deprovision-disable-docs">@SyncRuleText.DeprovisionDisableDocsLink</MudLink>
                                     }</OptionHelp>
+                                @* A choice about Disable, so it is indented beneath it and shown only with it (#3356). *@
+                                @if (canDisable && SyncRule.OutboundDeprovisionAction == OutboundDeprovisionAction.Disable)
+                                {
+                                    <div class="pl-8">
+                                        <OptionStack>
+                                            <MudCheckBox T="bool" @bind-Value="@SyncRule.ReEnableOnReturn" @bind-Value:after="NotifyChangedAsync" Color="Color.Primary"
+                                                         Label="@SyncRuleText.ReEnableOnReturnLabel" data-testid="jim-re-enable-on-return" />
+                                            <OptionHelp>@SyncRuleText.ReEnableOnReturnHelp</OptionHelp>
+                                        </OptionStack>
+                                    </div>
+                                }
                                 <MudRadio T="OutboundDeprovisionAction" Value="OutboundDeprovisionAction.Delete" Color="Color.Primary">@SyncRuleText.DeprovisionDelete</MudRadio>
                                 <OptionHelp>@SyncRuleText.DeprovisionDeleteHelp</OptionHelp>
                             </OptionStack>

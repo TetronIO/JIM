@@ -2664,8 +2664,11 @@
   <data name="DeprovisionDisableMethodNone" xml:space="preserve">
     <value> {0} kann noch kein Konto deaktivieren, daher würden diese Deaktivierungen fehlschlagen: Setzen Sie seine Einstellungen Disable Attribute und Disable Value.</value>
   </data>
-  <data name="DeprovisionDisableReenable" xml:space="preserve">
-    <value> Das Konto einer zurückkehrenden Person wird nur dort wieder aktiviert, wo die Attributflüsse dieser Regel seinen Aktivierungsstatus setzen.</value>
+  <data name="ReEnableOnReturnLabel" xml:space="preserve">
+    <value>Wieder aktivieren, wenn die Person zurückkehrt</value>
+  </data>
+  <data name="ReEnableOnReturnHelp" xml:space="preserve">
+    <value>Gilt diese Regel wieder für die Person, aktiviert JIM das Konto wieder, aber nur, wenn JIM es deaktiviert hat. Das Konto behält sein altes Passwort und alle Gruppenmitgliedschaften, die es noch hat. Setzt ein Attributfluss den Aktivierungsstatus des Kontos, entscheidet stattdessen der Attributfluss.</value>
   </data>
   <data name="DeprovisionDisableDocsLink" xml:space="preserve">
     <value>So funktioniert die Deprovisionierung</value>

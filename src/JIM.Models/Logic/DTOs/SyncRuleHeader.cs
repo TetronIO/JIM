@@ -115,6 +115,12 @@ public class SyncRuleHeader
     public OutboundOutOfScopeAction OutboundOutOfScopeAction { get; set; }
 
     /// <summary>
+    /// For an export rule that deprovisions with Disable, whether an account JIM disabled is re-enabled when the rule covers its
+    /// person again. An Attribute Flow that sets the account's enabled state decides it instead. Only meaningful on such a rule.
+    /// </summary>
+    public bool ReEnableOnReturn { get; set; }
+
+    /// <summary>
     /// For an import rule, how many saved changes (to this rule or to others on the same Connected System Object Type) are
     /// waiting for the Connected System's next synchronisation, which will then process every object of the rule's
     /// Connected System Object Type. Zero when none are, and for an export rule.
@@ -152,7 +158,8 @@ public class SyncRuleHeader
             OutboundDeprovisionAction = entity.OutboundDeprovisionAction,
             ConnectorSupportsDisable = entity.ConnectedSystem?.ConnectorDefinition?.SupportsDisable ?? false,
             InboundOutOfScopeAction = entity.InboundOutOfScopeAction,
-            OutboundOutOfScopeAction = entity.OutboundOutOfScopeAction
+            OutboundOutOfScopeAction = entity.OutboundOutOfScopeAction,
+            ReEnableOnReturn = entity.ReEnableOnReturn
         };
     }
 }
