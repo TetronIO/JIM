@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - ✨ An export Synchronisation Rule that disables leavers can re-enable an account JIM disabled when its person returns; the LDAP Connector gains an optional **Enable Value**. On for new rules; off for existing ones until you turn it on. (#3356)
 
+### Changed
+
+- 🔄 JIM is now distributed under the Tetron Software Licence Agreement v2.1, which updates Tetron's company address; the terms are otherwise unchanged from v2.0.
+
 ## [1.1.0] - 2026-12-21
 
 ### Added
