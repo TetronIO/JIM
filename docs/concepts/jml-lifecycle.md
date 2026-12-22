@@ -3,7 +3,7 @@ title: JML Lifecycle
 description: How JIM provisions, updates and deprovisions Connected System Objects as people join, move within and leave an organisation.
 type: concept
 audience: implementer
-validated: v1.1.0
+validated: v1.1.1
 ---
 
 # JML Lifecycle
@@ -105,7 +105,7 @@ Deprovisioning is removing or releasing an identity's Connected System Objects i
 | Action | Description |
 |--------|-------------|
 | **Disconnect** (default) | Unlinks the Connected System Object from the Metaverse Object, and leaves the target object in place, untouched |
-| **Disable** | Disables the object in the target system, then unlinks it and leaves it in place, so it can be kept for audit and re-enabled for a rehire |
+| **Disable** | Disables the object in the target system, then unlinks it and leaves it in place, so it can be kept for audit; JIM can [re-enable it](../configuration/re-enabling-accounts.md) if the person returns |
 | **Delete** | Removes the object from the target system entirely |
 
 The action applies to objects the rule manages or has covered, however JIM came to manage them: objects JIM provisioned, and existing objects it matched (joined), are treated the same. An object the rule never had in scope is left alone, and a join an import Synchronisation Rule still holds is kept rather than unlinked ([When an import rule holds the join](../configuration/deprovisioning.md#when-an-import-rule-holds-the-join)). So what happens when someone leaves is set per target system. See [Deprovisioning](../configuration/deprovisioning.md).
@@ -135,7 +135,7 @@ JIM supports **grace periods** for deletion. Rather than deleting a Metaverse Ob
 
 Grace periods are valuable for:
 
-- **Rehires**<br /> If an employee leaves and is rehired within the grace period, their identity is restored rather than recreated.
+- **Rehires**<br /> If an employee leaves and is rehired within the grace period, their identity is restored rather than recreated. A target account JIM has already disabled can be [re-enabled](../configuration/re-enabling-accounts.md), within the grace period or after it.
 - **Data corrections**<br /> If an employee is removed from the source system by mistake, there is time to correct it before their downstream objects are affected.
 - **Compliance**<br /> Some organisations must keep identity data for a period after someone leaves.
 

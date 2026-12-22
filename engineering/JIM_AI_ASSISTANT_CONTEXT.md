@@ -4,9 +4,9 @@
 >
 > **Repository**: https://github.com/TetronIO/JIM
 >
-> **Document Version**: 2.5
+> **Document Version**: 2.6
 >
-> **Last Updated**: 2026-12-21
+> **Last Updated**: 2026-12-22
 >
 > **Note**: This is a snapshot. For current implementation details, check the repository or ask the user to provide updated code/docs.
 
@@ -405,6 +405,10 @@ New-JIMConnectedSystem -Name "AD" -ConnectorType LdapConnector
 - ✅ Change history/audit with timeline UI and deleted objects view
 - ✅ Real-time progress indication on Operations page
 - ✅ Unified log viewer (application + PostgreSQL logs)
+
+### Recent Enhancements (v1.1.1)
+
+- ✅ **Re-enabling Returning People's Accounts** (#3356) - An export rule set to **Disable** can re-enable an account JIM disabled once it covers the person again; on for new rules, off for existing ones
 
 ### Recent Enhancements (v1.1.0)
 

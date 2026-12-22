@@ -3,7 +3,7 @@ title: Upgrading
 description: Upgrade JIM to a newer release, connected, air-gapped or on Podman, verify it, and roll back if you must.
 type: how-to
 audience: operator
-validated: v1.1.0
+validated: v1.1.1
 ---
 
 # Upgrading
@@ -197,7 +197,7 @@ On Podman, an upgrade replaces the pod files and restarts JIM: see [Upgrading on
 
 ## :material-timer-sand: What happens during the upgrade window
 
-The web interface is briefly unavailable after an upgrade while JIM starts:
+The web interface is briefly unavailable while JIM starts:
 
 - **The worker leads.** `jim.worker` initialises first and applies any database upgrade.
 - **Built-in configuration catches up.** The worker then adds any built-in configuration the release ships that your instance lacks, such as a new Service Setting or built-in Schedule, and leaves everything already present as it is, including settings you have changed. Anything it adds appears in the change history under a **System Initialisation** Activity.
@@ -212,6 +212,8 @@ Most database upgrades are near-instant; one that rewrites a large table scales 
 ## :material-sync: After the upgrade: export rule coverage
 
 From v1.0.0 or earlier, the first synchronisation records each export rule's coverage, and queued deletes still export; where an LDAP Connected System's Delete Behaviour was Disable, they become disables ([After upgrading](../configuration/deprovisioning.md#after-upgrading)).
+
+From v1.1.0 or earlier, **Disable** rules do not [re-enable returning people's accounts](../configuration/re-enabling-accounts.md) until you turn that on.
 
 ## :material-check-decagram-outline: Check it worked {#verifying}
 
@@ -241,7 +243,7 @@ From v1.0.0 or earlier, the first synchronisation records each export rule's cov
 
 4. **Secrets still decrypt.** Run an import against a Connected System that authenticates with a stored credential; a successful connection proves JIM can decrypt what the database holds. A "Failed to decrypt credential" error means the key volume did not come across; stop and resolve that before any synchronisation. While paused, start it from the portal or with `-RunWhilePaused`.
 
-5. **Resume synchronisation**, only once the checks above pass: **Resume** on the status bar, or:
+5. **Resume synchronisation**, once the checks above pass: **Resume** on the status bar, or:
 
     ```powershell
     Resume-JIMSynchronisation -Note "Upgrade checked" -Force
@@ -259,7 +261,7 @@ From v1.0.0 or earlier, the first synchronisation records each export rule's cov
 6. **Scheduled work resumes.** Confirm each enabled Schedule shows a sensible next run time, and that its next run fires.
 
 !!! danger "An upgrade is not finished until synchronisation is resumed"
-    Leaving synchronisation paused or Schedules disabled is a silent failure mode: JIM appears healthy, the version check passes, and nothing synchronises until someone reports stale data days later.
+    With synchronisation paused or Schedules disabled, JIM appears healthy but nothing synchronises, until someone reports stale data.
 
 ### Credential errors after upgrading {#credential-errors-after-upgrading}
 

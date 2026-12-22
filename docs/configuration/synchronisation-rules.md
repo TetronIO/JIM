@@ -3,7 +3,7 @@ title: Synchronisation Rules
 description: What a Synchronisation Rule ties together, its direction, and where to configure its scope, matching, mappings and deprovisioning.
 type: object
 audience: administrator
-validated: v1.1.0
+validated: v1.1.1
 ---
 
 # Synchronisation Rules
@@ -104,7 +104,7 @@ If an import that read every object completes without reporting the object back 
 
 ## :material-account-arrow-down-outline: Deprovisioning Action
 
-Each export rule's **Deprovisioning Action** decides what happens to its object in the Connected System when the Metaverse Object leaves the rule's scope or is deleted, and its **Out-of-Scope Action** what happens to the values it wrote to a Connected System Object another rule keeps. [Deprovisioning](deprovisioning.md) covers both, when a change takes effect, and previewing a destructive change.
+Each export rule's **Deprovisioning Action** decides what happens to its object in the Connected System when the Metaverse Object leaves the rule's scope or is deleted, and its **Out-of-Scope Action** what happens to the values it wrote to a Connected System Object another rule keeps. [Deprovisioning](deprovisioning.md) covers both, when a change takes effect, and previewing a destructive change. A rule set to **Disable** can also [re-enable an account](re-enabling-accounts.md) when its person returns.
 
 ## :material-form-textbox-password: Initial password
 
