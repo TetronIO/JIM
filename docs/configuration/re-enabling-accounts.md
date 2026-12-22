@@ -41,4 +41,4 @@ JIM cannot tell these cases apart, so check them by hand:
 
 - An administrator decides that an account JIM disabled must stay disabled. JIM re-enables it if the person returns. Turn the setting off, or flow the enabled state.
 - An account was enabled between two imports, so JIM never read it as disabled. JIM still counts it as one it disabled.
-- The [Connector Space](connector-space.md) was cleared. The record goes with it, so its accounts stay disabled.
+- The [Connector Space](connector-space.md) was cleared. JIM's note that it disabled an account is deleted with it, so those accounts stay disabled when the person returns.
