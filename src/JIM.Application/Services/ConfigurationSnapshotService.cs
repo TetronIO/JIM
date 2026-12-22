@@ -162,6 +162,7 @@ public class ConfigurationSnapshotService
         AddEnum(children, "outboundDeprovisionAction", rule.OutboundDeprovisionAction, "Outbound deprovision action");
         AddEnum(children, "inboundOutOfScopeAction", rule.InboundOutOfScopeAction, "Inbound out-of-scope action");
         AddEnum(children, "outboundOutOfScopeAction", rule.OutboundOutOfScopeAction, "Outbound out-of-scope action");
+        Add(children, "reEnableOnReturn", Render(rule.ReEnableOnReturn), "Re-enable when the person returns");
         Add(children, "enforceState", Render(rule.EnforceState), "Enforce state");
         AddReference(children, "connectedSystemId", rule.ConnectedSystemId, rule.ConnectedSystem?.Name, "Connected System");
         AddReference(children, "connectedSystemObjectTypeId", rule.ConnectedSystemObjectTypeId, rule.ConnectedSystemObjectType?.Name, "Connected System Object Type");

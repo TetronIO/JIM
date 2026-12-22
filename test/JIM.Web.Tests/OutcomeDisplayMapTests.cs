@@ -56,6 +56,7 @@ public class OutcomeDisplayMapTests
         (ActivityRunProfileExecutionItemSyncOutcomeType.WouldDisconnectFromMetaverseObject, "Disconnects from its Metaverse Object", CausalityTone.Warning, Icons.Material.Filled.LinkOff),
         (ActivityRunProfileExecutionItemSyncOutcomeType.WouldStageDeleteExport, "Removed from the target system", CausalityTone.Error, Icons.Material.Filled.AutoDelete),
         (ActivityRunProfileExecutionItemSyncOutcomeType.WouldStageDisableExport, "Disabled in the target system", CausalityTone.Warning, Icons.Material.Filled.Block),
+        (ActivityRunProfileExecutionItemSyncOutcomeType.AccountReEnableQueued, "Re-enable queued", CausalityTone.Info, Icons.Material.Filled.LockOpen),
         (ActivityRunProfileExecutionItemSyncOutcomeType.WouldRemainJoined, "Keeps its Metaverse Object join", CausalityTone.Success, Icons.Material.Filled.Link),
         (ActivityRunProfileExecutionItemSyncOutcomeType.WouldChangeDeprovisionAction, "Scope-exit action changes", CausalityTone.Warning, Icons.Material.Filled.SwapHoriz),
         (ActivityRunProfileExecutionItemSyncOutcomeType.WouldFailAttributeFlow, "Attribute Flow does not evaluate", CausalityTone.Error, Icons.Material.Filled.RuleFolder),

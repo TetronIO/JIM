@@ -18,4 +18,11 @@ public interface IConnectorDisableMethod
     /// last connection; null when that cannot be told yet, such as before the first connection.
     /// </summary>
     public ConnectorDisableMethod? DescribeDisableMethod(IReadOnlyCollection<ConnectedSystemSettingValue> settingValues, string? persistedConnectorData);
+
+    /// <summary>
+    /// Whether a value held for the method's attribute marks the account disabled (#3356), so an import can tell that an
+    /// account JIM disabled has been enabled since. By default, whether it is the value the method writes, ignoring case.
+    /// </summary>
+    public bool MarksAccountDisabled(ConnectorDisableMethod method, ConnectedSystemObjectAttributeValue value) =>
+        method.Value != null && string.Equals(value.BoolValue?.ToString() ?? value.StringValue, method.Value, StringComparison.OrdinalIgnoreCase);
 }

@@ -2666,8 +2666,11 @@
   <data name="DeprovisionDisableMethodNone" xml:space="preserve">
     <value> {0} n’a encore aucun moyen de désactiver un compte : ces désactivations échoueraient donc. Définissez ses paramètres Disable Attribute et Disable Value.</value>
   </data>
-  <data name="DeprovisionDisableReenable" xml:space="preserve">
-    <value> Le compte d’une personne qui revient n’est réactivé que là où les flux d’attributs de cette règle définissent son état d’activation.</value>
+  <data name="ReEnableOnReturnLabel" xml:space="preserve">
+    <value>Réactiver au retour de la personne</value>
+  </data>
+  <data name="ReEnableOnReturnHelp" xml:space="preserve">
+    <value>Si cette règle couvre de nouveau la personne, JIM réactive le compte, mais seulement si c’est JIM qui l’a désactivé. Le compte conserve son ancien mot de passe et les appartenances à des groupes qu’il a encore. Si un flux d’attributs définit l’état d’activation du compte, c’est lui qui décide.</value>
   </data>
   <data name="DeprovisionDisableDocsLink" xml:space="preserve">
     <value>Fonctionnement du déprovisionnement</value>

@@ -4106,6 +4106,9 @@ public class SynchronisationController(
         if (request.InboundOutOfScopeAction.HasValue && request.Direction != SyncRuleDirection.Import)
             return BadRequest(ApiErrorResponse.BadRequest("InboundOutOfScopeAction applies only to an import Synchronisation Rule."));
 
+        if (request.ReEnableOnReturn.HasValue && request.Direction != SyncRuleDirection.Export)
+            return BadRequest(ApiErrorResponse.BadRequest("ReEnableOnReturn applies only to an export Synchronisation Rule."));
+
         // Create the Synchronisation Rule
         var syncRule = new SyncRule
         {
@@ -4124,7 +4127,8 @@ public class SynchronisationController(
             EnforceState = request.EnforceState,
             OutboundDeprovisionAction = request.OutboundDeprovisionAction ?? OutboundDeprovisionAction.Disconnect,
             InboundOutOfScopeAction = request.InboundOutOfScopeAction ?? InboundOutOfScopeAction.Disconnect,
-            OutboundOutOfScopeAction = request.OutboundOutOfScopeAction ?? OutboundOutOfScopeAction.RecallValues
+            OutboundOutOfScopeAction = request.OutboundOutOfScopeAction ?? OutboundOutOfScopeAction.RecallValues,
+            ReEnableOnReturn = request.ReEnableOnReturn ?? true
         };
 
         var apiKey = await GetCurrentApiKeyAsync();
@@ -4242,6 +4246,13 @@ public class SynchronisationController(
             if (syncRule.Direction != SyncRuleDirection.Export)
                 return BadRequest(ApiErrorResponse.BadRequest("OutboundOutOfScopeAction applies only to an export Synchronisation Rule."));
             syncRule.OutboundOutOfScopeAction = request.OutboundOutOfScopeAction.Value;
+        }
+
+        if (request.ReEnableOnReturn.HasValue)
+        {
+            if (syncRule.Direction != SyncRuleDirection.Export)
+                return BadRequest(ApiErrorResponse.BadRequest("ReEnableOnReturn applies only to an export Synchronisation Rule."));
+            syncRule.ReEnableOnReturn = request.ReEnableOnReturn.Value;
         }
 
         var apiKey = await GetCurrentApiKeyAsync();

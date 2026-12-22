@@ -337,6 +337,13 @@
             </MudItem>
         }
 
+        @if (_pendingExport.ReEnablesAccount)
+        {
+            <MudItem xs="12">
+                <MudAlert Severity="Severity.Info" Dense="true" data-testid="jim-pex-re-enables">@ConnectorSpaceText.PexReEnablesAccount</MudAlert>
+            </MudItem>
+        }
+
         <MudItem xs="12">
             @if (_pendingExport.AttributeValueChanges.Count > 0)
             {

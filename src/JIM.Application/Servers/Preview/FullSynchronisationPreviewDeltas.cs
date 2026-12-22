@@ -182,7 +182,10 @@ internal static class FullSynchronisationPreviewDeltas
                     yield return Target(ActivityRunProfileExecutionItemSyncOutcomeType.Provisioned, identity, provisionedFor, entry.ConnectedSystemId);
                     break;
 
-                case OutboundPreviewEntryKind.Staging when entry.EffectiveChangeType.HasValue && entry.AttributeChanges.Count > 0:
+                case OutboundPreviewEntryKind.Staging when entry.EffectiveChangeType.HasValue && (entry.AttributeChanges.Count > 0 || entry.ReEnablesAccount):
+                    if (entry.ReEnablesAccount)
+                        yield return Target(ActivityRunProfileExecutionItemSyncOutcomeType.AccountReEnableQueued, identity,
+                            entry.WouldJoinCsoId ?? entry.ExistingTargetCsoId, entry.ConnectedSystemId);
                     foreach (var (attributeName, oldValue, newValue) in PreviewStagedAttributeUpdates.Describe(entry))
                         yield return Target(ActivityRunProfileExecutionItemSyncOutcomeType.WouldStageUpdateExport, identity,
                             entry.WouldJoinCsoId ?? entry.ExistingTargetCsoId, entry.ConnectedSystemId,

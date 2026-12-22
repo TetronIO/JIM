@@ -500,6 +500,9 @@
   <data name="PexExplainNotInSystem" xml:space="preserve">
     <value>L’objet référencé n’a pas d’objet de système connecté dans ce système connecté. Il est hors périmètre pour chaque règle de synchronisation vers ce système, ou n’a pas été provisionné. La référence ne peut pas être écrite tant que ce n’est pas le cas.</value>
   </data>
+  <data name="PexReEnablesAccount" xml:space="preserve">
+    <value>Cette exportation réactive le compte. JIM l’a désactivé au départ de la personne, qui est maintenant revenue.</value>
+  </data>
   <data name="PexAttributeChanges" xml:space="preserve">
     <value>Modifications d’attributs</value>
   </data>

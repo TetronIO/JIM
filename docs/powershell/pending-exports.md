@@ -127,6 +127,7 @@ The Pending Exports, the one Pending Export, its value changes for `-AttributeNa
 | `NotConfirmedSince` | `datetime` | When the first import of the current run of imports that did not confirm the exported change began (UTC); empty when NotConfirmedCount is zero. |
 | `LastNotConfirmedAt` | `datetime` | When the latest import that did not confirm the exported change began (UTC); empty when NotConfirmedCount is zero. |
 | `HasUnresolvedReferences` | `bool` | Whether any reference change cannot be written yet, because its target has no object in the Connected System. |
+| `ReEnablesAccount` | `bool` | Whether this export also re-enables the account, which JIM disabled when its person left, now they have returned. It may carry no attribute changes of its own. |
 | `ConnectedSystemObjectId` | `guid` | The target Connected System Object, if one exists. |
 | `ConnectedSystemObjectDisplayName` | `string` | The target Connected System Object's display name; empty when there is no target yet, or it has none. |
 | `ConnectedSystemObjectTypeName` | `string` | The name of the target Connected System Object's Object Type. |

@@ -672,6 +672,13 @@ public interface ISyncRepository
     Task UpdateConnectedSystemObjectSharedMatchesAsync(IReadOnlyDictionary<Guid, Guid?> records);
 
     /// <summary>
+    /// Writes when JIM disabled each Connected System Object named (<c>DisabledByJimAt</c>, #3356), or null once it has
+    /// been enabled since. One statement; tracked instances are brought into line. No-op when <paramref name="records"/>
+    /// is empty.
+    /// </summary>
+    Task UpdateConnectedSystemObjectDisabledByJimAsync(IReadOnlyDictionary<Guid, DateTime?> records);
+
+    /// <summary>
     /// Clears the synchronisation-pending mark (#2092) and the derived-input mark (#1750), each where the request asks,
     /// on Connected System Objects a synchronisation has processed, each only while the row's <c>xmin</c> still equals
     /// the version the synchronisation read when it loaded the object. A row written since then (an import committing a

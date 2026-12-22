@@ -166,6 +166,7 @@ nav:
       - Generated Values in Target Systems: configuration/generated-values-in-target-systems.md
       - Deriving Metaverse Attributes: configuration/derived-attributes.md
       - Deprovisioning: configuration/deprovisioning.md
+      - Re-enabling accounts: configuration/re-enabling-accounts.md
       - Initial Password: configuration/initial-password.md
       - Data Flow: configuration/data-flow.md
       - Metaverse: configuration/metaverse.md

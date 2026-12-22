@@ -28,6 +28,8 @@
       4  Membership        A member added to and one removed from a department group.
       5  Leaver (disable)  With the rule's Deprovisioning Action Disable, a person leaving scope is disabled, kept and
                            disconnected.
+     5b  Returner          The disabled person comes back with no flow setting accountEnabled: JIM rejoins their account by
+                           employee ID and re-enables it (#3356). They then leave again, and are disabled again.
       6  Leaver (delete)   With it switched to Delete, a person leaving scope is deleted, and is in deleted items.
       7  Idempotence       Synchronising again with nothing changed queues no Pending Exports.
       8  Restored outside  A department head's account is deleted in Entra ID outside JIM and restored from deleted items
@@ -640,6 +642,7 @@ try {
     $disabled = $people[5]
     Write-TestStep "LeaverDisable" "$($disabled.AccountName) leaves scope with the Deprovisioning Action Disable"
 
+    $disabledFromDepartment = $disabled.Department
     $disabled.Department = $script:Scenario036LeaverDepartment
     Remove-FromGroups -AccountName $disabled.AccountName
     Write-HrCsv
@@ -658,6 +661,45 @@ try {
 
     Add-StepResult -Name "LeaverDisable" -Passed $true -Detail "$($disabled.AccountName) disabled, kept and disconnected; $(Get-AwaitingConfirmationDetail)"
     Write-Host "  OK $($disabled.AccountName) disabled in Entra ID, not deleted" -ForegroundColor Green
+
+    # --- 5b: the disabled person returns (#3356) ---
+    Write-TestStep "ReturnerReEnabled" "$($disabled.AccountName) comes back, and JIM re-enables the account it disabled"
+
+    # The scenario's rule flows accountEnabled, which would decide the enabled state and hide what is tested here, so that
+    # flow is off for the return. A returning person is matched to the account they had by employee ID.
+    $enabledFlow = @(Get-JIMSyncRuleMapping -SyncRuleId $exportRule.id | Where-Object { "$($_.targetConnectedSystemAttributeName)" -eq 'accountEnabled' })
+    if ($enabledFlow.Count -ne 1) { throw "Expected one accountEnabled Attribute Flow on the export rule, found $($enabledFlow.Count)." }
+    Set-JIMSyncRuleMapping -SyncRuleId $exportRule.id -MappingId $enabledFlow[0].id -Enabled $false | Out-Null
+    $entraUserType = @(Get-JIMConnectedSystem -Id $entraSystem.id -ObjectTypes) | Where-Object { $_.name -eq 'user' }
+    $returnerMatchingRule = New-JIMMatchingRule -ConnectedSystemId $entraSystem.id -ObjectTypeId $entraUserType.id -MetaverseObjectTypeId $exportRule.metaverseObjectTypeId `
+        -SourceAttributeId ($entraUserType.attributes | Where-Object { $_.name -eq 'employeeId' }).id `
+        -TargetMetaverseAttributeId (Get-JIMMetaverseAttribute | Where-Object { $_.name -eq 'Employee ID' }).id -PassThru
+
+    $disabled.Department = $disabledFromDepartment
+    Write-HrCsv
+    Invoke-HrImportAndSync -Label "returner"
+    $returnerCheck = {
+        $user = Get-GraphObject -Path "/users/$($entraIds[$disabled.AccountName])?`$select=accountEnabled"
+        if (-not $user) { "$($disabled.AccountName)'s account is gone" }
+        elseif ($user.accountEnabled -ne $true) { "$($disabled.AccountName) is still disabled" }
+    }
+    Invoke-EntraExportAndConfirm -Label "returner" -Expected $returnerCheck
+    Wait-EntraState -Description "$($disabled.AccountName) enabled again" -Check $returnerCheck
+    $returnedObject = @(Get-JIMConnectedSystemObject -ConnectedSystemId $entraSystem.id -All) | Where-Object { $_.externalIdValue -eq $entraIds[$disabled.AccountName] }
+    Assert-Condition -Condition ($null -ne $returnedObject -and "$($returnedObject.joinType)" -eq 'Joined') `
+        -Message "$($disabled.AccountName) is rejoined to the account they had (join: $($returnedObject.joinType))"
+
+    # They leave again, so the steps after this one find the people they expect, with the flow and matching as they were.
+    Set-JIMSyncRuleMapping -SyncRuleId $exportRule.id -MappingId $enabledFlow[0].id -Enabled $true | Out-Null
+    Remove-JIMMatchingRule -ConnectedSystemId $entraSystem.id -Id $returnerMatchingRule.id -Confirm:$false | Out-Null
+    $disabled.Department = $script:Scenario036LeaverDepartment
+    Write-HrCsv
+    Invoke-HrImportAndSync -Label "returner leaves again"
+    Invoke-EntraExportAndConfirm -Label "returner leaves again" -Expected $disabledCheck
+    Wait-EntraState -Description "$($disabled.AccountName) disabled again" -Check $disabledCheck
+
+    Add-StepResult -Name "ReturnerReEnabled" -Passed $true -Detail "$($disabled.AccountName) rejoined and re-enabled, then disabled again; $(Get-AwaitingConfirmationDetail)"
+    Write-Host "  OK $($disabled.AccountName) re-enabled on return, with no flow setting accountEnabled" -ForegroundColor Green
 
     # --- 6: Leaver, Deprovisioning Action Delete ---
     $deleted = $people[6]

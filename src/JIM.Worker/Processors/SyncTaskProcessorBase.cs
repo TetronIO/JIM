@@ -4105,14 +4105,14 @@ public abstract class SyncTaskProcessorBase
         // Create: provisioning always goes ahead, and the generated attribute is simply absent from it, which
         // is the correct outcome for a failure (mirrors the empty-Update discard CreateOrUpdatePendingExportAsync
         // already applies before batching; this is the flush-time equivalent for changes emptied by resolution).
-        result.PendingExports.RemoveAll(pe => pe.AttributeValueChanges.Count == 0 && pe.ChangeType != PendingExportChangeType.Create);
+        result.PendingExports.RemoveAll(pe => pe.AttributeValueChanges.Count == 0 && pe.ChangeType != PendingExportChangeType.Create && !pe.ReEnablesAccount);
 
         // The merged-into case's equivalent (only reachable when a merge's entire content was the generated
         // change and it failed to resolve, leaving the already-staged Pending Export with nothing at all): it
         // was never added to result.PendingExports (it already belongs to _pendingExportsToCreate), so it must
         // be removed from there directly instead.
         foreach (var mergedPendingExport in result.MergedExistingPendingExports
-            .Where(pe => pe.AttributeValueChanges.Count == 0 && pe.ChangeType != PendingExportChangeType.Create))
+            .Where(pe => pe.AttributeValueChanges.Count == 0 && pe.ChangeType != PendingExportChangeType.Create && !pe.ReEnablesAccount))
         {
             _pendingExportsToCreate.Remove(mergedPendingExport);
         }
@@ -4492,6 +4492,9 @@ public abstract class SyncTaskProcessorBase
                     // Snapshot PE attribute changes so the Causality Tree can render detail
                     // even after the PendingExport is deleted during export confirmation
                     await SnapshotPendingExportChangesAsync(peOutcome, pendingExport);
+                    if (pendingExport.ReEnablesAccount)
+                        SyncOutcomeBuilder.AddChildOutcome(originatingRpei, peOutcome, ActivityRunProfileExecutionItemSyncOutcomeType.AccountReEnableQueued,
+                            targetEntityId: pendingExport.Id, targetEntityDescription: peOutcome.TargetEntityDescription, detailMessage: peDetailMessage);
                 }
             }
             else if (_syncOutcomeTrackingLevel == ActivityRunProfileExecutionItemSyncOutcomeTrackingLevel.Standard
@@ -4524,6 +4527,9 @@ public abstract class SyncTaskProcessorBase
                         stagedChangeType: pe.ChangeType);
 
                     await SnapshotPendingExportChangesAsync(peOutcome, pe);
+                    if (pe.ReEnablesAccount)
+                        SyncOutcomeBuilder.AddRootOutcome(standardRpei, ActivityRunProfileExecutionItemSyncOutcomeType.AccountReEnableQueued,
+                            targetEntityId: pe.Id, targetEntityDescription: peOutcome.TargetEntityDescription, detailMessage: peOutcome.DetailMessage);
                 }
             }
 

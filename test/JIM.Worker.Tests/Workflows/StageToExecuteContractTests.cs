@@ -399,6 +399,54 @@ public class StageToExecuteContractTests : WorkflowTestBase
         }
     }
 
+    /// <summary>
+    /// #3356: an import that shows an account JIM disabled going from disabled to enabled means someone enabled it, so JIM's
+    /// record of having disabled it is cleared. Without that, an administrator who later disables it by hand would have it
+    /// re-enabled when the person returns. The first import, which only shows the disable, keeps the record.
+    /// </summary>
+    [Test]
+    public async Task Import_AccountJimDisabledIsEnabledSince_ForgetsThatJimDisabledItAsync()
+    {
+        var topology = await BuildTopologyAsync(OutboundDeprovisionAction.Disable);
+        await CreateSourceCsoAsync(topology, "Enabled", "EMP0097");
+        await RunFullSyncAsync(topology.Source, "Provisioning Full Sync");
+        var accountId = SyncRepo.ConnectedSystemObjects.Values.Single(c => c.ConnectedSystemId == topology.Target.Id).Id;
+        var connector = new DisplayNameDisablesConnector();
+        AssertExportExecutedCleanly("Enabled since (provisioning)", await RunExportAsync(topology.Target, connector));
+        await ImportDisplayNameAsync(topology, accountId, "Enabled");
+        SyncRepo.ConnectedSystemObjects[accountId].DisabledByJimAt = DateTime.UtcNow;
+
+        await ImportDisplayNameAsync(topology, accountId, "LOCKED");
+        Assert.That(SyncRepo.ConnectedSystemObjects[accountId].DisabledByJimAt, Is.Not.Null, "the import only shows the account disabled");
+
+        await ImportDisplayNameAsync(topology, accountId, "Enabled");
+        Assert.That(SyncRepo.ConnectedSystemObjects[accountId].DisabledByJimAt, Is.Null, "someone enabled the account");
+    }
+
+    private async Task ImportDisplayNameAsync(Topology topology, Guid accountId, string displayName)
+    {
+        var externalId = SyncRepo.ConnectedSystemObjects[accountId].ExternalIdAttributeValue!.StringValue!;
+        var connector = new DisplayNameDisablesConnector();
+        connector.QueueImportObjects(new ConnectedSystemImportObject
+        {
+            ObjectType = topology.TargetType.Name,
+            ChangeType = ObjectChangeType.Updated,
+            Attributes =
+            [
+                new ConnectedSystemImportObjectAttribute { Name = "ExternalId", StringValues = { externalId } },
+                new ConnectedSystemImportObjectAttribute { Name = "DisplayName", StringValues = { displayName } }
+            ]
+        });
+        await RunConfirmingImportAsync(topology.Target, connector);
+    }
+
+    /// <summary>A Connector that disables an account by writing LOCKED to its DisplayName, the topology's one plain attribute.</summary>
+    private sealed class DisplayNameDisablesConnector : MockCallConnector, IConnectorDisableMethod
+    {
+        public ConnectorDisableMethod? DescribeDisableMethod(IReadOnlyCollection<ConnectedSystemSettingValue> settingValues, string? persistedConnectorData) =>
+            new("DisplayName", "LOCKED", FromSettings: false);
+    }
+
     private async Task DeclareTargetCanDisableAsync(Topology topology, bool supportsDisable)
     {
         topology.Target.ConnectorDefinition.SupportsDisable = supportsDisable;

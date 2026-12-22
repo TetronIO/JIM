@@ -94,6 +94,12 @@ public class PendingExportDetailDto
     public bool HasUnresolvedReferences { get; set; }
 
     /// <summary>
+    /// Whether this export also re-enables the account, which JIM disabled when its person left, now they have returned.
+    /// It may carry no attribute changes of its own.
+    /// </summary>
+    public bool ReEnablesAccount { get; set; }
+
+    /// <summary>
     /// The target Connected System Object, if one exists.
     /// </summary>
     public Guid? ConnectedSystemObjectId { get; set; }
@@ -169,6 +175,7 @@ public class PendingExportDetailDto
             NotConfirmedSince = pe.NotConfirmedSince,
             LastNotConfirmedAt = pe.LastNotConfirmedAt,
             HasUnresolvedReferences = pe.HasUnresolvedReferences,
+            ReEnablesAccount = pe.ReEnablesAccount,
             ConnectedSystemObjectId = pe.ConnectedSystemObjectId,
             ConnectedSystemObjectDisplayName = pe.ConnectedSystemObject?.NameOrId,
             ConnectedSystemObjectTypeName = pe.ConnectedSystemObject?.Type?.Name,

@@ -351,7 +351,7 @@
     <value>Informations sur la désactivation des comptes</value>
   </data>
   <data name="Setting_Disabling_Accounts_Info_Description" xml:space="preserve">
-    <value>Comment ce système connecté désactive un compte lorsque l’action de déprovisionnement d’une règle de synchronisation d’exportation est Désactiver. Si les deux champs sont vides, JIM utilise la méthode intégrée de l’annuaire : le bit de désactivation de userAccountControl sur Active Directory et Samba AD, nsAccountLock à TRUE sur 389 Directory Server, et pwdAccountLockedTime sur OpenLDAP. Un annuaire LDAP générique n’a pas de méthode intégrée : il lui faut les deux champs. Le compte d’une personne qui revient n’est réactivé que là où les flux d’attributs de la règle définissent son état d’activation.</value>
+    <value>Comment ce système connecté désactive un compte lorsque l’action de déprovisionnement d’une règle de synchronisation d’exportation est Désactiver. Si les deux champs sont vides, JIM utilise la méthode intégrée de l’annuaire : le bit de désactivation de userAccountControl sur Active Directory et Samba AD, nsAccountLock à TRUE sur 389 Directory Server, et pwdAccountLockedTime sur OpenLDAP. Un annuaire LDAP générique n’a pas de méthode intégrée : il lui faut les deux champs. Lorsque la règle réactive les comptes des personnes qui reviennent, JIM annule la même méthode : il efface ce bit, supprime cet attribut ou écrit Enable Value.</value>
   </data>
   <data name="Setting_Disable_Attribute_Label" xml:space="preserve">
     <value>Attribut de désactivation</value>
@@ -364,5 +364,11 @@
   </data>
   <data name="Setting_Disable_Value_Description" xml:space="preserve">
     <value>La valeur qui marque un compte comme désactivé, telle que TRUE. Nécessaire lorsque Disable Attribute est défini.</value>
+  </data>
+  <data name="Setting_Enable_Value_Label" xml:space="preserve">
+    <value>Valeur d’activation</value>
+  </data>
+  <data name="Setting_Enable_Value_Description" xml:space="preserve">
+    <value>La valeur que JIM écrit dans Disable Attribute pour réactiver le compte d’une personne qui revient, telle que FALSE. Laissez vide pour supprimer l’attribut à la place.</value>
   </data>
 </root>
