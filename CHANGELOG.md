@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- 🐛 The air-gapped bundle's `checksums.sha256` now covers `compose/.env.example`, which it left out. (#3384)
+
 ## [1.1.1] - 2026-12-22
 
 ### Added

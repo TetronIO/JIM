@@ -810,7 +810,14 @@ jobs:
           # guide download them by name, so each is published under its own name, flat.
           pwsh -NoProfile -File ./scripts/Build-PodmanFiles.ps1 -Version "${VERSION}" -OutputPath ./podman-release
 
-          gh release create "v${VERSION}" \
+          # A draft left by an earlier attempt at this job: start again from nothing. A published release is never
+          # touched, and creating it a second time fails.
+          if [ "$(gh release view "v${VERSION}" --json isDraft --jq .isDraft 2>/dev/null)" = "true" ]; then
+            gh release delete "v${VERSION}" --yes
+          fi
+
+          # Created as a draft, which only the repository's members can see, and published by the next step.
+          gh release create "v${VERSION}" --draft --verify-tag \
             --title "JIM v${VERSION}" \
             --notes-file ./release-notes.md \
             ./artifacts/jim-release-${VERSION}.tar.gz \
@@ -828,6 +835,18 @@ jobs:
             ./podman-release/quadlet/jim.kube \
             ./podman-release/quadlet/jim-database.kube \
             ./podman-release/quadlet/jim.network
+
+      # v1.1.1's bundle was published with only its first 11 MB of 599, though gh reported success (#3384). Each file
+      # is compared with the one built, by the SHA-256 GitHub reports for it, and uploaded again if it differs. The
+      # release is published only once they all match.
+      - name: Check the uploaded files and publish the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ steps.version.outputs.VERSION }}
+        run: |
+          pwsh -NoProfile -File ./scripts/Publish-VerifiedRelease.ps1 -Tag "v${VERSION}" -File \
+            "./artifacts/jim-release-${VERSION}.tar.gz,./artifacts/jim-release-${VERSION}.tar.gz.sha256,./artifacts/checksums.sha256,./artifacts/sbom/*.spdx.json,./docker-compose.yml,./deploy/docker-compose.production.yml,./default.env.example,./deploy/setup.sh,./podman-release/*.yaml,./podman-release/quadlet/*"
 
   # Job 6: Notify the junctional.io marketing site to rebuild.
   # The site fetches the current JIM version from GitHub at build time, so a

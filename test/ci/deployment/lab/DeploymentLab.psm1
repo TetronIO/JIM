@@ -1542,31 +1542,35 @@ function Get-LabReleaseBundle {
     }
     $folder = Join-Path $CachePath 'releases' $release.tag_name
     New-Item -ItemType Directory -Path $folder -Force | Out-Null
-    foreach ($asset in @($checksum, $archive)) {
-        $path = Join-Path $folder $asset.name
-        if (-not (Test-Path $path)) {
-            Invoke-WebRequest -Uri $asset.browser_download_url -OutFile "$path.partial"
-            Move-Item "$path.partial" $path -Force
+    # A cached copy that fails its checksum is downloaded again, once: v1.1.1's was published truncated, and kept here
+    # it would have failed every run after the release was corrected (#3384).
+    foreach ($attempt in 1, 2) {
+        foreach ($asset in @($checksum, $archive)) {
+            $path = Join-Path $folder $asset.name
+            if (-not (Test-Path $path)) {
+                Invoke-WebRequest -Uri $asset.browser_download_url -OutFile "$path.partial"
+                Move-Item "$path.partial" $path -Force
+            }
         }
-    }
-    $line = Get-Content (Join-Path $folder $checksum.name) | Where-Object { $_ -match "\s\*?$([regex]::Escape($archive.name))$" } | Select-Object -First 1
-    if (-not $line) {
-        # v0.16.0 and earlier published no checksum of the archive (#1942); it came from GitHub over HTTPS.
-        Write-Warning "Release $($release.tag_name) publishes no checksum of $($archive.name), so it is used unchecked"
-        return Join-Path $folder $archive.name
-    }
-    $line | Set-Content (Join-Path $folder "$($archive.name).sha256")
-    Push-Location $folder
-    try {
-        $null = & sha256sum -c --quiet "$($archive.name).sha256"
-        if ($LASTEXITCODE -ne 0) {
-            throw "$($archive.name) does not match its published checksum"
+        $line = Get-Content (Join-Path $folder $checksum.name) | Where-Object { $_ -match "\s\*?$([regex]::Escape($archive.name))$" } | Select-Object -First 1
+        if (-not $line) {
+            # v0.16.0 and earlier published no checksum of the archive (#1942); it came from GitHub over HTTPS.
+            Write-Warning "Release $($release.tag_name) publishes no checksum of $($archive.name), so it is used unchecked"
+            return Join-Path $folder $archive.name
         }
+        "$line`n" | Set-Content -NoNewline (Join-Path $folder "$($archive.name).sha256")
+        Push-Location $folder
+        try {
+            $null = & sha256sum -c --quiet "$($archive.name).sha256"
+            $sound = $LASTEXITCODE -eq 0
+        }
+        finally {
+            Pop-Location
+        }
+        if ($sound) { return Join-Path $folder $archive.name }
+        Remove-Item -Path (Join-Path $folder $archive.name), (Join-Path $folder "$($archive.name).sha256"), (Join-Path $folder $checksum.name) -Force -ErrorAction SilentlyContinue
     }
-    finally {
-        Pop-Location
-    }
-    Join-Path $folder $archive.name
+    throw "$($archive.name) does not match its published checksum"
 }
 
 #endregion

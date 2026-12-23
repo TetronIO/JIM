@@ -109,7 +109,8 @@ try {
         $listed = @(Get-Content -LiteralPath (Join-Path $bundle 'checksums.sha256') | ForEach-Object {
                 if ($_ -match '^[0-9a-f]{64} [ *](.+)$') { $Matches[1] }
             })
-        $files = @(Get-ChildItem -LiteralPath $bundle -Recurse -File | ForEach-Object {
+        # -Force includes hidden files, which on Linux are those whose names start with a dot.
+        $files = @(Get-ChildItem -LiteralPath $bundle -Recurse -File -Force | ForEach-Object {
                 [IO.Path]::GetRelativePath($bundle, $_.FullName).Replace('\', '/')
             } | Where-Object { $_ -ne 'checksums.sha256' })
         $unlisted = @($files | Where-Object { $listed -notcontains $_ } | Sort-Object)
