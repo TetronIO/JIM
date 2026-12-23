@@ -106,6 +106,13 @@ Describe 'Test-ReleaseBundle' -Skip:$script:NoTools {
         { & $script:ScriptPath -ArchivePath $archive 6>$null } | Should -Throw '*docs/notes.txt*'
     }
 
+    It 'stops when the file its checksums do not list is a hidden one' {
+        # compose/.env.example went unlisted up to v1.1.1: its leading dot hides it on Linux (#3384).
+        $archive = New-ReleaseArchive -Unlisted 'compose/.env.example'
+
+        { & $script:ScriptPath -ArchivePath $archive 6>$null } | Should -Throw '*compose/.env.example*'
+    }
+
     It 'stops when the bundle holds a development-only file, naming it' {
         $archive = New-ReleaseArchive -Listed 'powershell/JIM/CLAUDE.md'
 

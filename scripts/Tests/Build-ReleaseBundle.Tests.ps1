@@ -101,7 +101,7 @@ Describe 'Build-ReleaseBundle' {
 
             $bundle = Join-Path $output 'jim-release-1.2.3'
             $listed = @(Get-Content (Join-Path $bundle 'checksums.sha256') | ForEach-Object { ($_ -split '  ', 2)[1] })
-            $actual = @(Get-ChildItem $bundle -Recurse -File | Where-Object Name -ne 'checksums.sha256' |
+            $actual = @(Get-ChildItem $bundle -Recurse -File -Force | Where-Object Name -ne 'checksums.sha256' |
                 ForEach-Object { [IO.Path]::GetRelativePath($bundle, $_.FullName).Replace('\', '/') })
             $listed | Should -Contain 'setup.sh'
             $listed | Should -Contain 'compose/docker-compose.yml'

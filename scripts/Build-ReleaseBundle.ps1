@@ -567,7 +567,8 @@ License: See https://junctional.io/license
     Write-Host "`nGenerating checksums..." -ForegroundColor Cyan
     $bundleFullPath = (Resolve-Path $bundlePath).Path
     $checksumPath = Join-Path $bundleFullPath "checksums.sha256"
-    $filesToHash = @(Get-ChildItem -Path $bundleFullPath -Recurse -File | Where-Object { $_.FullName -ne $checksumPath })
+    # -Force: on Linux a file whose name starts with a dot is hidden, and compose/.env.example went unlisted without it.
+    $filesToHash = @(Get-ChildItem -Path $bundleFullPath -Recurse -File -Force | Where-Object { $_.FullName -ne $checksumPath })
 
     $checksums = foreach ($file in $filesToHash) {
         $relativePath = [IO.Path]::GetRelativePath($bundleFullPath, $file.FullName).Replace('\', '/')

@@ -1224,6 +1224,62 @@ Describe 'Invoke-LabLxcWhenFree' {
     }
 }
 
+# v1.1.1's bundle was published truncated, and the lab's cached copy would have failed every later run (#3384).
+Describe 'Get-LabReleaseBundle' -Skip:(-not (Get-Command sha256sum -ErrorAction SilentlyContinue)) {
+    BeforeEach {
+        $script:cache = Join-Path $TestDrive ([Guid]::NewGuid().ToString('N'))
+        $script:folder = Join-Path $cache 'releases' 'v1.2.3'
+        New-Item -ItemType Directory -Path $folder -Force | Out-Null
+        InModuleScope DeploymentLab {
+            $script:published = 'the whole bundle'
+            $script:downloads = [System.Collections.Generic.List[string]]::new()
+            Mock Invoke-RestMethod {
+                [pscustomobject]@{
+                    tag_name = 'v1.2.3'
+                    assets   = @('jim-release-1.2.3.tar.gz', 'jim-release-1.2.3.tar.gz.sha256' | ForEach-Object {
+                            [pscustomobject]@{ name = $_; browser_download_url = "https://example.invalid/$_" }
+                        })
+                }
+            }
+            Mock Invoke-WebRequest {
+                $script:downloads.Add(($Uri -split '/')[-1])
+                $text = if ($Uri -like '*.sha256') {
+                    $bytes = [Text.Encoding]::UTF8.GetBytes('the whole bundle')
+                    [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).ToLowerInvariant() + "  jim-release-1.2.3.tar.gz`n"
+                }
+                else { $script:published }
+                [IO.File]::WriteAllText($OutFile, $text)
+            }
+        }
+    }
+
+    It 'downloads the bundle again when the cached copy fails its checksum' {
+        [IO.File]::WriteAllText((Join-Path $folder 'jim-release-1.2.3.tar.gz'), 'the whole')
+        InModuleScope DeploymentLab -Parameters @{ Cache = $cache } {
+            $path = Get-LabReleaseBundle -CachePath $Cache -Tag 'v1.2.3'
+            [IO.File]::ReadAllText($path) | Should -Be 'the whole bundle'
+            @($script:downloads | Where-Object { $_ -like '*.tar.gz' }).Count | Should -Be 1
+        }
+    }
+
+    It 'uses a sound cached copy without downloading it again' {
+        InModuleScope DeploymentLab -Parameters @{ Cache = $cache } {
+            Get-LabReleaseBundle -CachePath $Cache -Tag 'v1.2.3' | Out-Null
+            $script:downloads.Clear()
+            Get-LabReleaseBundle -CachePath $Cache -Tag 'v1.2.3' | Should -Exist
+            $script:downloads.Count | Should -Be 0
+        }
+    }
+
+    It 'stops when the published bundle itself is broken, and keeps none of it' {
+        InModuleScope DeploymentLab -Parameters @{ Cache = $cache } {
+            $script:published = 'the whole'
+            { Get-LabReleaseBundle -CachePath $Cache -Tag 'v1.2.3' } | Should -Throw '*does not match its published checksum*'
+        }
+        Join-Path $folder 'jim-release-1.2.3.tar.gz' | Should -Not -Exist
+    }
+}
+
 Describe 'Set-LabVmProfile' {
     It 'assigns the profiles once a busy stop has finished, then starts the VM' {
         InModuleScope DeploymentLab {

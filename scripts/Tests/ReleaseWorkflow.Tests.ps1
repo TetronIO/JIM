@@ -55,6 +55,22 @@ Describe 'the air-gapped bundle in release.yml' {
         Get-WorkflowJob 'create-release' | Should -Match '(?m)^\s+\./artifacts/jim-release-\$\{VERSION\}\.tar\.gz\.sha256 \\$'
     }
 
+    It 'creates the release as a draft, and publishes it only after checking every file it uploaded' {
+        # v1.1.1's bundle was published truncated by an upload that reported success (#3384).
+        $job = Get-WorkflowJob 'create-release'
+        $create = [regex]::Match($job, '(?ms)^          gh release create .*?(?=^\s*$|\z)').Value
+        $create | Should -Match '--draft'
+        $verify = [regex]::Match($job, '(?ms)^          pwsh -NoProfile -File \./scripts/Publish-VerifiedRelease\.ps1.*?(?=^\s*$|\z)').Value
+        $verify | Should -Not -BeNullOrEmpty
+
+        $checked = @([regex]::Match($verify, '"(?<list>\./[^"]+)"').Groups['list'].Value -split ',')
+        $uploaded = @([regex]::Matches($create, '(?m)^\s+(\./(?!release-notes)[^\s\\]+)') | ForEach-Object { $_.Groups[1].Value })
+        $uploaded.Count | Should -BeGreaterThan 10
+        foreach ($file in $uploaded) {
+            @($checked | Where-Object { $file -eq $_ -or $file -like $_ }).Count | Should -BeGreaterThan 0 -Because "$file is uploaded, so it must be checked"
+        }
+    }
+
     It 'publishes the PowerShell module without its development-only files' {
         Get-WorkflowJob 'publish-powershell' | Should -Match "-Exclude 'Tests', 'CLAUDE\.md'"
     }
