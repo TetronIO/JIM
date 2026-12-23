@@ -584,8 +584,8 @@ function Get-LabImageNameToDrop {
 
     .DESCRIPTION
         When a release's PostgreSQL image takes over the previous one's tag, Docker's containerd image store keeps the
-        previous image only through the name the installer gives it. Taking every other name off reproduces that on
-        any upgrade, whether or not the two releases' images differ. An image the installer did not keep is left as it
+        previous image only through the name the installer gives it. Taking every other name off reproduces that. It
+        applies only when the two releases' images differ: a name the running database uses cannot be removed. An image the installer did not keep is left as it
         is: stripping every name would only show that the image is gone.
     #>
     [CmdletBinding()]

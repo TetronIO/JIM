@@ -315,13 +315,20 @@ if ($cell.Runtime -eq 'docker') {
     Add-Check 'rollback 3: the installer''s .previous files put back' ((Invoke-Documented -Title 'the .previous files' `
                 -Command (Get-DocumentedCommand -Page $page -Heading 'Rolling back' -Step 'Point `JIM_VERSION` back' -Block 2)) -eq 0)
     # The previous PostgreSQL image left with only the name the installer kept, as the containerd image store leaves
-    # it when the release's image takes over its tag (#2299), whether or not the two releases' images differ.
-    $names = @(Invoke-LabVm -Name $vm -Command @('docker', 'image', 'inspect', '--format', '{{join .RepoTags "\n"}}', $previousDatabaseImage) |
-            Where-Object { $_ })
-    foreach ($name in (Get-LabImageNameToDrop -Name $names)) {
-        Invoke-LabVm -Name $vm -Command @('docker', 'rmi', $name) | Out-Null
+    # it when the release's image takes over its tag (#2299). When both releases run the same image nothing takes its tag
+    # over, and Docker refuses to remove a name the running database was started from (v1.1.0 to v1.1.1, online).
+    $runningDatabaseImage = "$(Invoke-LabVm -Name $vm -Command @('docker', 'inspect', '--format', '{{.Image}}', 'jim.database'))".Trim()
+    if ($runningDatabaseImage -eq $previousDatabaseImage) {
+        Write-CellLog "$newVersion runs $previousVersion's PostgreSQL image, so its names are left as they are"
     }
-    Write-CellLog "$previousVersion's PostgreSQL image left with only the installer's name for it (was: $($names -join ', '))"
+    else {
+        $names = @(Invoke-LabVm -Name $vm -Command @('docker', 'image', 'inspect', '--format', '{{join .RepoTags "\n"}}', $previousDatabaseImage) |
+                Where-Object { $_ })
+        foreach ($name in (Get-LabImageNameToDrop -Name $names)) {
+            Invoke-LabVm -Name $vm -Command @('docker', 'rmi', $name) | Out-Null
+        }
+        Write-CellLog "$previousVersion's PostgreSQL image left with only the installer's name for it (was: $($names -join ', '))"
+    }
     # With every compose file JIM was started with, the administrator's own included, as the step says.
     $start = Get-DocumentedCommand -Page $page -Heading 'Rolling back' -Step 'Start the services'
     $startWithOwnFile = $start -replace '-f docker-compose\.production\.yml', '-f docker-compose.production.yml -f docker-compose.local.yml'
