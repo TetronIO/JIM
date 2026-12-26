@@ -117,4 +117,17 @@ public class PredefinedSearchDetailDtoTests
             Assert.That(allGroup.Criteria[0].StringValue, Is.EqualTo("Permanent"));
         }
     }
+
+    /// <summary>Only the built-in Service Principals search is deprecated (#3350), not one an import gave the same URI.</summary>
+    [TestCase(PredefinedSearch.ServicePrincipalsUri, true, true)]
+    [TestCase(PredefinedSearch.ServicePrincipalsUri, false, false)]
+    [TestCase(PredefinedSearch.WorkloadsUri, true, false)]
+    public void FromEntity_IsDeprecated_IsSetForTheDeprecatedBuiltInSearch(string uri, bool builtIn, bool expected)
+    {
+        var search = BuildSearch();
+        search.Uri = uri;
+        search.BuiltIn = builtIn;
+
+        Assert.That(PredefinedSearchDetailDto.FromEntity(search).IsDeprecated, Is.EqualTo(expected));
+    }
 }

@@ -170,4 +170,12 @@
     <value>Dismiss</value>
     <comment>Accessible name of the close button on the error bar.</comment>
   </data>
+  <data name="NavWorkloads" xml:space="preserve">
+    <value>Workloads</value>
+    <comment>Navigation menu. Non-human accounts: applications, scripts, services and integrations.</comment>
+  </data>
+  <data name="NavDeprecated" xml:space="preserve">
+    <value>Deprecated</value>
+    <comment>Navigation menu: tooltip and screen reader text of the warning icon on a link JIM is going to remove.</comment>
+  </data>
 </root>

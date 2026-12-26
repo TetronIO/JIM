@@ -192,4 +192,13 @@
   <data name="DeleteCriteriaFailed" xml:space="preserve">
     <value>Das Kriterium konnte nicht gelöscht werden: {0}</value>
   </data>
+  <data name="Deprecated" xml:space="preserve">
+    <value>Veraltet</value>
+  </data>
+  <data name="ServicePrincipalsDeprecated" xml:space="preserve">
+    <value>Dienstprinzipale ist veraltet und wird in JIM 2.0 entfernt. Dienstkonten und andere nicht menschliche Konten haben jetzt einen eigenen Objekttyp: Workload.</value>
+  </data>
+  <data name="MoveToWorkloads" xml:space="preserve">
+    <value>So verschieben Sie sie</value>
+  </data>
 </root>

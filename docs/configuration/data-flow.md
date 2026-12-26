@@ -81,7 +81,7 @@ Every filter is optional and they combine, so you can go from "everything" to "t
 
 - **Direction**<br /> Inbound or Outbound.
 - **Connected System**<br /> Everything one system reads or writes.
-- **Metaverse Object Type**<br /> Users, Groups, or any custom type.
+- **Metaverse Object Type**<br /> Users, Groups, Workloads, or any custom type.
 - **Metaverse Attribute**<br /> Every flow that touches the attribute, in either direction. An inbound flow matches when it writes the attribute and an outbound flow when it reads it, so this is the fastest way to see an attribute's full journey: which systems feed it, and where it goes afterwards.
 - **Multiple contributors**<br /> Only the inbound flows whose target Metaverse Attribute is fed by more than one Synchronisation Rule. Several systems contributing one attribute is a normal, expected arrangement; this narrows the list to where the priority order decides which value wins, which is what is worth reviewing after adding a Connected System.
 - **Search**<br /> Free text matched against Synchronisation Rules, Connected Systems, object types, attribute names on either side, and expression text.

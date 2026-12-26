@@ -110,4 +110,7 @@
   <data name="QuickSettings" xml:space="preserve">
     <value>Paramètres</value>
   </data>
+  <data name="QuickWorkloads" xml:space="preserve">
+    <value>Charges de travail</value>
+  </data>
 </root>

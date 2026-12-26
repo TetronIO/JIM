@@ -106,6 +106,96 @@ public class BuiltInConfigurationConvergenceTests
     }
     #endregion
 
+    #region the Workload Metaverse Object Type (#3350)
+    [Test]
+    public async Task ApplyBuiltInConfigurationAsync_DeploymentSeededBeforeWorkload_GainsTheTypeItsBindingsSearchAndTemplateAsync()
+    {
+        PersistConfigurationFromBeforeWorkload();
+
+        await _harness.Jim.Seeding.ApplyBuiltInConfigurationAsync();
+
+        Assert.That(_harness.ObjectTypes.ContainsKey(Constants.BuiltInObjectTypes.Workload), Is.True);
+        var workload = _harness.ObjectTypes[Constants.BuiltInObjectTypes.Workload];
+        var expectedAttributes = BuiltInMetaverseSchema.Attributes
+            .Where(a => a.ObjectTypeNames.Contains(Constants.BuiltInObjectTypes.Workload))
+            .Select(a => a.Name);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(workload.BuiltIn, Is.True);
+            Assert.That(workload.PluralName, Is.EqualTo(Constants.BuiltInObjectTypes.WorkloadPluralName));
+            Assert.That(workload.Attributes.Select(a => a.Name), Is.EquivalentTo(expectedAttributes));
+            Assert.That(_harness.PredefinedSearches["workloads"].MetaverseObjectType, Is.SameAs(workload));
+            Assert.That(_harness.PredefinedSearches["workloads"].IsDefaultForMetaverseObjectType, Is.True,
+                "the portal's Workloads list has no search to show without a default");
+            Assert.That(_harness.ExampleDataTemplates[SeedingServer.WorkloadsExampleDataTemplateName].ObjectTypes.Single().MetaverseObjectType,
+                Is.SameAs(workload));
+        }
+    }
+
+    [TestCase("Workload", "Work Items")]
+    [TestCase(" workload ", "Work Items")]
+    [TestCase("Job", "workloads")]
+    public async Task ApplyBuiltInConfigurationAsync_CustomTypeAlreadyHoldsAWorkloadName_LeavesItAloneAndCompletesAsync(string name, string pluralName)
+    {
+        // An upgrade must never adopt a customer's own Object Type: that would bind attributes to it and lock its name.
+        // Nor may it stop JIM starting, which the unique name indexes (#3298) would make a plain create do.
+        PersistConfigurationFromBeforeWorkload();
+        var custom = new MetaverseObjectType { Id = 9001, Name = name, PluralName = pluralName, BuiltIn = false };
+        _harness.ObjectTypes[name.Trim()] = custom;
+
+        await _harness.Jim.Seeding.ApplyBuiltInConfigurationAsync();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(custom.BuiltIn, Is.False);
+            Assert.That(custom.Name, Is.EqualTo(name));
+            Assert.That(custom.Attributes, Is.Empty, "no built-in attribute may be bound to a custom Object Type");
+            Assert.That(_harness.ObjectTypes.Values.Count(t => t.BuiltIn), Is.EqualTo(2), "only User and Group are built in");
+            Assert.That(_harness.PredefinedSearches.ContainsKey("workloads"), Is.False);
+            Assert.That(_harness.ExampleDataTemplates.ContainsKey(SeedingServer.WorkloadsExampleDataTemplateName), Is.False);
+        }
+    }
+
+    [Test]
+    public async Task ApplyBuiltInConfigurationAsync_CustomTypeRenamedOutOfTheWay_CreatesWorkloadOnTheNextStartAsync()
+    {
+        PersistConfigurationFromBeforeWorkload();
+        var custom = new MetaverseObjectType { Id = 9001, Name = "Workload", PluralName = "Workloads", BuiltIn = false };
+        _harness.ObjectTypes["Workload"] = custom;
+        await _harness.Jim.Seeding.ApplyBuiltInConfigurationAsync();
+
+        custom.Name = "Legacy Workload";
+        custom.PluralName = "Legacy Workloads";
+        _harness.ObjectTypes.Remove("Workload");
+        _harness.ObjectTypes[custom.Name] = custom;
+        await _harness.Jim.Seeding.ApplyBuiltInConfigurationAsync();
+
+        Assert.That(_harness.ObjectTypes[Constants.BuiltInObjectTypes.Workload].BuiltIn, Is.True);
+        Assert.That(_harness.PredefinedSearches.ContainsKey("workloads"), Is.True);
+    }
+
+    [Test]
+    public async Task EnsureBuiltInExampleDataTemplatesAsync_WorkloadsTemplateLostItsAttributes_RecreatesItWholeAsync()
+    {
+        // A factory reset's cascade leaves the template as a shell, exactly as it does "Users & Groups".
+        _harness.PersistBuiltInConfiguration();
+        foreach (var objectType in _harness.ExampleDataTemplates[SeedingServer.WorkloadsExampleDataTemplateName].ObjectTypes)
+            objectType.TemplateAttributes.Clear();
+
+        await _harness.Jim.Seeding.EnsureBuiltInExampleDataTemplatesAsync();
+
+        Assert.That(_harness.ExampleDataTemplates[SeedingServer.WorkloadsExampleDataTemplateName].ObjectTypes.Single().TemplateAttributes, Is.Not.Empty);
+    }
+
+    private void PersistConfigurationFromBeforeWorkload()
+    {
+        _harness.PersistBuiltInConfiguration();
+        _harness.ObjectTypes.Remove(Constants.BuiltInObjectTypes.Workload);
+        _harness.PredefinedSearches.Remove("workloads");
+        _harness.ExampleDataTemplates.Remove(SeedingServer.WorkloadsExampleDataTemplateName);
+    }
+    #endregion
+
     #region built-in Schedules are catalogue-driven
     [Test]
     public async Task SeedBuiltInSchedulesAsync_NoneExist_CreatesEveryCatalogueEntryAsync()

@@ -137,4 +137,10 @@
   <data name="ErrorDismiss" xml:space="preserve">
     <value>Schließen</value>
   </data>
+  <data name="NavWorkloads" xml:space="preserve">
+    <value>Workloads</value>
+  </data>
+  <data name="NavDeprecated" xml:space="preserve">
+    <value>Veraltet</value>
+  </data>
 </root>

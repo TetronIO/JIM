@@ -194,4 +194,13 @@
   <data name="DeleteCriteriaFailed" xml:space="preserve">
     <value>Échec de la suppression du critère : {0}</value>
   </data>
+  <data name="Deprecated" xml:space="preserve">
+    <value>Obsolète</value>
+  </data>
+  <data name="ServicePrincipalsDeprecated" xml:space="preserve">
+    <value>Principaux de service est obsolète et sera supprimé dans JIM 2.0. Les comptes de service et les autres comptes non humains ont désormais leur propre type d’objet, Charge de travail (Workload).</value>
+  </data>
+  <data name="MoveToWorkloads" xml:space="preserve">
+    <value>Comment les déplacer</value>
+  </data>
 </root>

@@ -72,13 +72,14 @@ public class SystemControllerTests
             It.IsAny<List<JIM.Models.ExampleData.ExampleDataTemplate>>())).Returns(Task.CompletedTask);
         mockSeedingRepo.Setup(s => s.SaveBuiltInSchemaChangesAsync(It.IsAny<List<MetaverseAttribute>>())).Returns(Task.CompletedTask);
 
-        // The built-in schema sync throws rather than creating a missing built-in Object Type, so these two must be
+        // The built-in schema sync throws rather than creating a missing built-in Object Type, so all of them must be
         // present for it; SeedAsync only prepares them, and the SeedDataAsync stand-in above persists nothing.
         mockMetaverseRepo.Setup(m => m.GetBuiltInMetaverseObjectTypesForSchemaSyncAsync())
             .ReturnsAsync(new List<MetaverseObjectType>
             {
                 new() { Id = 1, Name = Constants.BuiltInObjectTypes.User, BuiltIn = true },
-                new() { Id = 2, Name = Constants.BuiltInObjectTypes.Group, BuiltIn = true }
+                new() { Id = 2, Name = Constants.BuiltInObjectTypes.Group, BuiltIn = true },
+                new() { Id = 3, Name = Constants.BuiltInObjectTypes.Workload, BuiltIn = true }
             });
         mockMetaverseRepo.Setup(m => m.GetMetaverseAttributesForSchemaSyncAsync()).ReturnsAsync(new List<MetaverseAttribute>());
 

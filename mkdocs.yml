@@ -132,6 +132,7 @@ nav:
       - Architecture: concepts/architecture.md
       - Synchronisation Pipeline: concepts/synchronisation-pipeline.md
       - JML Lifecycle: concepts/jml-lifecycle.md
+      - People and Workloads: concepts/people-and-workloads.md
       - Attribute Priority: concepts/attribute-priority.md
       - Passwords: concepts/passwords.md
       - Password Synchronisation: concepts/password-synchronisation.md
@@ -171,6 +172,7 @@ nav:
       - Data Flow: configuration/data-flow.md
       - Metaverse: configuration/metaverse.md
       - Metaverse Objects: configuration/metaverse-objects.md
+      - Move Service Accounts to Workloads: configuration/moving-to-workloads.md
       - Predefined Searches: configuration/predefined-searches.md
       - Deleted Objects: configuration/deleted-objects.md
       - Object Changes: configuration/object-changes.md

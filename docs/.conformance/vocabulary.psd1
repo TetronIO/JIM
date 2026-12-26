@@ -75,5 +75,6 @@
         @{ Anchor = 'sync-preview'; Home = 'configuration/sync-preview.md'; TitleCase = $true }
         @{ Anchor = 'synchronisation-rule'; Home = 'configuration/synchronisation-rules.md'; TitleCase = $true; Rejected = @('Sync Rule') }
         @{ Anchor = 'temporal-scope-reconciliation'; Home = 'configuration/schedules.md'; TitleCase = $true }
+        @{ Anchor = 'workload'; Home = 'concepts/people-and-workloads.md'; TitleCase = $false }
     )
 }

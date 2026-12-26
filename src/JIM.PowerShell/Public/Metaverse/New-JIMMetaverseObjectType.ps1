@@ -79,7 +79,7 @@ function New-JIMMetaverseObjectType {
         Creates a new "Contractor" type and associates Metaverse attributes with IDs 1, 2, 3.
 
     .EXAMPLE
-        New-JIMMetaverseObjectType -Name "ServiceAccount" -PluralName "ServiceAccounts" `
+        New-JIMMetaverseObjectType -Name "Mailbox" -PluralName "Mailboxes" `
             -DeletionRule WhenAuthoritativeSourceDisconnected `
             -DeletionTriggerConnectedSystemIds 5 `
             -DeletionGracePeriod ([TimeSpan]::FromDays(7))

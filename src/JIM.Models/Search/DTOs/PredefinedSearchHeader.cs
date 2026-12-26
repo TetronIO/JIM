@@ -41,6 +41,11 @@ public class PredefinedSearchHeader
     public bool IsEnabled { get; set; }
 
     /// <summary>
+    /// Whether this built-in search is deprecated: it still works, and a later major version of JIM removes it.
+    /// </summary>
+    public bool IsDeprecated => PredefinedSearch.IsDeprecatedBuiltIn(BuiltIn, Uri);
+
+    /// <summary>
     /// How many attributes the search shows as columns in its results.
     /// </summary>
     public int MetaverseAttributeCount { get; set; }

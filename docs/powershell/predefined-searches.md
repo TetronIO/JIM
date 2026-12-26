@@ -7,7 +7,7 @@ audience: automation-author
 
 # Predefined Searches
 
-Cmdlets for administering Predefined Searches. Predefined Searches are named, reusable searches that drive end-user list views in the portal (for example, People, Service Principals, Security Groups) and the fast `Search-JIMMetaverseObject` list API. Administrators can disable a search to hide it from end users without deleting it.
+Cmdlets for administering Predefined Searches. Predefined Searches are named, reusable searches that drive end-user list views in the portal (for example, People, Workloads, Security Groups) and the fast `Search-JIMMetaverseObject` list API. Administrators can disable a search to hide it from end users without deleting it.
 
 ```jim-diagram
 archetype: lifecycle
@@ -72,6 +72,7 @@ The list and a wildcard `-Uri` return a header per search; `-Id` and a literal `
 | `Uri` | `string` | The stable, human-readable slug that identifies the search in URLs and the API, such as people. |
 | `BuiltIn` | `bool` | Whether the search ships with JIM, rather than being created by an administrator. |
 | `IsEnabled` | `bool` | Whether end users can see and run the search. A disabled search stays visible to administrators. |
+| `IsDeprecated` | `bool` | Whether this built-in search is deprecated: it still works, and a later major version of JIM removes it. |
 | `MetaverseAttributeCount` | `int` | How many attributes the search shows as columns in its results. |
 | `Created` | `datetime` | When the search was created (UTC). |
 
@@ -84,6 +85,7 @@ The list and a wildcard `-Uri` return a header per search; `-Id` and a literal `
 | `Uri` | `string` | The stable, human-readable slug used in URLs and as a search identifier. |
 | `BuiltIn` | `bool` | Whether the search ships with JIM (as opposed to being administrator-defined). |
 | `IsEnabled` | `bool` | Whether end users can see and run the search. |
+| `IsDeprecated` | `bool` | Whether this built-in search is deprecated: it still works, and a later major version of JIM removes it. |
 | `IsDefaultForMetaverseObjectType` | `bool` | Whether this is the default search for its Metaverse Object Type. |
 | `MetaverseObjectTypeId` | `int` | The id of the Metaverse Object Type the search returns results for. |
 | `MetaverseObjectTypeName` | `string` | The name of the Metaverse Object Type the search returns results for. |

@@ -317,6 +317,17 @@
             </MudStack>
         </MudPaper>
     </MudItem>
+    @if (_hasWorkloads)
+    {
+        <MudItem xs="6" sm="4" md="3">
+            <MudPaper Class="pa-4 cursor-pointer jim-quick-link" Outlined="true" @onclick="@(() => NavManager.NavigateTo("/t/workloads"))">
+                <MudStack AlignItems="AlignItems.Center" Spacing="2">
+                    <MudIcon Icon="@Helpers.ResolveObjectTypeIcon(_workloadIcon)" Size="Size.Large" Color="Color.Primary" />
+                    <MudText Typo="Typo.body1">@HomeText.QuickWorkloads</MudText>
+                </MudStack>
+            </MudPaper>
+        </MudItem>
+    }
     <MudItem xs="6" sm="4" md="3">
         <MudPaper Class="pa-4 cursor-pointer jim-quick-link" Outlined="true" @onclick="@(() => NavManager.NavigateTo("/activity"))">
             <MudStack AlignItems="AlignItems.Center" Spacing="2">
@@ -370,6 +381,10 @@
     private int _groupCount;
     private string? _userIcon;
     private string? _groupIcon;
+    private string? _workloadIcon;
+
+    // False where a custom Object Type holds the Workload name, so JIM has no built-in type to link to (#3350).
+    private bool _hasWorkloads;
     private int _connectedSystemCount;
     private int _syncRuleCount;
     private List<Schedule> _schedules = new();
@@ -385,6 +400,9 @@
         _groupCount = groupType != null ? await jim.Metaverse.GetMetaverseObjectOfTypeCountAsync(groupType) : 0;
         _userIcon = userType?.Icon;
         _groupIcon = groupType?.Icon;
+        var workloadType = await jim.Metaverse.GetMetaverseObjectTypeAsync(Constants.BuiltInObjectTypes.Workload, includeChildObjects: false);
+        _hasWorkloads = workloadType is { BuiltIn: true };
+        _workloadIcon = workloadType?.Icon;
 
         // Load Connected System and Synchronisation Rule counts
         _connectedSystemCount = jim.ConnectedSystems.GetConnectedSystemCount();

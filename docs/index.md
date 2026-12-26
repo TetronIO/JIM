@@ -28,7 +28,7 @@ hide:
 
     ---
 
-    A central Metaverse correlates each person and group across every Connected System. Users, Groups and your own Metaverse Object Types synchronise in both directions.
+    A central Metaverse correlates each person and group across every Connected System. Users, Groups, Workloads and your own Metaverse Object Types synchronise in both directions.
 
 -   :material-server-network-outline:{ .lg .middle } **[Multi-Directory LDAP](connectors/jim-ldap-connector.md)**
 

@@ -7,7 +7,7 @@ audience: automation-author
 
 # Metaverse Object Types
 
-The Metaverse Object Type cmdlets manage the kinds of identity JIM stores, such as User and Group: list them, create custom ones, rename them, set how their Metaverse Objects are deleted, and delete them. The attributes an Object Type carries are managed with the [Metaverse Attribute](metaverse-attributes.md) cmdlets. What Object Types are, and how each deletion rule behaves, are covered in [Metaverse](../configuration/metaverse.md).
+The Metaverse Object Type cmdlets manage the kinds of identity JIM stores, such as User, Group and Workload: list them, create custom ones, rename them, set how their Metaverse Objects are deleted, and delete them. The attributes an Object Type carries are managed with the [Metaverse Attribute](metaverse-attributes.md) cmdlets. What Object Types are, and how each deletion rule behaves, are covered in [Metaverse](../configuration/metaverse.md).
 
 ```jim-diagram
 archetype: decision
@@ -130,7 +130,7 @@ if ((Get-JIMMetaverseObjectType -Name "User").DeletionSourceWarnings) {
 
 ## :material-shape-plus-outline: New-JIMMetaverseObjectType
 
-Creates a custom Metaverse Object Type, for identities the built-in User and Group do not fit, such as devices, contractors or service accounts.
+Creates a custom Metaverse Object Type, for identities the built-in User, Group and Workload do not fit, such as devices, rooms or contracts. Service accounts have a built-in type, [Workload](../concepts/people-and-workloads.md).
 
 <!-- BEGIN GENERATED: New-JIMMetaverseObjectType -->
 ### Syntax
@@ -171,7 +171,7 @@ New-JIMMetaverseObjectType -Name "Contractor" -PluralName "Contractors" -Attribu
 ```
 
 ```powershell title="Create a type that is auto-deleted seven days after its authoritative source disconnects"
-New-JIMMetaverseObjectType -Name "ServiceAccount" -PluralName "ServiceAccounts" `
+New-JIMMetaverseObjectType -Name "Mailbox" -PluralName "Mailboxes" `
     -DeletionRule WhenAuthoritativeSourceDisconnected `
     -DeletionTriggerConnectedSystemIds 5 `
     -DeletionGracePeriod ([TimeSpan]::FromDays(7))

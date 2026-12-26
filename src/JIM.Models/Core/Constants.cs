@@ -77,6 +77,13 @@ public static class Constants
         public static string UserPluralName => "Users";
         public static string Group => "Group";
         public static string GroupPluralName => "Groups";
+
+        /// <summary>
+        /// Non-human accounts: applications, scripts, services and integrations, however each Connected System stores
+        /// them (#3350). The Workload is the thing; its accounts are the Connected System Objects joined to it.
+        /// </summary>
+        public static string Workload => "Workload";
+        public static string WorkloadPluralName => "Workloads";
     }
 
     public static class BuiltInAttributes

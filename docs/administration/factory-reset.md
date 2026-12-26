@@ -26,7 +26,7 @@ steps:
 | Removed | Survives |
 |---|---|
 | Every Connected System, its Connector Space and its Pending Exports | The database schema |
-| Every Synchronisation Rule, Run Profile and Schedule | The built-in Metaverse Object Types and attributes, Roles, Connectors, Predefined Searches, Example Data Sets and Example Data Template, and the built-in Schedules, all restored as shipped |
+| Every Synchronisation Rule, Run Profile and Schedule | The built-in Metaverse Object Types and attributes, Roles, Connectors, Predefined Searches, Example Data Sets and Example Data Templates, and the built-in Schedules, all restored as shipped |
 | Every Metaverse Object, and all change history | Service Settings |
 | Every Activity and queued Worker Task | The infrastructure API key |
 | Custom Object Types, attributes, Roles, Predefined Searches and Example Data | Administrators, unless you choose to remove them |

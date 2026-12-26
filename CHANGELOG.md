@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- ✨ Service accounts and other software that signs in have a built-in Metaverse Object Type of their own, **Workload**, apart from people, with its own attributes, navigation link, Predefined Search and Example Data Template. A documented procedure moves the ones you hold as Users. (#3350)
+
+### Changed
+
+- 🔄 The **Service Principals** Predefined Search is deprecated and will be removed in JIM 2.0: use **Workloads**. Its URI keeps working, the portal marks it and hides its link when it finds nothing, and the REST API and `Get-JIMPredefinedSearch` report `isDeprecated`. (#3350)
+
 ### Fixed
 
 - 🐛 A group member whose account passed from one Metaverse Object to another before the next export, such as a person deleted and projected again, is no longer removed from the group in the target system. (#3350)

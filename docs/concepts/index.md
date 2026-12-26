@@ -28,6 +28,10 @@ JIM processes identity data in three distinct phases: **Import**, **Sync**, and 
 
 The **Joiner/Mover/Leaver** lifecycle is the core automation model for identity management. JIM handles new starters, role changes, and leavers through configurable rules that provision, update, and deprovision objects across your estate. The [JML Lifecycle](jml-lifecycle.md) page covers each phase.
 
+## :material-robot-outline: People and Workloads
+
+People are not the only things with accounts: applications, scripts and scheduled tasks have them too, usually called service accounts. In JIM a person is a **User** and a piece of software is a **Workload**. The [People and Workloads](people-and-workloads.md) page says which one an account belongs to, and how one Workload can be stored differently in each system.
+
 ## :material-sort-variant: Attribute Priority
 
 When more than one Connected System feeds the same Metaverse Attribute, **Attribute Priority** decides which value wins, deterministically, whatever order synchronisations happen to run in. The [Attribute Priority](attribute-priority.md) page explains how resolution works, what "Null is a value" asserts, how a value hands over to the next contributor when its source departs, and how a multi-valued attribute can instead take values from every contributor, with the **Merge** and **Accumulate** contribution modes.

@@ -1,4 +1,5 @@
 @using JIM.Models.Core
+@using JIM.Models.Search
 @inject NavigationManager NavigationManager
 @inject IUserPreferenceService PreferenceService
 @inject IJimApplicationFactory JimFactory
@@ -18,9 +19,15 @@
             {
                 <MudNavLink Href="/t/users/s/people" Match="NavLinkMatch.Prefix" Class="jim-nav-child">@LayoutText.NavPeople</MudNavLink>
             }
-            @if (_servicePrincipalsEnabled)
+            @if (_showServicePrincipals)
             {
-                <MudNavLink Href="/t/users/s/service-principals" Match="NavLinkMatch.Prefix" Class="jim-nowrap jim-nav-child">@LayoutText.NavServicePrincipals</MudNavLink>
+                <MudNavLink Href="/t/users/s/service-principals" Match="NavLinkMatch.Prefix" Class="jim-nowrap jim-nav-child">
+                    @LayoutText.NavServicePrincipals
+                    <MudTooltip Text="@LayoutText.NavDeprecated" Arrow="true" Placement="Placement.Top">
+                        <MudIcon Icon="@Icons.Material.Filled.Warning" Color="Color.Warning" Size="Size.Small" Class="ms-2" Style="vertical-align: text-bottom;"
+                                 role="img" aria-label="@LayoutText.NavDeprecated" data-testid="jim-nav-deprecated" />
+                    </MudTooltip>
+                </MudNavLink>
             }
         </MudNavGroup>
     }
@@ -38,6 +45,11 @@
                 <MudNavLink Href="/t/groups/s/distribution-groups" Match="NavLinkMatch.Prefix" Class="jim-nowrap jim-nav-child">@LayoutText.NavDistributionGroups</MudNavLink>
             }
         </MudNavGroup>
+    }
+
+    @if (_workloadsEnabled)
+    {
+        <MudNavLink Href="/t/workloads" Match="NavLinkMatch.Prefix" Icon="@_workloadIcon" Class="jim-nav-top-level">@LayoutText.NavWorkloads</MudNavLink>
     }
 
     @* Dashboard - Hidden until implemented
@@ -83,6 +95,7 @@
     // Object type icons (loaded once from database)
     private string _userIcon = Icons.Material.Filled.Person;
     private string _groupIcon = Icons.Material.Filled.Groups;
+    private string _workloadIcon = Icons.Material.Filled.SmartToy;
 
     // Predefined-search visibility for the hardcoded nav groups and child links (loaded once per circuit).
     // Default to true so nav renders if a search isn't found, matching pre-toggle behaviour.
@@ -90,9 +103,14 @@
     private bool _usersEnabled = true;
     private bool _groupsEnabled = true;
     private bool _peopleEnabled = true;
-    private bool _servicePrincipalsEnabled = true;
     private bool _securityGroupsEnabled = true;
     private bool _distributionGroupsEnabled = true;
+
+    // These two start hidden, unlike the rest. The Workloads search is absent where a custom Object Type holds the
+    // Workload name, so JIM has no built-in type to list; and the deprecated Service Principals search is linked only
+    // while it finds something, so a new deployment never sees it (#3350).
+    private bool _workloadsEnabled;
+    private bool _showServicePrincipals;
 
     // Track expanded state for each nav group
     private bool _usersExpanded;
@@ -112,6 +130,9 @@
         var groupType = await jim.Metaverse.GetMetaverseObjectTypeAsync(Constants.BuiltInObjectTypes.Group, includeChildObjects: false);
         _userIcon = Helpers.ResolveObjectTypeIcon(userType?.Icon);
         _groupIcon = Helpers.ResolveObjectTypeIcon(groupType?.Icon);
+        var workloadType = await jim.Metaverse.GetMetaverseObjectTypeAsync(Constants.BuiltInObjectTypes.Workload, includeChildObjects: false);
+        if (workloadType != null)
+            _workloadIcon = Helpers.ResolveObjectTypeIcon(workloadType.Icon);
 
         // Resolve visibility for the hardcoded child nav links against the current predefined-search state.
         // One DB round-trip per circuit; headers are already projected to a lightweight DTO.
@@ -119,7 +140,7 @@
         _usersEnabled = headers.FirstOrDefault(h => h.Uri == "users")?.IsEnabled ?? true;
         _groupsEnabled = headers.FirstOrDefault(h => h.Uri == "groups")?.IsEnabled ?? true;
         _peopleEnabled = headers.FirstOrDefault(h => h.Uri == "people")?.IsEnabled ?? true;
-        _servicePrincipalsEnabled = headers.FirstOrDefault(h => h.Uri == "service-principals")?.IsEnabled ?? true;
+        _workloadsEnabled = headers.Any(h => h.Uri == PredefinedSearch.WorkloadsUri && h.IsEnabled);
         _securityGroupsEnabled = headers.FirstOrDefault(h => h.Uri == "security-groups")?.IsEnabled ?? true;
         _distributionGroupsEnabled = headers.FirstOrDefault(h => h.Uri == "distribution-groups")?.IsEnabled ?? true;
 
@@ -138,6 +159,23 @@
         }
 
         _previousDrawerOpen = DrawerOpen;
+
+        if (headers.Any(h => h.Uri == PredefinedSearch.ServicePrincipalsUri && h.IsEnabled))
+        {
+            // The only link that needs a query to decide, so the rest of the menu does not wait for it.
+            StateHasChanged();
+            _showServicePrincipals = await ServicePrincipalsSearchFindsAnyAsync(jim);
+        }
+    }
+
+    private static async Task<bool> ServicePrincipalsSearchFindsAnyAsync(JimApplication jim)
+    {
+        var search = await jim.Search.GetPredefinedSearchAsync(PredefinedSearch.ServicePrincipalsUri);
+        if (search == null)
+            return false;
+
+        var firstMatch = await jim.Metaverse.GetMetaverseObjectHeadersRangeAsync(search, offset: 0, count: 1, includeTotalCount: false);
+        return firstMatch.Results.Count > 0;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

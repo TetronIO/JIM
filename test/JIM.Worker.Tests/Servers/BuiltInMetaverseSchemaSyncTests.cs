@@ -52,6 +52,7 @@ public class BuiltInMetaverseSchemaSyncTests
     private int _saveCallCount;
     private MetaverseObjectType _userObjectType = null!;
     private MetaverseObjectType _groupObjectType = null!;
+    private MetaverseObjectType _workloadObjectType = null!;
     private List<MetaverseAttribute> _existingAttributes = null!;
 
     [SetUp]
@@ -101,6 +102,18 @@ public class BuiltInMetaverseSchemaSyncTests
 
     [TearDown]
     public void TearDown() => _jim?.Dispose();
+
+    [Test]
+    public void SyncBuiltInMetaverseSchemaAsync_WorkloadTypeMissingAndItsNameFree_FailsRatherThanSkippingIt()
+    {
+        // Only a custom Object Type holding the name excuses a missing Workload (#3350); otherwise it is a seeding fault.
+        SetupDatabaseState(includeGapAttributes: true, includeStandardMappings: true);
+        _metaverseRepo.Setup(r => r.GetBuiltInMetaverseObjectTypesForSchemaSyncAsync())
+            .ReturnsAsync(() => new List<MetaverseObjectType> { _userObjectType, _groupObjectType });
+
+        Assert.That(async () => await _jim.Seeding.SyncBuiltInMetaverseSchemaAsync(),
+            Throws.InvalidOperationException.With.Message.Contains("'Workload' was not found"));
+    }
 
     [Test]
     public async Task SyncBuiltInMetaverseSchemaAsync_GapAttributesMissing_CreatesBindsAndBaselinesThemAsync()
@@ -271,6 +284,7 @@ public class BuiltInMetaverseSchemaSyncTests
     {
         _userObjectType = new MetaverseObjectType { Id = 1, Name = Constants.BuiltInObjectTypes.User, PluralName = "Users", BuiltIn = true, Attributes = new List<MetaverseAttribute>() };
         _groupObjectType = new MetaverseObjectType { Id = 2, Name = Constants.BuiltInObjectTypes.Group, PluralName = "Groups", BuiltIn = true, Attributes = new List<MetaverseAttribute>() };
+        _workloadObjectType = new MetaverseObjectType { Id = 3, Name = Constants.BuiltInObjectTypes.Workload, PluralName = "Workloads", BuiltIn = true, Attributes = new List<MetaverseAttribute>() };
         _existingAttributes = new List<MetaverseAttribute>();
 
         var nextId = 1;
@@ -305,10 +319,12 @@ public class BuiltInMetaverseSchemaSyncTests
                 _userObjectType.Attributes.Add(attribute);
             if (definition.ObjectTypeNames.Contains(Constants.BuiltInObjectTypes.Group))
                 _groupObjectType.Attributes.Add(attribute);
+            if (definition.ObjectTypeNames.Contains(Constants.BuiltInObjectTypes.Workload))
+                _workloadObjectType.Attributes.Add(attribute);
         }
 
         _metaverseRepo.Setup(r => r.GetBuiltInMetaverseObjectTypesForSchemaSyncAsync())
-            .ReturnsAsync(() => new List<MetaverseObjectType> { _userObjectType, _groupObjectType });
+            .ReturnsAsync(() => new List<MetaverseObjectType> { _userObjectType, _groupObjectType, _workloadObjectType });
         _metaverseRepo.Setup(r => r.GetMetaverseAttributesForSchemaSyncAsync())
             .ReturnsAsync(() => _existingAttributes);
     }
