@@ -39,20 +39,13 @@ internal class LdapConnectorExport
     /// When JIM attempts to clear these attributes (set to null), we must instead
     /// replace them with their default "unset" values.
     ///
-    /// This list is based on Samba AD's objectclass_attrs.c del_prot_attributes[] array:
-    /// https://github.com/samba-team/samba/blob/master/source4/dsdb/samdb/ldb_modules/objectclass_attrs.c
-    ///
-    /// The full list of protected attributes is:
-    /// nTSecurityDescriptor, objectSid, sAMAccountType, sAMAccountName, groupType,
-    /// primaryGroupID, userAccountControl, accountExpires, badPasswordTime, badPwdCount,
-    /// codePage, countryCode, lastLogoff, lastLogon, logonCount, pwdLastSet
-    ///
     /// We only include attributes that JIM might legitimately try to clear via Synchronisation Rules.
     /// System-managed attributes (objectSid, sAMAccountType, etc.) are not included as
     /// JIM would never attempt to modify them.
     /// </summary>
     internal static readonly Dictionary<string, string> ProtectedAttributeDefaults = new(StringComparer.OrdinalIgnoreCase)
     {
+        // https://learn.microsoft.com/windows/win32/adschema/a-accountexpires
         // accountExpires: 9223372036854775807 (Int64.MaxValue) means "never expires"
         // A value of 0 also means "never expires" but MaxValue is the default for new accounts
         ["accountExpires"] = "9223372036854775807"

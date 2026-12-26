@@ -39,4 +39,10 @@
     <ProjectReference Include="..\JIM.Utilities\JIM.Utilities.csproj" />
   </ItemGroup>
 
+  <!-- The Worker SDK publishes every JSON file in the project. In the image, the lock file makes an SBOM or a scanner list
+       build tools and Windows packages that are not there. -->
+  <ItemGroup>
+    <Content Remove="packages.lock.json" />
+  </ItemGroup>
+
 </Project>

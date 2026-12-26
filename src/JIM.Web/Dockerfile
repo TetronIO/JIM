@@ -134,6 +134,9 @@ WORKDIR "/src/JIM.Web"
 FROM build AS publish
 ARG VERSION_SUFFIX=
 RUN dotnet publish "JIM.Web.csproj" -c Release -o /app/publish /p:UseAppHost=false /p:VersionSuffix="${VERSION_SUFFIX}" /p:RestoreLockedMode=true
+# The licences and notices of every NuGet package published above. Fails the build for one that has not been reviewed.
+COPY ["docker/notices/", "/docker/notices/"]
+RUN pwsh -NoProfile -File /docker/notices/Write-ThirdPartyNotices.ps1 -PublishPath /app/publish
 
 # Generate OpenAPI document in lightweight mode (no DB or IdP required).
 # The app starts, generates the schema from controller metadata, writes the
@@ -234,7 +237,7 @@ RUN set -eu \
 FROM base AS final
 WORKDIR /app
 COPY --from=openapi-gen /app/publish .
-# Third-party licence texts the image is bound to carry (the Oracle managed driver in particular);
+# The notices of everything in the image that is not a NuGet package, beside those the publish stage wrote;
 # see third-party-notices/README.md.
 COPY ["third-party-notices/", "./third-party-notices/"]
 # FIPS mode (#256): JIM's own OpenSSL, the configuration that puts a process into FIPS mode, and the entrypoint that
