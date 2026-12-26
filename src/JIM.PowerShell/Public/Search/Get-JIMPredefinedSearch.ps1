@@ -97,8 +97,7 @@ function Get-JIMPredefinedSearch {
                         Write-Error "Failed to list Predefined Searches: $_"
                         return
                     }
-                    $items = if ($null -ne $response.items) { $response.items } else { $response }
-                    $items | Where-Object { $_.uri -like $Uri }
+                    $response | Where-Object { $_.uri -like $Uri }
                     return
                 }
 
@@ -123,7 +122,7 @@ function Get-JIMPredefinedSearch {
                     Write-Error "Failed to list Predefined Searches: $_"
                     return
                 }
-                if ($null -ne $response.items) { $response.items } else { $response }
+                $response
             }
         }
     }
