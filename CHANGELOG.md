@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- 🐛 A group member whose account passed from one Metaverse Object to another before the next export, such as a person deleted and projected again, is no longer removed from the group in the target system. (#3350)
 - 🐛 The air-gapped bundle's `checksums.sha256` now covers `compose/.env.example`, which it left out. (#3384)
 
 ## [1.1.1] - 2026-12-22

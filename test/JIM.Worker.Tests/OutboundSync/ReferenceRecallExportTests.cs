@@ -935,6 +935,73 @@ public class ReferenceRecallExportTests
         Assert.That(result.ReferencingObjectDisplayNames[groupMvo.Id], Is.EqualTo("Team Alpha"));
     }
 
+    /// <summary>
+    /// A member's Metaverse Object is deleted, then a new one takes its place before the removal is exported (a person
+    /// brought back into scope, or an account moved to another Metaverse Object Type, #3350): the replacement joins the
+    /// same account and the group references it. The target group still holds the account, so nothing new is staged, and the
+    /// queued removal must be withdrawn. Kept, it would take a live account out of a group the Metaverse has it in. The
+    /// removal names the account; the evaluation names the new Metaverse Object, so the two are the same member only
+    /// through the account they share.
+    /// </summary>
+    /// <param name="loadsOnlyMembersAsked">Whether the group's members are loaded as a synchronisation loads them, only
+    /// those the evaluation asks about (#2832), or all of them.</param>
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task EvaluateExportRules_DeletedMemberReplacedBeforeExport_WithdrawsTheRecalledRemovalAsync(bool loadsOnlyMembersAsked)
+    {
+        var (memberMvo, memberDn) = SeedMemberWithTargetCso("uid=svc-backup,ou=People,dc=glitterband,dc=local");
+        var (otherMvo, otherDn) = SeedMemberWithTargetCso("uid=lena.leaver,ou=People,dc=glitterband,dc=local");
+        var groupMvo = SeedGroupMvoReferencing(memberMvo.Id, otherMvo.Id);
+        var groupTargetCso = SeedGroupTargetCso(groupMvo, memberReferences: [(memberMvo.Id, memberDn), (otherMvo.Id, otherDn)]);
+        var memberAccount = SyncRepo.ConnectedSystemObjects.Values.Single(c => c.MetaverseObjectId == memberMvo.Id);
+        await RecallAsync(memberMvo, otherMvo);
+        Assert.That(QueuedMemberRemovals(groupTargetCso), Is.EquivalentTo(new[] { memberDn, otherDn }), "precondition: both removals are queued");
+
+        // Act: only the first member is replaced.
+        var replacementMvo = new MetaverseObject { Id = Guid.NewGuid(), Type = MvGroupType };
+        SyncRepo.SeedMetaverseObject(replacementMvo);
+        memberAccount.MetaverseObjectId = replacementMvo.Id;
+        foreach (var held in groupTargetCso.AttributeValues.Where(v => v.ReferenceValueId == memberAccount.Id))
+            held.ReferenceValue = memberAccount;
+        groupMvo.AttributeValues.Clear();
+        var restored = new MetaverseObjectAttributeValue
+        {
+            Id = Guid.NewGuid(),
+            MetaverseObject = groupMvo,
+            Attribute = MvMemberAttribute,
+            AttributeId = MvMemberAttribute.Id,
+            ReferenceValueId = replacementMvo.Id
+        };
+        groupMvo.AttributeValues.Add(restored);
+        var cache = await Jim.ExportEvaluation.BuildExportEvaluationCacheAsync();
+        if (loadsOnlyMembersAsked)
+            await Jim.ExportEvaluation.RefreshExportEvaluationCacheForEvaluationsAsync(cache, [(groupMvo, [restored])]);
+        else
+            await Jim.ExportEvaluation.RefreshExportEvaluationCacheForPageAsync(cache, [groupMvo.Id]);
+        Assert.That(cache.PartiallyLoadedCsoAttributeValues.Count > 0, Is.EqualTo(loadsOnlyMembersAsked), "precondition: the load under test");
+        await Jim.ExportEvaluation.EvaluateExportRulesWithNoNetChangeDetectionAsync(groupMvo, [restored], cache);
+
+        Assert.That(QueuedMemberRemovals(groupTargetCso), Is.EqualTo(new[] { otherDn }),
+            "the replaced member's removal is withdrawn; the other's still stands");
+    }
+
+    /// <summary>Captures, deletes and stages, in the order the synchronisation flush does.</summary>
+    private async Task RecallAsync(params MetaverseObject[] deleted)
+    {
+        var deletedIds = deleted.Select(mvo => mvo.Id).ToList();
+        var context = await Jim.ExportEvaluation.CaptureReferenceRecallContextAsync(deletedIds);
+        foreach (var mvo in deleted)
+            await SyncRepo.DeleteMetaverseObjectAsync(mvo);
+        await Jim.ExportEvaluation.StageReferenceRecallExportsAsync(context, deletedIds);
+    }
+
+    private List<string?> QueuedMemberRemovals(ConnectedSystemObject groupTargetCso) =>
+        [.. SyncRepo.PendingExports.Values
+            .Where(pe => pe.ConnectedSystemObjectId == groupTargetCso.Id)
+            .SelectMany(pe => pe.AttributeValueChanges)
+            .Where(change => change.ChangeType == PendingExportAttributeChangeType.Remove)
+            .Select(change => change.StringValue)];
+
     #endregion
 
     #region helpers
