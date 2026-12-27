@@ -1956,174 +1956,6 @@ function Invoke-ActiveDirectoryLabReady {
     return $true
 }
 
-# Lightweight reset: stop JIM containers, remove JIM DB volume, clean Samba AD
-# OUs, generate a new API key, and restart JIM — without rebuilding images.
-# For an Active Directory run the directory step is skipped: each child scenario reverts the lab itself.
-function Reset-JIMForNextScenario {
-    param(
-        [string]$RepoRoot,
-        [string]$ScriptRoot,
-        [int]$TimeoutSeconds = 180
-    )
-
-    Write-Host ""
-    Write-Host "${BLUE}--- Lightweight Reset ---${NC}"
-
-    # 0. Empty the shared File Connector volume in place. See Clear-ConnectorFilesVolume
-    # for the full rationale; briefly, `docker compose down -v` below can't remove
-    # jim-connector-files-volume while Samba AD / OpenLDAP keep it pinned.
-    Clear-ConnectorFilesVolume
-
-    # 1. Stop JIM containers (keep Samba AD running)
-    Write-Host "${GRAY}  Stopping JIM containers...${NC}"
-    $downOutput = docker compose @script:JimComposeArgs --profile with-db down -v 2>&1
-    # The directory containers stay up across scenarios and hold this lane's network and connector files
-    # volume, so `down -v` can never remove those two; step 0 has emptied (and checked) the volume, and the
-    # network is reused as it is. Anything else still in use is held from outside the integration stack, so
-    # say which (#2056).
-    $unexpectedInUse = @(Get-UnexpectedComposeResourcesInUse -DownOutput $downOutput -ExpectedInUse @($script:Lane.Network, $script:Lane.ConnectorFilesVolume))
-    if ($unexpectedInUse.Count -gt 0) {
-        Write-Host "${YELLOW}  Warning: still in use after the reset, held by something outside the integration stack:${NC}"
-        foreach ($line in $unexpectedInUse) {
-            Write-Host "${YELLOW}    $line${NC}"
-        }
-    }
-
-    # 2. Remove JIM database volume (ensures clean schema + data)
-    Write-Host "${GRAY}  Removing JIM database volume...${NC}"
-    docker volume rm $script:Lane.DbVolume 2>&1 | Out-Null
-
-    # 3. Active Directory lab: nothing to do here. No container runs, and every scenario in a sweep is a child
-    # process whose own Step 1 reverts the domain controllers it uses, Step 3 starts the toolbox and Step 4 waits
-    # for readiness, so a revert here would only be a second, wasted one.
-    # The Samba AD data cleaning below is unchanged and deliberately not re-indented (diff hygiene); it is
-    # skipped for an Active Directory run.
-    if ($DirectoryType -ne "ActiveDirectory") {
-    # 3. Clean Samba AD test data (delete OUs with --force-subtree-delete; much faster than container restart)
-    # A -Parallel lane for another directory type must never reach into the Samba AD lane's containers.
-    if (-not $script:Lane.Active -or $script:Lane.Name -eq "SambaAD") {
-    Write-Host "${GRAY}  Cleaning Samba AD test data...${NC}"
-
-    # Primary (panoply.local) — used by Scenarios 001, 004, 005, 006
-    foreach ($ou in @("OU=Corp,DC=panoply,DC=local", "OU=TestUsers,DC=panoply,DC=local", "OU=TestGroups,DC=panoply,DC=local")) {
-        docker exec samba-ad-primary samba-tool ou delete $ou --force-subtree-delete 2>&1 | Out-Null
-    }
-    # Legacy department OUs from Populate-SambaAD.ps1
-    foreach ($dept in @("Marketing", "Operations", "Finance", "Sales", "Human Resources", "Procurement", "Information Technology", "Research & Development", "Executive", "Legal", "Facilities", "Catering")) {
-        docker exec samba-ad-primary samba-tool ou delete "OU=$dept,DC=panoply,DC=local" --force-subtree-delete 2>&1 | Out-Null
-    }
-    # Scenario 023's probe steps: the brownfield account's out-of-scope OU and the restricted bind account
-    docker exec samba-ad-primary samba-tool ou delete "OU=Legacy,DC=panoply,DC=local" --force-subtree-delete 2>&1 | Out-Null
-    docker exec samba-ad-primary samba-tool user delete svc-jim-restricted 2>&1 | Out-Null
-
-    # Source (resurgam.local) — used by Scenarios 002, 008
-    $sourceRunning = docker ps --filter "name=samba-ad-source" --format '{{.Names}}' 2>$null
-    if ($sourceRunning) {
-        foreach ($ou in @("OU=TestUsers,DC=resurgam,DC=local", "OU=Corp,DC=resurgam,DC=local")) {
-            docker exec samba-ad-source samba-tool ou delete $ou --force-subtree-delete 2>&1 | Out-Null
-        }
-    }
-
-    # Target (gentian.local) — used by Scenarios 002, 008
-    $targetRunning = docker ps --filter "name=samba-ad-target" --format '{{.Names}}' 2>$null
-    if ($targetRunning) {
-        foreach ($ou in @("OU=TestUsers,DC=gentian,DC=local", "OU=CorpManaged,DC=gentian,DC=local")) {
-            docker exec samba-ad-target samba-tool ou delete $ou --force-subtree-delete 2>&1 | Out-Null
-        }
-    }
-    } # end: Samba AD clean-up (a lane other than Samba AD has no Samba containers to clean)
-    } # end: not an Active Directory run (Samba AD data cleaning)
-
-    # 3b. No OpenLDAP cleanup is needed here, and none belongs here. The same holds for 389 Directory
-    # Server: Step 1 force-removes dirsrv-primary and its jim-integration-dirsrv-primary-data volume,
-    # so the directory is recreated from the base image and populated afresh at every scenario.
-    #
-    # An earlier version of this reset purged ou=People / ou=Groups in both OpenLDAP suffixes with
-    # `ldapdelete -r`, on the belief that the openldap-primary data volume survives between scenarios
-    # and that the purge was the only thing cleaning it. It is not. An "-Scenario All" sweep re-invokes
-    # this script once per scenario (see the loop below), passing only -SkipBuild and never -SkipReset,
-    # so every scenario runs Step 1 in full: Step 1 takes the integration compose project down with -v,
-    # force-removes openldap-primary by name, and removes every volume matching 'jim-integration',
-    # which includes jim-integration-openldap-primary-data. The container and its directory are
-    # recreated from the base (or per-scenario snapshot) image at the start of every scenario.
-    #
-    # The purge deleted one entry at a time over LDAP, so it cost O(entries): ~15 minutes at
-    # Scale100k50Groups, spent cleaning state that the next scenario's Step 1 destroyed seconds later.
-    # See #961, which records the runtime proof: 250 marker entries injected into each suffix were gone
-    # before the next scenario's first import, with no purge in between.
-    #
-    # If a scenario ever appears to inherit an earlier scenario's OpenLDAP objects, the cause is not a
-    # missing purge here. Check the snapshot image environment variables instead; a leaked
-    # $env:OPENLDAP_IMAGE_PRIMARY once initialised a fresh volume from a populated snapshot image,
-    # which is what the explicit clearing further down guards against.
-
-    # 4. Generate new API key and update .env
-    Write-Host "${GRAY}  Generating new API key...${NC}"
-    $randomBytes = New-Object byte[] 32
-    $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
-    $rng.GetBytes($randomBytes)
-    $randomString = [Convert]::ToBase64String($randomBytes).Replace("+", "").Replace("/", "").Replace("=", "")
-    $newApiKey = "jim_ak_$randomString"
-
-    if ($script:Lane.Active) {
-        # A lane never writes the shared .env (three lanes would race on it). Compose prefers the process
-        # environment over .env when interpolating JIM_INFRASTRUCTURE_API_KEY, so the lane's own key reaches
-        # its own JIM from here, and the scenario receives it as -ApiKey.
-        $env:JIM_INFRASTRUCTURE_API_KEY = $newApiKey
-    }
-    else {
-        $envFilePath = Join-Path $RepoRoot ".env"
-        $envContent = Get-Content $envFilePath -Raw
-        if ($null -eq $envContent) { $envContent = "" }
-        if ($envContent -match "JIM_INFRASTRUCTURE_API_KEY=") {
-            # Strip any leading comment marker (# ) so a commented-out line becomes active
-            $envContent = $envContent -replace "(?m)^#\s*JIM_INFRASTRUCTURE_API_KEY=.*", "JIM_INFRASTRUCTURE_API_KEY=$newApiKey"
-            $envContent = $envContent -replace "(?m)^JIM_INFRASTRUCTURE_API_KEY=.*", "JIM_INFRASTRUCTURE_API_KEY=$newApiKey"
-        } else {
-            $newLine = if ($envContent.EndsWith("`n")) { "" } else { "`n" }
-            $envContent = $envContent + $newLine + "JIM_INFRASTRUCTURE_API_KEY=$newApiKey`n"
-    }
-        $envContent | Set-Content $envFilePath -NoNewline
-
-        $keyFilePath = Join-Path $ScriptRoot ".api-key"
-        $newApiKey | Out-File -FilePath $keyFilePath -NoNewline -Encoding UTF8
-    }
-
-    # 5. Pre-create the worker log bind-mount directory so Docker doesn't create it as root
-    # (see utils/Initialize-WorkerLogDirectories.ps1 and docker-compose.override.yml).
-    Initialize-WorkerLogDirectories -LogDirectory (Join-Path $ScriptRoot "results" "logs") -WorkerDirectoryName $script:Lane.WorkerLogDirectoryName
-
-    # 6. Restart JIM containers
-    Write-Host "${GRAY}  Starting JIM containers...${NC}"
-    docker compose @script:JimComposeArgs --profile with-db up -d 2>&1 | Out-Null
-
-    # 7. Wait for JIM API health check
-    Write-Host "${GRAY}  Waiting for JIM API...${NC}"
-    $jimApiReady = $false
-    $jimApiElapsed = 0
-    $jimApiUrl = "$($script:Lane.JimUrl)/api/v1/health"
-    while (-not $jimApiReady -and $jimApiElapsed -lt $TimeoutSeconds) {
-        try {
-            $healthResponse = Invoke-WebRequest -Uri $jimApiUrl -Method GET -TimeoutSec 5 -ErrorAction SilentlyContinue
-            if ($healthResponse.StatusCode -eq 200) { $jimApiReady = $true }
-        } catch { }
-        if (-not $jimApiReady) {
-            Start-Sleep -Seconds 3
-            $jimApiElapsed += 3
-        }
-    }
-
-    if (-not $jimApiReady) {
-        Write-Host "  ${RED}JIM API did not become ready within ${TimeoutSeconds}s${NC}"
-        $script:ResetSuccess = $false
-        return
-    }
-
-    Write-Host "  ${GREEN}Lightweight reset complete${NC}"
-    Write-Host ""
-    $script:ResetSuccess = $true
-}
-
 if ($Scenario -eq "All") {
 
     # Incompatible with -SetupOnly
@@ -2253,24 +2085,8 @@ if ($Scenario -eq "All") {
     for ($i = 0; $i -lt $implementedScenarios.Count; $i++) {
         $scenarioName = $implementedScenarios[$i]
 
-        # First scenario: full build + reset. Subsequent scenarios: lightweight reset + skip build.
-        if ($i -gt 0) {
-            $resetStart = Get-Date
-            Reset-JIMForNextScenario -RepoRoot $repoRoot -ScriptRoot $scriptRoot -TimeoutSeconds $TimeoutSeconds
-            $regressionTimings["Reset before $scenarioName"] = ((Get-Date) - $resetStart).TotalSeconds
-            if (-not $script:ResetSuccess) {
-                Write-Host "${RED}Lightweight reset failed before $scenarioName — skipping${NC}"
-                $results += @{
-                    Name            = $scenarioName
-                    Success         = $false
-                    ExitCode        = 1
-                    Duration        = "00:00:00"
-                    DurationSeconds = 0
-                }
-                $anyFailed = $true
-                continue
-            }
-        }
+        # Nothing is reset here. Each scenario is a child run of this script that is never passed -SkipReset, so its
+        # own Step 1 takes every stack down with its volumes and Step 3 starts them afresh (#3396).
 
         $index = $i + 1
         Write-Host ""
@@ -2816,7 +2632,17 @@ if (-not $SkipReset) {
     if (-not $script:Lane.Active) {
         Remove-SuffixedIntegrationLaneStacks
     }
-    docker compose @script:JimComposeArgs --profile with-db down -v 2>&1 | Out-Null
+    $downOutput = docker compose @script:JimComposeArgs --profile with-db down -v 2>&1
+    # In a sweep the previous scenario's directory containers still hold this lane's network and connector files
+    # volume, and both are dealt with below. Anything else still in use is held from outside the integration stack,
+    # so say which (#2056).
+    $unexpectedInUse = @(Get-UnexpectedComposeResourcesInUse -DownOutput $downOutput -ExpectedInUse @($script:Lane.Network, $script:Lane.ConnectorFilesVolume))
+    if ($unexpectedInUse.Count -gt 0) {
+        Write-Host "${YELLOW}  Warning: still in use after the reset, held by something outside the integration stack:${NC}"
+        foreach ($line in $unexpectedInUse) {
+            Write-Host "${YELLOW}    $line${NC}"
+        }
+    }
     # Use --profile to stop containers from all scenarios (scenario-002, scenario-008, etc.)
     # Without specifying profiles, containers started with profiles won't be stopped
     # The phase2 profile is deliberately absent. Its two database servers are the only integration

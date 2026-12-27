@@ -827,6 +827,8 @@ try {
     # JIM rightly reads it as cloud (the second live run, 2026-12-13, and Microsoft's table of the two properties). So
     # the step waits for Cloud Sync before it imports. Cloud Sync reads changes, and a switch back changes nothing in
     # Active Directory, so where it has not taken them over of its own accord the objects are changed there to bring it.
+    # It is given one of its two-minute cycles first: no run checked had seen it act alone, and waiting longer only
+    # lengthens the night (#3396).
     $takenOver = {
         if ((Get-OnPremisesSyncEnabled -Kind users -Id $entraIds[$switchedUser.DisplayName]) -ne 'true') { "$($switchedUser.DisplayName) is not yet synchronised again" }
         if ((Get-OnPremisesSyncEnabled -Kind groups -Id $entraIds[$switchedGroup.DisplayName]) -ne 'true') { "$($switchedGroup.DisplayName) is not yet synchronised again" }
@@ -842,12 +844,12 @@ try {
     $takeoverDescription = "Switched back by JIM integration Scenario 038"
     $takeoverStarted = [DateTime]::UtcNow
     try {
-        Wait-EntraState -Description "Cloud Sync to take the user and the group over again" -TimeoutSeconds 360 -IntervalSeconds 30 -Check $takenOver
+        Wait-EntraState -Description "Cloud Sync to take the user and the group over again" -TimeoutSeconds 150 -IntervalSeconds 30 -Check $takenOver
         $observations.Add("Taken over by Cloud Sync again, of its own accord, in $([int]([DateTime]::UtcNow - $takeoverStarted).TotalSeconds)s: onPremisesSyncEnabled reads true on the user and on the group")
     }
     catch {
-        $observations.Add("Not taken over by Cloud Sync of its own accord within six minutes: onPremisesSyncEnabled reads $(Get-OnPremisesSyncEnabled -Kind users -Id $entraIds[$switchedUser.DisplayName]) on the user, $(Get-OnPremisesSyncEnabled -Kind groups -Id $entraIds[$switchedGroup.DisplayName]) on the group")
-        Write-Host "  Not taken over within six minutes; changing both in Active Directory" -ForegroundColor Gray
+        $observations.Add("Not taken over by Cloud Sync of its own accord within 150 seconds: onPremisesSyncEnabled reads $(Get-OnPremisesSyncEnabled -Kind users -Id $entraIds[$switchedUser.DisplayName]) on the user, $(Get-OnPremisesSyncEnabled -Kind groups -Id $entraIds[$switchedGroup.DisplayName]) on the group")
+        Write-Host "  Not taken over within 150 seconds; changing both in Active Directory" -ForegroundColor Gray
         $changed = Invoke-DirectoryLdif -DirectoryConfig $hybrid -Operation modify `
             -Ldif (Get-Scenario038ChangeLdif -Dn @($switchedUser.Dn, $switchedGroup.Dn) -Description $takeoverDescription)
         if (-not $changed.Success) { throw "Could not change the switched-back user and group in the hybrid forest: $($changed.Output)" }
