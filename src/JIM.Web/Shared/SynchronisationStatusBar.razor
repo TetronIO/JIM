@@ -3,6 +3,7 @@
 @using JIM.Models.Activities
 @using JIM.Models.Core
 @using JIM.Models.Core.DTOs
+@using JIM.Models.Scheduling.DTOs
 @using JIM.Models.Tasking
 @using JIM.Web.Models
 @implements IDisposable
@@ -22,8 +23,8 @@
    fresh and draws it. Left to right: instance name, status text, one button.
 
    Fresh means: re-read on a SynchronisationStateChanged notification and on a run starting or finishing, and polled
-   every fifteen seconds when real time is not available. A notification is a hint, so the state is always re-read,
-   never taken from it. The tick also re-renders when real time is available, because a pause crosses its warn-after
+   every fifteen seconds when real time is not available. While a run whose progress is shown is being processed it is
+   read every five seconds either way. A notification is a hint, so the state is always re-read, never taken from it. The tick also re-renders when real time is available, because a pause crosses its warn-after
    threshold by the clock alone. *@
 
 @if (_display is { IsVisible: true } display)
@@ -42,8 +43,45 @@
             {
                 <span class="jim-sync-status-bar-name jim-title-accent">@onName</span>
             }
-            <span class="jim-sync-status-bar-message" data-testid="synchronisation-status-bar-message">
-                <span class="jim-sync-status-bar-dot" aria-hidden="true"></span><strong>@SynchronisationStateText.BarOn</strong> @RunningText() @NextScheduleText()
+            @* Three segments: the state, what is running, and the next Schedule. The running work is the news, so its name carries the weight. *@
+            <span class="jim-sync-status-bar-message jim-sync-status-bar-segments" data-testid="synchronisation-status-bar-message">
+                <span class="jim-sync-status-bar-state"><span class="jim-sync-status-bar-dot" aria-hidden="true"></span>@SynchronisationStateText.BarOn</span>
+                @if (_runs?.Runs is { Count: > 0 } runs)
+                {
+                    var first = runs[0];
+                    if (!first.IsProcessing)
+                    {
+                        <span class="jim-sync-status-bar-quiet" data-testid="synchronisation-status-bar-queued">@SynchronisationStateText.BarQueued</span>
+                    }
+                    <span class="jim-sync-status-bar-run" title="@RunTitle(first)" data-testid="synchronisation-status-bar-run">
+                        <strong>@(first.ConnectedSystemName ?? first.Name)</strong>
+                        @if (first.RunProfileName is { Length: > 0 } profile)
+                        {
+                            @* The space is written as an expression so the two names stay apart when read out or copied: Razor drops whitespace-only text. *@
+                            @(" ")<span class="jim-sync-status-bar-profile">@profile</span>
+                        }
+                    </span>
+                    if (first.ProgressPercent is { } percent)
+                    {
+                        @* The bar is a live region; a percentage that moves every few seconds must not be read out each time. *@
+                        <span class="jim-sync-status-bar-progress" aria-live="off" data-testid="synchronisation-status-bar-progress">
+                            <MudProgressLinear Color="Color.Info" Rounded="true" Value="@percent" aria-hidden="true" />
+                            @string.Format(CultureInfo.CurrentCulture, SynchronisationStateText.BarProgress, percent)
+                        </span>
+                    }
+                    if (runs.Count > 1)
+                    {
+                        <span class="jim-sync-status-bar-quiet">@Counted(runs.Count - 1, SynchronisationStateText.BarMoreOne, SynchronisationStateText.BarMoreOther)</span>
+                    }
+                }
+                else
+                {
+                    <span class="jim-sync-status-bar-quiet">@SynchronisationStateText.BarOnNothingRunning</span>
+                }
+                @if (_state?.NextDueSchedule is { } next)
+                {
+                    <span class="jim-sync-status-bar-next" title="@NextScheduleText(next)" data-testid="synchronisation-status-bar-next">@NextScheduleText(next)</span>
+                }
             </span>
             <MudButton Variant="Variant.Filled" Size="Size.Small" OnClick="PauseAsync" data-testid="synchronisation-status-bar-pause">@SynchronisationStateText.BarPauseButton</MudButton>
         </div>
@@ -87,6 +125,11 @@
     /// How often the bar re-evaluates itself, and re-reads the state when real time is not available.
     /// </summary>
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(15);
+
+    /// <summary>
+    /// How often the bar re-reads the state while it shows a run's progress, which no notification it listens to carries.
+    /// </summary>
+    private static readonly TimeSpan ProgressInterval = TimeSpan.FromSeconds(5);
 
     /// <summary>
     /// Stands in for the pausing administrator's name while a sentence is formatted, so the sentence can be split around
@@ -139,7 +182,7 @@
 
         await TryReadStateAsync();
         Evaluate();
-        _pollTimer = new Timer(async _ => await OnPollTimerElapsedAsync(), null, PollInterval, Timeout.InfiniteTimeSpan);
+        _pollTimer = new Timer(async _ => await OnPollTimerElapsedAsync(), null, NextTick, Timeout.InfiniteTimeSpan);
     }
 
     protected override async Task OnParametersSetAsync()
@@ -205,21 +248,30 @@
     {
         try
         {
-            // Real time carries the changes; the tick only has to catch the clock crossing the threshold, which needs
-            // no read. Without real time, a missed notification is only ever caught here.
-            await RefreshAsync(read: !UiNotifications.IsRealTimeAvailable);
+            // Real time carries the changes, bar a run's progress; otherwise the tick only has to catch the clock
+            // crossing the threshold, which needs no read. Without real time, a missed notification is only ever
+            // caught here.
+            await RefreshAsync(read: _display?.ReadsOnTick(UiNotifications.IsRealTimeAvailable, _runs) ?? true);
         }
         finally
         {
-            try
-            {
-                if (!_disposed)
-                    _pollTimer?.Change(PollInterval, Timeout.InfiniteTimeSpan);
-            }
-            catch (ObjectDisposedException)
-            {
-                // Disposed while this callback was running; nothing to re-arm.
-            }
+            // Again after the refresh's own, for a refresh that failed before it got that far.
+            ArmTimer();
+        }
+    }
+
+    private TimeSpan NextTick => _display?.ShowsProgress(_runs) == true ? ProgressInterval : PollInterval;
+
+    private void ArmTimer()
+    {
+        try
+        {
+            if (!_disposed)
+                _pollTimer?.Change(NextTick, Timeout.InfiniteTimeSpan);
+        }
+        catch (ObjectDisposedException)
+        {
+            // Disposed while a refresh was running; nothing to re-arm.
         }
     }
 
@@ -232,6 +284,8 @@
             await TryReadStateAsync();
 
         Evaluate();
+        // A run may just have started or finished, which changes how soon the next tick is due.
+        ArmTimer();
         await InvokeAsync(async () =>
         {
             await TellLayoutAsync();
@@ -253,32 +307,15 @@
 
     // ─── On ───
 
-    private string RunningText()
-    {
-        var runs = _runs?.Runs;
-        if (runs is not { Count: > 0 })
-            return SynchronisationStateText.BarNothingRunning;
+    /// <summary>The run's name in full, for when the bar is too narrow to show it.</summary>
+    private static string RunTitle(SynchronisationRunUnderWay run) =>
+        string.IsNullOrEmpty(run.RunProfileName)
+            ? run.ConnectedSystemName ?? run.Name ?? string.Empty
+            : $"{run.ConnectedSystemName ?? run.Name} - {run.RunProfileName}";
 
-        var first = runs[0];
-        var system = first.ConnectedSystemName ?? first.Name ?? string.Empty;
-        var profile = first.RunProfileName ?? string.Empty;
-        if (runs.Count == 1)
-            return string.Format(CultureInfo.CurrentCulture, SynchronisationStateText.BarRunningSingle, system, profile);
-
-        var more = runs.Count - 1;
-        return string.Format(CultureInfo.CurrentCulture,
-            PluralRules.Choose(more, SynchronisationStateText.BarRunningMoreOne, SynchronisationStateText.BarRunningMoreOther), system, profile, more);
-    }
-
-    private string NextScheduleText()
-    {
-        // No next Schedule, no sentence.
-        if (_state?.NextDueSchedule is not { } next)
-            return string.Empty;
-
-        return string.Format(CultureInfo.CurrentCulture, SynchronisationStateText.BarNextSchedule,
+    private static string NextScheduleText(NextDueSchedule next) =>
+        string.Format(CultureInfo.CurrentCulture, SynchronisationStateText.BarNextSchedule,
             next.Name, next.NextRunTime.ToLocalTime().ToFriendlyTime(), next.NextRunTime.ToRelativeTime());
-    }
 
     // ─── Paused ───
 

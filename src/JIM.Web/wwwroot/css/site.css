@@ -6,7 +6,7 @@
        else sees, the 36px administrator bar that carries the synchronisation state and its button), or 0px when there is no bar;
        the drawer, the drawer container and the slide-in panels all start beneath it. */
     --jim-status-bar-name-height: 28px;
-    --jim-status-bar-admin-height: 36px;
+    --jim-status-bar-admin-height: 40px;
     --jim-status-bar-height: 0px;
 
     /* Vertical spacing by role (engineering/DESIGN.md > Layout > Spacing, #3095). A gap is chosen by what it
@@ -2261,6 +2261,83 @@ html[lang] .jim-expression-editor-layer.jim-sql-json-layer {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+/* On, the message is a row of segments: the state, a rule, what is running (its name the one bold thing on the bar),
+   its progress, and the next Schedule pushed to the far end. When room runs short the next Schedule gives way first,
+   then the running work's name; the state and the figures hold their size. */
+.jim-sync-status-bar-segments {
+    display: flex;
+    align-items: center;
+    column-gap: 0.75rem;
+}
+
+.jim-sync-status-bar-segments > * {
+    flex: 0 0 auto;
+}
+
+.jim-sync-status-bar-state {
+    padding-inline-end: 0.75rem;
+    border-inline-end: 1px solid var(--jim-sync-status-bar-line);
+}
+
+.jim-sync-status-bar-segments > .jim-sync-status-bar-run,
+.jim-sync-status-bar-segments > .jim-sync-status-bar-next {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.jim-sync-status-bar-segments > .jim-sync-status-bar-run {
+    flex-shrink: 1;
+}
+
+.jim-sync-status-bar-run strong {
+    font-weight: 600;
+}
+
+.jim-sync-status-bar-profile {
+    margin-inline-start: 0.25rem;
+}
+
+.jim-sync-status-bar-segments > .jim-sync-status-bar-next {
+    /* Only the room left over, so it is used up before the running work's name starts to clip. */
+    flex: 1 1 0;
+    text-align: end;
+}
+
+.jim-sync-status-bar-quiet,
+.jim-sync-status-bar-progress,
+.jim-sync-status-bar-next {
+    color: var(--mud-palette-text-secondary);
+}
+
+.jim-sync-status-bar-progress {
+    display: inline-flex;
+    align-items: center;
+    column-gap: 0.5rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.jim-sync-status-bar-progress .mud-progress-linear {
+    width: 4.5rem;
+}
+
+/* Too narrow for the next Schedule to say anything before its ellipsis: leave it out. */
+@media (max-width: 760px) {
+    .jim-sync-status-bar-segments > .jim-sync-status-bar-next {
+        display: none;
+    }
+}
+
+/* The bar's one button is the compact 24px a table row's buttons take, so it sits clear of the bar's edges. A
+   default-colour button's 1px border comes out of its padding, as everywhere else. */
+html[lang] .jim-sync-status-bar-on .mud-button-filled.mud-button-filled-default.mud-button-filled-size-small {
+    padding-block: 1px;
+}
+
+html[lang] .jim-sync-status-bar .mud-button-filled.mud-button-filled-size-small {
+    padding-block: 2px;
 }
 
 /* Synchronisation paused: an alert across the top, in the bar's place. One line, so the height is the bar's own and
