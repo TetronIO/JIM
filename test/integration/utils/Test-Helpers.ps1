@@ -2518,11 +2518,8 @@ function Clear-ConnectorFilesVolume {
         wipe could not run or anything remains (#2056): a scenario that starts with the previous
         scenario's files is not a clean run, and the reset must not carry on as though it were.
 
-        Call sites:
-          - Run-IntegrationTests.ps1 Step 1 (top-level reset)
-          - Run-IntegrationTests.ps1 Reset-JIMForNextScenario (between-scenarios lightweight reset)
-        Both paths must start each scenario with an empty volume, so the helper lives here
-        rather than being duplicated in both call sites.
+        Called by Remove-ConnectorFilesVolume, from the reset in Step 1 of Run-IntegrationTests.ps1, when something
+        still holds the volume.
     #>
     param()
 

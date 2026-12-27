@@ -478,7 +478,7 @@ function New-ProbeBrownfieldAccount {
     .DESCRIPTION
         Samba AD: samba-tool in the container (New-DirectoryOu -ViaServer, New-DirectoryUser). Active Directory:
         the same helpers' LDAP path. OpenLDAP: an inetOrgPerson added over LDAP as the directory administrator.
-        The runner's Samba AD lightweight reset removes OU=Legacy again.
+        The runner's reset before the next scenario recreates the Samba AD container, so OU=Legacy goes with it.
     #>
     param(
         [Parameter(Mandatory=$true)][string]$AccountName,
