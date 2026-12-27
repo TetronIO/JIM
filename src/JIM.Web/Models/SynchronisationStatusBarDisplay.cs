@@ -59,6 +59,19 @@ public sealed class SynchronisationStatusBarDisplay
     /// <summary>The state the display was decided from, for the details.</summary>
     public SynchronisationState? State { get; private init; }
 
+    /// <summary>
+    /// True while the bar shows a run's progress: synchronisation is on and a run is being processed. Progress raises
+    /// no notification the bar listens to (they arrive with every batch, on every open page), so the bar reads for it.
+    /// </summary>
+    public bool ShowsProgress(SynchronisationRunsUnderWay? runs) =>
+        Kind == SynchronisationStatusBarKind.On && runs is { } underWay && underWay.Runs.Any(r => r.IsProcessing);
+
+    /// <summary>
+    /// Whether the bar's timer re-reads the state: always when real time is not available, and otherwise only for a
+    /// run's progress.
+    /// </summary>
+    public bool ReadsOnTick(bool realTimeAvailable, SynchronisationRunsUnderWay? runs) => !realTimeAvailable || ShowsProgress(runs);
+
     public static SynchronisationStatusBarDisplay From(SynchronisationState? state, bool isAdministrator, string? instanceName, DateTime? utcNow = null)
     {
         var name = string.IsNullOrWhiteSpace(instanceName) ? null : instanceName;

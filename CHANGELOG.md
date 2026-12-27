@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- 🔄 The status bar at the top of the portal now makes the running task stand out, shows how far it has got where the run counts its objects, and gives the **Pause** and **Resume** buttons more room.
+
+### Fixed
+
+- 🐛 The status bar no longer describes queued work as running, or leaves a stray comma after work that is not a Run Profile.
+
 ## [1.2.0] - 2026-12-27
 
 ### Added

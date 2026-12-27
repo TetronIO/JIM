@@ -127,27 +127,15 @@
     <value>Runs refused</value>
   </data>
   <data name="BarOn" xml:space="preserve">
-    <value>Synchronisation on.</value>
-    <comment>Bold lead of the administrator bar while synchronisation is on</comment>
-  </data>
-  <data name="BarRunningSingle" xml:space="preserve">
-    <value>Running: {0}, {1}.</value>
-    <comment>0 Connected System, 1 Run Profile</comment>
-  </data>
-  <data name="BarRunningMoreOne" xml:space="preserve">
-    <value>Running: {0}, {1}, and {2} more.</value>
-    <comment>0 Connected System, 1 Run Profile, 2 how many others (one)</comment>
-  </data>
-  <data name="BarRunningMoreOther" xml:space="preserve">
-    <value>Running: {0}, {1}, and {2} more.</value>
-    <comment>0 Connected System, 1 Run Profile, 2 how many others (other)</comment>
+    <value>Synchronisation on</value>
+    <comment>First segment of the administrator bar while synchronisation is on; a label, so no full stop</comment>
   </data>
   <data name="BarNothingRunning" xml:space="preserve">
     <value>Nothing is running.</value>
   </data>
   <data name="BarNextSchedule" xml:space="preserve">
-    <value>Next Schedule: {0} at {1} ({2}).</value>
-    <comment>0 Schedule name, 1 time, 2 relative time</comment>
+    <value>Next: {0} at {1} ({2})</value>
+    <comment>0 Schedule name, 1 time, 2 relative time; a label, so no full stop</comment>
   </data>
   <data name="BarPauseButton" xml:space="preserve">
     <value>Pause</value>
@@ -489,5 +477,25 @@
   <data name="OfferClearQueuedOther" xml:space="preserve">
     <value>{0} runs are queued. The delete starts when they finish.</value>
     <comment>Clear Connector Space dialog, nothing executing: {0} the number queued</comment>
+  </data>
+  <data name="BarOnNothingRunning" xml:space="preserve">
+    <value>Nothing running</value>
+    <comment>Segment of the administrator bar while synchronisation is on and idle; a label, so no full stop</comment>
+  </data>
+  <data name="BarQueued" xml:space="preserve">
+    <value>Queued:</value>
+    <comment>Before the name of the work at the front of the queue, when none is being executed yet</comment>
+  </data>
+  <data name="BarProgress" xml:space="preserve">
+    <value>{0}%</value>
+    <comment>How far the run is, as a whole percentage</comment>
+  </data>
+  <data name="BarMoreOne" xml:space="preserve">
+    <value>and {0} more</value>
+    <comment>After the run named: 0 how many others (one)</comment>
+  </data>
+  <data name="BarMoreOther" xml:space="preserve">
+    <value>and {0} more</value>
+    <comment>After the run named: 0 how many others (other)</comment>
   </data>
 </root>
