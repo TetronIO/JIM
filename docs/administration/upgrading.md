@@ -25,21 +25,21 @@ end: {from: ready, label: Resumed, note: 'once checked', state: {label: Finished
 ```
 
 !!! danger "Take a backup first, and make sure it includes the encryption keys"
-    A JIM backup is **two artefacts**: the PostgreSQL database *and* the encryption key set (`jim-keys-volume`, or the path in `JIM_ENCRYPTION_KEY_PATH`). Restored without its matching keys, a database cannot decrypt any secret it stores, such as a Connected System's credentials. Falling back to your pre-upgrade backup needs both halves; see [Backup & Disaster Recovery](backup-recovery.md).
+    A JIM backup is **two artefacts**: the PostgreSQL database *and* the encryption key set (`jim-keys-volume`, or the path in `JIM_ENCRYPTION_KEY_PATH`). Restored without its matching keys, a database cannot decrypt any secret it stores, such as a Connected System's credentials. See [Backup & Disaster Recovery](backup-recovery.md).
 
 ## :material-clipboard-check-outline: Before you upgrade {#before-you-upgrade}
 
-You can upgrade from v0.16.0 or any later release straight to the latest, without installing the releases in between. Upgrading an installation of v0.15.0 or earlier is not supported or tested, because those releases predate the installer and were set up by hand: install the latest release afresh, as [Deployment](deployment.md) describes, with an empty database.
+You can upgrade from v0.16.0 or later straight to the latest release. Upgrading from v0.15.0 or earlier is not supported, because those releases predate the installer: install the latest release afresh, as [Deployment](deployment.md) describes, with an empty database.
 
 - [ ] **Read the release notes.** Check the `CHANGELOG.md` for the target release (on the [releases page](https://github.com/TetronIO/JIM/releases), or under `docs/` in an air-gapped bundle) for breaking changes, new configuration variables, and security fixes.
-- [ ] **Rehearse in staging** against a copy of production data where practical.
+- [ ] **Rehearse in staging** against a copy of production data, if practical.
 - [ ] **Take a full backup: database plus encryption keys**, as a matched pair, following [Backup & Disaster Recovery](backup-recovery.md). Take it after stopping the services (below), so the two are consistent.
-- [ ] **Pause synchronisation** (from v1.0.0 or earlier, disable all Schedules, recording which), so no new runs start while you work ([Pausing work first](#pausing-work)).
+- [ ] **Pause synchronisation**, or disable all Schedules on v1.0.0 or earlier, so no new runs start ([Pausing work first](#pausing-work)).
 - [ ] **Let in-flight work finish** before stopping services ([why](#pausing-work)).
 - [ ] **Keep the outgoing images.** Do not run `docker image prune` until the new version is verified; they are your fastest rollback. Air-gapped, keep the old bundle.
 - [ ] **Compare `.env.example` with your `.env`.** New releases can add variables ([Configuration Reference](configuration.md)).
 - [ ] **Upgrading from v1.1.1 or earlier:**
-    - **Point scripts that use the `service-principals` search at `workloads`.** The upgrade removes that search. The Users it found stay as they are until you [move them to Workloads](../configuration/moving-to-workloads.md).
+    - **Point scripts that use the `service-principals` search at `workloads`.** The upgrade removes that search, not its Users ([moving them](../configuration/moving-to-workloads.md)).
 - [ ] **Upgrading from v1.0.0 or earlier:**
     - **Update scripts that name a renamed object.** Names of Run Profiles, Connected Systems, Synchronisation Rules, Schedules and Metaverse Attributes and Object Types must be unique, ignoring case; the upgrade numbers duplicates (" (2)").
     - **With your own PostgreSQL server, set `JIM_DB_SSL_MODE`** ([why](database-connection-security.md#your-own-postgresql-server)).

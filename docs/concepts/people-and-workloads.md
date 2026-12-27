@@ -2,7 +2,7 @@
 title: People and Workloads
 description: "Which accounts belong to a person and which to a Workload, and how a Workload is described and stored in each Connected System."
 type: concept
-audience: architect
+audience: implementer
 ---
 
 # People and Workloads
