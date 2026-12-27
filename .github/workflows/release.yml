@@ -398,6 +398,20 @@ jobs:
           format: spdx-json
           output-file: sbom-${{ matrix.image }}.spdx.json
 
+      # Syft finds the NuGet packages but not their licences; the image build recorded those.
+      - name: Add NuGet licences to the SBOM
+        shell: pwsh
+        env:
+          IMAGE: ${{ steps.prefix.outputs.IMAGE_PREFIX }}/${{ matrix.image }}@${{ steps.build.outputs.digest }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $licences = Join-Path $env:RUNNER_TEMP 'nuget-licences.json'
+          $container = docker create $env:IMAGE
+          try { docker cp "${container}:/app/third-party-notices/nuget-licences.json" $licences }
+          finally { docker rm $container | Out-Null }
+          ./scripts/Add-SbomLicences.ps1 -SbomPath 'sbom-${{ matrix.image }}.spdx.json' -LicencesPath $licences
+
       - name: Attach SBOM to image
         run: |
           IMAGE_REF="${{ steps.prefix.outputs.IMAGE_PREFIX }}/${{ matrix.image }}"

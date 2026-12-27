@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - 🐛 The air-gapped bundle's `checksums.sha256` now covers `compose/.env.example`, which it left out. (#3384)
+- 📦 JIM's container images no longer carry the Windows-only files of the packages JIM is built on, which it never used on Linux.
+- 📦 Each container image now carries the licence and copyright notices of every NuGet package in it, in `/app/third-party-notices/`, and explains where to find the source of its Ubuntu packages.
+- 📦 The SBOMs published with each release now give the licence of every NuGet package.
 
 ## [1.1.1] - 2026-12-22
 

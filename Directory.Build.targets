@@ -26,4 +26,17 @@
     </ItemGroup>
   </Target>
 
+  <!-- JIM ships only as Linux images, but a portable build copies every platform's files from each NuGet package. The
+       Windows ones can never load there, and some may not be distributed: the licence of
+       Microsoft.Management.Infrastructure.Runtime.Win, which PowerShell's remoting engine depends on, forbids it. They
+       are dropped wherever they enter the build, so neither the output nor its deps.json names them. Publishing for one
+       runtime (dotnet publish -r) would also do it, but needs a runtime section in every packages.lock.json. A build on
+       Windows keeps them, so JIM still runs there. docker/notices/Write-ThirdPartyNotices.ps1 fails an image build
+       that has any. -->
+  <Target Name="JimExcludeWindowsRuntimeAssets" AfterTargets="ResolvePackageAssets" Condition="'$(OS)' != 'Windows_NT'">
+    <ItemGroup>
+      <RuntimeTargetsCopyLocalItems Remove="@(RuntimeTargetsCopyLocalItems)" Condition="$([System.String]::Copy('%(RuntimeTargetsCopyLocalItems.RuntimeIdentifier)').StartsWith('win'))" />
+    </ItemGroup>
+  </Target>
+
 </Project>

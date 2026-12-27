@@ -44,6 +44,8 @@ Adding a **new** NuGet package or other third-party dependency is a separate pro
 
 Where an approved dependency's licence obliges a distribution to carry its terms (the Oracle managed driver's Free Distribution, Hosting, and Use Terms do), the licence text goes in `third-party-notices/` with a row in its `README.md`; every image copies that directory to `/app/third-party-notices/`, and the customer-facing connector page states the terms.
 
+Each production image build also writes the notices of every NuGet package it publishes, with `docker/notices/Write-ThirdPartyNotices.ps1`, and **fails for a package whose licence is not in that script's reviewed lists**. When an approved package brings a new licence, add it there as part of the same change: a standard identifier with its text in `docker/notices/licence-texts/`, or the package by name when it carries its own licence file. Read the licence first, and check that it allows distribution; `Microsoft.Management.Infrastructure.Runtime.Win`'s does not, which is one reason `Directory.Build.targets` drops every package's Windows files.
+
 ## Operations
 
 **When a locked-mode restore fails locally** (a direct package version changed and the lock file has not caught up):

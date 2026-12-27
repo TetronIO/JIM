@@ -79,6 +79,9 @@ WORKDIR "/src/JIM.Scheduler"
 FROM build AS publish
 ARG VERSION_SUFFIX=
 RUN dotnet publish "JIM.Scheduler.csproj" -c Release -o /app/publish /p:VersionSuffix="${VERSION_SUFFIX}" /p:RestoreLockedMode=true
+# The licences and notices of every NuGet package published above. Fails the build for one that has not been reviewed.
+COPY ["docker/notices/", "/docker/notices/"]
+RUN pwsh -NoProfile -File /docker/notices/Write-ThirdPartyNotices.ps1 -PublishPath /app/publish
 
 # Final stage - use published output
 # OpenSSL with the validated FIPS Provider (#256). Built from source because no Ubuntu package carries a FIPS module,
@@ -143,7 +146,7 @@ RUN set -eu \
 FROM base AS final
 WORKDIR /app
 COPY --from=publish /app/publish .
-# Third-party licence texts the image is bound to carry (the Oracle managed driver in particular);
+# The notices of everything in the image that is not a NuGet package, beside those the publish stage wrote;
 # see third-party-notices/README.md.
 COPY ["third-party-notices/", "./third-party-notices/"]
 # FIPS mode (#256): JIM's own OpenSSL, the configuration that puts a process into FIPS mode, and the entrypoint that
