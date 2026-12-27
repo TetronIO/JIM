@@ -3,7 +3,7 @@ title: JML Lifecycle
 description: How JIM provisions, updates and deprovisions Connected System Objects as people join, move within and leave an organisation.
 type: concept
 audience: implementer
-validated: v1.1.1
+validated: v1.2.0
 ---
 
 # JML Lifecycle

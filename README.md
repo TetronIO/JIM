@@ -16,7 +16,7 @@ JIM is a modern Identity Management system designed for organisations with compl
 
 - [Microsoft Entra ID](https://docs.junctional.io/connectors/jim-graph-connector/): synchronise users and groups with an Entra ID tenant through Microsoft Graph, passwords included, with no agent to install; one command, `Register-JIMEntraIdConnector`, sets up the app registration, its permissions and certificate, and in a hybrid tenant export rules leave objects Active Directory owns alone
 - Hub-and-spoke architecture using a central metaverse for identity correlation
-- Bidirectional synchronisation of Users, Groups, and custom object types
+- Bidirectional synchronisation of Users, Groups, Workloads and custom object types
 - [Attribute Priority](https://docs.junctional.io/concepts/attribute-priority/): deterministic precedence when multiple systems contribute the same attribute
 - Extensible Metaverse schema: create your own Object Types and Attributes, with SCIM 2.0 and LDAP Standard Mappings on the built-ins
 - Multi-directory LDAP support: AD DS, OpenLDAP, 389 Directory Server, and RFC 4512-compliant ones

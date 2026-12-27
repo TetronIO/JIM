@@ -4,9 +4,9 @@
 >
 > **Repository**: https://github.com/TetronIO/JIM
 >
-> **Document Version**: 2.6
+> **Document Version**: 2.7
 >
-> **Last Updated**: 2026-12-22
+> **Last Updated**: 2026-12-27
 >
 > **Note**: This is a snapshot. For current implementation details, check the repository or ask the user to provide updated code/docs.
 
@@ -342,17 +342,17 @@ Connect-JIM -Url "http://localhost:5200"
 Connect-JIM -Url "http://localhost:5200" -ApiKey "jim_ak_xxx"
 
 # Query
-Get-JIMMetaverseObject -ObjectType Person
-Get-JIMMetaverseObject -ObjectType Person -All  # Auto-paginate all results
+Get-JIMMetaverseObject -ObjectTypeName User
+Get-JIMMetaverseObject -ObjectTypeName User -All  # Auto-paginate all results
 Get-JIMConnectedSystem -Name "HR System"
 
 # Execute
-Start-JIMRunProfile -Name "HR Full Import"
+Start-JIMRunProfile -ConnectedSystemName "HR System" -RunProfileName "Full Import"
 Get-JIMActivity -Status InProgress
 
 # Configure
-New-JIMSyncRule -Name "HR Inbound" -Direction Inbound
-New-JIMConnectedSystem -Name "AD" -ConnectorType LdapConnector
+New-JIMSyncRule -Name "HR Import" -ConnectedSystemName "HR System" -ConnectedSystemObjectTypeId 1 -MetaverseObjectTypeId 1 -Direction Import
+New-JIMConnectedSystem -Name "AD" -ConnectorDefinitionId 1
 ```
 
 ---
@@ -405,6 +405,11 @@ New-JIMConnectedSystem -Name "AD" -ConnectorType LdapConnector
 - ✅ Change history/audit with timeline UI and deleted objects view
 - ✅ Real-time progress indication on Operations page
 - ✅ Unified log viewer (application + PostgreSQL logs)
+
+### Recent Enhancements (v1.2.0)
+
+- ✅ **Workloads** (#3350) - A built-in Metaverse Object Type for service accounts and other software that signs in, with its own attributes, navigation, Predefined Search and Example Data Template; it replaces the Service Principals search
+- ✅ **Import Rules Keep to Their Own Type** (#3391) - A rule never joins or writes to a Metaverse Object of another type; JIM reports a Metaverse Object Type Conflict instead
 
 ### Recent Enhancements (v1.1.1)
 

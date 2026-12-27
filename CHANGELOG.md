@@ -7,13 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-27
+
 ### Added
 
 - ✨ Service accounts and other software that signs in have a built-in Metaverse Object Type of their own, **Workload**, with its own attributes, navigation link, Predefined Search and Example Data Template. A documented procedure moves the ones you hold as Users. (#3350)
 
 ### Removed
 
-- 🗑️ The built-in **Service Principals** Predefined Search and its navigation link are gone, replaced by **Workloads**. The Users it listed stay under **All Users**; to turn them into Workloads, follow Move Service Accounts to Workloads in the documentation. (#3350)
+- 🗑️ The built-in **Service Principals** Predefined Search (`service-principals`) is removed: change scripts that name it to use **Workloads** (`workloads`). The Users it listed stay under **All Users**; the documentation explains how to turn them into Workloads. (#3350)
 
 ### Fixed
 
@@ -2139,7 +2141,8 @@ JIM now supports deployments of 100,000+ objects, validated by Scale100K integra
 - Air-gapped deployment bundle support
 - PowerShell Gallery publishing
 
-[Unreleased]: https://github.com/TetronIO/JIM/compare/v1.1.1...HEAD
+[Unreleased]: https://github.com/TetronIO/JIM/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/TetronIO/JIM/compare/v1.1.1...v1.2.0
 [1.1.1]: https://github.com/TetronIO/JIM/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/TetronIO/JIM/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/TetronIO/JIM/compare/v0.18.0...v1.0.0

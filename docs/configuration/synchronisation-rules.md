@@ -3,7 +3,7 @@ title: Synchronisation Rules
 description: What a Synchronisation Rule ties together, its direction, and where to configure its scope, matching, mappings and deprovisioning.
 type: object
 audience: administrator
-validated: v1.1.1
+validated: v1.2.0
 ---
 
 # Synchronisation Rules
@@ -57,7 +57,7 @@ Import rules process data from a Connected System into the Metaverse. They are u
 An import rule:
 
 - Reads Connected System Objects from the Connected System's Connector Space
-- Attempts to join each Connected System Object to an existing Metaverse Object using the rule's object matching configuration
+- Attempts to join each Connected System Object to an existing Metaverse Object of the rule's type, using its object matching configuration
 - Projects a new Metaverse Object if no match is found and projection is enabled
 - Flows attribute values from the Connected System Object to the Metaverse Object
 
@@ -96,7 +96,7 @@ Where the object type is deleted [When Authoritative Source Disconnected](metave
 
 A rule that provisions also puts back a Connected System Object deleted directly in the target system. The next import from that system (Full or Delta) marks its Connected System Object obsolete; the next synchronisation of that system (Full or Delta) disconnects it and, where the Metaverse Object is still in the rule's scope, stages a provisioning Create in the same run, so the next export recreates the object. Nothing else about the person needs to change. The Create is recorded on that run's Activity as an **Export Review** item. It is not staged when the disconnection schedules or performs the Metaverse Object's deletion under its type's [Deletion Rules](metaverse.md#deletion-behaviour), or when the object was already due for deletion; and an export rule that does not provision leaves the person without an object in that system.
 
-Before provisioning, the rule's Object Matching Rules look for an unjoined Connected System Object already in the target, so it is joined rather than duplicated; if several match, JIM provisions nothing for that rule and reports an **Ambiguous Provisioning Match**. See [Matching outcomes](object-matching-rules.md#matching-outcomes).
+Before provisioning, the rule's Object Matching Rules look for an unjoined Connected System Object already in the target, so it is joined rather than duplicated; if several match, JIM provisions nothing for that rule and reports an **Ambiguous Provisioning Match**. Where the only match is joined to a Metaverse Object of another type, JIM provisions nothing either, and reports **Could Not Join Due To Existing Join**. See [Matching outcomes](object-matching-rules.md#matching-outcomes).
 
 If a Metaverse Object attribute changes again while its Create export is still awaiting confirmation by a subsequent import, JIM never sends a second Create; most Connected Systems reject a Create for an object they already hold. The change is queued and sent as a single Update once the Create is confirmed, carrying whatever the latest value is by then; the Create counts as confirmed as soon as an import reports the object back at all, even if one of the values it reports still differs from what was exported, and the outstanding value then retries as part of that same Update.
 
@@ -131,7 +131,7 @@ A saved rule's **Tests** tab holds its [configuration test cases](configuration-
 
 1. Create a Synchronisation Rule with direction `Export`, with provisioning enabled if you want JIM to create objects in the target system
 2. Add attribute mappings to flow values from Metaverse Object attributes onto Connected System Object attributes
-3. Add scoping criteria so only the relevant Metaverse Objects are exported (for example, only `person` objects whose `department` is `IT`)
+3. Add scoping criteria so only the relevant Metaverse Objects are exported (for example, only Users whose Department is `IT`)
 4. Configure Object Matching Rules for the export direction
 5. Decide whether to enforce state, i.e. detect and correct drift in the target system
 
@@ -146,7 +146,7 @@ For an HR system:
 | **Connected System** | HR Database |
 | **Scoping** | `cs["employeeType"] = "FTE"` |
 | **Object Matching Rule 1** | Match `cs["employeeId"]` to `mv["Employee ID"]` |
-| **Projection** | Create Metaverse Object of type `Person` |
+| **Projection** | Create Metaverse Object of type `User` |
 | **Attribute mappings** | `cs["givenName"]` to `mv["First Name"]` (direct) |
 | | `cs["sn"]` to `mv["Last Name"]` (direct) |
 | | `cs["department"]` to `mv["Department"]` (direct) |
