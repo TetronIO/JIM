@@ -384,6 +384,57 @@ public class ObjectMatchingPreviewAdapterTests
             Is.EqualTo(new[] { ActivityRunProfileExecutionItemSyncOutcomeType.WouldJoinInsteadOfProject }));
     }
 
+    /// <summary>
+    /// An import rule for another Metaverse Object Type covers the object too, so the synchronisation refuses the join
+    /// (#3391).
+    /// </summary>
+    [Test]
+    public async Task EvaluateDeltasAsync_ObjectAlsoCoveredForAnotherType_ReportsThatTheObjectWouldFail()
+    {
+        AddWorkloadImportRule();
+        _csos = [UnjoinedCso(employeeId: "E-other", email: "alice.smith@example.com")];
+
+        var deltas = await _adapter.EvaluateDeltasAsync(Context(ProposalWith(MailRuleProposal())), CancellationToken.None).ToListAsync();
+
+        var delta = deltas.Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(delta.TransitionType, Is.EqualTo(ActivityRunProfileExecutionItemSyncOutcomeType.WouldFail));
+            Assert.That(delta.NewValue, Does.Contain("'HR Workload Import'").And.Contain("Alice Smith"));
+        }
+    }
+
+    /// <summary>A rule for a type no import rule covers the object for is not tried (#3391).</summary>
+    [Test]
+    public async Task EvaluateDeltasAsync_ProposedRuleForATypeNoImportRuleCoversTheObjectFor_FindsNothing()
+    {
+        _csos = [UnjoinedCso(employeeId: "E-other", email: "alice.smith@example.com")];
+        _importRule.MetaverseObjectType = new MetaverseObjectType { Id = MvoTypeId + 1, Name = "Workload" };
+        _importRule.MetaverseObjectTypeId = MvoTypeId + 1;
+
+        var deltas = await _adapter.EvaluateDeltasAsync(Context(ProposalWith(MailRuleProposal())), CancellationToken.None).ToListAsync();
+
+        Assert.That(deltas, Is.Empty);
+    }
+
+    private void AddWorkloadImportRule()
+    {
+        var workload = new MetaverseObjectType { Id = MvoTypeId + 1, Name = "Workload" };
+        _syncRules.Add(new SyncRule
+        {
+            Id = ImportRuleId + 1,
+            Name = "HR Workload Import",
+            ConnectedSystemId = SystemId,
+            ConnectedSystemObjectTypeId = CsoTypeId,
+            ConnectedSystemObjectType = _csoType,
+            MetaverseObjectTypeId = workload.Id,
+            MetaverseObjectType = workload,
+            Direction = SyncRuleDirection.Import,
+            ProjectToMetaverse = true,
+            Enabled = true
+        });
+    }
+
     [Test]
     public async Task EvaluateDeltasAsync_ProposalMatchesAnIdentityAlreadyJoinedFromTheSystem_ReportsThatTheObjectWouldFail()
     {

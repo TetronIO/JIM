@@ -136,7 +136,9 @@ Object matching can be configured at two levels:
 
 A Simple mode rule also names the Metaverse Object Type it searches (**Object Type**, under **Metaverse**). It has to: with no Synchronisation Rule
 behind it, nothing else says where to look, and a rule that does not say is skipped during synchronisation. An
-Advanced mode rule does not name one, because the Synchronisation Rule that owns it already does.
+Advanced mode rule does not name one, because the Synchronisation Rule that owns it already does. An object covered by
+import Synchronisation Rules is only matched with the rules for the types those Synchronisation Rules are for: one covered
+by a User rule alone never joins a Workload.
 
 JIM refuses to save a rule that could never match, naming what is missing. If any rule already stored has that
 shape, the Matching tab says so and names it, so it can be removed and recreated.

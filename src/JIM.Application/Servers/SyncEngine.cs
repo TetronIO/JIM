@@ -2,10 +2,12 @@
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
 using JIM.Application.Interfaces;
+using JIM.Application.Localisation;
 using JIM.Application.Services;
 using JIM.Models.Activities;
 using JIM.Models.Core;
 using JIM.Models.Interfaces;
+using JIM.Models.Localisation;
 using JIM.Models.Logic;
 using JIM.Models.Staging;
 using JIM.Models.Sync;
@@ -65,6 +67,58 @@ public partial class SyncEngine : ISyncEngine
                $"{rules}. JIM does not choose what kind of object it is, so {outcome}. Give the rules Scoping Criteria that " +
                "never cover the same object, or have them project into one Metaverse Object Type.";
     }
+
+    /// <summary>
+    /// The in-scope import rules that are at odds with a Metaverse Object of <paramref name="metaverseObjectType"/> (#3391),
+    /// by name; empty when there are none and the rules may flow. A rule for another type is at odds with it when it writes
+    /// (it projects, or has an Attribute Flow), or when it covers the object in place of a rule for the object's own type,
+    /// whose values its cover would otherwise have withdrawn. A rule that only joins, for another type, is at odds with
+    /// nothing while neither applies: a Connected System may hold one such rule for each type its accounts join.
+    /// </summary>
+    /// <param name="inScopeImportRules">The import rules that have the Connected System Object in scope.</param>
+    /// <param name="importRules">Every import rule for its Object Type, whatever its scope.</param>
+    /// <param name="metaverseObjectType">The type of the Metaverse Object it is joined to, or would be.</param>
+    public static List<SyncRule> GetMetaverseObjectTypeConflicts(IReadOnlyCollection<SyncRule> inScopeImportRules,
+        IReadOnlyCollection<SyncRule> importRules, MetaverseObjectType metaverseObjectType)
+    {
+        bool IsForThisType(SyncRule rule) => rule.ResolveMetaverseObjectTypeId() == metaverseObjectType.Id;
+
+        var forOtherTypes = inScopeImportRules.Where(rule => !IsForThisType(rule)).ToList();
+        if (forOtherTypes.Count == 0)
+            return [];
+
+        var replacesOwnRule = !inScopeImportRules.Any(IsForThisType) && importRules.Any(IsForThisType);
+        return InNameOrder(forOtherTypes.Where(rule =>
+            replacesOwnRule || rule.ProjectToMetaverse == true || rule.AttributeFlowRules.Any(mapping => mapping.Enabled))).ToList();
+    }
+
+    /// <summary>
+    /// The Object Matching Rules of a Connected System Object Type a join tries in Connected System mode (#3391): those for
+    /// a Metaverse Object Type one of the in-scope import rules is for, as in Synchronisation Rule mode, where each rule
+    /// brings its own. All of them where no import rule applies, since joining needs none. One with no Metaverse Object
+    /// Type is kept, for the matching to report.
+    /// </summary>
+    public static List<ObjectMatchingRule> SelectConnectedSystemModeMatchingRules(IEnumerable<ObjectMatchingRule> matchingRules,
+        IReadOnlyCollection<SyncRule> inScopeImportRules)
+    {
+        if (inScopeImportRules.Count == 0)
+            return matchingRules.ToList();
+
+        var typeIds = inScopeImportRules.Select(rule => rule.ResolveMetaverseObjectTypeId()).ToHashSet();
+        return matchingRules
+            .Where(rule => (rule.MetaverseObjectType?.Id ?? rule.MetaverseObjectTypeId) is not { } typeId || typeIds.Contains(typeId))
+            .ToList();
+    }
+
+    /// <summary>The message a Metaverse Object Type Conflict records (#3391).</summary>
+    /// <param name="conflicts">The rules at odds with the object (<see cref="GetMetaverseObjectTypeConflicts"/>).</param>
+    /// <param name="metaverseObject">The Metaverse Object joined, or matched.</param>
+    /// <param name="joined">Whether it is joined already.</param>
+    /// <param name="previewing">Whether a preview is describing what a synchronisation would do.</param>
+    public static JimMessage DescribeMetaverseObjectTypeConflict(IReadOnlyCollection<SyncRule> conflicts, MetaverseObject metaverseObject,
+        bool joined, bool previewing = false) =>
+        ActivityMessage.MetaverseObjectTypeConflict(metaverseObject.NameOrId, metaverseObject.Type.Name,
+            conflicts.Select(rule => (rule.Name, rule.MetaverseObjectType?.Name)), joined, previewing);
 
     /// <inheritdoc />
     public List<AttributeFlowError> FlowInboundAttributes(

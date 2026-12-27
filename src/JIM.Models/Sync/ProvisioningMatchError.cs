@@ -9,7 +9,7 @@ namespace JIM.Models.Sync;
 /// <summary>
 /// An outbound Synchronisation Rule that could not provision a Metaverse Object because export matching, which looks
 /// for an existing Connected System Object to join first, could not settle on one (#2052): a rule's values found more
-/// than one, or a rule could not be worked out. Nothing is joined, provisioned or staged for the Rule; the Metaverse
+/// than one, only one a Metaverse Object of another type holds (#3391), or a rule could not be worked out. Nothing is joined, provisioned or staged for the Rule; the Metaverse
 /// Object's other export Rules are unaffected. Surfaced to the administrator as a Run Profile Execution Item error,
 /// listing the objects found where there were several.
 /// </summary>
@@ -28,8 +28,10 @@ public class ProvisioningMatchError
     public required int ConnectedSystemId { get; init; }
 
     /// <summary>
-    /// <see cref="ActivityRunProfileExecutionItemErrorType.AmbiguousProvisioningMatch"/> or
-    /// <see cref="ActivityRunProfileExecutionItemErrorType.ObjectMatchingRuleFailed"/>.
+    /// <see cref="ActivityRunProfileExecutionItemErrorType.AmbiguousProvisioningMatch"/>,
+    /// <see cref="ActivityRunProfileExecutionItemErrorType.ObjectMatchingRuleFailed"/>, or
+    /// <see cref="ActivityRunProfileExecutionItemErrorType.CouldNotJoinDueToExistingJoin"/> where the only object found is
+    /// joined to a Metaverse Object of another type (#3391).
     /// </summary>
     public required ActivityRunProfileExecutionItemErrorType ErrorType { get; init; }
 
@@ -42,6 +44,7 @@ public class ProvisioningMatchError
     /// </summary>
     public JimMessage? MessageDetail { get; init; }
 
-    /// <summary>The Connected System Objects an ambiguous match found, to list on the error; empty otherwise.</summary>
+    /// <summary>The Connected System Objects an ambiguous match found, or the one another type's object holds, to list on the
+    /// error; empty otherwise.</summary>
     public IReadOnlyList<ActivityRunProfileExecutionItemMatchCandidate> Candidates { get; init; } = [];
 }

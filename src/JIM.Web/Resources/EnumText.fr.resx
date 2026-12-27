@@ -182,6 +182,9 @@
   <data name="ActivityRunProfileExecutionItemErrorType_ProjectionTypeConflict" xml:space="preserve">
     <value>Conflit de type de projection</value>
   </data>
+  <data name="ActivityRunProfileExecutionItemErrorType_MetaverseObjectTypeConflict" xml:space="preserve">
+    <value>Conflit de type d’objet Metaverse</value>
+  </data>
   <data name="ActivityTargetCategory_Configuration" xml:space="preserve">
     <value>Configuration</value>
   </data>

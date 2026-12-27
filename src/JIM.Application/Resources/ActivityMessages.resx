@@ -1981,4 +1981,36 @@
     <value>{0} Connected System Object(s) the Synchronisation Rule covered were not found, so nothing was recalled from them. Their identifiers are in the service log.</value>
     <comment>{0}: Connected System Objects not found by the recall</comment>
   </data>
+  <data name="MetaverseObjectTypeConflictJoined" xml:space="preserve">
+    <value>This object is joined to '{0}' (Metaverse Object Type {1}), but is in scope of import Synchronisation Rules for another type: {2}. A rule never writes to an object of another type, so {3}. Correct the rules' Scoping Criteria so that each covers only objects of its own type, or disconnect this object first if it should change type.</value>
+    <comment>An error when import rules for another Metaverse Object Type cover an object that is already joined. {0}: the Metaverse Object's name (or its id), {1}: its Metaverse Object Type's name, {2}: the rules (MetaverseObjectTypeConflictItem, separated by semicolons), {3}: MetaverseObjectTypeConflictWasNot or MetaverseObjectTypeConflictWouldNot.</comment>
+  </data>
+  <data name="MetaverseObjectTypeConflictMatched" xml:space="preserve">
+    <value>This object matches '{0}' (Metaverse Object Type {1}), but is also in scope of import Synchronisation Rules for another type: {2}. A rule never writes to an object of another type, so {3}. Correct the rules' Scoping Criteria so that each covers only objects of its own type.</value>
+    <comment>As MetaverseObjectTypeConflictJoined, for an object that is not joined yet but matches the Metaverse Object. {3}: ImportOutcomeWasNot or ImportOutcomeWouldNot.</comment>
+  </data>
+  <data name="MetaverseObjectTypeConflictItem" xml:space="preserve">
+    <value>'{0}' is for {1}</value>
+    <comment>One rule in MetaverseObjectTypeConflictJoined. {0}: the import Synchronisation Rule's name, {1}: the name of the Metaverse Object Type it is for.</comment>
+  </data>
+  <data name="MetaverseObjectTypeConflictWasNot" xml:space="preserve">
+    <value>nothing on the Metaverse Object was changed</value>
+    <comment>The outcome inside MetaverseObjectTypeConflictJoined. Lower case, no full stop. The German is a main clause with the verb first, because it follows 'daher'.</comment>
+  </data>
+  <data name="MetaverseObjectTypeConflictWouldNot" xml:space="preserve">
+    <value>a synchronisation would change nothing on the Metaverse Object</value>
+    <comment>The outcome inside MetaverseObjectTypeConflictJoined, when a preview describes what a synchronisation would do. Lower case, no full stop.</comment>
+  </data>
+  <data name="ProvisioningMatchHeld" xml:space="preserve">
+    <value>This Metaverse Object matches '{0}' in '{1}' on {2} ({3}), but that object is already joined to '{4}', which is of another Metaverse Object Type ({5}), so {6}. Disconnect it from '{4}' if it should belong to this Metaverse Object; otherwise correct the data, or the Object Matching Rule, so that the two match different objects.</value>
+    <comment>An error when the only object export matching finds is joined to a Metaverse Object of another type. {0}: the Connected System Object's name, {1}: the Connected System's name, {2}: what the rule compares (ComparisonEquals), {3}: the matched values (quoted, comma separated), {4}: the name of the Metaverse Object it is joined to, {5}: that object's type, {6}: ProvisioningHeldWasNot or ProvisioningHeldWouldNot.</comment>
+  </data>
+  <data name="ProvisioningHeldWasNot" xml:space="preserve">
+    <value>it was neither joined nor provisioned</value>
+    <comment>The outcome inside ProvisioningMatchHeld. Lower case, no full stop. The German is a main clause with the verb first, because it follows 'daher'.</comment>
+  </data>
+  <data name="ProvisioningHeldWouldNot" xml:space="preserve">
+    <value>a synchronisation would neither join nor provision it</value>
+    <comment>The outcome inside ProvisioningMatchHeld, when a preview describes what a synchronisation would do. Lower case, no full stop.</comment>
+  </data>
 </root>

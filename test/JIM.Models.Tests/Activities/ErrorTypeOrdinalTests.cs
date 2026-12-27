@@ -87,7 +87,9 @@ public class ErrorTypeOrdinalTests
         // Two export Synchronisation Rules cover one object in one Connected System and Object Type (#2820).
         [ActivityRunProfileExecutionItemErrorType.ExportRuleOverlap] = 41,
         // In-scope import Synchronisation Rules would project one object into different Metaverse Object Types (#2823).
-        [ActivityRunProfileExecutionItemErrorType.ProjectionTypeConflict] = 42
+        [ActivityRunProfileExecutionItemErrorType.ProjectionTypeConflict] = 42,
+        // An in-scope import Synchronisation Rule is for another type than the joined Metaverse Object's (#3391).
+        [ActivityRunProfileExecutionItemErrorType.MetaverseObjectTypeConflict] = 43
     };
 
     [Test]

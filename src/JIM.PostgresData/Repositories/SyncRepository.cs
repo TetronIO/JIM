@@ -456,6 +456,13 @@ public partial class SyncRepository : ISyncRepository
             : await MetaverseObjectRawReader.ReadAsync(_context, [.. metaverseObjectIds.Distinct()]);
     }
 
+    public Task<IReadOnlyList<(object Value, Guid ConnectedSystemObjectId, int MetaverseObjectTypeId)>> GetExportMatchJoinedObjectsAsync(int connectedSystemId, int connectedSystemObjectTypeId, string connectedSystemAttributeName, AttributeDataType dataType, bool caseSensitive, IReadOnlyCollection<object> values)
+        => _repo.ConnectedSystems.GetExportMatchJoinedObjectsAsync(connectedSystemId, connectedSystemObjectTypeId, connectedSystemAttributeName, dataType, caseSensitive, values);
+
+    public IAsyncEnumerable<(Guid ConnectedSystemObjectId, IReadOnlyList<ConnectedSystemObjectAttributeValue> Values)> StreamConnectedSystemObjectValuesJoinedToOtherTypes(
+        int connectedSystemId, int connectedSystemObjectTypeId, IReadOnlyCollection<int> attributeIds, int metaverseObjectTypeId)
+        => _repo.ConnectedSystems.StreamConnectedSystemObjectValuesJoinedToOtherTypes(connectedSystemId, connectedSystemObjectTypeId, attributeIds, metaverseObjectTypeId);
+
     public IAsyncEnumerable<(Guid ConnectedSystemObjectId, IReadOnlyList<ConnectedSystemObjectAttributeValue> Values)> StreamUnjoinedConnectedSystemObjectValues(
         int connectedSystemId, int connectedSystemObjectTypeId, IReadOnlyCollection<int> attributeIds)
         => _repo.ConnectedSystems.StreamUnjoinedConnectedSystemObjectValues(connectedSystemId, connectedSystemObjectTypeId, attributeIds);

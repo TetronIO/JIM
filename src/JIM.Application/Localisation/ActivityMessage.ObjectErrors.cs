@@ -114,6 +114,41 @@ public static partial class ActivityMessage
                 listed, ImportOutcome(previewing));
     }
 
+    /// <summary>
+    /// In-scope import Synchronisation Rules are for another Metaverse Object Type than the Metaverse Object the object is
+    /// joined to, or matches (#3391).
+    /// </summary>
+    /// <param name="metaverseObjectName">The Metaverse Object, by name or id.</param>
+    /// <param name="metaverseObjectTypeName">The Metaverse Object's type.</param>
+    /// <param name="rules">Each rule for another type: its name, and the type it is for.</param>
+    /// <param name="joined">Whether the object is joined already, rather than matching the Metaverse Object.</param>
+    /// <param name="previewing">Whether a preview describes what a synchronisation would do.</param>
+    public static JimMessage MetaverseObjectTypeConflict(string metaverseObjectName, string metaverseObjectTypeName,
+        IEnumerable<(string RuleName, string? MetaverseObjectTypeName)> rules, bool joined, bool previewing)
+    {
+        var items = rules
+            .Select(rule => Create(nameof(ActivityMessages.MetaverseObjectTypeConflictItem), rule.RuleName, rule.MetaverseObjectTypeName))
+            .Aggregate((all, next) => Create(nameof(ActivityMessages.JoinedBySemicolon), all, next));
+        return joined
+            ? Create(nameof(ActivityMessages.MetaverseObjectTypeConflictJoined), metaverseObjectName, metaverseObjectTypeName, items,
+                Create(previewing ? nameof(ActivityMessages.MetaverseObjectTypeConflictWouldNot) : nameof(ActivityMessages.MetaverseObjectTypeConflictWasNot)))
+            : Create(nameof(ActivityMessages.MetaverseObjectTypeConflictMatched), metaverseObjectName, metaverseObjectTypeName, items, ImportOutcome(previewing));
+    }
+
+    /// <summary>The only object export matching found is joined to a Metaverse Object of another type (#3391).</summary>
+    /// <param name="connectedSystemObjectName">The object found, by name or id.</param>
+    /// <param name="connectedSystemName">The Connected System it is in.</param>
+    /// <param name="comparison">What the matching rule compares.</param>
+    /// <param name="values">The values matched on, already quoted.</param>
+    /// <param name="holderName">The Metaverse Object it is joined to, by name or id.</param>
+    /// <param name="holderTypeName">That Metaverse Object's type.</param>
+    /// <param name="previewing">Whether a preview describes what a synchronisation would do.</param>
+    public static JimMessage ProvisioningMatchHeld(string connectedSystemObjectName, string connectedSystemName, MessageArgument comparison,
+        IReadOnlyList<string> values, string holderName, string holderTypeName, bool previewing) =>
+        Create(nameof(ActivityMessages.ProvisioningMatchHeld), connectedSystemObjectName, connectedSystemName, comparison, MatchedValues(values, 0),
+            holderName, holderTypeName,
+            Create(previewing ? nameof(ActivityMessages.ProvisioningHeldWouldNot) : nameof(ActivityMessages.ProvisioningHeldWasNot)));
+
     private static JimMessage ImportOutcome(bool previewing) =>
         Create(previewing ? nameof(ActivityMessages.ImportOutcomeWouldNot) : nameof(ActivityMessages.ImportOutcomeWasNot));
 

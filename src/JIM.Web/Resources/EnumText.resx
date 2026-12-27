@@ -190,6 +190,9 @@
   <data name="ActivityRunProfileExecutionItemErrorType_ProjectionTypeConflict" xml:space="preserve">
     <value>Projection Type Conflict</value>
   </data>
+  <data name="ActivityRunProfileExecutionItemErrorType_MetaverseObjectTypeConflict" xml:space="preserve">
+    <value>Metaverse Object Type Conflict</value>
+  </data>
   <data name="ActivityTargetCategory_Configuration" xml:space="preserve">
     <value>Configuration</value>
   </data>

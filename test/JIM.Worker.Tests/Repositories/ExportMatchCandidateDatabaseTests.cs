@@ -725,4 +725,76 @@ public class ExportMatchCandidateDatabaseTests
     }
 
     #endregion
+
+    #region Joined objects (#3391)
+
+    [TestCase(true, "E12345")]
+    [TestCase(false, "e12345")]
+    public async Task GetExportMatchJoinedObjectsAsync_ReturnsJoinedNormalObjectsWithTheirMetaverseObjectsTypeAsync(bool caseSensitive, string sought)
+    {
+        await using var seed = NewContext();
+        var seeded = await SeedJoinedToTwoTypesAsync(seed);
+
+        await using var ctx = NewContext();
+        var result = await new PostgresDataRepository(ctx).ConnectedSystems.GetExportMatchJoinedObjectsAsync(
+            seeded.System.Id, seeded.Type.Id, seeded.Attribute.Name, AttributeDataType.Text, caseSensitive, values: [sought, "E-unknown"]);
+
+        Assert.That(result, Is.EquivalentTo(new[]
+        {
+            ((object)sought, seeded.UsersAccount.Id, seeded.User.Id),
+            ((object)sought, seeded.WorkloadsAccount.Id, seeded.Workload.Id)
+        }));
+    }
+
+    [Test]
+    public async Task GetExportMatchJoinedObjectsAsync_NoValues_ReturnsNothingAsync()
+    {
+        await using var ctx = NewContext();
+
+        var result = await new PostgresDataRepository(ctx).ConnectedSystems.GetExportMatchJoinedObjectsAsync(
+            1, 1, "employeeId", AttributeDataType.Text, caseSensitive: true, values: []);
+
+        Assert.That(result, Is.Empty);
+    }
+
+    [Test]
+    public async Task StreamConnectedSystemObjectValuesJoinedToOtherTypes_StreamsOnlyThoseJoinedToAnotherTypeAsync()
+    {
+        await using var seed = NewContext();
+        var seeded = await SeedJoinedToTwoTypesAsync(seed);
+
+        await using var ctx = NewContext();
+        var streamed = new List<(Guid Id, string? Value)>();
+        await foreach (var (id, values) in new PostgresDataRepository(ctx).ConnectedSystems.StreamConnectedSystemObjectValuesJoinedToOtherTypes(
+                           seeded.System.Id, seeded.Type.Id, [seeded.Attribute.Id], seeded.Workload.Id))
+            streamed.Add((id, values.Single().StringValue));
+
+        Assert.That(streamed, Is.EqualTo(new[] { (seeded.UsersAccount.Id, (string?)"E12345") }));
+    }
+
+    /// <summary>
+    /// An account joined to a User and one joined to a Workload, all holding E12345, beside an unjoined one, one still
+    /// waiting to be provisioned and one the system no longer has.
+    /// </summary>
+    private static async Task<(ConnectedSystem System, ConnectedSystemObjectType Type, ConnectedSystemObjectTypeAttribute Attribute,
+        MetaverseObjectType User, MetaverseObjectType Workload, ConnectedSystemObject UsersAccount, ConnectedSystemObject WorkloadsAccount)>
+        SeedJoinedToTwoTypesAsync(JimDbContext seed)
+    {
+        var (system, type, attribute) = await SeedSystemAndTypeAsync(seed, AttributeDataType.Text);
+        var user = new MetaverseObjectType { Name = "User", PluralName = "Users", BuiltIn = true };
+        var workload = new MetaverseObjectType { Name = "Workload", PluralName = "Workloads", BuiltIn = true };
+        var holders = new[] { user, workload, user, user }.Select(holderType => new MetaverseObject { Type = holderType }).ToList();
+        seed.AddRange(holders);
+        await seed.SaveChangesAsync();
+
+        var usersAccount = CreateCso(system, type, attribute, "E12345", metaverseObjectId: holders[0].Id);
+        var workloadsAccount = CreateCso(system, type, attribute, "E12345", metaverseObjectId: holders[1].Id);
+        seed.AddRange(usersAccount, workloadsAccount, CreateCso(system, type, attribute, "E12345"),
+            CreateCso(system, type, attribute, "E12345", ConnectedSystemObjectStatus.PendingProvisioning, holders[2].Id),
+            CreateCso(system, type, attribute, "E12345", ConnectedSystemObjectStatus.Obsolete, holders[3].Id));
+        await seed.SaveChangesAsync();
+        return (system, type, attribute, user, workload, usersAccount, workloadsAccount);
+    }
+
+    #endregion
 }

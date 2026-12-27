@@ -303,6 +303,15 @@ public class ObjectMatchingPreviewAdapter : IConfigurationChangePreviewAdapter
         if (outcome.Kind != MatchKind.Match || outcome.Checks == null)
             return outcome;
 
+        // An import rule for another type also covers the object: the run refuses the join (#3391).
+        if (outcome.MetaverseObject is { } matched)
+        {
+            var conflicts = SyncEngine.GetMetaverseObjectTypeConflicts(scopedImportRules, importRules, matched.Type);
+            if (conflicts.Count > 0)
+                return new MatchOutcome(MatchKind.Failed, null, [],
+                    SyncEngine.DescribeMetaverseObjectTypeConflict(conflicts, matched, joined: false, previewing: true).ToEnglish());
+        }
+
         // The identity already has an object from this system: the run refuses the join (#3325), before it looks for a
         // shared match, unless that object is still waiting for a Create the system never accepted (#3318).
         if (outcome.MetaverseObject is { } identity &&
@@ -408,7 +417,7 @@ public class ObjectMatchingPreviewAdapter : IConfigurationChangePreviewAdapter
 
     /// <summary>
     /// The rules that would be evaluated for this object, one group per evaluation. In Simple mode that is the object
-    /// type's own rules, as one group with no import rule; in Advanced mode it is each in-scope import rule's rules, in
+    /// type's own rules, those for the types its in-scope import rules are for, as one group with no import rule; in Advanced mode it is each in-scope import rule's rules, in
     /// name order, each searching that rule's Metaverse Object Type, which is how the synchronisation processor
     /// resolves them.
     /// </summary>
@@ -420,11 +429,9 @@ public class ObjectMatchingPreviewAdapter : IConfigurationChangePreviewAdapter
     {
         if (proposal.Mode == ObjectMatchingRuleMode.ConnectedSystem)
         {
-            List<ObjectMatchingRule> typeRules =
-            [
-                .. proposal.RulesFor(cso.TypeId, syncRuleId: null)
-                    .Select(rule => Materialise(rule, configuration, fallback: null))
-            ];
+            // Only an Object Type an import rule covering the object is for is searched (#3391).
+            var typeRules = SyncEngine.SelectConnectedSystemModeMatchingRules(
+                proposal.RulesFor(cso.TypeId, syncRuleId: null).Select(rule => Materialise(rule, configuration, fallback: null)), scopedImportRules);
             return typeRules.Count == 0 ? [] : [(null, typeRules)];
         }
 

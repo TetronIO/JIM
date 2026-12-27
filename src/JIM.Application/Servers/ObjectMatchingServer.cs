@@ -740,7 +740,7 @@ public class ObjectMatchingServer
     /// synchronisation reached would take the identity. This looks from the Metaverse Object's side as export matching
     /// does: the Connected System Objects of <paramref name="joiningObject"/>'s Object Type, unjoined and Normal, holding a
     /// value the Metaverse Object holds for <paramref name="match"/>'s rule, and which an import join would try: in scope
-    /// of <paramref name="matchingSyncRule"/>, or in Connected System mode not out of scope of every import rule. Null when
+    /// of <paramref name="matchingSyncRule"/>, or in Connected System mode of an import rule for the match's type. Null when
     /// there are none, and the join may go ahead.
     /// <para>
     /// The lookup reads the database, as export matching's does, so it decides alike whether the other object is on this
@@ -843,7 +843,7 @@ public class ObjectMatchingServer
 
             loaded++;
             var other = await repository.GetConnectedSystemObjectForExportMatchAsync(id);
-            if (other != null && WouldTryToJoin(other, importSyncRules, matchingSyncRule))
+            if (other != null && WouldTryToJoin(other, importSyncRules, matchingSyncRule, match.MetaverseObject.Type.Id))
                 others.Add(other);
         }
 
@@ -860,12 +860,12 @@ public class ObjectMatchingServer
 
     /// <summary>
     /// Whether an import join would try to join <paramref name="other"/> (#3327): in Synchronisation Rule mode, when it is
-    /// in scope of the rule whose Object Matching Rule found the match; in Connected System mode, unless it is out of scope
-    /// of every import rule for the type, which the synchronisation handles as out of scope and never joins. An object
+    /// in scope of the rule whose Object Matching Rule found the match; in Connected System mode, when it is in scope of an
+    /// import rule for the matched Metaverse Object's type (#3391), or the Object Type has no import rules. An object
     /// whose scope cannot be decided is counted: the synchronisation would not join it either, so it is not left to the
     /// joining object to claim the identity it may own.
     /// </summary>
-    private bool WouldTryToJoin(ConnectedSystemObject other, IReadOnlyList<SyncRule> importSyncRules, SyncRule? matchingSyncRule)
+    private bool WouldTryToJoin(ConnectedSystemObject other, IReadOnlyList<SyncRule> importSyncRules, SyncRule? matchingSyncRule, int metaverseObjectTypeId)
     {
         bool InScope(SyncRule syncRule) =>
             syncRule.ObjectScopingCriteriaGroups.Count == 0 || Application.ScopingEvaluation.IsCsoInScopeForImportRule(other, syncRule);
@@ -875,7 +875,8 @@ public class ObjectMatchingServer
             if (matchingSyncRule != null)
                 return InScope(matchingSyncRule);
 
-            return importSyncRules.Count == 0 || importSyncRules.Any(InScope);
+            return importSyncRules.Count == 0 ||
+                importSyncRules.Any(syncRule => syncRule.ResolveMetaverseObjectTypeId() == metaverseObjectTypeId && InScope(syncRule));
         }
         catch (ScopingCriterionFailedException ex)
         {
@@ -1019,14 +1020,17 @@ public class ObjectMatchingServer
     /// <summary>
     /// The values an ambiguous match was made on, each in quotes, and how many more there were beyond the first ten shown.
     /// </summary>
-    private static (IReadOnlyList<string> Values, int More) QuotedMatchValues(MultipleMatchesException ambiguity)
+    private static (IReadOnlyList<string> Values, int More) QuotedMatchValues(MultipleMatchesException ambiguity) =>
+        QuotedMatchValues(ambiguity.MatchValues);
+
+    private static (IReadOnlyList<string> Values, int More) QuotedMatchValues(IReadOnlyList<object> matchValues)
     {
         const int maxValuesShown = 10;
-        var values = ambiguity.MatchValues
+        var values = matchValues
             .Take(maxValuesShown)
             .Select(value => $"\"{Convert.ToString(value, CultureInfo.InvariantCulture)}\"")
             .ToList();
-        return (values, Math.Max(0, ambiguity.MatchValues.Count - maxValuesShown));
+        return (values, Math.Max(0, matchValues.Count - maxValuesShown));
     }
 
     /// <summary>
@@ -1077,6 +1081,8 @@ public class ObjectMatchingServer
     /// <returns>The match, or null if no rule found one.</returns>
     /// <exception cref="MultipleMatchesException">A rule's values find more than one Connected System Object.</exception>
     /// <exception cref="ObjectMatchingRuleFailedException">A rule cannot be worked out for this Metaverse Object.</exception>
+    /// <exception cref="MatchHeldByAnotherTypeException">No rule finds an unjoined object, and one finds an object joined to
+    /// a Metaverse Object of another type (#3391).</exception>
     public Task<ExportMatch?> FindMatchingConnectedSystemObjectAsync(
         MetaverseObject metaverseObject,
         ConnectedSystem connectedSystem,
@@ -1084,9 +1090,10 @@ public class ObjectMatchingServer
         List<ObjectMatchingRule> matchingRules,
         ExportMatchCandidates? prefetched = null,
         IDictionary<(int ObjectMatchingRuleId, int ConnectedSystemObjectTypeId), ExpressionMatchValueIndex>? expressionIndexes = null,
-        IDictionary<(int ObjectMatchingRuleId, int ConnectedSystemObjectTypeId), ExportMatchHeldObjects>? heldObjects = null)
+        IDictionary<(int ObjectMatchingRuleId, int ConnectedSystemObjectTypeId), ExportMatchHeldObjects>? heldObjects = null,
+        IDictionary<(int ObjectMatchingRuleId, int ConnectedSystemObjectTypeId, int MetaverseObjectTypeId), ExpressionMatchValueIndex>? joinedExpressionIndexes = null)
         => FindMatchingConnectedSystemObjectAsync(
-            Application.SyncRepo, metaverseObject, connectedSystem, connectedSystemObjectType, matchingRules, prefetched, expressionIndexes, heldObjects);
+            Application.SyncRepo, metaverseObject, connectedSystem, connectedSystemObjectType, matchingRules, prefetched, expressionIndexes, heldObjects, joinedExpressionIndexes);
 
     /// <summary>
     /// As <see cref="FindMatchingConnectedSystemObjectAsync(MetaverseObject, ConnectedSystem, ConnectedSystemObjectType, List{ObjectMatchingRule}, ExportMatchCandidates?)"/>,
@@ -1101,7 +1108,8 @@ public class ObjectMatchingServer
         List<ObjectMatchingRule> matchingRules,
         ExportMatchCandidates? prefetched = null,
         IDictionary<(int ObjectMatchingRuleId, int ConnectedSystemObjectTypeId), ExpressionMatchValueIndex>? expressionIndexes = null,
-        IDictionary<(int ObjectMatchingRuleId, int ConnectedSystemObjectTypeId), ExportMatchHeldObjects>? heldObjects = null)
+        IDictionary<(int ObjectMatchingRuleId, int ConnectedSystemObjectTypeId), ExportMatchHeldObjects>? heldObjects = null,
+        IDictionary<(int ObjectMatchingRuleId, int ConnectedSystemObjectTypeId, int MetaverseObjectTypeId), ExpressionMatchValueIndex>? joinedExpressionIndexes = null)
     {
         if (matchingRules.Count == 0)
         {
@@ -1113,6 +1121,7 @@ public class ObjectMatchingServer
         // tried. A rule that cannot be worked out, or whose values find more than one Connected System Object, stops
         // the Metaverse Object, because provisioning it anyway would create the duplicate matching exists to prevent,
         // and joining whichever object came first would hand the identity an account by accident.
+        (ObjectMatchingRule Rule, Guid ConnectedSystemObjectId, IReadOnlyList<object> Values)? held = null;
         foreach (var matchingRule in matchingRules.OrderBy(r => r.Order))
         {
             var resolved = ExportMatchingValue.Resolve(metaverseObject, matchingRule);
@@ -1205,10 +1214,17 @@ public class ObjectMatchingServer
                 // lookups find their accounts never reads the target for it.
                 if (resolved.Expression == null)
                 {
-                    var held = await GetHeldObjectsAsync(repository, matchingRule, connectedSystem, connectedSystemObjectType, heldObjects);
-                    if (held.First is var (heldId, heldReason))
-                        throw CannotRuleOut(matchingRule, "The rule", held.Count, connectedSystem, heldId, heldReason, resolved);
+                    var otherwiseTyped = await GetHeldObjectsAsync(repository, matchingRule, connectedSystem, connectedSystemObjectType, heldObjects);
+                    if (otherwiseTyped.First is var (heldId, heldReason))
+                        throw CannotRuleOut(matchingRule, "The rule", otherwiseTyped.Count, connectedSystem, heldId, heldReason, resolved);
                 }
+
+                // An object of another type may hold the account the rule describes (#3391). A later rule may still find an
+                // unjoined one, so this stops the Metaverse Object only once every rule has been tried.
+                if (held == null && metaverseObject.Type != null &&
+                    await FindJoinedToAnotherTypeAsync(repository, matchingRule, resolved, metaverseObject.Type.Id, connectedSystem, connectedSystemObjectType,
+                        prefetched, joinedExpressionIndexes) is { } joined)
+                    held = (matchingRule, joined.ConnectedSystemObjectId, joined.Values);
 
                 continue;
             }
@@ -1231,8 +1247,84 @@ public class ObjectMatchingServer
             return new ExportMatch(match, matchingRule, MatchedOn(match.Id));
         }
 
+        if (held is var (heldRule, heldObjectId, heldValues))
+            await ThrowIfHeldByAnotherTypeAsync(repository, metaverseObject, connectedSystem, connectedSystemObjectType, heldRule, heldObjectId, heldValues);
+
         return null;
     }
+
+    /// <summary>
+    /// The first object the rule's values find that is joined to a Metaverse Object of another type (#3391), with the
+    /// values that found it; null when there is none. Read from the page's prefetch where it covers the Metaverse Object,
+    /// from an index for a rule that computes its value with an expression, else by a query.
+    /// </summary>
+    private async Task<(Guid ConnectedSystemObjectId, IReadOnlyList<object> Values)?> FindJoinedToAnotherTypeAsync(
+        ISyncRepository repository, ObjectMatchingRule rule, ExportMatchingValue resolved, int metaverseObjectTypeId,
+        ConnectedSystem connectedSystem, ConnectedSystemObjectType objectType, ExportMatchCandidates? prefetched,
+        IDictionary<(int ObjectMatchingRuleId, int ConnectedSystemObjectTypeId, int MetaverseObjectTypeId), ExpressionMatchValueIndex>? runIndexes)
+    {
+        List<(object Value, Guid Id)> found;
+        if (resolved.Expression != null)
+        {
+            var key = (rule.Id, objectType.Id, metaverseObjectTypeId);
+            if (runIndexes == null || !runIndexes.TryGetValue(key, out var index))
+            {
+                index = await BuildExpressionMatchIndexAsync(repository, rule, connectedSystem, objectType, joinedToOtherThanTypeId: metaverseObjectTypeId);
+                if (runIndexes != null)
+                    runIndexes[key] = index;
+            }
+
+            found = [.. resolved.Values.SelectMany(value => index.GetCandidates(value).Select(id => (value, id)))];
+        }
+        else if (prefetched != null)
+        {
+            found = [.. resolved.Values.SelectMany(value => prefetched.GetJoinedToOtherTypes(rule.Id, value, metaverseObjectTypeId).Select(id => (value, id)))];
+        }
+        else
+        {
+            found = (await repository.GetExportMatchJoinedObjectsAsync(connectedSystem.Id, objectType.Id, resolved.ConnectedSystemAttributeName!,
+                    resolved.DataType, resolved.CaseSensitive, resolved.Values))
+                .Where(match => match.MetaverseObjectTypeId != metaverseObjectTypeId)
+                .Select(match => (match.Value, match.ConnectedSystemObjectId))
+                .ToList();
+        }
+
+        if (found.Count == 0)
+            return null;
+
+        var firstId = found[0].Id;
+        return (firstId, found.Where(match => match.Id == firstId).Select(match => match.Value).Distinct().ToList());
+    }
+
+    /// <summary>
+    /// Loads the object and the Metaverse Object holding it, and stops the Metaverse Object being matched (#3391), unless
+    /// the object has left that Metaverse Object since it was looked up.
+    /// </summary>
+    private static async Task ThrowIfHeldByAnotherTypeAsync(ISyncRepository repository, MetaverseObject metaverseObject, ConnectedSystem connectedSystem,
+        ConnectedSystemObjectType objectType, ObjectMatchingRule rule, Guid connectedSystemObjectId, IReadOnlyList<object> values)
+    {
+        var found = (await repository.GetConnectedSystemObjectsCoreByIdsNoTrackingAsync(connectedSystem.Id, [connectedSystemObjectId])).FirstOrDefault();
+        var holder = found?.MetaverseObjectId is { } holderId
+            ? (await repository.GetMetaverseObjectsByIdsNoTrackingAsync([holderId])).FirstOrDefault()
+            : null;
+        if (found == null || holder?.Type == null || holder.Type.Id == metaverseObject.Type.Id)
+        {
+            Log.Warning("ThrowIfHeldByAnotherTypeAsync: CSO {CsoId} matched MVO {MvoId} while joined to an object of another type, and no longer is; it is not held against provisioning",
+                connectedSystemObjectId, metaverseObject.Id);
+            return;
+        }
+
+        throw new MatchHeldByAnotherTypeException(rule, found, holder, values,
+            DescribeCandidates([found], connectedSystem, objectType, rule, _ => FormatValues(values), 1)[0]);
+    }
+
+    /// <summary>What a match held by a Metaverse Object of another type records (#3391).</summary>
+    /// <param name="held">The match.</param>
+    /// <param name="connectedSystemName">The Connected System the object is in.</param>
+    /// <param name="previewing">Whether a preview is describing what a synchronisation would do.</param>
+    public static JimMessage DescribeHeldMatch(MatchHeldByAnotherTypeException held, string connectedSystemName, bool previewing = false) =>
+        ActivityMessage.ProvisioningMatchHeld(held.Candidate.DisplayNameSnapshot ?? held.ConnectedSystemObject.Id.ToString(), connectedSystemName,
+            held.Rule.DescribeComparisonMessage(), QuotedMatchValues(held.MatchValues).Values, held.Holder.NameOrId, held.Holder.Type.Name, previewing);
 
     /// <summary>
     /// Why a lookup that found nothing cannot be trusted (#2052, #2323): the rule could not be worked out for
@@ -1342,11 +1434,18 @@ public class ObjectMatchingServer
     /// Works the rule's expression out for every unjoined, Normal object of the type, reading only the attributes it
     /// reads, through the same resolver the import join uses, so the two directions agree on what a rule computes.
     /// </summary>
+    /// <param name="repository">The repository to read through.</param>
+    /// <param name="rule">The expression-sourced rule.</param>
+    /// <param name="connectedSystem">The Connected System searched.</param>
+    /// <param name="objectType">The Object Type searched.</param>
+    /// <param name="joinedToOtherThanTypeId">When given, the objects joined to a Metaverse Object of any other type are
+    /// indexed instead of the unjoined ones (#3391).</param>
     private async Task<ExpressionMatchValueIndex> BuildExpressionMatchIndexAsync(
         ISyncRepository repository,
         ObjectMatchingRule rule,
         ConnectedSystem connectedSystem,
-        ConnectedSystemObjectType objectType)
+        ConnectedSystemObjectType objectType,
+        int? joinedToOtherThanTypeId = null)
     {
         using var span = JIM.Application.Diagnostics.Diagnostics.Sync.StartSpan("BuildExpressionMatchIndex");
         var expression = rule.Sources[0].Expression;
@@ -1360,7 +1459,10 @@ public class ObjectMatchingServer
 
         var index = new ExpressionMatchValueIndex(rule.CaseSensitive);
         var objectCount = 0;
-        await foreach (var (id, values) in repository.StreamUnjoinedConnectedSystemObjectValues(connectedSystem.Id, objectType.Id, attributeIds))
+        var population = joinedToOtherThanTypeId is { } typeId
+            ? repository.StreamConnectedSystemObjectValuesJoinedToOtherTypes(connectedSystem.Id, objectType.Id, attributeIds, typeId)
+            : repository.StreamUnjoinedConnectedSystemObjectValues(connectedSystem.Id, objectType.Id, attributeIds);
+        await foreach (var (id, values) in population)
         {
             objectCount++;
             MatchValueResolution resolution;
@@ -1394,8 +1496,8 @@ public class ObjectMatchingServer
         span.SetTag("objectCount", objectCount);
         span.SetTag("uncheckableCount", index.UncheckableCount);
         span.SetSuccess();
-        Log.Information("BuildExpressionMatchIndexAsync: Object Matching Rule {RuleId} worked out for {ObjectCount} unjoined object(s) of type {TypeId} in Connected System {ConnectedSystemId}; {UncheckableCount} could not be worked out",
-            rule.Id, objectCount, objectType.Id, connectedSystem.Id, index.UncheckableCount);
+        Log.Information("BuildExpressionMatchIndexAsync: Object Matching Rule {RuleId} worked out for {ObjectCount} {Population} object(s) of type {TypeId} in Connected System {ConnectedSystemId}; {UncheckableCount} could not be worked out",
+            rule.Id, objectCount, joinedToOtherThanTypeId == null ? "unjoined" : "joined", objectType.Id, connectedSystem.Id, index.UncheckableCount);
         return index;
     }
 

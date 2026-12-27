@@ -245,6 +245,12 @@ public interface ISyncServer
     /// </summary>
     bool IsCsoInScopeForImportRule(ConnectedSystemObject cso, SyncRule importRule);
 
+    /// <summary>
+    /// Whether the Metaverse Object, as given, is in scope of the export rule. <paramref name="connections"/> answers the
+    /// rule's connection criteria (<see cref="ReadExportConnectionsAsync"/>).
+    /// </summary>
+    bool IsMvoInScopeForExportRule(MetaverseObject mvo, SyncRule exportRule, MetaverseObjectConnections? connections);
+
     #endregion
 
     #region Drift Detection

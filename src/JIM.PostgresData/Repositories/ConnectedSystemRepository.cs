@@ -8234,6 +8234,36 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
         bool caseSensitive,
         IReadOnlyCollection<object> values)
     {
+        var rows = await QueryExportMatchesAsync(connectedSystemId, connectedSystemObjectTypeId, connectedSystemAttributeName, dataType, caseSensitive, values, joined: false);
+        return rows.ConvertAll(row => (row.Value, row.ConnectedSystemObjectId));
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<(object Value, Guid ConnectedSystemObjectId, int MetaverseObjectTypeId)>> GetExportMatchJoinedObjectsAsync(
+        int connectedSystemId,
+        int connectedSystemObjectTypeId,
+        string connectedSystemAttributeName,
+        AttributeDataType dataType,
+        bool caseSensitive,
+        IReadOnlyCollection<object> values)
+    {
+        var rows = await QueryExportMatchesAsync(connectedSystemId, connectedSystemObjectTypeId, connectedSystemAttributeName, dataType, caseSensitive, values, joined: true);
+        return rows.ConvertAll(row => (row.Value, row.ConnectedSystemObjectId, row.MetaverseObjectTypeId!.Value));
+    }
+
+    /// <summary>
+    /// The one query behind <see cref="GetExportMatchCandidateIdsAsync"/> and <see cref="GetExportMatchJoinedObjectsAsync"/>,
+    /// so the two cannot compare a value differently.
+    /// </summary>
+    private async Task<List<(object Value, Guid ConnectedSystemObjectId, int? MetaverseObjectTypeId)>> QueryExportMatchesAsync(
+        int connectedSystemId,
+        int connectedSystemObjectTypeId,
+        string connectedSystemAttributeName,
+        AttributeDataType dataType,
+        bool caseSensitive,
+        IReadOnlyCollection<object> values,
+        bool joined)
+    {
         if (values.Count == 0)
             return [];
 
@@ -8276,15 +8306,21 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
                 throw new ArgumentException($"Attribute type {dataType} is not supported for export match candidate lookup.", nameof(dataType));
         }
 
+        var typeColumn = joined ? """, mvo."TypeId" AS "MetaverseObjectTypeId" """ : string.Empty;
+        var joinPredicate = joined
+            ? """JOIN "MetaverseObjects" mvo ON mvo."Id" = cso."MetaverseObjectId" """
+            : string.Empty;
+        var unjoinedPredicate = joined ? string.Empty : """AND cso."MetaverseObjectId" IS NULL""";
         var sql = $"""
-            SELECT DISTINCT v.input AS "Value", cso."Id" AS "ConnectedSystemObjectId"
+            SELECT DISTINCT v.input AS "Value", cso."Id" AS "ConnectedSystemObjectId"{typeColumn}
             FROM unnest(@values) AS v(input)
             JOIN "ConnectedSystemObjectAttributeValues" av ON {comparisonPredicate}
             JOIN "ConnectedSystemAttributes" attr ON attr."Id" = av."AttributeId" AND attr."Name" = @attributeName
             JOIN "ConnectedSystemObjects" cso ON cso."Id" = av."ConnectedSystemObjectId"
+            {joinPredicate}
             WHERE cso."ConnectedSystemId" = @connectedSystemId
               AND cso."TypeId" = @connectedSystemObjectTypeId
-              AND cso."MetaverseObjectId" IS NULL
+              {unjoinedPredicate}
               AND cso."Status" = @status
             ORDER BY v.input, cso."Id"
             """;
@@ -8300,7 +8336,7 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
         command.Parameters.Add(new NpgsqlParameter("connectedSystemObjectTypeId", NpgsqlTypes.NpgsqlDbType.Integer) { Value = connectedSystemObjectTypeId });
         command.Parameters.Add(new NpgsqlParameter("status", NpgsqlTypes.NpgsqlDbType.Integer) { Value = (int)ConnectedSystemObjectStatus.Normal });
 
-        var results = new List<(object Value, Guid ConnectedSystemObjectId)>();
+        var results = new List<(object Value, Guid ConnectedSystemObjectId, int? MetaverseObjectTypeId)>();
         await using var reader = await command.ExecuteReaderAsync();
         while (await reader.ReadAsync())
         {
@@ -8313,22 +8349,38 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
                 AttributeDataType.Guid => reader.GetGuid(0),
                 _ => throw new ArgumentException($"Attribute type {dataType} is not supported for export match candidate lookup.", nameof(dataType))
             };
-            results.Add((value, reader.GetGuid(1)));
+            results.Add((value, reader.GetGuid(1), joined ? reader.GetInt32(2) : null));
         }
 
         return results;
     }
 
     /// <inheritdoc />
+    public IAsyncEnumerable<(Guid ConnectedSystemObjectId, IReadOnlyList<ConnectedSystemObjectAttributeValue> Values)> StreamUnjoinedConnectedSystemObjectValues(
+        int connectedSystemId, int connectedSystemObjectTypeId, IReadOnlyCollection<int> attributeIds) =>
+        StreamExportMatchValuesAsync(connectedSystemId, connectedSystemObjectTypeId, attributeIds, joinedToOtherThanTypeId: null);
+
+    /// <inheritdoc />
+    public IAsyncEnumerable<(Guid ConnectedSystemObjectId, IReadOnlyList<ConnectedSystemObjectAttributeValue> Values)> StreamConnectedSystemObjectValuesJoinedToOtherTypes(
+        int connectedSystemId, int connectedSystemObjectTypeId, IReadOnlyCollection<int> attributeIds, int metaverseObjectTypeId) =>
+        StreamExportMatchValuesAsync(connectedSystemId, connectedSystemObjectTypeId, attributeIds, metaverseObjectTypeId);
+
+    /// <summary>
+    /// The stream behind <see cref="StreamUnjoinedConnectedSystemObjectValues"/> (a null type) and
+    /// <see cref="StreamConnectedSystemObjectValuesJoinedToOtherTypes"/>.
+    /// </summary>
     /// <remarks>
     /// Raw Npgsql per the Worker Hot Path rule in <c>src/CLAUDE.md</c>: a read-side projection streamed from one query,
     /// so exempt from the raw-SQL BulkColumns rule. The left join keeps objects holding none of the attributes; values
     /// are ordered within an object by id so a multi-valued attribute reads the same way every run.
     /// </remarks>
-    public async IAsyncEnumerable<(Guid ConnectedSystemObjectId, IReadOnlyList<ConnectedSystemObjectAttributeValue> Values)> StreamUnjoinedConnectedSystemObjectValues(
-        int connectedSystemId, int connectedSystemObjectTypeId, IReadOnlyCollection<int> attributeIds)
+    private async IAsyncEnumerable<(Guid ConnectedSystemObjectId, IReadOnlyList<ConnectedSystemObjectAttributeValue> Values)> StreamExportMatchValuesAsync(
+        int connectedSystemId, int connectedSystemObjectTypeId, IReadOnlyCollection<int> attributeIds, int? joinedToOtherThanTypeId)
     {
-        const string sql = """
+        var joinPredicate = joinedToOtherThanTypeId.HasValue
+            ? """EXISTS (SELECT 1 FROM "MetaverseObjects" mvo WHERE mvo."Id" = cso."MetaverseObjectId" AND mvo."TypeId" <> @metaverseObjectTypeId)"""
+            : """cso."MetaverseObjectId" IS NULL""";
+        var sql = $"""
             SELECT cso."Id", av."Id", av."AttributeId", av."StringValue", av."IntValue", av."LongValue", av."DecimalValue",
                    av."DateTimeValue", av."BoolValue", av."GuidValue", av."ByteValue", av."ReferenceValueId",
                    av."UnresolvedReferenceValue"
@@ -8337,7 +8389,7 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
                 ON av."ConnectedSystemObjectId" = cso."Id" AND av."AttributeId" = ANY(@attributeIds)
             WHERE cso."ConnectedSystemId" = @connectedSystemId
               AND cso."TypeId" = @connectedSystemObjectTypeId
-              AND cso."MetaverseObjectId" IS NULL
+              AND {joinPredicate}
               AND cso."Status" = @status
             ORDER BY cso."Id", av."Id"
             """;
@@ -8351,6 +8403,8 @@ public partial class ConnectedSystemRepository : IConnectedSystemRepository
         command.Parameters.Add(new NpgsqlParameter("connectedSystemId", NpgsqlTypes.NpgsqlDbType.Integer) { Value = connectedSystemId });
         command.Parameters.Add(new NpgsqlParameter("connectedSystemObjectTypeId", NpgsqlTypes.NpgsqlDbType.Integer) { Value = connectedSystemObjectTypeId });
         command.Parameters.Add(new NpgsqlParameter("status", NpgsqlTypes.NpgsqlDbType.Integer) { Value = (int)ConnectedSystemObjectStatus.Normal });
+        if (joinedToOtherThanTypeId.HasValue)
+            command.Parameters.Add(new NpgsqlParameter("metaverseObjectTypeId", NpgsqlTypes.NpgsqlDbType.Integer) { Value = joinedToOtherThanTypeId.Value });
 
         await using var reader = await command.ExecuteReaderAsync();
         Guid? currentId = null;

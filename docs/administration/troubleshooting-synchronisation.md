@@ -93,6 +93,14 @@ The same message names creates or updates when those are what the limit holds ba
 
 **Check.** After the next import and synchronisation, the object's execution item records a join or a projection.
 
+## :material-link-variant-off: **Could Not Join Due To Existing Join**: `This Metaverse Object matches '...' in '...' on ..., but that object is already joined to '...', which is of another Metaverse Object Type (...)`
+
+**What it means.** Before provisioning, an export rule's Object Matching Rules found one account for the Metaverse Object, and an object of another Metaverse Object Type is joined to it: a new Workload whose account a User still holds, for example. JIM neither took the account nor created a second one. It tries again on every synchronisation, and reports this until you resolve it.
+
+**How to fix.** If the account belongs to this Metaverse Object, disconnect it from the one that holds it, or let that one be deleted; [Move Service Accounts to Workloads](../configuration/moving-to-workloads.md) does this for Users. If the two really have separate accounts, correct the data or the Object Matching Rule so that they do not match the same one.
+
+**Check.** After the next synchronisation, the Metaverse Object's execution item records the join, or the provisioning.
+
 ## :material-content-copy: **Duplicate Object**: `Duplicate external ID '...' found in the same import batch.`
 
 **What it means.** The Connected System returned two or more objects with the same External ID, so JIM imported none of them: it cannot tell which is the real one.
@@ -132,6 +140,16 @@ The same message names creates or updates when those are what the limit holds ba
 **How to fix.** Give the rules Scoping Criteria that never cover the same object, or have them project into one Metaverse Object Type; see [Several rules for the same objects](../configuration/scoping-criteria.md#several-rules-for-the-same-objects). Saving either rule while both are enabled warns you about the other.
 
 **Check.** After the next synchronisation, the object's execution item records a projection.
+
+## :material-shape-outline: **Metaverse Object Type Conflict**: `This object is joined to '...' (Metaverse Object Type ...), but is in scope of import Synchronisation Rules for another type: ...`
+
+**What it means.** The object is joined to a Metaverse Object of one type, and an import Synchronisation Rule for another type has it in scope. A rule never writes to an object of another type, so JIM changed nothing: the Metaverse Object keeps its values and its accounts. An object that is not joined yet, but matches a Metaverse Object while a rule for another type also covers it, is stopped the same way (`This object matches '...'`). The message names each rule and its type. The object takes no updates until you resolve it.
+
+**How to fix.** Give the rules Scoping Criteria that keep each to objects of its own type; see [Several rules for the same objects](../configuration/scoping-criteria.md#several-rules-for-the-same-objects). If the object should change type, a Metaverse Object cannot: release the object first, then let the rule for the new type project it, as [Move Service Accounts to Workloads](../configuration/moving-to-workloads.md) describes.
+
+If you are upgrading from v1.1.1 or earlier, where such a rule did write, check the target's [Pending Exports](../configuration/connected-systems.md) before you export. The synchronisation withdraws a deletion or disable that the conflict caused.
+
+**Check.** After the next synchronisation, the object has no Metaverse Object Type Conflict item.
 
 ## :material-filter-remove-outline: **Synchronisation Failed**: `The scoping criterion on '...' in the Synchronisation Rule '...' could not be evaluated, so this object's scope was left as it was.`
 

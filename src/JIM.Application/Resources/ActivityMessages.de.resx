@@ -1504,4 +1504,28 @@
   <data name="ExportRuleRecallObjectsNotFound" xml:space="preserve">
     <value>Anzahl der Objekte des verbundenen Systems, die die Synchronisierungsregel abdeckte und die nicht gefunden wurden, sodass nichts von ihnen zurückgenommen wurde: {0}. Ihre Kennungen stehen im Dienstprotokoll.</value>
   </data>
+  <data name="MetaverseObjectTypeConflictJoined" xml:space="preserve">
+    <value>Dieses Objekt ist mit „{0}“ (Metaverse-Objekttyp {1}) verknüpft, liegt aber im Geltungsbereich von Synchronisierungsregeln für den Import eines anderen Typs: {2}. Eine Regel schreibt nie in ein Objekt eines anderen Typs, daher {3}. Korrigieren Sie die Geltungsbereichskriterien der Regeln, sodass jede nur Objekte ihres eigenen Typs abdeckt, oder trennen Sie zuerst dieses Objekt, wenn es den Typ wechseln soll.</value>
+  </data>
+  <data name="MetaverseObjectTypeConflictMatched" xml:space="preserve">
+    <value>Dieses Objekt entspricht „{0}“ (Metaverse-Objekttyp {1}), liegt aber auch im Geltungsbereich von Synchronisierungsregeln für den Import eines anderen Typs: {2}. Eine Regel schreibt nie in ein Objekt eines anderen Typs, daher {3}. Korrigieren Sie die Geltungsbereichskriterien der Regeln, sodass jede nur Objekte ihres eigenen Typs abdeckt.</value>
+  </data>
+  <data name="MetaverseObjectTypeConflictItem" xml:space="preserve">
+    <value>„{0}“ gilt für {1}</value>
+  </data>
+  <data name="MetaverseObjectTypeConflictWasNot" xml:space="preserve">
+    <value>wurde am Metaverse-Objekt nichts geändert</value>
+  </data>
+  <data name="MetaverseObjectTypeConflictWouldNot" xml:space="preserve">
+    <value>würde eine Synchronisierung am Metaverse-Objekt nichts ändern</value>
+  </data>
+  <data name="ProvisioningMatchHeld" xml:space="preserve">
+    <value>Dieses Metaverse-Objekt entspricht „{0}“ in „{1}“ bei {2} ({3}), dieses Objekt ist aber bereits mit „{4}“ verknüpft, das einen anderen Metaverse-Objekttyp hat ({5}), daher {6}. Trennen Sie es von „{4}“, wenn es zu diesem Metaverse-Objekt gehören soll; korrigieren Sie andernfalls die Daten oder die Objektabgleichsregel, sodass die beiden verschiedenen Objekten entsprechen.</value>
+  </data>
+  <data name="ProvisioningHeldWasNot" xml:space="preserve">
+    <value>wurde es weder verknüpft noch bereitgestellt</value>
+  </data>
+  <data name="ProvisioningHeldWouldNot" xml:space="preserve">
+    <value>würde eine Synchronisierung es weder verknüpfen noch bereitstellen</value>
+  </data>
 </root>

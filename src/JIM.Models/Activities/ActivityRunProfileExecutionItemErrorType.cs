@@ -332,5 +332,14 @@ public enum ActivityRunProfileExecutionItemErrorType
     /// names each rule and the type it projects into. Give the rules scopes that never overlap, or have them project into
     /// one type.
     /// </summary>
-    ProjectionTypeConflict
+    ProjectionTypeConflict,
+
+    /// <summary>
+    /// An in-scope import Synchronisation Rule is for a different Metaverse Object Type from the Metaverse Object the
+    /// Connected System Object is joined to (#3391). A rule never writes to an object of another type, so nothing on the
+    /// Metaverse Object is changed or removed, by that rule or any other covering the Connected System Object; the message
+    /// names each such rule and both types. Correct the rules' scopes, or disconnect the object so that it can project as
+    /// the other type.
+    /// </summary>
+    MetaverseObjectTypeConflict
 }
