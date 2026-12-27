@@ -103,7 +103,11 @@ public enum SyncPreviewMessageCode
     /// (#3325). Joins are one to one, so the real sync would neither join nor project the object, and would record a
     /// CouldNotJoinDueToExistingJoin error. Not raised where the joined object is still waiting to be provisioned and its
     /// Create was never accepted (#3318): the join takes its place.</summary>
-    CouldNotJoinDueToExistingJoin
+    CouldNotJoinDueToExistingJoin,
+    /// <summary>An in-scope import Synchronisation Rule is for a different Metaverse Object Type from the Metaverse Object
+    /// the object is, or would be, joined to (#3391); the real sync would change nothing on it and record a
+    /// MetaverseObjectTypeConflict item. The detail names each such rule and both types.</summary>
+    MetaverseObjectTypeConflict
 }
 
 /// <summary>

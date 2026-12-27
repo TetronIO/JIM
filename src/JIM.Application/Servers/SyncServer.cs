@@ -467,6 +467,9 @@ public class SyncServer : ISyncServer
     public bool IsCsoInScopeForImportRule(ConnectedSystemObject cso, SyncRule importRule)
         => _scoping.IsCsoInScopeForImportRule(cso, importRule);
 
+    public bool IsMvoInScopeForExportRule(MetaverseObject mvo, SyncRule exportRule, MetaverseObjectConnections? connections)
+        => _scoping.IsMvoInScopeForExportRule(mvo, exportRule, connections: connections);
+
     #endregion
 
     #region Drift Detection

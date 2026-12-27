@@ -81,6 +81,10 @@ public sealed class ExpressionMatchValueIndex
     public IReadOnlyList<Guid> GetCandidates(object value) =>
         _idsByValue.TryGetValue(value, out var ids) ? ids : [];
 
+    /// <summary>The values the object is indexed under; empty when it is not.</summary>
+    public IReadOnlyList<object> GetValues(Guid connectedSystemObjectId) =>
+        _valuesById.TryGetValue(connectedSystemObjectId, out var values) ? values : [];
+
     /// <summary>Removes an object from every value it was indexed under, once it has been claimed or found no longer
     /// eligible, so no later lookup in the run is offered it.</summary>
     public void Remove(Guid connectedSystemObjectId)

@@ -2379,10 +2379,36 @@ public partial class SyncRepository : ISyncRepository
         string connectedSystemAttributeName,
         AttributeDataType dataType,
         bool caseSensitive,
-        IReadOnlyCollection<object> values)
+        IReadOnlyCollection<object> values) =>
+        Task.FromResult<IReadOnlyList<(object Value, Guid ConnectedSystemObjectId)>>(FindExportMatches(
+                connectedSystemId, connectedSystemObjectTypeId, connectedSystemAttributeName, dataType, caseSensitive, values, joined: false)
+            .ConvertAll(match => (match.Value, match.ConnectedSystemObject.Id)));
+
+    /// <summary>In-memory mirror of the PostgreSQL lookup of joined objects holding the given values (#3391).</summary>
+    public virtual Task<IReadOnlyList<(object Value, Guid ConnectedSystemObjectId, int MetaverseObjectTypeId)>> GetExportMatchJoinedObjectsAsync(
+        int connectedSystemId,
+        int connectedSystemObjectTypeId,
+        string connectedSystemAttributeName,
+        AttributeDataType dataType,
+        bool caseSensitive,
+        IReadOnlyCollection<object> values) =>
+        Task.FromResult<IReadOnlyList<(object Value, Guid ConnectedSystemObjectId, int MetaverseObjectTypeId)>>(FindExportMatches(
+                connectedSystemId, connectedSystemObjectTypeId, connectedSystemAttributeName, dataType, caseSensitive, values, joined: true)
+            .Where(match => _mvos.ContainsKey(match.ConnectedSystemObject.MetaverseObjectId!.Value))
+            .Select(match => (match.Value, match.ConnectedSystemObject.Id, _mvos[match.ConnectedSystemObject.MetaverseObjectId!.Value].Type.Id))
+            .ToList());
+
+    private List<(object Value, ConnectedSystemObject ConnectedSystemObject)> FindExportMatches(
+        int connectedSystemId,
+        int connectedSystemObjectTypeId,
+        string connectedSystemAttributeName,
+        AttributeDataType dataType,
+        bool caseSensitive,
+        IReadOnlyCollection<object> values,
+        bool joined)
     {
         if (values.Count == 0)
-            return Task.FromResult<IReadOnlyList<(object Value, Guid ConnectedSystemObjectId)>>([]);
+            return [];
 
         if (dataType is not (AttributeDataType.Text or AttributeDataType.Number or AttributeDataType.LongNumber
             or AttributeDataType.Decimal or AttributeDataType.Guid))
@@ -2393,12 +2419,12 @@ public partial class SyncRepository : ISyncRepository
         // Exact equality either way: case-insensitive uses OrdinalIgnoreCase, never wildcard matching.
         var textComparison = caseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
 
-        var matches = new List<(object Value, Guid ConnectedSystemObjectId)>();
+        var matches = new List<(object Value, ConnectedSystemObject ConnectedSystemObject)>();
 
         var eligibleCsos = _csos.Values
             .Where(cso => cso.ConnectedSystemId == connectedSystemId &&
                           cso.TypeId == connectedSystemObjectTypeId &&
-                          cso.MetaverseObjectId == null &&
+                          cso.MetaverseObjectId.HasValue == joined &&
                           cso.Status == ConnectedSystemObjectStatus.Normal);
 
         foreach (var cso in eligibleCsos)
@@ -2421,18 +2447,16 @@ public partial class SyncRepository : ISyncRepository
                     };
 
                     if (isMatch)
-                        matches.Add((value, cso.Id));
+                        matches.Add((value, cso));
                 }
             }
         }
 
-        IReadOnlyList<(object Value, Guid ConnectedSystemObjectId)> ordered = matches
+        return matches
             .Distinct()
             .OrderBy(m => m.Value)
-            .ThenBy(m => m.ConnectedSystemObjectId)
+            .ThenBy(m => m.ConnectedSystemObject.Id)
             .ToList();
-
-        return Task.FromResult(ordered);
     }
 
     /// <summary>
@@ -2444,18 +2468,28 @@ public partial class SyncRepository : ISyncRepository
     /// In-memory mirror of the PostgreSQL stream an expression-sourced Object Matching Rule's export index is built from
     /// (#2052): every unjoined, Normal-status CSO of the type, ordered by id, with its values for the given attributes.
     /// </summary>
-    public virtual async IAsyncEnumerable<(Guid ConnectedSystemObjectId, IReadOnlyList<ConnectedSystemObjectAttributeValue> Values)> StreamUnjoinedConnectedSystemObjectValues(
-        int connectedSystemId, int connectedSystemObjectTypeId, IReadOnlyCollection<int> attributeIds)
+    public virtual IAsyncEnumerable<(Guid ConnectedSystemObjectId, IReadOnlyList<ConnectedSystemObjectAttributeValue> Values)> StreamUnjoinedConnectedSystemObjectValues(
+        int connectedSystemId, int connectedSystemObjectTypeId, IReadOnlyCollection<int> attributeIds) =>
+        StreamExportMatchValuesAsync(connectedSystemId, connectedSystemObjectTypeId, attributeIds, cso => cso.MetaverseObjectId == null);
+
+    /// <summary>In-memory mirror of the PostgreSQL stream of objects joined to a Metaverse Object of another type (#3391).</summary>
+    public virtual IAsyncEnumerable<(Guid ConnectedSystemObjectId, IReadOnlyList<ConnectedSystemObjectAttributeValue> Values)> StreamConnectedSystemObjectValuesJoinedToOtherTypes(
+        int connectedSystemId, int connectedSystemObjectTypeId, IReadOnlyCollection<int> attributeIds, int metaverseObjectTypeId) =>
+        StreamExportMatchValuesAsync(connectedSystemId, connectedSystemObjectTypeId, attributeIds,
+            cso => cso.MetaverseObjectId is { } mvoId && _mvos.TryGetValue(mvoId, out var mvo) && mvo.Type.Id != metaverseObjectTypeId);
+
+    private async IAsyncEnumerable<(Guid ConnectedSystemObjectId, IReadOnlyList<ConnectedSystemObjectAttributeValue> Values)> StreamExportMatchValuesAsync(
+        int connectedSystemId, int connectedSystemObjectTypeId, IReadOnlyCollection<int> attributeIds, Func<ConnectedSystemObject, bool> isEligible)
     {
-        var unjoined = _csos.Values
+        var eligible = _csos.Values
             .Where(cso => cso.ConnectedSystemId == connectedSystemId &&
                           cso.TypeId == connectedSystemObjectTypeId &&
-                          cso.MetaverseObjectId == null &&
+                          isEligible(cso) &&
                           cso.Status == ConnectedSystemObjectStatus.Normal)
             .OrderBy(cso => cso.Id)
             .ToList();
 
-        foreach (var cso in unjoined)
+        foreach (var cso in eligible)
         {
             await Task.Yield();
             yield return (cso.Id, cso.AttributeValues

@@ -374,6 +374,14 @@ public class ExportEvaluationServer
                 candidates.AddCandidate(key.ObjectMatchingRuleId, value, connectedSystemObjectId);
                 candidateCount++;
             }
+
+            // And the objects already joined, so an account a Metaverse Object of another type holds is reported rather
+            // than duplicated (#3391).
+            var joined = await SyncRepo.GetExportMatchJoinedObjectsAsync(
+                key.ConnectedSystemId, key.ConnectedSystemObjectTypeId, key.AttributeName, key.DataType, key.CaseSensitive, values);
+            queryCount++;
+            foreach (var (value, connectedSystemObjectId, metaverseObjectTypeId) in joined)
+                candidates.AddJoined(key.ObjectMatchingRuleId, value, connectedSystemObjectId, metaverseObjectTypeId);
         }
 
         span.SetTag("coveredPairCount", coveredPairCount);
@@ -3838,7 +3846,7 @@ public class ExportEvaluationServer
                     {
                         match = await AttemptExportMatchingAsync(mvo, exportRule, cache);
                     }
-                    catch (Exception ex) when (ex is MultipleMatchesException or ObjectMatchingRuleFailedException && provisioningMatchErrors != null)
+                    catch (Exception ex) when (ex is MultipleMatchesException or ObjectMatchingRuleFailedException or MatchHeldByAnotherTypeException && provisioningMatchErrors != null)
                     {
                         // Neither joined nor provisioned (#2052): reported for the administrator to resolve, as an
                         // Object Type conflict is, and the Metaverse Object's other export rules carry on.
@@ -3865,9 +3873,10 @@ public class ExportEvaluationServer
                     // Whether the claim won or lost, this Connected System Object must not be offered to
                     // any other Metaverse Object evaluated later on this page: a win means it is now
                     // joined, a loss means another Metaverse Object has already claimed it.
-                    cache.ExportMatchCandidates?.Remove(matchedCsoId);
-                    foreach (var expressionIndex in cache.ExpressionMatchIndexes.Values)
-                        expressionIndex.Remove(matchedCsoId);
+                    if (claimed)
+                        cache.MarkExportMatchJoined(matchedCsoId, mvo.Type.Id);
+                    else
+                        cache.RemoveExportMatch(matchedCsoId);
 
                     if (!claimed)
                     {
@@ -5274,7 +5283,7 @@ public class ExportEvaluationServer
                 // so a preview over many objects works a rule's expression out over the target once, not per object.
                 matched = await previewServer.AttemptExportMatchingAsync(mvo, exportRule, cache);
             }
-            catch (Exception ex) when (ex is MultipleMatchesException or ObjectMatchingRuleFailedException)
+            catch (Exception ex) when (ex is MultipleMatchesException or ObjectMatchingRuleFailedException or MatchHeldByAnotherTypeException)
             {
                 // The run would neither join nor provision (#2052), and would stage nothing for this rule.
                 return new OutboundPreviewEntry
@@ -5593,7 +5602,7 @@ public class ExportEvaluationServer
             : null;
         return await Application.ObjectMatching.FindMatchingConnectedSystemObjectAsync(
             SyncRepo, mvo, exportRule.ConnectedSystem, exportRule.ConnectedSystemObjectType, matchingRules.ToList(), prefetched,
-            cache?.ExpressionMatchIndexes, cache?.ExportMatchHeldObjects);
+            cache?.ExpressionMatchIndexes, cache?.ExportMatchHeldObjects, cache?.JoinedExpressionMatchIndexes);
     }
 
     /// <summary>
@@ -5603,22 +5612,27 @@ public class ExportEvaluationServer
         bool previewing = false)
     {
         var ambiguity = matchingFailure as MultipleMatchesException;
+        var held = matchingFailure as MatchHeldByAnotherTypeException;
         var systemName = exportRule.ConnectedSystem?.Name ?? exportRule.ConnectedSystemId.ToString(CultureInfo.InvariantCulture);
-        var detail = ambiguity == null
-            ? ActivityMessage.ProvisioningMatchFailed(systemName, ActivityMessage.CauseOf(matchingFailure))
-            : ObjectMatchingServer.DescribeProvisioningAmbiguity(ambiguity, systemName, previewing);
+        var (errorType, detail) = matchingFailure switch
+        {
+            MultipleMatchesException => (ActivityRunProfileExecutionItemErrorType.AmbiguousProvisioningMatch,
+                ObjectMatchingServer.DescribeProvisioningAmbiguity(ambiguity!, systemName, previewing)),
+            MatchHeldByAnotherTypeException => (ActivityRunProfileExecutionItemErrorType.CouldNotJoinDueToExistingJoin,
+                ObjectMatchingServer.DescribeHeldMatch(held!, systemName, previewing)),
+            _ => (ActivityRunProfileExecutionItemErrorType.ObjectMatchingRuleFailed,
+                ActivityMessage.ProvisioningMatchFailed(systemName, ActivityMessage.CauseOf(matchingFailure)))
+        };
         return new ProvisioningMatchError
         {
             MetaverseObjectId = mvo.Id,
             SyncRuleId = exportRule.Id,
             SyncRuleName = exportRule.Name,
             ConnectedSystemId = exportRule.ConnectedSystemId,
-            ErrorType = ambiguity == null
-                ? ActivityRunProfileExecutionItemErrorType.ObjectMatchingRuleFailed
-                : ActivityRunProfileExecutionItemErrorType.AmbiguousProvisioningMatch,
+            ErrorType = errorType,
             Message = detail.ToEnglish(),
             MessageDetail = detail,
-            Candidates = ambiguity?.Candidates ?? []
+            Candidates = held != null ? [held.Candidate] : ambiguity?.Candidates ?? []
         };
     }
 

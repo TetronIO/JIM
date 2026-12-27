@@ -111,6 +111,44 @@ public class ExportEvaluationCache
     public Dictionary<(int ObjectMatchingRuleId, int ConnectedSystemObjectTypeId), ExpressionMatchValueIndex> ExpressionMatchIndexes { get; } = [];
 
     /// <summary>
+    /// As <see cref="ExpressionMatchIndexes"/>, for the objects joined to a Metaverse Object of another type than the one
+    /// being provisioned (#3391), so each is keyed by that type too. Built on the first lookup that finds no unjoined object.
+    /// </summary>
+    public Dictionary<(int ObjectMatchingRuleId, int ConnectedSystemObjectTypeId, int MetaverseObjectTypeId), ExpressionMatchValueIndex> JoinedExpressionMatchIndexes { get; } = [];
+
+    /// <summary>
+    /// Takes an object a Metaverse Object of the given type has just joined out of what later export matching may join, and
+    /// records it as joined, so an object of another type that matches it is reported rather than provisioned a second
+    /// account (#3391).
+    /// </summary>
+    public void MarkExportMatchJoined(Guid connectedSystemObjectId, int metaverseObjectTypeId)
+    {
+        ExportMatchCandidates?.MarkJoined(connectedSystemObjectId, metaverseObjectTypeId);
+        foreach (var (key, index) in ExpressionMatchIndexes)
+        {
+            foreach (var joinedIndex in JoinedExpressionMatchIndexes
+                         .Where(entry => entry.Key.ObjectMatchingRuleId == key.ObjectMatchingRuleId &&
+                                         entry.Key.ConnectedSystemObjectTypeId == key.ConnectedSystemObjectTypeId &&
+                                         entry.Key.MetaverseObjectTypeId != metaverseObjectTypeId)
+                         .Select(entry => entry.Value))
+            {
+                foreach (var value in index.GetValues(connectedSystemObjectId))
+                    joinedIndex.Add(value, connectedSystemObjectId);
+            }
+
+            index.Remove(connectedSystemObjectId);
+        }
+    }
+
+    /// <summary>Takes an object another Metaverse Object joined first out of what later export matching may join.</summary>
+    public void RemoveExportMatch(Guid connectedSystemObjectId)
+    {
+        ExportMatchCandidates?.Remove(connectedSystemObjectId);
+        foreach (var index in ExpressionMatchIndexes.Values)
+            index.Remove(connectedSystemObjectId);
+    }
+
+    /// <summary>
     /// Run-scoped: for each attribute-sourced Object Matching Rule and target type, the unjoined objects holding the
     /// rule's attribute only under another data type (#2323), keyed by (Object Matching Rule, Connected System Object
     /// Type). Each is looked up on the first lookup that finds nothing and kept for the run, so the usual run, whose

@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - 🐛 A group member whose account passed from one Metaverse Object to another before the next export, such as a person deleted and projected again, is no longer removed from the group in the target system. (#3350)
+- 🐛 An import Synchronisation Rule no longer writes to, or joins, a Metaverse Object of another type, which could queue deletions of live accounts; JIM reports it and changes nothing. Deletions already queued this way are withdrawn. (#3391)
+- 🐛 An export rule whose matching finds an account already joined to a Metaverse Object of another type now reports it instead of creating a second account. (#3391)
 - 🐛 `Get-JIMPredefinedSearch` returned blank objects when listing searches, and nothing for a wildcard `-Uri`. (#3350)
 - 🐛 The air-gapped bundle's `checksums.sha256` now covers `compose/.env.example`, which it left out. (#3384)
 - 📦 JIM's container images no longer carry the Windows-only files of the packages JIM is built on, which it never used on Linux.

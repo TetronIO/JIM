@@ -307,4 +307,40 @@ public class SyncRepositoryExportMatchCandidatesTests
     }
 
     #endregion
+
+    #region Joined objects (#3391)
+
+    [Test]
+    public async Task GetExportMatchJoinedObjectsAsync_ReturnsJoinedNormalObjectsWithTheirMetaverseObjectsTypeAsync()
+    {
+        var mvo = new MetaverseObject { Id = Guid.NewGuid(), Type = new MetaverseObjectType { Id = 7, Name = "User" } };
+        _repo.SeedMetaverseObject(mvo);
+        var attribute = CreateAttribute();
+        var joined = SeedCso(attribute, "E1", metaverseObjectId: mvo.Id);
+        SeedCso(attribute, "E1");
+        SeedCso(attribute, "E1", metaverseObjectId: mvo.Id, status: ConnectedSystemObjectStatus.PendingProvisioning);
+
+        var result = await _repo.GetExportMatchJoinedObjectsAsync(CsId, ObjectTypeId, AttrName, AttributeDataType.Text, caseSensitive: true, values: ["E1"]);
+
+        Assert.That(result, Is.EqualTo(new[] { ((object)"E1", joined.Id, 7) }));
+    }
+
+    [TestCase(7, 0)]
+    [TestCase(8, 1)]
+    public async Task StreamConnectedSystemObjectValuesJoinedToOtherTypes_LeavesOutObjectsOfTheTypeGivenAsync(int metaverseObjectTypeId, int expected)
+    {
+        var mvo = new MetaverseObject { Id = Guid.NewGuid(), Type = new MetaverseObjectType { Id = 7, Name = "User" } };
+        _repo.SeedMetaverseObject(mvo);
+        var attribute = CreateAttribute();
+        SeedCso(attribute, "E1", metaverseObjectId: mvo.Id);
+        SeedCso(attribute, "E2");
+
+        var count = 0;
+        await foreach (var _ in _repo.StreamConnectedSystemObjectValuesJoinedToOtherTypes(CsId, ObjectTypeId, [attribute.Id], metaverseObjectTypeId))
+            count++;
+
+        Assert.That(count, Is.EqualTo(expected));
+    }
+
+    #endregion
 }

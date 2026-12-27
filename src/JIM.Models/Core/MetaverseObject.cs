@@ -249,6 +249,17 @@ public class MetaverseObject
     public string NameOrId => ObjectNaming.FirstPresent(Name) ?? Id.ToString();
 
     /// <summary>
+    /// A copy to evaluate rules against without touching this object: the same identity and type, holding a copy of each
+    /// value it holds and nothing pending.
+    /// </summary>
+    public MetaverseObject CopyForEvaluation()
+    {
+        var copy = new MetaverseObject { Id = Id, Type = Type, Origin = Origin, CachedDisplayName = CachedDisplayName };
+        copy.AttributeValues.AddRange(AttributeValues.Select(attributeValue => attributeValue.CopyFor(copy)));
+        return copy;
+    }
+
+    /// <summary>
     /// Indicates if this MVO is pending deletion (has disconnection date and awaiting grace period expiry).
     /// Applies to both WhenLastConnectorDisconnected and WhenAuthoritativeSourceDisconnected deletion rules.
     /// </summary>

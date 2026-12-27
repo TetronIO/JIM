@@ -896,6 +896,26 @@ public interface ISyncRepository
         int connectedSystemId, int connectedSystemObjectTypeId, IReadOnlyCollection<int> attributeIds);
 
     /// <summary>
+    /// As <see cref="GetExportMatchCandidateIdsAsync"/>, for the Normal-status objects already joined to a Metaverse Object,
+    /// each with that Metaverse Object's type (#3391): what export matching asks once it finds no unjoined object, so that
+    /// an account held by an object of another type is reported rather than duplicated.
+    /// </summary>
+    Task<IReadOnlyList<(object Value, Guid ConnectedSystemObjectId, int MetaverseObjectTypeId)>> GetExportMatchJoinedObjectsAsync(
+        int connectedSystemId,
+        int connectedSystemObjectTypeId,
+        string connectedSystemAttributeName,
+        AttributeDataType dataType,
+        bool caseSensitive,
+        IReadOnlyCollection<object> values);
+
+    /// <summary>
+    /// As <see cref="StreamUnjoinedConnectedSystemObjectValues"/>, for the Normal-status objects joined to a Metaverse Object
+    /// of any type but <paramref name="metaverseObjectTypeId"/> (#3391).
+    /// </summary>
+    IAsyncEnumerable<(Guid ConnectedSystemObjectId, IReadOnlyList<ConnectedSystemObjectAttributeValue> Values)> StreamConnectedSystemObjectValuesJoinedToOtherTypes(
+        int connectedSystemId, int connectedSystemObjectTypeId, IReadOnlyCollection<int> attributeIds, int metaverseObjectTypeId);
+
+    /// <summary>
     /// Hydrates a single export-matching candidate found by <see cref="GetExportMatchCandidateIdsAsync"/>.
     /// See <c>IConnectedSystemRepository</c> for full documentation.
     /// </summary>

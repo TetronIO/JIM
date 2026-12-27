@@ -401,6 +401,16 @@ public abstract class SyncTaskProcessorBase
     // evaluation and drift detection can both find the same overlap; the administrator needs one item for it, not one per path.
     private readonly HashSet<(Guid MvoId, int ConnectedSystemId)> _exportRuleOverlapsReported = [];
 
+    // Metaverse Objects last found, this run, to match only an account that one of another type holds (#3391), and each
+    // (Metaverse Object, export Synchronisation Rule) already given an item for it.
+    private readonly HashSet<Guid> _provisioningHeldMvoIds = [];
+    private readonly HashSet<(Guid MvoId, int SyncRuleId)> _heldMatchesReported = [];
+
+    // Joined objects this page left alone because an in-scope import rule is for another Metaverse Object Type (#3391), each
+    // with every import rule for its Object Type. The page flush withdraws a deletion the same rules caused before this
+    // check existed, and clears the list.
+    private readonly List<(ConnectedSystemObject ConnectedSystemObject, List<SyncRule> ImportRules)> _metaverseObjectTypeConflicts = [];
+
     // Queueing provenance (#1223) for Delete Pending Exports a scope exit staged or reused. Those are persisted
     // as they are staged, ahead of the page flush, so their queueing item is written by a fix-up in
     // FlushPendingExportOperationsAsync rather than with the row.
@@ -1221,6 +1231,7 @@ public abstract class SyncTaskProcessorBase
 
                 // Export evaluation for every Metaverse Object the page changed, then the Pending Export writes it decided.
                 await EvaluatePendingExportsAsync();
+                await FindDeletionsCausedByMetaverseObjectTypeConflictsAsync();
                 await FlushPendingExportOperationsAsync();
 
                 // Pending Export reference snapshots that per-object processing could not resolve (a group processed before
@@ -2873,6 +2884,19 @@ public abstract class SyncTaskProcessorBase
             }
         }
 
+        // An import rule never writes to a Metaverse Object of another type (#3391). Checked before anything is staged, so
+        // the object, its values and its accounts are left exactly as they are.
+        if (connectedSystemObject.MetaverseObject is { } alreadyJoined)
+        {
+            var conflicts = SyncEngine.GetMetaverseObjectTypeConflicts(inScopeImportRules, importSyncRules, alreadyJoined.Type);
+            if (conflicts.Count > 0)
+            {
+                _metaverseObjectTypeConflicts.Add((connectedSystemObject, importSyncRules));
+                throw new SyncJoinException(ActivityRunProfileExecutionItemErrorType.MetaverseObjectTypeConflict,
+                    SyncEngine.DescribeMetaverseObjectTypeConflict(conflicts, alreadyJoined, joined: true));
+            }
+        }
+
         // do we need to join, or project the CSO to the Metaverse?
         if (connectedSystemObject.MetaverseObject == null)
         {
@@ -4334,7 +4358,21 @@ public abstract class SyncTaskProcessorBase
             // provisioning (#2052): several matched, or a rule could not be worked out. Nothing was joined, provisioned
             // or staged for that Rule, since either would risk handing the identity the wrong account or a duplicate;
             // the object's other export Rules are unaffected.
-            foreach (var matchError in result.ProvisioningMatchErrors)
+            //
+            // One whose account a Metaverse Object of another type holds (#3391) is evaluated again by every synchronisation
+            // until it is resolved, since nothing need change on it for that to happen: flagged for the export scope review
+            // here, and again once this run's own review is done. That review meets it a second time, so it is reported once.
+            var heldElsewhere = result.ProvisioningMatchErrors.Exists(IsHeldByAnotherType);
+            if (heldElsewhere)
+            {
+                _provisioningHeldMvoIds.Add(mvo.Id);
+                _pendingReProvisioningReviewMvoIds.Add(mvo.Id);
+            }
+            else
+                _provisioningHeldMvoIds.Remove(mvo.Id);
+
+            foreach (var matchError in result.ProvisioningMatchErrors.Where(error =>
+                         !IsHeldByAnotherType(error) || _heldMatchesReported.Add((mvo.Id, error.SyncRuleId))))
                 _activity.RunProfileExecutionItems.Add(BuildProvisioningMatchErrorRpei(mvo, matchError));
 
             // Collect provisioning CSOs for batch creation at end of page (must be created before Pending Exports)
@@ -5081,6 +5119,10 @@ public abstract class SyncTaskProcessorBase
             $"Metaverse Object {leftoverGeneration.Id} still has an unresolved pending generated value for attribute {attributeId}. " +
             "A code path flowed a generated mapping without resolving it before persistence; persisting now would silently drop the value.");
     }
+
+    /// <summary>Whether export matching stopped on an account a Metaverse Object of another type holds (#3391).</summary>
+    private static bool IsHeldByAnotherType(ProvisioningMatchError error) =>
+        error.ErrorType == ActivityRunProfileExecutionItemErrorType.CouldNotJoinDueToExistingJoin;
 
     /// <summary>
     /// The item recording that export matching stopped a Metaverse Object before provisioning (#2052), on the Metaverse
@@ -6613,6 +6655,16 @@ public abstract class SyncTaskProcessorBase
         _activity.ObjectsToProcess = runObjectsToProcess;
         _activity.ObjectsProcessed = runObjectsProcessed;
 
+        // Those still stopped by an account an object of another type holds (#3391) are flagged again now the review has
+        // cleared them, so the next synchronisation tries them again. Not in the loop, which would never finish.
+        _pendingReProvisioningReviewMvoIds.ExceptWith(_provisioningHeldMvoIds);
+        if (_provisioningHeldMvoIds.Count > 0)
+        {
+            await _syncRepo.FlagMetaverseObjectsForScopeReviewAsync(_provisioningHeldMvoIds.ToList());
+            Log.Warning("ProcessScopeReviewPendingMetaverseObjectsAsync: {Count} Metaverse Object(s) were not provisioned because the account each matches " +
+                "is joined to an object of another type; they are tried again by the next synchronisation (#3391)", _provisioningHeldMvoIds.Count);
+        }
+
         // An unreadable record means changes made outside synchronisation that this run could not deliver, and the record
         // is cleared with the flag, so nothing would ever say so: one warning on the Activity, which completes with it,
         // beside the per-object warning in the log that names each object (#2615). A record naming an attribute that no
@@ -6849,6 +6901,107 @@ public abstract class SyncTaskProcessorBase
     }
 
     /// <summary>
+    /// Finds the queued deprovisioning exports that an import rule for another Metaverse Object Type caused before such a
+    /// rule was refused (#3391), for <see cref="CancelStalePendingDeleteExportsAsync"/> to withdraw. That rule's cover once
+    /// removed the values a rule for the object's own type had written, which could take the object out of an export
+    /// rule's scope and queue its account's deletion. The object is now left alone, so nothing would put the values back
+    /// and the deletion would stand.
+    /// </summary>
+    /// <remarks>
+    /// A deletion is the conflict's doing when the object is out of the export rule's scope as it stands, and would be in it
+    /// holding the values the import rules for its own type would supply where it now has none. One that would stand with
+    /// those values back (a leaver's, say) has another reason and is kept, as is one that cannot be worked out.
+    /// </remarks>
+    private async Task FindDeletionsCausedByMetaverseObjectTypeConflictsAsync()
+    {
+        var conflicts = _metaverseObjectTypeConflicts.ToList();
+        _metaverseObjectTypeConflicts.Clear();
+        if (conflicts.Count == 0 || _exportEvaluationCache == null)
+            return;
+
+        var exportRules = conflicts
+            .Select(conflict => conflict.ConnectedSystemObject.MetaverseObject!.Type.Id)
+            .Distinct()
+            .SelectMany(typeId => _exportEvaluationCache.ExportRulesByMvoTypeId.GetValueOrDefault(typeId) ?? [])
+            .ToList();
+        if (exportRules.Count == 0)
+            return;
+
+        var metaverseObjectIds = conflicts.Select(conflict => conflict.ConnectedSystemObject.MetaverseObject!.Id).Distinct().ToList();
+        var accounts = await _syncRepo.GetConnectedSystemObjectsByMvoIdsAndTargetSystemsAsync(
+            metaverseObjectIds, exportRules.Select(rule => rule.ConnectedSystemId).Distinct().ToList());
+        if (accounts.Count == 0)
+            return;
+
+        var queued = await _syncRepo.GetPendingExportsLightweightByConnectedSystemObjectIdsAsync(accounts.Values.Select(account => account.Id).ToList());
+        var leaving = accounts
+            .Where(account => queued.TryGetValue(account.Value.Id, out var export) &&
+                              export.ChangeType.IsDeprovisioning() && export.Status == PendingExportStatus.Pending)
+            .ToList();
+        if (leaving.Count == 0)
+            return;
+
+        var connections = await _syncServer.ReadExportConnectionsAsync(metaverseObjectIds, exportRules);
+        var found = 0;
+        foreach (var ((metaverseObjectId, connectedSystemId), account) in leaving)
+        {
+            var (connectedSystemObject, importRules) = conflicts.First(conflict => conflict.ConnectedSystemObject.MetaverseObject!.Id == metaverseObjectId);
+            var metaverseObject = connectedSystemObject.MetaverseObject!;
+            try
+            {
+                var restored = WithValuesOfItsOwnRules(connectedSystemObject, metaverseObject, importRules);
+                if (!exportRules.Exists(rule => rule.ConnectedSystemId == connectedSystemId &&
+                                                rule.ResolveMetaverseObjectTypeId() == metaverseObject.Type.Id &&
+                                                !_syncServer.IsMvoInScopeForExportRule(metaverseObject, rule, connections) &&
+                                                _syncServer.IsMvoInScopeForExportRule(restored, rule, connections)))
+                    continue;
+            }
+            // Which values the rules would supply cannot be worked out for this object: its queued export is kept, as it would
+            // have been without this, and the object's own conflict is already recorded.
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                Log.Warning(ex, "FindDeletionsCausedByMetaverseObjectTypeConflictsAsync: could not work out whether the export queued for CSO {CsoId} " +
+                    "was caused by MVO {MvoId}'s Metaverse Object Type conflict, so it is kept", account.Id, metaverseObjectId);
+                continue;
+            }
+
+            _inScopeEvaluatedCsoIds.Add(account.Id);
+            found++;
+        }
+
+        if (found > 0)
+            Log.Information("FindDeletionsCausedByMetaverseObjectTypeConflictsAsync: withdrawing {Count} queued deprovisioning export(s) caused by an import " +
+                "Synchronisation Rule for another Metaverse Object Type (#3391)", found);
+    }
+
+    /// <summary>
+    /// A copy of the Metaverse Object holding, for each attribute it has no value for, what the import rules for its own
+    /// type would supply from the object, whether or not they have it in scope. Neither object is changed.
+    /// </summary>
+    private MetaverseObject WithValuesOfItsOwnRules(ConnectedSystemObject connectedSystemObject, MetaverseObject metaverseObject, List<SyncRule> importRules)
+    {
+        var restored = metaverseObject.CopyForEvaluation();
+        var source = new ConnectedSystemObject
+        {
+            Id = connectedSystemObject.Id,
+            TypeId = connectedSystemObject.TypeId,
+            Type = connectedSystemObject.Type,
+            ConnectedSystemId = connectedSystemObject.ConnectedSystemId,
+            AttributeValues = connectedSystemObject.AttributeValues,
+            MetaverseObject = restored,
+            MetaverseObjectId = restored.Id
+        };
+        foreach (var rule in importRules.Where(rule => rule.ResolveMetaverseObjectTypeId() == metaverseObject.Type.Id))
+            _syncEngine.FlowInboundAttributes(source, rule, _objectTypes!, _expressionEvaluator, priorityContext: _attributePriorityContext);
+
+        var held = metaverseObject.AttributeValues.Select(value => value.AttributeId).ToHashSet();
+        restored.PendingAttributeValueRemovals.Clear();
+        restored.PendingAttributeValueAdditions.RemoveAll(value => held.Contains(value.AttributeId));
+        _syncEngine.ApplyPendingAttributeChanges(restored);
+        return restored;
+    }
+
+    /// <summary>
     /// Cancels stale Delete Pending Exports for CSOs evaluated in scope during this page (#1018).
     /// A full desired-state evaluation covering an in-scope, joined CSO asserts the target object
     /// should exist; a surviving Pending-status Delete Pending Export for it is a stale deprovision
@@ -6923,7 +7076,8 @@ public abstract class SyncTaskProcessorBase
                 flagSpan.SetTag("flaggedCount", flagged);
             }
             Log.Information("FlushObsoleteCsoOperationsAsync: Flagged {Flagged} of {Requested} Metaverse Object(s) for an export scope review, " +
-                "having lost their object in a Connected System an export Synchronisation Rule provisions to (#2318); an object flagged " +
+                "having lost their object in a Connected System an export Synchronisation Rule provisions to (#2318), or having been " +
+                "stopped by an account an object of another type holds (#3391); an object flagged " +
                 "already is flagged again, so a review in progress cannot clear it",
                 flagged, _pendingReProvisioningReviewMvoIds.Count);
             _pendingReProvisioningReviewMvoIds.Clear();
@@ -8007,15 +8161,19 @@ public abstract class SyncTaskProcessorBase
         // rule by name, or no rule when the type has none (joining needs no empty import rule).
         if (isSimpleMode)
         {
-            var matchingRules = GetSimpleModeMatchingRules(connectedSystemObject.TypeId);
+            // Only an Object Type an import rule covering the object is for is searched (#3391).
+            var matchingRules = SyncEngine.SelectConnectedSystemModeMatchingRules(GetSimpleModeMatchingRules(connectedSystemObject.TypeId), importSyncRules);
             if (matchingRules.Count == 0)
                 return (false, null, null, null);
 
             var match = await FindMatchingMvoForJoinAsync(connectedSystemObject, matchingRules);
-            return match == null
-                ? (false, null, null, null)
-                : await EstablishJoinAsync(connectedSystemObject, match.MetaverseObject, importSyncRules.FirstOrDefault(), match,
-                    [(null, match)], typeImportSyncRules);
+            if (match == null)
+                return (false, null, null, null);
+
+            ThrowIfMetaverseObjectTypeConflict(importSyncRules, typeImportSyncRules, match.MetaverseObject);
+            return await EstablishJoinAsync(connectedSystemObject, match.MetaverseObject,
+                importSyncRules.FirstOrDefault(rule => rule.ResolveMetaverseObjectTypeId() == match.MetaverseObject.Type.Id), match,
+                [(null, match)], typeImportSyncRules);
         }
 
         var matches = new List<ImportRuleMatch>();
@@ -8045,9 +8203,25 @@ public abstract class SyncTaskProcessorBase
                 MatchCandidates = disagreement.Candidates
             };
 
+        ThrowIfMetaverseObjectTypeConflict(importSyncRules, typeImportSyncRules, matches[0].Match.MetaverseObject);
+
         // They agree: the join names the first matching rule by name.
         return await EstablishJoinAsync(connectedSystemObject, matches[0].Match.MetaverseObject, matches[0].SyncRule, matches[0].Match,
             [.. matches.Select(m => ((SyncRule?)m.SyncRule, m.Match))], typeImportSyncRules);
+    }
+
+    /// <summary>
+    /// Refuses a join to a Metaverse Object that an import rule for another type also covers the object for (#3391): the
+    /// next synchronisation would refuse to write to it, so the object is left unjoined and unprojected for the
+    /// administrator to correct the rules.
+    /// </summary>
+    private static void ThrowIfMetaverseObjectTypeConflict(IReadOnlyCollection<SyncRule> inScopeImportRules, IReadOnlyCollection<SyncRule> importRules,
+        MetaverseObject matched)
+    {
+        var conflicts = SyncEngine.GetMetaverseObjectTypeConflicts(inScopeImportRules, importRules, matched.Type);
+        if (conflicts.Count > 0)
+            throw new SyncJoinException(ActivityRunProfileExecutionItemErrorType.MetaverseObjectTypeConflict,
+                SyncEngine.DescribeMetaverseObjectTypeConflict(conflicts, matched, joined: false));
     }
 
     /// <summary>

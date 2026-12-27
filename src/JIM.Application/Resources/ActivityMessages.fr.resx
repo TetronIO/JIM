@@ -1506,4 +1506,28 @@
   <data name="ExportRuleRecallObjectsNotFound" xml:space="preserve">
     <value>{0} objets de systèmes connectés couverts par la règle de synchronisation sont introuvables ; rien n’a donc été rappelé sur eux. Leurs identifiants figurent dans le journal du service.</value>
   </data>
+  <data name="MetaverseObjectTypeConflictJoined" xml:space="preserve">
+    <value>Cet objet est joint à « {0} » (type d’objet Metaverse {1}), mais il est dans le périmètre de règles de synchronisation d’importation destinées à un autre type : {2}. Une règle n’écrit jamais sur un objet d’un autre type, donc {3}. Corrigez les critères de périmètre des règles afin que chacune ne couvre que des objets de son propre type, ou déconnectez d’abord cet objet s’il doit changer de type.</value>
+  </data>
+  <data name="MetaverseObjectTypeConflictMatched" xml:space="preserve">
+    <value>Cet objet correspond à « {0} » (type d’objet Metaverse {1}), mais il est aussi dans le périmètre de règles de synchronisation d’importation destinées à un autre type : {2}. Une règle n’écrit jamais sur un objet d’un autre type, donc {3}. Corrigez les critères de périmètre des règles afin que chacune ne couvre que des objets de son propre type.</value>
+  </data>
+  <data name="MetaverseObjectTypeConflictItem" xml:space="preserve">
+    <value>« {0} » est destinée au type {1}</value>
+  </data>
+  <data name="MetaverseObjectTypeConflictWasNot" xml:space="preserve">
+    <value>rien n’a été modifié sur l’objet Metaverse</value>
+  </data>
+  <data name="MetaverseObjectTypeConflictWouldNot" xml:space="preserve">
+    <value>une synchronisation ne modifierait rien sur l’objet Metaverse</value>
+  </data>
+  <data name="ProvisioningMatchHeld" xml:space="preserve">
+    <value>Cet objet Metaverse correspond à « {0} » dans « {1} » selon {2} ({3}), mais cet objet est déjà joint à « {4} », qui est d’un autre type d’objet Metaverse ({5}), donc {6}. Déconnectez-le de « {4} » s’il doit appartenir à cet objet Metaverse ; sinon, corrigez les données, ou la règle de correspondance d’objets, afin que les deux correspondent à des objets différents.</value>
+  </data>
+  <data name="ProvisioningHeldWasNot" xml:space="preserve">
+    <value>il n’a été ni joint ni provisionné</value>
+  </data>
+  <data name="ProvisioningHeldWouldNot" xml:space="preserve">
+    <value>une synchronisation ne le joindrait ni ne le provisionnerait</value>
+  </data>
 </root>

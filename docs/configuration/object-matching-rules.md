@@ -52,7 +52,7 @@ A matching rule ignores case by default, so `JBloggs` matches `jbloggs`. Turn on
 | **Joined** | Exactly one Metaverse Object (or, before provisioning, one Connected System Object) matches; the connection records the rule and value |
 | **No match** | No rule matches; projection or provisioning creates one, if the Synchronisation Rule allows it |
 | **Ambiguous Match** | The rule's values, every value of a multi-valued attribute counting, match several Metaverse Objects; the Activity item lists them, and nothing joins or projects. It is also the outcome when [another unjoined object shares the match](#two-objects-sharing-a-value) |
-| **Ambiguous Provisioning Match** | Before provisioning, the rule's values match several existing Connected System Objects; the Activity item lists them, and nothing joins or provisions for that export rule. See [Ambiguous Provisioning Match](../administration/troubleshooting-synchronisation.md) |
+| **Ambiguous Provisioning Match** | Before provisioning, the rule's values match several existing Connected System Objects; the Activity item lists them, and nothing joins or provisions for that export rule. See [Ambiguous Provisioning Match](../administration/troubleshooting-matching.md) |
 | **Object Matching Rule Failed** | The rule cannot be worked out; nothing joins, projects or provisions, and no later rule is tried. This includes a rule reading an attribute the object holds only under another data type, because a [schema refresh changed its type](connected-system-schema.md#moving-an-attribute-to-its-new-type) and no import has read it since. Before provisioning, it also includes a lookup that finds nothing while an unjoined Connected System Object of the type holds the attribute that way, since that object may be the identity's own Connected System Object. A Full Import of the system holding the value resolves it |
 
 A join to a Metaverse Object also records the rule and value on the joining object's [Activity item](activity-execution-items.md), and a [Sync Preview](sync-preview.md) names them for a join it predicts.
@@ -136,7 +136,9 @@ Object matching can be configured at two levels:
 
 A Simple mode rule also names the Metaverse Object Type it searches (**Object Type**, under **Metaverse**). It has to: with no Synchronisation Rule
 behind it, nothing else says where to look, and a rule that does not say is skipped during synchronisation. An
-Advanced mode rule does not name one, because the Synchronisation Rule that owns it already does.
+Advanced mode rule does not name one, because the Synchronisation Rule that owns it already does. An object covered by
+import Synchronisation Rules is only matched with the rules for the types those Synchronisation Rules are for: one covered
+by a User rule alone never joins a Workload.
 
 JIM refuses to save a rule that could never match, naming what is missing. If any rule already stored has that
 shape, the Matching tab says so and names it, so it can be removed and recreated.

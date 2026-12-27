@@ -252,4 +252,38 @@ public class ExportMatchCandidatesTests
     }
 
     #endregion
+
+    #region Joined objects (#3391)
+
+    [Test]
+    public void GetJoinedToOtherTypes_JoinedToTheSameType_ReturnsOnlyThoseOfOtherTypes()
+    {
+        var candidates = new ExportMatchCandidates();
+        var (same, other) = (Guid.NewGuid(), Guid.NewGuid());
+        candidates.AddJoined(1, "E1", same, metaverseObjectTypeId: 10);
+        candidates.AddJoined(1, "E1", other, metaverseObjectTypeId: 20);
+
+        Assert.That(candidates.GetJoinedToOtherTypes(1, "E1", metaverseObjectTypeId: 10), Is.EqualTo(new[] { other }));
+    }
+
+    [Test]
+    public void MarkJoined_CandidateUnderSeveralRules_IsRecordedAsJoinedUnderEachAndOfferedNoMore()
+    {
+        var candidates = new ExportMatchCandidates();
+        var claimed = Guid.NewGuid();
+        candidates.AddCandidate(1, "E1", claimed);
+        candidates.AddCandidate(2, "e1@example.com", claimed);
+
+        candidates.MarkJoined(claimed, metaverseObjectTypeId: 10);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(candidates.GetCandidates(1, "E1"), Is.Empty);
+            Assert.That(candidates.GetJoinedToOtherTypes(1, "E1", metaverseObjectTypeId: 20), Is.EqualTo(new[] { claimed }));
+            Assert.That(candidates.GetJoinedToOtherTypes(2, "e1@example.com", metaverseObjectTypeId: 20), Is.EqualTo(new[] { claimed }));
+            Assert.That(candidates.GetJoinedToOtherTypes(1, "E1", metaverseObjectTypeId: 10), Is.Empty);
+        }
+    }
+
+    #endregion
 }

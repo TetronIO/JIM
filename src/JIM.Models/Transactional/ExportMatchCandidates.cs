@@ -24,6 +24,7 @@ public sealed class ExportMatchCandidates
 {
     private readonly HashSet<(Guid MetaverseObjectId, int SyncRuleId)> _coveredPairs = [];
     private readonly Dictionary<(int ObjectMatchingRuleId, object Value), List<Guid>> _candidates = [];
+    private readonly Dictionary<(int ObjectMatchingRuleId, object Value), List<(Guid ConnectedSystemObjectId, int MetaverseObjectTypeId)>> _joined = [];
 
     /// <summary>
     /// Marks that the page's batch prefetch covered the given (Metaverse Object, export Synchronisation
@@ -67,6 +68,40 @@ public sealed class ExportMatchCandidates
     /// </summary>
     public IReadOnlyList<Guid> GetCandidates(int objectMatchingRuleId, object value)
         => _candidates.TryGetValue((objectMatchingRuleId, value), out var candidateIds) ? candidateIds : [];
+
+    /// <summary>
+    /// Records an object holding the value that is joined already, and the type of the Metaverse Object it is joined to
+    /// (#3391): what a lookup finding no candidate consults before provisioning.
+    /// </summary>
+    public void AddJoined(int objectMatchingRuleId, object value, Guid connectedSystemObjectId, int metaverseObjectTypeId)
+    {
+        var key = (objectMatchingRuleId, value);
+        if (!_joined.TryGetValue(key, out var joined))
+        {
+            joined = [];
+            _joined[key] = joined;
+        }
+
+        if (!joined.Contains((connectedSystemObjectId, metaverseObjectTypeId)))
+            joined.Add((connectedSystemObjectId, metaverseObjectTypeId));
+    }
+
+    /// <summary>The objects holding the value that are joined to a Metaverse Object of any type but the one given.</summary>
+    public IEnumerable<Guid> GetJoinedToOtherTypes(int objectMatchingRuleId, object value, int metaverseObjectTypeId)
+        => _joined.TryGetValue((objectMatchingRuleId, value), out var joined)
+            ? joined.Where(held => held.MetaverseObjectTypeId != metaverseObjectTypeId).Select(held => held.ConnectedSystemObjectId)
+            : [];
+
+    /// <summary>
+    /// <see cref="Remove"/>, for an object a Metaverse Object on this page has just joined: it is no longer a candidate,
+    /// but is recorded as joined under each value it was a candidate for (#3391).
+    /// </summary>
+    public void MarkJoined(Guid connectedSystemObjectId, int metaverseObjectTypeId)
+    {
+        foreach (var (ruleId, value) in _candidates.Where(entry => entry.Value.Contains(connectedSystemObjectId)).Select(entry => entry.Key))
+            AddJoined(ruleId, value, connectedSystemObjectId, metaverseObjectTypeId);
+        Remove(connectedSystemObjectId);
+    }
 
     /// <summary>
     /// Removes the given Connected System Object from every candidate list it appears in, across every

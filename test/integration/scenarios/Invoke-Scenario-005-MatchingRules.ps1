@@ -23,11 +23,13 @@
       one identity are reported with both listed rather than joined or provisioned beside
       (AmbiguousProvisioningMatch); and an expression whose result cannot be compared stops the object
       with an error rather than projecting a duplicate (ExpressionFailure)
+    - Metaverse Object Type conflict (#3391): an import Synchronisation Rule for Workloads that covers an account joined
+      to a User is reported, and neither changes the User nor queues anything for its directory account
 
 .PARAMETER Step
     Which test step to execute (Projection, Join, DuplicatePrevention, MultipleRules, JoinConflict, SamePageJoinConflict,
     SamePageRejoinCancellation, CaseSensitivity, ExportMatchJoin, ExpressionJoin, ExpressionExportMatch,
-    AmbiguousProvisioningMatch, ExpressionFailure, All)
+    AmbiguousProvisioningMatch, ExpressionFailure, MetaverseObjectTypeConflict, All)
 
 .PARAMETER Template
     Data scale template (Nano, Micro, Small, Medium, MediumLarge, Large, Scale100k50Groups, Scale200k55Groups, Scale500k65Groups, Scale750k70Groups, Scale1m80Groups, Scale100k5kGroups, Scale200k10kGroups, Scale500k25kGroups, Scale750k40kGroups, Scale1m60kGroups)
@@ -50,7 +52,7 @@
 
 param(
     [Parameter(Mandatory=$false)]
-    [ValidateSet("Projection", "Join", "DuplicatePrevention", "MultipleRules", "JoinConflict", "SamePageJoinConflict", "SamePageRejoinCancellation", "CaseSensitivity", "ExportMatchJoin", "ExpressionJoin", "ExpressionExportMatch", "AmbiguousProvisioningMatch", "ExpressionFailure", "All")]
+    [ValidateSet("Projection", "Join", "DuplicatePrevention", "MultipleRules", "JoinConflict", "SamePageJoinConflict", "SamePageRejoinCancellation", "CaseSensitivity", "ExportMatchJoin", "ExpressionJoin", "ExpressionExportMatch", "AmbiguousProvisioningMatch", "ExpressionFailure", "MetaverseObjectTypeConflict", "All")]
     [string]$Step = "All",
 
     [Parameter(Mandatory=$false)]
@@ -383,7 +385,7 @@ try {
     # Clean up test-specific directory users from previous test runs
     Write-Host "Cleaning up test-specific directory users from previous runs..." -ForegroundColor Gray
     $testUsers = @("test.projection", "test.join", "test.duplicate1", "test.duplicate2", "test.multirule.first", "test.multirule.2nd", "baseline.user1", "test.match.outbound",
-        "test.expr.join", "test.expr.export", "test.ambig", "test.ambig.one", "test.ambig.two", "test.expr.failure")
+        "test.expr.join", "test.expr.export", "test.ambig", "test.ambig.one", "test.ambig.two", "test.expr.failure", "test.type.conflict")
     $deletedCount = 0
     foreach ($user in $testUsers) {
         if ($isRfcDirectory) {
@@ -2044,6 +2046,83 @@ try {
             }
             Reset-Scenario005HrCsv
             Write-Host "  ✓ Removed the expression rule and reset the HR CSV" -ForegroundColor Gray
+        }
+    }
+
+    # Test 12: Metaverse Object Type Conflict (#3391)
+    # An import rule for Workloads covers an account joined to a User. It once wrote to the User, whose lost values could
+    # take it out of an export rule's scope and queue its account's deletion. The synchronisation must report the rule and
+    # leave the User, and the directory account, exactly as they were.
+    if ($Step -eq "MetaverseObjectTypeConflict" -or $Step -eq "All") {
+        Write-TestSection "Test 12: Metaverse Object Type Conflict"
+        Write-Host "Testing: an import rule for Workloads covering an account joined to a User is reported, and changes nothing" -ForegroundColor Gray
+
+        $tcSam = "test.type.conflict"
+        $tcDisplayName = "Test Type Conflict"
+        $tcRuleName = "HR Workloads (Type Conflict)"
+        $tcRule = $null
+        try {
+            # Arrange: a User provisioned to the directory.
+            Add-Scenario005HrRow -Row @{
+                hrId = "00009055-0000-0000-0000-000000000000"; employeeId = "TC001"; firstName = "Test"; lastName = "Type Conflict"
+                email = "$tcSam@panoply.local"; department = "Information Technology"; title = "Engineer"; company = "Panoply"
+                samAccountName = $tcSam; displayName = $tcDisplayName; status = "Active"
+                userPrincipalName = "$tcSam@panoply.local"; employeeType = "Employee"
+            }
+            $tcImport = Start-JIMRunProfile -ConnectedSystemId $config.CSVSystemId -RunProfileId $config.CSVImportProfileId -Wait -PassThru
+            Assert-ActivitySuccess -ActivityId $tcImport.activityId -Name "CSV Import (MetaverseObjectTypeConflict)"
+            $tcArrangeSync = Start-JIMRunProfile -ConnectedSystemId $config.CSVSystemId -RunProfileId $config.CSVSyncProfileId -Wait -PassThru
+            Assert-ActivitySuccess -ActivityId $tcArrangeSync.activityId -Name "Full Sync (MetaverseObjectTypeConflict - arrange)"
+            $tcExport = Start-JIMRunProfile -ConnectedSystemId $config.LDAPSystemId -RunProfileId $config.LDAPExportProfileId -Wait -PassThru
+            Assert-ExportSuccess -ActivityId $tcExport.activityId -Name "LDAP Export (MetaverseObjectTypeConflict - arrange)"
+            $tcConfirm = Start-JIMRunProfile -ConnectedSystemId $config.LDAPSystemId -RunProfileId $config.LDAPFullImportProfileId -Wait -PassThru
+            Assert-ActivitySuccess -ActivityId $tcConfirm.activityId -Name "LDAP Import (MetaverseObjectTypeConflict - confirm)"
+
+            # Act: a Workload rule covers the same HR record, and would overwrite the User's Display Name.
+            $tcContext = Get-Scenario005MatchingContext
+            $tcWorkloadType = Get-JIMMetaverseObjectType | Where-Object { $_.name -eq "Workload" } | Select-Object -First 1
+            $tcHrType = Get-JIMConnectedSystem -Id $config.CSVSystemId -ObjectTypes | Where-Object { $_.name -eq "person" } | Select-Object -First 1
+            $tcDisplayNameId = (Get-JIMMetaverseAttribute | Where-Object { $_.name -eq 'Display Name' } | Select-Object -First 1).id
+            $tcRule = New-JIMSyncRule -Name $tcRuleName -ConnectedSystemId $config.CSVSystemId -ConnectedSystemObjectTypeId $tcContext.HrUserTypeId `
+                -MetaverseObjectTypeId $tcWorkloadType.id -Direction Import -ProjectToMetaverse -PassThru -WarningAction SilentlyContinue
+            $tcScope = New-JIMScopingCriteriaGroup -SyncRuleId $tcRule.id -Type All -PassThru
+            New-JIMScopingCriterion -SyncRuleId $tcRule.id -GroupId $tcScope.id -ConnectedSystemAttributeName 'samAccountName' `
+                -ComparisonType Equals -StringValue $tcSam | Out-Null
+            New-JIMSyncRuleMapping -SyncRuleId $tcRule.id -TargetMetaverseAttributeId $tcDisplayNameId `
+                -SourceConnectedSystemAttributeId ($tcHrType.attributes | Where-Object { $_.name -eq 'title' } | Select-Object -First 1).id `
+                -WarningAction SilentlyContinue | Out-Null
+
+            # Not asserted as a success: the conflict is reported as an error on this run, by design.
+            $tcSync = Start-JIMRunProfile -ConnectedSystemId $config.CSVSystemId -RunProfileId $config.CSVSyncProfileId -Wait -PassThru
+
+            $tcItems = @(Get-JIMActivity -Id $tcSync.activityId -ExecutionItems)
+            $tcErrors = @($tcItems | Where-Object { "$($_.errorType)" -eq "MetaverseObjectTypeConflict" })
+            $tcMessage = if ($tcErrors.Count -ge 1) { "$((Get-JIMActivityExecutionItem -Id $tcErrors[0].id).errorMessage)" } else { "" }
+            $tcUsers = @(@(Get-JIMMetaverseObject -ObjectTypeName "User" -Search $tcDisplayName -PageSize 10) |
+                Where-Object { $_.displayName -eq $tcDisplayName })
+            $tcStaged = @(Get-JIMPendingExport -ConnectedSystemId $config.LDAPSystemId -Search $tcDisplayName -All -ErrorAction SilentlyContinue)
+            $tcAccounts = Get-LDAPUserCount -DirectoryConfig $DirectoryConfig -Filter "($ldapEmployeeIdAttrName=TC001)"
+
+            if ($tcErrors.Count -eq 1 -and $tcMessage.Contains("'$tcRuleName'") -and $tcUsers.Count -eq 1 -and $tcStaged.Count -eq 0 -and $tcAccounts -eq 1) {
+                Write-Host "  ✓ Reported, with the User and its account unchanged: $tcMessage" -ForegroundColor Green
+                $testResults.Steps += @{ Name = "MetaverseObjectTypeConflict"; Success = $true }
+            }
+            else {
+                $tcFound = "$($tcErrors.Count) conflict(s) ['$tcMessage'], $($tcUsers.Count) unchanged User(s), $($tcStaged.Count) Pending Export(s), $tcAccounts account(s)"
+                Write-Host "  ✗ Found $tcFound (expected 1 naming the rule, 1, 0 and 1)" -ForegroundColor Red
+                $testResults.Steps += @{ Name = "MetaverseObjectTypeConflict"; Success = $false; Error = "Expected one conflict and nothing changed; found $tcFound" }
+            }
+        }
+        finally {
+            if ($tcRule) {
+                Remove-JIMSyncRule -Id $tcRule.id -Force -Wait | Out-Null
+            }
+            Reset-Scenario005HrCsv
+            $tcAccount = Get-LDAPUser -UserIdentifier $tcSam -DirectoryConfig $DirectoryConfig
+            if ($tcAccount) {
+                Remove-OutOfBandDirectoryUser -SamAccountName $tcSam -UserDn $tcAccount.dn
+            }
+            Write-Host "  ✓ Removed the Workload rule, the HR record and the directory account" -ForegroundColor Gray
         }
     }
 

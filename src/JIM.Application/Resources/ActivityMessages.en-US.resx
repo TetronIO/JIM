@@ -215,4 +215,16 @@
   <data name="ExportRuleRecallObjectsNotFound" xml:space="preserve">
     <value>{0} Connected System Object(s) the Synchronization Rule covered were not found, so nothing was recalled from them. Their identifiers are in the service log.</value>
   </data>
+  <data name="MetaverseObjectTypeConflictJoined" xml:space="preserve">
+    <value>This object is joined to '{0}' (Metaverse Object Type {1}), but is in scope of import Synchronization Rules for another type: {2}. A rule never writes to an object of another type, so {3}. Correct the rules' Scoping Criteria so that each covers only objects of its own type, or disconnect this object first if it should change type.</value>
+  </data>
+  <data name="MetaverseObjectTypeConflictMatched" xml:space="preserve">
+    <value>This object matches '{0}' (Metaverse Object Type {1}), but is also in scope of import Synchronization Rules for another type: {2}. A rule never writes to an object of another type, so {3}. Correct the rules' Scoping Criteria so that each covers only objects of its own type.</value>
+  </data>
+  <data name="MetaverseObjectTypeConflictWouldNot" xml:space="preserve">
+    <value>a synchronization would change nothing on the Metaverse Object</value>
+  </data>
+  <data name="ProvisioningHeldWouldNot" xml:space="preserve">
+    <value>a synchronization would neither join nor provision it</value>
+  </data>
 </root>

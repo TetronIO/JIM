@@ -1007,6 +1007,8 @@ public class SyncPreviewServer
             workingMvo = CloneForPreview(joinedMvo);
             flaggedForScopeReview = joinedMvo.ScopeReviewPending;
             DescribeMetaverseObject(inbound, joinedMvo);
+            if (AddMetaverseObjectTypeConflict(result, inScopeRules, importRules, joinedMvo, connectedSystemId, joined: true))
+                return result;
         }
         else
         {
@@ -2887,8 +2889,9 @@ public class SyncPreviewServer
         var candidateRuleSets = new List<(SyncRule? SyncRule, List<ObjectMatchingRule> MatchingRules)>();
         if (matchingMode == ObjectMatchingRuleMode.ConnectedSystem)
         {
-            var typeRules = objectTypes.FirstOrDefault(ot => ot.Id == cso.TypeId)?.ObjectMatchingRules?.ToList();
-            if (typeRules is { Count: > 0 })
+            var typeRules = SyncEngine.SelectConnectedSystemModeMatchingRules(
+                objectTypes.FirstOrDefault(ot => ot.Id == cso.TypeId)?.ObjectMatchingRules ?? [], inScopeRules);
+            if (typeRules.Count > 0)
                 candidateRuleSets.Add((null, typeRules));
         }
         else
@@ -2941,8 +2944,12 @@ public class SyncPreviewServer
             }
         }
 
+        var importRules = context.SyncRules
+            .Where(rule => rule.Direction == SyncRuleDirection.Import && rule.ConnectedSystemObjectTypeId == cso.TypeId)
+            .ToList();
         if (typeMatch != null)
-            return await IsRefusedByExistingJoinAsync(cso, typeMatch, context, result)
+            return AddMetaverseObjectTypeConflict(result, inScopeRules, importRules, typeMatch.MetaverseObject, cso.ConnectedSystemId, joined: false)
+                || await IsRefusedByExistingJoinAsync(cso, typeMatch, context, result)
                 || await IsSharedMatchAsync(cso, [(null, typeMatch)], context, result) ? null : typeMatch;
 
         // Rules that find different Metaverse Objects block the object, as the run reports them (#2823).
@@ -2961,8 +2968,29 @@ public class SyncPreviewServer
 
         if (matches.Count == 0)
             return null;
-        return await IsRefusedByExistingJoinAsync(cso, matches[0].Match, context, result)
+        return AddMetaverseObjectTypeConflict(result, inScopeRules, importRules, matches[0].Match.MetaverseObject, cso.ConnectedSystemId, joined: false)
+            || await IsRefusedByExistingJoinAsync(cso, matches[0].Match, context, result)
             || await IsSharedMatchAsync(cso, [.. matches.Select(m => ((SyncRule?)m.SyncRule, m.Match))], context, result) ? null : matches[0].Match;
+    }
+
+    /// <summary>
+    /// Whether an in-scope import rule for another Metaverse Object Type stops the object (#3391), decided as the run decides
+    /// it; when one does, the MetaverseObjectTypeConflict the run would record is added to the result's Errors.
+    /// </summary>
+    private static bool AddMetaverseObjectTypeConflict(SyncPreviewResult result, List<SyncRule> inScopeRules, List<SyncRule> importRules,
+        MetaverseObject metaverseObject, int connectedSystemId, bool joined)
+    {
+        var conflicts = SyncEngine.GetMetaverseObjectTypeConflicts(inScopeRules, importRules, metaverseObject.Type);
+        if (conflicts.Count == 0)
+            return false;
+
+        result.Errors.Add(new SyncPreviewMessage
+        {
+            Code = SyncPreviewMessageCode.MetaverseObjectTypeConflict,
+            LocalisedDetail = SyncEngine.DescribeMetaverseObjectTypeConflict(conflicts, metaverseObject, joined, previewing: true),
+            ConnectedSystemId = connectedSystemId
+        });
+        return true;
     }
 
     /// <summary>
@@ -3038,18 +3066,7 @@ public class SyncPreviewServer
     /// stamps provenance on a value it leaves in place (a rule taking over a value another rule held, #2821),
     /// and a shared instance would carry that stamp back into the stored object.
     /// </summary>
-    private static MetaverseObject CloneForPreview(MetaverseObject mvo)
-    {
-        var clone = new MetaverseObject
-        {
-            Id = mvo.Id,
-            Type = mvo.Type,
-            Origin = mvo.Origin,
-            CachedDisplayName = mvo.CachedDisplayName
-        };
-        clone.AttributeValues.AddRange(mvo.AttributeValues.Select(attributeValue => attributeValue.CopyFor(clone)));
-        return clone;
-    }
+    private static MetaverseObject CloneForPreview(MetaverseObject mvo) => mvo.CopyForEvaluation();
 
     /// <summary>
     /// Composes the outbound decision records into the preview result (PRD requirement 2: the proposed
@@ -3153,9 +3170,12 @@ public class SyncPreviewServer
             {
                 result.Errors.Add(new SyncPreviewMessage
                 {
-                    Code = matchError.ErrorType == ActivityRunProfileExecutionItemErrorType.AmbiguousProvisioningMatch
-                        ? SyncPreviewMessageCode.AmbiguousProvisioningMatch
-                        : SyncPreviewMessageCode.ObjectMatchingRuleFailed,
+                    Code = matchError.ErrorType switch
+                    {
+                        ActivityRunProfileExecutionItemErrorType.AmbiguousProvisioningMatch => SyncPreviewMessageCode.AmbiguousProvisioningMatch,
+                        ActivityRunProfileExecutionItemErrorType.CouldNotJoinDueToExistingJoin => SyncPreviewMessageCode.CouldNotJoinDueToExistingJoin,
+                        _ => SyncPreviewMessageCode.ObjectMatchingRuleFailed
+                    },
                     Detail = matchError.Message,
                     SyncRuleId = matchError.SyncRuleId,
                     SyncRuleName = matchError.SyncRuleName,

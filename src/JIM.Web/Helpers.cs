@@ -389,6 +389,8 @@ public static class Helpers
             [ActivityRunProfileExecutionItemErrorType.CouldNotJoinDueToExistingJoin] = DisplayText.ErrorHeadingSynchronisationFailed,
             // In-scope import rules would project the object into different Metaverse Object Types (#2823).
             [ActivityRunProfileExecutionItemErrorType.ProjectionTypeConflict] = DisplayText.ErrorHeadingSynchronisationFailed,
+            // An in-scope import rule is for another type than the joined Metaverse Object's (#3391).
+            [ActivityRunProfileExecutionItemErrorType.MetaverseObjectTypeConflict] = DisplayText.ErrorHeadingSynchronisationFailed,
             [ActivityRunProfileExecutionItemErrorType.UnexpectedAttribute] = DisplayText.ErrorHeadingSynchronisationFailed,
             [ActivityRunProfileExecutionItemErrorType.MultiValuedToSingleValued] = DisplayText.ErrorHeadingSynchronisationFailed,
             [ActivityRunProfileExecutionItemErrorType.ExpressionEvaluationError] = DisplayText.ErrorHeadingSynchronisationFailed,
