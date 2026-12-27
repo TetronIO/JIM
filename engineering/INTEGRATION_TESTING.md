@@ -496,6 +496,7 @@ Choose the appropriate template based on test goals. For run times see [Run-Time
 | **Scale1m80Groups** | 1,000,000 | 70 | 15 | 1,000,070 | Global enterprise, scale limits | 64+ GB |
 | **Scale1m60kGroups** | 1,000,000 | 60,073 | ~13 | 1,060,073 | Scenario 008 long-tail group shape (OpenLDAP only) | 64+ GB |
 
+- **Groups depend on the scenario**: the group (and so total object) counts apply only to scenarios that synchronise groups sized by the template. Scenarios 039 and 040 use the shared counts (`Get-TemplateScale`); Scenarios 008 and 032 have tables of their own (`Get-Scenario8GroupScale`, which makes Medium 118 groups, and `Get-Scenario32Scale`, which also sets its own user counts). Other scenarios, including Scenario 001, synchronise no groups from the template. The interactive template menu shows the counts for the scenario you chose.
 - **Scale1m80Groups**: the name's "80" reflects the originally planned group count; the actual count is 70. The capped-groups templates (`Scale*Groups`) are kept for Samba AD scale testing; the long-tail counterparts (`Scale*kGroups`) model realistic group topology and are OpenLDAP only.
 - **Scale1m60kGroups**: also requires raising the OpenLDAP accesslog `olcDbMaxSize` proportionally (see Troubleshooting -> "OpenLDAP accesslog full").
 
