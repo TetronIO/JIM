@@ -58,10 +58,6 @@
     <value>People</value>
     <comment>Navigation menu.</comment>
   </data>
-  <data name="NavServicePrincipals" xml:space="preserve">
-    <value>Service Principals</value>
-    <comment>Navigation menu.</comment>
-  </data>
   <data name="NavGroups" xml:space="preserve">
     <value>Groups</value>
     <comment>Navigation menu group.</comment>
@@ -173,9 +169,5 @@
   <data name="NavWorkloads" xml:space="preserve">
     <value>Workloads</value>
     <comment>Navigation menu. Non-human accounts: applications, scripts, services and integrations.</comment>
-  </data>
-  <data name="NavDeprecated" xml:space="preserve">
-    <value>Deprecated</value>
-    <comment>Navigation menu: tooltip and screen reader text of the warning icon on a link JIM is going to remove.</comment>
   </data>
 </root>

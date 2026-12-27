@@ -52,14 +52,10 @@ Searches that ship with JIM are marked **built-in** and cannot be deleted; they 
 |---|---|---|
 | Users | `users` | Every User |
 | People | `people` | Users whose Type is `PersonEntity` |
-| Service Principals (deprecated) | `service-principals` | Users whose Type is `NonPersonEntity` |
 | Workloads | `workloads` | Every [Workload](../concepts/people-and-workloads.md): software that signs in, such as service accounts |
 | Groups | `groups` | Every Group |
 | Security Groups | `security-groups` | Groups whose Group Type is `Security` |
 | Distribution Groups | `distribution-groups` | Groups whose Group Type is `Distribution` |
-
-!!! warning "Service Principals is deprecated"
-    The **Service Principals** search is removed in JIM 2.0; its URI works until then. The portal marks it **Deprecated**, and shows its navigation link only while the search finds something. The REST API and `Get-JIMPredefinedSearch` return `isDeprecated` for it. To replace it, [move your service accounts to Workloads](moving-to-workloads.md) and use the **Workloads** search.
 
 ## :material-bookmark-outline: Default for object type
 

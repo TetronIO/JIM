@@ -25,7 +25,6 @@
 @if (_isInitialised && PredefinedSearch != null)
 {
     <SectionStack>
-    <DeprecatedSearchAlert Search="PredefinedSearch" />
     @if (_hasAttributeName != null)
     {
         <div>
@@ -90,7 +89,7 @@
         </Columns>
         <EmptyContent Context="grid">
             @* The noun is the Predefined Search's name (PageTitle), not the type's plural: a search's page
-               (/t/users/s/service-principals) must say "No Service Principals ...", never "No Users ...". *@
+               (/t/groups/s/security-groups) must say "No Security Groups ...", never "No Groups ...". *@
             @if (!string.IsNullOrWhiteSpace(grid.SearchText))
             {
                 <TableEmptyState Icon="@Icons.Material.Filled.SearchOff"

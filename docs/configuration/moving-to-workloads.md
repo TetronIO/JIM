@@ -97,4 +97,4 @@ If someone left while synchronisation was paused, and your source run processed 
 ## :material-arrow-right-circle-outline: Next steps
 
 - Set the Workload Object Type's own [Deletion Rule](metaverse.md#deletion-behaviour) and grace period.
-- Point anything that uses the deprecated **Service Principals** search at **Workloads** ([Predefined Searches](predefined-searches.md#built-in-searches)).
+- Point any script that lists service accounts at the built-in **Workloads** search, `workloads` ([Predefined Searches](predefined-searches.md#built-in-searches)).

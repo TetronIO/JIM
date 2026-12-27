@@ -7,10 +7,8 @@ using JIM.Application.Interfaces;
 using JIM.Data;
 using JIM.Data.Repositories;
 using JIM.Models.Core;
-using JIM.Models.Core.DTOs;
 using JIM.Models.Search;
 using JIM.Models.Search.DTOs;
-using JIM.Models.Utility;
 using JIM.Web.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
@@ -20,31 +18,23 @@ namespace JIM.Web.Tests;
 
 /// <summary>
 /// Which links the navigation menu shows for the built-in Predefined Searches (#3350): Workloads only where JIM could
-/// create the type, and the deprecated Service Principals search only while it still finds something.
+/// create the type.
 /// </summary>
 [TestFixture]
 public class NavMenuTests : JimComponentTestContext
 {
     private const string WorkloadsHref = "/t/workloads";
-    private const string ServicePrincipalsHref = "/t/users/s/service-principals";
 
     private List<PredefinedSearchHeader> _headers = null!;
-    private List<MetaverseObjectHeader> _servicePrincipals = null!;
-    private Mock<IMetaverseRepository> _metaverse = null!;
 
     protected override void ConfigureAdditionalServices()
     {
         var repository = new Mock<IRepository>();
         var search = new Mock<ISearchRepository>();
-        _metaverse = new Mock<IMetaverseRepository>();
+        var metaverse = new Mock<IMetaverseRepository>();
         repository.Setup(r => r.Search).Returns(search.Object);
-        repository.Setup(r => r.Metaverse).Returns(_metaverse.Object);
+        repository.Setup(r => r.Metaverse).Returns(metaverse.Object);
         search.Setup(r => r.GetPredefinedSearchHeadersAsync()).ReturnsAsync(() => _headers);
-        search.Setup(r => r.GetPredefinedSearchAsync(PredefinedSearch.ServicePrincipalsUri))
-            .ReturnsAsync(() => new PredefinedSearch { Name = "Service Principals", Uri = PredefinedSearch.ServicePrincipalsUri, BuiltIn = true, MetaverseObjectType = new MetaverseObjectType { Id = 1, Name = "User" } });
-        _metaverse.Setup(r => r.GetMetaverseObjectHeadersRangeAsync(It.IsAny<PredefinedSearch>(), It.IsAny<int>(), It.IsAny<int>(),
-                It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<bool>(), It.IsAny<int?>(), It.IsAny<bool>()))
-            .ReturnsAsync(() => new RangeResultSet<MetaverseObjectHeader> { Results = _servicePrincipals });
 
         Services.AddSingleton<IJimApplicationFactory>(new FakeJimApplicationFactory(repository.Object));
         AddAuthorization().SetAuthorized("Ada Lovelace").SetRoles("User");
@@ -53,13 +43,11 @@ public class NavMenuTests : JimComponentTestContext
     [SetUp]
     public void SetUp()
     {
-        _metaverse.Invocations.Clear();
         _headers =
         [
             Header("users"), Header("groups"), Header("people"), Header("security-groups"), Header("distribution-groups"),
-            Header(PredefinedSearch.ServicePrincipalsUri), Header(PredefinedSearch.WorkloadsUri)
+            Header(PredefinedSearch.WorkloadsUri)
         ];
-        _servicePrincipals = [];
     }
 
     [Test]
@@ -86,34 +74,12 @@ public class NavMenuTests : JimComponentTestContext
     }
 
     [Test]
-    public void ServicePrincipals_SearchFindsNothing_IsNotLinked()
+    public void Workloads_IsListedBetweenUsersAndGroups()
     {
         var cut = RenderMenu();
 
-        Assert.That(cut.FindAll($"a[href='{ServicePrincipalsHref}']"), Is.Empty);
-    }
-
-    [Test]
-    public void ServicePrincipals_SearchFindsObjects_IsLinkedAndMarkedDeprecated()
-    {
-        _servicePrincipals = [new MetaverseObjectHeader { Id = Guid.NewGuid() }];
-
-        var cut = RenderMenu();
-
-        cut.WaitForAssertion(() => Assert.That(cut.FindAll($"a[href='{ServicePrincipalsHref}']"), Has.Count.EqualTo(1)));
-        Assert.That(cut.Find($"a[href='{ServicePrincipalsHref}']").QuerySelectorAll("[data-testid='jim-nav-deprecated']"), Has.Length.EqualTo(1));
-    }
-
-    [Test]
-    public void ServicePrincipals_SearchDisabled_IsNotLinkedAndNotQueried()
-    {
-        _servicePrincipals = [new MetaverseObjectHeader { Id = Guid.NewGuid() }];
-        _headers.Single(h => h.Uri == PredefinedSearch.ServicePrincipalsUri).IsEnabled = false;
-
-        var cut = RenderMenu();
-
-        Assert.That(cut.FindAll($"a[href='{ServicePrincipalsHref}']"), Is.Empty);
-        Assert.That(_metaverse.Invocations.Count(i => i.Method.Name == nameof(IMetaverseRepository.GetMetaverseObjectHeadersRangeAsync)), Is.Zero);
+        var links = cut.FindAll("a[href]").Select(a => a.GetAttribute("href")).Where(h => h is "/t/users" or WorkloadsHref or "/t/groups");
+        Assert.That(links, Is.EqualTo(new[] { "/t/users", WorkloadsHref, "/t/groups" }));
     }
 
     private IRenderedComponent<NavMenu> RenderMenu()

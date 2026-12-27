@@ -254,16 +254,4 @@
     <value>Failed to delete criteria: {0}</value>
     <comment>Error snackbar. {0} is the reason.</comment>
   </data>
-  <data name="Deprecated" xml:space="preserve">
-    <value>Deprecated</value>
-    <comment>Chip on a built-in Predefined Search that a later version of JIM removes.</comment>
-  </data>
-  <data name="ServicePrincipalsDeprecated" xml:space="preserve">
-    <value>Service Principals is deprecated and will be removed in JIM 2.0. Service accounts and other non-human accounts now have an Object Type of their own, Workload.</value>
-    <comment>Warning alert on the deprecated Service Principals search.</comment>
-  </data>
-  <data name="MoveToWorkloads" xml:space="preserve">
-    <value>How to move them</value>
-    <comment>Alert button: opens the documentation page on moving non-human accounts to the Workload Object Type.</comment>
-  </data>
 </root>

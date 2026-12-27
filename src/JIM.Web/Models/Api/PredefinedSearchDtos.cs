@@ -38,11 +38,6 @@ public class PredefinedSearchDetailDto
     public bool IsEnabled { get; set; }
 
     /// <summary>
-    /// Whether this built-in search is deprecated: it still works, and a later major version of JIM removes it.
-    /// </summary>
-    public bool IsDeprecated { get; set; }
-
-    /// <summary>
     /// Whether this is the default search for its Metaverse Object Type.
     /// </summary>
     public bool IsDefaultForMetaverseObjectType { get; set; }
@@ -100,7 +95,6 @@ public class PredefinedSearchDetailDto
             Uri = entity.Uri,
             BuiltIn = entity.BuiltIn,
             IsEnabled = entity.IsEnabled,
-            IsDeprecated = entity.IsDeprecated,
             IsDefaultForMetaverseObjectType = entity.IsDefaultForMetaverseObjectType,
             MetaverseObjectTypeId = entity.MetaverseObjectType.Id,
             MetaverseObjectTypeName = entity.MetaverseObjectType.Name,

@@ -19,17 +19,12 @@
             {
                 <MudNavLink Href="/t/users/s/people" Match="NavLinkMatch.Prefix" Class="jim-nav-child">@LayoutText.NavPeople</MudNavLink>
             }
-            @if (_showServicePrincipals)
-            {
-                <MudNavLink Href="/t/users/s/service-principals" Match="NavLinkMatch.Prefix" Class="jim-nowrap jim-nav-child">
-                    @LayoutText.NavServicePrincipals
-                    <MudTooltip Text="@LayoutText.NavDeprecated" Arrow="true" Placement="Placement.Top">
-                        <MudIcon Icon="@Icons.Material.Filled.Warning" Color="Color.Warning" Size="Size.Small" Class="ms-2" Style="vertical-align: text-bottom;"
-                                 role="img" aria-label="@LayoutText.NavDeprecated" data-testid="jim-nav-deprecated" />
-                    </MudTooltip>
-                </MudNavLink>
-            }
         </MudNavGroup>
+    }
+
+    @if (_workloadsEnabled)
+    {
+        <MudNavLink Href="/t/workloads" Match="NavLinkMatch.Prefix" Icon="@_workloadIcon" Class="jim-nav-top-level">@LayoutText.NavWorkloads</MudNavLink>
     }
 
     @if (_groupsEnabled)
@@ -45,11 +40,6 @@
                 <MudNavLink Href="/t/groups/s/distribution-groups" Match="NavLinkMatch.Prefix" Class="jim-nowrap jim-nav-child">@LayoutText.NavDistributionGroups</MudNavLink>
             }
         </MudNavGroup>
-    }
-
-    @if (_workloadsEnabled)
-    {
-        <MudNavLink Href="/t/workloads" Match="NavLinkMatch.Prefix" Icon="@_workloadIcon" Class="jim-nav-top-level">@LayoutText.NavWorkloads</MudNavLink>
     }
 
     @* Dashboard - Hidden until implemented
@@ -106,11 +96,9 @@
     private bool _securityGroupsEnabled = true;
     private bool _distributionGroupsEnabled = true;
 
-    // These two start hidden, unlike the rest. The Workloads search is absent where a custom Object Type holds the
-    // Workload name, so JIM has no built-in type to list; and the deprecated Service Principals search is linked only
-    // while it finds something, so a new deployment never sees it (#3350).
+    // Starts hidden, unlike the rest: the Workloads search is absent where a custom Object Type holds the Workload name,
+    // so JIM has no built-in type to list (#3350).
     private bool _workloadsEnabled;
-    private bool _showServicePrincipals;
 
     // Track expanded state for each nav group
     private bool _usersExpanded;
@@ -159,23 +147,6 @@
         }
 
         _previousDrawerOpen = DrawerOpen;
-
-        if (headers.Any(h => h.Uri == PredefinedSearch.ServicePrincipalsUri && h.IsEnabled))
-        {
-            // The only link that needs a query to decide, so the rest of the menu does not wait for it.
-            StateHasChanged();
-            _showServicePrincipals = await ServicePrincipalsSearchFindsAnyAsync(jim);
-        }
-    }
-
-    private static async Task<bool> ServicePrincipalsSearchFindsAnyAsync(JimApplication jim)
-    {
-        var search = await jim.Search.GetPredefinedSearchAsync(PredefinedSearch.ServicePrincipalsUri);
-        if (search == null)
-            return false;
-
-        var firstMatch = await jim.Metaverse.GetMetaverseObjectHeadersRangeAsync(search, offset: 0, count: 1, includeTotalCount: false);
-        return firstMatch.Results.Count > 0;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

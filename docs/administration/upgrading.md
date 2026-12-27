@@ -38,6 +38,8 @@ You can upgrade from v0.16.0 or any later release straight to the latest, withou
 - [ ] **Let in-flight work finish** before stopping services ([why](#pausing-work)).
 - [ ] **Keep the outgoing images.** Do not run `docker image prune` until the new version is verified; they are your fastest rollback. Air-gapped, keep the old bundle.
 - [ ] **Compare `.env.example` with your `.env`.** New releases can add variables ([Configuration Reference](configuration.md)).
+- [ ] **Upgrading from v1.1.1 or earlier:**
+    - **Point scripts that use the `service-principals` search at `workloads`.** The upgrade removes that search. The Users it found stay as they are until you [move them to Workloads](../configuration/moving-to-workloads.md).
 - [ ] **Upgrading from v1.0.0 or earlier:**
     - **Update scripts that name a renamed object.** Names of Run Profiles, Connected Systems, Synchronisation Rules, Schedules and Metaverse Attributes and Object Types must be unique, ignoring case; the upgrade numbers duplicates (" (2)").
     - **With your own PostgreSQL server, set `JIM_DB_SSL_MODE`** ([why](database-connection-security.md#your-own-postgresql-server)).

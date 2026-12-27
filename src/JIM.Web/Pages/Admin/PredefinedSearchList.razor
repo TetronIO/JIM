@@ -40,10 +40,6 @@
             </HeaderTemplate>
             <CellTemplate>
                 <MudLink Href="@("/admin/predefined-searches/" + context.Item.Uri)">@context.Item.Name</MudLink>
-                @if (context.Item.IsDeprecated)
-                {
-                    <MudChip T="string" Variant="Variant.Text" Color="Color.Warning">@SearchText.Deprecated</MudChip>
-                }
             </CellTemplate>
         </TemplateColumn>
         <TemplateColumn Title="@SearchText.ColumnUri" Sortable="false">

@@ -399,41 +399,6 @@ internal class SeedingServer
             Log.Information("SeedAsync: Preparing People PredefinedSearch");
         }
 
-        // Deprecated by the Workload Object Type (#3350) and removed in JIM 2.0. Still seeded until then, so that its URI
-        // answers on every 1.x deployment; the portal links to it only while it finds something.
-        var servicePrincipleUsersPredefinedSearch = await Application.Repository.Search.GetPredefinedSearchAsync(PredefinedSearch.ServicePrincipalsUri);
-        if (servicePrincipleUsersPredefinedSearch == null)
-        {
-            servicePrincipleUsersPredefinedSearch = new PredefinedSearch
-            {
-                Name = "Service Principals",
-                Uri = PredefinedSearch.ServicePrincipalsUri,
-                BuiltIn = true,
-                MetaverseObjectType = userObjectType
-            };
-
-            servicePrincipleUsersPredefinedSearch.Attributes.Add(new() { MetaverseAttribute = displayNameAttribute, Position = 0 });
-            servicePrincipleUsersPredefinedSearch.Attributes.Add(new() { MetaverseAttribute = accountNameAttribute, Position = 1 });
-            servicePrincipleUsersPredefinedSearch.Attributes.Add(new() { MetaverseAttribute = emailAttribute, Position = 2 });
-            servicePrincipleUsersPredefinedSearch.Attributes.Add(new() { MetaverseAttribute = statusAttribute, Position = 3 });
-
-            servicePrincipleUsersPredefinedSearch.CriteriaGroups.Add(new PredefinedSearchCriteriaGroup
-            {
-                Type = SearchGroupType.All,
-                Criteria = new List<PredefinedSearchCriteria> {
-                    new() {
-                        ComparisonType = SearchComparisonType.Equals,
-                        MetaverseAttribute = typeAttribute,
-                        StringValue = "NonPersonEntity"
-                    }
-                }
-            });
-
-            AuditHelper.SetCreatedBySystem(servicePrincipleUsersPredefinedSearch);
-            predefinedSearchesToCreate.Add(servicePrincipleUsersPredefinedSearch);
-            Log.Information("SeedAsync: Preparing Service Principals PredefinedSearch");
-        }
-
         var groupsPredefinedSearch = await Application.Repository.Search.GetPredefinedSearchAsync("groups");
         if (groupsPredefinedSearch == null)
         {

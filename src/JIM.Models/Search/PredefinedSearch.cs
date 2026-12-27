@@ -1,7 +1,6 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
-using System.ComponentModel.DataAnnotations.Schema;
 using JIM.Models.Activities;
 using JIM.Models.Core;
 using JIM.Models.Interfaces;
@@ -16,12 +15,6 @@ public class PredefinedSearch : IAuditable
 {
     /// <summary>The URI of the built-in default search for the Workload Metaverse Object Type (#3350).</summary>
     public const string WorkloadsUri = "workloads";
-
-    /// <summary>
-    /// The URI of the built-in Service Principals search, which finds Users whose Type is NonPersonEntity. Deprecated by
-    /// the Workload Metaverse Object Type (#3350) and removed in JIM 2.0.
-    /// </summary>
-    public const string ServicePrincipalsUri = "service-principals";
 
     public int Id { get; set; }
 
@@ -99,19 +92,6 @@ public class PredefinedSearch : IAuditable
     /// Disabled searches remain visible to administrators but are hidden from portal and API consumers.
     /// </summary>
     public bool IsEnabled { get; set; } = true;
-
-    /// <summary>
-    /// Whether this built-in search is deprecated: it still works, and a later major version of JIM removes it.
-    /// </summary>
-    [NotMapped]
-    public bool IsDeprecated => IsDeprecatedBuiltIn(BuiltIn, Uri);
-
-    /// <summary>
-    /// Whether the search with these values is a built-in one JIM has deprecated. An administrator's own search never is,
-    /// whatever its URI.
-    /// </summary>
-    public static bool IsDeprecatedBuiltIn(bool builtIn, string uri) =>
-        builtIn && string.Equals(uri, ServicePrincipalsUri, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// The attribute(s) to return in the result of the search. They can be different for each predefined search.

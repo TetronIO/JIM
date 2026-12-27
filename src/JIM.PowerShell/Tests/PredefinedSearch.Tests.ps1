@@ -14,9 +14,9 @@ Describe 'Get-JIMPredefinedSearch' {
         # The endpoint answers with a plain list, not a page with an items property.
         Mock -ModuleName JIM Invoke-JIMApi {
             , @(
-                [pscustomobject]@{ Uri = 'people'; IsDeprecated = $false }
-                [pscustomobject]@{ Uri = 'security-groups'; IsDeprecated = $false }
-                [pscustomobject]@{ Uri = 'service-principals'; IsDeprecated = $true }
+                [pscustomobject]@{ Uri = 'distribution-groups' }
+                [pscustomobject]@{ Uri = 'people' }
+                [pscustomobject]@{ Uri = 'security-groups' }
             )
         }
         InModuleScope JIM { $script:JIMConnection = @{ Url = 'https://jim.example.com' } }
@@ -27,14 +27,10 @@ Describe 'Get-JIMPredefinedSearch' {
     }
 
     It 'Returns every search when none is named' {
-        (Get-JIMPredefinedSearch).Uri | Should -Be @('people', 'security-groups', 'service-principals')
+        (Get-JIMPredefinedSearch).Uri | Should -Be @('distribution-groups', 'people', 'security-groups')
     }
 
     It 'Returns the searches a wildcard URI matches' {
-        (Get-JIMPredefinedSearch -Uri 'se*').Uri | Should -Be @('security-groups', 'service-principals')
-    }
-
-    It 'Says which searches are deprecated' {
-        Get-JIMPredefinedSearch | Where-Object IsDeprecated | ForEach-Object Uri | Should -Be 'service-principals'
+        (Get-JIMPredefinedSearch -Uri '*-groups').Uri | Should -Be @('distribution-groups', 'security-groups')
     }
 }

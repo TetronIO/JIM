@@ -50,9 +50,6 @@
   <data name="NavPeople" xml:space="preserve">
     <value>Personnes</value>
   </data>
-  <data name="NavServicePrincipals" xml:space="preserve">
-    <value>Principaux de service</value>
-  </data>
   <data name="NavGroups" xml:space="preserve">
     <value>Groupes</value>
   </data>
@@ -139,8 +136,5 @@
   </data>
   <data name="NavWorkloads" xml:space="preserve">
     <value>Charges de travail</value>
-  </data>
-  <data name="NavDeprecated" xml:space="preserve">
-    <value>Obsolète</value>
   </data>
 </root>
