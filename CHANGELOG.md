@@ -9,11 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- ✨ Service accounts and other software that signs in have a built-in Metaverse Object Type of their own, **Workload**, apart from people, with its own attributes, navigation link, Predefined Search and Example Data Template. A documented procedure moves the ones you hold as Users. (#3350)
+- ✨ Service accounts and other software that signs in have a built-in Metaverse Object Type of their own, **Workload**, with its own attributes, navigation link, Predefined Search and Example Data Template. A documented procedure moves the ones you hold as Users. (#3350)
 
 ### Removed
 
-- 🗑️ The built-in **Service Principals** Predefined Search and its navigation link are gone, replaced by **Workloads**. The Users it listed are unchanged and still under **All Users**; to turn them into Workloads, follow Move Service Accounts to Workloads in the documentation. (#3350)
+- 🗑️ The built-in **Service Principals** Predefined Search and its navigation link are gone, replaced by **Workloads**. The Users it listed stay under **All Users**; to turn them into Workloads, follow Move Service Accounts to Workloads in the documentation. (#3350)
 
 ### Fixed
 
