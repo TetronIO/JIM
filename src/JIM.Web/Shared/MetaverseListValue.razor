@@ -1,0 +1,40 @@
+@using System.Globalization
+@using JIM.Models.Core
+
+@* Copyright (c) Tetron Limited. All rights reserved. *@
+@* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
+
+@* One attribute value in a list of Metaverse Objects, on one line whatever its data type. *@
+@if (Value?.DateTimeValue is { } dateTimeValue)
+{
+    <MudTooltip Text="@JIM.Utilities.DateTimeAttributeValue.ToRoundTripString(dateTimeValue)" Arrow="true" Placement="Placement.Top">
+        <span class="jim-nowrap">@dateTimeValue.ToFriendlyAttributeDate()</span>
+    </MudTooltip>
+}
+else if (Value?.BoolValue is { } boolValue)
+{
+    <div class="d-flex align-center jim-nowrap"><BooleanValue Value="@boolValue" /></div>
+}
+else if (string.IsNullOrEmpty(Text))
+{
+    <EmptyValue />
+}
+else
+{
+    @Text
+}
+
+@code {
+    /// <summary>The attribute value to show, or null when the object holds none.</summary>
+    [Parameter, EditorRequired]
+    public MetaverseObjectAttributeValue? Value { get; set; }
+
+    // Each data type is stored in its own column, so at most one of these is set. Numbers print as stored, ungrouped, as
+    // they do on the object's own page.
+    private string? Text =>
+        Value?.StringValue
+        ?? Value?.IntValue?.ToString(CultureInfo.InvariantCulture)
+        ?? Value?.LongValue?.ToString(CultureInfo.InvariantCulture)
+        ?? Value?.DecimalValue?.ToString(CultureInfo.InvariantCulture)
+        ?? Value?.GuidValue?.ToString();
+}

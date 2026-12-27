@@ -48,8 +48,8 @@
                          DefaultSortBy="@Constants.BuiltInAttributes.DisplayName"
                          LoadWindow="LoadWindowAsync"
                          RowClicked="HandleRowClicked"
-                         SingularName="@(PredefinedSearch.IsDefaultForMetaverseObjectType ? MetaverseObjectType?.Name : null)"
-                         PluralName="@PageTitle">
+                         SingularName="@MetaverseObjectType?.Name"
+                         PluralName="@MetaverseObjectType?.PluralName">
         <Columns>
             @foreach (var psa in PredefinedSearch.Attributes)
             {
@@ -73,15 +73,7 @@
                         }
                         else
                         {
-                            var value = context.Item.GetAttributeValue(attrName)?.StringValue;
-                            @if (string.IsNullOrEmpty(value))
-                            {
-                                <EmptyValue />
-                            }
-                            else
-                            {
-                                @value
-                            }
+                            <MetaverseListValue Value="@context.Item.GetAttributeValue(attrName)" />
                         }
                     </CellTemplate>
                 </TemplateColumn>
@@ -103,6 +95,20 @@
                 <TableEmptyState Icon="@Icons.Material.Filled.FilterAlt"
                                  PrimaryText="@string.Format(CultureInfo.CurrentCulture, MetaverseText.TixNoHasValue, PageTitle, _hasAttributeName)"
                                  SecondaryText="@string.Format(CultureInfo.CurrentCulture, MetaverseText.TixClearFilterHint, PageTitle)" />
+            }
+            else if (_attributesWithoutValues.Count > 0)
+            {
+                @* An empty list reads as "nothing to worry about", which is wrong when JIM was never given the data the
+                   search looks at (Left but Still Enabled on a system that flows no Account Enabled). *@
+                <TableEmptyState Icon="@Icons.Material.Filled.HelpOutline"
+                                 PrimaryText="@MetaverseText.TixNoDataForSearch"
+                                 SecondaryText="@string.Format(CultureInfo.CurrentCulture, MetaverseText.TixNoDataForSearchHint, MetaverseObjectType?.PluralName, string.Join(", ", _attributesWithoutValues))" />
+            }
+            else if (PredefinedSearch is { IsDefaultForMetaverseObjectType: false })
+            {
+                <TableEmptyState Icon="@Helpers.ResolveObjectTypeIcon(MetaverseObjectType?.Icon)"
+                                 PrimaryText="@string.Format(CultureInfo.CurrentCulture, MetaverseText.TixNothingMatchesSearch, PageTitle)"
+                                 SecondaryText="@string.Format(CultureInfo.CurrentCulture, MetaverseText.TixNothingMatchesSearchHint, MetaverseObjectType?.PluralName)" />
             }
             else
             {
@@ -143,6 +149,9 @@ else if (_isInitialised)
     private int? _hasAttributeId;
     private bool _hasAttributeUnknown;
 
+    // Attributes the search looks for a value in that no object of the type holds one for. Read only for an empty list.
+    private IReadOnlyList<string> _attributesWithoutValues = [];
+
     private MetaverseObjectType? MetaverseObjectType { get; set; }
     private PredefinedSearch? PredefinedSearch { get; set; }
     private string? PageTitle { get; set; }
@@ -156,6 +165,7 @@ else if (_isInitialised)
         _hasAttributeName = null;
         _hasAttributeId = null;
         _hasAttributeUnknown = false;
+        _attributesWithoutValues = [];
 
         using var jim = JimFactory.Create();
         var pluralName = Helpers.ConvertFromUrlParam(TypeNameUrlParam);
@@ -207,7 +217,8 @@ else if (_isInitialised)
         if (PredefinedSearch != null)
         {
             PageTitle = PredefinedSearch.Name;
-            ObjectTypeName = PredefinedSearch.Name.ToLower();
+            // The type's plural, not the search's name, which is not always a noun ("browse for joining soon").
+            ObjectTypeName = MetaverseObjectType.PluralName.ToLower();
         }
 
         if (PredefinedSearch == null || PredefinedSearch.IsDefaultForMetaverseObjectType)
@@ -248,6 +259,9 @@ else if (_isInitialised)
             request.SortDescending,
             _hasAttributeId,
             includeTotalCount: request.IncludeTotalCount);
+
+        if (result.TotalResults == 0 && string.IsNullOrWhiteSpace(request.SearchText) && _hasAttributeId == null)
+            _attributesWithoutValues = await jim.Search.GetSearchedAttributesWithoutValuesAsync(PredefinedSearch);
 
         return new VirtualisedWindow<MetaverseObjectHeader>(result.Results, result.TotalResults);
     }

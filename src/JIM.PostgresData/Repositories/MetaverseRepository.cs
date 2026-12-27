@@ -593,6 +593,16 @@ public partial class MetaverseRepository : IMetaverseRepository
             .Select(t => new NamedItem<int>(t.Id, t.PluralName))
             .ToListAsync();
 
+    public async Task<List<string>> GetAttributeNamesWithoutValuesAsync(int objectTypeId, IReadOnlyCollection<int> attributeIds) =>
+        await Repository.Database.MetaverseAttributes
+            .AsNoTracking()
+            .Where(a => attributeIds.Contains(a.Id) &&
+                        !Repository.Database.MetaverseObjectAttributeValues.Any(v =>
+                            v.AttributeId == a.Id && !v.NullValue && v.MetaverseObject.Type.Id == objectTypeId))
+            .OrderBy(a => a.Name)
+            .Select(a => a.Name)
+            .ToListAsync();
+
     public async Task<List<AttributeObjectTypeValueCount>> GetAttributeValueObjectCountsByTypeAsync(int attributeId)
     {
         return await Repository.Database.MetaverseObjectAttributeValues
@@ -2943,6 +2953,21 @@ public partial class MetaverseRepository : IMetaverseRepository
     }
 
     /// <summary>
+    /// The attribute value column a list sorted by an attribute of this data type orders on. Each type is stored in its own
+    /// column, so ordering every type on the text one left dates, numbers and Booleans in no order at all.
+    /// </summary>
+    private static string SortColumnFor(AttributeDataType? dataType) => dataType switch
+    {
+        AttributeDataType.Number => "IntValue",
+        AttributeDataType.LongNumber => "LongValue",
+        AttributeDataType.Decimal => "DecimalValue",
+        AttributeDataType.DateTime => "DateTimeValue",
+        AttributeDataType.Boolean => "BoolValue",
+        AttributeDataType.Guid => "GuidValue",
+        _ => "StringValue"
+    };
+
+    /// <summary>
     /// Builds a parameterised EXISTS-based SQL fragment for a single predefined-search criterion.
     /// The attribute-value column is selected to match the attribute's data type (Text, Number, LongNumber,
     /// Decimal, DateTime, Boolean, Guid) so the per-column indexes on MetaverseObjectAttributeValues stay usable, and
@@ -3298,26 +3323,32 @@ public partial class MetaverseRepository : IMetaverseRepository
             }
             else
             {
-                // Other attributes: pre-resolve name to ID, use correlated subquery
-                var sortAttrId = predefinedSearch.Attributes
+                // Other attributes: pre-resolve name to ID and data type, use correlated subquery
+                var sortAttribute = predefinedSearch.Attributes
                     .FirstOrDefault(a => string.Equals(a.MetaverseAttribute.Name, sortBy, StringComparison.OrdinalIgnoreCase))
-                    ?.MetaverseAttribute.Id;
+                    ?.MetaverseAttribute;
+                var sortAttrId = sortAttribute?.Id;
+                var sortAttrType = sortAttribute?.Type;
 
                 if (sortAttrId == null)
                 {
                     await using var lookupCmd = connection.CreateCommand();
                     // Attribute names ignore case (#2051); an exact name wins where two differ only in case.
-                    lookupCmd.CommandText = """SELECT "Id" FROM "MetaverseAttributes" WHERE lower("Name") = lower(@name) ORDER BY ("Name" = @name) DESC, "Id" LIMIT 1""";
+                    lookupCmd.CommandText = """SELECT "Id", "Type" FROM "MetaverseAttributes" WHERE lower("Name") = lower(@name) ORDER BY ("Name" = @name) DESC, "Id" LIMIT 1""";
                     lookupCmd.Parameters.Add(new NpgsqlParameter("name", sortBy));
-                    var result = await lookupCmd.ExecuteScalarAsync();
-                    sortAttrId = result as int?;
+                    await using var lookupReader = await lookupCmd.ExecuteReaderAsync();
+                    if (await lookupReader.ReadAsync())
+                    {
+                        sortAttrId = lookupReader.GetInt32(0);
+                        sortAttrType = (AttributeDataType)lookupReader.GetInt32(1);
+                    }
                 }
 
                 if (sortAttrId != null)
                 {
                     var direction = sortDescending ? "DESC" : "ASC";
                     orderClause = $"""
-                        (SELECT av."StringValue" FROM "MetaverseObjectAttributeValues" av
+                        (SELECT av."{SortColumnFor(sortAttrType)}" FROM "MetaverseObjectAttributeValues" av
                          WHERE av."MetaverseObjectId" = m."Id" AND av."AttributeId" = @sortAttrId
                          LIMIT 1) {direction} NULLS LAST
                         """;

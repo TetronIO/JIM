@@ -85,7 +85,7 @@ public class PredefinedSearchesController(ILogger<PredefinedSearchesController> 
     /// </summary>
     /// <remarks>
     /// Convenience lookup by the predefined search's stable, human-readable slug (for example
-    /// <c>people</c> or <c>security-groups</c>). The canonical identifier is the integer ID;
+    /// <c>leaving-soon</c> or <c>security-groups</c>). The canonical identifier is the integer ID;
     /// callers performing subsequent updates should resolve to ID via this endpoint and PATCH by ID.
     /// </remarks>
     /// <param name="uri">The URI slug of the predefined search.</param>

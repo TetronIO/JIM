@@ -1398,7 +1398,8 @@ $templateIrrelevantScenarioNumbers = @(
     33,  # Initial Administrator Provisioning - two header-only files of its own; there is no population to size
     36,  # Entra ID as a target - its own 24 people in a real tenant, sized to put one group over Graph's 20 members on a create
     37,  # Entra ID as a source - seven people and six groups the harness seeds in a real tenant, each shaped by what it proves
-    38   # Hybrid and Source of Authority - three people and two groups in the hybrid forest, each shaped by what it proves
+    38,  # Hybrid and Source of Authority - three people and two groups in the hybrid forest, each shaped by what it proves
+    42   # Built-in User Searches - thirteen people, each placed either side of a boundary a search draws
 )
 
 function Test-TemplateRelevant {
@@ -2989,8 +2990,9 @@ if ($DirectoryType -eq "OpenLDAP") {
     # S010-S013 and S015-S018 are excluded because the old "*Scenario1*" wildcard excluded them; the
     # set was carried over unchanged when the runner moved to comparing numbers (#1762).
     # S033 (Initial Administrator Provisioning) uses no directory at all, only two header-only files of its own.
+    # S042 (Built-in User Searches) uses no directory either, only an HR file of its own.
     # S039 and S040 (the Entra ID Connector at scale) use no directory either, and their template sizes the tenant's population.
-    if (-not $IgnoreSnapshots -and $scenarioNumber -notin 1, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 22, 23, 26, 28, 29, 32, 33, 39, 40) {
+    if (-not $IgnoreSnapshots -and $scenarioNumber -notin 1, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 22, 23, 26, 28, 29, 32, 33, 39, 40, 42) {
         $olSnapshotScenario = if ($scenarioNumber -eq 8) { "Scenario-008" } else { "General" }
         $olSnapshotRole = if ($scenarioNumber -eq 8) { "s8" } else { "general" }
         $olHash = Get-OpenLDAPSnapshotHash -Scenario $olSnapshotScenario
@@ -3090,7 +3092,7 @@ elseif ($DirectoryType -eq "DirectoryServer389") {
     # tag shape and the currency test live in one place.
     # A snapshot is only current when its base-hash label matches the base image that was just
     # verified: a snapshot baked from a stale base is stale. S026 is excluded for S023's reasons.
-    if (-not $IgnoreSnapshots -and $scenarioNumber -notin 1, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 22, 23, 26, 28, 29, 32, 33, 39, 40) {
+    if (-not $IgnoreSnapshots -and $scenarioNumber -notin 1, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 22, 23, 26, 28, 29, 32, 33, 39, 40, 42) {
         $dsSnapshotScenario = if ($scenarioNumber -eq 8) { "Scenario-008" } else { "General" }
         $dsSnapshotRole = if ($scenarioNumber -eq 8) { "s8" } else { "general" }
         $dsSnapshotHash = Get-DirsrvSnapshotHash -Scenario $dsSnapshotScenario
@@ -3793,7 +3795,7 @@ if ($adPopulateEntries.Count -gt 0) {
 # the same substrate and asserts on every account it provisions, so it too needs an empty directory.
 # Skip for S033 (Initial Administrator Provisioning): it uses no directory, only two header-only files of its own.
 # Skip for S039 and S040 (the Entra ID Connector at scale): they use no directory; the template sizes the tenant's population.
-if ($isRfcDirectoryRun -and $scenarioNumber -notin 1, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 22, 23, 26, 28, 29, 32, 33, 39, 40 -and -not $script:UsingRfcDirectorySnapshots) {
+if ($isRfcDirectoryRun -and $scenarioNumber -notin 1, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 22, 23, 26, 28, 29, 32, 33, 39, 40, 42 -and -not $script:UsingRfcDirectorySnapshots) {
     Write-Section "Step 4c: Populating $DirectoryType with Test Data"
     Write-Step "Running Populate-OpenLDAP.ps1 -DirectoryType $DirectoryType -Template $Template..."
     $populateScript = Join-Path $scriptRoot "Populate-OpenLDAP.ps1"

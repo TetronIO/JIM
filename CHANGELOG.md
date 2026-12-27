@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- ✨ Three built-in searches follow people through joining and leaving, one click away under **Users**: **Joining Soon**, **Leaving Soon**, and **Left but Still Enabled** for leavers whose accounts still work. An empty list names any attribute JIM has no data for.
+
+### Changed
+
+- 🔄 The built-in **People** Predefined Search (`people`) has left the menu and is deprecated; it will be removed in JIM 2.0. Use **All Users** (`users`), now that service accounts have their own type.
+
+### Fixed
+
+- 🐛 Lists of Metaverse Objects now show date, number and Boolean columns, which appeared empty, and sort by them correctly in the portal, REST API and PowerShell module.
+
 ## [1.2.0] - 2026-12-27
 
 ### Added

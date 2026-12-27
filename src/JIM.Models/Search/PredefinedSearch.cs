@@ -16,6 +16,17 @@ public class PredefinedSearch : IAuditable
     /// <summary>The URI of the built-in default search for the Workload Metaverse Object Type (#3350).</summary>
     public const string WorkloadsUri = "workloads";
 
+    /// <summary>The URI of the built-in search for Users whose Employee Start Date is within the next 30 days.</summary>
+    public const string JoiningSoonUri = "joining-soon";
+
+    /// <summary>The URI of the built-in search for Users whose Employee End Date is within the next 30 days.</summary>
+    public const string LeavingSoonUri = "leaving-soon";
+
+    /// <summary>
+    /// The URI of the built-in search for Users whose Employee End Date has passed while Account Enabled is still true.
+    /// </summary>
+    public const string LeftButStillEnabledUri = "left-but-still-enabled";
+
     public int Id { get; set; }
 
     /// <summary>

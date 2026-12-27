@@ -157,6 +157,23 @@ public class BuiltInConfigurationConvergenceTests
     }
 
     [Test]
+    public async Task ApplyBuiltInConfigurationAsync_CustomAttributeHoldsTheAccountEnabledName_LeavesItAloneAndSkipsOnlyItsSearchAsync()
+    {
+        // The administrator's own attribute can be any data type, so neither the User type nor a Boolean criterion may use it.
+        var custom = new MetaverseAttribute { Id = 9002, Name = Constants.BuiltInAttributes.AccountEnabled, Type = AttributeDataType.Text, BuiltIn = false };
+        _harness.Attributes[custom.Name] = custom;
+
+        await _harness.Jim.Seeding.ApplyBuiltInConfigurationAsync();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_harness.ObjectTypes[Constants.BuiltInObjectTypes.User].Attributes, Does.Not.Contain(custom));
+            Assert.That(_harness.PredefinedSearches.ContainsKey(PredefinedSearch.LeftButStillEnabledUri), Is.False);
+            Assert.That(_harness.PredefinedSearches.ContainsKey(PredefinedSearch.LeavingSoonUri), Is.True);
+        }
+    }
+
+    [Test]
     public async Task ApplyBuiltInConfigurationAsync_CustomTypeRenamedOutOfTheWay_CreatesWorkloadOnTheNextStartAsync()
     {
         PersistConfigurationFromBeforeWorkload();

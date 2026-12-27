@@ -121,6 +121,7 @@ internal class SeedingServer
         var typeAttribute = await GetOrPrepareMetaverseAttributeAsync(Constants.BuiltInAttributes.Type, AttributePlurality.SingleValued, AttributeDataType.Text, allAttributes);
 
         // user-specific attributes
+        var accountEnabledAttribute = await GetOrPrepareMetaverseAttributeAsync(Constants.BuiltInAttributes.AccountEnabled, AttributePlurality.SingleValued, AttributeDataType.Boolean, allAttributes);
         var accountExpiresAttribute = await GetOrPrepareMetaverseAttributeAsync(Constants.BuiltInAttributes.AccountExpires, AttributePlurality.SingleValued, AttributeDataType.DateTime, allAttributes);
         var altSecurityIdentitiesAttribute = await GetOrPrepareMetaverseAttributeAsync(Constants.BuiltInAttributes.AltSecurityIdentities, AttributePlurality.MultiValued, AttributeDataType.Text, allAttributes, AttributeRenderingHint.List);
         var commonNameAttribute = await GetOrPrepareMetaverseAttributeAsync(Constants.BuiltInAttributes.CommonName, AttributePlurality.SingleValued, AttributeDataType.Text, allAttributes);
@@ -196,6 +197,12 @@ internal class SeedingServer
             Log.Information("SeedAsync: Preparing MetaverseObjectType User");
         }
 
+        // Added to the catalogue after this pass was written, so an administrator may have made their own attribute of this
+        // name first. That one is theirs: it is not bound here, and the search that needs the built-in one is left out.
+        if (accountEnabledAttribute.BuiltIn)
+            AddAttributeToObjectType(userObjectType, accountEnabledAttribute);
+        else
+            allAttributes.Remove(accountEnabledAttribute);
         AddAttributeToObjectType(userObjectType, accountExpiresAttribute);
         AddAttributeToObjectType(userObjectType, accountNameAttribute);
         AddAttributeToObjectType(userObjectType, altSecurityIdentitiesAttribute);
@@ -364,6 +371,37 @@ internal class SeedingServer
             Log.Information("SeedAsync: Preparing User default PredefinedSearch");
         }
 
+        var joiningSoonPredefinedSearch = await PrepareUserLifecycleSearchAsync("Joining Soon", PredefinedSearch.JoiningSoonUri, userObjectType,
+            [displayNameAttribute, jobTitleAttribute, departmentAttribute, companyAttribute, employeeStartDateAttribute],
+            WithinNextDays(employeeStartDateAttribute, LifecycleSearchDays));
+        if (joiningSoonPredefinedSearch != null)
+            predefinedSearchesToCreate.Add(joiningSoonPredefinedSearch);
+
+        var leavingSoonPredefinedSearch = await PrepareUserLifecycleSearchAsync("Leaving Soon", PredefinedSearch.LeavingSoonUri, userObjectType,
+            [displayNameAttribute, jobTitleAttribute, departmentAttribute, companyAttribute, employeeEndDateAttribute],
+            WithinNextDays(employeeEndDateAttribute, LifecycleSearchDays));
+        if (leavingSoonPredefinedSearch != null)
+            predefinedSearchesToCreate.Add(leavingSoonPredefinedSearch);
+
+        if (accountEnabledAttribute.BuiltIn)
+        {
+            var leftButStillEnabledPredefinedSearch = await PrepareUserLifecycleSearchAsync("Left but Still Enabled", PredefinedSearch.LeftButStillEnabledUri, userObjectType,
+                [displayNameAttribute, jobTitleAttribute, departmentAttribute, companyAttribute, employeeEndDateAttribute, accountEnabledAttribute],
+                [
+                    DaysFromNow(employeeEndDateAttribute, SearchComparisonType.LessThan, 0),
+                    new() { ComparisonType = SearchComparisonType.Equals, MetaverseAttribute = accountEnabledAttribute, BoolValue = true }
+                ]);
+            if (leftButStillEnabledPredefinedSearch != null)
+                predefinedSearchesToCreate.Add(leftButStillEnabledPredefinedSearch);
+        }
+        else
+        {
+            Log.Warning("SeedAsync: A custom Metaverse Attribute already uses the name '{AttributeName}', so the built-in Left but Still Enabled Predefined Search is not created. Rename the custom attribute to receive it.",
+                Constants.BuiltInAttributes.AccountEnabled);
+        }
+
+        // Deprecated, and removed in 2.0: every User is a person now that Workload holds service accounts (#3350), so
+        // it matches what All Users does. Seeded until then because scripts may name its URI.
         var peopleUsersPredefinedSearch = await Application.Repository.Search.GetPredefinedSearchAsync("people");
         if (peopleUsersPredefinedSearch == null)
         {
@@ -2095,6 +2133,44 @@ internal class SeedingServer
         return attribute;
     }
 
+    /// <summary>How far ahead the built-in Joining Soon and Leaving Soon Predefined Searches look.</summary>
+    private const int LifecycleSearchDays = 30;
+
+    /// <summary>
+    /// Prepares a built-in Predefined Search over Users that match all of <paramref name="criteria"/>, or returns null when
+    /// it already exists.
+    /// </summary>
+    private async Task<PredefinedSearch?> PrepareUserLifecycleSearchAsync(string name, string uri, MetaverseObjectType userType,
+        List<MetaverseAttribute> columns, List<PredefinedSearchCriteria> criteria)
+    {
+        if (await Application.Repository.Search.GetPredefinedSearchAsync(uri) != null)
+            return null;
+
+        var search = new PredefinedSearch { Name = name, Uri = uri, BuiltIn = true, MetaverseObjectType = userType };
+        search.Attributes.AddRange(columns.Select((column, position) => new PredefinedSearchAttribute { MetaverseAttribute = column, Position = position }));
+        search.CriteriaGroups.Add(new PredefinedSearchCriteriaGroup { Type = SearchGroupType.All, Criteria = criteria });
+        AuditHelper.SetCreatedBySystem(search);
+        Log.Information("SeedAsync: Preparing {PredefinedSearchName} PredefinedSearch", name);
+        return search;
+    }
+
+    /// <summary>Criteria met by a date from the start of today up to <paramref name="days"/> days ahead.</summary>
+    private static List<PredefinedSearchCriteria> WithinNextDays(MetaverseAttribute attribute, int days) =>
+    [
+        DaysFromNow(attribute, SearchComparisonType.GreaterThanOrEquals, 0),
+        DaysFromNow(attribute, SearchComparisonType.LessThanOrEquals, days)
+    ];
+
+    private static PredefinedSearchCriteria DaysFromNow(MetaverseAttribute attribute, SearchComparisonType comparison, int days) => new()
+    {
+        MetaverseAttribute = attribute,
+        ComparisonType = comparison,
+        ValueMode = DateCriteriaValueMode.Relative,
+        RelativeCount = days,
+        RelativeUnit = RelativeDateUnit.Days,
+        RelativeDirection = RelativeDateDirection.FromNow
+    };
+
     private static void AddAttributeToObjectType(MetaverseObjectType metaverseObjectType, MetaverseAttribute metaverseAttribute)
     {
         if (!metaverseObjectType.Attributes.Any(q => q.Name == metaverseAttribute.Name))
@@ -2513,6 +2589,19 @@ internal class SeedingServer
                 MinDate = DateTime.UtcNow.AddMonths(-11),
                 MaxDate = DateTime.UtcNow.AddYears(1),
                 PopulatedValuesPercentage = 10
+            });
+        }
+
+        // Independent of Employee End Date, so most leavers are still enabled: what the Left but Still Enabled Predefined
+        // Search exists to find. Left out where a custom attribute holds the name, whose data type could be anything.
+        var accountEnabledAttribute = metaverseAttributes.SingleOrDefault(q => q.BuiltIn && q.Name == Constants.BuiltInAttributes.AccountEnabled);
+        if (accountEnabledAttribute != null)
+        {
+            userExampleDataObjectType.TemplateAttributes.Add(new ExampleDataTemplateAttribute
+            {
+                MetaverseAttribute = accountEnabledAttribute,
+                BoolTrueDistribution = 95,
+                PopulatedValuesPercentage = 100
             });
         }
 

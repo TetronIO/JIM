@@ -12,7 +12,7 @@ A **predefined search** is a named, reusable search over [Metaverse Objects](met
 ```jim-diagram
 archetype: anatomy
 title: What a predefined search defines
-desc: "A predefined search ties together a target Metaverse Object Type, whose objects it returns; a set of attributes, shown as the result list's columns in display order; criteria in groups, each group All or Any, with an object matching when it matches any one top-level group; and a stable URI slug such as people, which consumers call it by. Each Metaverse Object Type may have one default search; disabling a search hides it from end users; and a built-in search cannot be deleted."
+desc: "A predefined search ties together a target Metaverse Object Type, whose objects it returns; a set of attributes, shown as the result list's columns in display order; criteria in groups, each group All or Any, with an object matching when it matches any one top-level group; and a stable URI slug such as leaving-soon, which consumers call it by. Each Metaverse Object Type may have one default search; disabling a search hides it from end users; and a built-in search cannot be deleted."
 subject:
   kind: object
   label: Predefined search
@@ -20,7 +20,7 @@ subject:
     - { label: Metaverse Object Type, detail: whose objects it returns }
     - { label: Attributes, detail: "the columns, in display order" }
     - { label: Criteria, detail: "All or Any groups; any top-level one matches" }
-    - { label: URI slug, detail: "such as `people`: what consumers call" }
+    - { label: URI slug, detail: "such as `leaving-soon`: what consumers call" }
 properties:
   - { name: Default, value: one per Metaverse Object Type }
   - { name: Enabled, value: off hides it from end users }
@@ -36,7 +36,7 @@ A predefined search ties together:
 - **A target Metaverse Object Type**<br /> The object type whose objects this search returns.
 - **A set of attributes**<br /> The fields surfaced as columns in the result list, in display order.
 - **Criteria**<br /> Conditions on attribute values that control which objects match (see [Filtering with criteria](#filtering-with-criteria) below).
-- **A stable URI slug**<br /> The human-readable identifier (e.g. `people`, `security-groups`) that consuming code uses to invoke the search.
+- **A stable URI slug**<br /> The human-readable identifier (e.g. `leaving-soon`, `security-groups`) that consuming code uses to invoke the search.
 
 ## :material-tag-outline: Stable URI slug
 
@@ -51,11 +51,27 @@ Searches that ship with JIM are marked **built-in** and cannot be deleted; they 
 | Search | URI | Finds |
 |---|---|---|
 | Users | `users` | Every User |
-| People | `people` | Users whose Type is `PersonEntity` |
+| Joining Soon | `joining-soon` | Users whose Employee Start Date is today or in the next 30 days |
+| Leaving Soon | `leaving-soon` | Users whose Employee End Date is today or in the next 30 days |
+| Left but Still Enabled | `left-but-still-enabled` | Users whose Employee End Date has passed and whose Account Enabled is true |
 | Workloads | `workloads` | Every [Workload](../concepts/people-and-workloads.md): software that signs in, such as service accounts |
 | Groups | `groups` | Every Group |
 | Security Groups | `security-groups` | Groups whose Group Type is `Security` |
 | Distribution Groups | `distribution-groups` | Groups whose Group Type is `Distribution` |
+| People (deprecated) | `people` | Users whose Type is `PersonEntity` |
+
+**People** is not in the portal's menu and will be removed in JIM 2.0. Use `users` instead, which also lists any administrator, shared or test accounts you hold as Users.
+
+### Joiners and leavers {#joiners-and-leavers}
+
+The three joiner and leaver searches find Users only when JIM holds the attributes they read, so [Attribute Flows](data-flow.md) must supply them:
+
+- **Employee Start Date** and **Employee End Date**<br /> Usually from HR.
+- **Account Enabled**<br /> From the directory that holds the account. A User with no value is left out of **Left but Still Enabled**, so a short list is not proof that every leaver is disabled until every User has one.
+
+When no User has a value for an attribute a search reads, its list in the portal names that attribute.
+
+Days run from midnight to midnight UTC.
 
 ## :material-bookmark-outline: Default for object type
 

@@ -15,9 +15,17 @@
     {
         <MudNavGroup Title="@LayoutText.NavUsers" Expanded="_usersExpanded" ExpandedChanged="@(expanded => OnGroupExpandedChangedAsync(expanded, "users"))" Icon="@_userIcon" HideExpandIcon="@(!DrawerOpen)" Class="jim-nav-top-level">
             <MudNavLink Href="/t/users" Match="NavLinkMatch.All" Class="jim-nowrap jim-nav-child">@LayoutText.NavAllUsers</MudNavLink>
-            @if (_peopleEnabled)
+            @if (_showJoiningSoon)
             {
-                <MudNavLink Href="/t/users/s/people" Match="NavLinkMatch.Prefix" Class="jim-nav-child">@LayoutText.NavPeople</MudNavLink>
+                <MudNavLink Href="@($"/t/users/s/{PredefinedSearch.JoiningSoonUri}")" Match="NavLinkMatch.Prefix" Class="jim-nowrap jim-nav-child">@LayoutText.NavJoiningSoon</MudNavLink>
+            }
+            @if (_showLeavingSoon)
+            {
+                <MudNavLink Href="@($"/t/users/s/{PredefinedSearch.LeavingSoonUri}")" Match="NavLinkMatch.Prefix" Class="jim-nowrap jim-nav-child">@LayoutText.NavLeavingSoon</MudNavLink>
+            }
+            @if (_showLeftButStillEnabled)
+            {
+                <MudNavLink Href="@($"/t/users/s/{PredefinedSearch.LeftButStillEnabledUri}")" Match="NavLinkMatch.Prefix" Class="jim-nowrap jim-nav-child">@LayoutText.NavLeftButStillEnabled</MudNavLink>
             }
         </MudNavGroup>
     }
@@ -92,13 +100,17 @@
     // Disabling "users" / "groups" hides the entire MudNavGroup (and its children).
     private bool _usersEnabled = true;
     private bool _groupsEnabled = true;
-    private bool _peopleEnabled = true;
     private bool _securityGroupsEnabled = true;
     private bool _distributionGroupsEnabled = true;
 
     // Starts hidden, unlike the rest: the Workloads search is absent where a custom Object Type holds the Workload name,
     // so JIM has no built-in type to list (#3350).
     private bool _workloadsEnabled;
+
+    // Hidden until found, too: Left but Still Enabled is absent where a custom attribute holds the Account Enabled name.
+    private bool _showJoiningSoon;
+    private bool _showLeavingSoon;
+    private bool _showLeftButStillEnabled;
 
     // Track expanded state for each nav group
     private bool _usersExpanded;
@@ -127,8 +139,10 @@
         var headers = await jim.Search.GetPredefinedSearchHeadersAsync();
         _usersEnabled = headers.FirstOrDefault(h => h.Uri == "users")?.IsEnabled ?? true;
         _groupsEnabled = headers.FirstOrDefault(h => h.Uri == "groups")?.IsEnabled ?? true;
-        _peopleEnabled = headers.FirstOrDefault(h => h.Uri == "people")?.IsEnabled ?? true;
         _workloadsEnabled = headers.Any(h => h.Uri == PredefinedSearch.WorkloadsUri && h.IsEnabled);
+        _showJoiningSoon = headers.Any(h => h.Uri == PredefinedSearch.JoiningSoonUri && h.IsEnabled);
+        _showLeavingSoon = headers.Any(h => h.Uri == PredefinedSearch.LeavingSoonUri && h.IsEnabled);
+        _showLeftButStillEnabled = headers.Any(h => h.Uri == PredefinedSearch.LeftButStillEnabledUri && h.IsEnabled);
         _securityGroupsEnabled = headers.FirstOrDefault(h => h.Uri == "security-groups")?.IsEnabled ?? true;
         _distributionGroupsEnabled = headers.FirstOrDefault(h => h.Uri == "distribution-groups")?.IsEnabled ?? true;
 

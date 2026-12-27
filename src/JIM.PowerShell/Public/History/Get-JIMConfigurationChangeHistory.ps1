@@ -129,7 +129,7 @@ function Get-JIMConfigurationChangeHistory {
         its definition and every membership change.
 
     .EXAMPLE
-        Get-JIMPredefinedSearch -Uri 'people' | Get-JIMConfigurationChangeHistory -Type PredefinedSearch
+        Get-JIMPredefinedSearch -Uri 'leaving-soon' | Get-JIMConfigurationChangeHistory -Type PredefinedSearch
 
         Pipes a Predefined Search in (binding its integer id) and lists its recorded configuration changes,
         covering its own definition as well as every criteria-group and criterion change.
