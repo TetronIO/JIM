@@ -1302,3 +1302,46 @@ Describe 'Set-LabVmProfile' {
         }
     }
 }
+
+# A run queued while the host was off starts as soon as it boots, before Keycloak answers (#3388).
+Describe 'The lab host check deploy-lab.yml runs' {
+    BeforeAll {
+        $workflow = (Get-Content -LiteralPath (Join-Path $PSScriptRoot '..' '..' '..' '..' '..' '.github' 'workflows' 'deploy-lab.yml') -Raw) -replace "`r", ''
+        $run = [regex]::Match($workflow, '(?ms)^      - name: Check the lab host\s*$\n        run: \|\n(?<script>(?:(?:          [^\n]*)?\n)+)').Groups['script'].Value
+        $script:check = Join-Path $TestDrive 'check-lab-host.ps1'
+        Set-Content -LiteralPath $check -Value ($run -replace '(?m)^          ', '')
+
+        # The host's commands: a healthy LXD, and an identity provider that answers from its $AnswersFrom-th request.
+        function Invoke-LabHostCheck([int]$AnswersFrom) {
+            # A table, not $script: variables: in a stub, $script: means the script calling it.
+            $idp = @{ Requests = 0; AnswersFrom = $AnswersFrom }
+            function lxc {
+                $global:LASTEXITCODE = 0
+                if ($args[0] -eq 'image') { 1..6 | ForEach-Object { "jimlab/image$_" } }
+            }
+            function curl {
+                $idp.Requests++
+                if ($idp.Requests -ge $idp.AnswersFrom) { '{"realm":"jim"}' }
+            }
+            function Start-Sleep { }
+            $global:LASTEXITCODE = 0
+            $output = & $check 6>&1 | Out-String
+            [pscustomobject]@{ ExitCode = $global:LASTEXITCODE; Output = $output }
+        }
+    }
+
+    It 'waits for an identity provider that is still starting' {
+        $result = Invoke-LabHostCheck -AnswersFrom 5
+
+        $result.ExitCode | Should -Be 0
+        $result.Output | Should -Not -Match '::error'
+    }
+
+    It 'gives up on an identity provider that never answers, naming both addresses' {
+        $result = Invoke-LabHostCheck -AnswersFrom ([int]::MaxValue)
+
+        $result.ExitCode | Should -Be 1
+        $result.Output | Should -Match '10\.77\.0\.1:8180'
+        $result.Output | Should -Match '10\.78\.0\.1:8180'
+    }
+}
