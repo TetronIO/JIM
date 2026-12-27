@@ -3,7 +3,7 @@ title: Core Concepts
 description: The ideas JIM is built on, from the Metaverse and the synchronisation pipeline to Attribute Priority and expressions.
 type: landing
 audience: implementer
-validated: v1.1.0
+validated: v1.2.0
 ---
 
 # Core Concepts

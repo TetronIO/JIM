@@ -3,12 +3,12 @@ title: Upgrading
 description: Upgrade JIM to a newer release, connected, air-gapped or on Podman, verify it, and roll back if you must.
 type: how-to
 audience: operator
-validated: v1.1.1
+validated: v1.2.0
 ---
 
 # Upgrading
 
-Upgrading JIM means replacing the `jim.web`, `jim.worker` and `jim.scheduler` container images with a newer release. Your data stays put: the image swap leaves the database and encryption key volume alone, and the new worker applies any database upgrade as it starts.
+Upgrading JIM means replacing the `jim.web`, `jim.worker` and `jim.scheduler` container images with a newer release. The image swap leaves the database and encryption key volume alone, and the new worker applies any database upgrade as it starts.
 
 ```jim-diagram
 archetype: lifecycle
@@ -40,6 +40,7 @@ You can upgrade from v0.16.0 or any later release straight to the latest. Upgrad
 - [ ] **Compare `.env.example` with your `.env`.** New releases can add variables ([Configuration Reference](configuration.md)).
 - [ ] **Upgrading from v1.1.1 or earlier:**
     - **Point scripts that use the `service-principals` search at `workloads`.** The upgrade removes that search, not its Users ([moving them](../configuration/moving-to-workloads.md)).
+    - **If import rules for two Metaverse Object Types cover the same objects, check Pending Exports before exporting** ([why](troubleshooting-matching.md#metaverse-object-type-conflict-this-object-is-joined-to-metaverse-object-type-but-is-in-scope-of-import-synchronisation-rules-for-another-type)).
 - [ ] **Upgrading from v1.0.0 or earlier:**
     - **Update scripts that name a renamed object.** Names of Run Profiles, Connected Systems, Synchronisation Rules, Schedules and Metaverse Attributes and Object Types must be unique, ignoring case; the upgrade numbers duplicates (" (2)").
     - **With your own PostgreSQL server, set `JIM_DB_SSL_MODE`** ([why](database-connection-security.md#your-own-postgresql-server)).
@@ -64,7 +65,7 @@ You can upgrade from v0.16.0 or any later release straight to the latest. Upgrad
 Suspend-JIMSynchronisation -Reason "Upgrading JIM" -Force
 ```
 
-From v1.0.0 or earlier, which cannot pause, disable the Schedules from **Configuration > Schedules** or PowerShell, recording which were enabled, so you re-enable only those:
+From v1.0.0 or earlier, which cannot pause, disable the Schedules from **Configuration > Schedules** or PowerShell, recording which were enabled:
 
 ```powershell
 # Record what is currently enabled, then disable it
@@ -75,7 +76,7 @@ $wasEnabled | Disable-JIMSchedule -ChangeReason "Paused for upgrade"
 
 **2. Let running Activities finish.** Wait until the status bar says **Nothing is running**, or **Activities** shows nothing In Progress. Plan an upgrade window: large runs take a while.
 
-A run you stop part-way does not resume: when the worker starts again, it fails the run's Activity, saying why, and removes the task. Your data is not at risk, because JIM's synchronisation state lives in the database and the next run continues from it. An import stopped part-way is the one case that needs more: JIM refuses to synchronise its Connected System until a Full Import of it completes ([Troubleshooting Synchronisation](troubleshooting-synchronisation.md#failed-with-error-run-profile-cannot-run-an-import-of-connected-system-stopped-part-way-through-saving-what-it-read)). Draining first spares you the failed Activity and a long first run afterwards.
+A run you stop part-way does not resume: when the worker starts again, it fails the run's Activity, saying why, and removes the task. Your data is not at risk, because JIM's synchronisation state lives in the database and the next run continues from it. An import stopped part-way is the one case that needs more: JIM refuses to synchronise its Connected System until a Full Import of it completes ([Troubleshooting Synchronisation](troubleshooting-synchronisation.md#failed-with-error-run-profile-cannot-run-an-import-of-connected-system-stopped-part-way-through-saving-what-it-read)).
 
 ## :material-download-outline: Upgrading with the installer {#with-the-installer}
 

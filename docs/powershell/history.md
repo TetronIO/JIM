@@ -332,7 +332,7 @@ One object per change, newest first, with the attributes it changed and the valu
 ### Examples
 
 ```powershell title="Find everyone disabled in the last 30 days"
-Search-JIMMetaverseObjectChange -ObjectTypeName 'Person' -Attribute 'Employee Status' -Operator ChangedTo -Value 'Disabled' -FromDate (Get-Date).AddDays(-30) -All
+Search-JIMMetaverseObjectChange -ObjectTypeName 'User' -Attribute 'Employee Status' -Operator ChangedTo -Value 'Disabled' -FromDate (Get-Date).AddDays(-30) -All
 ```
 
 ```powershell title="Find changes that set two attributes at once"
