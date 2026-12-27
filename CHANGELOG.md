@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- 🔄 The status bar at the top of the portal now makes the running task stand out, shows how far it has got, and gives the **Pause** and **Resume** buttons more room.
+- 🔄 The status bar at the top of the portal now makes the running task stand out, shows how far it has got where the run counts its objects, and gives the **Pause** and **Resume** buttons more room.
 
 ### Fixed
 

@@ -67,7 +67,7 @@ A run started this way records on its own [Activity](activities.md) who paused s
 
 Administrators see a bar at the top of every portal page. It carries the instance name, where one is set, and the state of synchronisation. Everyone else sees the instance name only, whatever the state, and no bar if none is set.
 
-- **On**<br /> Neutral colours: "Synchronisation on", what is running and how far it has got, the next Schedule and when, and a **Pause** button. Work still waiting to start is marked "Queued".
+- **On**<br /> Neutral colours: "Synchronisation on", what is running, the next Schedule and when, and a **Pause** button. A run that counts its objects also shows a progress bar and percentage. Work still waiting to start is marked "Queued".
 - **Paused, finishing**<br /> Warning colours: who paused, how long ago and why, how many runs are finishing and, where a Schedule is part-way, which step. A **Resume** button replaces Pause.
 - **Paused, nothing running**<br /> The same, ending "Nothing is running." This is when it is safe to start your change.
 - **Paused beyond the warning threshold**<br /> Error colours, leading with how long synchronisation has been paused and how many Schedule runs have been skipped.
