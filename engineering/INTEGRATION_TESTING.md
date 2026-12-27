@@ -794,6 +794,7 @@ This shape lets the same scenario cover both *attribute recall* (Training source
 | 4 | **MultipleRules** | First rule doesn't match -> falls back to secondary matching rule | ⏳ Run separately |
 | 5 | **JoinConflict** | Two CSOs with different hrIds but same employeeId -> `CouldNotJoinDueToExistingJoin` error | ✅ Passing |
 | 6 | **CaseSensitivity** | Case-insensitive matching (the default) joins a CSO with `employeeId=emp123` to an existing MVO with `employeeId=EMP123` | ✅ Passing |
+| 12 | **MetaverseObjectTypeConflict** | A Workload import rule covers an object joined to a User -> `MetaverseObjectTypeConflict` error; the User and its directory account are unchanged (#3391) | ✅ Passing |
 
 **Script**: `test/integration/scenarios/Invoke-Scenario-005-MatchingRules.ps1`
 
