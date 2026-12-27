@@ -58,10 +58,6 @@
     <value>People</value>
     <comment>Navigation menu.</comment>
   </data>
-  <data name="NavServicePrincipals" xml:space="preserve">
-    <value>Service Principals</value>
-    <comment>Navigation menu.</comment>
-  </data>
   <data name="NavGroups" xml:space="preserve">
     <value>Groups</value>
     <comment>Navigation menu group.</comment>
@@ -169,5 +165,9 @@
   <data name="ErrorDismiss" xml:space="preserve">
     <value>Dismiss</value>
     <comment>Accessible name of the close button on the error bar.</comment>
+  </data>
+  <data name="NavWorkloads" xml:space="preserve">
+    <value>Workloads</value>
+    <comment>Navigation menu. Non-human accounts: applications, scripts, services and integrations.</comment>
   </data>
 </root>

@@ -35,7 +35,7 @@ public class BuiltInMetaverseSchemaTests
             Assert.That(definition.ObjectTypeNames, Is.Unique, $"{definition.Name} has duplicate Metaverse Object Type bindings");
             foreach (var objectTypeName in definition.ObjectTypeNames)
             {
-                Assert.That(objectTypeName, Is.EqualTo(Constants.BuiltInObjectTypes.User).Or.EqualTo(Constants.BuiltInObjectTypes.Group),
+                Assert.That(objectTypeName, Is.EqualTo(Constants.BuiltInObjectTypes.User).Or.EqualTo(Constants.BuiltInObjectTypes.Group).Or.EqualTo(Constants.BuiltInObjectTypes.Workload),
                     $"{definition.Name} is bound to unknown Metaverse Object Type '{objectTypeName}'");
             }
         }
@@ -102,6 +102,28 @@ public class BuiltInMetaverseSchemaTests
             Assert.That(found.ObjectTypeNames, Is.EquivalentTo(new[] { Constants.BuiltInObjectTypes.User, Constants.BuiltInObjectTypes.Group }));
             Assert.That(found.StandardMappings.Any(m => m.Standard == AttributeStandard.Ldap && m.CounterpartName == "legacyExchangeDN"), Is.True);
         }
+    }
+
+    [Test]
+    public void Attributes_BoundToWorkload_AreTheAccountAttributesAndNoneThatDescribeAPerson()
+    {
+        // #3350: a built-in binding can only be added within a major version, never removed, so the set is asserted
+        // exactly. Extension Attributes are the customer's own, so all fifteen are bound.
+        var expected = new[]
+        {
+            Constants.BuiltInAttributes.AccountEnabled, Constants.BuiltInAttributes.AccountExpires, Constants.BuiltInAttributes.AccountName,
+            Constants.BuiltInAttributes.CommonName, Constants.BuiltInAttributes.Description, Constants.BuiltInAttributes.DisplayName,
+            Constants.BuiltInAttributes.DistinguishedName, Constants.BuiltInAttributes.Email, Constants.BuiltInAttributes.Info,
+            Constants.BuiltInAttributes.ObjectGuid, Constants.BuiltInAttributes.ObjectIdentifier, Constants.BuiltInAttributes.ObjectSid,
+            Constants.BuiltInAttributes.Status, Constants.BuiltInAttributes.Type, Constants.BuiltInAttributes.UserAccountControl,
+            Constants.BuiltInAttributes.UserPrincipalName
+        }.Concat(Enumerable.Range(1, 15).Select(i => $"Extension Attribute {i}"));
+
+        var bound = BuiltInMetaverseSchema.Attributes
+            .Where(a => a.ObjectTypeNames.Contains(Constants.BuiltInObjectTypes.Workload))
+            .Select(a => a.Name);
+
+        Assert.That(bound, Is.EquivalentTo(expected));
     }
 
     [Test]

@@ -43,6 +43,14 @@ public class PendingExportAttributeValueChange
     /// </summary>
     public Guid? ResolvedReferenceCsoId { get; set; }
 
+    /// <summary>
+    /// The Connected System Object whose membership (or other reference) this change was found to restate, set only on a
+    /// change no-net-change detection skipped because the target already holds it (#3350). It lets a change queued under
+    /// that object's own name be recognised as the same reference. In memory only: a skipped change is never staged.
+    /// </summary>
+    [NotMapped]
+    public Guid? AlreadyHeldReferenceCsoId { get; set; }
+
     public Guid Id { get; set; }
 
     /// <summary>

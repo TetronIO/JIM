@@ -139,4 +139,8 @@
     <value>Settings</value>
     <comment>Quick link.</comment>
   </data>
+  <data name="QuickWorkloads" xml:space="preserve">
+    <value>Workloads</value>
+    <comment>Quick link.</comment>
+  </data>
 </root>

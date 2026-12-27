@@ -531,14 +531,14 @@ public class SystemResetDatabaseTests
     /// <summary>
     /// The reset's TRUNCATE wipes the built-in example data template's attributes (ExampleDataTemplateAttributes is in
     /// its list, so no template attribute can block the removal of a custom Metaverse Attribute). The
-    /// built-in template is meant to survive a reset, so EnsureBuiltInExampleDataTemplateAsync recreates it. This
+    /// built-in template is meant to survive a reset, so EnsureBuiltInExampleDataTemplatesAsync recreates it. This
     /// verifies the recreate against real PostgreSQL, including the many-to-many reference object types (which a naive
     /// re-insert of a graph referencing existing rows would get wrong).
     /// </summary>
     [Test]
     public async Task EnsureBuiltInExampleDataTemplate_AfterAttributesAreCascadeWiped_RestoresThemIncludingReferencesAsync()
     {
-        // Arrange: a full first-run seed creates the built-in "Users & Groups" template with all its attributes.
+        // Arrange: a full first-run seed creates the built-in templates with all their attributes.
         await using (var ctx = NewContext())
         {
             var jim = new JimApplication(new PostgresDataRepository(ctx));
@@ -548,7 +548,7 @@ public class SystemResetDatabaseTests
         int seededAttributeCount;
         await using (var ctx = NewContext())
             seededAttributeCount = await ctx.ExampleDataTemplateAttributes.CountAsync();
-        Assert.That(seededAttributeCount, Is.GreaterThan(0), "seeding should create the built-in template's attributes");
+        Assert.That(seededAttributeCount, Is.GreaterThan(0), "seeding should create the built-in templates' attributes");
 
         // Simulate the reset's cascade wiping the attributes (leaving the template + object-type shell).
         await using (var ctx = NewContext())
@@ -560,18 +560,22 @@ public class SystemResetDatabaseTests
         await using (var ctx = NewContext())
         {
             var jim = new JimApplication(new PostgresDataRepository(ctx));
-            await jim.Seeding.EnsureBuiltInExampleDataTemplateAsync();
+            await jim.Seeding.EnsureBuiltInExampleDataTemplatesAsync();
         }
 
         // Assert: every attribute is restored.
         await using (var ctx = NewContext())
         {
             var repository = new PostgresDataRepository(ctx);
-            var template = await repository.ExampleData.GetTemplateAsync("Users & Groups");
-            Assert.That(template, Is.Not.Null);
+            var restoredAttributeCount = 0;
+            foreach (var templateName in SeedingServer.BuiltInExampleDataTemplateNames())
+            {
+                var template = await repository.ExampleData.GetTemplateAsync(templateName);
+                Assert.That(template, Is.Not.Null, templateName);
+                restoredAttributeCount += template!.ObjectTypes.Sum(ot => ot.TemplateAttributes.Count);
+            }
 
-            var restoredAttributes = template!.ObjectTypes.SelectMany(ot => ot.TemplateAttributes).ToList();
-            Assert.That(restoredAttributes.Count, Is.EqualTo(seededAttributeCount), "all attributes should be restored");
+            Assert.That(restoredAttributeCount, Is.EqualTo(seededAttributeCount), "all attributes should be restored");
         }
 
         // And the many-to-many reference object types (e.g. Manager -> User) are wired up again. Assert against the
@@ -586,15 +590,15 @@ public class SystemResetDatabaseTests
                 "reference attributes (e.g. Manager) should have their many-to-many object types restored");
         }
 
-        // And it is idempotent: a second call against a now-complete template changes nothing.
+        // And it is idempotent: a second call against now-complete templates changes nothing.
         await using (var ctx = NewContext())
         {
             var jim = new JimApplication(new PostgresDataRepository(ctx));
-            await jim.Seeding.EnsureBuiltInExampleDataTemplateAsync();
+            await jim.Seeding.EnsureBuiltInExampleDataTemplatesAsync();
         }
         await using (var ctx = NewContext())
             Assert.That(await ctx.ExampleDataTemplateAttributes.CountAsync(), Is.EqualTo(seededAttributeCount),
-                "a second EnsureBuiltIn call on a complete template must be a no-op");
+                "a second EnsureBuiltIn call on complete templates must be a no-op");
     }
 
     /// <summary>

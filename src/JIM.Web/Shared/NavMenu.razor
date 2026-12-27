@@ -1,4 +1,5 @@
 @using JIM.Models.Core
+@using JIM.Models.Search
 @inject NavigationManager NavigationManager
 @inject IUserPreferenceService PreferenceService
 @inject IJimApplicationFactory JimFactory
@@ -18,11 +19,12 @@
             {
                 <MudNavLink Href="/t/users/s/people" Match="NavLinkMatch.Prefix" Class="jim-nav-child">@LayoutText.NavPeople</MudNavLink>
             }
-            @if (_servicePrincipalsEnabled)
-            {
-                <MudNavLink Href="/t/users/s/service-principals" Match="NavLinkMatch.Prefix" Class="jim-nowrap jim-nav-child">@LayoutText.NavServicePrincipals</MudNavLink>
-            }
         </MudNavGroup>
+    }
+
+    @if (_workloadsEnabled)
+    {
+        <MudNavLink Href="/t/workloads" Match="NavLinkMatch.Prefix" Icon="@_workloadIcon" Class="jim-nav-top-level">@LayoutText.NavWorkloads</MudNavLink>
     }
 
     @if (_groupsEnabled)
@@ -83,6 +85,7 @@
     // Object type icons (loaded once from database)
     private string _userIcon = Icons.Material.Filled.Person;
     private string _groupIcon = Icons.Material.Filled.Groups;
+    private string _workloadIcon = Icons.Material.Filled.SmartToy;
 
     // Predefined-search visibility for the hardcoded nav groups and child links (loaded once per circuit).
     // Default to true so nav renders if a search isn't found, matching pre-toggle behaviour.
@@ -90,9 +93,12 @@
     private bool _usersEnabled = true;
     private bool _groupsEnabled = true;
     private bool _peopleEnabled = true;
-    private bool _servicePrincipalsEnabled = true;
     private bool _securityGroupsEnabled = true;
     private bool _distributionGroupsEnabled = true;
+
+    // Starts hidden, unlike the rest: the Workloads search is absent where a custom Object Type holds the Workload name,
+    // so JIM has no built-in type to list (#3350).
+    private bool _workloadsEnabled;
 
     // Track expanded state for each nav group
     private bool _usersExpanded;
@@ -112,6 +118,9 @@
         var groupType = await jim.Metaverse.GetMetaverseObjectTypeAsync(Constants.BuiltInObjectTypes.Group, includeChildObjects: false);
         _userIcon = Helpers.ResolveObjectTypeIcon(userType?.Icon);
         _groupIcon = Helpers.ResolveObjectTypeIcon(groupType?.Icon);
+        var workloadType = await jim.Metaverse.GetMetaverseObjectTypeAsync(Constants.BuiltInObjectTypes.Workload, includeChildObjects: false);
+        if (workloadType != null)
+            _workloadIcon = Helpers.ResolveObjectTypeIcon(workloadType.Icon);
 
         // Resolve visibility for the hardcoded child nav links against the current predefined-search state.
         // One DB round-trip per circuit; headers are already projected to a lightweight DTO.
@@ -119,7 +128,7 @@
         _usersEnabled = headers.FirstOrDefault(h => h.Uri == "users")?.IsEnabled ?? true;
         _groupsEnabled = headers.FirstOrDefault(h => h.Uri == "groups")?.IsEnabled ?? true;
         _peopleEnabled = headers.FirstOrDefault(h => h.Uri == "people")?.IsEnabled ?? true;
-        _servicePrincipalsEnabled = headers.FirstOrDefault(h => h.Uri == "service-principals")?.IsEnabled ?? true;
+        _workloadsEnabled = headers.Any(h => h.Uri == PredefinedSearch.WorkloadsUri && h.IsEnabled);
         _securityGroupsEnabled = headers.FirstOrDefault(h => h.Uri == "security-groups")?.IsEnabled ?? true;
         _distributionGroupsEnabled = headers.FirstOrDefault(h => h.Uri == "distribution-groups")?.IsEnabled ?? true;
 

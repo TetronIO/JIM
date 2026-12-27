@@ -81,6 +81,21 @@ internal sealed class HeldAttributeValues
         return HoldsTyped(change);
     }
 
+    /// <summary>
+    /// The held object a reference change matches through the Metaverse Object it names: the one joined to that Metaverse
+    /// Object. Null when the change names no Metaverse Object, or no held value resolves to an object joined to it.
+    /// </summary>
+    public Guid? ReferencedObjectIdFor(PendingExportAttributeValueChange change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+
+        return SyncEngine.NamedMetaverseObjectId(change) is { } metaverseObjectId &&
+               ReferencesComparedAs(change) is { } references &&
+               references.ReferencedObjectIdsByMetaverseObjectId.TryGetValue(metaverseObjectId, out var objectId)
+            ? objectId
+            : null;
+    }
+
     private bool HoldsReference(PendingExportAttributeValueChange change)
     {
         var references = ReferencesComparedAs(change);
@@ -161,6 +176,9 @@ internal sealed class HeldAttributeValues
         /// <summary>The Metaverse Objects those objects are joined to: what a change naming a Metaverse Object is found by.</summary>
         public HashSet<Guid> MetaverseObjectIds { get; } = [];
 
+        /// <summary>The object each of those Metaverse Objects is joined to, among the values resolved to one.</summary>
+        public Dictionary<Guid, Guid> ReferencedObjectIdsByMetaverseObjectId { get; } = [];
+
         /// <summary>Every held reference's text: what a change naming no object is found by.</summary>
         public HashSet<string> TextOfAll { get; }
 
@@ -182,6 +200,9 @@ internal sealed class HeldAttributeValues
                 var metaverseObjectId = value.ReferenceValue?.MetaverseObjectId;
                 if (metaverseObjectId.HasValue)
                     lookup.MetaverseObjectIds.Add(metaverseObjectId.Value);
+
+                if (metaverseObjectId.HasValue && value.ReferenceValueId.HasValue)
+                    lookup.ReferencedObjectIdsByMetaverseObjectId.TryAdd(metaverseObjectId.Value, value.ReferenceValueId.Value);
 
                 if (value.UnresolvedReferenceValue == null)
                     continue;

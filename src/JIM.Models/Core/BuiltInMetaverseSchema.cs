@@ -28,6 +28,9 @@ public static class BuiltInMetaverseSchema
     private static readonly string[] UserOnly = { Constants.BuiltInObjectTypes.User };
     private static readonly string[] GroupOnly = { Constants.BuiltInObjectTypes.Group };
     private static readonly string[] UserAndGroup = { Constants.BuiltInObjectTypes.User, Constants.BuiltInObjectTypes.Group };
+    private static readonly string[] UserAndWorkload = { Constants.BuiltInObjectTypes.User, Constants.BuiltInObjectTypes.Workload };
+    private static readonly string[] UserGroupAndWorkload =
+        { Constants.BuiltInObjectTypes.User, Constants.BuiltInObjectTypes.Group, Constants.BuiltInObjectTypes.Workload };
 
     private const string ScimEnterpriseNote = "SCIM Enterprise User extension (urn:ietf:params:scim:schemas:extension:enterprise:2.0:User).";
 
@@ -55,18 +58,18 @@ public static class BuiltInMetaverseSchema
     {
         var attributes = new List<BuiltInMetaverseAttributeDefinition>
         {
-            // common attributes (bound to both User and Group)
-            Define(Constants.BuiltInAttributes.AccountName, AttributeDataType.Text, AttributePlurality.SingleValued, UserAndGroup,
+            // common attributes (bound to both User and Group; those any account carries, to Workload too)
+            Define(Constants.BuiltInAttributes.AccountName, AttributeDataType.Text, AttributePlurality.SingleValued, UserGroupAndWorkload,
                 standardMappings: Ldap("sAMAccountName", "Active Directory pre-Windows 2000 logon name.")),
-            Define(Constants.BuiltInAttributes.CommonName, AttributeDataType.Text, AttributePlurality.SingleValued, UserAndGroup,
+            Define(Constants.BuiltInAttributes.CommonName, AttributeDataType.Text, AttributePlurality.SingleValued, UserGroupAndWorkload,
                 standardMappings: Ldap("cn")),
-            Define(Constants.BuiltInAttributes.Description, AttributeDataType.Text, AttributePlurality.SingleValued, UserAndGroup,
+            Define(Constants.BuiltInAttributes.Description, AttributeDataType.Text, AttributePlurality.SingleValued, UserGroupAndWorkload,
                 standardMappings: Ldap("description")),
-            Define(Constants.BuiltInAttributes.DisplayName, AttributeDataType.Text, AttributePlurality.SingleValued, UserAndGroup,
+            Define(Constants.BuiltInAttributes.DisplayName, AttributeDataType.Text, AttributePlurality.SingleValued, UserGroupAndWorkload,
                 standardMappings: new[] { Scim("displayName"), Ldap("displayName") }),
-            Define(Constants.BuiltInAttributes.DistinguishedName, AttributeDataType.Text, AttributePlurality.SingleValued, UserAndGroup,
+            Define(Constants.BuiltInAttributes.DistinguishedName, AttributeDataType.Text, AttributePlurality.SingleValued, UserGroupAndWorkload,
                 standardMappings: Ldap("distinguishedName")),
-            Define(Constants.BuiltInAttributes.Email, AttributeDataType.Text, AttributePlurality.SingleValued, UserAndGroup,
+            Define(Constants.BuiltInAttributes.Email, AttributeDataType.Text, AttributePlurality.SingleValued, UserGroupAndWorkload,
                 standardMappings: new[]
                 {
                     Scim("emails.work", "RFC 7643 path: emails[type eq \"work\"].value."),
@@ -77,29 +80,29 @@ public static class BuiltInMetaverseSchema
                 Ldap("mail", "LDAP mail is multi-valued; deployments commonly treat the first value as primary.")),
             Define(Constants.BuiltInAttributes.HideFromAddressLists, AttributeDataType.Boolean, AttributePlurality.SingleValued, UserAndGroup,
                 standardMappings: Ldap("msExchHideFromAddressLists", "Exchange attribute.")),
-            Define(Constants.BuiltInAttributes.Info, AttributeDataType.Text, AttributePlurality.SingleValued, UserAndGroup,
+            Define(Constants.BuiltInAttributes.Info, AttributeDataType.Text, AttributePlurality.SingleValued, UserGroupAndWorkload,
                 standardMappings: Ldap("info")),
             Define(Constants.BuiltInAttributes.LegacyExchangeDn, AttributeDataType.Text, AttributePlurality.SingleValued, UserAndGroup,
                 standardMappings: Ldap("legacyExchangeDN", "Exchange sets it and the LDAP Connector reads it as read-only, so it flows in only. GAL synchronisation builds a contact's X500: proxy address from it.")),
             Define(Constants.BuiltInAttributes.MailNickname, AttributeDataType.Text, AttributePlurality.SingleValued, UserAndGroup,
                 standardMappings: Ldap("mailNickname", "Exchange alias attribute.")),
-            Define(Constants.BuiltInAttributes.ObjectGuid, AttributeDataType.Guid, AttributePlurality.SingleValued, UserAndGroup,
+            Define(Constants.BuiltInAttributes.ObjectGuid, AttributeDataType.Guid, AttributePlurality.SingleValued, UserGroupAndWorkload,
                 standardMappings: Ldap("objectGUID", "Active Directory; OpenLDAP's counterpart is entryUUID.")),
-            Define(Constants.BuiltInAttributes.ObjectSid, AttributeDataType.Binary, AttributePlurality.SingleValued, UserAndGroup,
+            Define(Constants.BuiltInAttributes.ObjectSid, AttributeDataType.Binary, AttributePlurality.SingleValued, UserGroupAndWorkload,
                 standardMappings: Ldap("objectSid", "Active Directory security identifier.")),
             Define(Constants.BuiltInAttributes.ProxyAddresses, AttributeDataType.Text, AttributePlurality.MultiValued, UserAndGroup, AttributeRenderingHint.List,
                 Ldap("proxyAddresses", "Exchange address collection with type prefixes, e.g. SMTP:.")),
-            Define(Constants.BuiltInAttributes.Status, AttributeDataType.Text, AttributePlurality.SingleValued, UserAndGroup),
-            Define(Constants.BuiltInAttributes.Type, AttributeDataType.Text, AttributePlurality.SingleValued, UserOnly),
+            Define(Constants.BuiltInAttributes.Status, AttributeDataType.Text, AttributePlurality.SingleValued, UserGroupAndWorkload),
+            Define(Constants.BuiltInAttributes.Type, AttributeDataType.Text, AttributePlurality.SingleValued, UserAndWorkload),
 
-            // user-specific attributes
-            Define(Constants.BuiltInAttributes.AccountEnabled, AttributeDataType.Boolean, AttributePlurality.SingleValued, UserOnly,
+            // user-specific attributes (those that describe an account rather than a person are bound to Workload too)
+            Define(Constants.BuiltInAttributes.AccountEnabled, AttributeDataType.Boolean, AttributePlurality.SingleValued, UserAndWorkload,
                 standardMappings: new[]
                 {
                     Scim("active"),
                     Ldap("userAccountControl", "Inverse of the ACCOUNTDISABLE bit (0x2); requires a transform, not a direct flow.")
                 }),
-            Define(Constants.BuiltInAttributes.AccountExpires, AttributeDataType.DateTime, AttributePlurality.SingleValued, UserOnly,
+            Define(Constants.BuiltInAttributes.AccountExpires, AttributeDataType.DateTime, AttributePlurality.SingleValued, UserAndWorkload,
                 standardMappings: Ldap("accountExpires", "Active Directory FILETIME value; requires a transform, not a direct flow.")),
             Define(Constants.BuiltInAttributes.AltSecurityIdentities, AttributeDataType.Text, AttributePlurality.MultiValued, UserOnly, AttributeRenderingHint.List,
                 Ldap("altSecurityIdentities")),
@@ -184,7 +187,7 @@ public static class BuiltInMetaverseSchema
                 }),
             Define(Constants.BuiltInAttributes.Nickname, AttributeDataType.Text, AttributePlurality.SingleValued, UserOnly,
                 standardMappings: Scim("nickName")),
-            Define(Constants.BuiltInAttributes.ObjectIdentifier, AttributeDataType.Text, AttributePlurality.SingleValued, UserOnly),
+            Define(Constants.BuiltInAttributes.ObjectIdentifier, AttributeDataType.Text, AttributePlurality.SingleValued, UserAndWorkload),
             Define(Constants.BuiltInAttributes.SubjectIdentifier, AttributeDataType.Text, AttributePlurality.SingleValued, UserOnly),
             Define(Constants.BuiltInAttributes.Office, AttributeDataType.Text, AttributePlurality.SingleValued, UserOnly),
             Define(Constants.BuiltInAttributes.Organisation, AttributeDataType.Text, AttributePlurality.SingleValued, UserOnly,
@@ -246,12 +249,12 @@ public static class BuiltInMetaverseSchema
                 standardMappings: Scim("timezone", "IANA time zone database format, e.g. Europe/London.")),
             Define(Constants.BuiltInAttributes.Urls, AttributeDataType.Text, AttributePlurality.MultiValued, UserOnly, AttributeRenderingHint.List,
                 Ldap("url")),
-            Define(Constants.BuiltInAttributes.UserAccountControl, AttributeDataType.Number, AttributePlurality.SingleValued, UserOnly,
+            Define(Constants.BuiltInAttributes.UserAccountControl, AttributeDataType.Number, AttributePlurality.SingleValued, UserAndWorkload,
                 standardMappings: Ldap("userAccountControl", "Active Directory bitmask.")),
             Define(Constants.BuiltInAttributes.UserCertificates, AttributeDataType.Binary, AttributePlurality.MultiValued, UserOnly, AttributeRenderingHint.List,
                 Scim("x509Certificates.value"),
                 Ldap("userCertificate")),
-            Define(Constants.BuiltInAttributes.UserPrincipalName, AttributeDataType.Text, AttributePlurality.SingleValued, UserOnly,
+            Define(Constants.BuiltInAttributes.UserPrincipalName, AttributeDataType.Text, AttributePlurality.SingleValued, UserAndWorkload,
                 standardMappings: new[]
                 {
                     Scim("userName", "Deployments vary; some map userName from Account Name instead."),
@@ -278,7 +281,7 @@ public static class BuiltInMetaverseSchema
         for (var i = 1; i <= 15; i++)
         {
             var number = i;
-            attributes.Add(Define($"Extension Attribute {number}", AttributeDataType.Text, AttributePlurality.SingleValued, UserAndGroup,
+            attributes.Add(Define($"Extension Attribute {number}", AttributeDataType.Text, AttributePlurality.SingleValued, UserGroupAndWorkload,
                 standardMappings: Ldap($"extensionAttribute{number}", "Exchange custom attribute.")));
         }
 

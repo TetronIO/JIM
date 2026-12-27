@@ -9,7 +9,7 @@ audience: administrator
 
 The **Metaverse** is JIM's central identity store. It contains object types (the schema), attributes (the fields), and the Metaverse Objects themselves. All synchronisation flows through the Metaverse: import rules bring data in from [Connected Systems](connected-systems.md), and export rules push data out.
 
-The Metaverse schema is administrator-defined. JIM does not impose a fixed schema, so you can model any identity domain that fits your organisation, from the built-in `User` and `Group` types through to bespoke types like `serviceAccount`, `mailbox`, or `device`.
+The Metaverse schema is administrator-defined. JIM does not impose a fixed schema, so you can model any identity domain that fits your organisation, from the built-in `User`, `Group` and `Workload` types through to bespoke types like `contract`, `mailbox`, or `device`.
 
 --8<-- "assets/diagrams/metaverse-flow.svg"
 
@@ -17,7 +17,7 @@ The Metaverse schema is administrator-defined. JIM does not impose a fixed schem
 
 ## :material-file-tree-outline: Object types
 
-**Object types** define the schema categories in the Metaverse. Typical examples are the built-in `User` and `Group`, but you can define any types your organisation needs. Each object type has its own attribute set and configurable deletion behaviour.
+**Object types** define the schema categories in the Metaverse. Three are built in: `User` for people, `Group` for groups, and `Workload` for software that signs in to other systems, which most directories call a service account ([People and Workloads](../concepts/people-and-workloads.md)). You can define any others your organisation needs. Each object type has its own attribute set and configurable deletion behaviour.
 
 --8<-- "assets/diagrams/metaverse-anatomy.svg"
 
@@ -82,13 +82,13 @@ Saving after a preview states its counts on the confirmation and records the pre
 
 ### Custom object types
 
-Alongside JIM's built-in `User` and `Group` types, administrators can create their own **custom object types** to model whatever categories their organisation needs (for example `Device`, `Room`, or `Contract`). Manage them from the **Object Types** tab of the Schema area, or via [PowerShell](../powershell/metaverse-object-types.md) and the [REST API](../../api/reference/).
+Alongside JIM's built-in `User`, `Group` and `Workload` types, administrators can create their own **custom object types** to model whatever categories their organisation needs (for example `Device`, `Room`, or `Contract`). Manage them from the **Object Types** tab of the Schema area, or via [PowerShell](../powershell/metaverse-object-types.md) and the [REST API](../../api/reference/).
 
 - **Naming**<br /> Names and plural names are unique, ignoring case and leading or trailing spaces; the portal validates both as you type, and the REST API refuses a taken one with `409 Conflict`. A type's own name can change case. Names are shown exactly as you entered them.
 - **Create with attributes**<br /> When creating a type you can optionally bind existing attributes to it there and then, or add them later from the type's **Attributes** tab.
 - **Icon**<br /> An optional icon gives the type a recognisable glyph throughout the portal: the name of a [Material Design icon](https://fonts.google.com/icons?icon.set=Material+Icons) as one word with each word capitalised, such as `Devices` or `AccountCircle`. A name JIM does not recognise shows a default icon instead.
 - **Rename and re-icon**<br /> Edit a custom type's name, plural name and icon from the Edit action on its row in the Object Types tab, or from the Edit button on its detail page.
-- **Built-in protection**<br /> The `User` and `Group` types cannot be renamed, re-iconed or deleted; their deletion rules remain editable.
+- **Built-in protection**<br /> The `User`, `Group` and `Workload` types cannot be renamed, re-iconed or deleted; their deletion rules remain editable.
 - **Export review**<br /> A type's detail page shows **Export review pending: N** while N of its Metaverse Objects are flagged for review against every export Synchronisation Rule; see [When a change to an export rule takes effect](deprovisioning.md#when-a-change-to-an-export-rule-takes-effect). Automation reads it as `ExportReviewPendingCount` from `Get-JIMMetaverseObjectType`.
 
 Above the list, filters narrow it by Deletion Rule, whether the type has Predefined Searches, and whether it is built-in; the Attributes tab carries the equivalent filters for Type, Plurality, Built-in status and bound Object Type.

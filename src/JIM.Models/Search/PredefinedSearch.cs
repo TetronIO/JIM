@@ -13,6 +13,9 @@ namespace JIM.Models.Search;
 [Index(nameof(Uri))]
 public class PredefinedSearch : IAuditable
 {
+    /// <summary>The URI of the built-in default search for the Workload Metaverse Object Type (#3350).</summary>
+    public const string WorkloadsUri = "workloads";
+
     public int Id { get; set; }
 
     /// <summary>

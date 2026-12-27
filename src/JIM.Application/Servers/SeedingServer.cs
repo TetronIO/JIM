@@ -321,6 +321,19 @@ internal class SeedingServer
         AddAttributeToObjectType(groupObjectType, proxyAddressesAttribute);
         AddAttributeToObjectType(groupObjectType, staticMembersAttribute);
         AddAttributeToObjectType(groupObjectType, statusAttribute);
+
+        // create the workload object type and attribute mappings. Null when a custom Object Type holds its name (#3350),
+        // in which case everything built on the type is left out of this pass too.
+        var workloadObjectType = await GetOrPrepareWorkloadObjectTypeAsync(objectTypesToCreate);
+        if (workloadObjectType != null)
+        {
+            var workloadAttributeNames = BuiltInMetaverseSchema.Attributes
+                .Where(a => a.ObjectTypeNames.Contains(Constants.BuiltInObjectTypes.Workload))
+                .Select(a => a.Name)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var attribute in allAttributes.Where(a => workloadAttributeNames.Contains(a.Name)))
+                AddAttributeToObjectType(workloadObjectType, attribute);
+        }
         #endregion
 
         #region PredefinedSearches
@@ -384,39 +397,6 @@ internal class SeedingServer
             AuditHelper.SetCreatedBySystem(peopleUsersPredefinedSearch);
             predefinedSearchesToCreate.Add(peopleUsersPredefinedSearch);
             Log.Information("SeedAsync: Preparing People PredefinedSearch");
-        }
-
-        var servicePrincipleUsersPredefinedSearch = await Application.Repository.Search.GetPredefinedSearchAsync("service-principals");
-        if (servicePrincipleUsersPredefinedSearch == null)
-        {
-            servicePrincipleUsersPredefinedSearch = new PredefinedSearch
-            {
-                Name = "Service Principals",
-                Uri = "service-principals",
-                BuiltIn = true,
-                MetaverseObjectType = userObjectType
-            };
-
-            servicePrincipleUsersPredefinedSearch.Attributes.Add(new() { MetaverseAttribute = displayNameAttribute, Position = 0 });
-            servicePrincipleUsersPredefinedSearch.Attributes.Add(new() { MetaverseAttribute = accountNameAttribute, Position = 1 });
-            servicePrincipleUsersPredefinedSearch.Attributes.Add(new() { MetaverseAttribute = emailAttribute, Position = 2 });
-            servicePrincipleUsersPredefinedSearch.Attributes.Add(new() { MetaverseAttribute = statusAttribute, Position = 3 });
-
-            servicePrincipleUsersPredefinedSearch.CriteriaGroups.Add(new PredefinedSearchCriteriaGroup
-            {
-                Type = SearchGroupType.All,
-                Criteria = new List<PredefinedSearchCriteria> {
-                    new() {
-                        ComparisonType = SearchComparisonType.Equals,
-                        MetaverseAttribute = typeAttribute,
-                        StringValue = "NonPersonEntity"
-                    }
-                }
-            });
-
-            AuditHelper.SetCreatedBySystem(servicePrincipleUsersPredefinedSearch);
-            predefinedSearchesToCreate.Add(servicePrincipleUsersPredefinedSearch);
-            Log.Information("SeedAsync: Preparing Service Principals PredefinedSearch");
         }
 
         var groupsPredefinedSearch = await Application.Repository.Search.GetPredefinedSearchAsync("groups");
@@ -508,6 +488,28 @@ internal class SeedingServer
             predefinedSearchesToCreate.Add(distributionGroupsPredefinedSearch);
             Log.Information("SeedAsync: Preparing Distribution Groups PredefinedSearch");
         }
+
+        if (workloadObjectType != null && await Application.Repository.Search.GetPredefinedSearchAsync(PredefinedSearch.WorkloadsUri) == null)
+        {
+            var workloadsPredefinedSearch = new PredefinedSearch
+            {
+                Name = "Workloads",
+                Uri = PredefinedSearch.WorkloadsUri,
+                IsDefaultForMetaverseObjectType = true,
+                BuiltIn = true,
+                MetaverseObjectType = workloadObjectType
+            };
+
+            workloadsPredefinedSearch.Attributes.Add(new() { MetaverseAttribute = displayNameAttribute, Position = 0 });
+            workloadsPredefinedSearch.Attributes.Add(new() { MetaverseAttribute = accountNameAttribute, Position = 1 });
+            workloadsPredefinedSearch.Attributes.Add(new() { MetaverseAttribute = typeAttribute, Position = 2 });
+            workloadsPredefinedSearch.Attributes.Add(new() { MetaverseAttribute = descriptionAttribute, Position = 3 });
+            workloadsPredefinedSearch.Attributes.Add(new() { MetaverseAttribute = statusAttribute, Position = 4 });
+
+            AuditHelper.SetCreatedBySystem(workloadsPredefinedSearch);
+            predefinedSearchesToCreate.Add(workloadsPredefinedSearch);
+            Log.Information("SeedAsync: Preparing Workload default PredefinedSearch");
+        }
         #endregion
 
         #region ExampleDataSets
@@ -521,6 +523,13 @@ internal class SeedingServer
         {
             AuditHelper.SetCreatedBySystem(template);
             dataGenerationTemplatesToCreate.Add(template);
+        }
+
+        if (workloadObjectType != null && await Application.Repository.ExampleData.GetTemplateAsync(WorkloadsExampleDataTemplateName) == null)
+        {
+            var workloadsTemplate = BuildWorkloadsExampleDataTemplate(workloadObjectType, allExampleDataSets, allAttributes);
+            AuditHelper.SetCreatedBySystem(workloadsTemplate);
+            dataGenerationTemplatesToCreate.Add(workloadsTemplate);
         }
         #endregion
 
@@ -577,10 +586,9 @@ internal class SeedingServer
                 await Application.Search.RecordSeededPredefinedSearchBaselineAsync(predefinedSearch.Id, predefinedSearch.Name, parentActivityId);
         }
 
-        // Record baselines for the built-in Example Data Sets and the built-in Example Data Template created this pass.
+        // Record baselines for the built-in Example Data Sets and the built-in Example Data Templates created this pass.
         // Both are batch-seeded (like the Predefined Searches), so their baseline is recorded after the batch persists;
-        // the create batch holds only the sets that did not already exist, and
-        // PrepareUsersAndGroupsExampleDataTemplateAsync returns null when the template does, so a restart re-baselines
+        // the create batches hold only the sets and templates that did not already exist, so a restart re-baselines
         // nothing.
         if (exampleDataSetsToCreate.Count > 0)
         {
@@ -831,7 +839,7 @@ internal class SeedingServer
         [typeof(MetaverseAttribute)] = $"{nameof(SeedAsync)} then {nameof(SyncBuiltInMetaverseSchemaAsync)}",
         [typeof(PredefinedSearch)] = nameof(SeedAsync),
         [typeof(ExampleDataSet)] = nameof(SeedAsync),
-        [typeof(ExampleDataTemplate)] = $"{nameof(SeedAsync)} then {nameof(EnsureBuiltInExampleDataTemplateAsync)}",
+        [typeof(ExampleDataTemplate)] = $"{nameof(SeedAsync)} then {nameof(EnsureBuiltInExampleDataTemplatesAsync)}",
         [typeof(ConnectorDefinition)] = nameof(SyncBuiltInConnectorDefinitionsAsync),
         [typeof(Schedule)] = nameof(SeedBuiltInSchedulesAsync),
         [typeof(Role)] = nameof(SeedBuiltInRolesAsync)
@@ -873,7 +881,7 @@ internal class SeedingServer
             await SyncBuiltInConnectorDefinitionsAsync();
             await CarryWithdrawnLdapDisableAttributeAsync(ldapDisableAttributeCarry);
             await SyncServiceSettingsAsync();
-            await EnsureBuiltInExampleDataTemplateAsync();
+            await EnsureBuiltInExampleDataTemplatesAsync();
 
             if (rebaselinePreservedConfiguration)
                 await RebaselineBuiltInConfigurationAsync();
@@ -1185,6 +1193,11 @@ internal class SeedingServer
         var mappingsRemoved = 0;
         var mappingsUpdated = 0;
 
+        // The one built-in Object Type that can legitimately be absent: SeedAsync does not create Workload while a custom
+        // Object Type holds its name (#3350), and has already said so in the log.
+        var workloadIsBlocked = !objectTypesByName.ContainsKey(Constants.BuiltInObjectTypes.Workload) &&
+                                await GetCustomObjectTypeHoldingWorkloadNameAsync() != null;
+
         foreach (var definition in BuiltInMetaverseSchema.Attributes)
         {
             if (!attributesByName.TryGetValue(definition.Name, out var attribute))
@@ -1225,6 +1238,9 @@ internal class SeedingServer
             {
                 if (!objectTypesByName.TryGetValue(objectTypeName, out var objectType))
                 {
+                    if (workloadIsBlocked && objectTypeName == Constants.BuiltInObjectTypes.Workload)
+                        continue;
+
                     // the built-in Object Types are created by SeedAsync before this pass runs, so this indicates
                     // a seriously malformed database; fail fast rather than continue with a partial converge.
                     throw new InvalidOperationException(
@@ -2164,44 +2180,65 @@ internal class SeedingServer
     /// </summary>
     private async Task<ExampleDataTemplate?> PrepareUsersAndGroupsExampleDataTemplateAsync(MetaverseObjectType userType, MetaverseObjectType groupType, List<ExampleDataSet> dataSets, List<MetaverseAttribute> metaverseAttributes)
     {
-        var templateName = "Users & Groups";
-
         // does a template exist already?
-        var template = await Application.Repository.ExampleData.GetTemplateAsync(templateName);
-        if (template != null)
+        if (await Application.Repository.ExampleData.GetTemplateAsync(UsersAndGroupsExampleDataTemplateName) != null)
             return null;
 
-        template = new ExampleDataTemplate { Name = templateName, BuiltIn = true };
-        AddUsersToExampleDataTemplate(template, userType, dataSets, metaverseAttributes);
-        AddGroupsToExampleDataTemplate(template, groupType, userType, dataSets, metaverseAttributes);
-        return template;
+        return BuildUsersAndGroupsExampleDataTemplate(userType, groupType, dataSets, metaverseAttributes);
     }
 
     /// <summary>
-    /// Ensures the built-in "Users &amp; Groups" example data template exists and is complete, (re)creating it from the
-    /// same definition used at first-run seeding when it is missing or has lost its attributes. A factory reset's
-    /// TRUNCATE ... CASCADE removes the template's attributes as collateral (they share a foreign-key graph with the
-    /// Connected System schema), leaving an attribute-less shell that ordinary seeding does not repair (it skips an
-    /// existing template). This restores the out-of-box template so it survives a reset. Idempotent: a present, complete
-    /// template is left untouched, so it is safe to call on every startup and after a reset.
+    /// The name of the built-in Example Data Template that creates Workloads (#3350). A template of its own rather than
+    /// part of "Users &amp; Groups", so that existing deployments receive it and nobody's existing template changes.
     /// </summary>
-    internal async Task EnsureBuiltInExampleDataTemplateAsync()
-    {
-        const string templateName = "Users & Groups";
+    internal const string WorkloadsExampleDataTemplateName = "Workloads";
 
+    private const string UsersAndGroupsExampleDataTemplateName = "Users & Groups";
+
+    /// <summary>The names of the Example Data Templates JIM ships.</summary>
+    internal static IReadOnlyList<string> BuiltInExampleDataTemplateNames() =>
+        [UsersAndGroupsExampleDataTemplateName, WorkloadsExampleDataTemplateName];
+
+    /// <summary>
+    /// Ensures each built-in Example Data Template exists and is complete, (re)creating it from the same definition used
+    /// at first-run seeding when it is missing or has lost its attributes. A factory reset's TRUNCATE ... CASCADE
+    /// removes a template's attributes as collateral (they share a foreign-key graph with the Connected System schema),
+    /// leaving an attribute-less shell that ordinary seeding does not repair (it skips an existing template). This
+    /// restores the out-of-box templates so they survive a reset. Idempotent: a present, complete template is left
+    /// untouched, so it is safe to call on every startup and after a reset.
+    /// </summary>
+    internal async Task EnsureBuiltInExampleDataTemplatesAsync()
+    {
+        await EnsureBuiltInExampleDataTemplateAsync(UsersAndGroupsExampleDataTemplateName,
+            [Constants.BuiltInObjectTypes.User, Constants.BuiltInObjectTypes.Group],
+            (objectTypes, dataSets, attributes) => BuildUsersAndGroupsExampleDataTemplate(objectTypes[0], objectTypes[1], dataSets, attributes));
+        await EnsureBuiltInExampleDataTemplateAsync(WorkloadsExampleDataTemplateName,
+            [Constants.BuiltInObjectTypes.Workload],
+            (objectTypes, dataSets, attributes) => BuildWorkloadsExampleDataTemplate(objectTypes[0], dataSets, attributes));
+    }
+
+    private async Task EnsureBuiltInExampleDataTemplateAsync(string templateName, IReadOnlyList<string> objectTypeNames,
+        Func<IReadOnlyList<MetaverseObjectType>, List<ExampleDataSet>, List<MetaverseAttribute>, ExampleDataTemplate> build)
+    {
         var existing = await Application.Repository.ExampleData.GetTemplateAsync(templateName);
-        if (existing != null && existing.ObjectTypes.Any(ot => ot.TemplateAttributes.Count > 0))
-            return; // present and complete: the common case, kept cheap.
+        if (existing != null && (!existing.BuiltIn || existing.ObjectTypes.Any(ot => ot.TemplateAttributes.Count > 0)))
+            return; // present and complete (the common case, kept cheap), or an administrator's own template of that name.
 
         // Change-tracked for the same reason SeedAsync tracks its loads: the template graph created below references
         // these objects, and an untracked instance of a row the pipeline already tracked would collide with it on
         // TrackGraph ("another instance with the same key value is already being tracked").
-        var userType = await Application.Metaverse.GetMetaverseObjectTypeAsync(Constants.BuiltInObjectTypes.User, includeChildObjects: false, withChangeTracking: true);
-        var groupType = await Application.Metaverse.GetMetaverseObjectTypeAsync(Constants.BuiltInObjectTypes.Group, includeChildObjects: false, withChangeTracking: true);
-        if (userType == null || groupType == null)
+        var objectTypes = new List<MetaverseObjectType>();
+        foreach (var objectTypeName in objectTypeNames)
         {
-            Log.Warning("EnsureBuiltInExampleDataTemplateAsync: built-in User/Group Metaverse Object Types not found; cannot restore the example data template.");
-            return;
+            var objectType = await Application.Metaverse.GetMetaverseObjectTypeAsync(objectTypeName, includeChildObjects: false, withChangeTracking: true);
+            if (objectType is not { BuiltIn: true })
+            {
+                Log.Warning("EnsureBuiltInExampleDataTemplateAsync: built-in Metaverse Object Type '{ObjectTypeName}' not found; cannot restore the '{TemplateName}' example data template.",
+                    objectTypeName, templateName);
+                return;
+            }
+
+            objectTypes.Add(objectType);
         }
 
         // remove the incomplete shell (if any) so the template is recreated whole.
@@ -2210,14 +2247,119 @@ internal class SeedingServer
 
         var metaverseAttributes = (await Application.Metaverse.GetMetaverseAttributesAsync(withChangeTracking: true))?.ToList() ?? new List<MetaverseAttribute>();
         var dataSets = await Application.ExampleData.GetExampleDataSetsAsync(withChangeTracking: true);
-
-        var template = new ExampleDataTemplate { Name = templateName, BuiltIn = true };
-        AddUsersToExampleDataTemplate(template, userType, dataSets, metaverseAttributes);
-        AddGroupsToExampleDataTemplate(template, groupType, userType, dataSets, metaverseAttributes);
-        await Application.Repository.ExampleData.CreateTemplateGraphAsync(template);
+        await Application.Repository.ExampleData.CreateTemplateGraphAsync(build(objectTypes, dataSets, metaverseAttributes));
 
         Log.Information("EnsureBuiltInExampleDataTemplateAsync: (re)created the built-in '{TemplateName}' example data template (was {State}).",
             templateName, existing == null ? "missing" : "an incomplete shell");
+    }
+
+    /// <summary>
+    /// The built-in Workload Metaverse Object Type (#3350), prepared for creation when it does not exist yet, or null
+    /// when an administrator's own Object Type already has its name or plural name. That type is the customer's: it is
+    /// neither adopted, which would bind attributes to it and lock its name, nor renamed, which would break the scripts
+    /// that name it. JIM starts without Workload and creates it on the first start after the name is free.
+    /// </summary>
+    private async Task<MetaverseObjectType?> GetOrPrepareWorkloadObjectTypeAsync(List<MetaverseObjectType> objectTypesToCreate)
+    {
+        var existing = await Application.Repository.Metaverse.GetMetaverseObjectTypeAsync(Constants.BuiltInObjectTypes.Workload, true, withChangeTracking: true);
+        if (existing is { BuiltIn: true })
+            return existing;
+
+        var custom = await GetCustomObjectTypeHoldingWorkloadNameAsync();
+        if (custom != null)
+        {
+            Log.Warning("SeedAsync: The custom Metaverse Object Type '{CustomName}' (plural '{CustomPluralName}') uses a name of the built-in Workload type, so JIM cannot create the built-in type. " +
+                        "To receive it, rename the custom Object Type and restart JIM.",
+                LogSanitiser.Sanitise(custom.Name), LogSanitiser.Sanitise(custom.PluralName));
+            return null;
+        }
+
+        var workloadObjectType = new MetaverseObjectType
+        {
+            Name = Constants.BuiltInObjectTypes.Workload,
+            PluralName = Constants.BuiltInObjectTypes.WorkloadPluralName,
+            BuiltIn = true,
+            Icon = "SmartToy"
+        };
+        AuditHelper.SetCreatedBySystem(workloadObjectType);
+        objectTypesToCreate.Add(workloadObjectType);
+        Log.Information("SeedAsync: Preparing MetaverseObjectType Workload");
+        return workloadObjectType;
+    }
+
+    /// <summary>The custom Metaverse Object Type using the built-in Workload type's name or plural name, or null when both are free.</summary>
+    private async Task<MetaverseObjectType?> GetCustomObjectTypeHoldingWorkloadNameAsync()
+    {
+        var byName = await Application.Repository.Metaverse.GetMetaverseObjectTypeAsync(Constants.BuiltInObjectTypes.Workload, false);
+        if (byName is { BuiltIn: false })
+            return byName;
+
+        var byPluralName = await Application.Repository.Metaverse.GetMetaverseObjectTypeByPluralNameAsync(Constants.BuiltInObjectTypes.WorkloadPluralName, false);
+        return byPluralName is { BuiltIn: false } ? byPluralName : null;
+    }
+
+    private static ExampleDataTemplate BuildUsersAndGroupsExampleDataTemplate(MetaverseObjectType userType, MetaverseObjectType groupType, List<ExampleDataSet> dataSets, List<MetaverseAttribute> metaverseAttributes)
+    {
+        var template = new ExampleDataTemplate { Name = UsersAndGroupsExampleDataTemplateName, BuiltIn = true };
+        AddUsersToExampleDataTemplate(template, userType, dataSets, metaverseAttributes);
+        AddGroupsToExampleDataTemplate(template, groupType, userType, dataSets, metaverseAttributes);
+        return template;
+    }
+
+    private static ExampleDataTemplate BuildWorkloadsExampleDataTemplate(MetaverseObjectType workloadType, List<ExampleDataSet> dataSets, List<MetaverseAttribute> metaverseAttributes)
+    {
+        MetaverseAttribute Attribute(string name) => metaverseAttributes.Single(a => a.Name == name);
+
+        var workloads = new ExampleDataObjectType { MetaverseObjectType = workloadType, ObjectsToCreate = 200 };
+        workloads.TemplateAttributes.Add(new ExampleDataTemplateAttribute
+        {
+            MetaverseAttribute = Attribute(Constants.BuiltInAttributes.DisplayName),
+            ExampleDataSetInstances =
+            [
+                new() { ExampleDataSet = dataSets.Single(d => d.Name == Constants.BuiltInExampleDataSets.Colours), Order = 0 },
+                new() { ExampleDataSet = dataSets.Single(d => d.Name == Constants.BuiltInExampleDataSets.Words), Order = 1 }
+            ],
+            Pattern = "{0} {1} Service",
+            PopulatedValuesPercentage = 100
+        });
+        workloads.TemplateAttributes.Add(new ExampleDataTemplateAttribute
+        {
+            MetaverseAttribute = Attribute(Constants.BuiltInAttributes.AccountName),
+            Pattern = "svc-app[UniqueInt]",
+            PopulatedValuesPercentage = 100
+        });
+        workloads.TemplateAttributes.Add(new ExampleDataTemplateAttribute
+        {
+            MetaverseAttribute = Attribute(Constants.BuiltInAttributes.Description),
+            Pattern = "This Workload was created by the JIM data generation feature.",
+            PopulatedValuesPercentage = 100
+        });
+        workloads.TemplateAttributes.Add(new ExampleDataTemplateAttribute
+        {
+            MetaverseAttribute = Attribute(Constants.BuiltInAttributes.Type),
+            WeightedStringValues =
+            [
+                new() { Value = "Application", Weight = 0.5f },
+                new() { Value = "Integration", Weight = 0.2f },
+                new() { Value = "Scheduled Task", Weight = 0.2f },
+                new() { Value = "Script", Weight = 0.1f }
+            ],
+            PopulatedValuesPercentage = 100
+        });
+        workloads.TemplateAttributes.Add(new ExampleDataTemplateAttribute
+        {
+            MetaverseAttribute = Attribute(Constants.BuiltInAttributes.Status),
+            WeightedStringValues =
+            [
+                new() { Value = "Active", Weight = 0.9f },
+                new() { Value = "Retired", Weight = 0.1f }
+            ],
+            PopulatedValuesPercentage = 100
+        });
+
+        var template = new ExampleDataTemplate { Name = WorkloadsExampleDataTemplateName, BuiltIn = true };
+        template.ObjectTypes.Add(workloads);
+        return template;
     }
 
     private static void AddUsersToExampleDataTemplate(ExampleDataTemplate template, MetaverseObjectType userType, List<ExampleDataSet> dataSets, List<MetaverseAttribute> metaverseAttributes)

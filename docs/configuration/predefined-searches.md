@@ -46,6 +46,17 @@ Each search has a URI that is what consumers refer to. Treat the URI as a stable
 
 Searches that ship with JIM are marked **built-in** and cannot be deleted; they can however be enabled, disabled, and customised in some cases. Administrator-defined searches are first-class and can be created, edited, and removed.
 
+### The built-in searches {#built-in-searches}
+
+| Search | URI | Finds |
+|---|---|---|
+| Users | `users` | Every User |
+| People | `people` | Users whose Type is `PersonEntity` |
+| Workloads | `workloads` | Every [Workload](../concepts/people-and-workloads.md): software that signs in, such as service accounts |
+| Groups | `groups` | Every Group |
+| Security Groups | `security-groups` | Groups whose Group Type is `Security` |
+| Distribution Groups | `distribution-groups` | Groups whose Group Type is `Distribution` |
+
 ## :material-bookmark-outline: Default for object type
 
 Each Metaverse Object Type may have one default predefined search. The default is what the portal uses when navigating to that object type without a specific search selection.

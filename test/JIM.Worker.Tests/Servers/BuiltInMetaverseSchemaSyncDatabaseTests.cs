@@ -150,7 +150,7 @@ public class BuiltInMetaverseSchemaSyncDatabaseTests
                 .SingleAsync(a => a.Name == Constants.BuiltInAttributes.AccountEnabled);
             Assert.That(accountEnabled.BuiltIn, Is.True);
             Assert.That(accountEnabled.Type, Is.EqualTo(AttributeDataType.Boolean));
-            Assert.That(accountEnabled.MetaverseObjectTypes.Select(t => t.Name), Is.EquivalentTo(new[] { Constants.BuiltInObjectTypes.User }));
+            Assert.That(accountEnabled.MetaverseObjectTypes.Select(t => t.Name), Is.EquivalentTo(new[] { Constants.BuiltInObjectTypes.User, Constants.BuiltInObjectTypes.Workload }));
             Assert.That(accountEnabled.StandardMappings.Any(m => m.Standard == AttributeStandard.Scim && m.CounterpartName == "active"), Is.True);
 
             // legacy attributes must have gained their Standard Mappings too

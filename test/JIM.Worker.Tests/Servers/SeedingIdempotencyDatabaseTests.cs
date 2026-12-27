@@ -290,7 +290,7 @@ public class SeedingIdempotencyDatabaseTests
             await jim.Seeding.SeedBuiltInSchedulesAsync();
             await jim.Seeding.SeedBuiltInRolesAsync();
             await jim.Seeding.SyncBuiltInConnectorDefinitionsAsync();
-            await jim.Seeding.EnsureBuiltInExampleDataTemplateAsync();
+            await jim.Seeding.EnsureBuiltInExampleDataTemplatesAsync();
             await jim.Seeding.CompleteSeedingActivityAsync();
         }
         catch (Exception ex)

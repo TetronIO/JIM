@@ -41,7 +41,7 @@ internal sealed class SeedingTestHarness : IDisposable
     /// (issue #1287).
     /// </summary>
     public static readonly string[] BuiltInPredefinedSearchUris =
-        { "users", "people", "service-principals", "groups", "security-groups", "distribution-groups" };
+        { "users", "people", "groups", "security-groups", "distribution-groups", "workloads" };
 
     public const string BuiltInExampleDataTemplateName = "Users & Groups";
 
@@ -59,7 +59,22 @@ internal sealed class SeedingTestHarness : IDisposable
     public Dictionary<string, ServiceSetting> Settings { get; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, Role> Roles { get; } = new(StringComparer.OrdinalIgnoreCase);
     public List<Schedule> Schedules { get; } = new();
-    public ExampleDataTemplate? ExampleDataTemplate { get; set; }
+
+    /// <summary>Keyed by name, which is how the pipeline looks an Example Data Template up.</summary>
+    public Dictionary<string, ExampleDataTemplate> ExampleDataTemplates { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The built-in "Users &amp; Groups" template, or null when it is absent.</summary>
+    public ExampleDataTemplate? ExampleDataTemplate
+    {
+        get => ExampleDataTemplates.GetValueOrDefault(BuiltInExampleDataTemplateName);
+        set
+        {
+            if (value == null)
+                ExampleDataTemplates.Remove(BuiltInExampleDataTemplateName);
+            else
+                ExampleDataTemplates[BuiltInExampleDataTemplateName] = value;
+        }
+    }
     public ServiceSettings? ServiceSettings { get; set; }
     #endregion
 
@@ -248,6 +263,8 @@ internal sealed class SeedingTestHarness : IDisposable
             .ReturnsAsync(() => Attributes.Values.ToList());
         MetaverseRepository.Setup(r => r.GetMetaverseObjectTypeAsync(It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<bool>()))
             .ReturnsAsync((string name, bool _, bool __) => ObjectTypes.GetValueOrDefault(name));
+        MetaverseRepository.Setup(r => r.GetMetaverseObjectTypeByPluralNameAsync(It.IsAny<string>(), It.IsAny<bool>()))
+            .ReturnsAsync((string pluralName, bool _) => ObjectTypes.Values.SingleOrDefault(t => UniqueNames.AreSame(t.PluralName, pluralName)));
         MetaverseRepository.Setup(r => r.GetMetaverseObjectTypeAsync(It.IsAny<int>(), It.IsAny<bool>()))
             .ReturnsAsync((int id, bool _) => ObjectTypes.Values.SingleOrDefault(t => t.Id == id));
         MetaverseRepository.Setup(r => r.GetMetaverseObjectTypesAsync(It.IsAny<bool>()))
@@ -275,17 +292,21 @@ internal sealed class SeedingTestHarness : IDisposable
         ExampleDataRepository.Setup(r => r.GetExampleDataSetsAsync(It.IsAny<bool>()))
             .ReturnsAsync(() => ExampleDataSets.Values.ToList());
         ExampleDataRepository.Setup(r => r.GetTemplateAsync(It.IsAny<string>()))
-            .ReturnsAsync(() => ExampleDataTemplate);
+            .ReturnsAsync((string name) => ExampleDataTemplates.GetValueOrDefault(name));
         ExampleDataRepository.Setup(r => r.GetTemplatesAsync())
-            .ReturnsAsync(() => ExampleDataTemplate == null ? new List<ExampleDataTemplate>() : new List<ExampleDataTemplate> { ExampleDataTemplate });
+            .ReturnsAsync(() => ExampleDataTemplates.Values.ToList());
         ExampleDataRepository.Setup(r => r.DeleteTemplateAsync(It.IsAny<int>()))
-            .Callback<int>(_ => ExampleDataTemplate = null)
+            .Callback<int>(id =>
+            {
+                foreach (var name in ExampleDataTemplates.Where(t => t.Value.Id == id).Select(t => t.Key).ToList())
+                    ExampleDataTemplates.Remove(name);
+            })
             .Returns(Task.CompletedTask);
         ExampleDataRepository.Setup(r => r.CreateTemplateGraphAsync(It.IsAny<ExampleDataTemplate>()))
             .Callback<ExampleDataTemplate>(t =>
             {
                 t.Id = _nextId++;
-                ExampleDataTemplate = t;
+                ExampleDataTemplates[t.Name] = t;
             })
             .Returns(Task.CompletedTask);
     }
@@ -355,7 +376,7 @@ internal sealed class SeedingTestHarness : IDisposable
                     foreach (var template in templates)
                     {
                         template.Id = _nextId++;
-                        ExampleDataTemplate = template;
+                        ExampleDataTemplates[template.Name] = template;
                     }
 
                     // ServiceSettings is created last and in the same transaction, so the row exists from the first
@@ -436,8 +457,8 @@ internal sealed class SeedingTestHarness : IDisposable
         foreach (var name in SeedAsyncAttributeNames().Where(name => !Attributes.ContainsKey(name)))
             Attributes[name] = new MetaverseAttribute { Id = _nextId++, Name = name, BuiltIn = true };
 
-        foreach (var name in new[] { Constants.BuiltInObjectTypes.User, Constants.BuiltInObjectTypes.Group })
-            ObjectTypes[name] = new MetaverseObjectType { Id = _nextId++, Name = name, BuiltIn = true };
+        foreach (var name in new[] { Constants.BuiltInObjectTypes.User, Constants.BuiltInObjectTypes.Group, Constants.BuiltInObjectTypes.Workload })
+            ObjectTypes[name] = new MetaverseObjectType { Id = _nextId++, Name = name, PluralName = name + "s", BuiltIn = true };
 
         foreach (var uri in BuiltInPredefinedSearchUris)
             PredefinedSearches[uri] = new PredefinedSearch { Id = _nextId++, Name = uri, Uri = uri, BuiltIn = true };
@@ -451,7 +472,8 @@ internal sealed class SeedingTestHarness : IDisposable
             ExampleDataSets[name] = dataSet;
         }
 
-        ExampleDataTemplate = BuildIntactExampleDataTemplate();
+        foreach (var name in SeedingServer.BuiltInExampleDataTemplateNames())
+            ExampleDataTemplates[name] = BuildIntactExampleDataTemplate(name);
 
         if (withServiceSettings)
             ServiceSettings ??= new ServiceSettings();
@@ -461,7 +483,7 @@ internal sealed class SeedingTestHarness : IDisposable
     /// A template that satisfies the "present and complete" check in EnsureBuiltInExampleDataTemplateAsync, so its
     /// repair path stays a no-op for tests that are not about the template.
     /// </summary>
-    private ExampleDataTemplate BuildIntactExampleDataTemplate()
+    private ExampleDataTemplate BuildIntactExampleDataTemplate(string name)
     {
         var objectType = new ExampleDataObjectType
         {
@@ -470,7 +492,7 @@ internal sealed class SeedingTestHarness : IDisposable
         };
         objectType.TemplateAttributes.Add(new ExampleDataTemplateAttribute());
 
-        var template = new ExampleDataTemplate { Id = _nextId++, Name = BuiltInExampleDataTemplateName, BuiltIn = true };
+        var template = new ExampleDataTemplate { Id = _nextId++, Name = name, BuiltIn = true };
         template.ObjectTypes.Add(objectType);
         return template;
     }

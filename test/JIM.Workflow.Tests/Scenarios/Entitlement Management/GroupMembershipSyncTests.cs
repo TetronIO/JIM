@@ -4,6 +4,7 @@
 using JIM.Models.Core;
 using JIM.Models.Enums;
 using JIM.Models.Logic;
+using JIM.Models.Search;
 using JIM.Models.Staging;
 using JIM.Models.Transactional;
 using JIM.Workflow.Tests.Harness;
@@ -414,6 +415,86 @@ public class GroupMembershipSyncTests
         await _harness.ExecuteExportAsync("Target");
 
         Assert.That(TargetChangesNaming(dianaMvoId), Is.Empty, "changes still queued for the target naming Diana's deleted Metaverse Object");
+    }
+
+    /// <summary>
+    /// Moving an account from one Metaverse Object Type to another (#3350), as the documented procedure does it: the
+    /// first type's rules let the account go and its Metaverse Object is deleted, then the second type's rules, enabled
+    /// only now, project a new one and join it to the account already in the target. The group's removal, queued by the
+    /// deletion, is withdrawn once the group names the new Metaverse Object, so the account is neither deleted nor
+    /// provisioned again and never leaves the group.
+    /// </summary>
+    [Test]
+    public async Task MemberMovedToAnotherObjectTypeBeforeExport_KeepsItsAccountAndMembershipAsync()
+    {
+        await SetUpEntitlementScenarioAsync();
+        var sourceId = _harness.GetConnectedSystem("Source").Id;
+        var targetId = _harness.GetConnectedSystem("Target").Id;
+        var sourceUser = _harness.GetObjectType("Source", "User");
+        var targetUser = _harness.GetObjectType("Target", "User");
+        var person = await _harness.DbContext.MetaverseObjectTypes.SingleAsync(t => t.Name == "Person");
+        person.DeletionRule = MetaverseObjectDeletionRule.WhenAuthoritativeSourceDisconnected;
+        person.DeletionTriggerConnectedSystemIds = [sourceId];
+        await _harness.DbContext.SaveChangesAsync();
+
+        var workload = await _harness.CreateMetaverseObjectTypeAsync("Workload", t => t.WithStringAttribute("workloadName"));
+        var workloadName = await _harness.DbContext.MetaverseAttributes.SingleAsync(a => a.Name == "workloadName");
+        var workloadImport = await _harness.CreateSyncRuleAsync("Source Workload Import", "Source", "User", workload, SyncRuleDirection.Import, r => r
+            .Enabled(false)
+            .WithProjection()
+            .WithAttributeFlow(workloadName, sourceUser.Attributes.Single(a => a.Name == "cn")));
+        var workloadExport = await _harness.CreateSyncRuleAsync("Target Workload Export", "Target", "User", workload, SyncRuleDirection.Export, r => r
+            .Enabled(false)
+            .WithProvisioning()
+            .WithObjectMatchingRule(targetUser.Attributes.Single(a => a.Name == "cn"), workloadName)
+            .WithAttributeFlow(workloadName, targetUser.Attributes.Single(a => a.Name == "cn"))
+            .WithExpressionFlow("\"CN=\" + mv[\"workloadName\"] + \",OU=Users,DC=test,DC=local\"", targetUser.Attributes.Single(a => a.Name == "distinguishedName")));
+        await PerformInitialSyncAsync();
+
+        var alice = ReferenceUsers[0];
+        ConnectedSystemObject AccountIn(int systemId) => _harness.SyncRepo.ConnectedSystemObjects.Values
+            .Single(c => c.ConnectedSystemId == systemId && c.AttributeValues.Any(v => v.Attribute?.Name == "cn" && v.StringValue == alice.DisplayName));
+        List<PendingExport> QueuedForTarget() => _harness.SyncRepo.PendingExports.Values.Where(pe => pe.ConnectedSystemId == targetId).ToList();
+        var targetAccountId = AccountIn(targetId).Id;
+        var personId = AccountIn(sourceId).MetaverseObjectId!.Value;
+
+        // Release: the Person import rule no longer covers the account.
+        var personImport = _harness.SyncRepo.SyncRules.Values.Single(r => r.Name == "Source User Import");
+        personImport.ObjectScopingCriteriaGroups.Add(ScopedTo(sourceUser, SearchComparisonType.NotEquals, alice.DisplayName));
+        await _harness.DbContext.SaveChangesAsync();
+        await _harness.ExecuteFullSyncAsync("Source");
+        Assert.That(_harness.SyncRepo.MetaverseObjects.ContainsKey(personId), Is.False, "precondition: the Person is deleted");
+        Assert.That(QueuedForTarget().SelectMany(pe => pe.AttributeValueChanges), Has.Some.Matches<PendingExportAttributeValueChange>(
+            c => c.ChangeType == PendingExportAttributeChangeType.Remove), "precondition: its removal from the group is queued");
+
+        // Project: the Workload rules cover it instead.
+        workloadImport.ObjectScopingCriteriaGroups.Add(ScopedTo(sourceUser, SearchComparisonType.Equals, alice.DisplayName));
+        workloadImport.Enabled = true;
+        workloadExport.Enabled = true;
+        await _harness.DbContext.SaveChangesAsync();
+        await _harness.ExecuteFullSyncAsync("Source");
+
+        var moved = _harness.SyncRepo.MetaverseObjects[AccountIn(sourceId).MetaverseObjectId!.Value];
+        var queued = QueuedForTarget();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(moved.Type.Name, Is.EqualTo("Workload"), "the Metaverse Object Type the account now belongs to");
+            Assert.That(AccountIn(targetId).Id, Is.EqualTo(targetAccountId), "the target account is the one it had");
+            Assert.That(AccountIn(targetId).MetaverseObjectId, Is.EqualTo(moved.Id), "the target account is joined to the Workload");
+            Assert.That(queued.Where(pe => pe.ChangeType != PendingExportChangeType.Update), Is.Empty, "accounts created or deleted in the target");
+            Assert.That(queued.SelectMany(pe => pe.AttributeValueChanges).Where(c => c.ChangeType == PendingExportAttributeChangeType.Remove), Is.Empty,
+                "removals still queued for the target");
+        }
+    }
+
+    private static SyncRuleScopingCriteriaGroup ScopedTo(ConnectedSystemObjectType objectType, SearchComparisonType comparison, string cn)
+    {
+        var attribute = objectType.Attributes.Single(a => a.Name == "cn");
+        return new SyncRuleScopingCriteriaGroup
+        {
+            Type = SearchGroupType.All,
+            Criteria = [new SyncRuleScopingCriteria { ConnectedSystemAttribute = attribute, ConnectedSystemAttributeId = attribute.Id, ComparisonType = comparison, StringValue = cn }]
+        };
     }
 
     private List<PendingExportAttributeValueChange> TargetChangesNaming(Guid metaverseObjectId)

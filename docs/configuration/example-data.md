@@ -1,13 +1,13 @@
 ---
 title: Example Data
-description: "Fill the Metaverse with realistic users and groups for a demonstration or a proof of concept, without connecting a single system first."
+description: "Fill the Metaverse with realistic users, groups and Workloads for a demonstration or a proof of concept, without connecting a single system first."
 type: object
 audience: evaluator
 ---
 
 # Example Data
 
-Example Data fills the Metaverse with realistic people and groups, so you can explore JIM, demonstrate it, or try a feature without first connecting systems and waiting for a synchronisation. An **Example Data Template** describes what to generate; **Example Data Sets** supply the names, departments, job titles and other values it draws on. Both are under Administration, then **Example Data**.
+Example Data fills the Metaverse with realistic people, groups and Workloads, so you can explore JIM, demonstrate it, or try a feature without first connecting systems and waiting for a synchronisation. An **Example Data Template** describes what to generate; **Example Data Sets** supply the names, departments, job titles and other values it draws on. Both are under Administration, then **Example Data**.
 
 ```jim-diagram
 archetype: flow
@@ -28,10 +28,12 @@ out: { label: Metaverse, note: kept until a Factory Reset }
 
 A template names one or more Metaverse Object Types, how many objects of each to create, and how to make each attribute's values. The **Templates** page lists them; opening one shows, for each Object Type, every attribute with its **Population %** and the **Rules** that make its values.
 
-JIM ships one template, **Users & Groups**, which creates 10,000 users and 500 groups:
+JIM ships two templates. **Users & Groups** creates 10,000 users and 500 groups:
 
 - **Users** get first and last names, a display name and email address built from them, a sequential Employee ID, a company, department, team, job title and start date, a manager drawn from the users above them, and a status.
 - **Groups** get a generated name, a type (security or distribution, with an email address for distribution groups), between 5 and 200 users as members, and up to five owners.
+
+**Workloads** creates 200 [Workloads](../concepts/people-and-workloads.md), each with a generated name, an account name starting `svc-app`, a description, a type such as Application or Script, and a status.
 
 A built-in template cannot be changed or deleted. To customise one, duplicate it and change the copy.
 

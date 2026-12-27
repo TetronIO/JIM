@@ -1233,6 +1233,10 @@ public partial class SyncEngine
                             Log.Debug("CreateAttributeValueChanges: Skipping attribute {AttrId} for CSO {CsoId} - CSO already has current value (direct)",
                                 attributeChange.AttributeId, targetCsoId);
                             csoAlreadyCurrentCount++;
+
+                            // The held object it matched is recorded too (#3350): a removal queued when the Metaverse Object
+                            // this one replaces was deleted names only that object, so that is what withdraws it.
+                            attributeChange.AlreadyHeldReferenceCsoId = heldTargetValues.ReferencedObjectIdFor(attributeChange);
                             noNetChangeSkipped?.Add(attributeChange);
                             continue;
                         }
@@ -2349,9 +2353,19 @@ public partial class SyncEngine
             var currentKeys = alreadyCurrentChanges.Select(GetAttributeChangeMergeKey).ToHashSet();
             var wholeAttributeCurrentIds = GetWholeAttributeReplacementAttributeIds(alreadyCurrentChanges);
             var currentAssertions = alreadyCurrentChanges.Select(HeldChangeAssertion).ToHashSet();
+
+            // One reference has two names: the Metaverse Object, which an evaluation stages, and the Connected System
+            // Object, which a removal queued on that Metaverse Object's deletion carries (#908). When another Metaverse
+            // Object has since taken the account over, only the account says the two are the same member (#3350).
+            var currentReferences = alreadyCurrentChanges
+                .Where(change => change.AlreadyHeldReferenceCsoId.HasValue)
+                .Select(change => (change.AttributeId, change.AlreadyHeldReferenceCsoId!.Value))
+                .ToHashSet();
             survivors = survivors.Where(existing =>
                 IsKeptAgainstAlreadyCurrent(existing, currentAssertions) ||
-                (!currentKeys.Contains(GetAttributeChangeMergeKey(existing)) && !wholeAttributeCurrentIds.Contains(existing.AttributeId)));
+                (!currentKeys.Contains(GetAttributeChangeMergeKey(existing)) &&
+                 !wholeAttributeCurrentIds.Contains(existing.AttributeId) &&
+                 !(existing.ResolvedReferenceCsoId is { } objectId && currentReferences.Contains((existing.AttributeId, objectId)))));
         }
 
         return survivors.ToList();

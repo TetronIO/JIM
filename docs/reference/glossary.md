@@ -173,3 +173,6 @@ Synchronisation Rule { #synchronisation-rule }
 
 Temporal Scope Reconciliation { #temporal-scope-reconciliation }
 :   A scheduled reconciliation that re-evaluates the scoping criteria of Synchronisation Rules which depend on relative dates, so objects move in or out of scope as time passes even when their own attributes have not changed.
+
+Workload { #workload }
+:   Software that signs in to other systems, such as an application, a script or a scheduled task, held in the Metaverse as an object of the built-in Workload Object Type. Its account in a directory is usually called a service account. A person's extra accounts, such as an administrator account, are Users, not Workloads. See [People and Workloads](../concepts/people-and-workloads.md).

@@ -345,6 +345,13 @@
       "fr": "garde-fous?"
     },
     {
+      "term": "Workload",
+      "en-GB": "\\bWorkloads?\\b",
+      "en-US": "\\bWorkloads?\\b",
+      "de": "Workload",
+      "fr": "charges? de travail"
+    },
+    {
       "term": "mail-enabled group",
       "en-GB": "[Mm]ail-enabled groups?",
       "en-US": "[Mm]ail-enabled groups?",

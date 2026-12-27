@@ -176,11 +176,11 @@ public class SeedingIdempotencyTests
 
         Assert.That(_harness.LastSeedBatch, Is.Not.Null);
         Assert.That(_harness.LastSeedBatch!.MetaverseAttributes, Is.Not.Empty);
-        Assert.That(_harness.LastSeedBatch.MetaverseObjectTypes, Has.Count.EqualTo(2));
+        Assert.That(_harness.LastSeedBatch.MetaverseObjectTypes, Has.Count.EqualTo(3));
         Assert.That(_harness.LastSeedBatch.PredefinedSearches.Select(s => s.Uri), Is.EquivalentTo(SeedingTestHarness.BuiltInPredefinedSearchUris),
             "the Uri a Predefined Search is created with is the Uri the next pass looks it up by");
         Assert.That(_harness.LastSeedBatch.ExampleDataSets, Has.Count.EqualTo(13));
-        Assert.That(_harness.LastSeedBatch.ExampleDataTemplates, Has.Count.EqualTo(1));
+        Assert.That(_harness.LastSeedBatch.ExampleDataTemplates.Select(t => t.Name), Is.EquivalentTo(SeedingServer.BuiltInExampleDataTemplateNames()));
         Assert.That(_harness.LastSeedBatch.ExampleDataSets.SelectMany(s => s.Values).Any(v => v.StringValue.Length == 0), Is.False,
             "a resource's trailing newline must not seed an empty Example Data Set value");
     }
