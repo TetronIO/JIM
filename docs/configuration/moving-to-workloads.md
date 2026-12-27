@@ -25,7 +25,7 @@ transitions:
 ```
 
 !!! danger "Keep the steps in order"
-    If you export between the two halves, JIM removes the service accounts from their groups. That cannot happen if you follow the order here, with synchronisation paused throughout. Enabling the Workload rules while the Users still exist moves nothing: JIM leaves those Users as they are and reports a [Metaverse Object Type Conflict](../administration/troubleshooting-synchronisation.md#metaverse-object-type-conflict-this-object-is-joined-to-metaverse-object-type-but-is-in-scope-of-import-synchronisation-rules-for-another-type) for each.
+    If you export between the two halves, JIM removes the service accounts from their groups. That cannot happen if you follow the order here, with synchronisation paused throughout. Enabling the Workload rules while the Users still exist moves nothing: JIM leaves those Users as they are and reports a [Metaverse Object Type Conflict](../administration/troubleshooting-matching.md#metaverse-object-type-conflict-this-object-is-joined-to-metaverse-object-type-but-is-in-scope-of-import-synchronisation-rules-for-another-type) for each.
 
 ## :material-swap-horizontal: What changes and what stays
 
