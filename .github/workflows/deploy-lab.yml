@@ -108,10 +108,19 @@ jobs:
           if ($images.Count -lt 6) {
             $problems += "only $($images.Count) of the six jimlab/ base images exist: run build-lab-images.sh on the host (TetronIO/ci-runners)"
           }
+          # A run queued while the host was off starts as soon as it boots, before Keycloak answers, so give it time.
+          $attempts = 30
           foreach ($gateway in '10.77.0.1', '10.78.0.1') {
-            $realm = curl -s --max-time 10 "http://${gateway}:8180/realms/jim"
-            if ("$realm" -notmatch '"realm"\s*:\s*"jim"') {
-              $problems += "the identity provider does not answer on ${gateway}:8180: see setup-lab-idp.sh (TetronIO/ci-runners)"
+            for ($attempt = 1; $attempt -le $attempts; $attempt++) {
+              $realm = curl -s --max-time 10 "http://${gateway}:8180/realms/jim"
+              if ("$realm" -match '"realm"\s*:\s*"jim"') { break }
+              if ($attempt -eq $attempts) {
+                $problems += "the identity provider does not answer on ${gateway}:8180: see setup-lab-idp.sh (TetronIO/ci-runners)"
+              }
+              else {
+                Write-Host "Waiting for the identity provider on ${gateway}:8180 (attempt $attempt of $attempts)"
+                Start-Sleep -Seconds 10
+              }
             }
           }
           if ($problems.Count -gt 0) {
