@@ -457,7 +457,7 @@ Get-JIMMetaverseObject -AttributeName "Account Name" -AttributeValue jsmith |
 ```
 
 ```powershell title="Report everyone of a type who is out of scope of an export rule, and why"
-Get-JIMMetaverseObject -ObjectTypeName "Person" -All |
+Get-JIMMetaverseObject -ObjectTypeName "User" -All |
     Get-JIMMetaverseObjectConnection -IncludeNotConnected -ConnectedSystemName "Finance App" -ErrorAction SilentlyContinue |
     Where-Object { $_.State -eq 'NotInScope' } |
     Format-Table MetaverseObjectName, SyncRule, Hint
