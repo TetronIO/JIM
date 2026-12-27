@@ -29,7 +29,7 @@ end: {from: ready, label: Resumed, note: 'once checked', state: {label: Finished
 
 ## :material-clipboard-check-outline: Before you upgrade {#before-you-upgrade}
 
-You can upgrade from v0.16.0 or later straight to the latest release. Upgrading from v0.15.0 or earlier is not supported, because those releases predate the installer: install the latest release afresh, as [Deployment](deployment.md) describes, with an empty database.
+You can upgrade from v0.16.0 or any later release straight to the latest. Upgrading from v0.15.0 or earlier is not supported, because those releases predate the installer: install the latest release afresh, as [Deployment](deployment.md) describes, with an empty database.
 
 - [ ] **Read the release notes.** Check the `CHANGELOG.md` for the target release (on the [releases page](https://github.com/TetronIO/JIM/releases), or under `docs/` in an air-gapped bundle) for breaking changes, new configuration variables, and security fixes.
 - [ ] **Rehearse in staging** against a copy of production data, if practical.
