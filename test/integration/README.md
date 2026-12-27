@@ -199,6 +199,8 @@ pwsh test/integration/Invoke-IntegrationTests.ps1 -ScenariosOnly
 | **Scale1m80Groups** | 1,000,000 | 80 | 15 | 1M scale, stress testing |
 | **Scale100k5kGroups** | 100,000 | ~5,027 | ~9 | Realistic long-tail group shape for Scenario 008 (OpenLDAP only) |
 
+> **Groups**: the group count applies only to scenarios that synchronise groups sized by the template. Scenarios 039 and 040 use the counts above; Scenarios 008 and 032 have tables of their own (`Get-Scenario8GroupScale` and `Get-Scenario32Scale`, the latter with its own user counts). Other scenarios, including Scenario 001, synchronise no groups from the template, whatever its name says. The interactive template menu shows the counts for the scenario you chose.
+
 > **Note**: For GitHub Codespaces or resource-constrained environments, use **Nano** or **Micro** templates.
 
 > **Scale100k5kGroups**: provides a representative enterprise group distribution (a handful of very large all-staff/division groups plus a long tail of small project/application/role groups). Only valid for Scenario 008 against OpenLDAP; Samba AD cannot populate ~5,000 groups within the time budget. The runner hard-fails if combined with `-DirectoryType SambaAD` or with any scenario other than Scenario 008.
