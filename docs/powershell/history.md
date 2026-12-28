@@ -543,7 +543,7 @@ This also runs on its own, daily, on the built-in [History Retention Cleanup Sch
 ### Syntax
 
 ```powershell
-Invoke-JIMHistoryCleanup [-PassThru]
+Invoke-JIMHistoryCleanup [-PassThru] [-WhatIf] [-Confirm]
 ```
 
 ### Parameters

@@ -80,7 +80,7 @@ function Set-JIMExampleDataSet {
             return
         }
 
-        if ($PSCmdlet.ShouldProcess($Id, "Update Example Data Set")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target $Id -Action "Update Example Data Set") {
             Write-Verbose "Updating Example Data Set: $Id"
 
             $body = @{}

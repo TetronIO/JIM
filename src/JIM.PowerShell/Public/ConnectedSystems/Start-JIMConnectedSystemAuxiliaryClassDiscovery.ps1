@@ -93,7 +93,7 @@ function Start-JIMConnectedSystemAuxiliaryClassDiscovery {
             "Start auxiliary class discovery (full scan)"
         }
 
-        if ($PSCmdlet.ShouldProcess("Connected System $ConnectedSystemId", $description)) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target "Connected System $ConnectedSystemId" -Action $description) {
             Write-Verbose "Starting auxiliary class discovery for Connected System: $ConnectedSystemId at scope: $Scope"
 
             try {

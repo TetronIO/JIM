@@ -107,7 +107,7 @@ function Set-JIMScheduleStep {
             return
         }
 
-        if ($PSCmdlet.ShouldProcess("Step $StepId of Schedule '$($schedule.name)'", "Set failure behaviour to $OnFailure")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target "Step $StepId of Schedule '$($schedule.name)'" -Action "Set failure behaviour to $OnFailure") {
             # The update replaces the whole step list, so every step goes back: the target with its new setting, the
             # others exactly as they are (ConvertTo-JIMScheduleStepRequest keeps their ids and failure settings).
             $steps = @(foreach ($step in $existingSteps) {

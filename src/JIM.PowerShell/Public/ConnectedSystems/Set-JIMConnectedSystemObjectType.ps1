@@ -108,7 +108,7 @@ function Set-JIMConnectedSystemObjectType {
             return
         }
 
-        if ($PSCmdlet.ShouldProcess("Object Type $ObjectTypeId in Connected System $ConnectedSystemId", "Update")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target "Object Type $ObjectTypeId in Connected System $ConnectedSystemId" -Action "Update") {
             Write-Verbose "Updating Object Type: $ObjectTypeId in Connected System: $ConnectedSystemId"
 
             try {

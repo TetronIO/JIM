@@ -94,7 +94,7 @@ function Start-JIMRunProfile {
         Get-JIMActivity
         Get-JIMActivityStats
     #>
-    [CmdletBinding(DefaultParameterSetName = 'ById')]
+    [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'Medium', DefaultParameterSetName = 'ById')]
     [OutputType('JIM.RunProfileExecutionResponse')]
     param(
         [Parameter(Mandatory, ParameterSetName = 'ById', ValueFromPipelineByPropertyName)]
@@ -156,6 +156,10 @@ function Start-JIMRunProfile {
             }
 
             $RunProfileId = $matchingProfile[0].id
+        }
+
+        if (-not (Confirm-JIMAction -Cmdlet $PSCmdlet -Target "Run Profile $RunProfileId of Connected System $ConnectedSystemId" -Action 'Execute Run Profile')) {
+            return
         }
 
         Write-Verbose "Executing Run Profile ID $RunProfileId for Connected System ID $ConnectedSystemId"

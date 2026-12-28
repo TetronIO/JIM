@@ -212,9 +212,9 @@ $person.Attributes.employeeID    # ...not 'Mail' / 'EmployeeID'
 
 The same applies to any other data-keyed map, such as a log entry's `Properties`.
 
-## :material-help-circle-outline: Confirmation Prompts
+## :material-help-circle-outline: Confirmation Prompts and Dry Runs
 
-Destructive operations (deletions, clears) use PowerShell's `ShouldProcess` mechanism and prompt for confirmation by default. Use `-Force` to suppress prompts in scripts:
+Destructive operations (deletions, clears) prompt for confirmation by default. Use `-Force` to suppress prompts in scripts, and `-WhatIf` to see what a cmdlet would do. `-WhatIf` changes nothing in JIM, even with `-Force`:
 
 ```powershell
 # Prompts for confirmation
@@ -222,7 +222,36 @@ Remove-JIMConnectedSystem -Id 1
 
 # Suppresses confirmation
 Remove-JIMConnectedSystem -Id 1 -Force
+
+# Says what would be deleted, and deletes nothing
+Remove-JIMConnectedSystem -Id 1 -Force -WhatIf
 ```
+
+### In your own scripts
+
+A script or function that supports `-WhatIf` and `-Confirm` passes them on to the JIM cmdlets it calls. Run this one with `-WhatIf` and it lists what it would remove, without removing it:
+
+```powershell
+function Remove-TestRunProfiles {
+    [CmdletBinding(SupportsShouldProcess)]
+    param([int]$ConnectedSystemId)
+
+    Get-JIMRunProfile -ConnectedSystemId $ConnectedSystemId -Name "Test*" | Remove-JIMRunProfile -Force
+}
+
+Remove-TestRunProfiles -ConnectedSystemId 1 -WhatIf
+```
+
+Setting `$WhatIfPreference` or `$ConfirmPreference` in the script does the same. `$ConfirmPreference = 'None'` turns off the prompts of every JIM cmdlet after it, deletions included. What you give a cmdlet itself comes first:
+
+- **`-WhatIf`, or `-WhatIf:$false`**<br /> Overrides `$WhatIfPreference`.
+- **`-Confirm`, or `-Confirm:$false`**<br /> Overrides `$ConfirmPreference` and `-Force`: `-Force -Confirm` prompts.
+- **`-Force`**<br /> Overrides `$ConfirmPreference`, and never `-WhatIf` or `$WhatIfPreference`.
+
+Trusting a certificate the identity provider presents, or changing one that sign-in depends on, needs a person's decision, so those prompts appear unless you give `-Force`, whatever `$ConfirmPreference` says.
+
+!!! warning "v1.2.0 or earlier"
+    Most cmdlets in these releases do not see a preference set by the script that calls them, so a script run with `-WhatIf` changes JIM. Give `-WhatIf` to each cmdlet instead, without `-Force`.
 
 ## :material-book-open-variant-outline: Further Reading
 

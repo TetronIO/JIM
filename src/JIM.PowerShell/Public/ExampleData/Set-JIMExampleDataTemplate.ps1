@@ -105,7 +105,7 @@ function Set-JIMExampleDataTemplate {
             }
         }
 
-        if ($PSCmdlet.ShouldProcess($displayName, "Update Data Generation Template")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target $displayName -Action "Update Data Generation Template") {
             Write-Verbose "Updating Data Generation Template: $Id"
 
             try {

@@ -78,7 +78,7 @@ function Add-JIMRoleMember {
 
         $objectId = if ($InputObject) { $InputObject.id } else { $MetaverseObjectId }
 
-        if ($PSCmdlet.ShouldProcess($objectId, "Add to Role $RoleId")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target $objectId -Action "Add to Role $RoleId") {
             Write-Verbose "Adding metaverse object $objectId to role $RoleId"
 
             try {

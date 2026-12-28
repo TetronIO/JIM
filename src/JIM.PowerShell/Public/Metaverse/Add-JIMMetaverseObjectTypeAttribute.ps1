@@ -65,7 +65,7 @@ function Add-JIMMetaverseObjectTypeAttribute {
             return
         }
 
-        if (-not $PSCmdlet.ShouldProcess("Attribute $AttributeId -> Object Type $ObjectTypeId", "Bind Metaverse Attribute to Object Type")) {
+        if (-not (Confirm-JIMAction -Cmdlet $PSCmdlet -Target "Attribute $AttributeId -> Object Type $ObjectTypeId" -Action "Bind Metaverse Attribute to Object Type")) {
             return
         }
 

@@ -109,7 +109,7 @@ function Approve-JIMConnectedSystemServerCertificate {
         }
 
         $named = if ($PSCmdlet.ParameterSetName -eq 'ByThumbprint') { $Thumbprint } else { $FingerprintSha256 }
-        if (-not $PSCmdlet.ShouldProcess("Connected System $ConnectedSystemId", "Trust the server certificate $named")) {
+        if (-not (Confirm-JIMAction -Cmdlet $PSCmdlet -Target "Connected System $ConnectedSystemId" -Action "Trust the server certificate $named")) {
             return
         }
 

@@ -155,7 +155,7 @@ function Import-JIMConnectedSystemSchema {
         }
 
         $action = if ($RemoveDependents) { "Import Schema and remove dependent configuration and data" } else { "Import Schema" }
-        if ($PSCmdlet.ShouldProcess("Connected System $systemId", $action)) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target "Connected System $systemId" -Action $action) {
             Write-Verbose "Importing schema for Connected System: $systemId"
 
             try {

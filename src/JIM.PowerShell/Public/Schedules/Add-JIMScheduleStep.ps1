@@ -168,7 +168,7 @@ function Add-JIMScheduleStep {
             }
         }
 
-        if ($PSCmdlet.ShouldProcess($ScheduleId, "Add Schedule Step")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target $ScheduleId -Action "Add Schedule Step") {
             Write-Verbose "Adding step to Schedule: $ScheduleId"
 
             try {

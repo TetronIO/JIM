@@ -46,7 +46,7 @@ function Stop-JIMConfigurationChangePreview {
             return
         }
 
-        if ($PSCmdlet.ShouldProcess("preview $ActivityId", "Stop Configuration Change Preview")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target "preview $ActivityId" -Action "Stop Configuration Change Preview") {
             try {
                 Invoke-JIMApi -Endpoint "/api/v1/previews/$ActivityId" -Method 'DELETE' | Out-Null
                 Write-Verbose "Stopped preview: $ActivityId"

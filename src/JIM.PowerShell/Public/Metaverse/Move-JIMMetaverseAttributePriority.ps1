@@ -79,7 +79,7 @@ function Move-JIMMetaverseAttributePriority {
             return
         }
 
-        if ($PSCmdlet.ShouldProcess("Mapping $MappingId", "Move to priority position $Position")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target "Mapping $MappingId" -Action "Move to priority position $Position") {
             Write-Verbose "Moving mapping $MappingId to position $Position for attribute $AttributeId on object type $ObjectTypeId"
 
             $body = @{ position = $Position }

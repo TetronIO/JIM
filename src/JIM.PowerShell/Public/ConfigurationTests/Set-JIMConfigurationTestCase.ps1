@@ -160,7 +160,7 @@ function Set-JIMConfigurationTestCase {
             }
         }
 
-        if ($PSCmdlet.ShouldProcess("Configuration test case $Id", 'Update')) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target "Configuration test case $Id" -Action 'Update') {
             Write-Verbose "Updating configuration test case $Id"
 
             try {

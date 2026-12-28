@@ -202,7 +202,7 @@ function Add-JIMCertificate {
                     $description = "'$($suggested.commonName)' ($($suggested.thumbprint))"
                 }
 
-                if (-not $PSCmdlet.ShouldProcess($description, "Trust for sign-in")) {
+                if (-not (Confirm-JIMAction -Cmdlet $PSCmdlet -Target $description -Action "Trust for sign-in" -Force:$Force)) {
                     return
                 }
 
@@ -224,7 +224,7 @@ function Add-JIMCertificate {
                     }
                 }
             }
-            elseif (-not $PSCmdlet.ShouldProcess($description, "Trust for sign-in")) {
+            elseif (-not (Confirm-JIMAction -Cmdlet $PSCmdlet -Target $description -Action "Trust for sign-in" -Force:$Force)) {
                 return
             }
 
@@ -246,7 +246,7 @@ function Add-JIMCertificate {
             return
         }
 
-        if ($PSCmdlet.ShouldProcess($Name, "Add Certificate")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target $Name -Action "Add Certificate" -Force:$Force) {
             Write-Verbose "Adding certificate: $Name"
 
             try {

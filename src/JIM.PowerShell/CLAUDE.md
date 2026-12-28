@@ -67,9 +67,16 @@ An example that deletes or clears data must not understate its scope in its titl
 - **Name the multiplicity when a filter is a wildcard.** `-Name "Decommissioned*"` piped into a removal deletes everything matching, and Connected System deletion cascades to the whole connector space.
 - **Suggest a dry run.** For any forced bulk delete, tell the reader to run it without `-Force` first, or to inspect the `Get-` output, before committing.
 
-## `-Force` skips the prompt, never `-WhatIf`
+## Every change is decided by `Confirm-JIMAction`
 
-A cmdlet with both `SupportsShouldProcess` and a `-Force` switch decides whether to act with `Confirm-JIMAction -Cmdlet $PSCmdlet -Target <what> -Action <verb phrase> -Force:$Force`, never `if ($Force -or $PSCmdlet.ShouldProcess(...))`. The `-or` form never consults `ShouldProcess` once `-Force` is given, so `-WhatIf -Force` carries the action out instead of previewing it: 22 cmdlets did this, `Reset-JIMSystem` among them. `Confirm-JIMAction` lets `-Force` answer the prompt and leaves `-WhatIf` (or a `$WhatIfPreference` set by the session or the calling script) in charge. The older idiom of setting `$ConfirmPreference = 'None'` under `-Force` and then calling `ShouldProcess` also previews under `-WhatIf`, and four Metaverse and Synchronisation Rule Mapping cmdlets use it; like any cmdlet that calls `ShouldProcess` directly, they do not see a `$WhatIfPreference` set only in the calling script. `Confirm-JIMAction.Tests.ps1` fails the build on any line that combines `$Force` with a `.ShouldProcess(` call. It also runs every exported cmdlet that has both, with `-Force -WhatIf`, and fails if one sends a change: a new one needs a row in its `$forceCmdlets`.
+A cmdlet that changes anything declares `SupportsShouldProcess` and decides whether to act with `Confirm-JIMAction -Cmdlet $PSCmdlet -Target <what> -Action <verb phrase>`, adding `-Force:$Force` if it has a `-Force` switch. It never calls `$PSCmdlet.ShouldProcess(...)` itself, which goes wrong in two ways:
+
+- **It misses the caller's preferences.** A module function does not see its caller's scope, and PowerShell passes a script's own `-WhatIf` and `-Confirm` on only as `$WhatIfPreference` and `$ConfirmPreference` in that scope. An administrator's script run with `-WhatIf` therefore changed JIM for real, on 81 cmdlets (#3422).
+- **`if ($Force -or $PSCmdlet.ShouldProcess(...))` acts under `-WhatIf -Force`**, because `ShouldProcess` is never consulted: 22 cmdlets did this, `Reset-JIMSystem` among them.
+
+What decides, in order: `-WhatIf` on the cmdlet, or else the caller's `$WhatIfPreference`, only previews; then `-Confirm` on the cmdlet prompts (`-Force -Confirm` included) or, as `-Confirm:$false`, does not; then `-Force` does not prompt; then the caller's `$ConfirmPreference` is compared with the cmdlet's `ConfirmImpact`.
+
+`Confirm-JIMAction.Tests.ps1` fails the build on a `.ShouldProcess(` call anywhere else in the module. It also runs every exported cmdlet that supports `-WhatIf`, and fails if one sends a change under `-WhatIf` or the caller's `$WhatIfPreference`: a new one needs a row in its `$forceCmdlets` or `$otherCmdlets`. It cannot see a cmdlet that changes JIM without declaring `SupportsShouldProcess`, as `Start-JIMRunProfile` and `Invoke-JIMHistoryCleanup` once did.
 
 ## Every exported cmdlet is documented
 

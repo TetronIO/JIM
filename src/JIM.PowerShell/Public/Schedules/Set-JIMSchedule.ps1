@@ -177,7 +177,7 @@ function Set-JIMSchedule {
             return
         }
 
-        if ($PSCmdlet.ShouldProcess($Id, "Update Schedule")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target $Id -Action "Update Schedule") {
             Write-Verbose "Updating Schedule: $Id"
 
             # Get existing schedule to merge with updates

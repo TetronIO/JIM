@@ -80,7 +80,7 @@ function New-JIMApiKey {
             return
         }
 
-        if ($PSCmdlet.ShouldProcess($Name, "Create API Key")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target $Name -Action "Create API Key") {
             Write-Verbose "Creating API Key: $Name"
 
             $body = @{

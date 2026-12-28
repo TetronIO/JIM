@@ -102,7 +102,7 @@ function Set-JIMApiKey {
             return
         }
 
-        if ($PSCmdlet.ShouldProcess($Id, "Update API Key")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target $Id -Action "Update API Key") {
             Write-Verbose "Updating API Key: $Id"
 
             # Get existing key to preserve values not being updated

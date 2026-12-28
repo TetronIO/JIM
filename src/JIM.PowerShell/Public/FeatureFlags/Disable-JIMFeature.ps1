@@ -53,7 +53,7 @@ function Disable-JIMFeature {
             return
         }
 
-        if ($PSCmdlet.ShouldProcess($Name, "Disable feature flag")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target $Name -Action "Disable feature flag") {
             Write-Verbose "Disabling feature flag: $Name"
 
             try {

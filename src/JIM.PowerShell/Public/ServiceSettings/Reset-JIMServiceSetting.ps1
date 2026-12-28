@@ -60,7 +60,7 @@ function Reset-JIMServiceSetting {
             return
         }
 
-        if ($PSCmdlet.ShouldProcess($Key, "Revert service setting to default")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target $Key -Action "Revert service setting to default") {
             Write-Verbose "Reverting service setting to default: $Key"
 
             try {

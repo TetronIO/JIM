@@ -77,7 +77,7 @@ function New-JIMConnectedSystem {
             return
         }
 
-        if ($PSCmdlet.ShouldProcess($Name, "Create Connected System")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target $Name -Action "Create Connected System") {
             Write-Verbose "Creating Connected System: $Name with connector $ConnectorDefinitionId"
 
             $body = @{

@@ -133,7 +133,7 @@ function New-JIMMetaverseAttribute {
             $body.changeReason = $ChangeReason
         }
 
-        if ($PSCmdlet.ShouldProcess($Name, "Create Metaverse Attribute")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target $Name -Action "Create Metaverse Attribute") {
             Write-Verbose "Creating Metaverse Attribute: $Name"
 
             try {

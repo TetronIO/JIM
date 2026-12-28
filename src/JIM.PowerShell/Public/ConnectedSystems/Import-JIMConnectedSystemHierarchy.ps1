@@ -98,7 +98,7 @@ function Import-JIMConnectedSystemHierarchy {
 
         $systemId = if ($InputObject) { $InputObject.id } else { $Id }
 
-        if ($PSCmdlet.ShouldProcess("Connected System $systemId", "Import Hierarchy")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target "Connected System $systemId" -Action "Import Hierarchy") {
             Write-Verbose "Importing hierarchy for Connected System: $systemId"
 
             try {

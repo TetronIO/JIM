@@ -109,7 +109,7 @@ function New-JIMScopingCriteriaGroup {
             "Synchronisation Rule $SyncRuleId (root level)"
         }
 
-        if ($PSCmdlet.ShouldProcess($target, "Create Scoping Criteria Group ($Type)")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target $target -Action "Create Scoping Criteria Group ($Type)") {
             Write-Verbose "Creating scoping criteria group for Synchronisation Rule $SyncRuleId"
 
             try {

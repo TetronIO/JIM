@@ -260,7 +260,7 @@ function Set-JIMMetaverseObjectType {
 
         $displayName = $Name ?? "ID $Id"
 
-        if ($PSCmdlet.ShouldProcess($displayName, "Update Metaverse Object Type")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target $displayName -Action "Update Metaverse Object Type") {
             Write-Verbose "Updating Metaverse Object Type: $Id"
 
             try {

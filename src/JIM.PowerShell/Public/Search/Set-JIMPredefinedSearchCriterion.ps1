@@ -218,7 +218,7 @@ function Set-JIMPredefinedSearchCriterion {
             $body.changeReason = $ChangeReason
         }
 
-        if ($PSCmdlet.ShouldProcess("Criterion $CriterionId in Group $GroupId on Predefined Search $PredefinedSearchId", "Update")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target "Criterion $CriterionId in Group $GroupId on Predefined Search $PredefinedSearchId" -Action "Update") {
             Write-Verbose "Updating criterion $CriterionId in group $GroupId for Predefined Search $PredefinedSearchId"
             try {
                 $result = Invoke-JIMApi -Endpoint "/api/v1/predefined-searches/$PredefinedSearchId/criteria-groups/$GroupId/criteria/$CriterionId" -Method 'PUT' -Body $body

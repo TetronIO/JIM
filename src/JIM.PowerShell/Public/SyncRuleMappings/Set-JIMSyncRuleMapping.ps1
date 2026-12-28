@@ -324,7 +324,7 @@ function Set-JIMSyncRuleMapping {
 
         $displayName = "Mapping $mapId in Synchronisation Rule $SyncRuleId"
 
-        if ($PSCmdlet.ShouldProcess($displayName, "Update Synchronisation Rule Mapping")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target $displayName -Action "Update Synchronisation Rule Mapping") {
             Write-Verbose "Updating Synchronisation Rule Mapping: $mapId in Synchronisation Rule: $SyncRuleId"
 
             try {

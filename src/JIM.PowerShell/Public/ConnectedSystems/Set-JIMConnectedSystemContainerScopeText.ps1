@@ -91,7 +91,7 @@ function Set-JIMConnectedSystemContainerScopeText {
 
         $body = @{ text = $Text }
 
-        if ($PSCmdlet.ShouldProcess("Connected System $ConnectedSystemId", "Replace Container Scope")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target "Connected System $ConnectedSystemId" -Action "Replace Container Scope") {
             Write-Verbose "Applying Container Scope text to Connected System: $ConnectedSystemId"
 
             try {

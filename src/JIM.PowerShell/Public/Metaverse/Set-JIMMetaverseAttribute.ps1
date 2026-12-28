@@ -228,7 +228,7 @@ function Set-JIMMetaverseAttribute {
             if ($impactText) { $action += ". $impactText" }
         }
 
-        if (-not $PSCmdlet.ShouldProcess($displayName, $action)) {
+        if (-not (Confirm-JIMAction -Cmdlet $PSCmdlet -Target $displayName -Action $action -Force:$Force)) {
             return
         }
 

@@ -184,7 +184,7 @@ function New-JIMMetaverseObjectType {
             $body.changeReason = $ChangeReason
         }
 
-        if ($PSCmdlet.ShouldProcess($Name, "Create Metaverse Object Type")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target $Name -Action "Create Metaverse Object Type") {
             Write-Verbose "Creating Metaverse Object Type: $Name"
 
             try {
