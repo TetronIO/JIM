@@ -32,6 +32,10 @@ namespace JIM.Web.Tests;
 public class SynchronisationStatusBarTests : JimComponentTestContext
 {
     private const string BarTestId = "[data-testid='synchronisation-status-bar']";
+    private const string RunSelector = "[data-testid='synchronisation-status-bar-run']";
+    private const string ProgressSelector = "[data-testid='synchronisation-status-bar-progress']";
+    private const string QueuedSelector = "[data-testid='synchronisation-status-bar-queued']";
+    private const string NextSelector = "[data-testid='synchronisation-status-bar-next']";
 
     private Mock<ITaskingRepository> _tasking = null!;
     private Mock<ISchedulingRepository> _scheduling = null!;
@@ -217,12 +221,77 @@ public class SynchronisationStatusBarTests : JimComponentTestContext
     }
 
     [Test]
+    public void Bar_On_RunCountingObjects_ShowsHowFarItHasGot()
+    {
+        _runsUnderWay = 1;
+        var run = Run("HR System", "Delta Import");
+        run.ObjectsToProcess = 200;
+        run.ObjectsProcessed = 92;
+        _headers.Add(run);
+
+        var cut = RenderBar(administrator: true);
+
+        Assert.That(cut.Find(ProgressSelector).TextContent, Does.Contain("46"));
+    }
+
+    [Test]
+    public void Bar_On_RunNotCountingObjects_ShowsNoProgress()
+    {
+        _runsUnderWay = 1;
+        _headers.Add(Run("HR System", "Delta Import"));
+
+        var cut = RenderBar(administrator: true);
+
+        Assert.That(cut.Find(RunSelector).TextContent, Does.Match(@"HR System\s+Delta Import"));
+        Assert.That(cut.FindAll(ProgressSelector), Is.Empty);
+    }
+
+    [Test]
+    public void Bar_On_WorkThatIsNotARunProfile_ShowsItsNameAlone()
+    {
+        _runsUnderWay = 1;
+        var task = Run("unused", "unused");
+        task.ConnectedSystemName = null;
+        task.RunProfileName = null;
+        task.Name = "Temporal Scope Reconciliation";
+        _headers.Add(task);
+
+        var cut = RenderBar(administrator: true);
+
+        // Nothing stands in for the Run Profile it does not have: no separator, no empty element.
+        Assert.That(cut.Find(RunSelector).TextContent.Trim(), Is.EqualTo("Temporal Scope Reconciliation"));
+    }
+
+    [Test]
+    public void Bar_On_OnlyQueuedWork_IsMarkedQueued()
+    {
+        _runsUnderWay = 1;
+        var run = Run("HR System", "Delta Import");
+        run.Status = WorkerTaskStatus.Queued;
+        _headers.Add(run);
+
+        var cut = RenderBar(administrator: true);
+
+        Assert.That(cut.FindAll(QueuedSelector), Has.Count.EqualTo(1));
+        Assert.That(cut.Find(RunSelector).TextContent, Does.Contain("HR System"));
+    }
+
+    [Test]
+    public void Bar_On_WorkBeingProcessed_IsNotMarkedQueued()
+    {
+        _runsUnderWay = 1;
+        _headers.Add(Run("HR System", "Delta Import"));
+
+        Assert.That(RenderBar(administrator: true).FindAll(QueuedSelector), Is.Empty);
+    }
+
+    [Test]
     public void Bar_On_NothingRunningAndNoNextSchedule_SaysNeither()
     {
         var cut = RenderBar(administrator: true);
 
-        var text = cut.Find("[data-testid='synchronisation-status-bar-message']").TextContent;
-        Assert.That(text, Does.Not.Contain("Next Schedule"));
+        Assert.That(cut.FindAll(RunSelector), Is.Empty);
+        Assert.That(cut.FindAll(NextSelector), Is.Empty);
         _tasking.Verify(r => r.GetWorkerTaskHeadersAsync(), Times.Never);
     }
 

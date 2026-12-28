@@ -176,6 +176,7 @@ pwsh test/integration/Invoke-IntegrationTests.ps1 -ScenariosOnly
 | `Setup-Scenario-034.ps1` | test/integration/ | Configure JIM for Scenario 034 (Scenario 001's substrate; Manage Exchange recipients through the lab's `exchange-primary`; the Exchange Attribute Flows on the export Synchronisation Rule) |
 | `Invoke-Scenario-033-InitialAdministratorProvisioning.ps1` | test/integration/scenarios/ | Run Scenario 033 tests (the initial administrator signs in before and after the unscoped export rule exists, and a Delta Synchronisation of the other Connected System provisions them the same way) |
 | `docker/docker-compose.ad-lab-adfs.yml` | test/integration/docker/ | Make the lab's AD FS server JIM's identity provider, for the scenarios that sign in through it (added by `Get-JimComposeArgument`) |
+| `utils/Get-ScenarioTemplateSummary.ps1` | test/integration/utils/ | The user and group counts the interactive template menu shows for the chosen scenario, read from the functions the scenarios size their data by. A new scenario that synchronises groups sized by the template needs adding here |
 | `utils/Tutorial-Helpers.ps1` | test/integration/utils/ | Read a docs tutorial's PowerShell steps and checkpoint markers (`Get-TutorialStep`), for Scenario 027 |
 | `utils/KeycloakSignIn-Helpers.ps1` | test/integration/utils/ | A browserless portal sign-in through the bundled Keycloak (login form, form_post reply, cookies a browser would send), for Scenario 033; tested in `KeycloakSignIn-Helpers.Tests.ps1` against an in-process server |
 | `utils/Scenario-033-Data.ps1` | test/integration/utils/ | The names, files, export rule and initial administrator lookup Scenario 033's setup and scenario scripts share |
@@ -201,6 +202,8 @@ pwsh test/integration/Invoke-IntegrationTests.ps1 -ScenariosOnly
 | **Scale750k70Groups** | 750,000 | 70 | 14 | 750K scale testing |
 | **Scale1m80Groups** | 1,000,000 | 80 | 15 | 1M scale, stress testing |
 | **Scale100k5kGroups** | 100,000 | ~5,027 | ~9 | Realistic long-tail group shape for Scenario 008 (OpenLDAP only) |
+
+> **Groups**: the group count applies only to scenarios that synchronise groups sized by the template. Scenarios 039 and 040 use the counts above; Scenarios 008 and 032 have tables of their own (`Get-Scenario8GroupScale` and `Get-Scenario32Scale`, the latter with its own user counts). Other scenarios, including Scenario 001, synchronise no groups from the template, whatever its name says. The interactive template menu shows the counts for the scenario you chose.
 
 > **Note**: For GitHub Codespaces or resource-constrained environments, use **Nano** or **Micro** templates.
 

@@ -126,22 +126,13 @@
     <value>Abgelehnte Läufe</value>
   </data>
   <data name="BarOn" xml:space="preserve">
-    <value>Synchronisierung aktiv.</value>
-  </data>
-  <data name="BarRunningSingle" xml:space="preserve">
-    <value>Läuft: {0}, {1}.</value>
-  </data>
-  <data name="BarRunningMoreOne" xml:space="preserve">
-    <value>Läuft: {0}, {1} und {2} weiterer.</value>
-  </data>
-  <data name="BarRunningMoreOther" xml:space="preserve">
-    <value>Läuft: {0}, {1} und {2} weitere.</value>
+    <value>Synchronisierung aktiv</value>
   </data>
   <data name="BarNothingRunning" xml:space="preserve">
     <value>Es läuft nichts.</value>
   </data>
   <data name="BarNextSchedule" xml:space="preserve">
-    <value>Nächster Zeitplan: {0} um {1} ({2}).</value>
+    <value>Nächster Zeitplan: {0} um {1} ({2})</value>
   </data>
   <data name="BarPauseButton" xml:space="preserve">
     <value>Anhalten</value>
@@ -406,5 +397,20 @@
   </data>
   <data name="OfferClearQueuedOther" xml:space="preserve">
     <value>{0} Läufe sind eingereiht. Das Löschen beginnt, wenn diese Läufe beendet sind.</value>
+  </data>
+  <data name="BarOnNothingRunning" xml:space="preserve">
+    <value>Es läuft nichts</value>
+  </data>
+  <data name="BarQueued" xml:space="preserve">
+    <value>Eingereiht:</value>
+  </data>
+  <data name="BarProgress" xml:space="preserve">
+    <value>{0} %</value>
+  </data>
+  <data name="BarMoreOne" xml:space="preserve">
+    <value>und {0} weiterer</value>
+  </data>
+  <data name="BarMoreOther" xml:space="preserve">
+    <value>und {0} weitere</value>
   </data>
 </root>

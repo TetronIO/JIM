@@ -133,4 +133,57 @@ public class SynchronisationStatusBarDisplayTests
 
         Assert.That(SynchronisationStatusBarDisplay.From(state, true, null, now).IsEscalated, Is.False);
     }
+
+    // ─── Keeping progress fresh ───
+
+    private static SynchronisationRunsUnderWay Runs(params bool[] processing) => new()
+    {
+        Runs = processing.Select(p => new SynchronisationRunUnderWay { IsProcessing = p }).ToList()
+    };
+
+    [Test]
+    public void ReadsOnTick_RunBeingProcessedWhileOn_ReadsEvenWithRealTime()
+    {
+        // A run's progress raises no notification the bar listens to, so without a read the percentage would stand
+        // still at whatever it was when the run started.
+        var display = SynchronisationStatusBarDisplay.From(new SynchronisationState { RunsUnderWay = 1 }, true, null);
+
+        Assert.That(display.ReadsOnTick(realTimeAvailable: true, Runs(true)), Is.True);
+    }
+
+    [Test]
+    public void ReadsOnTick_NothingBeingProcessedWithRealTime_DoesNotRead()
+    {
+        var display = SynchronisationStatusBarDisplay.From(new SynchronisationState(), true, null);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(display.ReadsOnTick(realTimeAvailable: true, null), Is.False);
+            Assert.That(display.ReadsOnTick(realTimeAvailable: true, Runs(false)), Is.False);
+        }
+    }
+
+    [Test]
+    public void ReadsOnTick_PausedAndFinishingWithRealTime_DoesNotRead()
+    {
+        var display = SynchronisationStatusBarDisplay.From(Paused(runsUnderWay: 1), true, null);
+
+        Assert.That(display.ReadsOnTick(realTimeAvailable: true, Runs(true)), Is.False);
+    }
+
+    [Test]
+    public void ReadsOnTick_WithoutRealTime_AlwaysReads()
+    {
+        var display = SynchronisationStatusBarDisplay.From(new SynchronisationState(), true, null);
+
+        Assert.That(display.ReadsOnTick(realTimeAvailable: false, null), Is.True);
+    }
+
+    [Test]
+    public void ReadsOnTick_NotAnAdministrator_DoesNotReadForProgress()
+    {
+        var display = SynchronisationStatusBarDisplay.From(null, false, "Production");
+
+        Assert.That(display.ReadsOnTick(realTimeAvailable: true, Runs(true)), Is.False);
+    }
 }

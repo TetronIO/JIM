@@ -411,6 +411,7 @@ Assert-PrimaryCheckout -RepoRoot $repoRoot -Allow:$AllowWorktree -ScriptName "th
 . "$scriptRoot/utils/ActiveDirectoryLab-Helpers.ps1"
 . "$scriptRoot/utils/EntraIdLab-Helpers.ps1"
 . "$scriptRoot/utils/Get-ScenarioDirectoryTypes.ps1"
+. "$scriptRoot/utils/Get-ScenarioTemplateSummary.ps1"
 . "$scriptRoot/utils/Invoke-IntegrationLanes.ps1"
 
 # The lane this process belongs to (#636). Outside a -Parallel run there is none, and every name, port
@@ -785,121 +786,101 @@ function Show-ScenarioMenu {
 
 # Interactive template selection function
 function Show-TemplateMenu {
+    param(
+        # The scenario the menu is sizing; $null for all. Its counts are the ones shown.
+        [AllowNull()]
+        [Nullable[int]]$ScenarioNumber
+    )
+
     # Define templates with descriptions
     $templates = @(
         @{
             Name = "Nano"
-            Users = 3
-            Groups = 1
             Description = "Minimal data for quick iteration"
             Time = "~10 sec"
         }
         @{
             Name = "Micro"
-            Users = 10
-            Groups = 3
             Description = "Quick smoke tests"
             Time = "~30 sec"
         }
         @{
             Name = "Small"
-            Users = 100
-            Groups = 20
             Description = "Small business scenarios"
             Time = "~2 min"
         }
         @{
             Name = "Medium"
-            Users = 1000
-            Groups = 100
             Description = "Medium enterprise"
             Time = "~5 min"
         }
         @{
             Name = "MediumLarge"
-            Users = 5000
-            Groups = 250
             Description = "Growing enterprise"
             Time = "~10 min"
         }
         @{
             Name = "Large"
-            Users = 10000
-            Groups = 500
             Description = "Large enterprise"
             Time = "~15 min"
         }
         @{
             Name = "Scale100k50Groups"
-            Users = 100000
-            Groups = 50
             Description = "100K users"
             Time = "~1 hour"
         }
         @{
             Name = "Scale100k5kGroups"
-            Users = 100000
-            Groups = 5027
             Description = "100K users, realistic long-tail group shape (OpenLDAP + Scenario 008 only)"
             Time = "~1.5 hours"
         }
         @{
             Name = "Scale200k55Groups"
-            Users = 200000
-            Groups = 55
             Description = "200K users"
             Time = "~2 hours"
         }
         @{
             Name = "Scale200k10kGroups"
-            Users = 200000
-            Groups = 9984
             Description = "200K users, long-tail group shape (OpenLDAP + Scenario 008 only)"
             Time = "~3 hours"
         }
         @{
             Name = "Scale500k65Groups"
-            Users = 500000
-            Groups = 65
             Description = "500K users"
             Time = "~3 hours"
         }
         @{
             Name = "Scale500k25kGroups"
-            Users = 500000
-            Groups = 24997
             Description = "500K users, long-tail group shape (OpenLDAP + Scenario 008 only)"
             Time = "~6 hours"
         }
         @{
             Name = "Scale750k70Groups"
-            Users = 750000
-            Groups = 70
             Description = "750K users"
             Time = "~4 hours"
         }
         @{
             Name = "Scale750k40kGroups"
-            Users = 750000
-            Groups = 40011
             Description = "750K users, long-tail group shape (OpenLDAP + Scenario 008 only)"
             Time = "~9 hours"
         }
         @{
             Name = "Scale1m80Groups"
-            Users = 1000000
-            Groups = 80
             Description = "1M users, stress testing"
             Time = "~6 hours"
         }
         @{
             Name = "Scale1m60kGroups"
-            Users = 1000000
-            Groups = 60073
             Description = "1M users, long-tail group shape (OpenLDAP + Scenario 008 only)"
             Time = "~12 hours"
         }
     )
+
+    # Show the counts this scenario uses, and leave out any template it does not support
+    foreach ($template in $templates) {
+        $template.Stats = Get-ScenarioTemplateSummary -ScenarioNumber $ScenarioNumber -Template $template.Name
+    }
+    $templates = @($templates | Where-Object { $_.Stats })
 
     $selectedIndex = 0
     $exitMenu = $false
@@ -922,9 +903,7 @@ function Show-TemplateMenu {
             # Display menu options
             for ($i = 0; $i -lt $templates.Count; $i++) {
                 $template = $templates[$i]
-                $userCount = $template.Users.ToString("N0")
-                $groupCount = $template.Groups.ToString("N0")
-                $stats = "$userCount users, $groupCount groups"
+                $stats = $template.Stats
 
                 if ($i -eq $selectedIndex) {
                     Write-Host "${GREEN}► $($template.Name)${NC} ${GRAY}($stats)${NC}"
@@ -1460,7 +1439,7 @@ if (-not $Scenario) {
     # Show template menu only if Template wasn't explicitly provided AND the scenario uses it
     if (-not $TemplateWasExplicitlySet) {
         if (Test-TemplateRelevant -ScenarioName $Scenario) {
-            $Template = Show-TemplateMenu
+            $Template = Show-TemplateMenu -ScenarioNumber $scenarioNumber
         }
         else {
             $Template = "Nano"

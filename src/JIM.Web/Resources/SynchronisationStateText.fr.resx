@@ -126,22 +126,13 @@
     <value>Exécutions refusées</value>
   </data>
   <data name="BarOn" xml:space="preserve">
-    <value>Synchronisation active.</value>
-  </data>
-  <data name="BarRunningSingle" xml:space="preserve">
-    <value>En cours : {0}, {1}.</value>
-  </data>
-  <data name="BarRunningMoreOne" xml:space="preserve">
-    <value>En cours : {0}, {1} et {2} autre.</value>
-  </data>
-  <data name="BarRunningMoreOther" xml:space="preserve">
-    <value>En cours : {0}, {1} et {2} autres.</value>
+    <value>Synchronisation active</value>
   </data>
   <data name="BarNothingRunning" xml:space="preserve">
     <value>Rien n’est en cours d’exécution.</value>
   </data>
   <data name="BarNextSchedule" xml:space="preserve">
-    <value>Prochaine planification : {0} à {1} ({2}).</value>
+    <value>Prochaine planification : {0} à {1} ({2})</value>
   </data>
   <data name="BarPauseButton" xml:space="preserve">
     <value>Mettre en pause</value>
@@ -406,5 +397,20 @@
   </data>
   <data name="OfferClearQueuedOther" xml:space="preserve">
     <value>{0} exécutions sont en file d’attente. La suppression démarre à la fin de ces exécutions.</value>
+  </data>
+  <data name="BarOnNothingRunning" xml:space="preserve">
+    <value>Rien en cours</value>
+  </data>
+  <data name="BarQueued" xml:space="preserve">
+    <value>En file d’attente :</value>
+  </data>
+  <data name="BarProgress" xml:space="preserve">
+    <value>{0} %</value>
+  </data>
+  <data name="BarMoreOne" xml:space="preserve">
+    <value>et {0} autre</value>
+  </data>
+  <data name="BarMoreOther" xml:space="preserve">
+    <value>et {0} autres</value>
   </data>
 </root>

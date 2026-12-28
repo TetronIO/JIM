@@ -54,7 +54,7 @@
     <value>Started while synchronization was paused</value>
   </data>
   <data name="BarOn" xml:space="preserve">
-    <value>Synchronization on.</value>
+    <value>Synchronization on</value>
   </data>
   <data name="BarPausedBy" xml:space="preserve">
     <value>&lt;strong&gt;Synchronization paused&lt;/strong&gt; by {0}, {1}: {2}</value>

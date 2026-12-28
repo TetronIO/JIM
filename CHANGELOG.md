@@ -18,6 +18,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - 🐛 Lists of Metaverse Objects now show date, number and Boolean columns, which appeared empty, and sort by them correctly in the portal, REST API and PowerShell module.
+### Changed
+
+- 🔄 The status bar at the top of the portal now makes the running task stand out, shows how far it has got where the run counts its objects, and gives the **Pause** and **Resume** buttons more room.
+
+### Fixed
+
+- 🐛 The status bar no longer describes queued work as running, or leaves a stray comma after work that is not a Run Profile.
 
 ## [1.2.0] - 2026-12-27
 
