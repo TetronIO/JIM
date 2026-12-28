@@ -4,6 +4,7 @@
 using Bunit;
 using JIM.Models.Core;
 using JIM.Models.Search;
+using JIM.Web.Localisation;
 using JIM.Web.Shared;
 using MudBlazor;
 using NUnit.Framework;
@@ -62,5 +63,30 @@ public class CriterionValueEditorTests : JimComponentTestContext
         var cut = RenderEditor(SearchComparisonType.MatchesPattern, AttributeDataType.Text, @"^[a-z.]+@example\.org$");
 
         Assert.That(cut.Markup, Does.Not.Contain("not a valid regular expression"));
+    }
+
+    [Test]
+    [SetUICulture("fr")]
+    public void RelativeDate_InFrench_PreviewsTheDateInFrench()
+    {
+        var criterion = new CriterionValues
+        {
+            ComparisonType = SearchComparisonType.LessThan,
+            ValueMode = DateCriteriaValueMode.Relative,
+            RelativeCount = 90,
+            RelativeUnit = RelativeDateUnit.Days,
+            RelativeDirection = RelativeDateDirection.Ago
+        };
+
+        var cut = Render<CriterionValueEditor>(p => p
+            .Add(c => c.Criterion, criterion)
+            .Add(c => c.AttributeType, AttributeDataType.DateTime));
+
+        var preview = cut.Find(".jim-section-caption").TextContent;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(preview, Does.Contain(RelativeDateResolver.DescribeMessage(90, RelativeDateUnit.Days, RelativeDateDirection.Ago).Show()));
+            Assert.That(preview, Does.Not.Contain(RelativeDateResolver.Describe(90, RelativeDateUnit.Days, RelativeDateDirection.Ago)));
+        }
     }
 }

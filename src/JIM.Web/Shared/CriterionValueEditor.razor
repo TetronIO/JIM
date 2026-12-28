@@ -62,7 +62,7 @@
                             <MudSelectItem T="RelativeDateDirection?" Value="@RelativeDateDirection.FromNow">@SyncRuleText.CriterionFromNow</MudSelectItem>
                         </MudSelect>
                     </div>
-                    @if (RelativePreview is { } preview)
+                    @if (RelativeDateDisplay.Describe(Criterion) is { } preview)
                     {
                         <MudText Typo="Typo.caption" Class="mud-text-secondary jim-section-caption">@string.Format(System.Globalization.CultureInfo.CurrentCulture, SyncRuleText.CriterionRelativePreview, preview)</MudText>
                     }
@@ -125,11 +125,6 @@
     private string? PatternError => string.IsNullOrEmpty(Criterion.StringValue)
         ? null
         : SearchComparisonOperators.ValidatePattern(Criterion.StringValue);
-
-    private string? RelativePreview =>
-        Criterion is { ValueMode: DateCriteriaValueMode.Relative, RelativeCount: { } count, RelativeUnit: { } unit, RelativeDirection: { } direction }
-            ? RelativeDateResolver.Describe(count, unit, direction)
-            : null;
 
     private async Task HandleValueModeChanged(DateCriteriaValueMode mode)
     {

@@ -1563,7 +1563,7 @@
     <value>À partir de maintenant</value>
   </data>
   <data name="CriterionRelativePreview" xml:space="preserve">
-    <value>Correspond à {0}, réévalué à chaque exécution. Les jours et les unités plus grandes sont arrondis à minuit UTC ; les heures sont exactes.</value>
+    <value>Date comparée : {0}, réévaluée à chaque exécution. Les jours et les unités plus grandes sont arrondis à minuit UTC ; les heures sont exactes.</value>
   </data>
   <data name="CriterionBooleanValue" xml:space="preserve">
     <value>Valeur booléenne</value>

@@ -2054,7 +2054,7 @@
   </data>
   <data name="CriterionRelativePreview" xml:space="preserve">
     <value>Matches against {0}, re-evaluated on each run. Days and coarser units are rounded to midnight UTC; Hours is exact.</value>
-    <comment>{0} is the resolved relative date.</comment>
+    <comment>{0} is the relative date as a phrase ("90 days ago"). Several languages start it with a preposition, so introduce it with a colon or similar, never another preposition.</comment>
   </data>
   <data name="CriterionBooleanValue" xml:space="preserve">
     <value>Boolean Value</value>

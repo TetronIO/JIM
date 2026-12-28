@@ -283,7 +283,7 @@
                 <MudChip T="string">@FriendlyComparison(criteria)</MudChip>
                 @if (SearchComparisonOperators.TakesValue(criteria.ComparisonType))
                 {
-                    <MudChip T="string">@criteria.ToString()</MudChip>
+                    <MudChip T="string">@(RelativeDateDisplay.Describe(criteria) ?? criteria.ToString())</MudChip>
                 }
                 <MudTooltip Text="@(builtIn ? BuiltInCriteriaTooltipText : SearchText.EditCriteriaTooltip)" Arrow="true" Placement="Placement.Top">
                     <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" DropShadow="false"

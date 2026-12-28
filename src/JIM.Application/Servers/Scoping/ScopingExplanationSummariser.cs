@@ -132,7 +132,7 @@ internal static class ScopingExplanationSummariser
                 ? M(nameof(ScopingMessages.ActualComputedOneOf), criterion.ActualDisplay, count)
                 : M(nameof(ScopingMessages.ActualIncludesOneOf), criterion.ActualDisplay, count);
 
-        var expected = criterion.ExpectedDisplay ?? criterion.RelativeDisplay;
+        var expected = criterion.ExpectedDisplay != null ? V(criterion.ExpectedDisplay) : RelativeDate(criterion);
         if (expected == null)
             return computed
                 ? M(nameof(ScopingMessages.ActualComputedCount), count)
@@ -590,9 +590,9 @@ internal static class ScopingExplanationSummariser
 
     private static void AppendExpected(LineBuilder line, ScopingCriterionExplanation criterion, bool quote)
     {
-        if (criterion.RelativeDisplay != null)
+        if (RelativeDate(criterion) is { } relativeDate)
         {
-            line.Value(ExplanationSegmentKind.ExpectedValue, criterion.RelativeDisplay, quote: false);
+            line.Value(ExplanationSegmentKind.ExpectedValue, relativeDate);
             if (criterion.ExpectedDisplay != null)
             {
                 line.Raw(", ");
@@ -606,6 +606,10 @@ internal static class ScopingExplanationSummariser
         else
             line.Value(ExplanationSegmentKind.ExpectedValue, criterion.ExpectedDisplay, quote);
     }
+
+    /// <summary>A relative date criterion's offset ("30 days ago") as it reads after the comparison; null when absolute.</summary>
+    private static JimMessage? RelativeDate(ScopingCriterionExplanation criterion) =>
+        criterion.RelativeDisplayDetail is { } offset ? M(nameof(ScopingMessages.ExpectedRelativeDate), offset) : null;
 
     private static void AppendCurrent(LineBuilder line, ScopingCriterionExplanation criterion, bool quote, bool caseIsTheReason)
     {
@@ -642,7 +646,7 @@ internal static class ScopingExplanationSummariser
             line.Text(M(nameof(ScopingMessages.OneOfCountValues), count));
             line.Raw(")");
         }
-        else if (criterion.ExpectedDisplay == null && criterion.RelativeDisplay == null)
+        else if (criterion.ExpectedDisplay == null && criterion.RelativeDisplayDetail == null)
         {
             line.Raw(" (");
             line.Text(M(nameof(ScopingMessages.CurrentlyCountValues), count));

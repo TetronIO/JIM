@@ -3,6 +3,7 @@
 
 using System.Globalization;
 using JIM.Models.Core;
+using JIM.Models.Localisation;
 using JIM.Models.Logic;
 using JIM.Models.Logic.Scoping;
 using JIM.Models.Search;
@@ -73,7 +74,8 @@ internal static class ScopingTraceBuilder
         if (type == AttributeDataType.DateTime && criterion.ValueMode == DateCriteriaValueMode.Relative &&
             criterion.RelativeCount.HasValue && criterion.RelativeUnit.HasValue && criterion.RelativeDirection.HasValue)
         {
-            node.RelativeDisplay = RelativeDateResolver.Describe(criterion.RelativeCount.Value, criterion.RelativeUnit.Value, criterion.RelativeDirection.Value);
+            node.RelativeDisplayDetail = RelativeDateResolver.DescribeMessage(criterion.RelativeCount.Value, criterion.RelativeUnit.Value, criterion.RelativeDirection.Value);
+            node.RelativeDisplay = node.RelativeDisplayDetail.ToEnglish();
             node.ResolvedDate = boundary;
         }
 

@@ -499,6 +499,28 @@ public class ScopingExplanationSummariserTests
         Assert.That(PlainText(bullets), Is.EqualTo(new[] { "Start Date must be after 30 days ago, 4 Sep 2026 (currently 1 Aug 2026)" }));
     }
 
+    [TestCase("fr")]
+    [TestCase("de")]
+    public void ToComeIntoScope_RelativeDate_IsTranslatedForThePortal_AndKeepsItsEnglishText(string language)
+    {
+        var culture = CultureInfo.GetCultureInfo(language);
+        var explanation = Explain(Rule(All(RelativeDate(StartDate, SearchComparisonType.GreaterThan, 30, RelativeDateUnit.Days, RelativeDateDirection.Ago))));
+        var bullet = ScopingExplanationSummariser.ToComeIntoScope(explanation).Single();
+        var translated = MessageRenderer.Render(RelativeDateResolver.DescribeMessage(30, RelativeDateUnit.Days, RelativeDateDirection.Ago), culture, culture);
+
+        var offset = bullet.Segments.First(s => s.Kind == ExplanationSegmentKind.ExpectedValue);
+        var criterion = explanation.Groups.Single().Criteria.Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(offset.Text, Is.EqualTo("30 days ago"));
+            Assert.That(offset.Message, Is.Not.Null);
+            Assert.That(MessageRenderer.Render(offset.Message!, culture, culture), Does.Contain(translated));
+            Assert.That(MessageRenderer.Render(bullet.PlainTextDetail!, culture, culture), Does.Contain(translated));
+            Assert.That(MessageRenderer.Render(criterion.DescriptionDetail!, culture, culture), Does.Contain(translated));
+            Assert.That(criterion.Description, Does.Contain("30 days ago"));
+        }
+    }
+
     [Test]
     public void ToComeIntoScope_BooleanAndDecimal_RenderedPlainly()
     {

@@ -691,4 +691,8 @@
     <value>the object type</value>
     <comment>Stands in for an Object Type's name where the rule's type cannot be found.</comment>
   </data>
+  <data name="ExpectedRelativeDate" xml:space="preserve">
+    <value>{0}</value>
+    <comment>A relative date a criterion compares against, straight after the comparison ("after"); {0} is the offset, for example "30 days ago". Quoted where the language's own phrase starts with a preposition the comparison cannot precede ("nach vor 30 Tagen").</comment>
+  </data>
 </root>
