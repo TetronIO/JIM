@@ -84,7 +84,11 @@ jobs:
     needs: window
     if: ${{ needs.window.outputs.run == 'true' }}
     runs-on: [self-hosted, jim-ad-lab]
-    environment: jim-ad-lab
+    # For its secrets and variables only: a test run is not a deployment, and recording one shows on the repository's
+    # public home page.
+    environment:
+      name: jim-ad-lab
+      deployment: false
     # Three builds of 40 to 60 minutes each, then the full suite (four hours at most), with margin.
     timeout-minutes: 720
     # One lab run at a time, and never cancelled (see ad-lab.yml). Held by this job, not the workflow, so that an

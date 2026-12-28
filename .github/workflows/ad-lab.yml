@@ -165,7 +165,11 @@ jobs:
     # job runs only for a schedule: skipped (a dispatch) or failed, it lets this run; only its run=false stops it.
     if: ${{ !cancelled() && (needs.nightly.result != 'success' || needs.nightly.outputs.run == 'true') && (github.event_name != 'schedule' || github.ref == 'refs/heads/main') }}
     runs-on: [self-hosted, '${{ matrix.label }}']
-    environment: jim-ad-lab
+    # For its secrets and variables only: a test run is not a deployment, and recording one shows on the repository's
+    # public home page.
+    environment:
+      name: jim-ad-lab
+      deployment: false
     timeout-minutes: 360
     # One lab run at a time, and never cancelled: a run cancelled part way leaves the domain controllers reverted
     # to a checkpoint mid-scenario (or, for the rebuild, the live set switched off), and the next run's revert
