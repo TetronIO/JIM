@@ -3,6 +3,7 @@
 
 using JIM.Application;
 using JIM.Models.Core;
+using JIM.Models.Core.DTOs;
 using JIM.Models.Search;
 using JIM.Models.Staging;
 using JIM.PostgresData;
@@ -104,6 +105,54 @@ public class MetaverseObjectHeaderRangeDatabaseTests
 
         Assert.That(result.TotalResults, Is.EqualTo(10));
         Assert.That(result.Results.Select(r => r.CachedDisplayName), Is.EqualTo(new[] { "User 01", "User 02", "User 03" }));
+    }
+
+    [Test]
+    public async Task Range_SortedByCreated_UsesTheObjectsOwnDate_NotAnAttributeOfThatNameAsync([Values] bool descending)
+    {
+        var searchId = await SeedAsync(3);
+        await using (var ctx = NewContext())
+        {
+            // The attribute's values run the opposite way to the objects' own dates, so sorting by it reverses the list.
+            var attribute = new MetaverseAttribute { Name = "Created", Type = AttributeDataType.Number };
+            ctx.MetaverseAttributes.Add(attribute);
+            var users = await ctx.MetaverseObjects.AsTracking().OrderBy(o => o.CachedDisplayName).ToListAsync();
+            for (var i = 0; i < users.Count; i++)
+            {
+                users[i].Created = new DateTime(2026, 1, 1 + i, 0, 0, 0, DateTimeKind.Utc);
+                users[i].AttributeValues.Add(new MetaverseObjectAttributeValue { Attribute = attribute, IntValue = users.Count - i });
+            }
+            await ctx.SaveChangesAsync();
+        }
+        var (jim, search) = await LoadAsync(searchId);
+
+        var result = await jim.Metaverse.GetMetaverseObjectHeadersRangeAsync(search, offset: 0, count: 3,
+            sortBy: MetaverseObjectHeader.CreatedSortKey, sortDescending: descending);
+
+        var oldestFirst = new[] { "User 01", "User 02", "User 03" };
+        Assert.That(result.Results.Select(r => r.CachedDisplayName), Is.EqualTo(descending ? oldestFirst.Reverse() : oldestFirst));
+    }
+
+    [Test]
+    public async Task Range_SortedByCreated_ObjectsCreatedTogether_EachAppearInExactlyOneWindowAsync([Values] bool descending)
+    {
+        // An import creates many objects in the same instant; unless ties have an order, windows repeat and skip rows.
+        const int count = 200;
+        var searchId = await SeedAsync(count);
+        await using (var ctx = NewContext())
+            await ctx.MetaverseObjects.ExecuteUpdateAsync(s => s.SetProperty(o => o.Created, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)));
+        var (jim, search) = await LoadAsync(searchId);
+
+        var seen = new List<Guid>();
+        for (var offset = 0; offset < count; offset += 20)
+        {
+            var window = await jim.Metaverse.GetMetaverseObjectHeadersRangeAsync(search, offset, count: 20,
+                sortBy: MetaverseObjectHeader.CreatedSortKey, sortDescending: descending);
+            seen.AddRange(window.Results.Select(r => r.Id));
+        }
+
+        Assert.That(seen, Is.Unique);
+        Assert.That(seen, Has.Count.EqualTo(count));
     }
 
     [Test]
@@ -213,5 +262,92 @@ public class MetaverseObjectHeaderRangeDatabaseTests
             Assert.That(uncounted.Results.Select(r => r.CachedDisplayName),
                 Is.EqualTo(counted.Results.Select(r => r.CachedDisplayName)));
         }
+    }
+
+    // ─── sorting by a non-text attribute ───
+
+    /// <summary>
+    /// Seeds four users holding one value each of <paramref name="attributeType"/>, save the last, which holds none.
+    /// The values run Bob, Carol, Alice from lowest to highest, so neither name order nor creation order passes for a
+    /// sort by value. The search lists the attribute only when <paramref name="listed"/>.
+    /// </summary>
+    private async Task<int> SeedTypedAsync(AttributeDataType attributeType, bool listed)
+    {
+        await using var ctx = NewContext();
+        var type = new MetaverseObjectType { Name = "User", PluralName = "Users", BuiltIn = true };
+        var attribute = new MetaverseAttribute { Name = "Sorted", Type = attributeType, AttributePlurality = AttributePlurality.SingleValued, BuiltIn = true };
+        type.Attributes.Add(attribute);
+        ctx.MetaverseObjectTypes.Add(type);
+
+        var ranks = new[] { ("Alice", 10), ("Bob", 2), ("Carol", 9) };
+        foreach (var (name, rank) in ranks)
+        {
+            var user = new MetaverseObject { Type = type, CachedDisplayName = name };
+            user.AttributeValues.Add(ValueOf(attribute, rank));
+            ctx.MetaverseObjects.Add(user);
+        }
+        ctx.MetaverseObjects.Add(new MetaverseObject { Type = type, CachedDisplayName = "Dave" });
+
+        var search = new PredefinedSearch { Name = "All Users", Uri = "all-users", MetaverseObjectType = type };
+        if (listed)
+            search.Attributes.Add(new PredefinedSearchAttribute { MetaverseAttribute = attribute });
+        ctx.PredefinedSearches.Add(search);
+        await ctx.SaveChangesAsync();
+        return search.Id;
+    }
+
+    // Ranks 2, 9 and 10 sort differently as text ("10" first), so a sort that compares text is caught too.
+    private static MetaverseObjectAttributeValue ValueOf(MetaverseAttribute attribute, int rank) => attribute.Type switch
+    {
+        AttributeDataType.DateTime => new() { Attribute = attribute, DateTimeValue = new DateTime(2026, 1, rank, 0, 0, 0, DateTimeKind.Utc) },
+        AttributeDataType.Number => new() { Attribute = attribute, IntValue = rank },
+        AttributeDataType.LongNumber => new() { Attribute = attribute, LongValue = rank },
+        AttributeDataType.Decimal => new() { Attribute = attribute, DecimalValue = rank },
+        AttributeDataType.Guid => new() { Attribute = attribute, GuidValue = new Guid(rank, 0, 0, new byte[8]) },
+        _ => throw new ArgumentOutOfRangeException(nameof(attribute))
+    };
+
+    [Test]
+    public async Task Range_SortedByNonTextAttribute_OrdersByItsValueWithNoValueLastAsync(
+        [Values(AttributeDataType.DateTime, AttributeDataType.Number, AttributeDataType.LongNumber, AttributeDataType.Decimal, AttributeDataType.Guid)] AttributeDataType attributeType,
+        [Values] bool listed)
+    {
+        var searchId = await SeedTypedAsync(attributeType, listed);
+        var (jim, search) = await LoadAsync(searchId);
+
+        var ascending = await jim.Metaverse.GetMetaverseObjectHeadersRangeAsync(search, offset: 0, count: 10, sortBy: "sorted", sortDescending: false);
+        var descending = await jim.Metaverse.GetMetaverseObjectHeadersRangeAsync(search, offset: 0, count: 10, sortBy: "sorted", sortDescending: true);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ascending.Results.Select(r => r.CachedDisplayName), Is.EqualTo(new[] { "Bob", "Carol", "Alice", "Dave" }));
+            Assert.That(descending.Results.Select(r => r.CachedDisplayName), Is.EqualTo(new[] { "Alice", "Carol", "Bob", "Dave" }));
+        }
+    }
+
+    [Test]
+    public async Task Range_SortedByBooleanAttribute_OrdersFalseTrueThenNoValueAsync()
+    {
+        await using (var ctx = NewContext())
+        {
+            var type = new MetaverseObjectType { Name = "User", PluralName = "Users", BuiltIn = true };
+            var enabled = new MetaverseAttribute { Name = "Enabled", Type = AttributeDataType.Boolean, AttributePlurality = AttributePlurality.SingleValued, BuiltIn = true };
+            type.Attributes.Add(enabled);
+            ctx.MetaverseObjectTypes.Add(type);
+            ctx.MetaverseObjects.Add(new MetaverseObject { Type = type, CachedDisplayName = "None" });
+            ctx.MetaverseObjects.Add(new MetaverseObject { Type = type, CachedDisplayName = "On", AttributeValues = { new MetaverseObjectAttributeValue { Attribute = enabled, BoolValue = true } } });
+            ctx.MetaverseObjects.Add(new MetaverseObject { Type = type, CachedDisplayName = "Off", AttributeValues = { new MetaverseObjectAttributeValue { Attribute = enabled, BoolValue = false } } });
+            var searchToSave = new PredefinedSearch { Name = "All Users", Uri = "all-users", MetaverseObjectType = type };
+            searchToSave.Attributes.Add(new PredefinedSearchAttribute { MetaverseAttribute = enabled });
+            ctx.PredefinedSearches.Add(searchToSave);
+            await ctx.SaveChangesAsync();
+        }
+
+        var jim = new JimApplication(new PostgresDataRepository(NewContext()));
+        var search = await jim.Search.GetPredefinedSearchAsync("all-users");
+
+        var result = await jim.Metaverse.GetMetaverseObjectHeadersRangeAsync(search!, offset: 0, count: 10, sortBy: "Enabled", sortDescending: false);
+
+        Assert.That(result.Results.Select(r => r.CachedDisplayName), Is.EqualTo(new[] { "Off", "On", "None" }));
     }
 }

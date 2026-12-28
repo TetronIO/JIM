@@ -189,6 +189,10 @@ JIM exposes both the list of currently pending deletions and a summary view, whi
 
 The Metaverse supports filtering and a fast named-search API. The named-search API is driven by [predefined searches](predefined-searches.md), which let administrators create reusable search definitions that the portal and integrations can call by URI.
 
+### Sort by when objects were created
+
+Every object list in the portal ends with a **Created** column. Click its heading to put the oldest objects first, and again for the newest. Over the REST API and in PowerShell this is the order you get when you name no attribute to sort by: newest first, or oldest first with `sortDirection=asc` or `-SortDirection asc`.
+
 ### Search by attribute presence
 
 You can filter a Metaverse Object Type's list down to just the objects that **hold a value for a given Metaverse Attribute**. An object matches when it holds at least one value for the named attribute; a multi-valued attribute counts once, however many values it carries. This is the same population the deletion safeguards report as "objects with a value", so the [Object Type](#deleting-object-types) and [attribute](#deleting-attributes-and-removing-bindings) deletion and unassign flows link straight to this filter to show an administrator exactly which objects are blocking a destructive action.

@@ -54,10 +54,6 @@
     <value>All Users</value>
     <comment>Navigation menu.</comment>
   </data>
-  <data name="NavPeople" xml:space="preserve">
-    <value>People</value>
-    <comment>Navigation menu.</comment>
-  </data>
   <data name="NavGroups" xml:space="preserve">
     <value>Groups</value>
     <comment>Navigation menu group.</comment>
@@ -169,5 +165,21 @@
   <data name="NavWorkloads" xml:space="preserve">
     <value>Workloads</value>
     <comment>Navigation menu. Non-human accounts: applications, scripts, services and integrations.</comment>
+  </data>
+  <data name="NavJoiningSoon" xml:space="preserve">
+    <value>Joining Soon</value>
+    <comment>Navigation menu: people whose employment starts within 30 days.</comment>
+  </data>
+  <data name="NavLeavingSoon" xml:space="preserve">
+    <value>Leaving Soon</value>
+    <comment>Navigation menu: people whose employment ends within 30 days.</comment>
+  </data>
+  <data name="NavLeftButStillEnabled" xml:space="preserve">
+    <value>Left but Still Enabled</value>
+    <comment>Navigation menu: people who have left but whose account is still enabled.</comment>
+  </data>
+  <data name="NavHaveLeft" xml:space="preserve">
+    <value>Have Left</value>
+    <comment>Navigation menu: people whose employment has ended.</comment>
   </data>
 </root>

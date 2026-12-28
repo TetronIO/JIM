@@ -990,6 +990,12 @@ public interface IMetaverseRepository
     public Task<IEnumerable<NamedItem<int>>> GetMetaverseObjectTypeIdsAndPluralNamesAsync();
 
     /// <summary>
+    /// The names, in order, of those of <paramref name="attributeIds"/> that no Metaverse Object of the type holds a value
+    /// for. An asserted null is not a value.
+    /// </summary>
+    public Task<List<string>> GetAttributeNamesWithoutValuesAsync(int objectTypeId, IReadOnlyCollection<int> attributeIds);
+
+    /// <summary>
     /// Returns, per Metaverse Object Type, the number of Metaverse Objects of that type that hold at least one stored
     /// value for the specified attribute. Backs the values-block reporting for destructive attribute operations.
     /// </summary>
