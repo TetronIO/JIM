@@ -49,6 +49,12 @@ updates:
         patterns:
           - "MudBlazor*"
           - "Microsoft.AspNetCore.Components*"
+      # Group the token libraries pinned in JIM.Web.csproj. The family must share one
+      # version, so a PR that bumps only some of them fails restore (NU1605).
+      identity-model:
+        patterns:
+          - "Microsoft.IdentityModel.*"
+          - "System.IdentityModel.Tokens.Jwt"
       # Group Azure Functions dependencies
       azure-functions:
         patterns:
