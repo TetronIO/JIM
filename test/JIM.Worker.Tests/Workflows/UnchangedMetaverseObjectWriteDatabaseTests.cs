@@ -123,6 +123,8 @@ public class UnchangedMetaverseObjectWriteDatabaseTests
             Assert.That(aliceAfter, Is.EqualTo(aliceBefore), "the unchanged object's row, row version, values and provenance are untouched");
             Assert.That(bobAfter.RowVersion, Is.Not.EqualTo(bobBefore.RowVersion), "the changed object's row is written");
             Assert.That(bobAfter.CachedDisplayName, Is.EqualTo("Bob After"));
+            Assert.That(bobBefore.LastUpdated, Is.Null, "projecting an object creates it; nothing has changed on it yet");
+            Assert.That(bobAfter.LastUpdated, Is.Not.Null, "the changed object records when it changed (#3403)");
             Assert.That(bobAfter.Values, Does.Contain("StringValue = Bob After").And.Not.Contain("Bob Before"), "the changed value is replaced");
             Assert.That(UpdatedMvoCounts(spans), Is.EqualTo(new[] { 1 }), "one batch update, of the changed object alone");
             Assert.That(ValueReadCount(spans), Is.EqualTo(1), "one value read, made by that batch update");

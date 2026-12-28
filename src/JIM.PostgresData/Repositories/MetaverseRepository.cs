@@ -2216,6 +2216,7 @@ public partial class MetaverseRepository : IMetaverseRepository
             {
                 Id = mo.Id,
                 Created = mo.Created,
+                LastUpdated = mo.LastUpdated,
                 Status = mo.Status,
                 ScopeReviewPending = mo.ScopeReviewPending,
                 TypeId = mo.Type.Id,
@@ -2672,7 +2673,8 @@ public partial class MetaverseRepository : IMetaverseRepository
             .ExecuteUpdateAsync(set => set
                 .SetProperty(m => m.ScopeReviewPending, metaverseObject.ScopeReviewPending)
                 .SetProperty(m => m.UnsynchronisedChangesJson, metaverseObject.UnsynchronisedChangesJson)
-                .SetProperty(m => m.CachedDisplayName, metaverseObject.CachedDisplayName));
+                .SetProperty(m => m.CachedDisplayName, metaverseObject.CachedDisplayName)
+                .SetProperty(m => m.LastUpdated, metaverseObject.LastUpdated));
         if (updated != 1)
             throw new DbUpdateConcurrencyException($"Metaverse Object {metaverseObjectId} changed since it was read.");
 
@@ -3319,6 +3321,12 @@ public partial class MetaverseRepository : IMetaverseRepository
         {
             orderClause = createdOrderClause;
         }
+        else if (string.Equals(sortBy, MetaverseObjectHeader.UpdatedSortKey, StringComparison.OrdinalIgnoreCase))
+        {
+            // An object that has never changed is the least recently updated, so it comes first oldest first and last newest
+            // first, which is the opposite of where PostgreSQL puts a null.
+            orderClause = sortDescending ? """m."LastUpdated" DESC NULLS LAST""" : """m."LastUpdated" ASC NULLS FIRST""";
+        }
         else
         {
             // DisplayName sort uses the denormalised CachedDisplayName column directly,
@@ -3394,7 +3402,7 @@ public partial class MetaverseRepository : IMetaverseRepository
         var headerMap = new Dictionary<Guid, MetaverseObjectHeader>();
         await using var headerCmd = connection.CreateCommand();
         headerCmd.CommandText = """
-            SELECT m."Id", m."Created", m."Status", m."TypeId", t."Name" AS "TypeName", t."PluralName" AS "TypePluralName", m."CachedDisplayName"
+            SELECT m."Id", m."Created", m."Status", m."TypeId", t."Name" AS "TypeName", t."PluralName" AS "TypePluralName", m."CachedDisplayName", m."LastUpdated"
             FROM "MetaverseObjects" m
             INNER JOIN "MetaverseObjectTypes" t ON m."TypeId" = t."Id"
             WHERE m."Id" = ANY(@objectIds)
@@ -3414,6 +3422,7 @@ public partial class MetaverseRepository : IMetaverseRepository
                     TypeName = reader.GetString(4),
                     TypePluralName = reader.GetString(5),
                     CachedDisplayName = reader.IsDBNull(6) ? null : reader.GetString(6),
+                    LastUpdated = reader.IsDBNull(7) ? null : reader.GetDateTime(7),
                     AttributeValues = []
                 };
                 headerMap[header.Id] = header;
@@ -3573,6 +3582,7 @@ public partial class MetaverseRepository : IMetaverseRepository
             {
                 Id = d.Id,
                 Created = d.Created,
+                LastUpdated = d.LastUpdated,
                 Status = d.Status,
                 TypeId = d.Type.Id,
                 TypeName = d.Type.Name,

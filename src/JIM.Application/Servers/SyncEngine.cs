@@ -333,6 +333,12 @@ public partial class SyncEngine : ISyncEngine
         if (addCount == 0 && removeCount == 0)
             return;
 
+        // Recorded here, the one place every synchronisation path applies what it staged, so the date costs no statement of
+        // its own: an object that reaches this point is written anyway, and one nothing was staged for never does (#2831).
+        // An object with no id yet is being created by this pass, not changed by it.
+        if (mvo.Id != Guid.Empty && ChangesAnyValue(mvo.PendingAttributeValueAdditions, mvo.PendingAttributeValueRemovals))
+            mvo.LastUpdated = DateTime.UtcNow;
+
         // Each removal takes the first occurrence of the value it names, by reference, in one pass over the values
         // rather than a scan per removal: a group whose membership is replaced stages a removal per member (#2664).
         mvo.AttributeValues.RemoveEach(mvo.PendingAttributeValueRemovals);
@@ -350,6 +356,51 @@ public partial class SyncEngine : ISyncEngine
 
         Log.Verbose("ApplyPendingAttributeChanges: Applied {AddCount} additions and {RemoveCount} removals to MVO {MvoId}",
             addCount, removeCount, mvo.Id);
+    }
+
+    /// <summary>
+    /// Whether applying these additions and removals changes what the object holds (#3403). It does not when each removed
+    /// value is added back by another contributor (one source left and the next supplied the same value), nor when only
+    /// an asserted-null marker, which is not a value, came or went.
+    /// </summary>
+    private static bool ChangesAnyValue(
+        IReadOnlyCollection<MetaverseObjectAttributeValue> additions,
+        IReadOnlyCollection<MetaverseObjectAttributeValue> removals)
+    {
+        // Counted first: it settles most changes without comparing a value, a large group gaining or losing members included.
+        var addedCount = additions.Count(value => !value.NullValue);
+        if (addedCount != removals.Count(value => !value.NullValue))
+            return true;
+        if (addedCount == 0)
+            return false;
+
+        var unmatched = new Dictionary<(int AttributeId, object Key), int>(addedCount);
+        foreach (var removal in removals.Where(value => !value.NullValue))
+        {
+            // A value that cannot be compared is taken as a change: a date that moved too readily misleads less than one
+            // that missed a change.
+            if (ValueIdentity(removal) is not { } key)
+                return true;
+            unmatched[(removal.AttributeId, key)] = unmatched.GetValueOrDefault((removal.AttributeId, key)) + 1;
+        }
+
+        foreach (var addition in additions.Where(value => !value.NullValue))
+        {
+            if (ValueIdentity(addition) is not { } key || !unmatched.TryGetValue((addition.AttributeId, key), out var remaining) || remaining == 0)
+                return true;
+            unmatched[(addition.AttributeId, key)] = remaining - 1;
+        }
+
+        return false;
+    }
+
+    /// <summary>What the value says, whoever supplied it: the object a reference names, or the typed value; null when neither can be told.</summary>
+    private static object? ValueIdentity(MetaverseObjectAttributeValue value)
+    {
+        if ((value.ReferenceValueId ?? value.ReferenceValue?.Id) is { } referencedId && referencedId != Guid.Empty)
+            return referencedId;
+
+        return value.Attribute == null ? null : TypedValueKey(value, value.Attribute.Type);
     }
 
     /// <summary>

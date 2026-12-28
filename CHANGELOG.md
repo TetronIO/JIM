@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - ✨ Four built-in searches follow people through joining and leaving, one click away under **Users**: **Joining Soon**, **Leaving Soon**, **Have Left**, and **Left but Still Enabled** for leavers whose accounts still work. An empty list names any attribute JIM has no data for.
 - ✨ Lists of Users, Workloads, Groups and your own object types now have a **Created** column. Sort by it to see the newest objects, or the oldest.
+- ✨ The same lists have an **Updated** column, so you can sort to see what changed most recently. The REST API returns the date as `lastUpdated` and sorts by it with `sortBy=object-updated`, as does `Search-JIMMetaverseObject -SortBy "object-updated"`. (#3403)
 
 ### Changed
 
@@ -22,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - 🐛 The status bar no longer describes queued work as running, or leaves a stray comma after work that is not a Run Profile.
 - 🐛 Lists of Metaverse Objects now show date, number and Boolean columns, which appeared empty, and sort by them correctly in the portal, REST API and PowerShell module.
+- 🐛 JIM now records when a Metaverse Object last changed; the date was almost always empty. Upgrading fills it in for existing objects from their change history, which can add up to a minute to the first start for every million objects. (#3403)
 - 🐛 Sorting a list of Metaverse Objects by a value many of them share, such as Department, no longer repeats some objects and leaves others out as you scroll or page.
 
 ## [1.2.0] - 2026-12-27

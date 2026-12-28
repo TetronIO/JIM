@@ -150,6 +150,43 @@ public class MvoDeletionGhostReferenceRowDatabaseTests
     }
 
     /// <summary>
+    /// A group that loses a member because the member was deleted has changed (#3403), whichever deletion form ran and
+    /// whether or not the group is tracked; a later save on the same context neither fails nor undoes the date. An object
+    /// that held no reference to the deleted one has not changed.
+    /// </summary>
+    [Test]
+    public async Task DeleteMetaverseObject_SurvivingReferencer_RecordsWhenItChangedAsync([Values] bool singular, [Values] bool tracked)
+    {
+        var (memberId, survivorId, groupId, _) = await SeedGroupWithReferenceRowsAsync();
+        var before = DateTime.UtcNow.AddSeconds(-1);
+
+        await using var ctx = NewContext();
+        var repository = new PostgresDataRepository(ctx);
+        var member = await ctx.MetaverseObjects.SingleAsync(m => m.Id == memberId);
+        var trackedGroup = tracked
+            ? await ctx.MetaverseObjects.Include(m => m.AttributeValues).SingleAsync(m => m.Id == groupId)
+            : null;
+
+        if (singular)
+            await repository.Metaverse.DeleteMetaverseObjectAsync(member);
+        else
+            await repository.Sync.DeleteMetaverseObjectsAsync([member]);
+
+        if (trackedGroup != null)
+        {
+            trackedGroup.ScopeReviewPending = true;
+            Assert.That(() => ctx.SaveChangesAsync(), Throws.Nothing, "the tracked group carries its new row version");
+        }
+
+        await using var verify = NewContext();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That((await verify.MetaverseObjects.AsNoTracking().SingleAsync(m => m.Id == groupId)).LastUpdated, Is.GreaterThan(before));
+            Assert.That((await verify.MetaverseObjects.AsNoTracking().SingleAsync(m => m.Id == survivorId)).LastUpdated, Is.Null);
+        }
+    }
+
+    /// <summary>
     /// The worker's long-lived context tracks the surviving group and its attribute values when the
     /// deletion flush runs. Without tracker surgery, EF's ClientSetNull cascade fix-up marks the
     /// raw-deleted row Modified and the delete throws DbUpdateConcurrencyException; without removal

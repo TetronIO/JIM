@@ -111,6 +111,9 @@
   <data name="ColumnCreated" xml:space="preserve">
     <value>Erstellt</value>
   </data>
+  <data name="ColumnUpdated" xml:space="preserve">
+    <value>Aktualisiert</value>
+  </data>
   <data name="ColumnLastUpdated" xml:space="preserve">
     <value>Zuletzt aktualisiert</value>
   </data>

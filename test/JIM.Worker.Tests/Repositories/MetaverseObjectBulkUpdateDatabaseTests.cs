@@ -136,6 +136,37 @@ public class MetaverseObjectBulkUpdateDatabaseTests
     }
 
     /// <summary>
+    /// A page writes the object as it loaded it, so a page that changed no value (it marked the object for deletion, say)
+    /// must not write an older date over one recorded since by a sign-in (#3403).
+    /// </summary>
+    [Test]
+    public async Task UpdateMetaverseObjectsAsync_LastUpdatedRecordedAfterLoad_IsNeverMovedBackAsync([Values] bool loadedWithADate)
+    {
+        var ids = await SeedTypeAsync();
+        var recordedSince = new DateTime(2026, 12, 2, 0, 0, 0, DateTimeKind.Utc);
+        Guid id;
+        await using (var seed = NewContext())
+        {
+            var mvo = new MetaverseObject { Type = (await seed.MetaverseObjectTypes.FindAsync(ids.PersonTypeId))! };
+            if (loadedWithADate)
+                mvo.LastUpdated = recordedSince.AddDays(-1);
+            seed.MetaverseObjects.Add(mvo);
+            await seed.SaveChangesAsync();
+            id = mvo.Id;
+        }
+
+        await using var ctx = NewContext();
+        var loaded = await ctx.MetaverseObjects.Include(m => m.Type).Include(m => m.AttributeValues).SingleAsync(m => m.Id == id);
+        await using (var signIn = NewContext())
+            await signIn.MetaverseObjects.Where(m => m.Id == id).ExecuteUpdateAsync(set => set.SetProperty(m => m.LastUpdated, recordedSince));
+
+        await new PostgresDataRepository(ctx).Sync.UpdateMetaverseObjectsAsync(new[] { loaded });
+
+        await using var verify = NewContext();
+        Assert.That((await verify.MetaverseObjects.AsNoTracking().SingleAsync(m => m.Id == id)).LastUpdated, Is.EqualTo(recordedSince));
+    }
+
+    /// <summary>
     /// The update path must apply the full attribute-value delta: insert the added value and delete the
     /// removed one (the sync engine models a change of value as a remove + add), leaving unchanged values intact.
     /// </summary>

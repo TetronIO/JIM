@@ -203,11 +203,13 @@ On Podman, an upgrade replaces the pod files and restarts JIM: see [Upgrading on
 The web interface is briefly unavailable while JIM starts:
 
 - **The worker leads.** `jim.worker` initialises first and applies any database upgrade.
-- **Built-in configuration catches up.** The worker then adds any built-in configuration the release ships that your instance lacks, such as a new Service Setting or built-in Schedule, and leaves everything already present as it is, including settings you have changed. Anything it adds appears in the change history under a **System Initialisation** Activity.
-- **The web and scheduler wait.** `jim.web` and `jim.scheduler` poll JIM's readiness and do not start until the database upgrade has completed and JIM has left maintenance mode. `jim.web` logs `JIM.Application is not ready yet. Sleeping...` once per second while it waits.
+- **Built-in configuration catches up.** The worker then adds any built-in configuration the release ships that your instance lacks, such as a new Service Setting or built-in Schedule, and leaves everything present, including settings you have changed, as it is. Anything it adds appears in the change history under a **System Initialisation** Activity.
+- **The web and scheduler wait.** `jim.web` and `jim.scheduler` do not start until the database upgrade has completed and JIM has left maintenance mode. `jim.web` logs `JIM.Application is not ready yet. Sleeping...` every second.
 - **Readiness is externally observable.** `GET /api/v1/health/ready` returns `503 Service Unavailable` with `"status": "not_ready"` throughout, then `200 OK` with `"status": "ready"` once JIM is serving.
 
-Most database upgrades are near-instant; one that rewrites a large table scales with your object count, so time it against a production-sized staging environment first.
+Most database upgrades are near-instant; one that rewrites a large table scales with your object count, so time it in a production-sized staging environment.
+
+From v1.2.0 or earlier, filling the [**Updated** column](../configuration/metaverse.md#sort-by-when-objects-were-created-or-updated) takes a minute per million objects.
 
 !!! warning "If the database upgrade fails"
     The worker logs the full error and JIM stays unready, so the web interface never opens. Fix the cause (usually a permissions problem on the database user) and restart the services. Do not restore a backup unless the upgrade has left the schema in a state you cannot move forwards from.

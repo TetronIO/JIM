@@ -17,6 +17,16 @@ public class MetaverseObject
 
     public DateTime Created { get; set; } = DateTime.UtcNow;
 
+    /// <summary>
+    /// When one of the object's values was last added, removed or replaced (UTC); null when JIM knows of no change since it
+    /// was created (#3403). Bookkeeping does not move it: a deletion mark, a scope review flag, or a value passing to
+    /// another contributor unchanged.
+    /// </summary>
+    /// <remarks>
+    /// Set by whichever code changes the values: the sync engine as it applies what was staged, a write outside
+    /// synchronisation as it stages the edit, and the raw SQL that removes references to a deleted object or revises a
+    /// generated value.
+    /// </remarks>
     public DateTime? LastUpdated { get; set; }
 
     public MetaverseObjectType Type { get; set; } = null!;

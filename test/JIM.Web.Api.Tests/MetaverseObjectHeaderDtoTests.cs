@@ -43,6 +43,19 @@ public class MetaverseObjectHeaderDtoTests
     };
 
     [Test]
+    public void FromHeader_LastUpdated_IsCarriedAndStaysNullForAnObjectThatNeverChanged()
+    {
+        var changed = CreateHeader();
+        changed.LastUpdated = new DateTime(2026, 12, 1, 9, 30, 0, DateTimeKind.Utc);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(MetaverseObjectHeaderDto.FromHeader(changed).LastUpdated, Is.EqualTo(changed.LastUpdated));
+            Assert.That(MetaverseObjectHeaderDto.FromHeader(CreateHeader()).LastUpdated, Is.Null);
+        }
+    }
+
+    [Test]
     public void FromHeader_WithTextAttribute_SurfacesStringValueUnchanged()
     {
         var av = CreateAttributeValue(10, "Job Title", AttributeDataType.Text);

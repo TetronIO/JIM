@@ -34,7 +34,7 @@ Predefined searches are administrator-managed: end users do not author new searc
 A predefined search ties together:
 
 - **A target Metaverse Object Type**<br /> The object type whose objects this search returns.
-- **A set of attributes**<br /> The fields surfaced as columns in the result list, in display order. The portal adds a **Created** column after them.
+- **A set of attributes**<br /> The fields surfaced as columns in the result list, in display order. The portal adds **Created** and **Updated** columns after them.
 - **Criteria**<br /> Conditions on attribute values that control which objects match (see [Filtering with criteria](#filtering-with-criteria) below).
 - **A stable URI slug**<br /> The human-readable identifier (e.g. `leaving-soon`, `security-groups`) that consuming code uses to invoke the search.
 

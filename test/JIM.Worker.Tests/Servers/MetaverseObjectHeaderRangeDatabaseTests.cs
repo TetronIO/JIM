@@ -134,6 +134,29 @@ public class MetaverseObjectHeaderRangeDatabaseTests
     }
 
     [Test]
+    public async Task Range_SortedByUpdated_PutsAnObjectThatNeverChangedAsLeastRecentlyUpdatedAsync([Values] bool descending)
+    {
+        var searchId = await SeedAsync(3);
+        var firstChange = new DateTime(2026, 6, 1, 0, 0, 0, DateTimeKind.Utc);
+        await using (var ctx = NewContext())
+        {
+            // User 01 never changed; User 02 changed last.
+            var users = await ctx.MetaverseObjects.AsTracking().OrderBy(o => o.CachedDisplayName).ToListAsync();
+            users[1].LastUpdated = firstChange.AddDays(1);
+            users[2].LastUpdated = firstChange;
+            await ctx.SaveChangesAsync();
+        }
+        var (jim, search) = await LoadAsync(searchId);
+
+        var result = await jim.Metaverse.GetMetaverseObjectHeadersRangeAsync(search, offset: 0, count: 3,
+            sortBy: MetaverseObjectHeader.UpdatedSortKey, sortDescending: descending);
+
+        var leastRecentFirst = new (string?, DateTime?)[] { ("User 01", null), ("User 03", firstChange), ("User 02", firstChange.AddDays(1)) };
+        Assert.That(result.Results.Select(r => (r.CachedDisplayName, r.LastUpdated)),
+            Is.EqualTo(descending ? leastRecentFirst.Reverse() : leastRecentFirst));
+    }
+
+    [Test]
     public async Task Range_SortedByCreated_ObjectsCreatedTogether_EachAppearInExactlyOneWindowAsync([Values] bool descending)
     {
         // An import creates many objects in the same instant; unless ties have an order, windows repeat and skip rows.

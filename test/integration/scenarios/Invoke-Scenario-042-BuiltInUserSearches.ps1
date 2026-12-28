@@ -15,6 +15,9 @@
       LeftButStillEnabled: Employee End Date before today, and Account Enabled true. A leaver whose account is disabled,
                            and one JIM holds no Account Enabled value for, must both be left out.
       SortByDate:          Leaving Soon sorted by Employee End Date comes back in date order, both ways.
+      SortByUpdated:       No User has a last updated date until one is changed in the HR file. That User alone then has
+                           one, and sorts as the most recently updated; importing and synchronising the same file again
+                           leaves the date as it was.
 
     Dates are placed in whole days relative to today (UTC), at least one day clear of the 30-day edge, so the result does
     not depend on the time of day or on how long the run takes. A run that crosses midnight UTC between seeding and
@@ -41,7 +44,7 @@
 
 param(
     [Parameter(Mandatory=$false)]
-    [ValidateSet("JoiningSoon", "LeavingSoon", "HaveLeft", "LeftButStillEnabled", "SortByDate", "All")]
+    [ValidateSet("JoiningSoon", "LeavingSoon", "HaveLeft", "LeftButStillEnabled", "SortByDate", "SortByUpdated", "All")]
     [string]$Step = "All",
 
     [Parameter(Mandatory=$false)]
@@ -135,6 +138,27 @@ function Assert-SearchFinds {
     Write-Host "  OK '$Uri' returned exactly: $($found -join ', ')" -ForegroundColor Green
 }
 
+function Publish-HrFile {
+    $csvPath = Get-IntegrationTempPath -Name $csvName
+    $users | Export-Csv -Path $csvPath -NoTypeInformation -Encoding UTF8
+    Copy-CsvToConnectorFiles -SourcePath $csvPath -DestinationName $csvName
+    Remove-Item $csvPath -Force -ErrorAction SilentlyContinue
+}
+
+function Invoke-HrImportAndSynchronisation {
+    foreach ($runName in "Full Import", "Full Synchronisation") {
+        $runProfile = $runProfiles | Where-Object { $_.name -eq $runName }
+        if (-not $runProfile) { throw "Run Profile '$runName' not found" }
+        $run = Start-JIMRunProfile -ConnectedSystemId $hrSystem.id -RunProfileId $runProfile.id -Wait -PassThru
+        Assert-ActivitySuccess -ActivityId $run.activityId -Name $runName
+    }
+}
+
+# Only this scenario's Users: the search also returns the initial administrator, whose own dates are not the subject here.
+function Get-UpdatedHrUsers {
+    return @(Search-JIMMetaverseObject -PredefinedSearchUri "users" -Search "EMP42" -All | Where-Object { $_.lastUpdated })
+}
+
 $steps = [ordered]@{
     JoiningSoon         = { Assert-SearchFinds -Uri "joining-soon" -Expected "Starts Today", "Starts In 29 Days" }
     LeavingSoon         = { Assert-SearchFinds -Uri "leaving-soon" -Expected "Leaves Today", "Leaves In 10 Days", "Leaves In 29 Days" }
@@ -153,6 +177,34 @@ $steps = [ordered]@{
         }
         Write-Host "  OK Sorted by Employee End Date in both directions" -ForegroundColor Green
     }
+    SortByUpdated       = {
+        $updated = @(Get-UpdatedHrUsers)
+        if ($updated.Count -ne 0) {
+            throw "Nothing has changed since the Users were created, but these have a last updated date: $(@($updated | ForEach-Object { $_.displayName }) -join ', ')"
+        }
+
+        $changedName = "Established Employee"
+        ($users | Where-Object { $_.displayName -eq $changedName }).employeeEndDate = $nowUtc.Date.AddDays(401).ToString("yyyy-MM-ddTHH:mm:ssZ")
+        Publish-HrFile
+        Invoke-HrImportAndSynchronisation
+
+        $updated = @(Get-UpdatedHrUsers)
+        if ($updated.Count -ne 1 -or $updated[0].displayName -ne $changedName) {
+            throw "Only '$changedName' changed, but these have a last updated date: [$(@($updated | ForEach-Object { $_.displayName }) -join ', ')]"
+        }
+        $newest = @(Search-JIMMetaverseObject -PredefinedSearchUri "users" -Search "EMP42" -SortBy "object-updated" -SortDirection desc)[0]
+        $last = @(Search-JIMMetaverseObject -PredefinedSearchUri "users" -Search "EMP42" -SortBy "object-updated" -SortDirection asc)[-1]
+        if ($newest.displayName -ne $changedName -or $last.displayName -ne $changedName) {
+            throw "'$changedName' should sort as the most recently updated; got '$($newest.displayName)' first in descending order and '$($last.displayName)' last in ascending order"
+        }
+
+        Invoke-HrImportAndSynchronisation
+        $again = @(Get-UpdatedHrUsers)
+        if ($again.Count -ne 1 -or $again[0].lastUpdated -ne $updated[0].lastUpdated) {
+            throw "Synchronising unchanged data moved a last updated date: was [$changedName $($updated[0].lastUpdated)], now [$(@($again | ForEach-Object { "$($_.displayName) $($_.lastUpdated)" }) -join ', ')]"
+        }
+        Write-Host "  OK Only the changed User has a last updated date, it sorts by it, and an unchanged run leaves it alone" -ForegroundColor Green
+    }
 }
 
 try {
@@ -162,10 +214,7 @@ try {
         throw "Less than ten minutes to midnight UTC: 'today' could change between seeding and searching. Run it again after midnight UTC."
     }
 
-    $csvPath = Get-IntegrationTempPath -Name $csvName
-    $users | Export-Csv -Path $csvPath -NoTypeInformation -Encoding UTF8
-    Copy-CsvToConnectorFiles -SourcePath $csvPath -DestinationName $csvName
-    Remove-Item $csvPath -Force -ErrorAction SilentlyContinue
+    Publish-HrFile
 
     & "$PSScriptRoot/../Setup-Scenario-042.ps1" -JIMUrl $JIMUrl -ApiKey $ApiKey -Template $Template
 
@@ -176,12 +225,7 @@ try {
     $hrSystem = Get-JIMConnectedSystem | Where-Object { $_.name -eq $hrSystemName }
     if (-not $hrSystem) { throw "Connected System '$hrSystemName' not found after setup" }
     $runProfiles = @(Get-JIMRunProfile -ConnectedSystemId $hrSystem.id)
-    foreach ($runName in "Full Import", "Full Synchronisation") {
-        $runProfile = $runProfiles | Where-Object { $_.name -eq $runName }
-        if (-not $runProfile) { throw "Run Profile '$runName' not found" }
-        $run = Start-JIMRunProfile -ConnectedSystemId $hrSystem.id -RunProfileId $runProfile.id -Wait -PassThru
-        Assert-ActivitySuccess -ActivityId $run.activityId -Name $runName
-    }
+    Invoke-HrImportAndSynchronisation
 
     # Without this, a run that projected nobody would fail each search with a puzzling empty list.
     $imported = @(Search-JIMMetaverseObject -PredefinedSearchUri "users" -Search "EMP42" -All)
