@@ -184,7 +184,9 @@ function Invoke-JIMApiRequest {
             $params.Body = $Body
         }
         else {
-            $params.Body = $Body | ConvertTo-Json -Depth 10
+            # Deep enough for a nested body (a Predefined Search's criteria groups); past the depth, ConvertTo-Json
+            # sends the rest as type names rather than failing.
+            $params.Body = $Body | ConvertTo-Json -Depth 64
         }
         # Redacted, never raw: several cmdlets put a plaintext password in the body, having taken it as
         # a SecureString precisely to keep it out of the session history. See Get-JIMRedactedBody.

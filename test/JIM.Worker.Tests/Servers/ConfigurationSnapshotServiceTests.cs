@@ -48,6 +48,111 @@ public class ConfigurationSnapshotServiceTests
     [TearDown]
     public void TearDown() => _jim?.Dispose();
 
+    // -- Predefined Search scope ---------------------------------------------------------------------------------------
+
+    [Test]
+    public void CreateSnapshot_PredefinedSearchWithoutADefaultSort_RecordsNothingAboutOne()
+    {
+        // A snapshot taken before searches had a default sort must not read as changed.
+        var search = new PredefinedSearch { Id = 1, Name = "All Users", Uri = "users", DefaultSortDescending = true };
+
+        var snapshot = _service.CreateSnapshot(search, HashKey);
+
+        Assert.That(snapshot.Root.Children!.Select(c => c.Key), Has.None.StartsWith("defaultSort"));
+    }
+
+    [Test]
+    public void CreateSnapshot_PredefinedSearchSortedByAttribute_RecordsTheReferenceAndDirection()
+    {
+        var search = new PredefinedSearch
+        {
+            Id = 1,
+            Name = "Have Left",
+            Uri = "have-left",
+            DefaultSortAttributeId = 12,
+            DefaultSortAttribute = new MetaverseAttribute { Id = 12, Name = "Employee End Date" },
+            DefaultSortDescending = true
+        };
+
+        var snapshot = _service.CreateSnapshot(search, HashKey);
+
+        var attribute = Child(snapshot.Root, "defaultSortAttributeId")!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(attribute.Value, Is.EqualTo("12"));
+            Assert.That(attribute.DisplayValue, Is.EqualTo("Employee End Date"));
+            Assert.That(Child(snapshot.Root, "defaultSortDescending")!.Value, Is.EqualTo("true"));
+            Assert.That(Child(snapshot.Root, "defaultSortProperty"), Is.Null);
+        }
+    }
+
+    [Test]
+    public void CreateSnapshot_PredefinedSearchSortedByCreated_RecordsTheDateAndDirection()
+    {
+        var search = new PredefinedSearch { Id = 1, Name = "All Users", Uri = "users", DefaultSortProperty = MetaverseObjectProperty.Created };
+
+        var snapshot = _service.CreateSnapshot(search, HashKey);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Child(snapshot.Root, "defaultSortProperty")!.Value, Is.EqualTo("Created"));
+            Assert.That(Child(snapshot.Root, "defaultSortDescending")!.Value, Is.EqualTo("false"));
+            Assert.That(Child(snapshot.Root, "defaultSortAttributeId"), Is.Null);
+        }
+    }
+
+    // -- Predefined Search criteria ------------------------------------------------------------------------------------
+
+    private static PredefinedSearch SearchWithCriterion(PredefinedSearchCriteria criterion)
+    {
+        var search = new PredefinedSearch { Id = 1, Name = "All Users", Uri = "users" };
+        var group = new PredefinedSearchCriteriaGroup { Id = 2, Type = SearchGroupType.All };
+        group.Criteria.Add(criterion);
+        search.CriteriaGroups.Add(group);
+        return search;
+    }
+
+    [Test]
+    public void CreateSnapshot_PredefinedSearchAttributeCriterion_SerialisesAsItAlwaysHas()
+    {
+        // A snapshot that changed shape would make every stored version of a search read as changed.
+        var search = SearchWithCriterion(new PredefinedSearchCriteria
+        {
+            Id = 3,
+            MetaverseAttributeId = 12,
+            MetaverseAttribute = new MetaverseAttribute { Id = 12, Name = "Employee End Date", Type = AttributeDataType.DateTime },
+            ComparisonType = SearchComparisonType.LessThan,
+            DateTimeValue = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)
+        });
+
+        var json = ConfigurationSnapshotService.Serialise(_service.CreateSnapshot(search, HashKey));
+
+        Assert.That(json, Is.EqualTo("""
+            {"schemaVersion":1,"objectType":"PredefinedSearch","objectId":1,"objectName":"All Users","root":{"key":"predefinedSearch","label":"Predefined Search","nodeType":"Object","isSecret":false,"children":[{"key":"name","label":"Name","nodeType":"Scalar","value":"All Users","isSecret":false},{"key":"uri","label":"URI","nodeType":"Scalar","value":"users","isSecret":false},{"key":"builtIn","label":"Built-in","nodeType":"Scalar","value":"false","isSecret":false},{"key":"enabled","label":"Enabled","nodeType":"Scalar","value":"true","isSecret":false},{"key":"isDefaultForMetaverseObjectType","label":"Default for Metaverse Object Type","nodeType":"Scalar","value":"false","isSecret":false},{"key":"resultAttributes","label":"Result Attributes","nodeType":"Collection","isSecret":false,"children":[]},{"key":"criteriaGroups","label":"Criteria","nodeType":"Collection","isSecret":false,"children":[{"key":"group","label":"Group","nodeType":"Object","isSecret":false,"itemId":2,"children":[{"key":"type","label":"Match","nodeType":"Scalar","value":"All","displayValue":"All","isSecret":false},{"key":"position","label":"Position","nodeType":"Scalar","value":"0","isSecret":false},{"key":"criteria","label":"Criteria","nodeType":"Collection","isSecret":false,"children":[{"key":"criterion","label":"Criterion","nodeType":"Object","isSecret":false,"itemId":3,"children":[{"key":"metaverseAttributeId","label":"Metaverse Attribute","nodeType":"Scalar","value":"12","displayValue":"Employee End Date","isSecret":false},{"key":"comparisonType","label":"Comparison","nodeType":"Scalar","value":"LessThan","displayValue":"Less Than","isSecret":false},{"key":"dateTimeValue","label":"Value","nodeType":"Scalar","value":"2026-01-01T00:00:00.0000000Z","isSecret":false},{"key":"caseSensitive","label":"Case sensitive","nodeType":"Scalar","value":"true","isSecret":false}]}]},{"key":"criteriaGroups","label":"Criteria","nodeType":"Collection","isSecret":false,"children":[]}]}]}]}}
+            """));
+    }
+
+    [Test]
+    public void CreateSnapshot_PredefinedSearchObjectDateCriterion_NamesTheDateInPlaceOfTheAttribute()
+    {
+        var search = SearchWithCriterion(new PredefinedSearchCriteria
+        {
+            Id = 3,
+            ObjectProperty = MetaverseObjectProperty.LastUpdated,
+            ComparisonType = SearchComparisonType.HasNoValue
+        });
+
+        var snapshot = _service.CreateSnapshot(search, HashKey);
+
+        var group = Child(snapshot.Root, "criteriaGroups")!.Children!.Single();
+        var criterion = Child(group, "criteria")!.Children!.Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Child(criterion, "objectProperty")?.Value, Is.EqualTo("LastUpdated"));
+            Assert.That(Child(criterion, "metaverseAttributeId"), Is.Null);
+        }
+    }
+
     // -- Synchronisation Rule scope ------------------------------------------------------------------------------------
 
     [Test]

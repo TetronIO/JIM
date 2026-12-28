@@ -1,0 +1,29 @@
+@* Copyright (c) Tetron Limited. All rights reserved. *@
+@* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
+
+@* A heading over a group of a MudSelect's options, which cannot be chosen. MudSelect draws its content twice, once in
+   the list and once hidden to learn its items; anything that is not an item shows up under the field from the second,
+   so this draws nothing there. *@
+
+@if (!HideContent)
+{
+    @if (Divider)
+    {
+        <MudDivider />
+    }
+    @* MudBlazor leaves more room below a subheader than above it; a heading belongs with what it heads. *@
+    <MudListSubheader Class="pt-3 pb-1">@Text</MudListSubheader>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = string.Empty;
+
+    /// <summary>Whether a line separates this group from the one above it.</summary>
+    [Parameter]
+    public bool Divider { get; set; }
+
+    /// <summary>Set by MudSelect on the hidden copy of its content, as its own items read it.</summary>
+    [CascadingParameter(Name = "HideContent")]
+    public bool HideContent { get; set; }
+}

@@ -18,6 +18,9 @@
       SortByUpdated:       No User has a last updated date until one is changed in the HR file. That User alone then has
                            one, and sorts as the most recently updated; importing and synchronising the same file again
                            leaves the date as it was.
+      ObjectDateCriteria:  Searches made here with criteria on when a User was created and last updated: every User was
+                           added in the last 7 days, and "has no value" and "has a value" on the last updated date split
+                           them into the unchanged and the changed.
 
     Dates are placed in whole days relative to today (UTC), at least one day clear of the 30-day edge, so the result does
     not depend on the time of day or on how long the run takes. A run that crosses midnight UTC between seeding and
@@ -44,7 +47,7 @@
 
 param(
     [Parameter(Mandatory=$false)]
-    [ValidateSet("JoiningSoon", "LeavingSoon", "HaveLeft", "LeftButStillEnabled", "SortByDate", "SortByUpdated", "All")]
+    [ValidateSet("JoiningSoon", "LeavingSoon", "HaveLeft", "LeftButStillEnabled", "SortByDate", "SortByUpdated", "ObjectDateCriteria", "All")]
     [string]$Step = "All",
 
     [Parameter(Mandatory=$false)]
@@ -204,6 +207,32 @@ $steps = [ordered]@{
             throw "Synchronising unchanged data moved a last updated date: was [$changedName $($updated[0].lastUpdated)], now [$(@($again | ForEach-Object { "$($_.displayName) $($_.lastUpdated)" }) -join ', ')]"
         }
         Write-Host "  OK Only the changed User has a last updated date, it sorts by it, and an unchanged run leaves it alone" -ForegroundColor Green
+    }
+    ObjectDateCriteria  = {
+        # Which Users have changed depends on whether SortByUpdated ran, so take that from their lastUpdated.
+        $everyone = @($users | ForEach-Object { $_.displayName })
+        $changed = @(Get-UpdatedHrUsers | ForEach-Object { $_.displayName })
+        $recent = @{ ComparisonType = 'GreaterThanOrEquals'; RelativeCount = 7; RelativeUnit = 'Days'; RelativeDirection = 'Ago' }
+        $cases = @(
+            @{ Uri = 's042-added-recently'; Criterion = $recent + @{ ObjectProperty = 'Created' }; Expected = $everyone }
+            @{ Uri = 's042-never-updated'; Criterion = @{ ObjectProperty = 'LastUpdated'; ComparisonType = 'HasNoValue' }; Expected = @($everyone | Where-Object { $_ -notin $changed }) }
+            @{ Uri = 's042-updated'; Criterion = @{ ObjectProperty = 'LastUpdated'; ComparisonType = 'HasValue' }; Expected = $changed }
+        )
+        foreach ($case in $cases) {
+            $search = New-JIMPredefinedSearch -Name $case.Uri -Uri $case.Uri -ObjectTypeName 'User' -ColumnAttributeName 'Display Name' `
+                -CriteriaGroup @{ Criteria = $case.Criterion } -DefaultSortProperty LastUpdated -Confirm:$false
+            try {
+                # Narrowed to this scenario's Users: the initial administrator is recent too.
+                $found = @(Search-JIMMetaverseObject -PredefinedSearchUri $case.Uri -Search "EMP42" -All | ForEach-Object { $_.displayName } | Sort-Object)
+                if (($found -join "|") -ne (@($case.Expected | Sort-Object) -join "|")) {
+                    throw "Predefined Search '$($case.Uri)' returned [$($found -join ', ')]; expected [$($case.Expected -join ', ')]"
+                }
+                Write-Host "  OK '$($case.Uri)' returned the $($found.Count) Users expected" -ForegroundColor Green
+            }
+            finally {
+                Remove-JIMPredefinedSearch -Id $search.id -Force
+            }
+        }
     }
 }
 

@@ -1,0 +1,179 @@
+@using System.Globalization
+@using JIM.Application.Exceptions
+@using JIM.Models.Core
+@using JIM.Models.Search
+@using JIM.Models.Utility
+@using JIM.Web.Models
+@inject IJimApplicationFactory JimFactory
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+@* Copyright (c) Tetron Limited. All rights reserved. *@
+@* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
+
+@* Edits a Predefined Search (#3401, #3402): name, URI, default list, columns and default sort. A built-in search offers
+   only the last two. It saves itself, so that a refusal lands on the field it belongs to with nothing typed lost. *@
+
+<MudDialog>
+    <DialogContent>
+        <SectionStack>
+            @if (Search.BuiltIn)
+            {
+                <MudAlert Severity="Severity.Info">@SearchText.BuiltInEditInfo</MudAlert>
+            }
+            else
+            {
+                <MudForm @ref="_form">
+                    <FieldStack>
+                        <PrefilledFormValidator />
+                        <MudTextField T="string" Label="@CommonText.FieldName" Required="true" RequiredError="@SearchText.NameRequired" @bind-Value="_name"
+                                      Immediate="true" MaxLength="@PredefinedSearch.MaxNameLength" Variant="Variant.Outlined"
+                                      Validation="@(new Func<string?, string?>(ValidateName))" />
+                        <MudTextField T="string" Label="@SearchText.FieldUri" Required="true" RequiredError="@SearchText.UriRequired" @bind-Value="_uri"
+                                      Immediate="true" MaxLength="@PredefinedSearch.MaxUriLength" Variant="Variant.Outlined" HelperText="@UriHelper"
+                                      Validation="@(new Func<string?, string?>(ValidateUri))" />
+                        <MudField Label="@SearchText.ColumnObjectType" Variant="Variant.Outlined" Disabled="true"
+                                  HelperText="@SearchText.ObjectTypeFixedHelper">@ObjectType.Name</MudField>
+                        @if (!ObjectType.BuiltIn)
+                        {
+                            <OptionStack>
+                                <MudCheckBox T="bool" @bind-Value="_useAsDefault" Label="@Text(SearchText.UseAsDefault, ObjectType.PluralName)" />
+                                <OptionHelp>@Text(SearchText.UseAsDefaultHint, ObjectType.PluralName)</OptionHelp>
+                            </OptionStack>
+                        }
+                    </FieldStack>
+                </MudForm>
+            }
+            <PredefinedSearchColumnsEditor Model="_columns" OnChanged="StateHasChanged" />
+        </SectionStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => MudDialog.Cancel())">@CommonText.Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" DropShadow="false" Disabled="@(!CanSave || !HasChanges)" OnClick="SaveAsync">@CommonText.SaveChanges</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    /// <summary>The search being edited, with its columns.</summary>
+    [Parameter] public PredefinedSearch Search { get; set; } = null!;
+
+    /// <summary>The search's Metaverse Object Type, with its Metaverse Attributes.</summary>
+    [Parameter] public MetaverseObjectType ObjectType { get; set; } = null!;
+
+    [Parameter] public Task<AuthenticationState>? AuthenticationStateTask { get; set; }
+
+    private MudForm? _form;
+    private PredefinedSearchColumns _columns = null!;
+    private string _name = string.Empty;
+    private string _uri = string.Empty;
+    private bool _useAsDefault;
+    private bool _saving;
+    private NameClashCheck<int> _nameCheck = new([], SearchText.NameTaken);
+    private NameClashCheck<int> _uriCheck = new([], SearchText.UriTaken);
+
+    /// <summary>Opens the dialog; true when something was saved.</summary>
+    public static async Task<bool> ShowAsync(IDialogService dialogService, PredefinedSearch search, MetaverseObjectType objectType,
+        Task<AuthenticationState>? authenticationStateTask)
+    {
+        var parameters = new DialogParameters<EditPredefinedSearchDialog>
+        {
+            { x => x.Search, search },
+            { x => x.ObjectType, objectType },
+            { x => x.AuthenticationStateTask, authenticationStateTask }
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseOnEscapeKey = true };
+        var title = string.Format(CultureInfo.CurrentCulture, SearchText.EditTitle, search.Name);
+        var dialog = await dialogService.ShowAsync<EditPredefinedSearchDialog>(title, parameters, options);
+        var result = await dialog.Result;
+        return result is { Canceled: false, Data: true };
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _name = Search.Name;
+        _uri = Search.Uri;
+        _useAsDefault = Search.IsDefaultForMetaverseObjectType;
+        _columns = PredefinedSearchColumns.From(Search, ObjectType.Attributes);
+
+        if (Search.BuiltIn)
+            return;
+
+        using var jim = JimFactory.Create();
+        var headers = await jim.Search.GetPredefinedSearchHeadersAsync();
+        _nameCheck = new NameClashCheck<int>(headers.Select(h => new NamedItem<int>(h.Id, h.Name)), SearchText.NameTaken, Search.Id);
+        _uriCheck = new NameClashCheck<int>(headers.Select(h => new NamedItem<int>(h.Id, h.Uri)), SearchText.UriTaken, Search.Id);
+    }
+
+    private static string Text(string format, string value) => string.Format(CultureInfo.CurrentCulture, format, value);
+
+    private string UriHelper => _uri == Search.Uri
+        ? Text(SearchText.UriHelper, PredefinedSearchUriRules.ListPath(ObjectType.PluralName, _uri))
+        : SearchText.UriChangeWarning;
+
+    private string? ValidateName(string? name) => _nameCheck.Validate(name);
+
+    // The address it already has is not judged again.
+    private string? ValidateUri(string? uri) => uri == Search.Uri ? null
+        : PredefinedSearchUriRules.Check(uri) is { } problem ? PredefinedSearchUriRules.Describe(problem)
+        : _uriCheck.Validate(uri);
+
+    private bool CanSave => !_saving && _columns.Columns.Count > 0
+        && (Search.BuiltIn || (!string.IsNullOrWhiteSpace(_name) && ValidateName(_name) == null && ValidateUri(_uri) == null));
+
+    private bool HasChanges => _columns.ColumnsChanged || _columns.SortChanged
+        || (!Search.BuiltIn && (_name.Trim() != Search.Name || _uri != Search.Uri || _useAsDefault != Search.IsDefaultForMetaverseObjectType));
+
+    private async Task SaveAsync()
+    {
+        var (cancelled, changeReason) = await ChangeReasonDialog.ShowAsync(DialogService);
+        if (cancelled)
+            return;
+
+        _saving = true;
+        try
+        {
+            using var jim = JimFactory.Create();
+            var core = await jim.Search.GetPredefinedSearchCoreAsync(Search.Id);
+            if (core == null)
+            {
+                Snackbar.Add(SearchText.SearchNoLongerExists, Severity.Error);
+                MudDialog.Close(DialogResult.Ok(true));
+                return;
+            }
+
+            if (!Search.BuiltIn)
+            {
+                core.Name = _name.Trim();
+                core.Uri = _uri;
+                core.IsDefaultForMetaverseObjectType = _useAsDefault;
+            }
+
+            _columns.ApplySortTo(core);
+            var user = await Helpers.GetUserAsync(jim, AuthenticationStateTask);
+            await jim.Search.UpdatePredefinedSearchAsync(core, user, changeReason, _columns.ColumnsChanged ? _columns.ColumnIds : null);
+            Snackbar.Add(InlineCode.Format(SearchText.SearchUpdated, core.Name), Severity.Success);
+            MudDialog.Close(DialogResult.Ok(true));
+        }
+        catch (NameConflictException ex)
+        {
+            if (ex.IsUri)
+                _uriCheck.RefusedByServer(_uri, ex.ToDisplayText());
+            else
+                _nameCheck.RefusedByServer(_name, ex.ToDisplayText());
+
+            if (_form != null)
+                await _form.ValidateAsync();
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            Snackbar.Add(string.Format(CultureInfo.CurrentCulture, SearchText.UpdateFailed, ex.ToDisplayText()), Severity.Error);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+}

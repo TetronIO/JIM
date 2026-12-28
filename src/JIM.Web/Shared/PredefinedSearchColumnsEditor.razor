@@ -1,0 +1,180 @@
+@using System.Globalization
+@using JIM.Models.Core
+@using JIM.Web.Models
+
+@* Copyright (c) Tetron Limited. All rights reserved. *@
+@* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
+
+@* The columns and default sort of a Predefined Search (#3401, #3402), shared by the create page and the edit dialog. It
+   changes the model it is given; the host saves. Columns reorder by drag, or by the arrow buttons from the keyboard. *@
+
+<FieldStack>
+    <FieldStack>
+        <MudText Typo="Typo.subtitle2">@SearchText.Columns</MudText>
+        @if (Model.Columns.Count > 0)
+        {
+            <MudDropContainer T="MetaverseAttribute" @ref="_dropContainer" Items="Model.Columns"
+                              ItemsSelector="@((item, zone) => true)" ItemDropped="OnItemDroppedAsync"
+                              Class="jim-column-list rounded">
+                <ChildContent>
+                    <MudDropZone T="MetaverseAttribute" AllowReorder="true" Class="pa-0" Identifier="columns" ItemDraggingClass="jim-column-dragging" />
+                </ChildContent>
+                <ItemRenderer>
+                    @{
+                        var index = IndexOf(context);
+                    }
+                    <div class="jim-column-row d-flex align-center gap-2 px-2 py-1">
+                        <MudIcon Icon="@Icons.Material.Filled.DragIndicator" Class="mud-text-secondary" />
+                        <MudText Typo="Typo.body2" Class="flex-grow-1">@context.Name</MudText>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">@context.Type.ForDisplay()</MudText>
+                        <MudTooltip Text="@SchemaText.MoveUp" Arrow="true" Placement="Placement.Top">
+                            <MudIconButton Icon="@Icons.Material.Filled.ArrowUpward" Size="Size.Small" Disabled="@(index == 0)"
+                                           aria-label="@Label(SearchText.MoveColumnUpAriaLabel, context)"
+                                           data-testid="@($"jim-column-up-{context.Id}")"
+                                           OnClick="() => MoveAsync(context, index - 1)" />
+                        </MudTooltip>
+                        <MudTooltip Text="@SchemaText.MoveDown" Arrow="true" Placement="Placement.Top">
+                            <MudIconButton Icon="@Icons.Material.Filled.ArrowDownward" Size="Size.Small" Disabled="@(index == Model.Columns.Count - 1)"
+                                           aria-label="@Label(SearchText.MoveColumnDownAriaLabel, context)"
+                                           data-testid="@($"jim-column-down-{context.Id}")"
+                                           OnClick="() => MoveAsync(context, index + 1)" />
+                        </MudTooltip>
+                        <MudTooltip Text="@SearchText.RemoveColumn" Arrow="true" Placement="Placement.Top">
+                            <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small"
+                                           aria-label="@Label(SearchText.RemoveColumnAriaLabel, context)"
+                                           data-testid="@($"jim-column-remove-{context.Id}")"
+                                           OnClick="() => RemoveAsync(context)" />
+                        </MudTooltip>
+                    </div>
+                </ItemRenderer>
+            </MudDropContainer>
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">@SearchText.ReorderCaption</MudText>
+        }
+        else
+        {
+            <MudText Typo="Typo.body2" Color="Color.Error">@SearchText.ColumnsRequired</MudText>
+        }
+    </FieldStack>
+
+    @* Keyed on the number of columns so the box is empty again once a choice has been taken. *@
+    <MudSelect @key="Model.Columns.Count" T="MetaverseAttribute" Value="null" ValueChanged="AddAsync" Label="@SearchText.AddColumn"
+               ToStringFunc="@(a => a?.Name ?? string.Empty)" Variant="Variant.Outlined" Disabled="@(Model.AvailableToAdd.Count == 0)">
+        @foreach (var candidate in Model.AvailableToAdd)
+        {
+            <MudSelectItem @key="candidate.Id" T="MetaverseAttribute" Value="candidate">@candidate.Name</MudSelectItem>
+        }
+    </MudSelect>
+
+    @if (Model.Columns.Count > 0)
+    {
+        <MudGrid Spacing="4">
+            <MudItem xs="12" sm="8">
+                <MudSelect T="PredefinedSearchSort" Value="Model.Sort" ValueChanged="SetSortAsync" Label="@SearchText.DefaultSort"
+                           ToStringFunc="@SortName" HelperText="@SearchText.DefaultSortHelper" Variant="Variant.Outlined">
+                    @foreach (var option in Model.SortOptions)
+                    {
+                        <MudSelectItem @key="option" T="PredefinedSearchSort" Value="option">@SortName(option)</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" sm="4">
+                <MudSelect T="bool" Value="Model.Descending" ValueChanged="SetDescendingAsync" Label="@SearchText.SortDirection"
+                           ToStringFunc="@(descending => descending ? SearchText.Descending : SearchText.Ascending)"
+                           HelperText="@EffectText" Variant="Variant.Outlined" Disabled="@(Model.Sort == PredefinedSearchSort.None)">
+                    <MudSelectItem T="bool" Value="false">@SearchText.Ascending</MudSelectItem>
+                    <MudSelectItem T="bool" Value="true">@SearchText.Descending</MudSelectItem>
+                </MudSelect>
+            </MudItem>
+        </MudGrid>
+    }
+</FieldStack>
+
+@code {
+    /// <summary>The columns and sort being edited.</summary>
+    [Parameter, EditorRequired]
+    public PredefinedSearchColumns Model { get; set; } = null!;
+
+    /// <summary>Raised after any change to the model.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    private MudDropContainer<MetaverseAttribute>? _dropContainer;
+
+    private int IndexOf(MetaverseAttribute attribute)
+    {
+        for (var i = 0; i < Model.Columns.Count; i++)
+        {
+            if (Model.Columns[i].Id == attribute.Id)
+                return i;
+        }
+
+        return -1;
+    }
+
+    private static string Label(string format, MetaverseAttribute attribute) =>
+        string.Format(CultureInfo.CurrentCulture, format, attribute.Name);
+
+    private string SortName(PredefinedSearchSort? sort) => sort switch
+    {
+        null => string.Empty,
+        { Property: { } property } => ObjectDateNames.Of(property),
+        { AttributeId: { } id } => Model.Columns.FirstOrDefault(c => c.Id == id)?.Name ?? string.Empty,
+        _ => SearchText.SortByImplicitDisplayName
+    };
+
+    private string EffectText => PredefinedSearchSortDirection.EffectOf(Model.SortDataType, Model.Descending) switch
+    {
+        PredefinedSearchSortEffect.EarliestFirst => SearchText.SortEarliestFirst,
+        PredefinedSearchSortEffect.LatestFirst => SearchText.SortLatestFirst,
+        PredefinedSearchSortEffect.AToZ => SearchText.SortAToZ,
+        PredefinedSearchSortEffect.ZToA => SearchText.SortZToA,
+        PredefinedSearchSortEffect.LowestFirst => SearchText.SortLowestFirst,
+        PredefinedSearchSortEffect.HighestFirst => SearchText.SortHighestFirst,
+        PredefinedSearchSortEffect.NoFirst => SearchText.SortNoFirst,
+        _ => SearchText.SortYesFirst
+    };
+
+    private Task OnItemDroppedAsync(MudItemDropInfo<MetaverseAttribute> drop) =>
+        drop.Item is null ? Task.CompletedTask : MoveAsync(drop.Item, drop.IndexInZone);
+
+    private Task MoveAsync(MetaverseAttribute attribute, int index)
+    {
+        Model.Move(attribute, index);
+        return ChangedAsync();
+    }
+
+    private Task RemoveAsync(MetaverseAttribute attribute)
+    {
+        Model.Remove(attribute);
+        return ChangedAsync();
+    }
+
+    private Task AddAsync(MetaverseAttribute? attribute)
+    {
+        if (attribute == null)
+            return Task.CompletedTask;
+
+        Model.Add(attribute);
+        return ChangedAsync();
+    }
+
+    private Task SetSortAsync(PredefinedSearchSort? sort)
+    {
+        Model.SetSort(sort ?? PredefinedSearchSort.None);
+        return ChangedAsync();
+    }
+
+    private Task SetDescendingAsync(bool descending)
+    {
+        Model.Descending = descending;
+        return ChangedAsync();
+    }
+
+    private async Task ChangedAsync()
+    {
+        // The drop container renders its own copy of the items, so it has to be told they moved.
+        StateHasChanged();
+        _dropContainer?.Refresh();
+        await OnChanged.InvokeAsync();
+    }
+}

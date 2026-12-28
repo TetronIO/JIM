@@ -1831,7 +1831,9 @@ function Get-ActiveDirectoryLabRunContext {
     param([AllowNull()][Nullable[int]]$ScenarioNumber)
 
     $configs = @{}
-    foreach ($instance in (Get-ActiveDirectoryLabInstance -ScenarioNumber $ScenarioNumber)) {
+    $instances = @(Get-ActiveDirectoryLabInstance -ScenarioNumber $ScenarioNumber)
+    if ($instances.Count -eq 0) { return @{ Configs = $configs; States = @() } }
+    foreach ($instance in $instances) {
         $configs[$instance] = if ($instance -eq 'AdfsPrimary') {
             Get-ActiveDirectoryLabFederationConfig
         }
@@ -2596,8 +2598,13 @@ if ($isActiveDirectoryRun) {
         $adBuildText = if ($adState.GuestBuild) { $adState.GuestBuild } else { "unknown (guest not reachable)" }
         Write-Success "$($adState.VmName) ($($adState.Instance)): $($adState.State), checkpoints: $($adState.CheckpointNames -join ', '), guest build $adBuildText"
     }
-    $script:AdLabGuestBuilds = Get-ActiveDirectoryLabGuestBuild -State $script:AdLabContext.States
-    Write-Step "Domain controller builds recorded with the results: $(Format-ActiveDirectoryLabGuestBuild -GuestBuilds $script:AdLabGuestBuilds)"
+    if ($script:AdLabContext.Configs.Count -gt 0) {
+        $script:AdLabGuestBuilds = Get-ActiveDirectoryLabGuestBuild -State $script:AdLabContext.States
+        Write-Step "Domain controller builds recorded with the results: $(Format-ActiveDirectoryLabGuestBuild -GuestBuilds $script:AdLabGuestBuilds)"
+    }
+    else {
+        Write-Step "This scenario uses no lab machine: none is checked, stopped or reverted"
+    }
     $timings["0a. Check AD Lab"] = (Get-Date) - $step0AdStart
 }
 
@@ -2675,7 +2682,7 @@ if (-not $SkipReset) {
     # every domain controller the scenario uses to its checkpoint: baseline (a clean, delegated OU=Corp), or
     # for Scenario 8's Source and Target the populated checkpoint when it is current. This only reverts and
     # starts them; the readiness check (Step 4) needs the LDAP toolbox, which Step 3 starts.
-    if ($isActiveDirectoryRun) {
+    if ($isActiveDirectoryRun -and $script:AdLabContext.Configs.Count -gt 0) {
         Write-Step "Reverting the Active Directory lab's machines to their checkpoints (an Exchange server takes minutes to start)..."
         try {
             $script:AdLabPlan = Invoke-ActiveDirectoryLabReset -Context $script:AdLabContext -ScenarioNumber $scenarioNumber -Template $Template

@@ -1,0 +1,57 @@
+@using System.Globalization
+
+@* Copyright (c) Tetron Limited. All rights reserved. *@
+@* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
+
+@* Confirms the deletion of a custom Predefined Search (#3401), saying what goes with it and taking the reason. *@
+
+<MudDialog>
+    <DialogContent>
+        <FieldStack>
+            <MudText Typo="Typo.body2">@InlineCode.Format(SearchText.DeleteBody, Name, PluralName)</MudText>
+            @if (IsDefaultList)
+            {
+                <MudAlert Severity="Severity.Warning">@InlineCode.Format(SearchText.DeleteDefaultBody, PluralName)</MudAlert>
+            }
+            <MudTextField @bind-Value="_reason" Label="@SharedText.ChangeReasonLabel" Variant="Variant.Outlined"
+                          Lines="3" MaxLines="8" Sizing="InputSizing.Auto" />
+        </FieldStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => MudDialog.Cancel())">@CommonText.Cancel</MudButton>
+        <MudButton Color="Color.Error" Variant="Variant.Filled" DropShadow="false" OnClick="Confirm">@SearchText.DeleteTitle</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter] public string Name { get; set; } = string.Empty;
+
+    [Parameter] public string PluralName { get; set; } = string.Empty;
+
+    /// <summary>Whether the search is what its Metaverse Object Type's list shows.</summary>
+    [Parameter] public bool IsDefaultList { get; set; }
+
+    private string? _reason;
+
+    /// <summary>Opens the dialog. Cancelled is true when the user backed out; the reason is null when none was given.</summary>
+    public static async Task<(bool Cancelled, string? Reason)> ShowAsync(IDialogService dialogService, string name, string pluralName, bool isDefaultList)
+    {
+        var parameters = new DialogParameters<DeletePredefinedSearchDialog>
+        {
+            { x => x.Name, name },
+            { x => x.PluralName, pluralName },
+            { x => x.IsDefaultList, isDefaultList }
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true };
+        var dialog = await dialogService.ShowAsync<DeletePredefinedSearchDialog>(SearchText.DeleteTitle, parameters, options);
+        var result = await dialog.Result;
+        return result is null or { Canceled: true }
+            ? (true, null)
+            : (false, result.Data as string);
+    }
+
+    private void Confirm() => MudDialog.Close(DialogResult.Ok(string.IsNullOrWhiteSpace(_reason) ? null : _reason.Trim()));
+}

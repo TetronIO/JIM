@@ -67,4 +67,11 @@ public class CriterionOperatorOptionsTests
         Assert.That(CriterionOperatorOptions.DescribeCondition("Leaving Date", SearchComparisonType.HasNoValue, AttributeDataType.DateTime, ""),
             Is.EqualTo("Leaving Date has no value"));
     }
+
+    [Test]
+    public void ForObjectDates_OffersTheSharedObjectDateOperators()
+    {
+        Assert.That(CriterionOperatorOptions.ForObjectDates().Select(o => o.Operator),
+            Is.EqualTo(SearchComparisonOperators.ForObjectDates));
+    }
 }

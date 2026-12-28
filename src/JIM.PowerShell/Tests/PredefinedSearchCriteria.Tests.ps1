@@ -219,6 +219,64 @@ Describe 'Set-JIMPredefinedSearchCriterion' {
     }
 }
 
+Describe 'Predefined Search criteria on a date of the Metaverse Object' {
+
+    BeforeAll {
+        InModuleScope JIM { $script:JIMConnection = @{ Url = 'https://jim.example.com' } }
+    }
+
+    AfterAll {
+        InModuleScope JIM { $script:JIMConnection = $null }
+    }
+
+    BeforeEach {
+        Mock -ModuleName JIM Invoke-JIMApi { [pscustomobject]@{ id = 15 } }
+    }
+
+    It '<_> takes -ObjectProperty, Created or LastUpdated, in place of an attribute' -ForEach @(
+        'New-JIMPredefinedSearchCriterion'
+        'Set-JIMPredefinedSearchCriterion'
+    ) {
+        $command = Get-Command $_
+        $set = $command.ParameterSets | Where-Object Name -eq 'ByObjectProperty'
+
+        ($command.Parameters['ObjectProperty'].Attributes | Where-Object { $_ -is [System.Management.Automation.ValidateSetAttribute] }).ValidValues |
+            Should -Be @('Created', 'LastUpdated')
+        $set.Parameters.Name | Should -Contain 'ObjectProperty'
+        $set.Parameters.Name | Should -Not -Contain 'MetaverseAttributeId'
+        $set.Parameters.Name | Should -Not -Contain 'MetaverseAttributeName'
+    }
+
+    It 'New-JIMPredefinedSearchCriterion sends the date and no attribute' {
+        New-JIMPredefinedSearchCriterion -PredefinedSearchId 3 -GroupId 10 -ObjectProperty LastUpdated -ComparisonType HasNoValue -Confirm:$false
+
+        Should -Invoke -ModuleName JIM Invoke-JIMApi -Times 1 -Exactly -ParameterFilter {
+            $Method -eq 'POST' -and $Body.objectProperty -eq 'LastUpdated' -and -not $Body.ContainsKey('metaverseAttributeId')
+        }
+    }
+
+    It 'Set-JIMPredefinedSearchCriterion sends the date and no attribute' {
+        Set-JIMPredefinedSearchCriterion -PredefinedSearchId 3 -GroupId 10 -CriterionId 15 -ObjectProperty Created -ComparisonType LessThan `
+            -DateTimeValue ([datetime]::new(2030, 1, 2, 0, 0, 0, [System.DateTimeKind]::Utc)) -Confirm:$false
+
+        Should -Invoke -ModuleName JIM Invoke-JIMApi -Times 1 -Exactly -ParameterFilter {
+            $Method -eq 'PUT' -and $Body.objectProperty -eq 'Created' -and -not $Body.ContainsKey('metaverseAttributeId') -and
+                $Body.dateTimeValue -eq '2030-01-02T00:00:00.0000000Z'
+        }
+    }
+
+    It '<_> refuses an attribute and a date together' -ForEach @(
+        'New-JIMPredefinedSearchCriterion'
+        'Set-JIMPredefinedSearchCriterion'
+    ) {
+        $parameters = @{ PredefinedSearchId = 3; GroupId = 10; MetaverseAttributeId = 7; ObjectProperty = 'Created'; ComparisonType = 'HasValue' }
+        if ($_ -like 'Set-*') { $parameters.CriterionId = 15 }
+
+        { & $_ @parameters -Confirm:$false } | Should -Throw '*Parameter set cannot be resolved*'
+        Should -Invoke -ModuleName JIM Invoke-JIMApi -Times 0 -Exactly
+    }
+}
+
 Describe 'Relative date parameters' {
 
     It '<_> exposes ValueMode, RelativeCount, RelativeUnit and RelativeDirection' -ForEach @(

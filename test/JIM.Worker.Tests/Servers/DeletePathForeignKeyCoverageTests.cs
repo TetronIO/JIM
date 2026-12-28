@@ -118,7 +118,10 @@ public class DeletePathForeignKeyCoverageTests
         {
             ["FK_ServiceSettings_MetaverseAttributes_SSOUniqueIdentifierMeta~"] =
                 "Cascading would delete the preserved Service Settings singleton along with a custom Metaverse " +
-                "Attribute chosen as the SSO unique identifier. The wipe clears the reference explicitly instead."
+                "Attribute chosen as the SSO unique identifier. The wipe clears the reference explicitly instead.",
+            ["FK_PredefinedSearches_MetaverseAttributes_DefaultSortAttribute~"] =
+                "Cascading would delete a built-in Predefined Search along with the custom Metaverse Attribute it is " +
+                "sorted by. The wipe clears the sort explicitly instead."
         });
 
     /// <summary>

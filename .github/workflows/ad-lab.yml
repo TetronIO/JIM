@@ -56,6 +56,12 @@
 #   optional  repository variable JIM_BENCH_API_URL and secret JIM_BENCH_API_KEY, which the runner reads to stream
 #             results to the metrics API (as for every integration run); unset, results stay local
 #
+# Two halves, side by side (#3396). The lab job runs twice from the same steps, as a matrix: `jim-ad-lab` on the first
+# lab runner (the suite, the probes and the AD FS sign-in checks) and `jim-ad-lab-cloud` on the second (the Entra ID
+# sign-in, Entra ID Connector and hybrid checks, Scenarios 035 to 038). The second half uses no machine the lab reverts
+# or stops (Get-ActiveDirectoryLabInstance gives those scenarios none), which is what makes it safe beside the first.
+# Each half has its own concurrency group, posts its own commit statuses and uploads its own artefact.
+#
 # Timing: 01:23 UTC. The non-functional requirement is a full nightly inside four hours (a 1 to 2 minute revert per
 # scenario per domain controller at the Medium template), so it is finished well before the working day. A full run
 # over four hours is reported, not stopped: "Summarise the run" warns, naming the time. The job's timeout (six hours)
@@ -144,20 +150,30 @@ jobs:
           }
 
   jim-ad-lab:
-    name: jim-ad-lab
+    # "jim-ad-lab" (the suite; scripts/Start-AdLabRun.ps1 waits for the job of this name) and "jim-ad-lab-cloud".
+    name: ${{ matrix.label }}
     needs: nightly
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: jim-ad-lab
+            half: lab
+          - label: jim-ad-lab-cloud
+            half: cloud
     # A schedule always runs the default branch, but say so: only main's copy of this file may reach the lab. The nightly
     # job runs only for a schedule: skipped (a dispatch) or failed, it lets this run; only its run=false stops it.
     if: ${{ !cancelled() && (needs.nightly.result != 'success' || needs.nightly.outputs.run == 'true') && (github.event_name != 'schedule' || github.ref == 'refs/heads/main') }}
-    runs-on: [self-hosted, jim-ad-lab]
+    runs-on: [self-hosted, '${{ matrix.label }}']
     environment: jim-ad-lab
     timeout-minutes: 360
     # One lab run at a time, and never cancelled: a run cancelled part way leaves the domain controllers reverted
     # to a checkpoint mid-scenario (or, for the rebuild, the live set switched off), and the next run's revert
     # would find them in whatever state the interruption left. A newer run waits its turn instead. The rebuild
-    # workflow shares this group so the two never overlap.
+    # workflow shares the jim-ad-lab group so it never overlaps the half that uses the machines it rebuilds. The cloud
+    # half has a group of its own, so that two runs never share the test tenants or the hybrid forest.
     concurrency:
-      group: jim-ad-lab
+      group: ${{ matrix.label }}
       cancel-in-progress: false
     defaults:
       run:
@@ -305,6 +321,7 @@ jobs:
         env:
           SCENARIO: ${{ inputs.scenario || 'All' }}
           HYBRID_CONFIGURED: ${{ vars.JIM_AD_LAB_HYBRID_ADDRESS != '' && vars.JIM_ENTRA_HYBRID_TENANT_ID != '' && vars.JIM_ENTRA_HYBRID_CI_CLIENT_ID != '' }}
+          HALF: ${{ matrix.half }}
         run: |
           . ./test/integration/utils/Resolve-IntegrationScenarioName.ps1
           . ./test/integration/utils/Get-ScenarioDirectoryTypes.ps1
@@ -318,6 +335,10 @@ jobs:
           # Scenario 038 needs the hybrid forest and tenant: a nightly runs it once they are configured, and a run asked
           # for it by number runs it regardless, failing with the name of whatever is missing.
           $entraHybrid = (($name -eq 'All') -and $env:HYBRID_CONFIGURED -eq 'true') -or ($number -eq 38)
+          # This job's half of the run (see the header). Everything after reads these, so each tier runs, and posts its
+          # status, in one half only.
+          if ($env:HALF -eq 'cloud') { $suite = $false; $signIn = $false }
+          else { $entra = $false; $entraConnector = $false; $entraConnectorScenarios = ''; $entraHybrid = $false }
           "entra_hybrid=$($entraHybrid.ToString().ToLowerInvariant())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "entra_connector_scenarios=$entraConnectorScenarios" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "suite=$($suite.ToString().ToLowerInvariant())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
@@ -492,13 +513,11 @@ jobs:
       # module, which is tested; see test/integration/ad-lab/LabDomainController.Tests.ps1.
       - name: Summarise the run
         id: summary
-        if: ${{ always() }}
+        if: ${{ always() && matrix.half == 'lab' }}
         env:
           SUITE_OUTCOME: ${{ steps.suite.outcome }}
           PROBES_OUTCOME: ${{ steps.probes.outcome }}
           SIGN_IN_OUTCOME: ${{ steps.sign_in.outcome }}
-          ENTRA_OUTCOME: ${{ steps.entra.outcome }}
-          ENTRA_CONNECTOR_OUTCOME: ${{ steps.entra_connector.outcome }}
           SCENARIO_INPUT: ${{ inputs.scenario }}
         run: |
           Import-Module ./test/integration/ad-lab/guest/LabDomainController.psm1 -Force
@@ -521,7 +540,7 @@ jobs:
             $lines += 'Failed scenarios: ' + (($summary.FailedScenarios | ForEach-Object { "``$_``" }) -join ', ')
           }
           $lines += ''
-          $lines += "Suite: $env:SUITE_OUTCOME. Probes: $env:PROBES_OUTCOME. AD FS sign-in checks: $env:SIGN_IN_OUTCOME. Entra ID sign-in checks: $env:ENTRA_OUTCOME. Entra ID Connector checks: $env:ENTRA_CONNECTOR_OUTCOME."
+          $lines += "Suite: $env:SUITE_OUTCOME. Probes: $env:PROBES_OUTCOME. AD FS sign-in checks: $env:SIGN_IN_OUTCOME. The Entra ID and hybrid checks run in the jim-ad-lab-cloud job."
 
           # The four-hour target (see Timing), for full runs only: one scenario run by hand has no target.
           if ($env:JIM_AD_LAB_RUN_STARTED -and ($env:GITHUB_EVENT_NAME -eq 'schedule' -or $env:SCENARIO_INPUT -in @('', 'All'))) {
@@ -575,7 +594,7 @@ jobs:
         if: ${{ always() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with:
-          name: jim-ad-lab-results-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ matrix.label }}-results-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             test/integration/results/
             !test/integration/results/README.md

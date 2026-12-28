@@ -588,6 +588,12 @@ the VM's Notes, and every other script refuses a VM without it.
 The runner VM (`jim-ad-lab-runner`, Ubuntu, GitHub runner `<host>-jim-ad-lab`) is built and configured from the
 `TetronIO/ci-runners` repository (`docs/hyperv-host.md`), not from this folder.
 
+A second runner VM (`jim-ad-lab-runner-2`, label `jim-ad-lab-cloud`) runs the Entra ID sign-in, Entra ID Connector and
+hybrid checks (Scenarios 035 to 038) while the first runs the suite (#3396). That is safe only because those scenarios
+use no machine the lab reverts or stops: `Get-ActiveDirectoryLabInstance` gives them none. **A scenario moved to that
+half, or one of these given a domain controller, the AD FS server or an Exchange server, would pull it from under the
+suite**; move it back to the first half in `ad-lab.yml` first.
+
 The lab has no DNS the VM can use, so the VM resolves the lab servers from a marked block in its `/etc/hosts`
 (`dc1.panoply.local`, `dc1.resurgam.local`, `dc1.gentian.local`, `ex1.panoply.local` and `ex1`, `ex1.resurgam.local`),
 written by ci-runners' `scripts/runners/write-jim-ad-lab-hosts.sh`. **A lab server added here, or moved to a new
