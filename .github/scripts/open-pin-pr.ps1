@@ -177,6 +177,38 @@ function Get-BotPrJson {
     return $json.Trim()
 }
 
+# The bytes `git add` would store for a working-tree file, base64 encoded. The API
+# stores what it is sent, without the conversions .gitattributes asks for, so
+# sending the working-tree bytes would commit a *.ps1 (checked out with CRLF,
+# stored with LF) as a change to every line, as #3424 did. git applies the
+# conversion itself, so this holds whatever attributes a file has.
+function Get-StoredContentBase64 {
+    param([string]$Path)
+
+    $blob = git hash-object -w --path $Path -- $Path
+    if ($LASTEXITCODE -ne 0 -or -not $blob) { throw "git could not hash $Path." }
+
+    # Read through a process stream, not the pipeline, which would decode the
+    # output as text and split it into lines, losing the exact bytes.
+    $start = [Diagnostics.ProcessStartInfo]::new('git')
+    foreach ($argument in 'cat-file', 'blob', $blob) { $start.ArgumentList.Add($argument) }
+    $start.WorkingDirectory = (Get-Location).ProviderPath
+    $start.RedirectStandardOutput = $true
+    $start.UseShellExecute = $false
+
+    $process = [Diagnostics.Process]::Start($start)
+    $content = [IO.MemoryStream]::new()
+    try {
+        $process.StandardOutput.BaseStream.CopyTo($content)
+        $process.WaitForExit()
+        if ($process.ExitCode -ne 0) { throw "git could not read back the stored content of $Path ($blob)." }
+        return [Convert]::ToBase64String($content.ToArray())
+    } finally {
+        $content.Dispose()
+        $process.Dispose()
+    }
+}
+
 $ghBaseArgs = @('--repo', $Repository)
 
 # --- Nothing to propose ------------------------------------------------------
@@ -221,7 +253,7 @@ $prBody
 $additions = foreach ($path in $changed) {
     @{
         path     = $path
-        contents = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path (Get-Location) $path)))
+        contents = Get-StoredContentBase64 -Path $path
     }
 }
 
