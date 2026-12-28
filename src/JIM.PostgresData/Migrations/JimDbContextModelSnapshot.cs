@@ -3188,6 +3188,15 @@ namespace JIM.PostgresData.Migrations
                     b.Property<int>("CreatedByType")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("DefaultSortAttributeId")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("DefaultSortDescending")
+                        .HasColumnType("boolean");
+
+                    b.Property<int?>("DefaultSortProperty")
+                        .HasColumnType("integer");
+
                     b.Property<bool>("IsDefaultForMetaverseObjectType")
                         .HasColumnType("boolean");
 
@@ -3219,9 +3228,15 @@ namespace JIM.PostgresData.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("DefaultSortAttributeId");
+
                     b.HasIndex("MetaverseObjectTypeId");
 
                     b.HasIndex("Uri");
+
+                    b.HasIndex(new[] { "MetaverseObjectTypeId" }, "IX_PredefinedSearches_DefaultPerObjectType")
+                        .IsUnique()
+                        .HasFilter("\"IsDefaultForMetaverseObjectType\"");
 
                     b.ToTable("PredefinedSearches");
                 });
@@ -3284,7 +3299,10 @@ namespace JIM.PostgresData.Migrations
                     b.Property<long?>("LongValue")
                         .HasColumnType("bigint");
 
-                    b.Property<int>("MetaverseAttributeId")
+                    b.Property<int?>("MetaverseAttributeId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("ObjectProperty")
                         .HasColumnType("integer");
 
                     b.Property<int?>("PredefinedSearchCriteriaGroupId")
@@ -3311,7 +3329,10 @@ namespace JIM.PostgresData.Migrations
 
                     b.HasIndex("PredefinedSearchCriteriaGroupId");
 
-                    b.ToTable("PredefinedSearchCriteria");
+                    b.ToTable("PredefinedSearchCriteria", t =>
+                        {
+                            t.HasCheckConstraint("CK_PredefinedSearchCriteria_OneAttributeOrDate", "(\"MetaverseAttributeId\" IS NOT NULL)::int + (\"ObjectProperty\" IS NOT NULL)::int = 1");
+                        });
                 });
 
             modelBuilder.Entity("JIM.Models.Search.PredefinedSearchCriteriaGroup", b =>
@@ -6663,11 +6684,18 @@ namespace JIM.PostgresData.Migrations
 
             modelBuilder.Entity("JIM.Models.Search.PredefinedSearch", b =>
                 {
+                    b.HasOne("JIM.Models.Core.MetaverseAttribute", "DefaultSortAttribute")
+                        .WithMany()
+                        .HasForeignKey("DefaultSortAttributeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("JIM.Models.Core.MetaverseObjectType", "MetaverseObjectType")
                         .WithMany("PredefinedSearches")
                         .HasForeignKey("MetaverseObjectTypeId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("DefaultSortAttribute");
 
                     b.Navigation("MetaverseObjectType");
                 });
@@ -6696,8 +6724,7 @@ namespace JIM.PostgresData.Migrations
                     b.HasOne("JIM.Models.Core.MetaverseAttribute", "MetaverseAttribute")
                         .WithMany()
                         .HasForeignKey("MetaverseAttributeId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Cascade);
 
                     b.HasOne("JIM.Models.Search.PredefinedSearchCriteriaGroup", null)
                         .WithMany("Criteria")

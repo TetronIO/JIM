@@ -8654,3 +8654,22 @@ html[lang] .jim-option-stack .jim-option-notice {
     flex-direction: column;
     gap: var(--jim-space-caption);
 }
+
+/* The reorderable column list of a Predefined Search's editor (#3401): a framed list, a hairline between rows. */
+.jim-column-list {
+    border: 1px solid var(--mud-palette-lines-default);
+}
+
+.jim-column-list .mud-drop-item:not(:last-child) .jim-column-row {
+    border-block-end: 1px solid var(--mud-palette-lines-default);
+}
+
+.jim-column-list .mud-drop-item-draggable {
+    cursor: grab;
+}
+
+/* A reorderable list starts with an invisible drop target, which MudBlazor lays over the top of the first row, where it
+   takes the clicks meant for that row's controls. It is needed only while a row is being dragged. */
+:is(.jim-column-list, .apt-list-frame) .mud-drop-zone:not(:has(.jim-column-dragging, .apt-row-dragging)) > .mud-drop-item-preview-start {
+    pointer-events: none;
+}

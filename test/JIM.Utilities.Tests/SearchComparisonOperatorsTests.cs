@@ -271,4 +271,18 @@ public class SearchComparisonOperatorsTests
         Assert.That(SearchComparisonOperators.ValidatePattern(new string('a', SearchComparisonOperators.MaximumPatternLength + 1)),
             Does.Contain("longer than"));
     }
+
+    [Test]
+    public void ForObjectDates_IsEveryDateTimeOperatorButEquality()
+    {
+        var dateTime = SearchComparisonOperators.ValidOperatorsFor(AttributeDataType.DateTime, CriterionContext.PredefinedSearch);
+
+        Assert.That(SearchComparisonOperators.ForObjectDates, Is.EqualTo(new[]
+        {
+            SearchComparisonType.LessThan, SearchComparisonType.LessThanOrEquals, SearchComparisonType.GreaterThan,
+            SearchComparisonType.GreaterThanOrEquals, SearchComparisonType.HasValue, SearchComparisonType.HasNoValue
+        }));
+        Assert.That(SearchComparisonOperators.ForObjectDates, Is.SubsetOf(dateTime));
+    }
+
 }

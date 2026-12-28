@@ -3,15 +3,20 @@
 
 using JIM.Data.Repositories;
 using JIM.Models.Core;
+using JIM.Models.Exceptions;
 using JIM.Models.Search;
 using JIM.Models.Search.DTOs;
 using JIM.Models.Utility;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using System.Linq.Expressions;
 namespace JIM.PostgresData.Repositories;
 
 public class SearchRepository : ISearchRepository
 {
+    /// <summary>The shadow foreign key from a result column to its Metaverse Attribute.</summary>
+    private const string ColumnAttributeForeignKey = "MetaverseAttributeId";
+
     private PostgresDataRepository Repository { get; }
 
     internal SearchRepository(PostgresDataRepository dataRepository)
@@ -79,6 +84,7 @@ public class SearchRepository : ISearchRepository
             Include(q => q.Attributes).
             ThenInclude(a => a.MetaverseAttribute).
             Include(q => q.MetaverseObjectType).
+            Include(q => q.DefaultSortAttribute).
             SingleOrDefaultAsync(predicate);
 
         // Criteria groups nest to any depth, which no Include chain can express; see PredefinedSearchCriteriaTreeLoader.
@@ -94,10 +100,184 @@ public class SearchRepository : ISearchRepository
             .SingleOrDefaultAsync(ps => ps.Id == id);
     }
 
+    public async Task<PredefinedSearch?> GetPredefinedSearchWithColumnsAsync(int id)
+    {
+        return await Repository.Database.PredefinedSearches
+            .AsNoTracking()
+            .Include(s => s.MetaverseObjectType)
+            .Include(s => s.Attributes)
+            .ThenInclude(a => a.MetaverseAttribute)
+            .SingleOrDefaultAsync(s => s.Id == id);
+    }
+
     public async Task UpdatePredefinedSearchAsync(PredefinedSearch predefinedSearch)
     {
-        Repository.Database.PredefinedSearches.Update(predefinedSearch);
-        await Repository.Database.SaveChangesAsync();
+        // The search's own values only: whatever graph the caller's object carries is not this method's to write, and
+        // the Metaverse Object Type's foreign key, which the object does not hold, keeps its stored value.
+        var stored = await Repository.Database.PredefinedSearches.AsTracking().SingleAsync(s => s.Id == predefinedSearch.Id);
+        Repository.Database.RequireTracked(stored, nameof(UpdatePredefinedSearchAsync), Remedy);
+        Repository.Database.Entry(stored).CurrentValues.SetValues(predefinedSearch);
+        await SaveOrForgetAsync(stored, []);
+    }
+
+    public async Task UpdatePredefinedSearchAsync(PredefinedSearch predefinedSearch, IReadOnlyList<int> columnAttributeIds)
+    {
+        var context = Repository.Database;
+        var stored = await context.PredefinedSearches
+            .AsTracking()
+            .Include(q => q.Attributes)
+            .SingleAsync(q => q.Id == predefinedSearch.Id);
+        context.RequireTracked(stored, nameof(UpdatePredefinedSearchAsync),
+            "Load the stored Predefined Search with AsTracking() before copying the changes onto it.");
+        context.Entry(stored).CurrentValues.SetValues(predefinedSearch);
+
+        // A column that stays keeps its row, so only its position is written.
+        var existing = stored.Attributes.ToList();
+        var written = new List<PredefinedSearchAttribute>(existing);
+        for (var position = 0; position < columnAttributeIds.Count; position++)
+        {
+            var attributeId = columnAttributeIds[position];
+            var column = existing.FirstOrDefault(c => (int?)context.Entry(c).Property(ColumnAttributeForeignKey).CurrentValue == attributeId);
+            if (column != null)
+            {
+                existing.Remove(column);
+                column.Position = position;
+                continue;
+            }
+
+            column = new PredefinedSearchAttribute { PredefinedSearch = stored, Position = position };
+            context.PredefinedSearchAttributes.Add(column);
+            context.Entry(column).Property(ColumnAttributeForeignKey).CurrentValue = attributeId;
+            written.Add(column);
+        }
+        context.PredefinedSearchAttributes.RemoveRange(existing);
+
+        // One save, so the search and its columns change in one transaction or not at all.
+        await SaveOrForgetAsync(stored, written);
+    }
+
+    public async Task CreatePredefinedSearchAsync(PredefinedSearch predefinedSearch, int metaverseObjectTypeId, IReadOnlyList<int> columnAttributeIds)
+    {
+        var context = Repository.Database;
+        var stored = new PredefinedSearch();
+        context.Entry(stored).CurrentValues.SetValues(predefinedSearch);
+        var columns = columnAttributeIds.Select((_, position) => new PredefinedSearchAttribute { Position = position }).ToList();
+        stored.Attributes = [.. columns];
+        context.PredefinedSearches.Add(stored);
+        context.Entry(stored).Property("MetaverseObjectTypeId").CurrentValue = metaverseObjectTypeId;
+        for (var i = 0; i < columns.Count; i++)
+            context.Entry(columns[i]).Property(ColumnAttributeForeignKey).CurrentValue = columnAttributeIds[i];
+
+        // New entities with scalar values only: the caller's groups and criteria may carry their Metaverse Attribute,
+        // which adding them as they are would try to insert again.
+        stored.CriteriaGroups.AddRange(predefinedSearch.CriteriaGroups.Select(CopyForInsert));
+
+        await SaveOrForgetAsync(stored, columns);
+        predefinedSearch.Id = stored.Id;
+    }
+
+    public Task CreatePredefinedSearchAsync(PredefinedSearch predefinedSearch, int metaverseObjectTypeId,
+        IReadOnlyList<int> columnAttributeIds, PredefinedSearch displacedDefault) =>
+        TakeDefaultAsync(displacedDefault, () => CreatePredefinedSearchAsync(predefinedSearch, metaverseObjectTypeId, columnAttributeIds));
+
+    public Task UpdatePredefinedSearchAsync(PredefinedSearch predefinedSearch, IReadOnlyList<int>? columnAttributeIds,
+        PredefinedSearch displacedDefault) =>
+        TakeDefaultAsync(displacedDefault, () => columnAttributeIds == null
+            ? UpdatePredefinedSearchAsync(predefinedSearch)
+            : UpdatePredefinedSearchAsync(predefinedSearch, columnAttributeIds));
+
+    /// <summary>
+    /// Saves the search that stops being the default and then runs <paramref name="write"/>, in one transaction. In
+    /// that order, because the unique index is checked as each row is written.
+    /// </summary>
+    private async Task TakeDefaultAsync(PredefinedSearch displacedDefault, Func<Task> write)
+    {
+        var context = Repository.Database;
+        await using var transaction = context.Database.CurrentTransaction == null
+            ? await context.Database.BeginTransactionAsync()
+            : null;
+
+        var stored = await context.PredefinedSearches.AsTracking().SingleAsync(s => s.Id == displacedDefault.Id);
+        context.RequireTracked(stored, nameof(TakeDefaultAsync), Remedy);
+        context.Entry(stored).CurrentValues.SetValues(displacedDefault);
+
+        var saved = false;
+        try
+        {
+            await context.SaveChangesAsync();
+            await write();
+            if (transaction != null)
+                await transaction.CommitAsync();
+            saved = true;
+        }
+        finally
+        {
+            // Rolled back: the tracked copy no longer says what the database holds.
+            if (!saved)
+                context.Entry(stored).State = EntityState.Detached;
+        }
+    }
+
+    private static PredefinedSearchCriteriaGroup CopyForInsert(PredefinedSearchCriteriaGroup group) => new()
+    {
+        Type = group.Type,
+        Position = group.Position,
+        Criteria = group.Criteria.Select(c => new PredefinedSearchCriteria
+        {
+            MetaverseAttributeId = c.MetaverseAttributeId,
+            ObjectProperty = c.ObjectProperty,
+            ComparisonType = c.ComparisonType,
+            StringValue = c.StringValue,
+            IntValue = c.IntValue,
+            LongValue = c.LongValue,
+            DecimalValue = c.DecimalValue,
+            DateTimeValue = c.DateTimeValue,
+            BoolValue = c.BoolValue,
+            GuidValue = c.GuidValue,
+            CaseSensitive = c.CaseSensitive,
+            ValueMode = c.ValueMode,
+            RelativeCount = c.RelativeCount,
+            RelativeUnit = c.RelativeUnit,
+            RelativeDirection = c.RelativeDirection
+        }).ToList(),
+        ChildGroups = group.ChildGroups.Select(CopyForInsert).ToList()
+    };
+
+    public async Task<bool> DeletePredefinedSearchAsync(int id)
+    {
+        var context = Repository.Database;
+        var stored = await context.PredefinedSearches.AsTracking().SingleOrDefaultAsync(q => q.Id == id);
+        if (stored == null)
+            return false;
+
+        context.RequireTracked(stored, nameof(DeletePredefinedSearchAsync), "Load the stored Predefined Search with AsTracking() before removing it.");
+
+        // The database cascades to the search's columns, criteria groups and criteria.
+        context.PredefinedSearches.Remove(stored);
+        await context.SaveChangesAsync();
+        return true;
+    }
+
+    /// <summary>
+    /// Saves a search and its columns. A URI another write took first leaves nothing pending, so that the Activity
+    /// recording the refusal can still be saved on the same context.
+    /// </summary>
+    private async Task SaveOrForgetAsync(PredefinedSearch search, List<PredefinedSearchAttribute> columns)
+    {
+        try
+        {
+            await Repository.Database.SaveChangesAsync();
+        }
+        catch (NameNotUniqueException ex)
+        {
+            foreach (var column in columns)
+                Repository.Database.Entry(column).State = EntityState.Detached;
+            Repository.Database.Entry(search).State = EntityState.Detached;
+
+            if (ex.InnerException?.InnerException is PostgresException { ConstraintName: NameIndexes.PredefinedSearchDefault })
+                throw new PredefinedSearchDefaultNotUniqueException(ex.Message, ex);
+            throw;
+        }
     }
 
     #region predefined search criteria groups
@@ -107,7 +287,7 @@ public class SearchRepository : ISearchRepository
         return await Repository.Database.PredefinedSearchCriteriaGroups
             .AsSplitQuery()
             .Include(g => g.Criteria)
-            .ThenInclude(c => c.MetaverseAttribute)
+            .ThenInclude(c => c.MetaverseAttribute!)
             .Include(g => g.ChildGroups)
             .Include(g => g.ParentGroup)
             .SingleOrDefaultAsync(g => g.Id == groupId);
@@ -197,7 +377,7 @@ public class SearchRepository : ISearchRepository
     public async Task<PredefinedSearchCriteria?> GetPredefinedSearchCriterionAsync(int criterionId)
     {
         return await Repository.Database.PredefinedSearchCriteria
-            .Include(c => c.MetaverseAttribute)
+            .Include(c => c.MetaverseAttribute!)
             .SingleOrDefaultAsync(c => c.Id == criterionId);
     }
 
@@ -212,7 +392,7 @@ public class SearchRepository : ISearchRepository
 
         Repository.Database.RequireTracked(group, nameof(CreatePredefinedSearchCriterionAsync), Remedy);
         // Persist via the FK scalar only; the navigation is ignored so EF does not try to re-insert the attribute.
-        criterion.MetaverseAttribute = null!;
+        criterion.MetaverseAttribute = null;
         group.Criteria.Add(criterion);
         await Repository.Database.SaveChangesAsync();
         return criterion;
@@ -227,6 +407,7 @@ public class SearchRepository : ISearchRepository
         Repository.Database.RequireTracked(existing, nameof(UpdatePredefinedSearchCriterionAsync), Remedy);
         existing.ComparisonType = criterion.ComparisonType;
         existing.MetaverseAttributeId = criterion.MetaverseAttributeId;
+        existing.ObjectProperty = criterion.ObjectProperty;
         existing.StringValue = criterion.StringValue;
         existing.IntValue = criterion.IntValue;
         existing.LongValue = criterion.LongValue;

@@ -1528,4 +1528,19 @@
   <data name="ProvisioningHeldWouldNot" xml:space="preserve">
     <value>würde eine Synchronisierung es weder verknüpfen noch bereitstellen</value>
   </data>
+  <data name="SearchCreating" xml:space="preserve">
+    <value>Vordefinierte Suche „{0}“ wird erstellt</value>
+  </data>
+  <data name="PredefinedSearchCreated" xml:space="preserve">
+    <value>Vordefinierte Suche „{0}“ erstellt</value>
+  </data>
+  <data name="SearchDeleting" xml:space="preserve">
+    <value>Vordefinierte Suche „{0}“ wird gelöscht</value>
+  </data>
+  <data name="PredefinedSearchDeleted" xml:space="preserve">
+    <value>Vordefinierte Suche „{0}“ gelöscht</value>
+  </data>
+  <data name="PredefinedSearchDefaultRemoved" xml:space="preserve">
+    <value>Vordefinierte Suche „{0}“ aktualisiert: Sie ist nicht mehr die Standardsuche ihres Metaverse-Objekttyps, weil es jetzt „{1}“ ist</value>
+  </data>
 </root>

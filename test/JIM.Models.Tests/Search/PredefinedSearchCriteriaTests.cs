@@ -3,7 +3,9 @@
 
 using System;
 using System.Globalization;
+using System.Linq;
 using JIM.Models.Core;
+using JIM.Models.Core.DTOs;
 using JIM.Models.Search;
 using NUnit.Framework;
 
@@ -102,6 +104,32 @@ public class PredefinedSearchCriteriaTests
         var id = Guid.NewGuid();
         criterion.GuidValue = id;
         Assert.That(criterion.ToString(), Is.EqualTo("Guid: " + id));
+    }
+
+    [TestCase(MetaverseObjectProperty.Created)]
+    [TestCase(MetaverseObjectProperty.LastUpdated)]
+    public void GetAttributeDataType_ForAnObjectDate_IsDateTime(MetaverseObjectProperty property)
+    {
+        var criterion = new PredefinedSearchCriteria { ObjectProperty = property };
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(criterion.GetAttributeDataType(), Is.EqualTo(AttributeDataType.DateTime));
+            Assert.That(criterion.GetAttributeName(), Is.EqualTo(property.ToString()));
+        }
+    }
+
+    [TestCase(MetaverseObjectProperty.Created, MetaverseObjectHeader.CreatedSortKey)]
+    [TestCase(MetaverseObjectProperty.LastUpdated, MetaverseObjectHeader.UpdatedSortKey)]
+    public void ToSortKey_EachObjectDate_NamesItsListColumn(MetaverseObjectProperty property, string sortKey)
+    {
+        Assert.That(property.ToSortKey(), Is.EqualTo(sortKey));
+    }
+
+    [Test]
+    public void ToSortKey_EveryMember_HasAKey()
+    {
+        Assert.That(Enum.GetValues<MetaverseObjectProperty>().Select(p => p.ToSortKey()), Is.Unique);
     }
 
     [Test]

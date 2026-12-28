@@ -95,26 +95,20 @@
   <data name="DisabledSearchesHint" xml:space="preserve">
     <value>Les recherches désactivées n’apparaissent pas dans le portail.</value>
   </data>
-  <data name="MetaverseAttributes" xml:space="preserve">
-    <value>Attributs Metaverse</value>
-  </data>
-  <data name="MetaverseAttributesIntro" xml:space="preserve">
-    <value>Ces attributs seront affichés dans les résultats de la recherche :</value>
-  </data>
   <data name="Criteria" xml:space="preserve">
     <value>Critères</value>
   </data>
   <data name="CriteriaIntro" xml:space="preserve">
-    <value>Les critères filtrent les objets renvoyés par cette recherche. Tous les critères sont combinés avec ET.</value>
+    <value>Un objet est affiché lorsqu’il correspond à l’un de ces groupes.</value>
   </data>
   <data name="AddCriteriaGroup" xml:space="preserve">
     <value>Ajouter un groupe de critères</value>
   </data>
   <data name="NoCriteriaAlert" xml:space="preserve">
-    <value>Cette recherche n’a aucun critère ; elle renvoie tous les objets {0}. Ajoutez un groupe de critères pour commencer à filtrer.</value>
+    <value>Aucun critère : cette recherche affiche tous les objets de type {0}.</value>
   </data>
   <data name="BuiltInCriteriaTooltip" xml:space="preserve">
-    <value>Les recherches prédéfinies intégrées ne peuvent pas être modifiées</value>
+    <value>Les critères d’une recherche intégrée ne peuvent pas être modifiés</value>
   </data>
   <data name="LogicType" xml:space="preserve">
     <value>Type de logique</value>
@@ -133,9 +127,6 @@
   </data>
   <data name="MetaverseAttribute" xml:space="preserve">
     <value>Attribut Metaverse</value>
-  </data>
-  <data name="SelectMetaverseAttribute" xml:space="preserve">
-    <value>Veuillez sélectionner un attribut Metaverse</value>
   </data>
   <data name="ComparisonType" xml:space="preserve">
     <value>Type de comparaison</value>
@@ -193,5 +184,209 @@
   </data>
   <data name="DeleteCriteriaFailed" xml:space="preserve">
     <value>Échec de la suppression du critère : {0}</value>
+  </data>
+  <data name="NewSearch" xml:space="preserve">
+    <value>Nouvelle recherche prédéfinie</value>
+  </data>
+  <data name="HeadingNew" xml:space="preserve">
+    <value>Nouvelle</value>
+  </data>
+  <data name="UriHelper" xml:space="preserve">
+    <value>La liste s’ouvre à l’adresse {0}</value>
+  </data>
+  <data name="NameRequired" xml:space="preserve">
+    <value>Le nom est obligatoire.</value>
+  </data>
+  <data name="UriRequired" xml:space="preserve">
+    <value>L’URI est obligatoire.</value>
+  </data>
+  <data name="UriFormat" xml:space="preserve">
+    <value>Utilisez des lettres minuscules, des chiffres et des traits d’union isolés.</value>
+  </data>
+  <data name="UriTooLong" xml:space="preserve">
+    <value>Utilisez {0} caractères au maximum.</value>
+  </data>
+  <data name="UriReserved" xml:space="preserve">
+    <value>Cet URI est réservé. Choisissez-en un autre.</value>
+  </data>
+  <data name="NameTaken" xml:space="preserve">
+    <value>Une recherche prédéfinie nommée « {0} » existe déjà.</value>
+  </data>
+  <data name="UriTaken" xml:space="preserve">
+    <value>Une recherche prédéfinie avec l’URI « {0} » existe déjà.</value>
+  </data>
+  <data name="ObjectTypeHelper" xml:space="preserve">
+    <value>Ne peut pas être modifié une fois la recherche créée.</value>
+  </data>
+  <data name="ObjectTypeFixedHelper" xml:space="preserve">
+    <value>Ne peut pas être modifié.</value>
+  </data>
+  <data name="ObjectTypeRequired" xml:space="preserve">
+    <value>Le type d’objet est obligatoire.</value>
+  </data>
+  <data name="UseAsDefault" xml:space="preserve">
+    <value>Utiliser comme liste par défaut pour {0}</value>
+  </data>
+  <data name="UseAsDefaultHint" xml:space="preserve">
+    <value>Affichée à l’ouverture de {0}.</value>
+  </data>
+  <data name="ChooseListedObjects" xml:space="preserve">
+    <value>Choisissez les {0} à afficher.</value>
+  </data>
+  <data name="CriteriaNeedObjectType" xml:space="preserve">
+    <value>Choisissez un type d’objet pour ajouter des critères.</value>
+  </data>
+  <data name="ColumnsNeedObjectType" xml:space="preserve">
+    <value>Choisissez un type d’objet pour choisir les colonnes.</value>
+  </data>
+  <data name="ColumnsAndSort" xml:space="preserve">
+    <value>Colonnes et tri</value>
+  </data>
+  <data name="ColumnsAndSortIntro" xml:space="preserve">
+    <value>Ce que la liste affiche et l’ordre dans lequel elle s’ouvre.</value>
+  </data>
+  <data name="Columns" xml:space="preserve">
+    <value>Colonnes</value>
+  </data>
+  <data name="ColumnsIntro" xml:space="preserve">
+    <value>Affichées dans la liste dans cet ordre, suivies des colonnes Créé et Mis à jour.</value>
+  </data>
+  <data name="ReorderCaption" xml:space="preserve">
+    <value>Faites glisser pour réordonner. Les colonnes Créé et Mis à jour sont toujours affichées en dernier.</value>
+  </data>
+  <data name="RemoveColumn" xml:space="preserve">
+    <value>Retirer la colonne</value>
+  </data>
+  <data name="RemoveColumnAriaLabel" xml:space="preserve">
+    <value>Retirer la colonne {0}</value>
+  </data>
+  <data name="MoveColumnUpAriaLabel" xml:space="preserve">
+    <value>Monter la colonne {0}</value>
+  </data>
+  <data name="MoveColumnDownAriaLabel" xml:space="preserve">
+    <value>Descendre la colonne {0}</value>
+  </data>
+  <data name="AddColumn" xml:space="preserve">
+    <value>Ajouter une colonne</value>
+  </data>
+  <data name="ColumnsRequired" xml:space="preserve">
+    <value>Ajoutez au moins une colonne.</value>
+  </data>
+  <data name="DefaultSort" xml:space="preserve">
+    <value>Tri par défaut</value>
+  </data>
+  <data name="DefaultSortHelper" xml:space="preserve">
+    <value>L’ordre dans lequel la liste s’ouvre. Les lecteurs peuvent toujours trier par n’importe quelle colonne.</value>
+  </data>
+  <data name="SortDirection" xml:space="preserve">
+    <value>Sens</value>
+  </data>
+  <data name="Ascending" xml:space="preserve">
+    <value>Croissant</value>
+  </data>
+  <data name="Descending" xml:space="preserve">
+    <value>Décroissant</value>
+  </data>
+  <data name="SortByImplicitDisplayName" xml:space="preserve">
+    <value>Nom d’affichage (hors colonnes)</value>
+  </data>
+  <data name="SortEarliestFirst" xml:space="preserve">
+    <value>Date la plus ancienne en premier.</value>
+  </data>
+  <data name="SortLatestFirst" xml:space="preserve">
+    <value>Date la plus récente en premier.</value>
+  </data>
+  <data name="SortAToZ" xml:space="preserve">
+    <value>De A à Z.</value>
+  </data>
+  <data name="SortZToA" xml:space="preserve">
+    <value>De Z à A.</value>
+  </data>
+  <data name="SortLowestFirst" xml:space="preserve">
+    <value>Du plus petit au plus grand.</value>
+  </data>
+  <data name="SortHighestFirst" xml:space="preserve">
+    <value>Du plus grand au plus petit.</value>
+  </data>
+  <data name="SortNoFirst" xml:space="preserve">
+    <value>Non avant Oui.</value>
+  </data>
+  <data name="SortYesFirst" xml:space="preserve">
+    <value>Oui avant Non.</value>
+  </data>
+  <data name="SortSummaryAscending" xml:space="preserve">
+    <value>{0}, croissant</value>
+  </data>
+  <data name="SortSummaryDescending" xml:space="preserve">
+    <value>{0}, décroissant</value>
+  </data>
+  <data name="CreateSearch" xml:space="preserve">
+    <value>Créer la recherche prédéfinie</value>
+  </data>
+  <data name="SearchCreated" xml:space="preserve">
+    <value>Recherche prédéfinie {0} créée.</value>
+  </data>
+  <data name="CreateFailed" xml:space="preserve">
+    <value>Échec de la création de la recherche prédéfinie : {0}</value>
+  </data>
+  <data name="LeaveCreateBody" xml:space="preserve">
+    <value>La nouvelle recherche prédéfinie n’a pas été créée. Si vous quittez cette page, votre saisie est perdue.</value>
+  </data>
+  <data name="ChangeTypeTitle" xml:space="preserve">
+    <value>Changer le type d’objet ?</value>
+  </data>
+  <data name="ChangeTypeBody" xml:space="preserve">
+    <value>Changer le type d’objet réinitialise les critères et les colonnes que vous avez choisis.</value>
+  </data>
+  <data name="ChangeTypeConfirm" xml:space="preserve">
+    <value>Changer et réinitialiser</value>
+  </data>
+  <data name="OpenList" xml:space="preserve">
+    <value>Ouvrir la liste</value>
+  </data>
+  <data name="OpenListDisabledTooltip" xml:space="preserve">
+    <value>Activez la recherche pour ouvrir sa liste.</value>
+  </data>
+  <data name="EditTitle" xml:space="preserve">
+    <value>Modifier la recherche prédéfinie : {0}</value>
+  </data>
+  <data name="BuiltInEditInfo" xml:space="preserve">
+    <value>Cette recherche est intégrée. Vous pouvez modifier ses colonnes et son tri par défaut, mais pas son nom, son URI, son type d’objet ni ses critères.</value>
+  </data>
+  <data name="UriChangeWarning" xml:space="preserve">
+    <value>Les liens et les favoris vers l’ancienne adresse cesseront de fonctionner.</value>
+  </data>
+  <data name="SearchUpdated" xml:space="preserve">
+    <value>Recherche prédéfinie {0} mise à jour.</value>
+  </data>
+  <data name="SearchDeleted" xml:space="preserve">
+    <value>Recherche prédéfinie {0} supprimée.</value>
+  </data>
+  <data name="DeleteTitle" xml:space="preserve">
+    <value>Supprimer la recherche prédéfinie</value>
+  </data>
+  <data name="DeleteBody" xml:space="preserve">
+    <value>Supprimer {0} ? Les liens et les favoris vers cette liste cesseront de fonctionner. Les {1} qu’elle contient ne sont pas concernés.</value>
+  </data>
+  <data name="DeleteDefaultBody" xml:space="preserve">
+    <value>Il s’agit de la liste par défaut pour {0} : {0} n’en aura plus.</value>
+  </data>
+  <data name="DeleteFailed" xml:space="preserve">
+    <value>Échec de la suppression de la recherche prédéfinie : {0}</value>
+  </data>
+  <data name="FilterBy" xml:space="preserve">
+    <value>Filtrer par</value>
+  </data>
+  <data name="SelectFilterBy" xml:space="preserve">
+    <value>Veuillez sélectionner un attribut ou une date de l’objet</value>
+  </data>
+  <data name="ObjectDatesHeading" xml:space="preserve">
+    <value>Dates de l’objet</value>
+  </data>
+  <data name="MetaverseAttributesHeading" xml:space="preserve">
+    <value>Attributs Metaverse</value>
+  </data>
+  <data name="ObjectDate" xml:space="preserve">
+    <value>Date de l’objet</value>
   </data>
 </root>

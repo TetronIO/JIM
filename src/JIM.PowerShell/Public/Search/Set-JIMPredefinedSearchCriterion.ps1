@@ -7,7 +7,7 @@ function Set-JIMPredefinedSearchCriterion {
         Updates a criterion on a Predefined Search criteria group.
 
     .DESCRIPTION
-        Replaces a criterion's attribute, comparison operator and value. This is a full update;
+        Replaces a criterion's attribute or object date, comparison operator and value. This is a full update;
         provide the value carrier that matches the attribute's data type. The operator must be
         applicable to the attribute's data type (see New-JIMPredefinedSearchCriterion).
         Its case sensitivity is kept unless -CaseSensitive is given.
@@ -27,12 +27,17 @@ function Set-JIMPredefinedSearchCriterion {
     .PARAMETER MetaverseAttributeName
         The name of the Metaverse Attribute to compare, instead of its ID.
 
+    .PARAMETER ObjectProperty
+        A date of the Metaverse Object itself to compare, instead of an attribute: Created, or LastUpdated. An object
+        that has never changed since it was created has no LastUpdated value, so only HasNoValue matches it.
+
     .PARAMETER ComparisonType
         The comparison, which must suit the attribute's data type. Text takes Equals, NotEquals, StartsWith,
         NotStartsWith, EndsWith, NotEndsWith, Contains and NotContains; Number, LongNumber, Decimal and DateTime
         take Equals, NotEquals, LessThan, LessThanOrEquals, GreaterThan and GreaterThanOrEquals; Boolean and Guid
         take Equals and NotEquals. Every type also takes HasValue and HasNoValue, which test whether the attribute
-        holds a value at all and take no value.
+        holds a value at all and take no value. An object date (-ObjectProperty) takes LessThan, LessThanOrEquals,
+        GreaterThan, GreaterThanOrEquals, HasValue and HasNoValue.
 
     .PARAMETER StringValue
         The value to compare a Text attribute with.
@@ -49,7 +54,7 @@ function Set-JIMPredefinedSearchCriterion {
         precision.
 
     .PARAMETER DateTimeValue
-        The value to compare a DateTime attribute with, read as UTC.
+        The value to compare a DateTime attribute or an object date with, read as UTC.
 
     .PARAMETER BoolValue
         The value to compare a Boolean attribute with.
@@ -62,7 +67,7 @@ function Set-JIMPredefinedSearchCriterion {
         setting.
 
     .PARAMETER ValueMode
-        For a DateTime attribute: Absolute compares with -DateTimeValue, and is the default; Relative compares with
+        For a DateTime attribute or an object date: Absolute compares with -DateTimeValue, and is the default; Relative compares with
         a date worked out from now, given by -RelativeCount, -RelativeUnit and -RelativeDirection, and cannot be
         combined with -DateTimeValue.
 
@@ -90,6 +95,11 @@ function Set-JIMPredefinedSearchCriterion {
 
         Updates criterion 15 to match Department containing 'Fin'.
 
+    .EXAMPLE
+        Set-JIMPredefinedSearchCriterion -PredefinedSearchId 3 -GroupId 10 -CriterionId 15 -ObjectProperty LastUpdated -ComparisonType HasNoValue
+
+        Updates criterion 15 to match objects that have never changed since they were created.
+
     .LINK
         Get-JIMPredefinedSearchCriteriaGroup
         New-JIMPredefinedSearchCriterion
@@ -113,6 +123,10 @@ function Set-JIMPredefinedSearchCriterion {
 
         [Parameter(Mandatory, ParameterSetName = 'ByName')]
         [string]$MetaverseAttributeName,
+
+        [Parameter(Mandatory, ParameterSetName = 'ByObjectProperty')]
+        [ValidateSet('Created', 'LastUpdated')]
+        [string]$ObjectProperty,
 
         [Parameter(Mandatory)]
         [ValidateSet('Equals', 'NotEquals', 'StartsWith', 'NotStartsWith', 'EndsWith', 'NotEndsWith',
@@ -184,8 +198,13 @@ function Set-JIMPredefinedSearchCriterion {
         }
 
         $body = @{
-            metaverseAttributeId = $attributeId
             comparisonType = $ComparisonType
+        }
+        if ($PSCmdlet.ParameterSetName -eq 'ByObjectProperty') {
+            $body.objectProperty = $ObjectProperty
+        }
+        else {
+            $body.metaverseAttributeId = $attributeId
         }
         if ($PSBoundParameters.ContainsKey('StringValue')) { $body.stringValue = $StringValue }
         if ($PSBoundParameters.ContainsKey('IntValue')) { $body.intValue = $IntValue }
@@ -196,7 +215,7 @@ function Set-JIMPredefinedSearchCriterion {
         if ($PSBoundParameters.ContainsKey('GuidValue')) { $body.guidValue = $GuidValue.ToString() }
         if ($PSBoundParameters.ContainsKey('CaseSensitive')) { $body.caseSensitive = $CaseSensitive }
 
-        # Relative date handling (DateTime attributes only; validated server-side too).
+        # Relative date handling (DateTime attributes and object dates only; validated server-side too).
         $relativeRequested = ($PSBoundParameters.ContainsKey('ValueMode') -and $ValueMode -eq 'Relative') -or
             $PSBoundParameters.ContainsKey('RelativeCount') -or $PSBoundParameters.ContainsKey('RelativeUnit') -or $PSBoundParameters.ContainsKey('RelativeDirection')
         if ($relativeRequested) {

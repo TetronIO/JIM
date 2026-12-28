@@ -71,8 +71,13 @@ function Test-ActiveDirectoryLabFederationScenario {
 }
 
 # The scenario that signs in through the JIM test tenant in Microsoft Entra ID (#2367). It starts JIM with Entra ID as
-# the identity provider (docker-compose.ad-lab-entra.yml) and needs no machine beyond dc-primary.
+# the identity provider (docker-compose.ad-lab-entra.yml).
 $script:AdLabEntraIdScenarios = @(35)
+
+# The scenarios that run against Microsoft Entra ID and use none of the machines the lab reverts: 035 to 037 read no
+# directory, and 038 writes only to the hybrid forest (dc-hybrid), which is never reverted. They must stay that way:
+# ad-lab.yml runs them on a second runner while the suite drives the domain controllers from the first (#3396).
+$script:AdLabCloudScenarios = @(35, 36, 37, 38)
 
 function Test-ActiveDirectoryLabEntraIdScenario {
     <#
@@ -175,6 +180,9 @@ function Get-ActiveDirectoryLabInstance {
         [Nullable[int]]$ScenarioNumber
     )
 
+    if ($ScenarioNumber -in $script:AdLabCloudScenarios) {
+        return [string[]]@()
+    }
     if ($ScenarioNumber -in 2, 8) {
         return [string[]]@('Primary', 'Source', 'Target')
     }

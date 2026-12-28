@@ -45,7 +45,8 @@
     <VirtualisedDataGrid @ref="_grid" T="MetaverseObjectHeader"
                          ContainerId="metaverse-object-list"
                          StateKey="@($"{TypeNameUrlParam}/{PredefinedSearchUri}")"
-                         DefaultSortBy="@Constants.BuiltInAttributes.DisplayName"
+                         DefaultSortBy="@_defaultSort.SortKey"
+                         DefaultSortDescending="_defaultSort.Descending"
                          LoadWindow="LoadWindowAsync"
                          RowClicked="HandleRowClicked"
                          SingularName="@MetaverseObjectType?.Name"
@@ -169,6 +170,9 @@ else if (_isInitialised)
     private VirtualisedDataGrid<MetaverseObjectHeader>? _grid;
     private bool _isInitialised;
 
+    // The order the Predefined Search opens in (#3402); the reader's own sort, and one in the URL, still win.
+    private (string SortKey, bool Descending) _defaultSort;
+
     // Attribute-presence filter (the ?search=hasAttribute:{name} deep link). _hasAttributeName is the parsed token
     // (null when no presence filter is active); _hasAttributeId is its resolved attribute id; _hasAttributeUnknown is
     // true when a name was supplied but no such attribute exists, in which case no object can match.
@@ -189,6 +193,7 @@ else if (_isInitialised)
     {
         // Reset state when parameters change (e.g., navigating between types)
         _isInitialised = false;
+        PredefinedSearch = null;
         _hasAttributeName = null;
         _hasAttributeId = null;
         _hasAttributeUnknown = false;
@@ -244,6 +249,7 @@ else if (_isInitialised)
         if (PredefinedSearch != null)
         {
             PageTitle = PredefinedSearch.Name;
+            _defaultSort = PredefinedSearch.GetDefaultSort();
             // The type's plural, not the search's name, which is not always a noun ("browse for joining soon").
             ObjectTypeName = MetaverseObjectType.PluralName.ToLower();
         }

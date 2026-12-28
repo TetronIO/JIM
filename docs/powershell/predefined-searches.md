@@ -1,6 +1,6 @@
 ---
 title: Predefined Searches
-description: "The cmdlets that list, read and change Predefined Searches, and add, change and remove their criteria."
+description: "The cmdlets that list, read, create, change and delete Predefined Searches, and add, change and remove their criteria."
 type: reference
 audience: automation-author
 ---
@@ -93,6 +93,7 @@ The list and a wildcard `-Uri` return a header per search; `-Id` and a literal `
 | `LastUpdatedByName` | `string` | The display name of the principal that last modified the search. |
 | `Attributes` | `object[]` | The attributes surfaced as columns in the search results, ordered by Position. Each has `Id`, `MetaverseAttributeId`, `MetaverseAttributeName` and `Position`. |
 | `CriteriaGroups` | `object[]` | The criteria groups that filter which objects match the search, ordered by Position. Each has `Id`, `Type`, `Position`, `Criteria` and `ChildGroups`. |
+| `DefaultSort` | `object` | What the search opens sorted by in the portal. Empty when none is set, in which case the list opens by Display Name, ascending. It has `MetaverseAttributeId`, `MetaverseAttributeName`, `ObjectProperty` and `Descending`. |
 <!-- END GENERATED: Get-JIMPredefinedSearch -->
 
 ### Examples
@@ -119,6 +120,127 @@ Get-JIMPredefinedSearch | Where-Object { -not $_.IsEnabled }
 
 ---
 
+## :material-plus-circle-outline: New-JIMPredefinedSearch
+
+Creates a Predefined Search with its columns and criteria, as one change. Without criteria it returns every object of its type, and unless you create it disabled it is live at once. See [Create, change and delete](../configuration/predefined-searches.md#create-change-delete) for the rules a search must meet.
+
+<!-- BEGIN GENERATED: New-JIMPredefinedSearch -->
+### Syntax
+
+```powershell
+# ByTypeIdColumnId (default)
+New-JIMPredefinedSearch -Name <string> -Uri <string> -ObjectTypeId <int> -ColumnAttributeId <int[]> [-DefaultSortAttributeId <int>] [-DefaultSortAttributeName <string>] [-DefaultSortProperty <string>] [-DefaultSortDirection <string>] [-CriteriaGroup <object[]>] [-IsDefaultForMetaverseObjectType <bool>] [-IsEnabled <bool>] [-ChangeReason <string>] [-WhatIf] [-Confirm]
+
+# ByTypeIdColumnName
+New-JIMPredefinedSearch -Name <string> -Uri <string> -ObjectTypeId <int> -ColumnAttributeName <string[]> [-DefaultSortAttributeId <int>] [-DefaultSortAttributeName <string>] [-DefaultSortProperty <string>] [-DefaultSortDirection <string>] [-CriteriaGroup <object[]>] [-IsDefaultForMetaverseObjectType <bool>] [-IsEnabled <bool>] [-ChangeReason <string>] [-WhatIf] [-Confirm]
+
+# ByTypeNameColumnName
+New-JIMPredefinedSearch -Name <string> -Uri <string> -ObjectTypeName <string> -ColumnAttributeName <string[]> [-DefaultSortAttributeId <int>] [-DefaultSortAttributeName <string>] [-DefaultSortProperty <string>] [-DefaultSortDirection <string>] [-CriteriaGroup <object[]>] [-IsDefaultForMetaverseObjectType <bool>] [-IsEnabled <bool>] [-ChangeReason <string>] [-WhatIf] [-Confirm]
+
+# ByTypeNameColumnId
+New-JIMPredefinedSearch -Name <string> -Uri <string> -ObjectTypeName <string> -ColumnAttributeId <int[]> [-DefaultSortAttributeId <int>] [-DefaultSortAttributeName <string>] [-DefaultSortProperty <string>] [-DefaultSortDirection <string>] [-CriteriaGroup <object[]>] [-IsDefaultForMetaverseObjectType <bool>] [-IsEnabled <bool>] [-ChangeReason <string>] [-WhatIf] [-Confirm]
+```
+
+### Parameters
+
+| Name | Type | Required | Default | Description |
+|------|------|----------|---------|-------------|
+| `Name` | `string` | Yes |  | The name users see. Unique among Predefined Searches, ignoring case; at most 200 characters. |
+| `Uri` | `string` | Yes |  | What the search is run by: lower case letters and digits, in words joined by single hyphens, unique among Predefined Searches; at most 200 characters. |
+| `ObjectTypeId` | `int` | Yes (ByTypeIdColumnId, ByTypeIdColumnName) |  | The ID of the Metaverse Object Type whose objects the search returns. |
+| `ObjectTypeName` | `string` | Yes (ByTypeNameColumnName, ByTypeNameColumnId) |  | The name of the Metaverse Object Type, instead of its ID. |
+| `ColumnAttributeId` | `int[]` | Yes (ByTypeIdColumnId, ByTypeNameColumnId) |  | The IDs of the Metaverse Attributes to show as columns, in display order. Each must be assigned to the Object Type, and none may be Binary. |
+| `ColumnAttributeName` | `string[]` | Yes (ByTypeIdColumnName, ByTypeNameColumnName) |  | The names of the Metaverse Attributes to show as columns, in display order, instead of their IDs. |
+| `DefaultSortAttributeId` | `int` | No |  | Sorts the search's list in the portal by this Metaverse Attribute when it opens. It must be one of the columns, and single-valued Text, Number, LongNumber, Decimal, DateTime, Boolean or Guid. |
+| `DefaultSortAttributeName` | `string` | No |  | The name of the Metaverse Attribute to sort by, instead of its ID. |
+| `DefaultSortProperty` | `string` | No |  | Sorts by a date of the Metaverse Object itself instead of an attribute: Created, or LastUpdated. Objects that have never changed have no LastUpdated value. One of `Created` or `LastUpdated`. |
+| `DefaultSortDirection` | `string` | No | `'asc'` | The direction of the default sort given by one of the three parameters above: asc, which is the default, or desc. Without a default sort, the list opens by Display Name, ascending. One of `asc` or `desc`. |
+| `CriteriaGroup` | `object[]` | No |  | The criteria the search filters by, as one or more groups, each a hashtable or object. Top-level groups are combined with OR. A group has the keys Type ('All', meaning every criterion must match, which is the default, or 'Any'), Criteria, and ChildGroups for groups nested within it. A criterion has one of MetaverseAttributeName, MetaverseAttributeId and ObjectProperty (Created or LastUpdated, a date of the Metaverse Object itself), ComparisonType, and the value key for the data type (StringValue, IntValue, LongValue, DecimalValue, DateTimeValue, BoolValue or GuidValue), with the meanings of the parameters of the same names on `New-JIMPredefinedSearchCriterion`. CaseSensitive applies to Text. A relative date is given by RelativeCount, RelativeUnit and RelativeDirection. |
+| `IsDefaultForMetaverseObjectType` | `bool` | No |  | `$true` makes this search the list of its Metaverse Object Type. Only for a type that is not built in. Whichever search was the type's default stops being it. A disabled search gives the type no list until it is enabled. |
+| `IsEnabled` | `bool` | No |  | Whether end users can see and run the search. `$true` when omitted. |
+| `ChangeReason` | `string` | No |  | Why the search was created, recorded on the audit Activity and shown in the search's Configuration Change History. |
+
+### Output
+
+The created search in full, as `Get-JIMPredefinedSearch -Id` returns it.
+
+Properties as under [Get-JIMPredefinedSearch](#get-jimpredefinedsearch).
+<!-- END GENERATED: New-JIMPredefinedSearch -->
+
+### Examples
+
+```powershell title="Create a search of Users"
+New-JIMPredefinedSearch -Name 'Starters' -Uri 'starters' -ObjectTypeName 'User' `
+    -ColumnAttributeName 'Display Name', 'Department'
+```
+
+```powershell title="Create a disabled search, sorted by date"
+New-JIMPredefinedSearch -Name 'Leavers by date' -Uri 'leavers-by-date' -ObjectTypeName 'User' `
+    -ColumnAttributeName 'Display Name', 'Employee End Date' `
+    -DefaultSortAttributeName 'Employee End Date' -DefaultSortDirection desc -IsEnabled $false
+```
+
+```powershell title="Create a search together with its criteria, nested groups included"
+New-JIMPredefinedSearch -Name 'Finance or Sales starters' -Uri 'finance-or-sales-starters' -ObjectTypeName 'User' `
+    -ColumnAttributeName 'Display Name', 'Department' `
+    -CriteriaGroup @{
+        Type        = 'All'
+        Criteria    = @{ MetaverseAttributeName = 'Employee Start Date'; ComparisonType = 'GreaterThan'; RelativeCount = 30; RelativeUnit = 'Days'; RelativeDirection = 'Ago' }
+        ChildGroups = @{
+            Type     = 'Any'
+            Criteria = @(
+                @{ MetaverseAttributeName = 'Department'; ComparisonType = 'Equals'; StringValue = 'Finance' }
+                @{ MetaverseAttributeName = 'Department'; ComparisonType = 'Equals'; StringValue = 'Sales' }
+            )
+        }
+    }
+```
+
+```powershell title="Give a custom Metaverse Object Type its list"
+New-JIMPredefinedSearch -Name 'All Devices' -Uri 'all-devices' -ObjectTypeName 'Device' `
+    -ColumnAttributeName 'Asset Tag' -IsDefaultForMetaverseObjectType $true
+```
+
+---
+
+## :material-trash-can-outline: Remove-JIMPredefinedSearch
+
+Deletes a custom Predefined Search with its columns and criteria. Built-in searches cannot be deleted; disable one to hide it.
+
+<!-- BEGIN GENERATED: Remove-JIMPredefinedSearch -->
+### Syntax
+
+```powershell
+Remove-JIMPredefinedSearch -Id <int> [-ChangeReason <string>] [-Force] [-WhatIf] [-Confirm]
+```
+
+It asks for confirmation before it acts: `-WhatIf` shows what it would do, and `-Force` or `-Confirm:$false` skips the prompt.
+
+### Parameters
+
+| Name | Type | Required | Default | Description |
+|------|------|----------|---------|-------------|
+| `Id` | `int` | Yes |  | The ID of the Predefined Search to delete. Accepts pipeline input by property name. |
+| `ChangeReason` | `string` | No |  | Why the search was deleted, recorded on the audit Activity. |
+| `Force` | `switch` | No |  | Suppresses the confirmation prompt. |
+
+### Output
+
+None.
+<!-- END GENERATED: Remove-JIMPredefinedSearch -->
+
+### Examples
+
+```powershell title="Delete a search, after confirmation"
+Remove-JIMPredefinedSearch -Id 12
+```
+
+```powershell title="Delete a search by its URI, without a prompt"
+Get-JIMPredefinedSearch -Uri 'starters' | Remove-JIMPredefinedSearch -Force -ChangeReason "Retired (CHG0128)"
+```
+
+---
+
 ## :material-pencil-outline: Set-JIMPredefinedSearch
 
 Applies a partial update to a Predefined Search. Only parameters explicitly provided are sent; omitted fields are left unchanged.
@@ -127,7 +249,7 @@ Applies a partial update to a Predefined Search. Only parameters explicitly prov
 ### Syntax
 
 ```powershell
-Set-JIMPredefinedSearch -Id <int> [-IsEnabled <bool>] [-ChangeReason <string>] [-PassThru] [-WhatIf] [-Confirm]
+Set-JIMPredefinedSearch -Id <int> [-Name <string>] [-Uri <string>] [-ColumnAttributeId <int[]>] [-ColumnAttributeName <string[]>] [-IsDefaultForMetaverseObjectType <bool>] [-IsEnabled <bool>] [-DefaultSortAttributeId <int>] [-DefaultSortAttributeName <string>] [-DefaultSortProperty <string>] [-DefaultSortDirection <string>] [-ClearDefaultSort] [-ChangeReason <string>] [-PassThru] [-WhatIf] [-Confirm]
 ```
 
 ### Parameters
@@ -135,7 +257,17 @@ Set-JIMPredefinedSearch -Id <int> [-IsEnabled <bool>] [-ChangeReason <string>] [
 | Name | Type | Required | Default | Description |
 |------|------|----------|---------|-------------|
 | `Id` | `int` | Yes |  | The ID of the Predefined Search to update. Accepts pipeline input by property name. |
+| `Name` | `string` | No |  | A new name for the search, unique among Predefined Searches, ignoring case; at most 200 characters. |
+| `Uri` | `string` | No |  | A new URI: lower case letters and digits, in words joined by single hyphens, unique among Predefined Searches. Anything that runs the search by its old URI stops finding it. |
+| `ColumnAttributeId` | `int[]` | No |  | The IDs of the Metaverse Attributes to show as columns, in display order, replacing all of the search's columns. If the list leaves out the attribute the search is sorted by, give a new default sort, or `-ClearDefaultSort`, in the same call. |
+| `ColumnAttributeName` | `string[]` | No |  | The names of the Metaverse Attributes to show as columns, instead of their IDs. |
+| `IsDefaultForMetaverseObjectType` | `bool` | No |  | `$true` makes this search the list of its Metaverse Object Type, taking over from whichever search was; `$false` leaves the type without one. Only for a type that is not built in, and not for a built-in search. A disabled search gives the type no list until it is enabled. Left as it is when omitted. |
 | `IsEnabled` | `bool` | No |  | Whether end users can see and run the search: `$true` to enable it, `$false` to disable it. Left as it is when omitted. |
+| `DefaultSortAttributeId` | `int` | No |  | Sorts the search's list in the portal by this Metaverse Attribute when it opens. It must be one of the search's columns, and single-valued Text, Number, LongNumber, Decimal, DateTime, Boolean or Guid. |
+| `DefaultSortAttributeName` | `string` | No |  | The name of the Metaverse Attribute to sort by, instead of its ID. |
+| `DefaultSortProperty` | `string` | No |  | Sorts by a date of the Metaverse Object itself instead of an attribute: Created, or LastUpdated. Objects that have never changed have no LastUpdated value. One of `Created` or `LastUpdated`. |
+| `DefaultSortDirection` | `string` | No | `'asc'` | The direction of the default sort given by one of the three parameters above: asc, which is the default, or desc. One of `asc` or `desc`. |
+| `ClearDefaultSort` | `switch` | No |  | Removes the default sort, so the search's list opens by Display Name, ascending. |
 | `ChangeReason` | `string` | No |  | Why the change was made, recorded on the audit Activity and shown in the search's Configuration Change History. |
 | `PassThru` | `switch` | No |  | Returns the updated search. |
 
@@ -148,6 +280,10 @@ Properties as under [Get-JIMPredefinedSearch](#get-jimpredefinedsearch).
 
 ### Examples
 
+```powershell title="Make a search the list of its custom Metaverse Object Type"
+Set-JIMPredefinedSearch -Id 12 -IsDefaultForMetaverseObjectType $true
+```
+
 ```powershell title="Disable a Predefined Search by ID"
 Set-JIMPredefinedSearch -Id 3 -IsEnabled $false
 ```
@@ -156,7 +292,7 @@ Set-JIMPredefinedSearch -Id 3 -IsEnabled $false
 Get-JIMPredefinedSearch -Uri 'distribution-groups' | Set-JIMPredefinedSearch -IsEnabled $false
 ```
 
-```powershell title="Enable and return the updated header"
+```powershell title="Enable a search and return it as updated"
 Set-JIMPredefinedSearch -Id 3 -IsEnabled $true -PassThru
 ```
 
@@ -164,8 +300,20 @@ Set-JIMPredefinedSearch -Id 3 -IsEnabled $true -PassThru
 Set-JIMPredefinedSearch -Id 3 -IsEnabled $false -WhatIf
 ```
 
+```powershell title="Open a search with the latest end date first"
+Set-JIMPredefinedSearch -Id 3 -DefaultSortAttributeName "Employee End Date" -DefaultSortDirection desc
+```
+
+```powershell title="Return a search to opening by Display Name"
+Set-JIMPredefinedSearch -Id 3 -ClearDefaultSort
+```
+
 ```powershell title="Disable a search and record why, for the Configuration Change History"
 Set-JIMPredefinedSearch -Id 3 -IsEnabled $false -ChangeReason "Retiring in favour of new search (CHG0128)"
+```
+
+```powershell title="Rename a custom search and replace its columns"
+Set-JIMPredefinedSearch -Id 12 -Name 'New starters' -ColumnAttributeName 'Display Name', 'Department'
 ```
 
 ### Notes
@@ -228,7 +376,7 @@ One object per top-level criteria group, with its criteria and nested groups.
 | `Id` | `int` | The unique identifier of the criteria group. |
 | `Type` | `string` | The logical operator for this group: "All" (AND) or "Any" (OR). |
 | `Position` | `int` | The position/order of this group relative to its siblings. |
-| `Criteria` | `object[]` | The criteria in this group. Each has `Id`, `MetaverseAttributeId`, `MetaverseAttributeName`, `AttributeDataType`, `ComparisonType`, `StringValue`, `IntValue`, `LongValue`, `DecimalValue`, `DateTimeValue`, `BoolValue`, `GuidValue`, `CaseSensitive`, `ValueMode`, `RelativeCount`, `RelativeUnit` and `RelativeDirection`. |
+| `Criteria` | `object[]` | The criteria in this group. Each has `Id`, `MetaverseAttributeId`, `MetaverseAttributeName`, `ObjectProperty`, `AttributeDataType`, `ComparisonType`, `StringValue`, `IntValue`, `LongValue`, `DecimalValue`, `DateTimeValue`, `BoolValue`, `GuidValue`, `CaseSensitive`, `ValueMode`, `RelativeCount`, `RelativeUnit` and `RelativeDirection`. |
 | `ChildGroups` | `object[]` | Nested child groups. A group combines its criteria and child groups with AND (type All) or OR (type Any); top-level groups are combined with OR. Groups nest to any depth. Each has `Id`, `Type`, `Position`, `Criteria` and `ChildGroups`. |
 <!-- END GENERATED: Get-JIMPredefinedSearchCriteriaGroup -->
 
@@ -367,6 +515,9 @@ New-JIMPredefinedSearchCriterion -PredefinedSearchId <int> -GroupId <int> -Metav
 
 # ByName
 New-JIMPredefinedSearchCriterion -PredefinedSearchId <int> -GroupId <int> -MetaverseAttributeName <string> -ComparisonType <string> [-StringValue <string>] [-IntValue <int>] [-LongValue <long>] [-DecimalValue <decimal>] [-DateTimeValue <datetime>] [-BoolValue <bool>] [-GuidValue <guid>] [-CaseSensitive <bool>] [-ValueMode <string>] [-RelativeCount <int>] [-RelativeUnit <string>] [-RelativeDirection <string>] [-ChangeReason <string>] [-PassThru] [-WhatIf] [-Confirm]
+
+# ByObjectProperty
+New-JIMPredefinedSearchCriterion -PredefinedSearchId <int> -GroupId <int> -ObjectProperty <string> -ComparisonType <string> [-StringValue <string>] [-IntValue <int>] [-LongValue <long>] [-DecimalValue <decimal>] [-DateTimeValue <datetime>] [-BoolValue <bool>] [-GuidValue <guid>] [-CaseSensitive <bool>] [-ValueMode <string>] [-RelativeCount <int>] [-RelativeUnit <string>] [-RelativeDirection <string>] [-ChangeReason <string>] [-PassThru] [-WhatIf] [-Confirm]
 ```
 
 ### Parameters
@@ -377,16 +528,17 @@ New-JIMPredefinedSearchCriterion -PredefinedSearchId <int> -GroupId <int> -Metav
 | `GroupId` | `int` | Yes |  | The ID of the criteria group to add the criterion to. Accepts pipeline input by property name. |
 | `MetaverseAttributeId` | `int` | Yes (ById) |  | The ID of the Metaverse Attribute to compare. |
 | `MetaverseAttributeName` | `string` | Yes (ByName) |  | The name of the Metaverse Attribute to compare, instead of its ID. |
-| `ComparisonType` | `string` | Yes |  | The comparison, which must suit the attribute's data type. Text takes Equals, NotEquals, StartsWith, NotStartsWith, EndsWith, NotEndsWith, Contains and NotContains; Number, LongNumber, Decimal and DateTime take Equals, NotEquals, LessThan, LessThanOrEquals, GreaterThan and GreaterThanOrEquals; Boolean and Guid take Equals and NotEquals. Every type also takes HasValue and HasNoValue, which test whether the attribute holds a value at all and take no value. One of `Equals`, `NotEquals`, `StartsWith`, `NotStartsWith`, `EndsWith`, `NotEndsWith`, `Contains`, `NotContains`, `LessThan`, `LessThanOrEquals`, `GreaterThan`, `GreaterThanOrEquals`, `HasValue` or `HasNoValue`. |
+| `ObjectProperty` | `string` | Yes (ByObjectProperty) |  | A date of the Metaverse Object itself to compare, instead of an attribute: Created, or LastUpdated. An object that has never changed since it was created has no LastUpdated value, so only HasNoValue matches it. One of `Created` or `LastUpdated`. |
+| `ComparisonType` | `string` | Yes |  | The comparison, which must suit the attribute's data type. Text takes Equals, NotEquals, StartsWith, NotStartsWith, EndsWith, NotEndsWith, Contains and NotContains; Number, LongNumber, Decimal and DateTime take Equals, NotEquals, LessThan, LessThanOrEquals, GreaterThan and GreaterThanOrEquals; Boolean and Guid take Equals and NotEquals. Every type also takes HasValue and HasNoValue, which test whether the attribute holds a value at all and take no value. An object date (`-ObjectProperty`) takes LessThan, LessThanOrEquals, GreaterThan, GreaterThanOrEquals, HasValue and HasNoValue. One of `Equals`, `NotEquals`, `StartsWith`, `NotStartsWith`, `EndsWith`, `NotEndsWith`, `Contains`, `NotContains`, `LessThan`, `LessThanOrEquals`, `GreaterThan`, `GreaterThanOrEquals`, `HasValue` or `HasNoValue`. |
 | `StringValue` | `string` | No |  | The value to compare a Text attribute with. |
 | `IntValue` | `int` | No |  | The value to compare a Number attribute with. |
 | `LongValue` | `long` | No |  | The value to compare a LongNumber attribute with. |
 | `DecimalValue` | `decimal` | No |  | The value to compare a Decimal attribute with. For a high-precision value use PowerShell's decimal suffix (123.456789012345678d) or a quoted string, because a bare number is read as a double first and can lose precision. |
-| `DateTimeValue` | `datetime` | No |  | The value to compare a DateTime attribute with, read as UTC. |
+| `DateTimeValue` | `datetime` | No |  | The value to compare a DateTime attribute or an object date with, read as UTC. |
 | `BoolValue` | `bool` | No |  | The value to compare a Boolean attribute with. |
 | `GuidValue` | `guid` | No |  | The value to compare a Guid attribute with. |
 | `CaseSensitive` | `bool` | No |  | Whether a Text comparison respects case. `$false` ignores case; it does when omitted. |
-| `ValueMode` | `string` | No |  | For a DateTime attribute: Absolute compares with `-DateTimeValue`, and is the default; Relative compares with a date worked out from now, given by `-RelativeCount`, `-RelativeUnit` and `-RelativeDirection`, and cannot be combined with `-DateTimeValue`. One of `Absolute` or `Relative`. |
+| `ValueMode` | `string` | No |  | For a DateTime attribute or an object date: Absolute compares with `-DateTimeValue`, and is the default; Relative compares with a date worked out from now, given by `-RelativeCount`, `-RelativeUnit` and `-RelativeDirection`, and cannot be combined with `-DateTimeValue`. One of `Absolute` or `Relative`. |
 | `RelativeCount` | `int` | No |  | How many units from now, for a Relative comparison; zero or more. |
 | `RelativeUnit` | `string` | No |  | The unit of `-RelativeCount`. One of `Hours`, `Days`, `Weeks`, `Months` or `Years`. |
 | `RelativeDirection` | `string` | No |  | Whether the date is in the past (Ago) or the future (FromNow). One of `Ago` or `FromNow`. |
@@ -400,9 +552,10 @@ With `-PassThru`, the created criterion, with a GroupId property added naming it
 | Property | Type | Description |
 |----------|------|-------------|
 | `Id` | `int` | The unique identifier of the criterion. |
-| `MetaverseAttributeId` | `int` | The Metaverse Attribute ID being evaluated. |
-| `MetaverseAttributeName` | `string` | The name of the Metaverse Attribute being evaluated. |
-| `AttributeDataType` | `string` | The data type of the attribute (Text, Number, LongNumber, Decimal, DateTime, Boolean, Guid). |
+| `MetaverseAttributeId` | `int` | The Metaverse Attribute ID being evaluated, or empty when the criterion evaluates ObjectProperty. |
+| `MetaverseAttributeName` | `string` | The name of the Metaverse Attribute being evaluated, or empty when the criterion evaluates ObjectProperty. |
+| `ObjectProperty` | `string` | The date of the Metaverse Object being evaluated ("Created" or "LastUpdated"), or empty when the criterion evaluates a Metaverse Attribute. |
+| `AttributeDataType` | `string` | The data type of what is evaluated (Text, Number, LongNumber, Decimal, DateTime, Boolean, Guid). An object date is a DateTime. |
 | `ComparisonType` | `string` | The comparison operator (Equals, NotEquals, Contains, StartsWith, GreaterThan, etc.). |
 | `StringValue` | `string` | The string value to compare against (for Text attributes). |
 | `IntValue` | `int` | The integer value to compare against (for Number attributes). |
@@ -451,6 +604,9 @@ Set-JIMPredefinedSearchCriterion -PredefinedSearchId <int> -GroupId <int> -Crite
 
 # ByName
 Set-JIMPredefinedSearchCriterion -PredefinedSearchId <int> -GroupId <int> -CriterionId <int> -MetaverseAttributeName <string> -ComparisonType <string> [-StringValue <string>] [-IntValue <int>] [-LongValue <long>] [-DecimalValue <decimal>] [-DateTimeValue <datetime>] [-BoolValue <bool>] [-GuidValue <guid>] [-CaseSensitive <bool>] [-ValueMode <string>] [-RelativeCount <int>] [-RelativeUnit <string>] [-RelativeDirection <string>] [-ChangeReason <string>] [-PassThru] [-WhatIf] [-Confirm]
+
+# ByObjectProperty
+Set-JIMPredefinedSearchCriterion -PredefinedSearchId <int> -GroupId <int> -CriterionId <int> -ObjectProperty <string> -ComparisonType <string> [-StringValue <string>] [-IntValue <int>] [-LongValue <long>] [-DecimalValue <decimal>] [-DateTimeValue <datetime>] [-BoolValue <bool>] [-GuidValue <guid>] [-CaseSensitive <bool>] [-ValueMode <string>] [-RelativeCount <int>] [-RelativeUnit <string>] [-RelativeDirection <string>] [-ChangeReason <string>] [-PassThru] [-WhatIf] [-Confirm]
 ```
 
 ### Parameters
@@ -462,16 +618,17 @@ Set-JIMPredefinedSearchCriterion -PredefinedSearchId <int> -GroupId <int> -Crite
 | `CriterionId` | `int` | Yes |  | The ID of the criterion to update. Accepts pipeline input by property name, `CriterionId` or `Id`. |
 | `MetaverseAttributeId` | `int` | Yes (ById) |  | The ID of the Metaverse Attribute to compare. |
 | `MetaverseAttributeName` | `string` | Yes (ByName) |  | The name of the Metaverse Attribute to compare, instead of its ID. |
-| `ComparisonType` | `string` | Yes |  | The comparison, which must suit the attribute's data type. Text takes Equals, NotEquals, StartsWith, NotStartsWith, EndsWith, NotEndsWith, Contains and NotContains; Number, LongNumber, Decimal and DateTime take Equals, NotEquals, LessThan, LessThanOrEquals, GreaterThan and GreaterThanOrEquals; Boolean and Guid take Equals and NotEquals. Every type also takes HasValue and HasNoValue, which test whether the attribute holds a value at all and take no value. One of `Equals`, `NotEquals`, `StartsWith`, `NotStartsWith`, `EndsWith`, `NotEndsWith`, `Contains`, `NotContains`, `LessThan`, `LessThanOrEquals`, `GreaterThan`, `GreaterThanOrEquals`, `HasValue` or `HasNoValue`. |
+| `ObjectProperty` | `string` | Yes (ByObjectProperty) |  | A date of the Metaverse Object itself to compare, instead of an attribute: Created, or LastUpdated. An object that has never changed since it was created has no LastUpdated value, so only HasNoValue matches it. One of `Created` or `LastUpdated`. |
+| `ComparisonType` | `string` | Yes |  | The comparison, which must suit the attribute's data type. Text takes Equals, NotEquals, StartsWith, NotStartsWith, EndsWith, NotEndsWith, Contains and NotContains; Number, LongNumber, Decimal and DateTime take Equals, NotEquals, LessThan, LessThanOrEquals, GreaterThan and GreaterThanOrEquals; Boolean and Guid take Equals and NotEquals. Every type also takes HasValue and HasNoValue, which test whether the attribute holds a value at all and take no value. An object date (`-ObjectProperty`) takes LessThan, LessThanOrEquals, GreaterThan, GreaterThanOrEquals, HasValue and HasNoValue. One of `Equals`, `NotEquals`, `StartsWith`, `NotStartsWith`, `EndsWith`, `NotEndsWith`, `Contains`, `NotContains`, `LessThan`, `LessThanOrEquals`, `GreaterThan`, `GreaterThanOrEquals`, `HasValue` or `HasNoValue`. |
 | `StringValue` | `string` | No |  | The value to compare a Text attribute with. |
 | `IntValue` | `int` | No |  | The value to compare a Number attribute with. |
 | `LongValue` | `long` | No |  | The value to compare a LongNumber attribute with. |
 | `DecimalValue` | `decimal` | No |  | The value to compare a Decimal attribute with. For a high-precision value use PowerShell's decimal suffix (123.456789012345678d) or a quoted string, because a bare number is read as a double first and can lose precision. |
-| `DateTimeValue` | `datetime` | No |  | The value to compare a DateTime attribute with, read as UTC. |
+| `DateTimeValue` | `datetime` | No |  | The value to compare a DateTime attribute or an object date with, read as UTC. |
 | `BoolValue` | `bool` | No |  | The value to compare a Boolean attribute with. |
 | `GuidValue` | `guid` | No |  | The value to compare a Guid attribute with. |
 | `CaseSensitive` | `bool` | No |  | Whether a Text comparison respects case: `$false` ignores it. When omitted, the criterion keeps its current setting. |
-| `ValueMode` | `string` | No |  | For a DateTime attribute: Absolute compares with `-DateTimeValue`, and is the default; Relative compares with a date worked out from now, given by `-RelativeCount`, `-RelativeUnit` and `-RelativeDirection`, and cannot be combined with `-DateTimeValue`. One of `Absolute` or `Relative`. |
+| `ValueMode` | `string` | No |  | For a DateTime attribute or an object date: Absolute compares with `-DateTimeValue`, and is the default; Relative compares with a date worked out from now, given by `-RelativeCount`, `-RelativeUnit` and `-RelativeDirection`, and cannot be combined with `-DateTimeValue`. One of `Absolute` or `Relative`. |
 | `RelativeCount` | `int` | No |  | How many units from now, for a Relative comparison; zero or more. |
 | `RelativeUnit` | `string` | No |  | The unit of `-RelativeCount`. One of `Hours`, `Days`, `Weeks`, `Months` or `Years`. |
 | `RelativeDirection` | `string` | No |  | Whether the date is in the past (Ago) or the future (FromNow). One of `Ago` or `FromNow`. |

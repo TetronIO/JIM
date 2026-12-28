@@ -28,6 +28,47 @@ public interface ISearchRepository
     /// </summary>
     public Task UpdatePredefinedSearchAsync(PredefinedSearch predefinedSearch);
 
+    /// <summary>
+    /// As <see cref="UpdatePredefinedSearchAsync(PredefinedSearch)"/>, also replacing the search's columns with the
+    /// Metaverse Attributes given, in the order given, in the same transaction. A column that stays keeps its row.
+    /// </summary>
+    /// <exception cref="JIM.Models.Exceptions.NameNotUniqueException">Another search took the URI first.</exception>
+    public Task UpdatePredefinedSearchAsync(PredefinedSearch predefinedSearch, IReadOnlyList<int> columnAttributeIds);
+
+    /// <summary>
+    /// Saves a new search of a Metaverse Object Type, with columns of the Metaverse Attributes given, in the order given,
+    /// and its criteria tree. Only the search's own values and its criteria groups and criteria (each criterion naming
+    /// its attribute by id) are taken from <paramref name="predefinedSearch"/>, whose id is set.
+    /// </summary>
+    /// <exception cref="JIM.Models.Exceptions.NameNotUniqueException">Another search took the URI first.</exception>
+    public Task CreatePredefinedSearchAsync(PredefinedSearch predefinedSearch, int metaverseObjectTypeId, IReadOnlyList<int> columnAttributeIds);
+
+    /// <summary>
+    /// Saves a new search that takes over as its type's default, and the search that stops being it, in one transaction.
+    /// </summary>
+    /// <param name="displacedDefault">The search that is the default now, carrying the values it is to be saved with.</param>
+    /// <exception cref="JIM.Models.Exceptions.NameNotUniqueException">Another search took the URI, or the default, first.</exception>
+    public Task CreatePredefinedSearchAsync(PredefinedSearch predefinedSearch, int metaverseObjectTypeId, IReadOnlyList<int> columnAttributeIds,
+        PredefinedSearch displacedDefault);
+
+    /// <summary>
+    /// Saves an existing search that takes over as its type's default, its columns too where given, and the search that
+    /// stops being it, in one transaction.
+    /// </summary>
+    public Task UpdatePredefinedSearchAsync(PredefinedSearch predefinedSearch, IReadOnlyList<int>? columnAttributeIds,
+        PredefinedSearch displacedDefault);
+
+    /// <summary>
+    /// Deletes a search with its columns and criteria. Returns false if it does not exist.
+    /// </summary>
+    public Task<bool> DeletePredefinedSearchAsync(int id);
+
+    /// <summary>
+    /// The stored search with its Metaverse Object Type, result columns and their Metaverse Attributes, untracked, so a proposed change can
+    /// be checked against it. Null when there is no such search.
+    /// </summary>
+    public Task<PredefinedSearch?> GetPredefinedSearchWithColumnsAsync(int id);
+
     #region predefined search criteria groups
 
     /// <summary>

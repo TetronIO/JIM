@@ -2013,4 +2013,24 @@
     <value>a synchronisation would neither join nor provision it</value>
     <comment>The outcome inside ProvisioningMatchHeld, when a preview describes what a synchronisation would do. Lower case, no full stop.</comment>
   </data>
+  <data name="SearchCreating" xml:space="preserve">
+    <value>Creating Predefined Search '{0}'</value>
+    <comment>What an Activity says when it starts.</comment>
+  </data>
+  <data name="PredefinedSearchCreated" xml:space="preserve">
+    <value>Created Predefined Search '{0}'</value>
+    <comment>Activity summary. {0}: the Predefined Search's name.</comment>
+  </data>
+  <data name="SearchDeleting" xml:space="preserve">
+    <value>Deleting Predefined Search '{0}'</value>
+    <comment>What an Activity says when it starts.</comment>
+  </data>
+  <data name="PredefinedSearchDeleted" xml:space="preserve">
+    <value>Deleted Predefined Search '{0}'</value>
+    <comment>Activity summary. {0}: the Predefined Search's name.</comment>
+  </data>
+  <data name="PredefinedSearchDefaultRemoved" xml:space="preserve">
+    <value>Updated Predefined Search '{0}': it is no longer the default for its Metaverse Object Type, because '{1}' now is</value>
+    <comment>Activity summary. {0}: the search that stops being the default. {1}: the search that becomes it.</comment>
+  </data>
 </root>

@@ -115,7 +115,8 @@ See [Connection](connection.md) for full details on all connection cmdlets.
 | [Scoping Criteria](scoping-criteria.md) | 7 | Decide which objects a Synchronisation Rule processes, with groups of criteria |
 | [Object Matching Rules](object-matching-rules.md) | 9 | Switch a Connected System's matching mode, and manage its Object Matching Rules |
 | [Initial Password](initial-password.md) | 2 | Read and change the initial password a Synchronisation Rule sets on the Connected System Objects it provisions |
-| [Metaverse](metaverse.md) | 6 | Find and read Metaverse Objects, explain their values and connections, and review pending deletions |
+| [Metaverse](metaverse.md) | 4 | Find and read Metaverse Objects, remove values an attribute has kept, and review pending deletions |
+| [Metaverse Object Explanations](metaverse-object-explanations.md) | 3 | Explain what changed a Metaverse Object, where its values came from, and why it is connected where it is |
 | [Metaverse Object Types](metaverse-object-types.md) | 4 | List, create, change and delete Object Types, and set their deletion rules |
 | [Metaverse Attributes](metaverse-attributes.md) | 11 | Manage attributes, bind them to Object Types, and set Attribute Priority |
 | [Password Synchronisation](password-synchronisation.md) | 4 | Set a Metaverse Object's password, and choose which Connected Systems receive synchronised passwords |

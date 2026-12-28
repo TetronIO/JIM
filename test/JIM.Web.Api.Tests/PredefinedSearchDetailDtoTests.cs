@@ -117,4 +117,65 @@ public class PredefinedSearchDetailDtoTests
             Assert.That(allGroup.Criteria[0].StringValue, Is.EqualTo("Permanent"));
         }
     }
+
+    [Test]
+    public void FromEntity_NoDefaultSort_IsNullWhateverTheDirectionFlagSays()
+    {
+        var search = BuildSearch();
+        search.DefaultSortDescending = true;
+
+        Assert.That(PredefinedSearchDetailDto.FromEntity(search).DefaultSort, Is.Null);
+    }
+
+    [Test]
+    public void FromEntity_AttributeDefaultSort_CarriesItsIdNameAndDirection()
+    {
+        var search = BuildSearch();
+        search.DefaultSortAttributeId = 32;
+        search.DefaultSortAttribute = search.Attributes.Single(a => a.MetaverseAttribute.Id == 32).MetaverseAttribute;
+        search.DefaultSortDescending = true;
+
+        var sort = PredefinedSearchDetailDto.FromEntity(search).DefaultSort!;
+
+        Assert.That((sort.MetaverseAttributeId, sort.MetaverseAttributeName, sort.ObjectProperty, sort.Descending),
+            Is.EqualTo(((int?)32, "Employee Type", (string?)null, true)));
+    }
+
+    [Test]
+    public void FromEntity_PropertyDefaultSort_CarriesThePropertyName()
+    {
+        var search = BuildSearch();
+        search.DefaultSortProperty = MetaverseObjectProperty.Created;
+
+        var sort = PredefinedSearchDetailDto.FromEntity(search).DefaultSort!;
+
+        Assert.That((sort.MetaverseAttributeId, sort.MetaverseAttributeName, sort.ObjectProperty, sort.Descending),
+            Is.EqualTo(((int?)null, (string?)null, "Created", false)));
+    }
+
+    [Test]
+    public void FromEntity_ObjectDateCriterionAndSort_NamesTheDateAndNoAttribute()
+    {
+        var search = new PredefinedSearch
+        {
+            Id = 4,
+            Name = "Never Updated",
+            Uri = "never-updated",
+            MetaverseObjectType = new MetaverseObjectType { Id = 7, Name = "User" },
+            DefaultSortProperty = MetaverseObjectProperty.LastUpdated
+        };
+        var group = new PredefinedSearchCriteriaGroup { Id = 61 };
+        group.Criteria.Add(new PredefinedSearchCriteria { Id = 71, ObjectProperty = MetaverseObjectProperty.LastUpdated, ComparisonType = SearchComparisonType.HasNoValue });
+        search.CriteriaGroups.Add(group);
+
+        var dto = PredefinedSearchDetailDto.FromEntity(search);
+
+        var criterion = dto.CriteriaGroups.Single().Criteria.Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That((criterion.ObjectProperty, criterion.MetaverseAttributeId, criterion.MetaverseAttributeName, criterion.AttributeDataType),
+                Is.EqualTo(((string?)"LastUpdated", (int?)null, (string?)null, "DateTime")));
+            Assert.That(dto.DefaultSort?.ObjectProperty, Is.EqualTo("LastUpdated"));
+        }
+    }
 }
