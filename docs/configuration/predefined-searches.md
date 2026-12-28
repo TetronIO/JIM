@@ -128,7 +128,7 @@ The built-in joiner and leaver searches come sorted by their date:
 You can change the sort of any search, built-in ones included, by selecting **Edit** on its page in the portal, with [`Set-JIMPredefinedSearch`](../powershell/predefined-searches.md#set-jimpredefinedsearch), or with the REST API. Anyone reading the list can still sort it another way.
 
 !!! note
-    The default sort applies to the portal. Results from the REST API and `Search-JIMMetaverseObject` keep their own order unless you ask for one with `sortBy` and `sortDirection` (`-SortBy` and `-SortDirection`).
+    The default sort applies to the portal. Results from the REST API and `Search-JIMMetaverseObject` keep their own order unless you ask for one with `sortBy` and `sortDirection` (`-SortBy` and `-SortDirection`). To get the portal's order, pass the default sort `Get-JIMPredefinedSearch` returns, giving `object-created` for Created and `object-updated` for LastUpdated.
 
 ## :material-bookmark-outline: Default for object type {#default-for-object-type}
 
