@@ -53,9 +53,8 @@
     }
     // PowerShell is NOT a Feature. The base image already bundles PowerShell
     // (a preview, 7.6.0-preview.4 - see the Dockerfile, which strips it), so the
-    // Feature was redundant. PowerShell is installed instead as a .NET global
-    // tool in setup.sh, which resolves the latest *stable* release by default
-    // and is architecture-independent.
+    // Feature was redundant. setup.sh installs Microsoft's build for the
+    // container's CPU architecture instead, pinned by version and checksum.
   },
   // VS Code customizations
   "customizations": {

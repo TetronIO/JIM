@@ -1797,4 +1797,16 @@
   <data name="TvValueRemoved" xml:space="preserve">
     <value>{0} wurde aus {1} entfernt.</value>
   </data>
+  <data name="TixNoDataForSearch" xml:space="preserve">
+    <value>Noch keine Daten für diese Suche</value>
+  </data>
+  <data name="TixNoDataForSearchHint" xml:space="preserve">
+    <value>Keine Werte in {0} für: {1}. Ein Attributfluss kann sie liefern.</value>
+  </data>
+  <data name="TixNothingMatchesSearch" xml:space="preserve">
+    <value>Derzeit nichts in {0}</value>
+  </data>
+  <data name="TixNothingMatchesSearchHint" xml:space="preserve">
+    <value>Einträge aus {0} erscheinen hier, wenn sie dieser Suche entsprechen.</value>
+  </data>
 </root>

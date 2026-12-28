@@ -32,6 +32,30 @@ public class SearchServer
     }
 
     /// <summary>
+    /// The names of the attributes a Predefined Search looks for a value in that no Metaverse Object of its type holds a
+    /// value for, in name order. While there are any, an empty result says the data is not there to search, not that
+    /// nothing matched.
+    /// </summary>
+    public async Task<IReadOnlyList<string>> GetSearchedAttributesWithoutValuesAsync(PredefinedSearch predefinedSearch)
+    {
+        var attributeIds = predefinedSearch.CriteriaGroups
+            .SelectMany(SearchedAttributeIds)
+            .Distinct()
+            .ToList();
+        if (attributeIds.Count == 0)
+            return [];
+
+        return await Application.Repository.Metaverse.GetAttributeNamesWithoutValuesAsync(predefinedSearch.MetaverseObjectType.Id, attributeIds);
+    }
+
+    // Every operator but "has no value" needs the object to hold a value, the negated ones included.
+    private static IEnumerable<int> SearchedAttributeIds(PredefinedSearchCriteriaGroup group) =>
+        group.Criteria
+            .Where(c => c.ComparisonType != SearchComparisonType.HasNoValue)
+            .Select(c => c.MetaverseAttributeId)
+            .Concat(group.ChildGroups.SelectMany(SearchedAttributeIds));
+
+    /// <summary>
     /// Full retrieval of a predefined search by ID, including the attributes and criteria graph.
     /// Use for read-only display where the full graph is needed (e.g. an API GET).
     /// </summary>

@@ -4,7 +4,7 @@
 <#
 .SYNOPSIS
     Detects when newer versions of the manually-pinned development tooling (npm
-    and NuGet packages, and Docker Hub images, pinned outside any manifest
+    and NuGet packages, Docker Hub images and GitHub releases, pinned outside any manifest
     Dependabot can read) are available, and (optionally) rewrites the pins in
     place so a bump can be proposed for evaluation.
 
@@ -34,6 +34,10 @@
         check's bump PRs can change it: the App that commits them cannot write
         `.github/workflows/`. A stale scanner misses advisories a newer one
         would catch, so this is the pin that matters most.
+      - PowerShell is pinned in `.devcontainer/setup.sh` by version and by the
+        SHA-256 of each architecture's Linux archive, downloaded from GitHub.
+        The version and both checksums move together. It is held to the 7.6
+        line: `line` in the manifest below.
 
     Dependabot only reads real manifests (`package.json`, `.csproj`, Dockerfile
     FROM lines, workflow `uses:`). None of these pins live in one, so without this
@@ -42,7 +46,7 @@
     This script closes that gap:
 
       1. For each tool, reads the currently-pinned version from its file(s).
-      2. Queries the upstream registry (npm, NuGet or Docker Hub) for the
+      2. Queries the upstream registry (npm, NuGet, Docker Hub or GitHub) for the
          latest stable version. On Docker Hub that is the highest full release
          tag (`0.24.2`); floating (`0.24`, `latest`), variant (`0.24.2-alpine`)
          and build tags are never a release a pin should move to.
@@ -65,8 +69,8 @@
 
         pwsh -NoProfile -File .github/scripts/check-tooling-pins.ps1
 
-    Requires outbound HTTPS to registry.npmjs.org, api.nuget.org and
-    hub.docker.com. Unlike the apt pin check it needs no Docker; these are
+    Requires outbound HTTPS to registry.npmjs.org, api.nuget.org,
+    hub.docker.com and api.github.com. Unlike the apt pin check it needs no Docker; these are
     registry HTTP lookups.
 
 .PARAMETER Apply
@@ -108,6 +112,8 @@ $repoRoot = (Get-Location).Path
 # tag and its digest are rewritten together. A tool that must stay on the
 # version another file uses gives `follows`, a location read the same way: that
 # version, once the registry has it, is the target instead of the newest release.
+# A GitHub release gives `line`, the major.minor it is held to, and `checksums`:
+# per downloaded asset, its name ({0} is the version) and where its SHA-256 is pinned.
 $tools = @(
     @{
         name      = '@playwright/mcp'
@@ -151,6 +157,19 @@ $tools = @(
                 pattern       = '(?m)(?<=^aquasec/trivy:)\d[\w.\-]*(?=@sha256:)'
                 digestPattern = '(?m)(?<=^aquasec/trivy:\d[\w.\-]*@)sha256:[0-9a-f]{64}'
             }
+        )
+    },
+    @{
+        name      = 'PowerShell'
+        registry  = 'github'
+        id        = 'PowerShell/PowerShell'
+        line      = '7.6'
+        locations = @(
+            @{ file = '.devcontainer/setup.sh'; pattern = '(?m)(?<=^PWSH_VERSION=")[^"]+' }
+        )
+        checksums = @(
+            @{ file = '.devcontainer/setup.sh'; pattern = '(?m)(?<=^PWSH_SHA256_ARM64=")[0-9a-f]{64}'; asset = 'powershell-{0}-linux-arm64.tar.gz' }
+            @{ file = '.devcontainer/setup.sh'; pattern = '(?m)(?<=^PWSH_SHA256_X64=")[0-9a-f]{64}'; asset = 'powershell-{0}-linux-x64.tar.gz' }
         )
     }
 )
@@ -210,6 +229,30 @@ function Get-DockerHubRegistryInfo {
     return [pscustomobject]@{ latest = $latest; versions = @($digests.Keys); digests = $digests }
 }
 
+function Get-GitHubRegistryInfo {
+    param([string]$Id, [string]$Line, [hashtable[]]$Checksums)
+    # Newest first; one page of 100 goes back years, far past any pin worth keeping.
+    $resp = Invoke-RestMethod -Uri "https://api.github.com/repos/$Id/releases?per_page=100" -TimeoutSec 30
+    $releases = @{}
+    foreach ($release in @($resp)) {
+        $version = $release.tag_name -replace '^v'
+        if (-not $release.draft -and -not $release.prerelease -and $version -match "^$([regex]::Escape($Line))\.\d+$") {
+            $releases[$version] = $release
+        }
+    }
+    if ($releases.Count -eq 0) { throw "GitHub returned no $Line releases for $Id." }
+    $latest = (@($releases.Keys | Sort-Object { [version]$_ }))[-1]
+    # A version bumped without its checksums could never be installed, so a missing one is an error.
+    $hashes = @{}
+    foreach ($checksum in $Checksums) {
+        $name = $checksum.asset -f $latest
+        $asset = @($releases[$latest].assets | Where-Object { $_.name -eq $name })
+        if ($asset.Count -ne 1 -or $asset[0].digest -notmatch '^sha256:[0-9a-f]{64}$') { throw "GitHub gives no SHA-256 for $name." }
+        $hashes[$checksum.asset] = $asset[0].digest -replace '^sha256:'
+    }
+    return [pscustomobject]@{ latest = $latest; versions = @($releases.Keys); hashes = $hashes }
+}
+
 function Compare-Version {
     # Returns $true if $Candidate is strictly newer than $Current.
     param([string]$Candidate, [string]$Current)
@@ -246,6 +289,8 @@ foreach ($tool in $tools) {
     foreach ($loc in $tool.locations) {
         $currents += Get-PinnedVersion -Location $loc
     }
+    # Reading them proves they are still where a bump would write them.
+    foreach ($checksum in @($tool.checksums | Where-Object { $_ })) { Get-PinnedVersion -Location $checksum | Out-Null }
     $distinct = @($currents | Select-Object -Unique)
     if ($distinct.Count -gt 1) {
         Write-Host "WARNING: $($tool.name) is pinned inconsistently across files: $($distinct -join ', '). Will heal to the latest."
@@ -261,6 +306,7 @@ foreach ($tool in $tools) {
             'npm'       { Get-NpmRegistryInfo       -Id $tool.id }
             'nuget'     { Get-NuGetRegistryInfo     -Id $tool.id }
             'dockerhub' { Get-DockerHubRegistryInfo -Id $tool.id }
+            'github'    { Get-GitHubRegistryInfo    -Id $tool.id -Line $tool.line -Checksums $tool.checksums }
             default     { throw "Unknown registry '$($tool.registry)' for $($tool.name)." }
         }
     } catch {
@@ -314,6 +360,7 @@ foreach ($tool in $tools) {
             latest  = (& $shown $latest @($latestDigest | Where-Object { $_ }))
             version = $latest
             digest  = $latestDigest
+            hashes  = if ($info.PSObject.Properties['hashes']) { $info.hashes } else { @{} }
             files   = (@($tool.locations | ForEach-Object { $_.file } | Select-Object -Unique) -join ', ')
             tool    = $tool
         }
@@ -356,6 +403,11 @@ function Publish-BumpProposal {
                 Set-Content -Path $path -Value $new -NoNewline
                 Write-Host "  $($loc.file): $($f.name) -> $($f.latest)"
             }
+        }
+        foreach ($checksum in @($f.tool.checksums | Where-Object { $_ })) {
+            $path = Join-Path $repoRoot $checksum.file
+            $text = Get-Content -Path $path -Raw
+            Set-Content -Path $path -Value ([regex]::Replace($text, $checksum.pattern, $f.hashes[$checksum.asset])) -NoNewline
         }
     }
 }

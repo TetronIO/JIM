@@ -19,9 +19,12 @@
 #     it would be invisible to Dependabot, and this workflow's App could not
 #     commit a bump to it (it has no `workflows` permission, deliberately: with
 #     it, the bot could rewrite CI). Hence the data file.
+#   - PowerShell, downloaded from its GitHub releases by .devcontainer/setup.sh,
+#     pinned by version and a checksum per architecture, which move together.
+#     Held to the 7.6 line.
 #
-# See .github/scripts/check-tooling-pins.ps1 (detection: npm, NuGet and Docker
-# Hub registry lookups, no Docker) and .github/scripts/open-pin-pr.ps1 (the shared
+# See .github/scripts/check-tooling-pins.ps1 (detection: npm, NuGet, Docker Hub
+# and GitHub lookups, no Docker) and .github/scripts/open-pin-pr.ps1 (the shared
 # signed-commit PR opener, also used by apt-pin-check).
 #
 # Identity / token choice is identical to apt-pin-check: the PR is opened by the
@@ -76,7 +79,7 @@ jobs:
       # a stale bump PR to close deliberately.
       - name: Mint GitHub App installation token
         id: app-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e  # v3.5.0
         with:
           app-id: ${{ secrets.JIM_AUTOMATION_APP_ID }}
           private-key: ${{ secrets.JIM_AUTOMATION_PRIVATE_KEY }}

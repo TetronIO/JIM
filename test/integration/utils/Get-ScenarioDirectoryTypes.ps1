@@ -24,7 +24,7 @@
     -PreRelease expand to (the lab needs its host, so they never include it).
 
     Test-ScenarioIsDirectoryAgnostic answers a different one: does the scenario use a directory at
-    all. Scenarios 011, 015, 016, 027, 028, 029, 033 and 036 accept -DirectoryConfig for runner compatibility but never
+    all. Scenarios 011, 015, 016, 027, 028, 029, 033, 036 and 042 accept -DirectoryConfig for runner compatibility but never
     read it (all but 011 explicitly discard it with `$null = $DirectoryConfig`), so their results are
     identical regardless of directory type; a -DirectoryType All run should execute them once, not
     once per directory type with identical results each time.
@@ -174,9 +174,9 @@ function Test-ScenarioIsDirectoryAgnostic {
     # 027 (the tested tutorial, which uses the File Connector only), 028 (SCIM Connector against
     # Keycloak), 029 (JIM provisioning its own SCIM endpoint), 033 (initial administrator provisioning,
     # which uses two File Connector systems only), 036 (Entra ID as a target, from a File Connector source) and 037
-    # (Entra ID as a source, which uses no other system), 039 (Entra ID at scale, from a File Connector source) and 040 (the same against the stand-in Graph service) accept -DirectoryConfig for runner compatibility but never read it (all but 011 explicitly discard it with
+    # (Entra ID as a source, which uses no other system), 039 (Entra ID at scale, from a File Connector source) and 040 (the same against the stand-in Graph service) and 042 (the built-in User searches, from a File Connector source) accept -DirectoryConfig for runner compatibility but never read it (all but 011 explicitly discard it with
     # `$null = $DirectoryConfig`); their results are identical on every directory type.
-    return $ScenarioNumber -in 11, 15, 16, 27, 28, 29, 33, 36, 37, 39, 40
+    return $ScenarioNumber -in 11, 15, 16, 27, 28, 29, 33, 36, 37, 39, 40, 42
 }
 
 function Test-ScenarioRunsOnItsOwn {

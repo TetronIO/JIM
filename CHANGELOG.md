@@ -7,14 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- ✨ Four built-in searches follow people through joining and leaving, one click away under **Users**: **Joining Soon**, **Leaving Soon**, **Have Left**, and **Left but Still Enabled** for leavers whose accounts still work. An empty list names any attribute JIM has no data for.
+- ✨ Lists of Users, Workloads, Groups and your own object types now have a **Created** column. Sort by it to see the newest objects, or the oldest.
+
 ### Changed
 
+- 🔄 The built-in **People** Predefined Search (`people`) has left the menu and is deprecated; it will be removed in JIM 2.0. Use **All Users** (`users`), now that service accounts have their own type.
 - 🔄 The status bar at the top of the portal now makes the running task stand out, shows how far it has got where the run counts its objects, and gives the **Pause** and **Resume** buttons more room.
 - 🔄 The LDAP Connector's **NTLM** Authentication Type, which does not work in JIM's containers, is deprecated and will be removed in JIM 2.0; choosing it now says so and what to use instead: **Simple**, over LDAPS. (#3299)
 
 ### Fixed
 
 - 🐛 The status bar no longer describes queued work as running, or leaves a stray comma after work that is not a Run Profile.
+- 🐛 Lists of Metaverse Objects now show date, number and Boolean columns, which appeared empty, and sort by them correctly in the portal, REST API and PowerShell module.
+- 🐛 Sorting a list of Metaverse Objects by a value many of them share, such as Department, no longer repeats some objects and leaves others out as you scroll or page.
 
 ## [1.2.0] - 2026-12-27
 

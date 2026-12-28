@@ -2394,4 +2394,20 @@
     <value>Removed {0} from {1}.</value>
     <comment>{0} value and {1} attribute name, each rendered as inline code, so no quotes</comment>
   </data>
+  <data name="TixNoDataForSearch" xml:space="preserve">
+    <value>No data for this search yet</value>
+    <comment>Empty list: no object holds a value the search looks at.</comment>
+  </data>
+  <data name="TixNoDataForSearchHint" xml:space="preserve">
+    <value>No {0} have a value for: {1}. An Attribute Flow can give them one.</value>
+    <comment>{0} is the plural type name (Users), {1} a list of attribute names.</comment>
+  </data>
+  <data name="TixNothingMatchesSearch" xml:space="preserve">
+    <value>Nothing in {0} at the moment</value>
+    <comment>Empty list: {0} is the Predefined Search name.</comment>
+  </data>
+  <data name="TixNothingMatchesSearchHint" xml:space="preserve">
+    <value>{0} appear here when they match this search.</value>
+    <comment>{0} is the plural type name (Users).</comment>
+  </data>
 </root>

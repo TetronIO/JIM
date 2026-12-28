@@ -51,7 +51,9 @@ BeforeAll {
             [System.Collections.Specialized.OrderedDictionary]$TrivyTags = ([ordered]@{
                 'latest' = $script:DigestC; '0.76' = $script:DigestA; '0.76.0' = $script:DigestA; '0.76.0-amd64' = $script:DigestC
             }),
-            [int]$DockerPageSize = 100
+            [int]$DockerPageSize = 100,
+            # GitHub's PowerShell releases, newest first as the API lists them: version to asset digest.
+            [System.Collections.Specialized.OrderedDictionary]$PowerShellReleases = ([ordered]@{ '7.6.11' = $script:DigestA })
         )
 
         $global:FakeRegistry = @{
@@ -61,6 +63,7 @@ BeforeAll {
             DockerTags     = $DockerTags
             TrivyTags      = $TrivyTags
             DockerPageSize = $DockerPageSize
+            PowerShellReleases = $PowerShellReleases
             Failing        = $false
             Uris           = [System.Collections.ArrayList]::new()
         }
@@ -97,6 +100,20 @@ BeforeAll {
             return [pscustomobject]@{ count = $all.Count; next = $next; results = $slice }
         }
 
+        if ($Uri -match 'api\.github\.com/repos/PowerShell/PowerShell/releases') {
+            return @($global:FakeRegistry.PowerShellReleases.GetEnumerator() | ForEach-Object {
+                $release = $_
+                [pscustomobject]@{
+                    tag_name   = "v$($release.Key)"
+                    draft      = $false
+                    prerelease = $release.Key -match '-'
+                    assets     = @('arm64', 'x64' | ForEach-Object {
+                        [pscustomobject]@{ name = "powershell-$($release.Key)-linux-$_.tar.gz"; digest = $release.Value }
+                    })
+                }
+            })
+        }
+
         throw "the fake registry does not know $Uri"
     }
 
@@ -111,7 +128,9 @@ BeforeAll {
             [string]$LycheeTag = '0.24.2',
             [string]$LycheeDigest = $script:DigestA,
             [string]$TrivyTag = '0.76.0',
-            [string]$TrivyDigest = $script:DigestA
+            [string]$TrivyDigest = $script:DigestA,
+            [string]$PowerShellVersion = '7.6.11',
+            [string]$PowerShellDigest = $script:DigestA
         )
 
         $root = Join-Path $TestDrive ("Pins_" + [guid]::NewGuid().ToString('N'))
@@ -149,6 +168,9 @@ aquasec/trivy:$TrivyTag@$TrivyDigest
 if dotnet tool install --global dotnet-ef --version $DotnetEfVersion; then
     print_success "dotnet-ef $DotnetEfVersion installed globally"
 fi
+PWSH_VERSION="$PowerShellVersion"
+PWSH_SHA256_ARM64="$($PowerShellDigest -replace '^sha256:')"
+PWSH_SHA256_X64="$($PowerShellDigest -replace '^sha256:')"
 PLAYWRIGHT_MCP_VERSION="$PlaywrightVersion"
 npm install -g "@playwright/mcp@`${PLAYWRIGHT_MCP_VERSION}" --silent
 "@
@@ -353,6 +375,53 @@ Describe 'check-tooling-pins.ps1' {
         }
     }
 
+    Context 'when the PowerShell release pin is behind' {
+
+        BeforeEach {
+            $script:Current = @{ NpmLatest = '0.0.79'; NpmVersions = @('0.0.79'); NuGetVersions = @('10.0.10') }
+        }
+
+        It 'moves the version and both architectures'' checksums together' {
+            New-FakeRegistry @script:Current -PowerShellReleases ([ordered]@{ '7.6.12' = $script:DigestB; '7.6.11' = $script:DigestA })
+            $tree = New-PinTree
+
+            Invoke-CheckToolingPins -Tree $tree -Apply
+
+            $script:ExitCode | Should -Be 2
+            $setup = Get-Content (Join-Path $tree '.devcontainer/setup.sh') -Raw
+            $setup | Should -Match 'PWSH_VERSION="7\.6\.12"'
+            $setup | Should -Match "PWSH_SHA256_ARM64=`"$('b' * 64)`""
+            $setup | Should -Match "PWSH_SHA256_X64=`"$('b' * 64)`""
+        }
+
+        It 'stays on the 7.6 line and ignores previews' {
+            New-FakeRegistry @script:Current -PowerShellReleases ([ordered]@{
+                '7.7.1' = $script:DigestB; '7.6.12-preview.1' = $script:DigestB; '7.6.11' = $script:DigestA })
+
+            Invoke-CheckToolingPins -Tree (New-PinTree)
+
+            $script:ExitCode | Should -Be 0
+            $script:Output | Should -Match 'PowerShell\s+7\.6\.11\s+->\s+7\.6\.11\s+current'
+        }
+
+        It 'fails loudly when the pinned release is gone from GitHub' {
+            New-FakeRegistry @script:Current -PowerShellReleases ([ordered]@{ '7.6.10' = $script:DigestB })
+
+            Invoke-CheckToolingPins -Tree (New-PinTree)
+
+            $script:ExitCode | Should -Be 3
+            $script:Output | Should -Match 'PowerShell.*WITHDRAWN'
+        }
+
+        It 'refuses to propose a release that lacks a checksum for an architecture' {
+            New-FakeRegistry @script:Current -PowerShellReleases ([ordered]@{ '7.6.12' = $null; '7.6.11' = $script:DigestA })
+
+            Invoke-CheckToolingPins -Tree (New-PinTree) -Apply
+
+            $script:ExitCode | Should -Be 1
+        }
+    }
+
     Context 'when dotnet-ef has to follow the EF Core version the projects use' {
 
         # The CLI drives the projects' own EF Core design-time assemblies, so it has to stay on their
@@ -408,7 +477,7 @@ Describe 'check-tooling-pins.ps1' {
             # The fake registry knows none of the real versions, so they read as withdrawn (3) or behind (2);
             # what matters is that every tool was read.
             $script:ExitCode | Should -BeIn @(2, 3)
-            foreach ($name in @('@playwright/mcp', 'dotnet-ef', 'lycheeverse/lychee', 'aquasec/trivy')) {
+            foreach ($name in @('@playwright/mcp', 'dotnet-ef', 'lycheeverse/lychee', 'aquasec/trivy', 'PowerShell')) {
                 $script:Output | Should -Match ([regex]::Escape($name))
             }
         }
