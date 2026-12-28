@@ -126,9 +126,6 @@
   <data name="MetaverseAttribute" xml:space="preserve">
     <value>Metaverse-Attribut</value>
   </data>
-  <data name="SelectMetaverseAttribute" xml:space="preserve">
-    <value>Bitte wählen Sie ein Metaverse-Attribut aus</value>
-  </data>
   <data name="ComparisonType" xml:space="preserve">
     <value>Vergleichstyp</value>
   </data>
@@ -250,10 +247,10 @@
     <value>Spalten</value>
   </data>
   <data name="ColumnsIntro" xml:space="preserve">
-    <value>In der Liste in dieser Reihenfolge angezeigt, gefolgt von Erstellt.</value>
+    <value>In der Liste in dieser Reihenfolge angezeigt, gefolgt von Erstellt und Aktualisiert.</value>
   </data>
   <data name="ReorderCaption" xml:space="preserve">
-    <value>Zum Umsortieren ziehen. Erstellt wird immer zuletzt angezeigt.</value>
+    <value>Zum Umsortieren ziehen. Erstellt und Aktualisiert werden immer zuletzt angezeigt.</value>
   </data>
   <data name="RemoveColumn" xml:space="preserve">
     <value>Spalte entfernen</value>
@@ -374,5 +371,20 @@
   </data>
   <data name="DeleteFailed" xml:space="preserve">
     <value>Die vordefinierte Suche konnte nicht gelöscht werden: {0}</value>
+  </data>
+  <data name="FilterBy" xml:space="preserve">
+    <value>Filtern nach</value>
+  </data>
+  <data name="SelectFilterBy" xml:space="preserve">
+    <value>Bitte wählen Sie ein Attribut oder ein Datum des Objekts aus</value>
+  </data>
+  <data name="ObjectDatesHeading" xml:space="preserve">
+    <value>Datumsangaben des Objekts</value>
+  </data>
+  <data name="MetaverseAttributesHeading" xml:space="preserve">
+    <value>Metaverse-Attribute</value>
+  </data>
+  <data name="ObjectDate" xml:space="preserve">
+    <value>Datum des Objekts</value>
   </data>
 </root>

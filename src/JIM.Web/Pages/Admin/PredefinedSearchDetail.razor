@@ -139,8 +139,8 @@
         get
         {
             var search = _predefinedSearch!;
-            var name = search.DefaultSortProperty == MetaverseObjectProperty.Created
-                ? CommonText.ColumnCreated
+            var name = search.DefaultSortProperty is { } property
+                ? ObjectDateNames.Of(property)
                 : search.DefaultSortAttribute?.Name ?? Constants.BuiltInAttributes.DisplayName;
             var descending = (search.DefaultSortProperty != null || search.DefaultSortAttributeId != null) && search.DefaultSortDescending;
             return string.Format(CultureInfo.CurrentCulture, descending ? SearchText.SortSummaryDescending : SearchText.SortSummaryAscending, name);

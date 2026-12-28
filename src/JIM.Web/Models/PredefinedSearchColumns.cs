@@ -14,6 +14,7 @@ public sealed record PredefinedSearchSort(int? AttributeId, MetaverseObjectPrope
 {
     public static PredefinedSearchSort None { get; } = new(null, null);
     public static PredefinedSearchSort Created { get; } = new(null, MetaverseObjectProperty.Created);
+    public static PredefinedSearchSort Updated { get; } = new(null, MetaverseObjectProperty.LastUpdated);
 }
 
 /// <summary>
@@ -84,7 +85,7 @@ public sealed class PredefinedSearchColumns
     public PredefinedSearchSort Sort { get; private set; }
 
     /// <summary>
-    /// The columns that can be sorted by, then Created. The implicit order is offered only while it is the choice and
+    /// The columns that can be sorted by, then Created and Updated. The implicit order is offered only while it is the choice and
     /// Display Name is not among the columns.
     /// </summary>
     public IReadOnlyList<PredefinedSearchSort> SortOptions
@@ -93,6 +94,7 @@ public sealed class PredefinedSearchColumns
         {
             var options = _columns.Where(PredefinedSearch.CanSortBy).Select(c => new PredefinedSearchSort(c.Id, null)).ToList();
             options.Add(PredefinedSearchSort.Created);
+            options.Add(PredefinedSearchSort.Updated);
             if (Sort == PredefinedSearchSort.None)
                 options.Insert(0, PredefinedSearchSort.None);
             return options;

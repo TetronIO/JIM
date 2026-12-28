@@ -65,7 +65,7 @@ public class PredefinedSearchColumnsTests
     }
 
     [Test]
-    public void SortOptions_OffersOnlySortableColumnsAndCreated()
+    public void SortOptions_OffersOnlySortableColumnsThenTheObjectDates()
     {
         var columns = PredefinedSearchColumns.From(Search(null, DisplayName, Emails, Manager, EndDate), TypeAttributes);
 
@@ -73,7 +73,8 @@ public class PredefinedSearchColumnsTests
         {
             new PredefinedSearchSort(DisplayName.Id, null),
             new PredefinedSearchSort(EndDate.Id, null),
-            PredefinedSearchSort.Created
+            PredefinedSearchSort.Created,
+            PredefinedSearchSort.Updated
         }));
     }
 

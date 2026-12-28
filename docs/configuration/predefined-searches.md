@@ -195,7 +195,7 @@ A Date/Time criterion can compare against either a fixed date (**Absolute**) or 
 
 ### Created and Updated {#object-date-criteria}
 
-Criteria on the dates of the Metaverse Object itself are available from v1.3.0. Name the date in place of an attribute: `Created` or `LastUpdated`, as `objectProperty` over the REST API and `-ObjectProperty` in PowerShell. They take fixed and relative dates as a Date/Time attribute does, but not *equals* or *does not equal*.
+Criteria on the dates of the Metaverse Object itself are available from v1.3.0. Name the date in place of an attribute. In the portal, open **Filter by** and choose **Created** or **Updated** under **Object dates**. Over the REST API, give `Created` or `LastUpdated` as `objectProperty`; in PowerShell, as `-ObjectProperty`. They take fixed and relative dates as a Date/Time attribute does, but not *equals* or *does not equal*.
 
 An object that has not changed since it was created has no **Updated** date. It matches *has no value*, and is left out by *before* and *after*.
 
@@ -247,7 +247,7 @@ Each group has a **logic type**:
 
 Criteria given when a search is created follow the same rules as those added later. Over the REST API they go in `criteriaGroups`, each group with a `type`, its `criteria` and its `childGroups`; in PowerShell, in [`-CriteriaGroup`](../powershell/predefined-searches.md#new-jimpredefinedsearch).
 
-On the Predefined Search detail page in the portal, the **Criteria** panel lets you add a criteria group, then add criteria to it, each with the attribute, operator and value controls above. Each change is saved at once. Within any group, at any depth, you can also add a nested child group (with its own All / Any logic). Removing a group removes everything within it. The same operations are available through the [PowerShell cmdlets](../powershell/predefined-searches.md) and the REST API.
+On the Predefined Search detail page in the portal, the **Criteria** panel lets you add a criteria group, then add criteria to it, each with the **Filter by**, operator and value controls above. Each change is saved at once. Within any group, at any depth, you can also add a nested child group (with its own All / Any logic). Removing a group removes everything within it. The same operations are available through the [PowerShell cmdlets](../powershell/predefined-searches.md) and the REST API.
 
 ## :material-history: Change history
 

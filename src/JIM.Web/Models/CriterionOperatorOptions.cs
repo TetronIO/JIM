@@ -33,6 +33,15 @@ public static class CriterionOperatorOptions
             .ToList();
 
     /// <summary>
+    /// Returns the operators a Predefined Search offers for a date of the Metaverse Object (per
+    /// <see cref="SearchComparisonOperators.ForObjectDates"/>), labelled as for a DateTime attribute.
+    /// </summary>
+    public static IReadOnlyList<OperatorOption> ForObjectDates() =>
+        SearchComparisonOperators.ForObjectDates
+            .Select(op => new OperatorOption(op, LabelFor(op, AttributeDataType.DateTime)))
+            .ToList();
+
+    /// <summary>
     /// The friendly label for an operator in the context of an attribute type; see
     /// <see cref="SearchComparisonOperators.LabelFor"/>, which scoping explanations share.
     /// </summary>

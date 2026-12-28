@@ -166,10 +166,6 @@
     <value>Metaverse Attribute</value>
     <comment>Field label and tooltip of the attribute chip.</comment>
   </data>
-  <data name="SelectMetaverseAttribute" xml:space="preserve">
-    <value>Please select a Metaverse attribute</value>
-    <comment>Placeholder of the attribute picker.</comment>
-  </data>
   <data name="ComparisonType" xml:space="preserve">
     <value>Comparison Type</value>
     <comment>Field label.</comment>
@@ -310,10 +306,10 @@
     <value>Columns</value>
   </data>
   <data name="ColumnsIntro" xml:space="preserve">
-    <value>Shown in the list in this order, followed by Created.</value>
+    <value>Shown in the list in this order, followed by Created and Updated.</value>
   </data>
   <data name="ReorderCaption" xml:space="preserve">
-    <value>Drag to reorder. Created is always shown last.</value>
+    <value>Drag to reorder. Created and Updated are always shown last.</value>
   </data>
   <data name="RemoveColumn" xml:space="preserve">
     <value>Remove column</value>
@@ -434,5 +430,25 @@
   </data>
   <data name="DeleteFailed" xml:space="preserve">
     <value>Failed to delete the Predefined Search: {0}</value>
+  </data>
+  <data name="FilterBy" xml:space="preserve">
+    <value>Filter by</value>
+    <comment>Field label: what a criterion tests, an attribute or a date of the object.</comment>
+  </data>
+  <data name="SelectFilterBy" xml:space="preserve">
+    <value>Please select an attribute or an object date</value>
+    <comment>Placeholder of the Filter by picker.</comment>
+  </data>
+  <data name="ObjectDatesHeading" xml:space="preserve">
+    <value>Object dates</value>
+    <comment>Heading in the Filter by picker, above Created and Updated.</comment>
+  </data>
+  <data name="MetaverseAttributesHeading" xml:space="preserve">
+    <value>Metaverse Attributes</value>
+    <comment>Heading in the Filter by picker, above the attributes.</comment>
+  </data>
+  <data name="ObjectDate" xml:space="preserve">
+    <value>Object date</value>
+    <comment>Tooltip of the clock on a criterion that tests Created or Updated.</comment>
   </data>
 </root>

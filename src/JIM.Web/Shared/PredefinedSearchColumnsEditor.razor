@@ -117,7 +117,7 @@
     private string SortName(PredefinedSearchSort? sort) => sort switch
     {
         null => string.Empty,
-        { Property: MetaverseObjectProperty.Created } => CommonText.ColumnCreated,
+        { Property: { } property } => ObjectDateNames.Of(property),
         { AttributeId: { } id } => Model.Columns.FirstOrDefault(c => c.Id == id)?.Name ?? string.Empty,
         _ => SearchText.SortByImplicitDisplayName
     };

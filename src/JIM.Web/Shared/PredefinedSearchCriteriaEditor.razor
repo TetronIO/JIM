@@ -73,26 +73,32 @@
     </TitleContent>
     <DialogContent>
         <FieldStack>
-            <MudSelect T="MetaverseAttribute" Value="_draft.MetaverseAttribute" ValueChanged="HandleAttributeSelection"
-                       Label="@SearchText.MetaverseAttribute" Placeholder="@SearchText.SelectMetaverseAttribute" Required="true"
-                       Variant="Variant.Outlined" ToStringFunc="@(a => a?.Name ?? string.Empty)">
-                @foreach (var candidate in Attributes.OrderBy(a => a.Name))
+            <MudSelect T="PredefinedSearchCriterionSubject" Value="Subject" ValueChanged="HandleSubjectSelection"
+                       Label="@SearchText.FilterBy" Placeholder="@SearchText.SelectFilterBy" Required="true"
+                       Variant="Variant.Outlined" ToStringFunc="@(s => s?.Name ?? string.Empty)">
+                <SelectGroupHeading Text="@SearchText.ObjectDatesHeading" />
+                @foreach (var date in PredefinedSearchCriterionSubject.ObjectDates)
                 {
-                    <MudSelectItem T="MetaverseAttribute" Value="@candidate">@candidate.Name</MudSelectItem>
+                    <MudSelectItem @key="date" T="PredefinedSearchCriterionSubject" Value="@date">@date.Name</MudSelectItem>
+                }
+                <SelectGroupHeading Text="@SearchText.MetaverseAttributesHeading" Divider="true" />
+                @foreach (var candidate in Attributes.OrderBy(a => a.Name).Select(PredefinedSearchCriterionSubject.Of))
+                {
+                    <MudSelectItem @key="candidate" T="PredefinedSearchCriterionSubject" Value="@candidate">@candidate.Name</MudSelectItem>
                 }
             </MudSelect>
-            @if (_draft.MetaverseAttribute != null)
+            @if (Subject is { } subject)
             {
                 <MudSelect T="SearchComparisonType?" Value="_comparisonType" ValueChanged="HandleComparisonSelection"
                            Label="@SearchText.ComparisonType" Placeholder="@SearchText.SelectComparisonType" Required="true"
                            Variant="Variant.Outlined">
-                    @foreach (var option in CriterionOperatorOptions.ForType(_draft.MetaverseAttribute.Type, CriterionContext.PredefinedSearch))
+                    @foreach (var option in OperatorsFor(subject))
                     {
                         <MudSelectItem T="SearchComparisonType?" Value="@option.Operator">@option.Label</MudSelectItem>
                     }
                 </MudSelect>
 
-                <CriterionValueEditor Criterion="_draft" AttributeType="_draft.MetaverseAttribute.Type" OnChanged="StateHasChanged" />
+                <CriterionValueEditor Criterion="_draft" AttributeType="subject.DataType" OnChanged="StateHasChanged" />
             }
         </FieldStack>
     </DialogContent>
@@ -163,21 +169,27 @@
         _editing = criterion;
         _draft = criterion == null ? new PredefinedSearchCriteria() : PredefinedSearchCriteriaDraft.Copy(criterion);
         _comparisonType = criterion?.ComparisonType;
-        if (criterion != null)
-        {
-            _draft.MetaverseAttribute = Attributes.FirstOrDefault(a => a.Id == criterion.MetaverseAttribute?.Id) ?? criterion.MetaverseAttribute!;
-            _draft.MetaverseAttributeId = _draft.MetaverseAttribute.Id;
-        }
+        // Re-point the copy at the page's own instance of the attribute, and carry its id.
+        Subject?.ApplyTo(_draft);
         _criterionDialogOpen = true;
     }
 
-    private void HandleAttributeSelection(MetaverseAttribute attribute)
+    // What the criterion being edited filters by, read off the draft so the two cannot disagree.
+    private PredefinedSearchCriterionSubject? Subject => PredefinedSearchCriterionSubject.From(_draft, Attributes);
+
+    private static IReadOnlyList<CriterionOperatorOptions.OperatorOption> OperatorsFor(PredefinedSearchCriterionSubject subject) =>
+        subject.Property.HasValue
+            ? CriterionOperatorOptions.ForObjectDates()
+            : CriterionOperatorOptions.ForType(subject.DataType, CriterionContext.PredefinedSearch);
+
+    private void HandleSubjectSelection(PredefinedSearchCriterionSubject subject)
     {
-        if (_draft.MetaverseAttribute?.Id == attribute.Id)
+        if (subject.Equals(Subject))
             return;
 
-        // Operators and values are of the old attribute's type, so they cannot be carried across.
-        _draft = new PredefinedSearchCriteria { Id = _draft.Id, MetaverseAttribute = attribute, MetaverseAttributeId = attribute.Id };
+        // Operators and values belong to what was filtered by before, so they cannot be carried across.
+        _draft = new PredefinedSearchCriteria { Id = _draft.Id };
+        subject.ApplyTo(_draft);
         _comparisonType = null;
     }
 
@@ -189,10 +201,10 @@
 
     private bool DisableSaveButton()
     {
-        if (_draft.MetaverseAttribute == null || _comparisonType == null)
+        if (Subject is not { } subject || _comparisonType == null)
             return true;
 
-        return CriterionValidation.Validate(_draft, _draft.MetaverseAttribute.Type, CriterionContext.PredefinedSearch, _draft.MetaverseAttribute.Name) != null;
+        return CriterionValidation.Validate(_draft, subject.DataType, CriterionContext.PredefinedSearch, subject.Name) != null;
     }
 
     private async Task SaveCriterionAsync()
@@ -256,17 +268,27 @@
 
     private RenderFragment RenderCriterion(PredefinedSearchCriteriaGroup group, PredefinedSearchCriteria criterion) => __builder =>
     {
+        var subject = PredefinedSearchCriterionSubject.From(criterion, Attributes);
         <div @key="criterion" class="d-flex align-center">
             <MudChip T="string">
                 <AvatarContent>
-                    @* object-chip: exempt - names an Attribute, not an object; AttributeChip migration debt *@
-                    <MudTooltip Text="@SearchText.MetaverseAttribute" Arrow="true" Placement="Placement.Top">
-                        <MudAvatar Color="Color.Primary">MV</MudAvatar>
-                    </MudTooltip>
+                    @if (criterion.ObjectProperty.HasValue)
+                    {
+                        <MudTooltip Text="@SearchText.ObjectDate" Arrow="true" Placement="Placement.Top">
+                            <MudAvatar Color="Color.Primary"><MudIcon Icon="@Icons.Material.Filled.Schedule" Size="Size.Small" /></MudAvatar>
+                        </MudTooltip>
+                    }
+                    else
+                    {
+                        @* object-chip: exempt - names an Attribute, not an object; AttributeChip migration debt *@
+                        <MudTooltip Text="@SearchText.MetaverseAttribute" Arrow="true" Placement="Placement.Top">
+                            <MudAvatar Color="Color.Primary">MV</MudAvatar>
+                        </MudTooltip>
+                    }
                 </AvatarContent>
-                <ChildContent>@criterion.MetaverseAttribute?.Name</ChildContent>
+                <ChildContent>@subject?.Name</ChildContent>
             </MudChip>
-            <MudChip T="string">@CriterionOperatorOptions.LabelFor(criterion.ComparisonType, criterion.MetaverseAttribute?.Type ?? AttributeDataType.Text)</MudChip>
+            <MudChip T="string">@CriterionOperatorOptions.LabelFor(criterion.ComparisonType, subject?.DataType ?? AttributeDataType.Text)</MudChip>
             @if (SearchComparisonOperators.TakesValue(criterion.ComparisonType))
             {
                 <MudChip T="string">@PredefinedSearchCriterionText.Value(criterion)</MudChip>
