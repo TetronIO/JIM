@@ -387,7 +387,8 @@ public partial class MetaverseServer
         row.PendingAttributeChangeCount = state == ConnectedSystemObjectConnectionState.UpdatePending
             ? pendingExport?.AttributeValueChanges.Count
             : null;
-        row.LastSynchronised = cso.LastUpdated;
+        row.Created = cso.Created;
+        row.LastUpdated = cso.LastUpdated;
     }
 
     private static string? NullIfEmpty(string? value) => string.IsNullOrEmpty(value) ? null : value;

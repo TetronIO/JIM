@@ -282,10 +282,6 @@
     <value>{0}: {1}</value>
     <comment>A destructive consequence line: {0} is the item's label, {1} what it does</comment>
   </data>
-  <data name="ActivityInitiatorScheduleTooltip" xml:space="preserve">
-    <value>Schedule: {0}</value>
-    <comment>Tooltip on a Schedule who-initiated chip; {0} is the Schedule's name</comment>
-  </data>
   <data name="ActivityInitiatorSystem" xml:space="preserve">
     <value>System</value>
     <comment>Name on the chip for JIM itself as the initiator</comment>
@@ -293,10 +289,6 @@
   <data name="ActivityInitiatorApiKey" xml:space="preserve">
     <value>API Key</value>
     <comment>Name on the chip for an API key with no name recorded</comment>
-  </data>
-  <data name="ActivityInitiatorApiKeyNamed" xml:space="preserve">
-    <value>API Key: {0}</value>
-    <comment>Tooltip on an API key chip; {0} is the key's name</comment>
   </data>
   <data name="ActivityInitiatorAnonymous" xml:space="preserve">
     <value>Anonymous</value>

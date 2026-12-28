@@ -1,0 +1,38 @@
+@using JIM.Models.Logic.Scoping
+
+@* Copyright (c) Tetron Limited. All rights reserved. *@
+@* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
+
+@* One line of a scoping explanation, from the server's typed pieces: attribute names and values are inline code, as
+   names and values in running text are everywhere (engineering/DESIGN.md), and the words around them are plain. Shared
+   by the criteria tree and the Not connected bullets, so a criterion reads the same in both. *@
+@foreach (var segment in Segments)
+{
+    @if (segment.Kind == ExplanationSegmentKind.Text)
+    {
+        @MessageDisplay.Show(segment.Message, segment.Text)
+    }
+    else if (segment.Kind is ExplanationSegmentKind.Attribute or ExplanationSegmentKind.ExpectedValue or ExplanationSegmentKind.CurrentValue)
+    {
+        <code class="@CodeClass(segment.Kind)">@MessageDisplay.Show(segment.Message, segment.Text)</code>
+    }
+    else
+    {
+        <span class="@WordsClass(segment.Kind)">@MessageDisplay.Show(segment.Message, segment.Text)</span>
+    }
+}
+
+@code {
+    /// <summary>
+    /// The line's pieces, in order. They carry their own spaces.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ExplanationSegment> Segments { get; set; } = [];
+
+    private static string CodeClass(ExplanationSegmentKind kind) =>
+        kind == ExplanationSegmentKind.CurrentValue ? "jim-code-inline jim-explanation-current" : "jim-code-inline";
+
+    /// <summary>A value's place held by words ("no value", "a hidden value"), which are not data and so not code.</summary>
+    private static string WordsClass(ExplanationSegmentKind kind) =>
+        kind == ExplanationSegmentKind.NoValue ? "jim-explanation-no-value" : "jim-explanation-hidden";
+}

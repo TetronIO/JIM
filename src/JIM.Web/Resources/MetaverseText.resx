@@ -1266,10 +1266,6 @@
     <value>State</value>
     <comment>Column heading.</comment>
   </data>
-  <data name="MvcLastSynchronised" xml:space="preserve">
-    <value>Last synchronised</value>
-    <comment>Column heading.</comment>
-  </data>
   <data name="MvcWhyConnected" xml:space="preserve">
     <value>Why this Metaverse Object is connected to {0}</value>
     <comment>Accessible name of the expand button. {0} is the Connected System's name.</comment>
@@ -2018,25 +2014,9 @@
     <value>Run Profile</value>
     <comment>Kind name shown in the chip's tooltip, and the fallback for an unknown kind.</comment>
   </data>
-  <data name="ObjChipTypeAndName" xml:space="preserve">
-    <value>{0}: {1}</value>
-    <comment>Tooltip: the object type, then the object's name.</comment>
-  </data>
   <data name="ObjChipDeleted" xml:space="preserve">
     <value>Deleted</value>
     <comment>Accessible name of the deleted icon.</comment>
-  </data>
-  <data name="SrcTitleSystem" xml:space="preserve">
-    <value>Connected System: {0}</value>
-    <comment>Tooltip. {0} is the Connected System's name.</comment>
-  </data>
-  <data name="SrcTitleRuleDeleted" xml:space="preserve">
-    <value>{0}. Synchronisation Rule: deleted</value>
-    <comment>Tooltip when the rule has been deleted. {0} is the system's tooltip.</comment>
-  </data>
-  <data name="SrcTitleRule" xml:space="preserve">
-    <value>{0}. Synchronisation Rule: {1}</value>
-    <comment>Tooltip. {0} is the system's tooltip; {1} the rule's name.</comment>
   </data>
   <data name="SrcAriaSystem" xml:space="preserve">
     <value>Connected System {0}</value>

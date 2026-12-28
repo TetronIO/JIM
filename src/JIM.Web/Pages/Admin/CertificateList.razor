@@ -90,8 +90,9 @@
                     <VirtualisedSortHeader Title="@AdminText.CertificateSubject" Name="subject" />
                 </HeaderTemplate>
                 <CellTemplate>
-                    <MudTooltip Text="@context.Item.Subject" Arrow="true" Placement="Placement.Top">
-                        @TruncateSubject(context.Item.Subject)
+                    @{ var shortSubject = TruncateSubject(context.Item.Subject); }
+                    <MudTooltip Text="@context.Item.Subject" Disabled="@(shortSubject == context.Item.Subject)" Arrow="true" Placement="Placement.Top">
+                        @shortSubject
                     </MudTooltip>
                 </CellTemplate>
             </TemplateColumn>

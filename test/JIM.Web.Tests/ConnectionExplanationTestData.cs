@@ -164,7 +164,8 @@ internal static class ConnectionExplanationTestData
         JoinType = ConnectedSystemObjectJoinType.Projected,
         IsSource = true,
         State = ConnectedSystemObjectConnectionState.InSync,
-        LastSynchronised = EvaluatedAt.AddHours(-2),
+        Created = EvaluatedAt.AddDays(-204),
+        LastUpdated = EvaluatedAt.AddHours(-2),
         Join = new JoinRecord
         {
             JoinType = ConnectedSystemObjectJoinType.Projected,

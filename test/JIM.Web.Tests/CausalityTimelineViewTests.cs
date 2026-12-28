@@ -165,7 +165,7 @@ public class CausalityTimelineViewTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(chip.QuerySelector(".jim-object-chip-type")!.TextContent.Trim(), Is.EqualTo("user:"));
-            Assert.That(targetChip.FindComponent<MudTooltip>().Instance.Text, Is.EqualTo("user: EMP001746"));
+            Assert.That(chip.QuerySelector(".jim-object-chip-name")!.TextContent.Trim(), Is.EqualTo("EMP001746"));
         }
     }
 

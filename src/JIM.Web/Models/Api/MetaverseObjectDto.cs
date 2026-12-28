@@ -362,8 +362,14 @@ public class MetaverseObjectConnectionDto
     /// </summary>
     public int? PendingAttributeChangeCount { get; set; }
 
-    /// <summary>When the object was last synchronised.</summary>
-    public DateTime? LastSynchronised { get; set; }
+    /// <summary>When JIM created the object (UTC).</summary>
+    public DateTime Created { get; set; }
+
+    /// <summary>
+    /// When an import last changed the object (UTC); null when nothing has changed since it was created. A
+    /// synchronisation does not set it.
+    /// </summary>
+    public DateTime? LastUpdated { get; set; }
 
     /// <summary>
     /// Maps one derived connection, preferring the name the Metaverse Object's own graph carries: the
@@ -394,7 +400,8 @@ public class MetaverseObjectConnectionDto
             IsSource = connection.IsSource,
             IsTarget = connection.IsTarget,
             PendingAttributeChangeCount = connection.PendingAttributeChangeCount,
-            LastSynchronised = connection.LastSynchronised
+            Created = connection.Created,
+            LastUpdated = connection.LastUpdated
         };
     }
 }

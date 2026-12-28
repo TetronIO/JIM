@@ -22,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 🔄 The status bar at the top of the portal now makes the running task stand out, shows how far it has got where the run counts its objects, and gives the **Pause** and **Resume** buttons more room.
 - 🔄 The LDAP Connector's **NTLM** Authentication Type, which does not work in JIM's containers, is deprecated and will be removed in JIM 2.0; choosing it now says so and what to use instead: **Simple**, over LDAPS. (#3299)
 - 🔄 JIM's PowerShell cmdlets now follow the `-Confirm` or `$ConfirmPreference` of the script that calls them, so a script that sets `$ConfirmPreference = 'None'` is no longer asked before a deletion. `-Force -Confirm` now asks on every cmdlet that takes both. (#3422)
+- 🔄 A Metaverse Object's **Connections** tab now shows when each Connected System Object was **Created** and **Last Updated**. They replace **Last synchronised**, which showed when an import last changed the object, not when it was synchronised. The REST API and PowerShell return `created` and `lastUpdated` in place of `lastSynchronised`.
+- 🔄 Tooltips that only repeated the text they were on are gone from the portal. Text cut short still shows in full when you point at it.
 
 ### Fixed
 

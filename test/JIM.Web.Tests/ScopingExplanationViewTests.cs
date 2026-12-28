@@ -133,6 +133,27 @@ public class ScopingExplanationViewTests : JimComponentTestContext
     }
 
     [Test]
+    public void Render_CriterionInPieces_SetsTheAttributesNameApartAndKeepsTheWording()
+    {
+        var explanation = FinanceAppScoping();
+        explanation.Groups[0].Criteria[0].DescriptionSegments =
+        [
+            new ExplanationSegment { Kind = ExplanationSegmentKind.Attribute, Text = "Employee Status" },
+            new ExplanationSegment { Kind = ExplanationSegmentKind.Text, Text = " equals " },
+            new ExplanationSegment { Kind = ExplanationSegmentKind.ExpectedValue, Text = "Active" }
+        ];
+
+        var cut = RenderExplanation(explanation);
+
+        var text = cut.Find("[data-path='1.1'] .jim-scoping-criterion-text");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(text.TextContent.Trim(), Is.EqualTo("Employee Status equals Active"));
+            Assert.That(text.QuerySelectorAll("code").Select(c => c.TextContent), Is.EqualTo(new[] { "Employee Status", "Active" }));
+        }
+    }
+
+    [Test]
     public void ScopingBulletList_Render_ShowsEachBulletsTextInOrder()
     {
         var bullets = FinanceAppBullets();

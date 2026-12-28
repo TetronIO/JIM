@@ -86,7 +86,14 @@ public class MetaverseObjectConnectionExplanationDto
     /// <summary>Attribute changes on the object's Pending Export during an update; null otherwise.</summary>
     public int? PendingAttributeChangeCount { get; set; }
 
-    public DateTime? LastSynchronised { get; set; }
+    /// <summary>When JIM created the object (UTC).</summary>
+    public DateTime Created { get; set; }
+
+    /// <summary>
+    /// When an import last changed the object (UTC); null when nothing has changed since it was created. A
+    /// synchronisation does not set it.
+    /// </summary>
+    public DateTime? LastUpdated { get; set; }
 
     /// <summary>How the object came to be joined.</summary>
     public JoinRecordDto Join { get; set; } = new();
@@ -114,7 +121,8 @@ public class MetaverseObjectConnectionExplanationDto
         IsTarget = model.IsTarget,
         State = model.State,
         PendingAttributeChangeCount = model.PendingAttributeChangeCount,
-        LastSynchronised = model.LastSynchronised,
+        Created = model.Created,
+        LastUpdated = model.LastUpdated,
         Join = JoinRecordDto.FromModel(model.Join),
         Scoping = model.Scoping.Select(ScopingExplanationDto.FromModel).ToList(),
         Conflicts = model.Conflicts.Select(ConnectionObjectTypeConflictDto.FromModel).ToList()

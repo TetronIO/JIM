@@ -213,17 +213,11 @@
   <data name="ActivityConsequenceItem" xml:space="preserve">
     <value>{0}: {1}</value>
   </data>
-  <data name="ActivityInitiatorScheduleTooltip" xml:space="preserve">
-    <value>Zeitplan: {0}</value>
-  </data>
   <data name="ActivityInitiatorSystem" xml:space="preserve">
     <value>System</value>
   </data>
   <data name="ActivityInitiatorApiKey" xml:space="preserve">
     <value>API-Schlüssel</value>
-  </data>
-  <data name="ActivityInitiatorApiKeyNamed" xml:space="preserve">
-    <value>API-Schlüssel: {0}</value>
   </data>
   <data name="ActivityInitiatorAnonymous" xml:space="preserve">
     <value>Anonym</value>

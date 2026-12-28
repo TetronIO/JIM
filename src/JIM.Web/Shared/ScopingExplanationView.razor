@@ -56,7 +56,16 @@
                     <span role="img" aria-label="@label" title="@label" class="jim-scoping-criterion-icon">
                         <MudIcon Icon="@icon" Color="@colour" Size="Size.Small" aria-hidden="true" />
                     </span>
-                    <span class="jim-scoping-criterion-text">@MessageDisplay.Show(criterion.DescriptionDetail, criterion.Description)</span>
+                    <span class="jim-scoping-criterion-text">
+                        @if (criterion.DescriptionSegments.Count > 0)
+                        {
+                            <ExplanationSegments Segments="criterion.DescriptionSegments" />
+                        }
+                        else
+                        {
+                            @MessageDisplay.Show(criterion.DescriptionDetail, criterion.Description)
+                        }
+                    </span>
                     <span class="jim-scoping-criterion-actual">@MessageDisplay.Show(criterion.ActualDescriptionDetail, criterion.ActualDescription)</span>
                     @if (criterion.ExpressionInputs.Count > 0)
                     {

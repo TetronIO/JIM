@@ -66,16 +66,14 @@
             </HeaderTemplate>
             <CellTemplate>
                 @{ var schedule = context.Item; }
-                @* The description hides when the list is crowded, leaving the icon; the tooltip keeps it. *@
+                @* The description hides when the list is crowded, leaving the icon; the chip's title, or its tooltip, keeps it. *@
                 @if (schedule.TriggerType == ScheduleTriggerType.Cron)
                 {
                     var trigger = ScheduleTriggerDisplay.Describe(schedule);
-                    <MudTooltip Text="@trigger" Arrow="true" Placement="Placement.Top">
-                        <MudChip T="string" Variant="Variant.Text" Color="Color.Info" Class="jim-compact-chip"
-                                 Icon="@Icons.Material.Filled.Schedule">
-                            <span class="jim-compact-hide">@trigger</span>
-                        </MudChip>
-                    </MudTooltip>
+                    <MudChip T="string" Variant="Variant.Text" Color="Color.Info" Class="jim-compact-chip"
+                             Icon="@Icons.Material.Filled.Schedule" title="@trigger">
+                        <span class="jim-compact-hide">@trigger</span>
+                    </MudChip>
                 }
                 else
                 {
@@ -150,13 +148,11 @@
                 {
                     var lastExecutionStatus = schedule.LastExecutionStatus.Value;
                     var outcome = ScheduleExecutionDisplay.LastOutcomeLabel(schedule);
-                    <MudTooltip Text="@outcome" Arrow="true" Placement="Placement.Top">
-                        <MudChip T="string" Variant="Variant.Text" Class="ma-0 jim-compact-chip"
-                                 Color="Helpers.GetScheduleExecutionMudBlazorColorForStatus(lastExecutionStatus)"
-                                 Icon="@Helpers.GetScheduleExecutionStatusIcon(lastExecutionStatus)">
-                            <span class="jim-compact-hide">@outcome</span>
-                        </MudChip>
-                    </MudTooltip>
+                    <MudChip T="string" Variant="Variant.Text" Class="ma-0 jim-compact-chip"
+                             Color="Helpers.GetScheduleExecutionMudBlazorColorForStatus(lastExecutionStatus)"
+                             Icon="@Helpers.GetScheduleExecutionStatusIcon(lastExecutionStatus)" title="@outcome">
+                        <span class="jim-compact-hide">@outcome</span>
+                    </MudChip>
                 }
                 else
                 {

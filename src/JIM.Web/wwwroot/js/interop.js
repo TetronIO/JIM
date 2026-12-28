@@ -723,3 +723,84 @@ window.jimCompactFit = {
         delete window.jimCompactFit._watched[selector];
     }
 };
+
+// Titles that only repeat what is on screen. Text that can be clipped (a one-line cell, a chip's name) or hidden (a
+// crowded list's chips, see jimCompactFit) carries itself as its title, so nothing is ever unreachable; but while all
+// of it is showing, that title is a tooltip saying what the reader is already reading. As the pointer arrives, this
+// withholds such a title, and gives it back once its text is clipped or hidden. A title saying anything more than its
+// element's text is never touched. It is decided on hover, not when rendered, because only the browser knows what fits.
+window.jimRedundantTitles = {
+    // Element -> the title withheld from it, or the title it had before its chip's name was added to it.
+    _withheld: new WeakMap(),
+    _extended: new WeakMap(),
+    // Compared without spaces or the punctuation that joins a chip's or cell's parts ("person: Sienna Quinn").
+    _comparable: function (text) {
+        return (text || '').replace(/[\s():\u00b7]/g, '').toLowerCase();
+    },
+    // What the element says, less its glyphs (aria-hidden, or a chip's avatar), whether or not every part is showing.
+    _text: function (element) {
+        var text = '';
+        element.childNodes.forEach(function (node) {
+            if (node.nodeType === Node.TEXT_NODE) text += node.nodeValue;
+            else if (node instanceof HTMLElement && !node.matches('[aria-hidden="true"], .mud-avatar')) text += window.jimRedundantTitles._text(node);
+        });
+        return text;
+    },
+    _isHidden: function (element) {
+        return element.getClientRects().length === 0;
+    },
+    _isClipped: function (element) {
+        return element.clientWidth > 0
+            && (element.scrollWidth > element.clientWidth + 1 || element.scrollHeight > element.clientHeight + 1)
+            && getComputedStyle(element).overflowX !== 'visible';
+    },
+    // 'hidden' if any of the element's text is not rendered, else 'clipped' if any is cut off, else null.
+    _missing: function (element) {
+        var self = window.jimRedundantTitles;
+        var parts = [element].concat(Array.from(element.querySelectorAll('*')))
+            .filter(function (part) { return part instanceof HTMLElement && self._text(part).trim() !== ''; });
+        if (parts.some(self._isHidden)) return 'hidden';
+        // A cell clips its content without being part of it, so the box just outside counts too.
+        if (element.parentElement) parts.push(element.parentElement);
+        return parts.some(self._isClipped) ? 'clipped' : null;
+    },
+    _update: function (element) {
+        var self = window.jimRedundantTitles;
+        var title = element.getAttribute('title') || self._withheld.get(element);
+        if (!title) return;
+        // Also drops a withheld title the element has since been re-rendered away from.
+        if (self._comparable(title) !== self._comparable(self._text(element))) {
+            self._withheld.delete(element);
+            return;
+        }
+        if (self._missing(element)) {
+            self._withheld.delete(element);
+            element.setAttribute('title', title);
+        } else {
+            self._withheld.set(element, title);
+            element.removeAttribute('title');
+        }
+    },
+    // A crowded list cuts a chip to its glyph, whose own title (what the glyph stands for) would hide the chip's. Say
+    // both there: "API Key", then the key's name.
+    _updateGlyph: function (glyph) {
+        var self = window.jimRedundantTitles;
+        var chip = glyph.closest('.jim-system-rule-chip-part, .jim-object-chip');
+        var extended = self._extended.get(glyph);
+        var kind = extended && glyph.getAttribute('title') === extended.shown ? extended.kind : glyph.getAttribute('title');
+        var name = chip && self._missing(chip) === 'hidden' ? chip.getAttribute('title') : null;
+        var shown = name && name !== kind ? kind + '\n' + name : kind;
+        if (shown === glyph.getAttribute('title')) return;
+        self._extended.set(glyph, { kind: kind, shown: shown });
+        glyph.setAttribute('title', shown);
+    },
+    handler: function (event) {
+        var self = window.jimRedundantTitles;
+        for (var element = event.target; element instanceof Element && element !== document.body; element = element.parentElement) {
+            if (element instanceof HTMLElement) self._update(element);
+        }
+        var glyph = event.target instanceof Element ? event.target.closest('.jim-object-chip-glyph[title]') : null;
+        if (glyph) self._updateGlyph(glyph);
+    }
+};
+document.addEventListener('mouseover', window.jimRedundantTitles.handler, { passive: true });

@@ -79,12 +79,19 @@ internal static class ScopingExplanationSummariser
         DescribeCriterionMessage(criterion).ToEnglish();
 
     /// <summary><see cref="DescribeCriterion"/> as a message.</summary>
-    internal static JimMessage DescribeCriterionMessage(ScopingCriterionExplanation criterion)
-    {
-        if (criterion.Outcome == ScopingCriterionOutcome.AttributeMissing || criterion.AttributeName == null)
-            return M(nameof(ScopingMessages.CriterionWithNoAttribute));
+    internal static JimMessage DescribeCriterionMessage(ScopingCriterionExplanation criterion) =>
+        CriterionLine(criterion).UnquotedMessage;
 
+    /// <summary>A criterion's line of the tree, in typed pieces.</summary>
+    private static LineBuilder CriterionLine(ScopingCriterionExplanation criterion)
+    {
         var line = new LineBuilder();
+        if (criterion.Outcome == ScopingCriterionOutcome.AttributeMissing || criterion.AttributeName == null)
+        {
+            line.Text(M(nameof(ScopingMessages.CriterionWithNoAttribute)));
+            return line;
+        }
+
         AppendComparison(line, criterion, Form.Condition, includeCurrent: false);
         if (criterion.AttributeType == AttributeDataType.Text && !criterion.CaseSensitive)
         {
@@ -92,7 +99,7 @@ internal static class ScopingExplanationSummariser
             line.Text(M(nameof(ScopingMessages.IgnoringCase)));
             line.Raw(")");
         }
-        return line.UnquotedMessage;
+        return line;
     }
 
     /// <summary>What the object held, for the tree, for example "is Engineering" or "has no value".</summary>
@@ -197,7 +204,9 @@ internal static class ScopingExplanationSummariser
         group.Description = group.DescriptionDetail.ToEnglish();
         foreach (var criterion in group.Criteria)
         {
-            criterion.DescriptionDetail = DescribeCriterionMessage(criterion);
+            var line = CriterionLine(criterion);
+            criterion.DescriptionSegments = line.Segments;
+            criterion.DescriptionDetail = line.UnquotedMessage;
             criterion.Description = criterion.DescriptionDetail.ToEnglish();
             criterion.ActualDescriptionDetail = DescribeActualMessage(criterion);
             criterion.ActualDescription = criterion.ActualDescriptionDetail.ToEnglish();
@@ -964,6 +973,9 @@ internal static class ScopingExplanationSummariser
     {
         private readonly List<ExplanationSegment> _segments = [];
         private readonly List<JimMessage> _plainText = [];
+
+        /// <summary>The line in typed pieces.</summary>
+        public List<ExplanationSegment> Segments => _segments;
 
         public string Unquoted => string.Concat(_segments.Select(s => s.Text));
 

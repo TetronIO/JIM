@@ -250,6 +250,29 @@ public class ScopingExplanationSummariserTests
         }
     }
 
+    /// <summary>
+    /// A criterion's line also travels in pieces, so the portal can set the attribute's name and the expected value apart
+    /// from the words around them. Joined, they read exactly as the line does.
+    /// </summary>
+    [Test]
+    public void Describe_Criterion_CarriesItsLineInTypedPieces()
+    {
+        var explanation = Explain(Rule(All(Criterion(EmployeeStatus, SearchComparisonType.Equals, "Active", caseSensitive: false))));
+
+        var criterion = explanation.Groups.Single().Criteria.Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(criterion.DescriptionSegments.Select(s => (s.Kind, s.Text)), Is.EqualTo(new[]
+            {
+                (ExplanationSegmentKind.Attribute, "Employee Status"),
+                (ExplanationSegmentKind.Text, " equals "),
+                (ExplanationSegmentKind.ExpectedValue, "Active"),
+                (ExplanationSegmentKind.Text, " (ignoring case)")
+            }));
+            Assert.That(string.Concat(criterion.DescriptionSegments.Select(s => s.Text)), Is.EqualTo(criterion.Description));
+        }
+    }
+
     #endregion
 
     #region Text carried on every explanation

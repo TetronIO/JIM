@@ -35,9 +35,6 @@
   <data name="TvPreviewSyncHint" xml:space="preserve">
     <value>To preview synchronizing one of its connections, use that row's Preview Sync.</value>
   </data>
-  <data name="MvcLastSynchronised" xml:space="preserve">
-    <value>Last synchronized</value>
-  </data>
   <data name="PsiEnabledTooltip" xml:space="preserve">
     <value>{0} receives synchronized password changes. Each one is queued and delivered on its own clock, with retries, so the system being unavailable delays a password rather than losing it.</value>
   </data>
@@ -118,12 +115,6 @@
   </data>
   <data name="PhmHeld" xml:space="preserve">
     <value>held until Password Synchronization is switched on for this Connected System.</value>
-  </data>
-  <data name="SrcTitleRuleDeleted" xml:space="preserve">
-    <value>{0}. Synchronization Rule: deleted</value>
-  </data>
-  <data name="SrcTitleRule" xml:space="preserve">
-    <value>{0}. Synchronization Rule: {1}</value>
   </data>
   <data name="SrcAriaRule" xml:space="preserve">
     <value>Synchronization Rule {0}</value>

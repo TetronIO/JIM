@@ -3299,9 +3299,9 @@ html[lang] .jim-schema-change-table td {
 
 /* jimCompactFit sets data-jim-compact on a table's scroll container the moment its full-size contents would overflow,
    in two stages. Stage 1 (any value) shows outcome chips by their icon alone; stage 2 (data-jim-compact="2"), reached
-   only if the table still overflows, also cuts initiator chips to their tag. Every tooltip carries the detail
-   (<StatChip /> always puts the exact figure in its tooltip; <InitiatorChip /> names the kind). Any other chip
-   takes part in stage 1 by carrying jim-compact-chip, its text in a jim-compact-hide span, and a tooltip with that text.
+   only if the table still overflows, also cuts initiator chips to their tag. Hovering still gives the detail
+   (<StatChip /> always puts the exact figure in its tooltip; an <InitiatorChip />'s title is its name). Any other chip
+   takes part in stage 1 by carrying jim-compact-chip, its text in a jim-compact-hide span, and a title with that text.
    The html[lang] qualifier and !important are needed to beat .mud-chip.jim-stat-chip's padding and MudBlazor's icon
    margins. */
 [data-jim-compact] .jim-stat-chip-count,
@@ -7143,6 +7143,14 @@ html[lang] .jim-scope-text .mud-input-slot {
     max-width: 0;
 }
 
+/* The Connections tab's Object column (<MetaverseObjectConnectionsTable>): a DN takes the spare width, clips when
+   there is little, and keeps enough to recognise it by before the table scrolls. The share stops it squeezing the
+   other columns in a wide window. */
+.mud-table-root .mud-table-cell.jim-fill-column.jim-connection-object-column {
+    --jim-fill-share: 30%;
+    min-width: 10rem;
+}
+
 /* A list's Columns menu (the Connector Space's identifier columns): a short checklist under a heading, with a hint
    saying where the choice is kept. Checkboxes rather than menu items, so it stays open while several are set. */
 .jim-column-menu {
@@ -7925,8 +7933,8 @@ td.jim-connection-detail-cell {
 }
 
 .jim-scoping-group-heading {
-    padding: 8px 0 2px;
-    font-size: 0.8125rem;
+    padding: 8px 0 var(--jim-space-caption);
+    font-size: 0.875rem;
     font-weight: 600;
     color: var(--mud-palette-text-secondary);
 }
@@ -7987,25 +7995,13 @@ td.jim-connection-detail-cell {
     overflow-wrap: anywhere;
 }
 
-/* The server's bullets: each typed segment set apart by its look, never by added words. */
+/* The server's bullets. An attribute or value in one is inline code (jim-code-inline, ExplanationSegments.razor), set
+   apart by its look, never by added words; what the object holds now takes the error colour besides. */
 .jim-scoping-bullets {
     margin: 0;
     padding-left: 20px;
     font-size: 0.875rem;
     line-height: 1.6;
-}
-
-.jim-explanation-attribute {
-    font-weight: 600;
-}
-
-.jim-explanation-value,
-.jim-explanation-current {
-    font-family: "IBM Plex Mono", "Lucida Console", "Courier New", monospace;
-    font-size: 0.8125rem;
-    padding: 1px 5px;
-    border-radius: 4px;
-    background: color-mix(in srgb, var(--mud-palette-text-primary) 7%, transparent);
 }
 
 .jim-explanation-current {

@@ -33,11 +33,12 @@ else if (IsLoaded)
         <HeaderContent>
             <MudTh Class="jim-expand-column"></MudTh>
             <MudTh><MudTableSortLabel T="MetaverseObjectConnectionExplanation" SortBy="@(c => c.ConnectedSystemName)" InitialDirection="SortDirection.Ascending">@MetaverseText.MvcConnectedSystem</MudTableSortLabel></MudTh>
-            <MudTh><MudTableSortLabel T="MetaverseObjectConnectionExplanation" SortBy="@(c => GetObjectSortKey(c))">@MetaverseText.MvcObject</MudTableSortLabel></MudTh>
+            <MudTh Class="jim-fill-column jim-connection-object-column"><MudTableSortLabel T="MetaverseObjectConnectionExplanation" SortBy="@(c => GetObjectSortKey(c))">@MetaverseText.MvcObject</MudTableSortLabel></MudTh>
             <MudTh><MudTableSortLabel T="MetaverseObjectConnectionExplanation" SortBy="@(c => GetRoleSortKey(c))">@MetaverseText.MvcRole</MudTableSortLabel></MudTh>
             <MudTh><MudTableSortLabel T="MetaverseObjectConnectionExplanation" SortBy="@(c => c.JoinType)">@MetaverseText.MvcJoin</MudTableSortLabel></MudTh>
             <MudTh><MudTableSortLabel T="MetaverseObjectConnectionExplanation" SortBy="@(c => c.State)">@MetaverseText.MvcState</MudTableSortLabel></MudTh>
-            <MudTh><MudTableSortLabel T="MetaverseObjectConnectionExplanation" SortBy="@(c => c.LastSynchronised ?? DateTime.MinValue)">@MetaverseText.MvcLastSynchronised</MudTableSortLabel></MudTh>
+            <MudTh Class="jim-nowrap"><MudTableSortLabel T="MetaverseObjectConnectionExplanation" SortBy="@(c => c.Created)">@CommonText.ColumnCreated</MudTableSortLabel></MudTh>
+            <MudTh Class="jim-nowrap"><MudTableSortLabel T="MetaverseObjectConnectionExplanation" SortBy="@(c => c.LastUpdated ?? DateTime.MinValue)">@CommonText.ColumnLastUpdated</MudTableSortLabel></MudTh>
             <MudTh></MudTh>
         </HeaderContent>
         <RowTemplate>
@@ -55,16 +56,17 @@ else if (IsLoaded)
             @* The Secondary External ID (an LDAP DN) leads where the Connected System has one, being the identifier a
                person can read; the External ID (often a GUID) sits beneath it for troubleshooting. A value only a
                Pending Export carries so far is shown as pending. With neither, the object's type names the link. *@
-            <MudTd DataLabel="@MetaverseText.MvcObject">
+            <MudTd DataLabel="@MetaverseText.MvcObject" Class="jim-fill-column jim-connection-object-column">
                 @{
                     var objectHref = Utilities.GetConnectedSystemObjectHref(context.ConnectedSystemId, context.ConnectedSystemObjectId);
                     var leadsWithSecondary = context.SecondaryExternalId != null || context.PendingSecondaryExternalId != null;
                     var leadValue = leadsWithSecondary ? context.SecondaryExternalId : context.ExternalId;
                     var leadPendingValue = leadsWithSecondary ? context.PendingSecondaryExternalId : context.PendingExternalId;
                 }
-                @* One line each, capped and clipped with the full value on hover, as the Connector Space keeps its DNs:
-                   a DN wrapped at its first space splits the name it starts with. *@
-                <div class="jim-column-cap" style="--jim-column-cap: 36rem;">
+                @* One line each, clipped with the full value on hover, as the Connector Space keeps its DNs: a DN wrapped
+                   at its first space splits the name it starts with. This is the column that gives way in a narrow table,
+                   so Preview Sync stays on screen. *@
+                <div>
                     <MudLink Href="@objectHref" Class="jim-text-code jim-one-line" title="@(leadValue ?? leadPendingValue)"
                              data-testid="jim-mvo-connection-object">
                         @if (leadValue != null)
@@ -128,11 +130,19 @@ else if (IsLoaded)
                     }
                 </MudStack>
             </MudTd>
-            <MudTd DataLabel="@MetaverseText.MvcLastSynchronised">
-                @if (context.LastSynchronised.HasValue)
+            <MudTd DataLabel="@CommonText.ColumnCreated" Class="jim-nowrap">
+                <MudTooltip Text="@context.Created.ToLocalTime().ToFriendlyDate()" Arrow="true" Placement="Placement.Top">
+                    <span data-testid="jim-mvo-connection-created">@context.Created.ToRelativeTime()</span>
+                </MudTooltip>
+            </MudTd>
+            @* Import sets this when it changes an object JIM already holds, so an empty value means nothing has changed
+               since the object was created; a synchronisation does not touch it. *@
+            <MudTd DataLabel="@CommonText.ColumnLastUpdated" Class="jim-nowrap">
+                @if (context.LastUpdated.HasValue)
                 {
-                    <MudTooltip Text="@context.LastSynchronised.Value.ToFriendlyDate()" Arrow="true" Placement="Placement.Top">
-                        <span>@context.LastSynchronised.Value.ToRelativeTime()</span>
+                    var lastUpdated = context.LastUpdated.Value;
+                    <MudTooltip Text="@lastUpdated.ToLocalTime().ToFriendlyDate()" Arrow="true" Placement="Placement.Top">
+                        <span data-testid="jim-mvo-connection-last-updated">@lastUpdated.ToRelativeTime()</span>
                     </MudTooltip>
                 }
                 else
@@ -152,7 +162,7 @@ else if (IsLoaded)
             @if (ExpandedIds.Contains(context.ConnectedSystemObjectId))
             {
                 <MudTr>
-                    <td colspan="8" class="jim-connection-detail-cell">
+                    <td colspan="9" class="jim-connection-detail-cell">
                         <MetaverseObjectConnectionDetail Connection="context" EvaluatedAt="EvaluatedAt" />
                     </td>
                 </MudTr>

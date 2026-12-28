@@ -11,17 +11,7 @@
     @foreach (var bullet in Bullets)
     {
         <li data-testid="jim-scoping-bullet">
-            @foreach (var segment in bullet.Segments)
-            {
-                @if (segment.Kind == ExplanationSegmentKind.Text)
-                {
-                    @MessageDisplay.Show(segment.Message, segment.Text)
-                }
-                else
-                {
-                    <span class="@SegmentClass(segment.Kind)">@MessageDisplay.Show(segment.Message, segment.Text)</span>
-                }
-            }
+            <ExplanationSegments Segments="bullet.Segments" />
         </li>
     }
 </ul>
@@ -32,14 +22,4 @@
     /// </summary>
     [Parameter, EditorRequired]
     public IReadOnlyList<ExplanationBullet> Bullets { get; set; } = [];
-
-    private static string SegmentClass(ExplanationSegmentKind kind) => kind switch
-    {
-        ExplanationSegmentKind.Attribute => "jim-explanation-attribute",
-        ExplanationSegmentKind.ExpectedValue => "jim-explanation-value",
-        ExplanationSegmentKind.CurrentValue => "jim-explanation-current",
-        ExplanationSegmentKind.NoValue => "jim-explanation-no-value",
-        ExplanationSegmentKind.Hidden => "jim-explanation-hidden",
-        _ => string.Empty
-    };
 }

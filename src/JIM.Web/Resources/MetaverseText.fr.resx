@@ -953,9 +953,6 @@
   <data name="MvcState" xml:space="preserve">
     <value>État</value>
   </data>
-  <data name="MvcLastSynchronised" xml:space="preserve">
-    <value>Dernière synchronisation</value>
-  </data>
   <data name="MvcWhyConnected" xml:space="preserve">
     <value>Pourquoi cet objet Metaverse est connecté à {0}</value>
   </data>
@@ -1517,20 +1514,8 @@
   <data name="ObjChipRunProfile" xml:space="preserve">
     <value>profil d’exécution</value>
   </data>
-  <data name="ObjChipTypeAndName" xml:space="preserve">
-    <value>{0} : {1}</value>
-  </data>
   <data name="ObjChipDeleted" xml:space="preserve">
     <value>Supprimé</value>
-  </data>
-  <data name="SrcTitleSystem" xml:space="preserve">
-    <value>Système connecté : {0}</value>
-  </data>
-  <data name="SrcTitleRuleDeleted" xml:space="preserve">
-    <value>{0}. Règle de synchronisation : supprimée</value>
-  </data>
-  <data name="SrcTitleRule" xml:space="preserve">
-    <value>{0}. Règle de synchronisation : {1}</value>
   </data>
   <data name="SrcAriaSystem" xml:space="preserve">
     <value>Système connecté {0}</value>

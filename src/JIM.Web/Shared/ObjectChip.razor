@@ -14,21 +14,20 @@
 @* and its ForConnectedSystemObjectChipTooltip / ForMetaverseObjectChipTooltip siblings, which every call site   *@
 @* naming a Connected System Object or Metaverse Object should build its Name/Tooltip from. *@
 
+@* A tooltip only where it says more than the chip does. Otherwise the chip's own text is its title, which     *@
+@* jimRedundantTitles (interop.js) lets the browser show only while the text is clipped, or hidden by a crowded *@
+@* list.                                                                                                        *@
 @* The tooltip wraps the LINK rather than the chip, and that nesting is load-bearing: MudTooltip renders an  *@
 @* inline-flex box of its own, and putting that between the link and the chip would sit a new box across the *@
 @* hover treatment's descendant selectors. Wrapping the whole link leaves jim-chip-link's subtree intact.    *@
-<MudTooltip Text="@EffectiveTooltip" Arrow="true" Placement="Placement.Top">
-    @if (!string.IsNullOrEmpty(Href) && !Deleted)
-    {
-        <MudLink Href="@Href" Underline="Underline.None" Class="jim-chip-link">
-            @Chip
-        </MudLink>
-    }
-    else
-    {
-        @Chip
-    }
-</MudTooltip>
+@if (AddedTooltip is { } tooltip)
+{
+    <MudTooltip Text="@tooltip" Arrow="true" Placement="Placement.Top">@LinkedChip</MudTooltip>
+}
+else
+{
+    @LinkedChip
+}
 
 @code {
     /// <summary>
@@ -68,9 +67,8 @@
     public string? Class { get; set; }
 
     /// <summary>
-    /// Optional tooltip. Defaults to the same "type: name" text the chip itself shows (or the kind's full name
-    /// where there is no name to show, a type-alone chip). Pass a richer one where the call site knows more:
-    /// the external id and Connected System for a Connected System Object
+    /// Optional tooltip, for what the chip's own text leaves out; one that only repeats that text is not shown. Pass
+    /// it where the call site knows more: the external id and Connected System for a Connected System Object
     /// (<see cref="ObjectDescription.ForConnectedSystemObjectChipTooltip"/>), or the type for a Metaverse Object
     /// (<see cref="ObjectDescription.ForMetaverseObjectChipTooltip"/>).
     /// </summary>
@@ -93,10 +91,13 @@
     public bool Deleted { get; set; }
 
     /// <summary>
-    /// The same "type: name" text the chip itself renders, when it has a name to show; the kind's full name
-    /// otherwise (a type-alone chip, or no name and no type). Overridden by <see cref="Tooltip"/>.
+    /// The text the chip itself renders: "type: name", or whichever of the two it has. Null for a bare glyph.
     /// </summary>
-    private string EffectiveTooltip => Tooltip ?? (HasName ? (HasType ? string.Format(System.Globalization.CultureInfo.CurrentCulture, MetaverseText.ObjChipTypeAndName, TypeName, Name) : Name!) : GlyphFullName);
+    private string? VisibleText => HasName ? $"{TypePrefixText}{Name}" : HasType ? TypeName : null;
+
+    /// <summary>The tooltip, where it says something the chip does not already show.</summary>
+    private string? AddedTooltip =>
+        string.IsNullOrEmpty(Tooltip) || string.Equals(Tooltip, VisibleText, StringComparison.Ordinal) ? null : Tooltip;
 
     private bool HasName => !string.IsNullOrEmpty(Name);
 
@@ -123,7 +124,7 @@
     };
 
     /// <summary>
-    /// The glyph's full name, for the abbreviation's own title attribute and the chip's default tooltip.
+    /// The glyph's full name, for the abbreviation's own title attribute.
     /// </summary>
     private string GlyphFullName => Kind switch
     {
@@ -162,7 +163,22 @@
         ? (HasName ? $"{TypeName}: " : TypeName!)
         : string.Empty;
 
-    private RenderFragment Chip => @<span class="jim-object-chip @(ShowGlyph ? null : "plain") @(Deleted ? "deleted" : null) @Class">
+    private RenderFragment LinkedChip => __builder =>
+    {
+        @if (!string.IsNullOrEmpty(Href) && !Deleted)
+        {
+            <MudLink Href="@Href" Underline="Underline.None" Class="jim-chip-link">
+                @Chip
+            </MudLink>
+        }
+        else
+        {
+            @Chip
+        }
+    };
+
+    private RenderFragment Chip => @<span class="jim-object-chip @(ShowGlyph ? null : "plain") @(Deleted ? "deleted" : null) @Class"
+                                          title="@(AddedTooltip == null ? VisibleText : null)">
         @if (ShowGlyph)
         {
             <span class="jim-object-chip-glyph @GlyphClass" aria-hidden="true" title="@GlyphFullName">@GlyphText</span>

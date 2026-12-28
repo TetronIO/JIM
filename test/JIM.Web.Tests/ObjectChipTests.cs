@@ -123,22 +123,32 @@ public class ObjectChipTests : JimComponentTestContext
         }
     }
 
-    [TestCase(ObjectChipKind.ConnectedSystemObject, "Connected System Object")]
-    [TestCase(ObjectChipKind.MetaverseObject, "Metaverse Object")]
-    [TestCase(ObjectChipKind.ConnectedSystem, "Connected System")]
-    [TestCase(ObjectChipKind.SynchronisationRule, "Synchronisation Rule")]
-    [TestCase(ObjectChipKind.PendingExport, "Pending Export")]
-    [TestCase(ObjectChipKind.DeletionRecord, "Deletion Record")]
-    [TestCase(ObjectChipKind.RunProfile, "Run Profile")]
-    public void ObjectChip_ByDefault_TooltipNamesTheKind(ObjectChipKind kind, string expected)
+    /// <summary>
+    /// A tooltip repeating the chip's own text says nothing. The text is still the chip's title, which the browser shows
+    /// only while the text is clipped or hidden (jimRedundantTitles).
+    /// </summary>
+    [TestCase("User", "Sienna Quinn", null, "User: Sienna Quinn")]
+    [TestCase("User", "Sienna Quinn", "User: Sienna Quinn", "User: Sienna Quinn")]
+    [TestCase(null, "HR Import Users", null, "HR Import Users")]
+    [TestCase(null, "HR Import Users", "HR Import Users", "HR Import Users")]
+    [TestCase("User", null, null, "User")]
+    public void ObjectChip_TooltipWouldRepeatItsText_HasNoTooltip(string? typeName, string? name, string? tooltip, string visibleText)
     {
-        var cut = Render<ObjectChip>(p => p.Add(c => c.Kind, kind).Add(c => c.TypeName, "User"));
+        var cut = Render<ObjectChip>(p => p
+            .Add(c => c.Kind, ObjectChipKind.MetaverseObject)
+            .Add(c => c.TypeName, typeName)
+            .Add(c => c.Name, name)
+            .Add(c => c.Tooltip, tooltip));
 
-        Assert.That(cut.FindComponent<MudTooltip>().Instance.Text, Is.EqualTo(expected));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(cut.HasComponent<MudTooltip>(), Is.False);
+            Assert.That(cut.Find(".jim-object-chip").GetAttribute("title"), Is.EqualTo(visibleText));
+        }
     }
 
     [Test]
-    public void ObjectChip_WithATooltip_UsesItInsteadOfTheDefault()
+    public void ObjectChip_TooltipSaysMoreThanItsText_ShowsIt()
     {
         var cut = Render<ObjectChip>(p => p
             .Add(c => c.Kind, ObjectChipKind.ConnectedSystemObject)
@@ -160,6 +170,7 @@ public class ObjectChipTests : JimComponentTestContext
             .Add(c => c.Kind, ObjectChipKind.ConnectedSystemObject)
             .Add(c => c.TypeName, "inetOrgPerson")
             .Add(c => c.Name, "abc")
+            .Add(c => c.Tooltip, "inetOrgPerson: abc · in HR CSV Source")
             .Add(c => c.Href, "/somewhere"));
 
         var link = cut.Find("a.jim-chip-link");

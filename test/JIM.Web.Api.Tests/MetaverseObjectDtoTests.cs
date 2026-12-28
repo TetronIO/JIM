@@ -216,7 +216,8 @@ public class MetaverseObjectDtoTests
     {
         var csoId = Guid.NewGuid();
         var joined = DateTime.UtcNow.AddDays(-30);
-        var lastSynchronised = DateTime.UtcNow.AddHours(-2);
+        var created = DateTime.UtcNow.AddDays(-31);
+        var lastUpdated = DateTime.UtcNow.AddHours(-2);
         var entity = CreateMetaverseObject(csoId, joined);
         var connections = new List<MetaverseObjectConnection>
         {
@@ -233,7 +234,8 @@ public class MetaverseObjectDtoTests
                 IsTarget = true,
                 State = ConnectedSystemObjectConnectionState.ExportFailed,
                 PendingAttributeChangeCount = 2,
-                LastSynchronised = lastSynchronised
+                Created = created,
+                LastUpdated = lastUpdated
             }
         };
 
@@ -254,7 +256,8 @@ public class MetaverseObjectDtoTests
             Assert.That(row.IsTarget, Is.True);
             Assert.That(row.State, Is.EqualTo(ConnectedSystemObjectConnectionState.ExportFailed));
             Assert.That(row.PendingAttributeChangeCount, Is.EqualTo(2));
-            Assert.That(row.LastSynchronised, Is.EqualTo(lastSynchronised));
+            Assert.That(row.Created, Is.EqualTo(created));
+            Assert.That(row.LastUpdated, Is.EqualTo(lastUpdated));
             Assert.That(row.DateJoined, Is.EqualTo(joined));
             Assert.That(row.Status, Is.EqualTo(ConnectedSystemObjectStatus.Normal));
         });
