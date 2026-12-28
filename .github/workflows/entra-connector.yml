@@ -51,7 +51,11 @@ jobs:
   entra-connector:
     name: Entra ID Connector checks
     runs-on: ubuntu-24.04
-    environment: jim-entra-tenant
+    # For its secrets and variables only: a test run is not a deployment, and recording one shows on the repository's
+    # public home page.
+    environment:
+      name: jim-entra-tenant
+      deployment: false
     # GitHub-hosted jobs stop at six hours; the scale run's largest templates need most of that.
     timeout-minutes: ${{ inputs.scenario == '39' && 355 || 90 }}
     permissions:
