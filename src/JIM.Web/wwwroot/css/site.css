@@ -8667,3 +8667,9 @@ html[lang] .jim-option-stack .jim-option-notice {
 .jim-column-list .mud-drop-item-draggable {
     cursor: grab;
 }
+
+/* A reorderable list starts with an invisible drop target, which MudBlazor lays over the top of the first row, where it
+   takes the clicks meant for that row's controls. It is needed only while a row is being dragged. */
+:is(.jim-column-list, .apt-list-frame) .mud-drop-zone:not(:has(.jim-column-dragging, .apt-row-dragging)) > .mud-drop-item-preview-start {
+    pointer-events: none;
+}

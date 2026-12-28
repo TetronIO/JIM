@@ -135,6 +135,9 @@ public sealed class PredefinedSearchColumns
         var next = _columns.FirstOrDefault(c => IsDisplayName(c) && PredefinedSearch.CanSortBy(c))
             ?? _columns.FirstOrDefault(PredefinedSearch.CanSortBy);
         Sort = next == null ? PredefinedSearchSort.Created : new PredefinedSearchSort(next.Id, null);
+
+        // The direction was chosen for the column that has gone: latest date first is no reason to open names Z to A.
+        Descending = false;
     }
 
     public void Move(MetaverseAttribute attribute, int index)

@@ -102,7 +102,7 @@ Give the criteria when you create the search: they are saved with it as one chan
 
 In the portal, open the search and select **Edit**, make your changes, then select **Save Changes**. A built-in search offers only its columns and default sort. Criteria are changed on the search's own page, where [each change is saved at once](#editing-criteria).
 
-Removing the column the list is sorted by moves the sort to Display Name if that is still a column, otherwise to the first column that can be sorted by, otherwise to Created. With PowerShell or the REST API you give the whole list of columns, in order; if it leaves out the attribute the search is sorted by, give a new default sort, or clear it, in the same change.
+Removing the column the list is sorted by moves the sort to Display Name if that is still a column, otherwise to the first column that can be sorted by, otherwise to Created, ascending. With PowerShell or the REST API you give the whole list of columns, in order; if it leaves out the attribute the search is sorted by, give a new default sort, or clear it, in the same change.
 
 Changing a URI stops anything that uses the old one from finding the search, links and bookmarks included.
 

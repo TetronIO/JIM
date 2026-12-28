@@ -93,7 +93,7 @@ function New-JIMPredefinedSearch {
         Creates a search, with its criteria, of the Finance Users who started in the last 30 days or are yet to start.
 
     .EXAMPLE
-        New-JIMPredefinedSearch -Name 'All Devices' -Uri 'all-devices' -ObjectTypeName 'Device' -ColumnAttributeName 'Display Name' -IsDefaultForMetaverseObjectType $true
+        New-JIMPredefinedSearch -Name 'All Devices' -Uri 'all-devices' -ObjectTypeName 'Device' -ColumnAttributeName 'Asset Tag' -IsDefaultForMetaverseObjectType $true
 
         Gives the custom Metaverse Object Type 'Device' its list of objects.
 

@@ -139,7 +139,7 @@
     <comment>{0} is the name of the Metaverse Object Type, such as User.</comment>
   </data>
   <data name="BuiltInCriteriaTooltip" xml:space="preserve">
-    <value>Built-in Predefined Searches cannot be modified</value>
+    <value>The criteria of a built-in search can't be changed</value>
     <comment>Tooltip on disabled editing buttons.</comment>
   </data>
   <data name="LogicType" xml:space="preserve">

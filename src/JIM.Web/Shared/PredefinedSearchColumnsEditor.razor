@@ -17,7 +17,7 @@
                               ItemsSelector="@((item, zone) => true)" ItemDropped="OnItemDroppedAsync"
                               Class="jim-column-list rounded">
                 <ChildContent>
-                    <MudDropZone T="MetaverseAttribute" AllowReorder="true" Class="pa-0" Identifier="columns" />
+                    <MudDropZone T="MetaverseAttribute" AllowReorder="true" Class="pa-0" Identifier="columns" ItemDraggingClass="jim-column-dragging" />
                 </ChildContent>
                 <ItemRenderer>
                     @{
@@ -48,12 +48,12 @@
                     </div>
                 </ItemRenderer>
             </MudDropContainer>
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">@SearchText.ReorderCaption</MudText>
         }
         else
         {
             <MudText Typo="Typo.body2" Color="Color.Error">@SearchText.ColumnsRequired</MudText>
         }
-        <MudText Typo="Typo.caption" Class="mud-text-secondary">@SearchText.ReorderCaption</MudText>
     </FieldStack>
 
     @* Keyed on the number of columns so the box is empty again once a choice has been taken. *@
@@ -65,25 +65,28 @@
         }
     </MudSelect>
 
-    <MudGrid Spacing="4">
-        <MudItem xs="12" sm="8">
-            <MudSelect T="PredefinedSearchSort" Value="Model.Sort" ValueChanged="SetSortAsync" Label="@SearchText.DefaultSort"
-                       ToStringFunc="@SortName" HelperText="@SearchText.DefaultSortHelper" Variant="Variant.Outlined">
-                @foreach (var option in Model.SortOptions)
-                {
-                    <MudSelectItem @key="option" T="PredefinedSearchSort" Value="option">@SortName(option)</MudSelectItem>
-                }
-            </MudSelect>
-        </MudItem>
-        <MudItem xs="12" sm="4">
-            <MudSelect T="bool" Value="Model.Descending" ValueChanged="SetDescendingAsync" Label="@SearchText.SortDirection"
-                       ToStringFunc="@(descending => descending ? SearchText.Descending : SearchText.Ascending)"
-                       HelperText="@EffectText" Variant="Variant.Outlined" Disabled="@(Model.Sort == PredefinedSearchSort.None)">
-                <MudSelectItem T="bool" Value="false">@SearchText.Ascending</MudSelectItem>
-                <MudSelectItem T="bool" Value="true">@SearchText.Descending</MudSelectItem>
-            </MudSelect>
-        </MudItem>
-    </MudGrid>
+    @if (Model.Columns.Count > 0)
+    {
+        <MudGrid Spacing="4">
+            <MudItem xs="12" sm="8">
+                <MudSelect T="PredefinedSearchSort" Value="Model.Sort" ValueChanged="SetSortAsync" Label="@SearchText.DefaultSort"
+                           ToStringFunc="@SortName" HelperText="@SearchText.DefaultSortHelper" Variant="Variant.Outlined">
+                    @foreach (var option in Model.SortOptions)
+                    {
+                        <MudSelectItem @key="option" T="PredefinedSearchSort" Value="option">@SortName(option)</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" sm="4">
+                <MudSelect T="bool" Value="Model.Descending" ValueChanged="SetDescendingAsync" Label="@SearchText.SortDirection"
+                           ToStringFunc="@(descending => descending ? SearchText.Descending : SearchText.Ascending)"
+                           HelperText="@EffectText" Variant="Variant.Outlined" Disabled="@(Model.Sort == PredefinedSearchSort.None)">
+                    <MudSelectItem T="bool" Value="false">@SearchText.Ascending</MudSelectItem>
+                    <MudSelectItem T="bool" Value="true">@SearchText.Descending</MudSelectItem>
+                </MudSelect>
+            </MudItem>
+        </MudGrid>
+    }
 </FieldStack>
 
 @code {

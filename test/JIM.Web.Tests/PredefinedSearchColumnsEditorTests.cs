@@ -42,6 +42,14 @@ public class PredefinedSearchColumnsEditorTests : JimComponentTestContext
     }
 
     [Test]
+    public void DefaultSort_NoColumnsYet_IsNotOffered()
+    {
+        var cut = RenderEditor(PredefinedSearchColumns.ForNew([Company, EndDate]));
+
+        Assert.That(cut.FindComponents<MudSelect<PredefinedSearchSort>>(), Is.Empty);
+    }
+
+    [Test]
     public void AddAColumn_OffersTheTypesAttributesThatAreNotColumnsNorBinary()
     {
         var cut = RenderEditor(Columns());

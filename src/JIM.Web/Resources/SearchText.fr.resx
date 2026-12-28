@@ -108,7 +108,7 @@
     <value>Aucun critère : cette recherche affiche tous les objets de type {0}.</value>
   </data>
   <data name="BuiltInCriteriaTooltip" xml:space="preserve">
-    <value>Les recherches prédéfinies intégrées ne peuvent pas être modifiées</value>
+    <value>Les critères d’une recherche intégrée ne peuvent pas être modifiés</value>
   </data>
   <data name="LogicType" xml:space="preserve">
     <value>Type de logique</value>

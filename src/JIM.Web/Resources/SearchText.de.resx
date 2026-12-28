@@ -106,7 +106,7 @@
     <value>Keine Kriterien: Diese Suche führt alle Objekte vom Typ {0} auf.</value>
   </data>
   <data name="BuiltInCriteriaTooltip" xml:space="preserve">
-    <value>Integrierte vordefinierte Suchen können nicht geändert werden</value>
+    <value>Die Kriterien einer integrierten Suche können nicht geändert werden</value>
   </data>
   <data name="LogicType" xml:space="preserve">
     <value>Logiktyp</value>

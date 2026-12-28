@@ -198,7 +198,7 @@ New-JIMPredefinedSearch -Name 'Finance or Sales starters' -Uri 'finance-or-sales
 
 ```powershell title="Give a custom Metaverse Object Type its list"
 New-JIMPredefinedSearch -Name 'All Devices' -Uri 'all-devices' -ObjectTypeName 'Device' `
-    -ColumnAttributeName 'Display Name' -IsDefaultForMetaverseObjectType $true
+    -ColumnAttributeName 'Asset Tag' -IsDefaultForMetaverseObjectType $true
 ```
 
 ---

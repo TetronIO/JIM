@@ -88,6 +88,32 @@ public class PredefinedSearchColumnsTests
     }
 
     [Test]
+    public void Remove_SortColumnSortedDescending_SortsByTheNextColumnAscending()
+    {
+        var columns = PredefinedSearchColumns.From(Search(EndDate.Id, DisplayName, EndDate), TypeAttributes);
+        columns.Descending = true;
+
+        columns.Remove(EndDate);
+
+        Assert.That(columns.Descending, Is.False);
+    }
+
+    [Test]
+    public void Remove_ColumnNotSortedBy_KeepsTheSortAndDirection()
+    {
+        var columns = PredefinedSearchColumns.From(Search(EndDate.Id, DisplayName, EndDate), TypeAttributes);
+        columns.Descending = true;
+
+        columns.Remove(DisplayName);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(columns.Sort, Is.EqualTo(new PredefinedSearchSort(EndDate.Id, null)));
+            Assert.That(columns.Descending, Is.True);
+        }
+    }
+
+    [Test]
     public void Remove_SortColumnWithoutDisplayName_SortsByTheFirstSortableColumn()
     {
         var columns = PredefinedSearchColumns.From(Search(EndDate.Id, Emails, JobTitle, EndDate), TypeAttributes);
