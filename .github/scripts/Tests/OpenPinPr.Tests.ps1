@@ -48,6 +48,9 @@ BeforeAll {
     $global:FakeRepository = 'TetronIO/JIM'
     $script:BotBranch = 'automation/apt-pin-updates'
 
+    # The real git, for everything the fake below does not model.
+    $global:RealGit = (Get-Command git -CommandType Application | Select-Object -First 1).Source
+
     # --- the fake GitHub -----------------------------------------------------
 
     # Refs are keyed by branch name (no refs/heads/ prefix). Parents lets a test
@@ -70,6 +73,8 @@ BeforeAll {
             CommitSeq  = 0
             RefWrites  = [System.Collections.ArrayList]::new()
             Calls      = [System.Collections.ArrayList]::new()
+            # The file contents of the last commit, as raw bytes keyed by path.
+            Committed  = @{}
             RefuseCreate = $false
             RefuseComment = $false
         }
@@ -134,7 +139,9 @@ BeforeAll {
         $global:FakeHub.Calls.Add(@('git') + @($args)) | Out-Null
         $global:LASTEXITCODE = 0
         if (($args -join ' ') -eq 'diff --name-only') { return $global:FakeChangedFiles }
-        return @()
+        # Only the list of changed files is faked. What git would store for a
+        # file is git's own decision, so the real one answers for that.
+        & $global:RealGit @args
     }
 
     function script:gh {
@@ -198,6 +205,13 @@ BeforeAll {
 
             if ($global:FakeHub.Refs[$branch] -ne $expected) {
                 return '{"data":{"createCommitOnBranch":null},"errors":[{"message":"expectedHeadOid does not match the branch head"}]}'
+            }
+
+            # GitHub stores the contents exactly as sent; it applies no
+            # .gitattributes conversion of its own.
+            $global:FakeHub.Committed = @{}
+            foreach ($addition in $mutationInput.fileChanges.additions) {
+                $global:FakeHub.Committed[$addition.path] = [Convert]::FromBase64String($addition.contents)
             }
 
             $global:FakeHub.CommitSeq++
@@ -356,17 +370,35 @@ BeforeAll {
     # --- fixture + invocation ------------------------------------------------
 
     # A working tree holding the file the -Apply step would have rewritten. The
-    # script reads the file's bytes to build the commit, so it has to exist.
+    # script asks git what it would store for the file, so the file has to exist
+    # and the tree has to be a repository.
     function New-WorkingTree {
-        param([string[]]$Files = @('src/JIM.Worker/Dockerfile'))
+        param([string[]]$Files = @('src/JIM.Worker/Dockerfile'), [string]$Attributes)
 
         $root = Join-Path $TestDrive ("Tree_" + [guid]::NewGuid().ToString('N'))
+        & $global:RealGit init --quiet $root
+        if ($Attributes) { [IO.File]::WriteAllText((Join-Path $root '.gitattributes'), $Attributes) }
         foreach ($rel in $Files) {
             $full = Join-Path $root $rel
             New-Item -ItemType Directory -Path (Split-Path $full -Parent) -Force | Out-Null
             Set-Content -Path $full -Value "libgssapi-krb5-2=1.20.1-6ubuntu2.8" -NoNewline
         }
         return $root
+    }
+
+    # Writes the exact text given: no added newline, no BOM, no conversion.
+    function Set-TreeFile {
+        param([string]$WorkingTree, [string]$Path, [string]$Text)
+        $full = Join-Path $WorkingTree $Path
+        New-Item -ItemType Directory -Path (Split-Path $full -Parent) -Force | Out-Null
+        [IO.File]::WriteAllText($full, $Text)
+    }
+
+    # What the commit holds for a path. Decoded rather than compared as bytes so
+    # a failure is readable; GetString keeps a BOM and every line ending.
+    function Get-CommittedText {
+        param([string]$Path)
+        return [Text.Encoding]::UTF8.GetString($global:FakeHub.Committed[$Path])
     }
 
     function Invoke-OpenPinPr {
@@ -627,6 +659,82 @@ Describe 'open-pin-pr.ps1' {
             Invoke-OpenPinPr -WorkingTree (New-WorkingTree) -ScriptArgs @{ CloseStalePr = $true } | Out-Null
 
             Get-BotRefWrites | Should -BeNullOrEmpty
+        }
+    }
+
+    Context 'the content it commits' {
+
+        # A commit made through the API skips the conversion `git add` applies,
+        # so the script has to send what git would store. It used to send the
+        # working-tree bytes, and #3424 (a two-line bump of a *.ps1, checked out
+        # with CRLF) rewrote all 122 lines of the file.
+
+        BeforeEach {
+            $global:FakeHub = New-FakeHub -BaseSha 'basesha001'
+        }
+
+        It 'sends a file checked out with eol=crlf with LF line endings' {
+            $global:FakeChangedFiles = @('scripts/Pinned.ps1')
+            $tree = New-WorkingTree -Attributes "*.ps1 text eol=crlf`n"
+            Set-TreeFile -WorkingTree $tree -Path 'scripts/Pinned.ps1' -Text "`$version = '2'`r`nWrite-Host `$version`r`n"
+
+            Invoke-OpenPinPr -WorkingTree $tree -ScriptArgs @{ FilePattern = '\.ps1$' } | Out-Null
+
+            $script:Failed | Should -BeFalse
+            Get-CommittedText 'scripts/Pinned.ps1' | Should -BeExactly "`$version = '2'`nWrite-Host `$version`n"
+        }
+
+        It 'changes only the bumped line of a file checked out with eol=crlf' {
+            $global:FakeChangedFiles = @('scripts/Pinned.ps1')
+            $tree = New-WorkingTree -Attributes "*.ps1 text eol=crlf`n"
+            Set-TreeFile -WorkingTree $tree -Path 'scripts/Pinned.ps1' -Text "# one`r`n`$version = '1'`r`n# three`r`n"
+            & $global:RealGit -C $tree add . 2>$null
+            Set-TreeFile -WorkingTree $tree -Path 'scripts/Pinned.ps1' -Text "# one`r`n`$version = '2'`r`n# three`r`n"
+
+            Invoke-OpenPinPr -WorkingTree $tree -ScriptArgs @{ FilePattern = '\.ps1$' } | Out-Null
+
+            $committed = Join-Path $tree 'committed.bin'
+            [IO.File]::WriteAllBytes($committed, $global:FakeHub.Committed['scripts/Pinned.ps1'])
+            $before = & $global:RealGit -C $tree rev-parse ':scripts/Pinned.ps1'
+            $after = & $global:RealGit -C $tree hash-object -w --no-filters $committed
+            & $global:RealGit -C $tree diff --numstat $before $after | Should -Match '^1\t1\t'
+        }
+
+        It 'sends an ordinary LF file unchanged: <Name>' -ForEach @(
+            @{ Name = 'one trailing newline'; Text = "FROM base`nRUN true`n" }
+            @{ Name = 'no trailing newline'; Text = "FROM base`nRUN true" }
+            @{ Name = 'several trailing newlines'; Text = "FROM base`nRUN true`n`n`n" }
+            @{ Name = 'a BOM and non-ASCII text'; Text = "$([char]0xFEFF)# caf$([char]0xE9) $([char]0x2713)`nFROM base`n" }
+        ) {
+            $tree = New-WorkingTree -Attributes "* text=auto`n"
+            Set-TreeFile -WorkingTree $tree -Path 'src/JIM.Worker/Dockerfile' -Text $Text
+
+            Invoke-OpenPinPr -WorkingTree $tree | Out-Null
+
+            $script:Failed | Should -BeFalse
+            Get-CommittedText 'src/JIM.Worker/Dockerfile' | Should -BeExactly $Text
+        }
+
+        It 'keeps CRLF where .gitattributes says the file is not to be converted' {
+            # The conversion is git's to decide, not a blanket CRLF replacement.
+            $text = "FROM base`r`nRUN true`r`n"
+            $tree = New-WorkingTree -Attributes "Dockerfile -text`n"
+            Set-TreeFile -WorkingTree $tree -Path 'src/JIM.Worker/Dockerfile' -Text $text
+
+            Invoke-OpenPinPr -WorkingTree $tree | Out-Null
+
+            Get-CommittedText 'src/JIM.Worker/Dockerfile' | Should -BeExactly $text
+        }
+
+        It 'raises nothing when git cannot say what it would store' {
+            $global:FakeChangedFiles = @('missing/Dockerfile')
+
+            $output = Invoke-OpenPinPr -WorkingTree (New-WorkingTree)
+
+            $script:Failed | Should -BeTrue
+            $output | Should -Match 'missing/Dockerfile'
+            $global:FakeHub.Prs.Count | Should -Be 0
+            $global:FakeHub.RefWrites.Count | Should -Be 0
         }
     }
 }
