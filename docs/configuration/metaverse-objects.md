@@ -52,7 +52,7 @@ Select an attribute to open its inspector beside the table. The inspector answer
 
 Nothing in the Inspect view changes data: working out what each source would supply reads the joined Connected System Objects and evaluates each Attribute Flow without writing anything.
 
-The same information is available through the REST API (`GET /api/v1/metaverse/objects/{id}/provenance`, and `.../attributes/{attributeId}/provenance` for one attribute; see the [interactive API reference](../../api/reference/)) and PowerShell ([`Get-JIMMetaverseObjectProvenance`](../powershell/metaverse.md#get-jimmetaverseobjectprovenance)).
+The same information is available through the REST API (`GET /api/v1/metaverse/objects/{id}/provenance`, and `.../attributes/{attributeId}/provenance` for one attribute; see the [interactive API reference](../../api/reference/)) and PowerShell ([`Get-JIMMetaverseObjectProvenance`](../powershell/metaverse-object-explanations.md#get-jimmetaverseobjectprovenance)).
 
 A value's source is not only in the Inspect view: the object's **Changes** tab names each attribute change's source alongside the change itself, and a [Pending Export's detail page](connected-systems.md#pending-exports) shows both where the outbound value came from and which Attribute Flow staged it. Both link back into Inspect so you can jump straight from a change or a queued export to the full picture.
 
@@ -85,7 +85,7 @@ Nothing on the Connections tab changes data: the explanations are evaluated in m
 
 **Awaiting export review.** A Metaverse Object flagged for review against every export Synchronisation Rule (by a rule change, a relative date, or a write made outside synchronisation) shows an **Awaiting export review** notice above its tabs, to Administrators only. The next synchronisation of any Connected System carries the review out. Automation reads the flag as `ExportReviewPending` from `Get-JIMMetaverseObject -Id`.
 
-The same explanations, in the same words, are available through the REST API (`GET /api/v1/metaverse/objects/{id}/connections`, adding `?includeNotConnected=true` for the Not connected entries; see the [interactive API reference](../../api/reference/)) and PowerShell ([`Get-JIMMetaverseObjectConnection`](../powershell/metaverse.md#get-jimmetaverseobjectconnection)).
+The same explanations, in the same words, are available through the REST API (`GET /api/v1/metaverse/objects/{id}/connections`, adding `?includeNotConnected=true` for the Not connected entries; see the [interactive API reference](../../api/reference/)) and PowerShell ([`Get-JIMMetaverseObjectConnection`](../powershell/metaverse-object-explanations.md#get-jimmetaverseobjectconnection)).
 
 ## :material-book-open-variant-outline: Related
 
