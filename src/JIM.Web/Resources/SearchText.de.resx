@@ -93,23 +93,17 @@
   <data name="DisabledSearchesHint" xml:space="preserve">
     <value>Deaktivierte Suchen erscheinen nicht im Portal.</value>
   </data>
-  <data name="MetaverseAttributes" xml:space="preserve">
-    <value>Metaverse-Attribute</value>
-  </data>
-  <data name="MetaverseAttributesIntro" xml:space="preserve">
-    <value>Dies sind die Attribute, die in den Suchergebnissen angezeigt werden:</value>
-  </data>
   <data name="Criteria" xml:space="preserve">
     <value>Kriterien</value>
   </data>
   <data name="CriteriaIntro" xml:space="preserve">
-    <value>Kriterien filtern die Objekte, die diese Suche zurückgibt. Alle Kriterien werden mit UND verknüpft.</value>
+    <value>Ein Objekt wird aufgeführt, wenn es einer dieser Gruppen entspricht.</value>
   </data>
   <data name="AddCriteriaGroup" xml:space="preserve">
     <value>Kriteriengruppe hinzufügen</value>
   </data>
   <data name="NoCriteriaAlert" xml:space="preserve">
-    <value>Diese Suche hat keine Kriterien; sie gibt alle {0}-Objekte zurück. Fügen Sie eine Kriteriengruppe hinzu, um mit dem Filtern zu beginnen.</value>
+    <value>Keine Kriterien: Diese Suche führt alle Objekte vom Typ {0} auf.</value>
   </data>
   <data name="BuiltInCriteriaTooltip" xml:space="preserve">
     <value>Integrierte vordefinierte Suchen können nicht geändert werden</value>
@@ -191,5 +185,194 @@
   </data>
   <data name="DeleteCriteriaFailed" xml:space="preserve">
     <value>Das Kriterium konnte nicht gelöscht werden: {0}</value>
+  </data>
+  <data name="NewSearch" xml:space="preserve">
+    <value>Neue vordefinierte Suche</value>
+  </data>
+  <data name="HeadingNew" xml:space="preserve">
+    <value>Neu</value>
+  </data>
+  <data name="UriHelper" xml:space="preserve">
+    <value>Die Liste wird unter {0} geöffnet</value>
+  </data>
+  <data name="NameRequired" xml:space="preserve">
+    <value>Der Name ist erforderlich.</value>
+  </data>
+  <data name="UriRequired" xml:space="preserve">
+    <value>Die URI ist erforderlich.</value>
+  </data>
+  <data name="UriFormat" xml:space="preserve">
+    <value>Verwenden Sie Kleinbuchstaben, Ziffern und einzelne Bindestriche.</value>
+  </data>
+  <data name="UriTooLong" xml:space="preserve">
+    <value>Verwenden Sie höchstens {0} Zeichen.</value>
+  </data>
+  <data name="UriReserved" xml:space="preserve">
+    <value>Diese URI ist reserviert. Wählen Sie eine andere.</value>
+  </data>
+  <data name="NameTaken" xml:space="preserve">
+    <value>Eine vordefinierte Suche namens „{0}“ ist bereits vorhanden.</value>
+  </data>
+  <data name="UriTaken" xml:space="preserve">
+    <value>Eine vordefinierte Suche mit der URI „{0}“ ist bereits vorhanden.</value>
+  </data>
+  <data name="ObjectTypeHelper" xml:space="preserve">
+    <value>Kann nach dem Erstellen der Suche nicht mehr geändert werden.</value>
+  </data>
+  <data name="ObjectTypeFixedHelper" xml:space="preserve">
+    <value>Kann nicht geändert werden.</value>
+  </data>
+  <data name="ObjectTypeRequired" xml:space="preserve">
+    <value>Der Objekttyp ist erforderlich.</value>
+  </data>
+  <data name="UseAsDefault" xml:space="preserve">
+    <value>Als Standardliste für {0} verwenden</value>
+  </data>
+  <data name="UseAsDefaultHint" xml:space="preserve">
+    <value>Wird angezeigt, wenn jemand {0} öffnet.</value>
+  </data>
+  <data name="ChooseListedObjects" xml:space="preserve">
+    <value>Legen Sie fest, welche {0} aufgeführt werden.</value>
+  </data>
+  <data name="CriteriaNeedObjectType" xml:space="preserve">
+    <value>Wählen Sie einen Objekttyp, um Kriterien hinzuzufügen.</value>
+  </data>
+  <data name="ColumnsNeedObjectType" xml:space="preserve">
+    <value>Wählen Sie einen Objekttyp, um Spalten auszuwählen.</value>
+  </data>
+  <data name="ColumnsAndSort" xml:space="preserve">
+    <value>Spalten und Sortierung</value>
+  </data>
+  <data name="ColumnsAndSortIntro" xml:space="preserve">
+    <value>Was die Liste anzeigt und in welcher Reihenfolge sie geöffnet wird.</value>
+  </data>
+  <data name="Columns" xml:space="preserve">
+    <value>Spalten</value>
+  </data>
+  <data name="ColumnsIntro" xml:space="preserve">
+    <value>In der Liste in dieser Reihenfolge angezeigt, gefolgt von Erstellt.</value>
+  </data>
+  <data name="ReorderCaption" xml:space="preserve">
+    <value>Zum Umsortieren ziehen. Erstellt wird immer zuletzt angezeigt.</value>
+  </data>
+  <data name="RemoveColumn" xml:space="preserve">
+    <value>Spalte entfernen</value>
+  </data>
+  <data name="RemoveColumnAriaLabel" xml:space="preserve">
+    <value>Spalte {0} entfernen</value>
+  </data>
+  <data name="MoveColumnUpAriaLabel" xml:space="preserve">
+    <value>Spalte {0} nach oben verschieben</value>
+  </data>
+  <data name="MoveColumnDownAriaLabel" xml:space="preserve">
+    <value>Spalte {0} nach unten verschieben</value>
+  </data>
+  <data name="AddColumn" xml:space="preserve">
+    <value>Spalte hinzufügen</value>
+  </data>
+  <data name="ColumnsRequired" xml:space="preserve">
+    <value>Fügen Sie mindestens eine Spalte hinzu.</value>
+  </data>
+  <data name="DefaultSort" xml:space="preserve">
+    <value>Standardsortierung</value>
+  </data>
+  <data name="DefaultSortHelper" xml:space="preserve">
+    <value>Die Reihenfolge, in der die Liste geöffnet wird. Leser können weiterhin nach jeder Spalte sortieren.</value>
+  </data>
+  <data name="SortDirection" xml:space="preserve">
+    <value>Richtung</value>
+  </data>
+  <data name="Ascending" xml:space="preserve">
+    <value>Aufsteigend</value>
+  </data>
+  <data name="Descending" xml:space="preserve">
+    <value>Absteigend</value>
+  </data>
+  <data name="SortByImplicitDisplayName" xml:space="preserve">
+    <value>Anzeigename (keine Spalte)</value>
+  </data>
+  <data name="SortEarliestFirst" xml:space="preserve">
+    <value>Frühestes Datum zuerst.</value>
+  </data>
+  <data name="SortLatestFirst" xml:space="preserve">
+    <value>Spätestes Datum zuerst.</value>
+  </data>
+  <data name="SortAToZ" xml:space="preserve">
+    <value>Von A bis Z.</value>
+  </data>
+  <data name="SortZToA" xml:space="preserve">
+    <value>Von Z bis A.</value>
+  </data>
+  <data name="SortLowestFirst" xml:space="preserve">
+    <value>Niedrigster Wert zuerst.</value>
+  </data>
+  <data name="SortHighestFirst" xml:space="preserve">
+    <value>Höchster Wert zuerst.</value>
+  </data>
+  <data name="SortNoFirst" xml:space="preserve">
+    <value>Nein vor Ja.</value>
+  </data>
+  <data name="SortYesFirst" xml:space="preserve">
+    <value>Ja vor Nein.</value>
+  </data>
+  <data name="SortSummaryAscending" xml:space="preserve">
+    <value>{0}, aufsteigend</value>
+  </data>
+  <data name="SortSummaryDescending" xml:space="preserve">
+    <value>{0}, absteigend</value>
+  </data>
+  <data name="CreateSearch" xml:space="preserve">
+    <value>Vordefinierte Suche erstellen</value>
+  </data>
+  <data name="SearchCreated" xml:space="preserve">
+    <value>Vordefinierte Suche {0} erstellt.</value>
+  </data>
+  <data name="CreateFailed" xml:space="preserve">
+    <value>Die vordefinierte Suche konnte nicht erstellt werden: {0}</value>
+  </data>
+  <data name="LeaveCreateBody" xml:space="preserve">
+    <value>Die neue vordefinierte Suche wurde nicht erstellt. Wenn Sie diese Seite verlassen, gehen Ihre Eingaben verloren.</value>
+  </data>
+  <data name="ChangeTypeTitle" xml:space="preserve">
+    <value>Objekttyp ändern?</value>
+  </data>
+  <data name="ChangeTypeBody" xml:space="preserve">
+    <value>Wenn Sie den Objekttyp ändern, werden die gewählten Kriterien und Spalten zurückgesetzt.</value>
+  </data>
+  <data name="ChangeTypeConfirm" xml:space="preserve">
+    <value>Ändern und zurücksetzen</value>
+  </data>
+  <data name="OpenList" xml:space="preserve">
+    <value>Liste öffnen</value>
+  </data>
+  <data name="OpenListDisabledTooltip" xml:space="preserve">
+    <value>Aktivieren Sie die Suche, um ihre Liste zu öffnen.</value>
+  </data>
+  <data name="EditTitle" xml:space="preserve">
+    <value>Vordefinierte Suche bearbeiten: {0}</value>
+  </data>
+  <data name="BuiltInEditInfo" xml:space="preserve">
+    <value>Diese Suche ist integriert. Sie können ihre Spalten und die Standardsortierung ändern, aber nicht Name, URI, Objekttyp oder Kriterien.</value>
+  </data>
+  <data name="UriChangeWarning" xml:space="preserve">
+    <value>Links und Lesezeichen zur alten Adresse funktionieren dann nicht mehr.</value>
+  </data>
+  <data name="SearchUpdated" xml:space="preserve">
+    <value>Vordefinierte Suche {0} aktualisiert.</value>
+  </data>
+  <data name="SearchDeleted" xml:space="preserve">
+    <value>Vordefinierte Suche {0} gelöscht.</value>
+  </data>
+  <data name="DeleteTitle" xml:space="preserve">
+    <value>Vordefinierte Suche löschen</value>
+  </data>
+  <data name="DeleteBody" xml:space="preserve">
+    <value>{0} löschen? Links und Lesezeichen zu dieser Liste funktionieren dann nicht mehr. Die darin enthaltenen {1} sind nicht betroffen.</value>
+  </data>
+  <data name="DeleteDefaultBody" xml:space="preserve">
+    <value>Dies ist die Standardliste für {0}; {0} hat dann keine mehr.</value>
+  </data>
+  <data name="DeleteFailed" xml:space="preserve">
+    <value>Die vordefinierte Suche konnte nicht gelöscht werden: {0}</value>
   </data>
 </root>

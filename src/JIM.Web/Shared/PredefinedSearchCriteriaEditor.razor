@@ -1,0 +1,284 @@
+@using System.Globalization
+@using JIM.Models.Core
+@using JIM.Models.Search
+@using JIM.Utilities
+@using JIM.Web.Models
+
+@* Copyright (c) Tetron Limited. All rights reserved. *@
+@* Licensed under the Tetron Commercial License. See LICENSE file in the project root. *@
+
+@* The criteria of a Predefined Search (#3401), shared by the create page and the detail page. It draws the groups it is
+   given and asks the host to change them: the detail page saves each change at once, the create page holds them in memory
+   until the search is created. Groups and criteria are passed by reference, since unsaved ones have no id. *@
+
+<SectionStack>
+    <div class="d-flex justify-space-between align-center">
+        <div>
+            <MudText Typo="Typo.h5">@SearchText.Criteria</MudText>
+            @if (Intro != null)
+            {
+                <MudText Typo="Typo.subtitle1" Class="mud-text-secondary">@Intro</MudText>
+            }
+        </div>
+        <div class="d-flex gap-3">
+            @if (Groups.Count == 0)
+            {
+                <MudButton Variant="Variant.Filled" DropShadow="false" StartIcon="@Icons.Material.Filled.Add" Disabled="ReadOnly"
+                           data-testid="jim-criteria-add-first" OnClick="() => OpenCriterionDialog(null, null)">@SearchText.AddCriteria</MudButton>
+            }
+            <MudTooltip Text="@SearchText.BuiltInCriteriaTooltip" Disabled="!ReadOnly" Arrow="true" Placement="Placement.Top">
+                <MudButton Variant="Variant.Filled" DropShadow="false" Color="@(PrimaryAddGroup ? Color.Primary : Color.Default)"
+                           StartIcon="@Icons.Material.Filled.Add" Disabled="ReadOnly" OnClick="() => OpenGroupDialog(null)">@SearchText.AddCriteriaGroup</MudButton>
+            </MudTooltip>
+        </div>
+    </div>
+
+    @if (Groups.Count == 0)
+    {
+        <MudAlert Severity="Severity.Info">@EmptyText</MudAlert>
+    }
+    else
+    {
+        <SectionStack>
+            @foreach (var group in Groups.OrderBy(g => g.Position))
+            {
+                @RenderGroup(group, nested: false)
+            }
+        </SectionStack>
+    }
+</SectionStack>
+
+<MudDialog @bind-Visible="_groupDialogOpen" Options="_dialogOptions">
+    <TitleContent>
+        <MudText Typo="Typo.h6"><MudIcon Icon="@Icons.Material.Filled.AccountTree" Class="mr-3" /> @SearchText.AddCriteriaGroup</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudSelect T="SearchGroupType" Label="@SearchText.LogicType" Required="true" Variant="Variant.Outlined" @bind-Value="_groupType"
+                   ToStringFunc="@(g => g.ForDisplay())">
+            @foreach (var type in Enum.GetValues<SearchGroupType>())
+            {
+                <MudSelectItem T="SearchGroupType" Value="@type">@type.ForDisplay()</MudSelectItem>
+            }
+        </MudSelect>
+    </DialogContent>
+    <DialogActions>
+        <MudButton DropShadow="false" OnClick="() => _groupDialogOpen = false" Class="me-2">@CommonText.Cancel</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="AddGroupAsync" DropShadow="false">@SearchText.AddGroup</MudButton>
+    </DialogActions>
+</MudDialog>
+
+<MudDialog @bind-Visible="_criterionDialogOpen" Options="_dialogOptions">
+    <TitleContent>
+        <MudText Typo="Typo.h6"><MudIcon Icon="@Icons.Material.Filled.Compare" Class="mr-3" /> @(_editing != null ? SearchText.EditCriteria : SearchText.AddCriteria)</MudText>
+    </TitleContent>
+    <DialogContent>
+        <FieldStack>
+            <MudSelect T="MetaverseAttribute" Value="_draft.MetaverseAttribute" ValueChanged="HandleAttributeSelection"
+                       Label="@SearchText.MetaverseAttribute" Placeholder="@SearchText.SelectMetaverseAttribute" Required="true"
+                       Variant="Variant.Outlined" ToStringFunc="@(a => a?.Name ?? string.Empty)">
+                @foreach (var candidate in Attributes.OrderBy(a => a.Name))
+                {
+                    <MudSelectItem T="MetaverseAttribute" Value="@candidate">@candidate.Name</MudSelectItem>
+                }
+            </MudSelect>
+            @if (_draft.MetaverseAttribute != null)
+            {
+                <MudSelect T="SearchComparisonType?" Value="_comparisonType" ValueChanged="HandleComparisonSelection"
+                           Label="@SearchText.ComparisonType" Placeholder="@SearchText.SelectComparisonType" Required="true"
+                           Variant="Variant.Outlined">
+                    @foreach (var option in CriterionOperatorOptions.ForType(_draft.MetaverseAttribute.Type, CriterionContext.PredefinedSearch))
+                    {
+                        <MudSelectItem T="SearchComparisonType?" Value="@option.Operator">@option.Label</MudSelectItem>
+                    }
+                </MudSelect>
+
+                <CriterionValueEditor Criterion="_draft" AttributeType="_draft.MetaverseAttribute.Type" OnChanged="StateHasChanged" />
+            }
+        </FieldStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton DropShadow="false" OnClick="() => _criterionDialogOpen = false" Class="me-2">@CommonText.Cancel</MudButton>
+        <MudButton Disabled="DisableSaveButton()" Variant="Variant.Filled" DropShadow="false" Color="Color.Primary"
+                   data-testid="jim-criteria-save" OnClick="SaveCriterionAsync">@(_editing != null ? SearchText.Save : SearchText.AddCriteria)</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    /// <summary>The top-level criteria groups.</summary>
+    [Parameter] public IReadOnlyList<PredefinedSearchCriteriaGroup> Groups { get; set; } = [];
+
+    /// <summary>The Metaverse Attributes of the search's Object Type, which criteria are written against.</summary>
+    [Parameter] public IReadOnlyList<MetaverseAttribute> Attributes { get; set; } = [];
+
+    /// <summary>The sentence under the heading, saying how the criteria combine.</summary>
+    [Parameter] public string? Intro { get; set; }
+
+    /// <summary>What an empty set of criteria means.</summary>
+    [Parameter] public string? EmptyText { get; set; }
+
+    /// <summary>Whether adding a top-level group is the page's primary action; false where the page has another.</summary>
+    [Parameter] public bool PrimaryAddGroup { get; set; }
+
+    /// <summary>A built-in search's criteria are shown and cannot be changed.</summary>
+    [Parameter] public bool ReadOnly { get; set; }
+
+    [Parameter] public Func<PredefinedSearchCriteriaGroup?, SearchGroupType, Task<bool>>? OnAddGroup { get; set; }
+
+    [Parameter] public EventCallback<PredefinedSearchCriteriaGroup> OnRemoveGroup { get; set; }
+
+    /// <summary>Adds a criterion to a group; a null group means there are no groups yet. False keeps the dialog open.</summary>
+    [Parameter] public Func<PredefinedSearchCriteriaGroup?, PredefinedSearchCriteria, Task<bool>>? OnAddCriterion { get; set; }
+
+    /// <summary>Saves the edited copy over the criterion given. False keeps the dialog open.</summary>
+    [Parameter] public Func<PredefinedSearchCriteria, PredefinedSearchCriteria, Task<bool>>? OnUpdateCriterion { get; set; }
+
+    [Parameter] public EventCallback<(PredefinedSearchCriteriaGroup Group, PredefinedSearchCriteria Criterion)> OnRemoveCriterion { get; set; }
+
+    private readonly DialogOptions _dialogOptions = new() { FullWidth = true };
+    private bool _groupDialogOpen;
+    private SearchGroupType _groupType = SearchGroupType.All;
+    private PredefinedSearchCriteriaGroup? _groupParent;
+    private bool _criterionDialogOpen;
+    private PredefinedSearchCriteriaGroup? _criterionGroup;
+    private PredefinedSearchCriteria? _editing;
+    private PredefinedSearchCriteria _draft = new();
+    private SearchComparisonType? _comparisonType;
+
+    private void OpenGroupDialog(PredefinedSearchCriteriaGroup? parent)
+    {
+        _groupParent = parent;
+        _groupType = parent == null ? SearchGroupType.All : SearchGroupType.Any;
+        _groupDialogOpen = true;
+    }
+
+    private async Task AddGroupAsync()
+    {
+        if (OnAddGroup != null && await OnAddGroup(_groupParent, _groupType))
+            _groupDialogOpen = false;
+    }
+
+    private void OpenCriterionDialog(PredefinedSearchCriteriaGroup? group, PredefinedSearchCriteria? criterion)
+    {
+        _criterionGroup = group;
+        _editing = criterion;
+        _draft = criterion == null ? new PredefinedSearchCriteria() : PredefinedSearchCriteriaDraft.Copy(criterion);
+        _comparisonType = criterion?.ComparisonType;
+        if (criterion != null)
+        {
+            _draft.MetaverseAttribute = Attributes.FirstOrDefault(a => a.Id == criterion.MetaverseAttribute?.Id) ?? criterion.MetaverseAttribute!;
+            _draft.MetaverseAttributeId = _draft.MetaverseAttribute.Id;
+        }
+        _criterionDialogOpen = true;
+    }
+
+    private void HandleAttributeSelection(MetaverseAttribute attribute)
+    {
+        if (_draft.MetaverseAttribute?.Id == attribute.Id)
+            return;
+
+        // Operators and values are of the old attribute's type, so they cannot be carried across.
+        _draft = new PredefinedSearchCriteria { Id = _draft.Id, MetaverseAttribute = attribute, MetaverseAttributeId = attribute.Id };
+        _comparisonType = null;
+    }
+
+    private void HandleComparisonSelection(SearchComparisonType? comparisonType)
+    {
+        _comparisonType = comparisonType;
+        _draft.ComparisonType = comparisonType ?? SearchComparisonType.NotSet;
+    }
+
+    private bool DisableSaveButton()
+    {
+        if (_draft.MetaverseAttribute == null || _comparisonType == null)
+            return true;
+
+        return CriterionValidation.Validate(_draft, _draft.MetaverseAttribute.Type, CriterionContext.PredefinedSearch, _draft.MetaverseAttribute.Name) != null;
+    }
+
+    private async Task SaveCriterionAsync()
+    {
+        if (DisableSaveButton())
+            return;
+
+        // An operator switched to one that takes no value must not carry the last one along.
+        CriterionValidation.ClearValues(_draft);
+
+        var saved = _editing != null
+            ? OnUpdateCriterion != null && await OnUpdateCriterion(_editing, _draft)
+            : OnAddCriterion != null && await OnAddCriterion(_criterionGroup, _draft);
+
+        if (saved)
+            _criterionDialogOpen = false;
+    }
+
+    // Groups nest to any depth, so a group renders its own child groups through this same fragment.
+    private RenderFragment RenderGroup(PredefinedSearchCriteriaGroup group, bool nested) => __builder =>
+    {
+        <MudPaper @key="group" Class="@(nested ? "pa-5 ms-6" : "pa-5")" Outlined="true">
+            <SectionStack>
+                <div class="d-flex justify-space-between align-center">
+                    <MudText Typo="Typo.overline"><span class="mud-text-secondary">@SearchText.CriteriaGroupHeading</span> @group.Type.ForDisplay().ToUpper(CultureInfo.CurrentCulture)</MudText>
+                    <MudTooltip Text="@(ReadOnly ? SearchText.BuiltInCriteriaTooltip : SearchText.DeleteGroupTooltip)" Arrow="true" Placement="Placement.Top">
+                        <MudIconButton Icon="@Icons.Material.Outlined.Delete" Variant="Variant.Filled" Color="Color.Error" Size="Size.Small" DropShadow="false"
+                                       aria-label="@SearchText.DeleteGroupAriaLabel" OnClick="() => OnRemoveGroup.InvokeAsync(group)" Disabled="ReadOnly" />
+                    </MudTooltip>
+                </div>
+
+                <FieldStack>
+                    @if (group.Criteria.Count == 0)
+                    {
+                        <MudAlert Severity="Severity.Info">@SearchText.NoCriteriaInGroup</MudAlert>
+                    }
+                    @foreach (var criterion in group.Criteria)
+                    {
+                        @RenderCriterion(group, criterion)
+                    }
+                </FieldStack>
+
+                <div>
+                    <MudTooltip Text="@SearchText.BuiltInCriteriaTooltip" Arrow="true" Placement="Placement.Top" Disabled="!ReadOnly">
+                        <MudButton StartIcon="@Icons.Material.Filled.Add" Variant="Variant.Filled" Class="me-3"
+                                   OnClick="() => OpenCriterionDialog(group, null)" DropShadow="false" Disabled="ReadOnly">@SearchText.AddCriteria</MudButton>
+                    </MudTooltip>
+                    <MudTooltip Text="@SearchText.BuiltInCriteriaTooltip" Arrow="true" Placement="Placement.Top" Disabled="!ReadOnly">
+                        <MudButton StartIcon="@Icons.Material.Filled.AccountTree" Variant="Variant.Filled"
+                                   OnClick="() => OpenGroupDialog(group)" DropShadow="false" Disabled="ReadOnly">@SearchText.AddCriteriaGroup</MudButton>
+                    </MudTooltip>
+                </div>
+
+                @foreach (var child in group.ChildGroups.OrderBy(g => g.Position))
+                {
+                    @RenderGroup(child, nested: true)
+                }
+            </SectionStack>
+        </MudPaper>
+    };
+
+    private RenderFragment RenderCriterion(PredefinedSearchCriteriaGroup group, PredefinedSearchCriteria criterion) => __builder =>
+    {
+        <div @key="criterion" class="d-flex align-center">
+            <MudChip T="string">
+                <AvatarContent>
+                    @* object-chip: exempt - names an Attribute, not an object; AttributeChip migration debt *@
+                    <MudTooltip Text="@SearchText.MetaverseAttribute" Arrow="true" Placement="Placement.Top">
+                        <MudAvatar Color="Color.Primary">MV</MudAvatar>
+                    </MudTooltip>
+                </AvatarContent>
+                <ChildContent>@criterion.MetaverseAttribute?.Name</ChildContent>
+            </MudChip>
+            <MudChip T="string">@CriterionOperatorOptions.LabelFor(criterion.ComparisonType, criterion.MetaverseAttribute?.Type ?? AttributeDataType.Text)</MudChip>
+            @if (SearchComparisonOperators.TakesValue(criterion.ComparisonType))
+            {
+                <MudChip T="string">@PredefinedSearchCriterionText.Value(criterion)</MudChip>
+            }
+            <MudTooltip Text="@(ReadOnly ? SearchText.BuiltInCriteriaTooltip : SearchText.EditCriteriaTooltip)" Arrow="true" Placement="Placement.Top">
+                <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" DropShadow="false"
+                               aria-label="@SearchText.EditCriteriaAriaLabel" OnClick="() => OpenCriterionDialog(group, criterion)" Disabled="ReadOnly" />
+            </MudTooltip>
+            <MudTooltip Text="@(ReadOnly ? SearchText.BuiltInCriteriaTooltip : SearchText.DeleteCriteriaTooltip)" Arrow="true" Placement="Placement.Top">
+                <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" DropShadow="false" Disabled="ReadOnly"
+                               aria-label="@SearchText.DeleteCriteriaAriaLabel" OnClick="() => OnRemoveCriterion.InvokeAsync((group, criterion))" />
+            </MudTooltip>
+        </div>
+    };
+}

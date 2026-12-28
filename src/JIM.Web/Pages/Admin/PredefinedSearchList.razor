@@ -33,6 +33,10 @@
                      SearchPlaceholder="@SearchText.SearchPlaceholder"
                      RowClicked="HandleRowClicked"
                      RowClassFunc="@((search, _) => search.IsEnabled ? null : "jim-readonly-row")">
+    <ToolBarExtras>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
+                   Href="/admin/predefined-searches/new">@SearchText.NewSearch</MudButton>
+    </ToolBarExtras>
     <Columns>
         <TemplateColumn Title="@CommonText.ColumnName" Sortable="false">
             <HeaderTemplate>
@@ -81,7 +85,7 @@
             <CellTemplate>
                 @* Stop the click reaching the row, which would navigate to the detail page mid-toggle. *@
                 <div @onclick:stopPropagation="true">
-                    <MudSwitch T="bool" Value="context.Item.IsEnabled" Color="Color.Success" Size="Size.Small"
+                    <MudSwitch @key="(context.Item.Id, _switchRevision)" T="bool" Value="context.Item.IsEnabled" Color="Color.Success" Size="Size.Small"
                                ValueChanged="async (bool val) => await ToggleEnabledAsync(context.Item, val)" />
                 </div>
             </CellTemplate>
@@ -128,6 +132,9 @@
     private Task<AuthenticationState>? AuthenticationStateTask { get; set; }
 
     private IList<PredefinedSearchHeader>? _predefinedSearchHeaders;
+
+    // A switch keeps the position it was clicked to even when nothing was saved, so it is drawn afresh after each attempt.
+    private int _switchRevision;
     private readonly List<BreadcrumbItem> _breadcrumbs = new List<BreadcrumbItem>
     {
         new(LayoutText.NavHome, href: "/", icon: Icons.Material.Filled.Home),
@@ -186,7 +193,10 @@
         // offer an optional reason for the configuration change history; cancelling aborts the save
         var (cancelled, changeReason) = await ChangeReasonDialog.ShowAsync(DialogService);
         if (cancelled)
+        {
+            _switchRevision++;
             return;
+        }
 
         try
         {
@@ -204,9 +214,13 @@
             header.IsEnabled = isEnabled;
             Snackbar.Add(string.Format(CultureInfo.CurrentCulture, isEnabled ? SearchText.SearchEnabledSnackbar : SearchText.SearchDisabledSnackbar, header.Name), Severity.Success);
         }
-        catch (InvalidOperationException ex)
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
-            Snackbar.Add(string.Format(CultureInfo.CurrentCulture, SearchText.UpdateFailed, ex.Message), Severity.Error);
+            Snackbar.Add(string.Format(CultureInfo.CurrentCulture, SearchText.UpdateFailed, ex.ToDisplayText()), Severity.Error);
+        }
+        finally
+        {
+            _switchRevision++;
         }
     }
 }
