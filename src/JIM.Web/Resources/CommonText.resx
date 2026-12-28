@@ -144,6 +144,10 @@
     <value>Created</value>
     <comment>Table column heading: when it was created.</comment>
   </data>
+  <data name="ColumnUpdated" xml:space="preserve">
+    <value>Updated</value>
+    <comment>Table column heading: when it last changed, beside Created.</comment>
+  </data>
   <data name="ColumnLastUpdated" xml:space="preserve">
     <value>Last Updated</value>
     <comment>Table column heading.</comment>

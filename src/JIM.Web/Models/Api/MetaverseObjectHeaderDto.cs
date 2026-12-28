@@ -23,6 +23,11 @@ public class MetaverseObjectHeaderDto
     public DateTime Created { get; set; }
 
     /// <summary>
+    /// When an attribute value last changed (UTC); empty for no known change.
+    /// </summary>
+    public DateTime? LastUpdated { get; set; }
+
+    /// <summary>
     /// The display name of the object (always included).
     /// </summary>
     public string? DisplayName { get; set; }
@@ -62,6 +67,7 @@ public class MetaverseObjectHeaderDto
         {
             Id = header.Id,
             Created = header.Created,
+            LastUpdated = header.LastUpdated,
             DisplayName = header.Name,
             Status = header.Status,
             Type = new MetaverseObjectTypeDto

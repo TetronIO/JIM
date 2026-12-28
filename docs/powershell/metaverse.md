@@ -34,7 +34,7 @@ edges:
 
 ## :material-magnify: Search-JIMMetaverseObject
 
-Runs a [Predefined Search](predefined-searches.md), returning each match in summary with the attributes the search lists. It answers quickly at scale, 100,000 objects and more, so use it for lists and searches; use [`Get-JIMMetaverseObject`](#get-jimmetaverseobject) for an object in full, or to choose the attributes.
+Runs a [Predefined Search](predefined-searches.md), returning each match in summary with the attributes the search lists. It stays fast beyond 100,000 objects, so use it for lists; use [`Get-JIMMetaverseObject`](#get-jimmetaverseobject) for full objects or chosen attributes.
 
 <!-- BEGIN GENERATED: Search-JIMMetaverseObject -->
 ### Syntax
@@ -54,7 +54,7 @@ Search-JIMMetaverseObject -PredefinedSearchUri <string> -All [-Search <string>] 
 | `PredefinedSearchUri` | `string` | Yes |  | The URI of the Predefined Search to run, such as users or groups. It decides which Object Type is searched and which attributes are returned. |
 | `Search` | `string` | No |  | Text to look for in the objects' text attribute values, ignoring case; part of a value is enough. |
 | `HasAttribute` | `string` | No |  | Returns only the objects that hold a value for this Metaverse Attribute, named exactly but ignoring case. A multi-valued attribute counts once. A name JIM does not recognise returns nothing. |
-| `SortBy` | `string` | No |  | The attribute to sort by. Without it, objects are sorted by when they were created. A Predefined Search's default sort applies to the portal only; to get that order, pass it here and in `-SortDirection`, using the DefaultSort that `Get-JIMPredefinedSearch` returns (object-created stands for Created). |
+| `SortBy` | `string` | No |  | The attribute to sort by, or object-updated for when objects last changed. Without it, objects are sorted by when they were created. A Predefined Search's default sort applies to the portal only; to get that order, pass it here and in `-SortDirection`, using the DefaultSort that `Get-JIMPredefinedSearch` returns (object-created stands for Created). |
 | `SortDirection` | `string` | No | `'desc'` | The sort order. desc is the default. One of `asc` or `desc`. |
 | `All` | `switch` | Yes (ListAll) |  | Returns every page of results rather than one. It stops after 1,000 pages, about 100,000 objects at the default page size, with a warning; `-Force` reads on. Cannot be used with `-Page`. |
 | `Force` | `switch` | No (ListAll) |  | With `-All`, reads every page, past the 1,000-page limit. |
@@ -69,6 +69,7 @@ One object in summary per match, with its display name, Object Type and the attr
 |----------|------|-------------|
 | `Id` | `guid` | The unique identifier (GUID) of the Metaverse Object. |
 | `Created` | `datetime` | When the object was created. |
+| `LastUpdated` | `datetime` | When an attribute value last changed (UTC); empty for no known change. |
 | `DisplayName` | `string` | The display name of the object (always included). |
 | `Status` | `string` | The current status of the object. One of `Normal` or `Obsolete`. |
 | `Type` | `object` | The Metaverse Object Type, with its Id and Name. It has `Id` and `Name`. |
@@ -101,6 +102,10 @@ Search-JIMMetaverseObject -PredefinedSearchUri "users" -HasAttribute "costCentre
 
 ```powershell title="Sort groups by display name"
 Search-JIMMetaverseObject -PredefinedSearchUri "groups" -SortBy "Display Name" -SortDirection asc
+```
+
+```powershell title="List the users that changed most recently"
+Search-JIMMetaverseObject -PredefinedSearchUri "users" -SortBy "object-updated"
 ```
 
 ---

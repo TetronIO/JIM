@@ -345,7 +345,7 @@ function Set-JIMRunProfile {
 
         $displayName = $Name ?? $profileId
 
-        if ($PSCmdlet.ShouldProcess($displayName, "Update Run Profile")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target $displayName -Action "Update Run Profile") {
             Write-Verbose "Updating Run Profile: $profileId for Connected System $csId"
 
             try {

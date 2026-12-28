@@ -52,7 +52,7 @@ function Invoke-JIMRegistrationPlan {
     $declined = $false
     try {
         foreach ($change in $Plan.Changes) {
-            if (-not $Cmdlet.ShouldProcess($change.Target, $change.Description)) {
+            if (-not (Confirm-JIMAction -Cmdlet $Cmdlet -Target $change.Target -Action $change.Description)) {
                 $declined = $true
                 continue
             }

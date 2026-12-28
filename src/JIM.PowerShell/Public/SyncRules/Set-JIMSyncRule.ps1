@@ -261,7 +261,7 @@ function Set-JIMSyncRule {
 
         $displayName = $Name ?? $ruleId
 
-        if ($PSCmdlet.ShouldProcess($displayName, "Update Synchronisation Rule")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target $displayName -Action "Update Synchronisation Rule") {
             Write-Verbose "Updating Synchronisation Rule: $ruleId"
 
             try {

@@ -64,7 +64,7 @@ function Remove-JIMScopingCriteriaGroup {
             return
         }
 
-        if ($PSCmdlet.ShouldProcess("Scoping Criteria Group $GroupId", "Remove")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target "Scoping Criteria Group $GroupId" -Action "Remove") {
             Write-Verbose "Removing scoping criteria group $GroupId from Synchronisation Rule $SyncRuleId"
 
             try {

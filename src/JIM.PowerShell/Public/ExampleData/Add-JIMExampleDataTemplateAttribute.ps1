@@ -219,7 +219,7 @@ function Add-JIMExampleDataTemplateAttribute {
             }
         }
 
-        if ($PSCmdlet.ShouldProcess($displayName, "Add attribute to Data Generation Template")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target $displayName -Action "Add attribute to Data Generation Template") {
             Write-Verbose "Adding attribute to Data Generation Template: $TemplateId"
 
             try {

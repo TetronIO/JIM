@@ -217,7 +217,7 @@ function Set-JIMPredefinedSearch {
             return
         }
 
-        if (-not $PSCmdlet.ShouldProcess("Predefined Search ID $Id", "Update")) {
+        if (-not (Confirm-JIMAction -Cmdlet $PSCmdlet -Target "Predefined Search ID $Id" -Action "Update")) {
             return
         }
 

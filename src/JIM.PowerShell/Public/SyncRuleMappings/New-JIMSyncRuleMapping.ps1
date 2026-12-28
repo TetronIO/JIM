@@ -533,7 +533,7 @@ function New-JIMSyncRuleMapping {
             $body.generation = $generation
         }
 
-        if ($PSCmdlet.ShouldProcess("$targetDescription in Synchronisation Rule $SyncRuleId", "Create Mapping")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target "$targetDescription in Synchronisation Rule $SyncRuleId" -Action "Create Mapping") {
             Write-Verbose "Creating Synchronisation Rule Mapping for Synchronisation Rule: $SyncRuleId"
 
             try {

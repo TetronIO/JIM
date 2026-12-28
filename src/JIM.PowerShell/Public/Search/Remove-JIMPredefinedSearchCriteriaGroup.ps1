@@ -57,7 +57,7 @@ function Remove-JIMPredefinedSearchCriteriaGroup {
             return
         }
 
-        if ($PSCmdlet.ShouldProcess("Criteria Group $GroupId on Predefined Search $PredefinedSearchId", "Remove")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target "Criteria Group $GroupId on Predefined Search $PredefinedSearchId" -Action "Remove") {
             Write-Verbose "Removing criteria group $GroupId from Predefined Search $PredefinedSearchId"
             try {
                 $endpoint = "/api/v1/predefined-searches/$PredefinedSearchId/criteria-groups/$GroupId"

@@ -67,9 +67,16 @@ An example that deletes or clears data must not understate its scope in its titl
 - **Name the multiplicity when a filter is a wildcard.** `-Name "Decommissioned*"` piped into a removal deletes everything matching, and Connected System deletion cascades to the whole connector space.
 - **Suggest a dry run.** For any forced bulk delete, tell the reader to run it without `-Force` first, or to inspect the `Get-` output, before committing.
 
-## `-Force` skips the prompt, never `-WhatIf`
+## Every change is decided by `Confirm-JIMAction`
 
-A cmdlet with both `SupportsShouldProcess` and a `-Force` switch decides whether to act with `Confirm-JIMAction -Cmdlet $PSCmdlet -Target <what> -Action <verb phrase> -Force:$Force`, never `if ($Force -or $PSCmdlet.ShouldProcess(...))`. The `-or` form never consults `ShouldProcess` once `-Force` is given, so `-WhatIf -Force` carries the action out instead of previewing it: 22 cmdlets did this, `Reset-JIMSystem` among them. `Confirm-JIMAction` lets `-Force` answer the prompt and leaves `-WhatIf` (or a session-wide `$WhatIfPreference`) in charge. The older idiom of setting `$ConfirmPreference = 'None'` under `-Force` and then calling `ShouldProcess` is also correct, and four Metaverse and Synchronisation Rule Mapping cmdlets use it. `Confirm-JIMAction.Tests.ps1` fails the build on any line that combines `$Force` with a `.ShouldProcess(` call.
+A cmdlet that changes anything declares `SupportsShouldProcess` and decides whether to act with `Confirm-JIMAction -Cmdlet $PSCmdlet -Target <what> -Action <verb phrase>`, adding `-Force:$Force` if it has a `-Force` switch. It never calls `$PSCmdlet.ShouldProcess(...)` itself, which goes wrong in two ways:
+
+- **It misses the caller's preferences.** A module function does not see its caller's scope, and PowerShell passes a script's own `-WhatIf` and `-Confirm` on only as `$WhatIfPreference` and `$ConfirmPreference` in that scope. An administrator's script run with `-WhatIf` therefore changed JIM for real, on 81 cmdlets (#3422).
+- **`if ($Force -or $PSCmdlet.ShouldProcess(...))` acts under `-WhatIf -Force`**, because `ShouldProcess` is never consulted: 22 cmdlets did this, `Reset-JIMSystem` among them.
+
+What decides, in order: `-WhatIf` on the cmdlet, or else the caller's `$WhatIfPreference`, only previews; then `-Confirm` on the cmdlet prompts (`-Force -Confirm` included) or, as `-Confirm:$false`, does not; then `-Force` does not prompt; then the caller's `$ConfirmPreference` is compared with the cmdlet's `ConfirmImpact`.
+
+`Confirm-JIMAction.Tests.ps1` fails the build on a `.ShouldProcess(` call anywhere else in the module. It also runs every exported cmdlet that supports `-WhatIf`, and fails if one sends a change under `-WhatIf` or the caller's `$WhatIfPreference`: a new one needs a row in its `$forceCmdlets` or `$otherCmdlets`. It cannot see a cmdlet that changes JIM without declaring `SupportsShouldProcess`, as `Start-JIMRunProfile` and `Invoke-JIMHistoryCleanup` once did.
 
 ## Every exported cmdlet is documented
 
@@ -90,6 +97,7 @@ pwsh -NoProfile -Command '$c = New-PesterConfiguration; $c.Run.Path = @("./src/J
 ```
 
 - **Test binding behaviour, not source text.** Asserting that an attribute appears in a `.ps1` file proves nothing about what PowerShell does with it. Pipe a representative object in and assert on the request the cmdlet builds. The pipeline-binding tests in `Schedules.Tests.ps1` and `ServiceSettings.Tests.ps1` show the pattern.
+- **Call an exported cmdlet from outside the module, with `Mock -ModuleName JIM`, when a test depends on scope** (`-WhatIf`, `-Confirm`, `$WhatIfPreference`, `$ConfirmPreference`). A module function does not see its caller's scope, and inside `InModuleScope` the two coincide: `Confirm-JIMAction`'s first tests passed there while `Reset-JIMSystem -Force -WhatIf` wiped the system for everyone who typed it (#3419).
 - **Capture a baseline count before changing anything**, and require the after count to be higher with zero failures. A refactor that silently drops a `Describe` block otherwise looks green.
 - **Follow the repository TDD rule**: the test fails first, for the right reason, before the fix exists.
 

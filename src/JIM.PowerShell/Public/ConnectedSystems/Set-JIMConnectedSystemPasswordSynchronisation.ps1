@@ -129,7 +129,7 @@ function Set-JIMConnectedSystemPasswordSynchronisation {
             'Update the Password Synchronisation configuration'
         }
 
-        if (-not $PSCmdlet.ShouldProcess("Connected System $connectedSystemId", $action)) {
+        if (-not (Confirm-JIMAction -Cmdlet $PSCmdlet -Target "Connected System $connectedSystemId" -Action $action)) {
             return
         }
 

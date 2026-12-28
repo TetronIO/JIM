@@ -4,6 +4,9 @@
 using JIM.Models.Core;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Microsoft.EntityFrameworkCore.Storage;
+using Npgsql;
+using NpgsqlTypes;
 
 namespace JIM.PostgresData;
 
@@ -28,11 +31,14 @@ internal static class MetaverseReferenceRowCleanup
     /// MVOs are passed to Remove/RemoveRange: EF's client-side cascade fix-up fires at Remove time
     /// and would otherwise mark the raw-deleted rows Modified (an UPDATE against a missing row
     /// throws DbUpdateConcurrencyException and poisons the worker's long-lived context).
+    /// A surviving object that loses a reference this way has changed, so its last updated date is set (#3403).
     /// Returns how many rows each of its two statements deleted and cleared, which the deleters
     /// report on their spans.
     /// </summary>
     internal static async Task<(int RowsDeleted, int RowsCleared)> CleanUpReferencesToDeletedMvosAsync(JimDbContext context, Guid[] deletedMvoIds)
     {
+        await RecordSurvivingReferencersChangedAsync(context, deletedMvoIds);
+
         // Rows owned by the deleted MVOs themselves are excluded from the DELETE: they die with
         // their owner via the database cascade, and raw-deleting them here would make EF's cascade
         // delete at SaveChanges target already-missing rows (zero rows affected -> concurrency
@@ -62,6 +68,73 @@ internal static class MetaverseReferenceRowCleanup
 
         RemoveTrackedValuelessReferenceRows(context, deletedMvoIds.ToHashSet());
         return (rowsDeleted, rowsCleared);
+    }
+
+    /// <summary>
+    /// Sets the last updated date of every surviving Metaverse Object that references a deleted one, before its rows go.
+    /// The objects are locked first and in Id order, the order the page flush takes them in, so the two cannot deadlock.
+    /// </summary>
+    private static async Task RecordSurvivingReferencersChangedAsync(JimDbContext context, Guid[] deletedMvoIds)
+    {
+        const string sql = """
+            WITH locked AS (
+                SELECT mvo."Id"
+                FROM "MetaverseObjects" mvo
+                WHERE mvo."Id" IN (
+                        SELECT av."MetaverseObjectId" FROM "MetaverseObjectAttributeValues" av WHERE av."ReferenceValueId" = ANY(@deletedIds))
+                  AND NOT (mvo."Id" = ANY(@deletedIds))
+                ORDER BY mvo."Id"
+                FOR NO KEY UPDATE OF mvo
+            )
+            UPDATE "MetaverseObjects" mvo SET "LastUpdated" = GREATEST(mvo."LastUpdated", @changedAt)
+            FROM locked
+            WHERE mvo."Id" = locked."Id"
+            RETURNING mvo."Id", mvo."LastUpdated", mvo.xmin
+            """;
+
+        var written = new Dictionary<Guid, (DateTime LastUpdated, uint RowVersion)>();
+        var connection = (NpgsqlConnection)context.Database.GetDbConnection();
+        await using (var connectionLease = await RawSqlConnectionLease.AcquireAsync(connection))
+        {
+            await using var command = new NpgsqlCommand(sql, connection,
+                (NpgsqlTransaction?)context.Database.CurrentTransaction?.GetDbTransaction());
+            command.Parameters.Add(new NpgsqlParameter("deletedIds", NpgsqlDbType.Array | NpgsqlDbType.Uuid) { Value = deletedMvoIds });
+            command.Parameters.Add(new NpgsqlParameter("changedAt", NpgsqlDbType.TimestampTz) { Value = DateTime.UtcNow });
+            await using var reader = await command.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+                written[reader.GetGuid(0)] = (reader.GetDateTime(1), reader.GetFieldValue<uint>(2));
+        }
+
+        if (written.Count == 0)
+            return;
+
+        // Tracked instances take the date and the row version as persisted values, not as a pending change, so a later
+        // whole-entity save neither writes the old date back nor fails its xmin check.
+        var autoDetectChanges = context.ChangeTracker.AutoDetectChangesEnabled;
+        context.ChangeTracker.AutoDetectChangesEnabled = false;
+        try
+        {
+            foreach (var entry in context.ChangeTracker.Entries<MetaverseObject>()
+                .Where(e => e.State is EntityState.Unchanged or EntityState.Modified).ToList())
+            {
+                if (!written.TryGetValue(entry.Entity.Id, out var row))
+                    continue;
+
+                SetAsPersisted(entry.Property(mvo => mvo.LastUpdated), row.LastUpdated);
+                SetAsPersisted(entry.Property(mvo => mvo.xmin), row.RowVersion);
+            }
+        }
+        finally
+        {
+            context.ChangeTracker.AutoDetectChangesEnabled = autoDetectChanges;
+        }
+    }
+
+    private static void SetAsPersisted<TValue>(PropertyEntry<MetaverseObject, TValue> property, TValue value)
+    {
+        property.CurrentValue = value;
+        property.OriginalValue = value;
+        property.IsModified = false;
     }
 
     /// <summary>

@@ -11,9 +11,20 @@ public class MetaverseObjectHeader
     /// </summary>
     public const string CreatedSortKey = "object-created";
 
+    /// <summary>
+    /// The sort key for an object's own <see cref="LastUpdated"/> date, named as <see cref="CreatedSortKey"/> is and for
+    /// the same reason. An object that has never changed sorts as the least recently updated.
+    /// </summary>
+    public const string UpdatedSortKey = "object-updated";
+
     public Guid Id { get; set; }
 
     public DateTime Created { get; set; }
+
+    /// <summary>
+    /// When one of the object's values last changed (UTC). Null when JIM knows of no change since it was created.
+    /// </summary>
+    public DateTime? LastUpdated { get; set; }
 
     /// <summary>
     /// The singular name of the object type (e.g., "User", "Group").

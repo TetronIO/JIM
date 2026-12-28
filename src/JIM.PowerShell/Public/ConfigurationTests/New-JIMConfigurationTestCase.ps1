@@ -194,7 +194,7 @@ function New-JIMConfigurationTestCase {
             $body.runAsOf = ConvertTo-JIMTestCaseValue $RunAsOf
         }
 
-        if ($PSCmdlet.ShouldProcess($Name, 'Create configuration test case')) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target $Name -Action 'Create configuration test case') {
             Write-Verbose "Creating configuration test case '$Name'"
 
             try {

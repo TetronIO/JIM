@@ -96,7 +96,7 @@ function Set-JIMScimKey {
             return
         }
 
-        if (-not $PSCmdlet.ShouldProcess("SCIM key $Id of Connected System $ConnectedSystemId", "Update SCIM key")) {
+        if (-not (Confirm-JIMAction -Cmdlet $PSCmdlet -Target "SCIM key $Id of Connected System $ConnectedSystemId" -Action "Update SCIM key")) {
             return
         }
 

@@ -163,7 +163,7 @@ function Set-JIMMatchingRule {
             return
         }
 
-        if ($PSCmdlet.ShouldProcess("Matching Rule $Id", "Update")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target "Matching Rule $Id" -Action "Update") {
             Write-Verbose "Updating Matching Rule ID: $Id for Connected System ID: $ConnectedSystemId"
 
             try {

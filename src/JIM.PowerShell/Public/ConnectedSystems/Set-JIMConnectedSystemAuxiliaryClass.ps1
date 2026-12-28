@@ -102,7 +102,7 @@ function Set-JIMConnectedSystemAuxiliaryClass {
             "Set auxiliary classes to $($objectTypeIds -join ', ')"
         }
 
-        if ($PSCmdlet.ShouldProcess("Object Type $ObjectTypeId in Connected System $ConnectedSystemId", $description)) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target "Object Type $ObjectTypeId in Connected System $ConnectedSystemId" -Action $description) {
             Write-Verbose "Setting auxiliary classes for Object Type: $ObjectTypeId in Connected System: $ConnectedSystemId"
 
             try {

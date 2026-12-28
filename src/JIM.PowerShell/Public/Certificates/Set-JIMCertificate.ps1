@@ -126,7 +126,7 @@ function Set-JIMCertificate {
             }
         }
 
-        if ($PSCmdlet.ShouldProcess($Id, "Update Certificate")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target $Id -Action "Update Certificate" -Force:$Force) {
             if ($stopsSignIn -and -not $Force -and
                 -not (Request-JIMConfirmation -Cmdlet $PSCmdlet -Query "Stop sign-in through '$stopsSignIn'?" -Caption 'This change stops everyone signing in')) {
                 return

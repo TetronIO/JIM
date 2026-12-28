@@ -1506,6 +1506,10 @@ public class MetaverseController(ILogger<MetaverseController> logger, JimApplica
     /// Returns only the Attributes configured in the predefined search definition, making it significantly
     /// faster than the general objects endpoint for list views at scale (100k+ objects). Use the general
     /// GET /objects endpoint when you need full object details or custom Attribute selection.
+    ///
+    /// Set `sortBy` to the name of a Metaverse Attribute, to `object-updated` to sort by when each object last changed, or
+    /// leave it out to sort by when each object was created. An object that has never changed sorts as the least recently
+    /// updated.
     /// </remarks>
     /// <param name="predefinedSearchUri">The URI identifier of the predefined search (e.g. "users", "groups").</param>
     /// <param name="pagination">Pagination parameters (page, pageSize, sortBy, sortDirection). A predefined search's

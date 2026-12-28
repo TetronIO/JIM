@@ -89,8 +89,10 @@
 @if (_preferencesLoaded)
 {
     @* The cascade lets VirtualisedSortHeader (rendered inside column HeaderTemplates, anywhere in the grid's own
-       render tree) reach back to this grid without every page threading it through. *@
-    <CascadingValue Value="(IVirtualisedSortable)this" IsFixed="true">
+       render tree) reach back to this grid without every page threading it through. Not IsFixed: a header reads
+       the sort off this grid but its own parameters never change, so the cascade is the only thing that re-renders
+       it. Fixed, only the header clicked redraws, and the one it takes the sort from keeps its arrow. *@
+    <CascadingValue Value="(IVirtualisedSortable)this">
     @{
         RenderFragment grid =
             @<text>
@@ -618,6 +620,10 @@ else if (ReservesHeight)
             SortBy = name;
             SortDescending = false;
         }
+
+        // The click is handled by the header, so nothing else redraws this grid; its render moves the arrow, through
+        // the cascade, off the column that was sorted before.
+        StateHasChanged();
 
         // Re-sorting puts different objects under the reader's scroll position, so the position it describes is
         // gone; send them back to the top and say so in the URL, rather than leaving a stale row index behind.

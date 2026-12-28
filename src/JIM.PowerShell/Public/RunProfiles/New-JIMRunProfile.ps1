@@ -214,7 +214,7 @@ function New-JIMRunProfile {
             }
         }
 
-        if ($PSCmdlet.ShouldProcess($Name, "Create Run Profile")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target $Name -Action "Create Run Profile") {
             Write-Verbose "Creating Run Profile: $Name for Connected System $ConnectedSystemId"
 
             $body = @{

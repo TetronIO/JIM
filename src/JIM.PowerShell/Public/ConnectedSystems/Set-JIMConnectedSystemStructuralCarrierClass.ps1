@@ -90,7 +90,7 @@ function Set-JIMConnectedSystemStructuralCarrierClass {
             "Set the Structural Carrier Class to Object Type $carrierId"
         }
 
-        if ($PSCmdlet.ShouldProcess("Object Type $ObjectTypeId in Connected System $ConnectedSystemId", $description)) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target "Object Type $ObjectTypeId in Connected System $ConnectedSystemId" -Action $description) {
             Write-Verbose "Setting the Structural Carrier Class for Object Type: $ObjectTypeId in Connected System: $ConnectedSystemId"
 
             try {

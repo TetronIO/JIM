@@ -111,10 +111,6 @@ function Remove-JIMSyncRuleMapping {
         $mapId = if ($InputObject) { $InputObject.id } else { $MappingId }
         $displayName = "Mapping $mapId in Synchronisation Rule $SyncRuleId"
 
-        if ($Force -and -not $Confirm) {
-            $ConfirmPreference = 'None'
-        }
-
         # Quantify the contributed values so the confirmation states the impact of the recall-or-keep
         # choice (#1537). A mapping's recall is deferred: it happens at the next synchronisation of the
         # contributing system, Delta or Full. -Force suppresses the confirmation, so the lookup would be wasted there.
@@ -136,7 +132,7 @@ function Remove-JIMSyncRuleMapping {
             }
         }
 
-        if ($PSCmdlet.ShouldProcess($displayName, $confirmAction)) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target $displayName -Action $confirmAction -Force:$Force) {
             Write-Verbose "Removing Synchronisation Rule Mapping: $mapId from Synchronisation Rule: $SyncRuleId"
 
             # The keep choice is supplied as a query parameter because HTTP DELETE bodies are awkward for

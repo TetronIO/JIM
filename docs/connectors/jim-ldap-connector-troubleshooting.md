@@ -53,9 +53,11 @@ If JIM cannot connect to the directory server:
 
 If authentication fails with "invalid credentials":
 
-- Verify the username format matches the authentication type. For Simple bind, use a full DN (e.g. `CN=svc-jim,OU=Service Accounts,DC=corp,DC=local`) or UPN (e.g. `svc-jim@corp.local`). For NTLM, use `DOMAIN\username` format.
+- Verify the username format: a full DN (e.g. `CN=svc-jim,OU=Service Accounts,DC=corp,DC=local`) or, for Active Directory, a UPN (e.g. `svc-jim@corp.local`) or `DOMAIN\username`.
 - Check that the service account password is correct and has not expired.
 - Ensure the service account is not locked out or disabled.
+
+If JIM says NTLM does not work, or a run fails with "An unknown authentication error occurred", the Connected System's **Authentication Type** is NTLM, which the LDAP client library JIM runs on cannot sign in with, whatever the directory supports. Set it to **Simple**, with **Use Secure Connection (LDAPS)?** turned on. NTLM is deprecated and will be removed in JIM 2.0.
 
 ## :material-shield-alert-outline: Sign-in refused because the directory requires LDAP signing or encryption
 

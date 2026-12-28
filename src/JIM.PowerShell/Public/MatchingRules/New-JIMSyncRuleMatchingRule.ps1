@@ -118,7 +118,7 @@ function New-JIMSyncRuleMatchingRule {
             $body.caseSensitive = $CaseSensitive
         }
 
-        if ($PSCmdlet.ShouldProcess("Synchronisation Rule $SyncRuleId", "Create Matching Rule")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target "Synchronisation Rule $SyncRuleId" -Action "Create Matching Rule") {
             Write-Verbose "Creating Matching Rule for Synchronisation Rule ID: $SyncRuleId"
 
             try {

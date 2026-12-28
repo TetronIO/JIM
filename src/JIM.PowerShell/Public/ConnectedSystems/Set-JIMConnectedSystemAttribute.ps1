@@ -194,7 +194,7 @@ function Set-JIMConnectedSystemAttribute {
                 return
             }
 
-            if ($PSCmdlet.ShouldProcess("$($AttributeUpdates.Count) attributes in Object Type $ObjectTypeId", "Bulk Update")) {
+            if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target "$($AttributeUpdates.Count) attributes in Object Type $ObjectTypeId" -Action "Bulk Update") {
                 Write-Verbose "Bulk updating $($AttributeUpdates.Count) attributes in Object Type: $ObjectTypeId"
 
                 try {
@@ -267,7 +267,7 @@ function Set-JIMConnectedSystemAttribute {
                 return
             }
 
-            if ($PSCmdlet.ShouldProcess("Attribute $AttributeId in Object Type $ObjectTypeId", "Update")) {
+            if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target "Attribute $AttributeId in Object Type $ObjectTypeId" -Action "Update") {
                 Write-Verbose "Updating Attribute: $AttributeId in Object Type: $ObjectTypeId"
 
                 try {

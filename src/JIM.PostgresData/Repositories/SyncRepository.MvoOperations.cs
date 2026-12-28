@@ -660,7 +660,9 @@ public partial class SyncRepository
     /// Issues the batched, VALUES-list UPDATE of the MetaverseObjects rows on the EF connection (so it joins the
     /// ambient transaction). Only the columns in <see cref="MvoBulkInsertColumns.MetaverseObjectsUpdate"/> are
     /// written, which leaves out the scope review columns other writers own (see its documentation); there is no
-    /// xmin predicate, so the update is keyed solely on the immutable Id.
+    /// xmin predicate, so the update is keyed solely on the immutable Id. The date the object last changed never moves
+    /// back: this writes the object as it was loaded, and a sign-in or an edit may have recorded a later one since (#3403;
+    /// <c>GREATEST</c> ignores a null).
     /// </summary>
     private async Task BulkUpdateMvoRowsViaEfAsync(List<MetaverseObject> objects)
     {
@@ -675,7 +677,7 @@ public partial class SyncRepository
             sql.Clear();
             sql.Append("""
                 UPDATE "MetaverseObjects" AS m SET
-                    "LastUpdated" = v."LastUpdated",
+                    "LastUpdated" = GREATEST(m."LastUpdated", v."LastUpdated"),
                     "TypeId" = v."TypeId",
                     "Status" = v."Status",
                     "Origin" = v."Origin",

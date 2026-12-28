@@ -13,17 +13,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - ✨ Lists of Users, Workloads, Groups and your own object types now have a **Created** column. Sort by it to see the newest objects, or the oldest.
 - ✨ You can create, change and delete your own Predefined Searches, with their columns and criteria, in the portal, with PowerShell or with the REST API, and make one the list for a Metaverse Object Type of your own. Built-in searches keep their name and URI, and cannot be deleted.
 - ✨ A Predefined Search can set the column and direction its list opens sorted by, in the portal, with `Set-JIMPredefinedSearch` or with the REST API; the joiner and leaver searches open by their date. REST API and PowerShell results keep their own order.
+- ✨ The same lists have an **Updated** column, so you can sort to see what changed most recently. The REST API returns the date as `lastUpdated` and sorts by it with `sortBy=object-updated`, as does `Search-JIMMetaverseObject -SortBy "object-updated"`. (#3403)
 
 ### Changed
 
 - 🔄 The built-in **People** Predefined Search (`people`) has left the menu and is deprecated; it will be removed in JIM 2.0. Use **All Users** (`users`), now that service accounts have their own type.
 - 🔄 The status bar at the top of the portal now makes the running task stand out, shows how far it has got where the run counts its objects, and gives the **Pause** and **Resume** buttons more room.
+- 🔄 The LDAP Connector's **NTLM** Authentication Type, which does not work in JIM's containers, is deprecated and will be removed in JIM 2.0; choosing it now says so and what to use instead: **Simple**, over LDAPS. (#3299)
+- 🔄 JIM's PowerShell cmdlets now follow the `-Confirm` or `$ConfirmPreference` of the script that calls them, so a script that sets `$ConfirmPreference = 'None'` is no longer asked before a deletion. `-Force -Confirm` now asks on every cmdlet that takes both. (#3422)
 
 ### Fixed
 
 - 🐛 The status bar no longer describes queued work as running, or leaves a stray comma after work that is not a Run Profile.
 - 🐛 Lists of Metaverse Objects now show date, number and Boolean columns, which appeared empty, and sort by them correctly in the portal, REST API and PowerShell module.
+- 🐛 JIM now records when a Metaverse Object last changed; the date was almost always empty. Upgrading fills it in for existing objects from their change history, which can add up to a minute to the first start for every million objects. (#3403)
 - 🐛 Sorting a list of Metaverse Objects by a value many of them share, such as Department, no longer repeats some objects and leaves others out as you scroll or page.
+- 🐛 Sorting a list or attribute table in the portal by another column now moves the sort arrow to it, instead of leaving an arrow on every column sorted so far.
+- 🐛 PowerShell's `-Force -WhatIf` now previews on every cmdlet that takes both. On 28 of them, including `Reset-JIMSystem` and `Remove-JIMConnectedSystem`, it carried the action out. (#3419)
+- 🐛 A script or function run with `-WhatIf`, or that sets `$WhatIfPreference`, now previews the JIM PowerShell cmdlets it calls. Most ignored it and changed JIM. (#3422)
+- 🐛 `Start-JIMRunProfile` and `Invoke-JIMHistoryCleanup` now support `-WhatIf` and `-Confirm`; neither prompts unless you ask it to. (#3422)
 
 ## [1.2.0] - 2026-12-27
 

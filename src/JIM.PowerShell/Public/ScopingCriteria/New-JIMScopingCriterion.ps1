@@ -418,7 +418,7 @@ function New-JIMScopingCriterion {
             $body.relativeDirection = $RelativeDirection
         }
 
-        if ($PSCmdlet.ShouldProcess("Scoping Criteria Group $GroupId", "Add Criterion ($attrDisplay $ComparisonType)")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target "Scoping Criteria Group $GroupId" -Action "Add Criterion ($attrDisplay $ComparisonType)") {
             Write-Verbose "Creating criterion in group $GroupId for Synchronisation Rule $SyncRuleId"
 
             try {

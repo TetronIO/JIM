@@ -105,7 +105,7 @@ function Set-JIMScopingCriteriaGroup {
             return
         }
 
-        if ($PSCmdlet.ShouldProcess("Scoping Criteria Group $GroupId", "Update")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target "Scoping Criteria Group $GroupId" -Action "Update") {
             Write-Verbose "Updating scoping criteria group $GroupId for Synchronisation Rule $SyncRuleId"
 
             try {

@@ -325,7 +325,7 @@ function Set-JIMSyncRuleInitialPassword {
             $body.changeReason = $ChangeReason
         }
 
-        if ($PSCmdlet.ShouldProcess($ruleId, "Update Synchronisation Rule initial password configuration")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target $ruleId -Action "Update Synchronisation Rule initial password configuration") {
             Write-Verbose "Updating the initial password configuration of Synchronisation Rule: $ruleId"
 
             try {

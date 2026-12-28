@@ -34,9 +34,10 @@ function Search-JIMMetaverseObject {
         multi-valued attribute counts once. A name JIM does not recognise returns nothing.
 
     .PARAMETER SortBy
-        The attribute to sort by. Without it, objects are sorted by when they were created. A Predefined Search's
-        default sort applies to the portal only; to get that order, pass it here and in -SortDirection, using the
-        DefaultSort that Get-JIMPredefinedSearch returns (object-created stands for Created).
+        The attribute to sort by, or object-updated for when objects last changed. Without it, objects are sorted by
+        when they were created. A Predefined Search's default sort applies to the portal only; to get that order, pass
+        it here and in -SortDirection, using the DefaultSort that Get-JIMPredefinedSearch returns (object-created
+        stands for Created).
 
     .PARAMETER SortDirection
         The sort order. desc is the default.
@@ -88,6 +89,11 @@ function Search-JIMMetaverseObject {
         Search-JIMMetaverseObject -PredefinedSearchUri "groups" -SortBy "Display Name"
 
         Gets groups sorted by display name.
+
+    .EXAMPLE
+        Search-JIMMetaverseObject -PredefinedSearchUri "users" -SortBy "object-updated"
+
+        Gets users with the most recently changed first.
 
     .EXAMPLE
         Search-JIMMetaverseObject -PredefinedSearchUri "users" -PageSize 10 -Page 2

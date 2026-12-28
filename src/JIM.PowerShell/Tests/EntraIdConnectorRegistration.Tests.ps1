@@ -552,6 +552,15 @@ Describe 'Register-JIMEntraIdConnector' {
         }
     }
 
+    # From outside the module: inside InModuleScope, the caller's scope and the module's coincide.
+    It 'changes nothing when the calling script sets $WhatIfPreference' {
+        $token = InModuleScope JIM { $script:Token }
+        $result = & { $WhatIfPreference = $true; Register-JIMEntraIdConnector -AccessToken $token }
+
+        $result | Should -BeNullOrEmpty
+        Should -Invoke -ModuleName JIM Invoke-JIMEntraIdConnectorChange -Times 0
+    }
+
     It 'warns when a certificate was made but JIM never received it' {
         InModuleScope JIM {
             Mock Invoke-JIMEntraIdConnectorChange {

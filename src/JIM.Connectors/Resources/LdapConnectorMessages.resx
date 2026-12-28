@@ -103,7 +103,7 @@
     <comment>The label of the "Authentication Type" setting of the JIM LDAP Connector.</comment>
   </data>
   <data name="Setting_Authentication_Type_Description" xml:space="preserve">
-    <value>What type of authentication is required for this credential?</value>
+    <value>How JIM signs in to the directory with this credential. Use Simple, over LDAPS. NTLM does not work in JIM, is deprecated and will be removed in JIM 2.0.</value>
     <comment>The description of the "Authentication Type" setting of the JIM LDAP Connector, shown under the field. Setting names it mentions stay in English: they are the names the REST API and PowerShell use.</comment>
   </data>
   <data name="Setting_Authentication_Type_Option_Simple" xml:space="preserve">
@@ -113,6 +113,10 @@
   <data name="Setting_Authentication_Type_Option_NTLM" xml:space="preserve">
     <value>NTLM</value>
     <comment>A choice of the "Authentication Type" setting of the JIM LDAP Connector. The English text is what is stored; this is only how it reads.</comment>
+  </data>
+  <data name="Setting_Authentication_Type_NTLM_Deprecated" xml:space="preserve">
+    <value>NTLM does not work in JIM, because the LDAP client library JIM runs on cannot sign in with it. It is deprecated and will be removed in JIM 2.0. Set 'Authentication Type' to 'Simple' and turn on 'Use Secure Connection (LDAPS)?'.</value>
+    <comment>The error shown against the "Authentication Type" setting when the settings of a JIM LDAP Connector Connected System are saved with it set to "NTLM". The settings do not save. Name the settings and the choice as they read in this language.</comment>
   </data>
   <data name="Setting_Import_Settings_Label" xml:space="preserve">
     <value>Import Settings</value>

@@ -218,15 +218,15 @@
       "jim.data": {
         "type": "Project",
         "dependencies": {
-          "JIM.Models": "[1.0.0, )"
+          "JIM.Models": "[1.2.0, )"
         }
       },
       "jim.inmemorydata": {
         "type": "Project",
         "dependencies": {
-          "JIM.Data": "[1.0.0, )",
-          "JIM.Models": "[1.0.0, )",
-          "JIM.Utilities": "[1.0.0, )"
+          "JIM.Data": "[1.2.0, )",
+          "JIM.Models": "[1.2.0, )",
+          "JIM.Utilities": "[1.2.0, )"
         }
       },
       "jim.models": {
@@ -239,8 +239,8 @@
       "jim.testsupport": {
         "type": "Project",
         "dependencies": {
-          "JIM.Data": "[1.0.0, )",
-          "JIM.Models": "[1.0.0, )",
+          "JIM.Data": "[1.2.0, )",
+          "JIM.Models": "[1.2.0, )",
           "NUnit": "[4.6.1, )",
           "Npgsql": "[10.0.4, )"
         }
@@ -248,7 +248,7 @@
       "jim.utilities": {
         "type": "Project",
         "dependencies": {
-          "JIM.Models": "[1.0.0, )",
+          "JIM.Models": "[1.2.0, )",
           "Serilog": "[4.4.2, )"
         }
       }

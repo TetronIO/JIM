@@ -175,7 +175,7 @@ function New-JIMSyncRule {
             $ConnectedSystemId = $connectedSystem.id
         }
 
-        if ($PSCmdlet.ShouldProcess($Name, "Create Synchronisation Rule")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target $Name -Action "Create Synchronisation Rule") {
             Write-Verbose "Creating Synchronisation Rule: $Name"
 
             $body = @{

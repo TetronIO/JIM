@@ -10,7 +10,7 @@ function Request-JIMConfirmation {
         A thin wrapper over ShouldContinue, which always asks, whatever $ConfirmPreference says: unlike ShouldProcess,
         it is for a decision that needs a person, such as checking a certificate's thumbprint before trusting it, or
         accepting that a change stops everyone signing in. Callers skip it under -Force, and decide -WhatIf with
-        ShouldProcess first. A function of its own so tests can answer it.
+        Confirm-JIMAction first. A function of its own so tests can answer it.
 
     .PARAMETER Cmdlet
         The calling cmdlet's $PSCmdlet.

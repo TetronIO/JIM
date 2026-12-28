@@ -177,7 +177,7 @@ function New-JIMSchedule {
             return
         }
 
-        if ($PSCmdlet.ShouldProcess($Name, "Create Schedule")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target $Name -Action "Create Schedule") {
             Write-Verbose "Creating Schedule: $Name"
 
             # Enum values are sent as their string names; -TriggerType, -PatternType and

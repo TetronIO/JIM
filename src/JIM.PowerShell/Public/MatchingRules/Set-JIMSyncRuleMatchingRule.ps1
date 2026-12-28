@@ -144,7 +144,7 @@ function Set-JIMSyncRuleMatchingRule {
             return
         }
 
-        if ($PSCmdlet.ShouldProcess("Matching Rule $Id on Synchronisation Rule $SyncRuleId", "Update")) {
+        if (Confirm-JIMAction -Cmdlet $PSCmdlet -Target "Matching Rule $Id on Synchronisation Rule $SyncRuleId" -Action "Update") {
             Write-Verbose "Updating Matching Rule ID: $Id for Synchronisation Rule ID: $SyncRuleId"
 
             try {
