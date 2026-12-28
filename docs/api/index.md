@@ -84,14 +84,11 @@ The API uses URL path-based versioning. The current version is `v1`; all endpoin
 
 JIM follows semantic versioning from v1.0.0: a breaking change to the API comes only in a new major version, and anything it removes is first marked deprecated in an earlier minor release. Changes that affect existing integrations are called out here.
 
-**v1.3.0**
-
-- **Deprecated: the People Predefined Search (`people`).** It still answers, but the portal's menu no longer shows it, and it will be removed in JIM 2.0. Use `users` ([the built-in searches](../configuration/predefined-searches.md#built-in-searches)).
-- **Deprecated: the LDAP Connector's `NTLM` Authentication Type.** It does not work, because the LDAP client library JIM runs on cannot sign in with it, so a request that saves settings with it is refused, with the reason given against `Authentication Type`. It will be removed in JIM 2.0: set Authentication Type to `Simple`, over LDAPS ([JIM LDAP Connector](../connectors/jim-ldap-connector.md#security-and-connectivity)).
-
 **v1.2.0**
 
 - **The Service Principals Predefined Search (`service-principals`) is removed.** It found Users whose Type is `NonPersonEntity`. The Users themselves are unchanged, but a request that names the search answers `404 Not Found`. Service accounts have an Object Type of their own, Workload, with its own search, `workloads`: see [Move Service Accounts to Workloads](../configuration/moving-to-workloads.md).
+- **Deprecated: the People Predefined Search (`people`).** It still answers, but the portal's menu no longer shows it, and it will be removed in JIM 2.0. Use `users` ([the built-in searches](../configuration/predefined-searches.md#built-in-searches)).
+- **Deprecated: the LDAP Connector's `NTLM` Authentication Type.** It does not work, because the LDAP client library JIM runs on cannot sign in with it, so a request that saves settings with it is refused, with the reason given against `Authentication Type`. It will be removed in JIM 2.0: set Authentication Type to `Simple`, over LDAPS ([JIM LDAP Connector](../connectors/jim-ldap-connector.md#security-and-connectivity)).
 
 **v1.1.0**
 
