@@ -35,10 +35,9 @@ RUN curl -fsSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh \
     && rm /tmp/dotnet-install.sh
 
 # Remove the PowerShell bundled in the base image (stable 7.6.x in the 2.x image
-# line). We standardise on the PowerShell version installed as a .NET global tool
-# in setup.sh, which we control and pin; removing the base copy leaves that as
-# the single, unambiguous `pwsh` on PATH instead of letting the base's copy
-# shadow it (/usr/bin precedes ~/.dotnet/tools).
+# line). We standardise on the PowerShell version setup.sh installs, which we
+# control and pin; removing the base copy leaves that as the single, unambiguous
+# `pwsh` on PATH.
 RUN rm -rf /usr/share/powershell /usr/bin/pwsh /usr/local/bin/pwsh
 
 # Hold moby-containerd on the 2.2.x line so the docker-in-docker Feature picks
