@@ -10,7 +10,9 @@ using JIM.Web.Models;
 using JIM.Web.Services;
 using JIM.Web.Shared;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
+using MudBlazor;
 using NUnit.Framework;
 
 namespace JIM.Web.Tests;
@@ -616,4 +618,82 @@ public class VirtualisedDataGridTests : JimComponentTestContext
 
         cut.WaitForAssertion(() => Assert.That(reported, Is.EqualTo(new[] { false, true })));
     }
+
+    [Test]
+    public async Task VirtualisedDataGrid_SortedByAnotherColumn_OnlyThatColumnShowsAnArrowAsync()
+    {
+        // The header clicked re-renders through its own event handler; the header it takes the sort from has to be
+        // told, or its arrow stays behind and the list appears sorted by every column clicked so far.
+        var requested = new List<string>();
+        var cut = Render<VirtualisedDataGrid<string>>(parameters => parameters
+            .Add(c => c.LoadWindow, (request, _) =>
+            {
+                lock (requested)
+                    requested.Add(request.SortBy);
+                return Task.FromResult(new VirtualisedWindow<string>(new List<string> { "row" }, 1));
+            })
+            .Add(c => c.Columns, SortableColumns("Name", "Email", "Updated"))
+            .Add(c => c.ContainerId, "test-grid")
+            .Add(c => c.DefaultSortBy, "Name"));
+        cut.WaitForAssertion(() => Assert.That(ColumnsWithAnArrow(cut), Is.EqualTo(new[] { "Name" })));
+
+        foreach (var column in new[] { "Email", "Updated", "Name" })
+        {
+            await SortHeader(cut, column).Find("span").ClickAsync(new MouseEventArgs());
+
+            cut.WaitForAssertion(() =>
+            {
+                Assert.That(ColumnsWithAnArrow(cut), Is.EqualTo(new[] { column }));
+                lock (requested)
+                    Assert.That(requested.Last(), Is.EqualTo(column), "the rows must be re-read in the new order");
+            });
+        }
+    }
+
+    [Test]
+    public void VirtualisedDataGrid_StateKeyChangedOnReusedInstance_MovesTheArrowToTheNewViewsSort()
+    {
+        // A reused instance adopts the sort its new URL asks for without any header being clicked.
+        var cut = Render<VirtualisedDataGrid<string>>(parameters => parameters
+            .Add(c => c.LoadWindow, (_, _) => Task.FromResult(new VirtualisedWindow<string>(new List<string> { "row" }, 1)))
+            .Add(c => c.Columns, SortableColumns("Name", "Email"))
+            .Add(c => c.ContainerId, "test-grid")
+            .Add(c => c.DefaultSortBy, "Name")
+            .Add(c => c.StateKey, "users"));
+        cut.WaitForAssertion(() => Assert.That(ColumnsWithAnArrow(cut), Is.EqualTo(new[] { "Name" })));
+
+        cut.Render(parameters => parameters
+            .Add(c => c.DefaultSortBy, "Email")
+            .Add(c => c.StateKey, "groups"));
+
+        cut.WaitForAssertion(() => Assert.That(ColumnsWithAnArrow(cut), Is.EqualTo(new[] { "Email" })));
+    }
+
+    private static RenderFragment SortableColumns(params string[] titles) => builder =>
+    {
+        foreach (var title in titles)
+        {
+            builder.OpenComponent<TemplateColumn<string>>(0);
+            builder.SetKey(title);
+            builder.AddAttribute(1, nameof(TemplateColumn<string>.HeaderTemplate), (RenderFragment<HeaderContext<string>>)(_ => header =>
+            {
+                header.OpenComponent<VirtualisedSortHeader>(0);
+                header.AddAttribute(1, nameof(VirtualisedSortHeader.Title), title);
+                header.CloseComponent();
+            }));
+            builder.AddAttribute(2, nameof(TemplateColumn<string>.CellTemplate), (RenderFragment<CellContext<string>>)(cell => content =>
+                content.AddContent(0, cell.Item)));
+            builder.CloseComponent();
+        }
+    };
+
+    private static IRenderedComponent<VirtualisedSortHeader> SortHeader(
+        IRenderedComponent<VirtualisedDataGrid<string>> cut, string title)
+        => cut.FindComponents<VirtualisedSortHeader>().Single(h => h.Instance.Title == title);
+
+    private static string[] ColumnsWithAnArrow(IRenderedComponent<VirtualisedDataGrid<string>> cut)
+        => cut.FindComponents<VirtualisedSortHeader>()
+            .Where(h => h.HasComponent<MudIcon>())
+            .Select(h => h.Instance.Title)
+            .ToArray();
 }

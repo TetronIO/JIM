@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Bunit;
 using JIM.Web.Shared;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
 
@@ -114,6 +115,33 @@ public class AttributeTableTests : JimComponentTestContext
             Assert.That(cut.Instance.SortBy, Is.EqualTo("value"));
             Assert.That(cut.Instance.SortDescending, Is.False, "a newly chosen column starts ascending");
         }
+    }
+
+    [Test]
+    public async Task AttributeTable_SortedByAnotherColumn_OnlyThatColumnShowsAnArrowAsync()
+    {
+        var cut = RenderTable(Rows(3));
+        cut.Render(p => p.Add(c => c.HeaderContent, (RenderFragment)(builder =>
+        {
+            foreach (var name in new[] { "name", "value" })
+            {
+                builder.OpenComponent<VirtualisedSortHeader>(0);
+                builder.SetKey(name);
+                builder.AddAttribute(1, nameof(VirtualisedSortHeader.Title), name);
+                builder.CloseComponent();
+            }
+        })));
+        Assert.That(ColumnsWithAnArrow(), Is.EqualTo(new[] { "name" }));
+
+        await cut.FindComponents<VirtualisedSortHeader>().Single(h => h.Instance.Title == "value")
+            .Find("span").ClickAsync(new MouseEventArgs());
+
+        Assert.That(ColumnsWithAnArrow(), Is.EqualTo(new[] { "value" }));
+
+        string[] ColumnsWithAnArrow() => cut.FindComponents<VirtualisedSortHeader>()
+            .Where(h => h.HasComponent<MudBlazor.MudIcon>())
+            .Select(h => h.Instance.Title)
+            .ToArray();
     }
 
     [Test]

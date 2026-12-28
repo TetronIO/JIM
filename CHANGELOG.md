@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 🐛 Lists of Metaverse Objects now show date, number and Boolean columns, which appeared empty, and sort by them correctly in the portal, REST API and PowerShell module.
 - 🐛 JIM now records when a Metaverse Object last changed; the date was almost always empty. Upgrading fills it in for existing objects from their change history, which can add up to a minute to the first start for every million objects. (#3403)
 - 🐛 Sorting a list of Metaverse Objects by a value many of them share, such as Department, no longer repeats some objects and leaves others out as you scroll or page.
+- 🐛 Sorting a list or attribute table in the portal by another column now moves the sort arrow to it, instead of leaving an arrow on every column sorted so far.
 
 ## [1.2.0] - 2026-12-27
 
