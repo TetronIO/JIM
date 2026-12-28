@@ -42,6 +42,9 @@ public sealed class ScopingCriterionExplanation
     /// <summary>A relative date criterion's offset in words, for example "30 days ago"; null when absolute.</summary>
     public string? RelativeDisplay { get; set; }
 
+    /// <summary><see cref="RelativeDisplay"/> as a <see cref="JimMessage"/> (#3030); null when absolute.</summary>
+    public JimMessage? RelativeDisplayDetail { get; set; }
+
     /// <summary>The boundary a relative date criterion resolved to at evaluation, in UTC; null when absolute.</summary>
     public DateTime? ResolvedDate { get; set; }
 

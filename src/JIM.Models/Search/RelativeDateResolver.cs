@@ -53,8 +53,9 @@ public static class RelativeDateResolver
     }
 
     /// <summary>
-    /// Renders a relative offset in plain language, for example "7 days from now" or "30 days ago".
-    /// Used by criterion <c>ToString()</c> (the UI chips) and the editor's live preview so the wording is consistent.
+    /// Renders a relative offset in plain British English, for example "7 days from now" or "30 days ago", whatever the
+    /// viewer's language: for logs, configuration snapshots and the REST API. The portal shows
+    /// <see cref="DescribeMessage"/> instead.
     /// </summary>
     public static string Describe(int count, RelativeDateUnit unit, RelativeDateDirection direction) =>
         DescribeMessage(count, unit, direction).ToEnglish();

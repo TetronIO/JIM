@@ -1561,7 +1561,7 @@
     <value>Ab jetzt</value>
   </data>
   <data name="CriterionRelativePreview" xml:space="preserve">
-    <value>Wird mit {0} verglichen und bei jeder Ausführung neu ausgewertet. Tage und gröbere Einheiten werden auf Mitternacht UTC gerundet; Stunden sind exakt.</value>
+    <value>Vergleichsdatum: {0}, bei jeder Ausführung neu ausgewertet. Tage und gröbere Einheiten werden auf Mitternacht UTC gerundet; Stunden sind exakt.</value>
   </data>
   <data name="CriterionBooleanValue" xml:space="preserve">
     <value>Boolescher Wert</value>

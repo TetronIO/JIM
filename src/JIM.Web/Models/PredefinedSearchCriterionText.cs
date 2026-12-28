@@ -4,6 +4,7 @@
 using System.Globalization;
 using JIM.Models.Core;
 using JIM.Models.Search;
+using JIM.Web.Localisation;
 using JIM.Web.Resources;
 
 namespace JIM.Web.Models;
@@ -22,7 +23,7 @@ public static class PredefinedSearchCriterionText
         AttributeDataType.Guid => criterion.GuidValue?.ToString() ?? string.Empty,
         AttributeDataType.Boolean => criterion.BoolValue switch { true => SearchText.Yes, false => SearchText.No, _ => string.Empty },
         AttributeDataType.DateTime when criterion.ValueMode != DateCriteriaValueMode.Relative => Date(criterion.DateTimeValue),
-        // A relative date is described by the criterion itself.
+        AttributeDataType.DateTime => RelativeDateDisplay.Describe(criterion) ?? string.Empty,
         _ => criterion.ToString()
     };
 

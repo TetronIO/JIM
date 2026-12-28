@@ -546,4 +546,7 @@
   <data name="ScopeTestTheObjectType" xml:space="preserve">
     <value>der Objekttyp</value>
   </data>
+  <data name="ExpectedRelativeDate" xml:space="preserve">
+    <value>„{0}“</value>
+  </data>
 </root>

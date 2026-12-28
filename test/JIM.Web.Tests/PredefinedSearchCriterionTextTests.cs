@@ -1,8 +1,10 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using System.Globalization;
 using JIM.Models.Core;
 using JIM.Models.Search;
+using JIM.Web.Localisation;
 using JIM.Web.Models;
 using NUnit.Framework;
 
@@ -64,5 +66,31 @@ public class PredefinedSearchCriterionTextTests
         };
 
         Assert.That(PredefinedSearchCriterionText.Value(criterion), Is.EqualTo("Contractor"));
+    }
+
+    [TestCase("fr", false)]
+    [TestCase("de", false)]
+    [TestCase("fr", true)]
+    [TestCase("de", true)]
+    public void Value_RelativeDate_IsInTheViewersLanguage(string language, bool objectDate)
+    {
+        // NUnit restores the culture after each test.
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(language);
+        var criterion = new PredefinedSearchCriteria
+        {
+            MetaverseAttribute = objectDate ? null! : new MetaverseAttribute { Name = "Employee End Date", Type = AttributeDataType.DateTime },
+            ObjectProperty = objectDate ? MetaverseObjectProperty.Created : null,
+            ValueMode = DateCriteriaValueMode.Relative,
+            RelativeCount = 90,
+            RelativeUnit = RelativeDateUnit.Days,
+            RelativeDirection = RelativeDateDirection.Ago
+        };
+
+        var value = PredefinedSearchCriterionText.Value(criterion);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(value, Is.EqualTo(RelativeDateResolver.DescribeMessage(90, RelativeDateUnit.Days, RelativeDateDirection.Ago).Show()));
+            Assert.That(value, Is.Not.EqualTo(RelativeDateResolver.Describe(90, RelativeDateUnit.Days, RelativeDateDirection.Ago)));
+        }
     }
 }

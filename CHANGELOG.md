@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - 🐛 The status bar no longer describes queued work as running, or leaves a stray comma after work that is not a Run Profile.
+- 🐛 Relative dates in Predefined Search criteria and Synchronisation Rule scoping, such as "90 days ago", now read in the portal's language, instead of leaving English in a French or German sentence.
 - 🐛 Lists of Metaverse Objects now show date, number and Boolean columns, which appeared empty, and sort by them correctly in the portal, REST API and PowerShell module.
 - 🐛 JIM now records when a Metaverse Object last changed; the date was almost always empty. Upgrading fills it in for existing objects from their change history, which can add up to a minute to the first start for every million objects. (#3403)
 - 🐛 Sorting a list of Metaverse Objects by a value many of them share, such as Department, no longer repeats some objects and leaves others out as you scroll or page.
