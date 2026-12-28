@@ -196,7 +196,7 @@ Every object list in the portal ends with a **Created** and an **Updated** colum
 - **Created**<br /> Name no attribute to sort by: newest first, or oldest first with `sortDirection=asc` or `-SortDirection asc`.
 - **Updated** (available from v1.3.0)<br /> Set `sortBy=object-updated` or `-SortBy "object-updated"`. Each object's date is its `lastUpdated` property.
 
-**Updated** is when one of the object's attribute values was last added, removed or replaced, whether by synchronisation, an edit, a sign-in, or the deletion of an object it referred to. Synchronising an object without changing it leaves the date alone, and so does a value passing from one Connected System to another unchanged. The column shows a dash for an object that has not changed since it was created, which sorts as the least recently updated.
+**Updated** is when one of the object's attribute values was last added, removed or replaced, whether by synchronisation, an edit, a sign-in, or the deletion of an object it referred to. Synchronising an object without changing it leaves the date alone, and so does a value passing from one Connected System to another unchanged. The column shows a dash where JIM knows of no change to the object: it has not changed since it was created, or it last changed in v1.2.0 or earlier and has no change history to take the date from. A dash sorts as the least recently updated.
 
 ### Search by attribute presence
 
