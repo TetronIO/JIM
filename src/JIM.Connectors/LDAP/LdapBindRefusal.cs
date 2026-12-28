@@ -1,12 +1,15 @@
 // Copyright (c) Tetron Limited. All rights reserved.
 // Licensed under the Tetron Commercial License. See LICENSE file in the project root.
 
+using JIM.Connectors.Resources;
+using JIM.Models.Localisation;
 using System.DirectoryServices.Protocols;
 
 namespace JIM.Connectors.LDAP;
 
 /// <summary>
-/// Turns a bind the directory refused for want of stronger authentication into a message that names the remedy.
+/// Turns a bind that failed for a reason an administrator can put right, but whose own text does not say so, into a
+/// message that names the remedy: a directory that wants stronger authentication, and the deprecated NTLM.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -30,6 +33,15 @@ internal static class LdapBindRefusal
     private const string StrongAuthenticationText = "Strong authentication is required";
 
     /// <summary>
+    /// The code the LDAP client library raises for an authentication method it does not implement (LDAP_AUTH_UNKNOWN).
+    /// It is the client's own, not a result the directory returned.
+    /// </summary>
+    private const int AuthenticationMethodUnknownErrorCode = 86;
+
+    /// <summary>Why NTLM cannot be used, that it is deprecated, and what to use instead (#3299).</summary>
+    internal static JimMessage NtlmDeprecated => LdapText.Of(nameof(LdapConnectorMessages.Setting_Authentication_Type_NTLM_Deprecated));
+
+    /// <summary>
     /// An actionable replacement for <paramref name="refusal"/> when it is a strongerAuthRequired refusal; otherwise
     /// null, and the caller rethrows the original unchanged.
     /// </summary>
@@ -50,6 +62,19 @@ internal static class LdapBindRefusal
 
         return new DirectoryOperationException((refusal as DirectoryOperationException)?.Response, message, refusal);
     }
+
+    /// <summary>
+    /// An actionable replacement for an NTLM bind the LDAP client library did not attempt; otherwise null, and the
+    /// caller rethrows the original unchanged. .NET's LDAP client on Linux, which JIM's images run on, implements no NTLM
+    /// and says only "An unknown authentication error occurred" (#3299). The error code is kept, for retry and failure
+    /// handling.
+    /// </summary>
+    /// <param name="refusal">What the bind raised.</param>
+    /// <param name="authType">How the connection was to authenticate.</param>
+    internal static LdapException? DescribeNtlm(LdapException refusal, AuthType authType) =>
+        authType == AuthType.Ntlm && refusal.ErrorCode == AuthenticationMethodUnknownErrorCode
+            ? new LdapException(refusal.ErrorCode, NtlmDeprecated.ToEnglish(), refusal)
+            : null;
 
     private static bool IsStrongAuthenticationRequired(DirectoryException refusal) => refusal switch
     {

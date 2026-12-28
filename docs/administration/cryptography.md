@@ -98,11 +98,12 @@ A stopped service is not reported as out of step; its health already says it is 
 - **RSA keys shorter than 2,048 bits are refused**<br /> A server, identity provider or certificate authority with one cannot be connected to or trusted; reissue it with a longer key, or an elliptic curve key.
 - **Every connection made through OpenSSL is covered**: HTTPS to and from JIM, the database connection, LDAPS (the LDAP library in the images uses OpenSSL) and outbound HTTPS from Connectors.
 
-Three things in JIM do cryptography outside OpenSSL, so FIPS mode does not cover them:
+Two things in JIM do cryptography outside OpenSSL, so FIPS mode does not cover them:
 
 - **Exchange remote PowerShell**: Kerberos sign-in and, over `http`, Kerberos message encryption are performed by the image's Kerberos library. Over `https` the connection's encryption is TLS, through OpenSSL; Kerberos still signs JIM in.
 - **Oracle Native Network Encryption**: performed by Oracle's database driver. TCPS is TLS, through OpenSSL.
-- **NTLM bind in the JIM LDAP Connector**: NTLM uses MD4 and HMAC-MD5, which no FIPS module offers. Use Simple bind over LDAPS.
+
+The JIM LDAP Connector's NTLM Authentication Type depends on MD4 and HMAC-MD5, which no FIPS module offers. It does not work in JIM with FIPS mode on or off, is deprecated, and will be removed in JIM 2.0: use a Simple bind over LDAPS.
 
 Every change to JIM, once merged, is tested in FIPS mode with the images as shipped: start-up, sign-in, API keys, the encryption of stored secrets, each service reporting FIPS mode at the validated version, and a refusal to start when the module differs from the one the image was built with or a non-approved provider is loaded.
 
