@@ -103,7 +103,7 @@
       "jim.utilities": {
         "type": "Project",
         "dependencies": {
-          "JIM.Models": "[1.0.0, )",
+          "JIM.Models": "[1.2.0, )",
           "Serilog": "[4.4.2, )"
         }
       }
